@@ -98,3 +98,12 @@ fn the_layout_is_the_same_each_time() {
     let pairs = [(3, 0), (0, 2), (1, 2)];
     assert_eq!(Tight::new(&rects, &pairs, ROOM), Tight::new(&rects, &pairs, ROOM));
 }
+
+/// Two tiles at the same place joined by a cable take two columns, so the
+/// cable runs forward and is never drawn as a loop back (rule 2).
+#[test]
+fn joined_tiles_at_one_place_take_two_columns() {
+    let rects = [tile(0.0, 0.0), tile(0.0, 0.0)];
+    let tight = Tight::new(&rects, &[(0, 1)], ROOM);
+    assert_eq!(tight.columns, vec![0, 1]);
+}

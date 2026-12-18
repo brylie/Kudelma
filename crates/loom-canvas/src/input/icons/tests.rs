@@ -355,7 +355,17 @@ fn the_focused_knob_comes_back() {
 /// module, with its first control focused.
 #[test]
 fn arrows_walk_between_icons() {
-    let (scene, map) = (scene(), map());
+    let map = map();
+    // Modules 1 and 2 have a knob each, so Enter's focus says which opened.
+    let scene = Scene::new(
+        vec![
+            with_knob(module(1, 0.0, 0.0)),
+            with_knob(module(2, 900.0, 0.0)),
+            module(3, 1800.0, 0.0),
+            module(4, 0.0, 700.0),
+        ],
+        vec![cable(1, 2), cable(2, 3)],
+    );
     assert_eq!(map.next(1, Side::Right, |_| true), Some(2));
     assert_eq!(map.next(2, Side::Right, |_| true), Some(3));
     assert_eq!(map.next(3, Side::Right, |_| true), None);
@@ -376,6 +386,9 @@ fn arrows_walk_between_icons() {
     assert!(out.contains(&CanvasEvent::SelectByKey(2)), "{out:?}");
     // In icons view the arrows move no tile.
     assert!(!out.iter().any(|e| matches!(e, CanvasEvent::Move { .. })));
+    // The app answers the arrow: module 2 is selected.
+    let two = BTreeSet::from([2]);
+    let model = CanvasModel::new(&scene, &two).icons(Some(&map)).reduced_motion(true);
     let out = send(&model, &mut state, &key(Key::Enter), None, Instant::now());
     assert_eq!(changes(&out), vec![false]);
     // At the Full step, so the module's controls are drawn, with its first
@@ -385,12 +398,10 @@ fn arrows_walk_between_icons() {
         "{}",
         state.camera.zoom
     );
-    // The model's selection is still module 1, the one with a knob: the
-    // app had not answered the arrow's selection yet.
-    let tile = scene.module(1).expect("module 1");
+    let tile = scene.module(2).expect("module 2");
     let first = super::super::panel_input::focusable(&tile.panel).first().copied();
-    assert!(first.is_some(), "the test's module 1 has a control");
-    assert_eq!(state.focus.control(), first.map(|widget| (1, widget)));
+    assert!(first.is_some(), "the test's module 2 has a control");
+    assert_eq!(state.focus.control(), first.map(|widget| (2, widget)));
 }
 
 /// A map built before a delete still holds the deleted module until the
@@ -580,4 +591,85 @@ fn the_map_fades_in_at_the_end_of_the_move() {
         cover.fill()[3]
     );
     assert_eq!(frame.overlay.shapes.len(), map.icons.len() + 1);
+}
+
+/// While the cable jump list or a text field has the keys, icons view
+/// leaves them alone: Down and Enter neither walk nor open, and the view
+/// stays.
+#[test]
+fn keys_owned_elsewhere_stay_there_in_icons_view() {
+    let (scene, map) = (scene(), map());
+    let one = BTreeSet::from([1]);
+    let model = CanvasModel::new(&scene, &one).icons(Some(&map)).reduced_motion(true);
+    let mut state = at_zoom(&scene, icons_edge() * 1.01);
+    let now = Instant::now();
+    send(&model, &mut state, &wheel(-0.2), Some(Point::new(640.0, 360.0)), now);
+    assert!(state.in_icons_view());
+    for policy in [
+        crate::CanvasFocusPolicy {
+            jump_keyboard: true,
+            ..crate::CanvasFocusPolicy::default()
+        },
+        crate::CanvasFocusPolicy {
+            text_field_keys: true,
+            ..crate::CanvasFocusPolicy::default()
+        },
+        crate::CanvasFocusPolicy {
+            matrix_keyboard: true,
+            ..crate::CanvasFocusPolicy::default()
+        },
+    ] {
+        let owned = CanvasModel::new(&scene, &one)
+            .icons(Some(&map))
+            .reduced_motion(true)
+            .focus_policy(policy);
+        for pressed in [Key::Down, Key::Enter] {
+            let out = send(&owned, &mut state, &key(pressed), None, now);
+            assert!(
+                !out.iter()
+                    .any(|e| matches!(e, CanvasEvent::SelectByKey(_) | CanvasEvent::IconsView(_))),
+                "{policy:?} {pressed:?}: {out:?}"
+            );
+            assert!(state.in_icons_view(), "{policy:?} {pressed:?}");
+        }
+    }
+}
+
+/// A button held with the pointer and a Keys key held from the keyboard
+/// are let go when the view goes to icons, so nothing stays held behind
+/// a control that is no longer drawn.
+#[test]
+fn a_held_press_is_let_go_on_the_way_out() {
+    let (scene, map, none) = (scene(), map(), BTreeSet::new());
+    let model = CanvasModel::new(&scene, &none).icons(Some(&map)).reduced_motion(true);
+    let mut state = at_zoom(&scene, icons_edge() * 1.01);
+    state.interaction = Interaction::Holding { module: 1, widget: 0 };
+    state.key_holds[0] = Some(KeyHold {
+        key: Key::Character('z'),
+        module: 1,
+        widget: 0,
+        piano: Some(3),
+    });
+    let out = send(
+        &model,
+        &mut state,
+        &wheel(-0.2),
+        Some(Point::new(640.0, 360.0)),
+        Instant::now(),
+    );
+    assert!(state.in_icons_view());
+    assert!(
+        out.contains(&CanvasEvent::ButtonReleased { module: 1, widget: 0 }),
+        "{out:?}"
+    );
+    assert!(
+        out.contains(&CanvasEvent::KeyUp {
+            module: 1,
+            widget: 0,
+            key: 3
+        }),
+        "{out:?}"
+    );
+    assert!(matches!(state.interaction, Interaction::Idle));
+    assert!(state.key_holds.iter().all(Option::is_none));
 }

@@ -1279,6 +1279,15 @@ impl<'a> CanvasModel<'a> {
         // A list that changed while open closes before the event acts, so
         // a pick never lands on rows the player did not see.
         self.sync_popup(state, out);
+        // The keys and the pointer something else owns stay with it in
+        // icons view too: the shared checks in `handle` run first, and the
+        // icons never see the event.
+        let owned_elsewhere = self.keys_elsewhere(event)
+            || (!self.focus_policy.interactive && matches!(event, Some(Event::Key(_) | Event::Pointer(_))));
+        if state.icons.is_some() && owned_elsewhere {
+            self.handle(state, event, pointer, bounds, now, out);
+            return;
+        }
         if self.icons_event(state, event, pointer, bounds, now, out) {
             return;
         }

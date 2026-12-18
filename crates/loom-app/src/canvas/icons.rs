@@ -218,6 +218,14 @@ impl App {
     pub(crate) fn icons_view_changed(&mut self, icons: bool) {
         self.session.icons.shown = icons;
         self.refresh_icons();
+        // A focused port has the focus again on the way in only if the
+        // focus stayed on its module: an arrow to another icon moved it.
+        if !icons
+            && let Some(port) = self.session.outline.focus_port
+            && self.session.selection.iter().any(|&module| module != port.module)
+        {
+            self.session.outline.focus_port = None;
+        }
         let view = if icons { "Icons" } else { "Tiles" };
         let structure = &self.session.patch_map.structure;
         let module = self.focused_tile().or_else(|| {

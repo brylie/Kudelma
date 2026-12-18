@@ -167,6 +167,8 @@ struct FocusKey {
     edited: Option<UiId>,
     typed: Option<(u32, usize)>,
     covered: bool,
+    /// True while icons view shows, where a part's focus is its icon's.
+    icons: bool,
 }
 
 impl CanvasElement {
@@ -220,6 +222,7 @@ impl CanvasElement {
             edited: self.edited_part(app),
             typed,
             covered: !app.pointer_reaches_window(),
+            icons: app.session.icons.shown,
         }
     }
 
@@ -262,6 +265,22 @@ impl CanvasElement {
         if self.view == View::Pane {
             return part;
         }
+        // In icons view only the icons have nodes: a focused port, control,
+        // or field is held by its module's icon, and has the focus again
+        // on the way in (zoom-to-icons.md, rule 18).
+        let part = match part {
+            Some(id) if app.session.icons.shown => {
+                let canvas = crate::a11y::tree::canvas_id();
+                let module = match id.keys().get(canvas.keys().len()) {
+                    Some(IdKey::Number(module)) if id.keys().len() > canvas.keys().len() + 1 => {
+                        u32::try_from(*module).ok()
+                    }
+                    _ => None,
+                };
+                Some(module.map_or(id, crate::a11y::tree::tile_id))
+            }
+            part => part,
+        };
         part.or_else(|| {
             let mut selected = app.session.selection.iter();
             match (selected.next(), selected.next()) {

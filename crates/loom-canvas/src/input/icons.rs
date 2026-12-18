@@ -881,6 +881,14 @@ impl CanvasModel<'_> {
                 })
                 .collect()
         });
+        // A tile's press ends first, through the release path a lost window
+        // takes: a held button or a Keys key is let go, and a drag or an
+        // edit group ends, since its control is no longer drawn.
+        self.release_pointer_hold(state, out);
+        self.release_every_key_hold(state, out);
+        self.end_gestures(state, out);
+        self.end_edit_group(out, false);
+        state.interaction = Interaction::Idle;
         // The focus goes to the module's icon, and comes back to the part
         // on the way in (rule 18).
         if let Some((module, _)) = held {

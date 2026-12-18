@@ -72,9 +72,10 @@ impl Tight {
         let ys: Vec<Span> = rects.iter().map(|rect| Span::of(rect, true)).collect();
         // Columns: side by side on the canvas, or joined, means one column
         // further right.
-        let columns = places(&xs, |a, b| linked[a].contains(&b) || xs[a].beside(&xs[b]), None);
-        // Rows: in the same column, one row further down.
-        let rows = places(&ys, |a, b| columns[a] == columns[b], Some(&columns));
+        let columns = places(&xs, |a, b| linked[a].contains(&b), |a, b| xs[a].beside(&xs[b]));
+        // Rows: in the same column, one row further down: every tile placed
+        // before it in its column.
+        let rows = places(&ys, |a, b| columns[a] == columns[b], |_, _| false);
         Self {
             apart_columns: apart(&xs, &columns, 2.0 * room.column_gap),
             apart_rows: apart(&ys, &rows, 2.0 * room.row_gap),
@@ -95,12 +96,11 @@ impl Tight {
 }
 
 /// Each tile's place on one axis, taken by its start, then its ID. A tile is
-/// never before one that starts before it (rule 1), and is one place after
-/// each placed one that `after` says it must follow. With `same`, two tiles
-/// with the same start and the same `same` value follow each other too
-/// (rule 3); without it, two that start together share a place unless
-/// `after` holds for them and they are joined.
-fn places(spans: &[Span], after: impl Fn(usize, usize) -> bool, same: Option<&[usize]>) -> Vec<usize> {
+/// never before one that starts before it (rule 1). It is one place after
+/// each placed tile it is `joined` to, always, and one place after each
+/// placed tile it is `beside`, when that one starts before it. So two tiles
+/// that start together share a place unless they are joined (rule 3).
+fn places(spans: &[Span], joined: impl Fn(usize, usize) -> bool, beside: impl Fn(usize, usize) -> bool) -> Vec<usize> {
     let mut order: Vec<usize> = (0..spans.len()).collect();
     order.sort_by(|&a, &b| spans[a].start.total_cmp(&spans[b].start).then(a.cmp(&b)));
     let mut place = vec![0usize; spans.len()];
@@ -111,14 +111,7 @@ fn places(spans: &[Span], after: impl Fn(usize, usize) -> bool, same: Option<&[u
             if before {
                 least = least.max(place[placed]);
             }
-            let follows = match same {
-                // Rows: every tile placed before it in its column.
-                Some(_) => after(placed, tile),
-                // Columns: beside it only when it starts before it, so two
-                // at the same place share a column and take two rows.
-                None => after(placed, tile) && (before || !spans[placed].beside(&spans[tile])),
-            };
-            if follows {
+            if joined(placed, tile) || (before && beside(placed, tile)) {
                 least = least.max(place[placed] + 1);
             }
         }

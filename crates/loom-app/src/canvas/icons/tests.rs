@@ -504,3 +504,60 @@ fn a_value_change_builds_no_new_map() {
     let _ = ui.redraw();
     assert!(ui.app().session.icons.request > asked, "a move asks for a new map");
 }
+
+/// A focused port gives its focus to its module's icon on the way out,
+/// with no click, and has it again on the way back in; after an arrow to
+/// another icon, it does not (rule 18).
+#[test]
+fn a_focused_port_gives_its_focus_to_the_icon() {
+    use loom_ui_core::{Key, Modifiers};
+    let mut ui = Ui::open("fm-feedback.ron");
+    let module = ui
+        .app()
+        .session
+        .scene
+        .modules()
+        .iter()
+        .find(|tile| !tile.outputs.is_empty())
+        .map(|tile| tile.id)
+        .expect("a module with an output");
+    let port = loom_canvas::PortRef {
+        module,
+        output: true,
+        index: 0,
+    };
+    ui.app_mut().focus_canvas_port(port);
+    let _ = ui.redraw();
+    let on_port = ui
+        .a11y_tree()
+        .focused()
+        .ui_id()
+        .cloned()
+        .expect("the port has the focus");
+    let icon = crate::a11y::tree::tile_id(module);
+    assert_ne!(on_port, icon, "the port, not its tile");
+
+    ui.zoom_canvas(loom_canvas::icons_edge() * 0.8);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    assert!(ui.app().session.icons.shown, "icons view shows");
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&icon), "the icon has the focus");
+
+    ui.zoom_canvas(1.0);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    assert!(!ui.app().session.icons.shown, "tiles view is back");
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&on_port), "the port again");
+
+    // Out again, and an arrow to another icon: the port is let go.
+    ui.zoom_canvas(loom_canvas::icons_edge() * 0.8);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    ui.app_mut().session.selection = [module].into();
+    let _ = ui.redraw();
+    let _ = ui.tap(Key::Right, Modifiers::NONE);
+    let _ = ui.tap(Key::Down, Modifiers::NONE);
+    let moved = ui.app().session.selection.clone();
+    assert!(moved.iter().any(|&m| m != module), "the arrows moved: {moved:?}");
+    ui.zoom_canvas(1.0);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    assert_ne!(ui.a11y_tree().focused().ui_id(), Some(&on_port), "the port is let go");
+    assert_eq!(ui.app().session.outline.focus_port, None);
+}
