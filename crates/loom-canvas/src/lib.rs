@@ -70,8 +70,8 @@ pub use curve_view::{
 };
 pub use data_view::{
     BAR_ARROW, BAR_UNITS, BLOCK_STEPS, BarPart, BarParts, CELL_UNITS, CHORD_LISTS_HINT, ChordMark, DataViews, GridCell,
-    GridData, GridLaneView, GridLayout, GridNotes, GridPlace, GridView, LABEL_UNITS, LaneForm, LengthMark,
-    NOTES_ACROSS, NoteSet, PAST_LENGTH, ROOT_WORD, chord_prompt, chord_text_room, length_words, step_number,
+    GridData, GridLaneView, GridLayout, GridNotes, GridPlace, GridView, LABEL_UNITS, LaneForm, NOTES_ACROSS, NoteSet,
+    ROOT_WORD, chord_prompt, chord_text_room, step_number,
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::body::{BodyLive, BodyPicture, BodyShape, handle_place as body_handle_place};

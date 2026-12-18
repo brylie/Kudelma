@@ -227,16 +227,10 @@ pub(crate) struct GridCells {
 
 impl GridCells {
     /// How many cells lane `lane` draws, with the steps scrolled out of
-    /// view and the dimmed ones past its length, as the keys move
-    /// (`loom-canvas`'s `grid_drawn`).
+    /// view, as the keys move (`loom-canvas`'s `grid_drawn`): the steps it
+    /// plays.
     pub(crate) fn drawn(&self, lane: usize) -> usize {
         self.data.drawn(lane)
-    }
-
-    /// How many of lane `lane`'s cells play: its length. A cell past it is
-    /// named "past the length" and counts in no set size.
-    pub(crate) fn played(&self, lane: usize) -> usize {
-        self.data.played(lane)
     }
 
     /// The steps of lane `lane` in view, which alone have nodes: from the

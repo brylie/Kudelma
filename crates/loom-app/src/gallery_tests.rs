@@ -726,10 +726,10 @@ fn attribute_grid(g: &mut Gallery, shows: loom_canvas::GridAttribute, zoom: f32)
 }
 
 /// [`step_grid`] at `zoom`, with its one-lane Scale grid, 12 steps long,
-/// holding gates on at steps 1, 2, 3, 13, and 15: the four past the length
-/// draw thin, filled or framed, after the length mark
+/// holding gates on at steps 1, 2, 3, 13, and 15: the row ends at step 12,
+/// and the two past it draw nothing and keep their data
 /// (panel-widgets.md, Step grid, Cells).
-fn dimmed_grid(g: &mut Gallery, zoom: f32) -> Recording {
+fn short_grid(g: &mut Gallery, zoom: f32) -> Recording {
     use loom_core::{ModuleId, Pattern, SlotData, Step};
     let id = sequence_grid(g, zoom);
     let slot = data_index!(test_modules::SEQUENCE, "scale");
@@ -745,16 +745,12 @@ fn dimmed_grid(g: &mut Gallery, zoom: f32) -> Recording {
         };
         p.with_step(0, at, step)
     };
-    let dimmed = on((*pattern).clone(), 12)
+    let kept = on((*pattern).clone(), 12)
         .and_then(|p| on(p, 14))
         .expect("a pattern that fits the slot");
     app.session
         .controller
-        .set_data_all(vec![(
-            ModuleId(id),
-            slot,
-            SlotData::Pattern(std::sync::Arc::new(dimmed)),
-        )])
+        .set_data_all(vec![(ModuleId(id), slot, SlotData::Pattern(std::sync::Arc::new(kept)))])
         .expect("the pattern");
     app.refresh_values();
     let _ = g.ui.redraw();
@@ -1312,15 +1308,15 @@ fn views() -> Vec<View> {
             build: |g| step_grid(g, 1.0),
         },
         View {
-            name: "step-grid-dimmed",
+            name: "step-grid-short",
             shows: &[
-                "a one-lane grid 12 steps long draws 16 cells: the length mark after step 12, then four thin cells",
-                "thin gates on at steps 13 and 15, filled in the value colour, and off at 14 and 16, framed in the edge colour",
+                "a one-lane grid 12 steps long draws 12 cells and nothing after them, in a tile as wide as at 16",
+                "gates on at steps 13 and 15 are kept and not drawn",
             ],
             patch: None,
             test_modules: true,
             reduced: false,
-            build: |g| dimmed_grid(g, 1.0),
+            build: |g| short_grid(g, 1.0),
         },
         View {
             name: "chord-cells",

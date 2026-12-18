@@ -353,15 +353,7 @@ impl CanvasModel<'_> {
                         continue;
                     };
                     let cell = view.cell_rect(place, lane, step);
-                    // Past the length the name stands on the tile, above the
-                    // cell's strip.
-                    let (centre, colour) = if data.past_length(lane, step) {
-                        let inner = cell.expand(-self.style.canvas.controls.cell_inset);
-                        let above = crate::data_view::above_thin_chord(inner, self.style);
-                        (above, self.style.surfaces.text)
-                    } else {
-                        (cell.center(), self.style.surfaces.tile)
-                    };
+                    let (centre, colour) = (cell.center(), self.style.surfaces.tile);
                     painter.text(&one_line(
                         text,
                         label_px,
@@ -1452,7 +1444,6 @@ impl CanvasModel<'_> {
             | HoverTarget::Grip(_)
             | HoverTarget::Lane(..)
             | HoverTarget::Cell(..)
-            | HoverTarget::Mark(..)
             | HoverTarget::Thumb(..) => None,
         };
         let inner = crate::hover::text_width(bounds.width, self.style);

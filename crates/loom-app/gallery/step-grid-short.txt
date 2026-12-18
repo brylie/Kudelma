@@ -1,4 +1,4 @@
-# gallery view: step-grid-dimmed; written by `LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests`
+# gallery view: step-grid-short; written by `LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests`
 Panels Begin(Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 })
 Panels Quad(Quad { rect: Rect { x: 1159.0, y: 40.0, width: 1.0, height: 835.0 }, fill: #686e80ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels Quad(Quad { rect: Rect { x: 0.0, y: 875.0, width: 1440.0, height: 1.0 }, fill: #686e80ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
@@ -405,11 +405,6 @@ canvas.data.shapes 1032 430 36 36 #15171bff #00000000 6 0 1 0 0 0 0 3
 canvas.data.shapes 1048 446 4 4 #888e9aff #888e9aff 2 0 1 0 0 0 0 0
 canvas.data.shapes 1072 430 36 36 #15171bff #00000000 6 0 1 0 0 0 0 3
 canvas.data.shapes 1088 446 4 4 #888e9aff #888e9aff 2 0 1 0 0 0 0 0
-canvas.data.shapes 1112 442.75 36 10.5 #f5a623ff #f5a623ff 6 1.5 1 0 0 0 0 0
-canvas.data.shapes 1152 442.75 36 10.5 #00000000 #888e9aff 6 3 1 0 0 0 0 0
-canvas.data.shapes 1192 442.75 36 10.5 #f5a623ff #f5a623ff 6 1.5 1 0 0 0 0 0
-canvas.data.shapes 1232 442.75 36 10.5 #00000000 #888e9aff 6 3 1 0 0 0 0 0
-canvas.data.shapes 1109 430 2 36 #888e9aff #888e9aff 0 0 1 0 0 0 0 0
 canvas.data.shapes 632 532 32 32 #15171bff #00000000 6 0 1 0 0 0 0 3
 canvas.data.shapes 646 546 4 4 #888e9aff #888e9aff 2 0 1 0 0 0 0 0
 canvas.data.shapes 668 532 32 32 #15171bff #00000000 6 0 1 0 0 0 0 3

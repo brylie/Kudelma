@@ -3,7 +3,7 @@
 The ports, parameters, ranges, defaults, and behaviour of the M2 modules that bring no new engine rules, so each can be built from its catalogue entry without guessing.
 
 - **Kind:** living specification.
-- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum, and Pitch quantiser. Agreed, M3, for Multi-lane sequencer (2026-11-01; its rate per lane, outputs, length control, dimmed cells, and line-up readout agreed with the navigator on Brylie's handover of 2026-12-13), and for Chord (2026-12-05). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
+- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum, and Pitch quantiser. Agreed, M3, for Multi-lane sequencer (2026-11-01; its rate per lane, outputs, length control, steps past the length, and line-up readout agreed with the navigator on Brylie's handover of 2026-12-13), and for Chord (2026-12-05). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
 - **Decision behind it:** [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) for Selector on a stereo cable. [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) for Voice spread's seed on a stereo voice (rule 1). Otherwise none. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0014](../adr/0014-modulation-without-cables.md) (modulation without cables), [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (port and parameter text), and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
 - **Use case and requirements:** FR-LIB-01, FR-LIB-08, FR-LIB-12, FR-LIB-13, FR-LIB-14, FR-LIB-19, FR-LIB-22, FR-LIB-29, FR-LIB-30, NFR-SND-04.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md), [Triggers and gates](../learn/triggers-and-gates.md), [Voices and polyphony](../learn/voices-and-polyphony.md), [Chords and voicings](../learn/chords-and-voicings.md).
@@ -319,10 +319,10 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - **Repeat** (whole number 1 to 4, default 1): a step's gate is split into that many equal parts, each with a gate for `length` of its part, on every lane type. The value is set once, at the step.
 - **Accent** (on or off, default off): `accent<i>` is high with the same timing as a gate on lane `i`, on accented steps that play. *Why separate outputs:* gates stay plain gates, and accent can drive a level, a filter, or a second envelope.
 
-**Length and dimmed cells:**
+**Length:**
 
-- Beside each lane, its length `steps<i>` is a Number ([Number](panel-widgets.md#number)).
-- The step grid dims cells past a lane's length, as every step grid with a length parameter does ([Step grid](panel-widgets.md#step-grid)). *Why:* lengthening a lane finds its values still there (Brylie, 2026-12-13).
+- Beside each lane, its length `steps<i>` is a Number ([Number](panel-widgets.md#number)). It is the way to lengthen a row.
+- A row ends at its length: the steps past it are not drawn, as on every step grid with a length parameter ([Step grid](panel-widgets.md#step-grid)), and the tile keeps its width. They keep their data, so lengthening a row finds its values still there (Brylie, 2026-12-13 and 2026-12-18).
 
 **The line-up readout:** under the grid, captioned "Rows line up again after", it says "N bars", with a strip along its bottom showing where the whole cycle is now. The screen shows no bar number (Brylie, 2026-12-17); a screen reader hears the place, "Bar k of N", in the tile's description.
 
@@ -530,7 +530,7 @@ Multi-lane sequencer:
 - [x] Rate: lanes of one length at ×1 and ×2 meet on every step of the ×1 lane; ×⅓ against ×1 meets every 3 × `steps`; in Clock mode ×2 splits the last interval, an early clock lands it on `clocks × 2`, and ×½ moves every second clock; at block sizes 1, 77, and 512 (test: `rates_meet_on_the_shared_count_in_phase_mode`, `rates_split_the_clock_interval`).
 - [x] Every lane gives its gate, value, and accent; a rest leaves the gate low and holds the value; a gate lane's value is the cell's value (test: `every_lane_gives_its_gate_value_and_accent`).
 - [x] The line-up length: lanes of 5 and 16 steps at ×1, the others 16 at ×1, give 80 steps, 5 bars at division 16; lanes of 7 at ×2 and 12 at ×½, the others 16 at ×1, give 336 steps, 21 bars; above 999 bars, `cycle_length` is 0 (test: `the_line_up_length_is_the_lcm_of_the_lanes`, `the_line_up_cycle_is_the_lcm_of_the_lanes`; the readout's words: `the_readout_says_when_the_rows_line_up_in_bars`, `each_source_counts_in_its_own_unit`, `a_cycle_past_999_bars_is_said_as_more` in `crates/loom-modules/src/seq/lanes/text/tests.rs`).
-- [x] Cells past a lane's length are dimmed, stay editable, and come back unchanged when the lane lengthens (`Ui` harness: `a_short_rows_dimmed_cells_edit_and_come_back` in `crates/loom-app/src/ui_test/lanes_face_tests.rs`).
+- [x] A row ends at its length, the tile keeps its width, and the steps past it come back unchanged when the row lengthens (`Ui` harness: `a_short_row_ends_at_its_length_and_keeps_its_steps` in `crates/loom-app/src/ui_test/lanes_face_tests.rs`).
 - [x] The length's keys follow the spin button rules ([Number](panel-widgets.md#number)) (`the_spin_button_keys_reach_the_app`, `a_number_of_whole_steps_is_one_spin_button`).
 - [x] A phase cable drives the lanes in Clock and Select modes by the Phase rule; a voice past a narrower phase cable keeps its mode (test: `a_phase_cable_wins_in_every_mode`; `a_sequencer_voice_past_a_narrower_phase_cable_keeps_its_mode` in `crates/loom-modules/tests/polyphony.rs`).
 - [x] Editing a step while it plays does not allocate (`no_alloc` test: `sequencer_lanes_never_allocate`) and applies at the next step (test: `an_edit_applies_at_the_next_step`).

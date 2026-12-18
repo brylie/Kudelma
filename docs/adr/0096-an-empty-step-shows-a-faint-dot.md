@@ -17,10 +17,11 @@ An empty step in a step grid is a sunk slot in `surfaces.slot`, 1.32:1 on the ti
 
 ## Decision
 
-Option 3 (Brylie, 2026-12-18: "Yes, faint dot"). Every empty step draws one round dot at its centre, `canvas.controls.cell_dot` across (4 px at 100%, scaled with the zoom), in `surfaces.control_edge`. That is 5.45:1 on `surfaces.slot`. It is the colour the approved calmer-controls mockup draws the dot in, and the colour of a length mark and a thin cell's frame on the same grid, so the grid's quiet marks share one colour. *Why not the faintest colour over 3:1:* `tile_edge`, at 4.34:1, was measured first, but Brylie set the mockup as the direction, and the mockup uses `control_edge`. It has no outline. A step that holds something has no dot: its own fill or bar shows it. Under increased contrast the dot is the same.
+Option 3 (Brylie, 2026-12-18: "Yes, faint dot"). Every empty step draws one round dot at its centre, `canvas.controls.cell_dot` across (4 px at 100%, scaled with the zoom), in `surfaces.control_edge`. That is 5.45:1 on `surfaces.slot`. It is the colour the approved calmer-controls mockup draws the dot in. *Why not the faintest colour over 3:1:* `tile_edge`, at 4.34:1, was measured first, but Brylie set the mockup as the direction, and the mockup uses `control_edge`. It has no outline. A step that holds something has no dot: its own fill or bar shows it. Under increased contrast the dot is the same.
 
 ## Consequences
 
-- Every step grid, in rows and on a ring, and in its larger view, draws the dot. A step past its lane's length is thin and has none.
+- Every step grid, in rows and on a ring, and in its larger view, draws the dot. A step past its lane's length is not drawn, so it has none.
+- A keys grid draws no dot: a key that is off is still drawn as a key, and its own shape marks it as something to press.
 - `what_identifies_a_control_holds_three_to_one` checks the dot on the slot.
 - One more shape for each empty step. It is built with the grid's picture, only when the grid's data changes.

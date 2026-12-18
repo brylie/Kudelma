@@ -84,7 +84,6 @@ impl CanvasModel<'_> {
             | HoverTarget::Grip(_)
             | HoverTarget::Lane(..)
             | HoverTarget::Cell(..)
-            | HoverTarget::Mark(..)
             | HoverTarget::Thumb(..) => {
                 return None;
             }

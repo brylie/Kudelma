@@ -447,11 +447,6 @@ canvas.data.shapes 672 287.5 36 1 #888e9aff #888e9aff 0 0 1 0 0 0 0 0
 canvas.data.shapes 712 270 36 36 #15171bff #00000000 6 0 1 0 0 0 0 3
 canvas.data.shapes 721 285.375 18 5.25 #888e9aff #888e9aff 0 0 1 0 0 0 0 0
 canvas.data.shapes 752 270 36 36 #f5a623ff #f5a623ff 6 1.5 1 0 0 0 0 0
-canvas.data.shapes 792 295.5 36 10.5 #00000000 #888e9aff 6 3 1 0 0 0 0 0
-canvas.data.shapes 832 295.5 36 10.5 #00000000 #888e9aff 6 3 1 0 0 0 0 0
-canvas.data.shapes 872 295.5 36 10.5 #00000000 #888e9aff 6 3 1 0 0 0 0 0
-canvas.data.shapes 912 295.5 36 10.5 #00000000 #888e9aff 6 3 1 0 0 0 0 0
-canvas.data.shapes 789 270 2 36 #888e9aff #888e9aff 0 0 1 0 0 0 0 0
 canvas.data.lines 943.6 356.4 950 350 #9aa0adff 932.5 348.5 19 19 1.5 1 0 0
 canvas.data.lines 943.6 350 950 350 #9aa0adff 932.5 348.5 19 19 1.5 1 0 0
 canvas.data.lines 950 356.4 950 350 #9aa0adff 932.5 348.5 19 19 1.5 1 0 0

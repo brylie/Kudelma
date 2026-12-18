@@ -1624,11 +1624,6 @@ impl App {
             &self.session.lights,
         );
         self.follow_larger_list();
-        crate::data_widgets::fill_marks(
-            &mut self.session.values,
-            &self.session.controller,
-            &self.session.hierarchy,
-        );
         self.session.data_widgets.fill_pickers(
             &mut self.session.values,
             &self.session.controller,

@@ -33,8 +33,9 @@ fn tap(ui: &mut Ui, key: Key) {
 }
 
 /// A ring grid meets a screen reader as rows do: a group of lane groups,
-/// named in full, each holding a switch for every step, and each lane's
-/// group covers its ring, so a reader's box goes round the cells it holds.
+/// named in full, each holding a switch for every step it plays, and each
+/// lane's group covers its ring, so a reader's box goes round the cells it
+/// holds. Snare plays 12, so it has 12 nodes and none past them.
 #[test]
 fn a_ring_is_a_group_of_lanes_and_cells() {
     let mut ui = rings();
@@ -43,11 +44,11 @@ fn a_ring_is_a_group_of_lanes_and_cells() {
     assert_eq!(grid_node.role(), Role::Group);
     let lanes: Vec<_> = grid_node.children().iter().map(|lane| lane.name()).collect();
     assert_eq!(lanes, [Some("Kick"), Some("Snare"), Some("Hat"), Some("Larger view")]);
-    for lane in 0..3 {
+    for (lane, steps) in [(0, 16), (1, 12), (2, 16)] {
         let group = tree.node_by_id(&grid().with("lane").with(lane as u64));
-        assert_eq!(group.children().len(), 16, "lane {lane}: a node per step");
+        assert_eq!(group.children().len(), steps, "lane {lane}: a node per step");
         let ring = group.bounds().unwrap();
-        for step in 0..16 {
+        for step in 0..steps {
             let cell = tree.node_by_id(&cell(lane, step));
             assert_eq!(cell.role(), Role::Switch);
             let bounds = cell.bounds().unwrap();
@@ -58,12 +59,8 @@ fn a_ring_is_a_group_of_lanes_and_cells() {
             assert!(inside, "lane {lane} step {step} inside its ring's box");
         }
     }
-    let snare = tree.node_by_id(&cell(1, 13));
-    assert_eq!(
-        snare.name(),
-        Some("Snare, step 14, past the length"),
-        "a cell past the lane's length says so, as on rows"
-    );
+    let snare = tree.node_by_id(&cell(1, 11));
+    assert_eq!(snare.name(), Some("Snare, step 12 of 12"));
 }
 
 /// A reader's Click and the keys flip a ring's gate as they do on rows: the

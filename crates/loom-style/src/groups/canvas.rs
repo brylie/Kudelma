@@ -573,11 +573,6 @@ crate::group! {
         /// Between two blocks of a step grid in the larger view
         /// (panel-widgets.md, Step grid, In the larger view).
         block_gap: Spacing,
-        /// The width of a lane's length mark, in world units, on a tile and
-        /// in the larger view: wide enough to keep 3:1 where its edges fall
-        /// between two pixels, at the default zoom too (panel-widgets.md,
-        /// Step grid, Length mark).
-        length_mark_width: Stroke,
         /// The width of a curve's live position line, in world units, in
         /// `faces.now` (panel-widgets.md, Curve, Live position).
         curve_now_width: Stroke,
@@ -637,11 +632,6 @@ crate::group! {
         playing_marker_height: Size,
         /// The room between the marker and the top of its column.
         playing_marker_gap: Size,
-        /// The width of the frame of a step past its lane's length on
-        /// rows, a cell only two `cell_strip`s thin. It is wider than
-        /// `body_edge` so that, at the default zoom, each edge is 3:1 on the
-        /// tile wherever it falls between two screen pixels.
-        cell_thin_edge: Size,
         /// The pointer that marks step 1 in the middle of a ring grid: its
         /// width and its depth (panel-widgets.md, Step grid, Layouts).
         ring_pointer: [Size; 2],
