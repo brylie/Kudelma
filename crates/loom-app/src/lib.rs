@@ -238,6 +238,11 @@ struct Args {
     /// inspector shows it. Repeat to select several.
     #[arg(long, value_name = "MODULE", requires = "inspect")]
     select: Vec<u32>,
+    /// With --dump-ui or --screenshot-window: open the sidebar, so the
+    /// window shows the inspector. The app starts with it closed
+    /// (visual-system.md, The sidebar).
+    #[arg(long, requires = "inspect")]
+    sidebar: bool,
     /// With --dump-ui or --screenshot-window, open help for the selected tile.
     #[arg(long, requires_all = ["inspect", "select"])]
     show_help: bool,

@@ -316,6 +316,20 @@ fn open_branch(ui: &mut Ui) {
     );
 }
 
+/// A branching cable's jump list shows in the sidebar, so it opens a
+/// closed one (visual-system.md, The sidebar).
+#[test]
+fn the_jump_list_opens_a_closed_sidebar() {
+    let mut ui = Ui::with_app(crate::tests::app_with_text(include_str!(
+        "../../../../patch-library/patches/subtractive.ron"
+    )));
+    ui.send(Message::ToggleSidebar);
+    let _ = ui.redraw();
+    assert!(!ui.app().sidebar_open);
+    open_branch(&mut ui);
+    assert!(ui.app().sidebar_open);
+}
+
 /// Save and Run reach the app while a jump list is open. A canvas press dismisses it.
 #[test]
 fn the_jump_list_only_takes_its_navigation_keys_and_closes_on_click() {

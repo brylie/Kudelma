@@ -658,3 +658,29 @@ fn a_refused_row_is_named() {
         assert!(said.is_some_and(|said| said.starts_with(reason)), "{kind:?}");
     }
 }
+
+/// Closing the sidebar with Cmd+I or Ctrl+I while its field holds a draft
+/// settles the draft as leaving the field does: a bad one is dropped and
+/// a good one commits. A save after it never stops on a field that is not
+/// laid out (visual-system.md, The sidebar).
+#[test]
+fn closing_the_sidebar_settles_its_draft() {
+    for text in [Text::Bad, Text::Good] {
+        let mut ui = clean();
+        let path = file(&ui);
+        let before = std::fs::read(&path).unwrap();
+        let _ = type_draft(&mut ui, Draft::Value, text);
+        let _ = ui.tap(
+            loom_ui_core::Key::Character('i'),
+            loom_ui_core::Modifiers::platform_shortcut(),
+        );
+        let _ = ui.redraw();
+        assert!(!ui.app().sidebar_open);
+        assert!(ui.app().session.value_draft.is_none(), "{text:?}: settled");
+        ui.send(Message::File(FileAction::Save));
+        let _ = ui.redraw();
+        let written = std::fs::read(&path).unwrap() != before;
+        assert_eq!(written, matches!(text, Text::Good), "{text:?}");
+        assert!(ui.app().alerts.status().starts_with("saved"), "{text:?}");
+    }
+}

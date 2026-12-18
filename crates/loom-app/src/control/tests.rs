@@ -588,6 +588,21 @@ fn commands_change_the_app_as_the_ui_would() {
     assert!(app.quit);
 }
 
+/// `toolbar sidebar` opens and closes the sidebar, as its button does. The
+/// app starts with it closed (visual-system.md, The sidebar).
+#[test]
+fn a_script_opens_and_closes_the_sidebar() {
+    let mut app = stepped_app();
+    assert!(!app.sidebar_open);
+    for open in [true, false] {
+        assert_eq!(
+            run(&mut app, r#"{"cmd": "toolbar", "button": "sidebar"}"#),
+            Ok(Map::new())
+        );
+        assert_eq!(app.sidebar_open, open);
+    }
+}
+
 /// The MIDI learn check from #256: turn learn mode on, arm a control,
 /// send a control change, turn learn mode off, and read the mapping.
 #[test]

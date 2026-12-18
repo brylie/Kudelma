@@ -250,6 +250,12 @@ fn parses_window_options() {
     assert!(parse(&["--select", "4"]).is_err());
     assert!(parse(&["--screenshot", "c.png", "--select", "4"]).is_err());
     assert!(parse(&["--dump-ui", "--select", "4"]).is_ok());
+    // --sidebar opens the sidebar, which the app starts with closed, and
+    // needs a picture or a dump too.
+    let args = parse(&["--screenshot-window", "o.png", "--sidebar"]).unwrap();
+    assert!(args.sidebar);
+    assert!(!parse(&["--screenshot-window", "o.png"]).unwrap().sidebar);
+    assert!(parse(&["--sidebar"]).is_err());
 }
 
 #[test]

@@ -155,3 +155,69 @@ fn a_toggle_from_outside_leaves_the_focus_where_it_was() {
     let view = crate::toolbar::toolbar_id().with("view");
     assert_eq!(ui.app().focus.as_ref(), Some(&view), "a menu pick ends on View");
 }
+
+/// Tab and Shift+Tab walk the whole window without landing in a closed
+/// sidebar: with nothing selected, patch info's fields are not stops, and
+/// the status bar hands Shift+Tab on past them.
+#[test]
+fn tab_never_lands_in_a_closed_sidebar() {
+    for selected in [false, true] {
+        let mut ui = window();
+        if selected {
+            ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+        }
+        key(&mut ui);
+        for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+            for _ in 0..40 {
+                let _ = ui.tap(Key::Tab, modifiers);
+                let _ = ui.redraw();
+                let focus = ui.runtime().focused().cloned();
+                assert!(
+                    !focus.as_ref().is_some_and(holds),
+                    "selected {selected}, {modifiers:?}: {focus:?}"
+                );
+            }
+        }
+    }
+}
+
+/// A press on the Sidebar button closes the sidebar and opens it again,
+/// and the press takes no focus, as no toolbar press does.
+#[test]
+fn a_press_on_the_button_toggles_it() {
+    let mut ui = window();
+    for open in [false, true] {
+        let button = ui.runtime().bounds(&button_id()).expect("the Sidebar button");
+        let _ = ui.move_to(loom_ui_core::Point::new(button.center_x(), button.center_y()));
+        let _ = ui.press();
+        let _ = ui.release();
+        let _ = ui.redraw();
+        assert_eq!(ui.app().sidebar_open, open);
+        assert!(ui.runtime().focus_ring().is_none(), "a press shows no ring");
+    }
+}
+
+/// O on the canvas opens a closed sidebar on its Outline tab.
+#[test]
+fn o_opens_it_on_the_outline() {
+    let mut ui = window();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+    let _ = ui.redraw();
+    key(&mut ui);
+    let _ = ui.tap(Key::Character('o'), Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().sidebar_open);
+    assert_eq!(ui.app().right_tab, crate::matrix::Tab::Outline);
+}
+
+/// Cmd+I or Ctrl+I does nothing while an overlay holds the keys, as the
+/// other window shortcuts do: the module browser keeps them.
+#[test]
+fn the_key_waits_under_an_overlay() {
+    let mut ui = window();
+    ui.send(Message::OpenBrowser);
+    let _ = ui.redraw();
+    assert!(!ui.app().no_overlay(), "the browser is open");
+    key(&mut ui);
+    assert!(ui.app().sidebar_open, "unchanged under the browser");
+}

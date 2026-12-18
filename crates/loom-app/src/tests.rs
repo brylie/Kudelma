@@ -470,6 +470,7 @@ pub(crate) fn app_args() -> Args {
         module_sheet: module_sheet::Options::default(),
         dump_ui: false,
         select: Vec::new(),
+        sidebar: false,
         show_help: false,
         frames: None,
         hold_note: false,

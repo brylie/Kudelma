@@ -1196,6 +1196,7 @@ pub fn headless(args: &Args) -> Result<App, String> {
         crate::settings::Rig::empty(),
         false,
     );
+    app.sidebar_open = args.sidebar;
     for &id in &args.select {
         // Any tile: a module, a sub-patch tile, or a port tile.
         let known = app

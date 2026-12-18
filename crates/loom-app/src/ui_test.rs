@@ -270,6 +270,7 @@ fn app_at(path: PathBuf) -> App {
         module_sheet: crate::module_sheet::Options::default(),
         dump_ui: false,
         select: Vec::new(),
+        sidebar: false,
         show_help: false,
         frames: None,
         hold_note: false,

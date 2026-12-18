@@ -116,7 +116,7 @@ Pictures and JSON of what the app shows, with no window ([looking at one module]
 ```sh
 cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --screenshot /tmp/canvas.png   # canvas to PNG, no window
 cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --screenshot /tmp/knob.png --zoom 2 --scale 2 --focus 4:cutoff
-cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --screenshot-window /tmp/window.png --select 4   # whole window to PNG, inspector showing module 4; no window, audio, or MIDI
+cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --screenshot-window /tmp/window.png --select 4 --sidebar   # whole window to PNG, inspector showing module 4; no window, audio, or MIDI
 cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --dump-ui --select 4   # what the UI shows, as JSON
 cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --dump-ui --frames 4800   # run the engine first, so live values, lights, and meters show; also with --screenshot-window
 cargo run --release -p loom-app -- examples/dev/test-widgets.ron --test-modules   # the `test.` modules: every panel widget, with assignments on each

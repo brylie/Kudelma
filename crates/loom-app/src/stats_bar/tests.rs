@@ -337,6 +337,25 @@ fn shift_tab_from_nothing_enters_the_bar() {
     );
 }
 
+/// With the sidebar closed, patch info is not shown, so Shift+Tab from
+/// the bar's × goes on past it, not into a field that is not laid out
+/// (visual-system.md, The sidebar).
+#[test]
+fn shift_tab_from_the_bar_passes_a_closed_sidebar_by() {
+    let x = id(bars::STATUS_DISMISS_ID);
+    let mut ui = ui_with_patch_info(true);
+    ui.send(crate::Message::ToggleSidebar);
+    ui.redraw();
+    ui.tap(Key::Tab, Modifiers::SHIFT);
+    assert_eq!(at(&mut ui), (None, Some(x.clone())), "from nothing, the last stop");
+    ui.tap(Key::Tab, Modifiers::SHIFT);
+    let (field, focus) = at(&mut ui);
+    assert_eq!(field, None, "no field of patch info");
+    let focus = focus.expect("the keys went on");
+    assert_ne!(focus, x, "the keys left the ×");
+    assert!(!crate::sidebar::holds(&focus), "{focus:?} is in the closed sidebar");
+}
+
 /// With no stop in the bar, patch info's stops hand Tab on to the
 /// toolbar, which always has a stop: past the last, the toolbar's first
 /// button.

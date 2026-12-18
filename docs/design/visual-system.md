@@ -1272,7 +1272,9 @@ Role tokens:
 - [x] The toolbar never has two primary buttons (`the_toolbar_has_one_primary_and_lights_a_mode_that_is_on`).
 - [x] The app starts with the sidebar closed; the Sidebar button, View › Sidebar, and Cmd+I or Ctrl+I open and close it; closed, it takes no room and no stop, and the Sidebar button is lit only while it is open (`sidebar/tests.rs`: `the_app_starts_with_the_sidebar_closed`, `the_key_closes_and_opens_the_sidebar`).
 - [x] Closing the sidebar from inside it puts the focus on the Sidebar button, and Ctrl+Tab passes a closed sidebar by (`closing_it_from_inside_puts_the_focus_on_its_button`, `ctrl_tab_passes_a_closed_sidebar_by`).
-- [x] Selecting a module and opening another patch leave the sidebar as the player left it; a command aimed at one of its parts opens it (`it_stays_as_the_player_left_it`, `a_command_for_one_of_its_parts_opens_it`).
+- [x] Selecting a module and opening another patch leave the sidebar as the player left it; a command aimed at one of its parts opens it: a matrix tab from a script, O, a branching cable's jump list, and Enter on an item in Edit (`it_stays_as_the_player_left_it`, `a_command_for_one_of_its_parts_opens_it`, `o_opens_it_on_the_outline`, `the_jump_list_opens_a_closed_sidebar`, `enter_opens_a_closed_sidebar`).
+- [x] A press on the Sidebar button and the control channel's `toolbar sidebar` open and close it; Cmd+I waits under an overlay (`a_press_on_the_button_toggles_it`, `a_script_opens_and_closes_the_sidebar`, `the_key_waits_under_an_overlay`).
+- [x] Closing the sidebar settles its field's draft as leaving the field does, and Tab and Shift+Tab never land in a closed one, also from the status bar (`closing_the_sidebar_settles_its_draft`, `tab_never_lands_in_a_closed_sidebar`, `shift_tab_from_the_bar_passes_a_closed_sidebar_by`).
 - [x] Brylie has seen `--screenshot-window` of the toolbar at the top level and inside a sub-patch, of Preferences, and of one overlay with buttons (manual, done: Brylie saw the four pictures when [#968](https://github.com/brylie/LoomDSP/pull/968) merged).
 
 ## Decisions made for this spec

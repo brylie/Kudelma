@@ -96,6 +96,20 @@ fn the_inspector_shows_what_was_selected_last() {
     assert_eq!(rows(&ui).0, "the canvas's");
 }
 
+/// Enter on an item opens a closed sidebar on the Inspector tab, with the
+/// keys in the item's field.
+#[test]
+fn enter_opens_a_closed_sidebar() {
+    let mut ui = arranged();
+    tab_to(&mut ui, "Voice one, label");
+    ui.send(crate::Message::ToggleSidebar);
+    let _ = ui.redraw();
+    assert!(!ui.app().sidebar_open);
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert!(ui.app().sidebar_open);
+    assert_eq!(ui.focused_field(), Some(field(&mut ui)), "the field has the keys");
+}
+
 /// A label's text is typed in its field, as one step, and Enter goes back to
 /// the item. The item keeps its selection under its new name.
 #[test]

@@ -231,6 +231,10 @@ impl App {
     /// 2026-11-25; the WAI-ARIA toolbar pattern for the tags). The other
     /// variants it draws have none.
     pub(crate) fn inspector_stops(&self) -> Vec<UiId> {
+        // A closed sidebar has no stops (`sidebar.rs`).
+        if !self.sidebar_open {
+            return Vec::new();
+        }
         let Some(rows) = self.inspector_patch_rows() else {
             return Vec::new();
         };
