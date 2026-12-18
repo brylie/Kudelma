@@ -19,6 +19,11 @@ crate::group! {
         least_column_gap: Spacing,
         /// From the top of one square to the top of the next below it.
         row: Size,
+        /// The extra space between two columns of icons view whose modules
+        /// stand apart on the canvas (zoom-to-icons.md, rule 2).
+        apart_column: Spacing,
+        /// The same between two rows.
+        apart_row: Spacing,
         /// The space between two lanes.
         lane: Spacing,
         /// The least space between a lane and a square, or the name above

@@ -7722,6 +7722,26 @@
         }
       }
     },
+    "apart_column": {
+      "$type": "dimension",
+      "$value": { "value": 40, "unit": "px" },
+      "$description": "The extra space between two columns of icons view whose modules stand apart on the canvas (zoom-to-icons.md, rule 2).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
+    "apart_row": {
+      "$type": "dimension",
+      "$value": { "value": 44, "unit": "px" },
+      "$description": "The same between two rows.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
     "lane": {
       "$type": "dimension",
       "$value": { "value": 24, "unit": "px" },
