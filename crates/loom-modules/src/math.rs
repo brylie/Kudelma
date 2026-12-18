@@ -15,6 +15,9 @@ use loom_core::{
 pub(crate) const LINE_COLUMNS: u8 = 11;
 /// The grid rows of a number line with one axis.
 pub(crate) const LINE_ROWS: u8 = 3;
+/// Width of the one plain value on Constant, Level Constant, and Pitch
+/// Constant, in grid units: room for the widest, "-60.0 dB" and "-46.50 st".
+pub(crate) const CONSTANT_COLUMNS: u8 = 6;
 /// A number line face's spec: no mode and no read, by default.
 pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> FaceSpec {
     FaceSpec {
@@ -462,27 +465,18 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
+    // One plain value beside the output: drag it, click to type, and its
+    // modulation shows as a bar (ADR-0094).
     panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 3,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &CONSTANT_FACE),
-            Widget::knob(4, LINE_ROWS, "value"),
-        ],
-    ),
+        CONSTANT_COLUMNS,
+        3,
+        &[Widget::number(0, 0, "value").wide(CONSTANT_COLUMNS)],
+    )
+    .beside_ports(),
     displays: &[],
     data: &[],
     roles: &[],
 };
-
-/// Constant's face: its output's dot, which is the handle on its Value.
-static CONSTANT_FACE: FaceSpec = line_face(
-    &[Handle::along("value")],
-    LineForm::Constant {
-        output: "out",
-        value: |params, _| params.first().copied().unwrap_or(0.0),
-    },
-);
 
 #[derive(Clone)]
 struct Constant {
@@ -709,28 +703,17 @@ pub static PITCH_CONSTANT: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
+    // One plain value beside the output, as on Constant (ADR-0094).
     panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 3,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &PITCH_CONSTANT_FACE),
-            Widget::knob(4, LINE_ROWS, "semitones"),
-        ],
-    ),
+        CONSTANT_COLUMNS,
+        3,
+        &[Widget::number(0, 0, "semitones").wide(CONSTANT_COLUMNS)],
+    )
+    .beside_ports(),
     displays: &[],
     data: &[],
     roles: &[],
 };
-
-/// Pitch Constant's face: its output's dot on the pitch axis, which is the
-/// handle on its Semitones; 12 semitones are 0.1 (ADR-0007).
-static PITCH_CONSTANT_FACE: FaceSpec = line_face(
-    &[Handle::along("semitones")],
-    LineForm::Constant {
-        output: "out",
-        value: |params, _| params.first().copied().unwrap_or(0.0) / 120.0,
-    },
-);
 
 #[derive(Clone)]
 struct PitchConstant {

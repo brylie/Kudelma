@@ -145,4 +145,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0091](0091-a-docs-only-pull-request-skips-the-rust-jobs.md) | A pull request that changes only docs skips the Rust jobs | Accepted |
 | [0092](0092-a-patch-file-names-a-choice.md) | A patch file names a choice, and never gives its place in the list | Accepted |
 | [0093](0093-controls-share-one-set-of-measures.md) | Controls share one set of measures, and modules stand on the canvas | Accepted |
+| [0094](0094-a-plain-value-may-be-played-and-modulated.md) | A plain value may be played and modulated too | Accepted |
 <!-- adr-index end -->

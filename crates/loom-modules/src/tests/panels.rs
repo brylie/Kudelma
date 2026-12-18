@@ -159,6 +159,16 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
         ],
         Number { symbol: None },
     ),
+    // The three constants hold one plain value each: it is dragged,
+    // typed, and modulated like a knob (ADR-0094).
+    (
+        &[
+            param!(math::CONSTANT, "value"),
+            param!(level::CONSTANT, "level"),
+            param!(math::PITCH_CONSTANT, "semitones"),
+        ],
+        Number { symbol: None },
+    ),
     // A lane's length steps by one while it plays, and Formant's peak
     // count one at a time (panel-widgets.md, Number).
     (

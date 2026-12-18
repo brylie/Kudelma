@@ -546,7 +546,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "SVF, One-Pole, Ladder, EQ, Crossover, Spectrum, and Formant"
     );
     assert_eq!(
-        faces[1], 11,
+        faces[1], 8,
         "the number lines of module-faces.md's table, Phase Wrap and Fold with them; Clamp has its range"
     );
     assert_eq!(faces[3], 3, "the Delay, the Delay Line, and the All-Pass");

@@ -3,7 +3,7 @@
 //! An amplifier makes a signal quieter or louder and never flips its sign.
 
 use crate::math;
-use crate::math::{DEFAULT_RANGE, LINE_COLUMNS, LINE_ROWS, line_face};
+use crate::math::{DEFAULT_RANGE, line_face};
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, FaceSpec, Handle, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange,
@@ -202,29 +202,17 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
+    // One plain value beside the output, as on Constant (ADR-0094).
     panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 3,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &LEVEL_CONSTANT_FACE),
-            Widget::knob(4, LINE_ROWS, "level"),
-        ],
-    ),
+        crate::math::CONSTANT_COLUMNS,
+        3,
+        &[Widget::number(0, 0, "level").wide(crate::math::CONSTANT_COLUMNS)],
+    )
+    .beside_ports(),
     displays: &[],
     data: &[],
     roles: &[],
 };
-
-/// Level Constant's face: its output's dot at the linear level, which is
-/// the handle on its Level in dB. Above 0 dB the dot sits at the axis's
-/// end with an arrow (navigator, #947 plan, question 13).
-static LEVEL_CONSTANT_FACE: FaceSpec = line_face(
-    &[Handle::along("level")],
-    LineForm::Constant {
-        output: "out",
-        value: |params, _| loom_dsp::decibels::db_to_gain(params.first().copied().unwrap_or(0.0)),
-    },
-);
 
 #[derive(Clone)]
 struct ConstantLevel {

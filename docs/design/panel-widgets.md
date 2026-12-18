@@ -215,7 +215,7 @@ A sunk track with a raised cap, vertical or horizontal. A light line across the 
 
 **Status:** Implemented on the test modules. Typed values are in [Typing a value](#typing-a-value).
 
-A value shown as text in a sunk box, such as "120.0" or "7", with two small arrows, up and down, that say it can be dragged. For parameters where the exact number matters more than a position.
+A value shown as text in a sunk box, such as "120.0" or "7", with two small arrows, up and down, that say it can be dragged. For parameters where the exact number matters more than a position. A number is played and modulated as a knob is: it drags while the music plays, and a bar under it shows its modulation. Being performed or modulated does not decide between a number and a knob; what reads best does ([ADR-0094](../adr/0094-a-plain-value-may-be-played-and-modulated.md)). Constant, Level Constant, and Pitch Constant are each one number.
 
 - **No minus and plus buttons.** The number is its own control. *Why:* the buttons took as much room as the number, and a drag, a typed value, and the arrow keys each do what they did.
 - **A symbol.** A number can have a symbol over it in place of its caption: a small picture of what it changes, such as the attack of an envelope (`loom-modules/src/symbols.rs`). It is used where the symbol is clear, and the word stays where none is. The name is the hover text and the accessible name. While the control has the focus, or is held or dragged, the name stands over the symbol in the well's colour, and the value stays under it (`a_symbols_name_shows_over_it_at_the_focus`). *Why:* a symbol and an exact value read the same in every language. *Why held too:* a touch has no hover, and a finger on the value shows its name at once.
