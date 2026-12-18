@@ -1378,6 +1378,13 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
                 Some(mark) => shapes.extend(chord_shapes(mark, inner, style)),
                 None => shapes.extend(cell_shapes(form, data.shows, cells[step], inner, style)),
             }
+            let empty = match mark {
+                Some(mark) => matches!(mark, ChordMark::Empty),
+                None => is_empty(form, data.shows, cells[step]),
+            };
+            if empty {
+                shapes.push(empty_dot(inner.center(), style));
+            }
         }
         // The length mark: an upright line in the gap after the last played
         // cell, as tall as a cell's inside, 3:1 on the tile (`Floor::Mark`).
@@ -1656,6 +1663,35 @@ fn chord_shapes(mark: &ChordMark, inner: Rect, style: &Style) -> Vec<Shape> {
         ChordMark::Tie => vec![empty_cell(inner, style), line(inner.width, controls.edge)],
         ChordMark::Empty => vec![empty_cell(inner, style)],
     }
+}
+
+/// True when `cell` of a lane of `form` draws as a bare slot in the view
+/// `shows`: an off gate with its attribute at the default, or a value at 0
+/// (panel-widgets.md, Step grid, Cells). A tick in its corner may still
+/// mark an attribute this view does not show.
+fn is_empty(form: LaneForm, shows: GridAttribute, cell: GridCell) -> bool {
+    match (shows, form) {
+        (GridAttribute::Value, _) | (_, LaneForm::Chords) => match form {
+            LaneForm::Gates | LaneForm::Chords => !cell.on,
+            LaneForm::Values => cell.value <= 0.0,
+            LaneForm::Both => !cell.on && cell.value <= 0.0,
+        },
+        (_, LaneForm::Gates | LaneForm::Both) => !cell.on && cell.shows_default(shows),
+        (_, LaneForm::Values) => false,
+    }
+}
+
+/// The round dot at `centre` that marks an empty step, `cell_dot` across in
+/// `surfaces.control_edge`, 3:1 or more on the slot, with no outline
+/// (panel-widgets.md, Step grid, Cells; ADR-0096).
+pub(crate) fn empty_dot(centre: Point, style: &Style) -> Shape {
+    let side = style.canvas.controls.cell_dot;
+    let rect = Rect::new(
+        Point::new(centre.x - side / 2.0, centre.y - side / 2.0),
+        Size::new(side, side),
+    );
+    let colour = style.surfaces.control_edge;
+    Shape::new(rect, side / 2.0, colour, colour, 0.0)
 }
 
 /// An empty cell: a sunk slot to fill, the same as a fader's track.

@@ -403,12 +403,13 @@ fn a_bar_is_never_taller_than_its_cell() {
 
 /// A lane draws only its drawn steps, and no more than fit across: the
 /// first lane's 3 cells and the second's 2, each a frame, with a bar under
-/// each value above 0 and nothing for the off gates.
+/// each value above 0 and a dot in each off gate.
 #[test]
 fn a_lane_draws_its_drawn_steps_only() {
     let rect = Rect::new(Point::new(0.0, 0.0), Size::new(11.0 * GRID, 5.0 * GRID));
     let shapes = grid_picture(&grid(), &data(true), GridPlace::new(rect.position(), 0), &DARK).shapes;
-    assert_eq!(shapes.len(), 3 + 2 + 2);
+    // The off gate in the middle has its dot.
+    assert_eq!(shapes.len(), 3 + 1 + 2 + 2);
     let narrow = GridView { across: 1, ..grid() };
     assert_eq!(
         grid_picture(&narrow, &data(true), GridPlace::new(rect.position(), 0), &DARK)
@@ -457,7 +458,7 @@ fn a_picture_is_built_only_when_its_grid_changes() {
     let before = builds();
     let frame = state.frame(&model, size, &cache);
     assert_eq!(builds() - before, 2);
-    assert_eq!(frame.data.as_ref().map(|d| d.shapes.len()), Some(2 * 7));
+    assert_eq!(frame.data.as_ref().map(|d| d.shapes.len()), Some(2 * 8));
     let before = (builds(), controls());
     let _ = state.frame(&model, size, &cache);
     state.camera.origin = Point::new(30.0, 10.0);
@@ -742,7 +743,8 @@ fn a_lane_past_its_length_has_a_mark_and_thin_cells() {
     let controls = &DARK.canvas.controls;
     let (edge, none) = (DARK.surfaces.control_edge, Color::TRANSPARENT);
     let inner = |lane, step| view.cell_rect(place, lane, step).expand(-inset);
-    // Every shape of the gate lane: two whole cells, one thin, and the mark.
+    // Every shape of the gate lane: two whole cells, the off one with its
+    // dot, one thin with no dot, and the mark.
     let cell = inner(0, 2);
     let deep = 2.0 * controls.cell_strip;
     let strip = Rect::new(
@@ -757,7 +759,7 @@ fn a_lane_past_its_length_has_a_mark_and_thin_cells() {
         Point::new(room.center().x - controls.length_mark_width / 2.0, room.y + inset),
         Size::new(controls.length_mark_width, room.height - 2.0 * inset),
     );
-    assert!(same(&shapes[2..4], &[thin, Shape::new(line, 0.0, edge, edge, 0.0)]));
+    assert!(same(&shapes[3..5], &[thin, Shape::new(line, 0.0, edge, edge, 0.0)]));
     let cell = inner(1, 1);
     let column = Rect::new(
         Point::new(cell.center().x - deep / 2.0, cell.y),
@@ -1597,4 +1599,58 @@ fn a_thin_chord_has_its_strip_at_the_foot() {
 fn a_step_cell_is_a_large_enough_target() {
     const ROW: f32 = CELL_UNITS as f32 * crate::GRID;
     const { assert!(GROUPED_PITCH >= 32.0 && ROW >= 32.0) };
+}
+
+/// An empty step draws a round dot at its centre, `cell_dot` across in
+/// `control_edge` with no outline: an off gate at its default, a value at 0,
+/// and an empty chord step. A step that holds something, or a value lane in
+/// an attribute view, has none (panel-widgets.md, Step grid, Cells;
+/// ADR-0096).
+#[test]
+fn an_empty_step_has_a_dot() {
+    let style = &DARK;
+    let side = style.canvas.controls.cell_dot;
+    let dot = empty_dot(Point::new(26.0, 36.0), style);
+    let rect = Rect::new(Point::new(26.0 - side / 2.0, 36.0 - side / 2.0), Size::new(side, side));
+    let colour = style.surfaces.control_edge;
+    assert!(same(&[dot], &[Shape::new(rect, side / 2.0, colour, colour, 0.0)]));
+    let (value, chance) = (GridAttribute::Value, GridAttribute::Chance);
+    let half = GridCell { chance: 0.5, ..at(0.0) };
+    for (form, shows, cell, empty) in [
+        (LaneForm::Gates, value, at(0.0), true),
+        (LaneForm::Gates, value, on(), false),
+        (LaneForm::Chords, value, at(0.0), true),
+        (LaneForm::Values, value, at(0.0), true),
+        (LaneForm::Values, value, at(0.5), false),
+        (LaneForm::Both, value, at(0.0), true),
+        (LaneForm::Both, value, at(0.5), false),
+        (LaneForm::Both, value, on(), false),
+        (LaneForm::Gates, chance, at(0.0), true),
+        (LaneForm::Gates, chance, half, false),
+        (LaneForm::Gates, chance, on(), false),
+        (LaneForm::Values, chance, at(0.0), false),
+    ] {
+        assert_eq!(is_empty(form, shows, cell), empty, "{form:?} {shows:?} {cell:?}");
+    }
+}
+
+/// On a ring, each empty cell has its dot at the middle of its sector, and
+/// an on gate has none (ADR-0096).
+#[test]
+fn an_empty_ring_cell_has_a_dot() {
+    let view = rings();
+    let mut data = ring_data(&view);
+    data.lanes[0][3] = on();
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let arcs = ring::cells(&view, &data, place, &DARK);
+    let inset = DARK.canvas.controls.cell_inset;
+    let bytes = |arc: &crate::gpu::Arc| bytemuck::bytes_of(arc).to_vec();
+    let has = |lane, step| {
+        let dot = bytes(&ring::empty_dot(view.sector(Point::ORIGIN, lane, step, inset), &DARK));
+        arcs.iter().any(|arc| bytes(arc) == dot)
+    };
+    assert!(!has(0, 3), "an on gate has no dot");
+    for (lane, step) in [(0, 0), (0, 4), (1, 3), (1, 7)] {
+        assert!(has(lane, step), "lane {lane} step {step}");
+    }
 }

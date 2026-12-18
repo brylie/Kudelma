@@ -419,9 +419,13 @@ canvas.controls.shapes 949.63635 585.59375 2.7272725 3.9375 #9aa0adff #00000000 
 canvas.controls.shapes 950.0909 585.59375 1.8181819 4.375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 950.5455 585.59375 0.90909064 4.8125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.data.shapes 632 270 36 36 #15171bff #00000000 6 0 1 0 0 0 0 3
+canvas.data.shapes 648 286 4 4 #888e9aff #888e9aff 2 0 1 0 0 0 0 0
 canvas.data.shapes 672 270 36 36 #15171bff #00000000 6 0 1 0 0 0 0 3
+canvas.data.shapes 688 286 4 4 #888e9aff #888e9aff 2 0 1 0 0 0 0 0
 canvas.data.shapes 712 270 36 36 #15171bff #00000000 6 0 1 0 0 0 0 3
+canvas.data.shapes 728 286 4 4 #888e9aff #888e9aff 2 0 1 0 0 0 0 0
 canvas.data.shapes 752 270 36 36 #15171bff #00000000 6 0 1 0 0 0 0 3
+canvas.data.shapes 768 286 4 4 #888e9aff #888e9aff 2 0 1 0 0 0 0 0
 canvas.data.shapes 792 295.5 36 10.5 #00000000 #888e9aff 6 3 1 0 0 0 0 0
 canvas.data.shapes 832 295.5 36 10.5 #00000000 #888e9aff 6 3 1 0 0 0 0 0
 canvas.data.shapes 872 295.5 36 10.5 #00000000 #888e9aff 6 3 1 0 0 0 0 0

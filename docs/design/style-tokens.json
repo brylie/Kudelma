@@ -3215,6 +3215,16 @@
           }
         }
       },
+      "cell_dot": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "How wide the round dot at the centre of an empty step is, in `surfaces.control_edge`, 3:1 or more on `surfaces.slot`: it marks the step as a place to press without an outline (panel-widgets.md, Step grid, Cells; ADR-0096).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "playing_width": {
         "$type": "dimension",
         "$value": { "value": 3.25, "unit": "px" },

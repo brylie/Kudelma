@@ -619,6 +619,11 @@ crate::group! {
         cell_tick: Colour,
         /// The side of that tick, a square.
         cell_tick_side: Size,
+        /// How wide the round dot at the centre of an empty step is, in
+        /// `surfaces.control_edge`, 3:1 or more on `surfaces.slot`: it marks
+        /// the step as a place to press without an outline
+        /// (panel-widgets.md, Step grid, Cells; ADR-0096).
+        cell_dot: Size,
         /// The width on screen of the playing step's outline, in
         /// `roles.light_on`, with a band of tile colour an `edge` wide
         /// inside it: wider than the focus ring and with round corners, so

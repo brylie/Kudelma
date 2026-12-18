@@ -249,6 +249,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         cell_segment_gap: 2.75,
         cell_tick: hex(0xC4C8D0),
         cell_tick_side: 5.25,
+        cell_dot: 4.0,
         playing_width: 3.25,
         playing_marker_width: 20.0,
         playing_marker_height: 10.0,

@@ -144,7 +144,8 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0090](0090-a-synced-wave-plays-two-samples-late.md) | A synced wave is made faster, filtered, and plays two samples late | Accepted |
 | [0091](0091-a-docs-only-pull-request-skips-the-rust-jobs.md) | A pull request that changes only docs skips the Rust jobs | Accepted |
 | [0092](0092-a-patch-file-names-a-choice.md) | A patch file names a choice, and never gives its place in the list | Accepted |
-| [0093](0093-controls-share-one-set-of-measures.md) | Controls share one set of measures, and modules stand on the canvas (which control a played or modulated parameter gets superseded by ADR-0094) | Accepted |
+| [0093](0093-controls-share-one-set-of-measures.md) | Controls share one set of measures, and modules stand on the canvas (which control a played or modulated parameter gets superseded by ADR-0094; the empty step without a mark superseded by ADR-0096) | Accepted |
 | [0094](0094-a-plain-value-may-be-played-and-modulated.md) | A plain value may be played and modulated too | Accepted |
 | [0095](0095-a-port-range-may-follow-a-choice.md) | A port's range may follow a choice on its own module | Accepted |
+| [0096](0096-an-empty-step-shows-a-faint-dot.md) | An empty step shows a faint dot | Accepted |
 <!-- adr-index end -->

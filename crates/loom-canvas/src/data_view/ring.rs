@@ -262,6 +262,9 @@ pub(super) fn cells(view: &GridView, data: &GridData, place: GridPlace, style: &
                 whole
             };
             cell(held, data.shows, body, style, &mut arcs);
+            if !past && !held.on && held.shows_default(data.shows) {
+                arcs.push(empty_dot(whole, style));
+            }
             if !held.on && held.hides_attributes(data.shows) {
                 // A thin cell leaves bare tile in the corner, so its tick
                 // needs no band.
@@ -333,6 +336,21 @@ pub(crate) fn cell(cell: GridCell, shows: GridAttribute, body: Sector, style: &S
             _ => {}
         }
     }
+}
+
+/// The round dot at the middle of the empty cell `whole`, as a rows cell
+/// has at its centre: a disc `cell_dot` across in `surfaces.control_edge`,
+/// 3:1 or more on the slot (panel-widgets.md, Step grid, Cells; ADR-0096).
+pub(super) fn empty_dot(whole: Sector, style: &Style) -> ArcShape {
+    let side = style.canvas.controls.cell_dot;
+    let (radius, angle) = (whole.middle(), whole.start + whole.sweep * 0.5);
+    let centre = Point::new(
+        whole.centre.x + radius * angle.sin(),
+        whole.centre.y - radius * angle.cos(),
+    );
+    // A ring a quarter of the side round the centre, half the side deep, is
+    // a disc.
+    ArcShape::new(centre, side / 4.0, side / 2.0, 0.0, TAU, style.surfaces.control_edge)
 }
 
 /// An off cell's tick and the band of tile colour under it, in the outer
