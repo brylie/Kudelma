@@ -140,6 +140,27 @@ The tambourine is at the limit. Bodies that have come to rest need not be worked
 
 The bodies move in every sample, so the output is the same for any block size. Their paths use only sums, products, and comparisons, so they come out the same on every machine.
 
+## After the first listening: measured against recordings
+
+The maintainer listened to the first sketch on 2026-12-18: closer, and the parts can be heard, but all three sound like small plastic toys. They asked for full-size instruments as musicians play them, and agreed to the fetching of the recordings listed above. The licence of each page was read again first: the University of Iowa page says its recordings "may be downloaded and used for any projects, without restrictions", and the Commons files are CC0 or public domain. No sound of them is kept in the repository.
+
+**The instruments at full size.** A concert tambourine has a shell of bent hardwood, 25 to 35 cm across and 5 to 7 cm deep, a calfskin head, and up to 34 hammered jingles of about 5 cm in nickel silver, bronze, or brass (Vienna Symphonic Library Academy; Grover Pro Percussion's pages on its tambourines and jingles, for sizes and metals alone). Harness bells are cast in one piece of brass or bronze round the pellet of iron, from 29 mm (size 1) over 38 mm (size 4) and 51 mm (size 8) to 64 mm (size 12). Each is pinned fast to a leather strap, which bends with the horse. Bronze ones ring for several seconds (Classic Bells, reference pages of a restorer). A maraca's head is 7 to 10 cm across and only partly filled (Wikipedia, "Maraca"; "Maracas" in *How Products Are Made*). No thickness, weight, pitch, or ring time was found in print.
+
+**What the recordings say.** Level in bands, compared with the strongest band, and the time one stroke takes to fall.
+
+| | Below 3 kHz | 4 to 6 kHz | 6 to 10 kHz | 10 to 18 kHz | Falls 20 and 40 dB in |
+|---|---|---|---|---|---|
+| Three tambourines, one loud hit each (Iowa) | -14 to -30 dB | -5 to -12 | 0 to -19 | 0 to -14 | 135 to 185 ms, 375 to 420 ms |
+| First sketch of the tambourine | -7 to -19 | -1 to -7 | -2 to -4 | -7 to -24 | 45 ms, 140 ms |
+| Sleigh bells (Commons) | -8 near 2 kHz, else under -28 | -9 | -3 to -13 | 0 near 10 kHz, -5 near 16 kHz | 195 ms, 860 ms |
+| First sketch of the bells | 0 to -4 from 2 to 4 kHz | -5 | -8 to -10 | -16 to -41 | 185 ms, 385 ms |
+| Maracas (Commons) | under -30 | -5 to -8 | 0 | -7 to -30 | |
+| First sketch of the gourd | 0 to -11 | -3 to -12 | -6 to -12 | -17 to -27 | |
+
+So the toy was in the numbers: the sketches had most of their sound from 1.5 to 5 kHz and ended early. The real instruments have little below 4 kHz, most from 5 to 18 kHz, and ring two to three times as long. The single cymbal of 7 cm rings in pairs of tones a few hertz apart (2607 and 2631 Hz, 6205 and 6229 Hz), which beat.
+
+**The second sketch** follows that. Its jingles sound a plate's tones from the fifth up, 16 for a pair, loudest above 7 kHz, and fall 60 dB in 0.6 s at 8 kHz. Its bells have tones in the groups of the recording, fall in 1.3 s, and each follows the hand late by 4 to 34 ms, as on a strap that bends. Its shell has tones from 3.3 to 12.5 kHz. Measured on one full stroke: the tambourine is within 4 dB of its strongest band from 5 to 16 kHz and 36 dB down at 2 kHz, the bells have groups near 2, 4 to 8, and 10 to 14 kHz, and the gourd is strongest from 4 to 8 kHz but still has 8 to 15 dB too much below 3 kHz. **Nobody has listened to the second sketch yet.**
+
 ## Open
 
 - Whether the sketches sound like the instruments. Only a listener can say.
