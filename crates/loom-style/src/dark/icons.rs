@@ -32,8 +32,19 @@ pub(crate) const ICONS: Icons = Icons {
         "M8 1.75L14.5 13.5H1.5ZM7.25 6A.75.75 0 0 1 8.75 6V9.5A.75.75 0 0 1 7.25 9.5ZM7.25 11.5A.75.75 0 0 1 8.75 11.5V11.75A.75.75 0 0 1 7.25 11.75Z",
     ),
     drop_arrow: ("", "M16 0V16H0Z"),
+    // The window's buttons (app-frame layout, 2026-12-17), drawn on a
+    // 20-unit grid and set here on the 16-unit one.
+    undo: ("M5.6 4L2.8 6.8L5.6 9.6M3.2 6.8H9.6A3.6 3.6 0 0 1 9.6 14H7.2", ""),
+    redo: ("M10.4 4L13.2 6.8L10.4 9.6M12.8 6.8H6.4A3.6 3.6 0 0 0 6.4 14H8.8", ""),
+    add: ("M8 3.2V12.8M3.2 8H12.8", ""),
+    menu: ("M4 6L8 10L12 6", ""),
+    sidebar: (
+        "M3.6 3.2H12.4A1.6 1.6 0 0 1 14 4.8V11.2A1.6 1.6 0 0 1 12.4 12.8H3.6A1.6 1.6 0 0 1 2 11.2V4.8A1.6 1.6 0 0 1 3.6 3.2ZM10 3.2V12.8",
+        "",
+    ),
     colour: hex(0xC5CBD3),
     stroke: 1.5,
     header: 16.0,
     row: 12.0,
+    button: 20.0,
 };

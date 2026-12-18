@@ -3230,7 +3230,7 @@ fn tab_moves_between_the_fields_of_one_view() {
     assert_eq!(ui.focused_field(), None, "past patch info, no field");
     assert_eq!(
         ui.runtime().focused(),
-        Some(&crate::toolbar::toolbar_id().with("new")),
+        Some(&crate::toolbar::toolbar_id().with("file")),
         "on to the toolbar"
     );
     let _ = authors;

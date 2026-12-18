@@ -251,7 +251,7 @@ fn every_reason_fits_the_room_of_the_note() {
     let mut ui = arranged();
     arrange(&mut ui);
     let list = ui.box_of(&arrange_list_id());
-    let padding = crate::style::BUTTON_PADDING;
+    let padding = crate::style::MENU_ROW_PADDING;
     let room = list.width - 2.0 * crate::style::scroll().ring - padding.left - padding.right;
     for reason in reasons {
         let size = text.measure(&reason.to_string(), crate::style::BODY_TEXT, Some(room));

@@ -118,7 +118,7 @@ If the player changes the setting in the Preferences window during a run started
 
 | How to open it | |
 |---|---|
-| Toolbar | A **Preferences** button, at the right end of the toolbar. |
+| Toolbar | **Preferences…**, the last item of the File menu, with its shortcut beside it. |
 | Shortcut | Cmd+, on macOS, Ctrl+, on Windows and Linux. Works anywhere in the window. |
 
 It opens as a modal panel over the canvas, like the app's other dialogs. Esc or a **Close** button closes it. Audio keeps playing while it is open.
@@ -135,7 +135,7 @@ The panel has two sections: Output safety, described here, and [Audio and MIDI d
 
 When the effective value comes from the command-line flag, a line under the section says: `Set by --output-safety for this run.` The selected choice shows the effective value.
 
-**Patch map** chooses when the canvas shows its overview. Auto, the default, shows it when the level extends beyond the view. Always keeps it visible. Hidden hides it. The Map button and M cycle the same saved choice. See [Canvas accessibility](canvas-accessibility.md#8-the-map).
+**Patch map** chooses when the canvas shows its overview. Auto, the default, shows it when the level extends beyond the view. Always keeps it visible. Hidden hides it. The View menu's three map items set the same saved choice, and M cycles it. See [Canvas accessibility](canvas-accessibility.md#8-the-map).
 
 **Reduced motion** is a list under Patch map: Follow system (the default), On, and Off ([Reduced motion](#reduced-motion)).
 
@@ -439,5 +439,5 @@ Each is settled as it was built. All follow the leaning the draft gave, except t
 - **Unknown fields are dropped on write during the early alpha.** A newer app's settings are lost if an older app writes the file. Once there is a release, unknown fields are kept. *Why:* until then nobody runs two versions, and keeping fields needs code we do not need yet.
 - **No confirmation before choosing Off.** The line under Off says what it does, and the change is easy to undo. A confirmation would get in the way of the CV-hardware player, who is the reason Off exists.
 - **Two app instances: the last one to write wins.** Each reads the file at start. Settings change rarely, and the file is never half-written.
-- **Toolbar: a text button.** It becomes a gear icon when the app has icons.
+- **In the File menu, not on the bar.** Preferences is opened rarely, so it waits in the File menu with its key, where desktop apps keep it ([Toolbar](visual-system.md#toolbar)).
 - **Panic (#25) and device recovery (FR-APP-04) need nothing here.** They build engines with the effective value, like any other rebuild.

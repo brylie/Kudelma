@@ -714,11 +714,7 @@ fn midi(module: u32, p: &ParamRow, label: &str, learn: Option<(bool, &str)>, loo
     let mut line = Vec::new();
     let heard = match learn {
         Some((armed, detail)) => {
-            let role = if armed {
-                ButtonRole::Primary
-            } else {
-                ButtonRole::Secondary
-            };
+            let role = if armed { ButtonRole::Lit } else { ButtonRole::Secondary };
             let name = format!("Learn {label} {detail}").trim_end().to_string();
             line.push(
                 Element::row([

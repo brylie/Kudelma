@@ -18,11 +18,39 @@ fn every_button_has_an_id_and_a_message() {
         assert!(message(button.name).is_some(), "{}", button.name);
         assert!(!button.label.is_empty());
     }
-    for name in ["new", "open", "save", "save_as", "browse", "recent", "add_module"] {
+    for name in [
+        "file",
+        "view",
+        "undo",
+        "redo",
+        "add_module",
+        "midi_learn",
+        "hold",
+        "panic",
+    ] {
         assert!(names.contains(name), "{name}");
+        let place = model
+            .buttons
+            .iter()
+            .find(|button| button.name == name)
+            .map(|button| button.place);
+        assert_eq!(place, Some(Place::Bar), "{name} is on the bar");
     }
-    for name in ["hold", "panic", "undo", "redo", "midi_learn", "preferences"] {
-        assert!(names.contains(name), "{name}");
+    for name in ["new", "open", "recent", "browse", "save", "save_as", "preferences"] {
+        let place = model
+            .buttons
+            .iter()
+            .find(|button| button.name == name)
+            .map(|button| button.place);
+        assert_eq!(place, Some(Place::File), "{name} is in the File menu");
+    }
+    for name in ["panel", "map_auto", "map_always", "map_hidden"] {
+        let place = model
+            .buttons
+            .iter()
+            .find(|button| button.name == name)
+            .map(|button| button.place);
+        assert_eq!(place, Some(Place::View), "{name} is in the View menu");
     }
     // At the top level there is no sub-patch to save to the library.
     assert!(!names.contains("save_to_library"));
@@ -68,9 +96,16 @@ fn a_disabled_button_says_why() {
         part: loom_canvas::ControlPart::Main,
     }));
     let _ = app.send(Message::SliderReleased);
+    // Named by the step it would undo, as an icon button is named by what
+    // it does, with the key in its hover text.
     let undo = button(&app, "undo");
     assert!(undo.enabled);
-    assert!(undo.hover.is_some_and(|hover| hover.starts_with("Undo: ")));
+    assert!(
+        undo.label.starts_with("Undo ") && !undo.label.contains(':'),
+        "{}",
+        undo.label
+    );
+    assert!(undo.hover.is_some_and(|hover| hover.starts_with(&undo.label)));
 }
 
 /// The snapshot carries the toolbar, with the fields a script reads and
@@ -81,9 +116,12 @@ fn the_snapshot_has_the_toolbar() {
     let json = serde_json::to_value(app.ui_snapshot()).unwrap();
     let buttons = json["toolbar"]["buttons"].as_array().unwrap();
     assert_eq!(buttons.len(), app.toolbar_model().buttons.len());
-    assert_eq!(buttons[0]["name"], "new");
-    assert_eq!(buttons[0]["label"], "New");
+    assert_eq!(buttons[0]["name"], "file");
+    assert_eq!(buttons[0]["label"], "File");
+    assert_eq!(buttons[0]["place"], "bar");
     assert_eq!(buttons[0]["enabled"], true);
+    let new = buttons.iter().find(|button| button["name"] == "new").expect("New");
+    assert_eq!(new["place"], "file", "a menu's command says which menu");
     assert!(buttons[0].get("id").is_none());
     assert!(buttons[0].get("group").is_none());
     assert!(buttons[0].get("hover").is_none(), "left out when there is none");
@@ -168,8 +206,10 @@ fn the_toolbar_is_a_group_of_focusable_buttons() {
         "the window's first child"
     );
     let model = ui.app().toolbar_model();
-    // The patch name's label, then the buttons.
-    assert_eq!(toolbar.children().len(), model.buttons.len() + 1);
+    // The patch name's label, then the bar's buttons. The menus' commands
+    // are their menus' items, not the bar's.
+    let bar: Vec<_> = model.placed(Place::Bar).collect();
+    assert_eq!(toolbar.children().len(), bar.len() + 1);
     let title = tree.node_by_id(&toolbar_id().with("title"));
     let name = ui.app().patch_name();
     // A label says its words as its value (ui-layer.md, section 7).
@@ -178,11 +218,14 @@ fn the_toolbar_is_a_group_of_focusable_buttons() {
         "the whole name"
     );
     let scale = f64::from(ui.runtime().window().scale);
-    for button in &model.buttons {
+    for button in bar {
         let id = toolbar_id().with(button.name);
         let found = tree.node_by_id(&id);
         assert_eq!(found.role(), accesskit::Role::Button, "{}", button.name);
-        assert_eq!(found.name(), Some(button.label));
+        assert_eq!(found.name(), Some(button.label.as_str()));
+        // File and View open menus (the WAI-ARIA menu button pattern).
+        let opens = matches!(button.name, "file" | "view");
+        assert_eq!(found.opens_menu(), opens, "{}", button.name);
         assert_eq!(found.description(), button.hover.as_deref());
         assert_eq!(
             found.offers(accesskit::Action::Click),
@@ -247,10 +290,11 @@ fn undo_follows_an_edit_in_the_tree() {
     assert_eq!(node.description(), hover, "it names the step");
 }
 
-/// At most one primary button in the toolbar: MIDI learn, only while it
-/// is on. Panic is danger (visual-system.md, rules 2 and 3).
+/// One primary button on the bar, Add module, whatever is on. A mode that
+/// is on, such as MIDI learn, is lit and pressed in, not primary. Panic is
+/// danger (visual-system.md, rules 2 and 3).
 #[test]
-fn the_toolbar_has_one_primary_at_most() {
+fn the_toolbar_has_one_primary_and_lights_a_mode_that_is_on() {
     use crate::style::Role;
     let mut app = crate::tests::app();
     for learning in [false, true] {
@@ -264,8 +308,10 @@ fn the_toolbar_has_one_primary_at_most() {
             .filter(|button| role_of(button) == Role::Primary)
             .map(|button| button.name)
             .collect();
-        let want: &[&str] = if learning { &["midi_learn"] } else { &[] };
-        assert_eq!(primaries, want, "learning: {learning}");
+        assert_eq!(primaries, ["add_module"], "learning: {learning}");
+        let learn = model.buttons.iter().find(|button| button.name == "midi_learn").unwrap();
+        let lit = if learning { Role::Lit } else { Role::Secondary };
+        assert_eq!(role_of(learn), lit, "a mode that is on is lit, not primary");
         let panic = model.buttons.iter().find(|button| button.name == "panic").unwrap();
         assert_eq!(role_of(panic), Role::Danger);
     }
@@ -397,7 +443,7 @@ fn undo_by_shortcut_and_by_enter_is_one_step_each() {
 fn shortcuts_work_while_a_toolbar_button_has_focus() {
     use loom_ui_core::{Key, Modifiers};
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
-    ui.a11y_action(&toolbar_id().with("new"), accesskit::Action::Focus);
+    ui.a11y_action(&toolbar_id().with("file"), accesskit::Action::Focus);
     assert!(ui.app().preferences_model().is_none());
     ui.tap(Key::Character(','), Modifiers::platform_shortcut());
     ui.redraw();
@@ -406,18 +452,18 @@ fn shortcuts_work_while_a_toolbar_button_has_focus() {
 
 /// A click on a toolbar button takes no keyboard focus (ui-layer.md,
 /// section 6, rule 3; Brylie's decision, 2026-11-19). When one of our
-/// stops has the focus, it keeps it: Preferences, focused, stays focused
-/// while a click turns MIDI learn on.
+/// stops has the focus, it keeps it: View, focused, stays focused while a
+/// click turns MIDI learn on.
 #[test]
 fn a_click_leaves_our_focus_where_it_was() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
-    let preferences = toolbar_id().with("preferences");
-    ui.a11y_action(&preferences, accesskit::Action::Focus);
-    assert_eq!(ui.runtime().focused(), Some(&preferences));
+    let view = toolbar_id().with("view");
+    ui.a11y_action(&view, accesskit::Action::Focus);
+    assert_eq!(ui.runtime().focused(), Some(&view));
     ui.click_text("MIDI learn");
     ui.redraw();
     assert!(ui.app().session.learn.is_on(), "the click landed");
-    assert_eq!(ui.runtime().focused(), Some(&preferences), "the focus stayed");
+    assert_eq!(ui.runtime().focused(), Some(&view), "the focus stayed");
 }
 
 /// When the canvas has the keys, a click on a toolbar button takes them
@@ -454,9 +500,9 @@ fn a_click_takes_the_keys_from_a_knob_back_to_the_canvas() {
 /// A focused button that turns off hands the focus to its panel's first
 /// stop (rule 4's fallback, Brylie's decision of 2026-11-16): Undo,
 /// focused from the keyboard, undoes the last step on Enter, turns off,
-/// and the focus moves to New.
+/// and the focus moves to File.
 #[test]
-fn a_focused_undo_that_turns_off_hands_the_focus_to_new() {
+fn a_focused_undo_that_turns_off_hands_the_focus_to_file() {
     use loom_ui_core::{Key, Modifiers};
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     turn(&mut ui, 0.25);
@@ -472,7 +518,7 @@ fn a_focused_undo_that_turns_off_hands_the_focus_to_new() {
     );
     assert_eq!(
         ui.runtime().focused(),
-        Some(&toolbar_id().with("new")),
+        Some(&toolbar_id().with("file")),
         "the focus fell back"
     );
 }
@@ -599,7 +645,7 @@ fn hovering_the_toolbar_rebuilds_no_panel() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     ui.redraw();
     let before = ui.runtime().counts();
-    for name in ["open", "save", "panic"] {
+    for name in ["file", "undo", "panic"] {
         let at = ui
             .runtime()
             .bounds(&toolbar_id().with(name))
@@ -735,10 +781,11 @@ fn long_named() -> (loom_test::TempDir, crate::ui_test::Ui) {
 }
 
 /// At the window's minimum size the whole toolbar shows in one row,
-/// Panic included, at the top level and inside a sub-patch, where Save to
-/// library joins the File group, with a 200-character patch name: the name
-/// gives way, cut to its least room, and keeps all of itself in its hover
-/// text and its accessible name (visual-system.md, Toolbar).
+/// Panic included and Add module in the middle, at the top level and inside
+/// a sub-patch, where Save to library joins the File menu, with a
+/// 200-character patch name: the name gives way, cut to its least room, and
+/// keeps all of itself in its hover text and its accessible name
+/// (visual-system.md, Toolbar).
 #[test]
 fn the_whole_toolbar_fits_at_the_windows_minimum_size() {
     let (_dir, mut ui) = long_named();
@@ -757,7 +804,7 @@ fn the_whole_toolbar_fits_at_the_windows_minimum_size() {
             inside,
             "Save to library inside a sub-patch only"
         );
-        for button in &buttons {
+        for button in buttons.iter().filter(|button| button.place == Place::Bar) {
             let at = ui
                 .runtime()
                 .bounds(&toolbar_id().with(button.name))
@@ -768,6 +815,18 @@ fn the_whole_toolbar_fits_at_the_windows_minimum_size() {
                 button.name
             );
         }
+        // Add module stays in the middle of the window, however wide the
+        // two sides are (visual-system.md, Toolbar).
+        let add = ui
+            .runtime()
+            .bounds(&toolbar_id().with("add_module"))
+            .expect("Add module");
+        let middle = add.x + add.width / 2.0;
+        assert!(
+            (middle - min.width / 2.0).abs() <= 1.0,
+            "Add module in the middle: {middle} in {}",
+            min.width
+        );
         let title = ui.runtime().bounds(&toolbar_id().with("title")).expect("the title");
         assert!(title.width >= crate::style::TITLE_MIN, "the name keeps its least room");
         let shown = ui

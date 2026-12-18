@@ -4,51 +4,34 @@ Panels Quad(Quad { rect: Rect { x: 1159.0, y: 40.0, width: 1.0, height: 835.0 },
 Panels Quad(Quad { rect: Rect { x: 0.0, y: 875.0, width: 1440.0, height: 1.0 }, fill: #686e80ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels End
 Panels Begin(Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 })
-Panels Begin(Rect { x: 10.0, y: 10.0, width: 136.0, height: 20.0 })
+Panels Quad(Quad { rect: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 }, fill: #22242aff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Begin(Rect { x: 16.0, y: 10.0, width: 381.0, height: 20.0 })
 Panels text "gallery-three.ron" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
-Panels Shadow(Shadow { rect: Rect { x: 166.0, y: 8.0, width: 41.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 166.0, y: 6.0, width: 41.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "New" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 213.0, y: 8.0, width: 48.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 213.0, y: 6.0, width: 48.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "Open" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 267.0, y: 8.0, width: 48.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 267.0, y: 6.0, width: 48.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "Save" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 321.0, y: 8.0, width: 69.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 321.0, y: 6.0, width: 69.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "Save As" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 396.0, y: 8.0, width: 62.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 396.0, y: 6.0, width: 62.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "Browse" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 464.0, y: 6.0, width: 62.0, height: 28.0 }, fill: #33363eff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
-Panels text "Recent" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 733.0, y: 8.0, width: 90.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 733.0, y: 6.0, width: 90.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "Add module" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 843.0, y: 6.0, width: 83.0, height: 28.0 }, fill: #33363eff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
-Panels text "Hold note" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 932.0, y: 8.0, width: 55.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 932.0, y: 6.0, width: 55.0, height: 28.0 }, fill: #ed8787ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.06, light: 0.22, sink: 0.0 } })
-Panels text "Panic" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1007.0, y: 6.0, width: 48.0, height: 28.0 }, fill: #33363eff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
-Panels text "Undo" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1061.0, y: 6.0, width: 48.0, height: 28.0 }, fill: #33363eff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
-Panels text "Redo" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 1129.0, y: 8.0, width: 90.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 1129.0, y: 6.0, width: 90.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
+Panels Shadow(Shadow { rect: Rect { x: 413.0, y: 6.0, width: 68.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
+Panels Quad(Quad { rect: Rect { x: 413.0, y: 4.0, width: 68.0, height: 32.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
+Panels text "File" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
+Panels Icon(IconRun { icon: VectorIcon { stroke: "M4 6L8 10L12 6", fill: "" }, grid: 16.0, rect: Rect { x: 457.0, y: 14.0, width: 12.0, height: 12.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
+Panels Shadow(Shadow { rect: Rect { x: 489.0, y: 6.0, width: 68.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
+Panels Quad(Quad { rect: Rect { x: 489.0, y: 4.0, width: 68.0, height: 32.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
+Panels text "View" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
+Panels Icon(IconRun { icon: VectorIcon { stroke: "M4 6L8 10L12 6", fill: "" }, grid: 16.0, rect: Rect { x: 533.0, y: 14.0, width: 12.0, height: 12.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
+Panels Quad(Quad { rect: Rect { x: 573.0, y: 4.0, width: 32.0, height: 32.0 }, fill: #33363eff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.6 4L2.8 6.8L5.6 9.6M3.2 6.8H9.6A3.6 3.6 0 0 1 9.6 14H7.2", fill: "" }, grid: 16.0, rect: Rect { x: 579.0, y: 10.0, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
+Panels Quad(Quad { rect: Rect { x: 613.0, y: 4.0, width: 32.0, height: 32.0 }, fill: #33363eff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Panels Icon(IconRun { icon: VectorIcon { stroke: "M10.4 4L13.2 6.8L10.4 9.6M12.8 6.8H6.4A3.6 3.6 0 0 0 6.4 14H8.8", fill: "" }, grid: 16.0, rect: Rect { x: 619.0, y: 10.0, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
+Panels Shadow(Shadow { rect: Rect { x: 661.0, y: 6.0, width: 118.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
+Panels Quad(Quad { rect: Rect { x: 661.0, y: 4.0, width: 118.0, height: 32.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.06, light: 0.22, sink: 0.0 } })
+Panels Icon(IconRun { icon: VectorIcon { stroke: "M8 3.2V12.8M3.2 8H12.8", fill: "" }, grid: 16.0, rect: Rect { x: 673.0, y: 10.0, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #2a1a00ff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
+Panels text "Add module" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#2a1a00ff align=Left vertical=Top wrap=false
+Panels Shadow(Shadow { rect: Rect { x: 1160.0, y: 6.0, width: 94.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
+Panels Quad(Quad { rect: Rect { x: 1160.0, y: 4.0, width: 94.0, height: 32.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
 Panels text "MIDI learn" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 1225.0, y: 8.0, width: 55.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 1225.0, y: 6.0, width: 55.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "Panel" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 1286.0, y: 8.0, width: 41.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 1286.0, y: 6.0, width: 41.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "Map" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 1333.0, y: 8.0, width: 97.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 1333.0, y: 6.0, width: 97.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "Preferences" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 0.0, y: 40.0, width: 1440.0, height: 0.0 }, fill: #686e80ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1262.0, y: 4.0, width: 87.0, height: 32.0 }, fill: #33363eff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Panels text "Hold note" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels Shadow(Shadow { rect: Rect { x: 1365.0, y: 6.0, width: 59.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
+Panels Quad(Quad { rect: Rect { x: 1365.0, y: 4.0, width: 59.0, height: 32.0 }, fill: #ed8787ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.06, light: 0.22, sink: 0.0 } })
+Panels text "Panic" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
 Panels End
 Panels Begin(Rect { x: 0.0, y: 40.0, width: 1159.0, height: 835.0 })
 Panels Begin(Rect { x: 0.0, y: 40.0, width: 1159.0, height: 835.0 })
@@ -64,78 +47,78 @@ Panels text "Outline" style=TextStyle { size: 14.0, line_height: 1.3, weight: Re
 Panels End
 Panels Begin(Rect { x: 1160.0, y: 77.0, width: 280.0, height: 798.0 })
 Panels Begin(Rect { x: 1160.0, y: 77.0, width: 280.0, height: 798.0 })
-Panels Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5", fill: "" }, grid: 16.0, rect: Rect { x: 1176.0, y: 99.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 798.0 } })
+Panels Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5", fill: "" }, grid: 16.0, rect: Rect { x: 1176.0, y: 100.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 798.0 } })
 Panels text "SVF" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 1376.0, y: 95.0, width: 48.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 1376.0, y: 93.0, width: 48.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
+Panels Shadow(Shadow { rect: Rect { x: 1372.0, y: 95.0, width: 52.0, height: 30.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
+Panels Quad(Quad { rect: Rect { x: 1372.0, y: 93.0, width: 52.0, height: 30.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
 Panels text "Help" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
 Panels text "A resonant multimode filter with low-pass, band-pass, high-pass, and notch outputs, all four running at once. The cutoff input adds pitch: each +0.1 raises the cutoff one octave." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=true
 Panels text "Cutoff" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1340.0, y: 242.0, width: 84.0, height: 24.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
-Panels Begin(Rect { x: 1343.0, y: 245.0, width: 79.0, height: 18.0 })
+Panels Quad(Quad { rect: Rect { x: 1340.0, y: 244.0, width: 84.0, height: 24.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
+Panels Begin(Rect { x: 1343.0, y: 247.0, width: 79.0, height: 18.0 })
 Panels text "600.0 Hz" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
-Panels Begin(Rect { x: 1340.0, y: 242.0, width: 84.0, height: 24.0 })
+Panels Begin(Rect { x: 1340.0, y: 244.0, width: 84.0, height: 24.0 })
 Panels End
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 268.0, width: 128.0, height: 17.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 270.0, width: 128.0, height: 17.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels text "Expose on front panel" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 301.0, width: 248.0, height: 4.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 301.0, width: 122.215454, height: 4.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1291.2155, y: 296.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 321.0, width: 248.0, height: 80.0 }, fill: #393d4880, border: #686e8080, border_width: 1.0, radius: 5.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1183.0, y: 330.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #f5a623ff, border_width: 1.5, radius: 2.0, angle: 0.0 })
-Panels Segment(Segment { from: Point { x: 1186.36, y: 337.28 }, to: Point { x: 1188.88, y: 339.8 }, width: 2.0, colour: #1c1e23ff })
-Panels Segment(Segment { from: Point { x: 1188.88, y: 339.8 }, to: Point { x: 1193.64, y: 334.48 }, width: 2.0, colour: #1c1e23ff })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 303.0, width: 248.0, height: 4.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 303.0, width: 122.215454, height: 4.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1291.2155, y: 298.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 323.0, width: 248.0, height: 80.0 }, fill: #393d4880, border: #686e8080, border_width: 1.0, radius: 5.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1183.0, y: 332.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #f5a623ff, border_width: 1.5, radius: 2.0, angle: 0.0 })
+Panels Segment(Segment { from: Point { x: 1186.36, y: 339.28 }, to: Point { x: 1188.88, y: 341.8 }, width: 2.0, colour: #1c1e23ff })
+Panels Segment(Segment { from: Point { x: 1188.88, y: 341.8 }, to: Point { x: 1193.64, y: 336.48 }, width: 2.0, colour: #1c1e23ff })
 Panels text "On" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "LFO: Out" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1398.0, y: 328.0, width: 19.0, height: 18.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1398.0, y: 330.0, width: 19.0, height: 18.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels text "×" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1183.0, y: 348.0, width: 164.0, height: 20.0 }, fill: #00000000, border: #00000000, border_width: 1.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1183.0, y: 350.0, width: 164.0, height: 20.0 }, fill: #00000000, border: #00000000, border_width: 1.0, radius: 2.0, angle: 0.0 })
 Panels text "Follow source (bipolar)" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Segment(Segment { from: Point { x: 1333.5, y: 356.5 }, to: Point { x: 1337.0, y: 360.0 }, width: 1.5, colour: #a8b0bfff })
-Panels Segment(Segment { from: Point { x: 1337.0, y: 360.0 }, to: Point { x: 1340.5, y: 356.5 }, width: 1.5, colour: #a8b0bfff })
-Panels Quad(Quad { rect: Rect { x: 1183.0, y: 380.0, width: 188.0, height: 4.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1277.0, y: 380.0, width: 17.400024, height: 4.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1287.4, y: 375.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
+Panels Segment(Segment { from: Point { x: 1333.5, y: 358.5 }, to: Point { x: 1337.0, y: 362.0 }, width: 1.5, colour: #a8b0bfff })
+Panels Segment(Segment { from: Point { x: 1337.0, y: 362.0 }, to: Point { x: 1340.5, y: 358.5 }, width: 1.5, colour: #a8b0bfff })
+Panels Quad(Quad { rect: Rect { x: 1183.0, y: 382.0, width: 188.0, height: 4.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1277.0, y: 382.0, width: 17.400024, height: 4.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1287.4, y: 377.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
 Panels text "+20%" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "Resonance" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1340.0, y: 407.0, width: 84.0, height: 23.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
-Panels Begin(Rect { x: 1343.0, y: 410.0, width: 79.0, height: 18.0 })
+Panels Quad(Quad { rect: Rect { x: 1340.0, y: 409.0, width: 84.0, height: 23.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
+Panels Begin(Rect { x: 1343.0, y: 412.0, width: 79.0, height: 18.0 })
 Panels text "0.148" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
-Panels Begin(Rect { x: 1340.0, y: 407.0, width: 84.0, height: 23.0 })
+Panels Begin(Rect { x: 1340.0, y: 409.0, width: 84.0, height: 23.0 })
 Panels End
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 432.0, width: 128.0, height: 18.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 434.0, width: 128.0, height: 18.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels text "Expose on front panel" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 466.0, width: 248.0, height: 4.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 466.0, width: 41.714844, height: 4.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1210.7148, y: 461.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
-Panels Shadow(Shadow { rect: Rect { x: 1176.0, y: 488.0, width: 125.0, height: 28.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 486.0, width: 125.0, height: 28.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 468.0, width: 248.0, height: 4.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 468.0, width: 41.714844, height: 4.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1210.7148, y: 463.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
+Panels Shadow(Shadow { rect: Rect { x: 1176.0, y: 490.0, width: 129.0, height: 30.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 488.0, width: 129.0, height: 30.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
 Panels text "Add modulation…" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
 Panels text "Inputs" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1178.0, y: 540.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1178.0, y: 544.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels text "In" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "audio, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1180.0, y: 574.0, width: 8.0, height: 14.0 }, fill: #00000000, border: #ec854dff, border_width: 2.0, radius: 4.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1180.0, y: 578.0, width: 8.0, height: 14.0 }, fill: #00000000, border: #ec854dff, border_width: 2.0, radius: 4.0, angle: 0.0 })
 Panels text "Cutoff" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "pitch, -0.5 to 0.5" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Panels text "Outputs" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1178.0, y: 632.0, width: 12.0, height: 12.0 }, fill: #35e6f5ff, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1178.0, y: 636.0, width: 12.0, height: 12.0 }, fill: #35e6f5ff, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels text "Low-pass" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "audio, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "To Amplifier In." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1178.0, y: 668.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1178.0, y: 672.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels text "Band-pass" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "audio, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1178.0, y: 704.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1178.0, y: 708.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels text "High-pass" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "audio, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1178.0, y: 739.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1178.0, y: 743.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels text "Notch" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "audio, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true

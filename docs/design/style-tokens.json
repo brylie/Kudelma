@@ -74,7 +74,12 @@
         "icons.unknown": ["M4.5 5.25C4.5 1 11.5 1 11.5 5.25C11.5 8 8 7.5 8 10.25", "M6.8 13.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0Z"],
         "icons.warning": ["M8 1.75L14.5 13.5H1.5ZM8 6v3.5M8 11.5v.25", ""],
         "icons.error": ["M8 1.75L14.5 13.5H1.5Z", "M8 1.75L14.5 13.5H1.5ZM7.25 6A.75.75 0 0 1 8.75 6V9.5A.75.75 0 0 1 7.25 9.5ZM7.25 11.5A.75.75 0 0 1 8.75 11.5V11.75A.75.75 0 0 1 7.25 11.75Z"],
-        "icons.drop_arrow": ["", "M16 0V16H0Z"]
+        "icons.drop_arrow": ["", "M16 0V16H0Z"],
+        "icons.undo": ["M5.6 4L2.8 6.8L5.6 9.6M3.2 6.8H9.6A3.6 3.6 0 0 1 9.6 14H7.2", ""],
+        "icons.redo": ["M10.4 4L13.2 6.8L10.4 9.6M12.8 6.8H6.4A3.6 3.6 0 0 0 6.4 14H8.8", ""],
+        "icons.add": ["M8 3.2V12.8M3.2 8H12.8", ""],
+        "icons.menu": ["M4 6L8 10L12 6", ""],
+        "icons.sidebar": ["M3.6 3.2H12.4A1.6 1.6 0 0 1 14 4.8V11.2A1.6 1.6 0 0 1 12.4 12.8H3.6A1.6 1.6 0 0 1 2 11.2V4.8A1.6 1.6 0 0 1 3.6 3.2ZM10 3.2V12.8", ""]
       }
     }
   },
@@ -4821,7 +4826,7 @@
       "$description": "A button's padding and the room between buttons.",
       "padding_y": {
         "$type": "dimension",
-        "$value": { "value": 5, "unit": "px" },
+        "$value": { "value": 6, "unit": "px" },
         "$description": "The room above and below its label.",
         "$extensions": {
           "org.loomdsp": {
@@ -4831,7 +4836,7 @@
       },
       "padding_x": {
         "$type": "dimension",
-        "$value": { "value": 10, "unit": "px" },
+        "$value": { "value": 12, "unit": "px" },
         "$description": "The room at the sides of its label.",
         "$extensions": {
           "org.loomdsp": {
@@ -4841,11 +4846,21 @@
       },
       "spacing": {
         "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
+        "$value": { "value": 8, "unit": "px" },
         "$description": "The room between buttons side by side: at least the focus ring's reach plus a margin, so a ring never covers a neighbour.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"
+          }
+        }
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" },
+        "$description": "A window button's least height: a touch target, as high as a module's buttons, with an icon's 20 px glyph and the padding round it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
           }
         }
       }
@@ -5664,7 +5679,7 @@
       "$description": "The toolbar's room.",
       "padding_y": {
         "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
+        "$value": { "value": 4, "unit": "px" },
         "$description": "Above and below its row.",
         "$extensions": {
           "org.loomdsp": {
@@ -5674,7 +5689,7 @@
       },
       "padding_x": {
         "$type": "dimension",
-        "$value": { "value": 10, "unit": "px" },
+        "$value": { "value": 16, "unit": "px" },
         "$description": "At its ends.",
         "$extensions": {
           "org.loomdsp": {
@@ -5684,7 +5699,7 @@
       },
       "group_gap": {
         "$type": "dimension",
-        "$value": { "value": 20, "unit": "px" },
+        "$value": { "value": 16, "unit": "px" },
         "$description": "Between its groups of buttons: wider than inside a group.",
         "$extensions": {
           "org.loomdsp": {
@@ -5783,7 +5798,7 @@
   "buttons": {
     "$description": "The button roles.",
     "primary": {
-      "$description": "The one main action of a view, or a mode that is on.",
+      "$description": "The one main action of a view.",
       "normal": {
         "$description": "Neither hovered nor pressed, and turned on.",
         "fill": {
@@ -5926,6 +5941,245 @@
               "kind": "colour",
               "use": "text",
               "checked_on": [{ "surface": "buttons.primary.pressed.fill", "floor": "text 4.5:1", "contrast": 6.31 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "off": {
+        "$description": "Turned off.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.3608, 0.2902, 0.1804], "alpha": 1.0000, "hex": "#5c4a2e" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.warning", "delta_e": 14.7, "vision": "protanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.8039, 0.7412, 0.6196], "alpha": 1.0000, "hex": "#cdbd9e" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.light_on", "delta_e": 11.8, "vision": "deuteranopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      }
+    },
+    "lit": {
+      "$description": "A mode that is on: lit and pressed in, as a lit button on a hardware panel stays down.",
+      "normal": {
+        "$description": "Neither hovered nor pressed, and turned on.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6510, 0.1373], "alpha": 1.0000, "hex": "#f5a623" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.value", "delta_e": 0.0, "vision": "normal" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1647, 0.1020, 0.0000], "alpha": 1.0000, "hex": "#2a1a00" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.lit.normal.fill", "floor": "text 4.5:1", "contrast": 8.31 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "hovered": {
+        "$description": "The pointer is over it.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9686, 0.7059, 0.2667], "alpha": 1.0000, "hex": "#f7b444" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.value", "delta_e": 8.1, "vision": "deuteranopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1647, 0.1020, 0.0000], "alpha": 1.0000, "hex": "#2a1a00" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.lit.hovered.fill", "floor": "text 4.5:1", "contrast": 9.28 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "pressed": {
+        "$description": "A press on it is held.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.8627, 0.5529, 0.0392], "alpha": 1.0000, "hex": "#dc8d0a" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.value", "delta_e": 9.1, "vision": "tritanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1647, 0.1020, 0.0000], "alpha": 1.0000, "hex": "#2a1a00" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.lit.pressed.fill", "floor": "text 4.5:1", "contrast": 6.31 }],
               "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
             }
           }
@@ -8110,7 +8364,17 @@
     "row": {
       "$type": "dimension",
       "$value": { "value": 12, "unit": "px" },
-      "$description": "An icon on a row: the module browser, help, the triangles.",
+      "$description": "An icon on a row: the module browser, help, the triangles, and a menu button's chevron.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size"
+        }
+      }
+    },
+    "button": {
+      "$type": "dimension",
+      "$value": { "value": 20, "unit": "px" },
+      "$description": "An icon on a button of the window: a 20 px glyph in a 32 px button, as a module's icons are drawn.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size"

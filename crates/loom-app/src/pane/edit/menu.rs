@@ -565,7 +565,7 @@ fn kind_items(part: &PanelPart, name: &str, arranging: &Arranging) -> Vec<MenuIt
         let sent = super::Message::OnItem(part.clone(), Command::ShowAs(kind));
         let id = menu_id().with(SHOW_AS).with(kind_key(kind));
         MenuItem {
-            checked: Some(kind == now),
+            checked: Some(crate::menus::Check::Radio(kind == now)),
             ..item(id, kind_words(kind).0, message(sent))
         }
     };

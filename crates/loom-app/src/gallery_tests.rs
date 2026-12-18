@@ -530,8 +530,9 @@ fn file_text(name: &str, lines: &[String]) -> String {
 const FILTER: u32 = 2;
 
 /// Each role, with the name its gallery button carries.
-const ROLES: [(crate::style::Role, &str); 4] = [
+const ROLES: [(crate::style::Role, &str); 5] = [
     (crate::style::Role::Primary, "Primary"),
+    (crate::style::Role::Lit, "Lit"),
     (crate::style::Role::Secondary, "Secondary"),
     (crate::style::Role::Danger, "Danger"),
     (crate::style::Role::Plain, "Plain"),
@@ -571,6 +572,7 @@ fn buttons(view: &mut loom_ui::View) {
         Element::column(ROLES.map(|(role, name)| {
             let off: &'static str = match name {
                 "Primary" => "Primary off",
+                "Lit" => "Lit off",
                 "Secondary" => "Secondary off",
                 "Danger" => "Danger off",
                 _ => "Plain off",
@@ -1558,6 +1560,32 @@ fn views() -> Vec<View> {
             },
         },
         View {
+            name: "file-menu",
+            shows: &["the File menu"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                let _ = g.ui.click_at(&crate::toolbar::toolbar_id().with("file"));
+                let _ = g.ui.redraw();
+                assert!(g.ui.app().overlays.bar_menu().is_some(), "the File menu is open");
+                record(g)
+            },
+        },
+        View {
+            name: "view-menu",
+            shows: &["the View menu"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                let _ = g.ui.click_at(&crate::toolbar::toolbar_id().with("view"));
+                let _ = g.ui.redraw();
+                assert!(g.ui.app().overlays.bar_menu().is_some(), "the View menu is open");
+                record(g)
+            },
+        },
+        View {
             name: "panel-meter",
             shows: &["the meter that a highlighted menu item names"],
             patch: Some("gallery-edit.ron"),
@@ -1578,12 +1606,14 @@ fn views() -> Vec<View> {
         let _ = role;
         let hovered: (&'static str, fn(&mut Gallery) -> Recording) = match name {
             "Primary" => ("buttons-primary-hovered", |g| button_in(g, "Primary", false)),
+            "Lit" => ("buttons-lit-hovered", |g| button_in(g, "Lit", false)),
             "Secondary" => ("buttons-secondary-hovered", |g| button_in(g, "Secondary", false)),
             "Danger" => ("buttons-danger-hovered", |g| button_in(g, "Danger", false)),
             _ => ("buttons-plain-hovered", |g| button_in(g, "Plain", false)),
         };
         let pressed: (&'static str, fn(&mut Gallery) -> Recording) = match name {
             "Primary" => ("buttons-primary-pressed", |g| button_in(g, "Primary", true)),
+            "Lit" => ("buttons-lit-pressed", |g| button_in(g, "Lit", true)),
             "Secondary" => ("buttons-secondary-pressed", |g| button_in(g, "Secondary", true)),
             "Danger" => ("buttons-danger-pressed", |g| button_in(g, "Danger", true)),
             _ => ("buttons-plain-pressed", |g| button_in(g, "Plain", true)),
@@ -2050,6 +2080,8 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "reduced motion: number line",
         "reduced motion: phase ring",
         "a preview's live shape",
+        "the File menu",
+        "the View menu",
         "two-state buttons standing up and pressed in",
         "detail: full",
         "detail: reduced",

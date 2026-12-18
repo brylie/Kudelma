@@ -677,14 +677,14 @@ fn a_question_holds_presses_on_the_toolbar_and_the_canvas() {
         .expect("a tile outside the question");
     let selection = ui.app().ui_snapshot().selection;
 
-    let mut heard = ui.click_text("Open");
+    let mut heard = ui.click_text("File");
     heard.extend(ui.move_to(at));
     heard.extend(ui.press());
     heard.extend(ui.release());
     assert!(
         !heard
             .iter()
-            .any(|m| matches!(m, AppMessage::File(_) | AppMessage::Canvas(_))),
+            .any(|m| matches!(m, AppMessage::BarMenu(_) | AppMessage::Canvas(_))),
         "nothing below the question heard the presses: {heard:?}"
     );
     assert_eq!(ui.app().ui_snapshot().selection, selection);

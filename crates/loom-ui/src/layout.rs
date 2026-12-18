@@ -1470,6 +1470,10 @@ fn style(element: &Element, around: Parent, arrange: Arrange) -> Style {
     // A fill size grows along its parent's main axis and stretches across
     // it. In a stack, both sizes stretch, each in its own direction.
     let fills = |length: Length| matches!(length, Length::Fill(_));
+    // An even fill grows from nothing (`Element::even`).
+    if element.even {
+        style.flex_basis = Dimension::length(0.0);
+    }
     match around {
         Parent::Row => {
             if let Length::Fill(share) = element.width {

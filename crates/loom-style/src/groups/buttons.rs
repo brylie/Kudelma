@@ -3,8 +3,11 @@
 crate::group! {
     /// Each button role's look in each state.
     pub struct Buttons {
-        /// The one main action of a view, or a mode that is on.
+        /// The one main action of a view.
         primary: (ButtonRole),
+        /// A mode that is on: lit and pressed in, as a lit button on a
+        /// hardware panel stays down.
+        lit: (ButtonRole),
         /// Every other button.
         secondary: (ButtonRole),
         /// Panic.

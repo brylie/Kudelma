@@ -62,6 +62,19 @@ pub const BUTTON_PADDING: loom_ui::Padding =
 /// rule 3; `no_focus_ring_reaches_a_neighbour`).
 pub const BUTTON_SPACING: f32 = DARK.chrome.button.spacing;
 
+/// A window button's least height: its label sits in the middle.
+pub const BUTTON_HEIGHT: f32 = DARK.chrome.button.height;
+
+/// The room round a menu's row: its sides as a button's, and a little
+/// above and below, as the row is at least `PANELS.menu_item` high and its
+/// words sit in the middle.
+pub const MENU_ROW_PADDING: loom_ui::Padding =
+    loom_ui::Padding::symmetric(DARK.chrome.space.small, DARK.chrome.button.padding_x);
+
+/// The room around an icon alone on a button: a 20 px glyph in a 32 px
+/// square, as high as a button with words.
+pub const ICON_BUTTON_PADDING: loom_ui::Padding = loom_ui::Padding::all(DARK.chrome.button.padding_y);
+
 /// The spacing scale (visual-system.md, The style definition, `chrome.space`):
 /// one pixel, between rows of buttons that touch.
 pub const SPACE_HAIR: f32 = DARK.chrome.space.hair;
@@ -514,8 +527,11 @@ const fn role(tokens: loom_style::ButtonRole, radius: f32) -> RoleTokens {
     }
 }
 
-/// Primary: the one main action of a view, or a mode that is on. Orange.
+/// Primary: the one main action of a view. Orange, raised.
 pub const PRIMARY: RoleTokens = role(DARK.buttons.primary, DARK.chrome.radius.button);
+
+/// Lit: a mode that is on. Orange, and pressed in while it stays on.
+pub const LIT: RoleTokens = role(DARK.buttons.lit, DARK.chrome.radius.button);
 
 /// Secondary: every other button, and the default. A lifted grey.
 pub const SECONDARY: RoleTokens = role(DARK.buttons.secondary, DARK.chrome.radius.button);
@@ -530,8 +546,10 @@ pub const PLAIN: RoleTokens = role(DARK.buttons.plain, DARK.chrome.radius.plain)
 /// A button role (visual-system.md, Button roles).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
-    /// The one main action of a view, or a mode that is on.
+    /// The one main action of a view.
     Primary,
+    /// A mode that is on: lit and pressed in.
+    Lit,
     /// Every other button.
     Secondary,
     /// Panic.
@@ -545,6 +563,7 @@ impl Role {
     pub const fn tokens(self) -> RoleTokens {
         match self {
             Self::Primary => PRIMARY,
+            Self::Lit => LIT,
             Self::Secondary => SECONDARY,
             Self::Danger => DANGER,
             Self::Plain => PLAIN,
@@ -811,6 +830,9 @@ pub fn select() -> loom_ui::SelectStyle {
 /// An icon on a row, 12 px: a module browser row's, help's family line,
 /// and the warning and error triangles (`icons.row`).
 pub const ICON_ROW: f32 = DARK.icons.row;
+/// An icon on a button of the window: the toolbar's Undo, Redo, Add
+/// module, and Sidebar.
+pub const ICON_BUTTON: f32 = DARK.icons.button;
 /// A family icon in a header, 16 px: a tile's and the inspector's title
 /// (`icons.header`).
 pub const ICON_HEADER: f32 = DARK.icons.header;

@@ -162,6 +162,7 @@ impl Timer {
             | Message::OpenBrowser
             | Message::OpenLevel(_)
             | Message::OpenRecent
+            | Message::BarMenu(_)
             | Message::OpenTile(_)
             | Message::OutlineKey { .. }
             | Message::OutlineRow(_)

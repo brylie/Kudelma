@@ -345,6 +345,26 @@ pub const COLOUR_USES: &[ColourUse] = &[
     ),
     colour("buttons.primary.off.fill", Use::Inactive, NONE),
     colour("buttons.primary.off.text", Use::Inactive, NONE),
+    colour("buttons.lit.normal.fill", Use::Fill, NONE),
+    colour(
+        "buttons.lit.normal.text",
+        Use::Text,
+        &[("buttons.lit.normal.fill", Floor::Text)],
+    ),
+    colour("buttons.lit.hovered.fill", Use::Fill, NONE),
+    colour(
+        "buttons.lit.hovered.text",
+        Use::Text,
+        &[("buttons.lit.hovered.fill", Floor::Text)],
+    ),
+    colour("buttons.lit.pressed.fill", Use::Fill, NONE),
+    colour(
+        "buttons.lit.pressed.text",
+        Use::Text,
+        &[("buttons.lit.pressed.fill", Floor::Text)],
+    ),
+    colour("buttons.lit.off.fill", Use::Inactive, NONE),
+    colour("buttons.lit.off.text", Use::Inactive, NONE),
     colour("buttons.secondary.normal.fill", Use::Fill, NONE),
     colour(
         "buttons.secondary.normal.text",

@@ -49,6 +49,8 @@ pub(crate) enum ContextMenu {
     Probe(probe_menu::ProbeMenu),
     /// The Panel pane's More, or the menu of one of its meters.
     Pane(crate::pane::menu::PaneMenu),
+    /// A menu of the toolbar: File or View.
+    Bar(crate::toolbar::BarMenu),
 }
 
 /// The open panel, and what can open over it.
@@ -91,9 +93,9 @@ impl Overlays {
                 Some(Overlay::Browser(_)) => InputOwner::Browser,
                 Some(Overlay::RecentList(_)) => InputOwner::RecentList,
                 Some(Overlay::Menu(ContextMenu::Probe(_))) => InputOwner::ProbeMenu,
-                Some(Overlay::Menu(ContextMenu::Tile { .. } | ContextMenu::Cable { .. } | ContextMenu::Pane(_))) => {
-                    InputOwner::TileMenu
-                }
+                Some(Overlay::Menu(
+                    ContextMenu::Tile { .. } | ContextMenu::Cable { .. } | ContextMenu::Pane(_) | ContextMenu::Bar(_),
+                )) => InputOwner::TileMenu,
                 None => InputOwner::Canvas,
             }
         }
@@ -290,10 +292,22 @@ impl Overlays {
         }
     }
 
-    /// Closes the tile menu, the cable picker, or a menu of the Panel pane,
-    /// whichever is open.
+    /// The toolbar's menu that is open, if one is.
+    pub fn bar_menu(&self) -> Option<crate::toolbar::BarMenu> {
+        match self.panel {
+            Some(Overlay::Menu(ContextMenu::Bar(menu))) => Some(menu),
+            _ => None,
+        }
+    }
+
+    /// Closes the tile menu, the cable picker, a menu of the Panel pane, or
+    /// a menu of the toolbar, whichever is open.
     pub fn close_tile_menu(&mut self) {
-        if self.tile_menu().is_some() || self.cable_menu().is_some() || self.pane_menu().is_some() {
+        if self.tile_menu().is_some()
+            || self.cable_menu().is_some()
+            || self.pane_menu().is_some()
+            || self.bar_menu().is_some()
+        {
             self.panel = None;
         }
     }

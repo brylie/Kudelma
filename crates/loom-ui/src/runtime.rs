@@ -2903,9 +2903,10 @@ pub(crate) fn activatable<A: App>(window: &Window, app: &A, id: &UiId) -> Option
     }
     match access.role() {
         // A menu item is a button in a list (section 3, rule 4).
-        crate::access::Role::Button | crate::access::Role::MenuItem | crate::access::Role::MenuItemRadio => {
-            Some(Activation::Button)
-        }
+        crate::access::Role::Button
+        | crate::access::Role::MenuItem
+        | crate::access::Role::MenuItemRadio
+        | crate::access::Role::MenuItemCheckBox => Some(Activation::Button),
         crate::access::Role::Switch | crate::access::Role::CheckBox => Some(Activation::Switch),
         crate::access::Role::Link => Some(Activation::Link),
         _ => None,

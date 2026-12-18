@@ -21,9 +21,9 @@ fn example_app(name: &str) -> crate::App {
 }
 
 /// A window image shows enabled buttons as enabled, also in a capture
-/// before the first redraw (#460). The toolbar also follows its button roles: no
-/// primary button while MIDI learn is off, and Panic in danger red
-/// (visual-system.md, Toolbar).
+/// before the first redraw (#460). The toolbar also follows its button roles:
+/// Add module is its one primary button, a mode that is off is not lit, and
+/// Panic is danger red (visual-system.md, Toolbar).
 #[test]
 fn window_images_draw_enabled_and_disabled_buttons_apart() {
     let app = example_app("subtractive.ron");
@@ -38,23 +38,30 @@ fn window_images_draw_enabled_and_disabled_buttons_apart() {
     let near = |got: [u8; 3], want: [i32; 3]| got.iter().zip(want).all(|(&g, w)| (i32::from(g) - w).abs() <= 3);
     // The same app laid out by the test harness, to find the buttons
     // by their text. A new patch has nothing to undo.
-    let mut ui = crate::ui_test::Ui::with_app(app);
+    let ui = crate::ui_test::Ui::with_app(app);
     assert!(ui.app().session.edits.history.undo_step().is_none());
     let width = crate::WINDOW.width as usize;
-    let mut fill = |label: &str| {
-        let text = ui.text(label).unwrap_or_else(|| panic!("no `{label}` button"));
-        // Inside the button's padding, left of its text.
-        let (x, y) = ((text.x - 4.0) as usize, text.center_y() as usize);
+    let fill = |name: &str| {
+        let button = ui
+            .runtime()
+            .bounds(&crate::toolbar::toolbar_id().with(name))
+            .unwrap_or_else(|| panic!("no `{name}` button"));
+        // Inside the button's padding, at its left end, half way down.
+        let (x, y) = ((button.x + 3.0) as usize, button.center_y() as usize);
         let at = (y * width + x) * 4;
         [pixels[at], pixels[at + 1], pixels[at + 2]]
     };
-    let new = fill("New");
-    let undo = fill("Undo");
-    assert_ne!(new, undo, "an enabled and a disabled button look the same");
-    for label in ["New", "Open", "Add module", "Redo", "MIDI learn", "Preferences"] {
-        assert!(!near(fill(label), rgb(crate::style::ACCENT)), "{label} is primary");
+    let file = fill("file");
+    let undo = fill("undo");
+    assert_ne!(file, undo, "an enabled and a disabled button look the same");
+    for name in ["file", "view", "redo", "midi_learn", "hold"] {
+        assert!(!near(fill(name), rgb(crate::style::ACCENT)), "{name} is primary");
     }
-    let panic = fill("Panic");
+    assert!(
+        near(fill("add_module"), rgb(crate::style::ACCENT)),
+        "Add module is primary"
+    );
+    let panic = fill("panic");
     assert!(
         near(panic, rgb(crate::style::DANGER.normal.fill.expect("danger is filled"))),
         "Panic is drawn {panic:?}, not danger red"

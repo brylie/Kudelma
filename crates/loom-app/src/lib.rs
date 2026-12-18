@@ -740,8 +740,10 @@ enum Message {
     },
     /// An answer or a key for the open question (`docs/design/files.md`).
     Question(question::Message),
-    /// The toolbar's **Recent** button.
+    /// File › Open recent.
     OpenRecent,
+    /// A message for the toolbar's File and View menus.
+    BarMenu(toolbar::menu::Message),
     /// A message for the open recent list.
     Recent(recent::Message),
     /// A file was dropped on the window. The window sends one per file.
@@ -1109,6 +1111,7 @@ impl Message {
             | Self::PatchInfo(_)
             | Self::Licence(_)
             | Self::OpenRecent
+            | Self::BarMenu(_)
             | Self::Recent(_)
             | Self::DismissError(_) => false,
             // A refused read says so even under a question, since a read
@@ -3013,6 +3016,7 @@ impl App {
             Message::Licence(message) => self.licence_message(message),
             Message::Patches(_) | Message::Question(_) | Message::IconMap { .. } => {}
             Message::OpenRecent => self.open_recent_list(),
+            Message::BarMenu(message) => self.bar_menu_message(message),
             Message::Recent(message) => self.recent_message(message),
             Message::FileDropped(path) => self.file_dropped(path),
             Message::DropsDone => self.drops_done(),

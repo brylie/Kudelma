@@ -427,17 +427,34 @@ impl Ui {
         self.runtime.waker()
     }
 
-    /// Presses Open on the toolbar. From `tests/`, where the fake dialogs are
-    /// off, the dialog it asks for has no answer, so the harness panics,
-    /// naming it. Save is not offered here: it would overwrite the example.
+    /// Picks File › Open with the pointer. From `tests/`, where the fake
+    /// dialogs are off, the dialog it asks for has no answer, so the harness
+    /// panics, naming it. Save is not offered here: it would overwrite the
+    /// example.
     pub fn press_open(&mut self) {
-        // By its UI ID: a sub-patch's inspector shows an Open of its own.
-        self.lay_out_panels();
-        let open = crate::toolbar::toolbar_id().with("open");
-        let at = self.runtime().bounds(&open).expect("the toolbar's Open");
-        let _ = self.move_to(Point::new(at.x + at.width / 2.0, at.y + at.height / 2.0));
-        let _ = self.press();
-        let _ = self.release();
+        self.choose(crate::toolbar::BarMenu::File, "open");
+    }
+
+    /// Picks the command `name` from the toolbar's menu `menu` with the
+    /// pointer: a click on the menu's button, then one on its item, each
+    /// drawn, as a player picks File › Open.
+    pub(crate) fn choose(&mut self, menu: crate::toolbar::BarMenu, name: &str) -> Vec<Message> {
+        let button = crate::toolbar::toolbar_id().with(menu.name());
+        let mut heard = self.click_at(&button);
+        let _ = self.redraw();
+        heard.extend(self.click_at(&crate::toolbar::menu::menu_id(menu).with(name)));
+        let _ = self.redraw();
+        heard
+    }
+
+    /// A press and a release of the pointer on the middle of the element
+    /// `id`, as the window last laid it out.
+    pub(crate) fn click_at(&mut self, id: &loom_ui_core::UiId) -> Vec<Message> {
+        let at = self.box_of(id).center();
+        let mut heard = self.move_to(at);
+        heard.extend(self.press());
+        heard.extend(self.release());
+        heard
     }
 
     /// What the window shows, as `--dump-ui` prints it.

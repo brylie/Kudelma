@@ -69,9 +69,10 @@ pub(crate) const CHROME: Chrome = Chrome {
     },
     rule: 1.0,
     button: Button {
-        padding_y: 5.0,
-        padding_x: 10.0,
-        spacing: 6.0,
+        padding_y: 6.0,
+        padding_x: 12.0,
+        spacing: 8.0,
+        height: 32.0,
     },
     field: Field {
         border: 1.5,
@@ -168,9 +169,9 @@ pub(crate) const CHROME: Chrome = Chrome {
         matrix_depth_text: 52.0,
     },
     toolbar: Toolbar {
-        padding_y: 6.0,
-        padding_x: 10.0,
-        group_gap: 20.0,
+        padding_y: 4.0,
+        padding_x: 16.0,
+        group_gap: 16.0,
     },
     stats: Stats {
         padding_y: 4.0,

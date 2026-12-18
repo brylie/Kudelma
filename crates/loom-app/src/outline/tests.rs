@@ -1177,9 +1177,9 @@ fn a_reader_focus_on_the_toolbar_takes_it_from_the_outline() {
     let mut ui = Ui::open("subtractive.ron");
     ui.tap(Key::Character('o'), NONE);
     assert!(focused(&mut ui).is_under(&tree_id()), "an outline row");
-    let new = crate::toolbar::toolbar_id().with("new");
-    ui.a11y_action(&new, accesskit::Action::Focus);
-    assert_eq!(focused(&mut ui), new);
+    let file = crate::toolbar::toolbar_id().with("file");
+    ui.a11y_action(&file, accesskit::Action::Focus);
+    assert_eq!(focused(&mut ui), file);
     assert!(!ui.app().session.outline.active);
 }
 

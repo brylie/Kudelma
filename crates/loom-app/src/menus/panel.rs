@@ -57,8 +57,8 @@ struct Item {
     parted: bool,
     /// The key that does the same, at the right of the row.
     key: Option<String>,
-    /// For one of a group of which one is chosen: whether it is that one.
-    checked: Option<bool>,
+    /// Whether it is checked, for an item that can be.
+    checked: Option<super::Check>,
     /// Shown dimmed: a Recent file that was not there.
     dim: bool,
     /// Turned off: it picks nothing, and keeps the focus (rule 2).
@@ -111,8 +111,13 @@ impl App {
                 Some(probe) => (Some(Placement::At(probe.at())), crate::probe_menu::WIDTH),
                 None => return,
             },
+            // Recent opens from the File menu, in its place, under File.
             MenuKind::Recent => (
-                Some(Placement::Under(crate::toolbar::toolbar_id().with("recent"))),
+                Some(Placement::Under(crate::toolbar::toolbar_id().with("file"))),
+                crate::recent::LIST_WIDTH,
+            ),
+            MenuKind::Bar(menu) => (
+                Some(Placement::Under(crate::toolbar::toolbar_id().with(menu.name()))),
                 crate::recent::LIST_WIDTH,
             ),
             MenuKind::Tile(_) => match self.overlays.tile_menu() {
@@ -236,6 +241,10 @@ impl App {
             Some(Message::Recent(crate::recent::Message::Close))
         } else if *root == crate::cable_picker::cable_id()
             || *root == crate::pane::menu::menu_id()
+            || self
+                .overlays
+                .bar_menu()
+                .is_some_and(|menu| *root == crate::toolbar::menu::menu_id(menu))
             || self
                 .overlays
                 .tile_menu()
@@ -370,7 +379,7 @@ fn foot(panel: &Panel, note: &str) -> Element {
         .width(Length::FILL);
     let gutter = if panel.scrolls { style::scroll().ring } else { 0.0 };
     let words = Element::column([words])
-        .padding(style::BUTTON_PADDING)
+        .padding(style::MENU_ROW_PADDING)
         .min_height(style::PANELS.menu_note)
         .width(Length::FILL);
     Element::column([parting(), words])
@@ -492,7 +501,7 @@ fn rows(panel: &Panel, items: &[&Item], depth: usize) -> Vec<Element> {
 fn heading(words: &'static str) -> Element {
     Element::text(words, style::SMALL_TEXT)
         .colour(crate::style::QUIET)
-        .padding(style::BUTTON_PADDING)
+        .padding(style::MENU_ROW_PADDING)
 }
 
 /// The first line of an item: its label, after its radio's mark where it
@@ -501,7 +510,10 @@ fn first_line(item: &Item, label: Element) -> Element {
     if item.key.is_none() && item.checked.is_none() {
         return label;
     }
-    let mark = (item.checked).map(|checked| Element::radio_mark(checked, style::RADIO_MARK.size));
+    let mark = (item.checked).map(|checked| match checked {
+        super::Check::Radio(on) => Element::radio_mark(on, style::RADIO_MARK.size),
+        super::Check::Box(on) => Element::check_mark(on, style::RADIO_MARK.size),
+    });
     let key = item.key.as_ref().map(|key| {
         let key = Element::text(key.clone(), style::BODY_TEXT);
         // A turned-off item's key takes its off look, as its label does.
@@ -526,16 +538,16 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
         (false, false) => label.colour(panel.text),
     };
     let mut lines = vec![first_line(item, label)];
-    let role = if item.checked.is_some() {
-        Role::MenuItemRadio
-    } else {
-        Role::MenuItem
+    let role = match item.checked {
+        Some(super::Check::Radio(_)) => Role::MenuItemRadio,
+        Some(super::Check::Box(_)) => Role::MenuItemCheckBox,
+        None => Role::MenuItem,
     };
     let mut access = Access::new(role, item.label.clone())
         .action(Action::Click)
         .position_in_set(item.position);
     if let Some(checked) = item.checked {
-        access = access.value(Value::On(checked));
+        access = access.value(Value::On(checked.on()));
     }
     if item.off {
         access = access.states(loom_ui::access::States {
@@ -572,7 +584,7 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
     // At least one menu row high, so rows with a key or a mark beside the
     // label line up with those without (visual-system.md, Overlays).
     let row = Element::column(lines)
-        .padding(style::BUTTON_PADDING)
+        .padding(style::MENU_ROW_PADDING)
         .width(Length::FILL)
         .min_height(style::PANELS.menu_item)
         .align_y(Align::Center)

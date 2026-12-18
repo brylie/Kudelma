@@ -636,10 +636,15 @@ impl App {
             self.overlays.close_recent_list();
         } else {
             let rows = crate::recent::rows(self.rig.recent.files());
-            // Opened from the keyboard (the Recent button had the focus,
-            // which a press never gives it), it starts on its first item,
-            // as the WAI-ARIA menu pattern does (section 6, rule 8).
-            let by_key = self.focus.as_ref() == Some(&crate::toolbar::toolbar_id().with("recent"));
+            // Opened from the keyboard (File, or its Open recent item, had
+            // the focus, which a press never gives them), it starts on its
+            // first item, as the WAI-ARIA menu pattern does (section 6,
+            // rule 8).
+            let file = crate::toolbar::menu::menu_id(crate::toolbar::BarMenu::File);
+            let by_key = self
+                .focus
+                .as_ref()
+                .is_some_and(|focus| *focus == crate::toolbar::toolbar_id().with("file") || focus.is_under(&file));
             let first = rows.first().map(|row| crate::menus::recent_row_id(&row.path));
             self.overlays.open(Overlay::RecentList(rows));
             if by_key && let Some(first) = first {

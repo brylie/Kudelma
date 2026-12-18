@@ -3189,12 +3189,12 @@ fn locate_takes_a_ui_id_as_text() {
         found.ours = ui.runtime().bounds(&id.parse().unwrap());
         found
     };
-    let undo = locate(ui.app(), "toolbar/undo", &ours("toolbar/undo")).unwrap();
-    let label = ui.runtime().text_bounds("Undo").expect("the toolbar shows Undo");
-    assert!(undo.contains(label.center()), "the button holds its label");
-    assert!(undo.width < 200.0, "the button, not the toolbar");
+    let file = locate(ui.app(), "toolbar/file", &ours("toolbar/file")).unwrap();
+    let label = ui.runtime().text_bounds("File").expect("the toolbar shows File");
+    assert!(file.contains(label.center()), "the button holds its label");
+    assert!(file.width < 200.0, "the button, not the toolbar");
     let toolbar = locate(ui.app(), "toolbar", &ours("toolbar")).unwrap();
-    assert!(toolbar.contains(undo.center()));
+    assert!(toolbar.contains(file.center()));
     for id in [
         "panel/inspector",
         "panel/matrix",

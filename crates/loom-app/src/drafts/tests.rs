@@ -73,7 +73,7 @@ fn clean() -> Ui {
     ui.send(Message::PanelEdit(edit::Message::Command(Command::AddLabel)));
     ui.send(Message::PanelEdit(edit::Message::Toggle));
     ui.send(Message::TogglePane);
-    ui.focus(&crate::toolbar::toolbar_id().with("save"));
+    ui.focus(&crate::toolbar::toolbar_id().with("file"));
     ui.send(Message::File(FileAction::Save));
     assert!(!ui.app().unsaved(), "clean to start");
     let _ = fake::asked();
@@ -387,7 +387,7 @@ fn save_commits_the_focused_fields_draft() {
     }
 }
 
-/// A press on the toolbar's Save button is not leaving the field: a draft
+/// A pick of File › Save with the pointer is not leaving the field: a draft
 /// that cannot commit stays, and stops the save with its reason, rather
 /// than being dropped by the field's leave rule. A toolbar button takes no
 /// focus from a press, so the field keeps it and its leave rule never runs;
@@ -399,28 +399,20 @@ fn a_press_on_save_keeps_a_bad_draft() {
         let path = file(&ui);
         let before = std::fs::read(&path).unwrap();
         let field = type_draft(&mut ui, kind, Text::Bad);
-        let save = crate::toolbar::toolbar_id().with("save");
-        let at = ui.field(&save);
-        let _ = ui.move_to(at);
-        let _ = ui.press();
-        let _ = ui.release();
+        let _ = ui.choose(crate::toolbar::BarMenu::File, "save");
         assert_eq!(std::fs::read(&path).unwrap(), before, "{kind:?}: nothing written");
         assert_refused(&mut ui, &field, kind);
     }
 }
 
-/// A press on the toolbar's Save button writes a good draft.
+/// A pick of File › Save with the pointer writes a good draft.
 #[test]
 fn a_press_on_save_writes_the_draft() {
     for kind in DRAFTS {
         let mut ui = clean();
         let path = file(&ui);
         let _ = type_draft(&mut ui, kind, Text::Good);
-        let save = crate::toolbar::toolbar_id().with("save");
-        let at = ui.field(&save);
-        let _ = ui.move_to(at);
-        let _ = ui.press();
-        let _ = ui.release();
+        let _ = ui.choose(crate::toolbar::BarMenu::File, "save");
         assert!(holds(&path, kind), "{kind:?} is in the file");
         assert!(!ui.app().unsaved(), "{kind:?}: saved");
     }

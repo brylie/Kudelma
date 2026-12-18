@@ -5684,7 +5684,7 @@ fn a_focus_effect_on_a_canvas_part_lands_on_it() {
     ui.redraw();
     assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&port));
 
-    let toolbar = crate::toolbar::toolbar_id().with("new");
+    let toolbar = crate::toolbar::toolbar_id().with("file");
     ui.send(Message::ToolbarFocus(Some(toolbar.clone())));
     ui.send(Message::ToolbarFocus(Some(tile_id(3))));
     ui.redraw();

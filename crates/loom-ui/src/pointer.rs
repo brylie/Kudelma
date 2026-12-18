@@ -225,6 +225,7 @@ impl<A: App> Panels<'_, A> {
                     | crate::access::Role::Link
                     | crate::access::Role::MenuItem
                     | crate::access::Role::MenuItemRadio
+                    | crate::access::Role::MenuItemCheckBox
             )
         })
     }

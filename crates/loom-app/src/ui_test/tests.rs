@@ -3074,8 +3074,8 @@ fn a_capture_draws_enabled_buttons_as_enabled() {
     ui.lay_out_panels();
     let open = ui
         .runtime()
-        .bounds(&"toolbar/open".parse().unwrap())
-        .expect("the toolbar shows Open");
+        .bounds(&"toolbar/file".parse().unwrap())
+        .expect("the toolbar shows File");
     let undo = ui
         .runtime()
         .bounds(&"toolbar/undo".parse().unwrap())
@@ -3109,7 +3109,7 @@ fn a_capture_draws_enabled_buttons_as_enabled() {
     let off = rgb(crate::style::SECONDARY.off.fill);
     assert!(
         near(pixel(open), normal),
-        "Open: {:?} is the normal fill {normal:?}",
+        "File: {:?} is the normal fill {normal:?}",
         pixel(open)
     );
     assert!(

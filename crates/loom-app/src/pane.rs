@@ -37,9 +37,11 @@ pub(crate) fn controls_id() -> UiId {
     surface_id().with("controls")
 }
 
-/// The toolbar's Panel button.
+/// The toolbar's View button, whose Panel item opens and closes the pane:
+/// the focus is on it after, as a menu gives the focus back to its button
+/// when an item is picked (the WAI-ARIA menu button pattern).
 pub(crate) fn button_id() -> UiId {
-    crate::toolbar::toolbar_id().with("panel")
+    crate::toolbar::toolbar_id().with("view")
 }
 
 /// What the pane shows of the open patch, and what is held in it.
@@ -241,7 +243,7 @@ impl App {
         }
     }
 
-    /// Opens the pane, or closes it: the Panel button. The focus is on the
+    /// Opens the pane, or closes it: View › Panel. The focus is on the View
     /// button after, also when it was in the pane.
     pub(crate) fn toggle_pane(&mut self) {
         if self.pane_open {

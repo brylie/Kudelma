@@ -411,6 +411,9 @@ pub struct Element {
     pub(crate) height: Length,
     pub(crate) min: (Option<f32>, Option<f32>),
     pub(crate) max: (Option<f32>, Option<f32>),
+    /// A fill size that shares its parent's room from nothing, not from its
+    /// content ([`Element::even`]).
+    pub(crate) even: bool,
     pub(crate) padding: Padding,
     pub(crate) spacing: f32,
     pub(crate) align_x: Option<Align>,
@@ -464,6 +467,7 @@ impl Element {
             height: Length::Shrink,
             min: (None, None),
             max: (None, None),
+            even: false,
             padding: Padding::default(),
             spacing: 0.0,
             align_x: None,
@@ -745,6 +749,14 @@ impl Element {
             .height(Length::Fixed(size))
     }
 
+    /// The mark of a check box alone, `size` across, for a menu's
+    /// checkable item (`menuitemcheckbox`), whose row is the menu item.
+    pub fn check_mark(on: bool, size: f32) -> Self {
+        Self::new(Kind::CheckMark(on), Vec::new())
+            .width(Length::Fixed(size))
+            .height(Length::Fixed(size))
+    }
+
     /// A radio named `label`, set in `style`, chosen when `selected`, its
     /// mark sized by `mark`, for [`Element::radio_group`]. A press on it, or
     /// a key that chooses it, reaches the app as
@@ -986,6 +998,16 @@ impl Element {
     /// Its height.
     pub fn height(mut self, height: Length) -> Self {
         self.height = height;
+        self
+    }
+
+    /// Shares its parent's room evenly with the other fill sizes that do,
+    /// whatever its content: a fill size grows from nothing, not from its
+    /// content's size, though never under its least size. Two even sides
+    /// round a middle part keep the middle part in the middle, as a bar's
+    /// sides keep its centre button centred.
+    pub fn even(mut self) -> Self {
+        self.even = true;
         self
     }
 

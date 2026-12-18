@@ -223,6 +223,7 @@ impl Message {
             | Self::Patches(_)
             | Self::Question(_)
             | Self::OpenRecent
+            | Self::BarMenu(_)
             | Self::Recent(_)
             | Self::FileDropped(_)
             | Self::ReadingDone

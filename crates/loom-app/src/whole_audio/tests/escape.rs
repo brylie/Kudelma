@@ -115,7 +115,7 @@ fn what_has_escape_comes_first() {
 #[test]
 fn each_part_is_left_first() {
     let toolbar = |ui: &mut Ui| {
-        let button = crate::toolbar::toolbar_id().with("new");
+        let button = crate::toolbar::toolbar_id().with("file");
         ui.send(AppMessage::ToolbarFocus(Some(button)));
     };
     let inspector = |ui: &mut Ui| ui.focus(&crate::patch_info::tags_part());

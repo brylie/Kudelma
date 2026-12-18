@@ -25,6 +25,28 @@ pub(crate) enum MenuKind {
     Pane,
     /// The Recent list.
     Recent,
+    /// A menu of the toolbar: File or View.
+    Bar(crate::toolbar::BarMenu),
+}
+
+/// How a checkable menu item is checked (the WAI-ARIA menu pattern).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Check {
+    /// One of a group of which one is chosen (`menuitemradio`): whether it
+    /// is that one.
+    Radio(bool),
+    /// On or off by itself (`menuitemcheckbox`), such as a view that is
+    /// shown.
+    Box(bool),
+}
+
+impl Check {
+    /// Whether it is checked.
+    pub(crate) fn on(self) -> bool {
+        match self {
+            Self::Radio(on) | Self::Box(on) => on,
+        }
+    }
 }
 
 /// One item of a menu.
@@ -38,8 +60,9 @@ pub(crate) struct MenuItem {
     pub description: Option<String>,
     /// The key that does the same, where it has one.
     pub key: Option<String>,
-    /// For one of a group of which one is chosen: whether it is that one.
-    pub checked: Option<bool>,
+    /// Whether it is checked, for an item that can be: one of a group of
+    /// which one is chosen, or a check box of its own.
+    pub checked: Option<Check>,
     /// A line over it parts it from the items before.
     pub parted: bool,
     /// What picking it sends, or `None` for an item that is turned off:
@@ -313,6 +336,9 @@ impl App {
         if let Some(menu) = self.overlays.pane_menu() {
             return self.pane_menu_model(menu, highlight);
         }
+        if let Some(menu) = self.overlays.bar_menu() {
+            return Some(self.bar_menu_model(menu, highlight));
+        }
         if self.overlays.probe_menu().is_some() {
             let id = probe_id();
             let items = [
@@ -405,7 +431,7 @@ impl App {
     /// Closes the open menu of kind `kind`.
     pub(crate) fn close_menu(&mut self, kind: MenuKind) {
         match kind {
-            MenuKind::Tile(_) | MenuKind::Cable | MenuKind::Pane => self.overlays.close_tile_menu(),
+            MenuKind::Tile(_) | MenuKind::Cable | MenuKind::Pane | MenuKind::Bar(_) => self.overlays.close_tile_menu(),
             MenuKind::Probe => self.overlays.close_probe_menu(),
             MenuKind::Recent => self.overlays.close_recent_list(),
         }

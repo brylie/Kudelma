@@ -322,6 +322,10 @@ crate::group! {
         /// The room between buttons side by side: at least the focus ring's
         /// reach plus a margin, so a ring never covers a neighbour.
         spacing: Spacing,
+        /// A window button's least height: a touch target, as high as a
+        /// module's buttons, with an icon's 20 px glyph and the padding
+        /// round it.
+        height: Size,
     }
 }
 

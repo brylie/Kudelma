@@ -1,0 +1,124 @@
+//! The toolbar's File and View menus (visual-system.md, Toolbar): menu
+//! buttons on the bar, whose items are the toolbar's commands in that
+//! menu's place. They follow the WAI-ARIA menu button pattern: Enter,
+//! Space, or Down on the button opens the menu on its first item, a press
+//! opens it with no item highlighted, and Escape closes it and gives the
+//! focus back to the button. A picked item closes the menu and its command
+//! runs on the next turn, as its own update.
+
+use super::{Place, toolbar_id};
+use crate::App;
+use crate::menus::{Check, MenuItem, MenuKind, MenuModel};
+use crate::overlays::{ContextMenu, Overlay};
+use loom_ui_core::UiId;
+
+/// A menu of the toolbar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BarMenu {
+    /// New, Open, Save, and the other file commands.
+    File,
+    /// What the window shows: the Panel pane and the map.
+    View,
+}
+
+impl BarMenu {
+    /// Its menu button's name on the bar, and its menu's key.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::File => "file",
+            Self::View => "view",
+        }
+    }
+
+    /// Where its commands are in the toolbar's model.
+    fn place(self) -> Place {
+        match self {
+            Self::File => Place::File,
+            Self::View => Place::View,
+        }
+    }
+
+    /// Its name, as a screen reader hears the menu.
+    fn label(self) -> &'static str {
+        match self {
+            Self::File => "File",
+            Self::View => "View",
+        }
+    }
+}
+
+/// The UI ID of the toolbar's menu `menu`.
+pub(crate) fn menu_id(menu: BarMenu) -> UiId {
+    UiId::panel("menu").with(menu.name())
+}
+
+/// What the toolbar's menus are told.
+#[derive(Debug, Clone)]
+pub(crate) enum Message {
+    /// Its menu button was pressed: open the menu, or close it while it is
+    /// open.
+    Open(BarMenu),
+    /// An item was picked: close the menu, then send this.
+    Pick(Box<crate::Message>),
+}
+
+impl App {
+    /// Carries out a message of the toolbar's menus.
+    pub(crate) fn bar_menu_message(&mut self, message: Message) {
+        match message {
+            Message::Open(menu) => self.open_bar_menu(menu),
+            Message::Pick(message) => {
+                self.overlays.close_tile_menu();
+                self.post(*message);
+            }
+        }
+    }
+
+    /// Opens `menu`, or closes it when it is open. From the keys it starts
+    /// on its first item, as the menu button pattern has it: the button had
+    /// the focus, which a press never gives it (ui-layer.md, section 6,
+    /// rule 8).
+    fn open_bar_menu(&mut self, menu: BarMenu) {
+        if self.overlays.bar_menu() == Some(menu) {
+            self.overlays.close_tile_menu();
+            return;
+        }
+        let by_key = self.focus.as_ref() == Some(&toolbar_id().with(menu.name()));
+        self.overlays.open(Overlay::Menu(ContextMenu::Bar(menu)));
+        if by_key {
+            self.menu_move(0);
+        }
+    }
+
+    /// The toolbar's open menu `menu`, for `menus.rs`: the toolbar's
+    /// commands in its place, each with its key, and a checked mark on the
+    /// View menu's.
+    pub(crate) fn bar_menu_model(&self, menu: BarMenu, highlight: Option<usize>) -> MenuModel {
+        let id = menu_id(menu);
+        let model = self.toolbar_model();
+        let items = model
+            .placed(menu.place())
+            .map(|button| MenuItem {
+                id: id.clone().with(button.name),
+                label: button.label.clone(),
+                // A turned-off item says why, as a turned-off button does.
+                description: button.disabled.and(button.hover.clone()),
+                key: button.key.clone(),
+                checked: button
+                    .on
+                    .map(|on| if button.radio { Check::Radio(on) } else { Check::Box(on) }),
+                parted: button.parted,
+                message: button
+                    .press()
+                    .map(|message| crate::Message::BarMenu(Message::Pick(Box::new(message)))),
+            })
+            .collect();
+        MenuModel {
+            kind: MenuKind::Bar(menu),
+            id,
+            label: menu.label().to_string(),
+            items,
+            highlight,
+        }
+    }
+}

@@ -353,12 +353,12 @@ fn hover_text_shows_on_an_idle_patch() {
     assert!(ui.draws_asked() > before, "and its tick asked for a frame");
 }
 
-/// The toolbar's New button with the focus, and the pointer over the
+/// The toolbar's File button with the focus, and the pointer over the
 /// middle of the canvas.
 fn focused_on_new() -> Ui {
     let mut ui = Ui::open("subtractive.ron");
     let _ = ui.redraw();
-    let new = crate::toolbar::toolbar_id().with("new");
+    let new = crate::toolbar::toolbar_id().with("file");
     ui.app_mut().effect(loom_ui::Effects::focus(new.clone()));
     ui.send(Message::Tick);
     assert_eq!(ui.runtime().focused(), Some(&new));
@@ -403,7 +403,7 @@ fn the_canvas_shortcuts_work_with_the_focus_elsewhere() {
     assert_eq!(selected, all, "Cmd+A selects every tile");
     assert_eq!(
         ui.runtime().focused(),
-        Some(&crate::toolbar::toolbar_id().with("new")),
+        Some(&crate::toolbar::toolbar_id().with("file")),
         "and the focus stays where it was"
     );
 }
@@ -562,11 +562,8 @@ fn focus_text_goes_when_the_keys_leave_the_canvas() {
         ("Ctrl+Tab to the pane", true, |ui| {
             let _ = ui.tap(Key::Tab, Modifiers::CONTROL);
         }),
-        ("a click on the Panel button", false, |ui| {
-            let at = ui.field(&crate::pane::button_id());
-            let _ = ui.move_to(at);
-            let _ = ui.press();
-            let _ = ui.release();
+        ("a pick of View › Panel", false, |ui| {
+            let _ = ui.choose(crate::toolbar::BarMenu::View, "panel");
         }),
     ];
     for (name, pane, leave) in ways {

@@ -278,7 +278,7 @@ fn typing_inside(text: &str) -> Ui {
 #[test]
 fn undo_takes_a_typed_text_first() {
     let toolbar: fn(&mut Ui, &str) = |ui, name| {
-        let _ = ui.click_text(name);
+        let _ = ui.click_at(&crate::toolbar::toolbar_id().with(name.to_lowercase().as_str()));
         let _ = ui.redraw();
     };
     let channel: fn(&mut Ui, &str) = |ui, name| {
@@ -328,13 +328,13 @@ fn redo_takes_a_typed_text_first() {
 fn undo_with_nothing_new_typed() {
     let mut ui = typing_inside(" ");
     assert_eq!(ui.app().undo_hint().as_deref(), Ok("Undo: edit label"));
-    let _ = ui.click_text("Undo");
+    let _ = ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     let _ = ui.redraw();
     assert_eq!(next(&ui).0.as_deref(), Some("delete SVF"), "nothing else is undone");
     assert_eq!(status(&ui), "A label needs text. Kept \"Voice one\".");
     let mut ui = typing_inside("Voice one");
     assert!(ui.app().undo_hint().is_ok_and(|hint| hint != "Undo: edit label"));
-    let _ = ui.click_text("Undo");
+    let _ = ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     let _ = ui.redraw();
     assert_eq!(next(&ui).0, None);
 }

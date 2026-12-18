@@ -238,7 +238,7 @@ The map sits in the bottom-right corner of the canvas, over it, at most 200 by 1
 | Click on a module's box | Select it and centre the canvas on it |
 | Scroll over the map | Zoom the canvas, about the point under the pointer |
 
-| Setting (Preferences, and the toolbar's Map toggle) | When the map shows |
+| Setting (Preferences, and the View menu's map items) | When the map shows |
 |---|---|
 | Auto (default) | While the level does not fit in the canvas view at the current zoom |
 | Always | Always |

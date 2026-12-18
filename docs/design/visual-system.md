@@ -264,7 +264,8 @@ The canvas keeps its own text sizes in world units, the tokens under `canvas.tex
 
 | Role | Look | Used for |
 |---|---|---|
-| Primary | Orange fill, dark text | The one main action of a view or dialog, such as Create. A mode that is on, such as MIDI learn while learning. At most one per view. |
+| Primary | Orange fill, dark text, raised | The one main action of a view or dialog, such as Create or Add module. At most one per view. |
+| Lit | Orange fill, dark text, sunk | A mode that is on, such as MIDI learn while learning: pressed in and lit, as a lit button on hardware. While the mode is off, the button is Secondary. |
 | Secondary | A raised grey body with light text, as a module's button | Every other button. The default. |
 | Danger | Red fill, dark text | Panic. |
 | Plain | No fill, text only | Small inline actions such as the × that removes a row, and the breadcrumb's entries. |
@@ -273,7 +274,7 @@ Every filled role is drawn as a module's button is ([Shared measures](#shared-me
 
 #### Role tokens
 
-**Status:** Implemented, M2 (Brylie's decisions of 2026-11-18). The colours are the style definition's `buttons` group; `style::PRIMARY`, `SECONDARY`, `DANGER`, and `PLAIN` are built from it, read through `style::Role`.
+**Status:** Implemented, M2 (Brylie's decisions of 2026-11-18); Lit added 2026-12-18 (the app frame). The colours are the style definition's `buttons` group; `style::PRIMARY`, `LIT`, `SECONDARY`, `DANGER`, and `PLAIN` are built from it, read through `style::Role`.
 
 Each role has a look for each state a button can be in: normal, hovered (the pointer is over it), pressed (a press on it is held, by the pointer or by Space), and off (turned off). The tokens are ours, in the style definition's `buttons` group (`loom-style`), as `loom-ui-core` colours, and they are **the one source for every button**: `loom-ui`'s buttons read them. The states are named for what our buttons need. The values are set on the panel fill, `style::PANEL_FILL` (`#22242A`), one of the palette tokens below.
 
@@ -283,6 +284,10 @@ Each role has a look for each state a button can be in: normal, hovered (the poi
 | Primary | hovered | `#F9C876` | `#2A1A00` | 10.87 | 10.01 | 1.31 |
 | Primary | pressed | `#DC8D0A` | `#2A1A00` | 6.31 | 5.80 | 1.32 |
 | Primary | off | `#5C4A2E` | `#CDBD9E` | 4.60 | 1.83 † | 4.19 |
+| Lit | normal | `#F5A623` | `#2A1A00` | 8.31 | 7.65 | |
+| Lit | hovered | `#F7B444` | `#2A1A00` | 9.28 | 8.54 | 1.12 |
+| Lit | pressed | `#DC8D0A` | `#2A1A00` | 6.31 | 5.80 | 1.32 |
+| Lit | off | `#5C4A2E` | `#CDBD9E` | 4.60 | 1.83 † | 4.19 |
 | Secondary | normal | `#565C69` | `#ECEEF2` | 5.77 | 2.31 § | |
 | Secondary | hovered | `#606674` | `#FFFFFF` | 5.75 | 2.70 § | 1.17 |
 | Secondary | pressed | `#3A3F49` | `#ECEEF2` | 9.10 | 1.47 § | 1.58 |
@@ -296,7 +301,7 @@ Each role has a look for each state a button can be in: normal, hovered (the poi
 | Plain | pressed | `#50556A` | `#E6E8EE` | 6.02 | 2.10 ‡ | 2.10 |
 | Plain | off | none | `#8E929C` | 4.98 on the background | ‡ | |
 
-Ratios are by the WCAG 2.2 formula (`loom_style::measure::contrast_ratio`), against the panel background, for each state's fill at the middle of the button, where its label sits. The filled roles have a 6 px radius and no border; plain has neither. Each state also has its relief, in the same `buttons` group: `shade` and `light` for a raised state (0.16 and 0.22 for the grey, as a module's button; 0.06 and 0.22 for a coloured one, so its dark label keeps its contrast at the foot) and `sink` for a sunk one (3 px).
+Ratios are by the WCAG 2.2 formula (`loom_style::measure::contrast_ratio`), against the panel background, for each state's fill at the middle of the button, where its label sits. The filled roles have a 6 px radius and no border; plain has neither. Each state also has its relief, in the same `buttons` group (Lit is sunk in every state but off, so an on mode always reads as pressed in): `shade` and `light` for a raised state (0.16 and 0.22 for the grey, as a module's button; 0.06 and 0.22 for a coloured one, so its dark label keeps its contrast at the foot) and `sink` for a sunk one (3 px).
 
 - **One table, for the one theme.** The app has one theme, a dark one: the palette tokens in `loom-style` (below), with the panel fill `#22242A`. The tokens are set for that background and every ratio is measured on it. A light theme (FR-PANEL-06) needs a table of its own, checked the same way.
 - **Text is at least 4.5:1 in every state** (WCAG 2.2, SC 1.4.3).
@@ -337,21 +342,33 @@ A check box looks different, on purpose: it adds a setting to something else, su
 
 ### Toolbar
 
-The toolbar shows the patch name, then its buttons in groups, with wider space between groups than inside them:
+The toolbar is one row, `chrome.toolbar.height` (40 px) high, on the panel fill. It has no rule under it: its fill parts it from the canvas. Its parts, from left to right:
 
-| Group | Buttons |
+- **The patch name,** at the heading size (16), with " •" after it while the patch has unsaved changes. A screen reader hears ", not saved" in words.
+- **File ▾ and View ▾,** two menu buttons (WAI-ARIA APG [Menu Button](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/)): the word, then a chevron. A button is pressed in while its menu is open.
+- **Undo and Redo,** icon buttons. Each is named by what it would do, such as "Undo Add Mixer", and its hover text adds the key: "Undo Add Mixer (Cmd+Z)". Turned off, it is named Undo or Redo, and its hover text says why.
+- **+ Add module,** the toolbar's one Primary button, in the middle of the window.
+- **MIDI learn and Hold note,** toggle buttons with fixed names. Each is lit while it is on ([Button roles](#button-roles)), and a screen reader hears it as pressed.
+- **Panic,** Danger, 16 px after the toggles, at the right end.
+
+The two sides of Add module share the room equally, so Add module stays in the middle at every width. Groups are `chrome.toolbar.group_gap` (16 px) apart; buttons in a group, `chrome.button.spacing` (8 px). Every button is `chrome.button.height` (32 px) high.
+
+The menus hold the commands a player needs less often:
+
+| Menu | Items, with their keys |
 |---|---|
-| File | New, Open, Save, Save As, Save to library (inside a sub-patch), Browse, Recent |
-| Add | Add module |
-| Play | Hold note, Panic |
-| Edit | Undo, Redo |
-| Setup | MIDI learn, Panel, Map, Preferences |
+| File | New (Cmd+N), Open… (Cmd+O), Open recent ▸, Browse library (Cmd+Shift+O); then Save (Cmd+S), Save as… (Cmd+Shift+S), Save to library (inside a sub-patch); then Preferences… (Cmd+,) |
+| View | Panel, a check box item, on while the [Panel pane](panels.md#the-panel-pane) is open; then the patch map as three radio items: Map when needed, Map always, No map |
 
-No toolbar button is primary unless a mode is on. Two modes can be on at once, so each may be: MIDI learn while learning, Panel while the [Panel pane](panels.md#the-panel-pane) is open. Panic is danger.
+On Windows and Linux, Ctrl takes the place of Cmd. Open recent is turned off while the list is empty, and its hover text says why. A turned-off item keeps its place in the menu.
+
+The toolbar is one tab stop with the APG [Toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) keys: the arrows move between its buttons. Each button's hover text also shows while it has keyboard focus.
 
 Inside a sub-patch, the breadcrumb sits under the toolbar: "Patch", then one entry per level, with "›" between them, each a plain button that opens its level ([sub-patches](sub-patches.md)). The toolbar and the breadcrumb take their heights from `style::TOOLBAR_HEIGHT` and `style::BREADCRUMB_HEIGHT`.
 
-**The window's minimum size** ([#948](https://github.com/brylie/LoomDSP/issues/948); [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). The window has a minimum width and height. At the minimum width the whole toolbar fits in its one row with its widest set of buttons, inside a sub-patch, where Save to library joins the File group; a test checks it there and at the top level. The minimum height leaves room for the toolbar, the breadcrumb, the status bar, and some canvas. So no toolbar button is ever cut, and Panic shows at every size the window can take. The patch name gives way first: it shrinks to `chrome.window.title_min` (120 px) and is cut, and its hover text, what a screen reader hears, and the window's title keep the whole name, so no name can push a button out. The minimum width is the toolbar's widest set, measured with the window's own typesetter on its first layout: every button as inside a sub-patch, the longer of Hold note's two labels, the paddings and gaps, and the name at its least. It is never less than `chrome.window.min_width` (1200 px), the floor. The minimum height is `chrome.window.min_height` (300 px): the three bars, 96 px, and 204 px of canvas. Implemented with #948, 2026-11-30. With macOS's system font the widest set measures about 1316 px. *Why measured:* text is set in the system font, and system fonts differ in width, so a fixed number either cuts the toolbar on a wider font or wastes room on a narrower one; the floor keeps the window from getting smaller than the layout is designed for. *Why:* with no minimum, a narrow window cuts the toolbar from the right: at 800 × 600 Undo, Redo, MIDI learn, and Preferences go, and at 640 × 480 Hold note and Panic too, so a player using the pointer loses the control that silences the patch.
+*Why menus:* a toolbar with every command in it read as a wall of equal grey buttons, and the actions a player reaches for while playing were lost among the ones used once a session (Brylie, 2026-12-18, the app frame). Each command keeps its key, and the menus list the keys, so a player learns them.
+
+**The window's minimum size** ([#948](https://github.com/brylie/LoomDSP/issues/948); [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). The window has a minimum width and height. At the minimum width the whole toolbar fits in its one row, with Add module in the middle; a test checks it at the top level and inside a sub-patch. The minimum height leaves room for the toolbar, the breadcrumb, the status bar, and some canvas. So no toolbar button is ever cut, and Panic shows at every size the window can take. The patch name gives way first: it shrinks to `chrome.window.title_min` (120 px) and is cut, and its hover text, what a screen reader hears, and the window's title keep the whole name, so no name can push a button out. The minimum width is the toolbar's widest set, measured with the window's own typesetter on its first layout: the wider side twice, so Add module can stay in the middle, then Add module, the paddings and gaps, and the name at its least. It is never less than `chrome.window.min_width` (1200 px), the floor. The minimum height is `chrome.window.min_height` (300 px): the three bars, 96 px, and 204 px of canvas. Implemented with #948, 2026-11-30. *Why measured:* text is set in the system font, and system fonts differ in width, so a fixed number either cuts the toolbar on a wider font or wastes room on a narrower one; the floor keeps the window from getting smaller than the layout is designed for. *Why:* with no minimum, a narrow window cuts the toolbar from the right: at 800 × 600 Undo, Redo, MIDI learn, and Preferences went, and at 640 × 480 Hold note and Panic too, so a player using the pointer loses the control that silences the patch.
 
 ### Knobs
 
@@ -918,6 +935,7 @@ The contrast and colour-difference tests read the tokens the export reads, throu
 - the open [Panel pane](panels.md#the-panel-pane), with a focused knob whose value is past its range, and with the meter that a highlighted item of More names;
 - a panel that is [arranged](panels.md#edit): with nothing selected, with an item that is selected and focused at once, with several selected, with the Arrange menu and its items that are off, with an item's menu, and with the inspector of an item;
 - a patch of three tiles with cables and a modulation assignment;
+- the toolbar's File menu, with its keys and an item that is off, and its View menu, with a check box item and a group of radio items;
 - the inspector for a selected module.
 
 Each view also shows in protanopia, deuteranopia, and tritanopia simulations. A view of something not built yet, such as a larger view, joins the gallery with the work that builds it. The [test widgets patch](../../examples/dev/test-widgets.ron) is where it starts.
@@ -1121,7 +1139,7 @@ The [module sheet](#one-module-at-a-time) is the last look before review: it sho
 ## Rules
 
 1. **Sizes and colours come only from the token module.** No `.size(N)`, `text_size(N)`, `.radius(N)`, or `.border(N, ...)` literal appears in `crates/loom-app/src`, in any folder, outside `style.rs` and test files, and no `loom-ui` element's `.background(...)` or `.colour(...)` builds a colour inline; a test checks the sources. *Why:* five named sizes are easy to keep consistent, and a future theme (FR-PANEL-06) changes them in one place. **Agreed at the M2.5 plan sign-off:** the rule becomes [the literal rule](#the-literal-rule) over `loom-app`, `loom-canvas`, and `loom-ui`, with the definition in `crates/loom-style` as the one place values are written.
-2. **One primary button per view, at most.** *Why:* orange is the colour of values a user can change on the canvas. When every button is orange, nothing stands out and the chrome competes with the knobs.
+2. **One primary button per view, at most.** A mode that is on is Lit, not Primary: it is sunk, so it never reads as a second main action. *Why:* orange is the colour of values a user can change on the canvas. When every button is orange, nothing stands out and the chrome competes with the knobs.
 3. **Panic is danger red.** *Why:* it is the one emergency control. On a dark stage it must be found at a glance, without reading.
 4. **Secondary is the default.** A new button is secondary unless this spec gives it another role. *Why:* a quiet default keeps the chrome calm as the app grows.
 5. **A knob at its minimum still shows orange.** *Why:* a knob with an empty arc looked switched off, though it is live and playable.
@@ -1145,7 +1163,7 @@ The rest:
 
 - [x] No `.size(N)` or `text_size(N)` literal remains in `crates/loom-app/src` outside `style.rs` (test over the sources: the literal test refuses a number in `.size(`, `text_size(`, `.radius(`, or `.border(` in the app outright).
 - [x] Every app text size is one of the five tokens (follows from the test above).
-- [x] The toolbar has no primary button while MIDI learn is off, and Panic is danger red (headless window test on the button pixels, as for #460).
+- [x] The toolbar's one primary button is Add module; MIDI learn and Hold note are lit while on and secondary while off; Panic is danger red (`the_toolbar_has_one_primary_and_lights_a_mode_that_is_on`).
 - [x] Undo and Redo look different enabled and disabled (existing #460 test still passes).
 - [x] A knob at position 0 draws an orange arc piece at the start of its sweep, and a knob at 1 draws the full arc (test on the control geometry).
 - [x] Without `--dev` or a measuring flag, the status bar has no developer tools; with `--dev` it has them (headless `Ui` test).
@@ -1225,7 +1243,7 @@ The chrome ([#948](https://github.com/brylie/LoomDSP/issues/948); [#495](https:/
 - [x] A warning in the status bar shows `Warning:` and an error `Error:` in bold, both in `ERROR_TEXT`; no status text is orange, and `WARNING_TEXT` is gone (`App::ui_snapshot()` test and test over the sources; F2). The triangle the icon element draws (above) stands before the word.
 - [x] Each fixed item in its tone differs from plain text by more than colour, and load's Warning (75%) differs from its Alarm (95%) by more than colour: an Alarm item is bold, each item's accessible value names its severity in a word, and each carries its triangle (`App::ui_snapshot()` and `ui.a11y_tree()` tests; [Status bar](#status-bar)).
 - [x] After the tile growth, no tracked patch, at any level, has two tiles that overlap (`no_tracked_patch_has_overlapping_tiles`, over patch-library/patches, examples/dev, and the built-in library; [Module anatomy](#module-anatomy), #945).
-- [x] At the window's minimum size the whole toolbar shows in one row, Panic included, at the top level and inside a sub-patch with Save to library; the window cannot be made smaller (headless `Ui` test).
+- [x] At the window's minimum size the whole toolbar shows in one row, Panic included, with Add module in the middle, at the top level and inside a sub-patch; the window cannot be made smaller (headless `Ui` test).
 - [x] Envelope's Level light sits beside the shape it reports, and no light sits just above a knob, in its column with at most a row between, where the two read as one control ([panel widgets](panel-widgets.md#read-only-shape-preview); test over every built-in descriptor's panel). Every column of Envelope's panel has a knob in its bottom row, so "above a knob" means just above it.
 - [x] The inspector has one "Add modulation…" button per module, at the end of the parameter list, which opens the assignment chooser for a parameter the player picks; it is a Tab stop, and nothing in the inspector shows only on hover (headless `Ui` test).
 - [x] The assignment chooser opens with the parameter of the row last edited since the module was selected chosen (a changed value, a press on its control, a knob turned on the tile, a drop), or with no edit the row that last had the keyboard focus, or the first with none; the button and the lists mark no row; it lists only parameters that take a new assignment; it opens with the focus on the parameter list, the button reading Cancel; Tab moves from Cancel to the parameter list to the source list, Up and Down move inside a list, and the source list follows the chosen parameter; Enter on a source makes the assignment and puts the focus on its depth slider; a greyed source cannot be picked; with every output already on the parameter, the list says "Every output here already modulates" and the parameter's label; Escape, or Cancel, closes it with no change and the focus on the button; Space and a click pick as Enter does, Home and End go to a list's ends, and each move keeps the option on screen; a greyed source says "Already modulates" and the parameter's label; each list has a caption that is its accessible label; it works the same in a slot's and a sub-patch's inspector, and it closes when its tile has no row left (headless `Ui` test; `ui.a11y_tree()` test for the two listboxes).
@@ -1239,7 +1257,7 @@ Role tokens:
 - [x] Every ratio in the role token table, the state-to-state ratios included, is checked from the tokens in `loom-style` (`the_role_tokens_meet_their_table`).
 - [x] Every button reads its role's tokens, for every state (`the_role_tokens_meet_their_table` checks the tokens; `an_element_paints_the_look_of_its_state` checks what a button paints).
 - [x] A hovered, a pressed, and an off button each paint their token's fill and text (`loom-ui`: `an_element_paints_the_look_of_its_state`, `off_wins_over_hover_and_press`; a capture: `a_capture_draws_enabled_buttons_as_enabled`).
-- [x] The toolbar never has two primary buttons (`the_toolbar_has_one_primary_at_most`).
+- [x] The toolbar never has two primary buttons (`the_toolbar_has_one_primary_and_lights_a_mode_that_is_on`).
 - [x] Brylie has seen `--screenshot-window` of the toolbar at the top level and inside a sub-patch, of Preferences, and of one overlay with buttons (manual, done: Brylie saw the four pictures when [#968](https://github.com/brylie/LoomDSP/pull/968) merged).
 
 ## Decisions made for this spec

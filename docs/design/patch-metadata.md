@@ -224,7 +224,7 @@ Points the spec left open, settled while building (M2). Each is small; say so in
 - **The library folder** is the `library` field of the preferences file. It has no control in the Preferences window yet. It is made the first time Save As, the browser, or Open with no folder to start in needs it. For a patch with no file, and for a copy of a bundled example, Save As starts in the last folder used in a dialog, or otherwise here, suggesting a free name from the patch name or the example's file name (`Name.ron`, then `Name 2.ron`). A patch saved outside this folder does not show in Your patches. A recovered copy still starts next to its file ([autosave](autosave.md)).
 - **"Your name"** is saved on Enter or when the Preferences window closes, so a New made with the window still open uses the name saved before.
 - **Deprecated SPDX identifiers**, such as `GPL-3.0` (now `GPL-3.0-only`), are read strictly: they show as "Unrecognised licence" and **Other** refuses them. Identifiers newer than the `spdx` crate's list do too, until the crate is updated.
-- **Browser rows** show tags as text joined by dots, not as chips, to keep rows one line high. The browser opens from a **Browse** toolbar button (the app has no menu bar) and Ctrl+Shift+O.
+- **Browser rows** show tags as text joined by dots, not as chips, to keep rows one line high. The browser opens from **File › Browse library** and Ctrl+Shift+O (Cmd+Shift+O on a Mac).
 - **The description** is kept on save but not shown or edited in patch info yet (#512).
 
 ## Open points

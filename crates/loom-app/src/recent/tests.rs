@@ -160,20 +160,44 @@ fn the_command_line_is_listed_only_in_a_normal_run() {
     assert!(app.rig.recent.files()[0].is_absolute(), "{:?}", app.rig.recent.files());
 }
 
+/// Opens the list from the keyboard, with File focused: Enter opens the
+/// File menu on its first item, Down twice reaches Open recent, and Enter
+/// picks it.
+fn open_by_keys(ui: &mut Ui) {
+    ui.tap(Key::Enter, Modifiers::NONE);
+    ui.redraw();
+    let item = crate::toolbar::menu::menu_id(crate::toolbar::BarMenu::File).with("recent");
+    for _ in 0..2 {
+        ui.tap(Key::Down, Modifiers::NONE);
+        ui.redraw();
+    }
+    assert_eq!(ui.runtime().focused(), Some(&item), "on Open recent");
+    ui.tap(Key::Enter, Modifiers::NONE);
+    ui.redraw();
+    ui.redraw();
+}
+
 /// `path` written relative to `from`, by climbing to the root and back.
 fn pathdiff(path: &Path, from: &Path) -> PathBuf {
     let up = from.components().skip(1).map(|_| "..").collect::<PathBuf>();
     up.join(path.strip_prefix("/").unwrap_or(path))
 }
 
-/// The toolbar's button is disabled with an empty list. It opens a list with
-/// file names and folders. Escape closes it.
+/// File › Open recent is turned off with an empty list. It opens a list
+/// with file names and folders. Escape closes it.
 #[test]
 fn the_button_opens_a_list_of_names() {
     let dir = TempDir::new("recent-button");
     let files = patches(&dir.0, 1);
     let mut ui = Ui::with_app(app());
-    assert!(ui.text("Recent").is_some());
+    let model = ui.app().toolbar_model();
+    let recent = model
+        .buttons
+        .iter()
+        .find(|button| button.name == "recent")
+        .expect("Open recent");
+    assert_eq!(recent.place, crate::toolbar::Place::File);
+    assert!(!recent.enabled, "off with nothing to list");
     assert_eq!(ui.app().ui_snapshot().recent, None);
     ui.send(AppMessage::OpenRecent);
     assert_eq!(ui.app().ui_snapshot().recent, None, "nothing to list");
@@ -612,8 +636,9 @@ fn open_makes_no_library_folder_it_does_not_need() {
     assert!(!library.exists());
 }
 
-/// Opened from the keyboard (Enter on the focused Recent button), the list
-/// starts on its first item and shows each file's folder as a second line;
+/// Opened from the keyboard (Enter on File, Down to Open recent, Enter),
+/// the list starts on its first item and shows each file's folder as a
+/// second line;
 /// Tab closes it and moves on, as the WAI-ARIA menu pattern does
 /// (ui-layer.md, section 6, rule 8; plan 3.2, row 3b).
 #[test]
@@ -624,12 +649,11 @@ fn from_the_keyboard_the_list_starts_on_its_first_item_and_tab_leaves_it() {
     assert!(ui.app_mut().open_path(&files[0]));
     assert!(ui.app_mut().open_path(&files[1]));
     ui.redraw();
-    let button = crate::toolbar::toolbar_id().with("recent");
+    let button = crate::toolbar::toolbar_id().with("file");
     ui.a11y_action(&button, accesskit::Action::Focus);
     ui.redraw();
-    assert_eq!(ui.runtime().focused(), Some(&button), "the Recent button has the keys");
-    ui.tap(Key::Enter, Modifiers::NONE);
-    ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&button), "File has the keys");
+    open_by_keys(&mut ui);
     let rows = ui.app().ui_snapshot().recent.expect("the list is open");
     let first = crate::menus::recent_row_id(&rows[0].path);
     assert_eq!(ui.runtime().focused(), Some(&first), "it starts on its first item");
@@ -646,7 +670,7 @@ fn from_the_keyboard_the_list_starts_on_its_first_item_and_tab_leaves_it() {
     );
 }
 
-/// Tab and Shift+Tab from the list go where they go from the Recent button,
+/// Tab and Shift+Tab from the list go where they go from the File button,
 /// with a tile selected and with none: the toolbar is one stop, and the
 /// canvas, which holds the keys for a selected tile when nothing else does,
 /// takes none while the list closes (ui-layer.md, section 6, rules 3 and 8).
@@ -657,7 +681,7 @@ fn tab_from_the_list_goes_as_from_its_button() {
     let mut ui = Ui::with_app(app());
     assert!(ui.app_mut().open_path(&files[0]));
     let tile = ui.app().session.scene.reading_order().last().expect("a tile").id;
-    let button = crate::toolbar::toolbar_id().with("recent");
+    let button = crate::toolbar::toolbar_id().with("file");
     for selected in [vec![], vec![tile]] {
         for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
             let lands = [false, true].map(|menu| {
@@ -666,8 +690,7 @@ fn tab_from_the_list_goes_as_from_its_button() {
                 ui.a11y_action(&button, accesskit::Action::Focus);
                 ui.redraw();
                 if menu {
-                    ui.tap(Key::Enter, Modifiers::NONE);
-                    ui.redraw();
+                    open_by_keys(&mut ui);
                     assert!(ui.app().ui_snapshot().recent.is_some(), "the list is open");
                 }
                 ui.tap(Key::Tab, modifiers);

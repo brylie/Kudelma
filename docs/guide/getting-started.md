@@ -41,7 +41,7 @@ Other example patches are in [`patch-library/patches`](../../patch-library/patch
 The FM feedback example above plays while a note is held. Some other patches play on their own while Transport runs: open [Wandering in Key](../../patch-library/patches/wandering-in-key.ron) for one voice that stays in key, or [Drifting Bed](../../patch-library/patches/drifting-bed.ron) for a slow piece of four voices over a self-changing pulse.
 
 - **MIDI keyboard.** Connect it and play a note. The app listens to MIDI inputs by default. You can check the bottom bar and choose inputs in **Preferences**.
-- **No keyboard.** Click **Hold note** in the toolbar, then **Release note** to stop. Hold note sends an A3 note to the patch's MIDI Note modules. A new patch has only Transport, so open a playable example first.
+- **No keyboard.** Click **Hold note** in the toolbar. It lights while the note plays; click it again to stop. Hold note sends an A3 note to the patch's MIDI Note modules. A new patch has only Transport, so open a playable example first.
 
 ### If the patch is silent
 
@@ -55,7 +55,7 @@ The FM feedback example above plays while a note is held. Some other patches pla
 |---|---|
 | Canvas (centre) | Your patch: modules as tiles, connected by cables. |
 | Inspector (right) | Parameters, ports, and help for the selected module. The Matrix tab lists modulation assignments. |
-| Toolbar (top) | File name, New, Open, Save, Save As, add a module, hold a note. |
+| Toolbar (top) | File name, the **File** and **View** menus, Undo and Redo, **Add module** in the middle, MIDI learn, Hold note, and Panic. |
 | Bottom bar | Frame rate, module and cable count, audio load, MIDI inputs, and messages. Hover a cut-off message to read all of it. |
 
 ## Patching
@@ -125,11 +125,11 @@ Open **Preferences** with Cmd+, (Ctrl+, on Windows and Linux) to choose audio an
 
 ## Saving
 
-**New**, **Open**, **Save**, and **Save As** (Ctrl or Cmd with N, O, S, and Shift+S) work on `.ron` patch files, including module positions. The window title shows the file name, with a `*` in front when you have unsaved changes. The app asks before it throws changes away.
+**New**, **Open**, **Save**, and **Save as** in the **File** menu (Ctrl or Cmd with N, O, S, and Shift+S) work on `.ron` patch files, including module positions. The window title shows the file name, with a `*` in front when you have unsaved changes, and the toolbar shows a ` •` after the name. The app asks before it throws changes away.
 
 Bundled examples open as untitled copies. **Save** asks where to write your copy. For your own patch, Save writes to the current file and **Save As** lets you choose a new path. Saving rewrites the [RON](../adr/0008-patch-format-ron.md) text and drops its comments. Keep the source example handy if you want to reread its wiring notes. See [file commands](../design/files.md#defaults-for-the-dialogs).
 
-**Recent** lists the last 10 patches. You can also drag a patch onto the window. On Wayland, use **Open** or **Recent**. Patch files are plain text, so you can read, edit, and keep them in git.
+**File › Open recent** lists the last 10 patches. You can also drag a patch onto the window. On Wayland, use **Open** or **Open recent**. Patch files are plain text, so you can read, edit, and keep them in git.
 
 ## Keep going
 
