@@ -25,7 +25,10 @@ fn count_of(value: f32) -> u8 {
 /// The corner's words: what a player most needs to know now, or how many play.
 fn words(params: &[f32]) -> BodyWords {
     match bowing::words(params) {
-        BodyWords::Time("Bow") => BodyWords::Counts(count_of(params[StringSection::PLAYERS]), "players"),
+        // A section's bows are endless as a rule, so that is no news.
+        BodyWords::Time("Bow") | BodyWords::Says("Endless") => {
+            BodyWords::Counts(count_of(params[StringSection::PLAYERS]), "players")
+        }
         words => words,
     }
 }

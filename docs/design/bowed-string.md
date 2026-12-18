@@ -114,7 +114,7 @@ The words at the top right are the one thing a player most needs to know. The fi
 1. "Rings 600 ms" when the string is plucked.
 2. "Still" when Speed is 0.
 3. "Growls" when Weight is past 100%.
-4. "Endless" when the bow has no end.
+4. "Endless" when the bow of a Bowed String has no end. A section's bows are endless as a rule, so a section says how many play.
 5. "8 players" on a section.
 6. "Bow 3.2 s", how long one bow lasts at this Speed.
 

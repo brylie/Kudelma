@@ -103,6 +103,11 @@ fn a_modulated_knob_makes_no_click() {
 /// A second of a bowed module from `gate`, `arm` in hertz (0 for a still one), and an LFO
 /// of `rate` hertz at full depth on Seed.
 fn with_moving_seed(descriptor: &'static ModuleDescriptor, gate: f32, arm: f32, rate: f32) -> Vec<f32> {
+    with_seed(descriptor, 30_000.0, gate, arm, rate)
+}
+
+/// The same, with the Seed at `at` before the LFO moves it.
+fn with_seed(descriptor: &'static ModuleDescriptor, at: f32, gate: f32, arm: f32, rate: f32) -> Vec<f32> {
     let mut registry = loom_core::Registry::new();
     register_all(&mut registry).expect("built-ins");
     test_modules::register(&mut registry).expect("test modules");
@@ -120,7 +125,7 @@ fn with_moving_seed(descriptor: &'static ModuleDescriptor, gate: f32, arm: f32, 
     );
     let controller = &mut parts.controller;
     let module = controller.add_module(descriptor).unwrap();
-    controller.set(module, seed, 30_000.0).unwrap();
+    controller.set(module, seed, at).unwrap();
     let up = steady(controller, gate);
     controller
         .connect_ports(up, output!(test_modules::LINEAR, "out"), module, gate_in)
@@ -150,7 +155,9 @@ fn with_moving_seed(descriptor: &'static ModuleDescriptor, gate: f32, arm: f32, 
 
 /// An LFO on Seed leaves the sound whole. A held note takes one Seed, at its start, so it
 /// sounds the same to the last bit whether the LFO goes on from there fast or slowly.
-/// With the arm alone, each stroke takes one, with no click and no loss of level.
+/// With the arm alone, each stroke takes one, with no click, and as loud as strokes with
+/// a Seed that stays are. Other Seeds are other players, who are not all as loud, so the
+/// level is held against that of several Seeds.
 #[test]
 fn a_moving_seed_leaves_the_sound_whole() {
     let size = |sound: &[f32]| (sound.iter().map(|x| x * x).sum::<f32>() / sound.len() as f32).sqrt();
@@ -161,11 +168,20 @@ fn a_moving_seed_leaves_the_sound_whole() {
         assert!(held == with_moving_seed(descriptor, 1.0, 0.0, 0.01), "{id}");
         // A slow LFO moves the Seed too, from stroke to stroke, but hardly within one.
         let still = with_moving_seed(descriptor, 0.0, 2.0, 0.01);
+        let stay = [5_000.0, 15_000.0, 30_000.0, 45_000.0, 60_000.0]
+            .map(|at| size(&with_seed(descriptor, at, 0.0, 2.0, 0.01)));
+        let (quietest, loudest) = (
+            stay.into_iter().fold(f32::MAX, f32::min),
+            stay.into_iter().fold(0.0, f32::max),
+        );
         for rate in [1.0, 7.0] {
             let moving = with_moving_seed(descriptor, 0.0, 2.0, rate);
             assert!(moving != still, "{id}: {rate} Hz picks nothing new");
-            let level = size(&moving) / size(&still);
-            assert!((0.7..1.4).contains(&level), "{id} at {rate} Hz: {level}");
+            let level = size(&moving);
+            assert!(
+                (0.7 * quietest..1.4 * loudest).contains(&level),
+                "{id} at {rate} Hz: {level}, not from {quietest} to {loudest}"
+            );
             assert!(
                 bend(&moving) < 1.5 * bend(&still),
                 "{id} at {rate} Hz: {} {}",
