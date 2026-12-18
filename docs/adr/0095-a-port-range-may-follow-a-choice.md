@@ -2,12 +2,11 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-18
-- **Refines:** [Port ranges](../design/port-ranges.md), Tier 1, which made every port's range a fixed fact of its descriptor.
 - **Specification:** [Port ranges, A range that follows a choice](../design/port-ranges.md#a-range-that-follows-a-choice), [Macro](../design/p2-modules.md#macro-mt-ui-02)
 
 ## Context
 
-A port declares its nominal range in its descriptor, and its polarity comes from that range. The compiler reads the polarity of a modulation source into each assignment, so a bipolar source on a unipolar assignment is remapped ([modulation](../design/modulation.md), rule 4). Until now, no port fact changed with a parameter: the compiler binds ports when the patch changes, not when a knob moves.
+A port declares its nominal range in its descriptor, and its polarity comes from that range ([port ranges](../design/port-ranges.md), Tier 1). No ADR decided this; Tier 1 made the range a fixed fact of the descriptor, and this decision lets it follow a choice. The compiler reads the polarity of a modulation source into each assignment, so a bipolar source on a unipolar assignment is remapped ([modulation](../design/modulation.md), rule 4). Until now, no port fact changed with a parameter: the compiler binds ports when the patch changes, not when a knob moves.
 
 Brylie asked for a Range list on Macro, with two named choices, "0 to 1" and "-1 to 1" (2026-12-18). With "-1 to 1", Macro's output goes from -1 to 1 and is bipolar, its number line is centred on 0, and its knob's arc starts at the top. A fixed range cannot say this: the output would declare 0 to 1 while it sends -1, and every assignment would remap it as unipolar.
 

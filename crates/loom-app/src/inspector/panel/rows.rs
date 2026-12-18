@@ -681,7 +681,7 @@ fn value_control(
                 .key("value")
         }
         ParamControl::PickList { choices, selected } => {
-            let options = choices.iter().map(ToString::to_string).collect();
+            let options = choices.iter().map(|name| crate::param::shown_name(name)).collect();
             Element::select(Select::new(label, options, Some(*selected), looks.select))
                 .key("value")
                 .width(Length::FILL)

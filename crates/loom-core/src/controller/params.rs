@@ -208,11 +208,21 @@ impl Controller {
                 previous.push((id, index, slot.replace(range)));
             }
         }
+        // Each value is clamped at the choices the same group sets
+        // (ADR-0095), as in `set_params`.
+        let group = values.clone();
         let values: Vec<_> = values
             .into_iter()
             .filter_map(|((id, index), value)| {
                 let node = &self.graph.nodes[&id];
-                let value = node.spec(index).expect("validated parameter").clamp(value);
+                let held = held_after(
+                    &node.params,
+                    group
+                        .iter()
+                        .filter(|(key, _)| key.0 == id)
+                        .map(|(key, &value)| (key.1, value)),
+                );
+                let value = node.spec_held(index, &held).expect("validated parameter").clamp(value);
                 (value != node.params[index]).then_some((id, index, value))
             })
             .collect();

@@ -54,7 +54,7 @@ fn the_output_is_unipolar_by_default() {
 }
 
 /// On "-1 to 1", the output declares -1 to 1 and is bipolar, and the knob
-/// spans -1 to 1 with its arc from 0 (ADR-0095).
+/// spans -1 to 1, so its arc starts from 0 (ADR-0095).
 #[test]
 fn the_output_follows_the_range() {
     let held = [0.0, 1.0];
@@ -65,7 +65,6 @@ fn the_output_follows_the_range() {
     );
     let spec = MACRO.spec_at(Macro::VALUE, &held).expect("value");
     assert_eq!((spec.min, spec.max), (-1.0, 1.0));
-    assert!(spec.options.arc_from_zero);
 }
 
 /// The output equals a negative knob on "-1 to 1".

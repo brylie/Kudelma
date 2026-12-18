@@ -201,6 +201,7 @@ A parameter with choices is saved as the name the player sees, in quotes: `"shap
 4. **A module this build does not know keeps its names as the file wrote them** ([unknown modules](unknown-modules.md)), also through copy and paste, and behind the tile of a sub-patch. An empty slot that held one, or a sub-patch, keeps what it got from it without a check, as such a part can have a list of its own.
 5. **No two choices of one parameter have the same name.** The registry refuses the module.
 6. **Renaming or removing a choice breaks the patches that use it.** Before the first release, change every patch in the same pull request.
+7. **The screen shows a minus sign where the name has a hyphen before a digit,** at its start or after a space: Macro's "-1 to 1" reads "−1 to 1" on the tile's list, in the inspector, and in the value text, as a number in dB does ("−60.0 dB"). The file keeps the hyphen. *Why:* a hyphen is easy to type in a file, and a minus sign is what a reader expects to see before a number.
 
 ### Keys
 

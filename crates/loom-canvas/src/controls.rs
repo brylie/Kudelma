@@ -101,10 +101,10 @@ pub struct WidgetValue {
     /// a veil of the tile's colour, and its hover text says why
     /// (sub-patches.md, Empty slots).
     pub dimmed: bool,
-    /// Knob: the position the value arc starts from, from 0 to 1: 0 for
-    /// most knobs, and the place of 0 for a value that pushes both ways
-    /// from the middle, such as Macro's on -1 to 1 (visual-system.md,
-    /// Knobs).
+    /// Knob: the position the value arc starts from, from 0 to 1: the
+    /// place of 0 when the span holds 0 inside it, such as an offset, a
+    /// pan, or Macro on -1 to 1, otherwise 0, the minimum
+    /// (visual-system.md, Knobs).
     pub origin: f32,
     /// Set while the value is past an end of the control's travel: an arrow
     /// at that end points past it (panels.md, Values on the front panel).

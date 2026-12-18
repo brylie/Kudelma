@@ -151,10 +151,6 @@ pub struct ParamOptions {
     /// span follows a choice, such as Macro's Value, 0 to 1 or -1 to 1
     /// (ADR-0095), or `None`. Set with [`ParamSpec::bounds_per`].
     pub bounds: Option<BoundsPerChoice>,
-    /// True when a knob draws its value arc from the place of 0 while its
-    /// span holds 0 inside it (visual-system.md, Knobs). Set with
-    /// [`ParamSpec::arc_from_zero`].
-    pub arc_from_zero: bool,
     /// The unit's word for one, when a value that moves smoothly reads in
     /// whole units, such as the Bit Reducer's Bits, "8 bits" and "1 bit",
     /// or `None`. Set with [`ParamSpec::reads_whole`].
@@ -346,7 +342,6 @@ impl ParamOptions {
         mix_words: None,
         db_span: None,
         bounds: None,
-        arc_from_zero: false,
         whole_one: None,
         note_name: false,
         zero_word: None,
@@ -817,13 +812,6 @@ impl ParamSpec {
     /// choice `i` (ADR-0095). `min` and `max` stay the outer bounds.
     pub const fn bounds_per(mut self, param: &'static str, spans: &'static [(f32, f32)]) -> Self {
         self.options.bounds = Some(BoundsPerChoice { param, spans });
-        self
-    }
-
-    /// Draws a knob's value arc from the place of 0 while the span holds 0
-    /// inside it (visual-system.md, Knobs).
-    pub const fn arc_from_zero(mut self) -> Self {
-        self.options.arc_from_zero = true;
         self
     }
 

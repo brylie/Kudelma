@@ -394,19 +394,21 @@ fn the_played_transport_is_the_transport_tiles() {
     assert_eq!(played_signature(c), loom_core::TimeSignature::new(6, 8));
 }
 
-/// Macro's knob draws its arc from the place of 0 on "-1 to 1", the top, and
-/// from its minimum on "0 to 1" (visual-system.md, Knobs).
+/// A knob whose span holds 0 inside it draws its arc from the place of 0:
+/// Macro on "-1 to 1" from the top. One whose span starts at 0 draws from
+/// its minimum (visual-system.md, Knobs).
 #[test]
-fn a_bipolar_macro_arcs_from_the_top() {
+fn a_knob_that_crosses_zero_arcs_from_zero() {
     let d = &loom_modules::ui::MACRO;
     let value = d.param_index("value").expect("value");
     let on = |range: f32| arc_origin(&d.spec_at(value, &[0.0, range]).expect("value"));
     assert_eq!(on(1.0), 0.5);
     assert_eq!(on(0.0), 0.0);
-    // An unmarked knob whose span holds 0 arcs from its minimum.
-    let plain = loom_core::ParamSpec {
-        options: loom_core::ParamOptions::DEFAULT,
+    // A lopsided span puts 0 off the middle: -1 to 3 arcs from a quarter.
+    let lopsided = loom_core::ParamSpec {
+        min: -1.0,
+        max: 3.0,
         ..d.spec_at(value, &[0.0, 1.0]).expect("value")
     };
-    assert_eq!(arc_origin(&plain), 0.0);
+    assert_eq!(arc_origin(&lopsided), 0.25);
 }

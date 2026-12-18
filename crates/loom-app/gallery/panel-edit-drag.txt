@@ -279,7 +279,7 @@ canvas.scene.shapes 1074.5 500.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
 canvas.scene.shapes -6 412 12 12 #35e6f5ff #35e6f5ff 6 2 1 0 0 0 0 0
 canvas.scene.shapes 214 412 12 12 #00000000 #35e6f5ff 6 2 1 0 0 0 0 0
 canvas.controls.arcs 80 194.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
-canvas.controls.arcs 80 194.5 20.5 4 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 80 194.5 20.5 4 -0.04712391 0.09424769 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 400 354.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
 canvas.controls.arcs 400 354.5 20.5 4 -2.3561945 2.668736 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 480 354.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0

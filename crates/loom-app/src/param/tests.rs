@@ -451,3 +451,14 @@ fn a_typed_coefficient_shows_its_digits() {
     assert_eq!(format(&spec, 1.0), "1.0000");
     assert_eq!(format_exact(&spec, -1.8227), "-1.8227");
 }
+
+/// A choice's name shows a minus sign before a digit, and keeps a hyphen
+/// inside a word: "-1 to 1" reads "−1 to 1", "ping-pong" stays.
+#[test]
+fn a_choice_shows_a_minus_sign() {
+    assert_eq!(shown_name("-1 to 1"), "\u{2212}1 to 1");
+    assert_eq!(shown_name("0 to 1"), "0 to 1");
+    assert_eq!(shown_name("-10 to -1"), "\u{2212}10 to \u{2212}1");
+    assert_eq!(shown_name("ping-pong"), "ping-pong");
+    assert_eq!(shown_name("x-1"), "x-1");
+}

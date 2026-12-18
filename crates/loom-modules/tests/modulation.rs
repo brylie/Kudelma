@@ -1758,3 +1758,39 @@ fn a_macro_range_change_clamps_and_glides() {
     assert!(largest < 0.05, "a step of {largest}");
     assert!(one.windows(2).all(|w| w[1] >= w[0]), "it only rises");
 }
+
+/// A group that sets Range and Value together, as a sub-patch mode switch or
+/// a slot sync stages it, clamps the Value at the Range it sets, so -0.5
+/// stays (ADR-0095).
+#[test]
+fn a_staged_group_keeps_a_value_at_its_new_range() {
+    let mut parts = engine();
+    let knob = parts.controller.add_module(&ui::MACRO).unwrap();
+    parts.controller.commit().unwrap();
+    let range = param!(ui::MACRO, "range").index();
+    let value = param!(ui::MACRO, "value").index();
+    parts
+        .controller
+        .stage_settings(&[(knob, range, 1.0, None), (knob, value, -0.5, None)])
+        .unwrap();
+    parts.controller.commit().unwrap();
+    let params = &parts.controller.graph().node(knob).unwrap().params;
+    assert_eq!((params[range], params[value]), (1.0, -0.5));
+}
+
+/// A Range switch keeps a Value inside the new bounds as it is, both ways
+/// (M2 modules, Macro).
+#[test]
+fn a_range_switch_keeps_a_value_inside_it() {
+    let mut parts = engine();
+    let knob = parts.controller.add_module(&ui::MACRO).unwrap();
+    parts.controller.set(knob, param!(ui::MACRO, "value"), 0.3).unwrap();
+    parts.controller.commit().unwrap();
+    let range = param!(ui::MACRO, "range").index();
+    let value = param!(ui::MACRO, "value").index();
+    for choice in [1.0, 0.0] {
+        parts.controller.set_params_across(&[(knob, range, choice)]).unwrap();
+        let params = &parts.controller.graph().node(knob).unwrap().params;
+        assert_eq!((params[range], params[value]), (choice, 0.3));
+    }
+}

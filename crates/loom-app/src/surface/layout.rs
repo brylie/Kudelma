@@ -282,7 +282,11 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
         .map_or(0, |spec| (spec.max - spec.min) as u32);
     let choices = || {
         spec.map_or_else(Vec::new, |spec| {
-            spec.options.choices.iter().map(ToString::to_string).collect()
+            spec.options
+                .choices
+                .iter()
+                .map(|name| crate::param::shown_name(name))
+                .collect()
         })
     };
     match kind {

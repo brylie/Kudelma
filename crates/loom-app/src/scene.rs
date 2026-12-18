@@ -819,11 +819,12 @@ pub fn control_position(kind: WidgetKind, spec: &ParamSpec, value: f32) -> f32 {
     }
 }
 
-/// Where a knob's value arc starts, from 0 to 1: the place of 0 for a
-/// parameter marked to start from zero while its span holds 0 inside it,
-/// otherwise 0 (visual-system.md, Knobs).
+/// Where a knob's value arc starts, from 0 to 1: the place of 0 when the
+/// span holds 0 inside it, so a value that goes both ways shows which way
+/// and how far it has moved from rest; otherwise the minimum, 0
+/// (visual-system.md, Knobs).
 pub fn arc_origin(spec: &ParamSpec) -> f32 {
-    if spec.options.arc_from_zero && spec.min < 0.0 && spec.max > 0.0 {
+    if spec.min < 0.0 && spec.max > 0.0 {
         spec.normalize(0.0)
     } else {
         0.0

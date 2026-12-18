@@ -249,6 +249,22 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     format_digits(spec, value, digits(spec, value))
 }
 
+/// A choice's name as the screen shows it: a hyphen before a digit, at
+/// the start or after a space, is a minus sign (U+2212), as a number in dB
+/// shows it, so "-1 to 1" reads "−1 to 1". The patch file keeps the name
+/// as written (ADR-0092).
+pub(crate) fn shown_name(name: &str) -> String {
+    let mut shown = String::with_capacity(name.len() + 2);
+    let mut previous = ' ';
+    let mut chars = name.chars().peekable();
+    while let Some(c) = chars.next() {
+        let minus = c == '-' && previous == ' ' && chars.peek().is_some_and(char::is_ascii_digit);
+        shown.push(if minus { '\u{2212}' } else { c });
+        previous = c;
+    }
+    shown
+}
+
 /// The plain number `value` with `digits` decimals and the spec's unit,
 /// for a parameter with no names, words, or format of its own.
 fn format_digits(spec: &ParamSpec, value: f32, digits: usize) -> String {
@@ -256,7 +272,7 @@ fn format_digits(spec: &ParamSpec, value: f32, digits: usize) -> String {
         .filter(|spec| !spec.options.choices.is_empty())
         .and_then(|spec| spec.choice_name(value))
     {
-        return name.to_string();
+        return shown_name(name);
     }
     if spec.reads_as_percent()
         || matches!(spec.options.mapping, ParamMapping::Decibels { .. })
