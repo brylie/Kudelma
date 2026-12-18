@@ -915,6 +915,38 @@ fn a_cell_past_a_new_length_no_longer_hovers() {
     );
 }
 
+/// A paint dragged on past a short lane's last step stops there: the steps
+/// past its length are not drawn, so no edit reaches them and they keep what
+/// they hold.
+#[test]
+fn a_paint_past_a_short_lane_stops_at_its_last_step() {
+    let (scene, selected) = (scene(), BTreeSet::new());
+    let full = views();
+    let wide = CanvasModel::new(&scene, &selected).data(&full);
+    // Where step 3 is drawn while the lane is whole: past the short lane.
+    let past = cell(&wide, GATE, 3, STILL) + Vector::new(40.0, 0.0);
+    let mut data = full.grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.lanes[GATE].truncate(2);
+    let mut short = DataViews::default();
+    short.set(TILE, GRID_WIDGET, data);
+    let canvas = CanvasModel::new(&scene, &selected).data(&short);
+    let mut state = state();
+    let now = Instant::now();
+    press(&canvas, &mut state, cell(&canvas, GATE, 0, STILL), now);
+    assert_eq!(
+        grid_events(drag(&canvas, &mut state, past, now)),
+        [edit(
+            GridEdit::Set {
+                lane: GATE,
+                steps: 0..=1,
+                on: false
+            },
+            true
+        )],
+        "the run ends at step 2, the lane's last"
+    );
+}
+
 /// The grid's cells, as [`views`] gives them, showing `shows`: the second
 /// gate, off, has a chance of 0.5.
 fn views_showing(shows: crate::GridAttribute) -> DataViews {

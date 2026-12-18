@@ -35,7 +35,8 @@ fn tap(ui: &mut Ui, key: Key) {
 /// A ring grid meets a screen reader as rows do: a group of lane groups,
 /// named in full, each holding a switch for every step it plays, and each
 /// lane's group covers its ring, so a reader's box goes round the cells it
-/// holds. Snare plays 12, so it has 12 nodes and none past them.
+/// holds. Snare plays 12, so it has 12 nodes and none past them, and its group
+/// tells a reader its length: a set of 12, "of 12" in its description.
 #[test]
 fn a_ring_is_a_group_of_lanes_and_cells() {
     let mut ui = rings();
@@ -47,6 +48,16 @@ fn a_ring_is_a_group_of_lanes_and_cells() {
     for (lane, steps) in [(0, 16), (1, 12), (2, 16)] {
         let group = tree.node_by_id(&grid().with("lane").with(lane as u64));
         assert_eq!(group.children().len(), steps, "lane {lane}: a node per step");
+        assert_eq!(
+            group.size_of_set(),
+            Some(steps),
+            "lane {lane}: its length is the set's size"
+        );
+        let said = group.description().unwrap_or_default();
+        assert!(
+            said.contains(&format!("of {steps}")),
+            "lane {lane} says its length: {said}"
+        );
         let ring = group.bounds().unwrap();
         for step in 0..steps {
             let cell = tree.node_by_id(&cell(lane, step));

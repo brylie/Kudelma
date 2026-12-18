@@ -93,6 +93,13 @@ The project exists to build these ideas. When an idea needs something the engine
 - **Where it shows:** module faces are designed to show every voice of a polyphonic cable. The engine reported one voice when that was decided, so per-voice display data went on the engine's plan, and the design stayed.
 - **What it costs:** a plan can run ahead of the code. Specifications keep the two apart: only Agreed sections are built.
 
+## Trust at first sight
+
+A player who opens LoomDSP, or sees a screenshot, should trust at once that it is a reliable creative tool and worth their time. It should feel familiar, tactile, polished, elegant, and inspiring, and help them into flow. Parts look solid enough to touch, so a hardware player feels at home, without trying to look real. A module's face shows how it works, simply and at once, so it needs almost no help page; and a playing patch moves where the work happens, so it looks alive. Like a tapestry, a patch should look better as it grows.
+
+- **Where it shows:** controls share one set of measures, raised to touch and sunk to read ([ADR-0093](../adr/0093-controls-share-one-set-of-measures.md)); a value with its unit and a symbol stands in for a knob where the number matters ([ADR-0094](../adr/0094-a-plain-value-may-be-played-and-modulated.md)); nothing is drawn where nothing is. The working rules are in the [design guidelines](../dev/design-guidelines.md).
+- **What it costs:** a module is designed as a whole, with its face drawn and reviewed, not patched one part at a time. Modules grow larger, and busy ones need a new arrangement.
+
 ## Tensions
 
 These ideas sometimes pull against each other. This is how we usually settle them.
