@@ -311,7 +311,12 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
         WidgetKind::Radio => WidgetViewKind::Radio { options: choices() },
         WidgetKind::Select => WidgetViewKind::Select {
             app: None,
-            options: spec.map_or_else(Vec::new, ParamSpec::value_names),
+            options: spec.map_or_else(Vec::new, |spec| {
+                spec.value_names()
+                    .iter()
+                    .map(|name| crate::param::shown_name(name))
+                    .collect()
+            }),
             name: NameSide::Above,
         },
         WidgetKind::Segmented { width } => WidgetViewKind::Segmented {

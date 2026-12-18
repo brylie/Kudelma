@@ -415,6 +415,9 @@ impl ModuleDescriptor {
                     format!("{} on \"{name}\"", first.in_range(ParamRange { min, max }).range_text())
                 })
                 .collect();
+            if others.is_empty() {
+                return Some(first.range_text());
+            }
             return Some(format!("{}, or {}", first.range_text(), others.join(", or ")));
         }
         let Some(DbSpan::PerChoice { param, .. }) = self.params[index].options.db_span else {

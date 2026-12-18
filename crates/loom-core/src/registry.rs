@@ -121,6 +121,18 @@ impl Registry {
         for param in descriptor.params {
             if let Some(crate::BoundsPerChoice { param: choice, spans }) = param.options.bounds {
                 follows(choice, spans.len(), &format!("parameter `{}`", param.name))?;
+                // A choice with bounds of its own would resolve through
+                // itself, so a chain or a loop is refused.
+                if descriptor
+                    .params
+                    .iter()
+                    .any(|other| other.name == choice && other.options.bounds.is_some())
+                {
+                    return Err(invalid(&format!(
+                        "parameter `{}` follows `{choice}`, whose own bounds follow a choice",
+                        param.name
+                    )));
+                }
                 if !spans.iter().all(|span| {
                     increasing(span)
                         && span.0 >= param.min

@@ -400,7 +400,7 @@ fn the_played_transport_is_the_transport_tiles() {
 #[test]
 fn a_knob_that_crosses_zero_arcs_from_zero() {
     let d = &loom_modules::ui::MACRO;
-    let value = d.param_index("value").expect("value");
+    let value = param!(ui::MACRO, "value").index();
     let on = |range: f32| arc_origin(&d.spec_at(value, &[0.0, range]).expect("value"));
     assert_eq!(on(1.0), 0.5);
     assert_eq!(on(0.0), 0.0);
@@ -414,6 +414,6 @@ fn a_knob_that_crosses_zero_arcs_from_zero() {
     // An absolute value, such as Markov's lowest note, arcs from its
     // minimum though its span holds 0.
     let markov = &loom_modules::gate::MARKOV;
-    let lowest = markov.param_index("lowest").expect("lowest");
+    let lowest = param!(loom_modules::gate::MARKOV, "lowest").index();
     assert_eq!(arc_origin(&markov.spec_at(lowest, &[]).expect("lowest")), 0.0);
 }

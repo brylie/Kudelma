@@ -2082,8 +2082,9 @@ fn a_panel_label_must_fit() {
 
 /// A port range or value bounds may follow a choice only when the choice is
 /// graph-shaping, named, first by default, and has one span for each name;
-/// the bounds must lie inside the value's own and hold its default
-/// (ADR-0095).
+/// the bounds must lie inside the value's own and hold its default, and
+/// a choice with bounds of its own is never followed, so nothing resolves
+/// through itself (ADR-0095).
 #[test]
 fn a_range_follows_only_a_graph_shaping_choice() {
     use crate::{PortRange, SignalType};
@@ -2159,6 +2160,18 @@ fn a_range_follows_only_a_graph_shaping_choice() {
         params: &[param("value", 0.0, 1.0, 0.0, "").bounds_per("range", SPANS), CHOICE],
         ..GOOD
     };
+    static SELF_BOUNDS: ModuleDescriptor = ModuleDescriptor {
+        id: "test.self-bounds",
+        params: &[
+            VALUE,
+            param("range", 0.0, 1.0, 0.0, "")
+                .integer()
+                .shapes_graph()
+                .choices(&["0 to 1", "-1 to 1"])
+                .bounds_per("range", &[(0.0, 1.0), (0.0, 1.0)]),
+        ],
+        ..GOOD
+    };
     let mut registry = Registry::new();
     registry.register(&GOOD).unwrap();
     for (descriptor, words) in [
@@ -2168,6 +2181,7 @@ fn a_range_follows_only_a_graph_shaping_choice() {
         (&ONE_SPAN, "one span for each choice"),
         (&EMPTY_SPAN, "finite, increasing"),
         (&OUTSIDE, "inside its min and max"),
+        (&SELF_BOUNDS, "own bounds follow a choice"),
     ] {
         let error = registry.register(descriptor).unwrap_err();
         assert!(error.to_string().contains(words), "{}: {error}", descriptor.id);

@@ -63,7 +63,9 @@ fn the_output_follows_the_range() {
         MACRO.outputs[0].polarity_at(&MACRO, &held),
         loom_core::Polarity::Bipolar
     );
-    let spec = MACRO.spec_at(Macro::VALUE, &held).expect("value");
+    let spec = MACRO
+        .spec_at(Macro::VALUE, &held)
+        .expect("BUG: MACRO declares Value at Macro::VALUE");
     assert_eq!((spec.min, spec.max), (-1.0, 1.0));
 }
 

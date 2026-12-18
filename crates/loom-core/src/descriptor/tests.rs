@@ -400,3 +400,37 @@ fn a_slot_hides_by_the_effective_choice() {
         assert!(COUNTED_SLOTS.is_slot_shown(9, &values));
     }
 }
+
+/// Bounds by a choice read every span at the defaults, and one span reads
+/// alone, with no empty alternative after it (ADR-0095).
+#[test]
+fn bounds_by_a_choice_name_each_alternative() {
+    static TWO: ModuleDescriptor = ModuleDescriptor {
+        id: "test.bounds-two",
+        params: &[
+            param("value", -1.0, 1.0, 0.0, "").bounds_per("range", &[(0.0, 1.0), (-1.0, 1.0)]),
+            param("range", 0.0, 1.0, 0.0, "")
+                .integer()
+                .choices(&["0 to 1", "-1 to 1"]),
+        ],
+        panel: Panel::EMPTY,
+        ..COUNTED
+    };
+    static ONE: ModuleDescriptor = ModuleDescriptor {
+        id: "test.bounds-one",
+        params: &[
+            param("value", -1.0, 1.0, 0.0, "").bounds_per("range", &[(0.0, 1.0)]),
+            param("range", 0.0, 0.0, 0.0, "").integer().choices(&["0 to 1"]),
+        ],
+        panel: Panel::EMPTY,
+        ..COUNTED
+    };
+    assert_eq!(
+        TWO.range_text_at_defaults(param_index!(TWO, "value")).as_deref(),
+        Some("0 to 1, or -1 to 1 on \"-1 to 1\"")
+    );
+    assert_eq!(
+        ONE.range_text_at_defaults(param_index!(ONE, "value")).as_deref(),
+        Some("0 to 1")
+    );
+}

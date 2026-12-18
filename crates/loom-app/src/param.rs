@@ -213,7 +213,7 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
         .filter(|spec| !spec.options.choices.is_empty())
         .and_then(|spec| spec.choice_name(value))
     {
-        return name.to_string();
+        return shown_name(name);
     }
     if spec.reads_as_percent()
         || matches!(spec.options.mapping, ParamMapping::Decibels { .. })

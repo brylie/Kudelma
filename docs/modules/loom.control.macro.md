@@ -44,7 +44,7 @@ Use it when one gesture should shape a whole sound. Add a Macro, then assign its
 
 The output is the knob's value, smoothed over 5 ms so a fast turn never clicks.
 
-**Range** sets the span of the knob and the output. On "0 to 1", the default, a knob at 0 leaves every target where it is. On "-1 to 1", the knob's middle is 0: its arc starts at the top, and turning it left pushes every target the other way. Use it when one gesture should move a sound both ways from where it rests. Switching back to "0 to 1" moves a value below 0 up to 0, with a 5 ms glide.
+**Range** sets the span of the knob and the output. On "0 to 1", the default, a knob at 0 leaves every target where it is. On "-1 to 1", the knob's middle is 0: its arc starts at the top, and turning it left pushes a target the other way. Both hold for an assignment that follows the source, the default. An assignment set to unipolar or bipolar maps the knob its own way ([modulation](../design/modulation.md)). Use it when one gesture should move a sound both ways from where it rests. Switching back to "0 to 1" moves a value below 0 up to 0, with a 5 ms glide.
 
 ## Example patch
 

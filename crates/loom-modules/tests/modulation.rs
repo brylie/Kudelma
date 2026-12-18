@@ -1709,7 +1709,9 @@ fn a_macro_range_change_remaps_its_assignments() {
     for chunk in parts.telemetry.scope() {
         got.extend_from_slice(chunk.samples());
     }
-    let last = *got.last().expect("the probe reads");
+    let last = *got
+        .last()
+        .expect("BUG: the probe scope reports samples after 4800 rendered frames");
     assert!((last - 0.2).abs() < 1e-6, "{last} after {} frames", after.len());
 }
 
