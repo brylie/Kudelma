@@ -204,6 +204,7 @@ impl Timer {
             | Message::SystemContrast
             | Message::Telemetry(_)
             | Message::TogglePane
+            | Message::ToggleSidebar
             | Message::ToolbarFocus(_)
             | Message::ToolbarMeasured(_)
             | Message::Tuning(_)

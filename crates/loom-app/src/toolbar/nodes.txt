@@ -9,6 +9,7 @@ Toolbar Some("Toolbar") orientation=Some(Horizontal)
   Button Some("MIDI learn") description=None toggled=Some(False) disabled=false click=true
   Button Some("Hold note") description=Some("Hold note is disabled: no audio is playing the engine") toggled=Some(False) disabled=true click=false
   Button Some("Panic") description=Some("Silence everything: Cmd+.") toggled=None disabled=false click=true
+  Button Some("Sidebar") description=Some("Sidebar (Cmd+I)") toggled=Some(True) disabled=false click=true
 
 inside a sub-patch
 Toolbar Some("Toolbar") orientation=Some(Horizontal)
@@ -21,3 +22,4 @@ Toolbar Some("Toolbar") orientation=Some(Horizontal)
   Button Some("MIDI learn") description=None toggled=Some(False) disabled=false click=true
   Button Some("Hold note") description=Some("Hold note is disabled: no audio is playing the engine") toggled=Some(False) disabled=true click=false
   Button Some("Panic") description=Some("Silence everything: Cmd+.") toggled=None disabled=false click=true
+  Button Some("Sidebar") description=Some("Sidebar (Cmd+I)") toggled=Some(True) disabled=false click=true

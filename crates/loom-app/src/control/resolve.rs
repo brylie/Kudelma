@@ -371,7 +371,7 @@ pub(super) fn refuse_dialog_keys(key: &Key, modifiers: Modifiers) -> Result<(), 
 /// The toolbar buttons `toolbar` clicks, by stable name. Labels are not
 /// used: they change while the app runs ("Hold note" becomes "Release
 /// note") and may be reworded.
-pub(super) const BUTTONS: [&str; 7] = ["new", "learn", "hold", "panic", "undo", "redo", "panel"];
+pub(super) const BUTTONS: [&str; 8] = ["new", "learn", "hold", "panic", "undo", "redo", "panel", "sidebar"];
 
 /// The message a toolbar button sends, or why it cannot be pressed: it
 /// opens a dialog (rule 9), it is disabled, or there is no such button.
@@ -383,7 +383,7 @@ pub(super) fn press_message(app: &App, name: &str) -> Result<Message, String> {
     }
     let model_name = match name {
         "learn" => "midi_learn",
-        "new" | "hold" | "panic" | "undo" | "redo" | "panel" => name,
+        "new" | "hold" | "panic" | "undo" | "redo" | "panel" | "sidebar" => name,
         "open" | "save" | "save-as" => {
             return Err(format!(
                 "the {name} button opens a dialog; use the `open` or `save` command instead"

@@ -569,6 +569,9 @@ impl App {
     pub(crate) fn matrix_event(&mut self, event: Event) {
         match event {
             Event::Tab(tab) => {
+                // A tab is a part of the sidebar: choosing one, by a script
+                // too, shows it.
+                self.open_sidebar();
                 self.session.outline.close_jump();
                 self.session.outline.inspector_action = None;
                 self.right_tab = tab;

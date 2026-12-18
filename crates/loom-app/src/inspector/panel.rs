@@ -74,7 +74,7 @@ impl App {
     /// the tree read, so the column is drawn, focused, and reported only
     /// while it shows.
     pub(crate) fn inspector_ours(&self) -> bool {
-        self.right_tab == Tab::Inspector && !self.session.outline.has_jump()
+        self.sidebar_open && self.right_tab == Tab::Inspector && !self.session.outline.has_jump()
     }
 
     /// Whether the inspector's panel owns the input: it is the runtime's,

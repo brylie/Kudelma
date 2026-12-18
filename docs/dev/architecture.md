@@ -206,6 +206,7 @@ The app's state has three levels, by how long it lives:
 | `subscriptions.rs` | What the runtime hands the app about the window: window events such as a close request or a dropped file (`window_message`), help's keys, and the lights on screen the telemetry watches |
 | `runtime_app.rs` | The app as a `loom_ui::App`: the view, and what the runtime hands it (clicks, focus, fields, keys, window events, screen reader requests, the canvas element) |
 | `chrome.rs` | The window's root panel: the toolbar, the breadcrumb, the canvas's slot, the right column, and the stats bar |
+| `sidebar.rs` | Opening and closing the sidebar, the right column, and which parts are its, so a closed one is left out of the layout and the stops |
 | `view.rs` | What the toolbar's disabled buttons say. It reads state and changes nothing |
 | `stats_bar.rs` | The stats bar, drawn by `loom-ui` from `bars.rs`'s model: its panels, what a click on it does, and its focus stops |
 

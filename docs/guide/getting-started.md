@@ -54,8 +54,8 @@ The FM feedback example above plays while a note is held. Some other patches pla
 | Area | What it does |
 |---|---|
 | Canvas (centre) | Your patch: modules as tiles, connected by cables. |
-| Inspector (right) | Parameters, ports, and help for the selected module. The Matrix tab lists modulation assignments. |
-| Toolbar (top) | File name, the **File** and **View** menus, Undo and Redo, **Add module** in the middle, MIDI learn, Hold note, and Panic. |
+| Sidebar (right) | Parameters, ports, and help for the selected module. The Matrix tab lists modulation assignments. It starts closed: open it with the sidebar icon at the toolbar's right end, or Cmd+I (Ctrl+I on Windows and Linux). |
+| Toolbar (top) | File name, the **File** and **View** menus, Undo and Redo, **Add module** in the middle, MIDI learn, Hold note, Panic, and the sidebar icon. |
 | Bottom bar | Frame rate, module and cable count, audio load, MIDI inputs, and messages. Hover a cut-off message to read all of it. |
 
 ## Patching

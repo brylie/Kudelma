@@ -126,6 +126,7 @@ mod services;
 mod session;
 mod settings;
 mod shortcut;
+mod sidebar;
 mod slots;
 mod snapshot;
 mod spectrum;
@@ -426,8 +427,11 @@ enum Message {
     /// holds the row (panels.md, Expose by drag, From the inspector). The
     /// pointer is `None` outside the window.
     RowDrag(Option<inspector::ExposureRow>, loom_ui::DragPhase, Option<Point>),
-    /// The toolbar's Panel button: opens the Panel pane, or closes it.
+    /// View › Panel: opens the Panel pane, or closes it.
     TogglePane,
+    /// The Sidebar button, View › Sidebar, and Cmd+I or Ctrl+I: opens the
+    /// sidebar, or closes it.
+    ToggleSidebar,
     /// Tab, or Shift+Tab (`back`), goes into the Panel pane.
     EnterPane {
         back: bool,
@@ -1089,6 +1093,7 @@ impl Message {
             | Self::WindowUnfocused
             | Self::PressedOutside { .. }
             | Self::TogglePane
+            | Self::ToggleSidebar
             | Self::EnterPane { .. }
             | Self::LeavePane
             | Self::PaneMenu(_)
@@ -1177,6 +1182,9 @@ struct App {
     pub(crate) pressed_outside: canvas::PressedOutside,
     /// True while the Panel pane is open. It outlives the patch.
     pub(crate) pane_open: bool,
+    /// True while the sidebar, the right column, is open
+    /// (`sidebar.rs`). It outlives the patch.
+    pub(crate) sidebar_open: bool,
     /// The kind of input that last moved the focus or the selection: true
     /// for a key the canvas took, Tab onto a tile, or a screen reader's
     /// Focus or Click, and false after any pointer press in the window. A
@@ -3042,6 +3050,7 @@ impl App {
             Message::LargerLane(lane) => self.pick_larger_lane(lane),
             Message::RowDrag(row, phase, at) => self.row_drag(row, phase, at),
             Message::TogglePane => self.toggle_pane(),
+            Message::ToggleSidebar => self.toggle_sidebar(),
             Message::EnterPane { back } => {
                 self.enter_pane(back);
             }
@@ -3235,6 +3244,10 @@ impl App {
                     // Shift with the comma key types `?`, which is the help
                     // key (ui-layer.md, section 6, rule 13).
                     (_, Some(',')) if !modifiers.shift => self.toggle_preferences(),
+                    // Cmd+I or Ctrl+I opens or closes the sidebar: a
+                    // letter, so no fn key is needed (visual-system.md,
+                    // The sidebar).
+                    (_, Some('i')) if !modifiers.shift => self.toggle_sidebar(),
                     // Ctrl+G makes a sub-patch; with Shift it dissolves one.
                     (_, Some('g')) if modifiers.shift => {
                         self.pending_shortcut = Some(shortcut::Shortcut::DissolveSubpatch)
@@ -3330,7 +3343,8 @@ While a patch or a library item is being checked, Escape cancels the check. An o
 Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom.\n\
 F1, or Cmd/Ctrl+/, opens help for the selected module, or this page.\n\
 Shift+F10, the menu key, or Alt+Enter (Option+Return) opens the selected module's menu.\n\
-Ctrl+Tab and Ctrl+Shift+Tab, or F6 and Shift+F6, move between the canvas, the Panel pane (while it is open), the right column, and the toolbar.\n\
+Ctrl+Tab and Ctrl+Shift+Tab, or F6 and Shift+F6, move between the canvas, the Panel pane (while it is open), the sidebar (while it is open), and the toolbar.\n\
+Cmd/Ctrl+I opens or closes the sidebar.\n\
 M cycles the patch map. O opens the Outline. The bracket keys follow a cable, and Cmd/Ctrl+[ goes back.\n\
 Right-click an output or a cable to add a scope or a meter fed by it.\n\
 Click a modulation badge to pin its lines; click again or press Escape to hide them.\n\

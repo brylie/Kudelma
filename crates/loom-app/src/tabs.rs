@@ -82,6 +82,9 @@ struct TabLooks {
 impl App {
     /// Adds the tabs' panel to the runtime's view.
     pub(crate) fn tabs_panel(&self, view: &mut View) {
+        if !self.sidebar_open {
+            return;
+        }
         let panel = Panel {
             open: self.right_tab,
             looks: TabLooks {
@@ -100,7 +103,7 @@ impl App {
     /// The tabs' one focus stop, the open tab, while nothing is open over
     /// the canvas.
     pub(crate) fn tabs_stops(&self) -> Vec<UiId> {
-        if self.input_owner() == crate::input_owner::InputOwner::Canvas {
+        if self.sidebar_open && self.input_owner() == crate::input_owner::InputOwner::Canvas {
             vec![tab_id(self.right_tab)]
         } else {
             Vec::new()

@@ -97,7 +97,9 @@ impl App {
     /// tab: the jump list while a cable branches, else the tree. `None`
     /// while the Outline tab is shut and no jump list is open.
     pub(crate) fn outline_slot(&self) -> Option<UiId> {
-        if self.session.outline.has_jump() {
+        if !self.sidebar_open {
+            None
+        } else if self.session.outline.has_jump() {
             Some(jump_id())
         } else if self.right_tab == crate::matrix::Tab::Outline {
             Some(tree_id())

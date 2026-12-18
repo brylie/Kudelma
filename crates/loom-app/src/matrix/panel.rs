@@ -188,7 +188,7 @@ impl App {
     /// Whether the runtime draws the matrix now: its tab is open and no
     /// jump list covers it.
     pub(crate) fn matrix_ours(&self) -> bool {
-        self.right_tab == super::Tab::Matrix && !self.session.outline.has_jump()
+        self.sidebar_open && self.right_tab == super::Tab::Matrix && !self.session.outline.has_jump()
     }
 
     /// Whether the matrix's panel owns the input: it is drawn, and nothing

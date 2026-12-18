@@ -160,6 +160,7 @@ impl Message {
             | Self::Inspector(_)
             | Self::DismissError(_)
             | Self::TogglePane
+            | Self::ToggleSidebar
             | Self::EnterPane { .. }
             | Self::LeavePane
             | Self::PaneMenu(_)

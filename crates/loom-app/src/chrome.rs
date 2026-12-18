@@ -35,6 +35,7 @@ impl App {
             },
             tab: crate::tabs::label(self.right_tab),
             pane: self.pane_open.then(|| self.pane_width()),
+            sidebar: self.sidebar_open,
         };
         view.panel_with(window_id(), Layer::Panels, shape, root);
         self.canvas_panel(view);
@@ -430,6 +431,9 @@ struct Shape {
     tab: &'static str,
     /// The Panel pane's width, while it is open.
     pane: Option<f32>,
+    /// True while the sidebar is open: the column and the rule before it
+    /// are laid out only then.
+    sidebar: bool,
 }
 
 /// The root: the toolbar's slot, the breadcrumb's inside a sub-patch, the
@@ -471,16 +475,19 @@ fn root(shape: &Shape) -> Element {
         .width(Length::Fixed(style::RIGHT_COLUMN_WIDTH))
         .height(Length::FILL);
     let upright = || rule(Length::Fixed(style::RULE), Length::FILL);
-    let mut row = vec![canvas, upright()];
+    let mut row = vec![canvas];
     if let Some(width) = shape.pane {
         // The Panel pane, between the canvas and the column (`pane.rs`).
         let pane = Element::slot(crate::pane::surface_id())
             .width(Length::Fixed(width))
             .height(Length::FILL)
             .min_height(0.0);
-        row.extend([pane, upright()]);
+        row.extend([upright(), pane]);
     }
-    row.push(column);
+    // The sidebar, at the right edge while it is open (`sidebar.rs`).
+    if shape.sidebar {
+        row.extend([upright(), column]);
+    }
     parts.push(Element::row(row).width(Length::FILL).height(Length::FILL));
     parts.push(rule(Length::FILL, Length::Fixed(style::RULE)));
     parts.push(slot(crate::stats_bar::stats_id(), style::STATS_BAR_HEIGHT));

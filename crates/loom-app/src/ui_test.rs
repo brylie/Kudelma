@@ -505,6 +505,10 @@ impl Ui {
         // The harness's own time, which moves only as the test does (#868).
         app.clock = crate::clock::Clock::stepped(Instant::now());
         app.message_log = Some(Vec::new());
+        // The app starts with the sidebar closed (`sidebar.rs`). Most tests
+        // work in it, so the harness opens it, as a player's Cmd+I does;
+        // `sidebar/tests.rs` checks the start without the harness.
+        app.sidebar_open = true;
         let wakes = Arc::new(AtomicUsize::new(0));
         let quiet = Arc::new(AtomicBool::new(false));
         let wake = {

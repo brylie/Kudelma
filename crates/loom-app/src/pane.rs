@@ -243,15 +243,21 @@ impl App {
         }
     }
 
-    /// Opens the pane, or closes it: View › Panel. The focus is on the View
-    /// button after, also when it was in the pane.
+    /// Opens the pane, or closes it: View › Panel, or a script. The focus
+    /// stays where it was, unless it was in the pane that closes: then it
+    /// goes to the View button, so the keys never stay on a part that is
+    /// gone. A pick from the View menu puts it on View itself, as the menu
+    /// button pattern has it (`toolbar/menu.rs`).
     pub(crate) fn toggle_pane(&mut self) {
         if self.pane_open {
+            let inside = self.view_has_focus(View::Pane) || self.header_has_focus();
             self.close_pane();
+            if inside {
+                self.effect(Effects::focus_as_input(button_id()));
+            }
         } else {
             self.open_pane();
         }
-        self.effect(Effects::focus_as_input(button_id()));
     }
 
     /// Opens the pane, and says how many items it has.

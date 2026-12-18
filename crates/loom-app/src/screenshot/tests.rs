@@ -79,6 +79,8 @@ fn window_images_draw_enabled_and_disabled_buttons_apart() {
     let selected = || {
         let mut app = example_app("modulation.ron");
         app.session.selection.insert(4);
+        // The matrix is in the sidebar, which starts closed.
+        app.sidebar_open = true;
         app
     };
     let pixels = render_window(selected()).expect("the renderer used above");

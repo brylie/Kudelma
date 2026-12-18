@@ -349,7 +349,8 @@ The toolbar is one row, `chrome.toolbar.height` (40 px) high, on the panel fill.
 - **Undo and Redo,** icon buttons. Each is named by what it would do, such as "Undo Add Mixer", and its hover text adds the key: "Undo Add Mixer (Cmd+Z)". Turned off, it is named Undo or Redo, and its hover text says why.
 - **+ Add module,** the toolbar's one Primary button, in the middle of the window.
 - **MIDI learn and Hold note,** toggle buttons with fixed names. Each is lit while it is on ([Button roles](#button-roles)), and a screen reader hears it as pressed.
-- **Panic,** Danger, 16 px after the toggles, at the right end.
+- **Panic,** Danger, 16 px after the toggles.
+- **Sidebar,** an icon toggle at the right end, 16 px after Panic: a window with its right column marked. It is lit while [the sidebar](#the-sidebar) is open, a screen reader hears it as pressed, and its hover text gives its key: "Sidebar (Cmd+I)".
 
 The two sides of Add module share the room equally, so Add module stays in the middle at every width. Groups are `chrome.toolbar.group_gap` (16 px) apart; buttons in a group, `chrome.button.spacing` (8 px). Every button is `chrome.button.height` (32 px) high.
 
@@ -358,7 +359,7 @@ The menus hold the commands a player needs less often:
 | Menu | Items, with their keys |
 |---|---|
 | File | New (Cmd+N), Open… (Cmd+O), Open recent ▸, Browse library (Cmd+Shift+O); then Save (Cmd+S), Save as… (Cmd+Shift+S), Save to library (inside a sub-patch); then Preferences… (Cmd+,) |
-| View | Panel, a check box item, on while the [Panel pane](panels.md#the-panel-pane) is open; then the patch map as three radio items: Map when needed, Map always, No map |
+| View | Panel, a check box item, on while the [Panel pane](panels.md#the-panel-pane) is open; Sidebar (Cmd+I), a check box item, on while [the sidebar](#the-sidebar) is open; then the patch map as three radio items: Map when needed, Map always, No map |
 
 On Windows and Linux, Ctrl takes the place of Cmd. Open recent is turned off while the list is empty, and its hover text says why. A turned-off item keeps its place in the menu.
 
@@ -865,6 +866,17 @@ Kept problems survive opening another patch, except as the table says.
 
 *Why:* tokens give every dialog, menu, and later popover one source for its look.
 
+### The sidebar
+
+**Status:** Agreed (Brylie, 2026-12-18, the app frame). The right column, with its tabs Inspector, Matrix, and Outline, is the sidebar. The player opens and closes it.
+
+- **Three ways, one state.** The Sidebar icon at the toolbar's right end, View › Sidebar, and Cmd+I (Ctrl+I off a Mac) each open it and close it. The key is a letter with Cmd or Ctrl, so no fn key is needed.
+- **It starts closed** each time the app starts. After that it stays as the player left it, also when they open another patch or start a new one. *Why:* the patch is the first thing a player sees, not a form.
+- **Selecting a module does not open it.** *Why:* a selection is for moving and playing; the sidebar opens only when the player asks.
+- **A command aimed at one of its parts opens it:** O for the Outline, a branching cable's jump list, a tab chosen by a script, and Edit's rows from the Panel pane.
+- **Closed, it takes no room and no keys.** The canvas takes its width, none of its parts is a focus stop, and Ctrl+Tab passes it by. Closing it while the focus is in it puts the focus on the Sidebar button, as closing the Panel pane puts it on View.
+- **Beside the canvas, never over it,** at the window's right edge, so it hides no module or jack.
+
 ### The inspector
 
 **Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#948](https://github.com/brylie/LoomDSP/issues/948); the ports' jacks and the warning triangles Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944), 2026-11-30, Divide's Reset counts with [#947](https://github.com/brylie/LoomDSP/issues/947)). This section says what the inspector shows. Implemented with #948 (2026-11-30): where each port connects, in the canvas hover's words, under its line, and a warning's word and border; a refused field (a typed value, the MIDI range pair, a tag) shows "Warning:" and its reason under it, which is also what a screen reader hears.
@@ -1258,6 +1270,9 @@ Role tokens:
 - [x] Every button reads its role's tokens, for every state (`the_role_tokens_meet_their_table` checks the tokens; `an_element_paints_the_look_of_its_state` checks what a button paints).
 - [x] A hovered, a pressed, and an off button each paint their token's fill and text (`loom-ui`: `an_element_paints_the_look_of_its_state`, `off_wins_over_hover_and_press`; a capture: `a_capture_draws_enabled_buttons_as_enabled`).
 - [x] The toolbar never has two primary buttons (`the_toolbar_has_one_primary_and_lights_a_mode_that_is_on`).
+- [x] The app starts with the sidebar closed; the Sidebar button, View › Sidebar, and Cmd+I or Ctrl+I open and close it; closed, it takes no room and no stop, and the Sidebar button is lit only while it is open (`sidebar/tests.rs`: `the_app_starts_with_the_sidebar_closed`, `the_key_closes_and_opens_the_sidebar`).
+- [x] Closing the sidebar from inside it puts the focus on the Sidebar button, and Ctrl+Tab passes a closed sidebar by (`closing_it_from_inside_puts_the_focus_on_its_button`, `ctrl_tab_passes_a_closed_sidebar_by`).
+- [x] Selecting a module and opening another patch leave the sidebar as the player left it; a command aimed at one of its parts opens it (`it_stays_as_the_player_left_it`, `a_command_for_one_of_its_parts_opens_it`).
 - [x] Brylie has seen `--screenshot-window` of the toolbar at the top level and inside a sub-patch, of Preferences, and of one overlay with buttons (manual, done: Brylie saw the four pictures when [#968](https://github.com/brylie/LoomDSP/pull/968) merged).
 
 ## Decisions made for this spec

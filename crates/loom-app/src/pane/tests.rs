@@ -179,6 +179,25 @@ fn closing_from_inside_the_pane_focuses_the_button() {
     assert_eq!(ui.app().a11y.focus_in(View::Pane), None);
 }
 
+/// Opening and closing the pane by a script, as the control channel's
+/// `toolbar panel` does, leaves the focus where it was: only a pick from
+/// the View menu puts it on View (the WAI-ARIA menu button pattern), and
+/// only a close from inside the pane moves it out.
+#[test]
+fn a_toggle_by_a_script_leaves_the_focus_where_it_was() {
+    let mut ui = window();
+    let file = crate::toolbar::toolbar_id().with("file");
+    ui.a11y_action(&file, Action::Focus);
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&file));
+    for open in [true, false] {
+        ui.send(Message::TogglePane);
+        let _ = ui.redraw();
+        assert_eq!(ui.pane().is_some(), open);
+        assert_eq!(ui.runtime().focused(), Some(&file), "the focus stays on File");
+    }
+}
+
 /// The pane shows the panel of the level shown, and its name: the front
 /// panel at the top, the sub-patch's own inside it. The status line says
 /// which after a change of level.
@@ -710,7 +729,8 @@ fn ctrl_tab_goes_through_the_pane() {
         tap(&mut ui, Key::Tab, Modifiers::CONTROL);
         round.push(region(&ui));
     }
-    assert_eq!(round, ["canvas", "column", "toolbar"]);
+    // The script's close left the focus on the canvas.
+    assert_eq!(round, ["column", "toolbar", "canvas"]);
 }
 
 /// Escape on a control goes to the pane, and on the pane to the canvas, as

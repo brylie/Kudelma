@@ -637,6 +637,7 @@ impl App {
             }
         }
         if !outline && matches!(key, Key::Character(c) if c.eq_ignore_ascii_case(&'o')) && modifiers.none() {
+            self.open_sidebar();
             self.right_tab = crate::matrix::Tab::Outline;
             self.focus_outline();
             return true;
@@ -688,7 +689,7 @@ impl App {
             state.last_canvas = self.a11y.focus_in(View::Canvas);
         }
         state.close_jump();
-        let next = current.next(back, self.pane_open);
+        let next = current.next(back, self.pane_open, self.sidebar_open);
         state.active = false;
         state.inspector_action = None;
         // The pane's control lets go as the keys leave it.
@@ -1096,6 +1097,8 @@ impl App {
             1 => self.jump_to(from, choices.remove(0).target, outline),
             _ => {
                 self.alerts.say(count(choices.len(), "connection"));
+                // The jump list shows in the sidebar.
+                self.open_sidebar();
                 self.session.outline.jump = Some(Jump {
                     from,
                     choices,
@@ -1198,16 +1201,17 @@ enum Region {
 
 impl Region {
     /// The region after this one, or before it with `back`, in reading
-    /// order, round the ends. A closed pane is passed over.
-    fn next(self, back: bool, pane: bool) -> Self {
+    /// order, round the ends. A closed pane, and a closed sidebar, are
+    /// passed over.
+    fn next(self, back: bool, pane: bool, column: bool) -> Self {
         let after = match (self, back) {
             (Self::Canvas, false) | (Self::Column, true) => Self::Pane,
             (Self::Pane, false) | (Self::Toolbar, true) => Self::Column,
             (Self::Column, false) | (Self::Canvas, true) => Self::Toolbar,
             (Self::Toolbar, false) | (Self::Pane, true) => Self::Canvas,
         };
-        if after == Self::Pane && !pane {
-            return after.next(back, pane);
+        if (after == Self::Pane && !pane) || (after == Self::Column && !column) {
+            return after.next(back, pane, column);
         }
         after
     }

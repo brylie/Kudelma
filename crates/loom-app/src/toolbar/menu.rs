@@ -69,6 +69,18 @@ impl App {
             Message::Open(menu) => self.open_bar_menu(menu),
             Message::Pick(message) => {
                 self.overlays.close_tile_menu();
+                // View's Panel and Sidebar items change the layout around
+                // the focus, so a pick of one leaves it on View, as the
+                // WAI-ARIA menu button pattern has it; by the input that
+                // picked, so a press shows no ring. The same command from
+                // its key or a script leaves the focus where it was. Any
+                // other pick leaves the focus to the runtime: a press on
+                // File › Save must not take it from a field with a draft.
+                if matches!(*message, crate::Message::TogglePane | crate::Message::ToggleSidebar) {
+                    self.effect(loom_ui::Effects::focus_as_input(
+                        crate::toolbar::toolbar_id().with(BarMenu::View.name()),
+                    ));
+                }
                 self.post(*message);
             }
         }

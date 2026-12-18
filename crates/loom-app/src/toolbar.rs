@@ -28,6 +28,8 @@ pub(crate) enum Group {
     Modes,
     /// Panic, apart from the rest.
     Panic,
+    /// The Sidebar toggle, at the right end.
+    Sidebar,
     /// A command that is in a menu, not on the bar.
     None,
 }
@@ -157,6 +159,7 @@ pub(crate) fn message(name: &str) -> Option<Message> {
         "redo" => Message::Redo,
         "midi_learn" => Message::Learn(learn::Message::Toggle),
         "panel" => Message::TogglePane,
+        "sidebar" | "view_sidebar" => Message::ToggleSidebar,
         "map_auto" => map(MapMode::Auto),
         "map_always" => map(MapMode::Always),
         "map_hidden" => map(MapMode::Hidden),
@@ -260,6 +263,16 @@ impl App {
             hover: keys("Silence everything: Cmd+.", "Silence everything: Ctrl+."),
             ..plain("panic", "toolbar/panic", "Panic", Group::Panic)
         });
+        // The sidebar's toggle, an icon at the right end: lit while the
+        // sidebar is open, with its key in the hover text.
+        let sidebar_key = keys("Cmd+I", "Ctrl+I");
+        buttons.push(Button {
+            hover: sidebar_key.as_ref().map(|key| format!("Sidebar ({key})")),
+            icon: Some("sidebar"),
+            on: Some(self.sidebar_open),
+            key: sidebar_key.clone(),
+            ..plain("sidebar", "toolbar/sidebar", "Sidebar", Group::Sidebar)
+        });
         // The File menu: making and opening, saving, then the machine's
         // settings, each group under a line.
         let file = |name, id, label, key| plain(name, id, label, Group::None).in_menu(Place::File, key);
@@ -307,6 +320,10 @@ impl App {
         buttons.push(Button {
             on: Some(self.pane_open),
             ..plain("panel", "toolbar/panel", "Panel", Group::None).in_menu(Place::View, None)
+        });
+        buttons.push(Button {
+            on: Some(self.sidebar_open),
+            ..plain("view_sidebar", "toolbar/view_sidebar", "Sidebar", Group::None).in_menu(Place::View, sidebar_key)
         });
         let shown = self.rig.store.saved().patch_map;
         for (at, (name, id, label, mode)) in [
@@ -495,6 +512,7 @@ fn parts(panel: &Panel, width: Length) -> [Element; 3] {
         Element::space(width, Length::Shrink),
         group(Group::Modes),
         group(Group::Panic),
+        group(Group::Sidebar),
     ]);
     [left, group(Group::Add), right]
 }
@@ -569,7 +587,7 @@ fn bar_button(button: &Button, open: Option<BarMenu>) -> Element {
     let word = || Element::text(button.label.clone(), style::CONTROL_TEXT);
     let face = match (button.icon, menu) {
         // An icon alone: a 20 px glyph in a 32 px square.
-        (Some(name), _) if button.group == Group::Edit => {
+        (Some(name), _) if matches!(button.group, Group::Edit | Group::Sidebar) => {
             Element::row([icon(name, colour, style::ICON_BUTTON).unwrap_or_else(word)])
                 .padding(style::ICON_BUTTON_PADDING)
         }
