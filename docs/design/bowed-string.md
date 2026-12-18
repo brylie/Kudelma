@@ -72,7 +72,7 @@ The names are the ones that players and scores use. The help page explains each 
 | Détaché | A new stroke for each note, as long as the note is held |
 | Legato | The bow goes on, so the notes run into each other |
 | Martelé | A hard, biting start and a short stroke |
-| Staccato | A short stroke that the bow itself stops, by resting on the string. It draws for 90 ms, or for nine waves of the pitch the note starts on when that is longer, as a low string needs more time to speak. |
+| Staccato | A short stroke that the bow itself ends. It draws for 120 ms, or for nine waves of the pitch the note starts on when that is longer, as a low string needs more time to speak. Then the bow slows down and eases off for 200 ms, and comes to rest on the string. So the note fades, and the string is let go without a pluck. |
 | Spiccato | The bow drops on the string and springs off, and the string rings a little |
 | Tremolo | Very fast strokes, there and back, with a light bow (70% of the Weight) |
 | Harmonic | A finger touches the middle of the string. It sounds an octave up. |
@@ -131,7 +131,7 @@ The first texts on the rest were not opened: M. E. McIntyre, R. T. Schumacher, a
   - **Even loudness in a section.** The softest and the loudest note of the violas are 6.0 dB apart, which is the lab's tolerance itself. The violins are 5.1 dB apart, and one player about 1 dB. *Why:* players who differ come together and drift apart by chance.
 - [x] A keyboard alone plays it, and so does an LFO on Arm alone.
 - [x] A bow at Weight 150% keeps the note in its growl (`a_growl_keeps_its_note`), more weight is never less (`more_weight_is_never_less`), and a heavy bow still speaks (`a_heavy_bow_still_speaks`).
-- [x] Staccato ends at once (`staccato_is_short`), speaks on the lowest note of each instrument (`a_low_staccato_speaks`), and High harmonic is softer than a bowed note (`a_high_harmonic_is_soft`).
+- [x] Staccato fades while the bow slows down, and is then gone, sooner than Spiccato (`staccato_is_short`), speaks on the lowest note of each instrument (`a_low_staccato_speaks`), and High harmonic is softer than a bowed note (`a_high_harmonic_is_soft`).
 - [x] An arm that moves after any stroke starts the string gently (`an_arm_starts_gently_after_any_stroke`).
 - [x] An LFO on any control makes no click.
 - [x] Bow runs from 0 to 1, and Turn fires once for each turn.

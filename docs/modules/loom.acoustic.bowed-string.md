@@ -89,12 +89,12 @@ Bowed, for as long as you hold the note:
 
 - **Détaché** ("separate"): each note has a new stroke. With **Bow length** at Turns it goes the other way from the last.
 - **Legato** ("tied"): the bow goes on as it was, so the notes run into each other.
-- **Tremolo** ("trembling"): very fast strokes, there and back.
+- **Tremolo** ("trembling"): very fast strokes, there and back, with a light bow. In a String Section each player trembles at their own pace.
 
 Bowed, and short however long you hold it:
 
 - **Martelé** ("hammered"): the bow bites the string, then lets go. Near to what a score marks "marcato".
-- **Staccato** ("detached"): a short stroke, and the bow stays on the string and stops it. It ends at once. On a low string the stroke is a little longer, so the note can speak.
+- **Staccato** ("detached"): a short stroke, and the bow stays on the string. It slows down and comes to rest there, so the note fades in a fifth of a second. On a low string the stroke is a little longer, so the note can speak.
 - **Spiccato** ("distinct"): the bow bounces. It drops on the string and leaves it again, so the string rings a little.
 
 With a finger that touches the string lightly, so that only a part of it sounds:

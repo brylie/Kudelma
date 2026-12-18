@@ -267,13 +267,13 @@ const START: f32 = 1.3;
 const HAMMERED: f32 = 0.16;
 const BOUNCED: f32 = 0.09;
 
-/// How long a staccato stroke draws at least, and how long the bow then rests on the string
-/// to stop it, in seconds.
-const STACCATO: f32 = 0.09;
+/// How long a staccato stroke draws at least, and how long the bow then takes
+/// to slow down and come to rest on the string, in seconds.
+const STACCATO: f32 = 0.12;
 /// The least number of waves in a staccato stroke. A low string needs longer to
 /// speak, and a player gives it longer. Our own number.
 const STACCATO_WAVES: f32 = 9.0;
-const STOPS: f32 = 0.12;
+const STOPS: f32 = 0.2;
 
 /// How long the bow goes on after a legato note, in seconds, so the next one
 /// can take it over.
@@ -558,17 +558,23 @@ impl Technique {
                 weight: 1.2 * sin_cos(PI * age / BOUNCED).0,
                 down: true,
             },
-            Self::Staccato if age < draws + STOPS => Stroke {
-                speed: if age < draws { 1.0 } else { 0.0 },
-                // A firm start, then a bow that rests ever lighter.
-                weight: if age < draws {
-                    1.5 - 0.5 * age / draws
-                } else {
-                    let rest = 1.0 - (age - draws) / STOPS;
-                    (rest * rest).max(0.02)
-                },
+            // A firm start, then a bow that rests ever lighter.
+            Self::Staccato if age < draws => Stroke {
+                speed: 1.0,
+                weight: 1.5 - 0.5 * age / draws,
                 down: true,
             },
+            // The bow slows down and eases off, so the note fades and does not
+            // stop dead. By the end it weighs nothing, and lets the string go
+            // without a pluck.
+            Self::Staccato if age < draws + STOPS => {
+                let rest = 1.0 - (age - draws) / STOPS;
+                Stroke {
+                    speed: rest * rest,
+                    weight: rest.max(0.02),
+                    down: true,
+                }
+            }
             Self::Martele | Self::Staccato | Self::Spiccato => Stroke { down: false, ..held },
             Self::Tremolo => Stroke {
                 speed: if tremble < 0.5 { 1.0 } else { -1.0 },
