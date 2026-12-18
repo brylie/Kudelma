@@ -596,7 +596,17 @@ impl Custom<App> for CanvasElement {
         }
         let snapshot = app.ui_snapshot();
         let ids = app.a11y_canvas_ids(&snapshot, Some(view));
-        access::canvas_nodes(self.view, &snapshot, &view, typed.as_ref(), list.as_ref(), &ids, nodes);
+        let icons = app.session.icons.map.as_ref();
+        access::canvas_nodes(
+            self.view,
+            &snapshot,
+            &view,
+            icons,
+            typed.as_ref(),
+            list.as_ref(),
+            &ids,
+            nodes,
+        );
     }
 
     /// What the canvas's nodes read beyond live values, as one number:
@@ -651,7 +661,13 @@ impl Custom<App> for CanvasElement {
                 .map(|shown| (shown.module, shown.widget))
                 .hash(&mut hash);
             app.session.pane.edit.version().hash(&mut hash);
-            let camera = self.input.view(Rect::default()).camera;
+            // Icons view, its camera, and the map its nodes are placed by.
+            let view = self.input.view(Rect::default());
+            view.icons
+                .map(|icons| (icons.origin.x.to_bits(), icons.origin.y.to_bits(), icons.zoom.to_bits()))
+                .hash(&mut hash);
+            app.session.icons.map.as_ref().map(|map| map.key).hash(&mut hash);
+            let camera = view.camera;
             (
                 camera.origin.x.to_bits(),
                 camera.origin.y.to_bits(),

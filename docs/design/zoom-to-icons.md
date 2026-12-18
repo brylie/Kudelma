@@ -82,8 +82,8 @@ The nearest module on a side is the one whose middle is that way from the focuse
 1. **It is the player's layout, tightened.** A module whose left edge is left of another's is never right of it in icons view, and one whose top edge is above another's is never below it. They may come to share a column or a row. *Why:* the player placed the modules, and finds them by that place. The [library picture](patch-library.md#the-picture) sorts by signal flow instead, because its reader has never seen the canvas.
 2. **Columns first, then rows.** Modules are taken by their left edge. Each goes in the first column that keeps rule 1 and is at least one column right of every module already placed that shares some height with it on the canvas, or that has a cable or a modulation to or from it. Rows follow in the same way, by top edge, among modules in the same column. Where two modules stand apart on the canvas, a small gap stays between them: `picture.apart_column` (40 px) more between columns, or `picture.apart_row` (44 px) more between rows. *Why:* modules that sit side by side stay side by side, and a cable is never hidden between two icons of one column. The small gaps show which modules belong together and the order of the flow, and the player still knows where they are (Brylie, 2026-12-16, through the navigator).
 3. **Equal places go by module ID.** Two modules at the same place take two rows, the lower ID first. *Why:* the same patch always gives the same picture, and no icon covers another.
-4. **It is never saved.** It is worked out from the tiles' places, when one of them, or a cable, changes. *Why:* two sets of places would drift apart.
-5. **Sizes are the `picture` tokens** of the library picture: the square, the icon, the radius, the lines, and 11 px names. A column is `picture.square` plus `picture.column_gap`, and a row is `picture.row`. No name is left out at 100%. *Why:* a player who knows the pictures on the site can read this view at once.
+4. **It is never saved.** It is worked out from the tiles' places, when one of them, or a cable, changes. *Why:* two sets of places would drift apart. The lines are found away from the window's own work, since a large patch takes long: until they come, the canvas shows the tiles, or the map it had, and icons view opens as soon as the map is there. *Why:* the window never waits.
+5. **Sizes are the `picture` tokens** of the library picture: the square, the icon, the radius, and the lines. Names are 12 px (`type_scale.body`), the smallest text size of 12 px or more, not the site's 11 px, because in the app they sit beside 14 px text (designer, 2026-12-18). A column is `picture.square` plus `picture.column_gap`, and a row is `picture.row`. No name is left out at 100%. *Why:* a player who knows the pictures on the site can read this view at once.
 6. **One line for each pair of connected modules,** coloured by signal type and thicker for stereo. Modulation is dashed, and dotted when it is off.
 7. **Every line is one smooth curve,** like a cable that lies on the floor, from the right edge of the source to the left edge of the target. It leaves and arrives level, has no corners, and has at most one point between its ends. The library picture draws its lines in the same way. *Why:* this view is for how the sound flows, and the eye follows a smooth curve more easily than one with many turns (Brylie, 2026-12-16).
 8. **A line bends as little as it can.** It goes round the icons and names in its way where one smooth curve can. Where it cannot, it stays smooth and passes behind something: a name before an icon. A line that goes back is one loop, close under the two icons it joins. *Why:* a line that goes behind an icon looks connected to it, but a line with many turns is harder to follow than one that passes behind a name.
@@ -92,12 +92,12 @@ The nearest module on a side is the one whose middle is that way from the focuse
 ### Names
 
 10. **An icon's name is the module's name alone, with no number:** "Amplifier", not "Amplifier 36" (Brylie, 2026-12-18). *Why:* this view is a picture of how the signal flows, and the number is the module's ID in the patch, so it looks random to a reader. The library pictures leave it out for the same reason ([patch library](patch-library.md#squares-names-and-lines)).
-11. **Below an icon scale of 100%, no names are drawn.** The icon says what each module is, and the hovered and the focused icon show their whole name in the hover text. *Why:* a name is never drawn under 11 px, as in the app's library pane, and names that are left out one at a time would look like modules with no name.
+11. **Below an icon scale of 100%, no names are drawn.** The icon says what each module is, and the hovered and the focused icon show their name, unwrapped, in the hover text. *Why:* a name is never drawn under 12 px, and names that are left out one at a time would look like modules with no name.
 12. **A name has a box in the canvas colour behind it,** so a line that passes behind it still lets it read.
 
 ### The change
 
-13. **The change is one move of 280 ms and not a blend tied to the wheel.** The canvas never rests between the two views. *Why:* a half-shrunk tile can be neither read nor used.
+13. **The change is one move of 280 ms and not a blend tied to the wheel.** The canvas never rests between the two views. The squares move, and the icons, names, and lines fade in over the last 80 ms of the move into icons view, so the lines do not jump in at once (designer, 2026-12-18). With nothing to draw on, icons view shows no dot grid. *Why:* a half-shrunk tile can be neither read nor used.
 14. **The two edges are apart:** the Reduced step's edge on the way out, and 1.1 times it on the way in. *Why:* with one edge, a small movement of the fingers would switch the view back and forth.
 15. **The anchor stays in place.** It is the module under the pointer, or the nearest one. From the keyboard, it is the focused module, then the selected one, then the one nearest the middle. If the whole patch fits in icons view, the patch then slides only as far as it must to be in view.
 16. **Reduced motion changes the view at once,** with no movement. *Why:* large movement on screen makes some people ill (WCAG 2.2, SC 2.3.3).
@@ -107,7 +107,7 @@ The nearest module on a side is the one whose middle is that way from the focuse
 
 18. **Focus stays on the same module.** When a control or a port has the focus on the way out, the module's icon takes it. On the way back it returns to that control or port, if the focus has not moved. *Why:* focus is never on something that is not drawn.
 19. **The change is said once,** politely: the view, then the focused module at its new level. "Icons. Arpeggiator. From Chord. To Sine, Envelope 18." With nothing focused, it says the patch level. *Why:* the arrow keys do different things in the two views, so the player must know which one they are in.
-20. **A screen reader hears the module's whole name,** the one its tile, the outline, and the inspector use: the name alone, and its number only where the level has another module of its type ([canvas accessibility](canvas-accessibility.md), rule 4). So one Amplifier is "Amplifier", and two are "Amplifier 36" and "Amplifier 41". The hover text says the same. *Why:* a screen reader user does not see where two Amplifiers sit, so the number is what tells them apart, and the player beside them can find "Amplifier 36" by hovering or in tiles view. The name drawn is the start of the name heard, so speech input that says what is on screen still reaches the icon (WCAG 2.2, SC 2.5.3, Label in Name). Names that tell items of one kind apart follow the WAI-ARIA Authoring Practices, Providing Accessible Names and Descriptions: a name is concise, says what the item is first, and is not the same as another item's in the same set.
+20. **A screen reader hears the module's whole name,** the one its tile, the outline, and the inspector use: the name alone, and its number only where the level has another module of its type ([canvas accessibility](canvas-accessibility.md), rule 4). So one Amplifier is "Amplifier", and two are "Amplifier 36" and "Amplifier 41". The hover text shows the name alone, as the icon does: it is on screen too (Brylie, 2026-12-18; designer, 2026-12-18). *Why:* a screen reader user does not see where two Amplifiers sit, so the number is what tells them apart, and the player beside them sees where each one sits. The name drawn is the start of the name heard, so speech input that says what is on screen still reaches the icon (WCAG 2.2, SC 2.5.3, Label in Name). Names that tell items of one kind apart follow the WAI-ARIA Authoring Practices, Providing Accessible Names and Descriptions: a name is concise, says what the item is first, and is not the same as another item's in the same set.
 21. **Arrow keys walk between icons, and move tiles in tiles view.** *Why:* an icon has no place of its own that could be moved, and a grid of things is walked with the arrow keys (WAI-ARIA APG, Grid pattern).
 22. **The outline stays as it is.** It gives the order of the signal, and icons view gives the place. Both read the patch map, so they never disagree.
 
@@ -124,23 +124,23 @@ The rules above, run on the top level of all library patches, with the real tile
 | | Tiles at the Reduced step (53.6%) | Icons at 100% |
 |---|---|---|
 | Patches that fit whole on a canvas of 1,280 by 720 px | 41 of 80 | 76 of 80 |
-| Lines that go behind an icon | | 30 of 953 |
+| Lines that go behind an icon | | 27 of 953 |
 
 The numbers come from `library_patches_fit_in_icons_view` in `loom-app`, which prints them.
 
 ## Acceptance criteria
 
-- [ ] For every library patch, the tightened layout keeps rule 1 for each pair of modules, and no two icons are in one place.
-- [ ] Two modules that stand apart on the canvas have one small gap between them, and no gap is larger than that because of the player's space.
-- [ ] Every line leaves and arrives level, has no corner, and has at most one point between its ends. In the library patches, at most 10 of 100 lines go behind an icon.
-- [ ] The same patch gives the same layout each time, and a change of view leaves the patch file and the undo history as they were.
-- [ ] Zooming out past the edge on the way out and in past the edge on the way in changes the view once each; moving between them changes nothing.
-- [ ] The anchor's centre moves by less than 1 px through the change, when the patch does not need to slide.
-- [ ] With reduced motion, the first frame after the change is the final one.
-- [ ] A focused knob gives its focus to the icon on the way out, and has it again on the way in.
-- [ ] The change is announced once, in the words of rule 19.
-- [ ] No icon draws a number in its name, and a screen reader hears the number only where two modules of one type share the level.
-- [ ] Every action in the two tables works with the keyboard alone, with no F-key, Page Up, Page Down, Home, End, or number pad.
+- [x] For every library patch, the tightened layout keeps rule 1 for each pair of modules, and no two icons are in one place (`library_patches_fit_in_icons_view`).
+- [x] Two modules that stand apart on the canvas have one small gap between them, and no gap is larger than that because of the player's space (`groups_that_stand_apart_keep_one_small_gap`).
+- [x] Every line leaves and arrives level, has no corner, and has at most one point between its ends. In the library patches, at most 10 of 100 lines go behind an icon (`library_patches_fit_in_icons_view`).
+- [x] The same patch gives the same layout each time, and a change of view leaves the patch file and the undo history as they were (`the_layout_is_the_same_each_time`, `zooming_out_shows_icons_and_says_so_once`).
+- [x] Zooming out past the edge on the way out and in past the edge on the way in changes the view once each; moving between them changes nothing (`the_view_changes_once_at_each_edge`).
+- [x] The anchor's centre moves by less than 1 px through the change, when the patch does not need to slide (`the_anchor_stays_in_place`).
+- [x] With reduced motion, the first frame after the change is the final one (`reduced_motion_changes_at_once`).
+- [x] A focused knob gives its focus to the icon on the way out, and has it again on the way in (`the_focused_knob_comes_back`, `a_focused_knob_gives_its_focus_to_the_icon`).
+- [x] The change is announced once, in the words of rule 19 (`zooming_out_shows_icons_and_says_so_once`).
+- [x] No icon draws a number in its name, and a screen reader hears the number only where two modules of one type share the level (`library_patches_fit_in_icons_view`, `a_screen_reader_finds_the_icons`, `the_picture_leaves_out_the_numbers_and_the_words_keep_them`).
+- [x] Every action in the two tables works with the keyboard alone, with no F-key, Page Up, Page Down, Home, End, or number pad (`arrows_walk_between_icons`, `frame_goes_to_icons_when_tiles_do_not_fit`, `frame_from_the_default_zoom_shows_a_large_patch_as_icons`).
 - [ ] The change holds the canvas's frame budget with the 97-module patch.
 - [ ] A player who uses a screen reader can find a named module, say what feeds it, and reach its first knob. (manual)
 

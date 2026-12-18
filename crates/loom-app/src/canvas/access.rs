@@ -46,11 +46,15 @@ pub(crate) fn canvas_access(level: Option<&str>) -> Access {
 /// the patch map. In the Panel pane: its panel's widgets. `view` places it
 /// in the window; `typed` is its open value field and `list` its open
 /// choice list, if one is open. `ids` names each widget and port
-/// (`App::a11y_canvas_ids`).
+/// (`App::a11y_canvas_ids`). In icons view, `icons` is the map shown: each
+/// tile's node is its icon, with no ports or widgets inside, since none is
+/// drawn, and the small map is hidden (zoom-to-icons.md, rules 18 to 24).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn canvas_nodes(
     shown: View,
     snapshot: &UiSnapshot,
     view: &CanvasView,
+    icons: Option<&loom_canvas::IconMap>,
     typed: Option<&CanvasTyped>,
     list: Option<&CanvasList>,
     ids: &WidgetIds,
@@ -79,8 +83,15 @@ pub(crate) fn canvas_nodes(
         }
         return;
     }
+    let icons = icons.filter(|_| view.icons.is_some());
     for tile in snapshot.tiles.iter().filter(|tile| !covered(tile.id)) {
-        let tile_rect = window(tile.bounds);
+        let icon = icons.map(|map| map.icon(tile.id).and_then(|icon| view.icon_to_window(icon.square)));
+        let tile_rect = match icon {
+            Some(Some(icon)) => icon,
+            // A tile with no icon is not drawn in icons view.
+            Some(None) => continue,
+            None => window(tile.bounds),
+        };
         // The family word is in the name, since the header's icon is
         // decorative: "SVF, Filters and effects" (visual-system.md, Family
         // icons).
@@ -119,6 +130,9 @@ pub(crate) fn canvas_nodes(
         // Focus on a tile changes nothing (section 7, rule 9), but the
         // tile offers it, so a screen reader can put its cursor there.
         add(nodes, &tile_id(tile.id), node, tile_rect).focusable();
+        if icons.is_some() {
+            continue;
+        }
         // A screen reader meets a tile's parts in the anatomy's order: the
         // header (the tile's own node), the ports, then the panel's widgets
         // (visual-system.md, Module anatomy, The layout).
@@ -142,7 +156,7 @@ pub(crate) fn canvas_nodes(
         }
         panel_nodes(tile, true, typed, list, ids, &window, nodes);
     }
-    if let Some(map) = ids.map {
+    if let Some(map) = ids.map.filter(|_| icons.is_none()) {
         let image = Access::new(Role::Image, "Patch map")
             .description("Overview of this level. Open Outline for a text description.");
         add(nodes, &canvas_id().with("patch-map"), image, map);
@@ -1786,9 +1800,10 @@ impl crate::App {
         let view = CanvasView {
             bounds: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
             camera: loom_canvas::Camera::default(),
+            icons: None,
         };
         let mut parts = CustomNodes::default();
-        canvas_nodes(View::Canvas, snapshot, &view, None, None, ids, &mut parts);
+        canvas_nodes(View::Canvas, snapshot, &view, None, None, None, ids, &mut parts);
         let (nodes, _) = parts.kit_nodes(&canvas_id(), table, 1.0);
         accesskit::TreeUpdate {
             nodes,

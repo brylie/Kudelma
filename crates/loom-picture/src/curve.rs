@@ -124,7 +124,14 @@ impl Field<'_> {
     /// How much it counts that a line crosses plain ones.
     fn crossed(&self, curves: &[Curve]) -> f32 {
         let line: Vec<Point> = curves.iter().flat_map(some).collect();
-        let crossings = self.plain.iter().filter(|other| cross(&line, other)).count();
+        // Only a line whose box meets this one's can cross it: the check is
+        // exact, and it spares most pairs of points in a large picture.
+        let around = bounds(&line);
+        let crossings = self
+            .plain
+            .iter()
+            .filter(|other| meet(around, bounds(other)) && cross(&line, other))
+            .count();
         CROSSING * crossings as f32
     }
 
@@ -333,6 +340,19 @@ impl Field<'_> {
 /// A few points of a curve, to see what it crosses.
 pub(crate) fn some(curve: &Curve) -> impl Iterator<Item = Point> + use<> {
     points(curve).step_by(4)
+}
+
+/// The left, top, right, and bottom of `points`.
+fn bounds(points: &[Point]) -> [f32; 4] {
+    points.iter().fold(
+        [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY],
+        |[left, top, right, bottom], p| [left.min(p.x), top.min(p.y), right.max(p.x), bottom.max(p.y)],
+    )
+}
+
+/// True when two boxes from [`bounds`] share any point.
+fn meet(a: [f32; 4], b: [f32; 4]) -> bool {
+    a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]
 }
 
 /// True when two lines of points cross. Two that only share an end do not.

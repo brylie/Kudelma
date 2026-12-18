@@ -80,6 +80,8 @@ impl Message {
             Self::Frame(_) => reading(FrameCause::Forced),
             Self::AudioPoll => reading(FrameCause::Audio),
             Self::Autosave | Self::MidiPoll | Self::MidiGhosts => NEWS,
+            // Icons view's map, worked out on another thread.
+            Self::IconMap { .. } => NEWS,
             // The player dropped the files it collects, and opening them
             // may change the patch.
             Self::DropsDone => EDIT,

@@ -488,3 +488,34 @@ fn dashed_lines_have_gaps() {
     assert_eq!(solid.len(), PIECES);
     assert!(dashed.len() < solid.len() && !dashed.is_empty());
 }
+
+/// The icons, names, and lines fade in over the end of the move: before
+/// the fade only the moving squares are drawn, and in it the map is drawn
+/// under a cover in the canvas colour that clears (rule 13).
+#[test]
+fn the_map_fades_in_at_the_end_of_the_move() {
+    let (scene, map, selected) = (scene(), map(), BTreeSet::new());
+    let model = CanvasModel::new(&scene, &selected).icons(Some(&map));
+    let mut state = at_zoom(&scene, icons_edge() * 1.01);
+    let now = Instant::now();
+    send(&model, &mut state, &wheel(-0.2), Some(Point::new(640.0, 360.0)), now);
+    let cache = FrameCache::default();
+    let early = state.frame(&model, SIZE, &cache);
+    assert_ne!(early.geometry.key.generations[0], map.key, "no map before the fade");
+
+    let fading = now + ICONS_MOVE - ICONS_FADE / 2;
+    send(&model, &mut state, &Event::Redraw, None, fading);
+    assert!(state.icons_moving());
+    let frame = state.frame(&model, SIZE, &cache);
+    assert_eq!(
+        frame.geometry.key.generations[0], map.key,
+        "the map is drawn in the fade"
+    );
+    let cover = frame.overlay.shapes.first().expect("the cover");
+    assert!(
+        (cover.fill()[3] - 0.5).abs() < 0.05,
+        "half cleared: {}",
+        cover.fill()[3]
+    );
+    assert_eq!(frame.overlay.shapes.len(), map.icons.len() + 1);
+}

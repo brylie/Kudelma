@@ -398,6 +398,9 @@ pub struct CanvasView {
     pub bounds: Rect,
     /// The current camera.
     pub camera: Camera,
+    /// Icons view's camera, over the icon map's pixels, while icons view
+    /// is shown (zoom-to-icons.md).
+    pub icons: Option<Camera>,
 }
 
 /// What the pointer is on and what it does, as the canvas sees it. The
@@ -564,6 +567,16 @@ impl CanvasView {
         let a = self.to_window(Point::new(world.x, world.y));
         let b = self.to_window(Point::new(world.x + world.width, world.y + world.height));
         Rect::new(a, Size::new(b.x - a.x, b.y - a.y))
+    }
+
+    /// A rectangle of the icon map in window coordinates, while icons view
+    /// is shown: where an icon is, for a screen reader's cursor.
+    pub fn icon_to_window(&self, map: Rect) -> Option<Rect> {
+        let camera = self.icons?;
+        let a = camera.to_screen(Point::new(map.x, map.y));
+        let b = camera.to_screen(Point::new(map.x + map.width, map.y + map.height));
+        let at = Point::new(self.bounds.x + a.x, self.bounds.y + a.y);
+        Some(Rect::new(at, Size::new(b.x - a.x, b.y - a.y)))
     }
 }
 
@@ -2302,6 +2315,7 @@ impl CanvasInput {
         CanvasView {
             bounds,
             camera: self.camera,
+            icons: self.icons.as_ref().map(|icons| icons.camera),
         }
     }
 

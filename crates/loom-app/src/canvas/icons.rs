@@ -14,29 +14,34 @@ use loom_picture::{Drawing, Level, Step, Tight, TightRoom};
 use loom_style::Style;
 use loom_ui_core::Rect;
 
-/// What icons view's map was last built from, and the map.
+/// Icons view's map, and what it was built from.
 #[derive(Debug, Default)]
 pub(crate) struct Icons {
     /// The scene's generation, the level's key, and the style's
-    /// fingerprint it was built for.
-    built: Option<(u64, u64, u64)>,
+    /// fingerprint last looked at, so a scene that did not change is not
+    /// looked at again.
+    looked: Option<(u64, u64, u64)>,
+    /// What the map shown or asked for is drawn from: the level as the
+    /// picture sees it, the tiles' places, and the style's fingerprint. A
+    /// change elsewhere, such as a value, builds no new map (rule 4).
+    from: Option<(Level, Vec<Rect>, u64)>,
     /// The map, while one is wanted.
     pub(crate) map: Option<IconMap>,
     /// True while the canvas shows icons view.
     pub(crate) shown: bool,
-    /// Counts the maps built, so each has a key of its own.
-    count: u64,
+    /// The last map asked for. Its number is the map's key, and a map that
+    /// comes back for an older one is dropped.
+    request: u64,
 }
 
-/// The map of `level` as `scene` shows its tiles, in `style`, with `key`.
-pub(crate) fn icon_map(
+/// What `level` holds as `scene` shows its tiles: the level as the picture
+/// sees it, the tiles' places in its order, and the tightened layout.
+fn plan(
     controller: &Controller,
     hierarchy: &Hierarchy,
     level: &ModulePath,
     scene: &Scene,
-    style: &Style,
-    key: u64,
-) -> IconMap {
+) -> (Level, Vec<Rect>, Tight) {
     let mut level = Level::of(controller, hierarchy, level.clone());
     // Only what the canvas shows: a tile it has no place for has no icon.
     level.tiles.retain(|tile| scene.module(tile.id).is_some());
@@ -56,7 +61,13 @@ pub(crate) fn icon_map(
         row_gap: loom_style::tile::ROW_GAP,
     };
     let tight = Tight::new(&rects, &pairs, room);
-    let drawing = Drawing::placed(&level, style, &tight);
+    (level, rects, tight)
+}
+
+/// The map of `level` in the `tight` layout, in `style`, with `key`. The
+/// lines take the time: this runs as background work in the app.
+fn draw(level: &Level, tight: &Tight, style: &Style, key: u64) -> IconMap {
+    let drawing = Drawing::placed(level, style, tight);
     let icons = level
         .tiles
         .iter()
@@ -65,7 +76,8 @@ pub(crate) fn icon_map(
             module: tile.id,
             square: drawn.square,
             name: drawn.lines,
-            title: drawn.title,
+            // The hover text shows the name alone (rule 20).
+            title: tile.name.clone(),
             icon: drawn.icon,
         })
         .collect();
@@ -96,36 +108,79 @@ pub(crate) fn icon_map(
     }
 }
 
+/// The map of `level` as `scene` shows its tiles, in `style`, with `key`,
+/// built at once.
+#[cfg(test)]
+pub(crate) fn icon_map(
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    level: &ModulePath,
+    scene: &Scene,
+    style: &Style,
+    key: u64,
+) -> IconMap {
+    let (level, _, tight) = plan(controller, hierarchy, level, scene);
+    draw(&level, &tight, style, key)
+}
+
 impl App {
-    /// Builds icons view's map when the canvas needs it: while it shows
+    /// Asks for icons view's map when the canvas needs it: while it shows
     /// icons view, or is zoomed out past the edge on the way back in, so
     /// the map is there when the zoom passes the Reduced step. Farther in,
-    /// the map is dropped. A map already built for this scene, level, and
-    /// style is kept.
+    /// the map is dropped. The lines take long to work out in a large
+    /// patch, so the map is built as background work, and the canvas
+    /// shows the tiles, or the map it had, until it comes.
     pub(crate) fn refresh_icons(&mut self) {
         let style = self.drawn_style();
-        let session = &mut self.session;
-        let zoom = session.cameras.get(&session.level).map(|camera| camera.zoom);
-        let wanted = session.icons.shown || zoom.is_some_and(|zoom| zoom < loom_canvas::tiles_edge());
+        let icons = &mut self.session.icons;
+        let zoom = self.session.cameras.get(&self.session.level).map(|camera| camera.zoom);
+        let wanted = icons.shown || zoom.is_some_and(|zoom| zoom < loom_canvas::tiles_edge());
         if !wanted {
-            session.icons.map = None;
-            session.icons.built = None;
+            icons.map = None;
+            icons.looked = None;
+            icons.from = None;
+            // A map still being built is dropped when it comes.
+            icons.request += 1;
             return;
         }
-        let built = (session.scene.generation(), session.level_key, style.fingerprint());
-        if session.icons.built == Some(built) {
+        let looked = (
+            self.session.scene.generation(),
+            self.session.level_key,
+            style.fingerprint(),
+        );
+        if icons.looked == Some(looked) {
             return;
         }
-        session.icons.count += 1;
-        session.icons.map = Some(icon_map(
-            &session.controller,
-            &session.hierarchy,
-            &session.level,
-            &session.scene,
-            style,
-            session.icons.count,
-        ));
-        session.icons.built = Some(built);
+        icons.looked = Some(looked);
+        let (level, rects, tight) = plan(
+            &self.session.controller,
+            &self.session.hierarchy,
+            &self.session.level,
+            &self.session.scene,
+        );
+        let from = (level, rects, style.fingerprint());
+        if icons.from.as_ref() == Some(&from) {
+            return;
+        }
+        let level = from.0.clone();
+        icons.from = Some(from);
+        icons.request += 1;
+        let request = icons.request;
+        self.effect(loom_ui::Effects::job(move |waker| {
+            let map = draw(&level, &tight, style, request);
+            let _ = waker.send(crate::Message::IconMap {
+                request,
+                map: Box::new(map),
+            });
+        }));
+    }
+
+    /// Icons view's map for `request` came: it is shown, unless a newer
+    /// one was asked for or icons view is no longer wanted.
+    pub(crate) fn icon_map_built(&mut self, request: u64, map: IconMap) {
+        if request == self.session.icons.request {
+            self.session.icons.map = Some(map);
+        }
     }
 
     /// The canvas went to icons view or back: notes it, and says so once,

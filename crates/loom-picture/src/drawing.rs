@@ -199,7 +199,10 @@ impl Drawing {
             .iter()
             .filter_map(|link| Some(((*ids.get(&link.from)?, *ids.get(&link.to)?), link)))
             .collect();
-        let text_size = style.type_scale.small;
+        // In the app the names sit beside 14 px text, so they take the
+        // smallest text size of 12 px or more, not the site's 11 px
+        // (zoom-to-icons.md, rule 5).
+        let text_size = style.type_scale.body;
         let line_height = (text_size * style.type_scale.line_height).ceil();
         let pitch = picture.square + picture.column_gap;
         let names: Vec<Vec<String>> = level

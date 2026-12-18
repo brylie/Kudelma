@@ -4707,6 +4707,7 @@ fn a_world_rect_in_the_window() {
     let view = CanvasView {
         bounds: Rect::new(Point::new(100.0, 50.0), Size::new(800.0, 600.0)),
         camera: Camera::default(),
+        icons: None,
     };
     let world = Rect::new(Point::new(10.0, 20.0), Size::new(30.0, 40.0));
     let found = view.rect_to_window(world);

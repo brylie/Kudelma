@@ -8,7 +8,7 @@ use loom_canvas::{IconMap, Scene};
 use loom_core::EngineConfig;
 use loom_patch::ModulePath;
 use loom_style::DARK;
-use loom_ui_core::Rect;
+use loom_ui_core::{Point, Rect};
 use std::collections::BTreeMap;
 
 /// The canvas size the fit is measured on (zoom-to-icons.md, What was
@@ -115,7 +115,15 @@ fn library_patches_fit_in_icons_view() {
         }
         for icon in &map.icons {
             let title = &scene.module(icon.module).unwrap().title;
-            assert_eq!(&icon.title, title, "{name}: the whole name is the tile's");
+            assert!(
+                title.starts_with(&icon.title),
+                "{name}: the hover text is the tile's name"
+            );
+            assert!(
+                !icon.title.ends_with(|c: char| c.is_ascii_digit()) || icon.title == *title,
+                "{name}: no number in {}",
+                icon.title
+            );
             let drawn: Vec<&str> = icon.name.iter().map(|(_, line)| line.as_str()).collect();
             assert!(
                 !drawn
@@ -126,6 +134,36 @@ fn library_patches_fit_in_icons_view() {
         }
         for line in &map.lines {
             lines += 1;
+            // One smooth curve, level at both ends, with at most one point
+            // between them, and no corner there (rule 7).
+            assert!((1..=2).contains(&line.steps.len()), "{name}: {line:?}");
+            let level = |a: Point, b: Point| (a.y - b.y).abs() < 0.01;
+            match line.steps.as_slice() {
+                [loom_canvas::IconStep::Line(to)] => assert!(level(line.start, *to), "{name}: {line:?}"),
+                [loom_canvas::IconStep::Curve([a, _, _])] | [loom_canvas::IconStep::Curve([a, _, _]), _]
+                    if !level(line.start, *a) =>
+                {
+                    panic!("{name}: does not leave level: {line:?}")
+                }
+                _ => {}
+            }
+            match line.steps.as_slice() {
+                [.., loom_canvas::IconStep::Curve([_, b, to])] => assert!(level(*b, *to), "{name}: {line:?}"),
+                [.., loom_canvas::IconStep::Line(_)] if line.steps.len() == 1 => {}
+                _ => panic!("{name}: a straight piece in a curve: {line:?}"),
+            }
+            if let [
+                loom_canvas::IconStep::Curve([_, b, at]),
+                loom_canvas::IconStep::Curve([a, _, _]),
+            ] = line.steps.as_slice()
+            {
+                let cross = (at.x - b.x) * (a.y - at.y) - (at.y - b.y) * (a.x - at.x);
+                let long = b.distance(*at) * at.distance(*a);
+                assert!(
+                    cross.abs() <= 0.01 * long.max(1.0),
+                    "{name}: a corner at the middle point: {line:?}"
+                );
+            }
             let points = loom_canvas::line_points(line);
             let (start, end) = (points[0], points[points.len() - 1]);
             let hit = |square: Rect| {
@@ -199,4 +237,108 @@ fn no_map_at_the_default_zoom() {
     let mut ui = Ui::open("fm-feedback.ron");
     ui.zoom_canvas(1.0);
     assert!(ui.app().session.icons.map.is_none());
+}
+
+/// In icons view a screen reader finds each module as its icon, where the
+/// icon is drawn, with no ports or controls inside, since none is drawn
+/// (zoom-to-icons.md, rules 18 and 20).
+#[test]
+fn a_screen_reader_finds_the_icons() {
+    let mut ui = Ui::open("fm-feedback.ron");
+    ui.zoom_canvas(loom_canvas::icons_edge() * 0.8);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    assert!(ui.app().session.icons.shown, "icons view shows");
+    let map = ui.app().session.icons.map.clone().expect("the map");
+    let view = ui.canvas();
+    let tree = ui.a11y_tree();
+    for icon in &map.icons {
+        let id = crate::a11y::tree::tile_id(icon.module);
+        let node = tree.node_by_id(&id);
+        assert_eq!(node.name().map(|name| name.starts_with(&icon.title)), Some(true));
+        let at = view.icon_to_window(icon.square).expect("icons view's camera");
+        let bounds = node.bounds().expect("the icon's place");
+        assert!(
+            (bounds.x0 - f64::from(at.x)).abs() < 1.0,
+            "{}: {bounds:?} at {at:?}",
+            icon.title
+        );
+        assert!(
+            (bounds.y0 - f64::from(at.y)).abs() < 1.0,
+            "{}: {bounds:?} at {at:?}",
+            icon.title
+        );
+        assert_eq!(
+            tree.parts_under(&id),
+            std::slice::from_ref(&id),
+            "{}: nothing inside an icon",
+            icon.title
+        );
+    }
+}
+
+/// A focused knob gives its focus to its module's icon on the way out,
+/// and has it again on the way back in (rule 18).
+#[test]
+fn a_focused_knob_gives_its_focus_to_the_icon() {
+    let mut ui = Ui::open("fm-feedback.ron");
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot
+        .tiles
+        .iter()
+        .find(|tile| !tile.widgets.is_empty())
+        .expect("a tile with a control");
+    let module = tile.id;
+    let knob = ui
+        .app()
+        .a11y_widget_ids(&snapshot)
+        .get(module, 0)
+        .expect("the control's UI ID")
+        .clone();
+    ui.app_mut().effect(loom_ui::Effects::focus(knob.clone()));
+    ui.send(crate::Message::Tick);
+    let _ = ui.redraw();
+    assert_eq!(ui.canvas_focused_control(), Some((module, 0)));
+
+    ui.zoom_canvas(loom_canvas::icons_edge() * 0.8);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    assert!(ui.app().session.icons.shown, "icons view shows");
+    let icon = crate::a11y::tree::tile_id(module);
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&icon), "the icon has the focus");
+
+    ui.zoom_canvas(1.0);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    assert!(!ui.app().session.icons.shown, "tiles view is back");
+    assert_eq!(
+        ui.canvas_focused_control(),
+        Some((module, 0)),
+        "the knob has the focus again"
+    );
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&knob));
+}
+
+/// F on a patch too large to fit as tiles, from the default zoom, where no
+/// map was built yet, ends in icons view with the whole patch in sight.
+#[test]
+fn frame_from_the_default_zoom_shows_a_large_patch_as_icons() {
+    let mut ui = Ui::open("broken-beat.ron");
+    ui.zoom_canvas(1.0);
+    assert!(ui.app().session.icons.map.is_none(), "no map at the default zoom");
+    let view = ui.canvas();
+    ui.move_to(view.bounds.center());
+    ui.tap(loom_ui_core::Key::Character('f'), loom_ui_core::Modifiers::NONE);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    assert!(ui.app().session.icons.shown, "icons view shows");
+    let map = ui.app().session.icons.map.clone().expect("the map");
+    let view = ui.canvas();
+    for icon in &map.icons {
+        let at = view.icon_to_window(icon.square).expect("icons view's camera");
+        assert!(
+            view.bounds.contains(Point::new(at.x, at.y))
+                && view.bounds.contains(Point::new(at.x + at.width, at.y + at.height)),
+            "{} is in sight: {at:?} in {:?}",
+            icon.title,
+            view.bounds
+        );
+    }
 }

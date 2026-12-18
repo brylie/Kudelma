@@ -596,6 +596,8 @@ A tile draws in three steps as the canvas zooms out. The thresholds are sizes on
 | Reduced | Farther out, while port labels are at least 7.5 px on screen | The controls, labels, values, and jacks. The face shows only its main mark (the curve, the ring, or the line) and redraws only on change |
 | Header and jacks | Farther out, where port labels would be under 7.5 px | The header (its family icon and the module name) and the jacks only, with their shape and fill. No activity ring |
 
+**On a patch's canvas, icons view takes the place of the header-and-jacks step.** Where port labels would be under 7.5 px, the tiles turn into the module icons of the library picture, in a tightened layout of the player's places ([zoom to icons](zoom-to-icons.md)). The header-and-jacks step is still drawn where icons view is not offered: on a panel that is edited (zoom-to-icons.md, rule 25).
+
 *Why:* close up a player reads values and watches a face; zoomed out they read which modules are there and how they connect. Dropping detail in steps keeps a large patch readable and cheap to draw.
 
 **The focused tile draws at Full, at every step** (designer, 2026-11-30, F4). A tile that holds the keyboard focus, or whose part does, draws everything, whatever the zoom, so its focused part and its focus ring always show (WCAG 2.2, SC 2.4.7 and 2.4.11). Focus is never on something that is not drawn. The pan that brings a focused part into view does not change ([UI layer](ui-layer.md), section 6, rule 14).

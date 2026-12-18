@@ -732,6 +732,12 @@ enum Message {
     Licence(licence_chooser::Message),
     /// A message for the open patches browser.
     Patches(patches::Message),
+    /// Icons view's map, built as background work for request `request`
+    /// (`canvas/icons.rs`).
+    IconMap {
+        request: u64,
+        map: Box<loom_canvas::IconMap>,
+    },
     /// An answer or a key for the open question (`docs/design/files.md`).
     Question(question::Message),
     /// The toolbar's **Recent** button.
@@ -969,6 +975,8 @@ impl Message {
             | Self::WindowRescaled
             | Self::SystemMotion
             | Self::SystemContrast
+            // Icons view's map: what the screen shows.
+            | Self::IconMap { .. }
             | Self::ToolbarMeasured(_)
             // It only says a refused paste in the status line.
             | Self::FieldPasteRefused
@@ -2384,6 +2392,7 @@ impl App {
         match message {
             Message::Browser(message) => self.browser_message(message),
             Message::Patches(message) => self.patches_message(message),
+            Message::IconMap { request, map } => self.icon_map_built(request, *map),
             Message::Question(message) => {
                 self.question_message(message);
             }
@@ -3007,7 +3016,7 @@ impl App {
             Message::DismissJump => self.session.outline.close_jump(),
             Message::PatchInfo(message) => self.patch_info_message(message),
             Message::Licence(message) => self.licence_message(message),
-            Message::Patches(_) | Message::Question(_) => {}
+            Message::Patches(_) | Message::Question(_) | Message::IconMap { .. } => {}
             Message::OpenRecent => self.open_recent_list(),
             Message::Recent(message) => self.recent_message(message),
             Message::FileDropped(path) => self.file_dropped(path),

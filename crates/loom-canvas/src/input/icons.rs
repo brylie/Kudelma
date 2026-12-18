@@ -20,6 +20,9 @@ use std::sync::Arc;
 pub const BACK_IN: f32 = 1.1;
 /// How long the change takes (rule 13).
 pub const ICONS_MOVE: Duration = Duration::from_millis(280);
+/// How long the icons, names, and lines take to fade in at the end of the
+/// move into icons view, so the lines do not jump in at once (rule 13).
+pub const ICONS_FADE: Duration = Duration::from_millis(80);
 /// How often a frame is asked for while the change moves.
 const MOVE_FRAME: Duration = Duration::from_millis(16);
 /// How far the pointer moves before a press on icons view is a pan.
@@ -72,8 +75,9 @@ pub struct IconTile {
     /// Its name with no number, in lines, each with the middle of its
     /// baseline (zoom-to-icons.md, rule 10).
     pub name: Vec<(Point, String)>,
-    /// Its whole name, with its number where the level has another module
-    /// of its type: what hover text and a screen reader say (rule 20).
+    /// Its whole name with no number, unwrapped: what the hover text
+    /// shows (rule 20). A screen reader hears the tile's own name, with
+    /// the number where the level has another module of its type.
     pub title: String,
     /// Its icon and the place it fills, `None` for an empty slot.
     pub icon: Option<(Rect, loom_style::Icon)>,
@@ -265,6 +269,13 @@ impl Move {
     fn done(&self, now: Instant) -> f32 {
         let t = (now.saturating_duration_since(self.start).as_secs_f32() / ICONS_MOVE.as_secs_f32()).clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
+    }
+
+    /// How far the icons have faded in at `now`, from 0 to 1, in the last
+    /// [`ICONS_FADE`] of the move. `None` before that.
+    fn fade(&self, now: Instant) -> Option<f32> {
+        let left = ICONS_MOVE.saturating_sub(now.saturating_duration_since(self.start));
+        (left < ICONS_FADE).then(|| 1.0 - left.as_secs_f32() / ICONS_FADE.as_secs_f32())
     }
 
     /// True once the move has ended at `now`.
@@ -964,7 +975,13 @@ impl CanvasModel<'_> {
         let empty = || Arc::new(Geometry::default());
         let screen = Camera::default();
         let style = self.style;
-        let moving = |moving: &Move| {
+        // The squares of a move at `now`, placed by `place`, at `seen` of
+        // their opacity.
+        let squares = |moving: &Move, place: &dyn Fn(Rect) -> Rect, seen: f32| {
+            let fill = |colour: loom_ui_core::Color| loom_ui_core::Color {
+                a: colour.a * seen,
+                ..colour
+            };
             let t = moving.done(now);
             let mut overlay = Overlay::default();
             for (from, to) in &moving.rects {
@@ -977,15 +994,16 @@ impl CanvasModel<'_> {
                 );
                 let radius = style.canvas.tile.radius + (style.picture.radius - style.canvas.tile.radius) * t;
                 overlay.shapes.push(Shape::new(
-                    rect,
+                    place(rect),
                     radius,
-                    style.surfaces.tile,
-                    style.surfaces.tile_edge,
+                    fill(style.surfaces.tile),
+                    fill(style.surfaces.tile_edge),
                     style.canvas.map.tile_edge,
                 ));
             }
             overlay
         };
+        let moving = |moving: &Move| squares(moving, &|rect| rect, 1.0);
         let frame = |geometry, overlay, camera| CanvasFrame {
             geometry,
             controls: None,
@@ -1002,7 +1020,8 @@ impl CanvasModel<'_> {
             return Some(frame(empty(), moving(&leaving.moving), screen));
         }
         let icons = state.icons.as_ref()?;
-        if let Some(m) = icons.moving.as_ref() {
+        let fade = icons.moving.as_ref().map(|m| (m, m.fade(now)));
+        if let Some((m, None)) = fade {
             return Some(frame(empty(), moving(m), screen));
         }
         let map = self.icons?;
@@ -1021,7 +1040,30 @@ impl CanvasModel<'_> {
                 }
             }
         };
-        let overlay = self.icons_overlay(state, map, size);
+        let overlay = match fade {
+            // The map under a cover in the canvas colour that clears, with
+            // the moving squares over it, fading out as they land.
+            Some((m, Some(faded))) => {
+                let camera = icons.camera;
+                let clear = 1.0 - faded;
+                let place = |rect: Rect| Rect::new(camera.to_world(rect.position()), rect.size() * (1.0 / camera.zoom));
+                let mut overlay = squares(m, &place, clear);
+                let canvas = style.surfaces.canvas;
+                let cover = Shape::new(
+                    camera.visible(size).expand(1.0),
+                    0.0,
+                    loom_ui_core::Color {
+                        a: canvas.a * clear,
+                        ..canvas
+                    },
+                    loom_ui_core::Color::TRANSPARENT,
+                    0.0,
+                );
+                overlay.shapes.insert(0, cover);
+                overlay
+            }
+            _ => self.icons_overlay(state, map, size),
+        };
         Some(frame(geometry, overlay, icons.camera))
     }
 
@@ -1075,9 +1117,19 @@ impl CanvasModel<'_> {
         let Some(icons) = state.icons.as_ref() else {
             return false;
         };
-        if icons.moving.is_some() {
-            return true;
-        }
+        // Nothing is painted while the move runs, and what is painted
+        // fades in over its end.
+        let faded = match icons.moving.as_ref() {
+            Some(m) => match state.last_now.and_then(|now| m.fade(now)) {
+                Some(faded) => faded,
+                None => return true,
+            },
+            None => 1.0,
+        };
+        let seen = |colour: loom_ui_core::Color| loom_ui_core::Color {
+            a: colour.a * faded,
+            ..colour
+        };
         let Some(map) = self.icons else { return true };
         let camera = icons.camera;
         let scale = camera.zoom;
@@ -1096,7 +1148,7 @@ impl CanvasModel<'_> {
                 grid: loom_style::Icons::GRID,
                 rect: Rect::new(to(rect.position()), rect.size() * scale),
                 stroke: p.picture.icon_stroke * scale,
-                colour: p.icons.colour,
+                colour: seen(p.icons.colour),
                 clip: bounds,
             });
         }
@@ -1109,12 +1161,16 @@ impl CanvasModel<'_> {
         };
         if scale >= 1.0 {
             for icon in map.icons.iter().filter(|icon| icon.square.intersects(visible)) {
-                self.paint_icon_name(icon, &to, text, scale, bounds, painter);
+                self.paint_icon_name(icon, &to, text, (scale, faded), bounds, painter);
             }
         }
         // The hovered icon's whole name, else the focused one's, in a box
         // above its square.
-        let shown = icons.hover.or(self.focused_tile).and_then(|module| map.icon(module));
+        let shown = icons
+            .hover
+            .or(self.focused_tile)
+            .filter(|_| icons.moving.is_none())
+            .and_then(|module| map.icon(module));
         if let Some(icon) = shown {
             let hover = &p.canvas.hover;
             let style = TextStyle {
@@ -1163,11 +1219,15 @@ impl CanvasModel<'_> {
         icon: &IconTile,
         to: &dyn Fn(Point) -> Point,
         text: TextStyle,
-        scale: f32,
+        (scale, faded): (f32, f32),
         bounds: Rect,
         painter: &mut dyn TextPainter,
     ) {
         let p = self.style;
+        let seen = |colour: loom_ui_core::Color| loom_ui_core::Color {
+            a: colour.a * faded,
+            ..colour
+        };
         let room = (icon.square.width + p.picture.column_gap) * scale;
         for (at, line) in &icon.name {
             let base = to(*at);
@@ -1177,7 +1237,7 @@ impl CanvasModel<'_> {
                 Point::new(base.x - size.width / 2.0 - pad, base.y - size.height - pad / 2.0),
                 Size::new(size.width + 2.0 * pad, size.height + pad),
             );
-            painter.quad(Quad::filled(rect, p.surfaces.canvas, pad));
+            painter.quad(Quad::filled(rect, seen(p.surfaces.canvas), pad));
             painter.text(&TextRun {
                 text: line,
                 anchor: Point::new(base.x, base.y - size.height),
@@ -1186,7 +1246,7 @@ impl CanvasModel<'_> {
                 vertical: Vertical::Top,
                 style: text,
                 wrap: false,
-                colour: p.surfaces.text,
+                colour: seen(p.surfaces.text),
                 clip: bounds,
             });
         }
