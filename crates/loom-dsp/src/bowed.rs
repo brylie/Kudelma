@@ -285,6 +285,11 @@ const SOFT: f32 = 0.4;
 /// How often a tremolo bow goes there and back in a second.
 const TREMBLES: f32 = 6.5;
 
+/// The weight of a tremolo bow, as a share of the plain one: a tremolo is played
+/// lightly, near the tip. Our own number: the tone between two turns is steadier
+/// than at the plain weight.
+const TREMOLO_WEIGHT: f32 = 0.7;
+
 /// The least a tremolo bow changes its speed by, in m/s². A low string would
 /// like a gentler start than there is time for.
 const HURRIES: f32 = 30.0;
@@ -567,6 +572,7 @@ impl Technique {
             Self::Martele | Self::Staccato | Self::Spiccato => Stroke { down: false, ..held },
             Self::Tremolo => Stroke {
                 speed: if tremble < 0.5 { 1.0 } else { -1.0 },
+                weight: TREMOLO_WEIGHT,
                 ..held
             },
             Self::Harmonic => Stroke { weight: 0.7, ..held },
@@ -629,6 +635,8 @@ struct State {
     draws: f32,
     /// Where a tremolo bow is in its way there and back, from 0 to 1.
     tremble: f32,
+    /// How fast this player trembles, as a multiple of [`TREMBLES`].
+    pace: f32,
     /// Whether a note was bowed before, so that the next one turns the bow.
     begun: bool,
     /// The stroke in the last sample.
@@ -748,6 +756,7 @@ impl State {
             draws: STACCATO,
             over: LONG_AGO,
             tremble: 0.0,
+            pace: 1.0,
             begun: false,
             stroke: Stroke::NONE,
             pulled: 0.0,
@@ -979,7 +988,7 @@ impl State {
             .technique
             .stroke(self.age, self.tremble, play.gate, self.over, self.draws);
         self.age = (self.age + self.beat).min(LONG_AGO);
-        self.tremble += TREMBLES * self.beat;
+        self.tremble += TREMBLES * self.pace * self.beat;
         if self.tremble >= 1.0 {
             self.tremble -= 1.0;
         }
@@ -1172,6 +1181,13 @@ impl Bowed {
             line.copy_from_slice(from);
         }
         true
+    }
+
+    /// Trembles `pace` times as fast as usual from now on, above 0. No two players
+    /// of a section tremble alike.
+    fn pace(&mut self, pace: f32) {
+        debug_assert!(pace > 0.0);
+        self.state.pace = pace;
     }
 
     /// How the bow goes now, for someone who joins in.

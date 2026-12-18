@@ -42,6 +42,11 @@ const LATEST: f32 = 0.06;
 const ROCKS: f32 = 5.6;
 const ROCKS_APART: f32 = 0.7;
 
+/// How far a player's tremolo is from the usual pace, as a share. With one pace
+/// for all, every bow would turn at the same moments, which no section does. Our
+/// own number.
+const TREMBLES_APART: f32 = 0.15;
+
 /// How much players differ when they are halfway between one louder player and
 /// many.
 const ALIKE: f32 = 0.1;
@@ -131,6 +136,8 @@ struct Own {
     turn: f32,
     wide: f32,
     rocks: f32,
+    /// How fast they tremble, as a multiple of the usual pace.
+    trembles: f32,
     /// What the pitch is multiplied with now, and what it changes by at a sample.
     bend: f32,
     step: f32,
@@ -211,6 +218,8 @@ impl Own {
             turn: 0.5 + 0.5 * turn,
             wide,
             rocks: (ROCKS + ROCKS_APART * rocks) * LOOK as f32 / rate,
+            // The same lot as the hand's place, which nothing else hears.
+            trembles: 1.0 + TREMBLES_APART * turn,
             bend: 1.0,
             step: 0.0,
             here: 0.0,
@@ -293,7 +302,8 @@ impl Section {
                 .enumerate()
                 .map(|(number, &person)| {
                     let own = Own::new(person, rate);
-                    let string = Bowed::sized(rate, seeds[1 + number], own.size);
+                    let mut string = Bowed::sized(rate, seeds[1 + number], own.size);
+                    string.pace(own.trembles);
                     Player { string, own }
                 })
                 .collect(),
@@ -309,6 +319,7 @@ impl Section {
         for ((player, person), &hair) in self.players.iter_mut().zip(people(seeds[0])).zip(&seeds[1..]) {
             player.own = Own::new(person, self.rate);
             player.string.renew(hair, player.own.size);
+            player.string.pace(player.own.trembles);
         }
         self.told.fill(Told::default());
         self.state = State::new(self.rate);
@@ -329,6 +340,7 @@ impl Section {
             player.own.become_like(Own::new(person, self.rate));
             player.string.size(player.own.size);
             player.string.reseed(hair);
+            player.string.pace(player.own.trembles);
         }
     }
 
