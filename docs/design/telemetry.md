@@ -128,7 +128,7 @@ The UI reads a read-out only while a face that needs it is on screen, about 30 t
 
 ## Voice values
 
-**Status:** Agreed (Brylie, 2026-12-18; design with the navigator, 2026-12-19), for the [contour face](module-faces.md#the-contour-form)'s dots ([#950](https://github.com/brylie/LoomDSP/issues/950)). Code: `crates/loom-core/src/display.rs`, `Engine::publish_voices`.
+**Status:** Agreed (Brylie, 2026-12-18; design with the navigator, 2026-12-19), for a face that shows every voice ([module faces](module-faces.md#one-voice)) ([#950](https://github.com/brylie/LoomDSP/issues/950)). Code: `crates/loom-core/src/display.rs`, `Engine::publish_voices`.
 
 A display value comes from voice 1 ([polyphony](polyphony.md), rule 9). A face that shows every playing voice, as the Envelope's face does with one dot per voice, needs one value from each voice. A **voice value** is that: one display value, published for each voice of a module that a face on screen watches.
 
@@ -139,7 +139,7 @@ A display value comes from voice 1 ([polyphony](polyphony.md), rule 9). A face t
 5. **Voice 1 is the display value.** The engine copies voice 1's value from the display table it just wrote, and asks each other voice's copy for its displays. *Why:* asking the first instance twice in a block would take its trigger values twice.
 6. **Reading only.** `Module::displays` takes `&self`, so voice values never change the sound (rule 6). A test checks bit-identical output with and without a watch.
 7. **A width change.** The count is written each block, so a narrower width shows fewer voices at once. A module no longer watched has its count set to 0 at the swap, so a stale count never shows.
-8. **Stack mode** ([ADR-0040](../adr/0040-stack-copies-and-mode-modules-are-implied.md)): the copies of a stacked sub-patch are not voices. A face shows the voices of copy 0, as the editor shows copy 0.
+8. **Stack mode** ([ADR-0040](../adr/0040-stack-copies-and-mode-modules-are-implied.md)): the copies of a stacked sub-patch are not voices. Copies 1 and up are implied modules, each with its own module ID and its own voice copies, and the editor holds only copy 0's IDs. So a face, which watches the module its tile shows, reads copy 0's voices by construction.
 9. **Reading.** `Controller::voice_source(module)` gives the slot and owner, and `DisplayReader::voices` fills an array of 16 and returns the count, 0 while the slot belongs to another module.
 
 ## Tests
@@ -147,7 +147,7 @@ A display value comes from voice 1 ([polyphony](polyphony.md), rule 9). A face t
 - `crates/loom-modules/tests/engine.rs` (and, for paired probes, a test that every `PairChunk` frame has the `x` and `y` of the same engine frame, with the queue both drained and full): the scope reproduces the probed signal sample for sample, meters match each block, probes inside feedback loops see every sample, full queues drop telemetry but not audio, and removed probes stop sending.
 - `crates/loom-modules/tests/no_alloc.rs`: every output probed while the graph is edited, with queues both drained and full.
 - `crates/loom-core/tests/state_probe.rs`, a binary of its own for its allocator: points arrive in order with no gap at block sizes 1, 77, and 512 and in a feedback loop; a polyphonic module's points come from voice 1; points past the ring are lost, numbered past, and counted; a full queue drops and counts; the count carries over a swap; a module plays the same with and without a state probe; and adding, reading, and removing state probes never allocates on the audio thread. `crates/loom-app/src/xy/tests.rs`: a state trace keeps the last 2048 points by count, clears on a gap, and drops points older than its window.
-- `crates/loom-core/tests/voice_values.rs`, with its own allocator: each voice's value reaches its cell in voice order, up to all 16; an unwatched module publishes nothing; a narrower width lowers the count; unwatching sets the count to 0; the sound is bit-identical with and without a watch; and watching, reading, and unwatching never allocate on the audio thread. A bench in `crates/loom-modules/benches/engine.rs` measures publishing at 300 modules.
+- `crates/loom-core/tests/voice_values.rs`, with its own allocator: each voice's value reaches its cell in voice order, up to all 16; an unwatched module publishes nothing; a narrower width lowers the count; unwatching sets the count to 0; the sound is bit-identical with and without a watch; and watching, reading, and unwatching never allocate on the audio thread.
 - `crates/loom-app/src/live.rs`: no probes until something asks; meters on screen get probes and lose them off screen; RMS over every frame since the last drain; silent probes are forgotten; telemetry from a running engine reaches meter levels and a triggered trace; probes follow removed modules and the activity switch. Trigger: rising edges, the same phase across frames with a period that is not a whole number of samples, signals with an offset, noise on the edge, flat signals. Gaps clear the history. Range steps.
 
 ## Open points

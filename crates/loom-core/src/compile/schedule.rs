@@ -326,8 +326,6 @@ pub(crate) enum Step {
     Loop { ops: (u32, u32), taps: (u32, u32) },
 }
 
-/// A compiled, ready-to-run graph. Built on the control thread, then moved to
-/// the audio thread whole.
 /// One module whose voice values a face watches (telemetry.md, Voice
 /// values).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -340,6 +338,8 @@ pub(crate) struct VoiceWatch {
     pub others: (u32, u32),
 }
 
+/// A compiled, ready-to-run graph. Built on the control thread, then moved to
+/// the audio thread whole.
 pub(crate) struct Schedule {
     // Owned buffer memory. The raw pointers below point into these boxes.
     // Moving the `Schedule` moves the boxes, not the heap data, so the

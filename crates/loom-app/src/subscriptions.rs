@@ -34,7 +34,7 @@ fn text_lights(id: u32, d: &loom_core::ModuleDescriptor) -> Vec<Wanted> {
         .iter()
         .enumerate()
         .take(loom_core::MAX_DISPLAYS)
-        .filter(|(_, spec)| spec.kind == loom_core::DisplayKind::Level)
+        .filter(|(_, spec)| spec.kind.is_latest())
         .map(|(index, spec)| {
             (
                 (id, lights::TEXTS, index),

@@ -168,6 +168,16 @@ pub enum DisplayKind {
     Voices,
 }
 
+impl DisplayKind {
+    /// True for a latest value, which each block replaces: a
+    /// [`Level`](Self::Level), or [`Voices`](Self::Voices), which is a
+    /// level from voice 1 wherever one value is read. False for a latched
+    /// trigger.
+    pub const fn is_latest(self) -> bool {
+        matches!(self, Self::Level | Self::Voices)
+    }
+}
+
 /// Most voices whose values the engine stores for one module: the most a
 /// cable carries. A module with more counts the rest
 /// (`docs/design/telemetry.md`, Voice values).

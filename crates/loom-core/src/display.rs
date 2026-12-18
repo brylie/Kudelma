@@ -71,6 +71,9 @@ impl DisplayTable {
             value.store(0, Ordering::Release);
         }
         self.voice_counts[slot].store(0, Ordering::Release);
+        for cell in self.voice_cells(slot) {
+            cell.store(0, Ordering::Release);
+        }
         self.owners[slot].store(owner, Ordering::Release);
     }
 
@@ -102,8 +105,10 @@ impl DisplayTable {
 
     /// Controller: the voice values of module `owner` in `slot` into `out`,
     /// and how many voices it plays. 0 while the slot belongs to another
-    /// module or no face watches it.
+    /// module or no face watches it, with `out` all 0. Only
+    /// `out[..count.min(MAX_VOICE_VALUES)]` holds values.
     pub fn read_voices(&self, slot: usize, owner: u32, out: &mut [f32; MAX_VOICE_VALUES]) -> usize {
+        out.fill(0.0);
         if self.owners[slot].load(Ordering::Acquire) != owner {
             return 0;
         }
@@ -112,6 +117,7 @@ impl DisplayTable {
             *out = f32::from_bits(cell.load(Ordering::Acquire));
         }
         if self.owners[slot].load(Ordering::Acquire) != owner {
+            out.fill(0.0);
             return 0;
         }
         count
@@ -231,8 +237,9 @@ impl DisplayReader {
 
     /// The latest voice values of a watched module into `out`, voice 1
     /// first, and how many voices it plays. The count can pass
-    /// [`MAX_VOICE_VALUES`]: the cells hold the first 16. 0 while the slot
-    /// belongs to another module or no face watches it
+    /// [`MAX_VOICE_VALUES`]: the cells hold the first 16, so only
+    /// `out[..count.min(MAX_VOICE_VALUES)]` holds values. 0, with `out` all
+    /// 0, while the slot belongs to another module or no face watches it
     /// (`docs/design/telemetry.md`, Voice values).
     pub fn voices(&self, source: VoiceSource, out: &mut [f32; MAX_VOICE_VALUES]) -> usize {
         self.table.read_voices(source.slot, source.owner, out)

@@ -816,11 +816,12 @@ impl Engine {
                 if voice >= MAX_VOICE_VALUES {
                     break;
                 }
+                // A copy not in its slot yet reads 0, never a stale value.
+                let mut values = [0.0; MAX_DISPLAYS];
                 if let Some(module) = self.slots[copy as usize].as_ref() {
-                    let mut values = [0.0; MAX_DISPLAYS];
                     module.displays(&mut values[..count]);
-                    self.displays.write_voice(slot, voice, values[display]);
                 }
+                self.displays.write_voice(slot, voice, values[display]);
             }
             self.displays.set_voice_count(slot, 1 + end - start);
         }

@@ -760,7 +760,7 @@ A module that calculates a ringing body draws the State space archetype in a for
 
 **Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947)).
 
-Until displays carry a value for each voice ([#950](https://github.com/brylie/LoomDSP/issues/950)), a face shows voice 1 only, with one dot labelled "voice 1", as displays do today ([polyphony](polyphony.md), rule 9). *Why:* one dot that says which voice it is cannot be mistaken for the whole chord.
+A face shows voice 1, with one dot labelled "voice 1", as displays do ([polyphony](polyphony.md), rule 9), unless its module publishes a display value for each voice. Such a face watches it while it is on screen and shows every voice ([telemetry](telemetry.md#voice-values), Agreed, Brylie 2026-12-18; [#950](https://github.com/brylie/LoomDSP/issues/950)). *Why voice 1 otherwise:* one dot that says which voice it is cannot be mistaken for the whole chord.
 
 ### The Curve module's editor
 

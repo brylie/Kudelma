@@ -81,7 +81,7 @@ impl Module for Voicer {
         self.voice = ctx.voice() as f32;
         for (out, &input) in out.iter_mut().zip(input.iter()) {
             self.count += 1;
-            *out = input + self.count as f32 * 0.001;
+            *out = input + self.count as f32 * 0.001 + self.voice;
         }
     }
 
@@ -123,11 +123,42 @@ impl Module for Silent {
     fn process(&mut self, _: &ProcessContext<'_>, _: &mut PortIo<'_>) {}
 }
 
-/// An engine with the voicer and the bundle.
+/// `test.sum`: sums every voice of its input into one output, so a scope
+/// hears every voice of the voicer, not only voice 1.
+static SUM: ModuleDescriptor = ModuleDescriptor {
+    id: "test.sum",
+    name: "Sum",
+    description: "Sums its voices.",
+    inputs: &[port("in", Channels::Voices)],
+    outputs: &[port("out", Channels::PerChannel)],
+    role: ModuleRole::Dsp(|_| Box::new(Sum)),
+    displays: &[],
+    ..VOICER
+};
+
+/// Sums the voices of its input.
+struct Sum;
+
+impl Module for Sum {
+    fn process(&mut self, _: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let voices = io.input_width(0).voices;
+        let mut sums = [0.0_f32; 512];
+        for voice in 0..voices {
+            for (sum, &x) in sums.iter_mut().zip(io.voice_input(0, voice, 0)) {
+                *sum += x;
+            }
+        }
+        let ([], [out]) = io.split::<0, 1>();
+        out.copy_from_slice(&sums[..out.len()]);
+    }
+}
+
+/// An engine with the voicer, the bundle, and the sum.
 fn engine() -> EngineParts {
     let mut registry = Registry::new();
     registry.register(&VOICER).unwrap();
     registry.register(&VOICES).unwrap();
+    registry.register(&SUM).unwrap();
     create_engine(Arc::new(registry), EngineConfig::with_sample_rate(48_000.0))
 }
 
@@ -255,35 +286,52 @@ fn voice_one_is_the_display_value() {
     );
 }
 
-/// Voice values only read: the sound is bit-identical with a watch and
-/// without (rule 6).
+/// Voice values only read: the sound of every voice is bit-identical with a
+/// watch and without, and with a watch turned on and off while it plays
+/// (rule 6). The scope hears the sum of all four voices, so a voice copy
+/// that `displays` changed would show.
 #[test]
 fn a_watch_never_changes_the_sound() {
     let render = |watched: bool| {
         let mut parts = engine();
         let (_, voicer) = polyphonic(&mut parts, 4.0);
-        let out = loom_core::OutputRef {
-            module: voicer,
-            port: 0,
-        };
+        let sum = parts.controller.add_module(&SUM).unwrap();
+        parts
+            .controller
+            .connect_ports(
+                voicer,
+                loom_core::output!(VOICER, "out"),
+                sum,
+                loom_core::input!(SUM, "in"),
+            )
+            .unwrap();
+        let out = loom_core::OutputRef { module: sum, port: 0 };
         let scope = parts.controller.add_probe(out, ProbeKind::Scope).unwrap();
-        if watched {
-            parts.controller.watch_voices(voicer, true).unwrap();
-        }
         parts.controller.commit().unwrap();
         let (mut left, mut right) = (vec![0.0; 77], vec![0.0; 77]);
         let mut samples = Vec::new();
-        for _ in 0..40 {
+        for block in 0..40 {
+            // On for blocks 10 to 29, so a watch that starts and stops
+            // while it plays is checked too.
+            if watched && (block == 10 || block == 30) {
+                parts.controller.watch_voices(voicer, block == 10).unwrap();
+                parts.controller.commit().unwrap();
+            }
             parts.engine.process(&mut left, &mut right);
-            samples.extend(left.iter().chain(&right).map(|s| s.to_bits()));
             for chunk in parts.telemetry.scope() {
                 assert_eq!(chunk.probe, scope);
-                samples.extend(chunk.samples().iter().map(|s| s.to_bits()));
+                samples.extend(chunk.samples().iter().copied());
             }
         }
         samples
     };
-    assert_eq!(render(true), render(false));
+    let plain = render(false);
+    assert_eq!(plain.len(), 40 * 77);
+    // Four voices of 1 to 4 plus their counts: never silent.
+    assert!(plain.iter().all(|&s| s > 10.0), "{:?}", &plain[..4]);
+    let watched = render(true);
+    let bits = |v: &[f32]| v.iter().map(|s| s.to_bits()).collect::<Vec<_>>();
+    assert_eq!(bits(&watched), bits(&plain));
 }
 
 /// Watching, reading, and unwatching never allocate on the audio thread,
