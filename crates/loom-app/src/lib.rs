@@ -1490,6 +1490,7 @@ impl App {
             self.rig.midi.following_clock.as_deref(),
         );
         self.session.mode_key = scene::mode_key(&self.session.controller);
+        self.refresh_icons();
         self.refresh_pane();
         self.release_lost_holds();
         self.refresh_values();

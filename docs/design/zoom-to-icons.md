@@ -114,7 +114,7 @@ The nearest module on a side is the one whose middle is that way from the focuse
 ### What icons view does not do
 
 23. **No cable is made or removed in icons view.** *Why:* one line stands for every cable between two modules, so the picture can not say which port is meant.
-24. **The small map is hidden in icons view when it is set to Auto and the whole patch fits.** *Why:* it would show the same thing twice.
+24. **The small map is hidden in icons view.** *Why:* it shows the tiles' places, which icons view does not draw, and nearly every patch fits whole as icons (see What was measured), so it would show the same thing twice.
 25. **A panel that is edited has no icons view.** It has one tile, and zooming out shows it as before.
 
 ## What was measured
@@ -123,7 +123,8 @@ The rules above, run on the top level of all library patches, with the real tile
 
 | | Tiles at the Reduced step (53.6%) | Icons at 100% |
 |---|---|---|
-| Patches that fit whole on a canvas of 1,280 by 720 px | MEASURE | MEASURE |
+| Patches that fit whole on a canvas of 1,280 by 720 px | 41 of 80 | 76 of 80 |
+| Lines that go behind an icon | | 30 of 953 |
 
 The numbers come from `library_patches_fit_in_icons_view` in `loom-app`, which prints them.
 

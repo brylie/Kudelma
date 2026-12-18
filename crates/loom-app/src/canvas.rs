@@ -1033,7 +1033,8 @@ impl App {
             .centre_request(self.session.outline.centre.0, self.session.outline.centre.1)
             .expose_tip(self.pane_open.then_some(crate::pane::edit::expose::EXPOSE_TIP))
             .expose_check(|module, widgets| self.shows_expose_tip(module, widgets))
-            .animate(self.animating);
+            .animate(self.animating)
+            .icons(self.session.icons.map.as_ref());
         if let Some(still) = self.still {
             model = model.still(still);
         }
@@ -1045,6 +1046,7 @@ impl App {
 }
 
 pub(crate) mod access;
+pub(crate) mod icons;
 mod view;
 
 pub(crate) use access::{canvas_access, canvas_nodes};

@@ -24,6 +24,9 @@ crate::group! {
         apart_column: Spacing,
         /// The same between two rows.
         apart_row: Spacing,
+        /// The room round a name, over the box in the canvas colour that
+        /// lets it read over a line.
+        name_pad: Spacing,
         /// The space between two lanes.
         lane: Spacing,
         /// The least space between a lane and a square, or the name above

@@ -219,6 +219,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         matrix,
         run_driven,
         scene,
+        // Worked out again from the new patch's scene, when it is wanted.
+        icons: _,
         patch_map,
         outline,
         mode_key,

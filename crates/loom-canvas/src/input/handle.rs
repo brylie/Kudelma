@@ -518,7 +518,11 @@ impl CanvasModel<'_> {
             Event::Key(KeyEvent::Pressed { key, modifiers, .. }) if let Some(zoom) = zoom_key(key, *modifiers) => {
                 match zoom {
                     ZoomKey::Frame => {
-                        if let Some(world) = self.scene.bounds() {
+                        // A patch that does not fit at the Reduced step is
+                        // shown in icons view (zoom-to-icons.md).
+                        if !self.frame_into_icons(state, bounds, now, out)
+                            && let Some(world) = self.scene.bounds()
+                        {
                             state.camera.frame(world, bounds.size());
                         }
                     }

@@ -13,6 +13,7 @@ pub(crate) const PICTURE: Picture = Picture {
     row: 96.0,
     apart_column: 40.0,
     apart_row: 44.0,
+    name_pad: 2.0,
     lane: 24.0,
     clear: 10.0,
     margin: 20.0,

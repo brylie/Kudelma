@@ -25,10 +25,12 @@ pub struct FrameCache {
     /// The units the last frame built: the instances and segments it
     /// rebuilt, not those it kept from an earlier frame, for the frame
     /// budget (`budget.rs`).
-    built: std::cell::Cell<u32>,
+    pub(super) built: std::cell::Cell<u32>,
     /// The canvas's text and its layouts. Borrowed only inside each call
     /// that sets text (`loom_ui::paint::ListPainter`).
     text: RefCell<Typesetter>,
+    /// Icons view's squares and lines (zoom-to-icons.md).
+    pub(super) icons: RefCell<Option<Arc<Geometry>>>,
 }
 
 impl FrameCache {
@@ -46,6 +48,9 @@ impl CanvasInput {
     /// the overlay, and the camera. Give it to
     /// [`CanvasRenderer::prepare`](crate::CanvasRenderer::prepare).
     pub fn frame(&self, model: &CanvasModel<'_>, size: Size, cache: &FrameCache) -> CanvasFrame {
+        if let Some(frame) = model.icons_frame(self, size, cache) {
+            return frame;
+        }
         let camera = self.camera;
         let mut built = 0_usize;
 

@@ -7742,6 +7742,16 @@
         }
       }
     },
+    "name_pad": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$description": "The room round a name, over the box in the canvas colour that lets it read over a line.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
     "lane": {
       "$type": "dimension",
       "$value": { "value": 24, "unit": "px" },

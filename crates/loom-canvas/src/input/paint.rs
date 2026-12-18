@@ -91,6 +91,9 @@ impl CanvasInput {
     pub fn paint(&self, model: &CanvasModel<'_>, bounds: Rect, painter: &mut dyn TextPainter) {
         let empty = PanelValues::default();
         let values = model.values.unwrap_or(&empty);
+        if model.paint_icons(self, bounds, painter) {
+            return;
+        }
         model.paint_tile_text(self, values, bounds, painter);
         model.paint_bars(self, bounds, painter);
         model.paint_map(self, bounds, painter);
