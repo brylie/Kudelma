@@ -93,7 +93,7 @@ How far the players are apart is our own numbers, all of them. The bodies of the
 
 ## Example patch
 
-Eight violas hold a note, and their bows turn when they run out. A square LFO is the gate.
+Eight violas hold a note. Their bows have no end, as a section's do unless **Bow length** says Turns, so no turn is heard. A square LFO is the gate.
 
 ```ron example
 Patch(
