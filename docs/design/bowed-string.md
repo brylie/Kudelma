@@ -50,7 +50,7 @@ Two modules in the category Acoustic, with the same controls for the player:
 | Weight | 8 to 150% | 40% | How hard the bow presses, as a share of what the string bears. The note holds from about 10 to 60%. Past 100% it growls, and the note is still heard. |
 | Position | 4 to 25% | 10% | Where the bow is, from the bridge |
 | Bow length | Endless, Turns | Turns | What happens at the end of the bow |
-| Body | 0 to 100% | 80% | From the string alone to the body alone |
+| Body | 0 to 100% | 80% | From the string alone to the body alone. The string alone has the body's low cut too, so the slow push of a bow that turns is not heard |
 | Mute | 0 to 100% | 0% | A weight on the bridge |
 | Hair | 0 to 100% | 40% | How rough the bow's hair is, which is its noise |
 | Seed | 1 to 65535 | 1 | Picks the noise of the hair, and the players of a section. A new one begins with the next stroke (rule 15). |
