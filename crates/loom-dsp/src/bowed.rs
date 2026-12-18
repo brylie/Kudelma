@@ -262,11 +262,6 @@ const TWIST_PERIODS: f32 = 0.1;
 /// Where in the clean range the bow gathers speed: 1 is the least.
 const START: f32 = 1.3;
 
-/// The weight of a bow that stands still on its way to the speed it is drawn at, as a
-/// share of its weight at that speed. Our own number: a violin's bow change then
-/// leaves 8 dB less of what does not repeat from wave to wave.
-const SLOW_WEIGHT: f32 = 0.2;
-
 /// How long a martelé and a spiccato stroke last, in seconds. The numbers of the
 /// techniques are our own round ones.
 const HAMMERED: f32 = 0.16;
@@ -1077,17 +1072,7 @@ impl State {
         let at_bridge = self.bridge.read(bridge);
         let from_bridge = -self.loss.tick(at_bridge * self.keep, &mut self.lost);
         let free = from_nut + from_bridge;
-        // A bow that is slower than it is drawn, as it starts or turns, presses less:
-        // a string bears less weight the slower the bow is (Schelleng), and a slow,
-        // heavy bow crunches.
-        let wanted = drawn.abs().max(self.arm.moved.abs());
-        let share = if wanted > 1e-4 {
-            (bow.abs() / wanted).min(1.0)
-        } else {
-            1.0
-        };
-        let eased = SLOW_WEIGHT + (1.0 - SLOW_WEIGHT) * share;
-        let adds = self.under_bow(bow, self.force * self.arm.on * eased, free) + self.finger(free);
+        let adds = self.under_bow(bow, self.force * self.arm.on, free) + self.finger(free);
         self.nut.write(nut, from_bridge + adds);
         self.bridge.write(bridge, from_nut + adds);
         self.highest = self.highest.max(at_bridge.abs());
