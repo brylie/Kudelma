@@ -1703,7 +1703,7 @@ impl App {
             let Some(node) = self.session.controller.graph().node(loom_core::ModuleId(tile)) else {
                 continue;
             };
-            if let Some(soloed) = loom_modules::mix::soloed_strips(node.descriptor, &node.params) {
+            if let Some(soloed) = loom_modules::mix::strip_map(node.descriptor).map(|map| map.soloed(&node.params)) {
                 let line = scene::soloed_line(&soloed);
                 self.session.values.set_spoken(tile, line);
             }
@@ -1721,9 +1721,16 @@ impl App {
             let (rms, peak) = level.right.map_or((level.rms, level.peak), |(rms, peak)| {
                 (level.rms.max(rms), level.peak.max(peak))
             });
+            let Some(spec) = slot.level else {
+                continue;
+            };
+            let (rms, _, db) = scene::slot_place(rms, slot.gain, spec);
+            let (peak, over, _) = scene::slot_place(peak, slot.gain, spec);
             let meter = loom_canvas::SlotMeter {
-                rms: scene::level_after_gain(rms, slot.gain),
-                peak: scene::level_after_gain(peak, slot.gain),
+                rms,
+                peak,
+                db,
+                over,
                 patched: slot.source.is_some(),
                 heard: slot.heard,
             };

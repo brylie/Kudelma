@@ -2137,6 +2137,8 @@ pub struct SlotSource {
     /// The fader's gain at its set value, as a linear factor. A fader that
     /// modulation moves shows the level for its set value.
     pub gain: f32,
+    /// The fader's parameter, whose travel the slot's level shares.
+    pub level: Option<&'static loom_core::ParamSpec>,
     /// False while the strip is not heard, muted or left out by a solo.
     pub heard: bool,
 }
@@ -2151,8 +2153,9 @@ pub fn slot_sources(controller: &Controller, tiles: &[u32]) -> Vec<SlotSource> {
             continue;
         };
         let d = node.descriptor;
-        let heard = loom_modules::mix::heard_strips(d, &node.params);
-        let first_input = d.inputs.iter().position(|p| p.name == "in1");
+        // The module's own map says which strip an input feeds.
+        let map = loom_modules::mix::strip_map(d);
+        let heard = map.map(|map| map.heard(&node.params));
         for (index, w) in d.panel.widgets.iter().enumerate() {
             let WidgetKind::Fader {
                 meters: Some(input), ..
@@ -2163,13 +2166,9 @@ pub fn slot_sources(controller: &Controller, tiles: &[u32]) -> Vec<SlotSource> {
             let Some(port) = d.inputs.iter().position(|p| p.name == input) else {
                 continue;
             };
-            let gain = d
-                .params
-                .iter()
-                .position(|p| w.binds(p.name))
-                .and_then(|param| node.params.get(param).copied())
-                .unwrap_or(1.0);
-            let strip = first_input.and_then(|first| port.checked_sub(first));
+            let param = d.params.iter().position(|p| w.binds(p.name));
+            let gain = param.and_then(|param| node.params.get(param).copied()).unwrap_or(1.0);
+            let strip = map.and_then(|map| map.strip_of_input(port));
             let heard = match (heard, strip) {
                 (Some(heard), Some(n)) => heard.get(n).copied().unwrap_or(true),
                 _ => true,
@@ -2181,6 +2180,7 @@ pub fn slot_sources(controller: &Controller, tiles: &[u32]) -> Vec<SlotSource> {
                     port,
                 }),
                 gain,
+                level: param.map(|param| &d.params[param]),
                 heard,
             });
         }
@@ -2218,13 +2218,20 @@ pub fn strip_column(controller: &Controller, tile: u32, widget: usize) -> Vec<us
     (0..widgets.len()).filter(|&i| widgets[i].x == x).collect()
 }
 
-/// A meter level, from 0 to 1 on the meter's -60 to 0 dB scale, moved by a
-/// gain: what the level reads after a fader.
-pub fn level_after_gain(level: f32, gain: f32) -> f32 {
-    if gain <= 0.0 || level <= 0.0 {
-        return 0.0;
+/// Where a meter level sits in a fader's slot, by one scale for the bar
+/// and the cap (module-faces.md, The Levels face): the level, from 0 to 1
+/// on the meter's -60 to 0 dB scale, moved by the fader's `gain`, as a
+/// place on the fader's own travel (`level`'s mapping). The bar meets the
+/// cap where the strip passes a full-scale input. Gives that place, whether
+/// the level is past the top of the travel, and the level in dB, negative
+/// infinity in silence.
+pub fn slot_place(level: f32, gain: f32, spec: &loom_core::ParamSpec) -> (f32, bool, f32) {
+    if gain <= 0.0 || level <= 0.0 || !level.is_finite() {
+        return (0.0, false, f32::NEG_INFINITY);
     }
-    (level + 20.0 * gain.log10() / 60.0).clamp(0.0, 1.0)
+    let db = level * 60.0 - 60.0 + 20.0 * gain.log10();
+    let passed = 10.0_f32.powf(db / 20.0);
+    (spec.normalize(passed), passed > spec.max, db)
 }
 
 /// The time a level history shows, by its `window` choice

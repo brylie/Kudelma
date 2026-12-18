@@ -129,6 +129,14 @@ struct StereoMixer {
     started: bool,
 }
 
+/// Where the Stereo Mixer's strips are, for the app (module-faces.md, The
+/// Levels face).
+pub(super) const STRIPS: super::StripMap = super::StripMap {
+    in1: StereoMixer::IN1,
+    mute1: StereoMixer::MUTE1,
+    solo1: StereoMixer::SOLO1,
+};
+
 impl StereoMixer {
     /// Index of `in1`. `in2` to `in4` follow it (checked below).
     const IN1: usize = input_index!(STEREO_MIXER, "in1");

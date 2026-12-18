@@ -464,3 +464,29 @@ fn only_the_shown_xy_scope_asks_for_a_probe() {
     assert_eq!(shown.len(), 1);
     assert!(!shown[0].dots, "Lorenz: a line");
 }
+
+/// A mixer slot's bar and its fader's cap share one scale: a full-scale
+/// input at unity gain meets the cap; quieter sits below it; past the top
+/// of the travel the level is over (module-faces.md, The Levels face).
+#[test]
+fn a_slots_level_meets_the_cap_at_full_scale() {
+    let spec = &loom_modules::mix::MIXER.params[loom_core::param_index!(loom_modules::mix::MIXER, "level1")];
+    let cap = spec.normalize(1.0);
+    let (place, over, db) = crate::scene::slot_place(1.0, 1.0, spec);
+    assert!((place - cap).abs() < 1e-5, "{place} against the cap at {cap}");
+    assert!(!over);
+    assert!(db.abs() < 1e-4);
+    // 20 dB down sits a third of the dB travel lower, not at the floor.
+    let (quiet, _, _) = crate::scene::slot_place(40.0 / 60.0, 1.0, spec);
+    assert!(quiet < cap && quiet > 0.5, "{quiet}");
+    // Full scale through a fader at the top, +6 dB, is at the top; a level
+    // past that is over.
+    let (top, over, _) = crate::scene::slot_place(1.0, 2.0, spec);
+    assert!((top - 1.0).abs() < 1e-5 && !over);
+    let (_, over, _) = crate::scene::slot_place(1.0, 2.2, spec);
+    assert!(over);
+    assert_eq!(
+        crate::scene::slot_place(0.0, 1.0, spec),
+        (0.0, false, f32::NEG_INFINITY)
+    );
+}

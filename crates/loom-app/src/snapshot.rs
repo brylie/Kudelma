@@ -1269,10 +1269,10 @@ pub(crate) fn slot_words(meter: loom_canvas::SlotMeter) -> String {
         "Not patched".to_string()
     } else if !meter.heard {
         "Not heard".to_string()
-    } else if meter.rms <= 0.0 {
+    } else if meter.db.is_nan() || meter.db <= -60.0 {
         "Signal below \u{2212}60 dB".to_string()
     } else {
-        let db = meter.rms * 60.0 - 60.0;
+        let db = meter.db;
         let sign = if db < 0.0 { "\u{2212}" } else { "+" };
         format!("Signal {sign}{:.1} dB", db.abs())
     }

@@ -103,3 +103,27 @@ fn a_solo_fades_like_a_mute() {
     assert!(out[start + 60] > 0.0 && out[start + 60] < 1.0, "{}", out[start + 60]);
     assert_eq!(*out.last().unwrap(), 0.0);
 }
+
+/// A Mixer loaded with a solo on is silent on the other strips from its
+/// first frame: smoothing starts at the values (live-patching.md, rule 7).
+#[test]
+fn a_solo_saved_in_a_patch_is_heard_from_the_first_frame() {
+    let render = Harness::new(&mix::MIXER)
+        .frames(64)
+        .input(input!(mix::MIXER, "in1"), Signal::constant(1.0))
+        .param(param!(mix::MIXER, "solo2"), 1.0)
+        .render();
+    let out = render.output(output!(mix::MIXER, "out"));
+    assert!(out.iter().all(|&v| v == 0.0), "first frames {:?}", &out[..4]);
+}
+
+/// A reset of a soloed Mixer gives the same output as a fresh one.
+#[test]
+fn a_soloed_mixer_resets_clean() {
+    Harness::new(&mix::MIXER)
+        .seconds(0.02)
+        .input(input!(mix::MIXER, "in1"), Signal::phase(100.0))
+        .input(input!(mix::MIXER, "in2"), Signal::phase(150.0))
+        .param(param!(mix::MIXER, "solo2"), 1.0)
+        .check_reset();
+}

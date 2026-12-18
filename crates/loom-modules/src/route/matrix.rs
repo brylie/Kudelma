@@ -451,7 +451,7 @@ impl Module for Matrix {
             let mut set = [[0.0_f32; SIDE]; SIDE];
             for (column, (strips, params)) in set.iter_mut().zip(self.columns.iter_mut().zip(&params)) {
                 for (n, gain) in column.iter_mut().enumerate() {
-                    let (level, open) = strips.tick(n, i, params, &[false; MIXER_INPUTS]);
+                    let (level, open) = strips.tick(n, i, params, &crate::mix::Solos::default());
                     *gain = level * open;
                 }
             }

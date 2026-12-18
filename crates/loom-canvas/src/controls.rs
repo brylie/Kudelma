@@ -141,11 +141,18 @@ pub struct WidgetValue {
 /// Levels).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct SlotMeter {
-    /// The input's RMS level after the fader's gain, from 0 to 1 on the
-    /// meter's dB scale.
+    /// The input's RMS level after the fader's gain, as a place on the
+    /// fader's own travel, from 0 to 1: the bar meets the cap where the
+    /// strip passes a full-scale input (module-faces.md, The Levels face).
     pub rms: f32,
-    /// Its peak hold, on the same scale.
+    /// Its peak hold, on the same travel.
     pub peak: f32,
+    /// The RMS level after the fader, in dB; negative infinity in silence.
+    /// What a reader hears.
+    pub db: f32,
+    /// True while the peak hold is past the top of the fader's travel: its
+    /// line turns to `warning_text`.
+    pub over: bool,
     /// False while no cable reaches the input: the slot shows no level, and
     /// the fader draws as a plain track.
     pub patched: bool,
@@ -1984,7 +1991,12 @@ fn slot_meter_shapes(track: Rect, vertical: bool, meter: SlotMeter, style: &Styl
             let x = track.x + track.width * peak;
             Rect::new(Point::new(x - width / 2.0, track.y), Size::new(width, track.height))
         };
-        shapes.push(Shape::new(line, 0.0, style.surfaces.text, Color::TRANSPARENT, 0.0));
+        let colour = if meter.over {
+            style.roles.warning_text
+        } else {
+            style.surfaces.text
+        };
+        shapes.push(Shape::new(line, 0.0, colour, Color::TRANSPARENT, 0.0));
     }
     shapes
 }
