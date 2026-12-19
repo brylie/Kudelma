@@ -81,13 +81,17 @@ impl Tour<'_> {
     ///
     /// # Errors
     ///
-    /// When a file of the folder is not the listed recording, since its
-    /// measures would be credited to the wrong one.
+    /// When a folder is named and is not there, or a file of it is not the
+    /// listed recording, since its measures would be credited to the wrong
+    /// one.
     pub(super) fn recordings(&mut self, folder: Option<&Path>, list: &[Recording]) -> Result<()> {
         let Some(folder) = folder else {
             self.remark("no folder of recordings, so none was read".into());
             return Ok(());
         };
+        if !folder.is_dir() {
+            return Err(Fault::new(format!("{} is not a folder of recordings", folder.display())).into());
+        }
         let found = states(folder, list)?;
         let mut header = vec!["recording", "instrument", "key", "source", "velocity", "dynamic"];
         header.extend(MEASURES);

@@ -104,6 +104,23 @@ fn a_harder_strike_is_louder_at_every_step() {
     );
 }
 
+/// A singing bowl rings on under the next note, so its notes in the take
+/// are louder than from rest, and the change furthest from zero keeps its
+/// sign in either direction.
+#[test]
+fn a_voice_that_rings_on_is_louder_in_sequence() {
+    let temp = TempDir::new("cli-review-carried");
+    let mut report = report(temp.path());
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    let (_, _, steps) = tour.ladder(BARS, "Singing bowl", 55).unwrap();
+    assert!(steps[0].carried == 0.0 && steps[5].carried > 1.0);
+    assert!(furthest_from_rest(&steps) > 1.0);
+    let with = |carried: [f64; 3]| carried.map(|carried| Step { carried, ..steps[0] });
+    assert!((furthest_from_rest(&with([0.5, -8.0, 2.0])) + 8.0).abs() < 1e-12);
+    assert!((furthest_from_rest(&with([0.5, -2.0, 6.0])) - 6.0).abs() < 1e-12);
+    assert!(furthest_from_rest(&[]) == 0.0);
+}
+
 /// A kept sound is written with its hash, and a later tour refuses an
 /// earlier sound whose file no longer matches its index.
 #[test]

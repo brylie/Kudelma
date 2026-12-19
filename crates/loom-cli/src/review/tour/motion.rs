@@ -115,6 +115,19 @@ pub(super) fn apart(a: &[f64], b: &[f64]) -> f64 {
     level(&difference) - level(a)
 }
 
+/// What the moved test says of one control of a held note that differs
+/// from the note at rest by `moved_apart` decibels. `acts` says that a new
+/// note at another setting does differ.
+pub(super) fn held_flag(moved_apart: f64, acts: bool) -> &'static str {
+    if moved_apart >= SAME {
+        ""
+    } else if acts {
+        "only at the start of a note"
+    } else {
+        "no change"
+    }
+}
+
 /// What the stepped test says of one control: `no change`, `jump`, or
 /// nothing.
 pub(super) fn verdict(apart: f64, level: (f64, f64), brightness: Option<(f64, f64)>) -> &'static str {
@@ -249,7 +262,11 @@ impl Tour<'_> {
                 }
             }
         }
-        let quiet = changes.iter().filter(|line| line[8] == "no change").count();
+        let flag_at = changes[0]
+            .iter()
+            .position(|name| name == "flag")
+            .ok_or("the table of controls has no flag column")?;
+        let quiet = changes.iter().filter(|line| line[flag_at] == "no change").count();
         self.remark(format!(
             "{quiet} of {} controls change nothing on one note (control-changes.csv)",
             changes.len() - 1
@@ -296,14 +313,10 @@ impl Tour<'_> {
                 .map(|pair| (pair[1] - pair[0]).abs())
                 .fold(0.0, f64::max)
         };
-        let largest = 20.0 * (step(&x) / step(&flat)).log10();
-        let flag = if moved_apart >= SAME {
-            ""
-        } else if acts {
-            "only at the start of a note"
-        } else {
-            "no change"
-        };
+        // With no step in either there is no ratio to give.
+        let (moving, resting) = (step(&x), step(&flat));
+        let largest = (moving > 0.0 && resting > 0.0).then(|| 20.0 * (moving / resting).log10());
+        let flag = held_flag(moved_apart, acts);
         // One instrument is always kept, so that a moved control can be
         // heard and not only read. Any other is kept when it is flagged.
         let shown = family == BOW && name == SHOWN;

@@ -103,3 +103,24 @@ fn a_control_changes_one_note_and_a_held_one() {
     tour.moved(BOW, "Viola", 60, weight, true).unwrap();
     assert_eq!(tour.report.cases.len(), 1);
 }
+
+/// A held note that follows the wheel has no flag. One that does not is
+/// read only at the start of a note when a new note does differ, and
+/// changes nothing when it does not.
+#[test]
+fn a_held_note_that_does_not_follow_is_flagged() {
+    assert_eq!(held_flag(-20.0, true), "");
+    assert_eq!(held_flag(-20.0, false), "");
+    assert_eq!(held_flag(-90.0, true), "only at the start of a note");
+    assert_eq!(held_flag(-90.0, false), "no change");
+}
+
+/// Every listed recording names a module, an instrument of it, and a MIDI
+/// key, so the tour can play its voice.
+#[test]
+fn every_listed_recording_names_a_real_instrument() {
+    for item in loom_analysis::review::references::recordings() {
+        assert!(continuous(&item.module, &item.voice).is_ok(), "{}", item.id);
+        assert!(item.key <= 127 && !item.dynamic.is_empty(), "{}", item.id);
+    }
+}

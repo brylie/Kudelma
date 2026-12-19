@@ -73,6 +73,19 @@ struct Step {
 /// position together.
 pub const WHEEL: [(&str, f64); 3] = [("speed", 0.12), ("weight", 0.1), ("position", -0.1)];
 
+/// A note that differs by more than this from the same note from rest, in
+/// decibels, is named under its case.
+const CARRIED: f64 = 3.0;
+
+/// The change in sequence that is furthest from zero, with its sign: a
+/// voice can be quieter after another note, or louder.
+fn furthest_from_rest(steps: &[Step]) -> f64 {
+    steps
+        .iter()
+        .map(|step| step.carried)
+        .fold(0.0, |most: f64, next| if next.abs() > most.abs() { next } else { most })
+}
+
 /// The velocities of the dynamics test, soft to hard.
 const LADDER: [u16; 6] = [20, 40, 60, 80, 100, 127];
 
@@ -680,7 +693,7 @@ impl<'a> Tour<'a> {
                         json!(step.carried),
                     ]);
                 }
-                let carried = steps.iter().map(|s| s.carried).fold(0.0, f64::min);
+                let carried = furthest_from_rest(&steps);
                 let (soft, hard) = (steps[0], steps[steps.len() - 1]);
                 let octaves = match (soft.brightness, hard.brightness) {
                     (Some(a), Some(b)) => format!("{:+.2} octaves", (b / a).log2()),
@@ -697,10 +710,11 @@ impl<'a> Tour<'a> {
                     note: format!(
                         "One note at velocities 20 to 127. From the softest to the hardest, each from rest: level {:+.1} dB, brightness {octaves}.{} Each step is in dynamics.csv.",
                         hard.level - soft.level,
-                        if carried < -3.0 {
+                        if carried.abs() > CARRIED {
                             format!(
-                                " In this take, where each note follows the last, one note is {:.1} dB quieter than from rest.",
-                                -carried
+                                " In this take, where each note follows the last, one note is {:.1} dB {} than from rest.",
+                                carried.abs(),
+                                if carried < 0.0 { "quieter" } else { "louder" }
                             )
                         } else {
                             String::new()
