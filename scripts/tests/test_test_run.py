@@ -143,7 +143,7 @@ class DocsOnlyTests(unittest.TestCase):
 
     def test_docs_skip_the_rust_jobs(self):
         """Docs, skills, the site, and the Markdown files at the root build nothing."""
-        self.assertFalse(test_run.needs_rust_jobs(["docs/adr/0001-x.md", ".claude/skills/a/SKILL.md", "AGENTS.md"]))
+        self.assertFalse(test_run.needs_rust_jobs(["docs/adr/0001-x.md", ".claude/skills/a/SKILL.md", ".agents/skills/a/SKILL.md", "AGENTS.md"]))
 
     def test_anything_else_runs_them(self):
         """Code, what the jobs themselves run, docs a test reads, and an unknown change."""
