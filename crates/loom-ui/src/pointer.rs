@@ -284,6 +284,17 @@ impl<A: App> Panels<'_, A> {
         }
     }
 
+    /// Asks the app to open for typing the number box clicked still, once
+    /// its time has come: at once, or once its click can no longer be half
+    /// of a double-click ([`App::typing`]).
+    pub(crate) fn report_still(&mut self) {
+        if let Some(id) = self.pointer.slide.take_still(self.pointer.now)
+            && let Some(message) = self.app.typing(&id, None)
+        {
+            self.waker.send(message);
+        }
+    }
+
     /// Sends the app's message for each of `reports` from a drag source,
     /// for the next turn ([`App::dragged`]).
     pub(crate) fn report_dragged(&mut self, reports: impl IntoIterator<Item = crate::drag_source::Dragged>) {
@@ -395,6 +406,7 @@ impl<A: App> Panels<'_, A> {
                 PointerEvent::Released(PointerButton::Left) => {
                     let report = self.pointer.slide.released();
                     self.report_slid(report);
+                    self.report_still();
                     self.pointer.pressed = None;
                 }
                 _ => {}

@@ -120,10 +120,7 @@ fn type_draft(ui: &mut Ui, kind: Draft, text: Text) -> UiId {
         }
         Draft::Value => {
             ui.send(Message::Inspector(crate::inspector::Message::SelectModule(FILTER)));
-            let at = ui.value_field(FILTER, CUTOFF);
-            let _ = ui.move_to(at);
-            let _ = ui.press();
-            let _ = ui.release();
+            ui.open_value_field(FILTER, CUTOFF);
             let _ = ui.typewrite(match text {
                 Text::Good => "1234",
                 Text::Bad => "abc",
@@ -377,8 +374,10 @@ fn save_commits_the_focused_fields_draft() {
         ui.tap(Key::Character('s'), Modifiers::platform_shortcut());
         assert!(holds(&path, kind), "{kind:?} is in the file");
         let _ = ui.redraw();
+        // A value's field gives its place back to the value box, under the
+        // same UI ID, so the focus stays on the part.
         assert_eq!(
-            ui.focused_field().as_ref(),
+            ui.runtime().focused(),
             Some(&field),
             "{kind:?}: the field keeps the focus"
         );

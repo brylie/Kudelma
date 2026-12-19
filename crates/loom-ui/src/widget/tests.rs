@@ -60,15 +60,16 @@ const DEAD: Gate = Gate {
     in_layer: false,
 };
 
-/// Every kind paints only inside its bounds, and every kind but the select
-/// and the radio paints something: each is a row, whose box is its look
-/// and whose mark and label are elements inside it.
+/// Every kind paints only inside its bounds, and every kind but the
+/// select, the radio, and the number box paints something: each is a row,
+/// whose box is its look and whose mark, label, or text are elements
+/// inside it.
 #[test]
 fn every_kind_paints_inside_its_bounds() {
     for widget in Widget::samples() {
         let mut recorder = Recorder::default();
         widget.paint(bounds(), bounds(), &mut recorder, &PANEL);
-        let draws_itself = !matches!(widget, Widget::Select(_) | Widget::Radio(_));
+        let draws_itself = !matches!(widget, Widget::Select(_) | Widget::Radio(_) | Widget::NumberBox(_));
         assert_eq!(
             !recorder.painted.is_empty(),
             draws_itself,

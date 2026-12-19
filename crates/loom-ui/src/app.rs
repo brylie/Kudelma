@@ -181,6 +181,19 @@ pub trait App: 'static {
         None
     }
 
+    /// The message for the number box with UI ID `id` asking to be typed
+    /// in ([`NumberBox`](crate::NumberBox); panel-widgets.md, Typing a
+    /// value): `start` is the character a key typed on it, a digit, a minus
+    /// sign, or a decimal point, or `None` for Enter or a still click,
+    /// which open it holding its value. The app shows a text field with
+    /// the same UI ID in its place, so the focus stays, and for `None`
+    /// focuses it with all its text selected. It arrives on the next turn.
+    /// It reads state and changes none.
+    fn typing(&self, id: &UiId, start: Option<&str>) -> Option<Self::Message> {
+        let _ = (id, start);
+        None
+    }
+
     /// The message for a drag from the drag source with UI ID `id`
     /// (ui-layer.md, section 5, rule 20), in `phase` of its gesture, with
     /// the pointer at `at` in window coordinates: the last point known, for

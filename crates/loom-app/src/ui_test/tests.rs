@@ -2610,10 +2610,7 @@ fn the_inspector_takes_typed_values() {
 fn focus_cutoff_field(ui: &mut Ui) -> (ModuleId, usize) {
     let id = select_new(ui, &test_modules::PANEL);
     let index = param!(test_modules::PANEL, "cutoff").index();
-    let at = ui.value_field(id.0, index);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
+    ui.open_value_field(id.0, index);
     assert!(ui.app().focus.is_some(), "the app knows the field has focus");
     (id, index)
 }
@@ -2732,10 +2729,7 @@ fn tab_from_a_value_field_commits_and_moves_on() {
     );
 
     // Back the other way, from the field again.
-    let at = ui.value_field(id.0, index);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
+    ui.open_value_field(id.0, index);
     ui.typewrite("500");
     ui.tap(tab, Modifiers::SHIFT);
     assert!(
@@ -2745,10 +2739,7 @@ fn tab_from_a_value_field_commits_and_moves_on() {
     assert_ne!(ui.app().focus, ui.app().value_field_part(id.0, index), "and moves back");
 
     // Text that is not a value: the last good one stays.
-    let at = ui.value_field(id.0, index);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
+    ui.open_value_field(id.0, index);
     ui.typewrite("abc");
     ui.tap(tab, Modifiers::NONE);
     assert!(
@@ -2778,12 +2769,12 @@ fn a_draft_ends_when_focus_moves_or_the_patch_changes() {
     assert!(ui.app().focus.is_some());
 
     let other = param!(test_modules::PANEL, "level").index();
-    let at = ui.value_field(id.0, other);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
-    assert!(
-        ui.app().session.value_draft.is_none(),
+    ui.open_value_field(id.0, other);
+    // The other box opens holding its own value, all selected.
+    let draft = ui.app().session.value_draft.as_ref().expect("the other row's draft");
+    assert_eq!(
+        (draft.index, draft.draft.text.as_str() != "abc"),
+        (other, true),
         "the bad text went with the focus"
     );
     assert!(ui.app().focus.is_some(), "the other field has focus now");
@@ -2955,10 +2946,7 @@ fn undo_right_after_a_click_into_a_field_leaves_the_patch() {
     let steps = ui.app().session.edits.history.len();
     assert!(steps > 0, "the patch has a step to undo");
 
-    let at = ui.value_field(id.0, index);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
+    ui.open_value_field(id.0, index);
     ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
 
     assert!(
@@ -3520,10 +3508,7 @@ fn a_relative_example_name_copies_inside_its_folder() {
 fn menu_over_a_focused_value_field(ui: &mut Ui) {
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     ui.redraw();
-    let field = ui.value_field(4, 0);
-    ui.move_to(field);
-    ui.press();
-    ui.release();
+    ui.open_value_field(4, 0);
     ui.redraw();
     assert!(ui.text_field_focused(), "the field has the keys");
     let (from, _) = ui.app().session.controller.graph().cables().next().expect("a cable");

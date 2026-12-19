@@ -1173,10 +1173,7 @@ impl Ui {
     /// way: the typed text is the draft until Enter commits it, and the
     /// field keeps focus after, as it does for a module's own parameters.
     pub(crate) fn type_a_value(&mut self, module: u32, index: usize, text: &str) {
-        let at = self.value_field(module, index);
-        self.move_to(at);
-        self.press();
-        self.release();
+        self.open_value_field(module, index);
         self.typewrite(text);
         let draft = self.app().session.value_draft.as_ref().expect("a draft is typed");
         assert_eq!(draft.draft.text, text, "every key stays in the draft");
@@ -1185,7 +1182,25 @@ impl Ui {
         assert_eq!(
             self.app().focus,
             self.app().value_field_part(module, index),
-            "the field keeps focus"
+            "the value box keeps focus"
+        );
+    }
+
+    /// Clicks the inspector's value box for `module`'s parameter `index`
+    /// and waits out the double-click, so the field opens in its place,
+    /// focused, holding the value with all of it selected (panel-widgets.md,
+    /// Typing a value, Inspector).
+    pub(crate) fn open_value_field(&mut self, module: u32, index: usize) {
+        let at = self.value_field(module, index);
+        self.move_to(at);
+        self.press();
+        self.release();
+        let _ = self.wake_after(Duration::from_millis(500));
+        let _ = self.redraw();
+        assert_eq!(
+            self.runtime().focused_field(),
+            self.app().value_field_part(module, index).as_ref(),
+            "the value box opened its field"
         );
     }
 

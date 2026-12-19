@@ -629,7 +629,7 @@ fn a_screen_readers_set_value_on_a_value_field_commits_one_step() {
     ui.app_mut().a11y_event(crate::a11y::Event::Activated);
     let _ = ui.redraw();
     let row = ids::row(4, ids::Kind::Param, "cutoff");
-    let field = ids::part(&row, "field");
+    let field = ids::part(&row, "value");
     let steps = ui.app().session.edits.history.len();
     ui.a11y_set_value(&field, "1234");
     let node = ui
@@ -824,7 +824,7 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
     use crate::inspector::Inspector;
     use accesskit::{Action, Role};
     /// The roles section 7's table allows in the inspector's column.
-    const ALLOWED_ROLES: [Role; 12] = [
+    const ALLOWED_ROLES: [Role; 13] = [
         Role::Group,
         Role::Label,
         Role::Button,
@@ -832,6 +832,7 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
         Role::Switch,
         Role::ComboBox,
         Role::Slider,
+        Role::SpinButton,
         Role::TextInput,
         Role::MultilineTextInput,
         Role::Toolbar,
@@ -875,7 +876,7 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
                 assert!(node.toggled().is_some(), "{at}: {id} says on or off");
             }
             Role::ComboBox => assert!(node.value().is_some(), "{at}: {id} says its choice"),
-            Role::Slider => assert!(node.number().is_some(), "{at}: {id} says its number"),
+            Role::Slider | Role::SpinButton => assert!(node.number().is_some(), "{at}: {id} says its number"),
             Role::TextInput | Role::MultilineTextInput => {
                 assert!(node.value().is_some(), "{at}: {id} says its text");
             }
@@ -885,7 +886,7 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
         if operable && !node.is_disabled() {
             assert!(node.offers(Action::Click), "{at}: {id} can be pressed");
         }
-        if role == Role::Slider && !node.is_disabled() {
+        if matches!(role, Role::Slider | Role::SpinButton) && !node.is_disabled() {
             assert!(node.offers(Action::Increment), "{at}: {id} steps");
         }
         if !matches!(role, Role::Label | Role::TextRun) {
@@ -1178,7 +1179,7 @@ fn tab_after_a_click_stays_in_the_column() {
 
     // Each direction from a fresh click, so Shift+Tab starts from the
     // clicked part, not from where Tab landed.
-    for (part, back) in [("field", false), ("field", true), ("value", false), ("value", true)] {
+    for (part, back) in [("value", false), ("value", true)] {
         let mut ui = Ui::open("subtractive.ron");
         ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
         let _ = ui.redraw();
@@ -1231,7 +1232,7 @@ fn a_readers_focus_on_a_field_takes_the_keys_from_a_knob() {
     ui.a11y_action(&knob, accesskit::Action::Focus);
     let _ = ui.redraw();
     assert!(ui.app().a11y.focus().is_some(), "the knob has the keys");
-    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "field");
+    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "value");
     ui.a11y_action(&field, accesskit::Action::Focus);
     let _ = ui.redraw();
     assert_eq!(focused(&ui), Some(field), "the field has the focus");
@@ -1258,7 +1259,7 @@ fn leaving_a_row_that_went_clears_the_drop_row() {
     assert!(ui.app().inspector_hovered(&gone, true).is_none(), "it takes no drop");
 }
 
-/// On a sub-patch's exposed row the value field stays at the right of the
+/// On a sub-patch's exposed row the value box stays at the right of the
 /// label line, as on a module's row, and the Expose or Unexpose button
 /// goes on a line of its own under it (#901).
 #[test]
@@ -1268,16 +1269,16 @@ fn an_exposed_rows_field_stays_on_its_label_line() {
     ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
     let _ = ui.redraw();
     let row = ids::row(2, ids::Kind::Exposed, "cutoff");
+    let whole = ui.runtime().bounds(&row).expect("the row");
     let bounds = |part: &'static str| ui.runtime().bounds(&ids::part(&row, part)).expect(part);
-    let (field, expose, slider) = (bounds("field"), bounds("expose"), bounds("value"));
-    assert_eq!(
-        field.x + field.width,
-        slider.x + slider.width,
-        "the field ends at the row's right edge"
+    let (value, expose) = (bounds("value"), bounds("expose"));
+    assert!(
+        (value.x + value.width - (whole.x + whole.width)).abs() < 0.5,
+        "the value box ends at the row's right edge: {value:?}, {whole:?}"
     );
     assert!(
-        field.y + field.height <= expose.y,
-        "the button's line is under the field's: {field:?}, {expose:?}"
+        value.y + value.height <= expose.y,
+        "the button's line is under the box's: {value:?}, {expose:?}"
     );
 }
 
@@ -1564,12 +1565,12 @@ fn a_commit_by_leaving_a_field_wakes_autosave() {
     let mut ui = Ui::open("subtractive.ron");
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     let _ = ui.redraw();
-    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "field");
+    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "value");
     let at = centre(&mut ui, &field);
     click(&mut ui, at);
     let _ = ui.typewrite("500");
     ui.app_mut().session.document.settle();
-    let other = ids::part(&ids::row(4, ids::Kind::Param, "resonance"), "field");
+    let other = ids::part(&ids::row(4, ids::Kind::Param, "resonance"), "value");
     let at = centre(&mut ui, &other);
     click(&mut ui, at);
     let (_, cutoff) = (4, 0);
@@ -1644,7 +1645,7 @@ fn a_covered_rows_field_takes_no_screen_readers_value() {
         ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
         ui.app_mut().a11y_event(crate::a11y::Event::Activated);
         let _ = ui.redraw();
-        let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "field");
+        let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "value");
         let before = cutoff(&ui);
         open(&mut ui);
         let _ = ui.redraw();
@@ -1683,8 +1684,8 @@ fn a_sliders_end_keeps_a_value_set_after_its_last_step() {
 }
 
 /// A screen reader edits a row's value field as it edits any of the
-/// runtime's fields: ReplaceSelectedText on the text the focus selected
-/// makes the draft. Only SetValue is the app's, which commits it as one
+/// runtime's fields: once Enter opens the value box for typing,
+/// ReplaceSelectedText on the selected text makes the draft. Only SetValue is the app's, which commits it as one
 /// step (section 7, rule 10; CodeRabbit on #900).
 #[test]
 fn a_readers_replace_selection_on_a_value_field_makes_the_draft() {
@@ -1692,9 +1693,12 @@ fn a_readers_replace_selection_on_a_value_field_makes_the_draft() {
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     ui.app_mut().a11y_event(crate::a11y::Event::Activated);
     let _ = ui.redraw();
-    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "field");
+    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "value");
     ui.a11y_action(&field, accesskit::Action::Focus);
-    assert_eq!(focused(&ui), Some(field.clone()), "the field has the focus");
+    assert_eq!(focused(&ui), Some(field.clone()), "the box has the focus");
+    // Enter opens the field in the box's place, all of it selected.
+    ui.tap(loom_ui_core::Key::Enter, loom_ui_core::Modifiers::NONE);
+    let _ = ui.redraw();
     ui.a11y_replace_selection(&field, "777");
     let draft = ui.app().session.value_draft.as_ref().map(|d| d.draft.text.clone());
     assert_eq!(draft.as_deref(), Some("777"), "the selected value is replaced");
@@ -1739,8 +1743,10 @@ fn the_inspector_says_where_ports_connect_and_shows_a_warning() {
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     ui.redraw();
 
-    let field = ids::part(&rows.params[0].ui, "field");
+    let field = ids::part(&rows.params[0].ui, "value");
     ui.focus(&field);
+    ui.tap(loom_ui_core::Key::Enter, loom_ui_core::Modifiers::NONE);
+    ui.redraw();
     let _ = ui.typewrite("abc");
     ui.redraw();
     let red = crate::style::ERROR_TEXT;
@@ -2258,4 +2264,58 @@ fn an_exposed_rows_hover_text_is_its_own() {
     };
     assert!(row("Ring").contains("higher notes die sooner"), "{}", row("Ring"));
     assert!(!row("Damping").contains("higher notes"));
+}
+
+/// A number row's value is one control, the value box, with no slider
+/// under its label: a continuous parameter's box is a slider to a screen
+/// reader. It opens for typing in its own place, so the focus stays on
+/// the same part. A digit opens it holding that digit with the caret
+/// after it, and Enter opens it holding the value, all of it selected
+/// (panel-widgets.md, Inspector).
+#[test]
+fn the_value_box_is_one_control_and_opens_for_typing() {
+    use accesskit::Role;
+    let mut ui = Ui::open("subtractive.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    let _ = ui.redraw();
+    let row = ids::row(4, ids::Kind::Param, "cutoff");
+    let value = ids::part(&row, "value");
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&value).role(), Role::Slider, "the box");
+    let sliders = tree
+        .parts_under(&row)
+        .iter()
+        .filter(|part| !tree.node_by_id(part).is_hidden() && tree.node_by_id(part).role() == Role::Slider)
+        .count();
+    assert_eq!(sliders, 1, "the box is the row's one slider");
+    let draft = |ui: &Ui| ui.app().session.value_draft.as_ref().map(|d| d.draft.text.clone());
+
+    // A digit opens it holding the digit, and the next one adds to it.
+    ui.focus(&value);
+    ui.typewrite("4");
+    let _ = ui.redraw();
+    assert_eq!(
+        ui.runtime().focused_field(),
+        Some(&value),
+        "the field takes the box's place"
+    );
+    ui.typewrite("4");
+    assert_eq!(draft(&ui).as_deref(), Some("44"), "the caret is after the first digit");
+    ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(draft(&ui).is_none(), "Escape drops the draft");
+    assert!(ui.runtime().focused_field().is_none(), "the box is back");
+
+    // Enter opens it holding the value; typing replaces all of it.
+    ui.focus(&value);
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused_field(), Some(&value));
+    let held = draft(&ui).expect("the value to type over");
+    assert!(
+        held.contains("Hz") || held.chars().any(|c| c.is_ascii_digit()),
+        "{held}"
+    );
+    ui.typewrite("7");
+    assert_eq!(draft(&ui).as_deref(), Some("7"), "everything was selected");
 }

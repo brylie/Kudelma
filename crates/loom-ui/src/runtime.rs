@@ -1259,6 +1259,16 @@ impl<A: App> Runtime<A> {
         self.panels.fields.get(id).map(crate::field::FieldState::text)
     }
 
+    /// The selection of the field with UI ID `id` now, as its anchor's and
+    /// its caret's byte offsets, for tests.
+    #[cfg(test)]
+    pub(crate) fn field_selection(&self, id: &UiId) -> Option<(usize, usize)> {
+        self.panels
+            .fields
+            .get(id)
+            .map(crate::field::FieldState::selection_bytes)
+    }
+
     /// What the keyboard can activate the element with UI ID `id` as, now
     /// ([`activatable`]).
     fn activatable(&self, id: &UiId) -> Option<Activation> {
@@ -1918,6 +1928,10 @@ impl<A: App> Runtime<A> {
         // A group of keys on a slider closes 500 ms after its last key.
         let closed = self.pointer.slide.close_keys_if(now, self.focus.id());
         self.panels().report_slid(closed);
+        // A number box clicked still opens for typing once its click can no
+        // longer be half of a double-click, while it still has the focus.
+        self.pointer.slide.forget_still_unless(self.focus.id());
+        self.panels().report_still();
         // A layout between turns may have moved focus off a field, or
         // changed what a field reports.
         // What shows as pressed is painted from the runtime's own state,
@@ -2051,6 +2065,10 @@ impl<A: App> Runtime<A> {
         // Focus leaving a slider closes its group of keys.
         let closed = self.pointer.slide.close_keys_if(now, self.focus.id());
         self.panels().report_slid(closed);
+        // A number box clicked still opens for typing once its click can no
+        // longer be half of a double-click, while it still has the focus.
+        self.pointer.slide.forget_still_unless(self.focus.id());
+        self.panels().report_still();
         // Or a select its list.
         self.check_select();
         // A keyboard focus move shows its element now, when the layout is
@@ -2697,6 +2715,17 @@ impl<A: App> Runtime<A> {
                         && let FocusTarget::Element(id) = &target
                         && self.focus.wanted.as_ref() == Some(id)
                     {
+                        self.focus.wanted_select = Some(id.clone());
+                    }
+                    // A focused element that the next layout makes a field
+                    // under the same ID, as a number box opened for typing
+                    // is, selects all when that layout shows it.
+                    if select == Selection::All
+                        && let FocusTarget::Element(id) = &target
+                        && self.focus.id() == Some(id)
+                        && !self.panels.fields.has(id)
+                    {
+                        self.focus.wanted = Some(id.clone());
                         self.focus.wanted_select = Some(id.clone());
                     }
                     // One of the runtime's fields that took the focus

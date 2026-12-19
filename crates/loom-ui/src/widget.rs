@@ -140,6 +140,9 @@ pub(crate) enum Effect {
     Focus(UiId),
     /// Click this element, as a press and release on it would.
     Click(UiId),
+    /// Ask the app to open this number box for typing, starting with this
+    /// text or holding its value (`App::typing`).
+    Type(UiId, Option<String>),
 }
 
 /// What a widget's parts may use and change while they run: the element's
@@ -255,6 +258,11 @@ impl<A: crate::App> crate::Panels<'_, A> {
                     }
                 }
                 Effect::Focus(id) => focus = Some(id),
+                Effect::Type(id, start) => {
+                    if let Some(message) = self.app.typing(&id, start.as_deref()) {
+                        self.waker.send(message);
+                    }
+                }
             }
         }
         self.report_slid(slid);

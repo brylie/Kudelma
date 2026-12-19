@@ -188,6 +188,8 @@ pub(crate) const CHROME: Chrome = Chrome {
         probe_gap_cells: 3.0,
         probe_step_cells: 2.0,
         value_field: 84.0,
+        value_throw: 200.0,
+        value_step_drag: 4.0,
         range_field: 72.0,
         midi_select: 120.0,
         range_select: 96.0,

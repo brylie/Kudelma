@@ -1092,10 +1092,17 @@ fn views() -> Vec<View> {
                 g.ui.app_mut().session.selection = [FILTER].into_iter().collect();
                 let _ = g.ui.redraw();
                 let mut tabs = 0;
+                // Tab to the first value box, then Enter opens its field,
+                // holding the value, all of it selected.
                 while !g.ui.text_field_focused() {
-                    let _ = g.ui.tap(Key::Tab, Modifiers::NONE);
+                    let on_box = g.ui.runtime().focused().is_some_and(|part| {
+                        part.is_under(&loom_ui_core::UiId::panel("inspector")) && part.to_string().ends_with("/value")
+                    });
+                    let key = if on_box { Key::Enter } else { Key::Tab };
+                    let _ = g.ui.tap(key, Modifiers::NONE);
+                    let _ = g.ui.redraw();
                     tabs += 1;
-                    assert!(tabs < 100, "Tab reaches an inspector field");
+                    assert!(tabs < 100, "Tab reaches an inspector value box");
                 }
                 record(g)
             },

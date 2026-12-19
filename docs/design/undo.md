@@ -37,7 +37,7 @@ How a user takes back and replays edits on the canvas, the inspector, and the pa
 | **Ctrl+Shift+Z** (**Cmd+Shift+Z**), or **Ctrl+Y** on Windows and Linux | Redo the step that was undone last. |
 | **Undo** and **Redo** buttons in the toolbar, as icons | The same. A button is disabled when there is nothing to do, and its hover text says why. Otherwise its name and its hover text name the step, "Undo Add Mixer" (see [Step names](#step-names)). |
 | Make any new edit after undoing | The steps that could be redone are dropped. |
-| Press Undo or Redo during an Authors edit, an inspector slider edit, or a released arrow group | The edit becomes a step before the command runs. |
+| Press Undo or Redo during an Authors edit, an inspector slider or value box edit, or a released arrow group | The edit becomes a step before the command runs. |
 | Press Undo or Redo with a text still typed in a field of a panel's label, frame, or widget | The text becomes a step first, so Undo takes it back alone, and stays on its level. Its hover text names it ("Undo: edit label", or "Undo: change range of Cutoff"). A text that is refused goes, with its reason, and no step is undone or redone ([panels](panels.md#edit)). |
 | Press Undo or Redo during a drag or while holding an arrow key | The gesture must finish before the command can run. A drag or a held arrow in the Panel pane's Edit is finished by the command itself ([panels](panels.md#moving-and-resizing)). |
 | Open a patch, or start a new one | The history is cleared. |

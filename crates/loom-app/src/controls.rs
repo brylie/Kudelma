@@ -493,9 +493,17 @@ impl App {
             self.leave_midi_range(param);
         }
         self.item_field_focus_moved(focus.as_ref());
-        let gained = focus
-            .clone()
-            .filter(|part| self.focus.as_ref() != Some(part) && self.is_value_field(part));
+        // Only a row typing a draft shows a field; a value box has no text
+        // to select.
+        let gained = focus.clone().filter(|part| {
+            self.focus.as_ref() != Some(part)
+                && self.is_value_field(part)
+                && self
+                    .session
+                    .value_draft
+                    .as_ref()
+                    .is_some_and(|draft| self.value_field_part(draft.module, draft.index).as_ref() == Some(part))
+        });
         if self.right_tab == crate::matrix::Tab::Inspector
             && let Some(part) = focus.as_ref()
             && part.is_under(&UiId::panel("inspector"))
@@ -584,7 +592,7 @@ impl App {
         self.parameter_rows()
             .into_iter()
             .filter(|(_, row)| row.field.is_some())
-            .map(|(module, row)| (module, row.index, crate::inspector::ids::part(&row.ui, "field")))
+            .map(|(module, row)| (module, row.index, crate::inspector::ids::part(&row.ui, "value")))
             .collect()
     }
 
@@ -634,16 +642,44 @@ impl App {
         self.value_fields().iter().any(|(_, _, shown)| shown == part)
     }
 
-    /// Enter in an inspector value field. After a commit the field selects its
-    /// new text, so the next number replaces it. Bad text stays as it is, to be
-    /// corrected.
+    /// Enter in an inspector value field. After a commit the value box is
+    /// back in the field's place, under the same UI ID, so the focus stays
+    /// on it and the next number typed replaces the value. Bad text stays
+    /// as it is, to be corrected.
     pub(crate) fn value_submit(&mut self, module: u32, index: usize) {
         self.submit_value_draft(module, index);
-        if self.session.value_draft.is_some() {
+    }
+
+    /// A value box asked to be typed in (panel-widgets.md, Typing a value):
+    /// a character a key typed starts a draft holding it, or adds to the
+    /// row's open draft, since keys can come before the field shows; Enter
+    /// or a still click opens a draft holding the value as the field shows
+    /// it, all of it selected. A true minus sign is read as a hyphen.
+    pub(crate) fn open_value(&mut self, module: u32, index: usize, start: Option<String>) {
+        let rows = self.parameter_rows();
+        let Some((_, row)) = rows
+            .iter()
+            .find(|(m, row)| (*m, row.index) == (module, index) && row.field.is_some())
+        else {
             return;
-        }
-        if let Some(part) = self.value_field_part(module, index) {
-            self.effect(loom_ui::Effects::focus_and_select_all(part));
+        };
+        let part = crate::inspector::ids::part(&row.ui, "value");
+        match start {
+            Some(typed) => {
+                let typed = typed.replace('\u{2212}', "-");
+                let text = match &self.session.value_draft {
+                    Some(draft) if (draft.module, draft.index) == (module, index) => {
+                        format!("{}{typed}", draft.draft.text)
+                    }
+                    _ => typed,
+                };
+                self.type_value_draft(module, index, text);
+            }
+            None => {
+                let text = row.field.as_ref().map(|field| field.text.clone()).unwrap_or_default();
+                self.type_value_draft(module, index, text);
+                self.effect(loom_ui::Effects::focus_and_select_all(part));
+            }
         }
     }
 

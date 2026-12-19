@@ -5817,7 +5817,27 @@
       "value_field": {
         "$type": "dimension",
         "$value": { "value": 84, "unit": "px" },
-        "$description": "The inspector's typed value field.",
+        "$description": "The inspector's value box, and the typed field in its place.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "value_throw": {
+        "$type": "dimension",
+        "$value": { "value": 200, "unit": "px" },
+        "$description": "The fewest pixels of drag up or down for a value box's whole travel, as on a tile's number (panel-widgets.md, Number).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "value_step_drag": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The fewest pixels of drag for one value of a whole-number value box, so a large range, such as a seed, never skips one.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"

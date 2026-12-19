@@ -725,7 +725,10 @@ impl crate::App {
     ) -> Vec<crate::Message> {
         use crate::edits::ReaderEvent;
         let messages = crate::panel_actions::messages(item, request.action, request.data.as_ref());
-        let joins = item.groups && actions::joins_group(request.action);
+        // A value set as text is one undo step of its own, as a typed value
+        // committed with Enter is, even on a value box whose steps group.
+        let typed = matches!(request.data, Some(accesskit::ActionData::Value(_)));
+        let joins = item.groups && actions::joins_group(request.action) && !typed;
         if messages.is_empty() {
             if !joins {
                 self.reader_event(ReaderEvent::Close);

@@ -826,6 +826,26 @@ impl Element {
         element
     }
 
+    /// A number box showing `number`'s value as `text`, set in `style`
+    /// (panel-widgets.md, Number): the text centred in a box the app
+    /// styles, with a background, a relief, padding, and a least height. It
+    /// is a focus stop. A drag up or down, a double-click's reset, a key,
+    /// and a screen reader's Increment and Decrement reach the app through
+    /// [`App::slid`](crate::App::slid), as a slider's do; typing and a
+    /// still click through [`App::typing`](crate::App::typing).
+    ///
+    /// It needs a key, and a node the app gives with [`Element::access`]:
+    /// `Role::SpinButton` for a whole number, `Role::Slider` for a
+    /// continuous one, named by its parameter, with the parameter's own
+    /// value and range, offering Increment, Decrement, and SetValue.
+    pub fn number_box(number: crate::number_box::NumberBox, text: impl Into<String>, style: TextStyle) -> Self {
+        let mut element = Self::new(Kind::NumberBox(number), vec![Self::text(text, style)])
+            .align_x(crate::Align::Center)
+            .align_y(crate::Align::Center);
+        element.focusable = true;
+        element
+    }
+
     /// A check box named `label`, set in `style`, checked when `on`
     /// (ui-layer.md, section 5, rule 17): a box `mark.size` across beside
     /// its label, `mark.gap` from it, with its edge when off and filled

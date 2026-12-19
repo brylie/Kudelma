@@ -4,7 +4,7 @@
 //! for every slider (`Pointer::slide`), as only one is dragged or keyed
 //! at a time.
 
-use super::{Slider, position_at, thumb_centre, travel};
+use super::{Drag, Slider, position_at, thumb_centre, travel, unit};
 use loom_ui_core::{Point, Rect, UiId};
 use std::time::{Duration, Instant};
 
@@ -23,6 +23,11 @@ const DOUBLE_CLICK_SLOP: f32 = 4.0;
 
 /// How much finer a drag with Shift held is (panels.md, Interaction).
 const FINE_DRAG: f32 = 0.1;
+
+/// How far the pointer must move from a press on a number box before the
+/// press is a drag, in logical pixels: a press let go inside it is a still
+/// click, which opens the box for typing (panel-widgets.md, Typing a value).
+pub(crate) const STILL_SLOP: f32 = 4.0;
 
 /// Where a drag, a reset, or a key is in its gesture, as
 /// [`App::slid`](crate::App::slid) reports it. Each report carries the
@@ -43,25 +48,67 @@ pub enum SlidePhase {
 /// One report for the app: the slider, its position, and the phase.
 pub(crate) type Slid = (UiId, f32, SlidePhase);
 
-/// A drag on a slider, from its press to its release.
+/// What a press takes hold of: everything a drag needs from the control
+/// pressed, a slider's track or a number box.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Grip {
+    /// The position the control shows at the press.
+    pub(crate) position: f32,
+    /// The position a double-click resets it to, if it has a default.
+    pub(crate) reset: Option<f32>,
+    /// How a drag moves it.
+    pub(crate) drag: Drag,
+    /// How many logical pixels the pointer moves for the whole travel.
+    pub(crate) length: f32,
+    /// The drag runs up and down, up for more, as on a number box; a
+    /// slider's runs left to right.
+    pub(crate) vertical: bool,
+    /// Where the press puts it before it drags, if it jumps there: a press
+    /// on a slider's track off the thumb.
+    pub(crate) jump: Option<f32>,
+    /// The drag starts only once the pointer moves [`STILL_SLOP`] from the
+    /// press; a press let go before that is a still click.
+    pub(crate) waits: bool,
+}
+
+impl Grip {
+    /// `position` as a drag leaves it: on its step, if it has one, and
+    /// from 0 to 1.
+    fn snapped(&self, position: f32) -> f32 {
+        match self.drag {
+            Drag::Step(step) if step > 0.0 => unit((position / step).round() * step),
+            _ => unit(position),
+        }
+    }
+
+    /// How far along its drag `point` is, in pixels: right on a slider, up
+    /// on a number box.
+    fn along(&self, point: Point) -> f32 {
+        if self.vertical { -point.y } else { point.x }
+    }
+}
+
+/// A drag on a slider or a number box, from its press to its release.
 #[derive(Debug, Clone, PartialEq)]
 struct Dragging {
-    /// The slider.
+    /// The control.
     id: UiId,
-    /// The slider's bounds in the window when the press went down.
-    bounds: Rect,
-    /// The slider's settings when the press went down.
-    slider: Slider,
-    /// Where the pointer was, left to right, when the drag last changed
-    /// speed: at the press, or at the last move before Shift went down or
-    /// up.
-    anchor_x: f32,
+    /// What the press took hold of.
+    grip: Grip,
+    /// Where the press went down.
+    origin: Point,
+    /// The drag has started: at the press, or once the pointer moved
+    /// [`STILL_SLOP`] when the grip waits.
+    started: bool,
+    /// Where the pointer was along the drag when it last changed speed: at
+    /// the start, or at the last move before Shift went down or up.
+    anchor_at: f32,
     /// The position then, before any snapping to a step.
     anchor: f32,
     /// Shift was held then, so the drag is ten times finer.
     fine: bool,
-    /// Where the pointer was at the last move, left to right.
-    last_x: f32,
+    /// Where the pointer was along the drag at the last move.
+    last_at: f32,
     /// The position at the last move, before any snapping to a step.
     raw: f32,
     /// The position the drag last reported, snapped.
@@ -99,6 +146,10 @@ pub(crate) struct Sliding {
     dragging: Option<Dragging>,
     keys: Option<KeyRun>,
     last_press: Option<(UiId, Instant, Point)>,
+    /// A number box clicked still, and when it opens for typing: at once,
+    /// or once a double-click can no longer come, for a box that resets on
+    /// one.
+    still: Option<(UiId, Option<Instant>)>,
 }
 
 impl Sliding {
@@ -113,12 +164,9 @@ impl Sliding {
     }
 
     /// A left press at `point`, at `now`, on the slider `id` with
-    /// `slider` in `bounds`, with `shift` held or not. A second press soon
-    /// after the first, close to it, resets the slider to its default; any
-    /// other press starts a drag, jumping to the press first unless it is
-    /// on the thumb. With no moment known (`now` is `None`), a press is
-    /// never half of a double-click. Closes any open group of keys first.
-    /// Returns what to report.
+    /// `slider` in `bounds`, with `shift` held or not: a press on its
+    /// track jumps there first unless it is on the thumb (see
+    /// [`Sliding::grab`]).
     pub(crate) fn press(
         &mut self,
         id: &UiId,
@@ -128,6 +176,29 @@ impl Sliding {
         shift: bool,
         now: Option<Instant>,
     ) -> Vec<Slid> {
+        let thumb = slider.look.thumb;
+        let from = slider.position();
+        let on_thumb = thumb_centre(bounds, thumb, from).distance(point) <= thumb / 2.0;
+        let grip = Grip {
+            position: from,
+            reset: slider.reset_to(),
+            drag: slider.drag,
+            length: travel(bounds, thumb).1,
+            vertical: false,
+            jump: (!on_thumb).then(|| position_at(bounds, thumb, point.x)),
+            waits: false,
+        };
+        self.grab(id, grip, point, shift, now)
+    }
+
+    /// A left press at `point`, at `now`, on the control `id`, taking hold
+    /// of `grip`, with `shift` held or not. A second press soon after the
+    /// first, close to it, resets the control to its default; any other
+    /// press starts a drag, at once or, when the grip waits, once the
+    /// pointer moves. With no moment known (`now` is `None`), a press is
+    /// never half of a double-click. Closes any open group of keys first.
+    /// Returns what to report.
+    pub(crate) fn grab(&mut self, id: &UiId, grip: Grip, point: Point, shift: bool, now: Option<Instant>) -> Vec<Slid> {
         let mut out = self.close_keys();
         let double = now.is_some_and(|now| {
             self.last_press.as_ref().is_some_and(|(last, at, from)| {
@@ -136,36 +207,38 @@ impl Sliding {
                     && from.distance(point) < DOUBLE_CLICK_SLOP
             })
         });
-        if double && let Some(reset) = slider.reset_to() {
+        if double && let Some(reset) = grip.reset {
             self.last_press = None;
             self.dragging = None;
-            out.push((id.clone(), slider.position(), SlidePhase::Start));
+            // The first press's still click opens nothing: the double-click
+            // resets and leaves no field open.
+            self.still = None;
+            out.push((id.clone(), grip.position, SlidePhase::Start));
             out.push((id.clone(), reset, SlidePhase::Move));
             out.push((id.clone(), reset, SlidePhase::End));
             return out;
         }
         self.last_press = now.map(|now| (id.clone(), now, point));
-        let from = slider.position();
-        out.push((id.clone(), from, SlidePhase::Start));
-        let thumb = slider.look.thumb;
-        let on_thumb = thumb_centre(bounds, thumb, from).distance(point) <= thumb / 2.0;
-        let raw = if on_thumb {
-            from
-        } else {
-            position_at(bounds, thumb, point.x)
-        };
-        let at = slider.snapped(raw);
-        if at != from {
-            out.push((id.clone(), at, SlidePhase::Move));
+        let from = grip.position;
+        let raw = grip.jump.unwrap_or(from);
+        let at = grip.snapped(raw);
+        let started = !grip.waits;
+        if started {
+            out.push((id.clone(), from, SlidePhase::Start));
+            if at != from {
+                out.push((id.clone(), at, SlidePhase::Move));
+            }
         }
+        let along = grip.along(point);
         self.dragging = Some(Dragging {
             id: id.clone(),
-            bounds,
-            slider,
-            anchor_x: point.x,
+            grip,
+            origin: point,
+            started,
+            anchor_at: along,
             anchor: raw,
             fine: shift,
-            last_x: point.x,
+            last_at: along,
             raw,
             position: at,
         });
@@ -174,38 +247,92 @@ impl Sliding {
 
     /// The pointer moved to `point` with `shift` held or not, during a
     /// drag: the position moves with it, ten times finer with Shift, from
-    /// where Shift last went down or up, which was after the last move.
-    /// Returns what to report: nothing with no drag, or when the position
-    /// did not change.
-    pub(crate) fn moved(&mut self, point: Point, shift: bool) -> Option<Slid> {
-        let drag = self.dragging.as_mut()?;
+    /// where Shift last went down or up, which was after the last move. A
+    /// drag that waits starts here, once the pointer is [`STILL_SLOP`] from
+    /// the press, from where the pointer is then. Returns what to report:
+    /// nothing with no drag, or when the position did not change.
+    pub(crate) fn moved(&mut self, point: Point, shift: bool) -> Vec<Slid> {
+        let Some(drag) = self.dragging.as_mut() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        let along = drag.grip.along(point);
+        if !drag.started {
+            if drag.origin.distance(point) < STILL_SLOP {
+                return out;
+            }
+            drag.started = true;
+            drag.anchor_at = along;
+            drag.last_at = along;
+            drag.fine = shift;
+            out.push((drag.id.clone(), drag.position, SlidePhase::Start));
+        }
         if shift != drag.fine {
-            drag.anchor_x = drag.last_x;
+            drag.anchor_at = drag.last_at;
             drag.anchor = drag.raw;
             drag.fine = shift;
         }
-        let (_, length) = travel(drag.bounds, drag.slider.look.thumb);
+        let length = drag.grip.length;
         if length <= 0.0 {
-            return None;
+            return out;
         }
         let speed = if drag.fine { FINE_DRAG } else { 1.0 };
-        drag.last_x = point.x;
+        drag.last_at = along;
         // Unclamped, so a drag past an end and back comes back with the
         // pointer, not before it.
-        drag.raw = drag.anchor + (point.x - drag.anchor_x) / length * speed;
-        let to = drag.slider.snapped(drag.raw);
-        if to == drag.position {
-            return None;
+        drag.raw = drag.anchor + (along - drag.anchor_at) / length * speed;
+        let to = drag.grip.snapped(drag.raw);
+        if to != drag.position {
+            drag.position = to;
+            out.push((drag.id.clone(), to, SlidePhase::Move));
         }
-        drag.position = to;
-        Some((drag.id.clone(), to, SlidePhase::Move))
+        out
     }
 
     /// The left button came up: the drag ends where it is. Returns its End,
     /// or nothing with no drag.
     pub(crate) fn released(&mut self) -> Option<Slid> {
         let drag = self.dragging.take()?;
+        if !drag.started {
+            // A still click on a number box: it opens for typing, at once,
+            // or once a second press can no longer make it a double-click.
+            let due = match (drag.grip.reset, &self.last_press) {
+                (Some(_), Some((_, at, _))) => Some(*at + DOUBLE_CLICK),
+                _ => None,
+            };
+            self.still = Some((drag.id, due));
+            return None;
+        }
         Some((drag.id, drag.position, SlidePhase::End))
+    }
+
+    /// The number box clicked still whose time to open for typing has come
+    /// at `now`, if one has: its click is no longer half of a double-click.
+    /// With no moment known, it opens at once.
+    pub(crate) fn take_still(&mut self, now: Option<Instant>) -> Option<UiId> {
+        let due = match (&self.still, now) {
+            (Some((_, None)), _) | (Some(_), None) => true,
+            (Some((_, Some(at))), Some(now)) => now >= *at,
+            (None, _) => false,
+        };
+        if due { self.still.take().map(|(id, _)| id) } else { None }
+    }
+
+    /// Forgets a still click whose box no longer has the focus `focus`:
+    /// Escape, Tab, or a press elsewhere moved it, and a field opening
+    /// later would take the focus back.
+    pub(crate) fn forget_still_unless(&mut self, focus: Option<&UiId>) {
+        if self.still.as_ref().is_some_and(|(still, _)| Some(still) != focus) {
+            self.still = None;
+        }
+    }
+
+    /// Forgets a still click on `id` that has not opened yet: a key on the
+    /// box acts instead.
+    pub(crate) fn forget_still(&mut self, id: &UiId) {
+        if self.still.as_ref().is_some_and(|(still, _)| still == id) {
+            self.still = None;
+        }
     }
 
     /// A key moved the focused slider `id` from `from` to `to` at `now`.
@@ -325,6 +452,8 @@ impl Sliding {
 
     /// When the open group of keys closes by itself, if one is open.
     pub(crate) fn deadline(&self) -> Option<Instant> {
-        self.keys.as_ref().map(|run| run.last + KEY_GROUP)
+        let keys = self.keys.as_ref().map(|run| run.last + KEY_GROUP);
+        let still = self.still.as_ref().and_then(|(_, due)| *due);
+        keys.into_iter().chain(still).min()
     }
 }

@@ -96,6 +96,11 @@ impl loom_ui::App for App {
             .or_else(|| self.matrix_slid(id, position, phase))
     }
 
+    /// A value box asking to be typed in: an inspector row's.
+    fn typing(&self, id: &UiId, start: Option<&str>) -> Option<Message> {
+        self.inspector_typing(id, start)
+    }
+
     /// A drag from a drag source: an inspector row's label, which exposes
     /// its item on the panel (section 5, rule 20).
     fn dragged(&self, id: &UiId, phase: loom_ui::DragPhase, at: Option<Point>) -> Option<Message> {

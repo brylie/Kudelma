@@ -3102,19 +3102,21 @@ fn an_inspector_slider_steps_as_its_own_arrow_key_and_groups() {
     assert!((value - 1000.0).abs() < 1.0, "{value}");
 }
 
-/// A row's value field takes text as typing and Enter would, offers Focus,
-/// and is reported as focused while it has keyboard focus.
+/// A row's value box takes text as typing and Enter would, offers Focus,
+/// and is reported as focused while it has keyboard focus: a continuous
+/// parameter's box is a slider that still takes a typed value
+/// (panel-widgets.md, Typing a value, Inspector).
 #[test]
 fn an_inspector_field_takes_text_and_focus() {
     let (app, module, _) = app_with_filter();
     let mut ui = crate::ui_test::Ui::with_app(app);
     let (_, update, _) = inspector_of(&mut ui, &[module]);
     let row = crate::inspector::ids::row(module, crate::inspector::ids::Kind::Param, "cutoff");
-    let field_id = crate::inspector::ids::part(&row, "field");
+    let field_id = crate::inspector::ids::part(&row, "value");
     let field = ui.node_of(&field_id);
     let found = node(&update, field);
-    assert_eq!(found.role(), Role::TextInput);
-    assert!(found.label().is_some_and(|name| name.contains("value")));
+    assert_eq!(found.role(), Role::Slider);
+    assert!(found.label().is_some_and(|name| name.contains("Cutoff")));
     assert!(found.supports_action(Action::Focus) && found.supports_action(Action::SetValue));
 
     let _ = reader(
@@ -3134,7 +3136,10 @@ fn an_inspector_field_takes_text_and_focus() {
 
     // Focus moves keyboard focus to the field, and the tree says so.
     let _ = reader(&mut ui, request(Action::Focus, field, None));
-    assert_eq!(ui.focused_field(), ui.app().value_field_part(module, index));
+    assert_eq!(
+        ui.runtime().focused().cloned(),
+        ui.app().value_field_part(module, index)
+    );
     assert_eq!(
         ui.app().focus,
         ui.app().value_field_part(module, index),
@@ -3285,7 +3290,7 @@ fn a_covered_field_is_not_focused() {
     let mut ui = crate::ui_test::Ui::with_app(app);
     let _ = inspector_of(&mut ui, &[module]);
     let row = crate::inspector::ids::row(module, crate::inspector::ids::Kind::Param, "cutoff");
-    let field = ui.node_of(&crate::inspector::ids::part(&row, "field"));
+    let field = ui.node_of(&crate::inspector::ids::part(&row, "value"));
     let _ = reader(&mut ui, request(Action::Focus, field, None));
     ui.read_runtime_nodes();
     assert_eq!(ui.a11y_update().focus, field, "focused while open");

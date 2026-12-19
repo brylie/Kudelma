@@ -33,7 +33,7 @@ mod sliding;
 #[cfg(test)]
 use sliding::KEY_GROUP;
 pub use sliding::SlidePhase;
-pub(crate) use sliding::{Slid, Sliding};
+pub(crate) use sliding::{Grip, Slid, Sliding};
 
 use crate::paint::{PanelStyle, Quad, TextPainter};
 use crate::widget::{Cx, Effect, KeyPress};
@@ -225,19 +225,10 @@ impl Slider {
     pub(crate) fn after_step(&self, from: f32, up: bool) -> f32 {
         unit(if up { from + self.key_step } else { from - self.key_step })
     }
-
-    /// `position` as a drag leaves it: on its step, if it has one, and
-    /// from 0 to 1.
-    fn snapped(&self, position: f32) -> f32 {
-        match self.drag {
-            Drag::Step(step) if step > 0.0 => unit((position / step).round() * step),
-            _ => unit(position),
-        }
-    }
 }
 
 /// `position` clamped from 0 to 1, with NaN as 0.
-fn unit(position: f32) -> f32 {
+pub(crate) fn unit(position: f32) -> f32 {
     if position.is_nan() {
         0.0
     } else {

@@ -1365,9 +1365,10 @@ fn cutoff_knob(app: &App) -> usize {
 }
 
 /// A waiting pickup's ghost mark sits at the hardware's value on every
-/// control that shows the parameter, each on its own scale: the surface
-/// knob and the sub-patch inspector row on the exposed 200 to 2000 Hz, the
-/// inner knob on 20 to 20 000 Hz (sub-patches.md, MIDI follows the range).
+/// knob that shows the parameter, each on its own scale: the surface knob
+/// on the exposed 200 to 2000 Hz, the inner knob on 20 to 20 000 Hz
+/// (sub-patches.md, MIDI follows the range). An inspector row's value box
+/// shows none (midi-learn.md, Seeing a waiting pickup).
 /// The ends are checked, because the middle lands near the middle of both.
 #[test]
 fn a_ghost_mark_sits_on_each_controls_own_scale() {
@@ -1381,16 +1382,6 @@ fn a_ghost_mark_sits_on_each_controls_own_scale() {
         );
         let knob = cutoff_knob(&app);
         assert!((ghost_on(&app, svf.0, knob) - inner).abs() < 1e-3, "CC {value} inside");
-
-        app.session.selection = [2].into_iter().collect();
-        let Inspector::SubPatch(rows) = app.inspector_model() else {
-            panic!("the sub-patch tile's inspector");
-        };
-        let ghost = rows.params[0].row.mapping_options.as_ref().and_then(|m| m.ghost);
-        assert!(
-            ghost.is_some_and(|g| (g - surface).abs() < 1e-3),
-            "CC {value} on the inspector row: {ghost:?}"
-        );
     }
 }
 

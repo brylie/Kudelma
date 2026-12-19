@@ -854,6 +854,7 @@ impl Message {
                 use inspector::Message as M;
                 let field = match message {
                     M::ValueText { .. }
+                    | M::ValueOpen { .. }
                     | M::ValueSubmit { .. }
                     | M::UnknownLabelDraft { .. }
                     | M::UnknownLabelApply { .. }

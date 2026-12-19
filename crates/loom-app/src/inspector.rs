@@ -35,6 +35,14 @@ pub(crate) enum Message {
     ParamValue { module: u32, index: usize, value: f32 },
     /// Text typed in a value field (panel-widgets.md, Typing a value).
     ValueText { module: u32, index: usize, text: String },
+    /// A value box asked to be typed in: `start` is the character a key
+    /// typed on it, or `None` for Enter or a still click, which open it
+    /// holding its value.
+    ValueOpen {
+        module: u32,
+        index: usize,
+        start: Option<String>,
+    },
     /// Enter in a value field.
     ValueSubmit { module: u32, index: usize },
     /// Escape with a draft in a value field: it is dropped.
@@ -559,7 +567,7 @@ pub struct ParamRow {
     pub field: Option<ValueField>,
     /// The MIDI control mapped to it.
     pub mapping: Option<String>,
-    /// The mapping's mode, range, and ghost mark.
+    /// The mapping's mode and range.
     pub mapping_options: Option<MappingRow>,
     /// The **Range** selector, for a parameter that offers ranges.
     pub range: Option<RangeRow>,
@@ -608,9 +616,6 @@ pub struct MappingRow {
     pub invert: bool,
     /// Whether the rows are open.
     pub open: bool,
-    /// Where a waiting pickup's hardware stands, from 0 to 1, while its
-    /// ghost mark shows on this row's slider. `None` on a row with no slider.
-    pub ghost: Option<f32>,
     /// A friendly note when a sub-patch surface narrows what MIDI sweeps:
     /// the range and the surface that gives it (sub-patches.md, MIDI follows
     /// the range). `None` for a parameter no surface narrows.
@@ -627,6 +632,9 @@ pub struct MappingRow {
 pub struct ValueField {
     /// The draft being typed, or else the value as text.
     pub text: String,
+    /// A draft is being typed: the row shows the text field in its value
+    /// box's place (panel-widgets.md, Typing a value).
+    pub editing: bool,
     /// Why the draft is not a value, if it is not.
     pub error: Option<String>,
 }
@@ -998,6 +1006,7 @@ impl App {
                 }
             }
             Message::ValueText { module, index, text } => self.type_value_draft(module, index, text),
+            Message::ValueOpen { module, index, start } => self.open_value(module, index, start),
             Message::ValueDraftClear => self.clear_value_draft(),
             Message::Range { module, index, range } => self.set_range(module, index, range),
             Message::FullRange { module, index } => self.set_full_range(module, index),
@@ -1076,18 +1085,6 @@ impl App {
                 range_error: draft.and_then(|d| d.error.clone()),
                 invert: m.options.invert,
                 open: self.session.learn.options_open((id, index)),
-                // Only a slider has a travel to mark, and a learn
-                // mode row has no slider (midi-learn.md, Mapping modes).
-                // The mark sits on this row's scale: the knob's, or the
-                // exposed range on a sub-patch row.
-                ghost: self
-                    .session
-                    .learn
-                    .ghosts()
-                    .shown()
-                    .get(&(id, index))
-                    .map(|&value| spec.normalize(value).clamp(0.0, 1.0))
-                    .filter(|_| spec.options.choices.is_empty() && !self.session.learn.is_on()),
                 range_note: self.range_note(id, index, m.options.mode),
                 options: m.options,
             }
@@ -1124,10 +1121,12 @@ impl App {
             {
                 Some(value) => ValueField {
                     text: value.draft.text.clone(),
+                    editing: true,
                     error: value.draft.error().map(str::to_string),
                 },
                 None => ValueField {
                     text: shown.clone(),
+                    editing: false,
                     error: None,
                 },
             }

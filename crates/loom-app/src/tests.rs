@@ -3286,10 +3286,7 @@ fn selection_shortcuts_do_nothing_while_a_field_has_focus() {
     for key in ['d', 'g'] {
         ui.app_mut().session.selection = [4].into_iter().collect();
         ui.redraw();
-        let field = ui.value_field(4, 0);
-        ui.move_to(field);
-        ui.press();
-        ui.release();
+        ui.open_value_field(4, 0);
         assert!(ui.text_field_focused(), "the value field has focus");
         let before = ui.app().session.controller.graph().nodes().count();
         let step = ui.app().session.edits.history.undo_step().map(|s| s.name().to_owned());

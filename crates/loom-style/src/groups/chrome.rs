@@ -276,8 +276,14 @@ crate::group! {
         /// How far, in canvas grid cells, a second probe menu steps from the
         /// first.
         probe_step_cells: Ratio,
-        /// The inspector's typed value field.
+        /// The inspector's value box, and the typed field in its place.
         value_field: Size,
+        /// The fewest pixels of drag up or down for a value box's whole
+        /// travel, as on a tile's number (panel-widgets.md, Number).
+        value_throw: Size,
+        /// The fewest pixels of drag for one value of a whole-number value
+        /// box, so a large range, such as a seed, never skips one.
+        value_step_drag: Size,
         /// The inspector's MIDI range fields.
         range_field: Size,
         /// The inspector's MIDI encoding select.

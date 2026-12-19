@@ -15,7 +15,8 @@ use super::super::{
 use crate::style::{self, Role as ButtonRole};
 use loom_core::{MidiEncoding, MidiMode};
 use loom_ui::access::{Access, Action, Role, States, Value};
-use loom_ui::{Align, Drag, Element, Length, Padding, Select, SelectStyle, Slider};
+use loom_ui::paint::Relief;
+use loom_ui::{Align, Element, Length, NumberBox, Padding, Select, SelectStyle, Slider};
 use loom_ui_core::{Color, IdKey, UiId};
 
 /// The colours and looks the rows are painted in, from the style tokens.
@@ -433,16 +434,14 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             control,
             assignments,
         } => {
-            parts.push(head(label, p, own, looks));
-            let ghost = p.mapping_options.as_ref().and_then(|row| row.ghost);
-            let value = value_control(label, p, *position, *step, control, ghost, looks);
-            parts.push(match &p.range {
-                Some(range) => Element::row([value, range_select(range, looks)])
-                    .spacing(style::SPACE_GAP)
-                    .align_y(Align::Center)
-                    .width(Length::FILL),
-                None => value,
-            });
+            // A number is one value box on the label line, with its Range
+            // select before it (one control per value); a switch or a
+            // select goes on its own line under the label.
+            let number = p.field.as_ref().map(|field| (field, *position, *step));
+            parts.push(head(label, p, own, number, looks));
+            if number.is_none() {
+                parts.push(value_control(label, control, looks));
+            }
             if let Some(reason) = p.field.as_ref().and_then(|field| field.error.as_deref()) {
                 parts.push(warning(reason, looks.danger).key("field_error"));
             }
@@ -542,15 +541,25 @@ fn label(text: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Ele
 /// The label line: the label, with the description and the patch name in
 /// hover text, and the value field or the value as text; under it the
 /// "not used" note, wrapping, and the Expose buttons.
-fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> Element {
+fn head(
+    label: &str,
+    p: &ParamRow,
+    own: Option<&ExposureRow>,
+    number: Option<(&ValueField, f32, f32)>,
+    looks: Looks,
+) -> Element {
     let hover = match &p.name {
         Some(name) => format!("{}\n{name}", p.description),
         None => p.description.to_string(),
     };
     let mut line = vec![self::label(label, hover, p.exposure.is_some(), p.drag_tip, looks)];
     line.push(Element::space(Length::FILL, Length::Shrink));
-    line.push(match &p.field {
-        Some(field) => value_field(label, field, &p.value, looks),
+    if let (Some(range), Some(_)) = (&p.range, number) {
+        line.push(range_select(range, looks));
+    }
+    line.push(match number {
+        Some((field, _, _)) if field.editing => value_field(label, field, &p.value, looks),
+        Some((_, position, step)) => value_box(label, p, position, step, looks),
         None => Element::text(p.value.clone(), style::BODY_TEXT)
             .colour(looks.quiet)
             .key("shown")
@@ -620,75 +629,99 @@ fn expose(exposure: &ExposureRow, own: bool, looks: Looks) -> Element {
 /// in hover text while the text is not a value (panel-widgets.md, Typing
 /// a value).
 fn value_field(label: &str, field: &ValueField, value: &str, looks: Looks) -> Element {
-    let (border, width) = match &field.error {
-        Some(_) => (looks.danger, style::INVALID_BORDER),
-        None => (looks.field.border, style::FIELD_BORDER),
-    };
     let mut access = Access::new(Role::TextInput, format!("{label} value"));
     if let Some(reason) = &field.error {
         access = access.description(reason.clone());
     }
-    let mut element = Element::field(field.text.clone(), style::BODY_TEXT, style::CARET_MARGIN)
-        .placeholder(value.to_string(), looks.quiet)
-        .padding(Padding::all(style::SPACE_HAIR))
-        .background(looks.field.fill)
-        .border(width, border)
-        .radius(looks.field.radius)
-        .width(Length::Fixed(VALUE_FIELD_WIDTH))
-        .key("field")
-        .takes_first(ESCAPE)
-        .access(access);
+    // Its one line sits on the well's middle, as the box's value does.
+    let line = style::BODY_TEXT.size * style::BODY_TEXT.line_height;
+    let above = ((style::SIDEBAR_ROW - line) / 2.0).max(0.0);
+    let mut element = value_well(
+        Element::field(field.text.clone(), style::BODY_TEXT, style::CARET_MARGIN)
+            .placeholder(value.to_string(), looks.quiet),
+        looks,
+    )
+    .padding(Padding::symmetric(above, style::SPACE_SMALL))
+    .access(access);
+    // Only text that is not a value draws an edge: the warning outline
+    // (panel-widgets.md, Typing a value, Bad text).
+    if field.error.is_some() {
+        element = element.border(style::INVALID_BORDER, looks.danger);
+    }
     if let Some(reason) = &field.error {
         element = element.hover_text(reason.clone());
     }
     element
 }
 
-/// The value control (`<row>/value`): a slider, a switch, or a select.
-fn value_control(
-    label: &str,
-    p: &ParamRow,
-    position: f32,
-    step: f32,
-    control: &ParamControl,
-    ghost: Option<f32>,
-    looks: Looks,
-) -> Element {
+/// The value box (`<row>/value`) of a number (panel-widgets.md, Number):
+/// its value as text in a sunk box, which a drag up or down, the keys,
+/// typing, and a screen reader change. A whole-number parameter steps one
+/// value by key and by drag, and is a spin button to a screen reader; a
+/// continuous one steps 1% of the travel by key, 0.1% with Shift, and is
+/// a slider. A double-click resets it to the parameter's default, placed
+/// on the travel this row shows: the knob's, or the exposed range on a
+/// sub-patch row (ui-layer.md, section 5, rule 16).
+fn value_box(label: &str, p: &ParamRow, position: f32, step: f32, looks: Looks) -> Element {
+    // By the parameter's kind, as `param::slider_step` decides the step: a
+    // seed spans 1 to 65535, so its step is far under 0.001 and still one
+    // value (CodeRabbit on #900).
+    let whole = p.spec.options.integer && p.spec.max > p.spec.min;
+    let default = p.spec.normalize(p.spec.default).clamp(0.0, 1.0);
+    // The whole travel takes at least the throw, and a whole number at
+    // least a few pixels a value, as on a tile's number.
+    let throw = if whole && step > 0.0 {
+        (style::PANELS.value_step_drag / step).max(style::PANELS.value_throw)
+    } else {
+        style::PANELS.value_throw
+    };
+    let number = NumberBox::new(position, throw).default(default);
+    let number = if whole { number.whole(step) } else { number };
+    // The number a screen reader hears, as the item list gives it.
+    let heard = crate::param::SliderNumber::parameter(&p.spec, position, Some(step));
+    let role = if whole { Role::SpinButton } else { Role::Slider };
+    // The value starts at the well's left, where a typed value starts, so
+    // opening the field moves no text.
+    value_well(
+        Element::number_box(number, p.value.clone(), style::BODY_TEXT).align_x(Align::Start),
+        looks,
+    )
+    .access(
+        Access::new(role, label)
+            .description(p.value.clone())
+            .value(Value::Number {
+                value: heard.value,
+                min: heard.min,
+                max: heard.max,
+                step: heard.step,
+            })
+            .action(Action::Increment)
+            .action(Action::Decrement)
+            .action(Action::SetValue),
+    )
+}
+
+/// A value box or the field in its place: a sunk well of one size, so the
+/// two take turns with nothing on the line moving (visual-system.md,
+/// raised to touch, sunk to read).
+fn value_well(element: Element, looks: Looks) -> Element {
+    element
+        .padding(Padding::symmetric(0.0, style::SPACE_SMALL))
+        .background(style::WELL)
+        .relief(Relief::sunk(style::WELL_SHADE))
+        .radius(looks.field.radius)
+        .width(Length::Fixed(VALUE_FIELD_WIDTH))
+        .min_height(style::SIDEBAR_ROW)
+        .key("value")
+        .takes_first(ESCAPE)
+}
+
+/// The value control (`<row>/value`) of a parameter with choice names: a
+/// switch for off and on, or a select.
+fn value_control(label: &str, control: &ParamControl, looks: Looks) -> Element {
     match control {
-        ParamControl::Slider => {
-            // A whole-number parameter steps one value by key and by drag;
-            // a continuous one 1% of the travel by key, 0.1% with Shift, and
-            // drags freely (the decisions row of 2026-11-11).
-            // By the parameter's kind, as `param::slider_step` decides
-            // the step: a seed spans 1 to 65535, so its step is far under
-            // 0.001 and still one value (CodeRabbit on #900).
-            let whole = p.spec.options.integer && p.spec.max > p.spec.min;
-            // A double-click resets it to the parameter's default, placed
-            // on the travel this row shows: the knob's, or the exposed
-            // range on a sub-patch row (ui-layer.md, section 5, rule 16).
-            let default = p.spec.normalize(p.spec.default).clamp(0.0, 1.0);
-            let slider = Slider::new(position, style::SLIDER).ghost(ghost).default(default);
-            let slider = if whole {
-                slider.key_step(step).fine_key_step(step).drag(Drag::Step(step))
-            } else {
-                slider
-            };
-            // The number a screen reader hears, as the item list gives it.
-            let number = crate::param::SliderNumber::parameter(&p.spec, position, Some(step));
-            Element::slider(slider).key("value").access(
-                Access::new(Role::Slider, label)
-                    .description(p.value.clone())
-                    .value(Value::Number {
-                        value: number.value,
-                        min: number.min,
-                        max: number.max,
-                        step: number.step,
-                    })
-                    .action(Action::Increment)
-                    .action(Action::Decrement)
-                    .action(Action::SetValue),
-            )
-        }
+        // A number is a value box on the label line (`value_box`).
+        ParamControl::Slider => Element::space(Length::Shrink, Length::Shrink),
         // The state in the parameter's own words beside the track, and the
         // name that does not change with it (the WAI-ARIA switch pattern).
         ParamControl::Switch { on } => {

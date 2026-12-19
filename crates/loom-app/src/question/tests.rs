@@ -611,10 +611,7 @@ fn a_draft_is_in_the_file_the_questions_save_writes() {
     ui.send(AppMessage::Canvas(loom_canvas::CanvasEvent::Select(vec![module])));
     let _ = ui.redraw();
     let index = { param!(filter::SVF, "cutoff").index() };
-    let at = ui.value_field(module, index);
-    let _ = ui.move_to(at);
-    let _ = ui.press();
-    let _ = ui.release();
+    ui.open_value_field(module, index);
     let _ = ui.typewrite("1234");
     assert!(ui.app().session.value_draft.is_some());
     ui.send(AppMessage::File(FileAction::Close));

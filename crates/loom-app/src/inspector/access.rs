@@ -429,9 +429,13 @@ fn param_row(module: u32, p: &ParamRow, own: Option<&ExposureRow>) -> Item {
             control,
             assignments,
         } => {
-            parts.push(value_control(module, p, *position, *step, control));
-            if p.field.is_some() {
-                parts.push(field(ids::part(ui, "field"), SetText::Value { module, index }));
+            // A number's value box takes its field's place while a draft is
+            // typed, under the same UI ID (panel-widgets.md, Typing a value).
+            match &p.field {
+                Some(typed) if typed.editing => {
+                    parts.push(field(ids::part(ui, "value"), SetText::Value { module, index }));
+                }
+                _ => parts.push(value_control(module, p, *position, *step, control)),
             }
             if let Some(range) = &p.range {
                 let set = |at: usize| {
@@ -483,6 +487,10 @@ fn value_control(module: u32, p: &ParamRow, position: f32, step: f32, control: &
                     index,
                     spec: Box::new(spec),
                 }),
+                // A value box takes a value as text too, as a typed one
+                // commits, in one undo step (panel-widgets.md, Typing a
+                // value).
+                set_text: p.field.is_some().then_some(SetText::Value { module, index }),
                 groups: true,
                 ..Item::new(id)
             }

@@ -176,6 +176,9 @@ kinds! {
     widgets {
         /// A slider's track and thumb (ui-layer.md, section 5, rule 16).
         Slider(crate::slider::Slider) => slider,
+        /// A number box: a value shown as text, which a drag up or down,
+        /// the keys, or typing change (panel-widgets.md, Number).
+        NumberBox(crate::number_box::NumberBox) => number_box,
         /// A select: a closed list of named choices, its chosen label, then
         /// its V (section 5, rule 18).
         Select(Box<crate::select::Select>) => select,

@@ -311,6 +311,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/loom-ui/src/slider/sliding.rs",
+        "STILL_SLOP",
+        "how far a still click may wander before it is a drag: hit slop",
+    ),
+    behaviour(
+        "crates/loom-ui/src/number_box.rs",
+        "WHOLE_PAGE",
+        "how many values a whole-number box's page key steps: a gesture",
+    ),
+    behaviour(
+        "crates/loom-ui/src/slider/sliding.rs",
         "SAME_POSITION",
         "when two pointer positions count as one: a number tolerance",
     ),

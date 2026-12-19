@@ -452,9 +452,9 @@ fn f6_leaves_a_field_and_does_nothing_under_an_overlay() {
     ui.redraw();
     let field = crate::inspector::ids::part(
         &crate::inspector::ids::row(4, crate::inspector::ids::Kind::Param, "cutoff"),
-        "field",
+        "value",
     );
-    ui.focus(&field);
+    ui.open_value_field(4, 0);
     assert_eq!(focused(&mut ui), field);
     f6(&mut ui, false);
     ui.redraw();
