@@ -4,25 +4,20 @@ use super::*;
 use loom_core::{input, param};
 use loom_modules::{display, dynamics, env, logic, midi, note, test_modules};
 
-/// Envelope's read-only shape preview describes its Out, a Modulation
-/// output, so its line takes the Modulation role (panel-widgets.md,
-/// Read-only shape preview).
+/// The Envelope's contour face draws its line in its Out's colour, a
+/// Modulation output (module-faces.md, The contour form, The shape).
 #[test]
-fn envelopes_preview_takes_its_outputs_role() {
-    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
-    parts.controller.add_module(&env::ENVELOPE).unwrap();
-    let scene = build_flat(&parts.controller, &BTreeMap::new(), &BTreeMap::new());
-    let tile = scene.modules().first().expect("the envelope's tile");
-    let signal = tile
-        .panel
-        .widgets
-        .iter()
-        .find_map(|widget| match widget.kind {
-            WidgetViewKind::Shape { signal, .. } => Some(signal),
-            _ => None,
-        })
-        .expect("the envelope's shape preview");
-    assert_eq!(signal, Some(loom_style::SignalRole::Modulation));
+fn the_envelopes_contour_takes_its_outputs_role() {
+    let parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let mut controller = parts.controller;
+    let id = controller.add_module(&env::ENVELOPE).unwrap();
+    let node = controller.graph().node(id).unwrap();
+    let face = env::ENVELOPE.panel.widgets.iter().find_map(|w| w.face_spec()).unwrap();
+    let value = crate::faces::contour::value(&env::ENVELOPE, face, node, None);
+    let loom_canvas::FacePicture::Contour(picture) = value.picture else {
+        panic!("a contour picture");
+    };
+    assert_eq!(picture.signal, loom_style::SignalRole::Modulation);
 }
 
 /// port-and-parameter-text.md, Display values: a light's caption is its
@@ -36,18 +31,18 @@ fn meters_and_lights_show_labels_and_descriptions() {
     // layout). Its hover text still names the output.
     assert_eq!(meter.label, "");
     assert_eq!(meter.hover.description, meter_module.outputs[0].description);
-    let light = panel_view(&env::ENVELOPE)
+    let light = panel_view(&logic::MEMORY)
         .widgets
         .into_iter()
-        .find(|widget| matches!(widget.kind, WidgetViewKind::Light { .. }) && widget.label == "Level")
+        .find(|widget| matches!(widget.kind, WidgetViewKind::Light { .. }) && widget.label == "State")
         .unwrap();
     assert!(matches!(light.kind, WidgetViewKind::Light { .. }));
-    assert_eq!(light.label, "Level");
+    assert_eq!(light.label, "State");
     assert_eq!(
         light.hover,
-        HoverText::new("Level", env::ENVELOPE.displays[0].description, "level")
+        HoverText::new("State", logic::MEMORY.displays[0].description, "state")
     );
-    assert_eq!(light.hover.name, None, "`level` reads the same as \"Level\"");
+    assert_eq!(light.hover.name, None, "`state` reads the same as \"State\"");
     let gate = &panel_view(&midi::NOTE_IN).widgets.last().cloned().unwrap();
     assert_eq!(gate.label, "Gate");
     assert_eq!(gate.hover.description, "Lit while a key is held.");
@@ -59,14 +54,14 @@ fn meters_and_lights_show_labels_and_descriptions() {
 /// has names says the name; any other level light says its value.
 #[test]
 fn lights_and_meters_say_their_value() {
-    let envelope = &env::ENVELOPE;
-    let level = envelope
+    let memory = &logic::MEMORY;
+    let state = memory
         .panel
         .widgets
         .iter()
-        .find(|widget| widget.binds("level"))
+        .find(|widget| widget.binds("state"))
         .unwrap();
-    assert_eq!(display_text(envelope, level, 0.5, None), "Level: 0.50");
+    assert_eq!(display_text(memory, state, 0.5, None), "State: 0.50");
     let divide = &logic::DIVIDE;
     assert_eq!(display_text(divide, &divide.panel.widgets[2], 0.4, None), "Fired: lit");
     assert_eq!(display_text(divide, &divide.panel.widgets[2], 0.0, None), "Fired: dark");

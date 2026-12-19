@@ -21,7 +21,7 @@ How the Envelope (`loom.mod.envelope`) turns a gate into a level: its modes, its
 |---|---|
 | Input | `gate`: going high starts the envelope; in ADSR and AR, going low releases it |
 | Output | `out`: the level, from 0 to 1 |
-| Display | `level`: the level, for the light |
+| Display | `level`: the level, which the face stands for, to expose; `place`: where each voice is in its contour, for the dots |
 
 | Parameter | Range | Default | Shown in |
 |---|---|---|---|
@@ -138,18 +138,19 @@ A modulated `mode` rounds to the nearest choice and is held inside 0 to 2. An as
 
 ## Panel
 
-- The shape preview first, 18 units wide, with the Level light at the end of its row.
-- Then, one free row below the preview, a row with the Mode list at the left and the Loop toggle at the right end, under the Level light, with a free row under it, so the Loop caption under its switch keeps clear of the knobs' focus rings. The tile is 21 units wide and 12 tall. *Why at the right end:* under the preview, the "Shape" caption read as Loop's own (D3b look review). *Why the free row above:* in AR, Loop hides and Mode is centred alone, under the middle of the preview; the free row keeps Mode's caption clear of the Shape caption.
-- Then the seven knobs, in the order the stages run: Delay, Attack, Hold, Decay, Sustain, Release, and Curve last. *Why:* a player reads the envelope from left to right as it plays.
-- A knob the mode does not use is hidden, and the others close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)); the inspector says "Not used in" the mode.
+- The face first, the tile's full width: the contour ([module faces](module-faces.md#the-contour-form)). Its handles move the times and the sustain level, and a white dot shows where each playing voice is. *Why no Level light:* the dots show the level, on the shape that makes it (Brylie, 2026-12-18). The face stands for the `level` display, so it can still be exposed on a sub-patch, where it draws as a light (navigator, 2026-12-19).
+- The Mode list and the Loop switch stand on the face, in its title band: Mode at the top left, Loop at the top right. In AR, Loop hides and Mode stays at the left. The tile is 21 units wide and 12 tall.
+- Then the seven values, each a symbol over its number, in the order the stages run: Delay, Attack, Hold, Decay, Sustain, Release, and Curve last. *Why:* a player reads the envelope from left to right as it plays.
+- A value the mode does not use is hidden, with its handle, and the others close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)); the inspector says "Not used in" the mode.
 
-### The preview
+### The face's shape
 
 - It draws one cycle in the order the stages run: delay at 0, attack, hold at 1, decay, the sustain's plateau, and release, each only where the mode has it. AD has no plateau or release; AR has no hold or decay, and its plateau is at 1.
 - In ADSR with Loop on, the plateau's place shows the cycle the loop repeats: a rise from `sustain` to 1, the hold, and a fall back to `sustain`. *Why:* a looping ADSR never sits at the sustain level while the gate is held, and the cycle shows the loop's range.
-- Timed stages, the delay, and the hold use their times, each at least 12 percent of the total time or 30 ms, whichever is longer, so a short stage stays visible. The plateau is one fifth of the total time.
+- Each stage takes its true time. The plateau takes a fixed quarter of the width (Brylie, 2026-12-18). A stage of 0 has no width. *Why not a least width:* times are relative, and a picture that stretches a short attack says it is longer than it is.
 - A loop draws as one cycle. *Why:* a gate's length is not known, so how many cycles it plays is not known either.
-- A knob that the mode hides does not change the drawing.
+- A value that the mode hides does not change the drawing.
+- The module reports where it is as the `place` display value: its stage's number (delay 1, attack 2, hold 3, decay 4, sustain 5, release 6) plus how far through the stage it is, and 0 at idle. The face puts the dot there on the drawn shape.
 
 ## Sources and departures
 

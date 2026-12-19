@@ -168,6 +168,10 @@ pub enum NameSide {
     Above,
     /// Below it: a row with a knob or a vertical fader.
     Below,
+    /// On one line in a contour face's title band, on the face's well: a
+    /// select list drawn raised with no caption, a switch with its name to
+    /// its left (module-faces.md, The contour form, The title band).
+    OnFace,
 }
 
 /// What a widget on a panel is. Mirrors `loom_core::WidgetKind`, so the

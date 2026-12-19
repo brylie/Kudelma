@@ -4,7 +4,7 @@ use super::*;
 use crate::scene::{LiveScope, update_live_values, update_panel_values};
 use loom_canvas::{PanelValues, WidgetValue};
 use loom_core::{AssignmentId, EngineConfig, EngineParts, ParamKey, WidgetKind, output, param};
-use loom_modules::{dynamics, env, lfo, math, test_modules};
+use loom_modules::{dynamics, lfo, math, test_modules};
 use loom_patch::Hierarchy;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -130,16 +130,19 @@ impl Preview {
 /// and the solid one stays at the knobs.
 #[test]
 fn the_live_shape_is_the_sampler_at_the_played_values() {
-    let mut p = Preview::of(&env::ENVELOPE);
-    p.modulate(param!(env::ENVELOPE, "sustain"), -0.5);
-    p.modulate(param!(env::ENVELOPE, "decay"), 0.2);
+    let mut p = Preview::of(&dynamics::DYNAMICS);
+    p.modulate(param!(dynamics::DYNAMICS, "threshold"), -0.5);
+    p.modulate(param!(dynamics::DYNAMICS, "ratio"), 0.2);
     p.play();
     let played = [
         (
-            param!(env::ENVELOPE, "sustain"),
-            p.played(param!(env::ENVELOPE, "sustain")),
+            param!(dynamics::DYNAMICS, "threshold"),
+            p.played(param!(dynamics::DYNAMICS, "threshold")),
         ),
-        (param!(env::ENVELOPE, "decay"), p.played(param!(env::ENVELOPE, "decay"))),
+        (
+            param!(dynamics::DYNAMICS, "ratio"),
+            p.played(param!(dynamics::DYNAMICS, "ratio")),
+        ),
     ];
     assert_eq!(p.shown().shape, p.shape_at(&[]));
     assert_eq!(p.shown().live_shape, p.shape_at(&played));
@@ -189,8 +192,8 @@ fn a_parameter_the_shape_does_not_use_draws_no_line() {
 /// refresh.
 #[test]
 fn no_line_without_a_live_value() {
-    let mut p = Preview::of(&env::ENVELOPE);
-    let id = p.modulate(param!(env::ENVELOPE, "sustain"), -0.5);
+    let mut p = Preview::of(&dynamics::DYNAMICS);
+    let id = p.modulate(param!(dynamics::DYNAMICS, "threshold"), -0.5);
     p.parts.controller.commit().unwrap();
     p.refresh();
     assert!(p.shown().live_shape.is_empty(), "the engine has not run");
@@ -213,22 +216,25 @@ fn no_line_without_a_live_value() {
 fn a_parameter_with_no_cell_keeps_its_knobs_value() {
     let with_cells = |max_live_values| {
         let mut p = Preview::with(
-            &env::ENVELOPE,
+            &dynamics::DYNAMICS,
             EngineConfig {
                 max_live_values,
                 ..EngineConfig::default()
             },
         );
-        p.modulate(param!(env::ENVELOPE, "decay"), 0.3);
-        p.modulate(param!(env::ENVELOPE, "sustain"), -0.5);
+        p.modulate(param!(dynamics::DYNAMICS, "ratio"), 0.3);
+        p.modulate(param!(dynamics::DYNAMICS, "threshold"), -0.5);
         p.play();
         p
     };
     let p = with_cells(1);
-    let have: Vec<ParamKey> = [param!(env::ENVELOPE, "decay"), param!(env::ENVELOPE, "sustain")]
-        .into_iter()
-        .filter(|&key| p.parts.controller.modulated(p.id, p.param(key)).is_some())
-        .collect();
+    let have: Vec<ParamKey> = [
+        param!(dynamics::DYNAMICS, "ratio"),
+        param!(dynamics::DYNAMICS, "threshold"),
+    ]
+    .into_iter()
+    .filter(|&key| p.parts.controller.modulated(p.id, p.param(key)).is_some())
+    .collect();
     assert_eq!(have.len(), 1, "one cell");
     assert_eq!(p.shown().live_shape, p.shape_at(&[(have[0], p.played(have[0]))]));
     let p = with_cells(0);
@@ -324,23 +330,19 @@ fn a_preview_out_of_scope_is_not_sampled() {
 /// A module is sampled once in a frame, however many of its parameters move.
 #[test]
 fn every_moved_parameter_is_in_the_one_line() {
-    let mut p = Preview::of(&env::ENVELOPE);
+    let mut p = Preview::of(&dynamics::DYNAMICS);
     for param in [
-        param!(env::ENVELOPE, "attack"),
-        param!(env::ENVELOPE, "decay"),
-        param!(env::ENVELOPE, "sustain"),
-        param!(env::ENVELOPE, "release"),
-        param!(env::ENVELOPE, "curve"),
+        param!(dynamics::DYNAMICS, "knee"),
+        param!(dynamics::DYNAMICS, "ratio"),
+        param!(dynamics::DYNAMICS, "threshold"),
     ] {
         p.modulate(param, 0.1);
     }
     p.play();
     let all: Vec<(ParamKey, f32)> = [
-        param!(env::ENVELOPE, "attack"),
-        param!(env::ENVELOPE, "decay"),
-        param!(env::ENVELOPE, "sustain"),
-        param!(env::ENVELOPE, "release"),
-        param!(env::ENVELOPE, "curve"),
+        param!(dynamics::DYNAMICS, "knee"),
+        param!(dynamics::DYNAMICS, "ratio"),
+        param!(dynamics::DYNAMICS, "threshold"),
     ]
     .into_iter()
     .map(|name| (name, p.played(name)))
@@ -371,23 +373,10 @@ fn dynamics_draws_its_live_curve_in_every_mode() {
     }
 }
 
-/// A modulated Mode draws the shape of the mode the engine plays: Envelope's
-/// AD, and Dynamics' other curve.
+/// A modulated Mode draws the shape of the mode the engine plays:
+/// Dynamics' other curve.
 #[test]
 fn a_modulated_mode_draws_the_shape_of_the_played_mode() {
-    let mut p = Preview::of(&env::ENVELOPE);
-    let base = p.node().params[p.param(param!(env::ENVELOPE, "mode"))];
-    // Depth is a share of the whole range, ADSR to AR, so a half reaches
-    // the next mode.
-    p.modulate(param!(env::ENVELOPE, "mode"), if base > 0.5 { -0.5 } else { 0.5 });
-    p.play();
-    let played = p.played(param!(env::ENVELOPE, "mode"));
-    assert_ne!(played, base, "the other mode");
-    assert_eq!(
-        p.shown().live_shape,
-        p.shape_at(&[(param!(env::ENVELOPE, "mode"), 1.0 - base)])
-    );
-
     let mut p = Preview::of(&dynamics::DYNAMICS);
     p.set(param!(dynamics::DYNAMICS, "threshold"), -30.0);
     p.modulate(param!(dynamics::DYNAMICS, "mode"), 0.5);
@@ -402,25 +391,24 @@ fn a_modulated_mode_draws_the_shape_of_the_played_mode() {
 }
 
 /// A parameter its mode hides still moves with its assignment, and draws no
-/// line, because the shape does not use it: Sustain in Envelope's AD mode.
+/// line, because the shape does not use it: Ratio in Dynamics' Limit mode.
 #[test]
 fn a_hidden_parameter_draws_no_line() {
-    let mut p = Preview::of(&env::ENVELOPE);
-    let mode = 1.0;
-    p.set(param!(env::ENVELOPE, "mode"), mode);
-    p.modulate(param!(env::ENVELOPE, "sustain"), -0.5);
+    let mut p = Preview::of(&dynamics::DYNAMICS);
+    p.set(param!(dynamics::DYNAMICS, "mode"), 1.0);
+    p.modulate(param!(dynamics::DYNAMICS, "ratio"), -0.5);
     p.play();
     assert!(
         p.parts
             .controller
-            .modulated(p.id, p.param(param!(env::ENVELOPE, "sustain")))
+            .modulated(p.id, p.param(param!(dynamics::DYNAMICS, "ratio")))
             .is_some()
     );
-    let hidden = p.shape_at(&[(param!(env::ENVELOPE, "sustain"), 0.0)])
-        == p.shape_at(&[(param!(env::ENVELOPE, "sustain"), 1.0)]);
-    assert!(hidden, "this mode does not use Sustain");
+    let hidden = p.shape_at(&[(param!(dynamics::DYNAMICS, "ratio"), 1.0)])
+        == p.shape_at(&[(param!(dynamics::DYNAMICS, "ratio"), 20.0)]);
+    assert!(hidden, "Limit does not use Ratio");
     assert!(p.shown().live_shape.is_empty());
-    p.set(param!(env::ENVELOPE, "mode"), 1.0 - mode);
+    p.set(param!(dynamics::DYNAMICS, "mode"), 0.0);
     p.play();
     assert!(!p.shown().live_shape.is_empty(), "the other mode does");
 }
@@ -434,22 +422,22 @@ fn a_sample_that_is_no_number_is_at_the_bottom() {
     assert_eq!(*drawn.last().unwrap(), 1.0, "and one past the top is at the top");
 }
 
-/// An app in which a Constant moves an Envelope's Sustain, with reduced
-/// motion on when `reduced` and the clock stopped. Gives the Envelope and
+/// An app in which a Constant moves an Dynamics' Threshold, with reduced
+/// motion on when `reduced` and the clock stopped. Gives the Dynamics and
 /// the Constant.
-fn app_with_envelope(reduced: bool) -> (crate::App, ModuleId, ModuleId) {
+fn app_with_dynamics(reduced: bool) -> (crate::App, ModuleId, ModuleId) {
     use crate::preferences::ReducedMotion;
     let mut app = crate::tests::app();
     app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
     let c = &mut app.session.controller;
-    let envelope = c.add_module(&env::ENVELOPE).unwrap();
+    let envelope = c.add_module(&dynamics::DYNAMICS).unwrap();
     let source = c.add_module(&math::CONSTANT).unwrap();
     c.set(source, param!(math::CONSTANT, "value"), 0.5).unwrap();
     c.assign(
         source,
         output!(math::CONSTANT, "out"),
         envelope,
-        param!(env::ENVELOPE, "sustain"),
+        param!(dynamics::DYNAMICS, "threshold"),
         -0.5,
     )
     .unwrap();
@@ -461,7 +449,7 @@ fn app_with_envelope(reduced: bool) -> (crate::App, ModuleId, ModuleId) {
     (app, envelope, source)
 }
 
-/// What an Envelope's preview shows: the solid shape and the live one.
+/// What a Dynamics' preview shows: the solid shape and the live one.
 fn shapes(app: &crate::App, envelope: ModuleId) -> (Vec<f32>, Vec<f32>) {
     let node = app.session.controller.graph().node(envelope).unwrap();
     let widgets = node.descriptor.panel.widgets;
@@ -473,7 +461,7 @@ fn shapes(app: &crate::App, envelope: ModuleId) -> (Vec<f32>, Vec<f32>) {
     (value.shape.clone(), value.live_shape.clone())
 }
 
-/// An Envelope's shape with these parameters at these positions, from 0 to 1,
+/// A Dynamics shape with these parameters at these positions, from 0 to 1,
 /// and the rest at the knobs'.
 fn shape_at_positions(app: &crate::App, envelope: ModuleId, set: &[(ParamKey, f32)]) -> Vec<f32> {
     let c = &app.session.controller;
@@ -496,7 +484,7 @@ fn shape_at_positions(app: &crate::App, envelope: ModuleId, set: &[(ParamKey, f3
     samples(sampler, &params, c.config().sample_rate)
 }
 
-/// The position the engine plays an Envelope's parameter at.
+/// The position the engine plays a Dynamics' parameter at.
 fn position(app: &crate::App, envelope: ModuleId, key: ParamKey) -> f32 {
     let c = &app.session.controller;
     let param = c.param(envelope, key).unwrap();
@@ -516,7 +504,7 @@ fn lights(app: &mut crate::App) {
 fn with_reduced_motion_a_live_shape_steps_every_250_ms() {
     use crate::preferences::ReducedMotion;
     use std::time::Duration;
-    let (mut app, envelope, _) = app_with_envelope(true);
+    let (mut app, envelope, _) = app_with_dynamics(true);
     let c = &mut app.session.controller;
     let lfo = c.add_module(&lfo::LFO).unwrap();
     c.set(lfo, param!(lfo::LFO, "rate"), 8.0).unwrap();
@@ -524,7 +512,7 @@ fn with_reduced_motion_a_live_shape_steps_every_250_ms() {
         lfo,
         output!(lfo::LFO, "out"),
         envelope,
-        param!(env::ENVELOPE, "decay"),
+        param!(dynamics::DYNAMICS, "ratio"),
         0.5,
     )
     .unwrap();
@@ -536,8 +524,11 @@ fn with_reduced_motion_a_live_shape_steps_every_250_ms() {
         lights(&mut app);
         let (_, live) = shapes(&app, envelope);
         if seen.last().is_none_or(|(_, last)| *last != live) {
-            let played = [param!(env::ENVELOPE, "sustain"), param!(env::ENVELOPE, "decay")]
-                .map(|key| (key, position(&app, envelope, key)));
+            let played = [
+                param!(dynamics::DYNAMICS, "threshold"),
+                param!(dynamics::DYNAMICS, "ratio"),
+            ]
+            .map(|key| (key, position(&app, envelope, key)));
             assert_eq!(live, shape_at_positions(&app, envelope, &played), "the shape there");
             seen.push((n * 33, live));
         }
@@ -569,35 +560,35 @@ fn with_reduced_motion_a_live_shape_steps_every_250_ms() {
 }
 
 /// With reduced motion on, what is held is the reading, not the line. The
-/// engine plays a new Sustain between two boundaries and the player turns
-/// Attack: the line shows the held Sustain and the new Attack, and the new
-/// Sustain with the next boundary.
+/// engine plays a new Threshold between two boundaries and the player turns
+/// Knee: the line shows the held Threshold and the new Knee, and the new
+/// Threshold with the next boundary.
 #[test]
 fn with_reduced_motion_a_held_line_follows_the_knobs() {
-    let (mut app, envelope, source) = app_with_envelope(true);
+    let (mut app, envelope, source) = app_with_dynamics(true);
     app.process(9_600);
     let _ = app.send(crate::Message::LiveFrame);
     let (solid, live) = shapes(&app, envelope);
-    let held = position(&app, envelope, param!(env::ENVELOPE, "sustain"));
+    let held = position(&app, envelope, param!(dynamics::DYNAMICS, "threshold"));
     assert_eq!(
         live,
-        shape_at_positions(&app, envelope, &[(param!(env::ENVELOPE, "sustain"), held)])
+        shape_at_positions(&app, envelope, &[(param!(dynamics::DYNAMICS, "threshold"), held)])
     );
 
     let c = &mut app.session.controller;
     c.set(source, param!(math::CONSTANT, "value"), 0.9).unwrap();
     app.process(9_600);
-    let new = position(&app, envelope, param!(env::ENVELOPE, "sustain"));
-    assert_ne!(new, held, "the engine plays another Sustain");
+    let new = position(&app, envelope, param!(dynamics::DYNAMICS, "threshold"));
+    assert_ne!(new, held, "the engine plays another Threshold");
     let c = &mut app.session.controller;
-    c.set(envelope, param!(env::ENVELOPE, "attack"), 1.5).unwrap();
+    c.set(envelope, param!(dynamics::DYNAMICS, "knee"), 12.0).unwrap();
     app.refresh_values();
     let (new_solid, new_live) = shapes(&app, envelope);
-    assert_ne!(new_solid, solid, "the solid line follows Attack");
-    assert_ne!(new_live, live, "the dashed line follows Attack");
+    assert_ne!(new_solid, solid, "the solid line follows Knee");
+    assert_ne!(new_live, live, "the dashed line follows Knee");
     assert_eq!(
         new_live,
-        shape_at_positions(&app, envelope, &[(param!(env::ENVELOPE, "sustain"), held)])
+        shape_at_positions(&app, envelope, &[(param!(dynamics::DYNAMICS, "threshold"), held)])
     );
 
     app.clock.advance(std::time::Duration::from_millis(250));
@@ -605,7 +596,7 @@ fn with_reduced_motion_a_held_line_follows_the_knobs() {
     let stepped = shapes(&app, envelope).1;
     assert_eq!(
         stepped,
-        shape_at_positions(&app, envelope, &[(param!(env::ENVELOPE, "sustain"), new)])
+        shape_at_positions(&app, envelope, &[(param!(dynamics::DYNAMICS, "threshold"), new)])
     );
 }
 
@@ -614,7 +605,7 @@ fn with_reduced_motion_a_held_line_follows_the_knobs() {
 /// rebuilt for it.
 #[test]
 fn lights_with_a_moved_live_shape_keep_the_steady_generation() {
-    let (mut app, envelope, source) = app_with_envelope(false);
+    let (mut app, envelope, source) = app_with_dynamics(false);
     app.process(9_600);
     lights(&mut app);
     for value in [0.2, 0.9, 0.4] {
@@ -696,4 +687,141 @@ fn a_part_in_a_slot_shows_its_live_shape_on_the_slots_tile() {
         live,
         "and from a frame"
     );
+}
+
+/// The Envelope's contour face's live shape: its modulated contour, empty
+/// when nothing moves it (module-faces.md, The contour form, A modulated
+/// parameter).
+fn contour_live(preview: &Preview) -> Vec<[f32; 2]> {
+    let widgets = preview.node().descriptor.panel.widgets;
+    let index = widgets.iter().position(|w| w.face_spec().is_some()).expect("a face");
+    let face = preview.values.get(preview.id.0, index).and_then(|v| v.face.as_ref());
+    match face.map(|face| &face.picture) {
+        Some(loom_canvas::FacePicture::Contour(picture)) => picture.live.clone(),
+        _ => panic!("a contour face"),
+    }
+}
+
+/// A modulated sustain draws the contour at the level the engine plays,
+/// dashed over the set one, on the set shape's axis; with nothing
+/// modulated there is no dashed line (module-faces.md, The contour form,
+/// A modulated parameter).
+#[test]
+fn a_modulated_envelope_draws_its_played_contour() {
+    use loom_modules::env;
+    let mut preview = Preview::of(&env::ENVELOPE);
+    preview.play();
+    assert!(contour_live(&preview).is_empty(), "nothing modulated");
+    let sustain = param!(env::ENVELOPE, "sustain");
+    preview.set(sustain, 0.5);
+    preview.modulate(sustain, 0.25);
+    preview.play();
+    let live = contour_live(&preview);
+    assert!(!live.is_empty(), "a dashed contour");
+    // The plateau stands at the played level, above the set 0.5.
+    let played = preview.played(sustain);
+    assert!(played > 0.55, "the constant pushes the sustain up: {played}");
+    assert!(
+        live.iter().any(|p| (p[1] - played).abs() < 1e-3),
+        "a point at the played sustain {played}"
+    );
+    // A frame keeps it while the assignment moves the value.
+    preview.frame(LiveScope::All);
+    assert_eq!(contour_live(&preview), live);
+}
+
+/// In the app, a frame after the engine runs puts the modulated contour on
+/// the Envelope's face, as it does a preview's live shape.
+#[test]
+fn the_app_draws_a_modulated_envelopes_contour() {
+    use loom_modules::env;
+    let mut app = crate::tests::app();
+    let c = &mut app.session.controller;
+    let envelope = c.add_module(&env::ENVELOPE).unwrap();
+    let source = c.add_module(&math::CONSTANT).unwrap();
+    c.set(source, param!(math::CONSTANT, "value"), 1.0).unwrap();
+    c.assign(
+        source,
+        output!(math::CONSTANT, "out"),
+        envelope,
+        param!(env::ENVELOPE, "sustain"),
+        0.25,
+    )
+    .unwrap();
+    app.commit();
+    app.run_engine(4_800);
+    let node = app.session.controller.graph().node(envelope).unwrap();
+    let index = node
+        .descriptor
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.face_spec().is_some())
+        .unwrap();
+    let face = app.session.values.get(envelope.0, index).and_then(|v| v.face.as_ref());
+    let Some(loom_canvas::FacePicture::Contour(picture)) = face.map(|f| &f.picture) else {
+        panic!("a contour face");
+    };
+    assert!(!picture.live.is_empty(), "a dashed contour after a run");
+}
+
+/// With reduced motion on, an Envelope's dashed contour under an LFO at
+/// 8 Hz moves only at 250 ms boundaries, also when lights arrive between
+/// them, like the shape preview (module-faces.md, The contour form, A
+/// modulated parameter).
+#[test]
+fn with_reduced_motion_a_modulated_contour_steps_every_250_ms() {
+    use crate::preferences::ReducedMotion;
+    use loom_modules::env;
+    use std::time::Duration;
+    let mut app = crate::tests::app();
+    app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
+    let c = &mut app.session.controller;
+    let envelope = c.add_module(&env::ENVELOPE).unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    c.set(lfo, param!(lfo::LFO, "rate"), 8.0).unwrap();
+    c.assign(
+        lfo,
+        output!(lfo::LFO, "out"),
+        envelope,
+        param!(env::ENVELOPE, "sustain"),
+        0.5,
+    )
+    .unwrap();
+    app.commit();
+    let _ = app.send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
+        ReducedMotion::On,
+    )));
+    let live = |app: &crate::App| -> Vec<[f32; 2]> {
+        let node = app.session.controller.graph().node(envelope).unwrap();
+        let index = node
+            .descriptor
+            .panel
+            .widgets
+            .iter()
+            .position(|w| w.face_spec().is_some())
+            .unwrap();
+        let face = app.session.values.get(envelope.0, index).and_then(|v| v.face.as_ref());
+        match face.map(|f| &f.picture) {
+            Some(loom_canvas::FacePicture::Contour(picture)) => picture.live.clone(),
+            _ => panic!("a contour face"),
+        }
+    };
+    let mut seen: Vec<u64> = Vec::new();
+    let mut last = live(&app);
+    for n in 0..60_u64 {
+        app.process(1_584);
+        let _ = app.send(crate::Message::LiveFrame);
+        lights(&mut app);
+        let now = live(&app);
+        if now != last {
+            seen.push(n * 33);
+            last = now;
+        }
+        app.clock.advance(Duration::from_millis(33));
+    }
+    assert!(seen.len() >= 4, "it still moves: {seen:?}");
+    for ms in &seen[1..] {
+        assert!(ms % 250 < 33, "it moves only at a boundary, at {ms} ms");
+    }
 }

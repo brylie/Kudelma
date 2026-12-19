@@ -174,6 +174,9 @@ pub struct DisplaySource {
     owner: u32,
     index: usize,
     kind: DisplayKind,
+    /// For a [`DisplayKind::Voices`] value read one voice at a time: the
+    /// voice's cell, from 0, or [`MAX_VOICE_VALUES`] for the count.
+    voice: Option<usize>,
 }
 
 impl DisplaySource {
@@ -183,7 +186,20 @@ impl DisplaySource {
             owner,
             index,
             kind,
+            voice: None,
         }
+    }
+
+    /// This [`DisplayKind::Voices`] value as voice `voice` (from 0) of the
+    /// module's voice values, or, at `voice` [`MAX_VOICE_VALUES`], how many
+    /// voices it plays, so the light thread reads each voice as one light
+    /// (`docs/design/telemetry.md`, Voice values). `None` for another kind
+    /// or a voice past the count's place.
+    pub fn voice(self, voice: usize) -> Option<Self> {
+        (self.kind == DisplayKind::Voices && voice <= MAX_VOICE_VALUES).then_some(Self {
+            voice: Some(voice),
+            ..self
+        })
     }
 
     /// Whether the value is a level or a latched trigger.
@@ -231,6 +247,15 @@ impl DisplayReader {
     /// the last read, and reading it clears it. So only one reader, the UI,
     /// may read trigger values.
     pub fn read(&self, source: DisplaySource) -> f32 {
+        if let Some(voice) = source.voice {
+            let mut values = [0.0; MAX_VOICE_VALUES];
+            let count = self.table.read_voices(source.slot, source.owner, &mut values);
+            return match values.get(voice) {
+                Some(&value) if voice < count => value,
+                Some(_) => 0.0,
+                None => count as f32,
+            };
+        }
         let trigger = source.kind == DisplayKind::Trigger;
         self.table.read(source.slot, source.owner, source.index, trigger)
     }

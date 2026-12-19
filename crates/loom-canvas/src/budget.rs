@@ -260,6 +260,8 @@ pub(crate) enum Newest<'a> {
     Ring(&'a crate::phase_ring::RingLive),
     /// How far a body swings, drawn in the overlay.
     Body(&'a crate::BodyLive),
+    /// Where a contour's voice is, drawn in the overlay.
+    Contour(&'a crate::ContourLive),
 }
 
 /// A moving face's picture as drawn: what a [`Newest`] was when a tick let
@@ -274,6 +276,8 @@ pub(crate) enum Picture {
     Ring(crate::phase_ring::RingLive),
     /// How far a body swings.
     Body(crate::BodyLive),
+    /// Where a contour's voice is.
+    Contour(crate::ContourLive),
 }
 
 /// About how many shapes a ring's live marks build: two arcs of 48 pieces
@@ -292,6 +296,7 @@ impl Newest<'_> {
             Self::Line(line) => Picture::Line(line.clone()),
             Self::Ring(ring) => Picture::Ring(ring.clone()),
             Self::Body(body) => Picture::Body(body.clone()),
+            Self::Contour(contour) => Picture::Contour(*contour),
         }
     }
 
@@ -302,6 +307,7 @@ impl Newest<'_> {
             (Self::Line(a), Picture::Line(b)) => a == b,
             (Self::Ring(a), Picture::Ring(b)) => a == b,
             (Self::Body(a), Picture::Body(b)) => a == b,
+            (Self::Contour(a), Picture::Contour(b)) => a == b,
             _ => false,
         }
     }
@@ -314,6 +320,8 @@ impl Newest<'_> {
             Self::Line(line) => u32::try_from(line.marks.len() * 3 + 1).unwrap_or(u32::MAX),
             Self::Ring(_) => RING_UNITS,
             Self::Body(_) => BODY_UNITS,
+            // One dot.
+            Self::Contour(_) => 1,
         }
     }
 
@@ -383,6 +391,14 @@ impl MovingFaces {
     pub fn ring(&self, face: (u32, usize)) -> Option<&crate::phase_ring::RingLive> {
         match self.drawn.get(&face) {
             Some((Picture::Ring(ring), _)) => Some(ring),
+            _ => None,
+        }
+    }
+
+    /// The voice `face`'s contour draws, when the budget holds it.
+    pub fn contour(&self, face: (u32, usize)) -> Option<&crate::ContourLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Contour(contour), _)) => Some(contour),
             _ => None,
         }
     }

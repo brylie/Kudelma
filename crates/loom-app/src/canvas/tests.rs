@@ -4,7 +4,7 @@
 use crate::Message;
 use crate::ui_test::Ui;
 use loom_canvas::{CanvasEvent, CanvasInput, WidgetViewKind};
-use loom_modules::{env, test_modules};
+use loom_modules::{logic, test_modules};
 use loom_ui_core::Point;
 
 /// The canvas is one custom element that fills its own panel and takes
@@ -285,7 +285,7 @@ fn a_light_change_draws_a_frame() {
     let mut ui = Ui::open("subtractive.ron");
     let (module, widget) = {
         let app = ui.app_mut();
-        let module = app.session.controller.add_module(&env::ENVELOPE).unwrap().0;
+        let module = app.session.controller.add_module(&logic::MEMORY).unwrap().0;
         app.session.positions.insert(module, (600.0, 0.0));
         app.commit();
         let descriptor = app
@@ -297,7 +297,7 @@ fn a_light_change_draws_a_frame() {
             .descriptor;
         (
             module,
-            descriptor.panel.widgets.iter().position(|w| w.binds("level")).unwrap(),
+            descriptor.panel.widgets.iter().position(|w| w.binds("state")).unwrap(),
         )
     };
     let _ = ui.redraw();

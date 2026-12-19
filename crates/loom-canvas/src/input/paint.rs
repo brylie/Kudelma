@@ -596,6 +596,29 @@ impl CanvasModel<'_> {
                         ));
                     }
                 }
+                // A contour's dots say "+N" past the most it draws, or,
+                // for a module that publishes voice 1 only, "voice 1", in
+                // the middle of its title band, between the controls that
+                // stand at its ends (module-faces.md, The contour form,
+                // The dots).
+                crate::face::FacePicture::Contour(_) => {
+                    let words = state
+                        .faces
+                        .contour((module.id, widget))
+                        .or_else(|| values.contour_live(module.id, widget))
+                        .and_then(|live| crate::face::contour::corner_words(live, module.voices as usize));
+                    if let Some(words) = words {
+                        painter.text(&one_line(
+                            &words,
+                            label_px,
+                            inner.width * zoom,
+                            Align::Center,
+                            to_screen(crate::face::contour::words_place(&layout)),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                    }
+                }
                 crate::face::FacePicture::Response => {}
             }
             // The legend's names, each after its line sample, in its output's

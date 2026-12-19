@@ -1,6 +1,6 @@
 use super::*;
 use loom_core::{input, output, param};
-use loom_modules::{dynamics, env, filter, logic, math, test_modules};
+use loom_modules::{dynamics, filter, logic, math, test_modules};
 
 /// [`super::changed`], for entries that are not readouts.
 fn changed(last: &[Option<i32>], readings: &[f32], ranges: &[Option<DisplayRange>]) -> Option<Vec<Option<i32>>> {
@@ -324,18 +324,19 @@ fn only_a_readout_writes_its_value_as_text() {
 }
 
 /// Lights from a real engine, as `App::watched_lights` lists them: Clock
-/// Divide's trigger light, and the level lights of two envelopes.
+/// Divide's trigger light, and the level lights of two Memory modules.
 struct TestLights {
     trigger: Entry,
     levels: [Entry; 2],
 }
 
-/// An app with a Clock Divide and two envelopes on screen, and their lights.
+/// An app with a Clock Divide and two Memory modules on screen, and their
+/// lights.
 fn lights_on_screen() -> (crate::App, TestLights) {
     let mut app = crate::tests::app();
     let divide = app.session.controller.add_module(&logic::DIVIDE).unwrap();
-    let first = app.session.controller.add_module(&env::ENVELOPE).unwrap();
-    let second = app.session.controller.add_module(&env::ENVELOPE).unwrap();
+    let first = app.session.controller.add_module(&logic::MEMORY).unwrap();
+    let second = app.session.controller.add_module(&logic::MEMORY).unwrap();
     app.commit();
     app.set_visible_displays(crate::canvas::View::Canvas, vec![divide.0, first.0, second.0]);
     let on = app.watched_lights().expect("lights on screen");
@@ -510,7 +511,7 @@ fn a_trigger_light_panned_away_comes_back_dark() {
     let (trigger, level) = {
         let app = ui.app_mut();
         let divide = app.session.controller.add_module(&logic::DIVIDE).unwrap().0;
-        let env = app.session.controller.add_module(&env::ENVELOPE).unwrap().0;
+        let env = app.session.controller.add_module(&logic::MEMORY).unwrap().0;
         app.session.positions.insert(divide, (600.0, 0.0));
         app.session.positions.insert(env, (600.0, 200.0));
         app.commit();
@@ -524,7 +525,7 @@ fn a_trigger_light_panned_away_comes_back_dark() {
                 .descriptor;
             d.panel.widgets.iter().position(|w| w.binds(name)).unwrap()
         };
-        ((divide, widget(divide, "fired"), 0), (env, widget(env, "level"), 0))
+        ((divide, widget(divide, "fired"), 0), (env, widget(env, "state"), 0))
     };
     ui.redraw();
     let show = |ui: &mut crate::ui_test::Ui, ids: Vec<u32>| {

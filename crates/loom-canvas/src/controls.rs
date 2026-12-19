@@ -370,6 +370,9 @@ pub struct PanelValues {
     ring_live: HashMap<(u32, usize), crate::phase_ring::RingLive>,
     /// How far each body face's body swings, by tile and widget.
     body_live: HashMap<(u32, usize), crate::BodyLive>,
+    /// Where each contour face's voice is now (module-faces.md, The contour
+    /// form).
+    contour_live: HashMap<(u32, usize), crate::ContourLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
@@ -426,6 +429,7 @@ impl PanelValues {
             line_live: HashMap::new(),
             ring_live: HashMap::new(),
             body_live: HashMap::new(),
+            contour_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
             marks: 0,
@@ -663,6 +667,22 @@ impl PanelValues {
         true
     }
 
+    /// Sets where a contour face's voice is. Gives whether it changed. No
+    /// generation moves: the overlay draws the dot on every frame.
+    pub fn set_contour_live(&mut self, module: u32, widget: usize, live: crate::ContourLive) -> bool {
+        if self.contour_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.contour_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Where a contour face's voice is, if it has read anything.
+    pub fn contour_live(&self, module: u32, widget: usize) -> Option<&crate::ContourLive> {
+        self.contour_live.get(&(module, widget))
+    }
+
     /// How far a body face's body swings, if it has read anything.
     pub fn body_live(&self, module: u32, widget: usize) -> Option<&crate::BodyLive> {
         self.body_live.get(&(module, widget))
@@ -817,7 +837,12 @@ impl ControlGeometry {
                 ));
             }
             let aged = steps.shows_age(module.id);
-            for (index, widget) in module.panel.widgets.iter().enumerate() {
+            // Faces first: a control in a contour face's title band stands
+            // on the face's well, so it draws after it (module-faces.md,
+            // The contour form, The title band).
+            let widgets = module.panel.widgets.iter().enumerate();
+            let (faces, rest): (Vec<_>, Vec<_>) = widgets.partition(|(_, w)| matches!(w.kind, WidgetViewKind::Face(_)));
+            for (index, widget) in faces.into_iter().chain(rest) {
                 let Some(rect) = module.widget_bounds(index) else {
                     continue;
                 };
@@ -1225,8 +1250,17 @@ impl ControlGeometry {
                         }
                     }
                     WidgetViewKind::Select { .. } => {
-                        let box_rect = control_box(rect, widget.kind.name_side(), style);
-                        shapes.push(sunk(box_rect, style.canvas.controls.box_radius, style));
+                        let side = widget.kind.name_side();
+                        let box_rect = control_box(rect, side, style);
+                        // On a face's well a list stands raised, to touch,
+                        // as the well is sunk, to read (module-faces.md,
+                        // The contour form, The title band).
+                        if side == NameSide::OnFace {
+                            let radius = style.canvas.controls.box_radius;
+                            shapes.extend(raised(box_rect, radius, style.surfaces.cap, style));
+                        } else {
+                            shapes.push(sunk(box_rect, style.canvas.controls.box_radius, style));
+                        }
                         // A read-only list opens nothing, so it draws no
                         // down mark (panel-widgets.md, App list).
                         if !opens_nothing(widget) {
@@ -1528,6 +1562,12 @@ fn live_line(plot: Rect, samples: &[f32], style: &Style) -> impl Iterator<Item =
         .map(move |(from, to)| Segment::with_width(from, to, colour, plot, width, min_px))
 }
 
+/// A live shape's dashes along `points`, as a preview's live shape draws
+/// them, for a face that draws one too (module-faces.md, The contour form).
+pub(crate) fn live_dashes(points: &[Point], style: &Style) -> Vec<(Point, Point)> {
+    dashes::dashes(points, style.canvas.controls.live_shape_dash)
+}
+
 /// The box a preview draws in, in its widget's cell `rect`.
 fn preview_plot(rect: Rect, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
@@ -1827,6 +1867,19 @@ fn reach_marks(
 /// value and caption.
 pub fn modulation_dot_centre(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Point {
     match kind {
+        // On a face's title band: on the control's top right corner, as a
+        // badge. Beside it there is only the band's inset before the well's
+        // edge, and the face's picture under it.
+        WidgetViewKind::Toggle {
+            name: NameSide::OnFace, ..
+        } => {
+            let track = toggle_track(rect, NameSide::OnFace, style);
+            Point::new(track.x + track.width, track.y)
+        }
+        _ if kind.name_side() == NameSide::OnFace => {
+            let control = control_box(rect, NameSide::OnFace, style);
+            Point::new(control.x + control.width, control.y)
+        }
         // At the top right, between the ring and the focus ring: the name
         // stands too near the bottom of the ring to leave room there.
         WidgetViewKind::Knob { .. } => {
@@ -1904,6 +1957,8 @@ pub fn knob_range_ring(rect: Rect, style: &Style) -> (Point, f32) {
 fn named_centre(rect: Rect, name: NameSide, style: &Style) -> f32 {
     let controls = &style.canvas.controls;
     match name {
+        // Inset from the well's top, inside the face, not on its rim.
+        NameSide::OnFace => rect.y + style.chrome.space.row + controls.button_height / 2.0,
         // Level with a step grid's row, or with a strip above it, the box is
         // alone in its cell.
         _ if rect.height < 2.5 * GRID => rect.center_y(),
@@ -2740,9 +2795,15 @@ pub(crate) fn xy_throw(area: Rect, zoom: f32) -> f32 {
 pub(crate) fn control_box(rect: Rect, name: NameSide, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
     let (side, height) = (controls.box_inset[0], controls.button_height);
+    // On a face, inset from the well's side as from its top.
+    let left = if name == NameSide::OnFace {
+        style.chrome.space.row
+    } else {
+        side
+    };
     Rect::new(
-        Point::new(rect.x + side, named_centre(rect, name, style) - height / 2.0),
-        Size::new(rect.width - 2.0 * side, height),
+        Point::new(rect.x + left, named_centre(rect, name, style) - height / 2.0),
+        Size::new(rect.width - left - side, height),
     )
 }
 
@@ -2949,13 +3010,16 @@ pub(crate) fn button_body(rect: Rect, style: &Style) -> Rect {
 }
 
 /// The track of a toggle switch, level with the rest of its row.
-fn toggle_track(rect: Rect, name: NameSide, style: &Style) -> Rect {
+pub(crate) fn toggle_track(rect: Rect, name: NameSide, style: &Style) -> Rect {
     let [width, height] = style.canvas.controls.toggle_track;
+    // On a face its name stands to its left, so it keeps to the cell's
+    // right edge.
+    let x = match name {
+        NameSide::OnFace => rect.x + rect.width - style.chrome.space.row - width,
+        _ => rect.center_x() - width / 2.0,
+    };
     Rect::new(
-        Point::new(
-            rect.center_x() - width / 2.0,
-            named_centre(rect, name, style) - height / 2.0,
-        ),
+        Point::new(x, named_centre(rect, name, style) - height / 2.0),
         Size::new(width, height),
     )
 }

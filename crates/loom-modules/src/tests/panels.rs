@@ -277,7 +277,6 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     ),
     (&[&io::AUDIO_IN], &["active"]),
     (&[&midi::KEY_STATE], &["held", "any"]),
-    (&[&env::ENVELOPE], &["level"]),
     (&[&logic::MEMORY], &["state"]),
     // Trigger lights (panels.md, Lights for one-sample triggers).
     // Phase Trigger's face has the lamp instead (module-faces.md,

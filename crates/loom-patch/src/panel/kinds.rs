@@ -91,7 +91,12 @@ impl ItemFacts {
                     .iter()
                     .find(|w| shown_item(descriptor, w).as_ref() == Some(item))
                 {
-                    facts.own = widget.kind;
+                    // A face that stands for a level display draws it as
+                    // a light where it is exposed.
+                    facts.own = match widget.kind {
+                        WidgetKind::Face { .. } => WidgetKind::Light,
+                        kind => kind,
+                    };
                 } else if let Some(text) = descriptor
                     .displays
                     .iter()

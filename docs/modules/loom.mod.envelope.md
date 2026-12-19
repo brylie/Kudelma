@@ -42,9 +42,8 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 
 21 by 12 grid units.
 
-- Shape preview: **Shape** (`out`) (read-only)
 - Select: **Mode** (`mode`)
-- Light: **Level** (`level`): The envelope's level, from dark at 0 to full at 1.
+- Contour face, with handles on **Delay** (`delay`), **Attack** (`attack`), **Hold** (`hold`), **Decay** (`decay`), **Sustain** (`sustain`), **Release** (`release`)
 - Toggle: **Loop** (`loop`)
 - Number: **Delay** (`delay`)
 - Number: **Attack** (`attack`)

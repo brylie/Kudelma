@@ -14,6 +14,7 @@
 
 pub(crate) mod body;
 pub(crate) mod chain;
+pub(crate) mod contour;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
@@ -92,6 +93,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
             (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }
+        // No readouts: the strip of boxes under it shows every value
+        // (module-faces.md, The contour form).
+        FaceDraw::Contour(draw) => (loom_canvas::Archetype::Contour { band: draw.band }, 0),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -372,6 +376,7 @@ pub(crate) fn value(
             );
         }
         FaceDraw::Body { .. } => return body::value(d, face, node),
+        FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -718,7 +723,7 @@ pub(crate) fn band_terms(
         | FaceDraw::PhaseRing { .. } => Some((node.params[along], BandAxis::Hz { sample_rate }, spec)),
         // A chain face has no handle, and a body's place is read at the
         // strike, so neither has a band.
-        FaceDraw::Chain { .. } | FaceDraw::Body { .. } => None,
+        FaceDraw::Chain { .. } | FaceDraw::Body { .. } | FaceDraw::Contour(_) => None,
     }
 }
 
@@ -928,6 +933,9 @@ pub(crate) struct FaceReadings {
     /// screen reader gets its words at most every 250 ms (module-faces.md,
     /// rule 2).
     pub(crate) ramped_from: Option<loom_core::Tempo>,
+    /// The span each contour face's axis is held at during a drag, by
+    /// (module, widget) (module-faces.md, The contour form).
+    pub(crate) held_axes: std::collections::BTreeMap<(u32, usize), f32>,
 }
 
 /// The tempo the taps faces draw at. An edit of the Transport's tempo or
@@ -1038,6 +1046,23 @@ impl crate::App {
             held_rings: Default::default(),
             tempo: None,
             ramped_from: None,
+            held_axes: self.session.gestures.held_axes().clone(),
+        }
+    }
+
+    /// Holds the axis of each contour face of tile `module` where it is
+    /// now, for the rest of the drag, so a handle stays under the pointer
+    /// (module-faces.md, The contour form). The first edit of the drag
+    /// holds it, before it moves anything.
+    pub(crate) fn hold_contour_axes(&mut self, module: ModuleId) {
+        let Some(node) = self.session.controller.graph().node(module) else {
+            return;
+        };
+        for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
+            if let Some(FaceDraw::Contour(draw)) = w.face_spec().map(|face| face.draws) {
+                let seconds = (draw.contour)(&node.params).seconds();
+                self.session.gestures.hold_axis((module.0, widget), seconds);
+            }
         }
     }
 
@@ -1110,8 +1135,8 @@ impl crate::App {
         })
     }
 
-    /// True for a phase ring or a body at `widget` of module `id`: the faces
-    /// whose moving parts come from display values.
+    /// True for a phase ring, a body, or a contour at `widget` of module
+    /// `id`: the faces whose moving parts come from display values.
     fn reads_displays(&self, id: u32, widget: usize) -> bool {
         self.session
             .controller
@@ -1119,7 +1144,12 @@ impl crate::App {
             .node(ModuleId(id))
             .and_then(|node| node.descriptor.panel.widgets.get(widget))
             .and_then(|w| w.face_spec())
-            .is_some_and(|face| matches!(face.draws, FaceDraw::PhaseRing { .. } | FaceDraw::Body { .. }))
+            .is_some_and(|face| {
+                matches!(
+                    face.draws,
+                    FaceDraw::PhaseRing { .. } | FaceDraw::Body { .. } | FaceDraw::Contour(_)
+                )
+            })
     }
 
     /// The Divide a face at `widget` of tile `module` shows the counts of:
@@ -1353,6 +1383,11 @@ impl crate::App {
             FaceDraw::Body { .. } => {
                 let now = body::now(id, widget, d, face, &self.face_readings());
                 line.extend(body::live_words(&body::corner(face, node, now), voices(controller, id)));
+                return Some(line.join(" "));
+            }
+            FaceDraw::Contour(_) => {
+                let (_, stages) = contour::live(id, widget, face, node, &self.face_readings(), None);
+                line.extend(contour::live_words(&stages));
                 return Some(line.join(" "));
             }
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}

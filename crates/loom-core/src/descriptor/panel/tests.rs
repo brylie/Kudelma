@@ -1580,3 +1580,71 @@ fn a_body_glows_with_a_parameter_it_has() {
     assert!(error.contains("glows with `nothing`: no such parameter"), "{error}");
     assert!(HAS.draws == HAS.draws && HAS.draws != LACKS.draws);
 }
+
+/// An empty contour, for the title band tests.
+fn no_contour(_: &[f32]) -> crate::descriptor::Contour {
+    crate::descriptor::Contour::new(1.0)
+}
+
+/// A contour face with a title band three units tall, and no handles.
+static BANDED: FaceSpec = FaceSpec {
+    kind: FaceKind::Contour,
+    handles: &[],
+    reads: &["place"],
+    mode: None,
+    draws: FaceDraw::Contour(crate::descriptor::ContourDraw {
+        contour: no_contour,
+        parts: &[],
+        place: "place",
+        band: 3,
+        level: None,
+    }),
+};
+
+/// A control may stand in a contour face's title band, and nowhere else on
+/// a face: below the band, half out of it, or on a face with no band, the
+/// registry refuses it (module-faces.md, The contour form).
+#[test]
+fn a_control_stands_on_a_face_only_in_its_title_band() {
+    static PLACE: [DisplaySpec; 1] = [DisplaySpec {
+        name: "place",
+        label: "Place",
+        description: "Where the contour is.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    }];
+    let check = |widgets: &'static [Widget]| {
+        ModuleDescriptor {
+            params: &[GAIN, CUTOFF],
+            panel: Panel::new(15, 9, widgets),
+            displays: &PLACE,
+            ..NAMED
+        }
+        .check_panel()
+    };
+    static IN_BAND: [Widget; 3] = [
+        Widget::knob(0, 0, "gain"),
+        Widget::face(0, 0, 15, 6, &BANDED),
+        Widget::knob(12, 0, "cutoff"),
+    ];
+    assert_eq!(check(&IN_BAND), Ok(()));
+    // Refused, by the overlap or by the reading order, naming the control.
+    let refused = |widgets: &'static [Widget]| {
+        let error = check(widgets).unwrap_err();
+        assert!(
+            error.contains("overlaps `face`") || error.contains("control `gain` sits above or beside the face"),
+            "{error}"
+        );
+    };
+    static BELOW: [Widget; 2] = [Widget::face(0, 0, 15, 6, &BANDED), Widget::knob(0, 3, "gain")];
+    refused(&BELOW);
+    static ACROSS: [Widget; 2] = [Widget::face(0, 0, 15, 6, &BANDED), Widget::knob(0, 1, "gain")];
+    refused(&ACROSS);
+    static NO_BAND: [Widget; 3] = [
+        Widget::face(0, 0, 15, 6, &FACE),
+        Widget::knob(0, 0, "gain"),
+        Widget::knob(3, 6, "cutoff"),
+    ];
+    refused(&NO_BAND);
+}

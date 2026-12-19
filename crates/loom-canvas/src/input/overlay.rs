@@ -129,6 +129,17 @@ impl CanvasModel<'_> {
                                 .extend(crate::face::body::marks(&layout, value, live, full, self.style));
                         }
                     }
+                    (crate::face::FacePicture::Contour(_), Some(values)) => {
+                        if let Some(live) = state
+                            .faces
+                            .contour((module.id, widget))
+                            .or_else(|| values.contour_live(module.id, widget))
+                        {
+                            overlay
+                                .shapes
+                                .extend(crate::face::contour::marks(&layout, live, self.style));
+                        }
+                    }
                     (
                         crate::face::FacePicture::Response
                         | crate::face::FacePicture::Taps(_)
@@ -138,7 +149,8 @@ impl CanvasModel<'_> {
                     | (
                         crate::face::FacePicture::NumberLine(_)
                         | crate::face::FacePicture::PhaseRing(_)
-                        | crate::face::FacePicture::Body(_),
+                        | crate::face::FacePicture::Body(_)
+                        | crate::face::FacePicture::Contour(_),
                         None,
                     ) => {}
                 }
@@ -155,7 +167,9 @@ impl CanvasModel<'_> {
                         .any(|port| port.module == module.id && port.output && port.index == curve.output);
                     let handles_sit_here = index == 0 && !value.handles.is_empty();
                     if on_row || (has_focus && handles_sit_here) {
-                        overlay.shapes.extend(crate::face::emphasis(&layout, curve, self.style));
+                        overlay
+                            .shapes
+                            .extend(crate::face::emphasis(&layout, value, curve, self.style));
                         thicker = true;
                     }
                 }

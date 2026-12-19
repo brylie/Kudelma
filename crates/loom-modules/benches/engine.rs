@@ -45,6 +45,10 @@
 //! Every member of a select runs, so a select of 8 should cost about what
 //! a layer of 8 does.
 //!
+//! The `voice-values` group measures voice values (telemetry.md, Voice
+//! values, #950): 300 modules, 40 of them Envelopes of 16 voices each,
+//! with none, one, or all of the Envelopes watched ([`voice_values`]).
+//!
 //! The `patch` group runs example patches with a note held:
 //! `subtractive.ron`, `fm-feedback.ron`, and `modulation.ron` with one note,
 //! and `polysynth.ron` and `polysynth-large.ron` with [`POLYSYNTH_NOTES`].
@@ -415,6 +419,62 @@ fn finite_chain(inputs: &[loom_core::InputKey], chain_out: loom_core::OutputKey)
     parts
 }
 
+/// The Envelopes in [`voice_values`], each of [`VOICE_COUNT`] voices: 640
+/// copies, and 900 with the rest, under the engine's cap of 1,024.
+const VOICE_ENVELOPES: usize = 40;
+
+/// The modules in [`voice_values`], the Envelopes and their gate among them.
+const VOICE_MODULES: usize = 300;
+
+/// The most voices a cable carries, which every Envelope in
+/// [`voice_values`] plays.
+const VOICE_COUNT: f32 = 16.0;
+
+/// 300 modules: 40 Envelopes, each on a gate of 16 voices held high, and a
+/// chain of one-voice Adds for the rest, as a large patch has. The first
+/// `watched` Envelopes have their voice values watched, as a contour face
+/// on screen has (telemetry.md, Voice values). `voice-values/none` against
+/// `/one` and `/all` is the cost of publishing each voice: one `displays`
+/// call per copy, per block.
+fn voice_values(watched: usize) -> EngineParts {
+    let mut registry = loom_core::Registry::new();
+    loom_modules::register_all(&mut registry).unwrap();
+    loom_modules::test_modules::register(&mut registry).unwrap();
+    let mut parts = create_engine(std::sync::Arc::new(registry), EngineConfig::default());
+    let c = &mut parts.controller;
+    let voices = &loom_modules::test_modules::VOICES;
+    let gate = c.add_module(voices).unwrap();
+    c.set(gate, param!(loom_modules::test_modules::VOICES, "voices"), VOICE_COUNT)
+        .unwrap();
+    c.set(gate, param!(loom_modules::test_modules::VOICES, "value"), 1.0)
+        .unwrap();
+    for n in 0..VOICE_ENVELOPES {
+        let envelope = c.add_module(&env::ENVELOPE).unwrap();
+        c.connect_ports(
+            gate,
+            output!(loom_modules::test_modules::VOICES, "out"),
+            envelope,
+            input!(env::ENVELOPE, "gate"),
+        )
+        .unwrap();
+        if n < watched {
+            c.watch_voices(envelope, true).unwrap();
+        }
+    }
+    let mut previous = None;
+    for _ in VOICE_ENVELOPES + 1..VOICE_MODULES {
+        let add = c.add_module(&math::ADD).unwrap();
+        if let Some(previous) = previous {
+            c.connect_ports(previous, output!(math::ADD, "out"), add, input!(math::ADD, "a"))
+                .unwrap();
+        }
+        previous = Some(add);
+    }
+    assert_eq!(c.graph().nodes().count(), VOICE_MODULES);
+    c.commit().unwrap();
+    parts
+}
+
 /// A case that plays one engine block after block. The `modulation/mixer_level`,
 /// `modulation/delay_time`, and `finite` groups time these with criterion, and
 /// [`fixed_blocks`] plays any of them for a set number of blocks.
@@ -711,6 +771,11 @@ fn delay_cases() -> Vec<Case> {
 /// The cases of the groups that this file times through [`Case`].
 fn new_groups() -> Vec<Case> {
     let mut cases: Vec<Case> = Vec::new();
+    for (label, watched) in [("none", 0), ("one", 1), ("all", VOICE_ENVELOPES)] {
+        cases.push(Case::new(&format!("voice-values/{label}"), move || {
+            voice_values(watched)
+        }));
+    }
     cases.extend(delay_cases());
     cases.extend(reverb_cases());
     use loom_core::{input, output, param};

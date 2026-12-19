@@ -78,6 +78,11 @@ impl Controller {
         Ok(())
     }
 
+    /// The modules whose voice values are watched now.
+    pub fn watched_voices(&self) -> impl Iterator<Item = ModuleId> + '_ {
+        self.voice_watched.iter().copied()
+    }
+
     /// Where `module`'s voice values live, for [`DisplayReader::voices`].
     pub fn voice_source(&self, module: ModuleId) -> Option<crate::VoiceSource> {
         let node = self.graph.nodes.get(&module)?;

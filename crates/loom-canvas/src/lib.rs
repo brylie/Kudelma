@@ -76,6 +76,7 @@ pub use data_view::{
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::body::{BodyLive, BodyPicture, BodyShape, handle_place as body_handle_place};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture};
+pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};
 pub use face::phase_ring::{RingLive, RingPicture};
 pub use face::taps::{Decade, EchoPicture, EchoStem};

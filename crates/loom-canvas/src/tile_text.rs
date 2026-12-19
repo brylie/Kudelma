@@ -216,6 +216,24 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             continue;
         };
         let y = caption_y(&widget.kind, rect, style);
+        // A switch on a face has its name to its left, on its line,
+        // ending a small gap before the track.
+        if let WidgetViewKind::Toggle {
+            name: NameSide::OnFace, ..
+        } = widget.kind
+        {
+            let end = crate::controls::toggle_track(rect, NameSide::OnFace, style).x - style.chrome.space.tight;
+            let width = end - rect.x;
+            f(TextItem {
+                kind: TextKind::Caption(index),
+                content: fit_label(&widget.label, width, LABEL_SIZE),
+                anchor: Point::new(end, y),
+                align: Align::Right,
+                size: LABEL_SIZE,
+                width,
+            });
+            continue;
+        }
         // A symbol draws no caption. Its place, over the symbol, holds the
         // name at the focus, so it is the cell's width and centred.
         if matches!(widget.kind, WidgetViewKind::Number { symbol: Some(_), .. }) {
@@ -696,6 +714,10 @@ fn unnamed(widget: &crate::WidgetView, rect: Rect) -> bool {
 /// Where a widget's caption sits, as the vertical centre of its text.
 fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
     match kind {
+        // On one line with the switch, at its left.
+        _ if kind.name_side() == NameSide::OnFace => {
+            rect.y + style.chrome.space.row + style.canvas.controls.button_height / 2.0
+        }
         WidgetViewKind::Knob { .. } => rect.y + style.canvas.knob.caption,
         // A symbol has no caption: its name, at the focus, stands where it is.
         WidgetViewKind::Number { symbol: Some(_), .. } => crate::controls::symbol_area(rect, style).center_y(),

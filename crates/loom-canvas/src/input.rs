@@ -825,6 +825,10 @@ impl<'a> CanvasModel<'a> {
                             .values
                             .and_then(|v| v.body_live(module.id, widget))
                             .map(crate::budget::Newest::Body),
+                        Some(crate::face::FacePicture::Contour(_)) => self
+                            .values
+                            .and_then(|v| v.contour_live(module.id, widget))
+                            .map(crate::budget::Newest::Contour),
                         Some(
                             crate::face::FacePicture::Response
                             | crate::face::FacePicture::Taps(_)
@@ -2376,10 +2380,13 @@ impl CanvasInput {
     }
 
     /// The control whose value shows in place of its label: the one being
-    /// turned, or else the one with keyboard focus.
+    /// turned, the box twin of a face handle being dragged, so the box the
+    /// hand moves lights with it (module-faces.md, The contour form,
+    /// Handles), or else the one with keyboard focus.
     fn value_shown(&self) -> Option<(u32, usize)> {
         match self.interaction {
             Interaction::Turning { module, widget, .. } => Some((module, widget)),
+            Interaction::Handle { module, axes, .. } => axes.iter().flatten().next().map(|(twin, ..)| (module, *twin)),
             _ => self.focus.control(),
         }
     }

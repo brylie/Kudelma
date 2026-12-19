@@ -136,7 +136,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{acoustic, display, dynamics, eq, filter, fx, gate, lfo, mix, route, seq, time};
+use loom_modules::{acoustic, display, dynamics, env, eq, filter, fx, gate, lfo, mix, route, seq, time};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -343,7 +343,8 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 20] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 21] = [
+    (&env::ENVELOPE, ENVELOPE),
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
     (&acoustic::BOWED_STRING, BOWED_STRING),
@@ -461,6 +462,40 @@ const MIXER: &[Case] = &[
         ],
     )
     .driven(),
+];
+
+/// The Envelope's modes, a loop, and its handles stacked at the extreme:
+/// every stage before the release as short as it goes and a 10 s
+/// release, so five handles meet at the left edge. Hovered there, the
+/// later handle in shape order wins the tie (module-faces.md, The contour
+/// form, Handles that meet).
+const ENVELOPE: &[Case] = &[
+    Case::of("Mode AD", &[("mode", Choice("AD"))]),
+    Case::of("Mode AR", &[("mode", Choice("AR"))]),
+    Case::of("Looping ADSR", &[("loop", Choice("On"))]),
+    Case::of("Delay and hold", &[("delay", Number(0.1)), ("hold", Number(0.1))]),
+    Case::of(
+        "Stacked: every stage short, release 10 s",
+        &[
+            ("delay", Number(0.0)),
+            ("attack", Number(0.0005)),
+            ("hold", Number(0.0)),
+            ("decay", Number(0.0005)),
+            ("release", Number(10.0)),
+        ],
+    ),
+    Case::of(
+        "Stacked, hovered: the later handle wins",
+        &[
+            ("delay", Number(0.0)),
+            ("attack", Number(0.0005)),
+            ("hold", Number(0.0)),
+            ("decay", Number(0.0005)),
+            ("release", Number(10.0)),
+        ],
+    )
+    .hovered("decay"),
+    Case::of("Playing", &[]).driven(),
 ];
 
 /// The cases of this module, in sheet order.

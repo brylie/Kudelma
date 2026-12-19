@@ -1813,6 +1813,7 @@ impl App {
         self.darken_new_triggers();
         let wanted = self.metered_outputs();
         self.session.engine.live.sync(&mut self.session.controller, &wanted);
+        self.sync_voice_watch();
         let mut phases = BTreeSet::new();
         if scene::rings_read_the_bar(&self.session.controller, &self.visible_owners()) {
             phases.insert(loom_core::ProbeTarget::BarPhase);
@@ -2188,6 +2189,36 @@ impl App {
             .map(|spectrum| (spectrum.widget, self.session.engine.live.scope_probe(spectrum.output)))
             .collect();
         self.give_traces(spectra, &shown);
+    }
+
+    /// Watches the voice values of each module whose contour face is on
+    /// screen, and stops watching the rest, so the engine's cost follows
+    /// what is shown (telemetry.md, Voice values, rule 2). Like a probe, a
+    /// change lands at the next commit.
+    fn sync_voice_watch(&mut self) {
+        let graph = self.session.controller.graph();
+        let wanted: BTreeSet<ModuleId> = self
+            .visible_owners()
+            .into_iter()
+            .map(ModuleId)
+            .filter(|&id| {
+                graph.node(id).is_some_and(|node| {
+                    let d = node.descriptor;
+                    d.panel
+                        .widgets
+                        .iter()
+                        .filter_map(|w| w.face_spec())
+                        .any(|face| crate::faces::contour::voice_reads(face, d).is_some())
+                })
+            })
+            .collect();
+        let watched: BTreeSet<ModuleId> = self.session.controller.watched_voices().collect();
+        for &id in watched.difference(&wanted) {
+            let _ = self.session.controller.watch_voices(id, false);
+        }
+        for &id in wanted.difference(&watched) {
+            let _ = self.session.controller.watch_voices(id, true);
+        }
     }
 
     /// Adds probes for meters that came on screen and removes those that

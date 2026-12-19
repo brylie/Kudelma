@@ -19,6 +19,9 @@ crate::group! {
         /// How far a focused face's ring sits inside its area, at its outer
         /// edge, so it never covers a port row or a control.
         focus_inset: Spacing,
+        /// The room between a control in a contour's title band and the
+        /// top of a handle at full level under it.
+        band_clear: Spacing,
         /// A response curve's line.
         curve: (FaceCurve),
         /// The legend under a face with more than one response (H3).
@@ -55,6 +58,8 @@ crate::group! {
         /// A body face's line, swing, and holds (module-faces.md, The body
         /// form).
         body: (FaceBody),
+        /// A contour face's voice dot (module-faces.md, The contour form).
+        contour: (FaceContour),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -84,6 +89,10 @@ crate::group! {
         /// The side of the square round its centre that takes a press: at
         /// least 24 px (WCAG 2.2, SC 2.5.8).
         target: Size,
+        /// A level handle on a contour, which moves only up and down: a
+        /// short bar, wide then high, so its shape says which way it goes
+        /// where a round handle moves in time.
+        bar: [Size; 2],
     }
 }
 
@@ -98,6 +107,9 @@ crate::group! {
         focus_width: Stroke,
         /// The line styles that tell a face's responses apart (H2).
         lines: (CurveLines),
+        /// How far in from the plot's right edge a line that runs past it
+        /// starts to fade out, so it reads as going on, not as cut off.
+        fade: Size,
     }
 }
 
@@ -323,6 +335,18 @@ crate::group! {
 }
 
 crate::group! {
+    /// A contour face's voice dot (module-faces.md, The contour form): white,
+    /// `now`, as every live point is.
+    pub struct FaceContour {
+        /// The dot's size across.
+        dot: Size,
+        /// The ring in the well's colour round the dot, which keeps it clear
+        /// of the line and a handle under it.
+        dot_edge: Stroke,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -342,5 +366,7 @@ crate::group! {
         chain: [Size; 2],
         /// A body face with its row of readouts: width and height.
         body: [Size; 2],
+        /// A contour face: width and height.
+        contour: [Size; 2],
     }
 }

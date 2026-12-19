@@ -621,7 +621,7 @@ fn a_lone_response_and_the_thicker_line_keep_the_line_style() {
     let dots = lines_of(2);
     assert!(!dots.is_empty() && dots.iter().all(|(from, to)| from == to), "{dots:?}");
     assert_eq!(dots[0].0.x, layout.plot.x, "from the graph's left edge");
-    let thick = emphasis(&layout, &flat(2, 0.5), &DARK);
+    let thick = emphasis(&layout, &FaceValue::default(), &flat(2, 0.5), &DARK);
     assert_eq!(thick.len(), dots.len(), "a thicker dot over each dot");
     assert!(thick.iter().all(|dot| dot.rect()[2] == DARK.faces.curve.focus_width));
 }

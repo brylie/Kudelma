@@ -371,3 +371,24 @@ fn voice_values_never_allocate_on_the_audio_thread() {
         }
     }
 }
+
+/// A voice's own source reads its cell, and the count's place reads the
+/// count, so the light thread reads each voice as one light; a voice past
+/// the count reads 0 (telemetry.md, Voice values, rule 9).
+#[test]
+fn a_voice_source_reads_one_cell() {
+    let mut parts = engine();
+    let (_, voicer) = polyphonic(&mut parts, 3.0);
+    parts.controller.watch_voices(voicer, true).unwrap();
+    parts.controller.commit().unwrap();
+    play(&mut parts);
+    assert_eq!(parts.controller.watched_voices().collect::<Vec<_>>(), vec![voicer]);
+    let source = parts.controller.display_source(voicer, 1).unwrap();
+    let reader = parts.controller.display_reader();
+    let read = |voice: usize| reader.read(source.voice(voice).unwrap());
+    assert_eq!([read(0), read(1), read(2), read(3)], [1.0, 2.0, 3.0, 0.0]);
+    assert_eq!(read(MAX_VOICE_VALUES), 3.0);
+    assert!(source.voice(MAX_VOICE_VALUES + 1).is_none());
+    let level = parts.controller.display_source(voicer, 0).unwrap();
+    assert!(level.voice(0).is_none(), "only a Voices value reads by voice");
+}

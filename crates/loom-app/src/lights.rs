@@ -86,10 +86,12 @@ pub struct Entry {
     /// is compared as a readout is, so `readout` alone cannot tell it. A
     /// face's other reads, such as Divide's counts, are plain readouts.
     pub face: bool,
-    /// True for a step grid lane's playing step, read as the lane's index:
-    /// compared by whole steps in its display's range, and while motion is
-    /// reduced it moves at most once a quarter second, as a light drawn at
-    /// its brightness does (panel-widgets.md, Step grid, Playing step).
+    /// True for a step grid lane's playing step, read as the lane's index,
+    /// and for a contour face's place and voices: compared by steps in its
+    /// display's range, and while motion is reduced it moves at most once a
+    /// quarter second, as a light drawn at its brightness does
+    /// (panel-widgets.md, Step grid, Playing step; module-faces.md, One
+    /// voice).
     pub playing: bool,
     /// True while motion is reduced: the app sets it with the list, so a
     /// change reaches the running thread at once.

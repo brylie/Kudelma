@@ -6579,12 +6579,45 @@
             "floor": { "name": "handle target", "at_least": 24 }
           }
         }
+      },
+      "bar": {
+        "$description": "A level handle on a contour, which moves only up and down: a short bar, wide then high, so its shape says which way it goes where a round handle moves in time.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 20, "unit": "px" },
+          "$description": "A level handle on a contour, which moves only up and down: a short bar, wide then high, so its shape says which way it goes where a round handle moves in time.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 10, "unit": "px" },
+          "$description": "A level handle on a contour, which moves only up and down: a short bar, wide then high, so its shape says which way it goes where a round handle moves in time.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
       }
     },
     "focus_inset": {
       "$type": "dimension",
       "$value": { "value": 2, "unit": "px" },
       "$description": "How far a focused face's ring sits inside its area, at its outer edge, so it never covers a port row or a control.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
+    "band_clear": {
+      "$type": "dimension",
+      "$value": { "value": 4, "unit": "px" },
+      "$description": "The room between a control in a contour's title band and the top of a handle at full level under it.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "spacing"
@@ -6704,6 +6737,16 @@
                 "kind": "size"
               }
             }
+          }
+        }
+      },
+      "fade": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "How far in from the plot's right edge a line that runs past it starts to fade out, so it reads as going on, not as cut off.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
           }
         }
       }
@@ -7481,6 +7524,30 @@
         }
       }
     },
+    "contour": {
+      "$description": "A contour face's voice dot (module-faces.md, The contour form).",
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 9, "unit": "px" },
+        "$description": "The dot's size across.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The ring in the well's colour round the dot, which keeps it clear of the line and a handle under it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -7646,6 +7713,29 @@
           "$type": "dimension",
           "$value": { "value": 85.25, "unit": "px" },
           "$description": "A body face with its row of readouts: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "contour": {
+        "$description": "A contour face: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 160, "unit": "px" },
+          "$description": "A contour face: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 64, "unit": "px" },
+          "$description": "A contour face: width and height.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "size"

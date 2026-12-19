@@ -84,7 +84,7 @@ fn frames_run_the_engine_first() {
         serde_json::Value::Null,
         "the engine has not run"
     );
-    assert_eq!(widget(&still, 2, "Level")["position"], 0.0);
+    assert_eq!(widget(&still, 2, "State")["position"], 0.0);
     assert_eq!(widget_of_kind(&still, 4, "meter")["position"], 0.0);
 
     let ran = json_of(&dump_of(&patch, &["--frames", "4800"]));
@@ -94,8 +94,8 @@ fn frames_run_the_engine_first() {
         live > knob["position"].as_f64().unwrap(),
         "a positive source raises the cutoff: {knob}"
     );
-    let level = widget(&ran, 2, "Level")["position"].as_f64().unwrap();
-    assert!(level > 0.5, "the gate is held: {level}");
+    let level = widget(&ran, 2, "State")["position"].as_f64().unwrap();
+    assert!(level > 0.5, "the Memory is set: {level}");
     // A steady 0.6 is -4.4 dB, which a meter from -60 dB to 0 dB shows at
     // about 0.926.
     let meter = widget_of_kind(&ran, 4, "meter");

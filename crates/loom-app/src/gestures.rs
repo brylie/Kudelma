@@ -82,6 +82,11 @@ pub struct Gestures {
     /// Unapplied text of a text slot: the module, the slot, and the text
     /// (module-data.md, Text).
     text_draft: Option<(u32, usize, String)>,
+    /// During a drag, the span each contour face's axis had when the drag
+    /// first moved one of its parameters, by (module, face widget), so the
+    /// axis holds still under the pointer until the drag ends
+    /// (module-faces.md, The contour form).
+    contour_axes: std::collections::BTreeMap<(u32, usize), f32>,
 }
 
 impl Gestures {
@@ -197,6 +202,24 @@ impl Gestures {
     /// Shows an arc drag on `target`, for a screenshot of one.
     pub fn show_depth(&mut self, target: Option<AssignmentId>) {
         self.depth_drag = Some(target);
+    }
+
+    /// Holds contour face `face`'s axis at `seconds`, unless the drag holds
+    /// it already.
+    pub fn hold_axis(&mut self, face: (u32, usize), seconds: f32) {
+        self.contour_axes.entry(face).or_insert(seconds);
+    }
+
+    /// Every axis a drag holds, by (module, face widget).
+    pub fn held_axes(&self) -> &std::collections::BTreeMap<(u32, usize), f32> {
+        &self.contour_axes
+    }
+
+    /// Lets every held axis go. Returns true if any was held.
+    pub fn end_axes(&mut self) -> bool {
+        let held = !self.contour_axes.is_empty();
+        self.contour_axes.clear();
+        held
     }
 
     /// Ends an arc drag. Returns true if one was in progress.

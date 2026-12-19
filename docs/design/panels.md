@@ -51,7 +51,7 @@ Every panel uses the same widget set.
 
 The widgets after M1, with their bindings, modulation display, keyboard use, and the catalogue entries that need them, are specified in [Panel widgets](panel-widgets.md) (Agreed, [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md)). It adds a number, a readout, an XY scope, and a waveform.
 
-The [read-only shape preview](panel-widgets.md#read-only-shape-preview) is an agreed first slice of the curve widget. Envelope, LFO, Dynamics, and Phase Warp place it above their controls. Each puts its choices in a row under the shape ([Panel layout](#panel-layout), principle 2); Envelope's Mode is a select list. The preview shows a schematic result from parameters, keeps the tile's drag gesture, and has no editing handles. Built-in tiles use knobs for single ranged parameters by default; a fader needs a specific task such as comparing mixer levels.
+The [read-only shape preview](panel-widgets.md#read-only-shape-preview) is an agreed first slice of the curve widget. LFO, Dynamics, and Phase Warp place it above their controls. Each puts its choices in a row under the shape ([Panel layout](#panel-layout), principle 2). The Envelope shows its contour face in its place, with its Mode select list in the row under it ([envelope](envelope.md#panel)). The preview shows a schematic result from parameters, keeps the tile's drag gesture, and has no editing handles. Built-in tiles use knobs for single ranged parameters by default; a fader needs a specific task such as comparing mixer levels.
 
 ## Bindings
 
@@ -741,7 +741,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 - Only a built-in panel gives these sizes. A [saved panel](#saved-format) does not hold them: it saves a size only for a widget that can grow, so a fader, a toggle, or a light on a sub-patch's panel has its kind's own size, and so it has on a derived panel. *Why:* there the player places each widget, and one that stands beside a knob can be moved.
 
 - **The registry refuses a panel that does not fit its module:** a binding to a parameter or display value the module does not have, a toggle, radio, or button on a parameter that does not match it (radio buttons need choice names), a button whose mode is missing, out of range, or the same parameter, a widget outside the panel, or two widgets that overlap, unless they [share a place](#a-shared-place). *Why:* a third-party module gets the same checks as a built-in one, at registration, not as a broken tile later.
-- **Built-in panels:** a knob for every parameter except the noise seed, MIDI Note's channel and bend range, and Button's `mode`, which stay in the inspector. Button's `on` is the button, not a knob. MIDI Note and Voice Assigner each have a light for their gate, and Envelope a light for its level. Clock Divide has a [trigger light](#lights-for-one-sample-triggers) on its output; Phase Trigger's face has a lamp that reads the same trigger, in place of a light ([module faces](module-faces.md#the-phase-ring-as-built)).
+- **Built-in panels:** a knob for every parameter except the noise seed, MIDI Note's channel and bend range, and Button's `mode`, which stay in the inspector. Button's `on` is the button, not a knob. MIDI Note and Voice Assigner each have a light for their gate. Envelope has none: its face's dot shows the level ([envelope](envelope.md#panel)). Clock Divide has a [trigger light](#lights-for-one-sample-triggers) on its output; Phase Trigger's face has a lamp that reads the same trigger, in place of a light ([module faces](module-faces.md#the-phase-ring-as-built)).
 
 #### A shared place
 
@@ -852,7 +852,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 - [x] A logarithmic knob moves by equal ratios: halfway up a 20 Hz to 20 kHz cutoff knob is about 632 Hz.
 - [x] Every control is reachable by keyboard: Tab, Shift-Tab, arrows, Space, Escape, with a visible focus ring. The ring shows for Tab focus only, and stays clear of the caption.
 - [x] Changing a control value does not rebuild the GPU data for tiles, ports, or cables.
-- [x] The MIDI Note gate light is lit while a key is held. The Envelope light follows its level. The tests in `loom-modules/tests/panels.rs` play a note through `subtractive.ron` and read the display values the lights draw, at block sizes 1, 77, and 512.
+- [x] The MIDI Note gate light is lit while a key is held. The tests in `loom-modules/tests/panels.rs` play a note through `subtractive.ron` and read the display values the lights draw, at block sizes 1, 77, and 512.
 - [x] At the header-and-jacks step, controls and lights are not drawn, but on the focused tile; at Full and Reduced they are drawn with their text (#945: `a_frame_carries_the_camera_and_the_detail_the_zoom_shows`, `the_focused_tile_paints_in_full_at_every_zoom`).
 - [x] A title too small to read is replaced by a bar at the place and width of its text; at the header-and-jacks step no port label or caption is drawn, bar or text (#945: `only_a_small_title_leaves_a_bar`).
 - [ ] Manual, on the reference laptop: with `--generate 300 --bench`, the frame rate far out with bars matches the rate without them.

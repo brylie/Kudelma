@@ -1747,6 +1747,26 @@ impl ModuleDescriptor {
         }
     }
 
+    /// True when `widget`, not itself a face, stands wholly inside a
+    /// contour face's title band, on the face's well. It draws on one
+    /// line there: a select list raised with no caption, a switch with its
+    /// name to its left (module-faces.md, The contour form, The title band).
+    pub fn in_title_band(&self, widget: &Widget) -> bool {
+        if widget.face_spec().is_some() {
+            return false;
+        }
+        let (w, h) = self.widget_size(widget);
+        let (x, y, w, h) = (u16::from(widget.x), u16::from(widget.y), u16::from(w), u16::from(h));
+        self.panel.widgets.iter().any(|face| {
+            let Some(FaceDraw::Contour(draw)) = face.face_spec().map(|spec| spec.draws) else {
+                return false;
+            };
+            let (size_w, _) = self.widget_size(face);
+            let (fx, fy) = (u16::from(face.x), u16::from(face.y));
+            x >= fx && x + w <= fx + u16::from(size_w) && y >= fy && y + h <= fy + u16::from(draw.band)
+        })
+    }
+
     /// True when `widget` shows its name below it: when it shares its row
     /// with a knob or a vertical fader that shows for these parameter
     /// values, whose names are below them, so the names of a row make one
@@ -2316,7 +2336,19 @@ impl ModuleDescriptor {
                 let (x, y, w, h) = (u16::from(widget.x), u16::from(widget.y), u16::from(w), u16::from(h));
                 let (ox, oy, ow, oh) = (u16::from(other.x), u16::from(other.y), u16::from(ow), u16::from(oh));
                 let apart = x >= ox + ow || ox >= x + w || y >= oy + oh || oy >= y + h;
-                if !apart && !self.never_shown_together(widget, other) {
+                // A control may stand in a contour face's title band, and
+                // nowhere else on a face (module-faces.md, The contour form).
+                let banded = |face: &Widget, (x, y, w, h): (u16, u16, u16, u16)| {
+                    let Some(FaceDraw::Contour(draw)) = face.face_spec().map(|spec| spec.draws) else {
+                        return false;
+                    };
+                    let (size_w, _) = self.widget_size(face);
+                    let (fx, fy) = (u16::from(face.x), u16::from(face.y));
+                    x >= fx && x + w <= fx + u16::from(size_w) && y >= fy && y + h <= fy + u16::from(draw.band)
+                };
+                let in_band = banded(other, (x, y, w, h)) && widget.face_spec().is_none()
+                    || banded(widget, (ox, oy, ow, oh)) && other.face_spec().is_none();
+                if !apart && !in_band && !self.never_shown_together(widget, other) {
                     let other = if other.face_spec().is_some() {
                         "face"
                     } else {
@@ -2446,6 +2478,37 @@ impl ModuleDescriptor {
             }
         }
         match face.draws {
+            FaceDraw::Contour(draw) => {
+                if !face.reads.contains(&draw.place) {
+                    return Err(format!("a contour face draws `{}`, so it must read it", draw.place));
+                }
+                if let Some(level) = draw.level
+                    && self
+                        .display_index(level)
+                        .is_none_or(|i| self.displays[i].kind != DisplayKind::Level)
+                {
+                    return Err(format!(
+                        "a contour face stands for `{level}`, which must be a level display"
+                    ));
+                }
+                if draw.parts.len() != face.handles.len() {
+                    return Err("a contour face names one stage for each handle".to_string());
+                }
+                for (handle, &part) in face.handles.iter().zip(draw.parts) {
+                    // The sustain moves its level up and down; every other
+                    // corner moves its time along the axis.
+                    let sustain = part == crate::descriptor::ContourPart::Sustain;
+                    let seconds = self
+                        .param_index(handle.along)
+                        .is_some_and(|i| self.params[i].unit == "s");
+                    if handle.across.is_some() || handle.level != sustain || !(sustain || seconds) {
+                        return Err(format!(
+                            "handle on `{}`: a contour's sustain moves its level, and each other corner its time in seconds",
+                            handle.along
+                        ));
+                    }
+                }
+            }
             FaceDraw::Body {
                 glow,
                 swing,
@@ -2576,7 +2639,17 @@ impl ModuleDescriptor {
         }
         let face_widget = &widgets[index];
         let bottom = u16::from(face_widget.y) + u16::from(self.widget_size(face_widget).1);
-        if let Some(above) = widgets.iter().find(|w| w.is_control() && u16::from(w.y) < bottom) {
+        // A contour's title band holds its own controls (module-faces.md,
+        // The contour form); the overlap check keeps them inside it.
+        let band = match face.draws {
+            FaceDraw::Contour(draw) => u16::from(face_widget.y) + u16::from(draw.band),
+            _ => u16::from(face_widget.y),
+        };
+        let in_band = |w: &Widget| u16::from(w.y) >= u16::from(face_widget.y) && u16::from(w.y) < band;
+        if let Some(above) = widgets
+            .iter()
+            .find(|w| w.is_control() && u16::from(w.y) < bottom && !in_band(w))
+        {
             return Err(format!(
                 "control `{}` sits above or beside the face; a tile reads header, ports, face, controls",
                 above.bind

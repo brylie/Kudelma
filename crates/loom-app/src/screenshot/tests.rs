@@ -1,5 +1,5 @@
 use super::*;
-use loom_modules::{display, env};
+use loom_modules::{display, logic};
 
 /// The window at its default size, run and drawn as `--screenshot-window`
 /// draws it (`window_pixels`). `None` on a machine without a GPU adapter.
@@ -125,7 +125,7 @@ fn a_window_drag_draws_over_the_inspector() {
 #[test]
 fn pointer_and_center_find_lights_and_meters() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap().0;
+    let env = app.session.controller.add_module(&logic::MEMORY).unwrap().0;
     let meter = app.session.controller.add_module(&display::METER).unwrap().0;
     app.commit();
     let named = |s: String| s.parse::<Named>().unwrap();
@@ -140,13 +140,13 @@ fn pointer_and_center_find_lights_and_meters() {
         .panel
         .widgets
         .iter()
-        .position(|w| w.binds("level"))
+        .position(|w| w.binds("state"))
         .unwrap();
     let point = find_point(
         &app.session.controller,
         &app.session.hierarchy,
         &app.session.scene,
-        &named(format!("{env}:level")),
+        &named(format!("{env}:state")),
     )
     .unwrap();
     assert_eq!(point, bounds(env, light).center());

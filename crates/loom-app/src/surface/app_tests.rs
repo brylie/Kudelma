@@ -104,14 +104,21 @@ fn a_surface_light_shows_the_inner_value() {
     let (env, clock) = (at(&app, &[1, 2]), at(&app, &[1, 6]));
     let outside = shown(&app, kit, "Level");
     assert!(outside.position > 0.5, "the gate is held: {}", outside.position);
+    // The envelope's face stands for its Level display; the surface's
+    // light reads that display itself.
+    let c = &app.session.controller;
+    let index = loom_core::display_index!(env::ENVELOPE, "level");
+    let level = c.display_source(ModuleId(env), index).expect("the level display");
+    assert_eq!(outside.position, c.display_reader().read(level));
+    // A light's words are its name and its value, as the inner light's
+    // were before the face stood for it.
+    assert!(outside.text.starts_with("Level"), "{}", outside.text);
     let light = |module: u32| {
         let node = app.session.controller.graph().node(ModuleId(module)).unwrap();
         let widgets = node.descriptor.panel.widgets;
         let index = widgets.iter().position(|w| w.kind == loom_core::WidgetKind::Light);
         app.session.values.get(module, index.unwrap()).unwrap().clone()
     };
-    assert_eq!(outside.position, light(env).position);
-    assert_eq!(outside.text, light(env).text);
     assert_eq!(shown(&app, kit, "Fired").position, 1.0, "the clock fired in the run");
     assert_eq!(light(clock).position, 1.0, "both lights on one trigger flash");
 }
@@ -696,11 +703,12 @@ fn a_display_is_exposed_from_its_row() {
     assert_eq!(items(&ui), 5);
     let light = |ui: &Ui| {
         let panel = &ui.app().session.scene.module(env).expect("drawn").panel;
+        // The face stands for the Level light, so it says it is exposed.
         let light = panel
             .widgets
             .iter()
-            .find(|w| matches!(w.kind, loom_canvas::WidgetViewKind::Light { .. }));
-        let light = light.expect("the envelope's light");
+            .find(|w| matches!(w.kind, loom_canvas::WidgetViewKind::Face(_)));
+        let light = light.expect("the envelope's face");
         (light.exposed, light.hover.note.clone())
     };
     assert_eq!(light(&ui), (true, Some("Exposed as Level".to_string())));
