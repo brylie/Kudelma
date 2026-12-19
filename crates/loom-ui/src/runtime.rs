@@ -791,7 +791,7 @@ impl<A: App> Runtime<A> {
             return false;
         }
         let changed = self.focus.id() != Some(&id);
-        self.drop_caret_reveal_if_focus_leaves(Some(&id));
+        self.panels.forget_caret_request(self.focus.id(), Some(&id));
         self.focus.wanted = None;
         self.focus.set(Some(id));
         self.focus.ring = ring;
@@ -805,13 +805,6 @@ impl<A: App> Runtime<A> {
         let mut later = Vec::new();
         self.field_left(&mut later, now);
         self.pending.extend(later);
-    }
-
-    /// Drops a pending caret reveal only when its field had keyboard focus
-    /// and that focus moves elsewhere. A screen reader can request a reveal
-    /// for a field that never had focus, which remains pending for layout.
-    fn drop_caret_reveal_if_focus_leaves(&mut self, to: Option<&UiId>) {
-        self.panels.drop_caret_reveal_leaving(self.focus.id(), to);
     }
 
     /// True while the runtime's focus is on the window's home element and
@@ -829,7 +822,7 @@ impl<A: App> Runtime<A> {
     /// so a ring shows, and brings it into view (section 5, rule 12).
     /// Returns true when it changed.
     fn focus_to(&mut self, to: Option<UiId>) -> bool {
-        self.drop_caret_reveal_if_focus_leaves(to.as_ref());
+        self.panels.forget_caret_request(self.focus.id(), to.as_ref());
         self.focus.wanted = None;
         if to.is_some() {
             self.panels.reveal.clone_from(&to);
