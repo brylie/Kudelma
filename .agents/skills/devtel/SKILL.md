@@ -34,7 +34,7 @@ Counters for build cache hits and misses are coming in a separate change. Until 
 
 ## Queries
 
-Open the store read-only, so a running import is never blocked:
+Open the store read-only. DuckDB allows many readers or one writer, so an import skips its run while the shell is open, and the shell waits if an import holds the store. Close the shell before you import, and open it again if an import is running:
 
 ```sh
 mise exec github:duckdb/duckdb@2.0.1 -- duckdb -readonly ~/.local/share/loomdsp/devtel/devtel.duckdb
@@ -113,7 +113,7 @@ The store moves with `LOOM_DEVTEL_DIR`. The `mise run devtel*` reports import fi
 
 - **Compare like with like.** Two periods of the same length, the same branch, and runs that passed. A CI median moves when the jobs change, so start `--days` after the change ([CI runs](../../../docs/dev/devtel.md#ci-runs)).
 - **Re-runs are partly estimates.** "same tree" is exact; "no change" and "hook after check" are estimates ([Re-runs and loops](../../../docs/dev/devtel.md#re-runs-and-loops)).
-- **Say what the data cannot see:** commands typed outside git hooks and agent sessions, and the time a job waited for a runner.
+- **Say what the data cannot see:** commands typed outside git hooks and agent sessions. The time a CI job waited for a runner is not part of its own time, but it is in the data: `queue_s` in `devtel_ci_jobs`, and it counts in the whole run's minutes.
 
 ## Privacy
 
@@ -126,4 +126,4 @@ Follow the devtel dashboard style: key numbers first, then actions, each with wh
 
 ## In Claude Code
 
-The SessionStart hook in `.claude/settings.json` sets `LOOM_DEVTEL_SESSION` to the session's UUID in every Bash command, so `'$LOOM_DEVTEL_SESSION'` gives the current session for query 1. Other agents are not recorded as sessions yet; their git hooks and checks are.
+The SessionStart hook in `.claude/settings.json` sets `LOOM_DEVTEL_SESSION` to the session's UUID in every Bash command, so `echo $LOOM_DEVTEL_SESSION` in the shell gives the current session's UUID to put in query 1 in place of `SESSION`. Inside DuckDB, `'$LOOM_DEVTEL_SESSION'` is only text. To run query 1 for the current session in one step, let the shell fill it in: `mise exec github:duckdb/duckdb@2.0.1 -- duckdb -readonly ~/.local/share/loomdsp/devtel/devtel.duckdb -c "select category, count(*) from devtel_tools where session_id = '$LOOM_DEVTEL_SESSION' group by category"`. Other agents are not recorded as sessions yet; their git hooks and checks are.
