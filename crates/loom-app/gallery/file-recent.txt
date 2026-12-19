@@ -109,7 +109,7 @@ Overlays text "Ctrl+O" style=TextStyle { size: 14.0, line_height: 1.3, weight: R
 Overlays Shadow(Shadow { rect: Rect { x: 419.0, y: 108.0, width: 268.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
 Overlays Quad(Quad { rect: Rect { x: 419.0, y: 106.0, width: 268.0, height: 32.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
 Overlays text "Open recent" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Overlays text "▸" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
+Overlays Icon(IconRun { icon: VectorIcon { stroke: "", fill: "M5 2.5L12 8L5 13.5Z" }, grid: 16.0, rect: Rect { x: 661.0, y: 115.0, width: 14.0, height: 14.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 } })
 Overlays Quad(Quad { rect: Rect { x: 419.0, y: 138.0, width: 268.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Overlays text "Browse library" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "Ctrl+Shift+O" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
@@ -130,17 +130,17 @@ Overlays Shadow(Shadow { rect: Rect { x: 693.0, y: 104.0, width: 290.0, height: 
 Overlays Quad(Quad { rect: Rect { x: 693.0, y: 100.0, width: 290.0, height: 261.0 }, fill: #33373fff, border: #686e80ff, border_width: 0.0, radius: 8.0, angle: 0.0, relief: Relief { shade: 0.06, light: 0.22, sink: 0.0 } })
 Overlays Begin(Rect { x: 695.0, y: 102.0, width: 286.0, height: 257.0 })
 Overlays Quad(Quad { rect: Rect { x: 699.0, y: 106.0, width: 268.0, height: 48.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
-Overlays text "analog-taps.ron" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Overlays text "analog-taps" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "~/patch-library/patches" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays Quad(Quad { rect: Rect { x: 699.0, y: 154.0, width: 268.0, height: 48.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
-Overlays text "auto-pan.ron" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Overlays text "auto-pan" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "~/patch-library/patches" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays Quad(Quad { rect: Rect { x: 699.0, y: 202.0, width: 268.0, height: 48.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
-Overlays text "chaos-groove.ron" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Overlays text "chaos-groove" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "~/patch-library/patches" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays Quad(Quad { rect: Rect { x: 699.0, y: 250.0, width: 268.0, height: 48.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
-Overlays text "Lost tape.ron" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Overlays text "~/sketches/two-thou…-drones/second-takes" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Overlays text "Lost tape" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Overlays text "Not found · ~/sketc…-drones/second-takes" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays Quad(Quad { rect: Rect { x: 699.0, y: 302.0, width: 268.0, height: 1.0 }, fill: #686e8099, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Overlays Quad(Quad { rect: Rect { x: 699.0, y: 307.0, width: 268.0, height: 48.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Overlays text "Clear recent" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false

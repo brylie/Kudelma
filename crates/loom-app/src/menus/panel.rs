@@ -24,6 +24,10 @@ const TILE_MENU_WIDTH: f32 = crate::style::PANELS.tile_menu_width;
 /// The room inside a placed menu, around its rows.
 const MENU_PADDING: f32 = crate::style::MENU_PADDING;
 
+/// The word before a missing recent patch's folder, so its state is said
+/// in words, not by its dim colour alone.
+const NOT_FOUND: &str = "Not found";
+
 /// The width of the cable picker, in logical pixels.
 const CABLE_MENU_WIDTH: f32 = crate::style::PANELS.cable_menu_width;
 
@@ -208,6 +212,7 @@ impl App {
                     // A recent patch shows its folder; any other item, outside
                     // the Panel pane's menus, its description.
                     second: match rows.get(at) {
+                        Some(row) if row.missing => Some(format!("{NOT_FOUND} · {}", row.folder)),
                         Some(row) => Some(row.folder.clone()),
                         None => item.description.clone().filter(|_| !of_pane),
                     },
@@ -595,6 +600,15 @@ fn first_line(panel: &Panel, item: &Item, label: Element) -> Element {
         Element::menu_mark(radio, on, colour, style::RADIO_MARK.size)
     });
     let key = item.key.as_ref().map(|key| {
+        // A submenu's mark is drawn at the key text's size, so it reads as
+        // "more here" (visual-system.md, Submenus).
+        let mark = (key == crate::toolbar::menu::SUBMENU_MARK)
+            .then(|| crate::style::icon_look("submenu", if item.off { colour } else { crate::style::QUIET }))
+            .flatten()
+            .map(|look| Element::icon(look, crate::style::BODY));
+        if let Some(mark) = mark {
+            return mark;
+        }
         let key = Element::text(key.clone(), style::BODY_TEXT);
         // A turned-off item's key takes its off look, as its label does.
         // Otherwise it is quiet, and bright on the highlight (`row`).
@@ -624,7 +638,14 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
         Some(super::Check::Box(_)) => Role::MenuItemCheckBox,
         None => Role::MenuItem,
     };
-    let mut access = Access::new(role, item.label.clone())
+    // A missing patch says so in its name too, never by its dim colour
+    // alone (visual-system.md, Submenus).
+    let name = if item.dim {
+        format!("{}, not found", item.label)
+    } else {
+        item.label.clone()
+    };
+    let mut access = Access::new(role, name)
         .action(Action::Click)
         .position_in_set(item.position);
     if let Some(checked) = item.checked {

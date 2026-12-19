@@ -412,11 +412,7 @@ impl App {
                 label: row.name.clone(),
                 // The row shows the folder; a screen reader hears it, and
                 // the hover text shows, the whole path.
-                description: Some(if row.missing {
-                    format!("{} (not found)", row.path.display())
-                } else {
-                    row.path.display().to_string()
-                }),
+                description: Some(row.path.display().to_string()),
                 key: None,
                 checked: None,
                 parted: false,

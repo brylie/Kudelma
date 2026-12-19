@@ -46,6 +46,9 @@ crate::group! {
         /// Help: a question mark in a circle, the sidebar header's Help
         /// button.
         help: Icon,
+        /// A submenu: a small triangle pointing right, in a menu item's key
+        /// column, as Open recent's.
+        submenu: Icon,
         /// The family icons' one colour.
         colour: Colour,
         /// The width of every icon's stroke, in logical pixels at any size.
@@ -89,6 +92,7 @@ impl Icons {
             "menu" => self.menu,
             "sidebar" => self.sidebar,
             "help" => self.help,
+            "submenu" => self.submenu,
             _ => return None,
         })
     }

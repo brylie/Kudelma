@@ -767,7 +767,7 @@ impl App {
                 self.alerts.warn(format!("Could not keep the recent patches: {e}."));
                 return;
             }
-            let name = files::display_name(Some(path));
+            let name = crate::recent::patch_name(path);
             self.alerts
                 .warn(format!("\"{name}\" is no longer there, so it is off the list."));
             return;

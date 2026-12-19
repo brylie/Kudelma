@@ -208,10 +208,10 @@ fn the_button_opens_a_list_of_names() {
     ui.redraw();
     let rows = ui.app().ui_snapshot().recent.unwrap();
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].name, "0.ron");
+    assert_eq!(rows[0].name, "0", "a patch's name, with no .ron");
     assert_eq!(rows[0].folder, dir.0.display().to_string());
     assert!(!rows[0].missing);
-    assert!(ui.text("0.ron").is_some());
+    assert!(ui.text("0").is_some());
 
     ui.tap(Key::Escape, Modifiers::NONE);
     assert_eq!(ui.app().ui_snapshot().recent, None);
@@ -233,8 +233,10 @@ fn choosing_a_row_asks_first() {
     assert_eq!(ui.app().session.document.file(), Some(files[0].as_path()));
 }
 
-/// A missing file is dimmed. Choosing it takes it off the list, with a status
-/// message and no question, however much is unsaved.
+/// A missing file is dimmed and says so in words: its folder line starts
+/// "Not found ·" and a screen reader hears ", not found" after its name.
+/// Choosing it takes it off the list, with a status message and no
+/// question, however much is unsaved.
 #[test]
 fn a_missing_file_is_dimmed_and_removed_when_chosen() {
     let dir = TempDir::new("recent-missing");
@@ -248,11 +250,17 @@ fn a_missing_file_is_dimmed_and_removed_when_chosen() {
     let rows = ui.app().ui_snapshot().recent.unwrap();
     assert!(rows[0].missing);
     assert!(!rows[1].missing);
+    ui.redraw();
+    let line = format!("Not found · {}", rows[0].folder);
+    assert!(ui.text(&line).is_some(), "{line} shows");
+    let tree = ui.a11y_tree();
+    let row = tree.node_by_id(&crate::menus::recent_row_id(&files[0]));
+    assert_eq!(row.name(), Some("0, not found"));
     ui.send(AppMessage::Recent(Message::Pick(0)));
     assert!(ui.app().overlays.question.is_none(), "nothing to ask about");
     assert_eq!(ui.app().rig.recent.files(), &files[1..]);
     assert!(
-        ui.app().alerts.status().contains("0.ron"),
+        ui.app().alerts.status().contains("\"0\" is no longer there"),
         "{}",
         ui.app().alerts.status()
     );

@@ -151,11 +151,22 @@ pub fn rows(files: &[PathBuf], home: Option<&Path>) -> Vec<Row> {
         .iter()
         .map(|path| Row {
             path: path.clone(),
-            name: files::display_name(Some(path)),
+            name: patch_name(path),
             folder: path.parent().map(|dir| shown_folder(dir, home)).unwrap_or_default(),
             missing: !path.is_file(),
         })
         .collect()
+}
+
+/// A recent patch's name as its row shows it: its file name without
+/// `.ron`, since every recent file is a patch (visual-system.md, Submenus).
+pub fn patch_name(path: &Path) -> String {
+    let path = if path.extension().is_some_and(|e| e == "ron") {
+        path.with_extension("")
+    } else {
+        path.to_path_buf()
+    };
+    files::display_name(Some(&path))
 }
 
 /// `folder` as a row shows it: from "~" when it is the home folder or
