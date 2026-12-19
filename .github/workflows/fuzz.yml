@@ -1,0 +1,60 @@
+name: Fuzz
+
+# Runs every fuzz target for a few minutes each, once a week and by hand
+# (docs/dev/fuzzing.md). It is a workflow of its own, not a step of CI:
+# cargo-fuzz needs a nightly compiler and its own build, which would add many
+# minutes to every pull request. Pull requests are guarded by the stable
+# regression tests instead, which replay every input that once broke a
+# target.
+
+on:
+  schedule:
+    - cron: "41 5 * * 2"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Minutes for each target"
+        default: "5"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - patch_loader
+          - scala_parse
+          - flac_read
+          - wav_read
+          - flac_round_trip
+          - engine_graph
+          - engine_rules
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - name: Fuzz
+        run: mise run fuzz ${{ matrix.target }} --minutes ${{ inputs.minutes || '5' }}
+      - name: Fail on a found input
+        run: |
+          if [ -n "$(ls -A fuzz/artifacts/${{ matrix.target }} 2>/dev/null)" ]; then
+            ls -l fuzz/artifacts/${{ matrix.target }}
+            exit 1
+          fi
+      - name: Keep what was found
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore
