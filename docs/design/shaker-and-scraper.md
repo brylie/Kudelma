@@ -88,7 +88,7 @@ For the shaker and the güiro: These were read: P. R. Cook and S. Lakatos, "Usin
 - [x] Every loose part has tones of its own, and peas share one shell (`every_part_has_tones_of_its_own`, `peas_share_one_shell`). A strap spreads the stroke (`a_strap_spreads_the_stroke`).
 - [x] The first part of a stroke lands within 2 ms of the gate (`a_stroke_lands_on_the_beat`).
 - [x] A jingle's tones are in the printed ratios of a free round plate, and a part falls back after `2 v / g` with the share of its speed that it keeps (`a_plate_has_the_printed_ratios`, `a_part_falls_back_and_keeps_its_share`).
-- [x] The parts come to rest, and a still frame is silent (`the_parts_come_to_rest`, `a_still_frame_is_silent`).
+- [x] The parts come to rest, and a still frame is silent (`the_parts_come_to_rest`, `a_still_frame_is_silent`). After the hardest throw every instrument is silent in the end (`a_hard_throw_ends_in_silence`).
 - [x] A stroke on parts that the hand holds on a wall, and a size that changes while the tones ring, make no bang (`a_stroke_on_held_parts_is_no_single_bang`, `a_new_size_keeps_what_rings`).
 - [x] Output is the same for every block size and every run.
 

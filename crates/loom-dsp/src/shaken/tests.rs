@@ -241,6 +241,32 @@ fn everything_comes_to_rest() {
     }
 }
 
+/// After the hardest throw, a hand that jumps from end to end with a full
+/// stroke, every instrument is silent in the end: no part bounces for ever.
+#[test]
+fn a_hard_throw_ends_in_silence() {
+    for instrument in Instrument::ALL {
+        let settings = Settings::usual(instrument);
+        let mut shaken = Shaken::new(RATE, 1);
+        for i in 0..2_400 {
+            let play = Play {
+                hand: if i < 1_200 { -1.0 } else { 1.0 },
+                gate: true,
+                strike: (i == 0).then_some(1.0),
+            };
+            let _ = shaken.tick(&settings, play);
+        }
+        // The peas are down in half a second, and the bells have rung out.
+        (0..288_000).for_each(|_| {
+            let _ = shaken.tick(&settings, Play::default());
+        });
+        let after = (0..4_800)
+            .map(|_| shaken.tick(&settings, Play::default()).abs())
+            .fold(0.0, f32::max);
+        assert_eq!(after, 0.0, "{instrument:?}");
+    }
+}
+
 /// When an instrument has come to rest, nothing is left that a processor is slow
 /// with.
 #[test]
