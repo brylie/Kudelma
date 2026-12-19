@@ -118,14 +118,13 @@ pub fn study(
             .ok_or_else(disagree)?;
         let means: Vec<f64> = lock["means"]
             .as_array()
-            .ok_or_else(disagree)?
-            .iter()
-            .filter_map(Value::as_f64)
-            .collect();
+            .filter(|means| means.len() == 13)
+            .and_then(|means| means.iter().map(Value::as_f64).collect())
+            .ok_or_else(disagree)?;
         let frozen = lock["frozen"]
             .as_u64()
-            .map(|f| f as usize)
             .filter(|&f| f < 13)
+            .and_then(|f| usize::try_from(f).ok())
             .ok_or_else(disagree)?;
         let best = (0..means.len()).fold(0, |best, i| if means[i] < means[best] { i } else { best });
         let names: Vec<&str> = pitches(family).iter().map(|(n, _)| *n).collect();

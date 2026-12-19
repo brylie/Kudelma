@@ -167,6 +167,7 @@ pub fn journeys(tour: &mut Tour) -> Result<()> {
 /// sound and the hash of the rendered file. The file is not kept.
 pub fn mix(out: &Path, patch: &Path, seconds: u16) -> Result<(Sound, String)> {
     let path = out.join("mix.wav");
+    let before = digest(patch)?;
     let source = PatchArgs {
         patch: patch.to_path_buf(),
         library: None,
@@ -178,6 +179,10 @@ pub fn mix(out: &Path, patch: &Path, seconds: u16) -> Result<(Sound, String)> {
     render_to(&source, &path, f32::from(seconds), config, 128, &[], 1.0)?;
     let (sound, info) = read_audio(&path, false, true)?;
     std::fs::remove_file(&path)?;
+    // The caller records the patch's hash: it must be of the text that played.
+    if digest(patch)? != before {
+        return Err(format!("{} changed while it played. Run the tour again", patch.display()).into());
+    }
     Ok((sound, info.sha256))
 }
 

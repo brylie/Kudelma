@@ -108,6 +108,13 @@ pub fn fresh_folder(out: &Path) -> Result<PathBuf, Fault> {
     }
     let mut real = real.canonicalize().unwrap_or(real);
     real.extend(rest.iter().rev());
+    // A `..` after a folder that is not there cannot be followed yet, and
+    // could lead into a checkout once the folders are made.
+    if real.components().any(|part| part == std::path::Component::ParentDir) {
+        return Err(Fault::new(
+            "give the output directory without `..` through folders that are not there",
+        ));
+    }
     if real.ancestors().any(|folder| folder.join(".git").exists()) {
         return Err(Fault::new("choose a private output directory outside a Git checkout"));
     }

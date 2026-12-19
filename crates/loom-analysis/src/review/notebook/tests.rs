@@ -66,6 +66,10 @@ fn a_run_needs_a_new_folder_outside_git() {
             .contains("Git")
     );
     assert!(fresh_folder(&folder.path().join("a/deep/er/still")).is_err());
+    // A `..` through a folder that is not there would hide the checkout.
+    let hidden = folder.path().join("missing/../a/run2");
+    assert!(fresh_folder(&hidden).unwrap_err().0.contains(".."));
+    assert!(!folder.path().join("missing").exists());
 }
 
 /// Text a spreadsheet could run gets a quote mark, and a comma or a quote

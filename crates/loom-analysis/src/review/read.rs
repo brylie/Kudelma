@@ -137,11 +137,25 @@ pub fn read_iowa(data: &[u8]) -> Result<(u32, [Vec<f64>; 2]), Fault> {
     Ok((44_100, channels))
 }
 
+/// The error for a file outside the limits of length, rate, or channels.
+fn outside(path: &Path) -> Fault {
+    let name = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
+    Fault::new(format!("{name} must be mono or stereo, 8–192 kHz, up to 60 seconds"))
+}
+
 /// The channels of a WAV file, each sample scaled to -1 to 1, and its rate.
 fn read_wav(path: &Path, bytes: &[u8]) -> Result<(u32, Vec<Vec<f64>>), Fault> {
     let named = |e: hound::Error| Fault::new(format!("{}: {e}", path.display()));
     let mut reader = hound::WavReader::new(std::io::Cursor::new(bytes)).map_err(named)?;
     let spec = reader.spec();
+    // Refuse a file outside the limits from its header, before any sample
+    // is read: a long file of small samples would grow many times in memory.
+    if !(8000..=192_000).contains(&spec.sample_rate)
+        || spec.channels > 2
+        || reader.duration() as usize > MAX_SECONDS * spec.sample_rate as usize
+    {
+        return Err(outside(path));
+    }
     let samples: Vec<f64> = match (spec.sample_format, spec.bits_per_sample) {
         (hound::SampleFormat::Float, 32) => reader
             .samples::<f32>()
@@ -203,9 +217,7 @@ pub fn read_audio(path: &Path, iowa: bool, stereo: bool) -> Result<(Sound, Sourc
     };
     let frames = channels.first().map_or(0, Vec::len);
     if !(8000..=192_000).contains(&rate) || !(1..=MAX_SECONDS * rate as usize).contains(&frames) || channels.len() > 2 {
-        return Err(Fault::new(format!(
-            "{name} must be mono or stereo, 8–192 kHz, up to 60 seconds"
-        )));
+        return Err(outside(path));
     }
     if channels.iter().flatten().any(|v| !v.is_finite()) {
         return Err(Fault::new(format!("non-finite sample in {name}")));

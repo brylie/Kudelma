@@ -206,10 +206,18 @@ fn schedule(events: &[Event]) -> Result<Vec<(usize, MidiEvent)>> {
 /// Plays the patch at `path` for `ms` milliseconds at 48 kHz, with no audio
 /// device and no clock, and gives the left output.
 fn render(path: &Path, ms: usize, off: bool, events: &[Event]) -> Result<Vec<f64>> {
-    let mut config = EngineConfig::with_sample_rate(RATE as f32);
-    if off {
-        config.output_safety = OutputSafety::Off;
-    }
+    // The dry tests ask for the safety a player hears through a device, so
+    // a voice is judged as it is played. This is the opt-in that rule 13 of
+    // the output safety spec allows an offline render. Passes that measure
+    // the raw output give `off`.
+    let config = EngineConfig {
+        output_safety: if off {
+            OutputSafety::Off
+        } else {
+            OutputSafety::LowLatency
+        },
+        ..EngineConfig::with_sample_rate(RATE as f32)
+    };
     let events = schedule(events)?;
     let registry = loom_modules::registry();
     let opening = ReadPatch::file(path, None)?
@@ -662,7 +670,9 @@ impl<'a> Tour<'a> {
     fn library(&mut self, folder: &Path) -> Result<()> {
         let mut patches: Vec<PathBuf> = std::fs::read_dir(folder)
             .map_err(|e| format!("{}: {e}. Run from the repository, or give --library", folder.display()))?
-            .filter_map(|entry| Some(entry.ok()?.path()))
+            .map(|entry| entry.map(|entry| entry.path()))
+            .collect::<std::io::Result<Vec<_>>>()?
+            .into_iter()
             .filter(|path| path.extension().is_some_and(|e| e == "ron"))
             .collect();
         patches.sort();
