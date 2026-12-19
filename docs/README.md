@@ -84,6 +84,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Erhu, viola da gamba, and fiddle, 2026-12-16](research/2026-12-16-erhu-viol-fiddle.md) | The bow's model outside the violin family, with sources for names, tunings, and techniques |
 | [Growls, plucks, and accents, 2026-12-17](research/2026-12-17-growls-plucks-and-accents.md) | What changed after the first listening: a growl that keeps its note, real pizzicato and staccato, a high harmonic, and shakers whose accents differ in tone |
 | [Acoustic instruments under the hands, 2026-12-19](research/2026-12-19-acoustic-instrument-listening-review.md) | Listening to 31 solo voices and six sections, tracing lost notes and testing how to improve touch, resonance and the first sound |
+| [Acoustic references for listening and measurement, 2026-12-19](research/2026-12-19-acoustic-reference-plan.md) | [Source inventory](research/2026-12-19-acoustic-reference-inventory.csv), permissions, gestures to record and ways to compare a model with a player |
 
 ## Benchmarks
 

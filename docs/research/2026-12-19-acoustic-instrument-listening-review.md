@@ -7,6 +7,10 @@ progress on other branches was outside the review.
 The experiments below were temporary. They change no patch, reference sound,
 specification or decision.
 
+For acoustic comparisons, use the [reference plan](2026-12-19-acoustic-reference-plan.md)
+and [source inventory](2026-12-19-acoustic-reference-inventory.csv).
+They describe a future listening test. No outside audio informed these scores.
+
 **Two things break the illusion even when the tone is beautiful.** A viola
 seems to lose a piece of a held note. A vibraphone forgets a ringing bar as
 soon as the player strikes another. Both can sound like faults in playback.
