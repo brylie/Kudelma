@@ -97,7 +97,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-${{ matrix.os }}-${{ matrix.arch }}
+      # The release profile keeps line tables for local profiling (debug = 1).
+      # On Linux they stay inside the binaries, which made the download about
+      # 107 MB. A download needs none of it, so build without debug info and
+      # strip what the dependencies bring. The symbol names stay, so a crash
+      # report still names its functions.
       - name: Build
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG: "0"
+          CARGO_PROFILE_RELEASE_STRIP: debuginfo
         run: cargo build --release -p loom-app -p loom-cli
       # Runs the binary that was just built, with no audio device and no
       # window, so a build that cannot start fails here and not on a user's

@@ -58,7 +58,7 @@ The release notes are the changelog. The maintainer writes them in the GitHub in
 
 1. **Trigger.** A release is published in the GitHub interface (`release: published`), as a pre-release or a full release. Saving a draft fires only `created`, so a draft never builds. A manual run (`workflow_dispatch`) is a dry run.
 2. **Check.** `scripts/release_version.py` checks the release's tag: its form, that it matches the `Cargo.toml` version (see above), and that the pre-release box agrees with its label. The tag's commit must be on `main`. Any failure stops the run before it builds or signs. A manual run uses the `Cargo.toml` version.
-3. **Build.** One job per target builds `loom-app` and `loom` in release mode.
+3. **Build.** One job per target builds `loom-app` and `loom` in release mode, without debug info and with debug sections stripped, keeping symbol names. *Why:* the release profile keeps line tables for local profiling, and on Linux they stay inside the binaries.
 4. **Smoke test.** Each job runs the binary it just built, with no audio device and no window:
    - `loom-app patch-library/patches/subtractive.ron --dump-ui --frames 4800` exits with code 0 and prints JSON.
    - `loom render patch-library/patches/subtractive.ron -o smoke.wav --note 60` writes a non-empty file.
