@@ -11,12 +11,22 @@
 # `mise run <task>`. `mise run check` is the local check, and
 # `mise run check-full` runs everything CI runs, coverage included.
 
+# The rust tool's `mr_boxington` option needs this mise or newer.
+min_version = "2026.9.2"
+
 [tools]
 # clippy and rustfmt for the lint and format checks, llvm-tools for coverage,
 # and the WebAssembly target for the portability check (hard rule 6).
 # `minimum_release_age = "0s"` lets CI use a new Rust release on release day
 # instead of holding `latest` on the previous one for 24 hours.
-rust = { version = "latest", components = "clippy,rustfmt,llvm-tools-preview", targets = "wasm32-unknown-unknown", minimum_release_age = "0s" }
+rust = { version = "latest", components = "clippy,rustfmt,llvm-tools", targets = "wasm32-unknown-unknown", minimum_release_age = "0s", mr_boxington = true }
+# A compile cache and build scheduler shared by every checkout on a machine:
+# plain `cargo` runs through it (the rust tool's `mr_boxington` option above,
+# which needs mise 2026.9.2 or newer, hence `min_version`). It restores crates
+# that another worktree already compiled, runs at most one compiler per core
+# across all builds, and keeps the store and the worktrees' targets within one
+# disk budget (docs/dev/build-performance.md). A command-line tool only (MIT).
+mr-boxington = "2.4.0"
 # Line coverage, for the coverage check and the CI uploads.
 "aqua:taiki-e/cargo-llvm-cov" = "latest"
 # Test runner for the coverage check; writes the JUnit report for Codecov.
@@ -62,6 +72,11 @@ LOOM_SWEEPS = "binary_id(loom-modules::integration) & test(/^(copy_state|extreme
 # entry in older mise versions does not match DuckDB 2's file names.
 LOOM_DEVTEL_DUCKDB = "github:duckdb/duckdb@2.0.1"
 LOOM_DEVTEL_VIEWER = "github:CtrlSpice/otel-desktop-viewer@0.8.0"
+# mr-boxington (the rust tool's `mr_boxington` option) defers to a Cargo
+# rustc-wrapper. scripts/setup-worktree-target.sh sets one, to refuse a
+# worktree that borrows another checkout's config, so mbx runs inside it
+# instead, and the wrapper hands its compiles straight to mbx.
+MBX_WRAP_EXISTING_WRAPPER = "1"
 
 [tasks.fmt]
 description = "Check formatting (cargo fmt --all fixes it)"
