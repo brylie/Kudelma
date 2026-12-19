@@ -92,6 +92,7 @@ RUN_NONE = (
     "site/",
     ".github/",
     ".claude/",
+    ".agents/",
     "fuzz/",
     "prek.toml",
     "_typos.toml",
@@ -110,6 +111,7 @@ DOCS_ONLY = (
     "docs/",
     "site/",
     ".claude/",
+    ".agents/",
     "LICENSE",
 )
 
