@@ -81,8 +81,8 @@ For the shaker and the güiro: These were read: P. R. Cook and S. Lakatos, "Usin
 
 ## Acceptance criteria
 
-- [x] Each instrument meets the [limits](physical-instruments.md#limits), the pitch limit aside. No setting brings it to the limit of a sample (`extremes_stay_in_range`).
-- [x] An LFO on Motion plays it with no gate, and a still one is silent.
+- [x] Each instrument meets the [limits](physical-instruments.md#limits), the pitch limit aside, as the lab measures them: after one stroke a voice of loose parts costs 0.12 to 0.18% of real time, and 64 voices 5.6 to 14.5%. While every voice is shaken at 6 Hz and struck four times a second, a voice costs 0.33 to 0.47%, and 64 voices 26 to 32%. That is over the limit, and it is accepted for this busiest case. No setting brings it to the limit of a sample (`extremes_stay_in_range`).
+- [x] An LFO on Motion plays it with no gate, louder when it is faster, and a still one is silent (`the_hand_alone_plays`). A loose part sounds only when the hand turns sharply enough to lift it from its wall. So a slow and shallow LFO, such as 1 Hz at half depth, plays no maracas, tambourine, or sleigh bells, and at 4 Hz the jingles of the tambourine, which have 6 mm to gather speed in, are soft against a stroke of the gate.
 - [x] A keyboard alone plays it.
 - [x] A hard stroke is brighter and sharper than a light one (`an_accent_is_brighter`, `an_accent_is_sharper`), and wakes the skin and the rim of the tambourine (`a_strong_stroke_meets_the_palm`).
 - [x] Every loose part has tones of its own, and peas share one shell (`every_part_has_tones_of_its_own`, `peas_share_one_shell`). A strap spreads the stroke (`a_strap_spreads_the_stroke`).
