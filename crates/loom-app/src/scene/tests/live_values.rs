@@ -256,38 +256,47 @@ fn a_button_shows_the_parameter_its_mode_chooses() {
     assert_eq!(node.params[index], 0.0);
 }
 
-/// A parameter edit changes the result samples in panel values without
-/// changing the module's panel declaration or rebuilding the scene.
+/// A parameter edit changes the Envelope's contour in panel values without
+/// changing the module's panel declaration or rebuilding the scene, and an
+/// unchanged contour needs no redraw.
 #[test]
-fn envelope_preview_follows_parameter_edits() {
+fn envelope_contour_follows_parameter_edits() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let envelope = parts.controller.add_module(&env::ENVELOPE).unwrap();
-    let mut values = PanelValues::new();
-    update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
-    let before = values.get(envelope.0, 0).unwrap().shape.clone();
-    let panel = panel_view(&env::ENVELOPE);
-    assert_eq!(panel.widgets[0].label, "Shape");
-    assert!(!panel.widgets[0].is_control());
-    let mode = env::ENVELOPE
+    let face = env::ENVELOPE
         .panel
         .widgets
         .iter()
-        .position(|w| w.bind() == "mode")
-        .expect("Mode");
-    assert!(matches!(panel.widgets[mode].kind, WidgetViewKind::Select { .. }));
+        .position(|w| w.face_spec().is_some())
+        .expect("the contour face");
+    let contour = |values: &PanelValues| {
+        let value = values
+            .get(envelope.0, face)
+            .unwrap()
+            .face
+            .clone()
+            .expect("a face value");
+        (value.key, value.curves)
+    };
+    let mut values = PanelValues::new();
+    update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
+    let before = contour(&values);
+    let panel = panel_view(&env::ENVELOPE);
     let still_generation = values.generation();
     update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
     assert_eq!(
         values.generation(),
         still_generation,
-        "an unchanged preview needs no redraw"
+        "an unchanged contour needs no redraw"
     );
     parts
         .controller
         .set(envelope, param!(env::ENVELOPE, "attack"), 1.0)
         .unwrap();
     update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
-    assert_ne!(values.get(envelope.0, 0).unwrap().shape, before);
+    let after = contour(&values);
+    assert_ne!(after.0, before.0, "a new key");
+    assert_ne!(after.1[0].points, before.1[0].points, "a new shape");
     assert_eq!(panel, panel_view(&env::ENVELOPE));
 }
 

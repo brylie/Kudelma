@@ -267,13 +267,13 @@ const START: f32 = 1.3;
 const HAMMERED: f32 = 0.16;
 const BOUNCED: f32 = 0.09;
 
-/// How long a staccato stroke draws at least, and how long the bow then rests on the string
-/// to stop it, in seconds.
-const STACCATO: f32 = 0.09;
+/// How long a staccato stroke draws at least, and how long the bow then takes
+/// to slow down and come to rest on the string, in seconds.
+const STACCATO: f32 = 0.12;
 /// The least number of waves in a staccato stroke. A low string needs longer to
 /// speak, and a player gives it longer. Our own number.
 const STACCATO_WAVES: f32 = 9.0;
-const STOPS: f32 = 0.12;
+const STOPS: f32 = 0.2;
 
 /// How long the bow goes on after a legato note, in seconds, so the next one
 /// can take it over.
@@ -284,6 +284,11 @@ const SOFT: f32 = 0.4;
 
 /// How often a tremolo bow goes there and back in a second.
 const TREMBLES: f32 = 6.5;
+
+/// The weight of a tremolo bow, as a share of the plain one: a tremolo is played
+/// lightly, near the tip. Our own number: the tone between two turns is steadier
+/// than at the plain weight.
+const TREMOLO_WEIGHT: f32 = 0.7;
 
 /// The least a tremolo bow changes its speed by, in m/s². A low string would
 /// like a gentler start than there is time for.
@@ -553,20 +558,27 @@ impl Technique {
                 weight: 1.2 * sin_cos(PI * age / BOUNCED).0,
                 down: true,
             },
-            Self::Staccato if age < draws + STOPS => Stroke {
-                speed: if age < draws { 1.0 } else { 0.0 },
-                // A firm start, then a bow that rests ever lighter.
-                weight: if age < draws {
-                    1.5 - 0.5 * age / draws
-                } else {
-                    let rest = 1.0 - (age - draws) / STOPS;
-                    (rest * rest).max(0.02)
-                },
+            // A firm start, then a bow that rests ever lighter.
+            Self::Staccato if age < draws => Stroke {
+                speed: 1.0,
+                weight: 1.5 - 0.5 * age / draws,
                 down: true,
             },
+            // The bow slows down and eases off, so the note fades and does not
+            // stop dead. By the end it weighs nothing, and lets the string go
+            // without a pluck.
+            Self::Staccato if age < draws + STOPS => {
+                let rest = 1.0 - (age - draws) / STOPS;
+                Stroke {
+                    speed: rest * rest,
+                    weight: rest.max(0.02),
+                    down: true,
+                }
+            }
             Self::Martele | Self::Staccato | Self::Spiccato => Stroke { down: false, ..held },
             Self::Tremolo => Stroke {
                 speed: if tremble < 0.5 { 1.0 } else { -1.0 },
+                weight: TREMOLO_WEIGHT,
                 ..held
             },
             Self::Harmonic => Stroke { weight: 0.7, ..held },
@@ -629,6 +641,8 @@ struct State {
     draws: f32,
     /// Where a tremolo bow is in its way there and back, from 0 to 1.
     tremble: f32,
+    /// How fast this player trembles, as a multiple of [`TREMBLES`].
+    pace: f32,
     /// Whether a note was bowed before, so that the next one turns the bow.
     begun: bool,
     /// The stroke in the last sample.
@@ -748,6 +762,7 @@ impl State {
             draws: STACCATO,
             over: LONG_AGO,
             tremble: 0.0,
+            pace: 1.0,
             begun: false,
             stroke: Stroke::NONE,
             pulled: 0.0,
@@ -979,7 +994,7 @@ impl State {
             .technique
             .stroke(self.age, self.tremble, play.gate, self.over, self.draws);
         self.age = (self.age + self.beat).min(LONG_AGO);
-        self.tremble += TREMBLES * self.beat;
+        self.tremble += TREMBLES * self.pace * self.beat;
         if self.tremble >= 1.0 {
             self.tremble -= 1.0;
         }
@@ -1174,6 +1189,13 @@ impl Bowed {
         true
     }
 
+    /// Trembles `pace` times as fast as usual from now on, above 0. No two players
+    /// of a section tremble alike.
+    fn pace(&mut self, pace: f32) {
+        debug_assert!(pace > 0.0);
+        self.state.pace = pace;
+    }
+
     /// How the bow goes now, for someone who joins in.
     #[inline]
     fn bowing(&self) -> Bowing {
@@ -1220,7 +1242,11 @@ impl Bowed {
         }
         state.size = size;
         state.parting.cut();
-        state.wood = Wood::new(&wood::sized(&state.instrument.kind().body, size), state.rate);
+        state.wood = Wood::after(
+            &wood::sized(&state.instrument.kind().body, size),
+            state.rate,
+            &state.wood,
+        );
         state.muted = 0.0;
     }
 

@@ -513,6 +513,15 @@ pub struct Widget {
     /// A meter's peak hold readout. Empty for other widgets.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub hold: String,
+    /// A metering fader's slot in words: "Signal −12.0 dB", "Not heard",
+    /// or "Not patched" (module-faces.md, The Levels face). Left out for
+    /// every other widget.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slot: Option<String>,
+    /// True for a control of a mixer strip with no cable in, drawn under
+    /// the veil (module-faces.md, The Levels face). Left out otherwise.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub quiet: bool,
     /// A readout's status line, such as "No Send with this name" or
     /// "2 Receives". Empty, and left out, when there is none
     /// (panel-widgets.md, Readout).
@@ -674,9 +683,12 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
             TextKind::Title => Some(&module.title),
             TextKind::Label(index) => module.panel.labels.get(index).map(|l| &l.text),
             TextKind::FrameTitle(index) => module.panel.frames.get(index).map(|f| &f.title),
-            TextKind::Badge | TextKind::Unknown | TextKind::Option(..) | TextKind::Value(..) | TextKind::Status(..) => {
-                None
-            }
+            TextKind::Badge
+            | TextKind::Unknown
+            | TextKind::Option(..)
+            | TextKind::Value(..)
+            | TextKind::Status(..)
+            | TextKind::Joiner(..) => None,
         };
         // A widget whose picture or box says what it is draws no caption at
         // all, so none is cut.
@@ -899,7 +911,11 @@ impl App {
     /// values stored it. A slot's tile says its part's line.
     fn spoken_line(&self, tile: loom_core::ModuleId) -> Option<String> {
         let module = self.session.hierarchy.part_of_slot(tile).unwrap_or(tile);
-        self.session.values.spoken(module.0).map(str::to_owned)
+        self.session
+            .values
+            .spoken(module.0)
+            .filter(|line| !line.is_empty())
+            .map(str::to_owned)
     }
 
     /// The tile `m` as the window shows it.
@@ -994,6 +1010,8 @@ impl App {
                         peak: value.peak,
                         right: value.right,
                         clip: value.clip,
+                        slot: value.slot_meter.map(slot_words),
+                        quiet: value.quiet,
                         hold: value.hold,
                         status: value.status,
                         status_warning: value.status_warning,
@@ -1247,3 +1265,19 @@ pub(crate) fn display<S: serde::Serializer>(value: &impl std::fmt::Display, s: S
 
 #[cfg(test)]
 mod tests;
+
+/// A metering fader's slot in words, for its description (module-faces.md,
+/// The Levels face): the level one decimal in dB, as a meter reads.
+pub(crate) fn slot_words(meter: loom_canvas::SlotMeter) -> String {
+    if !meter.patched {
+        "Not patched".to_string()
+    } else if !meter.heard {
+        "Not heard".to_string()
+    } else if meter.db.is_nan() || meter.db <= -60.0 {
+        "Signal below \u{2212}60 dB".to_string()
+    } else {
+        let db = meter.db;
+        let sign = if db < 0.0 { "\u{2212}" } else { "+" };
+        format!("Signal {sign}{:.1} dB", db.abs())
+    }
+}

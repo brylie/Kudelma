@@ -13,8 +13,10 @@
 //! handle and no target. Colours and line widths come from the borrowed
 //! style (visual-system.md, How the definition is built).
 
+pub mod bar;
 pub mod body;
 pub mod chain;
+pub mod contour;
 pub mod number_line;
 pub mod phase_ring;
 pub mod taps;
@@ -76,6 +78,16 @@ pub enum Archetype {
     /// What rings, how far it swings, and where it is struck
     /// (module-faces.md, The body form).
     Body,
+    /// The shape a gate starts, with handles on its corners
+    /// (module-faces.md, The contour form).
+    Contour {
+        /// The title band over the plot, in grid units, where the mode and
+        /// Loop stand.
+        band: u8,
+    },
+    /// The beats of one bar as cells that fill as they play
+    /// (module-faces.md, The bar form).
+    Bar,
 }
 
 impl Archetype {
@@ -90,6 +102,8 @@ impl Archetype {
             Self::Taps(_) => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
             Self::Body => DARK.faces.min.body,
+            Self::Contour { .. } => DARK.faces.min.contour,
+            Self::Bar => DARK.faces.min.bar,
         }
     }
 }
@@ -254,6 +268,10 @@ pub enum FacePicture {
     Chain(chain::ChainPicture),
     /// What a body face rings with, and its swing now.
     Body(body::BodyPicture),
+    /// A contour face's line colour; its shape is the face's one curve.
+    Contour(contour::ContourPicture),
+    /// A bar face's cells, grouped as the time signature counts them.
+    Bar(bar::BarPicture),
 }
 
 /// One response curve.
@@ -372,6 +390,20 @@ impl FaceLayout {
         if taps {
             layout.plot.height = (layout.plot.height - taps::LABEL_BAND).max(0.0);
         }
+        // A contour's plot starts under its title band, so no handle sits
+        // under the mode or Loop (module-faces.md, The contour form).
+        // A handle at full level clears the band's controls, which are as
+        // tall as a button and inset from the well's top by `space.row`,
+        // by `band_clear`.
+        if let Archetype::Contour { band } = face.archetype
+            && band > 0
+        {
+            let controls_bottom = DARK.chrome.space.row + DARK.canvas.controls.button_height;
+            let top = controls_bottom + DARK.faces.band_clear + DARK.faces.handle.size * 0.5;
+            let inset = (top - HANDLE_MARGIN).max(0.0);
+            layout.plot.y += inset;
+            layout.plot.height = (layout.plot.height - inset).max(0.0);
+        }
         layout
     }
 
@@ -384,10 +416,12 @@ impl FaceLayout {
         match face.archetype {
             Archetype::ResponseCurve => Self::curve(rect, 0),
             Archetype::NumberLine
+            | Archetype::Bar
             | Archetype::PhaseRing(_)
             | Archetype::Taps(_)
             | Archetype::Chain
-            | Archetype::Body => Self::new(rect, face),
+            | Archetype::Body
+            | Archetype::Contour { .. } => Self::new(rect, face),
         }
     }
 
@@ -462,9 +496,12 @@ impl FaceLayout {
         match self.archetype {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
             Archetype::Taps(_) => taps::handle_centre(self, place),
-            Archetype::ResponseCurve | Archetype::NumberLine | Archetype::Chain | Archetype::Body => {
-                self.at(place.x, place.y)
-            }
+            Archetype::ResponseCurve
+            | Archetype::Bar
+            | Archetype::NumberLine
+            | Archetype::Chain
+            | Archetype::Body
+            | Archetype::Contour { .. } => self.at(place.x, place.y),
         }
     }
 
@@ -706,11 +743,26 @@ pub(crate) fn build(
             chain::build(layout, picture, full, style, shapes);
             return;
         }
+        FacePicture::Bar(picture) => {
+            bar::build(layout, picture, style, shapes);
+            return;
+        }
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
             if full {
                 over.extend(handle_marks(layout, value, style));
             }
+            return;
+        }
+        FacePicture::Contour(picture) => {
+            contour::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
             return;
         }
         FacePicture::Taps(picture) => {
@@ -838,9 +890,19 @@ pub(crate) fn shown_slots<'a>(
 /// no curve runs over the part the player takes hold of (H3). The overlay
 /// draws them again over a thicker curve.
 pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Vec<Shape> {
+    // A contour draws each handle as its picture does: a disc for a time, a
+    // bar for the level.
+    if let FacePicture::Contour(picture) = &value.picture {
+        return contour::handle_discs(layout, value, picture, style);
+    }
     let mut shapes = Vec::new();
+    // A contour's corners are its own shape's, so no line runs through them
+    // (module-faces.md, The contour form).
+    let lined = !matches!(value.picture, FacePicture::Contour(_));
     for place in value.handles.iter().filter(|place| place.shown) {
-        cutoff_line(layout, *place, style, &mut shapes);
+        if lined {
+            cutoff_line(layout, *place, style, &mut shapes);
+        }
         shapes.push(handle_disc(layout.handle_rect(*place), style));
     }
     shapes
@@ -866,9 +928,16 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         return Vec::new();
     };
     match &value.picture {
-        FacePicture::Response | FacePicture::Body(_) => vec![handle_disc(layout.handle_rect(*place), style)],
+        FacePicture::Contour(picture) => contour::handle_mark(layout, value, picture, handle, style)
+            .into_iter()
+            .collect(),
+        FacePicture::Response | FacePicture::Body(_) => {
+            vec![handle_disc(layout.handle_rect(*place), style)]
+        }
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
-        FacePicture::NumberLine(_) | FacePicture::PhaseRing(_) | FacePicture::Chain(_) => Vec::new(),
+        FacePicture::NumberLine(_) | FacePicture::PhaseRing(_) | FacePicture::Chain(_) | FacePicture::Bar(_) => {
+            Vec::new()
+        }
     }
 }
 
@@ -1009,9 +1078,25 @@ fn crossings(y0: f32, y1: f32) -> [f32; 2] {
 /// response the handles sit on, or while its output's row has focus or the
 /// pointer (G13), in its line style (H2): one turned capsule per piece, for
 /// the overlay.
-pub(crate) fn emphasis(layout: &FaceLayout, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
+pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
     let width = style.faces.curve.focus_width;
-    let audio = style.signal(loom_style::SignalRole::Audio);
+    // A contour's line keeps its own signal colour when it thickens.
+    let audio = match &value.picture {
+        FacePicture::Contour(picture) => style.signal(picture.signal),
+        _ => style.signal(loom_style::SignalRole::Audio),
+    };
+    // A contour's line past the plot's edge is cut there, as its picture
+    // is (module-faces.md, The contour form).
+    let cut;
+    let curve = if let FacePicture::Contour(_) = &value.picture {
+        cut = FaceCurve {
+            points: contour::cut_at(&curve.points, contour::emphasis_limit(layout, &curve.points, style)),
+            ..curve.clone()
+        };
+        &cut
+    } else {
+        curve
+    };
     curve_pieces(layout, curve, width, style)
         .into_iter()
         .map(|(from, to)| {

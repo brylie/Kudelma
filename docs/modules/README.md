@@ -161,7 +161,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Matrix](loom.route.matrix.md) | `loom.route.matrix` | Connects four inputs to four outputs, with a level and a mute at each crossing. A trigger turns every input one output on. |
 | [Mid/Side Join](loom.mix.mid-side-join.md) | `loom.mix.mid-side-join` | Makes a stereo cable from a mid part and a side part: left is mid plus side, right is mid minus side. |
 | [Mid/Side Split](loom.mix.mid-side-split.md) | `loom.mix.mid-side-split` | Turns a stereo cable into its mid part, what both sides share, and its side part, how they differ. |
-| [Mixer](loom.mix.mixer.md) | `loom.mix.mixer` | Adds four signals, each with its own level and mute. For pan, use Stereo Mixer. |
+| [Mixer](loom.mix.mixer.md) | `loom.mix.mixer` | Adds four signals, each with its own level, mute, and solo. For pan, use Stereo Mixer. |
 | [Mute](loom.route.mute.md) | `loom.route.mute` | Silences a signal while its button is on, with a fade out and a fade in so it never clicks. While a cable is in the gate, the gate decides instead. |
 | [Pan](loom.mix.pan.md) | `loom.mix.pan` | Places a sound between left and right, keeping its loudness. A stereo cable is balanced instead. |
 | [Receive](loom.route.receive.md) | `loom.route.receive` | Plays the input of the Send of the same name on this level of the patch, as a cable would. With no Send of its name, it outputs 0. |

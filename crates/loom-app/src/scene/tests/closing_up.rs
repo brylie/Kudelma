@@ -17,7 +17,7 @@ fn every_built_in_panel_reaches_the_canvas() {
 }
 
 /// Envelope in AD mode hides Sustain and Release, and in AR Hold, Decay,
-/// Sustain, and Loop: the tile keeps its size, and the knobs left close
+/// Sustain, and Loop: the tile keeps its size, and the boxes left close
 /// up, centred in their row (ADR-0030). In ADSR mode all of them show
 /// where they were declared.
 #[test]
@@ -65,10 +65,11 @@ fn a_mode_hides_the_controls_it_does_not_use() {
         ["Delay", "Attack", "Release", "Curve"].map(String::from).to_vec()
     );
     assert_eq!(hidden(&ar), ["Loop", "Hold", "Decay", "Sustain"]);
-    // With Loop hidden, Mode and the Level light are centred in their row,
-    // a unit apart.
+    // With Loop hidden, Mode stays the face's title at its top left: the
+    // face and its title band do not close up (module-faces.md, The
+    // contour form).
     let mode = ar.widgets.iter().find(|w| w.hover_title() == "Mode").unwrap();
-    assert_eq!(mode.x, 5);
+    assert_eq!((mode.x, mode.y), (0, 0));
 }
 
 /// Rows that only hidden widgets used are removed, so the panel gets
@@ -88,6 +89,7 @@ fn hiding_a_whole_row_shortens_the_panel() {
         given_size: None,
         takes_modulation: true,
         level: false,
+        joined: None,
     };
     let mut panel = PanelView {
         width: 6,
@@ -118,6 +120,7 @@ fn a_row_closes_up_keeping_its_spacing() {
         given_size: None,
         takes_modulation: true,
         level: false,
+        joined: None,
     };
     // A row of four knobs 1 unit apart, and one of three touching.
     let mut panel = PanelView {
@@ -158,6 +161,7 @@ fn a_number_beside_knobs_closes_up_with_them() {
         given_size: None,
         takes_modulation: true,
         level: false,
+        joined: None,
     };
     let knob = |x| widget(WidgetViewKind::Knob { steps: 0 }, x, 2);
     let number = widget(
@@ -200,6 +204,7 @@ fn a_shared_place_keeps_the_rows_spacing() {
         given_size: None,
         takes_modulation: true,
         level: false,
+        joined: None,
     };
     // Change and Interval share the place at 5.
     let mut panel = PanelView {

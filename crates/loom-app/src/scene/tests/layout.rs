@@ -21,7 +21,19 @@ fn no_two_shown_widgets_overlap_for_any_mode_values() {
                 for b in &shown[..i] {
                     let (bw, bh) = b.size();
                     let apart = a.x >= b.x + bw || b.x >= a.x + aw || a.y >= b.y + bh || b.y >= a.y + ah;
-                    if !apart {
+                    // A control in a contour face's title band stands on
+                    // the face by design (module-faces.md, The contour form).
+                    let banded = |face: &WidgetView, w: &WidgetView, (ww, wh): (u8, u8)| match &face.kind {
+                        WidgetViewKind::Face(view) => match view.archetype {
+                            loom_canvas::Archetype::Contour { band } => {
+                                let (fw, _) = face.size();
+                                w.x >= face.x && w.x + ww <= face.x + fw && w.y >= face.y && w.y + wh <= face.y + band
+                            }
+                            _ => false,
+                        },
+                        _ => false,
+                    };
+                    if !apart && !banded(a, b, (bw, bh)) && !banded(b, a, (aw, ah)) {
                         problems.push(format!("{} at {values:?}: {} overlaps {}", d.id, a.label, b.label));
                     }
                 }
@@ -220,9 +232,82 @@ fn no_focus_ring_covers_a_letter() {
     assert!(boxed_values > 40, "{boxed_values} values in boxes");
 }
 
+/// A control on a face's title band keeps its focus ring inside the face,
+/// above the top of a handle at full level, so the ring never covers the
+/// plot, and clear of every other control on the band (module-faces.md, The
+/// contour form).
+#[test]
+fn a_band_controls_ring_clears_the_plot_and_its_neighbours() {
+    use loom_canvas::WidgetViewKind as K;
+    let style = &loom_style::DARK;
+    let overlap = |a: loom_ui_core::Rect, b: loom_ui_core::Rect| {
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    };
+    let mut checked = 0;
+    for d in loom_modules::registry().iter() {
+        for values in default_and_eight_voices(d) {
+            let tile = tile_of(d, &values);
+            let widgets = &tile.panel.widgets;
+            let band: Vec<(usize, loom_ui_core::Rect)> = widgets
+                .iter()
+                .enumerate()
+                .filter(|(_, w)| !w.hidden && w.kind.name_side() == loom_canvas::NameSide::OnFace)
+                .filter_map(|(i, _)| tile.widget_bounds(i).map(|cell| (i, cell)))
+                .collect();
+            for &(index, cell) in &band {
+                let (ring, _) = loom_canvas::focus_ring(&widgets[index].kind, cell, style);
+                let name = &widgets[index].label;
+                let (face, layout) = widgets
+                    .iter()
+                    .enumerate()
+                    .find_map(|(i, w)| match &w.kind {
+                        K::Face(view) => tile
+                            .widget_bounds(i)
+                            .filter(|f| f.x <= cell.x && f.y <= cell.y && f.x + f.width >= cell.x + cell.width)
+                            .map(|f| (f, loom_canvas::FaceLayout::new(f, view))),
+                        _ => None,
+                    })
+                    .expect("a band control stands on a face");
+                assert!(
+                    ring.x >= face.x
+                        && ring.y >= face.y
+                        && ring.x + ring.width <= face.x + face.width
+                        && ring.y + ring.height <= face.y + face.height,
+                    "{} {name}: {ring:?} in the face {face:?}",
+                    d.id
+                );
+                let full = layout.handle_rect(loom_canvas::HandlePlace {
+                    x: 0.0,
+                    y: 1.0,
+                    shown: true,
+                });
+                assert!(
+                    ring.y + ring.height <= full.y,
+                    "{} {name}: {ring:?} reaches a full-level handle at {}",
+                    d.id,
+                    full.y
+                );
+                for &(other, other_cell) in band.iter().filter(|(i, _)| *i != index) {
+                    let (other_ring, _) = loom_canvas::focus_ring(&widgets[other].kind, other_cell, style);
+                    assert!(
+                        !overlap(ring, other_ring),
+                        "{} {name}: {ring:?} meets {}'s {other_ring:?}",
+                        d.id,
+                        widgets[other].label
+                    );
+                }
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked >= 2, "the Envelope's mode and Loop: {checked}");
+}
+
 /// The ring of a list and of a number stays inside its own cell, so it
 /// covers no neighbour and not the edge of a selected tile, whose white edge
-/// is 2 px inside the tile (ui-layer.md, section 6, rule 15).
+/// is 2 px inside the tile (ui-layer.md, section 6, rule 15). A control on
+/// a face's title band keeps its ring inside the face (module-faces.md, The
+/// contour form).
 #[test]
 fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
     use loom_canvas::WidgetViewKind as K;
@@ -244,7 +329,22 @@ fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
                         && ring.x + ring.width <= outer.x + outer.width
                         && ring.y + ring.height <= outer.y + outer.height
                 };
-                assert!(inside(cell), "{} {}: {ring:?} in {cell:?}", d.id, widget.label);
+                // A control on a face's title band stands in the face's well,
+                // inset from its edges, so its ring keeps inside the face: it
+                // may reach into the band's clearance below the band's cell.
+                let within = if widget.kind.name_side() == loom_canvas::NameSide::OnFace {
+                    tile.panel
+                        .widgets
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, w)| matches!(w.kind, K::Face(_)))
+                        .filter_map(|(i, _)| tile.widget_bounds(i))
+                        .find(|face| face.x <= cell.x && face.y <= cell.y && face.x + face.width >= cell.x + cell.width)
+                        .expect("a band control stands on a face")
+                } else {
+                    cell
+                };
+                assert!(inside(within), "{} {}: {ring:?} in {within:?}", d.id, widget.label);
                 assert!(
                     inside(tile.bounds().expand(-2.0)),
                     "{} {}: {ring:?} off the tile's edge",
@@ -351,7 +451,9 @@ fn a_modulation_dot_is_clear_of_the_edge_and_the_captions() {
 
 /// The caption of a number, a readout, and a select list stands over the
 /// middle of its box when it is no wider than its cell, on every built-in
-/// panel (panels.md, Panel layout, principle 7).
+/// panel (panels.md, Panel layout, principle 7). A joined box's caption
+/// stands over the middle of it and the box to its right together
+/// (panel-widgets.md, Joined boxes).
 #[test]
 fn the_caption_of_a_box_stands_over_it() {
     let mut boxes = 0;
@@ -367,7 +469,11 @@ fn the_caption_of_a_box_stands_over_it() {
                     widget.kind,
                     WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } | WidgetViewKind::Select { .. }
                 );
-                let cell = tile.widget_bounds(index).unwrap();
+                let mut cell = tile.widget_bounds(index).unwrap();
+                if widget.joined.is_some() {
+                    let next = tile.widget_bounds(index + 1).unwrap();
+                    cell.width = next.x + next.width - cell.x;
+                }
                 if !boxed || loom_canvas::text_width(&widget.label, item.size) > cell.width {
                     return;
                 }
@@ -668,4 +774,40 @@ fn no_number_loses_its_scale() {
     }
     assert!(checked > 1_000, "{checked} values");
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The Transport's beats and beat unit are joined boxes: one caption,
+/// "Time", centred over both, none over the unit list, and "/" centred in
+/// the gap between the boxes, level with their text, inside neither box
+/// (panel-widgets.md, Joined boxes).
+#[test]
+fn the_time_signature_reads_as_one_value() {
+    let d = &loom_modules::transport::TRANSPORT;
+    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let tile = tile_of(d, &values);
+    let index = |name: &str| d.panel.widgets.iter().position(|w| w.binds(name)).unwrap();
+    let (beats, unit) = (index("beats"), index("beat_unit"));
+    let (left, right) = (tile.widget_bounds(beats).unwrap(), tile.widget_bounds(unit).unwrap());
+    let mut captions = Vec::new();
+    let mut marks = Vec::new();
+    loom_canvas::for_each_tile_text(&tile, &loom_style::DARK, |item| match item.kind {
+        loom_canvas::TextKind::Caption(at) if at == beats || at == unit => {
+            captions.push((at, item.content.to_string(), item.anchor));
+        }
+        loom_canvas::TextKind::Joiner(at) => marks.push((at, item.content.to_string(), item.anchor)),
+        _ => {}
+    });
+    let time = captions.iter().find(|(at, ..)| *at == beats).unwrap();
+    assert_eq!(time.1, "Time");
+    let middle = (left.x + right.x + right.width) * 0.5;
+    assert!((time.2.x - middle).abs() < 0.5, "{} against {middle}", time.2.x);
+    assert!(
+        captions.iter().all(|(at, text, _)| *at != unit || text.is_empty()),
+        "{captions:?}"
+    );
+    assert_eq!(marks.len(), 1, "{marks:?}");
+    let (at, mark, place) = &marks[0];
+    assert_eq!((*at, mark.as_str()), (beats, "/"));
+    assert!(place.x > left.x + left.width * 0.5 && place.x < right.x + right.width * 0.5);
+    assert!(place.y > time.2.y, "under the caption");
 }

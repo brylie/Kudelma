@@ -1474,7 +1474,13 @@ fn a_fader_sets_a_float_value_and_takes_an_assignment() {
         )
         .unwrap();
     let (kind, spec) = (target.kind, target.spec);
-    assert_eq!(kind, loom_core::WidgetKind::Fader { vertical: true });
+    assert_eq!(
+        kind,
+        loom_core::WidgetKind::Fader {
+            vertical: true,
+            meters: None
+        }
+    );
     let position = crate::scene::control_position(kind, &spec, 1_000.0);
     assert!(position > 0.0 && position < 1.0, "through the logarithmic mapping");
     let value = crate::scene::control_value(kind, &spec, position, &[]);

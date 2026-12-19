@@ -31,6 +31,7 @@ fn scope_scene() -> Scene {
                 given_size: None,
                 takes_modulation: false,
                 level: false,
+                joined: None,
             }],
             ..PanelView::default()
         },
@@ -182,6 +183,7 @@ fn history_scene() -> Scene {
             given_size: None,
             takes_modulation: false,
             level: false,
+            joined: None,
         }],
         ..PanelView::default()
     };

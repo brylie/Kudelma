@@ -16,14 +16,12 @@ use loom_modules::{display, env, filter, level, logic, midi, phase};
 
 /// A light sits beside what it reports, never just above a knob: no
 /// built-in panel has a light in the column of a knob right below it, at
-/// most a row between, where the two read as one control. Envelope's Level
-/// light shares its mode's row, right under the shape it reports
-/// (panels.md, Panel layout, rule 4).
+/// most a row between, where the two read as one control (panels.md, Panel
+/// layout, rule 4).
 ///
 /// The criterion first said no light may sit anywhere in a knob's column
-/// above it. That cannot hold for Envelope: its five knobs, each three
-/// columns wide, fill all 15 columns at row 7, so every place above them
-/// is in some knob's column. The rule is about a light directly above a
+/// above it. That could not hold for a panel whose knobs fill every
+/// column of their row, as Envelope's once did. The rule is about a light directly above a
 /// knob reading as one control with it, so it checks just above (Brylie
 /// accepted the wording, 2026-11-30).
 #[test]
@@ -48,17 +46,12 @@ fn no_light_sits_above_a_knob() {
             }
         }
     }
-    let envelope = &env::ENVELOPE;
-    let widgets = envelope.panel.widgets;
-    let mode = widgets.iter().find(|w| w.binds("mode")).expect("its mode");
-    let light = widgets.iter().find(|w| w.kind == WidgetKind::Light).expect("its light");
-    assert_eq!(light.y, mode.y, "at the end of the mode row, right under the shape");
 }
 
 /// Built-in tiles use a knob for a continuous value that is played, and a
 /// number for one that is set to an exact amount. A read-only shape or a
 /// named choice does not change that input grammar. Only the controls with
-/// a task for another widget differ: tempo, mixer levels, a crossfade, the
+/// a task for another widget differ: tempo, mixer levels and pans, a crossfade, the
 /// point of an XY pad, and two ends of a range (panel-widgets.md, Which modules use which widget).
 #[test]
 // edge: reads names from each descriptor's own panel and face data (ADR-0080).
@@ -75,6 +68,10 @@ fn continuous_panel_controls_are_knobs_or_numbers() {
         param!(mix::STEREO_MIXER, "level2"),
         param!(mix::STEREO_MIXER, "level3"),
         param!(mix::STEREO_MIXER, "level4"),
+        param!(mix::STEREO_MIXER, "pan1"),
+        param!(mix::STEREO_MIXER, "pan2"),
+        param!(mix::STEREO_MIXER, "pan3"),
+        param!(mix::STEREO_MIXER, "pan4"),
         param!(mix::CROSSFADE, "mix"),
         param!(rand::RANDOM, "low"),
         param!(level::CLAMP, "low"),

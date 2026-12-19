@@ -34,7 +34,7 @@ fn text_lights(id: u32, d: &loom_core::ModuleDescriptor) -> Vec<Wanted> {
         .iter()
         .enumerate()
         .take(loom_core::MAX_DISPLAYS)
-        .filter(|(_, spec)| spec.kind == loom_core::DisplayKind::Level)
+        .filter(|(_, spec)| spec.kind.is_latest())
         .map(|(index, spec)| {
             (
                 (id, lights::TEXTS, index),
@@ -113,7 +113,9 @@ impl App {
                             | loom_core::FaceDraw::NumberLine { .. }
                             | loom_core::FaceDraw::PhaseRing { .. }
                             | loom_core::FaceDraw::Chain { .. }
-                            | loom_core::FaceDraw::Body { .. } => false,
+                            | loom_core::FaceDraw::Body { .. }
+                            | loom_core::FaceDraw::Contour(_)
+                            | loom_core::FaceDraw::Bar(_) => false,
                         };
                         return face
                             .reads
@@ -125,17 +127,47 @@ impl App {
                                 // fades and holds as a trigger light does.
                                 let spec = &d.displays[display];
                                 // A body's swing, its wires, and the hand move
-                                // all the time, so they are read as a light's
-                                // brightness is, by steps.
-                                let swings = matches!(
-                                    face.draws,
-                                    loom_core::FaceDraw::Body { swing, rattle, moves, .. }
-                                        if swing == *name || rattle == Some(*name) || moves == Some(*name)
-                                );
+                                // all the time, and so does a contour's voice,
+                                // so they are read as a light's brightness is,
+                                // by steps, which reduced motion holds for
+                                // 250 ms.
+                                let swings = match face.draws {
+                                    loom_core::FaceDraw::Body {
+                                        swing, rattle, moves, ..
+                                    } => swing == *name || rattle == Some(*name) || moves == Some(*name),
+                                    loom_core::FaceDraw::Contour(draw) => draw.place == *name,
+                                    // The transport moves through the bar
+                                    // all the time.
+                                    loom_core::FaceDraw::Bar(draw) => draw.place == *name,
+                                    _ => false,
+                                };
                                 let readout =
                                     (spec.kind != loom_core::DisplayKind::Trigger && !swings).then_some(spec.range);
-                                Some(((id, index, read), (module, display), None, readout, band))
+                                // A contour's place runs past 1, so it is
+                                // compared in its own range, by steps.
+                                // A bar face's place runs past 1 too: by
+                                // steps of its unit range, 1/256 of a bar.
+                                let contour = matches!(
+                                    face.draws,
+                                    loom_core::FaceDraw::Contour(_) | loom_core::FaceDraw::Bar(_)
+                                );
+                                let range = contour.then_some(spec.range);
+                                Some(((id, index, read), (module, display), range, readout, band))
                             })
+                            // A contour face also reads its place from each
+                            // voice, and the count, as lights from
+                            // `VOICE_READS` on (telemetry.md, Voice values).
+                            .chain(
+                                crate::faces::contour::voice_reads(face, d)
+                                    .into_iter()
+                                    .flat_map(|display| {
+                                        let range = Some(d.displays[display].range);
+                                        (0..=loom_core::MAX_VOICE_VALUES).map(move |voice| {
+                                            let read = crate::faces::contour::VOICE_READS + voice;
+                                            ((id, index, read), (module, display), range, None, false)
+                                        })
+                                    }),
+                            )
                             .collect::<Vec<_>>();
                     }
                     // A step grid reads each lane's playing step, under
@@ -208,14 +240,28 @@ impl App {
             .chain(self.chord_scale_light())
             .filter_map(|(light, (module, display), range, readout, face)| {
                 let source = self.session.controller.display_source(module, display)?;
+                // A contour face's voice lights read one voice each.
+                let source = match light.2.checked_sub(crate::faces::contour::VOICE_READS) {
+                    Some(voice) if light.1 != lights::TEXTS => source.voice(voice)?,
+                    _ => source,
+                };
                 let playing = graph
                     .node(module)
                     .and_then(|node| node.descriptor.panel.widgets.get(light.1))
                     .is_some_and(|w| {
-                        matches!(
-                            w.kind,
-                            loom_core::WidgetKind::Grid { .. } | loom_core::WidgetKind::Ring { .. }
-                        )
+                        // A contour's place and its voices step as a
+                        // playing step does (module-faces.md, One voice).
+                        let contour = w.face_spec().is_some_and(|face| {
+                            matches!(
+                                face.draws,
+                                loom_core::FaceDraw::Contour(_) | loom_core::FaceDraw::Bar(_)
+                            )
+                        });
+                        contour
+                            || matches!(
+                                w.kind,
+                                loom_core::WidgetKind::Grid { .. } | loom_core::WidgetKind::Ring { .. }
+                            )
                     });
                 Some(lights::Entry {
                     light,

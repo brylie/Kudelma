@@ -588,6 +588,60 @@ impl CanvasModel<'_> {
                         ));
                     }
                 }
+                // A contour's dots say "+N" past the most it draws, or,
+                // for a module that publishes voice 1 only, "voice 1", in
+                // the middle of its title band, between the controls that
+                // stand at its ends (module-faces.md, The contour form,
+                // The dots).
+                crate::face::FacePicture::Contour(_) => {
+                    let words = state
+                        .faces
+                        .contour((module.id, widget))
+                        .or_else(|| values.contour_live(module.id, widget))
+                        .and_then(|live| crate::face::contour::corner_words(live, module.voices as usize));
+                    if let Some(words) = words {
+                        painter.text(&one_line(
+                            &words,
+                            label_px,
+                            inner.width * zoom,
+                            Align::Center,
+                            to_screen(crate::face::contour::words_place(&layout)),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                    }
+                }
+                // A bar face's words under its row: the bar at the left,
+                // the beat at the right (module-faces.md, The bar form).
+                crate::face::FacePicture::Bar(picture) => {
+                    let live = state
+                        .faces
+                        .bar((module.id, widget))
+                        .or_else(|| values.bar_live(module.id, widget));
+                    if let Some(live) = live {
+                        let [(bar, left), (beat, right)] = crate::face::bar::words(&layout, picture, live, self.style);
+                        let room = layout.plot.width * 0.5 * zoom;
+                        painter.text(&one_line(
+                            &bar,
+                            label_px,
+                            room,
+                            Align::Left,
+                            to_screen(left),
+                            self.style.surfaces.text,
+                            clip,
+                        ));
+                        painter.text(&one_line(
+                            &beat,
+                            // At the badge's size, as the label's is quantised.
+                            (crate::tile_text::BADGE_SIZE * zoom * 2.0).round() / 2.0,
+                            room,
+                            Align::Right,
+                            to_screen(right),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                    }
+                }
                 crate::face::FacePicture::Response => {}
             }
             // The legend's names, each after its line sample, in its output's
@@ -1122,6 +1176,21 @@ impl CanvasModel<'_> {
                     _ => (label_px, self.style.surfaces.text_dim, Weight::Regular),
                 };
                 let substitute = item.caption_replacement(module, self.style, active, self.learn);
+                // A lit button's body is pressed in, so its label moves down
+                // with it and stays centred in the box drawn.
+                let pressed = match item.kind {
+                    // A lettered toggle's letter is its one option; a
+                    // momentary button's label is its caption.
+                    TextKind::Caption(widget) | TextKind::Option(widget, _)
+                        if matches!(
+                            module.panel.widgets.get(widget).map(|w| &w.kind),
+                            Some(WidgetViewKind::Button | WidgetViewKind::Toggle { letter: Some(_), .. })
+                        ) && self.position(module.id, widget) >= 0.5 =>
+                    {
+                        crate::controls::button_label_drop(self.style)
+                    }
+                    _ => 0.0,
+                };
                 // A symbol's name covers the symbol in its well's colour.
                 if let (Some(_), TextKind::Caption(index)) = (&substitute, item.kind)
                     && matches!(
@@ -1146,7 +1215,8 @@ impl CanvasModel<'_> {
                         to_screen(
                             substitute
                                 .as_deref()
-                                .map_or(item.anchor, |text| item.replacement_anchor(module, self.style, text)),
+                                .map_or(item.anchor, |text| item.replacement_anchor(module, self.style, text))
+                                + Vector::new(0.0, pressed),
                         ),
                         if substitute.is_some() {
                             self.style.surfaces.text

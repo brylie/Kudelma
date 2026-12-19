@@ -45,6 +45,7 @@ mod math_stereo;
 mod melody_builtins;
 mod midi_inputs;
 mod midi_learn;
+mod mixer_solo;
 mod modes;
 mod modulated_choices;
 mod modulation;

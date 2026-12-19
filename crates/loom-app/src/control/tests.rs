@@ -7,7 +7,7 @@ use super::run::{Region, crop, crop_region, save_screenshot, search};
 use super::transport::*;
 use super::*;
 use loom_core::{input, output, param};
-use loom_modules::{display, env, filter, io, math, midi, osc, test_modules, time, transport};
+use loom_modules::{display, env, filter, io, lfo, logic, math, midi, osc, test_modules, time, transport};
 use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 use std::cell::RefCell;
@@ -1074,12 +1074,34 @@ fn run_playing(app: &mut App, line: &str) -> Answer {
     receiver.try_recv().expect("answered")
 }
 
-/// `sample` records a light: its brightness (`position`) changes while
-/// the envelope behind it falls from its peak to its sustain.
+/// An idle-engine app with the test panel module, whose `lit` light shows
+/// its `on` parameter, which an 8 Hz LFO moves. Returns the app and the
+/// panel module's ID.
+fn lit_by_an_lfo() -> (App, u32) {
+    let mut app = App::new(crate::tests::app_args());
+    let lfo = app.session.controller.add_module(&lfo::LFO).unwrap();
+    app.session.controller.set(lfo, param!(lfo::LFO, "rate"), 8.0).unwrap();
+    let panel = app.session.controller.add_module(&test_modules::PANEL).unwrap();
+    app.session
+        .controller
+        .assign(
+            lfo,
+            output!(lfo::LFO, "out"),
+            panel,
+            param!(test_modules::PANEL, "on"),
+            1.0,
+        )
+        .unwrap();
+    app.commit();
+    (app, panel.0)
+}
+
+/// `sample` records a light: its brightness (`position`) changes while an
+/// LFO moves the value behind it.
 #[test]
 fn sample_records_a_light() {
-    let (mut app, env) = held_envelope();
-    let line = format!(r#"{{"cmd": "sample", "target": "{env}:level", "ms": 400}}"#);
+    let (mut app, panel) = lit_by_an_lfo();
+    let line = format!(r#"{{"cmd": "sample", "target": "{panel}:lit", "ms": 400}}"#);
     let sample = run_playing(&mut app, &line).unwrap();
     let frames = sample["frames"].as_array().unwrap();
     assert!(frames.len() >= 2, "{sample:?}");
@@ -2072,9 +2094,16 @@ fn a_search_answers_locate_and_refuses_a_missing_screenshot_target() {
 #[test]
 fn the_snapshot_names_what_the_pointer_is_on_and_does() {
     let mut ui = pointer_ui();
-    run_ui(&mut ui, r#"{"cmd": "hover", "target": "5:level"}"#).unwrap();
+    let memory = ui.app_mut().session.controller.add_module(&logic::MEMORY).unwrap().0;
+    ui.app_mut().session.positions.insert(memory, (600.0, 0.0));
+    ui.app_mut().commit();
+    ui.redraw();
+    run_ui(&mut ui, &format!(r#"{{"cmd": "hover", "target": "{memory}:state"}}"#)).unwrap();
     // The canvas hits a light as part of its tile.
-    assert_eq!(pointer_of(&mut ui)["hover"], json!({"kind": "tile", "target": "5"}));
+    assert_eq!(
+        pointer_of(&mut ui)["hover"],
+        json!({"kind": "tile", "target": memory.to_string()})
+    );
     run_ui(&mut ui, r#"{"cmd": "press", "target": "4:cutoff"}"#).unwrap();
     assert_eq!(
         pointer_of(&mut ui)["drag"],
@@ -2363,7 +2392,7 @@ fn pointer_commands_refuse_what_they_cannot_aim_at() {
 #[test]
 fn locate_finds_lights_and_meters() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
-    let env = ui.app_mut().session.controller.add_module(&env::ENVELOPE).unwrap().0;
+    let env = ui.app_mut().session.controller.add_module(&logic::MEMORY).unwrap().0;
     let meter = ui.app_mut().session.controller.add_module(&display::METER).unwrap().0;
     ui.app_mut().commit();
     ui.redraw();
@@ -2397,9 +2426,9 @@ fn locate_finds_lights_and_meters() {
         .panel
         .widgets
         .iter()
-        .position(|w| w.binds("level"))
+        .position(|w| w.binds("state"))
         .unwrap();
-    let rect = locate(ui.app(), &format!("{env}:level"), &found).unwrap();
+    let rect = locate(ui.app(), &format!("{env}:state"), &found).unwrap();
     assert!(near(rect.center(), centre(env, light)));
     let rect = locate(ui.app(), &format!("{meter}:display:out"), &found).unwrap();
     assert!(near(rect.center(), centre(meter, 0)));

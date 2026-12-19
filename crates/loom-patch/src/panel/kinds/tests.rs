@@ -134,7 +134,10 @@ fn the_file_and_the_live_patch_agree_on_every_shape() {
         .collect();
     assert_eq!(
         facts["Cutoff"].own,
-        WidgetKind::Fader { vertical: true },
+        WidgetKind::Fader {
+            vertical: true,
+            meters: None
+        },
         "a nested item takes the widget it has on that surface"
     );
     assert_eq!(facts["Scope"].own, WidgetKind::Meter);

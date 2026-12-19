@@ -35,7 +35,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 | **Speed** (`speed`) | -0.6 to 0.6 m/s | 0.2 m/s | How fast the bow moves. Below 0 it moves the other way, and at 0 it is still and silent. Not used when plucked. |
 | **Weight** (`weight`) | 0.08 to 1.5 (shown as 8% to 150%) | 40% | How hard the bow presses, as a share of what the string bears. Above 60% the note goes flat, and past 100% it growls. Not used when plucked. |
 | **Position** (`position`) | 0.04 to 0.25 (shown as 4% to 25%) | 10% | Where the bow is, as a share of the string from the bridge. Nearer the bridge is brighter. |
-| **Bow length** (`bow_length`) | Endless or Turns | Turns | Turns: the bow goes the other way when it reaches its end. Endless: it has no end. Not used when plucked. |
+| **Bow length** (`bow_length`) | Endless or Turns | Endless | Turns: the bow goes the other way when it reaches its end. Endless: it has no end. Not used when plucked. |
 | **Body** (`body`) | 0 to 1 (shown as 0% to 100%) | 80% | From the string alone to the body alone. |
 | **Mute** (`mute`) | 0 to 1 (shown as 0% to 100%) | 0% | A weight on the bridge, which makes the sound darker and softer. |
 | **Hair** (`hair`) | 0 to 1 (shown as 0% to 100%) | 40% | How rough the hair of the bow is, which is its noise. Not used when plucked. |

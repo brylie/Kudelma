@@ -326,6 +326,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -344,6 +345,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -363,6 +365,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -511,7 +514,7 @@ impl ModuleDescriptor {
             return Err("only a keys grid draws one lane at a time, or says what an empty set does");
         }
         if let Some(choice) = spec.one_of {
-            if !(self.displays.iter()).any(|d| d.name == choice.display && d.kind == DisplayKind::Level) {
+            if !(self.displays.iter()).any(|d| d.name == choice.display && d.kind.is_latest()) {
                 return Err("the lane a grid draws is a display value of this module, and not a trigger");
             }
             let fits = self

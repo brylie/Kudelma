@@ -10,7 +10,8 @@ use loom_patch::ModulePath;
 use loom_ui_core::{Point, Rect, Size};
 
 /// A Voice sub-patch with a Random (a range widget and knobs), an
-/// envelope (a light), and an EQ (a face), and nothing exposed.
+/// envelope (a face that stands for its Level light), and an EQ (a face),
+/// and nothing exposed.
 const VOICE: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Menus"),
@@ -143,12 +144,13 @@ fn a_range_widget_with_one_value_exposed_has_an_item_for_each_half() {
 }
 
 /// A display's menu exposes it too, as its Expose button in the inspector
-/// does.
+/// does: the Envelope's face stands for its Level display, so its menu
+/// exposes the level (module-faces.md, The contour form, The level).
 #[test]
 fn a_light_can_be_exposed_from_its_menu() {
     let mut app = app_of(VOICE);
     let envelope = module_of(&app, env::ENVELOPE.id);
-    let light = widget_of(&app, envelope, |kind| *kind == WidgetKind::Light);
+    let light = widget_of(&app, envelope, |kind| matches!(kind, WidgetKind::Face { .. }));
     open_menu(&mut app, envelope, Some(light));
     assert_eq!(items(&app)[0].0, "Expose on Voice");
     pick(&mut app, "Expose on Voice");
@@ -183,7 +185,7 @@ fn a_display_in_a_slot_is_dimmed_with_its_reason() {
     let mut app = app_of(VOICE);
     app.show_level(&ModulePath::top(VOICE_TILE));
     let envelope = module_of(&app, env::ENVELOPE.id);
-    let light = widget_of(&app, envelope, |kind| *kind == WidgetKind::Light);
+    let light = widget_of(&app, envelope, |kind| matches!(kind, WidgetKind::Face { .. }));
     let _ = app.send(Message::MakeSlot {
         module: envelope,
         role: "loom.role.envelope".to_string(),
@@ -242,7 +244,7 @@ fn a_dimmed_items_reason_stays_inside_the_menu() {
     let mut app = app_of(VOICE);
     app.show_level(&ModulePath::top(VOICE_TILE));
     let envelope = module_of(&app, env::ENVELOPE.id);
-    let light = widget_of(&app, envelope, |kind| *kind == WidgetKind::Light);
+    let light = widget_of(&app, envelope, |kind| matches!(kind, WidgetKind::Face { .. }));
     let _ = app.send(Message::MakeSlot {
         module: envelope,
         role: "loom.role.envelope".to_string(),

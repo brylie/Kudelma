@@ -10,7 +10,9 @@ use loom_core::{
     param,
 };
 use loom_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF};
-use loom_modules::{acoustic, clock, display, eq, filter, fx, gate, io, level, math, osc, phase, time, transport, ui};
+use loom_modules::{
+    acoustic, clock, display, env, eq, filter, fx, gate, io, level, math, osc, phase, time, transport, ui,
+};
 
 /// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
 /// cutoff and audio inputs, and its `cutoff` display value.
@@ -214,8 +216,9 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
-    use loom_core::FaceKind::{Body, Chain, NumberLine, PhaseRing, ResponseCurve, Taps};
+    use loom_core::FaceKind::{Bar, Body, Chain, Contour, NumberLine, PhaseRing, ResponseCurve, Taps};
     let built = [
+        (env::ENVELOPE.id, Contour),
         (acoustic::BARS_AND_BELLS.id, Body),
         (acoustic::DRUM.id, Body),
         (acoustic::SHAKER_AND_SCRAPER.id, Body),
@@ -248,7 +251,7 @@ fn the_built_faces_match_their_archetype() {
         (phase::SPLIT.id, PhaseRing),
         (phase::SPAN.id, PhaseRing),
         (clock::CLOCK.id, PhaseRing),
-        (transport::TRANSPORT.id, PhaseRing),
+        (transport::TRANSPORT.id, Bar),
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
         (time::DELAY.id, Taps),

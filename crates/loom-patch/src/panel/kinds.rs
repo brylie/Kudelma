@@ -91,7 +91,12 @@ impl ItemFacts {
                     .iter()
                     .find(|w| shown_item(descriptor, w).as_ref() == Some(item))
                 {
-                    facts.own = widget.kind;
+                    // A face that stands for a level display draws it as
+                    // a light where it is exposed.
+                    facts.own = match widget.kind {
+                        WidgetKind::Face { .. } => WidgetKind::Light,
+                        kind => kind,
+                    };
                 } else if let Some(text) = descriptor
                     .displays
                     .iter()
@@ -126,8 +131,22 @@ impl ItemFacts {
     pub fn shown_as(&self, kind: PanelKind) -> Option<WidgetKind> {
         let shown = match kind {
             PanelKind::Knob => WidgetKind::Knob,
-            PanelKind::Fader => WidgetKind::Fader { vertical: true },
-            PanelKind::HorizontalFader => WidgetKind::Fader { vertical: false },
+            // A fader keeps its own meter, as a number keeps its symbol;
+            // a surface draws it as a plain fader.
+            PanelKind::Fader => match self.own {
+                WidgetKind::Fader { vertical: true, .. } => self.own,
+                _ => WidgetKind::Fader {
+                    vertical: true,
+                    meters: None,
+                },
+            },
+            PanelKind::HorizontalFader => match self.own {
+                WidgetKind::Fader { vertical: false, .. } => self.own,
+                _ => WidgetKind::Fader {
+                    vertical: false,
+                    meters: None,
+                },
+            },
             // A number keeps its own symbol; another control shown as a
             // number has none.
             PanelKind::Number => match self.own {
@@ -199,8 +218,8 @@ impl ItemFacts {
 pub fn kind_of(kind: &WidgetKind) -> PanelKind {
     match kind {
         WidgetKind::Knob => PanelKind::Knob,
-        WidgetKind::Fader { vertical: true } => PanelKind::Fader,
-        WidgetKind::Fader { vertical: false } => PanelKind::HorizontalFader,
+        WidgetKind::Fader { vertical: true, .. } => PanelKind::Fader,
+        WidgetKind::Fader { vertical: false, .. } => PanelKind::HorizontalFader,
         WidgetKind::Number { .. } => PanelKind::Number,
         WidgetKind::Toggle => PanelKind::Toggle,
         WidgetKind::Radio => PanelKind::Radio,

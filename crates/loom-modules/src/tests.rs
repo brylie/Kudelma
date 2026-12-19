@@ -325,6 +325,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "show",
     "side",
     "size",
+    "solo",
     "span",
     "step",
     "stop",

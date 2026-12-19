@@ -43,10 +43,37 @@ fn the_body_is_the_same_at_every_rate() {
 #[test]
 fn both_waves_come_out_together() {
     let mut wood = Wood::new(&VIOLA, 48_000.0);
-    for i in 0..20 {
+    for i in 0..PARTS {
         let (plain, body) = wood.tick(if i == 0 { 1.0 } else { 0.0 });
-        assert_eq!(plain, if i == PARTS - 1 { 1.0 } else { 0.0 }, "{i}");
-        assert_eq!(body != 0.0, i >= PARTS - 1, "{i}: {body}");
+        assert_eq!(plain != 0.0, i == PARTS - 1, "{i}: {plain}");
+        assert_eq!(body != 0.0, i == PARTS - 1, "{i}: {body}");
+        if i == PARTS - 1 {
+            assert!((plain - 1.0).abs() < 0.02, "{plain}");
+        }
+    }
+}
+
+/// The wave without the body loses what lies below the body's low cut, so the slow
+/// push of a bow that turns is not heard, while a tone in the range passes.
+#[test]
+fn the_plain_wave_has_no_slow_push() {
+    for body in [VIOLIN, VIOLA, CELLO, BASS, GAMBA, ERHU] {
+        let mut wood = Wood::new(&body, 48_000.0);
+        // A push that stays: a bow that goes one way.
+        let left = (0..48_000).map(|_| wood.tick(1.0).0).last().expect("a second");
+        assert!(left.abs() < 1e-3, "{left}");
+        let Some(Part::LowCut(cut)) = low_cut(&body) else {
+            panic!("a low cut")
+        };
+        let mut wood = Wood::new(&body, 48_000.0);
+        let loudest = |hz: f32, wood: &mut Wood| {
+            (0..48_000)
+                .map(|i| wood.tick((TAU * hz * i as f32 / 48_000.0).sin()).0.abs())
+                .skip(24_000)
+                .fold(0.0, f32::max)
+        };
+        let (below, above) = (loudest(cut / 4.0, &mut wood), loudest(cut * 2.0, &mut wood));
+        assert!(below < 0.1 && above > 0.9, "{cut} Hz: {below}, {above}");
     }
 }
 
@@ -63,5 +90,25 @@ fn every_body_is_stable_at_every_rate() {
             let end = &sound[sound.len() - 100..];
             assert!(end.iter().all(|x| x.abs() < 1e-3), "{rate}: {}", end[0]);
         }
+    }
+}
+
+/// A new body for a string that a bow pushes to one side gives no thump: it starts
+/// where the string rests.
+#[test]
+fn a_new_body_starts_where_the_string_rests() {
+    for body in [VIOLIN, VIOLA, CELLO, BASS, GAMBA, ERHU] {
+        let mut old = Wood::new(&body, 48_000.0);
+        for _ in 0..48_000 {
+            let _ = old.tick(0.5);
+        }
+        let mut new = Wood::after(&sized(&body, 1.1), 48_000.0, &old);
+        let loudest = (0..4_800)
+            .map(|_| new.tick(0.5))
+            .fold(0.0f32, |top, (plain, body)| top.max(plain.abs()).max(body.abs()));
+        assert!(loudest < 1e-3, "{loudest}");
+        let mut fresh = Wood::new(&sized(&body, 1.1), 48_000.0);
+        let thump = (0..4_800).map(|_| fresh.tick(0.5).0.abs()).fold(0.0, f32::max);
+        assert!(thump > 0.3, "{thump}");
     }
 }

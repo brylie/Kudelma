@@ -1,0 +1,243 @@
+use super::*;
+use crate::face::{Archetype, FaceView};
+use loom_style::DARK;
+use loom_ui::paint::packed;
+
+/// A bar face's layout in the Transport's 12 by 4 unit face.
+fn layout() -> FaceLayout {
+    let grid = DARK.canvas.tile.grid;
+    let view = FaceView {
+        archetype: Archetype::Bar,
+        width: 12,
+        height: 4,
+        handles: Vec::new(),
+        readout_rows: 0,
+        readout_widths: Vec::new(),
+        legend: Vec::new(),
+        measured: false,
+        name: String::new(),
+    };
+    FaceLayout::new(
+        Rect::new(Point::new(0.0, 0.0), Size::new(12.0 * grid, 4.0 * grid)),
+        &view,
+    )
+}
+
+/// The picture of a bar of `beats` over `unit`, grouped as the transport
+/// counts it (clock.md, The beats of a bar fall in groups); the canvas
+/// does not know the rule, so it is written out here.
+fn picture(beats: u32, unit: u32) -> BarPicture {
+    let starts = |beat: u32| {
+        if beat == 0 || !matches!(unit, 8 | 16) {
+            true
+        } else if beats >= 6 && beats.is_multiple_of(3) {
+            beat.is_multiple_of(3)
+        } else if beats >= 5 && !beats.is_multiple_of(2) {
+            (beat < beats - 3 && beat.is_multiple_of(2)) || beat == beats - 3
+        } else {
+            true
+        }
+    };
+    BarPicture {
+        starts: (0..beats).map(starts).collect(),
+    }
+}
+
+/// True when `inner` lies inside `outer`, to a hundredth of a pixel.
+fn inside(inner: [f32; 4], outer: Rect) -> bool {
+    let [x, y, width, height] = inner;
+    x >= outer.x - 0.01
+        && y >= outer.y - 0.01
+        && x + width <= outer.x + outer.width + 0.01
+        && y + height <= outer.y + outer.height + 0.01
+}
+
+/// The gaps between neighbouring cells, left to right.
+fn gaps(cells: &[Rect]) -> Vec<f32> {
+    cells
+        .windows(2)
+        .map(|pair| pair[1].x - (pair[0].x + pair[0].width))
+        .collect()
+}
+
+/// In 4/4 the bar is four cells of one width, as high as
+/// `faces.bar.cell`, that fill the plot's width exactly. A simple meter
+/// groups every beat alone, so they stand `faces.bar.group_gap` apart.
+#[test]
+fn four_four_is_four_even_cells() {
+    let layout = layout();
+    let cells = cells(&layout, &picture(4, 4), &DARK);
+    assert_eq!(cells.len(), 4);
+    for cell in &cells {
+        assert!((cell.width - cells[0].width).abs() < 1e-3);
+        assert_eq!(cell.height, DARK.faces.bar.cell);
+    }
+    for gap in gaps(&cells) {
+        assert!((gap - DARK.faces.bar.group_gap).abs() < 1e-3, "{gap}");
+    }
+    let last = cells[3];
+    assert!((last.x + last.width - (layout.plot.x + layout.plot.width)).abs() < 1e-3);
+}
+
+/// A group starts after the wider `faces.bar.group_gap`: 6/8 in two threes,
+/// 7/8 as two, two and three (clock.md, The beats of a bar fall in groups).
+#[test]
+fn groups_stand_apart() {
+    let layout = layout();
+    let (gap, group) = (DARK.faces.bar.gap, DARK.faces.bar.group_gap);
+    let close = |found: Vec<f32>, wanted: &[f32]| {
+        found.len() == wanted.len() && found.iter().zip(wanted).all(|(a, b)| (a - b).abs() < 1e-3)
+    };
+    let six = gaps(&cells(&layout, &picture(6, 8), &DARK));
+    assert!(close(six.clone(), &[gap, gap, group, gap, gap]), "{six:?}");
+    let seven = gaps(&cells(&layout, &picture(7, 8), &DARK));
+    assert!(close(seven.clone(), &[gap, group, gap, group, gap, gap]), "{seven:?}");
+    // 24/16 in eights of three, at the tight gaps.
+    let (tight, tight_group) = (DARK.faces.bar.tight_gap, DARK.faces.bar.tight_group_gap);
+    let twenty_four = gaps(&cells(&layout, &picture(24, 16), &DARK));
+    let wanted: Vec<f32> = (1..24)
+        .map(|beat| if beat % 3 == 0 { tight_group } else { tight })
+        .collect();
+    assert!(close(twenty_four.clone(), &wanted), "{twenty_four:?}");
+}
+
+/// The longest bar, 32 beats alone, takes the tight gaps, since the usual ones
+/// would leave a cell narrower than a gap; every cell stays in the plot,
+/// with a width of its own.
+#[test]
+fn thirty_two_beats_take_the_tight_gaps_and_stay_in_the_plot() {
+    let layout = layout();
+    let cells = cells(&layout, &picture(32, 4), &DARK);
+    assert_eq!(cells.len(), 32);
+    for gap in gaps(&cells) {
+        assert!((gap - DARK.faces.bar.tight_group_gap).abs() < 1e-3, "{gap}");
+    }
+    for cell in &cells {
+        assert!(cell.width > 0.0);
+        assert!(
+            inside([cell.x, cell.y, cell.width, cell.height], layout.plot),
+            "{cell:?}"
+        );
+    }
+}
+
+/// While the transport runs, the beats played are in the past tone, the
+/// beat now fills from the left in the now tone, and one white edge stands
+/// where its fill ends, inside the cell.
+#[test]
+fn running_the_past_the_fill_and_the_edge() {
+    let layout = layout();
+    let picture = picture(4, 4);
+    let cells = cells(&layout, &picture, &DARK);
+    let live = BarLive {
+        bar: 12,
+        beat: 2,
+        fill: 0.5,
+        running: true,
+        whole: false,
+    };
+    let shapes = marks(&layout, &picture, &live, &DARK);
+    let fills: Vec<[f32; 4]> = shapes.iter().map(|shape| shape.fill()).collect();
+    assert_eq!(
+        fills,
+        [
+            packed(DARK.faces.bar.past),
+            packed(DARK.faces.bar.past),
+            packed(DARK.faces.bar.now),
+            packed(DARK.faces.now),
+        ]
+    );
+    let [x, _, width, _] = shapes[2].rect();
+    assert!((x - cells[2].x).abs() < 1e-3);
+    assert!((width - cells[2].width * 0.5).abs() < 1e-3);
+    let edge = shapes[3].rect();
+    assert_eq!(edge[2], DARK.faces.bar.edge);
+    assert!(inside(edge, cells[2]));
+}
+
+/// Stopped, the cells show where the transport stands, with nothing white:
+/// white marks only what happens now (module-faces.md, rule 4). Before any
+/// reading, at bar 1, the row is empty.
+#[test]
+fn stopped_nothing_is_white() {
+    let layout = layout();
+    let picture = picture(4, 4);
+    let live = BarLive {
+        bar: 3,
+        beat: 1,
+        fill: 0.4,
+        running: false,
+        whole: false,
+    };
+    let shapes = marks(&layout, &picture, &live, &DARK);
+    assert_eq!(shapes.len(), 2, "one beat past and the fill");
+    assert!(shapes.iter().all(|shape| shape.fill() != packed(DARK.faces.now)));
+    assert!(marks(&layout, &picture, &BarLive::default(), &DARK).is_empty());
+}
+
+/// With reduced motion the beat now is filled whole, and its white edge
+/// stands still at the cell's right end while the transport runs, so white,
+/// not the small step between the two warm tones, tells the beat now.
+#[test]
+fn reduced_motion_fills_the_beat_whole_with_the_edge_at_its_end() {
+    let layout = layout();
+    let picture = picture(4, 4);
+    let cells = cells(&layout, &picture, &DARK);
+    let live = BarLive {
+        bar: 1,
+        beat: 0,
+        fill: 0.1,
+        running: true,
+        whole: true,
+    };
+    let shapes = marks(&layout, &picture, &live, &DARK);
+    assert_eq!(shapes.len(), 2);
+    assert_eq!(shapes[0].rect()[2], cells[0].width);
+    assert_eq!(shapes[0].fill(), packed(DARK.faces.bar.now));
+    let [x, _, width, _] = shapes[1].rect();
+    assert!((x + width - (cells[0].x + cells[0].width)).abs() < 1e-3);
+    assert_eq!(shapes[1].fill(), packed(DARK.faces.now));
+    // Stopped, still no white.
+    let stopped = BarLive { running: false, ..live };
+    assert_eq!(marks(&layout, &picture, &stopped, &DARK).len(), 1);
+}
+
+/// A beat past the last cell, as a signature cut short mid-bar gives for a
+/// moment, draws at the last cell, inside the plot, and does not panic.
+#[test]
+fn a_beat_past_the_last_cell_stays_in_the_row() {
+    let layout = layout();
+    let picture = picture(3, 4);
+    let live = BarLive {
+        bar: 1,
+        beat: 9,
+        fill: 2.0,
+        running: true,
+        whole: false,
+    };
+    let shapes = marks(&layout, &picture, &live, &DARK);
+    for shape in &shapes {
+        assert!(inside(shape.rect(), layout.plot), "{:?}", shape.rect());
+    }
+    let [(_, _), (beat, _)] = words(&layout, &picture, &live, &DARK);
+    assert_eq!(beat, "beat 3 of 3");
+    assert!(marks(&layout, &BarPicture::default(), &live, &DARK).is_empty());
+}
+
+/// The words under the row: the bar at the plot's left edge and the beat
+/// at its right, below the cells.
+#[test]
+fn the_words_say_the_bar_and_the_beat() {
+    let layout = layout();
+    let live = BarLive {
+        bar: 12,
+        beat: 2,
+        ..BarLive::default()
+    };
+    let [(bar, left), (beat, right)] = words(&layout, &picture(4, 4), &live, &DARK);
+    assert_eq!(bar, "Bar 12");
+    assert_eq!(beat, "beat 3 of 4");
+    assert_eq!(left.x, layout.plot.x);
+    assert_eq!(right.x, layout.plot.x + layout.plot.width);
+    assert!(left.y > layout.plot.y + DARK.faces.bar.cell);
+}

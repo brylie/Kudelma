@@ -147,7 +147,7 @@ fn is_short_db(spec: &ParamSpec) -> bool {
 /// decibels shows (`ParamSpec::value_text`). `None` for a parameter that is
 /// no level.
 fn db_text(spec: &ParamSpec, value: f32) -> Option<String> {
-    if matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
+    if spec.options.mapping.reads_in_decibels() {
         let text = spec.value_text(value);
         // A gain of 1 comes with no sign.
         return Some(match text.starts_with(|c: char| c.is_ascii_digit()) {
@@ -216,7 +216,7 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
         return shown_name(name);
     }
     if spec.reads_as_percent()
-        || matches!(spec.options.mapping, ParamMapping::Decibels { .. })
+        || spec.options.mapping.reads_in_decibels()
         || spec.options.note_name
         || (spec.options.zero_word.is_some() && value == 0.0)
     {
@@ -275,7 +275,7 @@ fn format_digits(spec: &ParamSpec, value: f32, digits: usize) -> String {
         return shown_name(name);
     }
     if spec.reads_as_percent()
-        || matches!(spec.options.mapping, ParamMapping::Decibels { .. })
+        || spec.options.mapping.reads_in_decibels()
         || spec.options.note_name
         || (spec.options.zero_word.is_some() && value == 0.0)
         || is_seconds(spec)
@@ -319,7 +319,7 @@ fn seconds_exact(value: f32) -> String {
 /// The number a screen reader reports in parameter units. Use the same
 /// rounding as the widget, except for decibels, which display a different unit.
 pub(crate) fn spoken_value(spec: &ParamSpec, value: f32) -> f64 {
-    if matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
+    if spec.options.mapping.reads_in_decibels() {
         // A gain has no unit to round to. Six digits drop the last bits that a
         // position loses, so 0.25 is never read out as 0.25000003.
         return format!("{value:.5e}").parse().expect("formatted float");

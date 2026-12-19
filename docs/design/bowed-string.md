@@ -49,8 +49,8 @@ Two modules in the category Acoustic, with the same controls for the player:
 | Speed | −0.6 to 0.6 m/s | 0.2 | How fast the bow moves. Below 0 it moves the other way. |
 | Weight | 8 to 150% | 40% | How hard the bow presses, as a share of what the string bears. The note holds from about 10 to 60%. Past 100% it growls, and the note is still heard. |
 | Position | 4 to 25% | 10% | Where the bow is, from the bridge |
-| Bow length | Endless, Turns | Turns | What happens at the end of the bow |
-| Body | 0 to 100% | 80% | From the string alone to the body alone |
+| Bow length | Endless, Turns | Turns, and Endless on a String Section | What happens at the end of the bow |
+| Body | 0 to 100% | 80% | From the string alone to the body alone. The string alone has the body's low cut too, so the slow push of a bow that turns is not heard |
 | Mute | 0 to 100% | 0% | A weight on the bridge |
 | Hair | 0 to 100% | 40% | How rough the bow's hair is, which is its noise |
 | Seed | 1 to 65535 | 1 | Picks the noise of the hair, and the players of a section. A new one begins with the next stroke (rule 15). |
@@ -72,9 +72,9 @@ The names are the ones that players and scores use. The help page explains each 
 | Détaché | A new stroke for each note, as long as the note is held |
 | Legato | The bow goes on, so the notes run into each other |
 | Martelé | A hard, biting start and a short stroke |
-| Staccato | A short stroke that the bow itself stops, by resting on the string. It draws for 90 ms, or for nine waves of the pitch the note starts on when that is longer, as a low string needs more time to speak. |
+| Staccato | A short stroke that the bow itself ends. It draws for 120 ms, or for nine waves of the pitch the note starts on when that is longer, as a low string needs more time to speak. Then the bow slows down and eases off for 200 ms, and comes to rest on the string. So the note fades, and the string is let go without a pluck. |
 | Spiccato | The bow drops on the string and springs off, and the string rings a little |
-| Tremolo | Very fast strokes, there and back |
+| Tremolo | Very fast strokes, there and back, with a light bow (70% of the Weight) |
 | Harmonic | A finger touches the middle of the string. It sounds an octave up. |
 | High harmonic | A finger touches a quarter of the string, under a light bow. It sounds two octaves up, thin and soft. |
 | Pizzicato | A finger plucks the string, nearer its middle than the bow would be. It rings for less than half as long as a bowed string does, because a soft finger stops it. |
@@ -90,11 +90,11 @@ The names are the ones that players and scores use. The help page explains each 
 7. **A note takes its technique when it starts,** and keeps it. A change is heard at the next note.
 8. **Martelé, staccato, and spiccato strokes are played to their end,** however short the key is down.
 9. **An instrument can play outside its normal range,** where the limits are not promised. The pitch stops at 30 Hz and at 4,410 Hz. A High harmonic gets there soonest, as it sounds two octaves up: it goes no higher than 4,410 Hz, and at 3,520 Hz it is 4 to 12 cents flat.
-10. **Each player in a section is a whole instrument.** Nothing is copied or blurred.
+10. **Each player in a section is a whole instrument.** Nothing is copied or blurred. The bows of a section are endless unless Bow length says Turns. *Why:* the players of a real section turn their bows at moments of their own, so that a listener hears no turn. A bow that turns drops its note by 13 to 30 dB for a moment, and twelve of them are heard as popping.
 11. **Bow goes up with one stroke and down with the next.** It tells the place on the bow, so a patch can see the turn coming. An endless bow goes up, or down when Speed is below 0 or the arm moves back. After each length it goes on from the other end.
 12. **Turn fires when the bow really begins to go the other way:** at its end, when the arm turns, with each turn of a Tremolo bow, and when Speed crosses 0. With Bow length at Turns, a new stroke turns it too, also one after a rest. It does not fire for a Legato note, which goes on in the same bow, or for the first note. An endless bow has no end and goes on the same way with a new stroke, so only the arm, Speed, and Tremolo turn it.
 13. **A new Instrument plays at once,** and what rang fades in a few milliseconds. *Why not at the next note, as on a plucked string:* an arm that moves has no note to wait for.
-14. **Players who join or leave a section fade in 20 ms,** and the level follows how many are heard. A player who joins uses the first player's technique until the next note. Their bow starts at the same place, goes the same way, and trembles in step with the first player's.
+14. **Players who join or leave a section fade in 20 ms,** and the level follows how many are heard. A player who joins uses the first player's technique until the next note. Their bow starts at the same place and goes the same way. In a Tremolo each player trembles at their own pace, up to 15% from 6.5 times a second, so the bows of a section never turn together for long.
 15. **The same Seed gives the same sound.** Each voice has its own noise and its own players, and the Seed decides how each player differs. A new Seed begins with the next note, for the noise of the hair and for the players alike. With the arm alone it begins when the bow next starts, from rest or as it turns, at most 20 times a second. *Why not at once:* other players bring other bodies, which must be built. An LFO on Seed would build them at every sample, and nothing would sound. So a random value for each note gives new players for each note.
 16. **A section is about as loud as one player,** so one module can take the other's place. At the usual settings it is 2 to 4 dB softer (measured 2026-12-16; the [first sketch](../research/2026-12-16-string-sections.md) was 4 to 7 dB softer). *Why not the same:* twelve players who move as one must stay below full scale. At full bow speed and the usual Weight they come to 0.45 at most, and with a heavy one to 0.7 at most, from each instrument's lowest note up. A peak above 0.8 bends softly and never reaches full scale. A heavy, fast bow hardly comes to the bend within the range, and an arm that is thrown about does. Far below the range, where nothing is promised (rule 9), a heavy, fast bow would pass full scale without it: twelve erhus come to 1.1 at 42 Hz, with the bow near the bridge.
 17. **The bodies of the erhu and the viola da gamba are our own numbers,** and the help page says so plainly.
@@ -114,7 +114,7 @@ The words at the top right are the one thing a player most needs to know. The fi
 1. "Rings 600 ms" when the string is plucked.
 2. "Still" when Speed is 0.
 3. "Growls" when Weight is past 100%.
-4. "Endless" when the bow has no end.
+4. "Endless" when the bow of a Bowed String has no end. A section's bows are endless as a rule, so a section says how many play.
 5. "8 players" on a section.
 6. "Bow 3.2 s", how long one bow lasts at this Speed.
 
@@ -131,7 +131,7 @@ The first texts on the rest were not opened: M. E. McIntyre, R. T. Schumacher, a
   - **Even loudness in a section.** The softest and the loudest note of the violas are 6.0 dB apart, which is the lab's tolerance itself. The violins are 5.1 dB apart, and one player about 1 dB. *Why:* players who differ come together and drift apart by chance.
 - [x] A keyboard alone plays it, and so does an LFO on Arm alone.
 - [x] A bow at Weight 150% keeps the note in its growl (`a_growl_keeps_its_note`), more weight is never less (`more_weight_is_never_less`), and a heavy bow still speaks (`a_heavy_bow_still_speaks`).
-- [x] Staccato ends at once (`staccato_is_short`), speaks on the lowest note of each instrument (`a_low_staccato_speaks`), and High harmonic is softer than a bowed note (`a_high_harmonic_is_soft`).
+- [x] Staccato fades while the bow slows down, and is then gone, sooner than Spiccato (`staccato_is_short`), speaks on the lowest note of each instrument (`a_low_staccato_speaks`), and High harmonic is softer than a bowed note (`a_high_harmonic_is_soft`).
 - [x] An arm that moves after any stroke starts the string gently (`an_arm_starts_gently_after_any_stroke`).
 - [x] An LFO on any control makes no click.
 - [x] Bow runs from 0 to 1, and Turn fires once for each turn.

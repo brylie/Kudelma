@@ -76,6 +76,7 @@ fn widget(kind: WidgetViewKind, x: u8) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
         level: false,
+        joined: None,
         kind,
         x,
         y: 0,
@@ -538,6 +539,7 @@ fn a_light_shows_its_description_and_value() {
             WidgetViewKind::Meter {
                 zero: 0.0,
                 clips: false,
+                strip: false,
             },
             0,
         )],
@@ -3190,7 +3192,11 @@ fn modulated_scene() -> (Scene, PanelValues) {
 #[test]
 fn hover_text_starts_with_the_title_of_what_draws_no_label() {
     let mut m = module(1, 0.0);
-    let meter = WidgetViewKind::Meter { zero: 0.0, clips: true };
+    let meter = WidgetViewKind::Meter {
+        zero: 0.0,
+        clips: true,
+        strip: false,
+    };
     m.panel = PanelView {
         width: 3,
         height: 6,

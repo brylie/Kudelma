@@ -4,12 +4,12 @@
 
 use loom_core::signal::GateReader;
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
-    param_index,
+    Channels, Contour, ContourDraw, ContourPart, ContourStage, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
+    FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
+    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
-use loom_dsp::envelope::{self, Mode, Settings, fall, power};
+use loom_dsp::envelope::{self, Mode, Settings, power};
 
 mod curve;
 mod follower;
@@ -160,24 +160,13 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Envelope::new(config))),
     panel: Panel::new(21, 12, &[
-
-            // The Level light sits beside the contour whose level it shows,
-            // at the end of the shape's row, and the shape leaves it room;
-            // above the Curve knob it read as one control with it
-            // (panel-widgets.md, Read-only shape preview; panels.md, Panel
-            // layout, rule 4).
-            Widget::shape(0, 0, 21, "out", "Shape", |params, x, _| envelope_preview(params, x)),
-            Widget::select(0, 6, "mode"),
-            Widget::light(15, 6, "level"),
-
-            // Loop at the right end of the Mode row, under the Level light,
-            // clear of the Shape caption (D3b look review). The row starts a
-            // grid row below the shape, so Mode's caption stays clear of the
-            // Shape caption also in AR, where Loop hides and Mode is centred
-            // alone. The knobs start a row lower than the select needs, so
-            // the Loop caption under its switch keeps clear of the Curve
-            // knob's focus ring.
-            Widget::toggle(18, 6, "loop"),
+            // The face is the tile's one strong thing. The mode is its
+            // title and Loop stands at its top right, in its title band;
+            // the Tab order is the mode, the face, then Loop
+            // (module-faces.md, The contour form).
+            Widget::select(0, 0, "mode").wide(6).high(2),
+            Widget::face(0, 0, 21, 9, &ENVELOPE_FACE),
+            Widget::toggle(15, 0, "loop").wide(6).high(2),
 
             // The times in the order the stages run (envelope.md, Panel).
             Widget::symbol(0, 9, "delay", crate::symbols::SYMBOL_DELAY),
@@ -188,16 +177,37 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             Widget::symbol(15, 9, "release", crate::symbols::SYMBOL_RELEASE),
             Widget::symbol(18, 9, "curve", crate::symbols::SYMBOL_CURVE),
         ]),
-    displays: &[DisplaySpec {
-        name: "level",
-        label: "Level",
-        description: "The envelope's level, from dark at 0 to full at 1.",
-        kind: DisplayKind::Level,
-        range: DisplayRange::UNIT,
-        text: None,
-    }],
+    displays: &[
+        DisplaySpec {
+            name: "level",
+            label: "Level",
+            description: "The envelope's level, from dark at 0 to full at 1.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        DisplaySpec {
+            name: "place",
+            label: "Place",
+            description: "Where the envelope is: 0 at idle, else its stage's number plus how far through it. Delay is 1, attack 2, hold 3, decay 4, sustain 5, and release 6.",
+            // Each voice publishes its place, for one dot a voice
+            // (telemetry.md, Voice values).
+            kind: DisplayKind::Voices,
+            range: PLACE_RANGE,
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[FillsRole::of(&roles::ENVELOPE)],
+};
+
+/// The range of the `place` display value: idle at 0 to the end of the
+/// release just under 7.
+const PLACE_RANGE: DisplayRange = DisplayRange {
+    min: 0.0,
+    max: 7.0,
+    unit: "",
+    format: DisplayFormat::Number { decimals: 2 },
 };
 
 /// The mode choices, as `shown_when` lists them.
@@ -214,66 +224,90 @@ const TIME_RANGES: &[ParamRange] = &[
     ParamRange::new(0.0, 5.0),
 ];
 
-/// The envelope's schematic result for the tile preview, in the order the
-/// stages run: delay, attack, hold, decay, the sustain's plateau, and
-/// release, each drawn only where the mode has it. Each timed stage has a
-/// minimum schematic width so a short attack remains visible at tile size.
-/// A loop is drawn as one cycle; in ADSR the plateau's place shows the
-/// cycle the loop repeats instead, a rise from the sustain level to 1, the
-/// hold, and a fall back.
-fn envelope_preview(params: &[f32], x: f32) -> f32 {
-    if x <= 0.0 || x >= 1.0 {
-        return 0.0;
-    }
-    if params.len() != ENVELOPE.params.len() {
-        return 0.0;
-    }
-    let value = |index: usize| params[index];
+/// The envelope's contour for its face, in the order the stages run:
+/// delay, attack, hold, decay, the sustain's plateau, and release, each
+/// only where the mode has it, at its true time (module-faces.md, The
+/// contour form). A loop in ADSR draws one cycle of the repeat, a rise from
+/// the sustain level to 1, the hold, and a fall back, in place of the
+/// plateau; a loop in AD draws its one cycle.
+fn envelope_contour(params: &[f32]) -> Contour {
+    let value = |index: usize| params.get(index).copied().unwrap_or(0.0);
     let mode = Mode::from_index(value(Envelope::MODE));
+    let mut contour = Contour::new(power(value(Envelope::CURVE)));
     let (ad, ar) = (mode == Mode::Ad, mode == Mode::Ar);
-    let (delay, attack) = (value(Envelope::DELAY), value(Envelope::ATTACK));
-    // AR has no hold or decay, and AD never releases, so a hidden knob's
-    // stored value does not change the view.
-    let hold = if ar { 0.0 } else { value(Envelope::HOLD) };
-    let decay = if ar { 0.0 } else { value(Envelope::DECAY) };
-    let release = if ad { 0.0 } else { value(Envelope::RELEASE) };
-    let top = if ar { 1.0 } else { value(Envelope::SUSTAIN) };
-    let timed_total = delay + attack + hold + decay + release;
-    // An ADSR loop never sits at the sustain level while the gate is held.
-    let looped = mode == Mode::Adsr && value(Envelope::LOOP) >= 0.5;
-    let plateau = if ad || looped { 0.0 } else { timed_total * 0.2 };
-    let again = |time: f32| if looped { time } else { 0.0 };
+    let looped = !ar && value(Envelope::LOOP) >= 0.5;
+    let top = if ar {
+        1.0
+    } else {
+        value(Envelope::SUSTAIN).clamp(0.0, 1.0)
+    };
     let end = if ad { 0.0 } else { top };
-    // Each stage: its time, the level it starts and ends at, and whether
-    // it is a timed stage that the curve bends.
-    let stages = [
-        (delay, 0.0, 0.0, false),
-        (attack, 0.0, 1.0, true),
-        (hold, 1.0, 1.0, false),
-        (decay, 1.0, end, true),
-        (plateau, end, end, false),
-        (again(attack), end, 1.0, true),
-        (again(hold), 1.0, 1.0, false),
-        (again(decay), 1.0, end, true),
-        (release, end, 0.0, true),
-    ];
-    let minimum = (timed_total * 0.12).max(0.03);
-    let weights = stages.map(|(time, ..)| if time > 0.0 { time.max(minimum) } else { 0.0 });
-    let total: f32 = weights.iter().sum();
-    let mut at = x.clamp(0.0, 1.0) * total;
-    let bend = power(value(Envelope::CURVE));
-    for ((_, from, to, timed), weight) in stages.into_iter().zip(weights) {
-        if weight > 0.0 && at <= weight {
-            let progress = if timed { fall(at / weight, bend) } else { 1.0 };
-            return to + (from - to) * progress;
-        }
-        at -= weight;
+    let stage = ContourStage::new;
+    contour.push(stage(ContourPart::Delay, value(Envelope::DELAY), 0.0, 0.0, false));
+    contour.push(stage(ContourPart::Attack, value(Envelope::ATTACK), 0.0, 1.0, true));
+    if !ar {
+        // AR has no hold or decay, so their hidden boxes do not move it.
+        contour.push(stage(ContourPart::Hold, value(Envelope::HOLD), 1.0, 1.0, false));
+        contour.push(stage(ContourPart::Decay, value(Envelope::DECAY), 1.0, end, true));
     }
-    0.0
+    if looped && !ad {
+        // An ADSR loop never sits at the sustain level while the gate is
+        // held: one cycle of the repeat stands in the plateau's place.
+        let again = |mut s: ContourStage| {
+            s.again = true;
+            s
+        };
+        contour.push(again(stage(
+            ContourPart::Attack,
+            value(Envelope::ATTACK),
+            end,
+            1.0,
+            true,
+        )));
+        contour.push(again(stage(ContourPart::Hold, value(Envelope::HOLD), 1.0, 1.0, false)));
+        contour.push(again(stage(ContourPart::Decay, value(Envelope::DECAY), 1.0, end, true)));
+    } else if !ad {
+        contour.push(stage(ContourPart::Sustain, 0.0, top, top, false));
+    }
+    if !ad {
+        // AD never releases, so its hidden Release box does not move it.
+        contour.push(stage(ContourPart::Release, value(Envelope::RELEASE), top, 0.0, true));
+    }
+    contour
 }
 
+/// The Envelope's face: the contour, a handle on each corner, and a dot
+/// where voice 1 is (module-faces.md, The contour form).
+static ENVELOPE_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Contour,
+    handles: &[
+        Handle::along("delay"),
+        Handle::along("attack"),
+        Handle::along("hold"),
+        Handle::along("decay"),
+        Handle::level("sustain"),
+        Handle::along("release"),
+    ],
+    reads: &["place"],
+    mode: Some("mode"),
+    draws: FaceDraw::Contour(ContourDraw {
+        contour: envelope_contour,
+        parts: &[
+            ContourPart::Delay,
+            ContourPart::Attack,
+            ContourPart::Hold,
+            ContourPart::Decay,
+            ContourPart::Sustain,
+            ContourPart::Release,
+        ],
+        place: "place",
+        band: 2,
+        level: Some("level"),
+    }),
+};
+
 #[cfg(test)]
-mod preview_tests;
+mod contour_tests;
 
 /// State for `loom.mod.envelope`.
 #[derive(Clone)]
@@ -392,6 +426,9 @@ impl Module for Envelope {
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.envelope.level();
+        // The set times count the delay and the hold, as the face draws
+        // them: a modulated time moves the dot by the set one.
+        values[1] = self.envelope.place(self.delay, self.hold);
     }
 }
 

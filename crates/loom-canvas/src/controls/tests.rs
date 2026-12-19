@@ -26,6 +26,7 @@ fn scene_of(widgets: Vec<(WidgetViewKind, u8)>, inert: bool) -> Scene {
     let widget = |(kind, x)| WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
         level: false,
+        joined: None,
         kind,
         x,
         y: 0,
@@ -469,6 +470,7 @@ fn the_peak_line_is_never_below_the_bar() {
                     kind: WidgetViewKind::Meter {
                         zero: 0.0,
                         clips: false,
+                        strip: false,
                     },
                     x: 0,
                     y: 0,
@@ -481,6 +483,7 @@ fn the_peak_line_is_never_below_the_bar() {
                     given_size: None,
                     takes_modulation: false,
                     level: false,
+                    joined: None,
                 }],
                 ..PanelView::default()
             },
@@ -531,6 +534,7 @@ fn stereo_meter_draws_two_tracks() {
                     kind: WidgetViewKind::Meter {
                         zero: 0.0,
                         clips: false,
+                        strip: false,
                     },
                     x: 0,
                     y: 0,
@@ -543,6 +547,7 @@ fn stereo_meter_draws_two_tracks() {
                     given_size: None,
                     takes_modulation: false,
                     level: false,
+                    joined: None,
                 }],
                 ..PanelView::default()
             },
@@ -605,6 +610,7 @@ fn a_result_preview_is_one_joined_line() {
             given_size: None,
             takes_modulation: false,
             level: false,
+            joined: None,
         }],
         ..PanelView::default()
     };
@@ -670,6 +676,7 @@ fn a_preview_line_takes_its_outputs_signal_colour() {
             given_size: None,
             takes_modulation: false,
             level: false,
+            joined: None,
         }],
         ..PanelView::default()
     };
@@ -700,6 +707,7 @@ fn a_meter_from_zero_takes_the_meter_colour() {
         WidgetViewKind::Meter {
             zero: 0.5,
             clips: false,
+            strip: false,
         },
         3,
     )]);
@@ -1445,6 +1453,7 @@ fn one_preview(shape: Vec<f32>, live_shape: Vec<f32>) -> (Scene, PanelValues) {
             given_size: None,
             takes_modulation: false,
             level: false,
+            joined: None,
         }],
         ..PanelView::default()
     };
@@ -1966,4 +1975,55 @@ fn a_pressed_button_sits_lower_with_a_shade_on_top() {
         "a shade shows above the lit part"
     );
     assert!(lit.rect()[1] > off_top, "lower than the button standing up");
+}
+
+/// A slot's peak line takes `warning_text` while the level is at or past
+/// 0 dB, and the text colour otherwise (module-faces.md,
+/// The Levels face).
+#[test]
+fn a_slots_peak_line_warns_at_the_top() {
+    let style = loom_style::DARK;
+    let track = Rect::new(Point::new(0.0, 0.0), Size::new(8.0, 100.0));
+    let meter = |over: bool| SlotMeter {
+        rms: 0.8,
+        peak: 1.0,
+        db: 6.0,
+        over,
+        patched: true,
+        heard: true,
+    };
+    let line = |over: bool| {
+        slot_meter_shapes(track, true, meter(over), &style)
+            .last()
+            .copied()
+            .unwrap()
+    };
+    assert_eq!(line(true).fill(), packed(style.roles.warning_text));
+    assert_eq!(line(false).fill(), packed(style.surfaces.text));
+}
+
+/// A lit button's face sits `button_label_drop` below the resting body's
+/// centre, so a label moved by it stays centred in the box drawn.
+#[test]
+fn the_label_drop_is_where_the_lit_face_sits() {
+    let style = &loom_style::DARK;
+    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(40.0, 24.0));
+    let rest = button(rect, false, style);
+    let lit = button(rect, true, style);
+    let centre = |shape: &Shape| {
+        let [_, y, _, h] = shape.rect();
+        y + h / 2.0
+    };
+    let (rest, lit) = (rest.last().unwrap(), lit.last().unwrap());
+    assert!((centre(lit) - centre(rest) - button_label_drop(style)).abs() < 1e-3);
+}
+
+/// A lit button on a face and a pressed button in the window drop their
+/// label by the same amount, so a press reads the same on a tile and in
+/// the window (visual-system.md, A button or a switch).
+#[test]
+fn a_lit_face_button_drops_its_label_as_a_pressed_window_button_does() {
+    let style = &loom_style::DARK;
+    assert_eq!(button_label_drop(style), style.buttons.lit.pressed.sink);
+    assert_eq!(button_label_drop(style), style.buttons.secondary.pressed.sink);
 }

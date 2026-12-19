@@ -99,9 +99,9 @@ fn a_new_meter_shows_no_peak() {
 fn a_peak_of_one_lights_the_light() {
     let (mut ui, meter) = with_meter();
     send_peak(&mut ui, meter, 0.5);
-    assert_eq!(drawn(&ui, meter), (false, "-6.0 dB".to_string()));
+    assert_eq!(drawn(&ui, meter), (false, "−6.0 dB".to_string()));
     send_peak(&mut ui, meter, 1.0);
-    assert_eq!(drawn(&ui, meter), (true, "+0.0 dB".to_string()));
+    assert_eq!(drawn(&ui, meter), (true, "0.0 dB".to_string()));
     send_peak(&mut ui, meter, 2.0);
     send_peak(&mut ui, meter, 0.25);
     assert_eq!(drawn(&ui, meter), (true, "+6.0 dB".to_string()), "the highest stays");

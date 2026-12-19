@@ -19,6 +19,9 @@ crate::group! {
         /// How far a focused face's ring sits inside its area, at its outer
         /// edge, so it never covers a port row or a control.
         focus_inset: Spacing,
+        /// The room between a control in a contour's title band and the
+        /// top of a handle at full level under it.
+        band_clear: Spacing,
         /// A response curve's line.
         curve: (FaceCurve),
         /// The legend under a face with more than one response (H3).
@@ -55,6 +58,10 @@ crate::group! {
         /// A body face's line, swing, and holds (module-faces.md, The body
         /// form).
         body: (FaceBody),
+        /// A contour face's voice dot (module-faces.md, The contour form).
+        contour: (FaceContour),
+        /// A bar face's beat cells (module-faces.md, The bar form).
+        bar: (FaceBar),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -84,6 +91,10 @@ crate::group! {
         /// The side of the square round its centre that takes a press: at
         /// least 24 px (WCAG 2.2, SC 2.5.8).
         target: Size,
+        /// A level handle on a contour, which moves only up and down: a
+        /// short bar, wide then high, so its shape says which way it goes
+        /// where a round handle moves in time.
+        bar: [Size; 2],
     }
 }
 
@@ -98,6 +109,9 @@ crate::group! {
         focus_width: Stroke,
         /// The line styles that tell a face's responses apart (H2).
         lines: (CurveLines),
+        /// How far in from the plot's right edge a line that runs past it
+        /// starts to fade out, so it reads as going on, not as cut off.
+        fade: Size,
     }
 }
 
@@ -323,6 +337,44 @@ crate::group! {
 }
 
 crate::group! {
+    /// A contour face's voice dot (module-faces.md, The contour form): white,
+    /// `now`, as every live point is.
+    pub struct FaceContour {
+        /// The dot's size across.
+        dot: Size,
+        /// The ring in the well's colour round the dot, which keeps it clear
+        /// of the line and a handle under it.
+        dot_edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// A bar face's beat cells (module-faces.md, The bar form). Beats to
+    /// come are `surfaces.slot`, and the edge of the beat now playing is
+    /// white, `now`, as every live point is.
+    pub struct FaceBar {
+        /// A cell's height.
+        cell: Size,
+        /// The room between two cells of one group.
+        gap: Spacing,
+        /// The room between two groups of the bar's pulses.
+        group_gap: Spacing,
+        /// The room between two cells of one group when the usual gap would
+        /// leave a cell narrower than the gap, as at 32 beats.
+        tight_gap: Spacing,
+        /// The room between two groups then.
+        tight_group_gap: Spacing,
+        /// A beat already played in this bar: a dim warm tone.
+        past: Colour,
+        /// The beat now playing, as far as it has played: a brighter warm
+        /// tone, at 3:1 against the slot.
+        now: Colour,
+        /// The white edge where the beat now playing's fill ends.
+        edge: Stroke,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -342,5 +394,9 @@ crate::group! {
         chain: [Size; 2],
         /// A body face with its row of readouts: width and height.
         body: [Size; 2],
+        /// A contour face: width and height.
+        contour: [Size; 2],
+        /// A bar face: width and height.
+        bar: [Size; 2],
     }
 }

@@ -33,12 +33,14 @@ const fn mixer_level(name: &'static str, label: &'static str) -> ParamSpec {
         min: 0.0,
         max: 2.0,
         default: 1.0,
-        // The decibel mapping writes the dB in its text. The value and this
+        // The fader mapping writes the dB in its text. The value and this
         // range stay a linear gain, so the unit stays empty.
         unit: "",
         options: ParamOptions::DEFAULT,
     }
-    .decibels()
+    // The usual mixing-fader taper: unity at three quarters of the travel
+    // (module-faces.md, The Levels face).
+    .fader()
     .smooth(0.005)
 }
 
@@ -59,8 +61,83 @@ const fn mixer_mute(name: &'static str, label: &'static str) -> ParamSpec {
     .smooth(0.005)
 }
 
+/// One solo toggle of the mixer.
+const fn mixer_solo(name: &'static str, label: &'static str) -> ParamSpec {
+    ParamSpec {
+        name,
+        label,
+        description: "While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does.",
+        min: 0.0,
+        max: 1.0,
+        default: 0.0,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .integer()
+    .choices(&["Off", "On"])
+}
+
+/// Whether a strip is heard: the one rule for mute and solo, shared by the
+/// sound and the face (p1-modules.md, Mixer). Mute wins over solo, and
+/// while any strip is soloed only soloed strips are heard.
+pub fn strip_heard(muted: bool, soloed: bool, any_solo: bool) -> bool {
+    !muted && (soloed || !any_solo)
+}
+
+/// Where a Mixer's or a Stereo Mixer's strips are in its descriptor: the
+/// first strip input, mute, and solo, each a run of [`MIXER_INPUTS`]. The
+/// module owns this map, so the app reads strips without naming ports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StripMap {
+    /// The index of the first strip input, `in1`.
+    pub in1: usize,
+    /// The index of the first mute parameter.
+    pub mute1: usize,
+    /// The index of the first solo parameter.
+    pub solo1: usize,
+}
+
+impl StripMap {
+    /// The strip, from 0, that input port `port` feeds; `None` for another
+    /// input.
+    pub fn strip_of_input(&self, port: usize) -> Option<usize> {
+        port.checked_sub(self.in1).filter(|&n| n < MIXER_INPUTS)
+    }
+
+    /// Which strips are set soloed, for the tile's line "Channel 2 soloed."
+    pub fn soloed(&self, params: &[f32]) -> [bool; MIXER_INPUTS] {
+        Self::run(params, self.solo1)
+    }
+
+    /// Which strips are heard at the set values, by [`strip_heard`], for
+    /// the face's dark slots. Modulation of a mute or a solo is not read:
+    /// the face shows the set state.
+    pub fn heard(&self, params: &[f32]) -> [bool; MIXER_INPUTS] {
+        let soloed = self.soloed(params);
+        let muted = Self::run(params, self.mute1);
+        let any_solo = soloed.iter().any(|&s| s);
+        std::array::from_fn(|n| strip_heard(muted[n], soloed[n], any_solo))
+    }
+
+    /// The on states of the run of toggles from `first`.
+    fn run(params: &[f32], first: usize) -> [bool; MIXER_INPUTS] {
+        std::array::from_fn(|n| params.get(first + n).is_some_and(|&v| v >= 0.5))
+    }
+}
+
+/// The strip map of a Mixer or a Stereo Mixer; `None` for any other module.
+pub fn strip_map(descriptor: &ModuleDescriptor) -> Option<StripMap> {
+    if descriptor.id == MIXER.id {
+        Some(Mixer::STRIPS)
+    } else if descriptor.id == stereo::STEREO_MIXER.id {
+        Some(stereo::STRIPS)
+    } else {
+        None
+    }
+}
+
 /// Number of inputs on the mixer.
-pub(crate) const MIXER_INPUTS: usize = 4;
+pub const MIXER_INPUTS: usize = 4;
 
 /// The open state (1 open, 0 muted) for a modulated mute value.
 ///
@@ -71,14 +148,15 @@ fn open_state(mute: f32) -> f32 {
     if mute >= 0.5 { 0.0 } else { 1.0 }
 }
 
-/// `loom.mix.mixer` (MT-MIX-01): four inputs, each with a level and a mute.
+/// `loom.mix.mixer` (MT-MIX-01): four inputs, each with a level, a mute,
+/// and a solo.
 pub static MIXER: ModuleDescriptor = ModuleDescriptor {
     id: "loom.mix.mixer",
     version: 1,
     name: "Mixer",
     category: "Mix",
     family: loom_core::Family::LevelAndRouting,
-    description: "Adds four signals, each with its own level and mute. For pan, use Stereo Mixer.",
+    description: "Adds four signals, each with its own level, mute, and solo. For pan, use Stereo Mixer.",
     inputs: &[
         mixer_input("in1", "In 1"),
         mixer_input("in2", "In 2"),
@@ -103,23 +181,32 @@ pub static MIXER: ModuleDescriptor = ModuleDescriptor {
         mixer_mute("mute2", "Mute 2"),
         mixer_mute("mute3", "Mute 3"),
         mixer_mute("mute4", "Mute 4"),
+        mixer_solo("solo1", "Solo 1"),
+        mixer_solo("solo2", "Solo 2"),
+        mixer_solo("solo3", "Solo 3"),
+        mixer_solo("solo4", "Solo 4"),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Mixer::new(config))),
-    // Four columns, each a knob over a toggle.
+    // Four strips, each a fader whose slot is its meter, over M and S, and
+    // the output's meter at the right (module-faces.md, Levels).
     panel: Panel::new(
+        15,
         12,
-        10,
         &[
             // Each strip is labelled once, by its number (principle 10).
-            // Faders, so the four levels compare at a glance.
-            Widget::fader(0, 0, "level1").captioned("1"),
-            Widget::fader(3, 0, "level2").captioned("2"),
-            Widget::fader(6, 0, "level3").captioned("3"),
-            Widget::fader(9, 0, "level4").captioned("4"),
+            Widget::fader(0, 0, "level1").captioned("1").metering("in1"),
+            Widget::fader(3, 0, "level2").captioned("2").metering("in2"),
+            Widget::fader(6, 0, "level3").captioned("3").metering("in3"),
+            Widget::fader(9, 0, "level4").captioned("4").metering("in4"),
             Widget::toggle(0, 8, "mute1").lettered("M").captioned(""),
             Widget::toggle(3, 8, "mute2").lettered("M").captioned(""),
             Widget::toggle(6, 8, "mute3").lettered("M").captioned(""),
             Widget::toggle(9, 8, "mute4").lettered("M").captioned(""),
+            Widget::toggle(0, 10, "solo1").lettered("S").captioned(""),
+            Widget::toggle(3, 10, "solo2").lettered("S").captioned(""),
+            Widget::toggle(6, 10, "solo3").lettered("S").captioned(""),
+            Widget::toggle(9, 10, "solo4").lettered("S").captioned(""),
+            Widget::meter(12, 0, "out").high(8),
         ],
     ),
     displays: &[],
@@ -143,6 +230,29 @@ pub(crate) struct Strips {
     level1: usize,
     /// The index of the first mute parameter; the others follow it.
     mute1: usize,
+    /// Whether each solo toggle is set on. Always off where `solo1` is
+    /// `None`.
+    solo_base: [bool; MIXER_INPUTS],
+    /// The index of the first solo parameter, for a mixer with solos; the
+    /// Matrix has none.
+    solo1: Option<usize>,
+}
+
+/// Which strips are soloed at one frame, and whether any is: worked out
+/// once a frame for every strip.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Solos {
+    /// Each strip's solo.
+    pub(crate) each: [bool; MIXER_INPUTS],
+    /// True when any strip is soloed.
+    pub(crate) any: bool,
+}
+
+/// The modulated parameters of one call: levels, mutes, and solos.
+pub(crate) struct StripParams<'a> {
+    level: [Param<'a>; MIXER_INPUTS],
+    mute: [Param<'a>; MIXER_INPUTS],
+    solo: Option<[Param<'a>; MIXER_INPUTS]>,
 }
 
 impl Strips {
@@ -164,6 +274,28 @@ impl Strips {
             open_base: std::array::from_fn(open_default),
             level1,
             mute1,
+            solo_base: [false; MIXER_INPUTS],
+            solo1: None,
+        }
+    }
+
+    /// Adds the solo run that starts at `solo1` (Mixer and Stereo Mixer).
+    pub(crate) fn with_solos(mut self, descriptor: &ModuleDescriptor, solo1: usize) -> Self {
+        self.solo_base = std::array::from_fn(|n| descriptor.params[solo1 + n].default >= 0.5);
+        self.solo1 = Some(solo1);
+        self.aim_open();
+        self
+    }
+
+    /// Sets each strip's open target from its set mute and the set solos,
+    /// by the one rule (`strip_heard`), so a solo set before a reset is
+    /// heard from the first frame: smoothing starts at the values
+    /// (live-patching.md, rule 7).
+    fn aim_open(&mut self) {
+        let any_solo = self.solo_base.iter().any(|&s| s);
+        for n in 0..MIXER_INPUTS {
+            let heard = strip_heard(self.open_base[n] < 0.5, self.solo_base[n], any_solo);
+            self.open[n].set_target(if heard { 1.0 } else { 0.0 });
         }
     }
 
@@ -179,7 +311,10 @@ impl Strips {
             self.levels[n].set_target(value);
         } else if let Some(n) = Self::strip_of(self.mute1, index) {
             self.open_base[n] = 1.0 - value;
-            self.open[n].set_target(1.0 - value);
+            self.aim_open();
+        } else if let Some(n) = self.solo1.and_then(|first| Self::strip_of(first, index)) {
+            self.solo_base[n] = value >= 0.5;
+            self.aim_open();
         } else {
             return false;
         }
@@ -195,32 +330,55 @@ impl Strips {
         Self::strip_of(self.level1, index).and_then(|n| self.levels[n].gliding())
     }
 
-    /// Jumps every level and open state to its target.
+    /// Jumps every level and open state to its target, the open states
+    /// aimed by the set mutes and solos first.
     pub(crate) fn reset(&mut self) {
+        self.aim_open();
         for smoothed in self.levels.iter_mut().chain(self.open.iter_mut()) {
             let target = smoothed.target();
             smoothed.reset(target);
         }
     }
 
-    /// The modulated levels and mutes of a call, one per strip.
-    pub(crate) fn params<'a>(&self, io: &PortIo<'a>) -> [[Param<'a>; MIXER_INPUTS]; 2] {
-        [
-            std::array::from_fn(|n| io.param(self.level1 + n)),
-            std::array::from_fn(|n| io.param(self.mute1 + n)),
-        ]
+    /// The modulated levels, mutes, and solos of a call, one per strip.
+    pub(crate) fn params<'a>(&self, io: &PortIo<'a>) -> StripParams<'a> {
+        StripParams {
+            level: std::array::from_fn(|n| io.param(self.level1 + n)),
+            mute: std::array::from_fn(|n| io.param(self.mute1 + n)),
+            solo: self.solo1.map(|first| std::array::from_fn(|n| io.param(first + n))),
+        }
     }
 
-    /// Strip `n`'s level and open state at frame `i`. It ticks both once, so
-    /// call it once a frame for each strip, however many sides it feeds.
-    pub(crate) fn tick(&mut self, n: usize, i: usize, [level, mute]: &[[Param<'_>; MIXER_INPUTS]; 2]) -> (f32, f32) {
-        // The smoother glides to the wanted state, so a modulated mute fades
-        // like a knob mute does.
-        let want = mute[n].map_or(i, self.open_base[n], open_state);
+    /// Whether each strip is soloed at frame `i`, and whether any is. A
+    /// modulated solo counts from 0.5 up, as a whole-number parameter
+    /// rounds; NaN counts as off.
+    pub(crate) fn soloed(&self, i: usize, params: &StripParams<'_>) -> Solos {
+        let each = match &params.solo {
+            Some(solo) => std::array::from_fn(|n| solo[n].map_or(i, self.solo_base[n], |v| v >= 0.5)),
+            None => [false; MIXER_INPUTS],
+        };
+        Solos {
+            each,
+            any: each.iter().any(|&s| s),
+        }
+    }
+
+    /// Strip `n`'s level and open state at frame `i`, given `soloed` from
+    /// [`Strips::soloed`] for the same frame. It ticks both once, so call it
+    /// once a frame for each strip, however many sides it feeds.
+    pub(crate) fn tick(&mut self, n: usize, i: usize, params: &StripParams<'_>, soloed: &Solos) -> (f32, f32) {
+        // The smoother glides to the wanted state, so a modulated mute or a
+        // solo fades like a knob mute does.
+        let muted = params.mute[n].map_or(i, self.open_base[n], open_state) < 0.5;
+        let want = if strip_heard(muted, soloed.each[n], soloed.any) {
+            1.0
+        } else {
+            0.0
+        };
         if want != self.open[n].target() {
             self.open[n].set_target(want);
         }
-        (level[n].at_or(i, self.levels[n].tick()), self.open[n].tick())
+        (params.level[n].at_or(i, self.levels[n].tick()), self.open[n].tick())
     }
 }
 
@@ -262,10 +420,18 @@ impl Mixer {
     const LEVEL1: usize = param_index!(MIXER, "level1");
     /// Index of `mute1`. `mute2` to `mute4` follow it (checked below).
     const MUTE1: usize = param_index!(MIXER, "mute1");
+    /// Index of `solo1`. `solo2` to `solo4` follow it (checked below).
+    const SOLO1: usize = param_index!(MIXER, "solo1");
+    /// Where its strips are, for the app (module-faces.md, The Levels face).
+    const STRIPS: StripMap = StripMap {
+        in1: input_index!(MIXER, "in1"),
+        mute1: Self::MUTE1,
+        solo1: Self::SOLO1,
+    };
 
     fn new(config: &ModuleConfig) -> Self {
         Self {
-            strips: Strips::new(&MIXER, Self::LEVEL1, Self::MUTE1, config),
+            strips: Strips::new(&MIXER, Self::LEVEL1, Self::MUTE1, config).with_solos(&MIXER, Self::SOLO1),
         }
     }
 }
@@ -279,7 +445,7 @@ pub(crate) const fn assert_runs(indices: &[[usize; MIXER_INPUTS]], firsts: &[usi
         while n < MIXER_INPUTS {
             assert!(
                 indices[run][n] == firsts[run] + n,
-                "a mixer's level, mute, and pan parameters must each stay in order"
+                "a mixer's strip inputs and its level, mute, pan, and solo parameters must each stay in order"
             );
             n += 1;
         }
@@ -287,8 +453,9 @@ pub(crate) const fn assert_runs(indices: &[[usize; MIXER_INPUTS]], firsts: &[usi
     }
 }
 
-// The Mixer reads its levels and mutes as two runs of `MIXER_INPUTS`
-// parameters, so each run must stay in order in the descriptor. A reorder
+// The Mixer reads its levels, mutes, and solos as runs of `MIXER_INPUTS`
+// parameters, and its strip map its inputs as one, so each run must stay in
+// order in the descriptor. A reorder
 // that breaks a run is a build error.
 const _: () = assert_runs(
     &[
@@ -304,8 +471,20 @@ const _: () = assert_runs(
             param_index!(MIXER, "mute3"),
             param_index!(MIXER, "mute4"),
         ],
+        [
+            param_index!(MIXER, "solo1"),
+            param_index!(MIXER, "solo2"),
+            param_index!(MIXER, "solo3"),
+            param_index!(MIXER, "solo4"),
+        ],
+        [
+            input_index!(MIXER, "in1"),
+            input_index!(MIXER, "in2"),
+            input_index!(MIXER, "in3"),
+            input_index!(MIXER, "in4"),
+        ],
     ],
-    &[Mixer::LEVEL1, Mixer::MUTE1],
+    &[Mixer::LEVEL1, Mixer::MUTE1, Mixer::SOLO1, Mixer::STRIPS.in1],
 );
 
 impl Module for Mixer {
@@ -319,8 +498,9 @@ impl Module for Mixer {
         let (inputs, [out]) = io.split::<MIXER_INPUTS, 1>();
         for (i, out) in out.iter_mut().enumerate() {
             let mut sum = Sum::ZERO;
+            let soloed = self.strips.soloed(i, &params);
             for (n, input) in inputs.iter().enumerate() {
-                let (level, open) = self.strips.tick(n, i, &params);
+                let (level, open) = self.strips.tick(n, i, &params, &soloed);
                 sum.add(input[i], level, open);
             }
             *out = sum.value;

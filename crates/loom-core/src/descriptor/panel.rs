@@ -208,6 +208,12 @@ pub struct Widget {
     /// alone, as tall as the row, with no caption (panels.md, Level with a
     /// grid's rows). Set with [`Widget::level_with_cells`].
     pub level: bool,
+    /// The mark drawn between this box and the box just to its right, whose
+    /// caption this one's spans: "Time" over a beats number and a beat unit
+    /// list, with "/" between them, read as a musician says "4 / 4"
+    /// (panel-widgets.md, Joined boxes). The box to its right shows no
+    /// caption of its own. Set with [`Widget::joined`].
+    pub joined: Option<&'static str>,
 }
 
 /// The shortest window an XY scope's trail shows, in seconds: the default
@@ -326,6 +332,14 @@ impl Widget {
         self
     }
 
+    /// The same box joined to the box just to its right by `mark`: its
+    /// caption spans both, and `mark` stands between them
+    /// (panel-widgets.md, Joined boxes).
+    pub const fn joined(mut self, mark: &'static str) -> Self {
+        self.joined = Some(mark);
+        self
+    }
+
     /// The same display widget, shown only while the choice parameter `param`
     /// holds one of `choices`, counted from 0. Its columns close up when it
     /// hides, so the panel gets narrower (panel-widgets.md, Level history).
@@ -356,6 +370,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -383,6 +398,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -483,6 +499,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -501,6 +518,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -522,6 +540,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -551,6 +570,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -567,6 +587,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -583,6 +604,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -590,7 +612,10 @@ impl Widget {
     /// units (panel-widgets.md, Fader).
     pub const fn fader(x: u8, y: u8, param: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Fader { vertical: true },
+            kind: WidgetKind::Fader {
+                vertical: true,
+                meters: None,
+            },
             x,
             y,
             bind: param,
@@ -600,13 +625,30 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
+    }
+
+    /// This fader with the level of input `input`, after the fader's gain,
+    /// drawn inside its slot, as on a mixer strip (module-faces.md, Levels).
+    /// Other widgets are returned unchanged.
+    pub const fn metering(mut self, input: &'static str) -> Self {
+        if let WidgetKind::Fader { vertical, .. } = self.kind {
+            self.kind = WidgetKind::Fader {
+                vertical,
+                meters: Some(input),
+            };
+        }
+        self
     }
 
     /// A horizontal fader for any parameter, 6 × 2 grid units.
     pub const fn fader_horizontal(x: u8, y: u8, param: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Fader { vertical: false },
+            kind: WidgetKind::Fader {
+                vertical: false,
+                meters: None,
+            },
             x,
             y,
             bind: param,
@@ -616,6 +658,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -633,6 +676,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -657,6 +701,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -676,6 +721,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -693,6 +739,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -709,6 +756,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -725,6 +773,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -743,6 +792,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -768,6 +818,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -794,6 +845,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -874,6 +926,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -891,6 +944,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -923,6 +977,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -957,6 +1012,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -977,6 +1033,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -995,6 +1052,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -1015,6 +1073,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -1168,6 +1227,10 @@ pub enum WidgetKind {
     Fader {
         /// True for a vertical track, false for a horizontal one.
         vertical: bool,
+        /// The input whose level, after this fader's gain, shows inside
+        /// the fader's slot, as on a mixer strip (module-faces.md, Levels).
+        /// `None` for a plain fader. Set with [`Widget::metering`].
+        meters: Option<&'static str>,
     },
     /// A value shown as text, dragged like a knob, for any parameter.
     Number {
@@ -1409,8 +1472,8 @@ impl WidgetKind {
     pub fn size(&self, choices: usize) -> (u8, u8) {
         match *self {
             Self::Knob => (3, 3),
-            Self::Fader { vertical: true } | Self::Range { vertical: true, .. } => (3, 8),
-            Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 3),
+            Self::Fader { vertical: true, .. } | Self::Range { vertical: true, .. } => (3, 8),
+            Self::Fader { vertical: false, .. } | Self::Range { vertical: false, .. } => (6, 3),
             Self::XyPad { .. } => (6, 6),
             Self::Number { symbol: Some(_) } => (3, 3),
             Self::Number { symbol: None } => (5, 3),
@@ -1467,7 +1530,16 @@ impl WidgetKind {
 impl PartialEq for WidgetKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Fader { vertical: a }, Self::Fader { vertical: b }) => a == b,
+            (
+                Self::Fader {
+                    vertical: a,
+                    meters: am,
+                },
+                Self::Fader {
+                    vertical: b,
+                    meters: bm,
+                },
+            ) => a == b && am == bm,
             (Self::XyPad { y: a, corners: ac }, Self::XyPad { y: b, corners: bc }) => a == b && ac == bc,
             (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
             (
@@ -1715,6 +1787,26 @@ impl ModuleDescriptor {
         }
     }
 
+    /// True when `widget`, not itself a face, stands wholly inside a
+    /// contour face's title band, on the face's well. It draws on one
+    /// line there: a select list raised with no caption, a switch with its
+    /// name to its left (module-faces.md, The contour form, The title band).
+    pub fn in_title_band(&self, widget: &Widget) -> bool {
+        if widget.face_spec().is_some() {
+            return false;
+        }
+        let (w, h) = self.widget_size(widget);
+        let (x, y, w, h) = (u16::from(widget.x), u16::from(widget.y), u16::from(w), u16::from(h));
+        self.panel.widgets.iter().any(|face| {
+            let Some(FaceDraw::Contour(draw)) = face.face_spec().map(|spec| spec.draws) else {
+                return false;
+            };
+            let (size_w, _) = self.widget_size(face);
+            let (fx, fy) = (u16::from(face.x), u16::from(face.y));
+            x >= fx && x + w <= fx + u16::from(size_w) && y >= fy && y + h <= fy + u16::from(draw.band)
+        })
+    }
+
     /// True when `widget` shows its name below it: when it shares its row
     /// with a knob or a vertical fader that shows for these parameter
     /// values, whose names are below them, so the names of a row make one
@@ -1724,7 +1816,7 @@ impl ModuleDescriptor {
         let dial = |w: &Widget| {
             matches!(
                 w.kind,
-                WidgetKind::Knob | WidgetKind::Fader { vertical: true } | WidgetKind::Range { vertical: true, .. }
+                WidgetKind::Knob | WidgetKind::Fader { vertical: true, .. } | WidgetKind::Range { vertical: true, .. }
             )
         };
         self.panel
@@ -1868,6 +1960,11 @@ impl ModuleDescriptor {
     pub fn check_panel(&self) -> Result<(), String> {
         if self.displays.len() > MAX_DISPLAYS {
             return Err(format!("more than {MAX_DISPLAYS} display values"));
+        }
+        // One value a voice is enough for a dot, and keeps the voice table
+        // small (telemetry.md, Voice values, rule 1).
+        if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 1 {
+            return Err("more than one display value for each voice".to_string());
         }
         for param in self.params {
             param.check_choices()?;
@@ -2226,6 +2323,9 @@ impl ModuleDescriptor {
                     WidgetKind::Number { .. } => 3,
                     WidgetKind::Select | WidgetKind::Button { .. } => 4,
                     WidgetKind::Toggle if widget.letter.is_some() => 2,
+                    // A pan bar on a mixer strip: a short track, as narrow
+                    // as the strip (module-faces.md, Levels).
+                    WidgetKind::Fader { vertical: false, .. } => 3,
                     WidgetKind::Shape { .. } | WidgetKind::Face { .. } | WidgetKind::Readout { .. } => {
                         return Err(name("its own description gives its width"));
                     }
@@ -2265,6 +2365,25 @@ impl ModuleDescriptor {
             if widget.letter.is_some() && widget.kind != WidgetKind::Toggle {
                 return Err(name("only a toggle can be a button with a letter"));
             }
+            // A joined box's caption spans the box listed after it, so that
+            // box stands just to its right, as tall, and shows no caption of
+            // its own (panel-widgets.md, Joined boxes).
+            if widget.joined.is_some() {
+                let boxed = |w: &Widget| matches!(w.kind, WidgetKind::Number { .. } | WidgetKind::Select);
+                let size = self.widget_size(widget);
+                let next = panel.widgets.get(i + 1).filter(|next| {
+                    boxed(next)
+                        && next.y == widget.y
+                        && next.x == widget.x + size.0
+                        && self.widget_size(next).1 == size.1
+                        && next.caption == Some("")
+                });
+                if !boxed(widget) || next.is_none() {
+                    return Err(name(
+                        "a joined box is a number or a select list, followed by one just to its right, as tall, with no caption",
+                    ));
+                }
+            }
             let (w, h) = self.widget_size(widget);
             if u16::from(widget.x) + u16::from(w) > u16::from(panel.width)
                 || u16::from(widget.y) + u16::from(h) > u16::from(panel.height)
@@ -2276,7 +2395,19 @@ impl ModuleDescriptor {
                 let (x, y, w, h) = (u16::from(widget.x), u16::from(widget.y), u16::from(w), u16::from(h));
                 let (ox, oy, ow, oh) = (u16::from(other.x), u16::from(other.y), u16::from(ow), u16::from(oh));
                 let apart = x >= ox + ow || ox >= x + w || y >= oy + oh || oy >= y + h;
-                if !apart && !self.never_shown_together(widget, other) {
+                // A control may stand in a contour face's title band, and
+                // nowhere else on a face (module-faces.md, The contour form).
+                let banded = |face: &Widget, (x, y, w, h): (u16, u16, u16, u16)| {
+                    let Some(FaceDraw::Contour(draw)) = face.face_spec().map(|spec| spec.draws) else {
+                        return false;
+                    };
+                    let (size_w, _) = self.widget_size(face);
+                    let (fx, fy) = (u16::from(face.x), u16::from(face.y));
+                    x >= fx && x + w <= fx + u16::from(size_w) && y >= fy && y + h <= fy + u16::from(draw.band)
+                };
+                let in_band = banded(other, (x, y, w, h)) && widget.face_spec().is_none()
+                    || banded(widget, (ox, oy, ow, oh)) && other.face_spec().is_none();
+                if !apart && !in_band && !self.never_shown_together(widget, other) {
                     let other = if other.face_spec().is_some() {
                         "face"
                     } else {
@@ -2406,6 +2537,56 @@ impl ModuleDescriptor {
             }
         }
         match face.draws {
+            FaceDraw::Bar(draw) => {
+                for name in [draw.place, draw.running] {
+                    if !face.reads.contains(&name) {
+                        return Err(format!("a bar face draws `{name}`, so it must read it"));
+                    }
+                }
+                if let Some(beat) = draw.beat
+                    && self
+                        .display_index(beat)
+                        .is_none_or(|i| self.displays[i].kind != DisplayKind::Trigger)
+                {
+                    return Err(format!(
+                        "a bar face stands for `{beat}`, which must be a trigger display"
+                    ));
+                }
+                if !face.handles.is_empty() {
+                    return Err("a bar face has no handles: the transport moves it".to_string());
+                }
+            }
+            FaceDraw::Contour(draw) => {
+                if !face.reads.contains(&draw.place) {
+                    return Err(format!("a contour face draws `{}`, so it must read it", draw.place));
+                }
+                if let Some(level) = draw.level
+                    && self
+                        .display_index(level)
+                        .is_none_or(|i| self.displays[i].kind != DisplayKind::Level)
+                {
+                    return Err(format!(
+                        "a contour face stands for `{level}`, which must be a level display"
+                    ));
+                }
+                if draw.parts.len() != face.handles.len() {
+                    return Err("a contour face names one stage for each handle".to_string());
+                }
+                for (handle, &part) in face.handles.iter().zip(draw.parts) {
+                    // The sustain moves its level up and down; every other
+                    // corner moves its time along the axis.
+                    let sustain = part == crate::descriptor::ContourPart::Sustain;
+                    let seconds = self
+                        .param_index(handle.along)
+                        .is_some_and(|i| self.params[i].unit == "s");
+                    if handle.across.is_some() || handle.level != sustain || !(sustain || seconds) {
+                        return Err(format!(
+                            "handle on `{}`: a contour's sustain moves its level, and each other corner its time in seconds",
+                            handle.along
+                        ));
+                    }
+                }
+            }
             FaceDraw::Body {
                 glow,
                 swing,
@@ -2536,7 +2717,17 @@ impl ModuleDescriptor {
         }
         let face_widget = &widgets[index];
         let bottom = u16::from(face_widget.y) + u16::from(self.widget_size(face_widget).1);
-        if let Some(above) = widgets.iter().find(|w| w.is_control() && u16::from(w.y) < bottom) {
+        // A contour's title band holds its own controls (module-faces.md,
+        // The contour form); the overlap check keeps them inside it.
+        let band = match face.draws {
+            FaceDraw::Contour(draw) => u16::from(face_widget.y) + u16::from(draw.band),
+            _ => u16::from(face_widget.y),
+        };
+        let in_band = |w: &Widget| u16::from(w.y) >= u16::from(face_widget.y) && u16::from(w.y) < band;
+        if let Some(above) = widgets
+            .iter()
+            .find(|w| w.is_control() && u16::from(w.y) < bottom && !in_band(w))
+        {
             return Err(format!(
                 "control `{}` sits above or beside the face; a tile reads header, ports, face, controls",
                 above.bind

@@ -223,6 +223,19 @@ impl Style {
         with_alpha(on, on.a * self.canvas.assignment_off_alpha)
     }
 
+    /// A fader slot's meter bar: the audio colour at
+    /// `canvas.slot_meter_alpha` (module-faces.md, Levels).
+    pub fn slot_meter(&self) -> Color {
+        let audio = self.roles.audio;
+        with_alpha(audio, audio.a * self.canvas.slot_meter_alpha)
+    }
+
+    /// The shade over a fader slot whose strip is not heard: black at
+    /// `canvas.slot_silenced`.
+    pub fn slot_silenced(&self) -> Color {
+        Color::rgba(0.0, 0.0, 0.0, self.canvas.slot_silenced)
+    }
+
     /// A scope's line at the Reduced step, as bright as its signal's
     /// `level`: from light off (0) to the signal's colour (1).
     pub fn signal_level(&self, role: SignalRole, level: f32) -> Color {

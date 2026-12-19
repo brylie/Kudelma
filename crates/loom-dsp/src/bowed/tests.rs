@@ -513,8 +513,9 @@ fn more_weight_is_never_less() {
     }
 }
 
-/// A staccato note is stopped by its bow: it is gone while the key is still down,
-/// and sooner than a spiccato one, whose string rings.
+/// A staccato note is ended by its bow, which slows down and comes to rest on the
+/// string: the note fades in a fifth of a second, is gone while the key is still
+/// down, and is gone sooner than a spiccato one, whose string rings.
 #[test]
 fn staccato_is_short() {
     for (instrument, hz) in [
@@ -528,11 +529,17 @@ fn staccato_is_short() {
                 ..Settings::usual(instrument)
             };
             let sound = played(&mut Bowed::new(RATE, 1), &settings, hz, 24_000);
-            size(&sound[7200..9600]) / size(&sound[2400..4320])
+            let full = size(&sound[2400..4320]);
+            // While the bow slows down, and when it has come to rest.
+            [9600..12_000, 19_200..21_600].map(|then| size(&sound[then]) / full)
         };
         let (staccato, spiccato) = (after(Technique::Staccato), after(Technique::Spiccato));
-        assert!(staccato < 0.4, "{instrument:?}: {staccato}");
-        assert!(staccato < 0.6 * spiccato, "{instrument:?}: {staccato}, {spiccato}");
+        assert!(staccato[0] > 0.1, "{instrument:?} fades: {staccato:?}");
+        assert!(staccato[1] < 0.1, "{instrument:?} is gone: {staccato:?}");
+        assert!(
+            staccato[1] < 0.6 * spiccato[1],
+            "{instrument:?}: {staccato:?}, {spiccato:?}"
+        );
     }
 }
 

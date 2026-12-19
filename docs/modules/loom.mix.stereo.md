@@ -30,10 +30,10 @@ Adds four signals into a stereo mix, each with its own level, mute, and pan, whi
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Level 1** (`level1`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
-| **Level 2** (`level2`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
-| **Level 3** (`level3`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
-| **Level 4** (`level4`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
+| **Level 1** (`level1`) | 0 to 2 (shown as −∞ to +6.0 dB), fader taper | 0.0 dB | How loud this input is in the mix. |
+| **Level 2** (`level2`) | 0 to 2 (shown as −∞ to +6.0 dB), fader taper | 0.0 dB | How loud this input is in the mix. |
+| **Level 3** (`level3`) | 0 to 2 (shown as −∞ to +6.0 dB), fader taper | 0.0 dB | How loud this input is in the mix. |
+| **Level 4** (`level4`) | 0 to 2 (shown as −∞ to +6.0 dB), fader taper | 0.0 dB | How loud this input is in the mix. |
 | **Mute 1** (`mute1`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
 | **Mute 2** (`mute2`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
 | **Mute 3** (`mute3`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
@@ -42,11 +42,19 @@ Adds four signals into a stereo mix, each with its own level, mute, and pan, whi
 | **Pan 2** (`pan2`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
 | **Pan 3** (`pan3`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
 | **Pan 4** (`pan4`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
+| **Solo 1** (`solo1`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
+| **Solo 2** (`solo2`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
+| **Solo 3** (`solo3`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
+| **Solo 4** (`solo4`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
 
 ## Panel
 
-12 by 13 grid units.
+15 by 14 grid units.
 
+- Fader: **Pan 1** (`pan1`)
+- Fader: **Pan 2** (`pan2`)
+- Fader: **Pan 3** (`pan3`)
+- Fader: **Pan 4** (`pan4`)
 - Fader: **Level 1** (`level1`)
 - Fader: **Level 2** (`level2`)
 - Fader: **Level 3** (`level3`)
@@ -55,10 +63,11 @@ Adds four signals into a stereo mix, each with its own level, mute, and pan, whi
 - Toggle: **Mute 2** (`mute2`)
 - Toggle: **Mute 3** (`mute3`)
 - Toggle: **Mute 4** (`mute4`)
-- Knob: **Pan 1** (`pan1`)
-- Knob: **Pan 2** (`pan2`)
-- Knob: **Pan 3** (`pan3`)
-- Knob: **Pan 4** (`pan4`)
+- Toggle: **Solo 1** (`solo1`)
+- Toggle: **Solo 2** (`solo2`)
+- Toggle: **Solo 3** (`solo3`)
+- Toggle: **Solo 4** (`solo4`)
+- Level meter: **Out** (`out`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

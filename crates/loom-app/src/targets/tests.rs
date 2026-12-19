@@ -1,16 +1,16 @@
 use super::*;
 use loom_core::{input, output};
-use loom_modules::{display, env, filter, note, test_modules};
+use loom_modules::{display, filter, logic, note, test_modules};
 
-/// A patch with an envelope, whose light is `level`, and a Level Meter
+/// A patch with a Memory, whose light is `state`, and a Level Meter
 /// on its output, whose meter shares the name `out` with the output.
 fn patch() -> (crate::App, u32, u32) {
     let mut app = crate::App::new(crate::tests::app_args());
-    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap();
+    let env = app.session.controller.add_module(&logic::MEMORY).unwrap();
     let meter = app.session.controller.add_module(&display::METER).unwrap();
     app.session
         .controller
-        .connect_ports(env, output!(env::ENVELOPE, "out"), meter, input!(display::METER, "in"))
+        .connect_ports(env, output!(logic::MEMORY, "out"), meter, input!(display::METER, "in"))
         .unwrap();
     app.commit();
     (app, env.0, meter.0)
@@ -24,14 +24,14 @@ fn names_find_parameters_ports_then_lights_and_meters() {
     let (app, env, meter) = patch();
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
-    assert!(matches!(find(graph, h, env, "attack"), Ok(Part::Control(..))));
+    assert!(matches!(find(graph, h, env, "mode"), Ok(Part::Control(..))));
     assert!(matches!(
-        find(graph, h, env, "gate"),
+        find(graph, h, env, "a"),
         Ok(Part::Port(PortRef { output: false, .. }))
     ));
-    let light = find(graph, h, env, "level").unwrap();
+    let light = find(graph, h, env, "state").unwrap();
     assert!(matches!(light, Part::Display(..)));
-    assert_eq!(name(graph, h, light), Some(format!("{env}:level")));
+    assert_eq!(name(graph, h, light), Some(format!("{env}:state")));
 
     let out = find(graph, h, meter, "out").unwrap();
     assert!(matches!(out, Part::Port(PortRef { output: true, .. })), "{out:?}");
@@ -58,8 +58,8 @@ fn names_find_parameters_ports_then_lights_and_meters() {
         error.contains("no control, port, light, meter, or data widget `nonsense`"),
         "{error}"
     );
-    let error = find(graph, h, env, "display:attack").unwrap_err();
-    assert!(error.contains("no display `attack`"), "{error}");
+    let error = find(graph, h, env, "display:mode").unwrap_err();
+    assert!(error.contains("no display `mode`"), "{error}");
 
     let badge = find(graph, h, env, "badge:out").unwrap();
     assert!(matches!(badge, Part::Badge(PortRef { output: true, .. })));
@@ -70,7 +70,7 @@ fn names_find_parameters_ports_then_lights_and_meters() {
             .unwrap_err()
             .contains("no badge")
     );
-    assert!(find(graph, h, env, "badge:gate").is_err(), "inputs have no badge");
+    assert!(find(graph, h, env, "badge:a").is_err(), "inputs have no badge");
 }
 
 /// Every port, control, light, meter, and badge of every module has a

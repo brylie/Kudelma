@@ -65,6 +65,14 @@ cargo run --release -p loom-cli -- picture patch-library/patches/fm-feedback.ron
 
 The website, with the patch library's pages, is an Astro project in `site/`. [site/README.md](../../site/README.md) gives the commands to preview and build it.
 
+## Acoustic listening tests
+
+Use the [offline review guide](acoustic-review.md) for setup, a tour of the instruments, local WAV comparisons and the E5 body probe. Try the synthetic example with NumPy and SciPy installed.
+
+```sh
+python3 -B -m scripts.acoustic_review demo -o "$(mktemp -d)/demo"
+```
+
 ## The instrument lab
 
 Plays, shows, and measures one sound algorithm without the app ([instrument lab](../design/instrument-lab.md)).

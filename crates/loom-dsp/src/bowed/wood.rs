@@ -165,16 +165,31 @@ pub(super) fn sized(body: &Body, size: f32) -> Body {
 pub(super) fn answer(body: &Body, hz: f32, share: f32) -> f32 {
     let (mut re, mut im) = (1.0f32, 0.0f32);
     for part in body {
-        let [b0, b1, b2, a1, a2] = part.at(96_000.0);
-        let (sin, cos) = sin_cos(TAU * hz / 96_000.0);
-        let (sin2, cos2) = (2.0 * sin * cos, 1.0 - 2.0 * sin * sin);
-        let (nr, ni) = (b0 + b1 * cos + b2 * cos2, -b1 * sin - b2 * sin2);
-        let (dr, di) = (1.0 + a1 * cos + a2 * cos2, -a1 * sin - a2 * sin2);
-        let d = dr * dr + di * di;
-        let (hr, hi) = ((nr * dr + ni * di) / d, (ni * dr - nr * di) / d);
+        let (hr, hi) = of(part.at(96_000.0), hz);
         (re, im) = (re * hr - im * hi, re * hi + im * hr);
     }
-    far(1.0 - share + share * re, share * im)
+    // The wave without the body loses what the body's low cut takes.
+    let (plain_re, plain_im) = low_cut(body).map_or((1.0, 0.0), |cut| of(cut.at(96_000.0), hz));
+    far(
+        (1.0 - share) * plain_re + share * re,
+        (1.0 - share) * plain_im + share * im,
+    )
+}
+
+/// The low cut of `body`, if it has one.
+fn low_cut(body: &Body) -> Option<Part> {
+    body.iter().copied().find(|part| matches!(part, Part::LowCut(_)))
+}
+
+/// What a section with the numbers `set`, made for 96 kHz, does to a wave at `hz`:
+/// the real and the imaginary part.
+fn of([b0, b1, b2, a1, a2]: [f32; 5], hz: f32) -> (f32, f32) {
+    let (sin, cos) = sin_cos(TAU * hz / 96_000.0);
+    let (sin2, cos2) = (2.0 * sin * cos, 1.0 - 2.0 * sin * sin);
+    let (nr, ni) = (b0 + b1 * cos + b2 * cos2, -b1 * sin - b2 * sin2);
+    let (dr, di) = (1.0 + a1 * cos + a2 * cos2, -a1 * sin - a2 * sin2);
+    let d = dr * dr + di * di;
+    ((nr * dr + ni * di) / d, (ni * dr - nr * di) / d)
 }
 
 /// A wooden body.
@@ -198,6 +213,13 @@ pub(super) struct Wood {
     out: [f32; PARTS],
     /// The last samples of the wave without the body.
     plain: [f32; PARTS],
+    /// The low cut of the wave without the body, and what it holds. A bow that
+    /// turns pushes the string the other way, which is a slow thump on the wave,
+    /// and no instrument sounds below its body.
+    cut: [f32; 5],
+    cut_held: [f32; 2],
+    /// The last sample of the wave.
+    last: f32,
 }
 
 impl Wood {
@@ -209,7 +231,28 @@ impl Wood {
             held: [[0.0; PARTS]; 2],
             out: [0.0; PARTS],
             plain: [0.0; PARTS],
+            cut: low_cut(body).map_or([1.0, 0.0, 0.0, 0.0, 0.0], |cut| cut.at(rate)),
+            cut_held: [0.0; 2],
+            last: 0.0,
         }
+    }
+
+    /// A body for the string that `other` was on, which starts where that string
+    /// rests. A bow pushes its string to one side, and a body that starts from
+    /// nothing hears that push arrive as a thump.
+    pub(super) fn after(body: &Body, rate: f32, other: &Self) -> Self {
+        let mut wood = Self::new(body, rate);
+        let rests = other.last;
+        wood.last = rests;
+        // A low cut that has heard `rests` for a long time gives nothing.
+        let settled = |[b0, _, b2, _, _]: [f32; 5]| [-b0 * rests, b2 * rests];
+        // Every body begins with its low cut, so nothing of the push goes further.
+        debug_assert!(matches!(body[0], Part::LowCut(_)));
+        wood.cut_held = settled(wood.cut);
+        let [first, second] = settled(std::array::from_fn(|n| wood.set[n][0]));
+        wood.held[0][0] = first;
+        wood.held[1][0] = second;
+        wood
     }
 
     /// The next sample of `wave`, with `share` of it through the body.
@@ -228,8 +271,15 @@ impl Wood {
             next
         };
         let wave = flushed(wave);
+        self.last = wave;
         let input = after(wave, self.out);
-        self.plain = after(wave, self.plain);
+        let [c0, c1, c2, d1, d2] = self.cut;
+        let cut = c0 * wave + self.cut_held[0];
+        self.cut_held = [
+            flushed(c1 * wave - d1 * cut + self.cut_held[1]),
+            flushed(c2 * wave - d2 * cut),
+        ];
+        self.plain = after(cut, self.plain);
         let [b0, b1, b2, a1, a2] = &self.set;
         let [first, second] = &mut self.held;
         for k in 0..PARTS {

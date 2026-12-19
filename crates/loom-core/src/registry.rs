@@ -187,6 +187,20 @@ impl Registry {
                     return Err(invalid("a logarithmic parameter needs a minimum above 0"));
                 }
             }
+            if param.options.mapping == ParamMapping::Fader {
+                if param.options.integer {
+                    return Err(invalid("a whole-number parameter cannot be on a fader taper"));
+                }
+                if param.min != 0.0 {
+                    return Err(invalid("a parameter on a fader taper needs a minimum of 0"));
+                }
+                if param.max.is_nan() || param.max <= 1.0 {
+                    return Err(invalid("a parameter on a fader taper needs a maximum above 1"));
+                }
+                if !param.options.ranges.is_empty() {
+                    return Err(invalid("a parameter on a fader taper cannot have control ranges"));
+                }
+            }
             if let ParamMapping::Decibels { floor } = param.options.mapping {
                 if param.options.integer {
                     return Err(invalid("a whole-number parameter cannot be in decibels"));

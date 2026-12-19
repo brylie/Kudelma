@@ -22,6 +22,7 @@ Patch(
         tags: ["acoustic", "hybrid", "strings", "drums", "modulation"],
         license: "CC0-1.0",
         self_playing: true,
+        featured: true,
     ),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 90.0}, position: Some((0.0, 0.0))),

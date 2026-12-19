@@ -21,6 +21,7 @@ fn widget(kind: WidgetViewKind, x: u8) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
         level: false,
+        joined: None,
         kind,
         x,
         y: 0,
@@ -63,7 +64,14 @@ fn tile() -> ModuleView {
                 widget(WidgetViewKind::Knob { steps: 0 }, 0),
                 widget(WidgetViewKind::TOGGLE, 6),
                 widget(WidgetViewKind::Button, 12),
-                widget(WidgetViewKind::Meter { zero: 0.0, clips: true }, 18),
+                widget(
+                    WidgetViewKind::Meter {
+                        zero: 0.0,
+                        clips: true,
+                        strip: false,
+                    },
+                    18,
+                ),
             ],
             ..PanelView::default()
         },

@@ -16,6 +16,7 @@ fn widget(kind: WidgetViewKind, x: u8, y: u8, label: &str) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
         level: false,
+        joined: None,
         kind,
         x,
         y,
@@ -61,6 +62,7 @@ fn module() -> ModuleView {
                     WidgetViewKind::Meter {
                         zero: 0.0,
                         clips: false,
+                        strip: false,
                     },
                     9,
                     2,

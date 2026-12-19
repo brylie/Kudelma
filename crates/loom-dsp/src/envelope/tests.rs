@@ -803,3 +803,37 @@ fn the_curve_never_clicks_at_its_extremes() {
         }
     }
 }
+
+/// The place runs through each stage's number in order and never reaches
+/// the next one early: idle is 0, the attack 2.x, the decay 4.x, the
+/// sustain 5, the release 6.x, and idle again after it.
+#[test]
+fn the_place_follows_the_stages() {
+    let mut env = Envelope::new(RATE);
+    assert_eq!(env.place(0.0, 0.0), 0.0);
+    let mut seen = Vec::new();
+    let held = frames(0.01) + frames(0.02) + 20;
+    for frame in 0..held + frames(0.03) + 20 {
+        env.tick(frame < held, ADSR);
+        let place = env.place(ADSR.delay, ADSR.hold);
+        let number = place.floor();
+        assert!(
+            seen.last().is_none_or(|&last| last <= number || number == 0.0),
+            "{place}"
+        );
+        if seen.last() != Some(&number) {
+            seen.push(number);
+        }
+    }
+    assert_eq!(seen, [2.0, 4.0, 5.0, 6.0, 0.0]);
+}
+
+/// Halfway through the attack the place is 2.5, give or take a frame.
+#[test]
+fn the_place_counts_progress() {
+    let mut env = Envelope::new(RATE);
+    for _ in 0..frames(0.005) {
+        env.tick(true, ADSR);
+    }
+    assert!((env.place(0.0, 0.0) - 2.5).abs() < 0.01, "{}", env.place(0.0, 0.0));
+}

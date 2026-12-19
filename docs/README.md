@@ -12,6 +12,7 @@ LoomDSP is in early alpha. See the [roadmap](product/roadmap.md) for the current
 | [Architecture](dev/architecture.md) | Developers | How the crates, threads, compiler, and canvas fit together, and where to start |
 | [Design guidelines](dev/design-guidelines.md) | Developers, designers, and agents | How a module or a view should look and move, in short rules with links to their specifications |
 | [Looking at one module](dev/module-view.md) | Developers | Open one module alone, or draw all its states in one picture |
+| [Compare acoustic instruments offline](dev/acoustic-review.md) | Developers and musicians | Play dry voices and mixes, compare local WAVs and measure a stroke |
 | [Commands](dev/commands.md) | Developers and agents | Every command for checks, tests, reference files, reports, and the app |
 | [Reading code](dev/reading-code.md) | Developers and agents | Find, outline, then read only the lines you need, with ast-grep |
 | [Contributing](../CONTRIBUTING.md) | Developers | Build, test, hooks, CI, and pull requests |
@@ -84,6 +85,9 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [String sections, 2026-12-16](research/2026-12-16-string-sections.md) | Two to twelve players who differ a little: how, the cost, and why mirrored pairs fail |
 | [Erhu, viola da gamba, and fiddle, 2026-12-16](research/2026-12-16-erhu-viol-fiddle.md) | The bow's model outside the violin family, with sources for names, tunings, and techniques |
 | [Growls, plucks, and accents, 2026-12-17](research/2026-12-17-growls-plucks-and-accents.md) | What changed after the first listening: a growl that keeps its note, real pizzicato and staccato, a high harmonic, and shakers whose accents differ in tone |
+| [Acoustic instruments under the hands, 2026-12-19](research/2026-12-19-acoustic-instrument-listening-review.md) | Listening to 31 solo voices and six sections, tracing lost notes and testing how to improve touch, resonance and the first sound |
+| [Acoustic references for listening and measurement, 2026-12-19](research/2026-12-19-acoustic-reference-plan.md) | [Source inventory](research/2026-12-19-acoustic-reference-inventory.csv), permissions, gestures to record and ways to compare a model with a player |
+| [Playing a path through timbres, 2026-12-19](research/2026-12-19-playing-a-path-through-timbres.md) | A proposal for turning a path between sounds into a playable gesture, with a possible measurement comparison with Calyx |
 
 ## Benchmarks
 

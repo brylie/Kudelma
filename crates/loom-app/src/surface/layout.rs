@@ -109,6 +109,7 @@ fn surface_widget(
         WidgetKind::Meter => WidgetViewKind::Meter {
             zero: display.map_or(0.0, |display| display.range.zero()),
             clips: exposed.item.kind == ItemKind::Output,
+            strip: false,
         },
         kind => view_kind(kind, target.as_ref().map(|t| &t.spec)),
     };
@@ -149,6 +150,7 @@ fn surface_widget(
         given_size: None,
         takes_modulation,
         level: false,
+        joined: None,
     }
 }
 
@@ -291,7 +293,7 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
     };
     match kind {
         WidgetKind::Knob => WidgetViewKind::Knob { steps },
-        WidgetKind::Fader { vertical } => WidgetViewKind::Fader { vertical, steps },
+        WidgetKind::Fader { vertical, .. } => WidgetViewKind::Fader { vertical, steps },
         WidgetKind::Number { symbol } => WidgetViewKind::Number {
             steps,
             key_step: spec

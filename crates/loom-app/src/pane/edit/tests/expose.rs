@@ -24,7 +24,7 @@ fn free_control(ui: &mut Ui) -> (Point, String) {
         .find(|tile| tile.id == TRANSPORT)
         .expect("the Transport tile");
     let knob = (tile.widgets.iter())
-        .find(|widget| widget.label == "Beats" && !widget.exposed && widget.bounds.is_some())
+        .find(|widget| widget.label == "Time" && !widget.exposed && widget.bounds.is_some())
         .unwrap_or_else(|| {
             let shown: Vec<_> = (tile.widgets.iter())
                 .map(|widget| {
@@ -40,8 +40,8 @@ fn free_control(ui: &mut Ui) -> (Point, String) {
         });
     let bounds = knob.bounds.expect("its bounds");
     let world = Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
-    // The tile shows a caption, as "Beats"; the panel exposes the full
-    // label, as "Beats per bar" (panels.md, principle 10).
+    // The tile shows a caption, as "Time" over the beats; the panel exposes
+    // the full label, as "Beats per bar" (panels.md, principle 10).
     let transport = &transport::TRANSPORT;
     let full = (transport.panel.widgets.iter())
         .find(|widget| widget.caption == Some(knob.label.as_str()))
@@ -1436,4 +1436,48 @@ fn the_tip_names_the_shortcut_key_of_the_system() {
         "Ctrl"
     };
     assert_eq!(EXPOSE_TIP, format!("{key}-drag to the panel to expose it."));
+}
+
+/// The point in the window of the Transport tile's widget of kind `kind`
+/// captioned `caption`.
+fn transport_box(ui: &mut Ui, kind: &str, caption: &str) -> Point {
+    let snapshot = ui.app().ui_snapshot();
+    let tile = (snapshot.tiles.iter())
+        .find(|tile| tile.id == TRANSPORT)
+        .expect("the Transport tile");
+    let widget = (tile.widgets.iter())
+        .find(|widget| widget.kind == kind && widget.label == caption)
+        .unwrap_or_else(|| panic!("no {kind} captioned {caption:?}"));
+    let bounds = widget.bounds.expect("its bounds");
+    on_canvas(
+        ui,
+        Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0),
+    )
+}
+
+/// The beats and the beat unit, joined on the Transport's tile under
+/// "Time", each take their own full name when exposed one at a time: the
+/// shared caption and the "/" stay on the tile, where the pair stands
+/// together (panel-widgets.md, Joined boxes).
+#[test]
+fn a_joined_box_exposed_alone_takes_its_own_name() {
+    let mut ui = open(&patch(false));
+    let beats = transport_box(&mut ui, "number", "Time");
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    key_drag(&mut ui, beats, to);
+    let unit = transport_box(&mut ui, "select", "");
+    let to = in_pane(&mut ui, (1.0, 5.0));
+    key_drag(&mut ui, unit, to);
+    assert!(on_panel(&ui, "Beats per bar").is_some(), "the beats are exposed");
+    assert!(on_panel(&ui, "Beat unit").is_some(), "the unit is exposed");
+    assert_eq!(on_panel(&ui, "Time"), None);
+    let pane = &ui.app().session.pane.scene;
+    let panel = &pane.modules().first().expect("the panel's tile").panel;
+    let labels: Vec<&str> = panel.widgets.iter().map(|w| w.label.as_str()).collect();
+    assert!(
+        labels.contains(&"Beats per bar") && labels.contains(&"Beat unit"),
+        "{labels:?}"
+    );
+    assert!(!labels.contains(&"Time"), "{labels:?}");
+    assert!(panel.widgets.iter().all(|w| w.joined.is_none()), "no mark on the panel");
 }

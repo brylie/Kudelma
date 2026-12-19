@@ -34,12 +34,19 @@ fn the_defaults_are_the_usual_section() {
     }
 }
 
-/// The player's controls are the ones of Bowed String, at the same places.
+/// The player's controls are the ones of Bowed String, at the same places. Only the
+/// bow differs: a section's has no end, as its players turn theirs apart.
 #[test]
 fn each_player_has_the_controls_of_one() {
     let one = &super::super::BOWED_STRING;
     for (ours, its) in STRING_SECTION.params.iter().zip(one.params).take(CONTROLS) {
-        assert_eq!((ours.name, ours.default), (its.name, its.default));
+        assert_eq!(ours.name, its.name);
+        if ours.name == "bow_length" {
+            assert_eq!(ours.choice_name(ours.default), Some("Endless"));
+            assert_eq!(its.choice_name(its.default), Some("Turns"));
+        } else {
+            assert_eq!(ours.default, its.default, "{}", ours.name);
+        }
     }
     let names = |d: &ModuleDescriptor| d.inputs.iter().map(|port| port.name).collect::<Vec<_>>();
     assert_eq!(names(&STRING_SECTION), names(one));
@@ -147,8 +154,9 @@ fn the_face_has_a_bow_for_each_player() {
     };
     assert!(matches!(shape(&params), BodyShape::Bowed { bows: 8, .. }));
     assert_eq!(words(&params), BodyWords::Counts(8, "players"));
-    params[BOW_LENGTH] = 0.0;
-    assert_eq!(words(&params), BodyWords::Says("Endless"));
+    // Whether the bows turn or not, it says how many play.
+    params[BOW_LENGTH] = 1.0 - params[BOW_LENGTH];
+    assert_eq!(words(&params), BodyWords::Counts(8, "players"));
     params[WEIGHT] = 1.5;
     assert_eq!(words(&params), BodyWords::Says("Growls"));
     params[TECHNIQUE] = 8.0;

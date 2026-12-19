@@ -25,7 +25,10 @@ fn count_of(value: f32) -> u8 {
 /// The corner's words: what a player most needs to know now, or how many play.
 fn words(params: &[f32]) -> BodyWords {
     match bowing::words(params) {
-        BodyWords::Time("Bow") => BodyWords::Counts(count_of(params[StringSection::PLAYERS]), "players"),
+        // A section's bows are endless as a rule, so that is no news.
+        BodyWords::Time("Bow") | BodyWords::Says("Endless") => {
+            BodyWords::Counts(count_of(params[StringSection::PLAYERS]), "players")
+        }
         words => words,
     }
 }
@@ -51,6 +54,10 @@ static FACE: FaceSpec = FaceSpec {
 /// The controls: each player's, and the section's.
 const PARAMS: [ParamSpec; CONTROLS + 4] = {
     let [a, b, c, d, e, f, g, h, i] = PLAYER;
+    // The players of a section turn their bows at moments of their own, so that no
+    // turn is heard. An endless bow is what that sounds like.
+    assert!(bowing::BOW_LENGTH == 5);
+    let f = ParamSpec { default: 0.0, ..f };
     let players = ParamSpec {
         name: "players",
         label: "Players",

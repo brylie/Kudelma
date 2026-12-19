@@ -86,10 +86,12 @@ pub struct Entry {
     /// is compared as a readout is, so `readout` alone cannot tell it. A
     /// face's other reads, such as Divide's counts, are plain readouts.
     pub face: bool,
-    /// True for a step grid lane's playing step, read as the lane's index:
-    /// compared by whole steps in its display's range, and while motion is
-    /// reduced it moves at most once a quarter second, as a light drawn at
-    /// its brightness does (panel-widgets.md, Step grid, Playing step).
+    /// True for a step grid lane's playing step, read as the lane's index,
+    /// and for a contour face's place and voices: compared by steps in its
+    /// display's range, and while motion is reduced it moves at most once a
+    /// quarter second, as a light drawn at its brightness does
+    /// (panel-widgets.md, Step grid, Playing step; module-faces.md, One
+    /// voice).
     pub playing: bool,
     /// True while motion is reduced: the app sets it with the list, so a
     /// change reaches the running thread at once.
@@ -263,8 +265,11 @@ impl Tracker {
             let mut value = match entry.source.kind() {
                 DisplayKind::Trigger if entry.reduced => kept.lit.brightness(reading, now),
                 DisplayKind::Trigger => kept.fade.brightness(reading, now),
-                DisplayKind::Level if entry.reduced && (brightness || entry.playing) => kept.stepped.held(reading, now),
-                DisplayKind::Level => reading,
+                // A voice value reads as a level from voice 1 here.
+                DisplayKind::Level | DisplayKind::Voices if entry.reduced && (brightness || entry.playing) => {
+                    kept.stepped.held(reading, now)
+                }
+                DisplayKind::Level | DisplayKind::Voices => reading,
             };
             // Full motion forgets the last second, so reduced motion turned
             // on again starts a fresh one.

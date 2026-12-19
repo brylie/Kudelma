@@ -178,10 +178,11 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     panel: Panel::new(12, 10, &[
             Widget::face(0, 0, 12, 4, &TRANSPORT_FACE),
             Widget::toggle(0, 4, "run").lettered("Run").high(3),
-            Widget::light(3, 4, "beat"),
-            Widget::number(6, 4, "tempo").wide(6),
-            Widget::number(0, 7, "beats").captioned("Beats").wide(4),
-            Widget::select(4, 7, "beat_unit").captioned("Unit").wide(4),
+            Widget::number(3, 4, "tempo").wide(9),
+            // "Time" over both boxes, read as "4 / 4" (panel-widgets.md,
+            // Joined boxes).
+            Widget::number(0, 7, "beats").captioned("Time").joined("/").wide(4),
+            Widget::select(4, 7, "beat_unit").captioned("").wide(4),
             Widget::momentary(8, 7, "reset").wide(4),
         ]).beside_ports(),
     displays: &[
@@ -201,6 +202,14 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             range: DisplayRange::UNIT,
             text: None,
         },
+        DisplaySpec {
+            name: "place",
+            label: "Place",
+            description: "Where the transport is: the bar from 0, plus how far through the bar. One value, so the bar and the beat always agree.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
     ],
     data: &[],
     roles: &[],
@@ -215,17 +224,19 @@ pub static TRANSPORT: ModuleDescriptor = ModuleDescriptor {
     ..TRANSPORT_LAYOUT
 };
 
-/// Transport's face: one ring, the bar phase (module-faces.md, Which phase
-/// ring is which).
-const TRANSPORT_FACE: loom_core::FaceSpec = crate::phase::ring_face(
-    &[],
-    loom_core::RingForm::One {
-        output: "bar_phase",
-        words: "Bar phase",
-        from_transport: false,
-        running: None,
-    },
-);
+/// Transport's face: the beats of one bar, filling as they play
+/// (module-faces.md, The bar form).
+const TRANSPORT_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
+    kind: loom_core::FaceKind::Bar,
+    handles: &[],
+    reads: &["place", "running"],
+    mode: None,
+    draws: loom_core::FaceDraw::Bar(loom_core::BarDraw {
+        place: "place",
+        running: "running",
+        beat: Some("beat"),
+    }),
+};
 
 /// Parameter indices.
 const TEMPO: usize = param_index!(TRANSPORT, "tempo");
@@ -233,6 +244,11 @@ const NUMERATOR: usize = param_index!(TRANSPORT, "beats");
 const DENOMINATOR: usize = param_index!(TRANSPORT, "beat_unit");
 const RUN: usize = param_index!(TRANSPORT, "run");
 const RESET: usize = param_index!(TRANSPORT, "reset");
+
+/// Display indices.
+const RUNNING_DISPLAY: usize = loom_core::display_index!(TRANSPORT, "running");
+const BEAT_DISPLAY: usize = loom_core::display_index!(TRANSPORT, "beat");
+const PLACE_DISPLAY: usize = loom_core::display_index!(TRANSPORT, "place");
 
 /// Input indices.
 const RUN_IN: usize = TRANSPORT.role.transport_run_input().unwrap();
@@ -279,6 +295,9 @@ struct Transport {
     running: bool,
     /// Whether a beat fired since the light last read it.
     beat_fired: TriggerFlag,
+    /// Where the transport is at the last frame: the bar from 0 plus the
+    /// bar phase, for the bar face (clock.md, Transport details).
+    place: f32,
 }
 
 impl Transport {
@@ -303,6 +322,7 @@ impl Transport {
             beat: WrapDetector::new(),
             running: false,
             beat_fired: TriggerFlag::default(),
+            place: 0.0,
         }
     }
 
@@ -391,6 +411,12 @@ impl Module for Transport {
             jump_out[i] = trigger(i == 0 && transport.jumped());
             reset_out[i] = trigger(i == 0 && transport.was_reset());
         }
+        // The bar and its phase from one quotient, so they agree at a bar
+        // line (clock.md, Transport details).
+        if let Some(last) = bar_phase.len().checked_sub(1) {
+            let (bar, phase) = transport.bar_at(last);
+            self.place = (bar as f64 + f64::from(phase)) as f32;
+        }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -455,8 +481,9 @@ impl Module for Transport {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = if self.running { 1.0 } else { 0.0 };
-        values[1] = self.beat_fired.take();
+        values[RUNNING_DISPLAY] = if self.running { 1.0 } else { 0.0 };
+        values[BEAT_DISPLAY] = self.beat_fired.take();
+        values[PLACE_DISPLAY] = self.place;
     }
 
     fn reset(&mut self) {

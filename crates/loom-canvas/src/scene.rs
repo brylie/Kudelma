@@ -168,6 +168,10 @@ pub enum NameSide {
     Above,
     /// Below it: a row with a knob or a vertical fader.
     Below,
+    /// On one line in a contour face's title band, on the face's well: a
+    /// select list drawn raised with no caption, a switch with its name to
+    /// its left (module-faces.md, The contour form, The title band).
+    OnFace,
 }
 
 /// What a widget on a panel is. Mirrors `loom_core::WidgetKind`, so the
@@ -285,6 +289,11 @@ pub enum WidgetViewKind {
         /// True for a meter on an output, with a clip light above the bar and
         /// a peak hold readout below it (`docs/design/panels.md`, Meter widget).
         clips: bool,
+        /// True for a mixer's output meter beside metering faders: its bar
+        /// is in the audio colour as the strips' slots are, its peak line
+        /// turns to the warning text above 0 dB, and it draws no clip light
+        /// (module-faces.md, The Levels face).
+        strip: bool,
     },
     /// A scope: a frame, and the trace the app sets in
     /// [`crate::ScopeTraces`].
@@ -488,6 +497,11 @@ pub struct WidgetView {
     /// grid's row of cells: half a grid unit higher than its place, so its
     /// box is centred on the row (panels.md, Level with a grid's rows).
     pub level: bool,
+    /// The mark between this box and the next widget, the box just to
+    /// its right, when the two are joined: this box's caption spans both,
+    /// and the mark stands between them in `surfaces.text_dim`, as "/"
+    /// between beats and the beat unit (panel-widgets.md, Joined boxes).
+    pub joined: Option<String>,
 }
 
 /// A shape preview's height in grid units.

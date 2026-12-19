@@ -52,6 +52,10 @@ pub enum TextKind {
     /// The status line under the readout at this widget index. Its text
     /// lives in the panel values, as a box's does.
     Status(usize),
+    /// The mark between the joined box at this widget index and the box
+    /// to its right, such as "/" in "4 / 4" (panel-widgets.md, Joined
+    /// boxes).
+    Joiner(usize),
     /// A label of a designed panel, by index.
     Label(usize),
     /// The title of a designed panel's frame, by index.
@@ -216,6 +220,24 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             continue;
         };
         let y = caption_y(&widget.kind, rect, style);
+        // A switch on a face has its name to its left, on its line,
+        // ending a small gap before the track.
+        if let WidgetViewKind::Toggle {
+            name: NameSide::OnFace, ..
+        } = widget.kind
+        {
+            let end = crate::controls::toggle_track(rect, NameSide::OnFace, style).x - style.chrome.space.tight;
+            let width = end - rect.x;
+            f(TextItem {
+                kind: TextKind::Caption(index),
+                content: fit_label(&widget.label, width, LABEL_SIZE),
+                anchor: Point::new(end, y),
+                align: Align::Right,
+                size: LABEL_SIZE,
+                width,
+            });
+            continue;
+        }
         // A symbol draws no caption. Its place, over the symbol, holds the
         // name at the focus, so it is the cell's width and centred.
         if matches!(widget.kind, WidgetViewKind::Number { symbol: Some(_), .. }) {
@@ -241,14 +263,16 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             continue;
         }
         let line = line_box(tile.x, tile.width, y);
-        let centre = rect.center_x();
+        // A joined box's caption spans it and the box to its right.
+        let span = caption_span(module, index, widget, rect);
+        let centre = span.center_x();
         let label = if unnamed(widget, rect) {
             ""
         } else {
             widget.label.as_str()
         };
         let natural = text_width(label, LABEL_SIZE);
-        let own = natural.min(rect.width) * 0.5;
+        let own = natural.min(span.width) * 0.5;
         // How far the caption may reach on each side: past what other
         // widgets draw, halfway into a gap it shares with other text (less
         // half of `GAP`, so two captions never run together), and up to the
@@ -291,17 +315,17 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         // the free side, as long as it stays over its widget. Otherwise cut.
         let half = (centre - left).min(right - centre);
         let (anchor, width) = if natural * 0.5 <= half + 0.01 {
-            (centre, rect.width.max(2.0 * half).max(natural))
+            (centre, span.width.max(2.0 * half).max(natural))
         } else {
             let moved = if centre - left < right - centre {
                 left + natural * 0.5
             } else {
                 right - natural * 0.5
             };
-            if natural <= right - left && (rect.x..=rect.x + rect.width).contains(&moved) {
+            if natural <= right - left && (span.x..=span.x + span.width).contains(&moved) {
                 (moved, natural)
             } else {
-                (centre, rect.width.max(2.0 * half))
+                (centre, span.width.max(2.0 * half))
             }
         };
         f(TextItem {
@@ -312,6 +336,18 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             size: LABEL_SIZE,
             width,
         });
+        // The mark between joined boxes, in the gap, level with the boxes'
+        // text (panel-widgets.md, Joined boxes).
+        if let Some((mark, at)) = joiner_place(module, index, widget, rect, style) {
+            f(TextItem {
+                kind: TextKind::Joiner(index),
+                content: Cow::Borrowed(mark),
+                anchor: at,
+                align: Align::Center,
+                size: LABEL_SIZE,
+                width: text_width(mark, LABEL_SIZE),
+            });
+        }
         if let Some((anchor, align, width)) = value_text_place(&widget.kind, rect, style) {
             f(TextItem {
                 kind: TextKind::Value(index),
@@ -637,15 +673,16 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             bounds: drawn,
             text: false,
         });
+        let span = caption_span(module, owner, widget, rect);
         let caption = if unnamed(widget, rect) {
             0.0
         } else {
-            text_width(&widget.label, LABEL_SIZE).min(rect.width)
+            text_width(&widget.label, LABEL_SIZE).min(span.width)
         };
         boxes.push(PanelBox {
             owner,
             bounds: line_box(
-                rect.center_x() - caption * 0.5,
+                span.center_x() - caption * 0.5,
                 caption,
                 caption_y(&widget.kind, rect, style),
             ),
@@ -693,9 +730,40 @@ fn unnamed(widget: &crate::WidgetView, rect: Rect) -> bool {
     }
 }
 
+/// The room a widget's caption is centred over: its own rect, or for a
+/// joined box, its rect and the box to its right together
+/// (panel-widgets.md, Joined boxes).
+fn caption_span(module: &ModuleView, index: usize, widget: &crate::WidgetView, rect: Rect) -> Rect {
+    match (&widget.joined, module.widget_bounds(index + 1)) {
+        (Some(_), Some(next)) => Rect::new(rect.position(), Size::new(next.x + next.width - rect.x, rect.height)),
+        _ => rect,
+    }
+}
+
+/// A joined box's mark and where it stands: centred in the gap between
+/// the two boxes, level with the middle of their boxes.
+fn joiner_place<'a>(
+    module: &ModuleView,
+    index: usize,
+    widget: &'a crate::WidgetView,
+    rect: Rect,
+    style: &Style,
+) -> Option<(&'a str, Point)> {
+    let mark = widget.joined.as_deref()?;
+    let next = module.widget_bounds(index + 1)?;
+    let left = control_box(rect, widget.kind.name_side(), style);
+    let right = control_box(next, widget.kind.name_side(), style);
+    let x = (left.x + left.width + right.x) * 0.5;
+    Some((mark, Point::new(x, left.center_y())))
+}
+
 /// Where a widget's caption sits, as the vertical centre of its text.
 fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
     match kind {
+        // On one line with the switch, at its left.
+        _ if kind.name_side() == NameSide::OnFace => {
+            rect.y + style.chrome.space.row + style.canvas.controls.button_height / 2.0
+        }
         WidgetViewKind::Knob { .. } => rect.y + style.canvas.knob.caption,
         // A symbol has no caption: its name, at the focus, stands where it is.
         WidgetViewKind::Number { symbol: Some(_), .. } => crate::controls::symbol_area(rect, style).center_y(),

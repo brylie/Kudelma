@@ -51,6 +51,7 @@ fn tile(id: u32, x: f32, grid: GridView) -> ModuleView {
         given_size: None,
         takes_modulation: false,
         level: false,
+        joined: None,
     };
     ModuleView {
         size: None,

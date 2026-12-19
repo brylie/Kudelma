@@ -91,9 +91,11 @@ fn other_people_take_their_seats_without_a_click() {
     assert_eq!(sizes(&section), sizes(&Section::new(RATE, &seeds(3))));
 }
 
-/// A player who joins a trembling section trembles with it.
+/// A player who joins a trembling section trembles too, at their own pace: no two
+/// of the dozen turn their bows equally often, so the turns never fall together
+/// for long.
 #[test]
-fn who_joins_trembles_too() {
+fn who_joins_trembles_at_their_own_pace() {
     let mut settings = VIOLINS;
     settings.each.technique = Technique::Tremolo;
     settings.players = 2;
@@ -101,16 +103,21 @@ fn who_joins_trembles_too() {
     let _ = played(&mut section, &settings, true, 100_000);
     settings.players = 12;
     let _ = played(&mut section, &settings, false, 4_800);
-    let turns = (0..96_000)
-        .filter(|_| {
-            let _ = played(&mut section, &settings, false, 1);
-            section.players[11].string.turned()
-        })
-        .count();
-    // Two turns at 6.5 times in a second, for two seconds.
-    assert!((25..=27).contains(&turns), "{turns}");
-    let clocks = [0, 11].map(|number| section.players[number].string.state.tremble);
-    assert!((clocks[0] - clocks[1]).abs() < 1e-3, "{clocks:?}");
+    let mut turns = [0_u32; MOST];
+    for _ in 0..10 * RATE as usize {
+        let _ = played(&mut section, &settings, false, 1);
+        for (count, player) in turns.iter_mut().zip(&section.players) {
+            *count += u32::from(player.string.turned());
+        }
+    }
+    // Two turns at 6.5 times in a second, for ten seconds, and up to 15% from it.
+    for (number, &count) in turns.iter().enumerate() {
+        assert!((109..=151).contains(&count), "player {number}: {count}");
+    }
+    let mut sorted = turns;
+    sorted.sort_unstable();
+    assert!(sorted.windows(2).all(|pair| pair[0] != pair[1]), "{turns:?}");
+    assert!(sorted[MOST - 1] - sorted[0] >= 20, "{turns:?}");
 }
 
 /// Players who join or leave during a note make no step larger than the sound's

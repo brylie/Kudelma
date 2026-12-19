@@ -706,10 +706,11 @@ fn test_modules_are_listed_only_with_the_flag() {
         test_modules: true,
         ..app_args()
     });
-    // The three test modules and the patch's Transport.
+    // The three test modules, the patch's Transport, and the Clock whose
+    // ring moves for the live-value tests.
     assert_eq!(
         app.session.controller.graph().nodes().count(),
-        4,
+        5,
         "{}",
         app.alerts.status()
     );
@@ -1589,10 +1590,12 @@ fn a_running_engine_moves_the_live_dot() {
     assert!((low..=high).contains(&live), "the dot is on the arc: {knob:?}");
 }
 
-/// A light on screen follows the engine: the envelope's level light is
-/// dark at rest and lights up while its gate is held.
+/// A contour face on screen follows the engine through its voice values:
+/// at rest it has no dot; with its gate held it has one dot from the voice
+/// values, not voice 1's own read; off screen its voices are not watched
+/// (module-faces.md, One voice; telemetry.md, Voice values).
 #[test]
-fn a_running_engine_lights_the_envelope() {
+fn a_running_engine_puts_a_dot_on_the_envelope() {
     let mut app = app();
     let gate = app.session.controller.add_module(&math::CONSTANT).unwrap();
     app.session
@@ -1602,13 +1605,39 @@ fn a_running_engine_lights_the_envelope() {
     let env = app.session.controller.add_module(&env::ENVELOPE).unwrap();
     app.commit();
     let d = app.session.controller.graph().node(env).unwrap().descriptor;
-    let light = d.panel.widgets.iter().position(|w| w.binds("level")).unwrap();
+    let face = d.panel.widgets.iter().position(|w| w.face_spec().is_some()).unwrap();
     let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![env.0])));
-    let watch = app.watched_lights().expect("the level light is on screen");
+    assert_eq!(
+        app.session.controller.watched_voices().collect::<Vec<_>>(),
+        vec![env],
+        "the face on screen is watched"
+    );
+    let live = |app: &App| {
+        app.session
+            .values
+            .contour_live(env.0, face)
+            .copied()
+            .unwrap_or_default()
+    };
 
     app.process(480);
+    let watch = app.watched_lights().expect("the face's reads are on screen");
+    // Each voice and the count is a light of its own, compared by steps in
+    // the place's range and held 250 ms under reduced motion, as a playing
+    // step is: a place past 1 still moves the dot.
+    let voices: Vec<_> = watch
+        .lights
+        .iter()
+        .filter(|entry| entry.light.0 == env.0 && entry.light.1 == face)
+        .collect();
+    assert_eq!(
+        voices.len(),
+        1 + loom_core::MAX_VOICE_VALUES + 1,
+        "the place, 16 voices, the count"
+    );
+    assert!(voices.iter().all(|entry| entry.playing && entry.range.is_some()));
     let _ = app.send(Message::Lights(watch.read()));
-    assert_eq!(tile_widget(&app, env, light).position, 0.0, "no gate, no level");
+    assert!(!live(&app).any(), "no gate, no dot");
 
     app.session
         .controller
@@ -1616,14 +1645,15 @@ fn a_running_engine_lights_the_envelope() {
         .unwrap();
     app.commit();
     app.process(4_800);
-    // A level light draws its value as it is, with no fade.
-    let readings: Vec<f32> = watch.read().iter().map(|&(_, r)| r).collect();
-    let change = lights::Tracker::default()
-        .read(&watch.lights, &readings, Instant::now())
-        .expect("a new light's first reading is sent");
-    let _ = app.send(Message::Lights(change.snapshot));
-    let level = tile_widget(&app, env, light).position;
-    assert!(level > 0.5, "the gate is held: {level}");
+    let watch = app.watched_lights().expect("the face's reads are on screen");
+    let _ = app.send(Message::Lights(watch.read()));
+    let shown = live(&app);
+    assert!(shown.every_voice, "the dots come from the voice values");
+    assert_eq!(shown.dots.iter().flatten().count(), 1, "one voice plays");
+    assert_eq!(shown.more, 0);
+
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(Vec::new())));
+    assert_eq!(app.session.controller.watched_voices().count(), 0, "off screen");
 }
 
 /// The watcher wakes the UI when a meter on a display value moves. Dynamics

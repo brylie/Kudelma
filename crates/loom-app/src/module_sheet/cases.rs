@@ -136,7 +136,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{acoustic, display, dynamics, eq, filter, fx, gate, lfo, route, seq, time};
+use loom_modules::{acoustic, display, dynamics, env, eq, filter, fx, gate, lfo, mix, route, seq, time, transport};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -343,7 +343,8 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 18] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 22] = [
+    (&env::ENVELOPE, ENVELOPE),
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
     (&acoustic::BOWED_STRING, BOWED_STRING),
@@ -362,6 +363,42 @@ const OWN: [(&ModuleDescriptor, &[Case]); 18] = [
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
+    (&mix::MIXER, MIXER),
+    (&mix::STEREO_MIXER, MIXER),
+    (&transport::TRANSPORT, TRANSPORT),
+];
+
+/// The Transport's bar in the meters a player meets most, each part way
+/// through the bar at 300 BPM, so the past beats, the beat now, and the
+/// groups all show: 3/4 in single beats, 6/8 and 12/8 in threes, 7/8 in
+/// twos and a three (module-faces.md, The bar form; clock.md, The beats of
+/// a bar fall in groups).
+const TRANSPORT: &[Case] = &[
+    Case::of("3/4", &[("tempo", Number(300.0)), ("beats", Number(3.0))]),
+    Case::of(
+        "6/8, in two groups of three",
+        &[
+            ("tempo", Number(300.0)),
+            ("beats", Number(6.0)),
+            ("beat_unit", Choice("8")),
+        ],
+    ),
+    Case::of(
+        "7/8, in 2 + 2 + 3",
+        &[
+            ("tempo", Number(300.0)),
+            ("beats", Number(7.0)),
+            ("beat_unit", Choice("8")),
+        ],
+    ),
+    Case::of(
+        "12/8, in four groups of three",
+        &[
+            ("tempo", Number(300.0)),
+            ("beats", Number(12.0)),
+            ("beat_unit", Choice("8")),
+        ],
+    ),
 ];
 
 /// The bodies that Bars and Bells rings with, each while it swings
@@ -438,6 +475,62 @@ const PLUCKED_STRING: &[Case] = &[
 /// Markov as a player meets it: in a seven-note scale, not the module
 /// view's twelve notes, so its face shows the register a melody uses.
 const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
+
+/// A mixer's strips muted, soloed, both, and turned down, each while it
+/// plays, so the slots' levels and dark slots show (module-faces.md, The
+/// Levels face).
+const MIXER: &[Case] = &[
+    Case::of("Driven: 4 muted", &[("mute4", Number(1.0))]).driven(),
+    Case::of("Driven: 2 soloed, the others dark", &[("solo2", Number(1.0))]).driven(),
+    Case::of(
+        "Driven: 2 soloed and muted, all dark",
+        &[("solo2", Number(1.0)), ("mute2", Number(1.0))],
+    )
+    .driven(),
+    Case::of(
+        "Driven: levels 1.0, 0.5, 0.1, 0",
+        &[
+            ("level2", Number(0.5)),
+            ("level3", Number(0.1)),
+            ("level4", Number(0.0)),
+        ],
+    )
+    .driven(),
+];
+
+/// The Envelope's modes, a loop, and its handles stacked at the extreme:
+/// every stage before the release as short as it goes and a 10 s
+/// release, so five handles meet at the left edge. Hovered there, the
+/// later handle in shape order wins the tie (module-faces.md, The contour
+/// form, Handles that meet).
+const ENVELOPE: &[Case] = &[
+    Case::of("Mode AD", &[("mode", Choice("AD"))]),
+    Case::of("Mode AR", &[("mode", Choice("AR"))]),
+    Case::of("Looping ADSR", &[("loop", Choice("On"))]),
+    Case::of("Delay and hold", &[("delay", Number(0.1)), ("hold", Number(0.1))]),
+    Case::of(
+        "Stacked: every stage short, release 10 s",
+        &[
+            ("delay", Number(0.0)),
+            ("attack", Number(0.0005)),
+            ("hold", Number(0.0)),
+            ("decay", Number(0.0005)),
+            ("release", Number(10.0)),
+        ],
+    ),
+    Case::of(
+        "Stacked, hovered: the later handle wins",
+        &[
+            ("delay", Number(0.0)),
+            ("attack", Number(0.0005)),
+            ("hold", Number(0.0)),
+            ("decay", Number(0.0005)),
+            ("release", Number(10.0)),
+        ],
+    )
+    .hovered("decay"),
+    Case::of("Playing", &[]).driven(),
+];
 
 /// The cases of this module, in sheet order.
 pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {

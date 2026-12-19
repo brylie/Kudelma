@@ -19,6 +19,7 @@ Patch(
         tags: ["acoustic", "hybrid", "kalimba", "groove", "synth-bass"],
         license: "CC0-1.0",
         self_playing: true,
+        featured: true,
     ),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 102.0}, position: Some((0.0, 0.0))),

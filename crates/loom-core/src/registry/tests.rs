@@ -682,6 +682,23 @@ fn refuses_impossible_decibel_parameters() {
     assert!(Registry::new().register(fine).is_ok());
 }
 
+/// A fader taper needs a gain from 0 with room above unity, and no
+/// control ranges (module-faces.md, The Levels face).
+#[test]
+fn refuses_impossible_fader_parameters() {
+    let whole = with_params!(param("level", 0.0, 2.0, 1.0, "").integer().fader());
+    let error = Registry::new().register(whole).unwrap_err();
+    assert!(error.to_string().contains("whole-number"), "{error}");
+    let above = with_params!(param("level", 0.5, 2.0, 1.0, "").fader());
+    let error = Registry::new().register(above).unwrap_err();
+    assert!(error.to_string().contains("minimum of 0"), "{error}");
+    let no_room = with_params!(param("level", 0.0, 1.0, 1.0, "").fader());
+    let error = Registry::new().register(no_room).unwrap_err();
+    assert!(error.to_string().contains("maximum above 1"), "{error}");
+    let fine = with_params!(param("level", 0.0, 2.0, 1.0, "").fader());
+    assert!(Registry::new().register(fine).is_ok());
+}
+
 /// A transient parameter must be a whole number with a default of 0
 /// (transient-params.md, rules 1 and 2).
 #[test]
@@ -2186,4 +2203,40 @@ fn a_range_follows_only_a_graph_shaping_choice() {
         let error = registry.register(descriptor).unwrap_err();
         assert!(error.to_string().contains(words), "{}: {error}", descriptor.id);
     }
+}
+
+/// A module has at most one display value for each voice (telemetry.md,
+/// Voice values, rule 1).
+#[test]
+fn refuses_two_voice_values() {
+    const fn voices(name: &'static str) -> crate::DisplaySpec {
+        crate::DisplaySpec {
+            kind: crate::DisplayKind::Voices,
+            ..display(name)
+        }
+    }
+    static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
+        id: "test.two_voice_values",
+        version: 1,
+        name: "Two Voice Values",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "",
+        inputs: &[],
+        outputs: &[],
+        params: &[],
+        role: ModuleRole::Dsp(|_| unreachable!("never created")),
+        panel: crate::Panel::EMPTY,
+        displays: &[voices("a"), voices("b")],
+        data: &[],
+        roles: &[],
+    };
+    let error = Registry::new().register(&DESCRIPTOR).unwrap_err();
+    assert!(error.to_string().contains("for each voice"), "{error}");
+    static ONE: ModuleDescriptor = ModuleDescriptor {
+        id: "test.one_voice_value",
+        displays: &[voices("a"), display("b")],
+        ..DESCRIPTOR
+    };
+    Registry::new().register(&ONE).unwrap();
 }

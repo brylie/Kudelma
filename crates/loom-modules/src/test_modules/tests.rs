@@ -49,8 +49,14 @@ fn the_panel_has_every_widget_kind() {
         high: "tall_high",
         vertical: true,
     }));
-    assert!(kinds.contains(&WidgetKind::Fader { vertical: true }));
-    assert!(kinds.contains(&WidgetKind::Fader { vertical: false }));
+    assert!(kinds.contains(&WidgetKind::Fader {
+        vertical: true,
+        meters: None
+    }));
+    assert!(kinds.contains(&WidgetKind::Fader {
+        vertical: false,
+        meters: None
+    }));
     assert!(kinds.contains(&WidgetKind::Number { symbol: None }));
 }
 

@@ -21,6 +21,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
     cable_dim: 0.4,
     veil: 0.6,
     assignment_off_alpha: 0.4,
+    slot_meter_alpha: 0.85,
+    slot_silenced: 0.6,
     trace_bright_mix: 0.5,
     trace_dim_mix: 0.7,
     trace: TraceLines {
@@ -127,6 +129,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
         fader_handle: [20.0, 32.0],
         range_handle: [20.0, 28.0],
         track_width: 8.0,
+        pan_handle: [20.0, 14.0],
+        pan_inset: 2.0,
         track_inset: 13.0,
         cap_light: 0.22,
         cap_line: [2.0, 16.0],

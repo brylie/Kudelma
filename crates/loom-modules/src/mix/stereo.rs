@@ -4,7 +4,7 @@
 //! Spec: `docs/design/p1-modules.md`, Stereo Mixer.
 
 use super::strip::PanStrip;
-use super::{MIXER_INPUTS, Strips, Sum, assert_runs, mixer_level, mixer_mute, stereo_port};
+use super::{MIXER_INPUTS, Strips, Sum, assert_runs, mixer_level, mixer_mute, mixer_solo, stereo_port};
 use loom_core::{
     Centred, Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, Param, ParamOptions, ParamSpec,
     PortIo, ProcessContext, Widget, input_index, output_index, param_index,
@@ -49,7 +49,7 @@ const fn stereo_mixer_pan(name: &'static str, label: &'static str) -> ParamSpec 
 }
 
 /// `loom.mix.stereo` (MT-MIX-01): four inputs, each with a level, a mute,
-/// and a pan, mixed into a stereo output.
+/// a solo, and a pan, mixed into a stereo output.
 pub static STEREO_MIXER: ModuleDescriptor = ModuleDescriptor {
     id: "loom.mix.stereo",
     version: 1,
@@ -82,25 +82,35 @@ pub static STEREO_MIXER: ModuleDescriptor = ModuleDescriptor {
         stereo_mixer_pan("pan2", "Pan 2"),
         stereo_mixer_pan("pan3", "Pan 3"),
         stereo_mixer_pan("pan4", "Pan 4"),
+        mixer_solo("solo1", "Solo 1"),
+        mixer_solo("solo2", "Solo 2"),
+        mixer_solo("solo3", "Solo 3"),
+        mixer_solo("solo4", "Solo 4"),
     ],
     role: ModuleRole::Dsp(|config| Box::new(StereoMixer::new(config))),
-    // The Mixer's four strips, each with a pan knob under its mute.
+    // The Mixer's strips with a pan bar on top, so a strip reads top to
+    // bottom: pan, fader, number, M, S (module-faces.md, Levels).
     panel: Panel::new(
-        12,
-        13,
+        15,
+        14,
         &[
-            Widget::fader(0, 0, "level1").captioned("1"),
-            Widget::fader(3, 0, "level2").captioned("2"),
-            Widget::fader(6, 0, "level3").captioned("3"),
-            Widget::fader(9, 0, "level4").captioned("4"),
-            Widget::toggle(0, 8, "mute1").lettered("M").captioned(""),
-            Widget::toggle(3, 8, "mute2").lettered("M").captioned(""),
-            Widget::toggle(6, 8, "mute3").lettered("M").captioned(""),
-            Widget::toggle(9, 8, "mute4").lettered("M").captioned(""),
-            Widget::knob(0, 10, "pan1").captioned("Pan"),
-            Widget::knob(3, 10, "pan2").captioned("Pan"),
-            Widget::knob(6, 10, "pan3").captioned("Pan"),
-            Widget::knob(9, 10, "pan4").captioned("Pan"),
+            Widget::fader_horizontal(0, 0, "pan1").wide(3).high(2).captioned(""),
+            Widget::fader_horizontal(3, 0, "pan2").wide(3).high(2).captioned(""),
+            Widget::fader_horizontal(6, 0, "pan3").wide(3).high(2).captioned(""),
+            Widget::fader_horizontal(9, 0, "pan4").wide(3).high(2).captioned(""),
+            Widget::fader(0, 2, "level1").captioned("1").metering("in1"),
+            Widget::fader(3, 2, "level2").captioned("2").metering("in2"),
+            Widget::fader(6, 2, "level3").captioned("3").metering("in3"),
+            Widget::fader(9, 2, "level4").captioned("4").metering("in4"),
+            Widget::toggle(0, 10, "mute1").lettered("M").captioned(""),
+            Widget::toggle(3, 10, "mute2").lettered("M").captioned(""),
+            Widget::toggle(6, 10, "mute3").lettered("M").captioned(""),
+            Widget::toggle(9, 10, "mute4").lettered("M").captioned(""),
+            Widget::toggle(0, 12, "solo1").lettered("S").captioned(""),
+            Widget::toggle(3, 12, "solo2").lettered("S").captioned(""),
+            Widget::toggle(6, 12, "solo3").lettered("S").captioned(""),
+            Widget::toggle(9, 12, "solo4").lettered("S").captioned(""),
+            Widget::meter(12, 2, "out").high(8),
         ],
     ),
     displays: &[],
@@ -119,6 +129,14 @@ struct StereoMixer {
     started: bool,
 }
 
+/// Where the Stereo Mixer's strips are, for the app (module-faces.md, The
+/// Levels face).
+pub(super) const STRIPS: super::StripMap = super::StripMap {
+    in1: StereoMixer::IN1,
+    mute1: StereoMixer::MUTE1,
+    solo1: StereoMixer::SOLO1,
+};
+
 impl StereoMixer {
     /// Index of `in1`. `in2` to `in4` follow it (checked below).
     const IN1: usize = input_index!(STEREO_MIXER, "in1");
@@ -129,6 +147,8 @@ impl StereoMixer {
     const MUTE1: usize = param_index!(STEREO_MIXER, "mute1");
     /// Index of `pan1`. `pan2` to `pan4` follow it (checked below).
     const PAN1: usize = param_index!(STEREO_MIXER, "pan1");
+    /// Index of `solo1`. `solo2` to `solo4` follow it (checked below).
+    const SOLO1: usize = param_index!(STEREO_MIXER, "solo1");
 
     fn new(config: &ModuleConfig) -> Self {
         let pan = |n: usize| {
@@ -138,7 +158,8 @@ impl StereoMixer {
             )
         };
         Self {
-            strips: Strips::new(&STEREO_MIXER, Self::LEVEL1, Self::MUTE1, config),
+            strips: Strips::new(&STEREO_MIXER, Self::LEVEL1, Self::MUTE1, config)
+                .with_solos(&STEREO_MIXER, Self::SOLO1),
             pans: std::array::from_fn(pan),
             started: false,
         }
@@ -150,7 +171,7 @@ impl StereoMixer {
     }
 }
 
-// The three runs of `MIXER_INPUTS` parameters, and the inputs, must each stay
+// The four runs of `MIXER_INPUTS` parameters, and the inputs, must each stay
 // in order. A reorder that breaks one is a build error.
 const _: () = {
     assert_runs(
@@ -173,8 +194,19 @@ const _: () = {
                 param_index!(STEREO_MIXER, "pan3"),
                 param_index!(STEREO_MIXER, "pan4"),
             ],
+            [
+                param_index!(STEREO_MIXER, "solo1"),
+                param_index!(STEREO_MIXER, "solo2"),
+                param_index!(STEREO_MIXER, "solo3"),
+                param_index!(STEREO_MIXER, "solo4"),
+            ],
         ],
-        &[StereoMixer::LEVEL1, StereoMixer::MUTE1, StereoMixer::PAN1],
+        &[
+            StereoMixer::LEVEL1,
+            StereoMixer::MUTE1,
+            StereoMixer::PAN1,
+            StereoMixer::SOLO1,
+        ],
     );
     let inputs = [
         input_index!(STEREO_MIXER, "in1"),
@@ -209,9 +241,10 @@ impl Module for StereoMixer {
         let [out_left, out_right] = io.stereo_output(Self::OUT);
         for (i, (out_left, out_right)) in out_left.iter_mut().zip(out_right.iter_mut()).enumerate() {
             let (mut left, mut right) = (Sum::ZERO, Sum::ZERO);
+            let soloed = self.strips.soloed(i, &params);
             for (n, [in_left, in_right]) in inputs.iter().enumerate() {
                 // Each smoother ticks once a frame, for both sides.
-                let (level, open) = self.strips.tick(n, i, &params);
+                let (level, open) = self.strips.tick(n, i, &params, &soloed);
                 let position = pan_mod[n].at_or(i, self.pans[n].tick_pan());
                 let (gain_left, gain_right) = self.pans[n].gains(position);
                 left.add(in_left[i], level * gain_left, open);

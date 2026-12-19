@@ -285,6 +285,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::Meter => WidgetViewKind::Meter {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
+                    strip: d
+                        .panel
+                        .widgets
+                        .iter()
+                        .any(|w| matches!(w.kind, WidgetKind::Fader { meters: Some(_), .. })),
                 },
                 WidgetKind::Readout {
                     width,
@@ -359,7 +364,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 (kind, _) => kind,
             };
-            let kind = kind.named(if d.names_below(w, values) {
+            let kind = kind.named(if d.in_title_band(w) {
+                NameSide::OnFace
+            } else if d.names_below(w, values) {
                 NameSide::Below
             } else {
                 NameSide::Above
@@ -418,7 +425,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     | loom_core::FaceDraw::Measured { .. }
                     | loom_core::FaceDraw::Taps { .. }
                     | loom_core::FaceDraw::Chain { .. }
-                    | loom_core::FaceDraw::Body { .. } => "",
+                    | loom_core::FaceDraw::Body { .. }
+                    | loom_core::FaceDraw::Contour(_)
+                    | loom_core::FaceDraw::Bar(_) => "",
                 };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
@@ -484,6 +493,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     .then(|| d.widget_size(w)),
                 takes_modulation: d.widget_takes_modulation(w),
                 level: w.level,
+                joined: w.joined.map(str::to_string),
             }
         })
         .collect();
@@ -665,8 +675,14 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
         .filter(|(_, h)| **h)
         .map(|(&row, _)| row)
         .collect();
+    // A contour face and the controls in its title band keep their places:
+    // the mode is the face's title at its top left, whatever else hides
+    // (module-faces.md, The contour form).
+    let pinned: Vec<bool> = panel.widgets.iter().map(|w| on_a_contour(&panel.widgets, w)).collect();
     for row in rows {
-        let all: Vec<usize> = (0..panel.widgets.len()).filter(|&i| row_of[i] == row).collect();
+        let all: Vec<usize> = (0..panel.widgets.len())
+            .filter(|&i| row_of[i] == row && !pinned[i])
+            .collect();
         let start = all.iter().map(|&i| panel.widgets[i].x).min().unwrap_or(0);
         let end = all
             .iter()
@@ -726,6 +742,26 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
         w.y -= lines_before(&closed, w.y);
     }
     panel.height -= lines_before(&closed, panel.height);
+}
+
+/// True for a contour face, and for a widget that stands in a contour
+/// face's title band.
+fn on_a_contour(widgets: &[WidgetView], w: &WidgetView) -> bool {
+    let band = |face: &WidgetView| match &face.kind {
+        loom_canvas::WidgetViewKind::Face(view) => match view.archetype {
+            loom_canvas::Archetype::Contour { band } => Some(band),
+            _ => None,
+        },
+        _ => None,
+    };
+    band(w).is_some()
+        || widgets.iter().any(|face| {
+            band(face).is_some_and(|band| {
+                let (fw, _) = face.size();
+                let (ww, wh) = w.size();
+                w.x >= face.x && w.x + ww <= face.x + fw && w.y >= face.y && w.y + wh <= face.y + band
+            })
+        })
 }
 
 /// The lines a panel `count` lines long loses to its hidden widgets, where
@@ -1006,6 +1042,15 @@ fn update_live_shapes(
             continue;
         }
         for (index, w) in node.descriptor.panel.widgets.iter().enumerate() {
+            if let Some(loom_core::FaceDraw::Contour(draw)) = w.face_spec().map(|spec| spec.draws) {
+                let moved = params.iter().map(|&(_, param)| param);
+                let live = live_shape::live_params(controller, (id, node), moved, source)
+                    .map(|live| crate::faces::contour::live_points(draw, &node.params, &live))
+                    .unwrap_or_default();
+                // It moves while audio plays: a live value.
+                set_contour_live_shape(values, hierarchy, (id, index), live, true);
+                continue;
+            }
             let WidgetKind::Shape { sample, .. } = w.kind else {
                 continue;
             };
@@ -1026,6 +1071,37 @@ fn update_live_shapes(
                 values.set_live(slot.0, index, next.clone());
             }
             values.set_live(id.0, index, next);
+        }
+    }
+}
+
+/// Puts `live`, the contour at the modulated values, into the contour face
+/// `index` of module `id`, and of the slot that holds it, when it changed.
+/// `as_live` sets it as a live value, which a frame's refresh does.
+fn set_contour_live_shape(
+    values: &mut PanelValues,
+    hierarchy: &Hierarchy,
+    (id, index): (ModuleId, usize),
+    live: Vec<[f32; 2]>,
+    as_live: bool,
+) {
+    let Some(value) = values.get(id.0, index) else {
+        return;
+    };
+    let mut next = value.clone();
+    let Some(loom_canvas::FacePicture::Contour(picture)) = next.face.as_mut().map(|f| &mut f.picture) else {
+        return;
+    };
+    if picture.live == live {
+        return;
+    }
+    picture.live = live;
+    let slot = hierarchy.slot_of_part(id).map(|slot| slot.0);
+    for tile in slot.into_iter().chain([id.0]) {
+        if as_live {
+            values.set_live(tile, index, next.clone());
+        } else {
+            values.set(tile, index, next.clone());
         }
     }
 }
@@ -1249,6 +1325,73 @@ fn fill_body(
     }
 }
 
+/// Sets one contour face's picture, description, and live dot: the
+/// picture under the axis a drag holds, the dot where voice 1 is, and the
+/// stage it is in, which the description says while the voice plays
+/// (module-faces.md, The contour form).
+fn fill_contour(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let held = readings.held_axes.get(&(id.0, index)).copied();
+    // A few hundred points: cheap to lay out again, and the panel values
+    // keep the picture when its key has not changed.
+    let face_value = crate::faces::contour::value(node.descriptor, face, node, held);
+    let (live, stages) = crate::faces::contour::live(id, index, face, node, readings, held);
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    description.extend(crate::faces::contour::live_words(&stages));
+    // Only a face that shows voice 1 alone says so.
+    if !live.every_voice && crate::faces::voices(controller, id) > 1 {
+        description.push(crate::faces::VOICE_ONE.to_string());
+    }
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_contour_live(tile, index, live);
+    }
+}
+
+/// Sets a bar face's picture, description, and where the transport is
+/// (module-faces.md, The bar form). The cells are built again only when
+/// the time signature changes; where the transport is, is a live value.
+fn fill_bar(
+    values: &mut PanelValues,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let face_value = crate::faces::bar::value(node.descriptor, face, node);
+    let live = crate::faces::bar::live(id, index, face, node, readings);
+    let beats = match &face_value.picture {
+        loom_canvas::FacePicture::Bar(picture) => picture.beats(),
+        _ => 0,
+    };
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    description.push(crate::faces::bar::live_words(&live, beats));
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_bar_live(tile, index, live);
+    }
+}
+
 /// Sets one number line's picture, description, and live marks: its
 /// picture again only when its parameters or chosen ranges changed; each
 /// input it draws from the probe on the output its cable comes from, or
@@ -1401,7 +1544,9 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | loom_core::FaceDraw::Measured { .. }
                     | loom_core::FaceDraw::Taps { .. }
                     | loom_core::FaceDraw::Chain { .. }
-                    | loom_core::FaceDraw::Body { .. },
+                    | loom_core::FaceDraw::Body { .. }
+                    | loom_core::FaceDraw::Contour(_)
+                    | loom_core::FaceDraw::Bar(_),
                 )
                 | None => {
                     continue;
@@ -1632,6 +1777,21 @@ pub fn update_panel_values_dragging(
                     }
                     loom_core::FaceDraw::Body { .. } => {
                         fill_body(values, controller, hierarchy, (id, node, index, face), readings);
+                        continue;
+                    }
+                    loom_core::FaceDraw::Bar(_) => {
+                        fill_bar(values, hierarchy, (id, node, index, face), readings);
+                        continue;
+                    }
+                    loom_core::FaceDraw::Contour(draw) => {
+                        fill_contour(values, controller, hierarchy, (id, node, index, face), readings);
+                        // The shape at the modulated values, dashed over it.
+                        let moved = (0..node.params.len())
+                            .filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
+                        let live = live_shape::live_params(controller, (id, node), moved, source)
+                            .map(|live| crate::faces::contour::live_points(draw, &node.params, &live))
+                            .unwrap_or_default();
+                        set_contour_live_shape(values, hierarchy, (id, index), live, false);
                         continue;
                     }
                     loom_core::FaceDraw::ResponseCurve { .. }
@@ -2102,10 +2262,12 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
     };
     match display.kind {
         // A value with names says its name (panels.md, Lights).
-        DisplayKind::Level if matches!(display.range.format, loom_core::DisplayFormat::Choices(_)) => {
+        DisplayKind::Level | DisplayKind::Voices
+            if matches!(display.range.format, loom_core::DisplayFormat::Choices(_)) =>
+        {
             format!("{}: {}", display.label, display.range.text(position))
         }
-        DisplayKind::Level => format!("{}: {position:.2}", display.label),
+        DisplayKind::Level | DisplayKind::Voices => format!("{}: {position:.2}", display.label),
         DisplayKind::Trigger if position > 0.0 => format!("{}: lit", display.label),
         DisplayKind::Trigger => format!("{}: dark", display.label),
     }
@@ -2119,6 +2281,118 @@ pub fn meter_outputs(controller: &Controller, hierarchy: &Hierarchy, tiles: &[u3
         .filter(|display| display.widget.kind == WidgetKind::Meter)
         .filter_map(|display| Some((display.key, display.output()?)))
         .collect()
+}
+
+/// A fader on screen that meters its input (module-faces.md, Levels).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SlotSource {
+    /// Module ID and widget index.
+    pub widget: (u32, usize),
+    /// The output that feeds the metered input, or `None` while no cable
+    /// reaches it.
+    pub source: Option<OutputRef>,
+    /// The fader's gain at its set value, as a linear factor. A fader that
+    /// modulation moves shows the level for its set value.
+    pub gain: f32,
+    /// The fader's parameter, whose travel the slot's level shares.
+    pub level: Option<&'static loom_core::ParamSpec>,
+    /// False while the strip is not heard, muted or left out by a solo.
+    pub heard: bool,
+}
+
+/// The metering faders on these tiles, each with the output it reads. A
+/// sub-patch's surface shows plain faders.
+pub fn slot_sources(controller: &Controller, tiles: &[u32]) -> Vec<SlotSource> {
+    let graph = controller.graph();
+    let mut sources = Vec::new();
+    for &tile in tiles {
+        let Some(node) = graph.node(ModuleId(tile)) else {
+            continue;
+        };
+        let d = node.descriptor;
+        // The module's own map says which strip an input feeds.
+        let map = loom_modules::mix::strip_map(d);
+        let heard = map.map(|map| map.heard(&node.params));
+        for (index, w) in d.panel.widgets.iter().enumerate() {
+            let WidgetKind::Fader {
+                meters: Some(input), ..
+            } = w.kind
+            else {
+                continue;
+            };
+            let Some(port) = d.inputs.iter().position(|p| p.name == input) else {
+                continue;
+            };
+            let param = d.params.iter().position(|p| w.binds(p.name));
+            let gain = param.and_then(|param| node.params.get(param).copied()).unwrap_or(1.0);
+            let strip = map.and_then(|map| map.strip_of_input(port));
+            let heard = match (heard, strip) {
+                (Some(heard), Some(n)) => heard.get(n).copied().unwrap_or(true),
+                _ => true,
+            };
+            sources.push(SlotSource {
+                widget: (tile, index),
+                source: graph.source_of(loom_core::InputRef {
+                    module: ModuleId(tile),
+                    port,
+                }),
+                gain,
+                level: param.map(|param| &d.params[param]),
+                heard,
+            });
+        }
+    }
+    sources
+}
+
+/// A mixer tile's line while a strip is soloed: "Channel 2 soloed." or
+/// "Channels 1 and 3 soloed."; empty with no solo (module-faces.md, The
+/// Levels face).
+pub fn soloed_line(soloed: &[bool]) -> String {
+    let numbers: Vec<String> = soloed
+        .iter()
+        .enumerate()
+        .filter(|(_, on)| **on)
+        .map(|(n, _)| (n + 1).to_string())
+        .collect();
+    match numbers.as_slice() {
+        [] => String::new(),
+        [one] => format!("Channel {one} soloed."),
+        [rest @ .., last] => format!("Channels {} and {last} soloed.", rest.join(", ")),
+    }
+}
+
+/// The widgets of tile `tile` in the same strip as widget `widget`: those
+/// whose column starts at its column (module-faces.md, The Levels face).
+pub fn strip_column(controller: &Controller, tile: u32, widget: usize) -> Vec<usize> {
+    let Some(node) = controller.graph().node(ModuleId(tile)) else {
+        return Vec::new();
+    };
+    let widgets = node.descriptor.panel.widgets;
+    let Some(x) = widgets.get(widget).map(|w| w.x) else {
+        return Vec::new();
+    };
+    (0..widgets.len()).filter(|&i| widgets[i].x == x).collect()
+}
+
+/// Where a meter level sits in a fader's slot, by one scale for the bar
+/// and the cap (module-faces.md, The Levels face): the level, from 0 to 1
+/// on the meter's -60 to 0 dB scale, moved by the fader's `gain`, as a
+/// place on the fader's own travel (`level`'s mapping). The bar meets the
+/// cap where the strip passes a full-scale input. Gives that place, whether
+/// the level is at or past 0 dB, full scale, and the level in dB, negative
+/// infinity in silence. On the one scale the 0 dB line is the unity point
+/// of the fader's travel, so "past it" reads as "past full scale", as on
+/// the output's meter.
+pub fn slot_place(level: f32, gain: f32, spec: &loom_core::ParamSpec) -> (f32, bool, f32) {
+    if gain <= 0.0 || level <= 0.0 || !level.is_finite() {
+        return (0.0, false, f32::NEG_INFINITY);
+    }
+    let db = level * 60.0 - 60.0 + 20.0 * gain.log10();
+    let passed = 10.0_f32.powf(db / 20.0);
+    // Within 0.05 dB counts, so rounding in the dB sum cannot keep a
+    // full-scale level from warning.
+    (spec.normalize(passed), db >= -0.05, db)
 }
 
 /// The time a level history shows, by its `window` choice
@@ -2743,6 +3017,7 @@ pub fn build_with_clock(
                                     kind: WidgetViewKind::Note { width: 10 },
                                     takes_modulation: false,
                                     level: false,
+                                    joined: None,
                                     x: 0,
                                     y: row as u8,
                                     label: (*line).to_string(),

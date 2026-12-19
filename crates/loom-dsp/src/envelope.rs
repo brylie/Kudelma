@@ -202,6 +202,37 @@ impl Envelope {
         self.level
     }
 
+    /// Where the envelope is: 0 at idle, else its stage's number plus how
+    /// far through the stage it is, from 0 to just under 1. Delay is 1,
+    /// attack 2, hold 3, decay 4, sustain 5, and release 6. `delay` and
+    /// `hold` are the times the delay and the hold count their frames by.
+    /// A face reads it to put a dot on the drawn shape (module-faces.md,
+    /// The contour form).
+    #[inline]
+    pub fn place(&self, delay: f32, hold: f32) -> f32 {
+        let counted = |seconds: f32| {
+            let frames = self.whole_frames(seconds);
+            if frames == 0 {
+                0.0
+            } else {
+                self.elapsed as f32 / frames as f32
+            }
+        };
+        let (number, progress) = match self.stage {
+            Stage::Idle => return 0.0,
+            Stage::Delay => (1.0, counted(delay)),
+            Stage::Attack => (2.0, self.progress as f32),
+            Stage::Hold => (3.0, counted(hold)),
+            Stage::Decay => (4.0, self.progress as f32),
+            Stage::Sustain => (5.0, 0.0),
+            Stage::Release => (6.0, self.progress as f32),
+        };
+        // Never the next stage's number, so the stage is always the floor:
+        // 6 + 0.999 still rounds below 7 in f32, where 6 plus the largest
+        // f32 under 1 would not.
+        number + progress.clamp(0.0, 0.999)
+    }
+
     /// Starts `stage` from the current level.
     #[inline]
     fn enter(&mut self, stage: Stage) {
