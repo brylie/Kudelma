@@ -139,7 +139,7 @@ class ClassifyTests(unittest.TestCase):
 # of the repository ("docs/x.md"). A bare "README.md" is left out: it can be
 # in any folder.
 OUTSIDE = re.compile(
-    r'"(?:/?(?:\.\./){2,})?((?:docs|site|scripts|\.github|\.claude)/[^"\s]*)"'
+    r'"(?:/?(?:\.\./){2,})?((?:docs|site|scripts|\.github|\.claude|\.agents)/[^"\s]*)"'
     r'|"/?(?:\.\./){2,}([^"/\s]+\.md)"'
 )
 
@@ -154,7 +154,7 @@ class DocsOnlyTests(unittest.TestCase):
 
     def test_docs_skip_the_rust_jobs(self):
         """Docs, skills, the site, and the Markdown files at the root build nothing."""
-        self.assertFalse(test_run.needs_rust_jobs(["docs/adr/0001-x.md", ".claude/skills/a/SKILL.md", "AGENTS.md"]))
+        self.assertFalse(test_run.needs_rust_jobs(["docs/adr/0001-x.md", ".claude/skills/a/SKILL.md", ".agents/skills/a/SKILL.md", "AGENTS.md"]))
 
     def test_anything_else_runs_them(self):
         """Code, what the jobs themselves run, docs a test reads, and an unknown change."""
@@ -171,6 +171,7 @@ class DocsOnlyTests(unittest.TestCase):
             ('concat!(env!("CARGO_MANIFEST_DIR"), "/../../CONTRIBUTING.md")', {"CONTRIBUTING.md"}),
             ('root.join("docs/modules").join(name)', {"docs/modules"}),
             ('const PATH: &str = "docs/design/a.json";', {"docs/design/a.json"}),
+            ('root.join(".agents/skills/a/SKILL.md")', {".agents/skills/a/SKILL.md"}),
             ('root.join("README.md")', set()),
             ('"see docs/a.md for more"', set()),
             ('"../fixtures/a.md"', set()),

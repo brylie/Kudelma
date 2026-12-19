@@ -285,7 +285,7 @@ run = ["sh scripts/test-worktree-targets.sh", "sh scripts/test-sweep-targets.sh"
 
 [tasks.metrics]
 description = "Measure the workspace for an architecture review: sizes, complexity, churn, rule checks, seams; writes target/metrics.md"
-# The architecture review skill (.claude/skills/review-architecture) reads the
+# The architecture review skill (.agents/skills/review-architecture) reads the
 # same report. Informational: CI uploads it and does not fail on it.
 # rust-code-analysis-cli gives cognitive and cyclomatic complexity per
 # function from a real parser. It is a tool of this task only, not of the
@@ -293,15 +293,15 @@ description = "Measure the workspace for an architecture review: sizes, complexi
 # tree-sitter grammars from C, minutes on a cache miss). A command-line tool
 # only, never linked into the crates (MPL-2.0).
 tools = { "cargo:rust-code-analysis-cli" = "latest" }
-run = ["mkdir -p target", "python3 .claude/skills/review-architecture/scripts/measure.py > target/metrics.md", "sed -n '1,40p' target/metrics.md"]
+run = ["mkdir -p target", "python3 .agents/skills/review-architecture/scripts/measure.py > target/metrics.md", "sed -n '1,40p' target/metrics.md"]
 
 [tasks.test-health]
 description = "Measure the test suite for a test health review: CI per-test times and coverage, load, sleeps, leaks, devtel trends (add --probe for the cost per test process)"
-# The test health review skill (.claude/skills/review-tests) reads this report.
+# The test health review skill (.agents/skills/review-tests) reads this report.
 # It reads coverage from CI's `coverage` artifact and never runs coverage
 # here. Extra arguments go to the script (`mise run test-health -- --probe`).
 # Informational only: no check or CI job runs it.
-run = "python3 .claude/skills/review-tests/scripts/measure_tests.py"
+run = "python3 .agents/skills/review-tests/scripts/measure_tests.py"
 
 [tasks.help-pages]
 description = "Regenerate the module help pages in docs/modules from the descriptors"

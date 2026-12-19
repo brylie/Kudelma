@@ -96,7 +96,7 @@ Each changed file falls in one of four classes. The first rule that matches wins
    - `docs/design/style-tokens.json`, `CONTRIBUTING.md`, and `.github/ISSUE_TEMPLATE/module.yml`: loom-style.
    - `docs/design/audio-codecs.md`: loom-codecs. `docs/design/port-and-parameter-text.md`: loom-core. `docs/dev/commands.md`: loom-app. `site/src/lib/featured.json`: loom-web.
 3. **One crate.** A file under `crates/NAME/` belongs to that workspace member. It selects that crate and every crate that depends on it, through normal, dev, or build dependencies, as `cargo metadata` lists them.
-4. **Nothing.** Files no Rust test reads: `docs/`, `scripts/`, `site/`, `.github/` (but not what classes 1 and 2 name), `.claude/`, `fuzz/`, the Markdown files at the root (but not `CONTRIBUTING.md`), `prek.toml`, `_typos.toml`, `rustfmt.toml`, `deny.toml`, `codecov.yml`, `skills-lock.json`, `.gitignore`, `LICENSE`, and `AI_POLICY.md`. Their own checks (typos, the script tests, the ADR checks) still run in `mise run check`.
+4. **Nothing.** Files no Rust test reads: `docs/`, `scripts/`, `site/`, `.github/` (but not what classes 1 and 2 name), `.claude/`, `.agents/`, `fuzz/`, the Markdown files at the root (but not `CONTRIBUTING.md`), `prek.toml`, `_typos.toml`, `rustfmt.toml`, `deny.toml`, `codecov.yml`, `skills-lock.json`, `.gitignore`, `LICENSE`, and `AI_POLICY.md`. Their own checks (typos, the script tests, the ADR checks) still run in `mise run check`.
 
 Class 2 exists because a module change also changes its help page, and a style change the token export. In class 1 they would run every test for most changes (in the week to 2026-12-19, `docs/modules/README.md` alone was the reason for 145 full runs, and the token export for 125). As class 2, a help page runs 7 of 20 crates and the token export 5, and neither runs loom-lab, whose tests are among the slowest.
 
@@ -106,7 +106,7 @@ A test that reads another crate's files by path, not through a dependency, would
 
 ### Docs-only pull requests in CI
 
-CI's first job, What changed, runs `python3 scripts/test_run.py --ci-jobs` on a pull request. It prints `rust=false` when every changed file is in `docs/`, `site/`, or `.claude/`, is `LICENSE`, or is a Markdown file at the root, and none of them is in class 1 or 2. Then the jobs that build Rust are skipped, and CI success passes with Lint and policy alone. This list is shorter than class 4, because `scripts/` and `.github/` hold what those jobs run.
+CI's first job, What changed, runs `python3 scripts/test_run.py --ci-jobs` on a pull request. It prints `rust=false` when every changed file is in `docs/`, `site/`, `.claude/`, or `.agents/`, is `LICENSE`, or is a Markdown file at the root, and none of them is in class 1 or 2. Then the jobs that build Rust are skipped, and CI success passes with Lint and policy alone. This list is shorter than class 4, because `scripts/` and `.github/` hold what those jobs run.
 
 A push to `main`, the weekly run, and a run by hand always run every job. So the full test suite still runs on each docs change once it is merged.
 
