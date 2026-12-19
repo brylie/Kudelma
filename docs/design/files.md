@@ -188,7 +188,7 @@ A failed save keeps the unsaved mark. A save writes to a temporary file in the s
 
 - Several patches in several windows (later; needs one engine per window).
 - Autosave and crash recovery have their own spec: [autosave.md](autosave.md).
-- Embedded assets (FR-FILE-06) and migrations (FR-FILE-02, from the first release).
+- Embedded assets (FR-FILE-06) and migrations (FR-FILE-02: in full from 1.0.0, where cheap in the 0.x releases, ADR-0097).
 - Dropping a file on the window on Wayland, until the window system library reports it ([#572](https://github.com/brylie/LoomDSP/issues/572)).
 
 ## Settled

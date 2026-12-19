@@ -47,6 +47,10 @@ python = "3.13.11"
 # so it comes from the GitHub releases, at an exact version. A
 # command-line tool only (Apache-2.0).
 "github:google/keep-sorted" = "0.11.1"
+# Checks the GitHub workflows, with shellcheck on their scripts, before a
+# release workflow change is pushed (docs/dev/releasing.md). A command-line
+# tool only (MIT).
+"aqua:rhysd/actionlint" = "latest"
 
 [env]
 # Minimum line coverage, in percent. It must match the "Restrict code
@@ -267,6 +271,12 @@ run = "cargo test -p loom-ui --no-default-features"
 [tasks.worktree-targets]
 description = "Test worktree target ownership, orphan pruning, and the sweep of stale build output"
 run = ["sh scripts/test-worktree-targets.sh", "sh scripts/test-sweep-targets.sh"]
+
+[tasks.workflows]
+description = "Check the release workflow with actionlint (docs/dev/releasing.md)"
+# Only the release workflow for now: it runs with write access and is rarely
+# run, so a mistake there shows late. Not part of `check`.
+run = "actionlint .github/workflows/release.yml"
 
 [tasks.metrics]
 description = "Measure the workspace for an architecture review: sizes, complexity, churn, rule checks, seams; writes target/metrics.md"

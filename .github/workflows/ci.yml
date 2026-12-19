@@ -101,6 +101,10 @@ jobs:
       - name: Test selection
         if: ${{ !cancelled() }}
         run: python -m unittest discover -s scripts/tests -p test_test_run.py
+      # The release tag rules (ADR-0097), so a bad rule shows before a tag.
+      - name: Release tags
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -s scripts/tests -p test_release_version.py
       # Hard rule 6: the portable crates use no files, processes, threads,
       # or clocks.
       - name: Portable crates

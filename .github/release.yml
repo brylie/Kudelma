@@ -1,0 +1,11 @@
+# Sorts the release notes that GitHub generates from merged pull request
+# titles (.github/workflows/release.yml, ADR-0097). Dependency bumps go last,
+# under their own heading, so the changes a player notices come first.
+changelog:
+  categories:
+    - title: Changes
+      labels: ["*"]
+      exclude:
+        labels: [dependencies]
+    - title: Dependencies
+      labels: [dependencies]

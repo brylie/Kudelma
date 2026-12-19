@@ -71,19 +71,18 @@ Modules so far: phase generator, sine, band-limited saw, noise, state variable f
 
 ### Download
 
-Get the file for your computer from the [latest release](https://github.com/brylie/LoomDSP/releases/latest), extract it (unzip it, or unpack the `.tar.gz` on Linux), and open LoomDSP.
+Get the file for your computer from the [releases page](https://github.com/brylie/LoomDSP/releases), extract it (unzip it, or unpack the `.tar.gz` on Linux), and open LoomDSP.
 
 | System | File |
 |---|---|
 | macOS, Apple Silicon (M1 and newer) | `LoomDSP-...-macos-arm64.zip` |
-| macOS, Intel | `LoomDSP-...-macos-x86_64.zip` |
-| Windows | `LoomDSP-...-windows-x86_64.zip` |
 | Linux | `LoomDSP-...-linux-x86_64.tar.gz` |
 
-These early alpha builds are not signed yet, so macOS and Windows warn the first time. Each download has a `README.txt` with the steps:
+There is no download yet for Intel Macs or Windows, so [build it yourself](#build-it-yourself) there.
+
+These early alpha builds are not signed yet, so macOS warns the first time. Each download has a `README.txt` with the steps:
 
 - **macOS:** right-click `LoomDSP.app`, choose **Open**, then **Open** again.
-- **Windows:** double-click `loom-app.exe`. On the "Windows protected your PC" screen, choose **More info**, then **Run anyway**.
 - **Linux:** run `./loom-app` in a terminal.
 
 Open `patch-library/patches/subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `patch-library/patches/polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.

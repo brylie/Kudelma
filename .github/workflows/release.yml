@@ -1,9 +1,11 @@
 name: Release
 
-# Builds LoomDSP for macOS, Windows, and Linux and attaches the downloads to
-# a GitHub release. Push a tag such as v0.1.0-alpha.1 to publish. Run it by
-# hand (workflow_dispatch) for a dry run that builds and uploads artifacts
-# but publishes nothing. Rules and checks: docs/design/releases.md.
+# Builds LoomDSP for macOS (Apple Silicon) and Linux, signs and notarises the
+# macOS app when the signing secrets are set, and attaches the downloads to a
+# draft GitHub release. Push a tag such as v0.1.0-rc.1 to make the draft. Run
+# it by hand (workflow_dispatch) for a dry run that builds and uploads
+# artifacts but makes no release. Decision: ADR-0097. Rules and checks:
+# docs/design/releases.md. Steps for a maintainer: docs/dev/releasing.md.
 
 on:
   push:
@@ -17,7 +19,8 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # Works out the version, and stops early if the tag and Cargo.toml differ.
+  # Works out the version, and stops early if the tag is malformed or does
+  # not match Cargo.toml (scripts/release_version.py).
   version:
     name: Version
     runs-on: ubuntu-latest
@@ -25,47 +28,51 @@ jobs:
       # The name used in the files: the tag without its leading "v".
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
+      # The tag the generated notes start after; empty for the first release.
+      notes_start: ${{ steps.v.outputs.notes_start }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # Every tag, so the notes range can be worked out.
+          fetch-depth: 0
       - id: v
         env:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           if [ "$REF_TYPE" = tag ]; then
-            version="${REF_NAME#v}"
-            core="${version%%-*}"
-            if [ "$core" != "$cargo_version" ]; then
-              echo "::error::Tag $REF_NAME does not match Cargo.toml version $cargo_version"
-              exit 1
-            fi
+            python3 scripts/release_version.py "$REF_NAME" >> "$GITHUB_OUTPUT"
           else
-            version="$cargo_version"
+            cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+            { echo "version=$cargo_version"; echo "prerelease=true"; echo "notes_start="; } >> "$GITHUB_OUTPUT"
           fi
-          prerelease=false
-          case "$version" in *-*) prerelease=true ;; esac
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
 
   build:
     name: Build (${{ matrix.os }}-${{ matrix.arch }})
     needs: version
     runs-on: ${{ matrix.runner }}
+    # The signing secrets live in the "release" environment, which only tags
+    # and main may use (docs/dev/releasing.md, Signing secrets). Only the
+    # macOS build asks for it, and only from a tag or main, so a dry run from
+    # another branch builds unsigned instead of failing.
+    environment: ${{ matrix.os == 'macos' && (github.ref_type == 'tag' || github.ref == 'refs/heads/main') && 'release' || '' }}
     strategy:
       fail-fast: false
       matrix:
+        # ADR-0097: Apple Silicon and Linux only. There is no Windows
+        # certificate, and no Windows computer or Intel Mac to check a
+        # release on. To add them back:
+        #   { os: macos, arch: x86_64, runner: macos-15-intel }
+        #   { os: windows, arch: x86_64, runner: windows-latest }
+        # and the Windows step in scripts/package-release.sh is ready.
         include:
-          # macos-latest is Apple Silicon. The Intel build runs on a native
-          # Intel runner, so it is smoke-tested too.
-          - { os: macos, arch: arm64, runner: macos-latest, triple: "", smoke: true }
-          - { os: macos, arch: x86_64, runner: macos-15-intel, triple: "", smoke: true }
-          - { os: windows, arch: x86_64, runner: windows-latest, triple: "", smoke: true }
+          # macos-latest is Apple Silicon.
+          - { os: macos, arch: arm64, runner: macos-latest }
           # The oldest Ubuntu runner, so the binary works with the C library
           # of more Linux systems.
-          - { os: linux, arch: x86_64, runner: ubuntu-22.04, triple: "", smoke: true }
+          - { os: linux, arch: x86_64, runner: ubuntu-22.04 }
     defaults:
       run:
         shell: bash
@@ -74,59 +81,146 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.triple }}
       - if: matrix.os == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+        run: sh scripts/ci-apt-install.sh libasound2-dev
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-${{ matrix.os }}-${{ matrix.arch }}
       - name: Build
-        env:
-          TRIPLE: ${{ matrix.triple }}
-        run: |
-          if [ -n "$TRIPLE" ]; then
-            cargo build --release -p loom-app -p loom-cli --target "$TRIPLE"
-          else
-            cargo build --release -p loom-app -p loom-cli
-          fi
+        run: cargo build --release -p loom-app -p loom-cli
       # Runs the binary that was just built, with no audio device and no
       # window, so a build that cannot start fails here and not on a user's
       # computer.
       - name: Smoke test
-        if: matrix.smoke
-        env:
-          EXT: ${{ matrix.os == 'windows' && '.exe' || '' }}
         run: |
           bin=target/release
-          "$bin/loom-app$EXT" patch-library/patches/subtractive.ron --dump-ui --frames 4800 > ui.json
+          "$bin/loom-app" patch-library/patches/subtractive.ron --dump-ui --frames 4800 > ui.json
           head -c 1 ui.json | grep -q '{'
-          "$bin/loom$EXT" render patch-library/patches/subtractive.ron -o smoke.wav --note 60
+          "$bin/loom" render patch-library/patches/subtractive.ron -o smoke.wav --note 60
           test -s smoke.wav
+
+      # Fills a temporary keychain with the Developer ID certificate and a
+      # notarytool profile, and names them for scripts/sign-macos.sh, which
+      # scripts/package-release.sh runs. With no secrets set, it says so and
+      # the build stays unsigned. With only some set, it fails: that is a
+      # mistake, not a choice. The secrets reach only this step.
+      - name: Prepare signing
+        id: signing
+        if: matrix.os == 'macos'
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+        run: |
+          names="MACOS_CERTIFICATE_P12_BASE64 MACOS_CERTIFICATE_PASSWORD APPLE_TEAM_ID APPLE_NOTARY_KEY_ID APPLE_NOTARY_ISSUER_ID APPLE_NOTARY_KEY_P8_BASE64"
+          missing=""
+          for name in $names; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ "$missing" = " $names" ]; then
+            echo "::notice title=macOS app not signed::No signing secrets are set, so the app is not signed or notarised, and the release notes say so. docs/dev/releasing.md lists the secrets."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "$missing" ]; then
+            echo "::error title=Signing secrets incomplete::Missing:$missing. Set all six or none (docs/dev/releasing.md)."
+            exit 1
+          fi
+          keychain="$RUNNER_TEMP/loomdsp-signing.keychain-db"
+          # A random password for a keychain that lives only for this job.
+          keychain_password=$(openssl rand -base64 24)
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          (umask 077
+           printf '%s' "$MACOS_CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+           printf '%s' "$APPLE_NOTARY_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/notary.p8")
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          # Lets codesign use the key without a prompt.
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$keychain_password" "$keychain" > /dev/null
+          # Put it on the search list, so codesign finds the identity.
+          existing=()
+          while IFS= read -r line; do
+            line=${line#*\"}; existing+=("${line%\"}")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          identity=$(security find-identity -v -p codesigning "$keychain" \
+            | sed -n 's/.*"\(Developer ID Application: .*('"$APPLE_TEAM_ID"')\)".*/\1/p' | head -n 1)
+          if [ -z "$identity" ]; then
+            echo "::error title=No signing identity::The certificate holds no Developer ID Application identity for team $APPLE_TEAM_ID."
+            exit 1
+          fi
+          xcrun notarytool store-credentials loomdsp-notary \
+            --key "$RUNNER_TEMP/notary.p8" --key-id "$APPLE_NOTARY_KEY_ID" \
+            --issuer "$APPLE_NOTARY_ISSUER_ID" --keychain "$keychain"
+          rm -f "$RUNNER_TEMP/notary.p8"
+          {
+            echo "LOOM_SIGN_IDENTITY=$identity"
+            echo "LOOM_NOTARY_PROFILE=loomdsp-notary"
+            echo "LOOM_NOTARY_KEYCHAIN=$keychain"
+          } >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
       - name: Package
         env:
           VERSION: ${{ needs.version.outputs.version }}
           OS: ${{ matrix.os }}
           ARCH: ${{ matrix.arch }}
-          TRIPLE: ${{ matrix.triple }}
-        run: sh scripts/package-release.sh "$OS" "$ARCH" ${TRIPLE:+"$TRIPLE"}
+        run: sh scripts/package-release.sh "$OS" "$ARCH"
+
+      # With the secrets set, the app in the zip must be signed, notarised,
+      # and stapled. This catches a packaging script that skipped a step,
+      # so a release never says "signed" about an app that is not.
+      - name: Check signature
+        if: matrix.os == 'macos'
+        env:
+          SIGNED: ${{ steps.signing.outputs.signed }}
+          VERSION: ${{ needs.version.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          echo "$SIGNED" > dist/macos-signing.txt
+          if [ "$SIGNED" != true ]; then exit 0; fi
+          check="$RUNNER_TEMP/check"
+          rm -rf "$check" && mkdir -p "$check"
+          ditto -x -k "dist/LoomDSP-$VERSION-macos-$ARCH.zip" "$check"
+          app="$check/LoomDSP-$VERSION-macos-$ARCH/LoomDSP.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=2 "$app"
+
+      - name: Remove signing keychain
+        if: always() && matrix.os == 'macos'
+        run: |
+          rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/notary.p8"
+          if [ -f "$RUNNER_TEMP/loomdsp-signing.keychain-db" ]; then
+            security delete-keychain "$RUNNER_TEMP/loomdsp-signing.keychain-db"
+          fi
+
       - uses: actions/upload-artifact@v7
         with:
           name: LoomDSP-${{ matrix.os }}-${{ matrix.arch }}
-          # Only the archives. The staging folder next to them has a dot in
-          # its name too, and must not be uploaded.
+          # Only the archives and the signing marker. The staging folder
+          # next to them has a dot in its name too, and must not be uploaded.
           path: |
             dist/LoomDSP-*.zip
             dist/LoomDSP-*.tar.gz
+            dist/macos-signing.txt
           if-no-files-found: error
 
-  # Only a pushed tag publishes. A manual run stops after the artifacts.
+  # Only a pushed tag makes a release, and only a draft. A maintainer checks
+  # the downloads and the notes, then publishes it by hand.
   publish:
-    name: Publish release
+    name: Draft release
     if: github.ref_type == 'tag'
     needs: [version, build]
     runs-on: ubuntu-latest
-    # The only job that can write releases.
+    # The only job that can write releases. It holds no signing secrets.
     permissions:
       contents: write
     steps:
@@ -137,20 +231,49 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: sha256sum LoomDSP-*.zip LoomDSP-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - name: Create release
+      - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          VERSION: ${{ needs.version.outputs.version }}
+          NOTES_START: ${{ needs.version.outputs.notes_start }}
         run: |
-          cat > notes.md <<'NOTES'
-          **Early alpha, unsigned.** macOS and Windows warn the first time you open it. Each download has a README.txt with the steps. Patches made now can stop opening in later versions. Check a download against `SHA256SUMS.txt`.
-
-          NOTES
-          flags=""
-          if [ "$PRERELEASE" = true ]; then flags="--prerelease"; fi
+          signed=$(cat dist/macos-signing.txt 2>/dev/null || echo false)
+          {
+            if [ "$signed" = true ]; then
+              echo "The macOS app is signed and notarised. It opens with a double-click."
+            else
+              echo "**Not signed.** macOS warns the first time you open it. Each download has a README.txt with the steps."
+            fi
+            echo
+            # ADR-0097: the promise about patches starts at 1.0.0.
+            if [ "$PRERELEASE" = true ]; then
+              echo "This is a pre-release. Patches made with it may stop opening in later versions."
+            elif [ "${VERSION%%.*}" = 0 ]; then
+              echo "LoomDSP is in beta before 1.0. We try to keep patches opening in later versions. When one cannot, Breaking changes says how to move it by hand."
+            else
+              echo "Patches saved with this release open in every later release."
+            fi
+            echo
+            echo "Check a download against \`SHA256SUMS.txt\`. Downloads: macOS on Apple Silicon, and Linux on x86_64. On other systems, build from source."
+            echo
+            echo "## Breaking changes"
+            echo
+            echo "MAINTAINER: list the breaks from the pull request descriptions here, or remove this heading. See docs/dev/releasing.md."
+            echo
+            if [ -z "$NOTES_START" ]; then
+              echo "## What's changed"
+              echo
+              if [ "$PRERELEASE" = true ]; then
+                echo "This is the first release, so there is no list of changes."
+              else
+                echo "This is the first full release. The release candidates before it list the changes."
+              fi
+            fi
+          } > notes.md
+          flags=(--draft --verify-tag --title "LoomDSP ${TAG#v}" --notes-file notes.md)
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          if [ -n "$NOTES_START" ]; then flags+=(--generate-notes --notes-start-tag "$NOTES_START"); fi
           gh release create "$TAG" dist/LoomDSP-*.zip dist/LoomDSP-*.tar.gz dist/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --title "LoomDSP ${TAG#v}" \
-            --notes-file notes.md --generate-notes $flags
+            --repo "$GITHUB_REPOSITORY" "${flags[@]}"
