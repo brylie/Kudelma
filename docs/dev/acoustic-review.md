@@ -57,7 +57,13 @@ labels and plots. Duration and the sound itself may still give clues.
 
 Both commands work offline once that first run has fetched the packages.
 Neither needs Rust. Without mise, any Python 3.13 or later that has NumPy
-and SciPy runs the same scripts: `python3 -B -m scripts.acoustic_review`. For your own files replace the two paths and give the expected pitch
+and SciPy runs the same scripts. Give the short name this meaning instead:
+
+```sh
+acoustic_review() {
+    python3 -B -m scripts.acoustic_review "$@"
+}
+``` For your own files replace the two paths and give the expected pitch
 in Hz for an exposed pitched note. Omit `--hz` for percussion or mixtures.
 Use two to six mono or stereo WAVs per case (8 to 192 kHz, 10 ms to 60 s,
 at most 128 MiB each). For several cases save a JSON list beside the WAVs

@@ -407,3 +407,44 @@ fn a_tone_too_high_to_carry_fades_out() {
     run(&mut loose, 480);
     assert!(swing(&loose) < 1e-3 * at_first, "still rings after 10 ms");
 }
+
+/// A jingle that bounces just after a new size put some of its tones too high
+/// leaves those tones to fade. The bounce does not cut them.
+#[test]
+fn a_bounce_leaves_a_fading_tone_to_fade() {
+    let kind = &JINGLES;
+    let count = kind.count[1];
+    let mut loose = Loose::new(kind, RATE);
+    loose.look(kind, [1.0, 3.0, 0.5], 1.0, |_, _| 1.0);
+    let mut seed = 1;
+    loose.stroke(1.0, count);
+    let mut bounced = 0;
+    for _ in 0..4_800 {
+        let _ = loose.tick(kind, 0.0, count, [1.0, 1.0], &mut seed);
+        // The same parts, with a new size from this sample on.
+        let mut small = loose;
+        let mut small_seed = seed;
+        small.look(kind, [0.6, 3.0, 0.5], 1.0, |_, _| 1.0);
+        let swing = |parts: &Loose, set: usize| -> f32 {
+            (0..parts.each)
+                .map(|k| set * parts.each + k)
+                .filter(|&at| parts.starts[at] == 0.0)
+                .map(|at| parts.last[at].abs().max(parts.before[at].abs()))
+                .sum()
+        };
+        let speeds = small.speed;
+        let at_first: Vec<f32> = (0..count).map(|set| swing(&small, set)).collect();
+        let _ = small.tick(kind, 0.0, count, [1.0, 1.0], &mut small_seed);
+        for set in 0..count {
+            let turned = speeds[set] * small.speed[set] < 0.0;
+            if turned && at_first[set] > 1e-3 {
+                bounced += 1;
+                assert!(
+                    swing(&small, set) > 0.5 * at_first[set],
+                    "jingle {set} was cut at its bounce"
+                );
+            }
+        }
+    }
+    assert!(bounced > 0, "no jingle bounced while a tone of it faded");
+}

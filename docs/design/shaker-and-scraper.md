@@ -91,7 +91,7 @@ For the shaker and the güiro: These were read: P. R. Cook and S. Lakatos, "Usin
 - [x] At the usual settings there are 40 peas, 8 pairs of jingles, and 12 bells (`the_usual_number_of_loose_parts`).
 - [x] A jingle's tones are in the printed ratios of a free round plate, and a part falls back after `2 v / g` with the share of its speed that it keeps (`a_plate_has_the_printed_ratios`, `a_part_falls_back_and_keeps_its_share`).
 - [x] The parts come to rest, and a still frame is silent (`the_parts_come_to_rest`, `a_still_frame_is_silent`). After the hardest throw every instrument is silent in the end (`a_hard_throw_ends_in_silence`).
-- [x] A stroke on parts that the hand holds on a wall, and a size that changes while the tones ring, make no bang (`a_stroke_on_held_parts_is_no_single_bang`, `a_new_size_keeps_what_rings`). A bell that is held on the far wall is thrown back from it by the whole of the stroke, the part that its strap gives it late too (`the_rest_of_a_stroke_goes_the_way_it_began`). A tone that a new size puts too high for the sample rate fades in 2 ms, and is not cut (`a_tone_too_high_to_carry_fades_out`).
+- [x] A stroke on parts that the hand holds on a wall, and a size that changes while the tones ring, make no bang (`a_stroke_on_held_parts_is_no_single_bang`, `a_new_size_keeps_what_rings`). A bell that is held on the far wall is thrown back from it by the whole of the stroke, the part that its strap gives it late too (`the_rest_of_a_stroke_goes_the_way_it_began`). A tone that a new size puts too high for the sample rate fades in 2 ms, and is not cut, at a bounce of its part too (`a_tone_too_high_to_carry_fades_out`, `a_bounce_leaves_a_fading_tone_to_fade`).
 - [x] Output is the same for every block size and every run.
 
 ## Out of scope

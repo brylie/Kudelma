@@ -144,7 +144,7 @@ def bells(rand, o):
                            feels=0.7 + 0.3 * rand.next(), pull=o.get('pull', 9.8) * (0.4 + 0.6 * rand.next()),
                            drag=1.0, least=0.04))
         base = low * (0.82 + 0.4 * b / max(1, count - 1)) * rand.around(0.04)
-        for k in range(each):
+        for k in range(min(each, len(ratios))):
             hz = base * ratios[k] * rand.around(0.015)
             if hz > 0.45 * RATE: continue
             tones.append((b, hz, long * (3300.0 / hz) ** 0.5 * rand.around(0.2), levels[k]))
@@ -161,9 +161,11 @@ def gourd(rand, o):
                            drag=2.0 * rand.around(0.5), least=0.06))
     # One shell for all: every pea wakes the same few short tones of the gourd's wall.
     shell = [(1400.0, 0.018, 0.5), (2300.0, 0.014, 0.8), (3400.0, 0.011, 1.0), (4700.0, 0.009, 0.9), (6500.0, 0.007, 0.7), (9000.0, 0.005, 0.4)]
+    # A tone that the size puts too high for the sample rate is left out.
+    shell = [(hz * o.get('size', 1.0), t60, level) for hz, t60, level in shell if hz * o.get('size', 1.0) <= 0.45 * RATE]
     for b in range(peas):
         for hz, t60, level in shell:
-            tones.append((b, hz * o.get('size', 1.0), t60, level))
+            tones.append((b, hz, t60, level))
     return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 4000.0), damp=1.0, skin=[], skin_level=0.0, shared=len(shell))
 
 def scene():

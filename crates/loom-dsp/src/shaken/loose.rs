@@ -737,7 +737,9 @@ impl Loose {
                 let across2 = (last * cos - shrinks * before).powi(2);
                 let high2 = last * last * sin2 + across2;
                 let most2 = (MOST_AROUND * loud * self.starts[at] * shrinks).powi(2);
-                let fits = if !shared && high2 > most2 {
+                // A tone that fades because it is too high to carry is given
+                // nothing, and is left to fade.
+                let fits = if !shared && self.starts[at] != 0.0 && high2 > most2 {
                     (most2 / high2).sqrt()
                 } else {
                     1.0
