@@ -60,6 +60,7 @@ Never rebase or force-push `main`. Rebasing your own pull request branch and pus
 ## Save CI runs
 
 - Run `mise run check` before you push. A push that fails CI costs a full run.
+- Open the pull request as ready for review once the local check passes, not as a draft. CodeRabbit and GitHub CI each take 15 to 30 minutes. Started together, they finish in the time of the slower one instead of both one after the other. Then the fixes from both go in one push, which saves a CI run.
 - Push less often: a review does not need a push. Batch the fixes from one review round into one push.
 - CI cancels a run on the same branch when a newer push arrives, so a quick second push wastes little. Do not rely on it as a habit.
 - A push of work in progress that does not need CI can say `[skip ci]` in its last commit message. The required check then has no result, so the pull request cannot merge until a normal push runs CI again.
