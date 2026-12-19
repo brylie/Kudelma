@@ -1,12 +1,16 @@
 //! `loom review tour`: every acoustic instrument played from MIDI through
 //! the real engine, and every library patch that holds one.
 
+mod motion;
+mod reference;
+
 use super::super::Result;
 use super::shortcuts;
 use loom_analysis::review::Fault;
 use loom_analysis::review::notebook::csv_rows;
 use loom_analysis::review::notebook::{Case, Cue, Report, Track, save};
 use loom_analysis::review::read::{Sound, digest, read_audio, write_sound};
+use loom_analysis::review::references;
 use loom_analysis::review::signals::{RATE, bounds, frame, largest, level, minimum};
 use loom_analysis::review::texture::{centroid, flatness};
 use loom_core::{EngineConfig, MidiEvent, OutputSafety, offline};
@@ -60,6 +64,10 @@ struct Step {
     /// The brightness of its first 30 ms, where a harder blow shows first.
     attack: Option<f64>,
 }
+
+/// What the modulation wheel moves in the wheel test: speed, weight, and
+/// position together.
+pub const WHEEL: [(&str, f64); 3] = [("speed", 0.12), ("weight", 0.1), ("position", -0.1)];
 
 /// The velocities of the dynamics test, soft to hard.
 const LADDER: [u16; 6] = [20, 40, 60, 80, 100, 127];
@@ -120,8 +128,9 @@ pub struct Play {
     pub params: Value,
     /// The output port that is recorded.
     pub port: &'static str,
-    /// The modulation wheel moves the speed, weight, and position.
-    pub wheel: bool,
+    /// The controls the modulation wheel moves, each with its depth as a
+    /// share of the control's range.
+    pub wheel: Vec<(&'static str, f64)>,
     /// How the MIDI note module treats a second key.
     pub mode: &'static str,
     /// The output safety stage is off, so the engine's own numbers are read.
@@ -133,7 +142,7 @@ impl Default for Play {
         Self {
             params: json!({}),
             port: "out",
-            wheel: false,
+            wheel: Vec::new(),
             mode: "Legato",
             off: false,
         }
@@ -156,9 +165,10 @@ fn patch(family: &str, name: &str, play: &Play) -> String {
         controls.extend(params.clone());
     }
     let (mut modulator, mut modulation) = (String::new(), String::new());
-    if play.wheel {
+    if !play.wheel.is_empty() {
         modulator = "PatchModule(id: 4, kind: \"loom.io.midi-controller@1\"),".to_owned();
-        let links: Vec<String> = [("speed", 0.12), ("weight", 0.1), ("position", -0.1)]
+        let links: Vec<String> = play
+            .wheel
             .iter()
             .map(|(p, v)| format!("PatchModulation(source: (4,\"out\"), target: (2,\"{p}\"), depth: {v})"))
             .collect();
@@ -312,6 +322,14 @@ impl<'a> Tour<'a> {
         }
         let safety = if play.off { "off" } else { "default" };
         Ok((x, json!({ "events": events, "patch": text, "safety": safety })))
+    }
+
+    /// Adds a line to the page's heading that says what this run left out
+    /// or found.
+    pub fn remark(&mut self, text: String) {
+        if let Value::Array(notes) = self.report.info.entry("skipped").or_insert_with(|| json!([])) {
+            notes.push(json!(text));
+        }
     }
 
     /// Keeps a sound in the tour's folder, and notes its file and its hash.
@@ -489,7 +507,7 @@ impl<'a> Tour<'a> {
                 }
                 let play = Play {
                     params: json!({ "bow_length": "Endless", "speed": 0.145 }),
-                    wheel: true,
+                    wheel: WHEEL.to_vec(),
                     ..Play::default()
                 };
                 let (x, mut meta) = self.play(family, "Viola", &notes, 2300, &play)?;
@@ -580,9 +598,28 @@ impl<'a> Tour<'a> {
         Ok(())
     }
 
-    /// One note of `name` at each velocity of the ladder, a second apart, and
-    /// the first 300 ms of each from its onset: level, brightness, and how
-    /// like noise it is.
+    /// The measures of a note that starts 100 ms into `x`: its first 300 ms
+    /// from its onset.
+    fn step(&self, x: &[f64]) -> Step {
+        let note = frame(x, 0.1, 1.0);
+        let heard = frame(&note[bounds(note).0..], 0.0, 0.3);
+        let power = self.report.spectra.power(heard);
+        Step {
+            peak: largest(note),
+            level: level(heard),
+            brightness: centroid(&power),
+            flatness: flatness(&power),
+            attack: centroid(&self.report.spectra.power(frame(heard, 0.0, 0.03))),
+        }
+    }
+
+    /// One note of `name` at each velocity of the ladder, and the first
+    /// 300 ms of each from its onset: level, brightness, and how like noise
+    /// it is.
+    ///
+    /// The sound that is kept holds the six notes a second apart. Each step
+    /// is measured on a render of its own, so that the tail of one note and
+    /// the place its noise has reached do not colour the next.
     fn ladder(&mut self, family: &str, name: &str, key: u16) -> Result<(Vec<f64>, Value, Vec<Step>)> {
         let held = if family == BOW || family == SECTION { 600 } else { 190 };
         let events: Vec<Event> = LADDER
@@ -591,21 +628,11 @@ impl<'a> Tour<'a> {
             .map(|(&v, i)| vec![100 + 1000 * i, key, v, held])
             .collect();
         let (x, meta) = self.play(family, name, &events, 1000 * LADDER.len(), &Play::default())?;
-        let steps = (0..LADDER.len())
-            .map(|i| {
-                let start = 0.1 + i as f64;
-                let note = frame(&x, start, start + 0.9);
-                let heard = frame(&note[bounds(note).0..], 0.0, 0.3);
-                let power = self.report.spectra.power(heard);
-                Step {
-                    peak: largest(note),
-                    level: level(heard),
-                    brightness: centroid(&power),
-                    flatness: flatness(&power),
-                    attack: centroid(&self.report.spectra.power(frame(heard, 0.0, 0.03))),
-                }
-            })
-            .collect();
+        let mut steps = Vec::new();
+        for velocity in LADDER {
+            let (alone, _) = self.play(family, name, &[vec![100, key, velocity, held]], 1000, &Play::default())?;
+            steps.push(self.step(&alone));
+        }
         Ok((x, meta, steps))
     }
 
@@ -714,7 +741,7 @@ impl<'a> Tour<'a> {
 
 /// Runs the whole tour into `report`, and writes `tour.json` for a later
 /// tour to be heard against.
-pub fn run(report: &mut Report, against: Option<&Path>, library: &Path) -> Result<()> {
+pub fn run(report: &mut Report, against: Option<&Path>, library: &Path, recordings: Option<&Path>) -> Result<()> {
     if let Ok(binary) = std::env::current_exe() {
         report.info.insert("loom".into(), json!(digest(&binary)?));
     }
@@ -724,6 +751,8 @@ pub fn run(report: &mut Report, against: Option<&Path>, library: &Path) -> Resul
     tour.controls()?;
     tour.bars()?;
     tour.dynamics()?;
+    tour.settings()?;
+    tour.recordings(recordings, &references::recordings())?;
     tour.library(library)?;
     let index = std::mem::take(&mut tour.index);
     // A stable sort: the first-listen reels go first, the rest keep their order.

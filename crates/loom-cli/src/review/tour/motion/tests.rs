@@ -1,0 +1,95 @@
+//! Tests of the control tests.
+
+use super::super::BARS;
+use super::*;
+use loom_analysis::review::notebook::Report;
+use loom_test::TempDir;
+
+/// A control that is a choice or a whole number is left out, and each
+/// module's own continuous controls are found by name.
+#[test]
+fn only_continuous_controls_are_stepped() {
+    let bars: Vec<&str> = continuous(BARS).unwrap().iter().map(|spec| spec.name).collect();
+    assert!(bars.contains(&"hardness") && bars.contains(&"position"));
+    assert!(!bars.contains(&"instrument") && !bars.contains(&"let_ring"));
+    assert!(continuous(BOW).unwrap().iter().any(|spec| spec.name == "weight"));
+    assert!(continuous("no-such-module").is_err());
+}
+
+/// The five settings cross the control's whole range in order.
+#[test]
+fn the_settings_cross_the_range() {
+    for spec in continuous(BARS).unwrap() {
+        let values = settings_of(spec);
+        assert_eq!(values.len(), 5);
+        assert!((values[0] - f64::from(spec.min)).abs() < 1e-6);
+        assert!((values[4] - f64::from(spec.max)).abs() < 1e-6);
+        assert!(values.windows(2).all(|pair| pair[1] > pair[0]), "{}", spec.name);
+    }
+}
+
+/// An even climb has no large step, and a climb made in one step is all
+/// that step. Values that do not move have no change and no share.
+#[test]
+fn the_largest_step_is_a_share_of_the_path() {
+    let (total, share) = change(&[0.0, 1.0, 2.0, 3.0, 4.0]);
+    assert!((total - 4.0).abs() < 1e-12 && (share - 0.25).abs() < 1e-12);
+    let (total, share) = change(&[0.0, 0.0, 6.0, 6.0, 6.0]);
+    assert!((total - 6.0).abs() < 1e-12 && (share - 1.0).abs() < 1e-12);
+    assert_eq!(change(&[2.0; 5]), (0.0, 0.0));
+    // Up and back down: the path is counted, so no one step holds it all.
+    let (total, share) = change(&[0.0, 4.0, 0.0]);
+    assert!(total.abs() < 1e-12 && (share - 0.5).abs() < 1e-12);
+}
+
+/// Two sounds that are the same are far apart in decibels below the sound,
+/// and a sound against its half is 6 dB below it.
+#[test]
+fn apart_is_measured_against_the_sound() {
+    let x: Vec<f64> = (0..4800).map(|i| (f64::from(i) * 0.05).sin()).collect();
+    let half: Vec<f64> = x.iter().map(|v| v * 0.5).collect();
+    assert!(apart(&x, &x) < SAME);
+    assert!((apart(&x, &half) + 6.0206).abs() < 0.01);
+}
+
+/// Sounds that do not differ are `no change` whatever else is said. A
+/// change is a `jump` only when it is large enough and one step holds most
+/// of it, in level or in brightness.
+#[test]
+fn a_control_is_flagged_for_no_change_or_a_jump() {
+    assert_eq!(verdict(-90.0, (12.0, 1.0), None), "no change");
+    assert_eq!(verdict(-10.0, (12.0, 0.9), None), "jump");
+    assert_eq!(verdict(-10.0, (12.0, 0.3), None), "");
+    assert_eq!(verdict(-10.0, (1.0, 1.0), None), "");
+    assert_eq!(verdict(-10.0, (1.0, 1.0), Some((-0.6, 0.8))), "jump");
+    assert_eq!(verdict(-10.0, (1.0, 1.0), Some((0.1, 1.0))), "");
+}
+
+/// On the engine: a bow's speed is compared at every setting, since its two
+/// ends sound the same. A harder mallet changes a marimba note, and the moved
+/// test of a violin's bow weight gives its five numbers with no flag,
+/// since the weight is read while the note is held.
+#[test]
+fn a_control_changes_one_note_and_a_held_one() {
+    let temp = TempDir::new("cli-review-motion");
+    let folder = temp.path().join("run");
+    std::fs::create_dir(&folder).unwrap();
+    let mut report = Report::new(folder, "tour", json!({ "commit": "test" }));
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    // A bow sounds the same in either direction, and is silent when still.
+    let [back, still, forth] = [-0.6, 0.0, 0.6].map(|speed| tour.set(BOW, "Violin", 76, "speed", speed).unwrap().0);
+    assert!(apart(&back, &forth) < SAME && apart(&back, &still) > SAME);
+    let (soft, _) = tour.set(BARS, "Marimba", 60, "hardness", 0.0).unwrap();
+    let (hard, meta) = tour.set(BARS, "Marimba", 60, "hardness", 1.0).unwrap();
+    assert_eq!(meta["safety"], "off");
+    assert!(apart(&soft, &hard) > SAME);
+    let weight = continuous(BOW)
+        .unwrap()
+        .into_iter()
+        .find(|spec| spec.name == "weight")
+        .unwrap();
+    let moved = tour.moved(BOW, "Violin", 76, weight, true).unwrap();
+    assert_eq!(moved.len(), 5);
+    assert!(moved[0].as_f64().unwrap() > SAME && moved[4] == "");
+    assert!(tour.report.cases.is_empty());
+}

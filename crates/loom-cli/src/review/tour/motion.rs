@@ -1,0 +1,313 @@
+//! What each control of each instrument does to one note.
+//!
+//! Two tests, because they ask different things. **Stepped**: one note at
+//! each of five settings of a control, in equal steps of its travel and
+//! each from a render of its own, so
+//! every instrument can be asked, also one that reads a control only when it
+//! is struck. **Moved**: a bowed voice holds one note while the modulation
+//! wheel takes the control over its whole range, against the same note with
+//! the control left alone.
+//!
+//! Every control is written to a table. Only a control that is flagged gets
+//! a case with its sound, so the page stays small.
+
+use super::super::super::Result;
+use super::{BOW, Event, Play, SECTION, Step, Tour, families};
+use loom_analysis::review::notebook::{Case, Track, csv_rows};
+use loom_analysis::review::signals::{frame, level};
+use loom_analysis::review::texture::centroid;
+use loom_core::ParamSpec;
+use serde_json::{Value, json};
+
+/// The settings of the stepped test: this many, evenly over the range.
+const STEPS: u8 = 5;
+
+/// A difference this far below the sound itself, in decibels, counts as no
+/// difference.
+const SAME: f64 = -60.0;
+
+/// A change of level smaller than this, in decibels, is not asked for a
+/// jump.
+const SOME_LEVEL: f64 = 3.0;
+
+/// A change of brightness smaller than this, in octaves, is not asked for
+/// a jump.
+const SOME_BRIGHTNESS: f64 = 0.25;
+
+/// One step holds this share of all the change: the control jumps there.
+const JUMP: f64 = 0.75;
+
+/// The controls of a module that take any value of a range: not a choice,
+/// not a whole number, and not a live gesture.
+pub(super) fn continuous(family: &str) -> Result<Vec<&'static ParamSpec>> {
+    use loom_modules::acoustic;
+    let descriptor = [
+        &acoustic::BARS_AND_BELLS,
+        &acoustic::PLUCKED_STRING,
+        &acoustic::DRUM,
+        &acoustic::SHAKER_AND_SCRAPER,
+        &acoustic::BOWED_STRING,
+        &acoustic::STRING_SECTION,
+    ]
+    .into_iter()
+    .find(|descriptor| descriptor.id.strip_prefix("loom.acoustic.") == Some(family))
+    .ok_or_else(|| format!("no acoustic module {family}"))?;
+    Ok(descriptor
+        .params
+        .iter()
+        .filter(|spec| !spec.options.integer && !spec.is_transient() && spec.max > spec.min)
+        .collect())
+}
+
+/// The settings of the stepped test for one control, lowest first: equal
+/// steps of the control's travel, as a player's hand would take them.
+pub(super) fn settings_of(spec: &ParamSpec) -> Vec<f64> {
+    (0..STEPS)
+        .map(|i| f64::from(spec.denormalize(f32::from(i) / f32::from(STEPS - 1))))
+        .collect()
+}
+
+/// How `values` change from the first to the last, and the largest share
+/// that one step has of all the change along the way.
+pub(super) fn change(values: &[f64]) -> (f64, f64) {
+    let moves: Vec<f64> = values.windows(2).map(|pair| (pair[1] - pair[0]).abs()).collect();
+    let path: f64 = moves.iter().sum();
+    let total = values.last().zip(values.first()).map_or(0.0, |(b, a)| b - a);
+    let share = if path > 0.0 {
+        moves.iter().fold(0.0, |a: f64, &b| a.max(b)) / path
+    } else {
+        0.0
+    };
+    (total, share)
+}
+
+/// How far `b` is from `a`, against `a` itself, in decibels.
+pub(super) fn apart(a: &[f64], b: &[f64]) -> f64 {
+    let difference: Vec<f64> = a.iter().zip(b).map(|(a, b)| b - a).collect();
+    level(&difference) - level(a)
+}
+
+/// What the stepped test says of one control: `no change`, `jump`, or
+/// nothing.
+pub(super) fn verdict(apart: f64, level: (f64, f64), brightness: Option<(f64, f64)>) -> &'static str {
+    if apart < SAME {
+        return "no change";
+    }
+    let jumps = |(total, share): (f64, f64), some: f64| total.abs() >= some && share >= JUMP;
+    if jumps(level, SOME_LEVEL) || brightness.is_some_and(|b| jumps(b, SOME_BRIGHTNESS)) {
+        "jump"
+    } else {
+        ""
+    }
+}
+
+impl Tour<'_> {
+    /// One note of `name` with `control` at `value`, with the safety stage
+    /// off so that the engine's own numbers are compared.
+    fn set(&mut self, family: &str, name: &str, key: u16, control: &str, value: f64) -> Result<(Vec<f64>, Value)> {
+        let held = if family == BOW || family == SECTION { 600 } else { 190 };
+        let play = Play {
+            params: json!({ control: value }),
+            off: true,
+            ..Play::default()
+        };
+        self.play(family, name, &[vec![100, key, 100, held]], 1500, &play)
+    }
+
+    /// The stepped test of every control of every instrument, and for the
+    /// bowed voices the moved test. Writes `controls.csv`, a row for each
+    /// setting, and `control-changes.csv`, a row for each control.
+    pub(super) fn settings(&mut self) -> Result<()> {
+        let names = [
+            "family",
+            "instrument",
+            "control",
+            "value",
+            "level_dbfs",
+            "brightness_hz",
+            "flatness_db",
+            "attack_brightness_hz",
+        ];
+        let mut steps_table: Vec<Vec<Value>> = vec![names.map(|n| json!(n)).to_vec()];
+        let names = [
+            "family",
+            "instrument",
+            "control",
+            "most_apart_db",
+            "level_change_db",
+            "level_largest_step_share",
+            "brightness_change_octaves",
+            "brightness_largest_step_share",
+            "flag",
+            "moved_apart_db",
+            "moved_level_change_db",
+            "moved_brightness_change_octaves",
+            "moved_largest_step_db",
+            "moved_flag",
+        ];
+        let mut changes: Vec<Vec<Value>> = vec![names.map(|n| json!(n)).to_vec()];
+        for (family, voices) in families() {
+            let controls = continuous(family)?;
+            for (name, key) in voices {
+                for spec in &controls {
+                    let values = settings_of(spec);
+                    let mut sounds = Vec::new();
+                    let mut steps: Vec<Step> = Vec::new();
+                    for &value in &values {
+                        let (x, meta) = self.set(family, name, key, spec.name, value)?;
+                        let step = self.step(&x);
+                        steps_table.push(vec![
+                            json!(family),
+                            json!(name),
+                            json!(spec.name),
+                            json!(value),
+                            json!(step.level),
+                            json!(step.brightness),
+                            json!(step.flatness),
+                            json!(step.attack),
+                        ]);
+                        steps.push(step);
+                        sounds.push((x, meta));
+                    }
+                    // Against every other setting, not only the highest: a
+                    // control that crosses zero, such as the speed of a
+                    // bow, can sound the same at both of its ends.
+                    let ends = sounds[1..]
+                        .iter()
+                        .map(|(x, _)| apart(&sounds[0].0, x))
+                        .fold(f64::NEG_INFINITY, f64::max);
+                    let levels: Vec<f64> = steps.iter().map(|s| s.level).collect();
+                    let octaves: Option<Vec<f64>> = steps.iter().map(|s| s.brightness.map(f64::log2)).collect();
+                    let (loud, bright) = (change(&levels), octaves.as_deref().map(change));
+                    let flag = verdict(ends, loud, bright);
+                    let bowed = family == BOW || family == SECTION;
+                    let moved = if bowed && spec.takes_modulation() {
+                        Some(self.moved(family, name, key, spec, ends >= SAME)?)
+                    } else {
+                        None
+                    };
+                    let mut line = vec![
+                        json!(family),
+                        json!(name),
+                        json!(spec.name),
+                        json!(ends),
+                        json!(loud.0),
+                        json!(loud.1),
+                        json!(bright.map(|b| b.0)),
+                        json!(bright.map(|b| b.1)),
+                        json!(flag),
+                    ];
+                    line.extend(moved.unwrap_or_else(|| vec![Value::Null; 5]));
+                    changes.push(line);
+                    // The sounds of a control that changes nothing are all
+                    // one sound, so only the table names it.
+                    if flag != "jump" {
+                        continue;
+                    }
+                    let title = format!(
+                        "{name}{} · {}",
+                        if family == SECTION { " section" } else { "" },
+                        spec.label
+                    );
+                    self.report.case(&Case {
+                        title,
+                        group: format!("Controls · {flag}"),
+                        tracks: sounds
+                            .into_iter()
+                            .zip(&values)
+                            .map(|((x, meta), &value)| Track::mono(spec.value_text(value as f32), x, meta))
+                            .collect(),
+                        note: format!(
+                            "One note at five settings of {}, in equal steps of its travel, lowest first. Lowest to highest: level {:+.1} dB, brightness {}. The setting furthest from the lowest differs from it by {ends:.0} dB against the sound itself. Each setting is in controls.csv.",
+                            spec.label,
+                            loud.0,
+                            bright.map_or_else(|| "not measured".to_owned(), |b| format!("{:+.2} octaves", b.0)),
+                        ),
+                        ..Case::default()
+                    })?;
+                }
+            }
+        }
+        let quiet = changes.iter().filter(|line| line[8] == "no change").count();
+        self.remark(format!(
+            "{quiet} of {} controls change nothing on one note (control-changes.csv)",
+            changes.len() - 1
+        ));
+        csv_rows(&self.report.out.join("controls.csv"), &steps_table)?;
+        csv_rows(&self.report.out.join("control-changes.csv"), &changes)?;
+        Ok(())
+    }
+
+    /// The moved test of one control of a bowed voice: a note held for
+    /// three seconds with an endless bow, while the wheel takes the control
+    /// from its lowest to its highest setting in two seconds, against the
+    /// same note with the wheel at rest. `acts` says that the stepped test
+    /// found a difference.
+    ///
+    /// Gives the five moved columns of `control-changes.csv`.
+    fn moved(
+        &mut self,
+        family: &str,
+        name: &str,
+        key: u16,
+        spec: &'static ParamSpec,
+        acts: bool,
+    ) -> Result<Vec<Value>> {
+        let play = Play {
+            params: json!({ "bow_length": "Endless", spec.name: spec.min }),
+            wheel: vec![(spec.name, 1.0)],
+            off: true,
+            ..Play::default()
+        };
+        let note: Event = vec![100, key, 100, 3200];
+        let (flat, _) = self.play(family, name, std::slice::from_ref(&note), 3600, &play)?;
+        let mut events = vec![note];
+        events.extend((0..=100_u16).map(|i| vec![600 + 20 * i, 1, (f64::from(i) * 1.27).round() as u16]));
+        let (x, meta) = self.play(family, name, &events, 3600, &play)?;
+        let during = |x: &[f64]| frame(x, 0.6, 3.1).to_vec();
+        let moved_apart = apart(&during(&flat), &during(&x));
+        let after = |x: &[f64]| frame(x, 2.7, 3.1).to_vec();
+        let bright = |x: &[f64]| centroid(&self.report.spectra.power(&after(x)));
+        let octaves = bright(&x).zip(bright(&flat)).map(|(a, b)| (a / b).log2());
+        let step = |x: &[f64]| {
+            frame(x, 0.6, 2.7)
+                .windows(2)
+                .map(|pair| (pair[1] - pair[0]).abs())
+                .fold(0.0, f64::max)
+        };
+        let largest = 20.0 * (step(&x) / step(&flat)).log10();
+        let flag = if moved_apart >= SAME {
+            ""
+        } else if acts {
+            "only at the start of a note"
+        } else {
+            "no change"
+        };
+        if flag == "only at the start of a note" {
+            self.report.case(&Case {
+                title: format!("{name}{} · {}", if family == SECTION { " section" } else { "" }, spec.label),
+                group: "Controls · only at the start of a note".into(),
+                tracks: vec![
+                    Track::mono("Moved", x.clone(), meta),
+                    Track::mono("At rest", flat.clone(), json!({ "control": spec.name })),
+                ],
+                cues: vec![("While it moves".into(), 0.6, 2.6)],
+                note: format!(
+                    "One held note. The wheel takes {} over its whole range from 0.6 to 2.6 s. The two differ by {moved_apart:.0} dB against the sound itself, though a new note at another setting does differ.",
+                    spec.label
+                ),
+                ..Case::default()
+            })?;
+        }
+        Ok(vec![
+            json!(moved_apart),
+            json!(level(&after(&x)) - level(&after(&flat))),
+            json!(octaves),
+            json!(largest),
+            json!(flag),
+        ])
+    }
+}
+
+#[cfg(test)]
+mod tests;

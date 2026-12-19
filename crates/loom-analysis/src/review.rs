@@ -24,6 +24,7 @@
 pub mod local;
 pub mod notebook;
 pub mod read;
+pub mod references;
 pub mod signals;
 pub mod sound_map;
 pub mod texture;

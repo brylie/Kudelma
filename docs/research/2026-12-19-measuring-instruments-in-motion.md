@@ -4,8 +4,12 @@ Research snapshot, 19 December 2026. It follows the
 [listening review](2026-12-19-acoustic-instrument-listening-review.md) and the
 [reference plan](2026-12-19-acoustic-reference-plan.md), and it describes the
 tools in the [acoustic review guide](../dev/acoustic-review.md) as they are
-at this date. Every number here is a measurement of LoomDSP's own output.
-No outside recording was fetched, heard, or measured for it.
+at this date. The first two results measure LoomDSP's own output alone.
+The third measures nine recordings of the University of Iowa Musical
+Instrument Samples, named in the
+[list](../../crates/loom-analysis/src/review/iowa.json) with their
+credits and terms. No recording, and no part of one, is in the
+repository.
 
 ## What the instruments are for
 
@@ -48,62 +52,109 @@ repeat those.
 ## First result: how the 37 voices answer velocity
 
 The tour plays one note of each voice at velocities 20, 40, 60, 80, 100,
-and 127, and reads the first 300 ms of each from its onset. The ranges
-below are the softest note against the hardest.
+and 127, and reads the first 300 ms of each from its onset. Each note is
+measured on a render of its own. The ranges below are the softest note
+against the hardest.
 
 | Family | Level | Brightness |
 |---|---|---|
-| Eight bars and bells | 15 to 26 dB louder | 0.00 to 0.12 octaves higher |
+| Eight bars and bells | 16 to 23 dB louder | 0.00 to 0.17 octaves higher |
 | Six plucked strings | 16 to 17 dB louder | 0.04 to 0.18 octaves higher |
 | Timpani, tom, bass, frame, and hand drums | 16 to 20 dB louder | 0.08 to 0.27 octaves higher |
 | Snare drum | 19 dB louder | 2.4 octaves higher |
-| Five shaken and scraped | 16 to 22 dB louder | within 0.03 octaves |
-| Six bowed solo strings | 9 to 10 dB louder | within 0.13 octaves |
-| Six string sections | 9 to 16 dB louder | five of six lower, by 0.18 to 0.63 octaves |
+| Five shaken and scraped | 16 to 22 dB louder | 0.00 to 0.16 octaves higher |
+| Six bowed solo strings | 9 to 11 dB louder | within 0.13 octaves |
+| Six string sections | 8 to 16 dB louder | from 0.72 octaves lower to 0.25 higher |
 
 Three things stand out.
 
 - **Most voices change volume and not colour.** The marimba, the
-  vibraphone, the kalimba, and the singing bowl have the same brightness
-  at every velocity, to the hertz, and the marimba and the kalimba keep
-  it within 3 Hz in the first 30 ms too. On a struck bar a harder blow is a
-  shorter contact, which reaches higher partials (Chaigne and Doutaut,
-  "Numerical simulations of xylophones. I", *JASA* 101(1), 1997). The
-  snare drum is the one voice where the hand clearly changes the colour.
+  vibraphone, the kalimba, the celesta, and the singing bowl have the
+  same brightness at every velocity, to the hertz, and all but the
+  singing bowl keep it within a few hertz in the first 30 ms too. On a
+  struck bar a harder blow is a shorter contact, which reaches higher
+  partials (Chaigne and Doutaut, "Numerical simulations of xylophones.
+  I", *JASA* 101(1), 1997). The snare drum is the one voice where the
+  hand clearly changes the colour.
 - **The bowed solo strings have about half the level range of the
-  others**, and two of them do not get louder at every step. The double
-  bass reads -33.8, -30.2, -36.4, -27.1, -33.7, and -25.1 dBFS over the
-  six velocities.
-- **Five of the six sections read darker when played harder.** Most of
-  that is the softest step alone. The violin section at velocity 20 is
-  13 dB quieter than at 40, its noise share is 8 dB higher, and its
-  brightness is 825 Hz against 484 Hz. From 40 to 127 it stays between
-  484 and 534 Hz. So the softest note is mostly bow noise, and above it
-  the colour does not follow the hand.
+  others.** Every one of the 37 voices does get louder at every step.
+- **Two of the six sections read darker when played harder**, the violins
+  and the viols. Most of that is the softest step alone: from velocity 40
+  to 127 the violin section's brightness moves by 0.08 octaves. So the
+  softest note is mostly bow noise, and above it the colour does not
+  follow the hand.
+
+An earlier reading of this table measured the six notes inside one
+take, a second apart. The tail of one note then lay under the next, and
+the double bass seemed to rise and fall by up to 10 dB from step to
+step. Measured alone, its level rises at every step, from -33.8 to
+-23.3 dBFS. A ladder is measured one render for each step.
 
 These are single notes at one pitch for each voice. They say where to
 listen, and the listening decides.
 
+## Second result: what each control does
+
+The tour steps each continuous control of each voice through five
+settings, in equal steps of the control's travel, with one note at each.
+The names and ranges come from the modules' own descriptions, so a new
+control is tested without a change to the tour. That is 239 controls
+over the 37 voices.
+
+- **35 change nothing on one note**, to 60 dB below the sound. All are
+  what the instrument's build says: the snares of a drum that has none,
+  the notches of an instrument that is shaken, the beads of the güiro,
+  the beating of a bar that has one mode pair, the tube of a voice with
+  no resonator, and the striking position of a bell or a tine. A control
+  is compared at every setting, since one that crosses zero, such as the
+  speed of a bow, sounds the same at both of its ends.
+- **14 make most of their change in one step.** Bow weight on four solo
+  strings and two sections, the striking position on three drums and
+  two plucked strings, hardness on the singing bowl and the snare drum,
+  and the ring of the tambourine.
+- **Every control of a bowed voice that takes modulation is heard while
+  a note is held.** None is read only when the note starts.
+
+## Third result: nine recordings against two voices
+
+With the shared folder, the tour measures each listed recording and its
+voice on the same note, held as long. All nine recordings are
+fortissimo, so they place one point each.
+
+| | Recording | Voice, velocity 20 to 127 |
+|---|---|---|
+| Marimba, rise time | 25 to 54 ms | 0.1 to 1.1 ms |
+| Marimba, brightness of the body | 3 to 5 Hz above the note | at the note |
+| Marimba, noise share of the attack | -57 to -65 dB | -106 to -110 dB |
+| Violin, rise time | 48 to 239 ms | 61 to 79 ms |
+| Violin, brightness of the body | 1930 to 3840 Hz | 1230 to 1630 Hz |
+| Violin, noise share of the attack | -9 to -23 dB | -34 to -38 dB |
+
+- **The marimba voice reaches its level in a millisecond**, and the
+  recorded bars take 25 to 54 ms. Part of that may be the room and the
+  tube under the bar, which the recording holds and the voice is asked
+  for dry.
+- **The violin voice is darker than the recorded one at every
+  velocity**, by half an octave to more than an octave, and its attack
+  has far less noise. The recorded violin's rise time varies five-fold
+  between notes, and the voice's hardly at all.
+
+The recordings are one player, one instrument, and one room each, and
+only fortissimo. Soft and medium recordings of the same notes would show
+how a real instrument's colour follows the hand, which is the first
+result's open question.
+
 ## What to measure next
 
-In the order that the goals suggest:
-
-1. **A moving control during a held note.** The lab's scenes already
-   move a control with an LFO or a random source, and its `sweep` reads
-   one control over its range. The same ladder over a control, on the
-   listening page, shows where a control does nothing and where it
-   jumps.
-2. **The cost.** Each tour case can carry the time its render took
+1. **The cost.** Each tour case can carry the time its render took
    against the length of the sound, so a change that doubles the cost of
    a voice is seen in the same report as the change in its sound.
-3. **A reference in the same table.** Once a recording is in the shared
-   folder, the same measures run on it. The table then shows a voice and
-   a real instrument side by side for attack time, brightness, noise
-   share, and hits. The nine listed recordings cover the violin and the
-   marimba. The [reference plan](2026-12-19-acoustic-reference-plan.md)
-   names the next ones, and each is fetched only after its terms are
-   read and the maintainer agrees.
-4. **Hits against a measured shaker.** The count, spacing, and level
+2. **Soft and medium recordings** of the notes that are listed loud, so
+   the slope of a real instrument is known and not only one point. Each
+   is fetched only after its terms are read and the maintainer agrees.
+   The [reference plan](2026-12-19-acoustic-reference-plan.md) names the
+   collections.
+3. **Hits against a measured shaker.** The count, spacing, and level
    spread of the hits describe a shaken instrument in three numbers.
    Published measurements of real ones give the target.
 

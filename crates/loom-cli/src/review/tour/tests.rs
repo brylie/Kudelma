@@ -30,7 +30,7 @@ fn the_voice_patch_follows_the_instrument() {
     assert!(!drum.contains("\"pitch\"") && drum.contains("\"instrument\":\"Tom\""));
     let play = Play {
         params: json!({ "speed": 0.145 }),
-        wheel: true,
+        wheel: WHEEL.to_vec(),
         mode: "Retrigger",
         port: "turn",
         ..Play::default()
