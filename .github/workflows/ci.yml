@@ -31,6 +31,9 @@ env:
   # in the clippy, docs, and wasm tasks, which set them as errors themselves.
   RUSTFLAGS: -D warnings
   RUSTDOCFLAGS: -D warnings
+  # Every CI run starts with an empty mr-boxington store (mise.toml), so it
+  # could only add work here. Cargo runs without it.
+  MBX_DISABLE: "1"
 
 jobs:
   # Whether the change can reach anything the Rust jobs build, test, or run.

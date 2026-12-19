@@ -50,6 +50,14 @@ MSG
     ;;
 esac
 
+# When mr-boxington (mbx) runs the build, Cargo hands this script mbx's own
+# compiler shim (MBX_WRAP_EXISTING_WRAPPER in mise.toml), which caches and
+# schedules the compile itself, so sccache stays out of the way
+# (docs/dev/build-performance.md).
+case "${1:-}" in
+*/mbx-rustc) exec "$@" ;;
+esac
+
 if [ -n "${LOOM_SCCACHE:-}" ] && [ -x "$LOOM_SCCACHE" ]; then
     exec "$LOOM_SCCACHE" "$@"
 fi
