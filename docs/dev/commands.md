@@ -67,10 +67,11 @@ The website, with the patch library's pages, is an Astro project in `site/`. [si
 
 ## Acoustic listening tests
 
-Use the [offline review guide](acoustic-review.md) for setup, a tour of the instruments, local WAV comparisons and the E5 body probe. Try the synthetic example with NumPy and SciPy installed.
+Use the [offline review guide](acoustic-review.md) for setup, a tour of the instruments, local WAV comparisons and the E5 body probe. The first run fetches uv, NumPy, and SciPy for the scripts alone.
 
 ```sh
-python3 -B -m scripts.acoustic_review demo -o "$(mktemp -d)/demo"
+mise run acoustic-review -- demo -o "$(mktemp -d)/demo"   # a synthetic example to listen to and compare
+mise run acoustic-review-test                             # the scripts' own tests
 ```
 
 ## The instrument lab

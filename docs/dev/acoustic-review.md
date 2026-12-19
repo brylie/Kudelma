@@ -31,16 +31,19 @@ first. No recording is downloaded by these commands.
 
 ## Start with two sounds
 
-Run from the root of the checkout. Use a recent Python 3 (tested with
-3.14), NumPy and SciPy. These packages are for local analysis only. The
-first three lines set up an isolated environment if you need one.
+Run from the root of the checkout. The scripts need NumPy and SciPy, which
+are for local analysis only. `mise run acoustic-review` gets them for you:
+the scripts are a small Python project
+([pyproject.toml](../../scripts/acoustic_review/pyproject.toml)), and
+[uv](https://docs.astral.sh/uv/) makes its environment from the lock file
+beside it. The first run downloads uv and the two packages, and the
+environment stays in `scripts/acoustic_review/.venv`, which Git ignores.
+The second line gives the command a short name for the rest of this guide.
 
 ```sh
 scratch=$(mktemp -d)
-python3 -m venv "$scratch/env"
-"$scratch/env/bin/python" -m pip install numpy scipy
 acoustic_review() {
-    "$scratch/env/bin/python" -B -m scripts.acoustic_review "$@"
+    mise run acoustic-review -- "$@"
 }
 acoustic_review demo -o "$scratch/demo"
 acoustic_review compare "$scratch/demo/E5-Steady.wav" "$scratch/demo/E5-Moving.wav" --hz 659.255 -o "$scratch/pair"
@@ -52,8 +55,9 @@ you reveal the labels. Compare E5 with G5 in the demo. Check whether the
 overtones move even when the pitch stays the same. The shuffle hides the
 labels and plots. Duration and the sound itself may still give clues.
 
-Both commands work offline with those packages installed. Neither needs
-Rust. For your own files replace the two paths and give the expected pitch
+Both commands work offline once that first run has fetched the packages.
+Neither needs Rust. Without mise, any Python 3.13 or later that has NumPy
+and SciPy runs the same scripts: `python3 -B -m scripts.acoustic_review`. For your own files replace the two paths and give the expected pitch
 in Hz for an exposed pitched note. Omit `--hz` for percussion or mixtures.
 Use two to six mono or stereo WAVs per case (8 to 192 kHz, 10 ms to 60 s,
 at most 128 MiB each). For several cases save a JSON list beside the WAVs
@@ -275,7 +279,7 @@ with Calyx.
 Run the synthetic tests without recordings or Cargo.
 
 ```sh
-"$scratch/env/bin/python" -B -m unittest discover -s scripts/tests -p test_acoustic_review.py
+mise run acoustic-review-test
 ```
 
 For a browser check, disconnect the network, open the demo and change
