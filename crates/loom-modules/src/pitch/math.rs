@@ -215,7 +215,7 @@ impl PitchMath {
         let ratio = if top == bottom {
             0.0
         } else {
-            (f64::from(top) / f64::from(bottom)).log2() / 10.0
+            loom_dsp::exact::log2(f64::from(top) / f64::from(bottom)) / 10.0
         };
         let offset = f64::from(octave) * 0.1 + f64::from(semitones) * 0.1 / 12.0 + ratio;
         // Added only when it moves the pitch, so −0.0 stays −0.0.

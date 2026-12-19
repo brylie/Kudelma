@@ -218,16 +218,16 @@ pub mod pitch {
     /// Pitch units per semitone.
     pub const PER_SEMITONE: f32 = PER_OCTAVE / 12.0;
 
-    /// Converts a pitch value to Hz.
+    /// Converts a pitch value to Hz, the same bits on every machine.
     #[inline]
     pub fn to_hz(pitch: f32) -> f32 {
-        REFERENCE_HZ * loom_dsp::exact::exp2(pitch / PER_OCTAVE)
+        REFERENCE_HZ * loom_dsp::exact::exp2_wide(f64::from(pitch) / f64::from(PER_OCTAVE))
     }
 
-    /// Converts Hz to a pitch value.
+    /// Converts Hz to a pitch value, the same bits on every machine.
     #[inline]
     pub fn from_hz(hz: f32) -> f32 {
-        (hz / REFERENCE_HZ).log2() * PER_OCTAVE
+        (loom_dsp::exact::log2(f64::from(hz) / f64::from(REFERENCE_HZ)) * f64::from(PER_OCTAVE)) as f32
     }
 
     /// Converts a MIDI note number to a pitch value.

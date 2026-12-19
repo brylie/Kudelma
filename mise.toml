@@ -13,10 +13,11 @@
 
 [tools]
 # clippy and rustfmt for the lint and format checks, llvm-tools for coverage,
-# and the WebAssembly target for the portability check (hard rule 6).
+# the WebAssembly target for the portability check (hard rule 6), and the
+# WASI one for the same-bits check, which runs tests under WebAssembly.
 # `minimum_release_age = "0s"` lets CI use a new Rust release on release day
 # instead of holding `latest` on the previous one for 24 hours.
-rust = { version = "latest", components = "clippy,rustfmt,llvm-tools-preview", targets = "wasm32-unknown-unknown", minimum_release_age = "0s" }
+rust = { version = "latest", components = "clippy,rustfmt,llvm-tools-preview", targets = "wasm32-unknown-unknown,wasm32-wasip1", minimum_release_age = "0s" }
 # Line coverage, for the coverage check and the CI uploads.
 "aqua:taiki-e/cargo-llvm-cov" = "latest"
 # Test runner for the coverage check; writes the JUnit report for Codecov.
@@ -38,6 +39,10 @@ python = "3.13.11"
 # same dependencies (scripts/rustc-wrapper.sh). A command-line tool only,
 # never linked into the crates (Apache-2.0).
 "aqua:mozilla/sccache" = "latest"
+# Runs the same-bits tests built for WebAssembly (`same-bits` below). A
+# command-line tool only, never linked into the crates (Apache-2.0 with the
+# LLVM exception, a permissive licence).
+"aqua:bytecodealliance/wasmtime" = "latest"
 # Structural code search and file outlines for agents and people
 # (AGENTS.md, "Reading code"), and the `names` check (ADR-0080). A
 # command-line tool only (MIT).
@@ -182,6 +187,13 @@ description = "Build the engine crates, the audio codecs, music theory, the styl
 env = { RUSTFLAGS = "-D warnings" }
 run = "cargo build --target wasm32-unknown-unknown -p loom-rt -p loom-dsp -p loom-theory -p loom-midi -p loom-codecs -p loom-core -p loom-modules -p loom-patch -p loom-style -p loom-picture -p loom-analysis -p loom-lab -p loom-web --lib"
 
+[tasks.same-bits]
+description = "Run the golden bits of the exact functions, the decibel conversions, the pitch conversions, and the parameter mappings under WebAssembly, so they are the same bits there as on a native target (dsp-algorithms.md)"
+# Built for WASI, so the test harness can print and exit, and run by wasmtime.
+# Natively these files run with every other test.
+env = { RUSTFLAGS = "-D warnings", CARGO_TARGET_WASM32_WASIP1_RUNNER = "wasmtime" }
+run = "cargo test --target wasm32-wasip1 -p loom-dsp -p loom-core --test integration same_bits::"
+
 [tasks.lab]
 description = "Serve the instrument lab: play, see, and measure a sound algorithm in the browser; it builds again when the source changes (docs/design/instrument-lab.md)"
 run = "cargo run --release -p loom-lab -- serve"
@@ -324,7 +336,7 @@ description = "The local check: the quick checks through prek (fmt, clippy, typo
 # up (LOOM_TEST_THREADS overrides it). `devtel-test` and `test-run-test` run here
 # only: they test local development tooling (docs/dev/devtel.md), and CI
 # never runs this task.
-depends = ["quick-checks", "portable", "devtel-test", "test-run-test"]
+depends = ["quick-checks", "portable", "same-bits", "devtel-test", "test-run-test"]
 run = "python3 scripts/test_run.py"
 
 [tasks.quick-checks]
@@ -351,7 +363,7 @@ run = "python3 scripts/devtel/devtel.py reuse-clear"
 description = "Run everything CI runs (all but msrv), coverage included"
 # coverage runs every test except doc tests, so `test` is not listed again;
 # `doctest` covers the rest.
-depends = ["fmt", "clippy", "names", "typos", "adr-status", "test-placement", "portable", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "coverage", "doctest"]
+depends = ["fmt", "clippy", "names", "typos", "adr-status", "test-placement", "portable", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "same-bits", "coverage", "doctest"]
 
 [tasks.devtel-report]
 description = "Print the development efficiency report: time by kind of work, re-runs, loops, models, commits"

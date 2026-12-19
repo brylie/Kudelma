@@ -255,6 +255,7 @@ CI tests on Linux only during the early alpha, to keep each run near 10 minutes.
 | Docs | API docs build without warnings | `mise run docs` |
 | MSRV | Still builds with Rust 1.100 | `mise run msrv` |
 | WebAssembly | Engine crates, the audio codecs, and the style definition build for `wasm32-unknown-unknown` | `mise run wasm` |
+| Same bits under WebAssembly | The golden bits of the exact functions, the decibel and pitch conversions, and the parameter mappings (the `same_bits` modules of the integration tests of `loom-dsp` and `loom-core`) pass when built for `wasm32-wasip1` and run by wasmtime. `mise run check` runs it too | `mise run same-bits` |
 | Licences | Only permissive licences, no banned crates, only crates.io as a source | `mise run deny-policy` |
 | Security advisories | No dependency has a RustSec advisory. On a pull request, only when it changes `Cargo.toml`, `Cargo.lock`, or `deny.toml`; always on `main` and in the weekly run | `mise run deny-advisories` |
 | Spelling | Typos in code and docs | `mise run typos` |
