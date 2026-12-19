@@ -583,7 +583,7 @@ fn learn_stays_on_the_mapping_line_with_and_without_a_mapping() {
 #[test]
 fn a_modules_column_scrolls_its_rows_and_says_what_shows() {
     let mut ui = Ui::open("subtractive.ron");
-    ui.resize(900.0, 300.0);
+    ui.resize(900.0, 420.0);
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     ui.app_mut().a11y_event(crate::a11y::Event::Activated);
     let _ = ui.redraw();
@@ -1749,7 +1749,9 @@ fn the_inspector_says_where_ports_connect_and_shows_a_warning() {
         .into_iter()
         .find(|(text, _)| text.starts_with("Warning: "))
         .expect("the warning's line");
-    assert_eq!(warning.1, red, "{warning:?}");
+    // The words in the warning red's tint, which is 4.5:1 on the sidebar's
+    // tile surface; the border stays in the error colour.
+    assert_eq!(warning.1, crate::style::WARNING_TINT, "{warning:?}");
     let border = ui
         .painted(loom_ui::Layer::Panels)
         .iter()
@@ -1881,7 +1883,7 @@ fn a_phase_jack_takes_its_tint_on_a_raised_fill() {
         SignalType::Phase,
     ] {
         let role = crate::scene::signal_role(signal);
-        for (raised, ground) in [(false, crate::style::PANEL_FILL), (true, crate::style::RAISED)] {
+        for (raised, ground) in [(false, crate::style::SIDEBAR_FILL), (true, crate::style::RAISED)] {
             for patched in [false, true] {
                 let view = crate::inspector::JackView::new(signal, patched, raised);
                 let want = if raised && role == loom_style::SignalRole::Phase {

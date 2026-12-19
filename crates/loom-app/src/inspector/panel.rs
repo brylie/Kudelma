@@ -410,7 +410,7 @@ fn panel_item(rows: &ItemRows, looks: Looks, list_look: SelectStyle) -> Element 
         let error = row.error.as_ref().or(lows.take().filter(|_| row.row == Row::High));
         if let Some(reason) = error {
             let key = format!("{}_error", row.row.key());
-            parts.push(rows::warning(reason, false, looks.danger).key(key));
+            parts.push(rows::warning(reason, looks.danger).key(key));
         }
     }
     Element::column(parts).spacing(style::SPACE_GAP).width(Length::FILL)
@@ -447,7 +447,7 @@ fn item_field(row: &FieldRow, looks: Looks) -> Element {
 
 /// The room around the column's content, in logical pixels: on the right,
 /// the scrollbar's gutter takes most of it.
-const CONTENT_PADDING: f32 = style::SPACE_GROUP;
+const CONTENT_PADDING: f32 = style::SIDEBAR_MARGIN;
 
 /// `content` in the column's scroll container, keyed `key`, padded by
 /// [`CONTENT_PADDING`], and filling the slot. The container keeps its scrollbar's
@@ -525,7 +525,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
     }
     parts.push(tags_field.key("tags").takes_first(ESCAPE).access(tags_access));
     if let Some(note) = &rows.tag_note {
-        parts.push(rows::warning(note, false, looks.danger).key("tag_note"));
+        parts.push(rows::warning(note, looks.danger).key("tag_note"));
     }
     parts.push(quiet("Licence"));
     parts.push(
@@ -652,7 +652,7 @@ fn credit(row: &crate::patch_info::credits::Row, looks: Looks) -> Element {
         );
         if let Some(reason) = error {
             let key = format!("{}_error", field.key());
-            parts.push(rows::warning(reason, true, looks.danger).key(key));
+            parts.push(rows::warning(reason, looks.danger).key(key));
         }
     }
     if let Some(sentence) = &row.sentence {

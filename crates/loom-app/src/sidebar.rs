@@ -15,6 +15,13 @@ pub(crate) fn button_id() -> UiId {
     crate::toolbar::toolbar_id().with("sidebar")
 }
 
+/// The panel that draws the sidebar's shadow over the part beside it. It
+/// sits in a slot over that part's right edge and is drawn after it, so
+/// the shadow is not covered; it has no key, so it takes no pointer.
+pub(crate) fn edge_id() -> UiId {
+    UiId::panel("sidebar_edge")
+}
+
 /// True when `id` is a part of the sidebar: its tabs, its tab panel, or a
 /// panel in it.
 pub(crate) fn holds(id: &UiId) -> bool {
@@ -31,6 +38,25 @@ pub(crate) fn holds(id: &UiId) -> bool {
 }
 
 impl App {
+    /// Adds the panel of the sidebar's shadow, while the sidebar is open: a
+    /// box the size of the sidebar just past the slot's right edge, with
+    /// the sidebar's shadow, of which the slot shows the part over its
+    /// neighbour.
+    pub(crate) fn sidebar_edge_panel(&self, view: &mut loom_ui::View) {
+        if !self.sidebar_open {
+            return;
+        }
+        view.panel_with(edge_id(), loom_ui::Layer::Panels, (), |()| {
+            use loom_ui::{Element, Length};
+            Element::row([
+                Element::space(Length::Fixed(crate::style::SIDEBAR_SHADOW_REACH), Length::FILL),
+                Element::space(Length::Fixed(crate::style::RIGHT_COLUMN_WIDTH), Length::FILL)
+                    .shadow(crate::style::SIDEBAR_SHADOW),
+            ])
+            .height(Length::FILL)
+        });
+    }
+
     /// Opens the sidebar, or closes it: the Sidebar button, View › Sidebar,
     /// and Cmd+I or Ctrl+I. Closing it while the focus is in it puts the
     /// focus on the Sidebar button, as closing the Panel pane puts it on

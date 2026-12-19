@@ -5,7 +5,7 @@
 use super::{hex, hexa};
 use crate::{
     Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Menu, Panels, Radii, Radio, Scroll, Select, Shadow,
-    Slider, Space, Stats, Toolbar, Window,
+    Sidebar, Slider, Space, Stats, Toolbar, Window,
 };
 use loom_ui_core::Color;
 
@@ -32,6 +32,18 @@ pub(crate) const CHROME: Chrome = Chrome {
     },
     // The calmer controls prototype's menu: #363A44 at the top to #30343D
     // at the foot, round this middle.
+    sidebar: Sidebar {
+        shadow: Shadow {
+            colour: Color::rgba(0.0, 0.0, 0.0, 0.35),
+            offset_x: -4.0,
+            offset_y: 0.0,
+            blur: 16.0,
+        },
+        margin: 16.0,
+        row_gap: 8.0,
+        section_above: 24.0,
+        underline: 2.0,
+    },
     menu: Menu {
         fill: hex(0x33373F),
         shade: 0.06,

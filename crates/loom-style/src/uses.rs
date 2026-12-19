@@ -334,6 +334,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // A menu's groups are set apart by their order and, where they have
     // one, a heading: the line only echoes it.
     colour("chrome.menu.separator", Use::Decoration, NONE),
+    colour("chrome.sidebar.shadow.colour", Use::Shade, NONE),
     colour("buttons.primary.normal.fill", Use::Fill, NONE),
     colour(
         "buttons.primary.normal.text",

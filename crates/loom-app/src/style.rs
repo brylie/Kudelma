@@ -277,17 +277,9 @@ pub const CHOOSER_HEIGHT: f32 = DARK.chrome.panels.chooser_height;
 /// (ui-layer.md, section 6, rule 9).
 pub const RADIO_SPACING: f32 = DARK.chrome.radio.spacing;
 
-/// The room between an inspector port list's headings and its groups, in
-/// logical pixels.
-pub const PORT_SPACING: f32 = DARK.chrome.space.tight;
-
 /// The room between two ports' lines in the inspector's port list, in
 /// logical pixels: about 18 px from one port to the next (#901).
 pub const PORT_LINE_SPACING: f32 = DARK.chrome.space.small;
-
-/// The room above a port group's heading after the first, in logical
-/// pixels, so Inputs and Outputs read as two groups (#901).
-pub const PORT_GROUP_GAP: f32 = DARK.chrome.space.row;
 
 /// How far a part that belongs to a radio sits in from the radio's mark,
 /// so it lines up with the radio's label: the mark's width, 14, and the
@@ -358,6 +350,32 @@ pub const MENU_SHADOW: loom_ui::ShadowStyle = loom_ui::ShadowStyle {
     },
     blur: DARK.chrome.menu_shadow.blur,
 };
+
+/// The sidebar's fill: the tile's surface, so it reads as one large module
+/// and its sunk boxes read as they do on a tile (visual-system.md, The
+/// sidebar).
+pub const SIDEBAR_FILL: loom_ui_core::Color = DARK.surfaces.tile;
+/// The sidebar's shadow along its left edge, cast over the canvas: the
+/// difference in tone, not a line, marks the edge.
+pub const SIDEBAR_SHADOW: loom_ui::ShadowStyle = loom_ui::ShadowStyle {
+    colour: DARK.chrome.sidebar.shadow.colour,
+    offset: loom_ui_core::Vector {
+        x: DARK.chrome.sidebar.shadow.offset_x,
+        y: DARK.chrome.sidebar.shadow.offset_y,
+    },
+    blur: DARK.chrome.sidebar.shadow.blur,
+};
+/// How far the sidebar's shadow reaches over its neighbour: its blur, and
+/// how far it is moved left.
+pub const SIDEBAR_SHADOW_REACH: f32 = DARK.chrome.sidebar.shadow.blur - DARK.chrome.sidebar.shadow.offset_x;
+/// The room round the sidebar's content.
+pub const SIDEBAR_MARGIN: f32 = DARK.chrome.sidebar.margin;
+/// Between one row of the sidebar and the next.
+pub const SIDEBAR_ROW_GAP: f32 = DARK.chrome.sidebar.row_gap;
+/// Above a section heading in the sidebar, which has no line.
+pub const SIDEBAR_SECTION_ABOVE: f32 = DARK.chrome.sidebar.section_above;
+/// The open tab's line under its name.
+pub const TAB_UNDERLINE: f32 = DARK.chrome.sidebar.underline;
 
 /// [`HEADING`] text, for `loom-ui` elements: the patch name in the
 /// toolbar.

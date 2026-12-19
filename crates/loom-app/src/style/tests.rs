@@ -496,6 +496,56 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
             Exempt("the thumb and fill carry the value at 3:1 or more; the track only shows the range"),
         ),
         ("a refused field's outline", ERROR_TEXT, PANEL_FILL, Mark),
+        // The sidebar is on the tile's surface (visual-system.md, The
+        // sidebar), so what it draws is measured there too.
+        ("body text on the sidebar", TEXT, SIDEBAR_FILL, Text),
+        (
+            "quiet text on the sidebar: a description, a section heading, a closed tab",
+            QUIET,
+            SIDEBAR_FILL,
+            Text,
+        ),
+        ("the open tab's line, on the sidebar", TEXT, SIDEBAR_FILL, Mark),
+        ("the Help icon, on the sidebar", TEXT, SIDEBAR_FILL, Mark),
+        (
+            "a family icon in the inspector's title",
+            ICON_COLOUR,
+            SIDEBAR_FILL,
+            Mark,
+        ),
+        (
+            "an inspector warning's word and reason, on the sidebar",
+            WARNING_TINT,
+            SIDEBAR_FILL,
+            Text,
+        ),
+        (
+            "a warning's triangle and a refused field's outline, on the sidebar",
+            ERROR_TEXT,
+            SIDEBAR_FILL,
+            Mark,
+        ),
+        ("a select's border, on the sidebar", select().border, SIDEBAR_FILL, Mark),
+        ("a slider's thumb and fill, on the sidebar", ACCENT, SIDEBAR_FILL, Mark),
+        (
+            "a switch's track while off, on the sidebar",
+            CONTROL_EDGE,
+            SIDEBAR_FILL,
+            Mark,
+        ),
+        ("a switch's track while on, on the sidebar", ACCENT, SIDEBAR_FILL, Mark),
+        (
+            "a text field's border, on the sidebar",
+            FIELD.border,
+            SIDEBAR_FILL,
+            Mark,
+        ),
+        (
+            "the canvas, past the sidebar's edge",
+            loom_style::DARK.surfaces.canvas,
+            SIDEBAR_FILL,
+            Exempt("the edge is the tone and the shadow; nothing there is a control"),
+        ),
     ];
     let failing: Vec<String> = rows
         .iter()

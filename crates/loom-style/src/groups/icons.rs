@@ -43,6 +43,9 @@ crate::group! {
         menu: Icon,
         /// The sidebar: a window with its right column ruled off.
         sidebar: Icon,
+        /// Help: a question mark in a circle, the sidebar header's Help
+        /// button.
+        help: Icon,
         /// The family icons' one colour.
         colour: Colour,
         /// The width of every icon's stroke, in logical pixels at any size.
@@ -85,6 +88,7 @@ impl Icons {
             "add" => self.add,
             "menu" => self.menu,
             "sidebar" => self.sidebar,
+            "help" => self.help,
             _ => return None,
         })
     }

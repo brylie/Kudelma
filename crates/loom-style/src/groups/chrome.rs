@@ -42,6 +42,9 @@ crate::group! {
         menu_shadow: (Shadow),
         /// A menu's raised surface and its rows (visual-system.md, Menus).
         menu: (Menu),
+        /// The sidebar's room, tabs, and shadow (visual-system.md, The
+        /// sidebar).
+        sidebar: (Sidebar),
         /// The focus ring, on the panels and on the canvas.
         focus: (Focus),
         /// The heights of the window's bars.
@@ -114,6 +117,24 @@ crate::group! {
         /// How long the pointer is away from an item and its submenu before
         /// the submenu closes: long enough that a slow hand never loses it.
         close_delay: Duration,
+    }
+}
+
+crate::group! {
+    /// The sidebar: drawn on the tile's surface, as one large module, with
+    /// a soft shadow along its left edge and no line there (visual-system.md,
+    /// The sidebar).
+    pub struct Sidebar {
+        /// The shadow along its left edge, cast over the canvas.
+        shadow: (Shadow),
+        /// The room round its content, as round a tile's.
+        margin: Spacing,
+        /// Between one row and the next.
+        row_gap: Spacing,
+        /// Above a section's heading, such as Inputs, which needs no line.
+        section_above: Spacing,
+        /// The height of the open tab's line under its name.
+        underline: Rule,
     }
 }
 

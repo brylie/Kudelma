@@ -83,14 +83,11 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     // module, and its description the family (round G, G27).
     let icon = style::icon_look(m.icon, style::ICON_COLOUR).map(|look| Element::icon(look, style::ICON_HEADER));
     let mut parts = vec![
-        Element::row(icon.into_iter().chain([
-            name,
-            button("help", "Help", &format!("Help for {}", m.name), ButtonRole::Secondary),
-        ]))
-        .spacing(style::SPACE_SMALL)
-        .align_y(Align::Center)
-        .width(Length::FILL),
-        body(m.description, looks.text)
+        Element::row(icon.into_iter().chain([name, help_button(&m.name, looks)]))
+            .spacing(style::SPACE_SMALL)
+            .align_y(Align::Center)
+            .width(Length::FILL),
+        body(m.description, looks.quiet)
             .key("description")
             .access(Access::label(m.description)),
     ];
@@ -113,6 +110,7 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
         );
     }
     if !m.params.is_empty() {
+        parts.push(section("Parameters", looks));
         let rows = m.params.iter().map(|p| param_row(m.id, p.label, p, None, shown));
         parts.push(rows_column(rows, "param"));
     }
@@ -135,7 +133,38 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     if !m.ports.is_empty() {
         parts.push(ports(m, looks));
     }
-    col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
+    col(parts).spacing(style::SIDEBAR_ROW_GAP).width(Length::FILL)
+}
+
+/// The ? button at the right of a module's name, which opens its help:
+/// an icon, plain until the pointer is over it, named "Help for <module>"
+/// and with "Help" as its hover text (visual-system.md, The inspector).
+fn help_button(module: &str, looks: Looks) -> Element {
+    let role = ButtonRole::Plain;
+    let face = style::icon_look("help", looks.text)
+        .map(|look| Element::icon(look, style::ICON_BUTTON))
+        .unwrap_or_else(|| Element::text("?", style::CONTROL_TEXT));
+    Element::row([face])
+        .padding(style::ICON_BUTTON_PADDING)
+        .radius(role.tokens().radius)
+        .looks(role.looks())
+        .hover_text("Help")
+        .key("help")
+        .focusable()
+        .takes_first(ESCAPE)
+        .access(Access::new(Role::Button, format!("Help for {module}")).action(Action::Click))
+}
+
+/// A section's heading, such as Parameters or Inputs: `HEADING` in the
+/// quiet colour, set apart by the room above it, with no line
+/// (visual-system.md, The inspector).
+fn section(words: &'static str, looks: Looks) -> Element {
+    Element::text(words, style::HEADING_TEXT)
+        .colour(looks.quiet)
+        .padding(Padding {
+            top: style::SIDEBAR_SECTION_ABOVE - style::SIDEBAR_ROW_GAP,
+            ..Padding::all(0.0)
+        })
 }
 
 /// The patch's audio files against their limit (`audio_amount`), as
@@ -152,7 +181,7 @@ pub(super) fn audio_amount(words: &str, quiet: Color) -> Element {
 
 /// A column of rows keyed `key`, so each row's ID is `…/<key>/<name>`.
 fn rows_column(rows: impl IntoIterator<Item = Element>, key: &'static str) -> Element {
-    col(rows).spacing(style::SPACE_GAP).width(Length::FILL).key(key)
+    col(rows).spacing(style::SIDEBAR_ROW_GAP).width(Length::FILL).key(key)
 }
 
 /// One audio slot (`<t>/data/<name>`): its label and what it holds, then
@@ -339,7 +368,7 @@ fn ports(m: &ModuleRows, looks: Looks) -> Element {
             Element::row([
                 // The jack first, as on the tile, with no node: the label
                 // and the details say its type.
-                jack(&port.jack, style::PANEL_FILL),
+                jack(&port.jack, style::SIDEBAR_FILL),
                 Element::text(port.label, style::SMALL_TEXT)
                     .colour(looks.text)
                     .width(Length::FILL),
@@ -357,22 +386,12 @@ fn ports(m: &ModuleRows, looks: Looks) -> Element {
         .access(Access::label(words).description(port.description.clone()));
         groups.last_mut().expect("pushed above").1.push(line);
     }
-    // About 18 px from one port to the next, and 8 px above a group's
-    // heading after the first, so the groups read apart (#901).
-    let columns = groups.into_iter().enumerate().flat_map(|(at, (direction, lines))| {
+    // Each group under its section heading, 24 px above it, as the
+    // module's other sections.
+    let columns = groups.into_iter().flat_map(|(direction, lines)| {
         let heading = if direction == "Input" { "Inputs" } else { "Outputs" };
-        let above = if at == 0 {
-            0.0
-        } else {
-            style::PORT_GROUP_GAP - style::PORT_SPACING
-        };
         [
-            Element::text(heading, style::SMALL_TEXT)
-                .colour(looks.quiet)
-                .padding(Padding {
-                    top: above,
-                    ..Padding::all(0.0)
-                }),
+            section(heading, looks),
             col(lines)
                 .spacing(style::PORT_LINE_SPACING)
                 .width(Length::FILL)
@@ -380,7 +399,7 @@ fn ports(m: &ModuleRows, looks: Looks) -> Element {
         ]
     });
     col(columns)
-        .spacing(style::PORT_SPACING)
+        .spacing(style::SIDEBAR_ROW_GAP)
         .width(Length::FILL)
         .key("port")
 }
@@ -426,7 +445,7 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
                 None => value,
             });
             if let Some(reason) = p.field.as_ref().and_then(|field| field.error.as_deref()) {
-                parts.push(warning(reason, false, looks.danger).key("field_error"));
+                parts.push(warning(reason, looks.danger).key("field_error"));
             }
             if p.mapping.is_some() {
                 parts.push(midi(module, p, label, None, looks));
@@ -472,7 +491,7 @@ fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
             None => groups.push((kind, vec![element])),
         }
     }
-    let heading = Element::text("Displays", style::CONTROL_TEXT).colour(looks.text);
+    let heading = section("Displays", looks);
     let groups = groups
         .into_iter()
         .map(|(kind, rows)| col(rows).spacing(style::SPACE_GAP).width(Length::FILL).key(kind));
@@ -839,7 +858,7 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
             field(&row.high, "high", "MIDI range high"),
         ]));
         if let Some(reason) = &row.range_error {
-            parts.push(warning(reason, false, looks.danger).key("range_error"));
+            parts.push(warning(reason, looks.danger).key("range_error"));
         }
         parts.push(Element::checkbox("Invert", style::SMALL_TEXT, options.invert, style::CHECK_MARK).key("invert"));
     }
@@ -1149,14 +1168,14 @@ pub(in crate::inspector) fn jack_box_side() -> f32 {
 
 /// A warning's line under the field it is about: the word `Warning:` and
 /// its reason, so it reads without colour, beside the field's 3 px border
-/// (visual-system.md, The inspector). In the error colour on the panel; on
-/// a raised fill, where the error colour is under 4.5:1, in the warning
-/// red's text tint (`roles.warning_text`), never another hue. An outline
-/// triangle comes before the word, in the error colour on either fill
+/// (visual-system.md, The inspector). The words are in the warning red's
+/// text tint (`roles.warning_text`), since the error colour is under 4.5:1
+/// on the sidebar's tile surface and on a raised fill; never another hue.
+/// An outline triangle comes before the word, in the error colour, `danger`
 /// (3:1 is its floor), with no node of its own.
-pub(in crate::inspector) fn warning(reason: &str, raised: bool, danger: Color) -> Element {
+pub(in crate::inspector) fn warning(reason: &str, danger: Color) -> Element {
     let words = format!("Warning: {reason}");
-    let colour = if raised { style::WARNING_TINT } else { danger };
+    let colour = style::WARNING_TINT;
     let text = small(&words, colour);
     let line = match style::icon_look("warning", danger) {
         Some(look) => Element::row([Element::icon(look, style::ICON_ROW), text])

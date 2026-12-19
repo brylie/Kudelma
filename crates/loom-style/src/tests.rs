@@ -260,8 +260,8 @@ fn icon_paths_use_only_lines_curves_and_arcs() {
         }
     });
     assert_eq!(
-        seen, 18,
-        "nine family icons, the question mark, two triangles, the drop arrow, and the window's five button icons"
+        seen, 19,
+        "nine family icons, the question mark, two triangles, the drop arrow, the window's five button icons, and Help"
     );
 }
 

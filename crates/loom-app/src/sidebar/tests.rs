@@ -224,3 +224,40 @@ fn the_key_waits_under_an_overlay() {
     key(&mut ui);
     assert!(ui.app().sidebar_open, "unchanged under the browser");
 }
+
+/// The sidebar's shadow is drawn over the canvas's right edge by a panel
+/// of its own, after the canvas, and that panel takes no pointer: a point
+/// under the shadow still hits the canvas. With no rule at its edge, the
+/// column starts where the canvas ends (visual-system.md, The sidebar).
+#[test]
+fn the_shadow_over_the_canvas_takes_no_pointer() {
+    let ui = window();
+    let canvas = ui.runtime().bounds(&canvas_id()).expect("the canvas");
+    let edge = ui
+        .runtime()
+        .bounds(&super::edge_id())
+        .expect("the shadow's panel while open");
+    assert_eq!(
+        edge.x + edge.width,
+        canvas.x + canvas.width,
+        "over the canvas's right edge"
+    );
+    assert_eq!(edge.width, style::SIDEBAR_SHADOW_REACH);
+    let tabs = ui.runtime().bounds(&crate::tabs::tabs_id()).expect("the tabs");
+    assert_eq!(tabs.x, canvas.x + canvas.width, "no rule between them");
+    let under = loom_ui_core::Point::new(edge.center().x, edge.center().y);
+    let hit = ui.runtime().hit(under).map(|(_, hit)| match hit {
+        loom_ui::Hit::Element(id) => Some(id.clone()),
+        loom_ui::Hit::Blocked => None,
+    });
+    let hit = hit.flatten().expect("something keyed is under the shadow");
+    assert!(hit.is_under(&canvas_id()), "the canvas, not the shadow: {hit:?}");
+}
+
+/// Closed, the sidebar casts no shadow: its panel is not laid out.
+#[test]
+fn a_closed_sidebar_casts_no_shadow() {
+    let mut ui = window();
+    key(&mut ui);
+    assert!(ui.runtime().bounds(&super::edge_id()).is_none());
+}
