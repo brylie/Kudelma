@@ -143,16 +143,16 @@ fortissimo, so they place one point each.
 | Violin, noise share of the attack | -9 to -23 dB | -34 to -38 dB |
 
 - **The marimba voice reaches its level in a millisecond**, and the
-  recorded bars take 25 to 54 ms. Part of that may be the room and the
-  tube under the bar, which the recording holds and the voice is asked
-  for dry.
+  recorded bars take 25 to 54 ms. The collection's pages give an
+  anechoic chamber as the place of both recordings, so a room does not
+  explain the slower rise. The tube under the bar may.
 - **The violin voice is darker than the recorded one at every
   velocity**, by 0.3 to 1.5 octaves at its hardest, and its attack
   has far less noise. The recorded violin's rise time varies five-fold
   between notes, and the voice's hardly at all.
 
-The recordings are one player, one instrument, and one room each, and
-only fortissimo. Soft and medium recordings of the same notes would show
+The recordings are one player and one instrument each, and only
+fortissimo. Soft and medium recordings of the same notes would show
 how a real instrument's colour follows the hand, which is the first
 result's open question.
 
