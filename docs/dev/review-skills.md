@@ -1,15 +1,28 @@
 # Review and process skills
 
-A skill is a short set of instructions an agent loads for one kind of work. Each one lives in `.claude/skills/<name>/SKILL.md`. This page lists the skills we plan, so none is forgotten, and the rules for adding them.
+A skill is a short set of instructions an agent loads for one kind of work. This page lists the skills we plan, so none is forgotten, and the rules for adding them.
 
 - A **review skill** is a checklist for reviewing a change from one point of view.
 - A **process skill** reminds an agent when to use one of our working tools, and how.
+
+## Where skills live
+
+Each skill is a folder in `.agents/skills/<name>/`, with its instructions in `SKILL.md`. `.claude/skills/<name>` is a relative symbolic link to that folder, so Claude Code finds it too:
+
+```sh
+git mv .claude/skills/NAME .agents/skills/NAME   # or create .agents/skills/NAME
+ln -s ../../.agents/skills/NAME .claude/skills/NAME
+```
+
+*Why:* other coding agents may use the skills as well as Claude Code. So a skill is written for any agent. The parts only Claude Code can use, such as slash commands, Foundry, and its sub-agents, go under a heading "In Claude Code", so another agent can skip them. Both folders are the same depth, so a link inside a skill (`../../../docs/...`) works from either path. A script inside a skill is run by its `.agents/skills/` path.
+
+The vendored `rust-skills` is a third-party skill: the formatting, spelling, and ADR checks skip it. Every other skill is ours and is checked.
 
 ## Rules for every skill
 
 - **Short, and it points to the docs.** A skill is about a page: a checklist and links. The rules themselves live in the specs, explainers, and CONTRIBUTING.md. A skill never copies a rule out of them. *Why:* a copied rule goes stale the day the doc changes.
 - **It runs only when it applies.** A review skill names the paths that trigger it, and says "out of scope" for any other change. A process skill names the moments it is for. *Why:* a skill with nothing to do still costs time and tokens.
-- **A review skill starts as an extra Foundry perspective that gates nothing.** The Foundry oversight agent runs it through `foundry:reviewer` and records its verdict under its own perspective name. Foundry shows an extra perspective but does not count it toward approval. Only after it has proved useful over several batches may the maintainer add it to the `reviewers` setting, which makes it required.
+- **A review skill starts by gating nothing.** In Claude Code, the Foundry oversight agent runs it through `foundry:reviewer` and records its verdict under its own perspective name. Foundry shows an extra perspective but does not count it toward approval. Only after it has proved useful over several batches may the maintainer add it to the `reviewers` setting, which makes it required.
 - **One at a time.** Add the next skill only after the one before has proved itself. *Why:* each skill's first runs show what its checklist misses, and that lesson shapes the next one.
 - **Clean room** ([ADR-0018](../adr/0018-clean-room-module-development.md)). No skill asks anyone to read another audio project's source code. Skills are committed to the repository, so they hold no private notes.
 - **The same output for reviews.** A verdict of ready, revise, or rethink, then numbered findings, each with `path:line`, a severity, and the concrete failure.
@@ -26,7 +39,7 @@ A skill is a short set of instructions an agent loads for one kind of work. Each
 
 ### DSP and real-time
 
-- **Status:** Drafted: [`.claude/skills/review-dsp/SKILL.md`](../../.claude/skills/review-dsp/SKILL.md). Runs as the extra Foundry perspective `dsp`.
+- **Status:** Drafted: [`.agents/skills/review-dsp/SKILL.md`](../../.agents/skills/review-dsp/SKILL.md). In Claude Code it runs as the extra Foundry perspective `dsp`.
 - **Scope:** whether the signal is right and safe on the audio thread. Fit with published theory, aliasing, numeric range and non-finite values, smoothing and glide, block-size invariance, determinism, the real-time rules, state handover, portability, tests that catch a named mutation, and departures from usual DSP practice, and whether the change's claims in its docs hold.
 - **Triggers on:** `crates/loom-dsp`, `crates/loom-rt`, `process`, `tick`, `reset`, `copy_state_from`, and `param_glide` code in `crates/loom-modules`, the engine and compiler in `crates/loom-core`, and example and built-in patches that form a signal path.
 - **Points to:** [Rules for audio code](../../CONTRIBUTING.md#rules-for-audio-code), [Adding a module](../../CONTRIBUTING.md#adding-a-module), [DSP algorithms](../design/dsp-algorithms.md), [module test harness](../design/module-test-harness.md), [live patching](../design/live-patching.md), [explainers](../learn/README.md).

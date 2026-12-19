@@ -260,7 +260,7 @@ CI tests on Linux only during the early alpha, to keep each run near 10 minutes.
 | Spelling | Typos in code and docs | `mise run typos` |
 | Portable crates | The portable crates use no files, processes, threads, or clocks (hard rule 6) | `mise run portable` |
 | Worktree target scripts | The tests of the scripts that prune and sweep worktree build output, with stand-ins for macOS tools | `mise run worktree-targets` |
-| ADR status | Every ADR has one allowed status that matches the index, and none is Proposed. Agent instruction files (`AGENTS.md`, `CLAUDE.md`, and the skills under `.claude/`) cite no superseded or missing ADR | `mise run adr-status` |
+| ADR status | Every ADR has one allowed status that matches the index, and none is Proposed. Agent instruction files (`AGENTS.md`, `CLAUDE.md`, and the skills under `.agents/` and `.claude/`) cite no superseded or missing ADR | `mise run adr-status` |
 | Sorted lists | Every keep-sorted block is sorted ([Lists Git can merge](#lists-git-can-merge)) | `mise run keep-sorted` |
 | Catalogue summary | The module catalogue's summary matches its category files | `mise run catalogue-summary` |
 | Test placement | Tests are in their own files, not inline in code modules, and every integration test file is built, in one binary per crate ([Where tests live](#where-tests-live)) | `mise run test-placement` |
