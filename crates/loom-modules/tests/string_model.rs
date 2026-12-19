@@ -7,7 +7,7 @@ use crate::common;
 
 use common::{Note, SAMPLE_RATE, patch_path, render};
 use loom_core::{EngineConfig, OutputSafety, create_engine};
-use loom_patch::Patch;
+use loom_patch::{Patch, PatchModulation};
 
 /// The id of the built-in's tile in the example.
 const TILE: u32 = 5;
@@ -149,4 +149,125 @@ fn a_pluck_is_as_loud_at_any_ring_and_note() {
             assert!((0.3..0.8).contains(&peak), "Ring {ring}, note {note}: peak {peak}");
         }
     }
+}
+
+/// The example with the note's gate pushing Ring up from `ring` for as long
+/// as a key is down, far past the top of its range.
+fn ring_pushed_up_while_held(ring: f32) -> Patch {
+    let mut patch = patch(&[("Ring", ring)]);
+    patch.modulation.push(PatchModulation {
+        source: (1, "gate".into()),
+        target: (TILE, "Ring".into()),
+        depth: 1.0,
+        polarity: None,
+        enabled: true,
+    });
+    patch
+}
+
+/// The example played with no note at all.
+fn at_rest(patch: &Patch, seconds: f32) -> Vec<f32> {
+    let config = EngineConfig {
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+    };
+    let mut parts = create_engine(loom_modules::registry(), config);
+    patch.load_into(&mut parts.controller).expect("the patch loads");
+    render(&mut parts, (seconds * SAMPLE_RATE) as usize, 512, &[]).0
+}
+
+/// Moving Ring while the string rings changes how fast it dies, and never
+/// its level at that moment: the gain that makes a pluck as loud at any
+/// Ring sits before the loop, so it scales what goes in and not what is
+/// already ringing. Here Ring is at its top while the key is down, and
+/// falls to 90% when it comes up, at 210 ms. Measured, the level falls by
+/// 2.6 dB between the two windows, which is the tail's own decay at 90%.
+/// With the gain after the loop it falls by 22.6 dB.
+#[test]
+fn moving_ring_does_not_jump_the_level() {
+    let out = play(&ring_pushed_up_while_held(0.9), 57, 9_600, 0.4);
+    let (before, after) = (rms(&out, 0.195, 0.205), rms(&out, 0.215, 0.225));
+    let step = 20.0 * (after / before).log10();
+    assert!(
+        before > 0.01 && step.abs() < 6.0,
+        "{before}, then a step of {step} dB as Ring moves"
+    );
+}
+
+/// Ring pushed past its range still rings, the right way up: the loop, the
+/// loss, and the makeup all read one Ring, held at 99%. Unheld, a Ring of
+/// 1 would divide by nothing, and one above it would turn the string over.
+#[test]
+fn ring_past_its_range_rings_as_at_its_top() {
+    let top = play(&patch(&[("Ring", 0.99)]), 57, 9_600, 0.2);
+    let past = play(&ring_pushed_up_while_held(0.99), 57, 9_600, 0.2);
+    let apart = top.iter().zip(&past).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+    assert!(rms(&top, 0.05, 0.15) > 0.05 && apart < 1e-4, "apart by {apart}");
+}
+
+/// A held note is about as loud at any Ring and note. A steady noise
+/// rings louder in a longer loop, so the Sustain's noise is scaled down as
+/// Ring rises. Measured at Damping 0, where the loop keeps the most, Ring
+/// 80% to 99% changes a held note by 1.2 dB at most from A2 to A5; unscaled
+/// it was 10.4 dB at A3.
+#[test]
+fn sustain_is_as_loud_at_any_ring() {
+    for note in [45, 57, 69, 81] {
+        let level = |ring: f32| {
+            let patch = patch(&[("Ring", ring), ("Sustain", 1.0), ("Damping", 0.0)]);
+            rms(&play(&patch, note, 96_000, 1.5), 1.0, 1.4)
+        };
+        let change = 20.0 * (level(0.99) / level(0.8)).log10();
+        assert!(
+            change.abs() < 2.0,
+            "note {note}: Ring 80% to 99% changes a held note by {change} dB"
+        );
+    }
+}
+
+/// With Sustain up and no note, the output is silent: the gate reaches
+/// Held, which lets no noise through while it is low. A held note with the
+/// same Sustain does sound, so the noise is there to be let through.
+#[test]
+fn sustain_with_no_note_is_silent() {
+    let patch = patch(&[("Sustain", 1.0)]);
+    assert!(at_rest(&patch, 0.3).iter().all(|v| *v == 0.0));
+    assert!(rms(&play(&patch, 60, 14_000, 0.3), 0.2, 0.3) > 0.01);
+}
+
+/// The wiring that the level tests cannot tell apart. They read how loud
+/// the string is, and a Loss with its inputs swapped is `Ring - 1`: as
+/// large, with the other sign, so the string would sound as loud, turned
+/// over. So the cables are checked by name: the loss is `One - Ring`, the
+/// makeup gain is `One / Loss`, Makeup sits before the String loop, and the
+/// loop, the loss, and the sustain's scaling all read the held Ring.
+#[test]
+fn the_loss_and_the_makeup_are_wired_the_right_way_round() {
+    let patch = patch(&[]);
+    let inner = &patch.subpatches["string model"];
+    let id = |label: &str| {
+        inner
+            .modules
+            .iter()
+            .find(|module| module.label.as_deref() == Some(label))
+            .unwrap_or_else(|| panic!("no module {label}"))
+            .id
+    };
+    let source = |module: &str, port: &str| {
+        let to = (id(module), port.to_owned());
+        let cables: Vec<_> = inner.cables.iter().filter(|cable| cable.to == to).collect();
+        assert_eq!(cables.len(), 1, "one cable into {module} {port}");
+        cables[0].from.0
+    };
+    assert_eq!(source("Ring limit", "in"), id("Ring"));
+    assert_eq!(source("Loss", "a"), id("One"));
+    assert_eq!(source("Loss", "b"), id("Ring limit"));
+    assert_eq!(source("Makeup gain", "a"), id("One"));
+    assert_eq!(source("Makeup gain", "b"), id("Loss"));
+    assert_eq!(source("Makeup", "level"), id("Makeup gain"));
+    assert_eq!(source("Makeup", "in"), id("Pick"));
+    assert_eq!(source("String", "in"), id("Makeup"));
+    assert_eq!(source("String", "feedback"), id("Ring limit"));
+    assert_eq!(source("Even sustain gain", "a"), id("Loss"));
+    assert_eq!(source("Level", "in"), id("String"));
 }

@@ -151,3 +151,17 @@ fn the_feedback_jack_adds_a_share() {
     let by_jack = process(&mut comb(&[(Comb::FEEDBACK, 0.0)]), &[&input, &zeros, &jack], 1, 512);
     assert_eq!(by_knob, by_jack);
 }
+
+/// The feedback jack is for Peaks only: in Notches the comb has no loop, so
+/// a signal at the jack changes no sample.
+#[test]
+fn the_feedback_jack_does_nothing_in_notches() {
+    let input = sine(330.0, 0.25, 0.5);
+    let zeros = vec![0.0; input.len()];
+    let jack = vec![0.9; input.len()];
+    let notches = [(Comb::FORM, 1.0)];
+    let without = process(&mut comb(&notches), &[&input, &zeros, &zeros], 1, 512);
+    let with = process(&mut comb(&notches), &[&input, &zeros, &jack], 1, 512);
+    assert!(without[0].iter().any(|v| *v != 0.0));
+    assert_eq!(without, with);
+}
