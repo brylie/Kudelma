@@ -9,10 +9,10 @@ This page says how to cut work into pull requests so that it costs the least rew
 The rule is one pull request for one feature or fix, from a branch off `main`.
 
 1. Branch from the latest `main`.
-2. Open the pull request as a draft once the first useful part works, so the review can follow it as it grows.
-3. Ask for review at each step that is worth reading. The reviewer reads the branch in the shared repository (`git diff origin/main...<branch>`), so a review does not need a push.
-4. Push when you want CI to run, not after every commit (see [Save CI runs](#save-ci-runs)).
-5. Mark it ready when it is complete and CI is green. Because the review followed the work, the last review is light.
+2. Ask for review at each step that is worth reading. The reviewer reads the branch in the shared repository (`git diff origin/main...<branch>`), so a review does not need a push or a pull request.
+3. When the work is complete and `mise run check` passes, push and open the pull request as ready for review, not as a draft. CodeRabbit then reviews it while CI runs, and both take 15 to 30 minutes. Because the review followed the work, the last review is light.
+
+A long feature that wants early comments from GitHub can open as a draft instead. CodeRabbit does not review drafts, so mark it ready once the work is complete and the check passes.
 
 Keep the pull request to one feature. A fix or a refactor you find on the way, which the feature does not need, goes in its own pull request.
 

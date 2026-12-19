@@ -432,7 +432,7 @@ Only permissively licensed dependencies are allowed (MIT, Apache-2.0, BSD, ISC, 
 - Include tests.
 - Add `///` doc comments to new structs, functions, and tests.
 - Before you ask for review, run `mise run check` once, from the start, on the exact tree you push. Do not also run `prek run --all-files` by hand: the check runs it. Then commit with `git add -A` (or `git commit -a`), so the hook sees the same tree and reuses the passes ([check reuse](docs/dev/check-reuse.md)). Never skip a hook with `--no-verify`; fix the cause instead.
-- Push the branch to a draft pull request and read CI there. CI is the coverage gate ([Coverage gate](#coverage-gate)), so the local check builds no coverage. Mark the pull request ready when CI is green.
+- When the check passes, push the branch and open the pull request as ready for review, so CodeRabbit reviews it while CI runs ([how work becomes pull requests](docs/dev/pull-requests.md)). CI is the coverage gate ([Coverage gate](#coverage-gate)), so the local check builds no coverage. Fix what CI or the review finds in the same pull request.
 - For a feature, link its specification and say which acceptance criteria the change meets. If the change differs from the spec, update the spec in the same pull request.
 - Explain what changed and why, in plain language. List the breaking changes this pull request makes, if any.
 - If you changed a module descriptor's text, ports, or parameters, run `mise run help-pages` and commit the pages in `docs/modules/`. A test fails while they are out of date.
