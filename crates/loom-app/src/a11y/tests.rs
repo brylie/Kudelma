@@ -5951,7 +5951,7 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .find(|(text, _)| text.starts_with("SVF"))
         .map(|(_, rect)| rect)
         .expect("the outline lists the SVF");
     ui.move_to(row.center());
@@ -5986,7 +5986,7 @@ fn select_svf_then_press_its_outline_row(ui: &mut crate::ui_test::Ui) {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .find(|(text, _)| text.starts_with("SVF"))
         .map(|(_, rect)| rect)
         .expect("the outline lists the SVF");
     ui.move_to(row.center());
@@ -6122,7 +6122,7 @@ fn a_press_after_escape_from_the_outline_keeps_a_paste_ringless() {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .find(|(text, _)| text.starts_with("SVF"))
         .map(|(_, rect)| rect)
         .expect("the outline lists the SVF");
     ui.move_to(row.center());
@@ -6215,7 +6215,7 @@ fn enter_on_an_outline_row_with_no_controls_shows_the_ring() {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with(&format!("▸ {title}")))
+        .find(|(text, _)| text.starts_with(title.as_str()))
         .map(|(_, rect)| rect)
         .expect("the outline lists the tile");
     ui.move_to(row.center());

@@ -280,8 +280,7 @@ canvas.controls.arcs 1220 374.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0
 canvas.controls.arcs 1220 374.5 20.5 4 -2.3561945 3.3659923 0 0 #f5a623ff 0 0 0 0
 canvas.controls.shapes 14 88 412 180 #1e2025ff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 22.625 254.875 394.75 1 #2e333bff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 18 98 108 32 #00000080 #00000000 8 0 1 0 5 0 0 0
-canvas.controls.shapes 18 96 108 32 #565c69ff #00000000 8 0 1 0 0 0.16 0.22 0
+canvas.controls.shapes 18 96 108 32 #15171bff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 106 109.59375 10 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 106.454544 109.59375 9.090909 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 106.90909 109.59375 8.181818 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0

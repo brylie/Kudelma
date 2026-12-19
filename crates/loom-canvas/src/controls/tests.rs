@@ -1994,3 +1994,30 @@ fn a_lit_face_button_drops_its_label_as_a_pressed_window_button_does() {
     assert_eq!(button_label_drop(style), style.buttons.lit.pressed.sink);
     assert_eq!(button_label_drop(style), style.buttons.secondary.pressed.sink);
 }
+
+/// A select is a sunk box one step deeper than what it sits on: a well on
+/// the tile, and a slot in a face's title band, on the face's well, which
+/// is the well's colour. Neither is raised in the cap colour
+/// (visual-system.md, Selects; designer, 2026-12-19).
+#[test]
+fn a_select_is_one_step_deeper_than_what_it_sits_on() {
+    let style = loom_style::DARK;
+    let values = PanelValues::new();
+    let fill_of = |name: NameSide| {
+        let list = WidgetViewKind::Select {
+            name,
+            app: None,
+            options: vec!["ADSR".into(), "AR".into()],
+        };
+        let scene = scene_with(vec![(list, 0)]);
+        let geometry = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
+        geometry.shapes.first().expect("the select's box").fill()
+    };
+    assert_eq!(fill_of(NameSide::Above), packed(style.surfaces.well), "on the tile");
+    assert_eq!(
+        fill_of(NameSide::OnFace),
+        packed(style.surfaces.slot),
+        "on a face's well"
+    );
+    assert_ne!(fill_of(NameSide::OnFace), packed(style.surfaces.cap));
+}

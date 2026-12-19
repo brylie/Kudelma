@@ -169,7 +169,7 @@ pub enum NameSide {
     /// Below it: a row with a knob or a vertical fader.
     Below,
     /// On one line in a contour face's title band, on the face's well: a
-    /// select list drawn raised with no caption, a switch with its name to
+    /// select list sunk a step deeper with no caption, a switch with its name to
     /// its left (module-faces.md, The contour form, The title band).
     OnFace,
 }

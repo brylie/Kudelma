@@ -21,7 +21,7 @@ use super::{Row, jump_id, tree_id};
 use crate::style;
 use crate::{App, Message};
 use loom_ui::access::{Access, Action, Role, States};
-use loom_ui::{Element, Layer, Length, Looks, Padding, StateLook, View};
+use loom_ui::{Align, Element, Layer, Length, Looks, Padding, StateLook, View};
 use loom_ui_core::{Color, Key, KeyEvent, UiId};
 
 /// The keys the tree takes before its scroll container would: they move
@@ -209,11 +209,20 @@ fn tree(panel: &Tree) -> Element {
 /// width. The current row is the tree's one stop.
 fn tree_row(panel: &Tree, row: &Row) -> Element {
     let current = panel.current.as_ref() == Some(&row.id);
-    let mark = match row.expanded {
-        Some(true) => "▾ ",
-        Some(false) => "▸ ",
-        None => "",
-    };
+    // A section's mark, drawn as an icon at the key text's size, so it
+    // reads as clearly as Open recent's (visual-system.md, The sidebar).
+    let colour = if current { panel.looks.text } else { panel.looks.quiet };
+    let mark = row
+        .expanded
+        .and_then(|open| style::icon_look(if open { "expanded" } else { "submenu" }, colour))
+        .map(|look| {
+            // On the first line's middle, as the words wrap below it.
+            let line = style::BODY_TEXT.size * style::BODY_TEXT.line_height;
+            Element::column([Element::icon(look, style::BODY)]).padding(Padding {
+                top: ((line - style::BODY) / 2.0).max(0.0),
+                ..Padding::default()
+            })
+        });
     let mut access = Access::new(Role::TreeItem, row.name.clone())
         .action(Action::Click)
         .level(row.level - 1)
@@ -228,8 +237,12 @@ fn tree_row(panel: &Tree, row: &Row) -> Element {
     }
     let key = row.id.keys().last().cloned().expect("a row has a key");
     let indent = style::SPACE_ROW + (row.level.saturating_sub(1) as f32) * style::SPACE_GROUP;
-    let words = Element::text(format!("{mark}{}", row.name), style::BODY_TEXT)
+    let text = Element::text(row.name.clone(), style::BODY_TEXT)
         .wrap()
+        .width(Length::FILL);
+    let words = Element::row(mark.into_iter().chain([text]))
+        .spacing(style::SPACE_SMALL)
+        .align_y(Align::Start)
         .padding(Padding {
             top: style::SPACE_GAP,
             bottom: style::SPACE_GAP,

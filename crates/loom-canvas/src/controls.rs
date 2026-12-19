@@ -1176,14 +1176,15 @@ impl ControlGeometry {
                     WidgetViewKind::Select { .. } => {
                         let side = widget.kind.name_side();
                         let box_rect = control_box(rect, side, style);
-                        // On a face's well a list stands raised, to touch,
-                        // as the well is sunk, to read (module-faces.md,
-                        // The contour form, The title band).
+                        // A select is a sunk box one step deeper than what it
+                        // sits on: a well on the tile, and a slot on a
+                        // face's well, which is the well's colour
+                        // (visual-system.md, Selects; designer, 2026-12-19).
+                        let radius = style.canvas.controls.box_radius;
                         if side == NameSide::OnFace {
-                            let radius = style.canvas.controls.box_radius;
-                            shapes.extend(raised(box_rect, radius, style.surfaces.cap, style));
+                            shapes.push(slot(box_rect, radius, style));
                         } else {
-                            shapes.push(sunk(box_rect, style.canvas.controls.box_radius, style));
+                            shapes.push(sunk(box_rect, radius, style));
                         }
                         // A read-only list opens nothing, so it draws no
                         // down mark (panel-widgets.md, App list).

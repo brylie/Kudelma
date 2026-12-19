@@ -47,8 +47,10 @@ crate::group! {
         /// button.
         help: Icon,
         /// A submenu: a small triangle pointing right, in a menu item's key
-        /// column, as Open recent's.
+        /// column, as Open recent's; also an Outline section that is closed.
         submenu: Icon,
+        /// An Outline section that is open: a small triangle pointing down.
+        expanded: Icon,
         /// Remove: a small ×, the quiet icon button that takes an item out
         /// of the sidebar, such as a modulation card.
         remove: Icon,
@@ -102,6 +104,7 @@ impl Icons {
             "sidebar" => self.sidebar,
             "help" => self.help,
             "submenu" => self.submenu,
+            "expanded" => self.expanded,
             "remove" => self.remove,
             "pin" => self.pin,
             "pinned" => self.pinned,
