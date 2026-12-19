@@ -164,8 +164,10 @@ pub fn journeys(tour: &mut Tour) -> Result<()> {
 }
 
 /// Plays a patch by itself for `seconds` at 48 kHz in stereo, and gives the
-/// sound and the hash of the rendered file. The file is not kept.
-pub fn mix(out: &Path, patch: &Path, seconds: u16) -> Result<(Sound, String)> {
+/// sound, the hash of the rendered file, and the hash of the patch. The
+/// patch is hashed before it plays and again after, and the two must agree,
+/// so the hash is of the text that played. The rendered file is not kept.
+pub fn mix(out: &Path, patch: &Path, seconds: u16) -> Result<(Sound, String, String)> {
     let path = out.join("mix.wav");
     let before = digest(patch)?;
     let source = PatchArgs {
@@ -183,7 +185,7 @@ pub fn mix(out: &Path, patch: &Path, seconds: u16) -> Result<(Sound, String)> {
     if digest(patch)? != before {
         return Err(format!("{} changed while it played. Run the tour again", patch.display()).into());
     }
-    Ok((sound, info.sha256))
+    Ok((sound, info.sha256, before))
 }
 
 /// Adds a library patch with one control changed, heard against the patch
@@ -218,8 +220,8 @@ pub fn alternative(report: &mut Report, source: &Path, original: &Sound, meta: &
         .as_u64()
         .and_then(|s| u16::try_from(s).ok())
         .unwrap_or(9);
-    let (sound, hash) = mix(&report.out, &trial, seconds)?;
-    let info = json!({ "sha256": hash, "change": new, "patch": digest(&trial)? });
+    let (sound, hash, patch) = mix(&report.out, &trial, seconds)?;
+    let info = json!({ "sha256": hash, "change": new, "patch": patch });
     let cues: Vec<Cue> = if title == "Endless" {
         vec![("Bowed changes".into(), 3.0, 10.0)]
     } else {

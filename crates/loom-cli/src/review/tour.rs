@@ -691,9 +691,9 @@ impl<'a> Tour<'a> {
             } else {
                 9
             };
-            let (sound, hash) = shortcuts::mix(&self.report.out, &patch_file, seconds)?;
+            let (sound, hash, patch) = shortcuts::mix(&self.report.out, &patch_file, seconds)?;
             let meta = json!({
-                "patch": digest(&patch_file)?,
+                "patch": patch,
                 "render_sha256": hash,
                 "seconds": seconds,
                 "channels": sound.count(),
