@@ -1417,3 +1417,43 @@ fn a_lit_buttons_letter_is_dark() {
         assert_eq!(letter.colour, colour, "at {position}");
     }
 }
+
+/// A lit button's body is pressed in, so its letter moves down with it by
+/// `button_label_drop` and stays centred in the box drawn, as at rest. Run,
+/// M, and S are lettered toggles (module designer, 2026-12-19).
+#[test]
+fn a_lit_buttons_letter_moves_down_with_its_body() {
+    let kind = WidgetViewKind::Toggle {
+        letter: Some("M"),
+        name: crate::scene::NameSide::Above,
+    };
+    let scene = scene(vec![widget(kind, "Mute 1")]);
+    let selected = BTreeSet::new();
+    let letter_y = |position: f32| {
+        let mut values = PanelValues::new();
+        values.set(
+            1,
+            0,
+            WidgetValue {
+                position,
+                ..WidgetValue::default()
+            },
+        );
+        let model = CanvasModel::new(&scene, &selected).values(&values);
+        let recorder = painted(&model, &CanvasInput::default());
+        (recorder.painted.iter())
+            .find_map(|piece| match piece {
+                Painted::Text { text, run } if text == "M" => Some(run.anchor.y),
+                _ => None,
+            })
+            .expect("the letter")
+    };
+    let zoom = CanvasInput::default().camera.zoom;
+    let drop = crate::controls::button_label_drop(&loom_style::DARK) * zoom;
+    assert!(drop > 0.0);
+    let (lit, rest) = (letter_y(1.0), letter_y(0.0));
+    assert!(
+        (lit - rest - drop).abs() < 1e-3,
+        "lit {lit}, at rest {rest}, drop {drop}"
+    );
+}

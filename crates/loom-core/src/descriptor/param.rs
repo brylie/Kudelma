@@ -399,7 +399,7 @@ pub enum ParamMapping {
         floor: f32,
     },
     /// A mixing fader's travel: reads in decibels, as [`Decibels`] does,
-    /// with the usual taper of a mixing fader ([`FADER_TAPER`]): unity at
+    /// with the usual taper of a mixing fader (`FADER_TAPER`): unity at
     /// three quarters of the travel, the range from −20 dB up given most of
     /// it, and the range below packed into the bottom. The value stays a
     /// linear gain. Needs a minimum of 0, a maximum above 1, not a whole

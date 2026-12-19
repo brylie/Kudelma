@@ -2044,3 +2044,19 @@ fn a_slots_peak_line_warns_at_the_top() {
     assert_eq!(line(true).fill(), packed(style.roles.warning_text));
     assert_eq!(line(false).fill(), packed(style.surfaces.text));
 }
+
+/// A lit button's face sits `button_label_drop` below the resting body's
+/// centre, so a label moved by it stays centred in the box drawn.
+#[test]
+fn the_label_drop_is_where_the_lit_face_sits() {
+    let style = &loom_style::DARK;
+    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(40.0, 24.0));
+    let rest = button(rect, false, style);
+    let lit = button(rect, true, style);
+    let centre = |shape: &Shape| {
+        let [_, y, _, h] = shape.rect();
+        y + h / 2.0
+    };
+    let (rest, lit) = (rest.last().unwrap(), lit.last().unwrap());
+    assert!((centre(lit) - centre(rest) - button_label_drop(style)).abs() < 1e-3);
+}

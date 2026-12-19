@@ -3153,8 +3153,16 @@ fn cap(rect: Rect, vertical: bool, style: &Style) -> [Shape; 3] {
     ]
 }
 
+/// How far a lit button's body sits below its resting body's centre: the
+/// body drops by the shadow's offset, and its lit face starts one more
+/// offset down. A label moves down by this while the button is on, so it
+/// stays centred in the box that is drawn, as an unlit button's is.
+pub(crate) fn button_label_drop(style: &Style) -> f32 {
+    style.canvas.controls.cap_shadow.offset_y * 1.5
+}
+
 /// A button's body: raised while it is off, and pressed in and lit while it
-/// is on.
+/// is on, its label moved down with it ([`button_label_drop`]).
 pub(crate) fn button(rect: Rect, on: bool, style: &Style) -> Vec<Shape> {
     let radius = style.canvas.controls.button_radius;
     if on {

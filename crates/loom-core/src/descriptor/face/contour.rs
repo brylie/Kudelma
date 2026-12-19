@@ -66,7 +66,7 @@ pub struct ContourStage {
     /// Which stage it is.
     pub part: ContourPart,
     /// How long it lasts, in seconds. The plateau's is ignored: it takes
-    /// [`PLATEAU_SHARE`] of the axis.
+    /// `PLATEAU_SHARE` of the axis.
     pub seconds: f32,
     /// The level it starts at, from 0 to 1.
     pub from: f32,

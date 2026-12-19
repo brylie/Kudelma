@@ -1184,6 +1184,21 @@ impl CanvasModel<'_> {
                     _ => (label_px, self.style.surfaces.text_dim, Weight::Regular),
                 };
                 let substitute = item.caption_replacement(module, self.style, active, self.learn);
+                // A lit button's body is pressed in, so its label moves down
+                // with it and stays centred in the box drawn.
+                let pressed = match item.kind {
+                    // A lettered toggle's letter is its one option; a
+                    // momentary button's label is its caption.
+                    TextKind::Caption(widget) | TextKind::Option(widget, _)
+                        if matches!(
+                            module.panel.widgets.get(widget).map(|w| &w.kind),
+                            Some(WidgetViewKind::Button | WidgetViewKind::Toggle { letter: Some(_), .. })
+                        ) && self.position(module.id, widget) >= 0.5 =>
+                    {
+                        crate::controls::button_label_drop(self.style)
+                    }
+                    _ => 0.0,
+                };
                 // A symbol's name covers the symbol in its well's colour.
                 if let (Some(_), TextKind::Caption(index)) = (&substitute, item.kind)
                     && matches!(
@@ -1208,7 +1223,8 @@ impl CanvasModel<'_> {
                         to_screen(
                             substitute
                                 .as_deref()
-                                .map_or(item.anchor, |text| item.replacement_anchor(module, self.style, text)),
+                                .map_or(item.anchor, |text| item.replacement_anchor(module, self.style, text))
+                                + Vector::new(0.0, pressed),
                         ),
                         if substitute.is_some() {
                             self.style.surfaces.text
