@@ -92,6 +92,9 @@ function showCharts() {
     plot("body","Body · peak dB vs kHz");
     table("levels",["Peak","RMS dBFS","Onset ms","Gain dB","Gap dB"],
         item.tracks.map(t => [t.peak,t.rms_dbfs,t.onset/48,t.gain_db,t.source.gap?.mean]));
+    table("texture",["Attack ms","Bright attack Hz","Bright body Hz","Noise attack dB","Noise body dB","Hits /s","Uneven","Waver Hz","Waver dB"],
+        item.tracks.map(t => { const x = t.texture || {}; return [x.attack_ms,x.attack_brightness_hz,x.body_brightness_hz,
+            x.attack_flatness_db,x.body_flatness_db,x.hits_per_second,x.hit_unevenness,x.waver_hz,x.waver_db]; }));
     byId("details").textContent = JSON.stringify(item.tracks.map(t => t.source),null,2);
 }
 

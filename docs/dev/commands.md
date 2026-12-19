@@ -67,11 +67,16 @@ The website, with the patch library's pages, is an Astro project in `site/`. [si
 
 ## Acoustic listening tests
 
-Use the [offline review guide](acoustic-review.md) for setup, a tour of the instruments, local WAV comparisons and the E5 body probe. The first run fetches uv, NumPy, and SciPy for the scripts alone.
+Use the [offline review guide](acoustic-review.md) for a tour of the instruments, local WAV comparisons, the study of one setting across pitches, and the E5 body probe. Each run writes a private page with audio into a new folder outside Git.
 
 ```sh
-mise run acoustic-review -- demo -o "$(mktemp -d)/demo"   # a synthetic example to listen to and compare
-mise run acoustic-review-test                             # the scripts' own tests
+cargo run --release -p loom-cli -- review demo -o "$(mktemp -d)/demo"     # made-up tones to listen to and compare
+cargo run --release -p loom-cli -- review compare a.wav b.wav -o DIR      # two to six WAV files
+cargo run --release -p loom-cli -- review tour -o DIR                     # every acoustic instrument and library patch
+cargo run --release -p loom-lab -- drive -o DIR                           # one violin E5 through three body settings
+cargo run --release -p loom-lab -- fit --gesture -o DIR                   # the fixed study of the violin and the marimba against the listed recordings
+cargo run --release -p loom-lab -- map STUDY -o DIR                       # the sound map of a finished fit, read again
+cargo run --release -p loom-lab -- references                             # which listed recordings the folder in LOOM_REFERENCES holds; fetches nothing ([the shared folder](acoustic-review.md#the-shared-folder-of-recordings))
 ```
 
 ## The instrument lab

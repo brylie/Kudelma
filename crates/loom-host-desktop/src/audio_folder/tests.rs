@@ -601,7 +601,7 @@ fn missing_audio_keeps_its_name() {
     save(&mut AudioStore::default(), &song(&audio(0.1)), &path);
     fs::rename(dir.path().join("Song.audio"), dir.path().join("away")).unwrap();
     let (parts, texts) = open(&path);
-    assert_eq!(samples(&parts, 6), []);
+    assert_eq!(samples(&parts, 6), Vec::<f32>::new());
     assert_eq!(
         texts,
         ["Missing audio for \"Test Data\": \"Song.audio/a-6-audio.1.flac\""]

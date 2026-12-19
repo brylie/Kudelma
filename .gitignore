@@ -33,8 +33,6 @@ rustc-ice-*.txt
 
 # Python bytecode, from running the research scripts
 __pycache__/
-# The offline acoustic review's Python environment (scripts/acoustic_review).
-.venv/
 
 # Written from the registry by `mise run all-modules-patch`, never committed
 # (tests build it in memory), so module pull requests do not conflict on it.

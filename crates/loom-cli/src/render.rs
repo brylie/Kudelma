@@ -19,6 +19,32 @@ pub(super) fn run(
     notes: &[u8],
     note_length: f32,
 ) -> Result<ExitCode> {
+    let started = Instant::now();
+    let peak = render_to(source, output, seconds, config, block, notes, note_length)?;
+    let elapsed = started.elapsed().as_secs_f32();
+    println!(
+        "wrote {} ({seconds} s, peak {:.2}, rendered {:.0}x faster than real time)",
+        output.display(),
+        peak,
+        seconds / elapsed.max(1e-6)
+    );
+    if notes.is_empty() {
+        println!("hint: most example patches need a note to make sound, for example `--note 60`");
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Renders `source` to the WAV file `output`, prints nothing, and gives the
+/// largest sample. Fails before it creates the file when notes would be lost.
+pub(super) fn render_to(
+    source: &PatchArgs,
+    output: &Path,
+    seconds: f32,
+    config: EngineConfig,
+    block: usize,
+    notes: &[u8],
+    note_length: f32,
+) -> Result<f32> {
     let mut parts = load_engine(source, config)?.parts;
     let sample_rate = config.sample_rate;
     let frames = (seconds * sample_rate) as usize;
@@ -42,7 +68,6 @@ pub(super) fn run(
     let mut left = vec![0.0; block.max(1)];
     let mut right = vec![0.0; block.max(1)];
     let mut peak = 0.0f32;
-    let started = Instant::now();
     for (start, n) in offline::blocks(frames, block) {
         let (left, right) = (&mut left[..n], &mut right[..n]);
         // `check_queue` found room for every event, so none is refused.
@@ -60,17 +85,7 @@ pub(super) fn run(
         }
     }
     writer.finalize()?;
-    let elapsed = started.elapsed().as_secs_f32();
-    println!(
-        "wrote {} ({seconds} s, peak {:.2}, rendered {:.0}x faster than real time)",
-        output.display(),
-        peak,
-        seconds / elapsed.max(1e-6)
-    );
-    if notes.is_empty() {
-        println!("hint: most example patches need a note to make sound, for example `--note 60`");
-    }
-    Ok(ExitCode::SUCCESS)
+    Ok(peak)
 }
 
 /// Fails when more than `capacity` events fall in one buffer of `block` frames.

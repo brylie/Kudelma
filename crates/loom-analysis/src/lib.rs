@@ -13,6 +13,7 @@
 //! The WAV files themselves are read and written here too: [`read_wav`],
 //! [`read_float_wav`], [`write_wav`], and [`WavFile`].
 
+pub mod review;
 pub mod tone;
 mod write;
 
