@@ -5,7 +5,10 @@ The release workflow (.github/workflows/release.yml) runs it once, before
 anything is built. The rules are in ADR-0097 and docs/design/releases.md.
 
 Usage:
-    python3 scripts/release_version.py TAG
+    python3 scripts/release_version.py TAG [--prerelease true|false]
+
+With --prerelease, it also checks the release's "Set as a pre-release" box
+against the tag: an rc must be a pre-release, and a final release must not.
 
 It reads the version from Cargo.toml and the other tags from git, and prints
 three lines that the workflow appends to $GITHUB_OUTPUT:
@@ -14,8 +17,10 @@ three lines that the workflow appends to $GITHUB_OUTPUT:
     prerelease=true         true when the tag has a label such as -rc.1
     notes_start=v0.1.0-rc.0 the tag the release notes start after, or empty
 
-It exits with status 1, and says why, when the tag is not a release tag or
-does not match Cargo.toml.
+It exits with status 1, and says why, when the tag is not a release tag,
+does not match Cargo.toml, or disagrees with the pre-release box. Before a
+release, it also tells the maintainer which earlier tag to pick when GitHub
+generates the notes (docs/dev/releasing.md).
 
 Standard library only, so it runs on any runner with Python 3.
 """
@@ -76,8 +81,13 @@ def cargo_version(text):
     return m.group(1) if m else None
 
 
-def check(tag, cargo, others):
-    """The output lines for a tag, or raises ValueError with the reason."""
+def check(tag, cargo, others, marked_prerelease=None):
+    """The output lines for a tag, or raises ValueError with the reason.
+
+    `marked_prerelease` is the release's pre-release box, or None to skip
+    that check. *Why check it:* an rc published without the box becomes the
+    latest release, which the README's download link would then offer.
+    """
     if parse(tag) is None:
         raise ValueError(
             f"{tag} is not a release tag. Use vMAJOR.MINOR.PATCH, "
@@ -86,6 +96,10 @@ def check(tag, cargo, others):
     core = tag[1:].split("-", 1)[0]
     if core != cargo:
         raise ValueError(f"Tag {tag} does not match the Cargo.toml version {cargo}.")
+    if marked_prerelease is not None and marked_prerelease != is_prerelease(tag):
+        if is_prerelease(tag):
+            raise ValueError(f"{tag} has a label, so its release must have \"Set as a pre-release\" ticked.")
+        raise ValueError(f"{tag} has no label, so its release must not be marked as a pre-release.")
     return [
         f"version={tag[1:]}",
         f"prerelease={'true' if is_prerelease(tag) else 'false'}",
@@ -95,8 +109,11 @@ def check(tag, cargo, others):
 
 def main(argv):
     """Reads Cargo.toml and the git tags, and prints the output lines."""
-    if len(argv) != 2:
-        print("usage: release_version.py TAG", file=sys.stderr)
+    marked = None
+    if len(argv) == 4 and argv[2] == "--prerelease" and argv[3] in ("true", "false"):
+        marked = argv[3] == "true"
+    elif len(argv) != 2:
+        print("usage: release_version.py TAG [--prerelease true|false]", file=sys.stderr)
         return 2
     root = Path(__file__).resolve().parent.parent
     cargo = cargo_version((root / "Cargo.toml").read_text())
@@ -104,7 +121,7 @@ def main(argv):
         ["git", "tag", "--list", "v*"], cwd=root, check=True, capture_output=True, text=True
     ).stdout.split()
     try:
-        lines = check(argv[1], cargo, tags)
+        lines = check(argv[1], cargo, tags, marked)
     except ValueError as e:
         print(f"release_version.py: {e}", file=sys.stderr)
         return 1

@@ -4,7 +4,7 @@ How a tagged version of LoomDSP becomes downloads for macOS and Linux, for peopl
 
 - **Kind:** living specification.
 - **Status:** Agreed
-- **Decisions behind it:** [ADR-0027](../adr/0027-prebuilt-release-downloads.md), [ADR-0097](../adr/0097-versions-and-what-a-release-promises.md) (versions, platforms, drafts)
+- **Decisions behind it:** [ADR-0027](../adr/0027-prebuilt-release-downloads.md), [ADR-0097](../adr/0097-versions-and-what-a-release-promises.md) (versions, platforms, publishing, signing)
 - **Use case and requirements:** NFR-PORT-01 (the app builds on all three systems), NFR-OSS-03.
 - **Code:** `.github/workflows/release.yml`, `.github/release.yml`, `scripts/release_version.py`, `scripts/bundle-macos.sh`, `scripts/package-release.sh`.
 - **Maintainer steps:** [Releasing](../dev/releasing.md).
@@ -16,7 +16,7 @@ How a tagged version of LoomDSP becomes downloads for macOS and Linux, for peopl
 
 A musician opens the GitHub releases page, downloads one file for their computer, unpacks it, and opens LoomDSP. They never install Rust.
 
-A maintainer pushes one tag, and a draft release appears with the downloads and checksums. The maintainer checks it and publishes it.
+A maintainer publishes one release in the GitHub interface, and the downloads and checksums appear on it.
 
 ## Behaviour
 
@@ -48,33 +48,35 @@ Intel Macs and Windows get no download: the project has no Windows certificate, 
 `README.txt` is short and plain. It says how to open the app on that system (see "First launch") and links to the [getting-started guide](../guide/getting-started.md).
 The packaged `patch-library/patches` folder holds the [library patches](patch-library.md) until the app's patch library browser can download them. It has a `.loomdsp-bundled-library` marker. It lets the app recognize a library patch opened from the download folder when macOS runs a translocated copy of the app.
 
-The release notes are the changelog. They start with a short header: whether the macOS app is signed, what it promises about patches (a pre-release, a 0.x beta release, or from 1.0.0 the full promise), and a **Breaking changes** heading for the maintainer to fill. Then comes the list GitHub generates from the titles of the pull requests merged since the start tag, with dependency bumps last (`.github/release.yml`):
+The release notes are the changelog. The maintainer writes them in the GitHub interface: GitHub generates the list from the titles of the pull requests merged since a previous tag, with dependency bumps last (`.github/release.yml`), and the maintainer adds **Breaking changes**. The workflow then adds a **Downloads** section at the end (see Workflow, step 9). `scripts/release_version.py` names the previous tag to pick:
 
 - A pre-release starts after the newest earlier release tag of any kind, so rc.2 lists what changed since rc.1.
 - A full release starts after the newest earlier full release, so 0.2.0 lists everything since 0.1.0.
-- With no such tag (the first rc, and 0.1.0), the header says so and there is no list. *Why:* a list from the start of the project would hold over a thousand pull requests.
+- With no such tag (the first rc, and 0.1.0), it names none. *Why:* a list from the start of the project would hold over a thousand pull requests, so the maintainer writes a short summary instead.
 
 ### Workflow
 
-1. **Trigger.** A push of a tag matching `v*`, or a manual run (`workflow_dispatch`).
-2. **Check.** `scripts/release_version.py` checks the tag's form and that it matches the `Cargo.toml` version (see above), and works out the notes' start tag. A manual run uses the `Cargo.toml` version.
+1. **Trigger.** A release is published in the GitHub interface (`release: published`), as a pre-release or a full release. Saving a draft fires only `created`, so a draft never builds. A manual run (`workflow_dispatch`) is a dry run.
+2. **Check.** `scripts/release_version.py` checks the release's tag: its form, that it matches the `Cargo.toml` version (see above), and that the pre-release box agrees with its label. The tag's commit must be on `main`. Any failure stops the run before it builds or signs. A manual run uses the `Cargo.toml` version.
 3. **Build.** One job per target builds `loom-app` and `loom` in release mode.
 4. **Smoke test.** Each job runs the binary it just built, with no audio device and no window:
    - `loom-app patch-library/patches/subtractive.ron --dump-ui --frames 4800` exits with code 0 and prints JSON.
    - `loom render patch-library/patches/subtractive.ron -o smoke.wav --note 60` writes a non-empty file.
-5. **Sign** (macOS). With the six signing secrets set, fill a temporary keychain and name it for the packaging script (see Signing). With none set, note that the build is unsigned and go on. With only some set, fail.
+5. **Sign** (macOS, published releases only). With the six signing secrets set, fill a temporary keychain and name it for the packaging script (see Signing). With none set, note that the build is unsigned and go on. With only some set, fail.
 6. **Package.** Pack the files in the table, using `scripts/package-release.sh`.
 7. **Check signature** (macOS, when signed). Unpack the zip and check the signature, the stapled ticket, and Gatekeeper's verdict. Fail if any check fails.
-8. **Upload.** Upload each archive as a workflow artifact.
-9. **Draft** (tag runs only, not manual runs). One final job downloads the artifacts, writes `SHA256SUMS.txt`, and creates a **draft** GitHub release with all files, marked as a pre-release for a labelled tag.
+8. **Keep.** Upload each archive as a workflow artifact.
+9. **Upload** (published releases only). One final job downloads the artifacts, writes `SHA256SUMS.txt`, and uploads all files to the release that started the run, replacing any with the same name. It then adds a **Downloads** section to the end of the notes: the systems, whether the macOS app is signed, and what the release promises about patches (a pre-release, a 0.x beta release, or from 1.0.0 the full promise). A re-run replaces the section and keeps the notes above it.
 
-A manual run stops after step 8. It uploads artifacts so a maintainer can download and test them, and it makes no release. A manual run from `main` signs and notarises; from another branch it cannot reach the signing secrets, so it builds unsigned.
+A manual run stops after step 8. It builds unsigned, never reaches the signing secrets, uploads artifacts so a maintainer can download and test them, and changes no release.
 
 ### Release checklist
 
-Before pushing a tag, a maintainer runs the workflow by hand from `main` and checks that it passes.
+Before publishing, the maintainer generates the notes in the GitHub interface and fills **Breaking changes** from the descriptions of the pull requests in the list (AGENTS.md requires each one to list its breaks). *Why:* the generated notes list pull request titles only, so the breaks would be lost without this step, and a downloaded pre-release can stop opening old patches.
 
-Before publishing the draft, the maintainer downloads and opens each file, and fills the **Breaking changes** heading from the descriptions of the pull requests in the list (AGENTS.md requires each one to list its breaks). *Why:* the generated notes list pull request titles only, so the breaks would be lost without this step, and a downloaded pre-release can stop opening old patches.
+After the upload, the maintainer downloads and opens each file.
+
+The release is public without downloads while it builds, for 20 to 30 minutes, and stays so if the build fails. A failed build of a flaky step is re-run; a fault in the code means deleting that release and its tag, and publishing the next rc number.
 
 The steps, and how to pull a bad release, are in [Releasing](../dev/releasing.md).
 
@@ -105,24 +107,26 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 
 1. **One tag, one release.** The files come only from the tagged commit. *Why:* anyone can rebuild the same release from source.
 2. **Checksums are published.** *Why:* people can check that a download is the file we built.
-3. **A manual run never publishes.** *Why:* a dry run must be safe to start at any time.
-4. **Permissions are minimal.** Build jobs have read access. Only the final job can write releases, and it holds no signing secrets. The signing secrets live in a `release` environment that only `main` and `v*` tags can use, and reach only the step that fills the keychain. *Why:* a compromised build step must not be able to change releases, and a workflow on another branch must not be able to read the certificate.
-5. **A tag makes only a draft.** A person publishes it after checking the downloads. *Why:* a release is public at once and people download it; a draft can still be deleted with nobody affected.
+3. **A manual run never changes a release and never signs.** *Why:* a dry run must be safe to start at any time.
+4. **Permissions are minimal.** Build jobs have read access. Only the final job can write releases, and it holds no signing secrets. The signing secrets live in a `release` environment that only `v*` tags can use, and reach only the step that fills the keychain. A tag ruleset lets only the maintainer create, move, or delete a `v*` tag. *Why:* a compromised build step must not be able to change releases, and nothing but a published release must be able to read the certificate.
+5. **The workflow never creates a release.** It only adds files to the one a person published. *Why:* the release, its tag, and its notes are one decision made in one place.
 6. **Actions are pinned** to versions, as in `ci.yml`. *Why:* the release workflow runs with write access, so it must not change under us.
 7. **The Linux build uses the oldest Ubuntu runner we support.** *Why:* a binary built against a newer C library does not start on older systems.
 
 ## Acceptance criteria
 
-- [ ] Given a tag that matches `Cargo.toml`, when it is pushed, then a draft release appears with the three files in the table.
-- [x] Given a tag that does not match `Cargo.toml`, or one written `rc1`, when it is pushed, then the workflow fails before building (`scripts/tests/test_release_version.py`).
-- [ ] Given a tag with a label, when the draft is made, then it is marked as a pre-release.
-- [x] Given an rc tag after another, when the notes are made, then they start after the previous tag; given a full release, they start after the previous full release (`scripts/tests/test_release_version.py`).
-- [ ] Given all six signing secrets, when a tag is pushed, then the macOS app in the zip passes `codesign --verify`, `stapler validate`, and `spctl --assess`, and the notes say it is signed.
-- [ ] Given no signing secrets, when the workflow runs, then it notes that the build is unsigned, and the notes say so.
+- [ ] Given a published release whose tag matches `Cargo.toml`, when the workflow ends, then the release has the three files in the table and a **Downloads** section.
+- [x] Given a tag that does not match `Cargo.toml`, one written `rc1`, or a pre-release box that disagrees with the label, then the workflow fails before building (`scripts/tests/test_release_version.py`).
+- [ ] Given a tag whose commit is not on `main`, then the workflow fails before building.
+- [x] Given an rc tag after another, `scripts/release_version.py` names the previous tag as the notes' start; given a full release, the previous full release (`scripts/tests/test_release_version.py`).
+- [ ] Given a saved draft, then no workflow runs.
+- [ ] Given all six signing secrets and a published release, then the macOS app in the zip passes `codesign --verify`, `stapler validate`, and `spctl --assess`, and the Downloads section says it is signed.
+- [ ] Given no signing secrets, when the workflow runs, then it notes that the build is unsigned, and the Downloads section says so.
 - [ ] Given only some signing secrets, when the workflow runs, then the macOS build fails and names the missing ones.
-- [ ] Given a manual run, when it ends, then artifacts exist and no release was created.
+- [ ] Given a manual run, when it ends, then artifacts exist, the app is unsigned, and no release changed.
+- [ ] Given a re-run of a published release, then the files and the Downloads section are replaced, and the notes above it are kept.
 - [ ] Given a built binary, when the smoke test runs, then it exits with code 0 on each system.
-- [ ] Given a tag that was deleted before publishing, when the release step runs, then it fails and creates no release.
+- [x] Given `fnox.toml` and the release workflow, then they name the same six CI signing secrets (`scripts/tests/test_release_version.py`).
 - [ ] Manual, on each system: download the release, check the checksum, open the app following `README.txt`, play `subtractive.ron` with a MIDI keyboard or **Hold note**, and hear sound.
 - [ ] Manual: `loom --help` runs from the unpacked Linux archive.
 

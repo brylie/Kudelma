@@ -1,7 +1,9 @@
 """Tests for scripts/release_version.py (ADR-0097): release tags and notes ranges."""
 
 import os
+import re
 import sys
+import tomllib
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -85,10 +87,48 @@ class Check(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "v0.1.0-rc.1"):
             rv.check("v0.1.0-rc1", "0.1.0", [])
 
+    def test_rc_must_be_marked_prerelease(self):
+        """An rc published without the pre-release box is refused."""
+        with self.assertRaisesRegex(ValueError, "pre-release"):
+            rv.check("v0.1.0-rc.1", "0.1.0", [], marked_prerelease=False)
+
+    def test_final_must_not_be_marked_prerelease(self):
+        """A final release marked as a pre-release is refused."""
+        with self.assertRaisesRegex(ValueError, "must not"):
+            rv.check("v0.1.0", "0.1.0", [], marked_prerelease=True)
+
+    def test_matching_box_passes(self):
+        """A box that agrees with the tag passes."""
+        self.assertEqual(rv.check("v0.1.0-rc.1", "0.1.0", [], marked_prerelease=True)[1], "prerelease=true")
+
     def test_cargo_version_is_the_first(self):
         """The workspace version is the first version line, not a dependency's."""
         text = '[workspace.package]\nversion = "0.1.0"\n\n[dependencies]\nx = { version = "2.0" }\n'
         self.assertEqual(rv.cargo_version(text), "0.1.0")
+
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+class SigningNames(unittest.TestCase):
+    """fnox.toml and the release workflow name the same signing secrets."""
+
+    def test_ci_profile_matches_the_workflow(self):
+        """Every secret the workflow reads is in fnox.toml's ci profile, and no other."""
+        with open(os.path.join(ROOT, "fnox.toml"), "rb") as f:
+            listed = set(tomllib.load(f)["profiles"]["ci"]["secrets"])
+        with open(os.path.join(ROOT, ".github", "workflows", "release.yml")) as f:
+            workflow = f.read()
+        used = set(re.findall(r"\$\{\{ secrets\.([A-Z0-9_]+) \}\}", workflow))
+        self.assertEqual(used, listed)
+        names = re.search(r'names="([A-Z0-9_ ]+)"', workflow).group(1).split()
+        self.assertEqual(set(names), listed)
+
+    def test_local_names_are_what_the_signing_script_reads(self):
+        """The local secrets are the two names scripts/sign-macos.sh reads."""
+        with open(os.path.join(ROOT, "fnox.toml"), "rb") as f:
+            local = set(tomllib.load(f)["secrets"])
+        self.assertEqual(local, {"LOOM_SIGN_IDENTITY", "LOOM_NOTARY_PROFILE"})
 
 
 if __name__ == "__main__":

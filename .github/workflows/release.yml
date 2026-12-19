@@ -1,26 +1,34 @@
 name: Release
 
-# Builds LoomDSP for macOS (Apple Silicon) and Linux, signs and notarises the
-# macOS app when the signing secrets are set, and attaches the downloads to a
-# draft GitHub release. Push a tag such as v0.1.0-rc.1 to make the draft. Run
-# it by hand (workflow_dispatch) for a dry run that builds and uploads
-# artifacts but makes no release. Decision: ADR-0097. Rules and checks:
-# docs/design/releases.md. Steps for a maintainer: docs/dev/releasing.md.
+# Builds LoomDSP for macOS (Apple Silicon) and Linux when a release is
+# published, signs and notarises the macOS app, and uploads the downloads and
+# checksums to that release. The maintainer creates and publishes the release
+# in the GitHub interface: the tag, the generated notes, and the pre-release
+# box. A saved draft starts nothing. Run it by hand (workflow_dispatch) for a
+# dry run that builds unsigned and uploads artifacts only. Decision: ADR-0097.
+# Rules and checks: docs/design/releases.md. Steps: docs/dev/releasing.md.
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    # Fires when a release or pre-release is published, also from a draft.
+    # Saving a draft fires only "created", so a draft never builds.
+    types: [published]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# One run per tag, so two runs never upload to the same release at once.
+concurrency:
+  group: release-${{ github.ref }}
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # Works out the version, and stops early if the tag is malformed or does
-  # not match Cargo.toml (scripts/release_version.py).
+  # Stops before anything is built or signed when the release's tag is not a
+  # release tag, does not match Cargo.toml, disagrees with the pre-release
+  # box, or points at a commit that is not on main.
   version:
     name: Version
     runs-on: ubuntu-latest
@@ -28,24 +36,27 @@ jobs:
       # The name used in the files: the tag without its leading "v".
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
-      # The tag the generated notes start after; empty for the first release.
-      notes_start: ${{ steps.v.outputs.notes_start }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          # Every tag, so the notes range can be worked out.
+          # Every branch and tag, for the main check and the tag list.
           fetch-depth: 0
       - id: v
         env:
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          MARKED_PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
-          if [ "$REF_TYPE" = tag ]; then
-            python3 scripts/release_version.py "$REF_NAME" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = release ]; then
+            python3 scripts/release_version.py "$TAG" --prerelease "$MARKED_PRERELEASE" >> "$GITHUB_OUTPUT"
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error title=Not on main::The commit of $TAG is not on main. Publish releases only from main."
+              exit 1
+            fi
           else
             cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
-            { echo "version=$cargo_version"; echo "prerelease=true"; echo "notes_start="; } >> "$GITHUB_OUTPUT"
+            { echo "version=$cargo_version"; echo "prerelease=true"; } >> "$GITHUB_OUTPUT"
           fi
           cat "$GITHUB_OUTPUT"
 
@@ -53,11 +64,11 @@ jobs:
     name: Build (${{ matrix.os }}-${{ matrix.arch }})
     needs: version
     runs-on: ${{ matrix.runner }}
-    # The signing secrets live in the "release" environment, which only tags
-    # and main may use (docs/dev/releasing.md, Signing secrets). Only the
-    # macOS build asks for it, and only from a tag or main, so a dry run from
-    # another branch builds unsigned instead of failing.
-    environment: ${{ matrix.os == 'macos' && (github.ref_type == 'tag' || github.ref == 'refs/heads/main') && 'release' || '' }}
+    # The signing secrets live in the "release" environment, which only v*
+    # tags may use (docs/dev/releasing.md, Signing secrets). Only the macOS
+    # build of a published release asks for it. A dry run never touches it,
+    # and builds with the ad hoc signature.
+    environment: ${{ matrix.os == 'macos' && github.event_name == 'release' && 'release' || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -106,7 +117,7 @@ jobs:
       # mistake, not a choice. The secrets reach only this step.
       - name: Prepare signing
         id: signing
-        if: matrix.os == 'macos'
+        if: matrix.os == 'macos' && github.event_name == 'release'
         env:
           MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -184,7 +195,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
           ARCH: ${{ matrix.arch }}
         run: |
-          echo "$SIGNED" > dist/macos-signing.txt
+          echo "${SIGNED:-false}" > dist/macos-signing.txt
           if [ "$SIGNED" != true ]; then exit 0; fi
           check="$RUNNER_TEMP/check"
           rm -rf "$check" && mkdir -p "$check"
@@ -213,11 +224,11 @@ jobs:
             dist/macos-signing.txt
           if-no-files-found: error
 
-  # Only a pushed tag makes a release, and only a draft. A maintainer checks
-  # the downloads and the notes, then publishes it by hand.
-  publish:
-    name: Draft release
-    if: github.ref_type == 'tag'
+  # Uploads the downloads to the release that started the run, and adds a
+  # Downloads section to the end of its notes. A re-run replaces both.
+  upload:
+    name: Upload to the release
+    if: github.event_name == 'release'
     needs: [version, build]
     runs-on: ubuntu-latest
     # The only job that can write releases. It holds no signing secrets.
@@ -231,49 +242,43 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: sha256sum LoomDSP-*.zip LoomDSP-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - name: Create draft release
+      - name: Upload and note
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.event.release.tag_name }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
           VERSION: ${{ needs.version.outputs.version }}
-          NOTES_START: ${{ needs.version.outputs.notes_start }}
         run: |
+          gh release upload "$TAG" dist/LoomDSP-*.zip dist/LoomDSP-*.tar.gz dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --clobber
           signed=$(cat dist/macos-signing.txt 2>/dev/null || echo false)
+          marker="<!-- loomdsp-downloads: written by the release workflow -->"
+          # The notes as written in the interface, without an older section.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body \
+            | awk -v m="$marker" '$0 == m { exit } { lines[n++] = $0 }
+                END { while (n > 0 && lines[n-1] == "") n--; for (i = 0; i < n; i++) print lines[i] }' > notes.md
+          gap=""
+          if [ -s notes.md ]; then gap=yes; fi
           {
+            if [ -n "$gap" ]; then echo; fi
+            echo "$marker"
+            echo "## Downloads"
+            echo
+            echo "macOS on Apple Silicon, and Linux on x86_64. On other systems, build from source. Check a download against \`SHA256SUMS.txt\`."
+            echo
             if [ "$signed" = true ]; then
               echo "The macOS app is signed and notarised. It opens with a double-click."
             else
-              echo "**Not signed.** macOS warns the first time you open it. Each download has a README.txt with the steps."
+              echo "**The macOS app is not signed.** macOS warns the first time you open it. Each download has a README.txt with the steps."
             fi
             echo
             # ADR-0097: the promise about patches starts at 1.0.0.
             if [ "$PRERELEASE" = true ]; then
               echo "This is a pre-release. Patches made with it may stop opening in later versions."
             elif [ "${VERSION%%.*}" = 0 ]; then
-              echo "LoomDSP is in beta before 1.0. We try to keep patches opening in later versions. When one cannot, Breaking changes says how to move it by hand."
+              echo "LoomDSP is in beta before 1.0. We try to keep patches opening in later versions. When one cannot, the notes say how to move it by hand."
             else
               echo "Patches saved with this release open in every later release."
             fi
-            echo
-            echo "Check a download against \`SHA256SUMS.txt\`. Downloads: macOS on Apple Silicon, and Linux on x86_64. On other systems, build from source."
-            echo
-            echo "## Breaking changes"
-            echo
-            echo "MAINTAINER: list the breaks from the pull request descriptions here, or remove this heading. See docs/dev/releasing.md."
-            echo
-            if [ -z "$NOTES_START" ]; then
-              echo "## What's changed"
-              echo
-              if [ "$PRERELEASE" = true ]; then
-                echo "This is the first release, so there is no list of changes."
-              else
-                echo "This is the first full release. The release candidates before it list the changes."
-              fi
-            fi
-          } > notes.md
-          flags=(--draft --verify-tag --title "LoomDSP ${TAG#v}" --notes-file notes.md)
-          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
-          if [ -n "$NOTES_START" ]; then flags+=(--generate-notes --notes-start-tag "$NOTES_START"); fi
-          gh release create "$TAG" dist/LoomDSP-*.zip dist/LoomDSP-*.tar.gz dist/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" "${flags[@]}"
+          } >> notes.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
