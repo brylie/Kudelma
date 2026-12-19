@@ -330,6 +330,18 @@ pub enum Placement {
     },
     /// Centred in the window, for a panel that belongs to no one place.
     Centred,
+    /// Beside the element with this UI ID, in another panel: a submenu
+    /// beside its item. Its left edge is `inset` past the element's right
+    /// edge and its top `inset` above the element's top, so with its own
+    /// padding as `inset` its first row is level with the element and its
+    /// edge meets the menu's. When it does not fit at the right, it goes
+    /// as far to the left of the element instead.
+    Beside {
+        /// The element it goes beside.
+        of: UiId,
+        /// How far out from the element's box it goes.
+        inset: f32,
+    },
 }
 
 /// A link inside a rich text: the bytes of the text it covers, and what
@@ -569,6 +581,7 @@ impl Element {
                 colour: None,
                 quiet: false,
                 live: false,
+                cut: false,
             }),
             Vec::new(),
         )
@@ -608,6 +621,7 @@ impl Element {
                 colour: None,
                 quiet: false,
                 live: false,
+                cut: false,
             }),
             Vec::new(),
         )
@@ -1091,6 +1105,20 @@ impl Element {
             *wrap = true;
         } else {
             self.wrap = true;
+        }
+        self
+    }
+
+    /// For one line of text: when its box is narrower than it, its middle
+    /// gives way to "…", measured, so its start and its end stay seen, as
+    /// a folder's path does in a menu (visual-system.md, Submenus). It can
+    /// shrink to the "…" alone, so it never widens what holds it. Other
+    /// elements have no letters, so a debug build panics on one.
+    #[must_use]
+    pub fn cut_middle(mut self) -> Self {
+        match &mut self.kind {
+            Kind::Text(TextBlock { cut, wrap: false, .. }) => *cut = true,
+            _ => debug_assert!(false, "only one line of text is cut in the middle"),
         }
         self
     }

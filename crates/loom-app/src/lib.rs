@@ -2415,9 +2415,7 @@ impl App {
                 if menus::is_menu_key(&event)
                     && matches!(
                         self.input_owner(),
-                        input_owner::InputOwner::RecentList
-                            | input_owner::InputOwner::ProbeMenu
-                            | input_owner::InputOwner::TileMenu
+                        input_owner::InputOwner::ProbeMenu | input_owner::InputOwner::TileMenu
                     ) =>
             {
                 self.menu_key(&event)
@@ -3028,7 +3026,10 @@ impl App {
             Message::PatchInfo(message) => self.patch_info_message(message),
             Message::Licence(message) => self.licence_message(message),
             Message::Patches(_) | Message::Question(_) | Message::IconMap { .. } => {}
-            Message::OpenRecent => self.open_recent_list(),
+            // From the runtime this comes as `recent::Message::Open`, which
+            // knows the key from the pointer (`runtime_app.rs`); from a
+            // script or a test it opens as the pointer would.
+            Message::OpenRecent => self.recent_message(crate::recent::Message::Open { by_keys: false }),
             Message::BarMenu(message) => self.bar_menu_message(message),
             Message::Recent(message) => self.recent_message(message),
             Message::FileDropped(path) => self.file_dropped(path),

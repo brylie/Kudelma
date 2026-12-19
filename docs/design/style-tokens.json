@@ -4572,6 +4572,26 @@
             "kind": "spacing"
           }
         }
+      },
+      "open_delay": {
+        "$type": "duration",
+        "$value": { "value": 250, "unit": "ms" },
+        "$description": "How long the pointer rests on an item before its submenu opens (visual-system.md, Submenus): long enough that a pointer passing over opens nothing.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "duration"
+          }
+        }
+      },
+      "close_delay": {
+        "$type": "duration",
+        "$value": { "value": 300, "unit": "ms" },
+        "$description": "How long the pointer is away from an item and its submenu before the submenu closes: long enough that a slow hand never loses it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "duration"
+          }
+        }
       }
     },
     "focus": {
@@ -5606,7 +5626,7 @@
       "recent_width": {
         "$type": "dimension",
         "$value": { "value": 280, "unit": "px" },
-        "$description": "The Recent list.",
+        "$description": "The toolbar's menus and Open recent's submenu.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -5667,6 +5687,16 @@
         "$type": "dimension",
         "$value": { "value": 32, "unit": "px" },
         "$description": "One item of the probe menu.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "recent_item": {
+        "$type": "dimension",
+        "$value": { "value": 48, "unit": "px" },
+        "$description": "One row of Open recent's submenu: a patch's name over its folder (visual-system.md, Submenus).",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"

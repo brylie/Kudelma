@@ -3119,14 +3119,13 @@ fn the_audio_field_reports_the_input_stream() {
 fn an_audio_command_leaves_an_open_panel_alone() {
     use crate::devices::fake::{self, Fake};
     use crate::input_owner::InputOwner;
-    use crate::overlays::Overlay;
     let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A"), fake::device("Fake B")], &[]));
     let (_dir, mut app) = on_fake_devices("audio-over-panel", &fake);
-    app.overlays.open(Overlay::RecentList(Vec::new()));
+    app.overlays.open_file_with_recent(Vec::new());
 
     run(&mut app, r#"{"cmd": "audio", "device": "fake b"}"#).unwrap();
 
-    assert_eq!(app.input_owner(), InputOwner::RecentList);
+    assert_eq!(app.input_owner(), InputOwner::TileMenu);
     assert_eq!(
         app.rig.shown_audio().device,
         crate::preferences::DeviceChoice::Named("Fake B".into())

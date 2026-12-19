@@ -40,6 +40,8 @@ pub(crate) const CHROME: Chrome = Chrome {
         padding: 6.0,
         separator: hexa(0x686E80, 0.6),
         separator_space: 4.0,
+        open_delay: 250.0,
+        close_delay: 300.0,
     },
     focus: Focus { width: 2.0, gap: 2.0 },
     bars: Bars {
@@ -170,6 +172,7 @@ pub(crate) const CHROME: Chrome = Chrome {
         cable_menu_height: 350.0,
         probe_menu_width: 140.0,
         menu_item: 32.0,
+        recent_item: 48.0,
         probe_gap_cells: 3.0,
         probe_step_cells: 2.0,
         value_field: 84.0,

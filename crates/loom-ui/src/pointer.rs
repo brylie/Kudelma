@@ -77,6 +77,9 @@ pub(crate) struct Pointer {
     pub(crate) slide: crate::slider::Sliding,
     /// The press held on a drag source, and its drag (section 5, rule 20).
     pub(crate) drags: crate::drag_source::DragSources,
+    /// The focused menu item the pointer was last on, and where: the apex
+    /// of its submenu's safe triangle ([`crate::submenu`]).
+    pub(crate) apex: Option<(UiId, Point)>,
     /// The moment of the latest turn, for a double-click on a slider. The
     /// runtime sets it at the start of each turn, since it never reads the
     /// clock.
@@ -132,17 +135,29 @@ impl<A: App> Panels<'_, A> {
     /// topmost one the press is inside, or every one when it is inside
     /// none. A press on a browser closes the row menu over it and keeps the
     /// browser; a press on the menu keeps both, even where the menu hangs
-    /// past the browser's edge. Empty otherwise.
+    /// past the browser's edge. A submenu drawn beside an item of the
+    /// panel pressed is not one of them: the press goes to the menu under
+    /// it, as on an item of a native menu, and the submenu stays
+    /// (visual-system.md, Submenus). Empty otherwise.
     fn pressed_outside(&self, input: Layer, event: &Event, point: Point) -> Vec<UiId> {
         if !matches!(event, Event::Pointer(PointerEvent::Pressed(_))) || Side::of(input) != Side::Above {
             return Vec::new();
         }
         let roots = self.window.closing_roots(input);
-        let over = roots
-            .iter()
-            .rposition(|(_, at)| at.contains(point))
-            .map_or(0, |at| at + 1);
-        roots.into_iter().skip(over).map(|(root, _)| root).collect()
+        let inside = roots.iter().rposition(|(_, at)| at.contains(point));
+        let pressed = inside.map(|at| roots[at].0.clone());
+        let over = inside.map_or(0, |at| at + 1);
+        let submenu = |root: &UiId| {
+            pressed
+                .as_ref()
+                .is_some_and(|pressed| self.window.beside_of(root).is_some_and(|of| of.is_under(pressed)))
+        };
+        roots
+            .into_iter()
+            .skip(over)
+            .filter(|(root, _)| !submenu(root))
+            .map(|(root, _)| root)
+            .collect()
     }
 
     /// True for a move onto the hover text showing, or between it and its
@@ -195,6 +210,29 @@ impl<A: App> Panels<'_, A> {
             .as_ref()
             .is_some_and(|(_, hovered)| hovered == pressed);
         over.then(|| pressed.clone())
+    }
+
+    /// True when the pointer, now at `point`, is on its way from the focused
+    /// menu item to the submenu drawn beside it: inside the triangle from
+    /// its last place on the item to the submenu's near edge
+    /// (visual-system.md, Submenus, rule 3). Notes that place while the
+    /// pointer is on such an item, `at`.
+    fn heading_to_submenu(&mut self, point: Point, at: Option<&UiId>) -> bool {
+        // On an item with a submenu beside it: the triangle starts here.
+        if let Some(id) = at
+            && self.window.beside_root(id).is_some()
+        {
+            self.pointer.apex = Some((id.clone(), point));
+            return false;
+        }
+        let Some((item, apex)) = &self.pointer.apex else {
+            return false;
+        };
+        self.focus.id() == Some(item)
+            && self
+                .window
+                .beside_root(item)
+                .is_some_and(|submenu| crate::submenu::in_triangle(*apex, point, submenu))
     }
 
     /// True when the element with UI ID `id` is a menu item.
@@ -543,9 +581,15 @@ impl<A: App> Panels<'_, A> {
         let mut redraw = click_focus;
         match pointer {
             PointerEvent::Moved => {
-                let moves = self.pointer.hover_moves;
-                redraw = self.hover(at.clone());
-                self.report_hover(self.pointer.hover_moves != moves);
+                // On the way from an item to its submenu, inside the safe
+                // triangle, the hover stays on the item: nothing it crosses
+                // lights up or is told (visual-system.md, Submenus, rule 3).
+                let heading_to_submenu = self.heading_to_submenu(point, at.as_ref().map(|(_, id)| id));
+                if !heading_to_submenu {
+                    let moves = self.pointer.hover_moves;
+                    redraw = self.hover(at.clone());
+                    self.report_hover(self.pointer.hover_moves != moves);
+                }
                 // The pointer over an option of an open list highlights it.
                 if let Some(index) = at.as_ref().and_then(|(_, id)| crate::select::option_index(id)) {
                     self.highlight_option(index);
@@ -558,8 +602,10 @@ impl<A: App> Panels<'_, A> {
                 // highlight; the keys then go on from there. Only a menu
                 // item that is a focus stop: one whose menu leaves the
                 // focus in a field, as a browser's row menu does, keeps it
-                // there.
+                // there. On the way from an item to its submenu, inside
+                // the safe triangle, it focuses nothing it crosses.
                 if let Some((_, id)) = &at
+                    && !heading_to_submenu
                     && self.is_menu_item(id)
                     && self.window.is_stop(id)
                     && self.focus.id() != Some(id)

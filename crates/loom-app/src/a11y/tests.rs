@@ -1901,7 +1901,7 @@ fn hidden_widgets_ignore_actions() {
 fn actions_wait_while_a_panel_owns_input() {
     let (mut app, module, knob) = app_with_filter();
     let cutoff = bare_widget_node(&app, module, knob);
-    app.overlays.open(crate::overlays::Overlay::RecentList(Vec::new()));
+    app.overlays.open_file_with_recent(Vec::new());
     assert!(!app.no_overlay(), "the recent list owns input");
     let before = position(&app, module, knob);
     let _ = app.send(bare_action(request(Action::Increment, cutoff, None)));
@@ -2275,9 +2275,7 @@ fn tiles_below_a_panel_are_hidden_and_keep_their_values() {
     ui.send(Message::Canvas(CanvasEvent::FocusChanged(Some((module, knob)))));
     let _ = sent(&mut ui);
 
-    ui.app_mut()
-        .overlays
-        .open(crate::overlays::Overlay::RecentList(Vec::new()));
+    ui.app_mut().overlays.open_file_with_recent(Vec::new());
     // The patch changes behind the panel, as MIDI or a script can do.
     ui.app_mut().set_param(module, 0, 0.5);
     ui.send(Message::Canvas(CanvasEvent::SetControl {
@@ -2292,15 +2290,15 @@ fn tiles_below_a_panel_are_hidden_and_keep_their_values() {
     assert!(node(&whole, tile).is_hidden());
     assert_eq!(
         whole.focus,
-        ui.node_of(&crate::menus::recent_id()),
-        "no focus inside a hidden tile: it is on the open list"
+        ui.node_of(&crate::toolbar::menu::menu_id(crate::toolbar::BarMenu::File)),
+        "no focus inside a hidden tile: it is on the open menu"
     );
     let sent_now: Vec<NodeId> = changes.iter().flat_map(sent_ids).collect();
     assert!(sent_now.contains(&tile), "the tile is sent, hidden");
     assert!(!sent_now.contains(&cutoff), "the knob keeps the value last sent");
 
-    // Escape closes the list, as a screen reader user would.
-    ui.send(Message::Recent(crate::recent::Message::Close));
+    // Escape closes the menu, as a screen reader user would.
+    ui.send(Message::CloseTileMenu);
     let changes = sent(&mut ui);
     let whole = ui.take_sent_trees().pop().expect("the whole tree is sent");
     assert!(!node(&whole, tile).is_hidden());
@@ -2774,9 +2772,7 @@ fn tabs_are_told_by_their_ids() {
 fn frame_nodes_are_hidden_below_a_panel() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     let add = ui.node_of(&crate::toolbar::toolbar_id().with("add_module"));
-    ui.app_mut()
-        .overlays
-        .open(crate::overlays::Overlay::RecentList(Vec::new()));
+    ui.app_mut().overlays.open_file_with_recent(Vec::new());
     ui.redraw();
     assert!(!ui.app().no_overlay());
     ui.read_runtime_nodes();
@@ -2826,7 +2822,7 @@ fn with_each_panel() -> Vec<(crate::input_owner::InputOwner, crate::ui_test::Ui)
             let menu = crate::probe_menu::ProbeMenu::open(output, at, at, area);
             app.overlays.open(Overlay::Menu(ContextMenu::Probe(menu)));
         }),
-        open(&|app, _| app.overlays.open(Overlay::RecentList(Vec::new()))),
+        open(&|app, _| app.overlays.open_file_with_recent(Vec::new())),
         open(&|app, _| {
             let _ = app.send(Message::Preferences(crate::settings::Message::Open));
         }),
@@ -2854,7 +2850,6 @@ fn with_each_panel() -> Vec<(crate::input_owner::InputOwner, crate::ui_test::Ui)
         InputOwner::Canvas,
         InputOwner::TileMenu,
         InputOwner::ProbeMenu,
-        InputOwner::RecentList,
         InputOwner::Preferences,
         InputOwner::Patches,
         InputOwner::Help,
@@ -3823,7 +3818,7 @@ fn with_each_small_overlay() -> Vec<(&'static str, crate::ui_test::Ui)> {
             "recent",
             open(&|app| {
                 let rows = rows(app);
-                app.overlays.open(Overlay::RecentList(rows));
+                app.overlays.open_file_with_recent(rows);
             }),
         ),
         (

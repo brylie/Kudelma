@@ -108,6 +108,7 @@ Everything else is look and reads the borrowed style: colours, line widths (a ja
 | Rule | The width of a line that only separates, such as a panel's border or a divider | `f32` |
 | Ratio | A number with no unit: an opacity, a mix, a line height | `f32` |
 | Angle | An angle, in radians, such as a knob's sweep | `f32` |
+| Duration | A time, in milliseconds, such as how long the pointer rests before a submenu opens. The export writes it as the format's duration, in `ms` | `f32` |
 | Weight | A text weight | `Weight` |
 | Icon | An icon's path data | two `&'static str` |
 
@@ -890,6 +891,23 @@ Contrast, measured (WCAG 2.2 relative luminance):
 | The separator, mixed, on the fill | 1.68 | Decoration: the groups' order and headings carry the meaning |
 | The fill on the canvas panel `#22242A` | 1.30 | Surface: the shadow and the top light part them |
 
+### Submenus
+
+**Status:** Agreed (designer, 2026-12-19, the app frame). File › Open recent is the one submenu ([files](files.md#recent-files-the-last-folder-and-dropping-a-file)). It follows the WAI-ARIA APG Menu pattern, with the departures listed below.
+
+- **The item says it opens a menu.** It ends in "▸" at the right, where a key would be, and its node says that it has a menu and whether that menu is open (`aria-haspopup`, `aria-expanded`).
+- **Beside its item.** The submenu opens at the right of the menu, its first row level with its item. When it does not fit there, it opens at the left of the menu instead. It is never taller than the window: a longer one scrolls, as every menu does.
+- **Keys.** On the item, Right, Enter, and Space open the submenu and focus its first item. In the submenu, Left and Escape close it and put the focus back on its item, with File still open. Up, Down, Home, and End move inside the menu that has the focus. *Departure:* Right on an item with no submenu, and Left in a menu that is not a submenu, do nothing. In the APG they move to the next menu of a menubar, and File and View are menu buttons, not a menubar.
+- **The pointer**, so a passing pointer never makes menus flicker and a slow hand never loses one:
+  1. Resting on the item for `chrome.menu.open_delay` (250 ms) opens the submenu. Passing over it opens nothing.
+  2. Resting on another item of File closes the submenu after `chrome.menu.close_delay` (300 ms). Coming back to the item or into the submenu before then keeps it open. The pointer moving off the menus, or onto their padding or a line, closes nothing, as in native menus: only another item says the hand has moved on.
+  3. While the pointer moves from the item toward the submenu, inside the triangle between where it left the item and the submenu's two near corners, it highlights no other item and the submenu stays open.
+  4. A press on the item opens the submenu at once. A second press leaves it open.
+  5. Once open, it stays open until the pointer has rested on another item for the close delay, a press closes it, or a key closes it (WCAG 2.2, SC 1.4.13).
+  6. A submenu the keys opened stays open while the pointer moves.
+- **Presses.** A press in the submenu leaves File open. A press on another item of File picks that item, as on a native menu: the press is not taken to close the submenu first. A press outside both closes both. Choosing an item in the submenu closes both menus, and the focus goes back to the File button, as after any menu item.
+- **Open recent's rows** are 48 px, with two lines: the patch's name at `BODY` (14 px), and its folder under it at `SMALL` (12 px) in the quiet colour. The folder starts with "~" inside the home folder. Its middle is cut by its measured width, never by a count of letters, so the cut fits every font, and the end, a letter longer than the start where they cannot be even, keeps the folder's own name. A screen reader hears the whole path as the row's description, and the hover text shows it. After the rows, a line and Clear recent ([files](files.md#recent-files-the-last-folder-and-dropping-a-file)).
+
 ### The sidebar
 
 **Status:** Agreed (Brylie, 2026-12-18, the app frame). The right column, with its tabs Inspector, Matrix, and Outline, is the sidebar. The player opens and closes it.
@@ -1299,6 +1317,10 @@ Role tokens:
 - [x] Selecting a module and opening another patch leave the sidebar as the player left it; a command aimed at one of its parts opens it: a matrix tab from a script, O, a branching cable's jump list, and Enter on an item in Edit (`it_stays_as_the_player_left_it`, `a_command_for_one_of_its_parts_opens_it`, `o_opens_it_on_the_outline`, `the_jump_list_opens_a_closed_sidebar`, `enter_opens_a_closed_sidebar`).
 - [x] A press on the Sidebar button and the control channel's `toolbar sidebar` open and close it; Cmd+I waits under an overlay (`a_press_on_the_button_toggles_it`, `a_script_opens_and_closes_the_sidebar`, `the_key_waits_under_an_overlay`).
 - [x] Closing the sidebar settles its field's draft as leaving the field does, and Tab and Shift+Tab never land in a closed one, also from the status bar (`closing_the_sidebar_settles_its_draft`, `tab_never_lands_in_a_closed_sidebar`, `shift_tab_from_the_bar_passes_a_closed_sidebar_by`).
+- [x] File › Open recent is a submenu beside its item: Right, Enter, and Space open it on its first row with File open; Left and Escape go back to Open recent; Right elsewhere does nothing, and Up or Down in File closes it (`recent/tests/submenu.rs`: `the_keys_go_in_and_out_of_the_submenu`, `right_elsewhere_does_nothing_and_a_move_in_file_closes_the_submenu`).
+- [x] A press on Open recent opens it at once and a second keeps it; a row chosen opens its patch, closes both, and focuses the File button; a press outside closes both, and a press on another item of File reaches it (`a_click_opens_it_and_a_row_click_chooses`, `a_press_outside_closes_both`; `loom-ui`: `a_press_in_the_menu_under_a_submenu_reaches_its_item`).
+- [x] The pointer opens it after resting 250 ms, closes one it opened after 300 ms on another item, and keeps one the keys opened; on the way to it, the item it crosses takes no focus (`the_pointer_opens_and_closes_it_after_its_delays`, `a_submenu_the_keys_opened_stays_for_the_pointer`; `loom-ui`: `the_way_to_a_submenu_keeps_its_item`, `the_triangle_points_from_the_item_to_the_submenu`, `a_submenu_at_the_left_mirrors_it`, `a_root_placed_beside_an_element_flips_at_the_edge`).
+- [x] Its rows show the folder from "~", cut in its middle to fit, the whole path as description; Open recent says it has a menu and whether it is open; Clear recent empties the list only (`a_row_shows_its_folder_from_home`, `the_home_folder_is_a_tilde`, `a_long_folder_is_cut_in_its_middle`, `clear_recent_empties_the_list_only`; `loom-ui`: `a_line_is_cut_in_its_middle_to_fit`, `a_cut_line_never_widens_its_holder`).
 - [x] Brylie has seen `--screenshot-window` of the toolbar at the top level and inside a sub-patch, of Preferences, and of one overlay with buttons (manual, done: Brylie saw the four pictures when [#968](https://github.com/brylie/LoomDSP/pull/968) merged).
 
 ## Decisions made for this spec

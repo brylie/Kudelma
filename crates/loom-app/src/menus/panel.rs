@@ -1,4 +1,4 @@
-//! The probe menu and Recent as panels of `loom-ui`'s Overlays layer
+//! The probe menu, the toolbar's menus, and Open recent's submenu as panels of `loom-ui`'s Overlays layer
 //! (ui-layer.md, section 6, rule 8; plan 3.2, row 3b): placed where they
 //! were asked for, closing on a press outside, with the menu shadow. Their
 //! items are menu items and focus stops, and the menu's highlight is the
@@ -48,18 +48,27 @@ struct Item {
     position: usize,
     /// What it says.
     label: String,
-    /// What a screen reader hears after its name: a Recent file's folder, or
-    /// why it is off.
+    /// What a screen reader hears after its name, and its hover text: a
+    /// recent patch's whole path, or why it is off.
     description: Option<String>,
-    /// The description is a second, quiet line under it: in Recent.
-    second: bool,
+    /// The quiet second line under it: its description, or a recent
+    /// patch's folder.
+    second: Option<String>,
+    /// The second line is a folder, on one line in small text, cut in its
+    /// middle when it is too long.
+    folder: bool,
+    /// It opens a submenu: whether that is open (`aria-expanded`).
+    opens: Option<bool>,
+    /// It tells the app when the pointer comes onto it and leaves, for a
+    /// submenu's delays.
+    reports: bool,
     /// A line over it parts it from the items before.
     parted: bool,
     /// The key that does the same, at the right of the row.
     key: Option<String>,
     /// Whether it is checked, for an item that can be.
     checked: Option<super::Check>,
-    /// Shown dimmed: a Recent file that was not there.
+    /// Shown dimmed: a recent patch that was not there.
     dim: bool,
     /// Turned off: it picks nothing, and keeps the focus (rule 2).
     off: bool,
@@ -96,23 +105,37 @@ pub(crate) struct Panel {
     /// Some item can be checked, so every item keeps a column for the
     /// mark before its label, and the labels line up.
     marks: bool,
+    /// The least height of a row.
+    row_height: f32,
+    /// It holds the window: every menu but a submenu, whose menu under it
+    /// holds it already.
+    modal: bool,
 }
 
 impl App {
-    /// Adds the open probe menu or Recent list to the runtime's view.
+    /// Adds the open menu to the runtime's view, and Open recent's submenu
+    /// beside File while it is open.
     pub(crate) fn menu_panel(&self, view: &mut View) {
-        let Some(menu) = self.runtime_menu() else {
-            return;
-        };
+        for menu in self.runtime_menus() {
+            self.add_menu(view, menu);
+        }
+    }
+
+    /// Adds `menu` to the runtime's view.
+    fn add_menu(&self, view: &mut View, menu: MenuModel) {
         let mut arranges = false;
         let (placement, width) = match menu.kind {
             MenuKind::Probe => match self.overlays.probe_menu() {
                 Some(probe) => (Some(Placement::At(probe.at())), crate::probe_menu::WIDTH),
                 None => return,
             },
-            // Recent opens from the File menu, in its place, under File.
+            // Beside File's Open recent item, its first row level with
+            // it, or at its left where the window ends.
             MenuKind::Recent => (
-                Some(Placement::Under(crate::toolbar::toolbar_id().with("file"))),
+                Some(Placement::Beside {
+                    of: super::open_recent_id(),
+                    inset: MENU_PADDING,
+                }),
                 crate::recent::LIST_WIDTH,
             ),
             MenuKind::Bar(menu) => (
@@ -160,14 +183,13 @@ impl App {
         // never a stop itself, so the menu still holds only its items (the
         // WAI-ARIA menu pattern); with none there is nothing to scroll.
         let scrolls = arranges || (menu.kind == MenuKind::Recent && !menu.items.is_empty());
-        let missing: Vec<bool> = match menu.kind {
-            MenuKind::Recent => self
-                .overlays
-                .recent_rows()
-                .map(|rows| rows.iter().map(|row| row.missing).collect())
-                .unwrap_or_default(),
-            _ => Vec::new(),
+        let rows = match menu.kind {
+            MenuKind::Recent => self.overlays.recent_rows().map(Vec::as_slice).unwrap_or_default(),
+            _ => &[],
         };
+        let file = menu.kind == MenuKind::Bar(crate::toolbar::BarMenu::File);
+        let reports = file || menu.kind == MenuKind::Recent;
+        let open_recent = super::open_recent_id();
         let of_pane = menu.kind == MenuKind::Pane;
         let note = (of_pane && menu.items.iter().any(|item| item.description.is_some())).then(|| {
             let item = menu.highlight.and_then(|at| menu.items.get(at));
@@ -183,13 +205,23 @@ impl App {
                     position: at,
                     label: item.label.clone(),
                     description: item.description.clone(),
-                    second: !of_pane,
+                    // A recent patch shows its folder; any other item, outside
+                    // the Panel pane's menus, its description.
+                    second: match rows.get(at) {
+                        Some(row) => Some(row.folder.clone()),
+                        None => item.description.clone().filter(|_| !of_pane),
+                    },
+                    folder: rows.get(at).is_some(),
+                    opens: (file && item.id == open_recent).then(|| self.overlays.submenu().is_some()),
+                    reports,
                     parted: item.parted,
                     key: item.key.clone(),
                     checked: item.checked,
-                    dim: missing.get(at).copied().unwrap_or(false),
+                    dim: rows.get(at).is_some_and(|row| row.missing),
                     off: item.message.is_none(),
-                    highlighted: menu.highlight == Some(at),
+                    // Open recent stays lit while its submenu is open.
+                    highlighted: menu.highlight == Some(at)
+                        || (file && item.id == open_recent && self.overlays.submenu().is_some()),
                 })
                 .collect(),
             heading: placement.is_none().then(|| menu.label.clone()),
@@ -200,21 +232,36 @@ impl App {
             width,
             text: crate::style::TEXT,
             marks: menu.items.iter().any(|item| item.checked.is_some()),
+            row_height: if menu.kind == MenuKind::Recent {
+                style::PANELS.recent_item
+            } else {
+                style::PANELS.menu_item
+            },
+            modal: menu.kind != MenuKind::Recent,
         };
         view.panel_with(menu.id, Layer::Overlays, panel, build);
     }
 
-    /// The open menu: the tile menu, the probe menu, or Recent, each the
-    /// runtime's.
+    /// The open menus, the runtime's: the one open, and Open recent's
+    /// submenu while it is open beside File.
+    pub(crate) fn runtime_menus(&self) -> Vec<MenuModel> {
+        let Some(parent) = self.runtime_menu().and_then(|_| self.parent_menu_model()) else {
+            return Vec::new();
+        };
+        let mut menus = vec![parent];
+        menus.extend(self.recent_model());
+        menus
+    }
+
+    /// The open menu the keys are in: the tile menu, the probe menu, a
+    /// toolbar menu, or Open recent's submenu, each the runtime's.
     pub(crate) fn runtime_menu(&self) -> Option<MenuModel> {
         // Only while it owns the input: under Help or a question it is
         // covered, so it is neither drawn nor reported, and refuses a
         // screen reader's actions (section 7, rule 24).
         let owns = matches!(
             self.overlays.owner(),
-            crate::input_owner::InputOwner::ProbeMenu
-                | crate::input_owner::InputOwner::RecentList
-                | crate::input_owner::InputOwner::TileMenu
+            crate::input_owner::InputOwner::ProbeMenu | crate::input_owner::InputOwner::TileMenu
         );
         // The cable picker shares the tile menu's owner.
         self.menu_model().filter(|_| owns)
@@ -223,15 +270,17 @@ impl App {
     /// The message for a click on one of the runtime menu's items, from the
     /// pointer, Enter or Space, or a screen reader: what picking it sends.
     pub(crate) fn menu_click(&self, id: &UiId) -> Option<Message> {
-        let menu = self.runtime_menu()?;
-        menu.items
+        self.runtime_menus()
             .into_iter()
+            .flat_map(|menu| menu.items)
             .find(|item| item.id == *id)
             .and_then(|item| item.message)
     }
 
     /// The message for a press outside the runtime menu `root`: close it
-    /// (section 5, rule 14).
+    /// (section 5, rule 14). Open recent's submenu is told only of a
+    /// press outside File too, which closes both: a press in File goes to
+    /// File's item (`loom-ui`'s `pressed_outside`).
     pub(crate) fn menu_pressed_outside(&self, root: &UiId) -> Option<Message> {
         if *root == super::probe_id() {
             Some(Message::ProbeMenu(crate::probe_menu::Message::Close))
@@ -294,11 +343,14 @@ impl App {
         Some(Message::MenuMove { to })
     }
 
-    /// The runtime menu's items as focus stops, in order.
+    /// The runtime menus' items as focus stops, in order: File's, then
+    /// its submenu's.
     pub(crate) fn menu_stops(&self) -> Vec<UiId> {
-        self.runtime_menu()
-            .map(|menu| menu.items.into_iter().map(|item| item.id).collect())
-            .unwrap_or_default()
+        self.runtime_menus()
+            .into_iter()
+            .flat_map(|menu| menu.items)
+            .map(|item| item.id)
+            .collect()
     }
 }
 
@@ -309,7 +361,7 @@ fn build(panel: &Panel) -> Element {
     build_contents(panel).panel_node(
         Access::new(Role::Menu, panel.label.clone())
             .states(loom_ui::access::States {
-                modal: true,
+                modal: panel.modal,
                 ..loom_ui::access::States::default()
             })
             .size_of_set(panel.items.len()),
@@ -578,26 +630,35 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
     if let Some(checked) = item.checked {
         access = access.value(Value::On(checked.on()));
     }
-    if item.off {
-        access = access.states(loom_ui::access::States {
-            disabled: true,
-            ..loom_ui::access::States::default()
-        });
+    access = access.states(loom_ui::access::States {
+        disabled: item.off,
+        expanded: item.opens,
+        ..loom_ui::access::States::default()
+    });
+    if item.opens.is_some() {
+        access = access.opens_menu();
+    }
+    if let Some(words) = &item.second {
+        // A folder stays on one line, its middle cut to fit
+        // (visual-system.md, Submenus). A turned-off item's reason wraps
+        // inside the menu. Other second lines stay as they were.
+        let line = if item.folder {
+            Element::text(words.clone(), style::SMALL_TEXT)
+                .cut_middle()
+                .width(Length::FILL)
+        } else if item.off {
+            Element::text(words.clone(), style::BODY_TEXT)
+                .wrap()
+                .width(Length::FILL)
+        } else {
+            Element::text(words.clone(), style::BODY_TEXT)
+        };
+        lines.push(line.quiet());
     }
     if let Some(words) = &item.description {
-        if item.second {
-            let line = Element::text(words.clone(), style::BODY_TEXT);
-            // A dimmed item's reason wraps inside the menu. Other second
-            // lines, such as Recent's paths, stay as they were.
-            let line = if item.off {
-                line.wrap().width(Length::FILL)
-            } else {
-                line
-            };
-            lines.push(line.quiet());
-        }
         access = access.description(words.clone());
     }
+
     // The row under the pointer or the keys is a raised button, the
     // secondary role's, and sinks while pressed (visual-system.md, Menus).
     // Its quiet text, a key or a second line, takes the row's text colour
@@ -621,7 +682,7 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
     let row = Element::column(lines)
         .padding(style::MENU_ROW_PADDING)
         .width(Length::FILL)
-        .min_height(style::PANELS.menu_item)
+        .min_height(panel.row_height)
         .align_y(Align::Center)
         .radius(style::MENU_ITEM_RADIUS)
         .looks(loom_ui::Looks {
@@ -638,7 +699,13 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
     } else {
         row.focusable()
     };
-    row.access(access)
+    let row = row.access(access);
+    // The full path of a recent patch shows on hover too.
+    let row = match &item.description {
+        Some(words) if item.folder => row.hover_text(words.clone()),
+        _ => row,
+    };
+    if item.reports { row.reports_hover() } else { row }
 }
 
 #[cfg(test)]

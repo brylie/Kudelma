@@ -107,6 +107,13 @@ crate::group! {
         separator: Colour,
         /// Above and below that line.
         separator_space: Spacing,
+        /// How long the pointer rests on an item before its submenu opens
+        /// (visual-system.md, Submenus): long enough that a pointer passing
+        /// over opens nothing.
+        open_delay: Duration,
+        /// How long the pointer is away from an item and its submenu before
+        /// the submenu closes: long enough that a slow hand never loses it.
+        close_delay: Duration,
     }
 }
 
@@ -219,7 +226,7 @@ crate::group! {
         browser_description: Size,
         /// The module browser's row menu.
         browser_menu: Size,
-        /// The Recent list.
+        /// The toolbar's menus and Open recent's submenu.
         recent_width: Size,
         /// A tile's menu.
         tile_menu_width: Size,
@@ -234,6 +241,9 @@ crate::group! {
         probe_menu_width: Size,
         /// One item of the probe menu.
         menu_item: Size,
+        /// One row of Open recent's submenu: a patch's name over its
+        /// folder (visual-system.md, Submenus).
+        recent_item: Size,
         /// How far, in canvas grid cells, the probe menu opens from the
         /// port's tile.
         probe_gap_cells: Ratio,

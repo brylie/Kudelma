@@ -747,7 +747,6 @@ fn the_matrix_has_no_keys_behind_an_overlay() {
         InputOwner::Patches,
         InputOwner::Preferences,
         InputOwner::Browser,
-        InputOwner::RecentList,
     ] {
         let mut ui = matrix_open();
         let undo = ui.app().session.edits.history.undo_step().map(|s| s.name().to_string());

@@ -58,6 +58,10 @@ fn walk(node: &serde_json::Value, name: &str, leaves: &mut usize) {
                 assert!(value["hex"].as_str().is_some_and(|h| h.len() == 7), "{name}");
             }
             "dimension" => assert_eq!(value["unit"], "px", "{name}"),
+            "duration" => {
+                assert_eq!(value["unit"], "ms", "{name}");
+                assert!(value["value"].is_number(), "{name}");
+            }
             "number" | "fontWeight" => assert!(value.is_number(), "{name}"),
             other => panic!("{name}: no such $type {other}"),
         }
@@ -74,7 +78,7 @@ fn walk(node: &serde_json::Value, name: &str, leaves: &mut usize) {
 
 /// The file parses as JSON, and every token follows the format: a `$type`
 /// the format defines, a colour as sRGB components with its hex, a
-/// dimension as a value in px; no name starts with `$` or holds a `.`,
+/// dimension as a value in px, a duration as a value in ms; no name starts with `$` or holds a `.`,
 /// `{`, or `}`. The icons, which the format has no type for, are listed
 /// under the file's own extensions.
 #[test]

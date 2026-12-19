@@ -1116,3 +1116,50 @@ fn a_menu_mark_shows_only_what_is_on() {
     );
     assert_eq!(room.records()[1].bounds.width, 12.0, "but keeps its room");
 }
+
+/// A line cut in the middle keeps as many letters as fit, from both ends,
+/// the end a letter longer where they cannot be even; it is whole when it
+/// fits, and "…" alone when nothing more does. Each letter here is 8 wide.
+#[test]
+fn a_line_is_cut_in_its_middle_to_fit() {
+    let mut recorder = Recorder::default();
+    let cut = |width: f32, recorder: &mut Recorder| crate::draw::cut_middle("abcdefghij", STYLE, width, recorder);
+    assert_eq!(cut(80.0, &mut recorder), "abcdefghij", "it fits whole");
+    assert_eq!(cut(40.0, &mut recorder), "ab…ij", "five letters' room: four kept");
+    assert_eq!(cut(48.0, &mut recorder), "ab…hij", "the end keeps the odd letter");
+    assert_eq!(cut(8.0, &mut recorder), "…", "the mark alone");
+    assert_eq!(cut(0.0, &mut recorder), "…", "and with no room");
+}
+
+/// A text cut in the middle never widens what holds it: in a window 200
+/// wide, a line 400 wide is cut to the window and painted that way.
+#[test]
+fn a_cut_line_never_widens_its_holder() {
+    let words = "a/very/long/folder/name/that/goes/on/and/on/x.ron";
+    let root = Element::column([Element::text(words, STYLE).cut_middle().key("path")]).width(Length::FILL);
+    let layout = lay_out(root, 200.0, 100.0);
+    assert!(layout.size().width <= 200.0, "{:?}", layout.size());
+    let mut recorder = Recorder::default();
+    layout.paint(
+        Point::new(0.0, 0.0),
+        rect(0.0, 0.0, 1000.0, 1000.0),
+        &mut recorder,
+        &PANEL,
+        None,
+        &mut crate::custom::NoCustoms,
+    );
+    let shown: Vec<_> = recorder
+        .painted
+        .iter()
+        .filter_map(|paint| match paint {
+            Painted::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert!(
+        shown[0].contains('…') && shown[0].ends_with("x.ron") && shown[0].starts_with("a/very"),
+        "{shown:?}"
+    );
+    assert!(shown[0].chars().count() as f32 * 8.0 <= 200.0, "{shown:?}");
+}

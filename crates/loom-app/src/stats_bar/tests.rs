@@ -223,9 +223,7 @@ fn the_bar_is_hidden_below_an_open_panel() {
             .any(|child| child.name() == Some("Status bar"))
     };
     assert!(shown(&mut ui), "the bar shows");
-    ui.app_mut()
-        .overlays
-        .open(crate::overlays::Overlay::RecentList(Vec::new()));
+    ui.app_mut().overlays.open_file_with_recent(Vec::new());
     ui.redraw();
     assert!(!shown(&mut ui), "the bar is hidden below the open list");
 }

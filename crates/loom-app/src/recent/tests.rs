@@ -704,9 +704,10 @@ fn tab_from_the_list_goes_as_from_its_button() {
     }
 }
 
-/// In a window too short for the list, the menu is cut to the window and
-/// its rows scroll (ui-layer.md, section 5, rule 13): End focuses the last
-/// row and brings it inside the window, and the wheel scrolls the list.
+/// In a window too short for the list, the submenu is cut to the window
+/// and its rows scroll (ui-layer.md, section 5, rule 13): End focuses Clear
+/// recent, Up the last row, which comes inside the window, and the wheel
+/// scrolls the list.
 #[test]
 fn in_a_short_window_the_list_scrolls_to_its_focused_row() {
     let dir = TempDir::new("recent-short");
@@ -716,7 +717,7 @@ fn in_a_short_window_the_list_scrolls_to_its_focused_row() {
         assert!(ui.app_mut().open_path(file));
     }
     ui.resize(1000.0, 240.0);
-    ui.send(AppMessage::OpenRecent);
+    ui.send(AppMessage::Recent(Message::Open { by_keys: true }));
     ui.redraw();
     let rows = ui.app().ui_snapshot().recent.expect("the list is open");
     assert_eq!(rows.len(), MAX_FILES);
@@ -724,6 +725,13 @@ fn in_a_short_window_the_list_scrolls_to_its_focused_row() {
     let menu = ui.runtime().bounds(&crate::menus::recent_id()).expect("the menu");
     assert!(menu.y + menu.height <= 240.0, "the menu fits the window: {menu:?}");
     ui.tap(Key::End, Modifiers::NONE);
+    ui.redraw();
+    assert_eq!(
+        ui.runtime().focused(),
+        Some(&crate::menus::clear_recent_id()),
+        "End moved to Clear recent"
+    );
+    ui.tap(Key::Up, Modifiers::NONE);
     ui.redraw();
     let last = crate::menus::recent_row_id(&rows[MAX_FILES - 1].path);
     assert_eq!(ui.runtime().focused(), Some(&last), "End moved to the last row");
@@ -780,9 +788,7 @@ fn the_highlighted_item_is_raised() {
     let mut ui = Ui::with_app(app());
     assert!(ui.app_mut().open_path(&files[0]));
     assert!(ui.app_mut().open_path(&files[1]));
-    ui.send(AppMessage::OpenRecent);
-    ui.redraw();
-    ui.tap(Key::Down, Modifiers::NONE);
+    ui.send(AppMessage::Recent(Message::Open { by_keys: true }));
     ui.redraw();
     let rows = ui.app().ui_snapshot().recent.expect("the list is open");
     let id = |at: usize| crate::menus::recent_row_id(&rows[at].path);
@@ -851,3 +857,5 @@ fn is_ring_around(quad: &loom_ui::paint::Quad, bounds: loom_ui_core::Rect) -> bo
         && quad.rect.x + quad.rect.width > bounds.x + bounds.width
         && quad.rect.y + quad.rect.height > bounds.y + bounds.height
 }
+
+mod submenu;

@@ -67,6 +67,9 @@ pub(crate) fn item_id(menu: BarMenu, name: &str) -> UiId {
     }
 }
 
+/// The mark at the right of an item that opens a submenu.
+pub(crate) const SUBMENU_MARK: &str = "▸";
+
 /// What the toolbar's menus are told.
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
@@ -130,7 +133,13 @@ impl App {
                 label: button.label.clone(),
                 // A turned-off item says why, as a turned-off button does.
                 description: button.disabled.and(button.hover.clone()),
-                key: button.key.clone(),
+                // Open recent shows that it opens a submenu where a key
+                // would be (visual-system.md, Submenus).
+                key: if button.name == "recent" {
+                    Some(SUBMENU_MARK.to_string())
+                } else {
+                    button.key.clone()
+                },
                 checked: button
                     .on
                     .map(|on| if button.radio { Check::Radio(on) } else { Check::Box(on) }),

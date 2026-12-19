@@ -33,6 +33,10 @@ pub struct RecentList {
     /// name a file: nothing is read or written.
     path: Option<PathBuf>,
     saved: Saved,
+    /// The player's home folder, which the submenu shows as "~". `None`
+    /// in a list that keeps nothing, so a test sees whole paths unless it
+    /// sets one.
+    home: Option<PathBuf>,
 }
 
 impl RecentList {
@@ -56,7 +60,25 @@ impl RecentList {
                 )),
             ),
         };
-        (Self { path, saved }, note)
+        (
+            Self {
+                path,
+                saved,
+                home: home_folder(),
+            },
+            note,
+        )
+    }
+
+    /// The home folder the submenu shows as "~", if there is one.
+    pub fn home(&self) -> Option<&Path> {
+        self.home.as_deref()
+    }
+
+    /// Shows `home` as "~" in the submenu, as a test's fixed folder.
+    #[cfg(test)]
+    pub fn set_home(&mut self, home: Option<PathBuf>) {
+        self.home = home;
     }
 
     /// The patches, newest first.
@@ -80,6 +102,13 @@ impl RecentList {
     /// Takes `path` off the list.
     pub fn forget(&mut self, path: &Path) -> Result<(), String> {
         self.saved.files.retain(|file| file != path);
+        self.write()
+    }
+
+    /// Empties the list of patches, keeping the last folder: Clear recent
+    /// (files.md, Recent files).
+    pub fn clear(&mut self) -> Result<(), String> {
+        self.saved.files.clear();
         self.write()
     }
 
@@ -109,33 +138,94 @@ pub struct Row {
     pub path: PathBuf,
     /// Its file name, which the row shows.
     pub name: String,
-    /// Its folder, the row's hover text.
+    /// Its folder as the row shows it: "~" for the home folder.
     pub folder: String,
     /// The file was not there when the list opened: the row is dimmed.
     pub missing: bool,
 }
 
-/// The rows for `files`. This looks at the disk, so it runs when the list
-/// opens, not on every frame.
-pub fn rows(files: &[PathBuf]) -> Vec<Row> {
+/// The rows for `files`, each folder under `home` shown from "~". This
+/// looks at the disk, so it runs when the list opens, not on every frame.
+pub fn rows(files: &[PathBuf], home: Option<&Path>) -> Vec<Row> {
     files
         .iter()
         .map(|path| Row {
             path: path.clone(),
             name: files::display_name(Some(path)),
-            folder: path.parent().map(|dir| dir.display().to_string()).unwrap_or_default(),
+            folder: path.parent().map(|dir| shown_folder(dir, home)).unwrap_or_default(),
             missing: !path.is_file(),
         })
         .collect()
 }
 
-/// A message for the open list.
+/// `folder` as a row shows it: from "~" when it is the home folder or
+/// inside it, whole otherwise.
+pub fn shown_folder(folder: &Path, home: Option<&Path>) -> String {
+    match home.and_then(|home| folder.strip_prefix(home).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
+        Some(rest) => format!("~{}{}", std::path::MAIN_SEPARATOR, rest.display()),
+        None => folder.display().to_string(),
+    }
+}
+
+/// The player's home folder, which a row's folder starts from as "~".
+pub fn home_folder() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(name)
+        .map(PathBuf::from)
+        .filter(|home| home.is_absolute())
+}
+
+/// The open Open recent submenu, beside File (visual-system.md, Submenus).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Submenu {
+    /// Its rows, read when it opened.
+    pub rows: Vec<Row>,
+    /// The item its keys are on: a row, or Clear recent after them.
+    pub highlight: Option<usize>,
+    /// The keys opened it, so the pointer moving away does not close it
+    /// (rule 6).
+    pub by_keys: bool,
+}
+
+/// Where the pointer is, for the submenu's delays.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Hover {
+    /// On no item of File or the submenu.
+    #[default]
+    Nowhere,
+    /// On File's Open recent item.
+    Item,
+    /// On another item of File.
+    Other,
+    /// On an item of the submenu.
+    Submenu,
+}
+
+/// A message for Open recent's submenu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
+    /// Open recent was chosen: open the submenu, opening File first when it
+    /// is closed. From the keys the focus goes to its first item.
+    Open {
+        /// A key chose it, not the pointer.
+        by_keys: bool,
+    },
     /// A row was chosen.
     Pick(usize),
-    /// Escape, or a click outside.
+    /// Clear recent was chosen.
+    Clear,
+    /// Escape or Left in the submenu: it closes, and its item in File
+    /// takes the focus back.
+    Back,
+    /// A click outside the submenu.
     Close,
+    /// The pointer came onto an item of File or the submenu, or left one.
+    Hovered(Hover),
+    /// The pointer rested on Open recent for the open delay.
+    OpenDue,
+    /// The pointer was on another item of File for the close delay.
+    CloseDue,
 }
 
 /// What a drop of `dropped` files comes to.

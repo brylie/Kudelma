@@ -35,8 +35,6 @@ pub(crate) enum InputOwner {
     Preferences,
     /// The module browser.
     Browser,
-    /// The Recent list.
-    RecentList,
     /// The probe menu on an output.
     ProbeMenu,
     /// The tile's context menu.
@@ -156,7 +154,6 @@ impl App {
             | InputOwner::Help
             | InputOwner::Patches
             | InputOwner::Browser
-            | InputOwner::RecentList
             | InputOwner::ProbeMenu
             | InputOwner::TileMenu
             | InputOwner::Canvas => {}

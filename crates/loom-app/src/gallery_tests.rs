@@ -1573,6 +1573,38 @@ fn views() -> Vec<View> {
             },
         },
         View {
+            name: "file-recent",
+            shows: &[
+                "File with its Open recent submenu beside it, from the pointer",
+                "folders from \"~\", one cut in its middle, and a missing patch dimmed",
+            ],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                // The repository stands for the home folder, so the rows read
+                // the same on every machine.
+                let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../..")
+                    .canonicalize()
+                    .expect("the repository");
+                let patches = home.join("patch-library/patches");
+                let deep = home.join("sketches/two-thousand-twenty-six/winter/long-evening-drones/second-takes");
+                let recent = &mut g.ui.app_mut().rig.recent;
+                recent.set_home(Some(home.clone()));
+                recent.remember(&deep.join("Lost tape.ron")).expect("in memory");
+                for name in ["chaos-groove.ron", "auto-pan.ron", "analog-taps.ron"] {
+                    recent.remember(&patches.join(name)).expect("in memory");
+                }
+                let _ = g.ui.click_at(&crate::toolbar::toolbar_id().with("file"));
+                let _ = g.ui.redraw();
+                let _ = g.ui.click_at(&crate::menus::open_recent_id());
+                let _ = g.ui.redraw();
+                assert!(g.ui.app().overlays.submenu().is_some(), "the submenu is open");
+                record(g)
+            },
+        },
+        View {
             name: "view-menu",
             shows: &["the View menu"],
             patch: Some("gallery-edit.ron"),

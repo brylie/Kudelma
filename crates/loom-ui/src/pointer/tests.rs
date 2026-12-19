@@ -1693,3 +1693,5 @@ fn a_press_on_no_stop_over_an_overlay_keeps_the_focus() {
     click(&mut harness, 10.0, 10.0);
     assert_eq!(harness.runtime().focused(), Some(&item), "kept over the overlay");
 }
+
+mod submenu;

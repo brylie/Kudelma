@@ -570,6 +570,13 @@ impl Layout {
                 } else {
                     text.text
                 };
+                let cut;
+                let words = if text.cut {
+                    cut = cut_middle(words, text.style, content.width, painter);
+                    cut.as_str()
+                } else {
+                    words
+                };
                 let run = TextRun {
                     text: words,
                     anchor: content.position(),
@@ -753,3 +760,43 @@ fn paint_field(
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+/// What stands for the letters a line cut in the middle leaves out.
+pub(crate) const CUT: &str = "…";
+
+/// `words`, with as few letters from their middle swapped for [`CUT`] as
+/// makes them fit `width` in `style`: both ends stay, the end a letter
+/// longer where the two cannot be even, as a path's last folder matters
+/// most. Whole when they fit, and [`CUT`] alone when nothing more does.
+pub(crate) fn cut_middle(
+    words: &str,
+    style: loom_ui_core::TextStyle,
+    width: f32,
+    painter: &mut dyn TextPainter,
+) -> String {
+    let fits = |text: &str, painter: &mut dyn TextPainter| painter.measure(text, style, None).width <= width + 0.5;
+    if fits(words, painter) {
+        return words.to_string();
+    }
+    let letters: Vec<char> = words.chars().collect();
+    let with = |kept: usize| {
+        let head = kept / 2;
+        let tail = kept - head;
+        let mut text: String = letters[..head].iter().collect();
+        text.push_str(CUT);
+        text.extend(&letters[letters.len() - tail..]);
+        text
+    };
+    // The most letters kept that still fit, found by halving: fewer kept
+    // is never wider.
+    let (mut low, mut high) = (0, letters.len());
+    while low < high {
+        let mid = (low + high).div_ceil(2);
+        if fits(&with(mid), painter) {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    with(low)
+}

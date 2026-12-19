@@ -668,7 +668,7 @@ impl crate::App {
                     crate::patches::patches_id(),
                 )
             }),
-            InputOwner::TileMenu | InputOwner::ProbeMenu | InputOwner::RecentList => self
+            InputOwner::TileMenu | InputOwner::ProbeMenu => self
                 .runtime_menu()
                 .map(|menu| (accesskit::Role::Menu, menu.label, menu.id)),
             _ => None,

@@ -551,6 +551,14 @@ impl<'a, M> Context<'a, M> {
         self.focused.as_ref()
     }
 
+    /// True when the latest input that pressed something was a key, not
+    /// the pointer: Enter on a menu item, not a click on it. A submenu
+    /// opened by a key moves the focus into it and stays while the pointer
+    /// moves (visual-system.md, Submenus).
+    pub fn by_key(&self) -> bool {
+        self.by_key
+    }
+
     /// The window's size, scale, and focus.
     pub fn window(&self) -> WindowState {
         self.window

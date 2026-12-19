@@ -66,7 +66,7 @@ fn what_has_escape_comes_first() {
     let preferences = |ui: &mut Ui| ui.app_mut().toggle_preferences();
     let menu = |ui: &mut Ui| {
         ui.app_mut().rig.recent.remember(Path::new("Some.ron")).unwrap();
-        ui.app_mut().open_recent_list();
+        ui.app_mut().open_recent(false);
     };
     let help = |ui: &mut Ui| {
         ui.app_mut().overlays.help = Some(crate::help::Help::shortcuts());

@@ -321,6 +321,8 @@ pub(crate) struct TextPaint<'a> {
     pub(crate) live: bool,
     /// How far inside a field's box its caret stays when it scrolls.
     pub(crate) caret_margin: f32,
+    /// One line, cut in the middle to fit its box.
+    pub(crate) cut: bool,
 }
 
 /// What a leaf's node holds: a text, or a slot.
@@ -396,6 +398,9 @@ pub(crate) struct TextLeaf {
     quiet: bool,
     /// Its words are the live value table's ([`crate::Element::live_text`]).
     live: bool,
+    /// One line, cut in the middle to fit its box
+    /// ([`crate::Element::cut_middle`]).
+    cut: bool,
     /// It is a text field's: one line, at least one em wide and one line
     /// tall, so an empty field still has room for its caret and a press.
     field: bool,
@@ -424,7 +429,7 @@ impl TextLeaf {
     ) -> Size {
         if !self.wrap {
             let (text, spans, style, field) = (&self.text, &self.spans, self.style, self.field);
-            return *self.line.get_or_insert_with(|| {
+            let line = *self.line.get_or_insert_with(|| {
                 let size = measure.text().measure_spans(text, spans, style, None);
                 if field {
                     Size::new(
@@ -435,6 +440,22 @@ impl TextLeaf {
                     size
                 }
             });
+            if !self.cut {
+                return line;
+            }
+            // A line cut in the middle takes the room it is given, from
+            // the "…" alone up to its whole width.
+            let least = measure.text().measure_spans(crate::draw::CUT, &[], style, None).width;
+            let room = known
+                .width
+                .map(|width| (width - self.inset).max(0.0))
+                .or(match available.width {
+                    AvailableSpace::Definite(width) => Some(width),
+                    AvailableSpace::MinContent => Some(least),
+                    AvailableSpace::MaxContent => None,
+                });
+            let width = room.map_or(line.width, |room| line.width.min(room.max(least)));
+            return Size::new(width, line.height);
         }
         // The narrowest it can be is its longest word, which is what
         // breaking at every space gives. A known width is the whole box,
@@ -552,6 +573,8 @@ pub(crate) struct TextSource {
     pub(crate) quiet: bool,
     /// Its words are the live value table's.
     pub(crate) live: bool,
+    /// One line, cut in the middle to fit its box.
+    pub(crate) cut: bool,
     /// It is a text field's.
     pub(crate) field: bool,
     /// A field's placeholder and its colour.
@@ -572,6 +595,7 @@ impl TextLeaf {
             colour,
             quiet,
             live,
+            cut,
             field,
             placeholder,
             caret_margin,
@@ -584,6 +608,7 @@ impl TextLeaf {
             colour,
             quiet,
             live,
+            cut,
             field,
             placeholder,
             caret_margin,
@@ -1073,6 +1098,7 @@ impl Layout {
                 placeholder: leaf.placeholder.as_ref().map(|(text, colour)| (text.as_str(), *colour)),
                 live: leaf.live,
                 caret_margin: leaf.caret_margin,
+                cut: leaf.cut,
             }),
             Leaf::Slot { .. } => None,
         }

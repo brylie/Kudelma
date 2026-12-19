@@ -326,6 +326,14 @@ pub const MENU_SEPARATOR: loom_ui_core::Color = DARK.chrome.menu.separator;
 /// The room above and below that line.
 pub const MENU_SEPARATOR_SPACE: f32 = DARK.chrome.menu.separator_space;
 
+/// How long the pointer rests on an item before its submenu opens
+/// (visual-system.md, Submenus, rule 1).
+pub const MENU_OPEN_DELAY: std::time::Duration = std::time::Duration::from_millis(DARK.chrome.menu.open_delay as u64);
+
+/// How long the pointer is on another item before a submenu the pointer
+/// opened closes (visual-system.md, Submenus, rule 2).
+pub const MENU_CLOSE_DELAY: std::time::Duration = std::time::Duration::from_millis(DARK.chrome.menu.close_delay as u64);
+
 /// The corner radius of a menu item (visual-system.md, Overlays,
 /// `MENU_ITEM`).
 pub const MENU_ITEM_RADIUS: f32 = DARK.chrome.radius.menu_item;

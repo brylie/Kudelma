@@ -1372,11 +1372,19 @@ impl<A: App> Runtime<A> {
             let armed = self.live_arm();
             self.pointer.space = None;
             let input = self.app.input().layer;
+            // A menu item's text is left to the menu, which Escape closes
+            // with it ([`Self::escape_hint`]).
+            let menu_item = |id: &UiId| {
+                self.panels
+                    .access_of(id)
+                    .is_some_and(|access| access.role().is_menu_item())
+            };
             let shown = self
                 .panels
                 .hint()
                 .map(|hint| hint.source.clone())
-                .filter(|source| self.panels.layer_of(source).is_some_and(|layer| layer >= input));
+                .filter(|source| self.panels.layer_of(source).is_some_and(|layer| layer >= input))
+                .filter(|source| !menu_item(source));
             let hid = self
                 .pointer
                 .hint
