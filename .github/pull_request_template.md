@@ -6,6 +6,10 @@ Related issue / requirement IDs:
 
 Specification (for features): <!-- link to docs/design/..., and the acceptance criteria this meets -->
 
+## Breaking changes
+
+<!-- Module IDs, ports, parameters, or patch fields this pull request changes, and the patches and tests it updates. Write "None" if there are none. -->
+
 ## Checklist
 
 - [ ] Tests added or updated
