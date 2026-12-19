@@ -67,10 +67,10 @@ macos)
 want to open an app downloaded from the internet. Choose Open."
     else
         first_launch="Double-click LoomDSP.app. macOS refuses to open it the first time,
-because this build is not signed by a registered developer yet. Close
-that message. Open System Settings, then Privacy & Security, and under
-Security choose Open Anyway beside LoomDSP. Enter your password, then
-choose Open Anyway again. You do this once.
+because Apple has not checked (notarised) this build yet. Close that
+message. Open System Settings, then Privacy & Security, and under
+Security choose Open Anyway beside LoomDSP. Confirm with Open Anyway and
+your password when macOS asks. You do this once.
 On macOS 14 or older, you can instead right-click LoomDSP.app and
 choose Open, then Open again."
     fi

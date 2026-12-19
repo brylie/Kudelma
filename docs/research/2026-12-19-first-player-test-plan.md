@@ -31,7 +31,7 @@ Q6 is the vision's access measure on a small scale: "A screen reader user builds
 What a newcomer meets first, seen in the test build:
 
 - **An empty start is quiet.** With no file, the window opens with one Transport tile, and the right column asks for authors, credit, tags, and a licence. The only hint about making sound is a small line, "Press A over the canvas to add one." Hold note cannot be heard on a new patch, because nothing reaches Audio Out. This is read from the getting-started guide and the [November play test](2026-11-19-desktop-playtest.md), not heard here, and [#505](https://github.com/brylie/LoomDSP/issues/505) is still open. So every task starts from an example patch except the one that tests building.
-- **Opening an example takes the file dialog.** Examples are in `patch-library/patches` beside the app in the download. Read, not seen: the Browse button lists the player's own patches, and the library browser inside the app is planned for M4 ([patch library spec](../design/patch-library.md)). Brylie opens the first patch with each participant, then they use Open or Recent.
+- **Opening an example takes the file dialog.** Examples are in `patch-library/patches` beside the app in the download. Read, not seen: the Browse button lists the player's own patches, and the library browser inside the app is planned for M4 ([patch library spec](../design/patch-library.md)). So T1 times the whole way from opening the app, through the file dialog, to the first note.
 - **The toolbar is long and even.** Fifteen buttons of the same grey, with Panic in red as the brightest thing on screen. At the default framing of a larger patch, tile text is small.
 
 ## 2. Participants
@@ -69,12 +69,12 @@ Every starting patch is in `patch-library/patches/` and ships in the download, s
 | # | Task (as said to the participant) | Start | Success signal | Watch for | Time |
 |---|---|---|---|---|---|
 | T0 | "Here is the app with a patch open. Without touching anything, tell me what you think it is and what you could do with it. Give me three words for how it looks." | `drifting-bed.ron`, already open and running | They say something about what it is. Note the three words. | Where the eye goes first. Words such as "old", "busy", "technical", "calm", "pro". Whether they see that it is playing. | 2 min |
-| T1 | "Make it play a note." | `subtractive.ron`, opened by Brylie | A note is heard. Record the time from the prompt to the first sound. | Do they reach for the MIDI keyboard, Hold note, or the canvas? Do they check the output in the bottom bar? Target from the release polish snapshot: within one minute. | 3 min |
+| T1 | "Open LoomDSP, open the patch called subtractive, and make it play a note. The patches are in the folder beside the app." | The app quit after T0, its icon in the Dock or the unzipped folder | A note is heard. Record two times: from the prompt to the first sound (Q1), and from the patch opening to the first sound. | Do they find Open and the `patch-library/patches` folder? Then: do they reach for the MIDI keyboard, Hold note, or the canvas? Do they check the output in the bottom bar? Target from the release polish snapshot: first sound within one minute of the patch opening. | 4 min |
 | T2 | "Make the sound brighter, then darker. Then make the note ring longer after you let go. Then put it back as it was." | `subtractive.ron` | Cutoff changes while playing. The release of the amplitude envelope changes. Undo or a typed value brings them back. | Do they find Cutoff on SVF and Release on the second envelope? Drag, wheel, or typed value? Do they know which envelope is which? Do they find Undo? | 4 min |
 | T3 | "Make the sound move by itself: let something slowly sweep the brightness." | `subtractive.ron` | A slow LFO modulates Cutoff, by a cable to the Cutoff input or a drag onto the knob, and the sweep is heard. | How they open the module browser. The words they type (note "LFO", "modulator", "wobble"). How they find the port. Whether a missed port target makes them retry. | 6 min |
 | T4 | "Use a knob on your controller to change the brightness." | `subtractive.ron`, controller plugged in | A hardware knob moves Cutoff. | Do they find MIDI learn? Do they understand the learn state? Skip if no controller. Note: the keyboard should already play in T1 with no setup. | 4 min |
 | T5 | "Start a new patch and make something you can play from the keyboard." | New (empty) | A note plays through Audio Out. | Search words (note "VCO", "oscillator", "ADSR", "synth"). Whether they find Synth voice, or build from parts. How many cables before the first sound. Whether they read port names, colours, or shapes. | 8 min |
-| T6 | "Save this patch, close it, and open it again." | Their T5 patch, or `subtractive.ron` | The patch reopens as it was. | Save, the credit question if it appears, Recent. | 3 min |
+| T6 | "Save this patch, close it, and open it again." | Their T5 patch, or `subtractive.ron` | The patch reopens as it was. | Save, the credit question if it appears, Recent. | 2 min |
 
 If time is short, drop T6, then T4. Keep T0, T1, and T5: they answer the trust, first sound, and patching goals.
 
@@ -204,7 +204,7 @@ Read or send this note before the session, in an accessible format (plain text o
 >
 > The session takes about 45 minutes. You can take a break, skip a task, or stop at any time, with no need to give a reason.
 >
-> **Recording.** With your agreement, we record the screen and the sound in the room, so we can check our notes later. You can say no and we will take written notes only. You can ask us to stop recording at any point.
+> **Recording.** With your agreement, we record the screen and the sound in the room, so we can check our notes later. If you use a screen reader with headphones, we ask whether its speech may play through speakers or be recorded from the computer for this session; if not, we write down what it says as we go. You can say no and we will take written notes only. You can ask us to stop recording at any point.
 >
 > **What we keep.** Your name stays with the person running the session. Our notes use a code, such as "Player A", never your name. Recordings are used only to check the notes, are not shared or published, and are deleted after [Brylie fills in: when, for example once the results are written up].
 >
@@ -235,7 +235,7 @@ T0 first look. Three words:            Where the eye went first:
 
 | Task | Done (yes / with help / no) | Time | What they did | What they said | Finding refs |
 |------|-----------------------------|------|---------------|----------------|--------------|
-| T1   |                             | first sound at: |  |                |              |
+| T1   |                             | from prompt: / from patch open: |  |                |              |
 | ...  |                             |      |               |                |              |
 
 Flow moments (played on, said what they want next):
@@ -294,7 +294,7 @@ syspolicy_check distribution       ->  Warning: adhoc signed. Fatal: no notariza
 
 "Rejected" is the expected answer for any app without a Developer ID. It is the case the player can pass in System Settings.
 
-**Fixed in this pull request: the first-launch steps were out of date.** `README.txt`, the project README, the getting-started guide, and the releases spec said to right-click the app and choose Open. Since macOS 15, that no longer passes the check. This is from Apple's change in macOS 15 as recalled, not seen here: no Gatekeeper dialog was clicked through for this snapshot, so the pilot checks the wording. The steps now say: double-click, close the message, then System Settings, Privacy & Security, **Open Anyway**, password, **Open Anyway** again. The right-click way is kept for macOS 14 and older. The getting-started guide also pointed at an `examples` folder that the download does not have; it now says `patch-library/patches`.
+**Fixed in this pull request: the first-launch steps were out of date.** `README.txt`, the project README, the getting-started guide, and the releases spec said to right-click the app and choose Open. Since macOS 15, that no longer passes the check. This is from Apple's change in macOS 15 as recalled, not seen here: no Gatekeeper dialog was clicked through for this snapshot, so the pilot checks the wording. The steps now say: double-click, close the message, then System Settings, Privacy & Security, **Open Anyway**, then confirm with **Open Anyway** and the password when asked. The order of that last confirmation and the password is not stated, because it was not seen. The right-click way is kept for macOS 14 and older. The getting-started guide also pointed at an `examples` folder that the download does not have; it now says `patch-library/patches`.
 
 **Ready, waiting only for the key: Developer ID signing and notarisation.** Brylie has the Apple Developer Program membership and makes the certificate next. This pull request adds what the build needs, so signing then takes only the key:
 

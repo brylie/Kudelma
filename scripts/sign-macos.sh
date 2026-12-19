@@ -86,7 +86,11 @@ status=$(/usr/libexec/PlistBuddy -c "Print :status" "$work/result.plist" 2>/dev/
 id=$(/usr/libexec/PlistBuddy -c "Print :id" "$work/result.plist" 2>/dev/null || echo unknown)
 if [ "$status" != Accepted ]; then
     echo "sign-macos.sh: notarisation ended as \"$status\" (submission $id)." >&2
-    echo "sign-macos.sh: read Apple's log with: xcrun notarytool log $id --keychain-profile \"$profile\"" >&2
+    if [ -n "$keychain" ]; then
+        echo "sign-macos.sh: read Apple's log with: xcrun notarytool log $id --keychain-profile \"$profile\" --keychain \"$keychain\"" >&2
+    else
+        echo "sign-macos.sh: read Apple's log with: xcrun notarytool log $id --keychain-profile \"$profile\"" >&2
+    fi
     exit 1
 fi
 

@@ -93,7 +93,7 @@ Builds without a certificate make the operating system warn. `README.txt`, the p
 
 | System | What happens | What to do |
 |---|---|---|
-| macOS | The app is not opened, because Apple cannot check it | Close the message. In System Settings, Privacy & Security, choose **Open Anyway** beside LoomDSP, enter the password, and choose **Open Anyway** again. On macOS 14 or older, right-click the app and choose **Open**. Since macOS 15, that right-click no longer passes the check. |
+| macOS | The app is not opened, because Apple cannot check it | Close the message. In System Settings, Privacy & Security, choose **Open Anyway** beside LoomDSP, and confirm with **Open Anyway** and the password when asked. On macOS 14 or older, right-click the app and choose **Open**. Since macOS 15, that right-click no longer passes the check. |
 | Windows | SmartScreen shows "Windows protected your PC" | Choose **More info**, then **Run anyway**. |
 | Linux | No warning | Run `chmod +x loom-app` if the file is not executable, then `./loom-app`. |
 
