@@ -30,7 +30,6 @@ pub(super) struct Looks {
     pub(super) danger: Color,
     pub(super) drop: Color,
     pub(super) card_fill: Color,
-    pub(super) card_border: Color,
 }
 
 /// What the rows need beyond their own model: their looks, and the row a
@@ -945,7 +944,6 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
     .padding(style::SPACE_GAP)
     .width(Length::FILL)
     .background(looks.card_fill)
-    .border(style::RULE, looks.card_border)
     .radius(style::CARD_RADIUS)
     .key(a.id.0)
     .access(Access::new(Role::Group, format!("Modulation from {}", a.source)))

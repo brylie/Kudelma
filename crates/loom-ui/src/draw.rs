@@ -463,11 +463,10 @@ impl Layout {
         let records = self.records();
         // The clipping elements whose layers are open, outermost first.
         let mut open: Vec<usize> = Vec::new();
-        // The elements with looks around this one, innermost last, with
-        // the text colour of the state each shows.
-        // Each state look around the record: its index, its text colour,
-        // and its quiet text colour.
-        let mut tints: Vec<(usize, Option<Color>, Option<Color>)> = Vec::new();
+        // Each state look around the record, innermost last: its index,
+        // its text colour, its quiet text colour, and how far its body is
+        // sunk, which its label drops with.
+        let mut tints: Vec<(usize, Option<Color>, Option<Color>, f32)> = Vec::new();
         for (index, record) in records.iter().enumerate() {
             while let Some(&clipping) = open.last() {
                 if is_around(records, clipping, index) {
@@ -477,7 +476,7 @@ impl Layout {
                 painter.end_layer();
                 paint_thumb(&records[clipping], by, painter);
             }
-            while let Some(&(tinting, _, _)) = tints.last() {
+            while let Some(&(tinting, _, _, _)) = tints.last() {
                 if is_around(records, tinting, index) {
                     break;
                 }
@@ -490,10 +489,15 @@ impl Layout {
                 states.of(state)
             });
             if let Some(shown) = shown {
-                tints.push((index, shown.text, shown.quiet));
+                tints.push((index, shown.text, shown.quiet, shown.relief.sink));
             }
-            let tint = tints.last().and_then(|(_, colour, _)| *colour);
-            let quiet_tint = tints.last().and_then(|(_, _, quiet)| *quiet);
+            let tint = tints.last().and_then(|(_, colour, _, _)| *colour);
+            let quiet_tint = tints.last().and_then(|(_, _, quiet, _)| *quiet);
+            // A body pressed in, or lit and so sunk, carries its label and
+            // icon down with it: a label left where the raised body had it
+            // sits high in the sunk one (visual-system.md, Button roles).
+            // The box itself stays: its shade draws the sink.
+            let drop = Vector::new(0.0, tints.iter().map(|(_, _, _, sink)| sink).sum());
             if let Some(shadow) = shown.and_then(|shown| shown.shadow).or(look.shadow) {
                 painter.shadow(crate::paint::Shadow {
                     rect: Rect::new(bounds.position() + shadow.offset, bounds.size()),
@@ -518,10 +522,11 @@ impl Layout {
                 });
             }
             if let Some(widget) = &record.widget {
-                widget.paint(bounds, clip, painter, style);
+                widget.paint(moved(bounds, drop), clip, painter, style);
             }
             if let Some(text) = self.text(index) {
                 let content = moved(record.content, by);
+                let shifted = moved(content, drop);
                 // Its own clip too: a text that clips cuts its own letters.
                 let shows = record.inner_clip().map_or(clip, |inner| cut(clip, moved(inner, by)));
                 let field = record
@@ -579,7 +584,7 @@ impl Layout {
                 };
                 let run = TextRun {
                     text: words,
-                    anchor: content.position(),
+                    anchor: shifted.position(),
                     // A wrapping text breaks its lines at the width it was
                     // measured at, so it fits the height it was given.
                     bounds: Size::new(

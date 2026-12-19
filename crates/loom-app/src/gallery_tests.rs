@@ -1162,6 +1162,51 @@ fn views() -> Vec<View> {
             },
         },
         View {
+            name: "outline",
+            shows: &["the Outline tab: 32 px rows, the current row raised with a line at its left"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                three(g);
+                g.ui.app_mut().session.selection = [FILTER].into_iter().collect();
+                g.ui.send(crate::Message::Matrix(crate::matrix::Event::Tab(
+                    crate::matrix::Tab::Outline,
+                )));
+                let _ = g.ui.redraw();
+                record(g)
+            },
+        },
+        View {
+            name: "matrix",
+            shows: &["the Matrix tab: cards with no outline and sunk cells, the chosen one with a line at its left"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                three(g);
+                let lfo = loom_core::OutputRef {
+                    module: loom_core::ModuleId(1),
+                    port: 0,
+                };
+                g.ui.app_mut().edit(|app| {
+                    let controller = &mut app.session.controller;
+                    let cutoff = loom_core::param_index!(loom_modules::filter::SVF, "cutoff");
+                    let gain = loom_core::param_index!(loom_modules::level::AMP, "gain");
+                    for (module, param, depth) in [(FILTER, cutoff, 0.4), (3, gain, -0.25)] {
+                        let module = loom_core::ModuleId(module);
+                        controller.add_assignment(lfo, module, param, depth).unwrap();
+                    }
+                    app.commit();
+                });
+                g.ui.send(crate::Message::Matrix(crate::matrix::Event::Tab(
+                    crate::matrix::Tab::Matrix,
+                )));
+                let _ = g.ui.redraw();
+                record(g)
+            },
+        },
+        View {
             name: "panel",
             shows: &["the Panel pane", "a value past the range, on a focused knob"],
             patch: Some("gallery-panel.ron"),

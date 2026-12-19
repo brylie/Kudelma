@@ -464,8 +464,12 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
             FLOATING_PANEL.fill,
             Mark,
         ),
-        ("the open right-column tab's border", FIELD_EDGE, PANEL_FILL, Mark),
-        ("the Outline's chosen row's border", FIELD_EDGE, PANEL_FILL, Mark),
+        (
+            "the line at the left of the Outline's current row, on its raised fill",
+            TEXT,
+            RAISED,
+            Mark,
+        ),
         ("a switch's track while off", CONTROL_EDGE, PANEL_FILL, Mark),
         ("a switch's knob on its off track", PANEL_FILL, CONTROL_EDGE, Mark),
         ("a switch's track while on", ACCENT, PANEL_FILL, Mark),
@@ -881,4 +885,45 @@ fn every_family_and_the_sub_patch_has_an_icon() {
     }
     assert!(loom_style::DARK.icon("sub_patch").is_some());
     assert!(loom_style::DARK.icon("nothing").is_none());
+}
+
+/// The raised orange buttons painted on `layer`: Primary at rest or under
+/// the pointer. Lit shares the orange but is sunk, so it is not counted.
+fn primaries(ui: &mut crate::ui_test::Ui, layer: loom_ui::Layer) -> usize {
+    let tokens = super::Role::Primary.tokens();
+    let fills = [tokens.normal.fill, tokens.hovered.fill];
+    ui.painted(layer)
+        .iter()
+        .filter(|piece| match piece {
+            loom_ui::paint::testing::Painted::Quad(quad) => fills.contains(&Some(quad.fill)) && quad.relief.is_raised(),
+            _ => false,
+        })
+        .count()
+}
+
+/// Orange marks the player's hand: a value they set, and the one main
+/// action of a view, which is never more than one (visual-system.md,
+/// Button roles, rule 2). So each view shows one Primary at most: the
+/// window, with the Matrix's Add form open too, and a question over it.
+#[test]
+fn a_view_shows_one_primary_at_most() {
+    use crate::{CanvasEvent, FileAction, Message};
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    let _ = ui.redraw();
+    assert_eq!(primaries(&mut ui, loom_ui::Layer::Panels), 1, "Add module alone");
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Matrix)));
+    ui.send(Message::Matrix(crate::matrix::Event::AddOpen));
+    let _ = ui.redraw();
+    assert!(ui.text("Create").is_some(), "the Add form is open");
+    assert_eq!(primaries(&mut ui, loom_ui::Layer::Panels), 1, "with the Add form open");
+    ui.app_mut().edit(|app| {
+        app.session.controller.add_module(&loom_modules::osc::SINE).unwrap();
+        app.commit();
+    });
+    ui.send(Message::File(FileAction::New));
+    let _ = ui.redraw();
+    assert!(ui.app().overlays.question.is_some(), "a question is open");
+    assert!(primaries(&mut ui, loom_ui::Layer::Question) <= 1, "the question");
+    assert_eq!(primaries(&mut ui, loom_ui::Layer::Panels), 1, "the window under it");
 }

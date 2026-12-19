@@ -3254,13 +3254,82 @@ fn a_capture_after_new_shows_the_new_canvas() {
         Point::new(tile.x - below, tile.y - below),
         loom_ui_core::Size::new(tile.width + 2.0 * below, tile.height + 2.0 * below),
     );
+    // Inside the open sidebar's shadow the canvas may be darker, never
+    // lighter: something drawn there still counts.
+    let strip = shadow_strip(&mut ui);
+    let background = canvas_background();
     for (x, y) in inside(ui.canvas().bounds) {
         let rgb = pixel_at(&after, x as f32, y as f32);
+        let at = Point::new(x as f32, y as f32);
+        let quiet = if strip.is_some_and(|strip| strip.contains(at)) {
+            shaded(rgb, background)
+        } else {
+            empty(rgb)
+        };
         assert!(
-            empty(rgb) || tile.contains(Point::new(x as f32, y as f32)),
+            quiet || tile.contains(at),
             "{rgb:?} at ({x}, {y}) is outside the new patch's one tile"
         );
     }
+}
+
+/// The strip at the canvas's right edge that the open sidebar's shadow
+/// darkens, exactly as wide as the shadow reaches (`SIDEBAR_SHADOW_REACH`,
+/// from its token); `None` while the sidebar is closed.
+fn shadow_strip(ui: &mut Ui) -> Option<Rect> {
+    if !ui.app().sidebar_open {
+        return None;
+    }
+    let canvas = ui.canvas().bounds;
+    let reach = crate::style::SIDEBAR_SHADOW_REACH;
+    Some(Rect::new(
+        Point::new(canvas.x + canvas.width - reach, canvas.y),
+        loom_ui_core::Size::new(reach, canvas.height),
+    ))
+}
+
+/// True for an empty canvas pixel under a shadow: no channel lighter than
+/// the background and its dots, `background` plus 24. The shadow only
+/// darkens, so anything drawn there is lighter and fails.
+fn shaded(rgb: [u8; 3], background: [u8; 3]) -> bool {
+    rgb.iter()
+        .zip(background)
+        .all(|(got, bg)| *got <= bg.saturating_add(24))
+}
+
+/// A tile whose edge lies under the open sidebar's shadow still shows
+/// there: the strip a capture test lets go dark is not a blind spot, so a
+/// tile drawn in it is still found (`a_capture_after_new_shows_the_new_canvas`).
+#[test]
+fn a_tile_under_the_sidebars_shadow_is_still_found() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.app_mut().sidebar_open = true;
+    let _ = ui.redraw();
+    let Some(_) = capture_window(&mut ui) else { return };
+    let strip = shadow_strip(&mut ui).expect("the sidebar is open");
+    // The first tile at 100%, its light edge down the middle of the strip:
+    // its body is within the threshold of the canvas, its edge is not.
+    let id = ui.app().session.controller.graph().nodes().next().expect("a tile").0;
+    let world = ui.app().session.scene.module(id.0).expect("on the canvas").bounds();
+    let canvas = ui.canvas().bounds;
+    let left = strip.x + strip.width / 2.0 - canvas.x - world.width;
+    let app = ui.app_mut();
+    let level = app.session.level.clone();
+    let origin = Point::new(world.x - left, world.y - 40.0);
+    app.session
+        .cameras
+        .insert(level, loom_canvas::Camera { origin, zoom: 1.0 });
+    app.session.level_key += 1;
+    let _ = ui.redraw();
+    let image = capture_window(&mut ui).expect("drawn before");
+    let background = canvas_background();
+    let rows = (canvas.y + 30.0) as u32..(canvas.y + 50.0 + world.height.min(200.0)) as u32;
+    let columns = strip.x.ceil() as u32..(strip.x + strip.width).floor() as u32;
+    let lit = rows
+        .flat_map(|y| columns.clone().map(move |x| (x, y)))
+        .filter(|&(x, y)| !shaded(pixel_at(&image, x as f32, y as f32), background))
+        .count();
+    assert!(lit > 100, "the tile's edge shows under the shadow: {lit} pixels");
 }
 
 /// `locate` follows a pan while the button is still down. It reads the

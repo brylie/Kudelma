@@ -14,7 +14,8 @@ crate::group! {
         quiet: Colour,
         /// Links, a highlighted row's outline, a switch that is on.
         accent: Colour,
-        /// A raised fill: open tabs, cards, dialogs, hover text.
+        /// A raised fill: the Outline's current row, cards, dialogs, hover
+        /// text.
         raised: Colour,
         /// The rules between parts of the window, on the panel: a mark, at
         /// least 3:1 on the panel and on the canvas beside it.
@@ -59,7 +60,7 @@ crate::group! {
         /// The corner radii.
         radius: (Radii),
         /// The width of a rule between parts of the window, a menu's or a
-        /// floating panel's border, a tab's and a tag's outline.
+        /// floating panel's border, a tag's outline.
         rule: Rule,
         /// A button's padding and the room between buttons.
         button: (Button),
@@ -133,8 +134,12 @@ crate::group! {
         row_gap: Spacing,
         /// Above a section's heading, such as Inputs, which needs no line.
         section_above: Spacing,
-        /// The height of the open tab's line under its name.
+        /// The height of the open tab's line under its name, and the width
+        /// of the line at the left of the Outline's current row.
         underline: Rule,
+        /// The least height of a row of the Outline or the jump list: the
+        /// shared box height.
+        row: Size,
     }
 }
 
@@ -361,8 +366,6 @@ crate::group! {
         browser_field: Radius,
         /// A Your patches tag.
         tag: Radius,
-        /// A right-column tab and an Outline row.
-        tab: Radius,
         /// A modulation card.
         card: Radius,
         /// An inspector row lit as a drop target, and a highlighted row.

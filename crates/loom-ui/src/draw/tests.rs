@@ -1163,3 +1163,100 @@ fn a_cut_line_never_widens_its_holder() {
     );
     assert!(shown[0].chars().count() as f32 * 8.0 <= 200.0, "{shown:?}");
 }
+
+/// The top of the first box and of the first text that `button` paints,
+/// with the press `pressed` (a key under the panel `p`) held over it.
+fn tops(button: Element, pressed: Option<&str>) -> (f32, f32) {
+    let layout = lay_out(button, 200.0, 100.0);
+    let fields = crate::field::Fields::default();
+    let pressed = pressed.map(crate::layout::tests::id);
+    let state = crate::draw::PaintState {
+        fields: &fields,
+        focus: None,
+        hovered: pressed.as_ref(),
+        pressed: pressed.as_ref(),
+        scale: 1.0,
+        live: &crate::live::LiveValues::default(),
+    };
+    let mut recorder = Recorder::default();
+    layout.paint(
+        Point::ORIGIN,
+        rect(0.0, 0.0, 1000.0, 1000.0),
+        &mut recorder,
+        &PANEL,
+        Some(&state),
+        &mut crate::custom::NoCustoms,
+    );
+    let quad = recorder.painted.iter().find_map(|painted| match painted {
+        Painted::Quad(quad) => Some(quad.rect.y),
+        _ => None,
+    });
+    let text = recorder.painted.iter().find_map(|painted| match painted {
+        Painted::Text { run, .. } => Some(run.anchor.y),
+        _ => None,
+    });
+    (quad.expect("a box"), text.expect("a text"))
+}
+
+/// A body pressed in carries its label down with it by its sink, so the
+/// label stays centred in the sunk body; the box itself does not move. A
+/// lit button, sunk in every state, has its label down at rest too
+/// (visual-system.md, Button roles).
+#[test]
+fn a_sunk_body_carries_its_label_down() {
+    let sink = 3.0;
+    let mut pressing = looks();
+    pressing.pressed.relief = crate::paint::Relief::sunk(sink);
+    let button = |looks| button_with_looks(false).looks(looks);
+    let (box_up, text_up) = tops(button(pressing), None);
+    let (box_down, text_down) = tops(button(pressing), Some("b"));
+    assert_eq!(box_down, box_up, "the box stays");
+    assert_eq!(text_down, text_up + sink, "the label drops by the sink");
+    let mut lit = pressing;
+    lit.normal.relief = crate::paint::Relief::sunk(sink);
+    let (_, text_lit) = tops(button(lit), None);
+    assert_eq!(text_lit, text_up + sink, "a lit label sits down at rest");
+}
+
+/// An icon button's icon drops with its body too, as the Sidebar button's
+/// does while it is pressed.
+#[test]
+fn a_sunk_body_carries_its_icon_down() {
+    let mut pressing = looks();
+    pressing.pressed.relief = crate::paint::Relief::sunk(3.0);
+    let icon_top = |pressed: Option<&str>| {
+        let button = Element::row([Element::icon(crate::icon::sample(), 16.0)])
+            .key("b")
+            .looks(pressing)
+            .access(crate::access::Access::new(crate::access::Role::Button, "b").action(crate::access::Action::Click));
+        let layout = lay_out(button, 200.0, 100.0);
+        let fields = crate::field::Fields::default();
+        let pressed = pressed.map(crate::layout::tests::id);
+        let state = crate::draw::PaintState {
+            fields: &fields,
+            focus: None,
+            hovered: pressed.as_ref(),
+            pressed: pressed.as_ref(),
+            scale: 1.0,
+            live: &crate::live::LiveValues::default(),
+        };
+        let mut recorder = Recorder::default();
+        layout.paint(
+            Point::ORIGIN,
+            rect(0.0, 0.0, 1000.0, 1000.0),
+            &mut recorder,
+            &PANEL,
+            Some(&state),
+            &mut crate::custom::NoCustoms,
+        );
+        recorder
+            .painted
+            .iter()
+            .find_map(|painted| match painted {
+                Painted::Icon(icon) => Some(icon.rect.y),
+                _ => None,
+            })
+            .expect("an icon")
+    };
+    assert_eq!(icon_top(Some("b")), icon_top(None) + 3.0);
+}

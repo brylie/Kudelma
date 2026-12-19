@@ -155,7 +155,9 @@ fn the_button_opens_and_closes_the_pane() {
     let (canvas, pane) = (ui.canvas().bounds, ui.pane().expect("the pane").bounds);
     assert!(canvas.x + canvas.width < pane.x, "the pane is right of the canvas");
     let column = ui.runtime().bounds(&crate::tabs::tabs_id()).expect("the column");
-    assert!(pane.x + pane.width < column.x, "and left of the column");
+    // No rule parts them: the sidebar's tone and shadow do, so the pane
+    // ends where the column starts (visual-system.md, The sidebar).
+    assert!(pane.x + pane.width <= column.x + 0.5, "and left of the column");
     toggle(&mut ui);
     assert!(ui.pane().is_none());
     assert_eq!(ui.runtime().focused(), Some(&button_id()));

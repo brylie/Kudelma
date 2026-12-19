@@ -117,7 +117,6 @@ impl App {
             danger: crate::style::ERROR_TEXT,
             drop: crate::style::SELECTION,
             card_fill: crate::style::CARD_FILL,
-            card_border: crate::style::CARD_BORDER,
         };
         let dragging = self.session.gestures.assign_drag().is_some() && !self.session.learn.is_on();
         let model = self.inspector_model();
@@ -669,7 +668,6 @@ fn credit(row: &crate::patch_info::credits::Row, looks: Looks) -> Element {
         .width(Length::FILL)
         .align_x(Align::Start)
         .background(style::CARD_FILL)
-        .border(style::RULE, style::CARD_BORDER)
         .radius(style::CARD_RADIUS)
         .key(row.key)
         .access(Access::new(Role::Group, row.spoken.clone()))

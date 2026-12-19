@@ -442,7 +442,14 @@ impl App {
             (area.width * self.pane_zoom()).ceil() + style::scroll_gutter()
         });
         let window = self.window_now.size.width.max(style::WINDOW_MIN.width);
-        let beside = window - style::RIGHT_COLUMN_WIDTH - 2.0 * style::RULE - style::CANVAS_MIN;
+        // The pane's one rule, and the sidebar while it is open: it has no
+        // rule of its own (visual-system.md, The sidebar).
+        let column = if self.sidebar_open {
+            style::RIGHT_COLUMN_WIDTH
+        } else {
+            0.0
+        };
+        let beside = window - column - style::RULE - style::CANVAS_MIN;
         panel.min((window / 2.0).floor()).min(beside).max(style::PANE_MIN)
     }
 

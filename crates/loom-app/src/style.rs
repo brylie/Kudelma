@@ -374,8 +374,30 @@ pub const SIDEBAR_MARGIN: f32 = DARK.chrome.sidebar.margin;
 pub const SIDEBAR_ROW_GAP: f32 = DARK.chrome.sidebar.row_gap;
 /// Above a section heading in the sidebar, which has no line.
 pub const SIDEBAR_SECTION_ABOVE: f32 = DARK.chrome.sidebar.section_above;
-/// The open tab's line under its name.
+/// The open tab's line under its name, and the line at the left of the
+/// Outline's current row.
 pub const TAB_UNDERLINE: f32 = DARK.chrome.sidebar.underline;
+/// The least height of a row of the Outline or the jump list, and the
+/// height of a sunk cell in the Matrix: the shared box height.
+pub const SIDEBAR_ROW: f32 = DARK.chrome.sidebar.row;
+
+/// A sunk box's fill: the tile's well, `#1E2025` (visual-system.md,
+/// Surfaces).
+pub const WELL: loom_ui_core::Color = DARK.surfaces.well;
+/// How far a sunk box's inner shade reaches from its top: the tile's.
+pub const WELL_SHADE: f32 = DARK.canvas.controls.well_shade;
+
+/// A select drawn as a sunk box, as a tile draws one: in [`WELL`], shaded
+/// inside its top edge, with no outline, in [`CONTROL_TEXT`]. The Matrix's
+/// cells take it; the element that shows it adds
+/// `.relief(loom_ui::paint::Relief::sunk(WELL_SHADE))` and is
+/// [`SIDEBAR_ROW`] high, its words centred.
+pub fn sunk_select() -> loom_ui::SelectStyle {
+    let mut sunk = select();
+    sunk.background = WELL;
+    sunk.border = loom_ui_core::Color::TRANSPARENT;
+    sunk
+}
 
 /// [`HEADING`] text, for `loom-ui` elements: the patch name in the
 /// toolbar.
@@ -395,12 +417,12 @@ pub const PANEL_FILL: loom_ui_core::Color = DARK.chrome.panel_fill;
 /// [`BODY_TEXT`], which is a size and a line height.
 pub const TEXT: loom_ui_core::Color = DARK.chrome.text;
 
-/// The accent colour, `#F5A623`: a chosen card's outline, a highlighted
-/// row's outline, a link, and a switch that is on.
+/// The accent colour, `#F5A623`: a highlighted row's outline, a link, and
+/// a switch that is on.
 pub const ACCENT: loom_ui_core::Color = DARK.chrome.accent;
 
-/// A raised fill on the panels, about `#393D48`: an open tab, a card, a
-/// dialog's box, a hovered menu item, the highlighted row, hover text.
+/// A raised fill on the panels, about `#393D48`: the Outline's current
+/// row, a card, a dialog's box, a hovered menu item, the highlighted row, hover text.
 pub const RAISED: loom_ui_core::Color = DARK.chrome.raised;
 
 /// The rules between parts of the window, `#686E80`: a mark, 3.05:1 on the
@@ -419,11 +441,10 @@ pub const PICKED_BORDER: loom_ui_core::Color = QUIET;
 /// range, so the amber fill reads apart from it.
 pub const SLIDER_TRACK: loom_ui_core::Color = DARK.chrome.slider_track;
 
-/// A modulation card's fill: [`RAISED`] at the card's opacity, half.
+/// A modulation card's fill: [`RAISED`] at the card's opacity, half. A
+/// card has no outline: its fill groups its parts (visual-system.md,
+/// Surfaces).
 pub const CARD_FILL: loom_ui_core::Color = DARK.card_fill();
-
-/// A modulation card's border: [`EDGE`] at the card's opacity, half.
-pub const CARD_BORDER: loom_ui_core::Color = DARK.card_border();
 
 /// The fill behind selected text in a field, and behind an inspector row
 /// lit as a drop target: a dark, muted amber, `#7A5520`, so [`TEXT`] on
@@ -709,15 +730,6 @@ pub fn scroll() -> loom_ui::ScrollStyle {
         spare: DARK.chrome.scroll.spare,
     }
 }
-
-/// The radius of a right-column tab's corners, and of an Outline row's
-/// (`tabs.rs`, `outline/panel.rs`). The open tab has a fill and a border;
-/// the others are plain dim text. Shape as well as colour tells them apart
-/// (NFR-UX-03).
-pub const TAB_RADIUS: f32 = DARK.chrome.radius.tab;
-
-/// The width of the open right-column tab's border.
-pub const TAB_BORDER: f32 = DARK.chrome.rule;
 
 /// The radius of a modulation card's corners, in the inspector and the
 /// matrix.

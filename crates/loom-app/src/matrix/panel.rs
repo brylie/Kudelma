@@ -27,6 +27,7 @@ use crate::style::{self, Role as ButtonRole};
 use crate::{App, Message};
 use loom_core::AssignmentId;
 use loom_ui::access::{Access, Action, Role, Value};
+use loom_ui::paint::Relief;
 use loom_ui::{
     Align, Drag, Element, FieldEvent, Layer, Length, Padding, Select, SelectStyle, SlidePhase, Slider, View,
 };
@@ -180,8 +181,6 @@ struct Looks {
     select: SelectStyle,
     cell: SelectStyle,
     card_fill: Color,
-    card_border: Color,
-    chosen: Color,
 }
 
 impl App {
@@ -209,23 +208,13 @@ impl App {
     /// What the matrix's panel is built from: its rows, the options of
     /// their selects, and the colours of the style tokens.
     fn matrix_panel_model(&self) -> (Panel, BTreeMap<IdKey, String>) {
-        let mut small = crate::style::select();
-        small.text = style::SMALL_TEXT;
-        small.padding_y = style::SPACE_HAIR;
-        small.padding_x = style::SPACE_SMALL;
-        let mut cell = small;
-        cell.background = Color::TRANSPARENT;
-        cell.border = Color::TRANSPARENT;
-        cell.mark = crate::style::QUIET;
         let looks = Looks {
             text: crate::style::TEXT,
             quiet: crate::style::QUIET,
             field: crate::style::FIELD,
-            select: small,
-            cell,
+            select: crate::style::select(),
+            cell: crate::style::sunk_select(),
             card_fill: crate::style::CARD_FILL,
-            card_border: crate::style::CARD_BORDER,
-            chosen: crate::style::ACCENT,
         };
         let graph = self.session.controller.graph();
         let model = self.matrix_model();
@@ -638,8 +627,8 @@ fn build(panel: &Panel) -> Element {
         );
     }
     Element::column(parts)
-        .spacing(style::SPACE_ROW)
-        .padding(style::SPACE_ROW)
+        .spacing(style::SIDEBAR_ROW_GAP)
+        .padding(style::SIDEBAR_MARGIN)
         .width(Length::FILL)
         .height(Length::FILL)
         .panel_node(Access::new(Role::Group, "Modulation matrix"))
@@ -653,7 +642,7 @@ fn sort_row(panel: &Panel) -> Element {
     let chosen = options.iter().position(|o| *o == now);
     let names = options.iter().map(ToString::to_string).collect();
     let mut line = vec![
-        Element::text("Sort by", style::SMALL_TEXT).colour(looks.quiet),
+        Element::text("Sort by", style::BODY_TEXT).colour(looks.quiet),
         Element::select(Select::new("Sort by", names, chosen, looks.select))
             .width(Length::Shrink)
             .key("sort")
@@ -684,7 +673,7 @@ fn sort_row(panel: &Panel) -> Element {
 fn add_form(add: &AddForm, panel: &Panel, looks: Looks) -> Element {
     let pick = |label: &'static str, name: &'static str, key: &'static str, options: Arc<[String]>, at| {
         Element::row([
-            Element::text(label, style::SMALL_TEXT).colour(looks.quiet),
+            Element::text(label, style::BODY_TEXT).colour(looks.quiet),
             Element::select(Select::shared(name, options, at, looks.select))
                 .width(Length::FILL)
                 .key(key)
@@ -704,7 +693,9 @@ fn add_form(add: &AddForm, panel: &Panel, looks: Looks) -> Element {
             add.target,
         ),
         Element::row([
-            button("create", "Create", "Create", ButtonRole::Primary),
+            // Secondary: the window's one Primary is Add module, and the
+            // form is part of the window (visual-system.md, Button roles).
+            button("create", "Create", "Create", ButtonRole::Secondary),
             button("cancel", "Cancel", "Cancel", ButtonRole::Secondary),
         ])
         .spacing(style::SPACE_GAP),
@@ -716,13 +707,17 @@ fn add_form(add: &AddForm, panel: &Panel, looks: Looks) -> Element {
 }
 
 /// One assignment's card, keyed by its assignment, at place `at` of
-/// `count`: On, the source, and ×; an arrow, the target, and the polarity;
+/// `count`: On, the source, and ×; an arrow and the target; the polarity;
 /// the depth slider and its field; and the span it adds.
 fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
     let looks = panel.looks;
     let chosen = panel.selected == Some(card.id);
     let cell = |name: &'static str, options: Arc<[String]>, at: Option<usize>| {
+        // A sunk box, as a tile draws one: a part to fill in.
         Element::select(Select::shared(name, options, at, looks.cell).in_cell())
+            .relief(Relief::sunk(style::WELL_SHADE))
+            .min_height(style::SIDEBAR_ROW)
+            .align_y(Align::Center)
     };
     // Source and Target take the room left and may narrow below their
     // label, which they cut: a long name, or a
@@ -748,7 +743,7 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         .action(Action::SetValue);
     let mut lines = vec![
         Element::row([
-            Element::checkbox("On", style::SMALL_TEXT, card.on, style::CHECK_MARK).key("on"),
+            Element::checkbox("On", style::BODY_TEXT, card.on, style::CHECK_MARK).key("on"),
             narrowing(cell("Source", card.sources(&panel.sources), card.source)).key("source"),
             Element::text("×", style::CONTROL_TEXT)
                 .padding(Padding::symmetric(0.0, style::SPACE_GAP))
@@ -760,23 +755,23 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         .spacing(style::SPACE_SMALL)
         .align_y(Align::Center)
         .width(Length::FILL),
-        Element::row([
-            Element::text("→", style::SMALL_TEXT).colour(looks.quiet),
-            target,
-            cell(
-                "Polarity",
-                PolarityChoice::options(card.source_polarity)
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect(),
-                card.polarity,
-            )
-            .width(Length::Shrink)
-            .key("polarity"),
-        ])
-        .spacing(style::SPACE_SMALL)
+        Element::row([Element::text("→", style::BODY_TEXT).colour(looks.quiet), target])
+            .spacing(style::SPACE_SMALL)
+            .padding(Padding::symmetric(0.0, style::SPACE_SMALL))
+            .align_y(Align::Center)
+            .width(Length::FILL),
+        // Polarity has a line of its own: at 14 px its longest choice
+        // does not fit beside the target in the sidebar's width.
+        Element::row([narrowing(cell(
+            "Polarity",
+            PolarityChoice::options(card.source_polarity)
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+            card.polarity,
+        ))
+        .key("polarity")])
         .padding(Padding::symmetric(0.0, style::SPACE_SMALL))
-        .align_y(Align::Center)
         .width(Length::FILL),
         Element::row([
             // One percent of the depth a step: the slider's travel spans
@@ -791,7 +786,7 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
             .key("depth")
             .access(depth)
             .described_by_text(card.id),
-            Element::field(depth_text, style::SMALL_TEXT, style::CARET_MARGIN)
+            Element::field(depth_text, style::BODY_TEXT, style::CARET_MARGIN)
                 .padding(Padding::all(style::SPACE_HAIR))
                 .background(looks.field.fill)
                 .border(style::FIELD_BORDER, looks.field.border)
@@ -807,19 +802,22 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
     ];
     if card.has_range {
         lines.push(
-            Element::bound_text(card.id, style::SMALL_TEXT)
+            Element::bound_text(card.id, style::BODY_TEXT)
                 .colour(looks.quiet)
                 .padding(Padding::symmetric(0.0, style::SPACE_SMALL)),
         );
     }
     // The lines sit far enough apart that no part's focus ring reaches
     // the part above or below it (visual-system.md, Selection and focus).
-    Element::column(lines)
-        .spacing(style::SPACE_GAP)
+    // No outline: the card's fill groups its parts, and the chosen card
+    // takes the Outline's line at its left, in the text colour, never
+    // orange (visual-system.md, The sidebar).
+    let body = Element::column(lines)
+        .spacing(style::SIDEBAR_ROW_GAP)
         .padding(style::SPACE_GAP)
-        .width(Length::FILL)
+        .width(Length::FILL);
+    crate::sidebar::chosen_line(body, chosen, looks.text)
         .background(looks.card_fill)
-        .border(style::RULE, if chosen { looks.chosen } else { looks.card_border })
         .radius(style::CARD_RADIUS)
         .key(card.id)
         .access(

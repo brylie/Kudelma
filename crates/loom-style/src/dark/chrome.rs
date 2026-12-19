@@ -43,6 +43,7 @@ pub(crate) const CHROME: Chrome = Chrome {
         row_gap: 8.0,
         section_above: 24.0,
         underline: 2.0,
+        row: 32.0,
     },
     menu: Menu {
         fill: hex(0x33373F),
@@ -88,7 +89,6 @@ pub(crate) const CHROME: Chrome = Chrome {
         field: 2.0,
         browser_field: 4.0,
         tag: 4.0,
-        tab: 4.0,
         card: 5.0,
         row: 4.0,
     },

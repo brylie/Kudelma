@@ -68,13 +68,12 @@ struct Jumps {
     looks: RowLooks,
 }
 
-/// The colours of a row, as the tabs' style draws them: the current row
-/// filled and bordered, the others quiet text that fills under the
-/// pointer.
+/// The colours of a row, as the tabs draw theirs: the current row filled,
+/// in the text colour, with a line at its left in that colour; the others
+/// quiet text that fills under the pointer. No row has an outline.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct RowLooks {
     fill: Color,
-    border: Color,
     text: Color,
     quiet: Color,
 }
@@ -84,10 +83,6 @@ impl App {
     fn row_looks(&self) -> RowLooks {
         RowLooks {
             fill: crate::style::RAISED,
-            // The chosen row's edge marks it at 3:1 or more against the
-            // panel (WCAG 2.2, SC 1.4.11; #463), as the open tab's does:
-            // its fill alone is 1.43:1.
-            border: crate::style::FIELD_EDGE,
             text: crate::style::TEXT,
             quiet: crate::style::QUIET,
         }
@@ -194,7 +189,10 @@ fn tree(panel: &Tree) -> Element {
     // Rows sit far enough apart that a row's focus ring does not reach
     // the next (visual-system.md, Selection and focus).
     Element::scroll(
-        Element::column(rows).spacing(style::SPACE_GAP).width(Length::FILL),
+        Element::column(rows)
+            .spacing(style::SPACE_GAP)
+            .padding(style::SPACE_ROW)
+            .width(Length::FILL),
         style::scroll(),
     )
     .key("list")
@@ -230,24 +228,16 @@ fn tree_row(panel: &Tree, row: &Row) -> Element {
     }
     let key = row.id.keys().last().cloned().expect("a row has a key");
     let indent = style::SPACE_ROW + (row.level.saturating_sub(1) as f32) * style::SPACE_GROUP;
-    let element = Element::text(format!("{mark}{}", row.name), style::BODY_TEXT)
+    let words = Element::text(format!("{mark}{}", row.name), style::BODY_TEXT)
         .wrap()
         .padding(Padding {
             top: style::SPACE_GAP,
             bottom: style::SPACE_GAP,
             left: indent,
-            right: indent,
+            right: style::SPACE_ROW,
         })
-        .width(Length::FILL)
-        .radius(style::TAB_RADIUS)
-        .border(
-            style::TAB_BORDER,
-            if current {
-                panel.looks.border
-            } else {
-                Color::TRANSPARENT
-            },
-        )
+        .width(Length::FILL);
+    let element = chosen_row(words, current, panel.looks)
         .looks(looks(panel.looks, current))
         .key(key)
         .access(access.size_of_set(row.size));
@@ -259,15 +249,11 @@ fn tree_row(panel: &Tree, row: &Row) -> Element {
 fn jumps(panel: &Jumps) -> Element {
     let options = panel.names.iter().enumerate().map(|(index, name)| {
         let chosen = index == panel.selected;
-        Element::text(name.clone(), style::BODY_TEXT)
+        let words = Element::text(name.clone(), style::BODY_TEXT)
             .wrap()
             .padding(Padding::symmetric(style::SPACE_GAP, style::SPACE_ROW))
-            .width(Length::FILL)
-            .radius(style::TAB_RADIUS)
-            .border(
-                style::TAB_BORDER,
-                if chosen { panel.looks.border } else { Color::TRANSPARENT },
-            )
+            .width(Length::FILL);
+        chosen_row(words, chosen, panel.looks)
             .looks(looks(panel.looks, chosen))
             .key(index as u64)
             .access(
@@ -305,6 +291,16 @@ fn jumps(panel: &Jumps) -> Element {
 
 /// A row's looks: `on` filled, the others quiet until the pointer is over
 /// them.
+/// A row of the tree or the jump list, at least the shared box height:
+/// `words` after a 2 px line at its left, in the text colour while the row
+/// is the current or chosen one and clear otherwise. With its fill, the
+/// line marks the row at more than 3:1 (WCAG 2.2, SC 1.4.11): never
+/// orange, which is the player's hand, nor the focus colour, which can be
+/// on another row at the same time (designer, 2026-12-19).
+fn chosen_row(words: Element, on: bool, looks: RowLooks) -> Element {
+    crate::sidebar::chosen_line(words, on, looks.text).min_height(style::SIDEBAR_ROW)
+}
+
 fn looks(looks: RowLooks, on: bool) -> Looks {
     let text = if on { looks.text } else { looks.quiet };
     let resting = StateLook {

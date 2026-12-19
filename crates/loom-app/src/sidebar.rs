@@ -7,8 +7,8 @@
 //! parts, such as O for the Outline, opens it first.
 
 use crate::App;
-use loom_ui::Effects;
-use loom_ui_core::UiId;
+use loom_ui::{Effects, Element, Length};
+use loom_ui_core::{Color, UiId};
 
 /// The Sidebar button at the right end of the toolbar.
 pub(crate) fn button_id() -> UiId {
@@ -20,6 +20,24 @@ pub(crate) fn button_id() -> UiId {
 /// the shadow is not covered; it has no key, so it takes no pointer.
 pub(crate) fn edge_id() -> UiId {
     UiId::panel("sidebar_edge")
+}
+
+/// `part` after a line at its left, as wide as the open tab's underline:
+/// in `colour` while `on`, clear otherwise, so nothing moves when it
+/// changes. It marks the Outline's current row and the Matrix's chosen
+/// card. The caller passes the text colour: never orange, which is the
+/// player's hand, nor the focus colour, which can be on another row at the
+/// same time (designer, 2026-12-19).
+pub(crate) fn chosen_line(part: Element, on: bool, colour: Color) -> Element {
+    let line = Element::space(Length::Fixed(crate::style::TAB_UNDERLINE), Length::FILL).background(if on {
+        colour
+    } else {
+        Color::TRANSPARENT
+    });
+    // The part grows from nothing and may narrow below its words, so a
+    // long name never widens the row past its column: a fill grows from its
+    // content in a row and would keep that width.
+    Element::row([line, part.min_width(0.0).even()]).width(Length::FILL)
 }
 
 /// True when `id` is a part of the sidebar: its tabs, its tab panel, or a
