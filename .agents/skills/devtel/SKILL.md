@@ -38,7 +38,7 @@ Open the store read-only. DuckDB allows many readers or one writer. While the sh
 
 ```sh
 STORE="${LOOM_DEVTEL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/loomdsp/devtel}/devtel.duckdb"
-STORE="${STORE/#\~/$HOME}"
+case $STORE in "~/"*) STORE="$HOME/${STORE#\~/}" ;; esac
 mise exec github:duckdb/duckdb@2.0.1 -- duckdb -readonly "$STORE"
 ```
 
