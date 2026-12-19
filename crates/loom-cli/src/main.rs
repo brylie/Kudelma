@@ -13,6 +13,7 @@ mod midi_port;
 mod picture;
 mod play;
 mod render;
+mod review;
 mod svg;
 
 use clap::{Parser, Subcommand};
@@ -117,6 +118,10 @@ enum Command {
     /// when the run could not measure: the file cannot be read, an option is
     /// not usable, or `--max-dc` is given for a part of 1 s or less.
     Analyze(analyze::Options),
+    /// Compare sounds on a private listening page, with measurements
+    /// (docs/dev/acoustic-review.md). The page holds audio, so it is written
+    /// to a new folder outside any Git checkout.
+    Review(review::Options),
     /// Create a virtual MIDI controller and play the notes read on standard
     /// input: `on NOTE [VELOCITY]`, `off NOTE`, `wait MS`. macOS and Linux
     /// only. The app lists it as a MIDI input, so start this first.
@@ -239,6 +244,7 @@ fn main() -> ExitCode {
         Command::Check { source } => check(&source),
         Command::Picture { source, output } => picture::run(&source, &output),
         Command::Analyze(options) => return analyze::run(&options),
+        Command::Review(options) => review::run(&options),
         Command::MidiPort(options) => return midi_port::run(&options),
         Command::Capture(options) => return capture::run(&options),
         Command::Render {

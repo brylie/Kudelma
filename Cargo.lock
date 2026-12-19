@@ -2073,6 +2073,8 @@ dependencies = [
  "loom-core",
  "loom-dsp",
  "serde",
+ "serde_json",
+ "sha2",
  "tempfile",
 ]
 
