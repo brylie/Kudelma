@@ -69,33 +69,6 @@ which neighbours survive, how the layout changes with new data and whether
 a safe way back to actual controls exists. An attractive cluster does not
 supply that inverse.
 
-## Possible connection to Calyx
-
-The [Calyx draft, sections 2.1 to 2.3 and 7.1 to 7.2](https://github.com/brylie/Calyx/blob/4bee41bec338701cdccc613470f798671913903c/docs/specification.md)
-organises timbre across time, pitch, dynamics, articulation and variation.
-It discusses partials and remaining noise, physical modelling and the
-limits of a harmonic account of sharp attacks and inharmonic sources.
-The [experiments, sections 1, 4 and 5](https://github.com/brylie/Calyx/blob/4bee41bec338701cdccc613470f798671913903c/docs/empirical-findings.md)
-raise useful questions about representation and cost. The partial-count
-bow example uses a constructed sawtooth with amplitude proportional to
-1/k for partial k and the residual muted. Its reconstruction accuracy
-cannot establish how a violin speaks or what a live section costs.
-
-A useful first collaboration would compare *measurements* from two
-independent offline tools. Generate our own test tones, bowed holds and
-strikes. Agree on a small versioned record with source revision and hash,
-sample rate, channel, pitch in Hz, velocity, gesture and gate frames,
-window centre and length in samples, hop and window function. Compare
-partial frequencies in Hz, level relative to H1 in dB and energy outside
-the tracked bands as a defined share of total power. Record the bands,
-alignment rule, floor and missing or unreliable frames. Test a known
-tone first, then inspect disagreements near attacks and reversals. Energy
-left over may include tracking error as well as audible noise.
-
-The present map has no Calyx dependency. Exchanging recordings, using
-analysis for synthesis or sharing a component would each require a
-separate design decision, rights review and technical checks.
-
 ## How to decide whether to build it
 
 - Compare a hand-played gesture, a few explicit automation points and
@@ -113,7 +86,7 @@ separate design decision, rights review and technical checks.
   [physical instrument constraints](../design/physical-instruments.md#limits).
 - Apply [ADR-0018](../adr/0018-clean-room-module-development.md) and
   [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md).
-  The article and public design notes provide questions to investigate.
+  The article provides questions to investigate.
   Design independently and document each proposed method, source and year.
   Review newer or uncertain methods and combinations, including inverse
   mapping and gesture playback, before adoption. Record what was checked

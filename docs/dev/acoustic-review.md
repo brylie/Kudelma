@@ -247,8 +247,7 @@ analysis and audio revisions, settings, channels in left then right order,
 clip indices, gains, onset and padding in 48 kHz frames. The numbered
 buttons start at 1, the study's array indices at 0. Only single notes
 play here. The [proposal for performing a path](../research/2026-12-19-playing-a-path-through-timbres.md)
-discusses a future creative interface and a possible measurement comparison
-with Calyx.
+discusses a future creative interface.
 
 ## Read the plots and check a run
 
