@@ -160,7 +160,7 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
 }
 
 /// The ? button at the right of a module's name, which opens its help:
-/// an icon, plain until the pointer is over it, named "Help for <module>"
+/// an icon, plain until the pointer is over it, named "Help for" and the module's name,
 /// and with "Help" as its hover text (visual-system.md, The inspector).
 fn help_button(module: &str, looks: Looks) -> Element {
     let role = ButtonRole::Plain;

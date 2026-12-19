@@ -5680,8 +5680,8 @@
       },
       "recent_width": {
         "$type": "dimension",
-        "$value": { "value": 280, "unit": "px" },
-        "$description": "The toolbar's menus and Open recent's submenu.",
+        "$value": { "value": 296, "unit": "px" },
+        "$description": "The toolbar's menus, Open recent's submenu, and the Panel pane's Arrange menu: wide enough that every Arrange reason, with a name of 40 letters, takes two lines of its note on any machine's fonts.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"

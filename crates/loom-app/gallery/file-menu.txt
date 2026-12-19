@@ -97,30 +97,30 @@ Panels text "no feedback loops" style=TextStyle { size: 12.0, line_height: 1.3, 
 Panels End
 Panels End
 Overlays Begin(Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 })
-Overlays Shadow(Shadow { rect: Rect { x: 413.0, y: 40.0, width: 280.0, height: 285.0 }, radius: 8.0, colour: #00000059, blur: 12.0 })
-Overlays Quad(Quad { rect: Rect { x: 413.0, y: 36.0, width: 280.0, height: 285.0 }, fill: #33373fff, border: #686e80ff, border_width: 0.0, radius: 8.0, angle: 0.0, relief: Relief { shade: 0.06, light: 0.22, sink: 0.0 } })
-Overlays Quad(Quad { rect: Rect { x: 419.0, y: 42.0, width: 268.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Overlays Shadow(Shadow { rect: Rect { x: 413.0, y: 40.0, width: 296.0, height: 285.0 }, radius: 8.0, colour: #00000059, blur: 12.0 })
+Overlays Quad(Quad { rect: Rect { x: 413.0, y: 36.0, width: 296.0, height: 285.0 }, fill: #33373fff, border: #686e80ff, border_width: 0.0, radius: 8.0, angle: 0.0, relief: Relief { shade: 0.06, light: 0.22, sink: 0.0 } })
+Overlays Quad(Quad { rect: Rect { x: 419.0, y: 42.0, width: 284.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Overlays text "New" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "Ctrl+N" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Overlays Quad(Quad { rect: Rect { x: 419.0, y: 74.0, width: 268.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Overlays Quad(Quad { rect: Rect { x: 419.0, y: 74.0, width: 284.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Overlays text "Open…" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "Ctrl+O" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Overlays Quad(Quad { rect: Rect { x: 419.0, y: 106.0, width: 268.0, height: 63.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Overlays Quad(Quad { rect: Rect { x: 419.0, y: 106.0, width: 284.0, height: 63.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Overlays text "Open recent" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#8e929cff align=Left vertical=Top wrap=false
-Overlays Icon(IconRun { icon: VectorIcon { stroke: "", fill: "M5 2.5L12 8L5 13.5Z" }, grid: 16.0, rect: Rect { x: 661.0, y: 112.0, width: 14.0, height: 14.0 }, stroke: 1.5, colour: #8e929cff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 } })
+Overlays Icon(IconRun { icon: VectorIcon { stroke: "", fill: "M5 2.5L12 8L5 13.5Z" }, grid: 16.0, rect: Rect { x: 677.0, y: 112.0, width: 14.0, height: 14.0 }, stroke: 1.5, colour: #8e929cff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 } })
 Overlays text "Open recent is disabled: no patches opened or saved yet" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Overlays Quad(Quad { rect: Rect { x: 419.0, y: 169.0, width: 268.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Overlays Quad(Quad { rect: Rect { x: 419.0, y: 169.0, width: 284.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Overlays text "Browse library" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "Ctrl+Shift+O" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Overlays Quad(Quad { rect: Rect { x: 419.0, y: 205.0, width: 268.0, height: 1.0 }, fill: #686e8099, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Overlays Quad(Quad { rect: Rect { x: 419.0, y: 210.0, width: 268.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Overlays Quad(Quad { rect: Rect { x: 419.0, y: 205.0, width: 284.0, height: 1.0 }, fill: #686e8099, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Overlays Quad(Quad { rect: Rect { x: 419.0, y: 210.0, width: 284.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Overlays text "Save" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "Ctrl+S" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Overlays Quad(Quad { rect: Rect { x: 419.0, y: 242.0, width: 268.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Overlays Quad(Quad { rect: Rect { x: 419.0, y: 242.0, width: 284.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Overlays text "Save as…" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "Ctrl+Shift+S" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Overlays Quad(Quad { rect: Rect { x: 419.0, y: 278.0, width: 268.0, height: 1.0 }, fill: #686e8099, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Overlays Quad(Quad { rect: Rect { x: 419.0, y: 283.0, width: 268.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Overlays Quad(Quad { rect: Rect { x: 419.0, y: 278.0, width: 284.0, height: 1.0 }, fill: #686e8099, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Overlays Quad(Quad { rect: Rect { x: 419.0, y: 283.0, width: 284.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Overlays text "Preferences…" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "Ctrl+," style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays End
