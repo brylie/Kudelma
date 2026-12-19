@@ -250,8 +250,10 @@ fn two_inputs_of_one_type_differ() {
 
 /// The drive rules name values and ports that exist.
 #[test]
-// edge: checks that the drive rules name parameters that exist (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks that the drive rules name parameters that exist (ADR-0080)"
+)]
 fn the_values_exist() {
     for descriptor in every_module() {
         for (name, _) in values(descriptor) {

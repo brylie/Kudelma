@@ -233,13 +233,13 @@ impl NoteIn {
                 };
             }
             for key in &mut self.keys {
-                if key.is_some_and(|key| {
+                if let Some(old) = key.take_if(|key| {
                     key.generation == config.generation
                         && (key.id.0 >> 11) as usize == input
                         && ((key.id.0 >> 7) & 15) as u8 == channel
                         && key.zone != zone
                 }) {
-                    self.allocator.note_off(key.take().expect("matching key exists").id);
+                    self.allocator.note_off(old.id);
                 }
             }
         }
@@ -319,8 +319,7 @@ impl NoteIn {
                             .iter()
                             .enumerate()
                             .min_by_key(|(_, key)| key.map(|k| k.serial))
-                            .unwrap()
-                            .0
+                            .map_or(0, |(slot, _)| slot)
                     });
                 self.keys[slot] = Some(key);
             }

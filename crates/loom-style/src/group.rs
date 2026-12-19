@@ -267,7 +267,11 @@ macro_rules! token_describe {
             $path.pop();
         }
     };
-    ($kind:ident, $value:expr, $path:ident, $describe:ident) => {};
+    // A leaf has no insides to describe. Naming its value keeps a list's
+    // loop variable used.
+    ($kind:ident, $value:expr, $path:ident, $describe:ident) => {
+        let _ = &$value;
+    };
 }
 
 /// Writes a group's struct and its [`Group`] impl from one list of fields,
@@ -297,8 +301,9 @@ macro_rules! group {
         impl $crate::Group for $name {
             const LEAVES: usize = 0 $(+ $crate::token_leaves!($kind))*;
 
-            #[allow(unused_variables)]
             fn visit_in(&self, path: &mut $crate::Path, visit: &mut $crate::Visitor<'_>) {
+                // A group with no fields uses neither argument.
+                let _ = (&path, &visit);
                 $(
                     path.push(stringify!($field));
                     $crate::token_visit!($kind, self.$field, path, visit);
@@ -306,8 +311,9 @@ macro_rules! group {
                 )*
             }
 
-            #[allow(unused_variables)]
             fn describe_in(&self, path: &mut $crate::Path, describe: &mut $crate::Describer<'_>) {
+                // A group with no fields uses neither argument.
+                let _ = (&path, &describe);
                 $(
                     path.push(stringify!($field));
                     describe(path, concat!($($doc, "\n"),*));

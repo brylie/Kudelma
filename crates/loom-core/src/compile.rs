@@ -35,6 +35,11 @@
 //! allocates the buffers and resolves every index into a pointer. Steps work
 //! with buffer indices, so only the last one touches memory.
 
+#![expect(
+    clippy::expect_used,
+    reason = "control thread (ADR-0001): a broken invariant here is a bug to stop on, and no audio runs on this thread"
+)]
+
 use crate::descriptor::{Channels, ModuleRole, ParamMapper, ParamSpec, Polarity, PortDefault};
 use crate::graph::{AssignmentId, Graph, InputRef, ModuleId, Node, OutputRef};
 use crate::midi_map::{MidiMapOp, MidiMappingId};

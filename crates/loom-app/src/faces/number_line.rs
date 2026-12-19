@@ -14,8 +14,10 @@
 //! walks A, then B, to the output. So the handle sits at the offset's own
 //! value, set by the knob, and moves only when the knob does.
 
-// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
 
 use loom_canvas::{End, FaceValue, HandlePlace, LineMark, LinePicture, MarkKind, RulerView, Tick, number_line};
 use loom_core::{FaceSpec, LineForm, ModuleDescriptor, Node, ParamKey, PortSpec, Ruler, RulerUnit, param};

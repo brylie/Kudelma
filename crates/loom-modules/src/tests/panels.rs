@@ -495,8 +495,10 @@ fn panels_put_the_view_first_then_choices_then_knobs() {
 /// Every toggle and button holds a parameter named Off and On, so the
 /// inspector shows it as a switch (module audit A-21).
 #[test]
-// edge: reads names from each descriptor's own panel and face data (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from each descriptor's own panel and face data (ADR-0080)"
+)]
 fn every_named_choice_is_a_list_or_a_toggle() {
     use loom_core::WidgetKind as K;
     let mut knobs = Vec::new();
@@ -599,8 +601,10 @@ fn which_one_of_n_is_a_phase() {
 /// audit A-10). A role that no built module fills yet is skipped: its
 /// parameters wait for the module its spec names.
 #[test]
-// edge: reads names from each descriptor's own panel and face data (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from each descriptor's own panel and face data (ADR-0080)"
+)]
 fn every_role_parameter_has_a_module_behind_it() {
     let mut missing = Vec::new();
     for role in loom_core::roles::ALL {
@@ -651,8 +655,10 @@ fn on_and_off_parameters_are_named() {
 /// A-30): a whole number with no unit and no choice names. A whole number
 /// with a unit, such as Octave, is an amount and may be a knob.
 #[test]
-// edge: reads names from each descriptor's own panel and face data (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from each descriptor's own panel and face data (ADR-0080)"
+)]
 fn counts_are_numbers_on_the_tile() {
     let mut knobs = Vec::new();
     for descriptor in crate::ALL.iter().filter(|d| d.id.starts_with("loom.")) {

@@ -99,8 +99,10 @@ impl Controller {
     /// Assigns an output to a parameter, both named. An edge (ADR-0080): for
     /// names that come from outside the program. Code uses
     /// [`assign`](Self::assign).
-    // edge: the by-name API, for names read from a patch file (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the by-name API, for names read from a patch file (ADR-0080)"
+    )]
     pub fn add_assignment_named(
         &mut self,
         source: ModuleId,

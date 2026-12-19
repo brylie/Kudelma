@@ -565,7 +565,10 @@ impl CanvasModel<'_> {
 
     /// A key while icons view is shown. Returns false for a key the tiles'
     /// own handling takes: Tab, Escape, and the rest.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a key handler reads the event, the view, and the time, and writes the reaction"
+    )]
     fn icons_key(
         &self,
         state: &mut CanvasInput,
@@ -912,7 +915,10 @@ impl CanvasModel<'_> {
 
     /// Goes back to tiles at `zoom`, with `anchor` in place (rules 13 to
     /// 18). With `moves` false, or with reduced motion, at once.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the camera move's target, timing, and reaction, each from the caller"
+    )]
     pub(super) fn leave_icons(
         &self,
         state: &mut CanvasInput,

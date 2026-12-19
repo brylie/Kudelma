@@ -322,8 +322,10 @@ pub(crate) fn targets(
 }
 
 /// Visible sources, ordered by the flat output the assignment stores.
-// edge: reads the port names a patch saves (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads the port names a patch saves (ADR-0080)"
+)]
 fn source_picks(
     graph: &Graph,
     hierarchy: &loom_patch::Hierarchy,

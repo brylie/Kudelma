@@ -2,7 +2,7 @@
 //! 48 kHz. The goal is 100 times real time, so 100 ms each.
 
 #[path = "../tests/support/signals.rs"]
-#[allow(dead_code, reason = "the tests use the rest of it")]
+#[expect(dead_code, reason = "the tests use the rest of it")]
 mod signals;
 
 use criterion::{Criterion, criterion_group, criterion_main};

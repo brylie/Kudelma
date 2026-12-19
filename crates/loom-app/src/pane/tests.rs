@@ -120,8 +120,10 @@ pub(crate) fn focused(ui: &mut Ui) -> String {
 }
 
 /// The value of `param` of module `id`.
-// edge: reads a parameter by name on whichever module a test gives it (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads a parameter by name on whichever module a test gives it (ADR-0080)"
+)]
 pub(crate) fn value(ui: &Ui, id: u32, param: &str) -> f32 {
     let node = ui
         .app()

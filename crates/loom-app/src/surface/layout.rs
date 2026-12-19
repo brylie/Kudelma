@@ -1,7 +1,9 @@
 //! Where the widgets of a surface go on its tile, and what each looks like.
 
-// edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080)"
+)]
 
 use super::*;
 use loom_canvas::NameSide;

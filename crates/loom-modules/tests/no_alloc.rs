@@ -11,12 +11,22 @@
 //! module, so a new module is checked as soon as it is in `ALL`, whether or
 //! not an example patch uses it.
 //!
+//! Each region also runs under `loom_test::assert_no_blocking`, which fails on
+//! a read or write system call, a sleep, or a wait on a held lock (hard rule
+//! 1). It checks on Linux, where CI runs; elsewhere it only runs the region.
+//!
 //! The check is active in debug builds, which is how `cargo test` runs.
 //! `assert_no_alloc` has no `AllocDisabler` in release builds, so this file is
 //! empty there: a release build could not abort on allocation anyway.
 
 #![cfg(debug_assertions)]
 
+#[expect(
+    dead_code,
+    unused_macros,
+    unused_imports,
+    reason = "this test binary uses only some of the shared helpers"
+)]
 mod common;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
@@ -36,10 +46,19 @@ mod modules;
 #[global_allocator]
 static ALLOCATOR: AllocDisabler = AllocDisabler;
 
+/// Runs audio-thread code under both runtime checks of hard rule 1: no
+/// allocation (`assert_no_alloc`) and no read, write, sleep, or wait
+/// (`loom_test::assert_no_blocking`, which checks on Linux).
+fn on_audio_thread<T>(region: impl FnOnce() -> T) -> T {
+    loom_test::assert_no_blocking(|| assert_no_alloc(region))
+}
+
 /// Unknown-module processing and schedule swaps never allocate on the audio thread.
 #[test]
-// edge: an unknown module has no descriptor, so its ports go by name (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: an unknown module has no descriptor, so its ports go by name (ADR-0080)"
+)]
 fn unknown_module_never_allocates() {
     let mut parts = load("subtractive.ron");
     let id = parts
@@ -66,7 +85,7 @@ fn unknown_module_never_allocates() {
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
     for _ in 0..4 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
 }
 
@@ -85,7 +104,7 @@ fn copying_state_never_allocates() {
         };
         let running = factory(&config);
         let mut copy = factory(&config);
-        assert_no_alloc(|| copy.copy_state_from(&*running));
+        on_audio_thread(|| copy.copy_state_from(&*running));
     }
 }
 
@@ -314,7 +333,7 @@ fn audio_thread_never_allocates() {
             let frames = [1, 32, 128, 129, 1024][i % 5];
 
             // Audio thread: no allocation allowed.
-            assert_no_alloc(|| {
+            on_audio_thread(|| {
                 parts.engine.process(&mut left[..frames], &mut right[..frames]);
             });
         }
@@ -322,7 +341,7 @@ fn audio_thread_never_allocates() {
         // thread too, and runs until the engine is silent.
         parts.controller.fade_out().unwrap();
         for frames in [1, 128, 1024] {
-            assert_no_alloc(|| {
+            on_audio_thread(|| {
                 parts.engine.process(&mut left[..frames], &mut right[..frames]);
             });
         }
@@ -349,10 +368,10 @@ fn audio_input_never_allocates_on_the_audio_thread() {
     }
     let mut left = [0.0; 128];
     let mut right = [0.0; 128];
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     parts.controller.set_audio_input(None).unwrap();
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     parts.controller.collect_garbage();
 }
 
@@ -403,10 +422,10 @@ fn polyphonic_midi_and_merge_never_allocate() {
                 )
             );
         }
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     parts.controller.release_midi_input(loom_core::MidiInputId(1)).unwrap();
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
 }
 
 /// A control change can wait across callbacks and split the next one with no allocation.
@@ -421,8 +440,8 @@ fn queued_mapped_controls_never_allocate_on_the_audio_thread() {
     parts.controller.map_midi(control, target, 0).unwrap();
     parts.controller.commit().unwrap();
     parts.midi.send(MidiEvent::control_change(7, 0, 74, 127));
-    assert_no_alloc(|| parts.engine.process(&mut [0.0; 17], &mut [0.0; 17]));
-    assert_no_alloc(|| parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]));
+    on_audio_thread(|| parts.engine.process(&mut [0.0; 17], &mut [0.0; 17]));
+    on_audio_thread(|| parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]));
     assert_eq!(parts.controller.sync_midi(), [(target, 0)]);
 }
 
@@ -452,13 +471,13 @@ fn deferred_midi_releases_never_allocate() {
     assert!(parts.midi.send(MidiEvent::control_change(0, 0, 1, 0)));
     for input in inputs {
         for (channel, note) in [(0, 0), (0, 127), (15, 127)] {
-            assert_no_alloc(|| assert!(parts.midi.send(MidiEvent::note_off(0, channel, note).from_input(input))));
+            on_audio_thread(|| assert!(parts.midi.send(MidiEvent::note_off(0, channel, note).from_input(input))));
         }
     }
     // New CC traffic keeps trying to fill the ordinary queue.
     for _ in 0..16 {
         parts.midi.send(MidiEvent::control_change(0, 0, 1, 0));
-        assert_no_alloc(|| parts.engine.process(&mut [0.0; 1], &mut [0.0; 1]));
+        on_audio_thread(|| parts.engine.process(&mut [0.0; 1], &mut [0.0; 1]));
     }
     for input in inputs {
         assert_eq!(parts.engine.held_notes(input), Some(0));
@@ -487,7 +506,7 @@ fn notes_never_allocate() {
     let mut copy = loom_core::NotePlayer::new();
     let mut events = 0;
     let mut made_room = 0;
-    assert_no_alloc(|| {
+    on_audio_thread(|| {
         for (number, clip) in clips.iter().cycle().take(6).enumerate() {
             // The notes of the first clip last through all the others.
             let mut playing = player.with(clip, if number == 0 { 8.0 } else { 1.0 });

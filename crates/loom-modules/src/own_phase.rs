@@ -230,8 +230,10 @@ impl OwnPhasePorts {
     /// The indices in `descriptor`. Fails the build unless `pitch` is input
     /// 0, `phase` input 1, `phase_mod` input 2, and `sync` input 3, which
     /// [`split`] needs, and the module has `tune` and `octave`.
-    // An edge (ADR-0080): the own-phase names any oscillator shares.
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the own-phase names any oscillator shares (ADR-0080)"
+    )]
     pub(crate) const fn of(descriptor: &ModuleDescriptor) -> Self {
         let ports = Self::shared(descriptor);
         assert!(
@@ -248,8 +250,10 @@ impl OwnPhasePorts {
     /// own phase never restarts. Fails the build unless `pitch` is input 0,
     /// `phase` input 1, and `phase_mod` input 2, the module has `tune` and
     /// `octave`, and no input is named `sync`.
-    // An edge (ADR-0080): the own-phase names any oscillator shares.
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the own-phase names any oscillator shares (ADR-0080)"
+    )]
     pub(crate) const fn unsynced(descriptor: &ModuleDescriptor) -> Self {
         assert!(
             descriptor.input_index("sync").is_none(),
@@ -259,8 +263,14 @@ impl OwnPhasePorts {
     }
 
     /// The indices both kinds share, with no `sync` input.
-    // An edge (ADR-0080): the own-phase names any oscillator shares.
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the own-phase names any oscillator shares (ADR-0080)"
+    )]
+    #[expect(
+        clippy::unwrap_used,
+        reason = "the descriptor is fixed, so this fails on every call or on none; the module's first test makes it"
+    )]
     const fn shared(descriptor: &ModuleDescriptor) -> Self {
         use loom_core::shared_names::own_phase::{OCTAVE, PHASE, PHASE_MOD, PITCH, TUNE};
         assert!(

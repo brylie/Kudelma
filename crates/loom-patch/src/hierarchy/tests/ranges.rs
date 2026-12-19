@@ -36,8 +36,10 @@ fn comb_in_the_slot(outer: &str) -> String {
 
 /// What MIDI sweeps on the flat parameter behind the `index`th item of
 /// `tile`.
-// edge: reads the parameter the sub-patch file exposes (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads the parameter the sub-patch file exposes (ADR-0080)"
+)]
 fn limit(controller: &Controller, hierarchy: &Hierarchy, tile: ModuleId, index: usize) -> Option<(f32, f32)> {
     let target = hierarchy.exposed_target(tile, ItemIndex(index)).unwrap();
     let node = controller.graph().node(target.module).unwrap();

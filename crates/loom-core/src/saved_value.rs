@@ -108,8 +108,10 @@ impl ModuleDescriptor {
 impl Node {
     /// Parameter `name` as a patch file holds it, or `None` when the module
     /// has no such parameter. A transient parameter gives its default.
-    // edge: the name is data from a patch file (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the name is data from a patch file (ADR-0080)"
+    )]
     pub fn saved_param(&self, name: &str) -> Option<SavedValue> {
         if let Some(unknown) = &self.unknown {
             return unknown.params.get(name).cloned();

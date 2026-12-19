@@ -419,8 +419,10 @@ fn polarity_override_remaps_a_bipolar_source() {
 
 /// A missing source remains inert even when its assignment forces unipolar.
 #[test]
-// edge: an unknown module has no descriptor, so its ports and parameters go by name (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: an unknown module has no descriptor, so its ports and parameters go by name (ADR-0080)"
+)]
 fn unknown_source_never_moves_a_modulated_parameter() {
     let mut parts = engine();
     let source = ModuleId(100);
@@ -457,8 +459,10 @@ fn unknown_source_never_moves_a_modulated_parameter() {
 
 /// Links into a placeholder still participate in feedback detection.
 #[test]
-// edge: an unknown module has no descriptor, so its ports and parameters go by name (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: an unknown module has no descriptor, so its ports and parameters go by name (ADR-0080)"
+)]
 fn unknown_target_keeps_the_feedback_edge() {
     let mut parts = engine();
     let missing = ModuleId(100);

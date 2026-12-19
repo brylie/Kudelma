@@ -12,8 +12,10 @@
 //! or Delete, Panic, or its view or widget going away lets go of it
 //! (panel-widgets.md, Keys).
 
-// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
 
 use crate::App;
 use crate::canvas::View;

@@ -23,8 +23,10 @@ fn whole_numbers_are_rounded_into_their_range() {
 /// note effects that play several notes at once, which start at 8 voices in
 /// Oldest (polyphony, rule 12; note effects, Rules for sources, rule 5).
 #[test]
-// edge: reads every module's voice count and mode by their shared names (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads every module's voice count and mode by their shared names (ADR-0080)"
+)]
 fn every_source_starts_at_its_rule_12_voice_count() {
     const EIGHT: [&str; 4] = [note::CHORD.id, note::STRUM.id, note::HOLD.id, note::REPEAT.id];
     for descriptor in crate::ALL {

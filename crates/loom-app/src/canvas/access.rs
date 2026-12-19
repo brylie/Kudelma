@@ -49,7 +49,10 @@ pub(crate) fn canvas_access(level: Option<&str>) -> Access {
 /// (`App::a11y_canvas_ids`). In icons view, `icons` is the map shown: each
 /// tile's node is its icon, with no ports or widgets inside, since none is
 /// drawn, and the small map is hidden (zoom-to-icons.md, rules 18 to 24).
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "reads each part of the canvas a screen reader is told about"
+)]
 pub(crate) fn canvas_nodes(
     shown: View,
     snapshot: &UiSnapshot,

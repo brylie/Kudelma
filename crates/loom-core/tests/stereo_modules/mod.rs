@@ -1,7 +1,7 @@
 //! Test-only modules for the stereo tests (ADR-0020). Built-in stereo
 //! modules (Join, Split) come in slice 2b; these stand in for them.
 
-#![allow(dead_code)]
+#![expect(dead_code, reason = "each test binary that includes this file uses only some of it")]
 
 use loom_core::{
     Channels, EngineConfig, EngineParts, Module, ModuleDescriptor, ModuleId, ModuleRole, OutputKey, OutputSafety,

@@ -119,8 +119,10 @@ fn every_own_phase_module_runs_its_own_phase() {
 /// changes the output, and no cable plays the same as a cable of zeros
 /// ([ADR-0071](../../../docs/adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md)).
 #[test]
-// edge: finds every module with the shared own-phase `phase_mod` input (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: finds every module with the shared own-phase `phase_mod` input (ADR-0080)"
+)]
 fn every_pm_input_is_input_2_and_moves_the_wave() {
     let modules: Vec<&ModuleDescriptor> = loom_modules::registry()
         .iter()
