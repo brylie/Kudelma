@@ -35,7 +35,9 @@ const HITS_MOVE_ON: &str = "A huge gate is a real rising edge, a huge velocity a
 
 /// Why a huge gate leaves beads settling.
 const BEADS_SETTLE: &str = "A huge gate and a huge motion really throw the beads, which take up to half a second to \
-                            settle, and bells ring on after that.";
+                            settle, and bells ring on after that. The peas of the maracas fall back and bounce \
+                            again: the last of them was measured 363 ms after the throw. They are silent in the \
+                            end, which `a_hard_throw_ends_in_silence` checks in loom-dsp.";
 
 /// Why a huge input leaves a bowed string in another part of its swing.
 const BOW_MOVES_ON: &str = "A huge gate or arm really draws the bow, a huge velocity draws it at full speed, and a huge \
@@ -135,6 +137,12 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Busy,
         settings: &[],
         reason: HITS_MOVE_ON,
+    },
+    AllInputException {
+        module: acoustic::SHAKER_AND_SCRAPER.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 0.0)],
+        reason: BEADS_SETTLE,
     },
     AllInputException {
         module: acoustic::SHAKER_AND_SCRAPER.id,

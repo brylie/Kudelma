@@ -3,6 +3,7 @@
 
 mod rebuild;
 mod serve;
+mod study;
 
 use clap::{Parser, Subcommand};
 use loom_analysis::{Audio, read_wav, write_wav};
@@ -83,6 +84,42 @@ enum Command {
         #[arg(long)]
         against: Option<PathBuf>,
     },
+    /// A fixed study of the violin and the marimba against nine audited
+    /// recordings, with a listening page and a sound map
+    /// (docs/dev/acoustic-review.md).
+    Fit {
+        /// The folder that holds the nine recordings. Without it, the folder
+        /// that `LOOM_REFERENCES` names.
+        folder: Option<PathBuf>,
+        /// Also add the stroke that leans in to the violin's E5.
+        #[arg(long)]
+        gesture: bool,
+        #[command(flatten)]
+        out: study::Out,
+    },
+    /// The sound map of a finished fit, read again. Runs no instrument.
+    Map {
+        /// The folder of the finished fit.
+        study: PathBuf,
+        /// The folder that holds the nine recordings. Without it, the folder
+        /// that `LOOM_REFERENCES` names.
+        folder: Option<PathBuf>,
+        #[command(flatten)]
+        out: study::Out,
+    },
+    /// Which of the listed recordings the shared folder holds, and where a
+    /// missing one comes from. Fetches nothing.
+    References {
+        /// The folder that holds the recordings. Without it, the folder that
+        /// `LOOM_REFERENCES` names.
+        folder: Option<PathBuf>,
+    },
+    /// One violin E5 with the body filter at three settings, and with a
+    /// stroke that leans in.
+    Drive {
+        #[command(flatten)]
+        out: study::Out,
+    },
     /// Measure recordings: pitch, partials, harmonics, and how each dies away.
     Measure {
         /// WAV files. The first channel of each is read.
@@ -160,6 +197,10 @@ fn run(command: Command) -> Result<(), Failure> {
             against,
         } => report(&instruments, save.as_deref(), against.as_deref()),
         Command::Measure { files, hz, out, part } => measure(&files, hz, out.as_deref(), &part),
+        Command::Fit { folder, gesture, out } => study::fit(&out.out, &study::shared(folder)?, gesture),
+        Command::Map { study, folder, out } => study::map(&out.out, &study, &study::shared(folder)?),
+        Command::References { folder } => study::references(&study::shared(folder)?),
+        Command::Drive { out } => study::drive(&out.out),
     }
 }
 

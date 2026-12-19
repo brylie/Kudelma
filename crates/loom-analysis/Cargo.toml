@@ -16,6 +16,9 @@ loom-core.workspace = true
 loom-dsp.workspace = true
 hound.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+# The identity of each file a review reads.
+sha2.workspace = true
 
 [dev-dependencies]
 # Not `loom_test::TempDir`: loom-test depends on this crate, so that would be a

@@ -1,0 +1,58 @@
+# Review skills
+
+A review skill is a short checklist an agent follows to review a change from one point of view. Each one lives in `.claude/skills/<name>/SKILL.md`. This page lists the review skills we plan, so none is forgotten, and the rules for adding them.
+
+## Rules for every review skill
+
+- **Short, and it points to the docs.** A skill is about a page: a checklist and links. The rules themselves live in the specs, explainers, and CONTRIBUTING.md. A skill never copies a rule out of them. *Why:* a copied rule goes stale the day the doc changes.
+- **It runs only when its paths are touched.** Each skill names the paths that trigger it, and says "out of scope" for any other change. *Why:* a review with nothing to check still costs time and tokens.
+- **It starts as an extra Foundry perspective that gates nothing.** The Foundry oversight agent runs it through `foundry:reviewer` and records its verdict under its own perspective name. Foundry shows an extra perspective but does not count it toward approval. Only after it has proved useful over several batches may the maintainer add it to the `reviewers` setting, which makes it required.
+- **One at a time.** Add the next skill only after the one before has proved itself. *Why:* each skill's first runs show what its checklist misses, and that lesson shapes the next one.
+- **Clean room** ([ADR-0018](../adr/0018-clean-room-module-development.md)). No skill asks anyone to read another audio project's source code. Skills are committed to the repository, so they hold no private notes.
+- **The same output.** A verdict of ready, revise, or rethink, then numbered findings, each with `path:line`, a severity, and the concrete failure.
+
+## The skills
+
+| Skill | Status | Triggers on |
+|---|---|---|
+| [DSP and real-time](#dsp-and-real-time) | Drafted | `crates/loom-dsp`, `crates/loom-rt`, module `process` code, the engine, patches that form a signal path |
+| [Acoustic analysis and physical modelling](#acoustic-analysis-and-physical-modelling) | Planned | `crates/loom-lab`, `crates/loom-analysis`, the instruments, the acoustic review |
+| [Design paradigm](#design-paradigm) | Planned | The UI crates and the style tokens |
+| [Musical patches and music theory](#musical-patches-and-music-theory) | Planned | Example patches, `crates/loom-theory`, the theory modules |
+| [Clean room and licences](#clean-room-and-licences) | Planned | Every pull request |
+
+### DSP and real-time
+
+- **Status:** Drafted: [`.claude/skills/review-dsp/SKILL.md`](../../.claude/skills/review-dsp/SKILL.md). Runs as the extra Foundry perspective `dsp`.
+- **Scope:** whether the signal is right and safe on the audio thread. Fit with published theory, aliasing, numeric range and non-finite values, smoothing and glide, block-size invariance, determinism, the real-time rules, state handover, portability, tests that catch a named mutation, and departures from usual DSP practice, and whether the change's claims in its docs hold.
+- **Triggers on:** `crates/loom-dsp`, `crates/loom-rt`, `process`, `tick`, `reset`, `copy_state_from`, and `param_glide` code in `crates/loom-modules`, the engine and compiler in `crates/loom-core`, and example and built-in patches that form a signal path.
+- **Points to:** [Rules for audio code](../../CONTRIBUTING.md#rules-for-audio-code), [Adding a module](../../CONTRIBUTING.md#adding-a-module), [DSP algorithms](../design/dsp-algorithms.md), [module test harness](../design/module-test-harness.md), [live patching](../design/live-patching.md), [explainers](../learn/README.md).
+
+### Acoustic analysis and physical modelling
+
+- **Status:** Planned.
+- **Scope:** whether a measurement can be trusted, and whether a model of a real instrument is tested and credited. Units and sample rates are stated and converted once. A missing or unreadable recording fails loudly, never as a silent zero. Tests would fail on a plausible mutation of the model or the measurement. Every reference recording is openly licensed, credited, and recorded with its terms.
+- **Triggers on:** `crates/loom-lab`, `crates/loom-analysis`, the instruments (`crates/loom-modules/src/acoustic` and their algorithms in `crates/loom-dsp`), and [`docs/dev/acoustic-review.md`](acoustic-review.md). The DSP review still runs on the algorithms; this one adds the measurement and the recordings.
+- **Points to:** [acoustic review](acoustic-review.md), [instrument lab](../design/instrument-lab.md), [physical instruments](../design/physical-instruments.md), the [instrument catalogue](../product/instrument-catalogue.md).
+
+### Design paradigm
+
+- **Status:** Planned.
+- **Scope:** whether a change to the app follows LoomDSP's own design paradigm. Calm controls with shared measures. A switch for two states, a select list for named choices. Sunk wells for what you read, raised controls for what you touch. Pinned badges. Style tokens, never a literal colour or size. And flow first: what the player sees at a glance beats what they must read. It reads the code and the tokens.
+- **Triggers on:** `crates/loom-ui`, `crates/loom-ui-core`, `crates/loom-style`, `crates/loom-canvas`, `crates/loom-app`, and `docs/design/style-tokens.json`.
+- **Points to:** [visual system](../design/visual-system.md), [UI layer](../design/ui-layer.md), [module faces](../design/module-faces.md), [panel widgets](../design/panel-widgets.md), [ADR-0093](../adr/0093-controls-share-one-set-of-measures.md).
+- **Beside `ux-review`:** the `ux-review` skill runs the app and judges what a user meets. This one checks a change against the paradigm's rules. Each links to the other, and neither repeats the other's checks.
+
+### Musical patches and music theory
+
+- **Status:** Planned.
+- **Scope:** whether example patches play themselves and sound musical, and whether the theory is right. A patch is built from modules in the [module catalogue](../product/module-catalogue.md). It renders the same twice, it starts and keeps playing with no input, and it has a reference render. Scales, chords, voicings, and Markov presets match their theory and cite it.
+- **Triggers on:** `patch-library/patches`, `crates/loom-theory`, and the theory modules in `crates/loom-modules/src/note` and `crates/loom-modules/src/pitch`, and the Markov module.
+- **Points to:** [patch library](../design/patch-library.md), [theory catalogue](../product/theory-catalogue.md), [scale and tuning](../design/scale-and-tuning.md), the explainers on [chords and voicings](../learn/chords-and-voicings.md) and [Markov chains](../learn/markov-chains.md).
+
+### Clean room and licences
+
+- **Status:** Planned.
+- **Scope:** no names, layouts, parameter sets, presets, or text copied from another product. Every new dependency is permissive and passes `deny.toml`. Every reference recording and every audio file in a patch has open terms and a credit. It is cheap: a read of the diff and its pull request text.
+- **Triggers on:** every pull request.
+- **Points to:** [ADR-0018](../adr/0018-clean-room-module-development.md), [ADR-0006](../adr/0006-dependency-and-licence-policy.md), [prior art rules](../../AGENTS.md#prior-art), [patch licences](../learn/patch-licences.md).

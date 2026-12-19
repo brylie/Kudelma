@@ -121,11 +121,13 @@ fn every_featured_patch_plays_itself() {
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         let text = std::fs::read_to_string(&path).unwrap();
-        if !text.contains("\n        featured: true,") {
+        // The flag as the patch itself reads it, however the file is laid out.
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let patch = Patch::from_ron(&text).unwrap_or_else(|error| panic!("{name}: {error}"));
+        if !patch.metadata.featured {
             continue;
         }
         featured += 1;
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let mut player = Player::open(&text, RATE).unwrap_or_else(|error| panic!("{name}: {error:?}"));
         let blocks = (10.0 * RATE) as usize / BLOCK;
         let loudest = peak(&mut player, blocks);

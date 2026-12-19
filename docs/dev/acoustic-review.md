@@ -19,9 +19,8 @@ describes one historical revision. Measure each new build on its own.
 - A bounded search tests one setting across pitches. Choose on development
   notes before scoring reserved notes. Keep the best per-note result
   separate. Do not copy fitted values into a release.
-- A disposable E5 probe compares one drive through several body settings.
-  Require the same drive and an exact stock match. Keep direct drive away
-  from playback until protected against DC.
+- An E5 probe compares one bow stroke through three body settings.
+  Require an exact stock match first.
 
 Keep all inputs and outputs on the developer's machine. Start with a new
 private folder outside version control for each command. A report contains
@@ -31,19 +30,24 @@ first. No recording is downloaded by these commands.
 
 ## Start with two sounds
 
-Run from the root of the checkout. Use a recent Python 3 (tested with
-3.14), NumPy and SciPy. These packages are for local analysis only. The
-first three lines set up an isolated environment if you need one.
+Follow [Build and test](../../CONTRIBUTING.md#build-and-test) first, and
+run from the root of the checkout. The review is Rust code with no other
+tools: the measurements and the page are in
+[loom-analysis](../../crates/loom-analysis/src/review.rs), `loom review`
+plays the engine, and `loom-lab` runs the study of one instrument alone.
+The two functions give the commands short names for the rest of this guide.
+The first run builds both in release mode.
 
 ```sh
 scratch=$(mktemp -d)
-python3 -m venv "$scratch/env"
-"$scratch/env/bin/python" -m pip install numpy scipy
-acoustic_review() {
-    "$scratch/env/bin/python" -B -m scripts.acoustic_review "$@"
+review() {
+    cargo run --release -q -p loom-cli -- review "$@"
 }
-acoustic_review demo -o "$scratch/demo"
-acoustic_review compare "$scratch/demo/E5-Steady.wav" "$scratch/demo/E5-Moving.wav" --hz 659.255 -o "$scratch/pair"
+lab() {
+    cargo run --release -q -p loom-lab -- "$@"
+}
+review demo -o "$scratch/demo"
+review compare "$scratch/demo/E5-Steady.wav" "$scratch/demo/E5-Moving.wav" --hz 659.255 -o "$scratch/pair"
 ```
 
 Open the printed `listen.html` in a browser. Start quietly. Play the versions
@@ -52,13 +56,17 @@ you reveal the labels. Compare E5 with G5 in the demo. Check whether the
 overtones move even when the pitch stays the same. The shuffle hides the
 labels and plots. Duration and the sound itself may still give clues.
 
-Both commands work offline with those packages installed. Neither needs
-Rust. For your own files replace the two paths and give the expected pitch
+Both commands work offline, and neither reads a recording or plays an
+instrument.
+
+For your own files replace the two paths and give the expected pitch
 in Hz for an exposed pitched note. Omit `--hz` for percussion or mixtures.
 Use two to six mono or stereo WAVs per case (8 to 192 kHz, 10 ms to 60 s,
-at most 128 MiB each). For several cases save a JSON list beside the WAVs
-and use `acoustic_review compare --set "$scratch/demo/set.json" -o "$scratch/set"`.
-The example uses files from the demo.
+at most 128 MiB each), with samples as 8, 16, 24 or 32-bit whole numbers
+or 32-bit floats. For several cases save a JSON list beside the WAVs
+and use `review compare --set "$scratch/demo/set.json" -o "$scratch/set"`.
+The tracks of a case keep the order of the file. The example uses files
+from the demo.
 
 ```json
 [
@@ -69,31 +77,33 @@ The example uses files from the demo.
 
 ## Play a build
 
-Follow [Build and test](../../CONTRIBUTING.md#build-and-test) first.
-Use the project's native Cargo and rustc toolchain. These commands build
-the required release package with the lockfile. Allow room for the build
-and several hundred MB per tour. Run one build at a time.
+Allow several hundred MB per tour. A tour takes about a minute once
+the command is built.
 
 ```sh
-acoustic_review tour -o "$scratch/before"
-acoustic_review drive -o "$scratch/stroke"
+review tour -o "$scratch/before"
+lab drive -o "$scratch/stroke"
 ```
 
-Run the next command in the root of another revision containing the tools,
-in the same shell. Keep the earlier directory intact.
+Run the next command in the root of another revision that has `loom
+review`, in the same shell. Keep the earlier directory intact.
 
 ```sh
-acoustic_review tour --against "$scratch/before" -o "$scratch/after"
+review tour --against "$scratch/before" -o "$scratch/after"
 ```
 
-The [tour](../../scripts/acoustic_review/tour.py) renders the 37 choices in
+The [tour](../../crates/loom-cli/src/review/tour.rs) renders the 37 choices in
 the review and the current library patches that name acoustic modules.
 Choose **Dry** or **Library** to hear Current and Previous at linked gain.
 Each matching prior WAV is checked against its hash in `tour.json`.
 Compare the recorded patch and events if the inputs changed. A change to
 library music may obscure a model improvement. Other sets are fresh
-diagnostics of the current build. On a revision without these tools, use
-`compare` with separately rendered WAVs.
+diagnostics of the current build. On a revision without `loom review`, use
+`compare` with separately rendered WAVs. The tour reads the library from
+`patch-library/patches`; give `--library DIR` to read another folder.
+It reads the recordings of [the shared folder](#the-shared-folder-of-recordings)
+when `LOOM_REFERENCES` or `--references DIR` names it, and runs the same
+without one.
 
 | Set | What to listen for | Where to check |
 |---|---|---|
@@ -101,54 +111,128 @@ diagnostics of the current build. On a revision without these tools, use
 | Dry and Second stroke | Soft, loud, repeated, up a fifth, back home. The second gate runs from 700 to 890 ms. Compare with Endless. | `second_minimum` is the quietest complete 10 ms in 760 to 890 ms. Check `turn_frames` separately. A dip can begin before a turn. |
 | Performance | A long viola bow, CC1 against a flat stroke, or two overlapping keys in Legato and Retrigger modes | Loop each turn. Inspect the 200 ms around it for the minimum and largest adjacent sample step. CC1 moves speed, weight and position together. |
 | Ringing | Repeat the same bar, then test jumps of 7 and 12 semitones with Let ring On. | Compare one voice with the sum of two independent strikes. Compare the first alone against the pair minus the second alone at 720 to 920 ms. Retrigger state can change the second attack too. |
+| Dynamics | One note of each of the 37 choices at velocities 20, 40, 60, 80, 100 and 127, a second apart. Does a harder hand change the colour, or only the volume? | `dynamics.csv` has one row for each note: its peak, the level, brightness and noise share of its first 300 ms from the onset, and the brightness of its first 30 ms, where a harder blow shows first. Each note is measured on a render of its own, from rest. `in_sequence_change_db` is how much louder the same 300 ms are inside the take, where the note follows the softer ones: more than 3 dB from 0 either way, the voice carries something from one note to the next, and the case says so. The header of each case gives the change from the softest to the hardest. A level that does not rise, or a brightness that falls, is worth a look. |
+| Controls | **Jump**: one note at five settings of a control, in equal steps of its travel. Is the change spread over the travel, or all in one step? **Moved**: a violin note held while the wheel takes one control over its whole range, against the same note at rest. **Only at the start of a note**: any bowed voice whose held note does not follow the wheel. | `controls.csv` has one row for each setting of each continuous control that the module shows for each choice, and `control-changes.csv` one row for each control. `most_apart_db` is the largest difference of any setting from the lowest, against the sound itself: below −60 the control changes nothing on one note, and the flag is `no change`. A control that the module hides for an instrument, such as the snares of a tom, is not tested, so a `no change` is a control that is shown and does nothing. The flag is `jump` when the level changes by 3 dB or the brightness by a quarter octave, and one step holds three quarters of all the change. The `moved_` columns are the bowed voices' held note against the same note with the wheel at rest: the difference, the change of level and brightness at the end of the move, and the largest sample step while it moves against the largest of the note at rest, in decibels (empty when either has no step). The page's header counts the controls that change nothing. |
+| Against a recording | A recording of the shared folder, then its voice at velocities 40, 80 and 127: the same note, held as long, matched in level. | `references.csv` has the rise time, and the brightness and noise share of the attack and the body, of the recording and of the voice at all six velocities. Only measures that do not depend on level, and that are read before the shortest note ends, are there: a recording's level is not calibrated to ours. A recording is one player and one instrument, so it places one point. The nine listed recordings are all fortissimo, so they say nothing of how a real instrument changes from soft to loud. The note under each case says whether the recording lies inside the voice's own range. |
 | Library | Start with a whole phrase of Pocket orchestra. Listen again after the dry choices. | Separate enjoyment of the arrangement from instrument identity. Check the mix in stereo. |
 
-The [graph driver](../../scripts/acoustic_review/engine.rs) plays timed MIDI
+The tour's `render` function plays timed MIDI through the real engine
 at 48 kHz in blocks of up to 256 frames and records the left output.
 Four event fields are time in ms, key, velocity and length in ms. Three
 fields are time in ms, controller and value. Drums and shakers omit pitch.
 Dry tests use normal output safety except for turn telemetry and the bar
-subtraction tests. Safety Off still has the engine's final clip. The
-library uses the CLI's stereo render. Inspect the unscaled `audio/` files
+subtraction tests, and the control tests, which compare the engine's own
+numbers. Safety Off still has the engine's final clip. The
+library uses the stereo render of `loom render`. Inspect the unscaled `audio/` files
 and `tour.json` for the event history. Browser cue boundaries are approximate.
 
 ## Inspect one bow stroke
 
-`drive` builds a disposable copy of our DSP with a tap before the body
-filters. The signal is the bridge value multiplied by the model's level.
-It is an internal signal with possible DC. Body 0% still has a cut filter.
-The [probe](../../scripts/acoustic_review/drive.py) stops if its source
-anchor changes, the stock render differs from the lab or the three body
-settings get different drives. Review the tap and assumptions if it stops.
+`lab drive` plays one violin E5 with the body filter mixed in at 0%, at the
+stock 80%, and at 100%. Body 0% still has a cut filter. The
+[probe](../../crates/loom-lab/src/study/drive.rs) plays the bowed string
+directly, with the lab's seed and a gate from frame 4800 to 58800. It stops
+if its stock stroke is not the lab's own render of the note, sample for
+sample. Review the gesture and the defaults if it stops.
 
-Compare drive, 0%, stock 80% and 100%. Only the audition and its plots use
-a second-order 65 Hz high-pass on all four. The raw drive stays in memory.
-`drive.csv` gives unfiltered level after mean removal, mean, the 3.6 to
-12 kHz share of 80 Hz to 12 kHz and H2, H3 and H6 relative to H1. Peaks use
-±25 Hz around nominal multiples. Check weak tails by ear. Attack and body
-use 0 to 80 and 180 to 550 ms from frame 5040, 5 ms after key-down.
-Compare the stock stroke separately with an [800 ms lean](../../scripts/acoustic_review/stroke.rs)
-on speed, weight and place. Neither the tap nor this gesture needs recordings.
+Only the audition and its plots use a second-order 65 Hz high-pass on all
+three. `drive.csv` gives unfiltered level after mean removal, mean, the
+3.6 to 12 kHz share of 80 Hz to 12 kHz and H2, H3 and H6 relative to H1.
+Peaks use ±25 Hz around nominal multiples. Check weak tails by ear. Attack
+and body use 0 to 80 and 180 to 550 ms from frame 5040, 5 ms after key-down.
+Compare the stock stroke separately with an 800 ms lean on speed, weight
+and place. Neither needs recordings.
+
+The signal before the body filters is not in this comparison. It is inside
+the algorithm, and the lab reads only what an instrument's public settings
+give.
 
 ## Test one setting across pitches
 
 This optional study needs the nine original AIFF files listed in the
-[Iowa manifest](../../scripts/acoustic_review/iowa.json). Check the
+[Iowa manifest](../../crates/loom-analysis/src/review/iowa.json). Check the
 [collection terms](https://theremin.music.uiowa.edu/mis.html), credits and
 instrument pages before obtaining the files yourself. Save each `source`
-under its exact `file` name in a private folder such as `$scratch/originals`.
-It has to match the listed SHA-256 and 44.1 kHz stereo 24-bit format.
-Investigate any mismatch. Do not silently substitute another take.
+under its exact `file` name in one private folder outside every checkout,
+and name that folder once in `LOOM_REFERENCES`, in your shell's own
+settings. Every branch and worktree then reads the same files, and no file
+is fetched twice. No command fetches a file. Each file has to match the
+listed SHA-256 and 44.1 kHz stereo 24-bit format. Investigate any
+mismatch. Do not silently substitute another take.
 
 ```sh
-acoustic_review fit "$scratch/originals" --gesture -o "$scratch/study"
+lab fit --gesture -o "$scratch/study"
 ```
 
-Omit `--gesture` to skip the E5 probe. Both `fit` and `drive` accept
-`--lab PATH` for a trusted local loom-lab binary. Check its revision yourself.
-Read the [search](../../scripts/acoustic_review/fit.py) and the saved
-`.scene` files for the exact candidates. This is a fixed experiment outside
-the [instrument lab](../design/instrument-lab.md).
+### The shared folder of recordings
+
+Set the folder once, for example in `~/.zshrc` or `~/.bashrc`. The path
+is your own choice. Nothing in the repository names it.
+
+```sh
+export LOOM_REFERENCES="$HOME/loom-references"
+```
+
+Then ask what the folder holds, from any checkout:
+
+```sh
+lab references
+```
+
+```text
+ready    Marimba.rubber.ff.C4.stereo.aif  (University of Iowa Electronic Music Studios / Andrew Thierauf)
+missing  Violin.arco.ff.sulA.E5.stereo.aif  (University of Iowa Electronic Music Studios / Leonid Iogansen)
+         terms  https://theremin.music.uiowa.edu/mis.html
+         from   https://theremin.music.uiowa.edu/sound%20files/MIS%20Pitches%20-%202014/Strings/Violin/Violin.arco.ff.sulA.E5.stereo.aif
+1 ready, 1 missing, 0 changed
+```
+
+- **ready**: the file is there and its bytes are the listed ones.
+- **missing**: the file is not there. Read the terms, then save the
+  address under the listed name yourself.
+- **CHANGED**: a file of that name has other bytes. The command fails,
+  since a measurement of it would be credited to the wrong recording.
+
+`lab references DIR` checks another folder. `fit`, `map` and
+`review tour` read the same variable, and take another folder as an argument, after the study for
+`map`. With no folder and no variable, each lab command stops and names the
+variable, and the tour reads no recording and says so in its header. A
+folder that is named and is not there stops the tour. A
+recording of the list that is a WAV file is read as one; the nine AIFF
+files have their own reader. The list is the
+[Iowa manifest](../../crates/loom-analysis/src/review/iowa.json); a new recording
+joins it with its hash, credit, terms and address, after its terms are
+read.
+
+#### Credits
+
+Every recording that is measured comes from an openly licensed
+collection, and each collection is credited here, also where its licence
+does not ask for it. The recordings stay out of the repository: they are
+only measured.
+
+| Collection | Licence | What is measured |
+|---|---|---|
+| [University of Iowa Musical Instrument Samples](https://theremin.music.uiowa.edu/mis.html), Electronic Music Studios, University of Iowa | The collection's own grant of free use in any project | Marimba, rubber mallets, fortissimo: C4, E4, G4 and C5, played by Andrew Thierauf. Violin, arco, fortissimo: E5, G5, A5 and C6 on the E string and E5 on the A string, played by Leonid Iogansen. |
+
+Three more collections are agreed as sources, and none of their
+recordings is listed or measured yet: the
+[Versilian Community Sample Library](https://versilian-studios.com/vcsl/)
+(CC0), [VSCO 2 Community Edition](https://versilian-studios.com/vsco-community/)
+(CC0), and the
+[FreePats Spanish Classical Guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html)
+(CC0). The two Versilian collections share many recordings. A recording
+is listed once, under the collection it was fetched from, and never
+counted twice in one study or one comparison. No commercial library is
+used.
+
+Omit `--gesture` to skip the E5 probe. The study plays the lab's own
+instruments in the same program, and writes the hash of that program in
+each `*-lock.json`.
+Read the [search](../../crates/loom-lab/src/study.rs) and the saved
+`.scene` files for the exact candidates. This is a fixed experiment that
+the [instrument lab](../design/instrument-lab.md#the-command) runs. It
+writes no setting into an instrument.
 
 | Voice | Development | Reserve | Stock in this test |
 |---|---|---|---|
@@ -194,11 +278,13 @@ every tested pair, including settings that did poorly in the search.
 Each page works on its own offline. Both contain private audio.
 
 If you already have a complete `fit` folder, make a map in a new directory
-without Cargo or another search. Keep the original AIFF files available
+without another search. The map checks each lock against the study's own
+record of its revision and program, and each scene and sound against its
+hash. Keep the original AIFF files available
 for both microphones. Use the shell setup from [Start with two sounds](#start-with-two-sounds).
 
 ```sh
-acoustic_review map "$scratch/study" "$scratch/originals" -o "$scratch/map"
+lab map "$scratch/study" -o "$scratch/map"
 ```
 
 1. **Start in Sound.** The opening violin view shows four E-string
@@ -235,7 +321,7 @@ For marimba, high-band shares often hit that floor. The table keeps them
 visible. The map uses RMS level in the attack (0 to 40 ms) and tail
 (450 to 600 ms), each in dB relative to the body (40 to 200 ms).
 
-[Map generation](../../scripts/acoustic_review/sound_map.py) reads the
+[Map generation](../../crates/loom-lab/src/study/sound_map.rs) reads the
 study metadata, saved locks, scenes and WAVs. It checks hashes and control
 identities. Supply a complete local run you trust. Missing, mismatched,
 silent or too-short material can stop the run. `map.json` identifies the
@@ -243,8 +329,7 @@ analysis and audio revisions, settings, channels in left then right order,
 clip indices, gains, onset and padding in 48 kHz frames. The numbered
 buttons start at 1, the study's array indices at 0. Only single notes
 play here. The [proposal for performing a path](../research/2026-12-19-playing-a-path-through-timbres.md)
-discusses a future creative interface and a possible measurement comparison
-with Calyx.
+discusses a future creative interface.
 
 ## Read the plots and check a run
 
@@ -258,7 +343,7 @@ with Calyx.
   alone. Common attenuation caps previews at 0.78 peak before 16-bit
   encoding. The 10 ms RMS plot and spectral plots precede playback gain.
   Each spectrum has its own peak. Compare levels separately.
-- For a stable pitch the [motion test](../../scripts/acoustic_review/signals.py)
+- For a stable pitch the [motion test](../../crates/loom-analysis/src/review/signals.rs)
   uses eleven 80 ms windows starting 120 through 520 ms after onset, 40 ms
   apart. It shows the 10th to 90th percentile span of unwindowed RMS in dB
   and each harmonic level relative to H1. A Hann FFT finds the fundamental
@@ -266,16 +351,34 @@ with Calyx.
   of that multiple. A short note, drift, noise or a missing fundamental
   can invalidate the comparison. Dashes mean unavailable. Do not interpret
   the test on chords, inharmonic bars or a change of note.
+- The [texture table](../../crates/loom-analysis/src/review/texture.rs)
+  reads each track from its onset. **Attack ms** is the rise of the 1 ms
+  level from a tenth to nine tenths of its highest in the first 300 ms.
+  **Bright** is the mean frequency from 80 Hz to 12 kHz weighted by power,
+  in the first 80 ms and from 180 to 550 ms. **Noise** is the spectral
+  flatness of the same two windows in dB: a clear tone is far below −20,
+  and a hiss is near −2.5. **Hits /s** counts each jump of 6 dB within
+  4 ms in the first two seconds, no further than 40 dB below the loudest
+  2 ms and at least 8 ms after the hit before. **Uneven** is the standard
+  deviation of the time between hits over its mean: 0 is a steady pulse,
+  and hits at random times are near 1. **Waver** is the strongest change
+  of the 10 ms level from 1 to 20 Hz after 150 ms, with any straight rise
+  or fall taken out. The hits are for shaken and scraped sounds. A held
+  note is one hit. Dashes mean unavailable. The same ten values are the
+  last columns of `tracks.csv`.
 - Keep `report.json`, `tracks.csv`, the run directory and original inputs
   together. They identify the revision, local changes flag, analysis
   versions, hashes, levels and settings. A dirty flag cannot identify
   local edits. Use clean commits for comparisons. Every command requires
   a new directory outside Git, including retries.
 
-Run the synthetic tests without recordings or Cargo.
+The tests use made-up tones only, and run with the other tests of their
+crates.
 
 ```sh
-"$scratch/env/bin/python" -B -m unittest discover -s scripts/tests -p test_acoustic_review.py
+cargo test -p loom-analysis review
+cargo test -p loom-cli review
+cargo test -p loom-lab study
 ```
 
 For a browser check, disconnect the network, open the demo and change

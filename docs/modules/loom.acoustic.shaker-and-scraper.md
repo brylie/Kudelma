@@ -64,7 +64,13 @@ A rhythm or a keyboard into **Gate** plays it too. The start of the gate is one 
 
 On the **Güiro**, the hand holds a stick. Motion draws it over the notches, and each notch knocks it once. A gate draws it from one end to the other, for as long as the gate is high.
 
-Nothing is recorded. The beads are not followed one by one. They share one energy, which dies away, and each hit comes at a random moment and is as strong as the energy that is left. Each hit wakes a few short tones of the shell, or one of many small bells.
+Nothing is recorded. On the **Maracas**, the **Tambourine**, and the **Sleigh bells**, every loose part is followed on its own: 40 peas in a gourd, 8 pairs of jingles on their pins, 12 bells on a strap. A part keeps its speed when the hand turns, so it flies across its gap, meets the far wall, and bounces until it rests. Each bounce wakes tones: the peas wake the short tones of the gourd, and each jingle and each bell has tones of its own, which no two share. The strap of the sleigh bells bends, so its bells follow the hand one after another.
+
+A hand that moves slowly and not far leaves the parts lying on their wall, and there is no sound. Make the LFO on **Motion** faster or deeper, or play strokes with **Gate**.
+
+A stroke of the gate sounds at once. A player starts the hand a moment early, so that the first part lands on the beat, and the gate does the same.
+
+The **Shaker** is fine grains in a metal tube. They are not followed one by one. They share one energy, which dies away, and each hit comes at a random moment and is as strong as the energy that is left.
 
 The face shows the shell where the hand is, with its beads. They fly as high as their energy. The picture has fewer beads than the sound. For the güiro it shows the stick on its notches, with a dot where it knocks.
 
@@ -98,7 +104,7 @@ The other controls show for every instrument.
 
 ## Where the numbers come from
 
-The method is from published work on shaken and scraped sounds. Two regions of the güiro's tones are from a listening test. Almost no other measurement of these instruments was found, so every other tone, ring time, and number of hits is a round number of our own.
+The method is from published work on shaken and scraped sounds, and on balls that bounce between walls. Two regions of the güiro's tones are from a listening test. Where the tones of the tambourine, the sleigh bells, and the maracas lie, and how long they ring, follows our own measurements of recordings of full-size instruments that are free to use. The sizes of the gaps and the numbers of parts are those of such instruments. Every other number is a round number of our own.
 
 ## Example patch
 
