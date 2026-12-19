@@ -60,7 +60,7 @@ Patch(
         PatchModule(id: 18, kind: "loom.voice.merge@1", label: Some("Violin parts"), position: Some((2080.0, 860.0))),
         PatchModule(id: 19, kind: "loom.voice.merge@1", label: Some("Harp strings"), position: Some((2080.0, 0.0))),
         PatchModule(id: 20, kind: "loom.mix.stereo@1", label: Some("Strings"), params: {"pan1": -0.4, "pan2": 0.5, "pan3": -0.7, "level1": 1.0, "level2": 1.4, "level3": 0.75}, position: Some((3140.0, 0.0))),
-        PatchModule(id: 21, kind: "loom.mix.stereo@1", label: Some("Percussion mix"), params: {"pan1": 0.2, "pan2": 0.6, "pan3": -0.2, "pan4": 0.0, "level1": 1.8, "level2": 1.2, "level3": 1.4}, position: Some((3580.0, 0.0))),
+        PatchModule(id: 21, kind: "loom.mix.stereo@1", label: Some("Percussion mix"), params: {"pan1": 0.2, "pan2": 0.6, "pan3": -0.2, "pan4": 0.0, "level1": 1.8, "level2": 0.7, "level3": 1.4}, position: Some((3580.0, 0.0))),
         PatchModule(id: 22, kind: "loom.fx.reverb@2", params: {"output": 1.4, "size": 0.85, "decay": 3.0, "mix": 0.3}, position: Some((3920.0, 0.0))),
         PatchModule(id: 23, kind: "loom.io.audio-out@1", position: Some((4400.0, 0.0))),
     ],

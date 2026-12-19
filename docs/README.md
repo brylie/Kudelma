@@ -78,6 +78,8 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Plucked strings, 2026-12-15](research/2026-12-15-plucked-strings.md) | Nylon and steel guitar, harp, lute, koto, and kora in the lab: the recipe, the measurements, and published numbers beside them |
 | [Drums, 2026-12-15](research/2026-12-15-drums.md) | Timpani, tom, bass drum, snare, frame drum, and hand drum in the lab: the recipe, the measurements, and published numbers beside them |
 | [Shaken and scraped instruments, 2026-12-15](research/2026-12-15-shaken-and-scraped.md) | Maracas, shaker, tambourine, sleigh bells, and güiro in the lab: the recipe, the measurements, and how little was published to compare with |
+| [Shaken instruments, thought again from the parts, 2026-12-18](research/2026-12-18-shaken-rethought.md) | Why the shaker, tambourine, and sleigh bells did not sound like the instruments: what a jingle, a pellet bell, and peas in a gourd do, what was published, a first sketch of loose bodies with tones of their own, and what it may cost |
+| [The loose parts in the engine, 2026-12-19](research/2026-12-19-shaken-loose-parts-in-the-engine.md) | The maracas, tambourine, and sleigh bells as loose parts in the engine: what differs from the sketch, the limits, and a comparison with the baseline of the listening review |
 | [The viola, 2026-12-16](research/2026-12-16-viola.md) | One good long note in the lab: the bow's weight, length, and arm, friction that lags, and the measurements |
 | [Viola techniques, 2026-12-16](research/2026-12-16-viola-techniques.md) | Joined, hammered, bounced, trembling, harmonic, and plucked notes in the lab, the mute and the hair's noise, and the measurements |
 | [The string family, 2026-12-16](research/2026-12-16-string-family.md) | Violin, viola, cello, and double bass from one model: what sets them apart, the friction's lag, and the measurements |
@@ -86,7 +88,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Growls, plucks, and accents, 2026-12-17](research/2026-12-17-growls-plucks-and-accents.md) | What changed after the first listening: a growl that keeps its note, real pizzicato and staccato, a high harmonic, and shakers whose accents differ in tone |
 | [Acoustic instruments under the hands, 2026-12-19](research/2026-12-19-acoustic-instrument-listening-review.md) | Listening to 31 solo voices and six sections, tracing lost notes and testing how to improve touch, resonance and the first sound |
 | [Acoustic references for listening and measurement, 2026-12-19](research/2026-12-19-acoustic-reference-plan.md) | [Source inventory](research/2026-12-19-acoustic-reference-inventory.csv), permissions, gestures to record and ways to compare a model with a player |
-| [Playing a path through timbres, 2026-12-19](research/2026-12-19-playing-a-path-through-timbres.md) | A proposal for turning a path between sounds into a playable gesture, with a possible measurement comparison with Calyx |
+| [Playing a path through timbres, 2026-12-19](research/2026-12-19-playing-a-path-through-timbres.md) | A proposal for turning a path between sounds into a playable gesture |
 
 ## Benchmarks
 

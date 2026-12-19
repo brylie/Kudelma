@@ -62,6 +62,12 @@ LOOM_SWEEPS = "binary_id(loom-modules::integration) & test(/^(copy_state|extreme
 # entry in older mise versions does not match DuckDB 2's file names.
 LOOM_DEVTEL_DUCKDB = "github:duckdb/duckdb@2.0.1"
 LOOM_DEVTEL_VIEWER = "github:CtrlSpice/otel-desktop-viewer@0.8.0"
+# The offline acoustic review (docs/dev/acoustic-review.md). uv makes its
+# Python environment from scripts/acoustic_review/uv.lock. It is fetched by
+# `mise exec` when a review task first needs it, as the tools above are, so
+# other tasks and CI never download it. A command-line tool only
+# (Apache-2.0 or MIT).
+LOOM_ACOUSTIC_UV = "uv@0.13.9"
 
 [tasks.fmt]
 description = "Check formatting (cargo fmt --all fixes it)"
@@ -388,6 +394,14 @@ run = "python scripts/reference_report.py"
 [tasks.test-run-test]
 description = "Test the test queue, test selection, reference report, and coverage merge scripts (docs/dev/test-runs.md)"
 run = "python3 -m unittest discover -s scripts/tests -v"
+
+[tasks.acoustic-review]
+description = "Run the offline acoustic review with its own Python packages: mise run acoustic-review -- demo -o DIR (docs/dev/acoustic-review.md)"
+run = "mise exec {{env.LOOM_ACOUSTIC_UV}} -- uv run --project scripts/acoustic_review python -B -m scripts.acoustic_review"
+
+[tasks.acoustic-review-test]
+description = "Test the offline acoustic review scripts, with NumPy and SciPy"
+run = "mise exec {{env.LOOM_ACOUSTIC_UV}} -- uv run --project scripts/acoustic_review python -B -m unittest discover -s scripts/tests -p test_acoustic_review.py"
 
 [tasks.devtel-test]
 description = "Test the development telemetry scripts"

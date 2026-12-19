@@ -1,7 +1,12 @@
 //! Shaken and scraped instruments: maracas, shaker, tambourine, sleigh bells,
 //! and güiro. Many small hits, each waking a few short modes.
 //!
-//! - **Shaken.** Nobody follows the beads one by one. They hold some energy,
+//! - **Loose parts.** The peas of the maracas, the jingles of the tambourine,
+//!   and the sleigh bells are each followed on their own, as they fly and
+//!   bounce, in `shaken/loose.rs`. The grains of the shaker are too many and too fine
+//!   for that, and are shaken as below.
+//!
+//! - **Shaken.** Nobody follows the grains of the shaker one by one. They hold some energy,
 //!   which dies away, and each hit comes at a random moment and is as strong as
 //!   the energy left (P. R. Cook, "Physically Informed Sonic Modeling",
 //!   *Computer Music Journal* 21(3), 1997, and as told in P. R. Cook and
@@ -21,16 +26,20 @@ use crate::noise::next_white;
 use crate::ring::{LN_1000, Mallet, Ring};
 use crate::share::{Parting, per_sample, through};
 
+mod loose;
+
+use loose::{Loose, Rattle};
+
 /// Which instrument is shaken or scraped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instrument {
-    /// A gourd with seeds.
+    /// A gourd with some tens of peas, each of which flies and lands.
     Maracas,
     /// A metal tube with steel shot.
     Shaker,
-    /// Pairs of small plates in a frame with a skin.
+    /// Pairs of small plates, loose on pins in a frame with a skin.
     Tambourine,
-    /// Two dozen small round bells with a ball in each.
+    /// A dozen round bells on a strap, with a pellet in each.
     SleighBells,
     /// A long gourd with notches, and a stick.
     Guiro,
@@ -177,27 +186,26 @@ struct Kind {
     back: f32,
     /// The level of the whole instrument.
     level: f32,
+    /// Its loose parts, when each is a thing of its own with its own tones. The
+    /// modes above are then what the hand strikes.
+    loose: Option<&'static Rattle>,
 }
 
 // No measured table was found for the modes below, except where one is named.
 // They are our own round numbers for the regions the sources name.
 
-/// A gourd with seeds. Most of its sound is from 3 to 10 kHz.
+/// A gourd with seeds, which are its loose parts.
 const MARACAS: Kind = Kind {
-    modes: &[
-        (3400.0, 0.006, 0.7),
-        (5800.0, 0.0045, 0.9),
-        (9400.0, 0.003, 0.8),
-        (1700.0, 0.005, 0.12),
-    ],
+    modes: &[],
     one_each: false,
     hits: [150.0, 7000.0],
     beads: 0.5,
     settle: 0.14,
     throw: 0.006,
     thump: 0.0,
-    back: 0.45,
-    level: 0.22,
+    back: 0.6,
+    level: 0.038,
+    loose: Some(&loose::PEAS),
 };
 
 /// A metal tube with steel shot. Most of its sound is above 6 kHz.
@@ -216,56 +224,33 @@ const SHAKER: Kind = Kind {
     thump: 0.0,
     back: 0.6,
     level: 0.13,
+    loose: None,
 };
 
 /// Pairs of small plates in a frame with a skin.
 const TAMBOURINE: Kind = Kind {
     modes: &[
-        // The skin and the wooden rim, which only the palm wakes.
+        // The skin and the wooden rim, which only the palm wakes. The jingles
+        // are its loose parts.
         (210.0, 0.16, 1.0),
         (395.0, 0.09, 0.5),
         (930.0, 0.03, 0.45),
-        (4150.0, 0.16, 0.5),
-        (4870.0, 0.14, 0.6),
-        (5620.0, 0.17, 0.8),
-        (6480.0, 0.15, 0.9),
-        (7350.0, 0.13, 1.0),
-        (8240.0, 0.14, 1.0),
-        (9160.0, 0.12, 0.9),
-        (10_300.0, 0.11, 0.8),
-        (11_600.0, 0.1, 0.7),
-        (13_100.0, 0.08, 0.5),
     ],
     one_each: true,
     hits: [60.0, 500.0],
     beads: 0.6,
     settle: 0.32,
     throw: 0.004,
-    thump: 0.5,
-    back: 0.5,
-    level: 0.22,
+    // The level of the whole is for the jingles. This keeps the skin as loud as it was.
+    thump: 4.6,
+    back: 0.7,
+    level: 0.03,
+    loose: Some(&loose::JINGLES),
 };
 
-/// Two dozen small round bells with a ball in each, no two alike.
+/// Bells on a strap, no two alike, with a pellet in each: its loose parts.
 const SLEIGH_BELLS: Kind = Kind {
-    modes: &[
-        (2410.0, 0.5, 0.5),
-        (2690.0, 0.45, 0.6),
-        (2980.0, 0.5, 0.7),
-        (3270.0, 0.42, 0.7),
-        (3590.0, 0.4, 0.8),
-        (3880.0, 0.4, 0.8),
-        (4230.0, 0.36, 0.8),
-        (4610.0, 0.34, 0.7),
-        (5350.0, 0.25, 0.5),
-        (5980.0, 0.24, 0.5),
-        (6640.0, 0.22, 0.5),
-        (7310.0, 0.2, 0.4),
-        (8020.0, 0.18, 0.4),
-        (8830.0, 0.16, 0.35),
-        (9710.0, 0.14, 0.3),
-        (10_700.0, 0.12, 0.25),
-    ],
+    modes: &[],
     one_each: true,
     hits: [40.0, 400.0],
     beads: 0.6,
@@ -273,7 +258,8 @@ const SLEIGH_BELLS: Kind = Kind {
     throw: 0.01,
     thump: 0.0,
     back: 0.6,
-    level: 0.22,
+    level: 0.026,
+    loose: Some(&loose::BELLS),
 };
 
 /// A long gourd with notches. Modes near the two regions a listening test used
@@ -294,6 +280,7 @@ const GUIRO: Kind = Kind {
     thump: 0.0,
     back: 0.0,
     level: 0.2,
+    loose: None,
 };
 
 /// Where the modes of the skin and the rim end in [`TAMBOURINE`].
@@ -417,6 +404,7 @@ pub struct Shaken {
     gate: bool,
     velocity: f32,
     beads: Beads,
+    loose: Loose,
     stick: Stick,
     /// What strikes the skin of the tambourine.
     thump: Mallet,
@@ -445,15 +433,15 @@ impl Hand {
         }
     }
 
-    /// The hand's speed now, in ranges a second, and how much it changed, from
-    /// its place, from -1 to 1.
+    /// The hand's speed now, in ranges a second, and how much it changed in
+    /// this sample, from its place, from -1 to 1.
     #[inline]
     fn tick(&mut self, place: f32) -> (f32, f32) {
         let moved = (place - self.last.unwrap_or(place)) * self.rate;
         self.last = Some(place);
         let change = self.share * (moved - self.speed);
         self.speed = settled(self.speed + change);
-        (self.speed, change.abs())
+        (self.speed, change)
     }
 }
 
@@ -538,6 +526,7 @@ impl Shaken {
             gate: false,
             velocity: 0.0,
             beads: Beads::new(instrument.kind(), rate),
+            loose: Loose::new(instrument.kind().loose.unwrap_or(&loose::JINGLES), rate),
             stick: Stick::new(rate),
             thump: Mallet::new(),
             parting: Parting::new(rate),
@@ -589,6 +578,9 @@ impl Shaken {
         self.tuned = None;
         self.wait = 0;
         self.beads = Beads::new(instrument.kind(), self.rate);
+        if let Some(rattle) = instrument.kind().loose {
+            self.loose = Loose::new(rattle, self.rate);
+        }
         self.stick = Stick::new(self.rate);
         self.thump = Mallet::new();
     }
@@ -611,12 +603,15 @@ impl Shaken {
                 *wake = 1.0 / (1.0 + slow * (hz / size).powi(2));
             }
         }
+        let kind = self.instrument.kind();
+        if let Some(rattle) = kind.loose {
+            self.loose.look(rattle, wanted, kind.level, colours);
+        }
         if self.tuned == Some(wanted) {
             return;
         }
         self.tuned = Some(wanted);
         let [size, ring, hardness] = wanted;
-        let kind = self.instrument.kind();
         // What strikes the skin of a tambourine is the hand, and not the jingles.
         let skin = if kind.thump > 0.0 { SKIN } else { 0 };
         let (mut before, mut after) = (0.0, 0.0);
@@ -625,7 +620,7 @@ impl Shaken {
             after += (level * colours(hardness, hz / size)).powi(2);
         }
         // As loud as the usual ones, so that Hardness changes the colour alone.
-        let even = (before / after).sqrt();
+        let even = if after > 0.0 { (before / after).sqrt() } else { 1.0 };
         for (k, &(hz, seconds, level)) in kind.modes.iter().enumerate() {
             let hz = hz / size;
             let coloured = if k < skin { 1.0 } else { even * colours(hardness, hz) };
@@ -644,8 +639,11 @@ impl Shaken {
             self.become_one(settings.instrument);
         }
         self.look([settings.size, settings.ring, settings.hardness]);
+        let mut loose = 0.0;
         if self.instrument.is_scraped() {
             self.scrape(settings, play);
+        } else if let Some(rattle) = self.instrument.kind().loose {
+            loose = self.rattle(rattle, settings, play);
         } else {
             self.shake(settings, play);
         }
@@ -655,12 +653,14 @@ impl Shaken {
         } else {
             self.ring.tick_first::<FEW>(0.0, 1.0)
         };
-        self.parting.tick(sound)
+        self.parting.tick(sound + loose)
     }
 
-    /// Throws the beads, and lets them hit.
+    /// Gives the beads the energy of a stroke, of the stroke back, and of a
+    /// hand that turns, and lets it die away. Strikes the skin, where there is
+    /// one. Gives how much the hand's speed changed, in ranges a second.
     #[inline]
-    fn shake(&mut self, settings: &Settings, play: Play) {
+    fn throw(&mut self, settings: &Settings, play: Play) -> f32 {
         let kind = self.instrument.kind();
         if let Some(velocity) = play.strike {
             self.velocity = velocity;
@@ -674,12 +674,21 @@ impl Shaken {
         }
         let (_, shaken) = self.hand.tick(play.hand);
         let beads = &mut self.beads;
-        beads.thrown += shaken / FULL_SHAKE;
+        beads.thrown += shaken.abs() / FULL_SHAKE;
         let gives = beads.throw * beads.thrown;
         beads.thrown = settled(beads.thrown - gives);
         beads.energy += gives;
         beads.energy -= beads.energy * LN_1000 / (kind.settle * settings.settling * self.rate);
         beads.energy = settled(beads.energy.min(MOST_ENERGY));
+        shaken
+    }
+
+    /// Throws the beads, and lets them hit.
+    #[inline]
+    fn shake(&mut self, settings: &Settings, play: Play) {
+        let kind = self.instrument.kind();
+        let _ = self.throw(settings, play);
+        let beads = &mut self.beads;
         if beads.energy > STILL {
             if beads.made != Some([settings.beads, settings.ring]) {
                 beads.made = Some([settings.beads, settings.ring]);
@@ -703,6 +712,35 @@ impl Shaken {
             let (push, _) = self.thump.tick();
             (0..SKIN).for_each(|k| self.ring.hit(k, push));
         }
+    }
+
+    /// Moves the frame, and lets its loose parts fly and bounce. Gives their
+    /// sound.
+    #[inline]
+    fn rattle(&mut self, rattle: &Rattle, settings: &Settings, play: Play) -> f32 {
+        let kind = self.instrument.kind();
+        let count = rattle.parts(settings.beads);
+        if let Some(velocity) = play.strike {
+            self.loose.stroke(velocity, count);
+        } else if self.gate && !play.gate {
+            self.loose.stroke(kind.back * self.velocity, count);
+        }
+        // The energy is what the face shows, as for beads.
+        let _ = self.throw(settings, play);
+        // More parts, and tones that ring for longer, add up. That is taken
+        // away as it is for beads, and fewer parts are each a little louder.
+        if self.beads.made != Some([settings.beads, settings.ring]) {
+            self.beads.made = Some([settings.beads, settings.ring]);
+            self.beads.even = evens(rattle.parts(kind.beads) as f32, count as f32, settings.ring);
+        }
+        let speed = self.hand.speed * loose::REACH;
+        let shape = [settings.settling, self.beads.even];
+        let sound = self.loose.tick(rattle, speed, count, shape, &mut self.seed);
+        if kind.thump > 0.0 {
+            let (push, _) = self.thump.tick();
+            (0..SKIN).for_each(|k| self.ring.hit(k, push));
+        }
+        sound
     }
 
     /// One bead hits.
