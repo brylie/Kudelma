@@ -53,23 +53,35 @@ RUN_ALL = (
     ".cargo/",
     "examples/",
     "patch-library/",
-    "docs/modules/",
     # A loom-modules test plays one of the app's library patches.
     "crates/loom-app/library/",
-    # Tests read these: the token export's current-check and the new-module
-    # checklist's (loom-style).
-    "docs/design/style-tokens.json",
-    # The table of what the FLAC reader refuses (loom-codecs).
-    "docs/design/audio-codecs.md",
-    # The specification of the port categories (loom-core), the commands the
-    # app's recorded sessions are checked against (loom-app), and the guide the
-    # module checklist is compared with (loom-style).
-    "docs/design/port-and-parameter-text.md",
-    "docs/dev/commands.md",
-    "CONTRIBUTING.md",
+)
+
+# Files outside the crates that only some crates read, with the crates that
+# read them. A change to one selects those crates and every crate that
+# depends on them, as a change inside a crate does. A module change also
+# changes its help page, and a UI change the token export, so listing these
+# here, not in RUN_ALL, keeps most such changes from running every test.
+# A test in scripts/tests/test_test_run.py scans the crates for paths outside
+# them and fails when a crate reads a file not listed here (or in RUN_ALL)
+# under that crate.
+READ_BY = (
+    # The new-module checklist's tests compare it with these.
+    (".github/ISSUE_TEMPLATE/module.yml", ("loom-style",)),
+    ("CONTRIBUTING.md", ("loom-style",)),
+    # The table of what the FLAC reader refuses.
+    ("docs/design/audio-codecs.md", ("loom-codecs",)),
+    # The specification of the port categories.
+    ("docs/design/port-and-parameter-text.md", ("loom-core",)),
+    # The token export's current-check.
+    ("docs/design/style-tokens.json", ("loom-style",)),
+    # The commands the app's recorded sessions are checked against.
+    ("docs/dev/commands.md", ("loom-app",)),
+    # The module help pages: the app embeds them (build.rs), loom-cli checks
+    # they are current, and two module tests read their own page.
+    ("docs/modules/", ("loom-app", "loom-cli", "loom-modules")),
     # The patches the website plays, which a test checks.
-    "site/src/lib/featured.json",
-    ".github/ISSUE_TEMPLATE/module.yml",
+    ("site/src/lib/featured.json", ("loom-web",)),
 )
 
 # Files no Rust test reads. An allow list: a path in neither list runs
@@ -115,13 +127,25 @@ def matches(path, entries):
     return False
 
 
+def read_by(path):
+    """The crates that read a file outside the crates (READ_BY), or None."""
+    for entry, crates in READ_BY:
+        if matches(path, (entry,)):
+            return crates
+    return None
+
+
 def classify(path, members):
-    """What one changed file reaches: ("all", None), ("crate", name), or ("none", None).
+    """What one changed file reaches: ("all", None), ("crate", name),
+    ("crates", names) for a file in READ_BY, or ("none", None).
 
     `members` maps a crate's folder under crates/ to its package name.
     """
     if matches(path, RUN_ALL):
         return ("all", None)
+    readers = read_by(path)
+    if readers is not None:
+        return ("crates", readers)
     if path.startswith("crates/"):
         folder = path.split("/")[1] if path.count("/") >= 2 else ""
         if folder in members:
@@ -144,7 +168,7 @@ def needs_rust_jobs(paths):
         return True
     for path in paths:
         docs = matches(path, DOCS_ONLY) or ("/" not in path and path.endswith(".md"))
-        if matches(path, RUN_ALL) or not docs:
+        if matches(path, RUN_ALL) or read_by(path) is not None or not docs:
             return True
     return False
 
@@ -269,6 +293,11 @@ def select(paths, members, depends_on, names, base):
             return Selection("all", "%s changed" % path)
         if kind == "crate":
             changed.add(crate)
+        if kind == "crates":
+            # A reader that is no longer a member: trust nothing.
+            if not set(crate) <= set(depends_on):
+                return Selection("all", "%s changed, and READ_BY names a crate that is not a member" % path)
+            changed.update(crate)
     if not changed:
         if paths:
             return Selection("none", "only files no Rust test reads changed since the merge base with %s" % base)
