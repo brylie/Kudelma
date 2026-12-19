@@ -3197,11 +3197,14 @@ fn the_canvas_draws_under_the_overlays_over_it() {
         "{bare} of {all} canvas pixels show the canvas background"
     );
     // Inside the browser's top padding, clear of its border and its rows.
-    let theme = rgba8(crate::style::PANEL_FILL);
-    assert_eq!(
-        pixel_at(&image, browser.x + 20.0, browser.y + 3.0),
-        [theme[0], theme[1], theme[2]],
-        "the browser's fill is drawn over the canvas"
+    // The browser is a menu's raised surface (module-browser.md), so its
+    // fill takes the relief's light: a few levels above the menu fill, and
+    // far from the canvas's.
+    let fill = rgba8(crate::style::MENU_FILL);
+    let got = pixel_at(&image, browser.x + 20.0, browser.y + 3.0);
+    assert!(
+        got.iter().zip(&fill[..3]).all(|(got, want)| got.abs_diff(*want) <= 6),
+        "the browser's fill is drawn over the canvas: {got:?}, the menu fill {fill:?}"
     );
 }
 

@@ -570,9 +570,25 @@ impl App {
     }
 
     /// Takes keyboard focus on behalf of a click or an accessibility action.
+    ///
+    /// A click on a row's mark (`<row>/mark`) also opens or closes the row,
+    /// and so does a click anywhere on a grouping row, such as Not heard,
+    /// which has nothing else to select (visual-system.md, The sidebar;
+    /// designer, 2026-12-19). The keys stay the tree's.
     pub(crate) fn outline_select(&mut self, id: &UiId) {
         let rows = self.outline_rows();
-        if let Some(index) = rows.iter().position(|row| &row.id == id) {
+        let on_mark = id.keys().last() == Some(&loom_ui_core::IdKey::from(panel::MARK));
+        let this = |row: &Row| {
+            &row.id == id || (on_mark && id.is_under(&row.id) && id.keys().len() == row.id.keys().len() + 1)
+        };
+        if let Some(index) = rows.iter().position(this) {
+            let row = &rows[index];
+            let grouping = row.target.is_none();
+            if let Some(open) = row.expanded
+                && (on_mark || grouping)
+            {
+                self.session.outline.set_expanded(row.id.clone(), !open);
+            }
             self.session.outline.select(&rows, index);
             self.focus_outline();
         }

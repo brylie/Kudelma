@@ -412,8 +412,9 @@ fn build_contents(panel: &Panel) -> Element {
 
 /// A menu's raised surface (visual-system.md, Menus): the prototype's
 /// gradient, a light top edge, rounded corners, and the menu shadow, with
-/// no outline unless increased contrast draws one.
-fn surface(menu: Element) -> Element {
+/// no outline unless increased contrast draws one. The module browser
+/// stands on it too.
+pub(crate) fn surface(menu: Element) -> Element {
     menu.background(style::MENU_FILL)
         .relief(style::MENU_RELIEF)
         .border(style::MENU_OUTLINE, style::EDGE)

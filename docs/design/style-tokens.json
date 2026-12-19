@@ -4220,11 +4220,12 @@
       },
       "view_edge": {
         "$type": "dimension",
-        "$value": { "value": 1, "unit": "px" },
-        "$description": "The border of the box that shows the canvas's view.",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The frame of the box that shows the canvas's view: a mark, the one line the map keeps, since it marks what is seen.",
         "$extensions": {
           "org.loomdsp": {
-            "kind": "rule"
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       },
@@ -4316,7 +4317,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 7.12 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 4.98 }, { "surface": "chrome.menu.fill", "floor": "text 4.5:1", "contrast": 5.48 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.23 }, { "surface": "surfaces.well", "floor": "text 4.5:1", "contrast": 7.48 }],
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 7.12 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 4.98 }, { "surface": "chrome.menu.fill", "floor": "text 4.5:1", "contrast": 5.48 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.23 }, { "surface": "surfaces.well", "floor": "text 4.5:1", "contrast": 7.48 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 7.65 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.0, "vision": "deuteranopia" }
         }
       }
@@ -4771,7 +4772,7 @@
       },
       "stats": {
         "$type": "dimension",
-        "$value": { "value": 24, "unit": "px" },
+        "$value": { "value": 28, "unit": "px" },
         "$description": "The stats bar.",
         "$extensions": {
           "org.loomdsp": {
@@ -4962,6 +4963,16 @@
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },
         "$description": "A menu's box, and a floating panel's.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "dialog": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "A dialog's box: rounder than a menu, as the larger surface.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "radius"
@@ -5609,7 +5620,7 @@
       },
       "browser_width": {
         "$type": "dimension",
-        "$value": { "value": 340, "unit": "px" },
+        "$value": { "value": 480, "unit": "px" },
         "$description": "The module browser's box.",
         "$extensions": {
           "org.loomdsp": {
@@ -5895,7 +5906,7 @@
       },
       "spacing": {
         "$type": "dimension",
-        "$value": { "value": 16, "unit": "px" },
+        "$value": { "value": 24, "unit": "px" },
         "$description": "Between its items.",
         "$extensions": {
           "org.loomdsp": {
@@ -5926,10 +5937,10 @@
           }
         }
       },
-      "help_padding": {
+      "padding": {
         "$type": "dimension",
-        "$value": { "value": 20, "unit": "px" },
-        "$description": "Inside help's box.",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "Inside a dialog's box, on every side: the question, help, Your patches, Preferences, and the licence chooser.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"

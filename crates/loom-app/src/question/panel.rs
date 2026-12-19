@@ -21,9 +21,8 @@ pub(crate) struct Panel {
     title: String,
     /// The sentence under it.
     text: String,
-    /// Each answer: its UI ID's key, its label, and whether it is the
-    /// primary one, which is the safe answer.
-    answers: Vec<(&'static str, &'static str, bool)>,
+    /// Each answer: its UI ID's key, its label, and its role.
+    answers: Vec<(&'static str, &'static str, ButtonRole)>,
     /// The wash over the window behind the box.
     scrim: Color,
     /// The box's fill.
@@ -45,11 +44,11 @@ impl App {
             answers: question
                 .answers()
                 .iter()
-                .map(|answer| (answer.name(), question.label(*answer), answer.name() == model.primary))
+                .map(|answer| (answer.name(), question.label(*answer), answer.role()))
                 .collect(),
             scrim: style::SCRIM,
-            fill: crate::style::RAISED,
-            text_colour: crate::style::TEXT,
+            fill: style::DIALOG.fill,
+            text_colour: style::DIALOG.text,
         };
         view.panel_with(question_id(), Layer::Question, panel, build);
     }
@@ -108,13 +107,21 @@ fn build(panel: &Panel) -> Element {
 
 /// What the question holds, inside its node.
 fn build_contents(panel: &Panel) -> Element {
-    let mut row = vec![Element::space(Length::FILL, Length::Shrink)];
-    row.extend(
-        panel
-            .answers
-            .iter()
-            .map(|(name, label, primary)| answer(name, label, *primary)),
-    );
+    // The buttons at the bottom right. Don't Save stands apart at the left,
+    // as on the platforms' own save questions, so Cancel and the action sit
+    // together at the right.
+    let mut row = Vec::new();
+    for (name, label, role) in &panel.answers {
+        if row.is_empty() && *role == ButtonRole::Danger && panel.answers.len() > 2 {
+            row.push(answer(name, label, *role));
+            row.push(Element::space(Length::FILL, Length::Shrink));
+            continue;
+        }
+        if row.is_empty() {
+            row.push(Element::space(Length::FILL, Length::Shrink));
+        }
+        row.push(answer(name, label, *role));
+    }
     let body = Element::column([
         Element::text(panel.title.clone(), style::TITLE_TEXT).colour(panel.text_colour),
         Element::text(panel.text.clone(), style::BODY_TEXT)
@@ -128,10 +135,10 @@ fn build_contents(panel: &Panel) -> Element {
             .width(Length::FILL),
     ])
     .spacing(style::SPACE_GROUP)
-    .padding(style::SPACE_SECTION)
+    .padding(style::DIALOG_PADDING)
     .width(Length::Fixed(style::QUESTION_WIDTH))
     .background(panel.fill)
-    .radius(style::OVERLAY_RADIUS);
+    .radius(style::DIALOG.radius);
     Element::column([body])
         .width(Length::FILL)
         .height(Length::FILL)
@@ -141,14 +148,8 @@ fn build_contents(panel: &Panel) -> Element {
         .opaque()
 }
 
-/// One answer: a button in the primary role for the safe answer, the
-/// secondary role for the others.
-fn answer(name: &'static str, label: &'static str, primary: bool) -> Element {
-    let role = if primary {
-        ButtonRole::Primary
-    } else {
-        ButtonRole::Secondary
-    };
+/// One answer: a button in its role ([`super::Answer::role`]).
+fn answer(name: &'static str, label: &'static str, role: ButtonRole) -> Element {
     Element::text(label, style::CONTROL_TEXT)
         .padding(style::BUTTON_PADDING)
         .radius(role.tokens().radius)

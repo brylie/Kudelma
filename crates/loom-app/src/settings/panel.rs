@@ -443,7 +443,7 @@ fn build_contents(panel: &Panel) -> Element {
         .access(Access::new(Role::ScrollView, "Preferences"));
     let dialog = Element::column([title, scroll])
         .spacing(style::SPACE_GROUP)
-        .padding(style::SPACE_SECTION)
+        .padding(style::DIALOG_PADDING)
         .width(Length::Fixed(WIDTH))
         .max_height(MAX_HEIGHT)
         .min_height(0.0)

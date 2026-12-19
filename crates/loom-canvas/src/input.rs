@@ -198,6 +198,9 @@ pub struct CanvasModel<'a> {
     level_camera: Option<Camera>,
     animate: bool,
     pub(crate) learn: Option<&'a LearnView>,
+    /// The words a level with no modules shows, centred. See
+    /// [`CanvasModel::empty_hint`].
+    pub(crate) empty_hint: Option<&'a str>,
     /// The row selected in the modulation matrix, without changing the pin.
     matrix_line: Option<crate::scene::ModulationView>,
     /// Who else in the window has the keys. See [`CanvasFocusPolicy`].
@@ -284,6 +287,8 @@ pub struct DrawKey {
     level: (u64, Option<Camera>),
     animate: bool,
     learn: Option<LearnView>,
+    /// Whether the empty level's hint shows.
+    empty_hint: bool,
     matrix_line: Option<crate::scene::ModulationView>,
     focus_policy: CanvasFocusPolicy,
     edit_group: EditGroupView,
@@ -616,6 +621,7 @@ impl<'a> CanvasModel<'a> {
             level_camera: None,
             animate: false,
             learn: None,
+            empty_hint: None,
             matrix_line: None,
             focus_policy: CanvasFocusPolicy::default(),
             edit_group: EditGroupView::Closed,
@@ -675,6 +681,7 @@ impl<'a> CanvasModel<'a> {
             level_camera,
             animate,
             learn,
+            empty_hint,
             matrix_line,
             focus_policy,
             edit_group,
@@ -715,6 +722,7 @@ impl<'a> CanvasModel<'a> {
             level: (*level_key, *level_camera),
             animate: *animate,
             learn: learn.cloned(),
+            empty_hint: empty_hint.is_some(),
             matrix_line: matrix_line.clone(),
             focus_policy: *focus_policy,
             edit_group: *edit_group,
@@ -881,6 +889,15 @@ impl<'a> CanvasModel<'a> {
     /// scene.
     pub fn opening(mut self, opening: Opening) -> Self {
         self.opening = Some(opening);
+        self
+    }
+
+    /// The words an empty level shows, centred on the canvas, in body text
+    /// in `chrome.quiet`: what to do first. The app gives them while the
+    /// level holds nothing the player added (visual-system.md, The empty
+    /// patch).
+    pub fn empty_hint(mut self, hint: Option<&'a str>) -> Self {
+        self.empty_hint = hint;
         self
     }
 

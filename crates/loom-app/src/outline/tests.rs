@@ -1320,3 +1320,70 @@ fn a_map_line_takes_its_cables_role() {
         }
     }
 }
+
+/// The expanded state of the outline row `id`, as the screen reader hears
+/// it.
+fn expanded(ui: &mut Ui, id: &UiId) -> Option<bool> {
+    ui.app()
+        .outline_rows()
+        .iter()
+        .find(|row| &row.id == id)
+        .and_then(|row| row.expanded)
+}
+
+/// A click anywhere on a grouping row, which has nothing else to select,
+/// opens or closes it; a click on a module row's words selects it and
+/// leaves it as it is, and a click on its mark opens or closes it. The
+/// mark's target is 24 px or more (SC 2.5.8; visual-system.md, The
+/// sidebar; designer, 2026-12-19).
+#[test]
+fn a_click_on_a_grouping_row_or_a_mark_opens_and_closes_it() {
+    let mut ui = Ui::open("fm-feedback.ron");
+    ui.tap(Key::Character('o'), NONE);
+    let group = loop_id(
+        ui.app()
+            .session
+            .patch_map
+            .structure
+            .loops
+            .first()
+            .expect("one feedback loop"),
+    );
+    assert_eq!(expanded(&mut ui, &group), Some(true));
+    // Its words, right of the mark: the whole row is the target.
+    let words = ui.box_of(&group);
+    ui.move_to(Point::new(words.x + words.width * 0.75, words.center().y));
+    ui.press();
+    ui.release();
+    assert_eq!(
+        expanded(&mut ui, &group),
+        Some(false),
+        "a grouping row closes on a click"
+    );
+    assert_eq!(focused(&mut ui), group);
+    ui.click_at(&group);
+    assert_eq!(expanded(&mut ui, &group), Some(true), "and opens again");
+
+    let module = ui
+        .app()
+        .outline_rows()
+        .iter()
+        .find(|row| row.target.is_some() && row.expanded == Some(false))
+        .expect("a closed module row")
+        .id
+        .clone();
+    let words = ui.box_of(&module);
+    ui.move_to(Point::new(words.x + words.width * 0.75, words.center().y));
+    ui.press();
+    ui.release();
+    assert_eq!(focused(&mut ui), module, "a click on its words selects it");
+    assert_eq!(expanded(&mut ui, &module), Some(false), "and leaves it closed");
+    let mark = module.clone().with(panel::MARK);
+    let target = ui.box_of(&mark);
+    assert!(target.width >= 24.0 && target.height >= 24.0, "{target:?}");
+    ui.click_at(&mark);
+    assert_eq!(expanded(&mut ui, &module), Some(true), "its mark opens it");
+    assert_eq!(focused(&mut ui), module);
+    ui.click_at(&mark);
+    assert_eq!(expanded(&mut ui, &module), Some(false), "and closes it");
+}

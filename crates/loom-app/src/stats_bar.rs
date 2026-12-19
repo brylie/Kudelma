@@ -118,7 +118,7 @@ fn stats(bar: &Bar) -> Element {
     if let Some(dev) = &model.dev {
         parts.push(switch(bar, "measure", "Measure", dev.measuring));
         parts.push(switch(bar, "move_camera", "Move camera", dev.animating));
-        parts.push(Element::text(dev.frames.clone(), style::BODY_TEXT));
+        parts.push(Element::text(dev.frames.clone(), style::SMALL_TEXT).colour(crate::style::QUIET));
     }
     // The audio items sit closer together than the rest of the bar.
     const AUDIO: [&str; 7] = ["audio", "load", "dropouts", "input", "silenced", "clipped", "telemetry"];
@@ -182,9 +182,9 @@ fn item(item: &Item) -> Element {
         }
     };
     let set = if item.bold() {
-        style::BODY_BOLD_TEXT
+        style::SMALL_BOLD_TEXT
     } else {
-        style::BODY_TEXT
+        style::SMALL_TEXT
     };
     // A live item's text is its sample, and its words the live value
     // table's.
@@ -193,10 +193,8 @@ fn item(item: &Item) -> Element {
     } else {
         Element::text(item.text.clone(), set)
     };
-    let text = match item.tone {
-        Some(severity) => text.colour(tone_colour(severity)),
-        None => text,
-    };
+    // Quiet, as the whole bar is, until something is wrong.
+    let text = text.colour(item.tone.map_or(crate::style::QUIET, tone_colour));
     let text = text.key(item.name).access(access);
     let text = match &item.hover {
         Some(hover) => text.hover_text(hover.clone()),
@@ -320,11 +318,11 @@ fn status_words(field: &Field) -> Element {
                 loom_ui::Inline::new(ERROR_WORD).bold(),
                 loom_ui::Inline::new(rest.to_string()),
             ],
-            style::BODY_TEXT,
+            style::SMALL_TEXT,
         )
         .rich_line()
         .colour(colour),
-        _ => Element::text(field.shown.clone(), style::BODY_TEXT).colour(colour),
+        _ => Element::text(field.shown.clone(), style::SMALL_TEXT).colour(colour),
     }
 }
 

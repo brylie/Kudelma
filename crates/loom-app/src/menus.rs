@@ -506,7 +506,7 @@ impl App {
     }
 }
 
-mod panel;
+pub(crate) mod panel;
 
 /// Tells Save to library and Save selection to library apart where a
 /// sub-patch tile's menu has both: their labels differ by one word, and

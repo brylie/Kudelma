@@ -361,7 +361,7 @@ fn build_contents(panel: &Panel) -> Element {
         .access(Access::label(panel.folder.clone()));
     let dialog = Element::column([title, search, filters, tags, list, folder])
         .spacing(style::SPACE_ROW)
-        .padding(style::SPACE_SECTION)
+        .padding(style::DIALOG_PADDING)
         .max_width(WIDTH)
         .width(Length::FILL)
         .min_height(0.0)

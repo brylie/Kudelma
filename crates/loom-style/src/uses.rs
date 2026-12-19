@@ -311,6 +311,8 @@ pub const COLOUR_USES: &[ColourUse] = &[
             ("surfaces.tile", Floor::Mark),
             // A field's hint, in its sunk well.
             ("surfaces.well", Floor::Text),
+            // An empty patch's hint, on the canvas.
+            ("surfaces.canvas", Floor::Text),
         ],
     ),
     colour("chrome.accent", Use::Mark, &[("chrome.panel_fill", Floor::Mark)]),

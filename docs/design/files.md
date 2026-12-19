@@ -63,7 +63,9 @@ New, Open, closing the window, and quitting from the OS menu all ask when there 
 
 > **Save changes to "<file name>"?**
 > Your changes will be lost if you do not save them.
-> **[Save]  [Don't Save]  [Cancel]**
+> **[Don't Save]** &nbsp;&nbsp;&nbsp;&nbsp; **[Cancel]  [Save]**
+
+The buttons follow the window's [dialog look](visual-system.md#dialogs): Don't Save stands apart at the left as Danger, and Cancel sits just left of Save, the one Primary. The highlight starts on Save.
 
 **Open asks last.** The player chooses the file first. The app reads it, [looks at its audio](module-data.md#before-a-patch-opens), and refuses it past a limit. Only then, just before the patch is replaced, it asks **Save changes to "Song.ron" before opening "Choir.ron"?** A file that cannot open, and one the player does not open after all, never costs a save. This holds for Open, Recent, Your patches, an example, and a dropped file. New, closing the window, and quitting ask at once. *Why both names:* the player has just chosen a file, and a question about another one alone would surprise.
 

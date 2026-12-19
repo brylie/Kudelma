@@ -6622,3 +6622,27 @@ fn an_unpatched_mixer_strip_is_veiled_and_still_reachable() {
     assert_eq!(solo.toggled(), Some(accesskit::Toggled::True));
     assert!(tile.spoken.as_deref() == Some("Channel 2 soloed."), "{:?}", tile.spoken);
 }
+
+/// A new patch's canvas, which holds only its Transport, says what to
+/// do first, in its node's description, as it shows it centred on the
+/// canvas. The words go with the first module the player adds
+/// (visual-system.md, The empty patch).
+#[test]
+fn an_empty_canvas_says_how_to_add_a_module() {
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app());
+    let update = tree(&mut ui);
+    let canvas = ui.node_of(&canvas_id());
+    assert_eq!(
+        node(&update, canvas).description(),
+        Some(crate::canvas::access::EMPTY_HINT)
+    );
+    ui.app_mut().session.controller.add_module(&filter::SVF).unwrap();
+    ui.app_mut().commit();
+    let update = tree(&mut ui);
+    let canvas = ui.node_of(&canvas_id());
+    assert_eq!(
+        node(&update, canvas).description(),
+        None,
+        "the hint goes with the first module"
+    );
+}

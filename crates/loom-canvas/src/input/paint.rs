@@ -94,6 +94,7 @@ impl CanvasInput {
         if model.paint_icons(self, bounds, painter) {
             return;
         }
+        model.paint_empty_hint(self, bounds, painter);
         model.paint_tile_text(self, values, bounds, painter);
         model.paint_bars(self, bounds, painter);
         model.paint_map(self, bounds, painter);
@@ -107,6 +108,44 @@ impl CanvasInput {
 }
 
 impl CanvasModel<'_> {
+    /// Paints the empty level's hint while the app gives one
+    /// (visual-system.md, The empty patch): centred on the canvas, or, when
+    /// the level holds a module (a new patch's Transport), centred under
+    /// the modules, a section's room below them, so it never covers one.
+    fn paint_empty_hint(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn TextPainter) {
+        let Some(hint) = self.empty_hint else {
+            return;
+        };
+        let scale = &self.style.type_scale;
+        let under = self.scene.bounds().map(|modules| {
+            let foot = state
+                .camera
+                .to_screen(Point::new(modules.center().x, modules.y + modules.height));
+            Point::new(bounds.x + foot.x, bounds.y + foot.y + self.style.chrome.space.section)
+        });
+        let (anchor, vertical) =
+            match under.filter(|at| at.y + scale.body * scale.line_height <= bounds.y + bounds.height) {
+                Some(at) => (at, Vertical::Top),
+                None => (bounds.center(), Vertical::Center),
+            };
+        painter.text(&TextRun {
+            text: hint,
+            anchor,
+            bounds: bounds.size(),
+            align: Align::Center,
+            vertical,
+            style: TextStyle {
+                size: scale.body,
+                weight: Weight::Regular,
+                line_height: scale.line_height,
+                tabular: false,
+            },
+            wrap: true,
+            colour: self.style.chrome.quiet,
+            clip: bounds,
+        });
+    }
+
     /// What the grid `widget` on `module` asks for while it is a grid with
     /// chord lists whose one lane draws no entry: "Pick a root for step N",
     /// N its selected cell's, and where it says it, the empty row under its

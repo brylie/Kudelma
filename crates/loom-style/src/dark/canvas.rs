@@ -347,7 +347,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         tile_radius: 1.0,
         tile_edge: 1.0,
         loop_mark: 4.0,
-        view_edge: 1.0,
+        view_edge: 2.0,
         line: 1.25,
         stereo_line: 2.0,
         dash: 4.0,

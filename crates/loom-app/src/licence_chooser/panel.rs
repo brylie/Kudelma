@@ -270,7 +270,7 @@ fn build_contents(panel: &Panel) -> Element {
         buttons,
     ])
     .spacing(style::SPACE_GROUP)
-    .padding(style::SPACE_SECTION)
+    .padding(style::DIALOG_PADDING)
     .width(Length::Fixed(style::CHOOSER_WIDTH))
     .max_height(style::CHOOSER_HEIGHT)
     .min_height(0.0)

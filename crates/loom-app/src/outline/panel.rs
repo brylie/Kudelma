@@ -18,6 +18,18 @@
 //! the list takes them first when it has the focus.
 
 use super::{Row, jump_id, tree_id};
+
+/// The key of a row's mark, under the row: a press on it opens or closes
+/// the row.
+pub(crate) const MARK: &str = "mark";
+
+/// The room round a row's 14 px mark that makes its target the pointer
+/// target's floor, 24 px (SC 2.5.8).
+const MARK_AROUND: f32 = (style::SLIDER.target - style::BODY) / 2.0;
+
+/// How far a row's mark target reaches above the first line of words, so
+/// the mark stays on that line's middle.
+const MARK_LIFT: f32 = (style::SLIDER.target - style::BODY_TEXT.size * style::BODY_TEXT.line_height) / 2.0;
 use crate::style;
 use crate::{App, Message};
 use loom_ui::access::{Access, Action, Role, States};
@@ -212,17 +224,24 @@ fn tree_row(panel: &Tree, row: &Row) -> Element {
     // A section's mark, drawn as an icon at the key text's size, so it
     // reads as clearly as Open recent's (visual-system.md, The sidebar).
     let colour = if current { panel.looks.text } else { panel.looks.quiet };
+    // Keyed, so a press on it is its own and opens or closes the row
+    // (`outline_select`), in a target of 24 px (SC 2.5.8) centred on the
+    // first line. It has no node: the row says whether it is expanded.
     let mark = row
         .expanded
         .and_then(|open| style::icon_look(if open { "expanded" } else { "submenu" }, colour))
         .map(|look| {
-            // On the first line's middle, as the words wrap below it.
-            let line = style::BODY_TEXT.size * style::BODY_TEXT.line_height;
-            Element::column([Element::icon(look, style::BODY)]).padding(Padding {
-                top: ((line - style::BODY) / 2.0).max(0.0),
-                ..Padding::default()
-            })
+            Element::column([Element::icon(look, style::BODY)])
+                .padding(Padding::all(MARK_AROUND))
+                .key(MARK)
         });
+    // The target reaches past the icon: the row's padding gives that room
+    // back, so the icon and the words stay where a 14 px mark puts them.
+    let (lift, back) = if mark.is_some() {
+        (MARK_LIFT, MARK_AROUND)
+    } else {
+        (0.0, 0.0)
+    };
     let mut access = Access::new(Role::TreeItem, row.name.clone())
         .action(Action::Click)
         .level(row.level - 1)
@@ -239,14 +258,19 @@ fn tree_row(panel: &Tree, row: &Row) -> Element {
     let indent = style::SPACE_ROW + (row.level.saturating_sub(1) as f32) * style::SPACE_GROUP;
     let text = Element::text(row.name.clone(), style::BODY_TEXT)
         .wrap()
+        .padding(Padding {
+            top: lift,
+            ..Padding::default()
+        })
         .width(Length::FILL);
     let words = Element::row(mark.into_iter().chain([text]))
-        .spacing(style::SPACE_SMALL)
+        // The target's room past the icon stands in for the gap.
+        .spacing((style::SPACE_SMALL - back).max(0.0))
         .align_y(Align::Start)
         .padding(Padding {
-            top: style::SPACE_GAP,
+            top: style::SPACE_GAP - lift,
             bottom: style::SPACE_GAP,
-            left: indent,
+            left: indent - back,
             right: style::SPACE_ROW,
         })
         .width(Length::FILL);

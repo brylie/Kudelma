@@ -178,8 +178,9 @@ crate::group! {
     pub struct Dialog {
         /// The least room between a dialog and the window's edge.
         margin: Spacing,
-        /// Inside help's box.
-        help_padding: Spacing,
+        /// Inside a dialog's box, on every side: the question, help, Your
+        /// patches, Preferences, and the licence chooser.
+        padding: Spacing,
         /// Inside the larger view of a curve or a step grid, at its left
         /// and right (panel-widgets.md, Larger view).
         larger_padding: Spacing,
@@ -368,6 +369,8 @@ crate::group! {
         plain: Radius,
         /// A menu's box, and a floating panel's.
         menu: Radius,
+        /// A dialog's box: rounder than a menu, as the larger surface.
+        dialog: Radius,
         /// A menu item.
         menu_item: Radius,
         /// A text field and a select.

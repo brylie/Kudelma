@@ -515,7 +515,8 @@ fn root(shape: &Shape) -> Element {
         row.push(column);
     }
     parts.push(Element::row(row).width(Length::FILL).height(Length::FILL));
-    parts.push(rule(Length::FILL, Length::Fixed(style::RULE)));
+    // No line above the status bar: its tone sets it apart (visual-system.md,
+    // Status bar).
     parts.push(slot(crate::stats_bar::stats_id(), style::STATS_BAR_HEIGHT));
     Element::column(parts).width(Length::FILL).height(Length::FILL)
 }

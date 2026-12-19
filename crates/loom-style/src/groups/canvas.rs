@@ -155,8 +155,9 @@ crate::group! {
         tile_edge: Rule,
         /// The mark on a module in a feedback loop, on a side.
         loop_mark: Size,
-        /// The border of the box that shows the canvas's view.
-        view_edge: Rule,
+        /// The frame of the box that shows the canvas's view: a mark, the
+        /// one line the map keeps, since it marks what is seen.
+        view_edge: Stroke,
         /// A line between two modules.
         line: Size,
         /// A line that carries stereo.

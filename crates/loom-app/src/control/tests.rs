@@ -2933,7 +2933,7 @@ fn a_script_can_raise_and_answer_the_question() {
     run(&mut app, r#"{"cmd": "toolbar", "button": "new"}"#).unwrap();
     let snapshot = run(&mut app, r#"{"cmd": "snapshot"}"#).unwrap();
     let question = &snapshot["snapshot"]["question"];
-    assert_eq!(question["buttons"], serde_json::json!(["save", "dont-save", "cancel"]));
+    assert_eq!(question["buttons"], serde_json::json!(["dont-save", "cancel", "save"]));
     assert_eq!(question["highlight"], "save");
     assert!(app.unsaved(), "it waits for the answer");
 

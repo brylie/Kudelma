@@ -1729,9 +1729,10 @@ fn output_warnings_show_until_the_stream_stops() {
 }
 
 /// With everything on at once, every fixed item, its triangle included,
-/// still fits at 1280 px and at the window's minimum width, and the two
-/// messages share what is left instead of pushing anything off: at 1280 px
-/// each still shows (visual-system.md, rule 7; the triangles with #944).
+/// still fits at 1280 px and at the window's minimum width, 1200 px, and
+/// the two messages share what is left instead of pushing anything off:
+/// at both widths each still shows (visual-system.md, rule 7, Status bar;
+/// the triangles with #944).
 #[test]
 fn the_status_bar_fits_with_everything_on() {
     let dir = folder("status-everything");
@@ -1782,12 +1783,16 @@ fn the_status_bar_fits_with_everything_on() {
         for icon in icons {
             assert!(icon.rect.x + icon.rect.width <= width, "{icon:?} in {width}");
         }
-        // The messages share what is left. At the window's floor, with
-        // every warning on, nothing is left, and they give way.
-        if width >= 1280.0 {
-            assert!(ui.text(&format!("Error: kept {long}")).is_some(), "the kept error");
-            assert!(ui.text(&format!("latest {long}")).is_some(), "the latest message");
-        }
+        // The messages share what is left, and some is left at the
+        // window's floor too.
+        assert!(
+            ui.text(&format!("Error: kept {long}")).is_some(),
+            "the kept error at {width}"
+        );
+        assert!(
+            ui.text(&format!("latest {long}")).is_some(),
+            "the latest message at {width}"
+        );
     }
 }
 

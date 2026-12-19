@@ -30,13 +30,24 @@ use loom_ui::CustomNodes;
 use loom_ui::access::{Access, Action, Role, States, Value};
 use loom_ui_core::{Point, Rect, Size, UiId};
 
+/// What an empty level shows on the canvas, and what its node says: the
+/// first thing to do (visual-system.md, The empty patch).
+pub(crate) const EMPTY_HINT: &str = "Press A, or choose Add module, to add one.";
+
 /// The canvas's own node: a group named "Patch canvas". Inside a
 /// sub-patch, its description names the level shown, as the breadcrumb's
-/// current entry does.
-pub(crate) fn canvas_access(level: Option<&str>) -> Access {
+/// current entry does. While the level is `empty`, it says the hint the
+/// canvas shows, so a screen reader hears it too.
+pub(crate) fn canvas_access(level: Option<&str>, empty: bool) -> Access {
     let access = Access::new(Role::Group, "Patch canvas");
-    match level {
-        Some(level) => access.description(level),
+    let words = match (level, empty) {
+        (Some(level), true) => Some(format!("{level}. {EMPTY_HINT}")),
+        (Some(level), false) => Some(level.to_string()),
+        (None, true) => Some(EMPTY_HINT.to_string()),
+        (None, false) => None,
+    };
+    match words {
+        Some(words) => access.description(words),
         None => access,
     }
 }

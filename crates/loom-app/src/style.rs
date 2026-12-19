@@ -108,7 +108,7 @@ pub const STATS_AUDIO_GAP: f32 = DARK.chrome.stats.audio_gap;
 /// The least room between a dialog and the window's edge.
 pub const DIALOG_MARGIN: f32 = DARK.chrome.dialog.margin;
 /// The room inside help's box.
-pub const HELP_PADDING: f32 = DARK.chrome.dialog.help_padding;
+pub const DIALOG_PADDING: f32 = DARK.chrome.dialog.padding;
 
 /// Inside the larger view of a curve or a step grid.
 pub const LARGER_PADDING: f32 = DARK.chrome.dialog.larger_padding;
@@ -215,8 +215,8 @@ pub const BODY_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     tabular: false,
 };
 
-/// [`BODY`] text in bold, for `loom-ui` elements: a status bar item at its
-/// alarm, which differs from a warning by more than colour.
+/// [`BODY`] text in bold, for `loom-ui` elements: a module sheet's
+/// headings.
 pub const BODY_BOLD_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     size: BODY,
     line_height: LINE_HEIGHT,
@@ -230,6 +230,13 @@ pub const SMALL_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     line_height: LINE_HEIGHT,
     weight: loom_ui_core::Weight::Regular,
     tabular: false,
+};
+
+/// [`SMALL`] text in bold: a status bar item at its alarm, which differs
+/// from a warning by more than colour.
+pub const SMALL_BOLD_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
+    weight: loom_ui_core::Weight::Bold,
+    ..SMALL_TEXT
 };
 
 /// Help's widest box, in logical pixels.
@@ -755,12 +762,20 @@ pub struct DialogLook {
     pub radius: f32,
 }
 
-/// The dialog look: help, Your patches, Preferences, the licence chooser,
-/// and the inspector's chips read it.
+/// The dialog look: the question, help, Your patches, Preferences, the
+/// licence chooser, and the larger view read it (visual-system.md,
+/// Dialogs).
 pub const DIALOG: DialogLook = DialogLook {
     fill: RAISED,
     text: TEXT,
+    radius: DARK.chrome.radius.dialog,
+};
+
+/// The inspector's chips: the dialog's fill and text with the small
+/// overlay corner.
+pub const CHIP: DialogLook = DialogLook {
     radius: DARK.chrome.radius.overlay,
+    ..DIALOG
 };
 
 /// How a text field `loom-ui` draws looks: a box in the window's base

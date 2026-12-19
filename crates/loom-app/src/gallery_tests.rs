@@ -1656,6 +1656,28 @@ fn views() -> Vec<View> {
                 record(g)
             },
         },
+        // The whole window as the app starts: the first thing a player sees
+        // (designer, 2026-12-19). The sidebar is closed, as it is at every
+        // start, and the new patch shows its hint (visual-system.md, The
+        // empty patch).
+        View {
+            name: "start",
+            shows: &["the window as the app starts"],
+            patch: None,
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                // The harness opens the sidebar for the other views; the app
+                // starts with it closed.
+                if g.ui.app().sidebar_open {
+                    g.ui.send(crate::Message::ToggleSidebar);
+                    let _ = g.ui.redraw();
+                }
+                assert!(!g.ui.app().sidebar_open, "the sidebar is closed");
+                assert!(g.ui.app().level_is_new(), "a new patch");
+                record(g)
+            },
+        },
         View {
             name: "view-menu",
             shows: &["the View menu"],
@@ -1727,6 +1749,14 @@ fn views() -> Vec<View> {
         reduced: false,
         build: |g| restore_question(g, crate::style::WINDOW_MIN),
     });
+    views.push(View {
+        name: "question-focus",
+        shows: &["the focus ring on a question's safe answer"],
+        patch: None,
+        test_modules: false,
+        reduced: false,
+        build: question_focus,
+    });
     views
 }
 
@@ -1743,6 +1773,33 @@ fn restore_question(g: &mut Gallery, size: loom_ui_core::Size) -> Recording {
         .overlays
         .ask(crate::question::Question::discard("Song.ron".to_string(), next));
     let _ = g.ui.redraw();
+    record(g)
+}
+
+/// Closes an untitled patch with a change, so the app asks whether to save
+/// it, by its own route: the question takes the focus to its safe answer,
+/// with a ring (ui-layer.md, section 6, rule 4). A question put up by hand,
+/// as [`restore_question`] does, is dropped by the next update, so that view
+/// shows no focus.
+fn question_focus(g: &mut Gallery) -> Recording {
+    g.ui.app_mut().edit(|app| {
+        app.session
+            .controller
+            .add_module(&loom_modules::osc::SINE)
+            .expect("a sine added");
+        app.commit();
+    });
+    g.ui.send(crate::Message::File(crate::FileAction::Close));
+    let _ = g.ui.redraw();
+    let save =
+        g.ui.app()
+            .overlays
+            .question
+            .as_ref()
+            .map(crate::question::Question::highlighted_id);
+    let save = save.expect("the save question is open");
+    let ring = g.ui.runtime().focus_ring().map(|(id, _)| id);
+    assert_eq!(ring, Some(save), "the ring on the safe answer");
     record(g)
 }
 
@@ -2194,6 +2251,8 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "the meter that a highlighted menu item names",
         "a step grid with every form of cell",
         "a step grid of one lane, with its caption",
+        "the window as the app starts",
+        "the focus ring on a question's safe answer",
     ];
     let views = views();
     for need in required {

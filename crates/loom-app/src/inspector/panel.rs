@@ -96,7 +96,7 @@ impl App {
             text: crate::style::TEXT,
             quiet: crate::style::QUIET,
             rule: crate::style::EDGE,
-            chip: crate::style::DIALOG,
+            chip: crate::style::CHIP,
             field: crate::style::FIELD,
             danger: crate::style::ERROR_TEXT,
         };
