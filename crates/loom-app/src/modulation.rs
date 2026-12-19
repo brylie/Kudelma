@@ -21,7 +21,7 @@ pub(crate) enum Message {
         module: u32,
         index: usize,
     },
-    /// An assignment's depth slider moved.
+    /// An assignment's depth was dragged.
     Depth { id: AssignmentId, depth: f32 },
     /// An assignment's polarity was picked.
     Polarity { id: AssignmentId, choice: PolarityChoice },

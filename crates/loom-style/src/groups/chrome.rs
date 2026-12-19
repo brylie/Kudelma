@@ -294,8 +294,6 @@ crate::group! {
         midi_select: Size,
         /// The inspector's MIDI range mode select.
         range_select: Size,
-        /// A modulation card's depth text in the matrix.
-        matrix_depth_text: Size,
     }
 }
 

@@ -693,7 +693,7 @@ impl crate::App {
         if request.action != accesskit::Action::SetValue || !self.pointer_reaches_window() {
             return None;
         }
-        // A Depth slider of the runtime's matrix, in percent, as the slider
+        // A depth box of the runtime's matrix, in percent, as the box
         // reports it.
         if target.is_under(&crate::matrix::panel::matrix_id()) {
             if !self.matrix_owns() {

@@ -96,9 +96,11 @@ impl loom_ui::App for App {
             .or_else(|| self.matrix_slid(id, position, phase))
     }
 
-    /// A value box asking to be typed in: an inspector row's.
+    /// A value box asking to be typed in: an inspector row's, or a Matrix
+    /// card's depth.
     fn typing(&self, id: &UiId, start: Option<&str>) -> Option<Message> {
         self.inspector_typing(id, start)
+            .or_else(|| self.matrix_typing(id, start))
     }
 
     /// A drag from a drag source: an inspector row's label, which exposes

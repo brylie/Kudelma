@@ -194,7 +194,6 @@ pub(crate) const CHROME: Chrome = Chrome {
         range_field: 72.0,
         midi_select: 120.0,
         range_select: 96.0,
-        matrix_depth_text: 52.0,
     },
     toolbar: Toolbar {
         padding_y: 4.0,

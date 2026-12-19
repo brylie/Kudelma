@@ -696,3 +696,63 @@ fn a_cards_own_source_renames_or_joins_the_shared_options() {
     assert_eq!(joined[0], shared[0]);
     assert_eq!(&joined[2..], &shared[1..]);
 }
+
+/// A card's depth is a value box, as the inspector card's (visual-system.md,
+/// The inspector): a Slider named Depth to a screen reader, with its bar
+/// under it, clear of the focus ring. The grid keeps its arrows on the
+/// Depth cell; a typed character opens the box for typing, starting with
+/// it, and Enter applies the depth as one undo step, back on the cell.
+#[test]
+fn a_cards_depth_is_a_value_box_the_grid_types_into() {
+    let mut ui = matrix_open();
+    let id = AssignmentId(ui.app().matrix_model().rows[0].id);
+    key(&mut ui, Key::End);
+    let depth = access::cell(id, Column::Depth);
+    assert_eq!(focused(&ui), Some(depth.clone()));
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&depth).role(), accesskit::Role::Slider);
+    assert_eq!(tree.node_by_id(&depth).name(), Some("Depth"));
+    let shown = ui.runtime().bounds(&depth).expect("the depth box");
+    let bar = ui
+        .runtime()
+        .bounds(&access::row(id).with("reach"))
+        .expect("the depth's bar");
+    assert!(
+        bar.y >= shown.y + shown.height + crate::style::FOCUS_RING_CLEAR - 0.5,
+        "the bar sits under the box, clear of the ring: {shown:?} {bar:?}"
+    );
+
+    key(&mut ui, Key::Left);
+    assert_eq!(
+        focused(&ui),
+        Some(access::cell(id, Column::Polarity)),
+        "Left is the grid's"
+    );
+    key(&mut ui, Key::Right);
+    let depth_now = |ui: &Ui| ui.app().session.controller.graph().assignment(id).unwrap().depth;
+    let steps = ui.app().session.edits.history.len();
+    ui.typewrite("-40");
+    let _ = ui.redraw();
+    assert_eq!(
+        ui.runtime().focused_field(),
+        Some(&depth),
+        "a digit opens it for typing"
+    );
+    key(&mut ui, Key::Enter);
+    assert!((depth_now(&ui) + 0.4).abs() < 1e-6, "{}", depth_now(&ui));
+    assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
+    assert!(ui.app().session.matrix.edit.is_none());
+    assert_eq!(focused(&ui), Some(depth.clone()), "back on the cell");
+    let fill = ui
+        .runtime()
+        .bounds(&access::row(id).with("reach").with("fill"))
+        .expect("the bar's fill");
+    assert!(
+        (fill.width - shown.width * 0.2).abs() <= 1.0,
+        "40% of the half: {shown:?} {fill:?}"
+    );
+    assert!(
+        fill.x + fill.width <= shown.x + shown.width / 2.0 + 0.5,
+        "a negative depth grows left of the middle: {shown:?} {fill:?}"
+    );
+}

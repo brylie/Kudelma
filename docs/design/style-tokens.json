@@ -5937,16 +5937,6 @@
             "kind": "size"
           }
         }
-      },
-      "matrix_depth_text": {
-        "$type": "dimension",
-        "$value": { "value": 52, "unit": "px" },
-        "$description": "A modulation card's depth text in the matrix.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "size"
-          }
-        }
       }
     },
     "toolbar": {

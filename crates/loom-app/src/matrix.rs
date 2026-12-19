@@ -425,6 +425,9 @@ pub enum Event {
     Select(AssignmentId, Column),
     /// An edit of a row's Depth field: its text as typed.
     DepthText(AssignmentId, String),
+    /// A row's depth box asks to be typed in: a still click (`None`), or
+    /// the character typed on it, which starts the text.
+    DepthOpen(AssignmentId, Option<String>),
     DepthReleased,
     Source(AssignmentId, SourcePick),
     Target(AssignmentId, TargetPick),
@@ -626,6 +629,7 @@ impl App {
                     })
                 }
             },
+            Event::DepthOpen(id, start) => self.matrix_open_depth(id, start),
             Event::DepthReleased => self.handle(Message::SliderReleased),
             Event::Source(id, source) => self.matrix_retarget(id, Some(source.output), None),
             Event::Target(id, target) => self.matrix_retarget(id, None, Some((target.module, target.param))),
@@ -672,15 +676,7 @@ impl App {
     /// Closes the Depth field or the Add form with no change, and puts the
     /// focus back where it came from: the Depth cell, or the Add button.
     fn matrix_cancel(&mut self) {
-        // The Depth field's row: the edit's, or the field's that has the
-        // focus with no edit open yet, after a press on it.
-        let field = self
-            .session
-            .controller
-            .graph()
-            .assignments()
-            .find_map(|(id, _)| (self.focus.as_ref() == Some(&panel::depth_field(id))).then_some(id));
-        if let Some(id) = self.session.matrix.edit.take().map(|edit| edit.id).or(field) {
+        if let Some(id) = self.session.matrix.edit.take().map(|edit| edit.id) {
             self.effect(loom_ui::Effects::focus(access::cell(id, Column::Depth)));
         }
         if self.session.matrix.add.take().is_some() {
@@ -771,15 +767,28 @@ impl App {
         self.matrix_select(id, column);
         match column {
             Column::On => self.matrix_event(Event::Enabled(id, !a.enabled)),
-            Column::Depth => {
-                self.session.matrix.edit = Some(Edit {
-                    id,
-                    column,
-                    depth: modulation::depth_text(a.depth),
-                });
-                self.effect(loom_ui::Effects::focus_and_select_all(panel::depth_field(id)));
-            }
+            Column::Depth => self.matrix_open_depth(id, None),
             Column::Source | Column::Target | Column::Polarity => {}
+        }
+    }
+
+    /// Opens a row's depth box for typing: with the character typed on it,
+    /// which the caret follows, or, from Enter, F2, or a still click, with
+    /// the depth shown and all of it selected, so typing replaces it.
+    fn matrix_open_depth(&mut self, id: AssignmentId, start: Option<String>) {
+        let Some(a) = self.session.controller.graph().assignment(id).copied() else {
+            return;
+        };
+        self.matrix_select(id, Column::Depth);
+        let select_all = start.is_none();
+        let depth = start.unwrap_or_else(|| modulation::depth_text(a.depth));
+        self.session.matrix.edit = Some(Edit {
+            id,
+            column: Column::Depth,
+            depth,
+        });
+        if select_all {
+            self.effect(loom_ui::Effects::focus_and_select_all(panel::depth_field(id)));
         }
     }
 
@@ -1029,9 +1038,6 @@ impl App {
             return;
         };
         let found = self.session.controller.graph().assignments().find_map(|(id, _)| {
-            if *focus == panel::depth_field(id) {
-                return Some((id, Column::Depth));
-            }
             Column::ALL
                 .into_iter()
                 .find(|column| *focus == access::cell(id, *column))

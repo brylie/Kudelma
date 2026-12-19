@@ -573,7 +573,7 @@ fn head(
     // The modulation's range under the box or the field in its place, as
     // a tile's arc shows it.
     line.push(match (number, reach) {
-        (Some(_), Some((low, high))) => under_bar(shown, reach_bar(low, high)),
+        (Some(_), Some((low, high))) => crate::sidebar::under_bar(shown, crate::sidebar::reach_bar(low, high)),
         _ => shown,
     });
     // The value sits at the right of the label line, as on every row
@@ -710,29 +710,6 @@ fn value_box(label: &str, p: &ParamRow, position: f32, step: f32, looks: Looks) 
             .action(Action::Decrement)
             .action(Action::SetValue),
     )
-}
-
-/// The bar under a value box that pictures modulation, `depth_bar` high in
-/// the assignment colour, across the box's width from position `from` to
-/// `to`, each from 0 to 1 (visual-system.md, The inspector, Modulation). A
-/// picture only: the box's text and the cards say the numbers.
-fn reach_bar(from: f32, to: f32) -> Element {
-    let (start, end) = (from.min(to).clamp(0.0, 1.0), from.max(to).clamp(0.0, 1.0));
-    let high = Length::Fixed(style::PANELS.depth_bar);
-    Element::row([
-        Element::space(Length::Fixed(start * VALUE_FIELD_WIDTH), high),
-        Element::space(Length::Fixed((end - start) * VALUE_FIELD_WIDTH), high)
-            .background(style::ASSIGNMENT)
-            .key("fill"),
-    ])
-    .width(Length::Fixed(VALUE_FIELD_WIDTH))
-    .key("reach")
-}
-
-/// `box_` with `bar` under it, clear of the focus ring that goes round the
-/// box (modulation.md: the ring goes outside the range, never over it).
-fn under_bar(box_: Element, bar: Element) -> Element {
-    col([box_, bar]).spacing(style::FOCUS_RING_CLEAR).width(Length::Shrink)
 }
 
 /// A value box or the field in its place: a sunk well of one size, so the
@@ -1010,7 +987,10 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
                     0.0,
                 )),
             Element::space(Length::FILL, Length::Shrink),
-            under_bar(depth_box(a, looks), reach_bar(0.5, (a.depth + 1.0) / 2.0)),
+            crate::sidebar::under_bar(
+                depth_box(a, looks),
+                crate::sidebar::reach_bar(0.5, (a.depth + 1.0) / 2.0),
+            ),
         ])
         .spacing(style::SPACE_GAP)
         .align_y(Align::Start)

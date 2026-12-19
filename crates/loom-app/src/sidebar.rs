@@ -7,6 +7,7 @@
 //! parts, such as O for the Outline, opens it first.
 
 use crate::App;
+use crate::style;
 use loom_ui::{Effects, Element, Length};
 use loom_ui_core::{Color, UiId};
 
@@ -130,4 +131,29 @@ pub(crate) fn remove_button(key: &'static str, name: String) -> Element {
         .focusable()
         .takes_first([Key::Escape])
         .access(Access::new(Role::Button, name).action(Action::Click))
+}
+
+/// The bar under a value box that pictures modulation, `depth_bar` high in
+/// the assignment colour, across the box's width from position `from` to
+/// `to`, each from 0 to 1 (visual-system.md, The inspector, Modulation). A
+/// picture only: the box's text and the cards say the numbers.
+pub(crate) fn reach_bar(from: f32, to: f32) -> Element {
+    let (start, end) = (from.min(to).clamp(0.0, 1.0), from.max(to).clamp(0.0, 1.0));
+    let high = Length::Fixed(style::PANELS.depth_bar);
+    Element::row([
+        Element::space(Length::Fixed(start * style::PANELS.value_field), high),
+        Element::space(Length::Fixed((end - start) * style::PANELS.value_field), high)
+            .background(style::ASSIGNMENT)
+            .key("fill"),
+    ])
+    .width(Length::Fixed(style::PANELS.value_field))
+    .key("reach")
+}
+
+/// `box_` with `bar` under it, clear of the focus ring that goes round the
+/// box (modulation.md: the ring goes outside the range, never over it).
+pub(crate) fn under_bar(box_: Element, bar: Element) -> Element {
+    Element::column([box_, bar])
+        .spacing(style::FOCUS_RING_CLEAR)
+        .width(Length::Shrink)
 }

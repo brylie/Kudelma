@@ -11,7 +11,8 @@
 //! chooses that cell (`matrix_focus_moved`). Each cell is the widget it
 //! edits: On a check box, Source, Target, and Polarity the runtime's
 //! selects in a cell (`Select::in_cell`), which open on Enter and F2, and
-//! Depth the runtime's slider, with its typed value in a field beside it.
+//! Depth a value box, as the inspector card's, which a field takes the
+//! place of, under the same UI ID, while it is typed in.
 //!
 //! To a screen reader it is a list (Brylie's decision of 2026-11-11, kept
 //! on 2026-11-27): the card list is a List and each card a ListItem, since
@@ -28,9 +29,7 @@ use crate::{App, Message};
 use loom_core::AssignmentId;
 use loom_ui::access::{Access, Action, Role, Value};
 use loom_ui::paint::Relief;
-use loom_ui::{
-    Align, Drag, Element, FieldEvent, Layer, Length, Padding, Select, SelectStyle, SlidePhase, Slider, View,
-};
+use loom_ui::{Align, Element, FieldEvent, Layer, Length, NumberBox, Padding, Select, SelectStyle, SlidePhase, View};
 use loom_ui_core::{Color, IdKey, Key, KeyEvent, UiId};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -59,9 +58,6 @@ const GRID_KEYS: [Key; 13] = [
 /// Add form, or gives the keys back to the canvas.
 const ESCAPE: [Key; 1] = [Key::Escape];
 
-/// The width kept for a card's depth field, such as "-100%".
-const DEPTH_TEXT: f32 = crate::style::PANELS.matrix_depth_text;
-
 /// The UI ID of the matrix's panel.
 pub(crate) fn matrix_id() -> UiId {
     access::panel()
@@ -72,9 +68,10 @@ pub(crate) fn list_id() -> UiId {
     access::part("assignment")
 }
 
-/// The UI ID of a row's Depth field, beside its Depth slider.
+/// The UI ID of a row's Depth field: the Depth cell itself, since the
+/// field takes the value box's place while it is typed in.
 pub(crate) fn depth_field(id: AssignmentId) -> UiId {
-    access::row(id).with("depth_value")
+    access::cell(id, Column::Depth)
 }
 
 /// What the panel is drawn from, so the runtime builds it again only when
@@ -181,6 +178,8 @@ struct Looks {
     select: SelectStyle,
     cell: SelectStyle,
     card_fill: Color,
+    /// The border of a depth draft that does not parse.
+    danger: Color,
 }
 
 impl App {
@@ -215,6 +214,7 @@ impl App {
             select: crate::style::select(),
             cell: crate::style::sunk_select(),
             card_fill: crate::style::CARD_FILL,
+            danger: crate::style::ERROR_TEXT,
         };
         let graph = self.session.controller.graph();
         let model = self.matrix_model();
@@ -318,7 +318,7 @@ impl App {
         stops
     }
 
-    /// Every cell and Depth field of the rows shown, while the panel owns
+    /// Every cell of the rows shown, while the panel owns
     /// the input: each stands for the grid's one stop, and a screen
     /// reader's Focus can reach any of them.
     pub(crate) fn matrix_cells(&self) -> Vec<UiId> {
@@ -330,17 +330,14 @@ impl App {
             .iter()
             .flat_map(|row| {
                 let id = AssignmentId(row.id);
-                Column::ALL
-                    .into_iter()
-                    .map(move |column| access::cell(id, column))
-                    .chain(std::iter::once(depth_field(id)))
+                Column::ALL.into_iter().map(move |column| access::cell(id, column))
             })
             .collect()
     }
 
     /// Where Tab goes from `from` in the matrix, or the one before when
     /// `back` (ui-layer.md, section 6, rule 3): the next stop, with the grid
-    /// as one stop, so any cell or Depth field stands for it; past the
+    /// as one stop, so any cell stands for it; past the
     /// last, the bar's first stop, or the top run's first; before the
     /// first, the tab list. `None` when `from` is no part of the matrix.
     pub(crate) fn matrix_next_stop(&self, from: &UiId, back: bool) -> Option<loom_ui::TabStep<Message>> {
@@ -416,13 +413,14 @@ impl App {
         let KeyEvent::Pressed { key, modifiers, .. } = key else {
             return None;
         };
-        let in_field = self.focus.as_ref().is_some_and(|focus| {
-            self.session
-                .controller
-                .graph()
-                .assignments()
-                .any(|(assignment, _)| *focus == depth_field(assignment))
-        });
+        // The Depth cell is the box and, while it is typed in, the field:
+        // only an open draft makes it a field.
+        let in_field = self
+            .session
+            .matrix
+            .edit
+            .as_ref()
+            .is_some_and(|edit| self.focus.as_ref() == Some(&depth_field(edit.id)));
         let plain = *modifiers == loom_ui_core::Modifiers::NONE;
         if *key == Key::Escape {
             if !plain {
@@ -494,7 +492,7 @@ impl App {
         Some(Message::Matrix(event))
     }
 
-    /// The message for a row's Depth slider in `phase` of its gesture: a
+    /// The message for a drag on a row's depth box in `phase`: a
     /// move sets the depth on the percent grid, and the end closes the undo
     /// step, as the inspector's card does.
     pub(crate) fn matrix_slid(&self, id: &UiId, position: f32, phase: SlidePhase) -> Option<Message> {
@@ -518,7 +516,22 @@ impl App {
         }
     }
 
-    /// What a screen reader's SetValue on a row's Depth slider sets: the
+    /// A row's depth box asking to be typed in: from a still click, or a
+    /// character typed on it, which starts the text.
+    pub(crate) fn matrix_typing(&self, id: &UiId, start: Option<&str>) -> Option<Message> {
+        if !self.matrix_owns() || !id.is_under(&list_id()) {
+            return None;
+        }
+        let (assignment, _) = self
+            .session
+            .controller
+            .graph()
+            .assignments()
+            .find(|(assignment, _)| *id == access::cell(*assignment, Column::Depth))?;
+        Some(Message::Matrix(Event::DepthOpen(assignment, start.map(str::to_string))))
+    }
+
+    /// What a screen reader's SetValue on a row's depth box sets: the
     /// depth in percent, joining the screen reader's undo group, as a step
     /// does. `None` for any other part.
     pub(crate) fn matrix_depth_item(&self, id: &UiId) -> Option<crate::panel_actions::Item> {
@@ -710,7 +723,7 @@ fn add_form(add: &AddForm, panel: &Panel, looks: Looks) -> Element {
 
 /// One assignment's card, keyed by its assignment, at place `at` of
 /// `count`: On, the source, and ×; an arrow and the target; the polarity;
-/// the depth slider and its field; and the span it adds.
+/// the depth's value box and its bar; and the span it adds.
 fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
     let looks = panel.looks;
     let chosen = panel.selected == Some(card.id);
@@ -729,9 +742,9 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
     if let Some(detail) = &card.target_detail {
         target = target.hover_text(detail.clone());
     }
-    let depth_text = match &panel.edit {
-        Some((id, draft)) if *id == card.id => draft.clone(),
-        _ => modulation::depth_text(card.depth),
+    let draft = match &panel.edit {
+        Some((id, draft)) if *id == card.id => Some(draft.clone()),
+        _ => None,
     };
     let depth = Access::new(Role::Slider, "Depth")
         .value(Value::Number {
@@ -772,31 +785,16 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         .key("polarity")])
         .padding(Padding::symmetric(0.0, style::SPACE_SMALL))
         .width(Length::FILL),
-        Element::row([
-            // One percent of the depth a step: the slider's travel spans
-            // depth -1 to 1.
-            Element::slider(
-                Slider::new((card.depth + 1.0) / 2.0, style::SLIDER)
-                    .centred()
-                    .key_step(0.005)
-                    .fine_key_step(0.0005)
-                    .drag(Drag::Step(0.005)),
-            )
-            .key("depth")
-            .access(depth)
-            .described_by_text(card.id),
-            Element::field(depth_text, style::BODY_TEXT, style::CARET_MARGIN)
-                .padding(Padding::all(style::SPACE_HAIR))
-                .background(looks.field.fill)
-                .border(style::FIELD_BORDER, looks.field.border)
-                .radius(looks.field.radius)
-                .width(Length::Fixed(DEPTH_TEXT))
-                .key("depth_value")
-                .access(Access::new(Role::TextInput, "Depth in percent")),
-        ])
-        .spacing(style::SPACE_GAP)
+        // The depth's line: its value box with its bar under it, at the
+        // card's left under Polarity. No word: the card shows no titles
+        // (#456), and a screen reader names the box Depth. While it is
+        // typed in, the field takes the box's place under the same UI ID,
+        // the Depth cell.
+        Element::row([crate::sidebar::under_bar(
+            depth_box(card, draft, depth, looks),
+            crate::sidebar::reach_bar(0.5, (card.depth + 1.0) / 2.0),
+        )])
         .padding(Padding::symmetric(0.0, style::SPACE_SMALL))
-        .align_y(Align::Center)
         .width(Length::FILL),
     ];
     if card.has_range {
@@ -824,6 +822,46 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
                 .position_in_set(at)
                 .size_of_set(count),
         )
+}
+
+/// A card's depth (the Depth cell): a signed percent in a sunk value box,
+/// as the inspector card's, which a drag up or down, a double-click (to
+/// 0), typing, and a screen reader change. The grid keeps its arrows:
+/// Enter, F2, or a typed character opens it for typing, and while `draft`
+/// is open its field takes the box's place.
+fn depth_box(card: &Card, draft: Option<String>, access: Access, looks: Looks) -> Element {
+    let well = |element: Element| {
+        element
+            .padding(Padding::symmetric(0.0, style::SPACE_SMALL))
+            .background(style::WELL)
+            .relief(Relief::sunk(style::WELL_SHADE))
+            .radius(looks.field.radius)
+            .width(Length::Fixed(style::PANELS.value_field))
+            .min_height(style::SIDEBAR_ROW)
+            .key("depth")
+    };
+    if let Some(text) = draft {
+        let line = style::BODY_TEXT.size * style::BODY_TEXT.line_height;
+        let above = ((style::SIDEBAR_ROW - line) / 2.0).max(0.0);
+        let valid = super::parse_depth(&text).is_some();
+        let mut field = well(
+            Element::field(text, style::BODY_TEXT, style::CARET_MARGIN)
+                .placeholder(modulation::depth_text(card.depth), looks.quiet),
+        )
+        .padding(Padding::symmetric(above, style::SPACE_SMALL))
+        .access(Access::new(Role::TextInput, "Depth"));
+        if !valid {
+            field = field.border(style::INVALID_BORDER, looks.danger);
+        }
+        return field;
+    }
+    let number = NumberBox::new((card.depth + 1.0) / 2.0, style::PANELS.value_throw)
+        .default(0.5)
+        .key_step(0.005)
+        .fine_key_step(0.0005);
+    well(Element::number_box(number, modulation::depth_text(card.depth), style::BODY_TEXT).align_x(Align::Start))
+        .access(access)
+        .described_by_text(card.id)
 }
 
 /// A button in `role`, keyed `key`, showing `label`, named `name`.
