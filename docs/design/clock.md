@@ -378,7 +378,7 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
 
 ### Sending clock
 
-- Preferences > MIDI lists MIDI outputs, each with a **Send clock** check box, off by default.
+- Preferences > MIDI lists MIDI outputs, each with a **Send clock** switch, off by default.
 - Each checked output gets 24 pulses per quarter note from the transport, Start on a run from bar 1, Continue on a run from elsewhere, Stop on a stop, and Song Position Pointer on every jump. It sends what the transport plays, also while following an external clock, so devices can be chained.
 - The engine computes each pulse's frame and writes it to a fixed-size queue; a host thread sends it at that time, offset by the output latency. *Why:* the audio thread does no I/O (AGENTS.md rule 1).
 - MIDI output devices, and sending notes and control changes, are FR-MIDI-04; this section opens outputs for clock only.

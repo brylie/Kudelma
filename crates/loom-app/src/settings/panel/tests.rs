@@ -140,11 +140,16 @@ fn preferences_is_a_dialog_of_named_parts() {
     assert_eq!(device.role(), KitRole::ComboBox);
     assert!(device.value().is_some_and(|value| value.starts_with("System default")));
     assert!(device.offers(Action::Expand));
+    // Each setting on or off that takes effect at once is a switch
+    // (visual-system.md, Switches).
     for name in ["Keys", "Pads"] {
         let input = tree.node_by_id(&part_id("midi").with(name));
-        assert_eq!(input.role(), KitRole::CheckBox);
+        assert_eq!(input.role(), KitRole::Switch);
         assert_eq!(input.name(), Some(name));
     }
+    let activity = tree.node_by_id(&part_id("activity"));
+    assert_eq!(activity.role(), KitRole::Switch);
+    assert_eq!(activity.name(), Some("Show signal activity on ports"));
     assert!(
         tree.node_by_id(&part_id("panic").with("clear")).is_disabled(),
         "nothing to clear"

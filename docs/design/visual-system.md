@@ -340,8 +340,10 @@ A switch turns one thing on and off at once. It is a track, `SWITCH` (14) high a
 - **The inspector's switch** for a parameter whose choice names are exactly Off and On, with the state's own word, On or Off, beside it. Its row is 24 px high, the pointer target's floor. Its accessible name is the parameter's label and does not change with the state ([WAI-ARIA switch pattern](https://www.w3.org/WAI/ARIA/apg/patterns/switch/)).
 - **A modulation card's on,** in the inspector and the Matrix: the track alone, since the source beside it says what it turns on, named "Modulation on" (designer, 2026-12-19).
 - **The Matrix's Selected module only,** with its name beside it: a setting chosen and left.
+- **A MIDI mapping's Invert** and **a sub-patch's Stereo spread** in the inspector, each with its name beside it.
+- **In Preferences:** Show signal activity on ports, each MIDI input (named by its port), and each output's Send clock, each with its name beside it.
 
-A check box looks different, on purpose: it adds a setting to something else, such as Invert. *Why one look:* a player knows a switch at a glance, and it never looks like a choice of two names.
+**A switch or a check box** (navigator, 2026-12-19). One setting on or off that takes effect at once is a switch, wherever it is. A check box stays only where the player ticks several items of a list and the ticks then act together, as the patch library's licence filters narrow the list, and as a check item in a menu. A check box looks different, on purpose. *Why:* this is the usual desktop line. A switch says "this is on now", and a box in a list says "these are picked"; the same mark for both made a player wonder whether a tick waits for an Apply button. *Why one look for each:* a player knows a switch at a glance, and it never looks like a choice of two names.
 
 ### Toolbar
 

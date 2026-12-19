@@ -287,11 +287,13 @@ fn build_contents(panel: &Panel) -> Element {
 
     body.push(
         Element::row([
-            Element::checkbox(
+            // Each setting here takes effect at once: a switch
+            // (visual-system.md, Switches).
+            crate::switch::switch(
+                style::SWITCH_LOOK,
                 "Show signal activity on ports",
-                style::CONTROL_TEXT,
+                "Show signal activity on ports",
                 model.activity,
-                style::CHECK_MARK,
             )
             .key("activity"),
             Element::space(Length::FILL, Length::Shrink),
@@ -467,19 +469,14 @@ fn parts(parts: &[Part], looks: Looks) -> Vec<Element> {
         match part {
             Part::Midi { name, on, id } => {
                 let key = id.keys().last().cloned().unwrap_or_else(|| IdKey::from(name.as_str()));
-                inputs.push(Element::checkbox(name.clone(), style::CONTROL_TEXT, *on, style::CHECK_MARK).key(key));
+                inputs.push(crate::switch::switch(style::SWITCH_LOOK, name, name, *on).key(key));
             }
             Part::SendClock { name, on } => {
                 flush(&mut out, &mut inputs, &mut Vec::new());
-                outputs.push(
-                    Element::checkbox(
-                        format!("Send clock to {name}"),
-                        style::CONTROL_TEXT,
-                        *on,
-                        style::CHECK_MARK,
-                    )
-                    .key(name.as_str()),
-                );
+                outputs.push({
+                    let named = format!("Send clock to {name}");
+                    crate::switch::switch(style::SWITCH_LOOK, &named, &named, *on).key(name.as_str())
+                });
             }
             Part::Picks(picks) => {
                 flush(&mut out, &mut inputs, &mut outputs);

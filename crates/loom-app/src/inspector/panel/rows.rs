@@ -920,7 +920,9 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
         if let Some(reason) = &row.range_error {
             parts.push(warning(reason, looks.danger).key("range_error"));
         }
-        parts.push(Element::checkbox("Invert", style::SMALL_TEXT, options.invert, style::CHECK_MARK).key("invert"));
+        // One setting that takes effect at once: a switch (visual-system.md,
+        // Switches).
+        parts.push(crate::switch::switch(style::SWITCH_LOOK, "Invert", "Invert", options.invert).key("invert"));
     }
     if let Some(note) = &row.range_note {
         parts.push(
@@ -1493,7 +1495,7 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
             .align_y(Align::Center),
         );
         parts.push(
-            Element::checkbox("Stereo spread", style::BODY_TEXT, s.stereo_spread, style::CHECK_MARK)
+            crate::switch::switch(style::SWITCH_LOOK, "Stereo spread", "Stereo spread", s.stereo_spread)
                 .key("stereo_spread"),
         );
         if !s.spread.is_empty() {
