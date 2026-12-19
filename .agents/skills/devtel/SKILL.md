@@ -34,10 +34,11 @@ Counters for build cache hits and misses are coming in a separate change. Until 
 
 ## Queries
 
-Open the store read-only. DuckDB allows many readers or one writer. While the shell is open, an import skips its run, so close the shell before you import. If an import holds the store, opening the shell fails with a lock error: wait for the import to finish and try again. The first line finds the store the way devtel does, from `LOOM_DEVTEL_DIR`, then `XDG_DATA_HOME`:
+Open the store read-only. DuckDB allows many readers or one writer. While the shell is open, an import skips its run, so close the shell before you import. If an import holds the store, opening the shell fails with a lock error: wait for the import to finish and try again. The first two lines find the store the way devtel does, from `LOOM_DEVTEL_DIR` (with a leading `~` expanded), then `XDG_DATA_HOME`:
 
 ```sh
 STORE="${LOOM_DEVTEL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/loomdsp/devtel}/devtel.duckdb"
+STORE="${STORE/#\~/$HOME}"
 mise exec github:duckdb/duckdb@2.0.1 -- duckdb -readonly "$STORE"
 ```
 
