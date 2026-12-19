@@ -285,7 +285,11 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour(
         "chrome.text",
         Use::Text,
-        &[("chrome.panel_fill", Floor::Text), ("chrome.raised", Floor::Text)],
+        &[
+            ("chrome.panel_fill", Floor::Text),
+            ("chrome.raised", Floor::Text),
+            ("chrome.menu.fill", Floor::Text),
+        ],
     ),
     // Text on the window's panels and on a raised fill over them: a row
     // or a card the pointer is on, or a popup's selected item. A step
@@ -296,6 +300,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
         &[
             ("chrome.panel_fill", Floor::Text),
             ("chrome.raised", Floor::Text),
+            ("chrome.menu.fill", Floor::Text),
             ("surfaces.tile", Floor::Mark),
         ],
     ),
@@ -325,6 +330,10 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("chrome.help_scrim", Use::Shade, NONE),
     colour("chrome.text_selection", Use::Fill, NONE),
     colour("chrome.menu_shadow.colour", Use::Shade, NONE),
+    colour("chrome.menu.fill", Use::Surface, NONE),
+    // A menu's groups are set apart by their order and, where they have
+    // one, a heading: the line only echoes it.
+    colour("chrome.menu.separator", Use::Decoration, NONE),
     colour("buttons.primary.normal.fill", Use::Fill, NONE),
     colour(
         "buttons.primary.normal.text",

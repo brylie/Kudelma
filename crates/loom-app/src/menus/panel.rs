@@ -21,8 +21,8 @@ use loom_ui_core::{Color, IdKey, Key, KeyEvent, UiId};
 /// menu's padding.
 const TILE_MENU_WIDTH: f32 = crate::style::PANELS.tile_menu_width;
 
-/// The room inside a placed menu's border, around its rows.
-const MENU_PADDING: f32 = crate::style::SPACE_SMALL;
+/// The room inside a placed menu, around its rows.
+const MENU_PADDING: f32 = crate::style::MENU_PADDING;
 
 /// The width of the cable picker, in logical pixels.
 const CABLE_MENU_WIDTH: f32 = crate::style::PANELS.cable_menu_width;
@@ -91,12 +91,11 @@ pub(crate) struct Panel {
     note: Option<String>,
     /// How wide it is.
     width: f32,
-    /// Its fill.
-    fill: Color,
-    /// A hovered or pressed item's fill.
-    hover: Color,
     /// The colour of its text.
     text: Color,
+    /// Some item can be checked, so every item keeps a column for the
+    /// mark before its label, and the labels line up.
+    marks: bool,
 }
 
 impl App {
@@ -199,9 +198,8 @@ impl App {
             note,
             placement,
             width,
-            fill: crate::style::PANEL_FILL,
-            hover: crate::style::RAISED,
             text: crate::style::TEXT,
+            marks: menu.items.iter().any(|item| item.checked.is_some()),
         };
         view.panel_with(menu.id, Layer::Overlays, panel, build);
     }
@@ -350,22 +348,28 @@ fn build_contents(panel: &Panel) -> Element {
         ],
         None => rows,
     };
-    Element::column(rows)
-        .padding(padding)
-        .width(Length::Fixed(width))
-        .background(panel.fill)
-        .border(style::MENU_BORDER, crate::style::QUIET)
-        .radius(style::MENU_RADIUS)
-        .shadow(style::MENU_SHADOW)
+    surface(Element::column(rows).padding(padding).width(Length::Fixed(width)))
         .placed(placement.clone())
         .closes_on_press_outside()
 }
 
-/// The line that parts some of a menu's items from others.
+/// A menu's raised surface (visual-system.md, Menus): the prototype's
+/// gradient, a light top edge, rounded corners, and the menu shadow, with
+/// no outline unless increased contrast draws one.
+fn surface(menu: Element) -> Element {
+    menu.background(style::MENU_FILL)
+        .relief(style::MENU_RELIEF)
+        .border(style::MENU_OUTLINE, style::EDGE)
+        .radius(style::MENU_RADIUS)
+        .shadow(style::MENU_SHADOW)
+}
+
+/// The line that parts some of a menu's items from others: the one line
+/// a menu keeps, with room above and below it.
 fn parting() -> Element {
-    let line = Element::space(Length::FILL, Length::Fixed(style::RULE)).background(style::EDGE);
+    let line = Element::space(Length::FILL, Length::Fixed(style::RULE)).background(style::MENU_SEPARATOR);
     Element::column([line])
-        .padding(loom_ui::Padding::symmetric(style::SPACE_HAIR, 0.0))
+        .padding(loom_ui::Padding::symmetric(style::MENU_SEPARATOR_SPACE, 0.0))
         .width(Length::FILL)
 }
 
@@ -373,10 +377,7 @@ fn parting() -> Element {
 /// room while it is empty, so that no item moves under the pointer. It gives
 /// no node: it is the description of the item it is about.
 fn foot(panel: &Panel, note: &str) -> Element {
-    let words = Element::text(note, style::BODY_TEXT)
-        .colour(crate::style::QUIET)
-        .wrap()
-        .width(Length::FILL);
+    let words = Element::text(note, style::BODY_TEXT).quiet().wrap().width(Length::FILL);
     let gutter = if panel.scrolls { style::scroll().ring } else { 0.0 };
     let words = Element::column([words])
         .padding(style::MENU_ROW_PADDING)
@@ -401,16 +402,13 @@ fn centred(panel: &Panel, items: &[&Item]) -> Element {
         true,
     )
     .height(Length::FILL);
-    Element::column([Element::text(heading, style::HEADING_TEXT).colour(panel.text), list])
+    let menu = Element::column([Element::text(heading, style::HEADING_TEXT).colour(panel.text), list])
         .spacing(style::SPACE_GAP)
         .padding(style::SPACE_ROW)
         .width(Length::Fixed(panel.width))
         .max_height(CABLE_MENU_HEIGHT)
-        .min_height(0.0)
-        .background(panel.fill)
-        .border(style::MENU_BORDER, crate::style::QUIET)
-        .radius(style::MENU_RADIUS)
-        .shadow(style::MENU_SHADOW)
+        .min_height(0.0);
+    surface(menu)
         .opaque()
         .placed(Placement::Centred)
         .closes_on_press_outside()
@@ -468,7 +466,9 @@ fn rows(panel: &Panel, items: &[&Item], depth: usize) -> Vec<Element> {
     let mut at = 0;
     while at < items.len() {
         let item = items[at];
-        if item.parted {
+        // A group's first line goes above the group, over its heading, so
+        // inside the group it is not drawn again.
+        if item.parted && !(at == 0 && depth > 0) {
             out.push(parting());
         }
         if item.path.len() == depth + 1 {
@@ -482,42 +482,71 @@ fn rows(panel: &Panel, items: &[&Item], depth: usize) -> Vec<Element> {
             .take_while(|other| other.path.len() > depth + 1 && other.path[depth] == *key)
             .count();
         let mut held = rows(panel, &items[at..at + group], depth + 1);
-        let shows_as = depth == 0 && *key == IdKey::from(SHOW_AS);
-        if shows_as {
-            held.insert(0, heading("Show as"));
+        let named = (depth == 0).then(|| group_name(key)).flatten();
+        if let Some(name) = named {
+            held.insert(0, heading(name));
         }
         let column = Element::column(held).width(Length::FILL).key(key.clone());
-        out.push(if shows_as {
-            column.access(Access::new(Role::Group, "Show as"))
-        } else {
-            column
+        out.push(match named {
+            Some(name) => column.access(Access::new(Role::Group, name)),
+            None => column,
         });
         at += group;
+        // A named group is fenced below too, so the item after it never
+        // reads as one more of its choices.
+        if named.is_some() && items.get(at).is_some_and(|next| !next.parted) {
+            out.push(parting());
+        }
     }
     out
+}
+
+/// The name of the group of items keyed `key`, which a heading over them
+/// and the group's node say: a panel item's Show as, and View's Map.
+fn group_name(key: &IdKey) -> Option<&'static str> {
+    if *key == IdKey::from(SHOW_AS) {
+        Some("Show as")
+    } else if *key == IdKey::from(crate::toolbar::menu::MAP_GROUP) {
+        Some("Map")
+    } else {
+        None
+    }
 }
 
 /// The quiet line over a group of a menu's items. The group's node says it.
 fn heading(words: &'static str) -> Element {
     Element::text(words, style::SMALL_TEXT)
-        .colour(crate::style::QUIET)
+        .quiet()
         .padding(style::MENU_ROW_PADDING)
 }
 
-/// The first line of an item: its label, after its radio's mark where it
-/// has one, and before its key at the right.
-fn first_line(item: &Item, label: Element) -> Element {
-    if item.key.is_none() && item.checked.is_none() {
+/// The first line of an item: its label, after the column for a mark in
+/// a menu that has one, and before its key at the right.
+fn first_line(panel: &Panel, item: &Item, label: Element) -> Element {
+    if item.key.is_none() && !panel.marks {
         return label;
     }
-    let mark = (item.checked).map(|checked| match checked {
-        super::Check::Radio(on) => Element::radio_mark(on, style::RADIO_MARK.size),
-        super::Check::Box(on) => Element::check_mark(on, style::RADIO_MARK.size),
+    // Only a state that is on shows: a tick for a checked item, a dot for
+    // the chosen radio, in the text's colour, not a value's orange. An off
+    // one leaves the column empty, as the row's node still says it.
+    let colour = if item.off {
+        style::Role::Plain.looks().off.text.unwrap_or(crate::style::QUIET)
+    } else {
+        panel.text
+    };
+    let mark = panel.marks.then(|| {
+        let (radio, on) = match item.checked {
+            Some(super::Check::Radio(on)) => (true, on),
+            Some(super::Check::Box(on)) => (false, on),
+            None => (false, false),
+        };
+        Element::menu_mark(radio, on, colour, style::RADIO_MARK.size)
     });
     let key = item.key.as_ref().map(|key| {
         let key = Element::text(key.clone(), style::BODY_TEXT);
         // A turned-off item's key takes its off look, as its label does.
-        if item.off { key } else { key.colour(crate::style::QUIET) }
+        // Otherwise it is quiet, and bright on the highlight (`row`).
+        if item.off { key } else { key.quiet() }
     });
     let parts = [mark, Some(label.width(Length::FILL)), key];
     Element::row(parts.into_iter().flatten())
@@ -534,10 +563,10 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
     // role's, as a turned-off control in Preferences does.
     let label = match (item.off, item.dim) {
         (true, _) => label,
-        (false, true) => label.colour(crate::style::QUIET),
+        (false, true) => label.quiet(),
         (false, false) => label.colour(panel.text),
     };
-    let mut lines = vec![first_line(item, label)];
+    let mut lines = vec![first_line(panel, item, label)];
     let role = match item.checked {
         Some(super::Check::Radio(_)) => Role::MenuItemRadio,
         Some(super::Check::Box(_)) => Role::MenuItemCheckBox,
@@ -565,22 +594,28 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
             } else {
                 line
             };
-            lines.push(line.colour(crate::style::QUIET));
+            lines.push(line.quiet());
         }
         access = access.description(words.clone());
     }
-    let hovered = loom_ui::StateLook {
-        shadow: None,
-        relief: Default::default(),
-        background: Some(panel.hover),
-        text: None,
+    // The row under the pointer or the keys is a raised button, the
+    // secondary role's, and sinks while pressed (visual-system.md, Menus).
+    // Its quiet text, a key or a second line, takes the row's text colour
+    // there: quiet on the raised grey would fall under 4.5:1.
+    let button = style::Role::Secondary.looks();
+    let lit = |look: loom_ui::StateLook| loom_ui::StateLook {
+        quiet: look.text,
+        ..look
     };
-    let normal = loom_ui::StateLook {
+    let resting = loom_ui::StateLook {
         shadow: None,
-        relief: Default::default(),
-        background: item.highlighted.then_some(panel.hover),
+        relief: loom_ui::paint::Relief::FLAT,
+        background: None,
         text: None,
+        quiet: None,
     };
+    let hovered = lit(button.normal);
+    let normal = if item.highlighted { hovered } else { resting };
     // At least one menu row high, so rows with a key or a mark beside the
     // label line up with those without (visual-system.md, Overlays).
     let row = Element::column(lines)
@@ -588,12 +623,11 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
         .width(Length::FILL)
         .min_height(style::PANELS.menu_item)
         .align_y(Align::Center)
-        .border(style::MENU_BORDER, crate::style::QUIET)
         .radius(style::MENU_ITEM_RADIUS)
         .looks(loom_ui::Looks {
             normal,
             hovered,
-            pressed: hovered,
+            pressed: lit(button.pressed),
             off: style::Role::Plain.looks().off,
         })
         .key(key);

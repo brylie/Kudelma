@@ -443,7 +443,7 @@ impl Ui {
         let button = crate::toolbar::toolbar_id().with(menu.name());
         let mut heard = self.click_at(&button);
         let _ = self.redraw();
-        heard.extend(self.click_at(&crate::toolbar::menu::menu_id(menu).with(name)));
+        heard.extend(self.click_at(&crate::toolbar::menu::item_id(menu, name)));
         let _ = self.redraw();
         heard
     }

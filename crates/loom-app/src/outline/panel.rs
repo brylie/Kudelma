@@ -312,12 +312,14 @@ fn looks(looks: RowLooks, on: bool) -> Looks {
         relief: Default::default(),
         background: on.then_some(looks.fill),
         text: Some(text),
+        quiet: None,
     };
     let lit = StateLook {
         shadow: None,
         relief: Default::default(),
         background: Some(looks.fill),
         text: Some(text),
+        quiet: None,
     };
     Looks {
         normal: resting,

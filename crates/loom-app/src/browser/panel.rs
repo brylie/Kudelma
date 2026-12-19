@@ -461,12 +461,14 @@ fn build_menu_contents(menu: &MenuPanel) -> Element {
         relief: Default::default(),
         background: Some(menu.hover),
         text: None,
+        quiet: None,
     };
     let normal = loom_ui::StateLook {
         shadow: None,
         relief: Default::default(),
         background: menu.highlighted.then_some(menu.hover),
         text: None,
+        quiet: None,
     };
     let item = Element::text(INSERT_LINKED, style::CONTROL_TEXT)
         .colour(menu.text)

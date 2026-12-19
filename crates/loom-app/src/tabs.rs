@@ -202,12 +202,14 @@ fn one(panel: &Panel, tab: Tab, label: &str) -> Element {
         relief: Default::default(),
         background: open.then_some(looks.fill),
         text: Some(text),
+        quiet: None,
     };
     let lit = StateLook {
         shadow: None,
         relief: Default::default(),
         background: Some(looks.fill),
         text: Some(text),
+        quiet: None,
     };
     let access = Access::new(Role::Tab, label).action(Action::Click).states(States {
         selected: open,

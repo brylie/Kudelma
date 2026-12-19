@@ -4304,7 +4304,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 12.66 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 8.85 }],
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 12.66 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 8.85 }, { "surface": "chrome.menu.fill", "floor": "text 4.5:1", "contrast": 9.75 }],
           "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
         }
       }
@@ -4317,7 +4317,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 7.12 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 4.98 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.23 }],
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 7.12 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 4.98 }, { "surface": "chrome.menu.fill", "floor": "text 4.5:1", "contrast": 5.48 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.23 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.0, "vision": "deuteranopia" }
         }
       }
@@ -4491,6 +4491,85 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
+          }
+        }
+      }
+    },
+    "menu": {
+      "$description": "A menu's raised surface and its rows (visual-system.md, Menus).",
+      "fill": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2000, 0.2157, 0.2471], "alpha": 1.0000, "hex": "#33373f" },
+        "$description": "Its fill, the middle of its raised gradient: lighter at the top and darker at the foot by `shade`.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "surface",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 29.2, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "shade": {
+        "$type": "number",
+        "$value": 0.06,
+        "$description": "How far the fill lightens at its top and darkens at its foot, as a share of it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "light": {
+        "$type": "number",
+        "$value": 0.22,
+        "$description": "The opacity of the light line along its top edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "outline": {
+        "$type": "dimension",
+        "$value": { "value": 0, "unit": "px" },
+        "$description": "The width of its outline. 0 by default: its raised fill and its shadow part it from what is under it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "padding": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "Around its list of rows.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "separator": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.4078, 0.4314, 0.5020], "alpha": 0.6000, "hex": "#686e80" },
+        "$description": "The line between groups of items: the one line a menu keeps, by convention.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 5.8, "vision": "tritanopia" }
+          }
+        }
+      },
+      "separator_space": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "Above and below that line.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
           }
         }
       }
@@ -4733,7 +4812,7 @@
       },
       "menu": {
         "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
+        "$value": { "value": 8, "unit": "px" },
         "$description": "A menu's box, and a floating panel's.",
         "$extensions": {
           "org.loomdsp": {
@@ -4743,7 +4822,7 @@
       },
       "menu_item": {
         "$type": "dimension",
-        "$value": { "value": 3, "unit": "px" },
+        "$value": { "value": 6, "unit": "px" },
         "$description": "A menu item.",
         "$extensions": {
           "org.loomdsp": {

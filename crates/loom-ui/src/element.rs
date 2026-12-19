@@ -242,6 +242,11 @@ pub struct StateLook {
     /// The colour of the text inside it that sets none of its own. `None`
     /// leaves it to the panel style's text colour.
     pub text: Option<Color>,
+    /// The colour of the quiet text inside it ([`Element::quiet`]). `None`
+    /// leaves it to the panel style's quiet colour. A highlighted menu row
+    /// sets it, as quiet text on the row's raised fill is too faint to
+    /// read (visual-system.md, Menus).
+    pub quiet: Option<Color>,
     /// How its box stands: raised while it waits to be pressed, sunk while
     /// it is held or on (visual-system.md, Surfaces).
     pub relief: crate::paint::Relief,
@@ -901,6 +906,23 @@ impl Element {
             .min_height(height)
     }
 
+    /// A menu item's mark, `size` square, in `colour`: a tick for a
+    /// checked item, or a dot for the chosen radio of a group, and empty
+    /// space of the same size when `on` is false, so every label in the
+    /// menu starts at one place. The item's row carries its role and its
+    /// checked state; the mark only draws.
+    pub fn menu_mark(radio: bool, on: bool, colour: Color, size: f32) -> Self {
+        if !on {
+            return Self::space(Length::Fixed(size), Length::Fixed(size));
+        }
+        let glyph = if radio {
+            crate::glyph::Glyph::Dot(colour)
+        } else {
+            crate::glyph::Glyph::Tick(colour)
+        };
+        Self::glyph(glyph, size)
+    }
+
     /// A drawn mark, `size` square.
     pub(crate) fn glyph(glyph: crate::glyph::Glyph, size: f32) -> Self {
         Self::new(Kind::Glyph(glyph), Vec::new())
@@ -1134,6 +1156,18 @@ impl Element {
         match &mut self.kind {
             Kind::Text(TextBlock { colour: set, .. }) => *set = Some(colour),
             _ => debug_assert!(false, "only text has a colour"),
+        }
+        self
+    }
+
+    /// For text, quiet letters: the panel style's quiet colour, or the
+    /// quiet colour of the state look around it ([`StateLook::quiet`]), so
+    /// a key beside a menu item's label reads on the item's highlight too.
+    /// Other elements have no letters, so a debug build panics on one.
+    pub fn quiet(mut self) -> Self {
+        match &mut self.kind {
+            Kind::Text(TextBlock { quiet, .. }) => *quiet = true,
+            _ => debug_assert!(false, "only text can be quiet"),
         }
         self
     }

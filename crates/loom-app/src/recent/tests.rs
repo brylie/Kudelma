@@ -764,16 +764,17 @@ fn a_row_keeps_its_width_in_the_scroll() {
         .bounds(&crate::menus::recent_row_id(&rows[0].path))
         .expect("laid out");
     let menu = ui.runtime().bounds(&crate::menus::recent_id()).expect("the menu");
-    let inside = 4.0 + crate::style::MENU_BORDER;
+    let inside = crate::style::MENU_PADDING + crate::style::MENU_OUTLINE;
     assert_eq!(row.width, LIST_WIDTH - 2.0 * inside, "the row's width without a scroll");
     assert_eq!(row.x - menu.x, inside, "and its place");
 }
 
 /// The highlighted item, which is the focused one, has one look whichever
-/// way it got there: the weak fill, here from the keys (Brylie's decision,
-/// 2026-11-20; row 3b). The item below it has none.
+/// way it got there: a raised secondary button, here from the keys
+/// (visual-system.md, Menus). The item below it has none, and no row has
+/// an outline.
 #[test]
-fn the_highlighted_item_has_the_weak_fill() {
+fn the_highlighted_item_is_raised() {
     let dir = TempDir::new("recent-look");
     let files = patches(&dir.0, 2);
     let mut ui = Ui::with_app(app());
@@ -788,35 +789,34 @@ fn the_highlighted_item_has_the_weak_fill() {
     let first = ui.runtime().bounds(&id(0)).expect("laid out");
     let second = ui.runtime().bounds(&id(1)).expect("laid out");
     assert_eq!(ui.runtime().focused(), Some(&id(0)), "the keys highlighted the first");
-    let weak = crate::style::RAISED;
     let quads = ui.painted_quads(loom_ui::Layer::Overlays);
+    assert!(quads.iter().any(|quad| is_raised(quad, first)), "the first is raised");
     assert!(
-        quads.iter().any(|quad| quad.rect == first && quad.fill == weak),
-        "the first has the fill"
-    );
-    assert!(
-        !quads.iter().any(|quad| quad.rect == second && quad.fill == weak),
-        "the second has none"
+        !quads
+            .iter()
+            .any(|quad| quad.rect == second && (quad.fill.a > 0.0 || quad.border_width > 0.0)),
+        "the second shows no box"
     );
     assert!(
         quads.iter().any(|quad| is_ring_around(quad, first)),
         "the keys put the ring on top"
     );
-    let quiet = crate::style::QUIET;
-    for (row, name) in [(first, "first"), (second, "second")] {
-        assert!(
-            quads
-                .iter()
-                .any(|quad| quad.rect == row && quad.border == quiet && quad.border_width == crate::style::MENU_BORDER),
-            "the {name} has the 1 px quiet border, as every row does"
-        );
-    }
+    assert!(
+        !quads.iter().any(|quad| quad.rect == first && quad.border_width > 0.0),
+        "and no outline"
+    );
 }
 
-/// A row the pointer moves over has the same weak fill as one the keys
-/// reached, and no focus ring (section 6, rule 8).
+/// True when `quad` is the raised secondary button's body over `row`.
+fn is_raised(quad: &loom_ui::paint::Quad, row: loom_ui_core::Rect) -> bool {
+    let button = crate::style::Role::Secondary.looks().normal;
+    quad.rect == row && Some(quad.fill) == button.background && quad.relief.is_raised()
+}
+
+/// A row the pointer moves over is raised as one the keys reached, and
+/// has no focus ring (section 6, rule 8).
 #[test]
-fn a_hovered_item_has_the_weak_fill_and_no_ring() {
+fn a_hovered_item_is_raised_with_no_ring() {
     let dir = TempDir::new("recent-hover-look");
     let files = patches(&dir.0, 2);
     let mut ui = Ui::with_app(app());
@@ -830,11 +830,10 @@ fn a_hovered_item_has_the_weak_fill_and_no_ring() {
     ui.move_to(second.center());
     ui.redraw();
     assert_eq!(ui.runtime().focused(), Some(&id(1)), "the pointer focused the second");
-    let weak = crate::style::RAISED;
     let quads = ui.painted_quads(loom_ui::Layer::Overlays);
     assert!(
-        quads.iter().any(|quad| quad.rect == second && quad.fill == weak),
-        "the hovered row has the fill"
+        quads.iter().any(|quad| is_raised(quad, second)),
+        "the hovered row is raised"
     );
     assert!(
         !quads.iter().any(|quad| is_ring_around(quad, second)),

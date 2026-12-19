@@ -54,16 +54,19 @@ fn the_key_closes_and_opens_the_sidebar() {
         "the canvas takes the column's room: {} from {open}",
         width(&ui)
     );
+    // Plain, never lit: a view is a place, not a mode. Pressed while open.
     let lit = |ui: &Ui| {
         let model = ui.app().toolbar_model();
         let button = model.buttons.iter().find(|button| button.name == "sidebar").cloned();
-        crate::toolbar::role_of(&button.expect("the Sidebar button")) == style::Role::Lit
+        let button = button.expect("the Sidebar button");
+        assert_eq!(crate::toolbar::role_of(&button), style::Role::Secondary);
+        button.on == Some(true)
     };
-    assert!(!lit(&ui), "not lit while closed");
+    assert!(!lit(&ui), "not pressed while closed");
     key(&mut ui);
     assert!(ui.app().sidebar_open);
     assert!(ui.text("Inspector").is_some(), "the tabs show again");
-    assert!(lit(&ui), "lit while open");
+    assert!(lit(&ui), "pressed while open");
 }
 
 /// Closing the sidebar while the focus is in it puts the focus on the

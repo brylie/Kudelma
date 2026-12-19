@@ -449,12 +449,14 @@ fn tag(text: &str, picked: bool, looks: Looks) -> Element {
         relief: Default::default(),
         background: picked.then_some(looks.picked),
         text: Some(if picked { looks.text } else { looks.quiet }),
+        quiet: None,
     };
     let hovered = loom_ui::StateLook {
         shadow: None,
         relief: Default::default(),
         background: Some(looks.picked),
         text: Some(looks.text),
+        quiet: None,
     };
     Element::text(text.to_string(), style::SMALL_TEXT)
         .padding(loom_ui::Padding::symmetric(style::SPACE_TIGHT, style::SPACE_ROW))

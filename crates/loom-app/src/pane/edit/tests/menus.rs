@@ -135,10 +135,11 @@ fn the_reason_shows_at_the_foot() {
         .map(|key| row(&mut ui, key).height)
         .to_vec();
     assert!(heights.windows(2).all(|two| two[0] == two[1]), "{heights:?}");
-    let before = row(&mut ui, "group");
     let foot = ui.text(&two).expect("the note");
     tap(&mut ui, Key::End, Modifiers::NONE);
     assert_eq!(count(&mut ui, &two), 0);
+    // End may scroll the list to its last row; from there, nothing moves.
+    let before = row(&mut ui, "group");
     let nothing = ui.text("Nothing selected").expect("the note");
     assert_eq!((nothing.x, nothing.y), (foot.x, foot.y), "in one place");
     // The pointer highlights a row too.
@@ -366,7 +367,10 @@ fn the_commands_of_arrange() {
     let _ = ui.redraw();
     assert_eq!(status(&ui), "6 items selected");
     arrange(&mut ui);
-    ui.click_text("Clear selection");
+    // The last row, which the list may need to scroll to: End, then Enter.
+    tap(&mut ui, Key::End, Modifiers::NONE);
+    assert_eq!(focused(&mut ui), "Clear selection");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
     let _ = ui.redraw();
     assert_eq!(status(&ui), "Nothing selected");
     let now = steps(&ui);
@@ -565,4 +569,28 @@ fn a_menu_closes_with_its_item() {
     ui.send(Message::PanelEdit(super::super::Message::Toggle));
     let _ = ui.redraw();
     assert!(ui.app().overlays.pane_menu().is_none());
+}
+
+/// Show as is fenced below by a line, so the item after it does not read
+/// as one more way to show the control (visual-system.md, Menus).
+#[test]
+fn a_line_follows_show_as() {
+    let mut ui = arranged();
+    menu_of(&mut ui, "Cutoff, knob");
+    let texts = ui.painted_texts(loom_ui::Layer::Overlays);
+    let at = |said: &str| {
+        texts
+            .iter()
+            .find(|(text, _)| text == said)
+            .map(|(_, at)| *at)
+            .unwrap_or_else(|| panic!("no {said} in {texts:?}"))
+    };
+    let (last, next) = (at("Number"), at("Caption…"));
+    let lines = ui.painted_quads(loom_ui::Layer::Overlays);
+    assert!(
+        lines.iter().any(|quad| quad.fill == crate::style::MENU_SEPARATOR
+            && quad.rect.y > last.y + last.height
+            && quad.rect.y < next.y),
+        "a line between Number and Caption…"
+    );
 }

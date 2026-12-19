@@ -52,6 +52,21 @@ pub(crate) fn menu_id(menu: BarMenu) -> UiId {
     UiId::panel("menu").with(menu.name())
 }
 
+/// The key of the View menu's group of map items, which a heading names
+/// (visual-system.md, Toolbar, the menus).
+pub(crate) const MAP_GROUP: &str = "map";
+
+/// The UI ID of the item for the toolbar's button `name` in `menu`. The
+/// map items share one key, `map`, so they sit in one group with its
+/// heading: `menu/view/map/auto` for `map_auto`.
+pub(crate) fn item_id(menu: BarMenu, name: &str) -> UiId {
+    let id = menu_id(menu);
+    match name.strip_prefix("map_") {
+        Some(mode) => id.with(MAP_GROUP).with(mode.to_string()),
+        None => id.with(name.to_string()),
+    }
+}
+
 /// What the toolbar's menus are told.
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
@@ -111,7 +126,7 @@ impl App {
         let items = model
             .placed(menu.place())
             .map(|button| MenuItem {
-                id: id.clone().with(button.name),
+                id: item_id(menu, button.name),
                 label: button.label.clone(),
                 // A turned-off item says why, as a turned-off button does.
                 description: button.disabled.and(button.hover.clone()),

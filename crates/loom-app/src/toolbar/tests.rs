@@ -874,3 +874,97 @@ fn the_window_has_its_minimum_size() {
     let bars = crate::style::TOOLBAR_HEIGHT + crate::style::BREADCRUMB_HEIGHT + crate::style::STATS_BAR_HEIGHT;
     assert!(min.height > bars, "room for the bars and some canvas");
 }
+
+/// View's map items are one group, which its node and a quiet heading name
+/// "Map": the heading has no node, so a screen reader says the name once,
+/// and the three radios sit inside the group (visual-system.md, Menus).
+#[test]
+fn the_map_items_are_a_named_group() {
+    use accesskit::Role;
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let view = toolbar_id().with(BarMenu::View.name());
+    let _ = ui.click_at(&view);
+    let _ = ui.redraw();
+    let group_id = menu::menu_id(BarMenu::View).with(menu::MAP_GROUP);
+    let tree = ui.a11y_tree();
+    let group = tree.node_by_id(&group_id);
+    assert_eq!((group.role(), group.name()), (Role::Group, Some("Map")));
+    let radios: Vec<_> = group
+        .children()
+        .into_iter()
+        .map(|node| (node.role(), node.name().map(str::to_string)))
+        .collect();
+    let radio = |name: &str| (Role::MenuItemRadio, Some(name.to_string()));
+    assert_eq!(
+        radios,
+        [radio("Map when needed"), radio("Map always"), radio("No map")],
+        "the radios, and no node for the heading"
+    );
+    assert_eq!(
+        menu::item_id(BarMenu::View, "map_always"),
+        group_id.with("always"),
+        "each radio's ID is under the group's"
+    );
+}
+
+/// A menu item's key is quiet, and takes the row's own text colour on the
+/// raised highlight, where quiet would fall under 4.5:1 (visual-system.md,
+/// Menus).
+#[test]
+fn a_key_is_quiet_and_bright_on_the_highlight() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let _ = ui.click_at(&toolbar_id().with(BarMenu::File.name()));
+    let _ = ui.redraw();
+    ui.tap(loom_ui_core::Key::Down, loom_ui_core::Modifiers::NONE);
+    let _ = ui.redraw();
+    let colours = ui.painted_text_colours(loom_ui::Layer::Overlays);
+    let colour = |text: &str| {
+        colours
+            .iter()
+            .find(|(said, _)| said.starts_with(text))
+            .map(|(_, colour)| *colour)
+            .unwrap_or_else(|| panic!("no {text} in {colours:?}"))
+    };
+    let mark = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
+    let lit = crate::style::Role::Secondary.looks().normal.text;
+    assert_eq!(
+        Some(colour(&format!("{mark}+N"))),
+        lit,
+        "New is highlighted: its key is bright"
+    );
+    assert_eq!(colour(&format!("{mark}+O")), crate::style::QUIET, "Open's key is quiet");
+}
+
+/// A menu marks only what is on: the chosen map radio has a dot in the
+/// text colour, the radios not chosen and the check boxes that are off
+/// draw nothing, and every label starts at one place (visual-system.md,
+/// Menus).
+#[test]
+fn a_menu_marks_only_what_is_on() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let _ = ui.click_at(&toolbar_id().with(BarMenu::View.name()));
+    let _ = ui.redraw();
+    let quads = ui.painted_quads(loom_ui::Layer::Overlays);
+    let dot = crate::drawing::panel_style().radio.dot;
+    let dots = quads
+        .iter()
+        .filter(|quad| quad.fill == crate::style::TEXT && quad.rect.width == dot)
+        .count();
+    assert_eq!(dots, 1, "one dot, on the chosen map radio");
+    assert!(
+        !quads.iter().any(|quad| quad.border_width > 0.0),
+        "no empty ring or box: {quads:?}"
+    );
+    let texts = ui.painted_texts(loom_ui::Layer::Overlays);
+    let start = |said: &str| {
+        texts
+            .iter()
+            .find(|(text, _)| text == said)
+            .map(|(_, at)| at.x)
+            .unwrap_or_else(|| panic!("no {said} in {texts:?}"))
+    };
+    let x = start("Panel");
+    for said in ["Sidebar", "Map when needed", "Map always", "No map"] {
+        assert_eq!(start(said), x, "{said} lines up with Panel");
+    }
+}

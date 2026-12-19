@@ -40,6 +40,8 @@ crate::group! {
         card_alpha: Ratio,
         /// The shadow under a menu.
         menu_shadow: (Shadow),
+        /// A menu's raised surface and its rows (visual-system.md, Menus).
+        menu: (Menu),
         /// The focus ring, on the panels and on the canvas.
         focus: (Focus),
         /// The heights of the window's bars.
@@ -80,6 +82,31 @@ crate::group! {
         stats: (Stats),
         /// A dialog's room.
         dialog: (Dialog),
+    }
+}
+
+crate::group! {
+    /// A menu: a raised surface with no outline, its rows, and the lines
+    /// between its groups (visual-system.md, Menus).
+    pub struct Menu {
+        /// Its fill, the middle of its raised gradient: lighter at the top
+        /// and darker at the foot by `shade`.
+        fill: Colour,
+        /// How far the fill lightens at its top and darkens at its foot, as
+        /// a share of it.
+        shade: Ratio,
+        /// The opacity of the light line along its top edge.
+        light: Ratio,
+        /// The width of its outline. 0 by default: its raised fill and its
+        /// shadow part it from what is under it.
+        outline: Rule,
+        /// Around its list of rows.
+        padding: Spacing,
+        /// The line between groups of items: the one line a menu keeps, by
+        /// convention.
+        separator: Colour,
+        /// Above and below that line.
+        separator_space: Spacing,
     }
 }
 

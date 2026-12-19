@@ -487,6 +487,7 @@ fn looks() -> crate::element::Looks {
         relief: Default::default(),
         background: Some(Color::rgb(grey, grey, grey)),
         text: Some(Color::rgb(grey, 0.0, 0.0)),
+        quiet: None,
     };
     crate::element::Looks {
         normal: state(0.1),
@@ -580,6 +581,28 @@ fn an_element_paints_the_look_of_its_state() {
         painted_state(button_with_looks(false), Some("other"), Some("other"), true),
         grey(0.1),
         "another element's hover and press leave it normal"
+    );
+}
+
+/// Quiet text takes the quiet colour of the state look around it, so a
+/// menu key reads on the row's highlight, and the panel style's quiet
+/// colour where the look sets none (visual-system.md, Menus).
+#[test]
+fn quiet_text_takes_its_states_quiet_colour() {
+    let lit = Color::rgb(0.9, 0.9, 0.0);
+    let mut looks = looks();
+    looks.hovered.quiet = Some(lit);
+    let row = || {
+        Element::row([Element::text("key", STYLE).quiet()])
+            .key("b")
+            .looks(looks)
+            .access(crate::access::Access::new(crate::access::Role::Button, "b").action(crate::access::Action::Click))
+    };
+    assert_eq!(painted_state(row(), Some("b"), None, true).1, lit, "hovered");
+    assert_eq!(
+        painted_state(row(), None, None, true).1,
+        PANEL.quiet,
+        "normal sets none"
     );
 }
 
@@ -1062,4 +1085,34 @@ fn a_drawing_paints_its_boxes_from_its_corner() {
         .expect("the box is painted");
     assert_eq!(quad.rect, rect(22.0, 2.0, 8.0, 8.0), "placed from the drawing's corner");
     assert_eq!(quad.angle, 0.5, "turned as it says");
+}
+
+/// A menu mark shows only what is on, in the colour it is given: a dot
+/// for a chosen radio, a tick for a checked item, and nothing at all for
+/// one that is off, though it keeps its room.
+#[test]
+fn a_menu_mark_shows_only_what_is_on() {
+    let colour = Color::rgb(0.9, 0.9, 0.9);
+    let marks = |radio: bool, on: bool| painted(Element::menu_mark(radio, on, colour, 12.0), Point::new(0.0, 0.0));
+    let dot = marks(true, true);
+    assert!(
+        matches!(dot.as_slice(), [Painted::Quad(quad)] if quad.fill == colour && quad.rect.width == PANEL.radio.dot),
+        "{dot:?}"
+    );
+    let tick = marks(false, true);
+    assert!(
+        tick.len() == 2
+            && tick
+                .iter()
+                .all(|paint| matches!(paint, Painted::Segment(line) if line.colour == colour)),
+        "{tick:?}"
+    );
+    assert!(marks(true, false).is_empty(), "an off radio draws nothing");
+    assert!(marks(false, false).is_empty(), "an off check draws nothing");
+    let room = lay_out(
+        Element::row([Element::menu_mark(false, false, colour, 12.0)]),
+        200.0,
+        100.0,
+    );
+    assert_eq!(room.records()[1].bounds.width, 12.0, "but keeps its room");
 }

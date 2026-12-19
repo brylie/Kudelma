@@ -431,6 +431,9 @@ pub(crate) fn role_of(button: &Button) -> ButtonRole {
     match (button.name, button.on) {
         ("add_module", _) => ButtonRole::Primary,
         ("panic", _) => ButtonRole::Danger,
+        // A view is a place, not a mode: the Sidebar icon is pressed in
+        // while open, never lit (`bar_button`).
+        ("sidebar", _) => ButtonRole::Secondary,
         (_, Some(true)) => ButtonRole::Lit,
         _ => ButtonRole::Secondary,
     }
@@ -604,8 +607,11 @@ fn bar_button(button: &Button, open: Option<BarMenu>) -> Element {
     // Every button of the bar is one height, its label in the middle.
     let face = face.min_height(style::BUTTON_HEIGHT).align_y(Align::Center);
     let mut looks = role.looks();
-    if expanded == Some(true) {
-        // Pressed in while its menu is open.
+    // Pressed in while its menu is open, and the Sidebar icon while the
+    // sidebar is open: plain, so the orange of a mode that is on stays for
+    // what changes the player's hands, MIDI learn and Hold note.
+    let held = button.group == Group::Sidebar && button.on == Some(true);
+    if expanded == Some(true) || held {
         looks.normal = looks.pressed;
         looks.hovered = looks.pressed;
     }

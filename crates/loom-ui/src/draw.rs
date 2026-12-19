@@ -465,7 +465,9 @@ impl Layout {
         let mut open: Vec<usize> = Vec::new();
         // The elements with looks around this one, innermost last, with
         // the text colour of the state each shows.
-        let mut tints: Vec<(usize, Option<Color>)> = Vec::new();
+        // Each state look around the record: its index, its text colour,
+        // and its quiet text colour.
+        let mut tints: Vec<(usize, Option<Color>, Option<Color>)> = Vec::new();
         for (index, record) in records.iter().enumerate() {
             while let Some(&clipping) = open.last() {
                 if is_around(records, clipping, index) {
@@ -475,7 +477,7 @@ impl Layout {
                 painter.end_layer();
                 paint_thumb(&records[clipping], by, painter);
             }
-            while let Some(&(tinting, _)) = tints.last() {
+            while let Some(&(tinting, _, _)) = tints.last() {
                 if is_around(records, tinting, index) {
                     break;
                 }
@@ -488,9 +490,10 @@ impl Layout {
                 states.of(state)
             });
             if let Some(shown) = shown {
-                tints.push((index, shown.text));
+                tints.push((index, shown.text, shown.quiet));
             }
-            let tint = tints.last().and_then(|(_, colour)| *colour);
+            let tint = tints.last().and_then(|(_, colour, _)| *colour);
+            let quiet_tint = tints.last().and_then(|(_, _, quiet)| *quiet);
             if let Some(shadow) = shown.and_then(|shown| shown.shadow).or(look.shadow) {
                 painter.shadow(crate::paint::Shadow {
                     rect: Rect::new(bounds.position() + shadow.offset, bounds.size()),
@@ -582,7 +585,7 @@ impl Layout {
                     wrap: text.wrap,
                     colour: text
                         .colour
-                        .or(text.quiet.then_some(style.quiet))
+                        .or(text.quiet.then_some(quiet_tint.unwrap_or(style.quiet)))
                         .or(tint)
                         .unwrap_or(style.text),
                     clip: shows,

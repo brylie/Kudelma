@@ -350,7 +350,7 @@ The toolbar is one row, `chrome.toolbar.height` (40 px) high, on the panel fill.
 - **+ Add module,** the toolbar's one Primary button, in the middle of the window.
 - **MIDI learn and Hold note,** toggle buttons with fixed names. Each is lit while it is on ([Button roles](#button-roles)), and a screen reader hears it as pressed.
 - **Panic,** Danger, 16 px after the toggles.
-- **Sidebar,** an icon toggle at the right end, 16 px after Panic: a window with its right column marked. It is lit while [the sidebar](#the-sidebar) is open, a screen reader hears it as pressed, and its hover text gives its key: "Sidebar (Cmd+I)".
+- **Sidebar,** an icon toggle at the right end, 16 px after Panic: a window with its right column marked. It is a secondary button pressed in while [the sidebar](#the-sidebar) is open, never lit, and a screen reader hears it as pressed. *Why not lit:* the sidebar is open for most of a session, and orange in the toolbar is kept for a mode that changes what the player's hands do, MIDI learn and Hold note; a view is a place, not a mode (designer, 2026-12-19). Its hover text gives its key: "Sidebar (Cmd+I)".
 
 The two sides of Add module share the room equally, so Add module stays in the middle at every width. Groups are `chrome.toolbar.group_gap` (16 px) apart; buttons in a group, `chrome.button.spacing` (8 px). Every button is `chrome.button.height` (32 px) high.
 
@@ -853,7 +853,7 @@ Kept problems survive opening another patch, except as the table says.
 |---|---|---|
 | `SCRIM` | The full-window wash behind a dialog (the question, the licence chooser) | Black at 40% opacity, as today |
 | `DIALOG` (`DialogLook`) | A dialog's box: fill, text, and radius; help, Your patches, Preferences, the licence chooser, and the inspector's chips read it | The `RAISED` fill, `TEXT`, and radius 2 |
-| `MENU_PANEL` | A menu's box over the canvas: the base fill, a 1 px quiet border (`MENU_BORDER`), radius 6 (`MENU_RADIUS`) | As today's probe menu |
+| `MENU_PANEL` | A menu's raised surface over the canvas ([Menus](#menus)): `MENU_FILL` with `MENU_RELIEF`, no outline (`MENU_OUTLINE`), radius 8 (`MENU_RADIUS`), 6 px inside (`MENU_PADDING`) | `#33373F`, from `#363A44` at the top to `#30343D` at the foot |
 | `MENU_SHADOW` | The shadow under a menu | Black at 35% opacity, offset 4 px down, blur 12 px, as today |
 | `CHOOSER_WIDTH`, `CHOOSER_HEIGHT` | The licence chooser's box: 560 wide, at most 720 high, shorter when the window is; its body scrolls between the title and the buttons | 560 by 720 logical pixels at most |
 | `RADIO_SPACING` | The room between the radios of a group | 10 px, more than two focus rings, so no ring touches a neighbour's (ui-layer.md, section 6, rule 9) |
@@ -862,9 +862,33 @@ Kept problems survive opening another patch, except as the table says.
 | `BROWSER_FIELD` | A browser's search or Author field: the `RAISED` fill, a 1.5 px border in `FIELD_EDGE`, as `FIELD`'s, and radius 4 (`FIELD_RADIUS`) | `RAISED` with a 1.5 px `FIELD_EDGE` border, radius 4 |
 | Family icon | The family icon beside a module browser row's name | 12 px, in the icon colour `#C5CBD3` ([Family icons](#family-icons)) |
 | `TAG` | A Your patches tag: a 1 px outline (`TAG_BORDER`) and radius 4 (`TAG_RADIUS`); filled and outlined while it filters, quiet text otherwise | As the open-tab look |
-| `MENU_ITEM` | A menu item's looks: a 1 px quiet border and radius 3 (`MENU_ITEM_RADIUS`) always; a `RAISED` fill while hovered, pressed, or highlighted, however the highlight got there; the focus ring on top when the keys moved it | No 2 px primary border on the highlight (Brylie's decision, 2026-11-20): the focus ring marks keyboard focus instead |
+| `MENU_ITEM` | A menu item's looks ([Menus](#menus)): no fill and no outline at rest; the secondary button's raised look while hovered or highlighted, however the highlight got there, and its sunk look while pressed; radius 6 (`MENU_ITEM_RADIUS`); the focus ring on top when the keys moved it | No 2 px primary border on the highlight (Brylie's decision, 2026-11-20): the focus ring marks keyboard focus instead |
 
 *Why:* tokens give every dialog, menu, and later popover one source for its look.
+
+### Menus
+
+**Status:** Agreed (designer, 2026-12-19, the app frame, from the calmer controls prototype). Every menu `menus/panel.rs` draws looks this way: File, View, Open recent, a tile's menu, the probe's, the Panel pane's Arrange, and the cable picker.
+
+- **A raised surface, with no outline.** The fill (`chrome.menu.fill`, `#33373F`) runs from `#363A44` at the top to `#30343D` at the foot (`chrome.menu.shade`, 6%), with a light line along its top edge (`chrome.menu.light`) and the menu shadow under it. Radius 8. *Why:* a menu is an object lifted over the patch, as a raised button is. The shadow and the lighter fill part it from the canvas, so an outline would only add a line. The outline is a token (`chrome.menu.outline`), 0 by default.
+- **Rows** are 32 px high, at `CONTROL` size (14 px), with 6 px between the rows and the menu's edge (`chrome.menu.padding`). A row has no outline of its own.
+- **The highlighted row is a raised button.** The row under the pointer or the keys takes the secondary button's raised look (`#565C69`), and its sunk look while it is pressed. Its corners are 6. *Why:* the row reads as something to press, with the same body as every other button.
+- **Keys sit at the right, quiet.** A row's shortcut and its second line are in the quiet colour. On the highlighted row they take the row's text colour instead (`StateLook::quiet`), because quiet on the raised grey is 3.08:1, under 4.5:1.
+- **Lines part groups.** A 1 px line in `chrome.menu.separator` (`#686E80` at 60%), with 4 px above and below (`chrome.menu.separator_space`), is the one line a menu keeps.
+- **Only what is on is marked.** A checked item has a tick before its label, and the chosen radio of a group has a filled dot. An item that is off, or a radio not chosen, shows nothing there. The marks are in the row's text colour, not a value's orange: a menu row is not a value on a module. Every row of a menu that has a mark keeps the mark's column, so all its labels start at one place. The roles stay menu item check box and menu item radio, with their checked state, so a screen reader hears the state of each. *Why:* an empty box or ring is a mark that means nothing is there, and the usual desktop menu shows only the chosen state.
+- **A named group has a quiet heading.** View's map items are a group named "Map", and a panel item's Show as is one named "Show as". The heading is `SMALL` text in the quiet colour. It is not focusable and has no node of its own: the group's node carries the name, so a screen reader says it once. A line goes above the heading, never between the heading and its items, and one below the group when an item follows it, so that item does not read as one more choice. The map items' IDs are under the group's: `menu/view/map/auto`, `menu/view/map/always`, `menu/view/map/hidden`.
+
+Contrast, measured (WCAG 2.2 relative luminance):
+
+| Pair | Ratio | Floor |
+|---|---|---|
+| `TEXT` `#E6E8EE` on the fill, top to foot | 9.29 to 10.18 | Text, 4.5:1 |
+| `QUIET` `#A8B0BF` on the fill, top to foot | 5.22 to 5.72 | Text, 4.5:1 |
+| `#ECEEF2` on the highlighted row `#565C69` | 5.77 | Text, 4.5:1 |
+| `#ECEEF2` on the pressed row `#3A3F49` | 9.10 | Text, 4.5:1 |
+| `QUIET` on the highlighted row | 3.08 | Under the floor, so the row's text colour is used there |
+| The separator, mixed, on the fill | 1.68 | Decoration: the groups' order and headings carry the meaning |
+| The fill on the canvas panel `#22242A` | 1.30 | Surface: the shadow and the top light part them |
 
 ### The sidebar
 
@@ -1270,7 +1294,7 @@ Role tokens:
 - [x] Every button reads its role's tokens, for every state (`the_role_tokens_meet_their_table` checks the tokens; `an_element_paints_the_look_of_its_state` checks what a button paints).
 - [x] A hovered, a pressed, and an off button each paint their token's fill and text (`loom-ui`: `an_element_paints_the_look_of_its_state`, `off_wins_over_hover_and_press`; a capture: `a_capture_draws_enabled_buttons_as_enabled`).
 - [x] The toolbar never has two primary buttons (`the_toolbar_has_one_primary_and_lights_a_mode_that_is_on`).
-- [x] The app starts with the sidebar closed; the Sidebar button, View › Sidebar, and Cmd+I or Ctrl+I open and close it; closed, it takes no room and no stop, and the Sidebar button is lit only while it is open (`sidebar/tests.rs`: `the_app_starts_with_the_sidebar_closed`, `the_key_closes_and_opens_the_sidebar`).
+- [x] The app starts with the sidebar closed; the Sidebar button, View › Sidebar, and Cmd+I or Ctrl+I open and close it; closed, it takes no room and no stop, and the Sidebar button is pressed in, not lit, only while it is open (`sidebar/tests.rs`: `the_app_starts_with_the_sidebar_closed`, `the_key_closes_and_opens_the_sidebar`).
 - [x] Closing the sidebar from inside it puts the focus on the Sidebar button, and Ctrl+Tab passes a closed sidebar by (`closing_it_from_inside_puts_the_focus_on_its_button`, `ctrl_tab_passes_a_closed_sidebar_by`).
 - [x] Selecting a module and opening another patch leave the sidebar as the player left it; a command aimed at one of its parts opens it: a matrix tab from a script, O, a branching cable's jump list, and Enter on an item in Edit (`it_stays_as_the_player_left_it`, `a_command_for_one_of_its_parts_opens_it`, `o_opens_it_on_the_outline`, `the_jump_list_opens_a_closed_sidebar`, `enter_opens_a_closed_sidebar`).
 - [x] A press on the Sidebar button and the control channel's `toolbar sidebar` open and close it; Cmd+I waits under an overlay (`a_press_on_the_button_toggles_it`, `a_script_opens_and_closes_the_sidebar`, `the_key_waits_under_an_overlay`).

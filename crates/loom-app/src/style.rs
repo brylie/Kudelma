@@ -301,9 +301,30 @@ pub const FIELD_PADDING: f32 = DARK.chrome.field.padding;
 /// `MENU_PANEL`).
 pub const MENU_RADIUS: f32 = DARK.chrome.radius.menu;
 
-/// The width of a menu's border (visual-system.md, Overlays,
-/// `MENU_PANEL`).
+/// The width of a floating panel's border: the module browser's, and its
+/// rows'.
 pub const MENU_BORDER: f32 = DARK.chrome.rule;
+
+/// A menu's fill (visual-system.md, Menus): the middle of its raised
+/// gradient.
+pub const MENU_FILL: loom_ui_core::Color = DARK.chrome.menu.fill;
+
+/// How a menu stands: raised, lighter at its top and darker at its foot,
+/// with a light top edge.
+pub const MENU_RELIEF: loom_ui::paint::Relief =
+    loom_ui::paint::Relief::raised(DARK.chrome.menu.shade, DARK.chrome.menu.light);
+
+/// The width of a menu's outline: 0 by default, so none is drawn.
+pub const MENU_OUTLINE: f32 = DARK.chrome.menu.outline;
+
+/// The room around a menu's rows.
+pub const MENU_PADDING: f32 = DARK.chrome.menu.padding;
+
+/// The line between a menu's groups.
+pub const MENU_SEPARATOR: loom_ui_core::Color = DARK.chrome.menu.separator;
+
+/// The room above and below that line.
+pub const MENU_SEPARATOR_SPACE: f32 = DARK.chrome.menu.separator_space;
 
 /// The corner radius of a menu item (visual-system.md, Overlays,
 /// `MENU_ITEM`).
@@ -585,6 +606,7 @@ impl Role {
             relief: state.relief,
             background: state.fill,
             text: Some(state.text),
+            quiet: None,
         };
         loom_ui::Looks {
             normal: state(tokens.normal),

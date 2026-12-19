@@ -2,10 +2,10 @@
 //! `f32`s recorded from the running app on 2026-11-27 (visual-system.md,
 //! Palette tokens).
 
-use super::hex;
+use super::{hex, hexa};
 use crate::{
-    Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Panels, Radii, Radio, Scroll, Select, Shadow, Slider,
-    Space, Stats, Toolbar, Window,
+    Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Menu, Panels, Radii, Radio, Scroll, Select, Shadow,
+    Slider, Space, Stats, Toolbar, Window,
 };
 use loom_ui_core::Color;
 
@@ -29,6 +29,17 @@ pub(crate) const CHROME: Chrome = Chrome {
         offset_x: 0.0,
         offset_y: 4.0,
         blur: 12.0,
+    },
+    // The calmer controls prototype's menu: #363A44 at the top to #30343D
+    // at the foot, round this middle.
+    menu: Menu {
+        fill: hex(0x33373F),
+        shade: 0.06,
+        light: 0.22,
+        outline: 0.0,
+        padding: 6.0,
+        separator: hexa(0x686E80, 0.6),
+        separator_space: 4.0,
     },
     focus: Focus { width: 2.0, gap: 2.0 },
     bars: Bars {
@@ -58,8 +69,8 @@ pub(crate) const CHROME: Chrome = Chrome {
         overlay: 2.0,
         button: 6.0,
         plain: 0.0,
-        menu: 6.0,
-        menu_item: 3.0,
+        menu: 8.0,
+        menu_item: 6.0,
         field: 2.0,
         browser_field: 4.0,
         tag: 4.0,
