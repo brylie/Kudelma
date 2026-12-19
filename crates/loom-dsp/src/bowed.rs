@@ -290,6 +290,13 @@ const TREMBLES: f32 = 6.5;
 /// than at the plain weight.
 const TREMOLO_WEIGHT: f32 = 0.7;
 
+/// How much of the bow a new stroke needs ahead of it to go the other way, as a
+/// share of the bow's length. With less, the stroke would start into the end of
+/// the bow and turn at once, and the note would start with that turn: measured
+/// on the double bass, 8 dB quieter over its first 300 ms. A player near the end
+/// of the bow draws it back the way it has room. Our own number.
+const ROOM: f32 = 0.1;
+
 /// The least a tremolo bow changes its speed by, in m/s². A low string would
 /// like a gentler start than there is time for.
 const HURRIES: f32 = 30.0;
@@ -956,9 +963,15 @@ impl State {
         self.draws = STACCATO.max(STACCATO_WAVES / hz.max(LOWEST_HZ));
         self.tremble = 0.0;
         if self.technique != Technique::Pizzicato {
-            // A new note is a new stroke, the other way, after a rest too.
+            // A new note is a new stroke, the other way, after a rest too: as
+            // long as the bow has room that way.
             if settings.turns && self.begun && self.technique != Technique::Legato {
-                self.arm.way = -self.arm.way;
+                let other = -self.arm.way;
+                let up = other * settings.speed >= 0.0;
+                let room = if up { 1.0 - self.arm.used } else { self.arm.used };
+                if room >= ROOM {
+                    self.arm.way = other;
+                }
             }
             self.begun = true;
         }
