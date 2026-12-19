@@ -5,7 +5,7 @@ use super::super::render::render_to;
 use super::super::{PatchArgs, Result};
 use super::tour::{Event, Play, STRINGS, Tour, heading, slug};
 use loom_analysis::review::notebook::{Case, Cue, Report, Track};
-use loom_analysis::review::read::{Sound, digest, read_audio};
+use loom_analysis::review::read::{Sound, digest_bytes, read_audio};
 use loom_analysis::review::signals::{RATE, largest, round_to};
 use loom_core::{EngineConfig, OutputSafety};
 use serde_json::{Value, json};
@@ -164,28 +164,32 @@ pub fn journeys(tour: &mut Tour) -> Result<()> {
 }
 
 /// Plays a patch by itself for `seconds` at 48 kHz in stereo, and gives the
-/// sound, the hash of the rendered file, and the hash of the patch. The
-/// patch is hashed before it plays and again after, and the two must agree,
-/// so the hash is of the text that played. The rendered file is not kept.
+/// sound, the hash of the rendered file, and the hash of the patch.
+///
+/// The patch is read once. Those bytes are hashed, and a private copy of
+/// them in the run's folder is what plays, so the hash is of the text that
+/// played even when the file is saved meanwhile. A library patch holds its
+/// own sub-patches and names no file next to it, so the copy plays the
+/// same. Neither the copy nor the rendered file is kept.
 pub fn mix(out: &Path, patch: &Path, seconds: u16) -> Result<(Sound, String, String)> {
+    let bytes = std::fs::read(patch).map_err(|e| format!("{}: {e}", patch.display()))?;
+    let played = out.join("playing.ron");
+    std::fs::write(&played, &bytes)?;
     let path = out.join("mix.wav");
-    let before = digest(patch)?;
     let source = PatchArgs {
-        patch: patch.to_path_buf(),
+        patch: played.clone(),
         library: None,
     };
     let config = EngineConfig {
         output_safety: OutputSafety::Off,
         ..EngineConfig::with_sample_rate(RATE as f32)
     };
-    render_to(&source, &path, f32::from(seconds), config, 128, &[], 1.0)?;
+    let rendered = render_to(&source, &path, f32::from(seconds), config, 128, &[], 1.0);
+    std::fs::remove_file(&played)?;
+    rendered?;
     let (sound, info) = read_audio(&path, false, true)?;
     std::fs::remove_file(&path)?;
-    // The caller records the patch's hash: it must be of the text that played.
-    if digest(patch)? != before {
-        return Err(format!("{} changed while it played. Run the tour again", patch.display()).into());
-    }
-    Ok((sound, info.sha256, before))
+    Ok((sound, info.sha256, digest_bytes(&bytes)))
 }
 
 /// Adds a library patch with one control changed, heard against the patch

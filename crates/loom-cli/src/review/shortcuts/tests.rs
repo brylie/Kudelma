@@ -74,3 +74,19 @@ fn the_library_patches_hold_the_text_to_edit() {
         assert_eq!(patch.matches(text).count(), 1, "{file}");
     }
 }
+
+/// A patch plays from a private copy of the bytes that are hashed: the hash
+/// is the file's own, the copy and the rendered file are gone after, and a
+/// second run gives the same sound.
+#[test]
+fn a_patch_plays_from_the_bytes_that_are_hashed() {
+    let temp = loom_test::TempDir::new("cli-review-mix");
+    let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/fm-feedback.ron");
+    let (sound, audio, hash) = mix(temp.path(), &patch, 1).unwrap();
+    assert_eq!(hash, digest_bytes(&std::fs::read(&patch).unwrap()));
+    assert_eq!(sound.left.len(), 48_000);
+    assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 0);
+    let (_, again, _) = mix(temp.path(), &patch, 1).unwrap();
+    assert_eq!(audio, again);
+    assert!(mix(temp.path(), &temp.path().join("none.ron"), 1).is_err());
+}
