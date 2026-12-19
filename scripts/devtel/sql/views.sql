@@ -346,3 +346,53 @@ select trace_id, attributes['loom.ci.test_binary'] as test_binary, name as test,
   attributes['test.case.result.status'] as status,
   to_timestamp(end_ns::double / 1e9) as end_ts, (end_ns - start_ns)::double / 1e9 as seconds
 from spool_spans where service = 'ci' and attributes['loom.ci.kind'] = 'test';
+
+-- One row per day: how mbx's compile store did (docs/dev/build-performance.md),
+-- beside the test builds, the test queue, and the test runs of `mise run
+-- check`. mbx gives totals since its store began, recorded at each import
+-- ("mbx stats"), so a day's numbers are the change from the snapshot before.
+-- The first snapshot is the baseline, and a store that began again (a new
+-- `since`) counts from zero. A day with no snapshot shows no mbx numbers.
+create or replace view devtel_mbx_daily as
+with snaps as (
+  select to_timestamp(start_ns::double / 1e9) as ts,
+    attributes['loom.mbx.since']::bigint as since,
+    attributes['loom.mbx.builds']::bigint as builds,
+    attributes['loom.mbx.hits']::bigint as hits,
+    attributes['loom.mbx.misses']::bigint as misses,
+    attributes['loom.mbx.unconsulted']::bigint as unconsulted,
+    attributes['loom.mbx.bypasses']::bigint as bypasses,
+    attributes['loom.mbx.compiler_ms_avoided']::bigint as compiler_ms_avoided
+  from spool_spans where service = 'builds' and name = 'mbx stats'
+),
+changes as (
+  select ts,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then builds - lag(builds) over w else builds end as builds,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then hits - lag(hits) over w else hits end as hits,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then misses - lag(misses) over w else misses end as misses,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then unconsulted - lag(unconsulted) over w else unconsulted end as unconsulted,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then bypasses - lag(bypasses) over w else bypasses end as bypasses,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then compiler_ms_avoided - lag(compiler_ms_avoided) over w else compiler_ms_avoided end as compiler_ms_avoided
+  from snaps window w as (order by ts)
+),
+mbx as (
+  select ts::date as day, sum(builds) as builds, sum(hits) as hits, sum(misses) as misses,
+    sum(unconsulted) as not_looked_up, sum(bypasses) as bypassed, sum(compiler_ms_avoided) as compiler_ms_avoided
+  from changes group by 1
+),
+tests as (
+  select to_timestamp(start_ns::double / 1e9)::date as day,
+    count(*) filter (where name = 'test build') as test_builds,
+    median(end_ns - start_ns) filter (where name = 'test build') / 1e9 as build_median_s,
+    sum(coalesce(attributes['loom.test.wait_ms']::bigint, (end_ns - start_ns) // 1000000))
+      filter (where name = 'test queue wait') / 60000.0 as queue_wait_min,
+    count(*) filter (where name = 'test run') as test_runs,
+    median(end_ns - start_ns) filter (where name = 'test run') / 1e9 as run_median_s
+  from spool_spans where service = 'tests' group by 1
+)
+select coalesce(mbx.day, tests.day) as day,
+  mbx.builds, mbx.hits, mbx.misses, mbx.not_looked_up, mbx.bypassed,
+  100.0 * mbx.hits / nullif(mbx.hits + mbx.misses + mbx.not_looked_up, 0) as hit_pct,
+  mbx.compiler_ms_avoided / 60000.0 as compiler_min_avoided,
+  tests.test_builds, tests.build_median_s, tests.queue_wait_min, tests.test_runs, tests.run_median_s
+from mbx full outer join tests on mbx.day = tests.day;

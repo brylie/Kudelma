@@ -573,6 +573,24 @@ class SpanTests(CleanEnv):
         }
         self.assertEqual(services, {"tests"})
 
+    @unittest.skipIf(test_run.fcntl is None, "the build before the queue needs flock")
+    def test_the_build_before_the_queue_is_recorded(self):
+        """The build of the test binaries gets a `test build` span, an error when it fails."""
+        os.environ["LOOM_DEVTEL"] = "1"
+        os.environ["LOOM_DEVTEL_DIR"] = os.path.join(self.dir, "devtel")
+        for build_code in (0, 3):
+            with mock.patch.object(test_run, "run_child", return_value=build_code), \
+                    mock.patch.object(test_run, "queued", return_value=0):
+                self.assertEqual(test_run.run_tests(True, []), build_code)
+        spans = []
+        for path in glob.glob(os.path.join(self.dir, "devtel", "spool", "*", "tests.jsonl")):
+            with open(path, encoding="utf-8") as file:
+                spans += [s for line in file for r in json.loads(line)["resourceSpans"]
+                          for ss in r["scopeSpans"] for s in ss["spans"]]
+        builds = [s for s in spans if s["name"] == "test build"]
+        self.assertEqual(len(builds), 2)
+        self.assertEqual([s.get("status", {}).get("code", 0) for s in builds], [0, 2])
+
 
 if __name__ == "__main__":
     unittest.main()

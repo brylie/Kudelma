@@ -668,7 +668,9 @@ def run_tests(run_all, nextest_args):
         # The extra arguments that change the build, so a `--release` run
         # builds what it then runs, and builds nothing while it holds a slot.
         build = ["cargo", "nextest", "run", "--workspace", "--no-run"] + build_arguments(nextest_args)
+        start = time.time_ns()
         code = run_child(build, dict(os.environ))
+        spans.record("test build", start, time.time_ns(), attributes, code != 0)
         if code != 0:
             return code
     what = "every test" if selection.kind == "all" else "the tests of %d crates" % len(selection.run)
