@@ -34,13 +34,14 @@ Counters for build cache hits and misses are coming in a separate change. Until 
 
 ## Queries
 
-Open the store read-only. DuckDB allows many readers or one writer, so an import skips its run while the shell is open, and the shell waits if an import holds the store. Close the shell before you import, and open it again if an import is running:
+Open the store read-only. DuckDB allows many readers or one writer. While the shell is open, an import skips its run, so close the shell before you import. If an import holds the store, opening the shell fails with a lock error: wait for the import to finish and try again. The first line finds the store the way devtel does, from `LOOM_DEVTEL_DIR`, then `XDG_DATA_HOME`:
 
 ```sh
-mise exec github:duckdb/duckdb@2.0.1 -- duckdb -readonly ~/.local/share/loomdsp/devtel/devtel.duckdb
+STORE="${LOOM_DEVTEL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/loomdsp/devtel}/devtel.duckdb"
+mise exec github:duckdb/duckdb@2.0.1 -- duckdb -readonly "$STORE"
 ```
 
-The store moves with `LOOM_DEVTEL_DIR`. The `mise run devtel*` reports import first, but the DuckDB shell reads only what was imported last, so run `mise run devtel-import` before it for the latest data. Each query was run against a real store on 2026-12-19.
+The `mise run devtel*` reports import first, but the DuckDB shell reads only what was imported last, so run `mise run devtel-import` before it for the latest data. Each query was run against a real store on 2026-12-19.
 
 1. Where one session's time went (`SESSION` is its UUID):
 
@@ -126,4 +127,4 @@ Follow the devtel dashboard style: key numbers first, then actions, each with wh
 
 ## In Claude Code
 
-The SessionStart hook in `.claude/settings.json` sets `LOOM_DEVTEL_SESSION` to the session's UUID in every Bash command, so `echo $LOOM_DEVTEL_SESSION` in the shell gives the current session's UUID to put in query 1 in place of `SESSION`. Inside DuckDB, `'$LOOM_DEVTEL_SESSION'` is only text. To run query 1 for the current session in one step, let the shell fill it in: `mise exec github:duckdb/duckdb@2.0.1 -- duckdb -readonly ~/.local/share/loomdsp/devtel/devtel.duckdb -c "select category, count(*) from devtel_tools where session_id = '$LOOM_DEVTEL_SESSION' group by category"`. Other agents are not recorded as sessions yet; their git hooks and checks are.
+The SessionStart hook in `.claude/settings.json` sets `LOOM_DEVTEL_SESSION` to the session's UUID in every Bash command, so `echo $LOOM_DEVTEL_SESSION` in the shell gives the current session's UUID to put in query 1 in place of `SESSION`. Inside DuckDB, `'$LOOM_DEVTEL_SESSION'` is only text. To run query 1 for the current session in one step, let the shell fill it in: with `STORE` set as above, `mise exec github:duckdb/duckdb@2.0.1 -- duckdb -readonly "$STORE" -c "select category, count(*) as calls, round(sum(date_diff('millisecond', start_ts, end_ts)) / 60000, 1) as minutes from devtel_tools where session_id = '$LOOM_DEVTEL_SESSION' group by category order by minutes desc"`. Other agents are not recorded as sessions yet; their git hooks and checks are.
