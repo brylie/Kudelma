@@ -179,3 +179,45 @@ fn a_float_file_reads_back_the_same() {
         digest_bytes(&[0, 0, 0x80, 0x3e, 0, 0, 0, 0xbf])
     );
 }
+
+/// The change of rate gives the values of SciPy's `resample_poly`, to
+/// 1e-12, up and down. The reference was worked once with SciPy 1.18.1, as
+/// `resample_poly(x, 160, 147)` and `resample_poly(x, 1, 2)`, on the 441
+/// samples `x[i] = ((7919 i) mod 1009) / 1009 - 0.5`, which are the same
+/// numbers in any language. A slip in the filter's values or in its place
+/// in time moves every one of them.
+#[test]
+fn a_change_of_rate_gives_the_reference_values() {
+    let x: Vec<f64> = (0..441_u32)
+        .map(|i| f64::from((i * 7919) % 1009) / 1009.0 - 0.5)
+        .collect();
+    let up: [(usize, f64); 7] = [
+        (0, -0.500_337_557_481_957_9),
+        (1, 0.293_128_465_941_498_4),
+        (7, -0.074_846_000_968_314_95),
+        (100, -0.510_845_034_457_521_6),
+        (240, 0.135_191_457_571_284_12),
+        (478, -0.124_016_566_393_312_72),
+        (479, -0.206_502_306_825_193_16),
+    ];
+    let down: [(usize, f64); 7] = [
+        (0, -0.173_288_644_382_348_98),
+        (1, 0.272_598_544_438_937_16),
+        (7, 0.099_079_747_590_708_78),
+        (100, 0.263_331_591_674_128_95),
+        (110, 0.216_635_969_278_112_02),
+        (219, 0.139_032_489_783_692_98),
+        (220, -0.179_370_401_673_131_1),
+    ];
+    for (from, length, wanted) in [(44_100, 480, up), (96_000, 221, down)] {
+        let y = resample(&x, from, 48_000);
+        assert_eq!(y.len(), length);
+        for (at, value) in wanted {
+            assert!(
+                (y[at] - value).abs() < 1e-12,
+                "{from} Hz, sample {at}: {} against {value}",
+                y[at]
+            );
+        }
+    }
+}
