@@ -46,7 +46,7 @@ Time it with the load before and after (`uptime`), because the build time is a f
 mise run test-health -- --probe
 ```
 
-`mise run test-health` runs `python3 .claude/skills/review-tests/scripts/measure_tests.py` and passes the flags on. It prints Markdown:
+`mise run test-health` runs `python3 .agents/skills/review-tests/scripts/measure_tests.py` and passes the flags on. It prints Markdown:
 
 | Section | Shows | Source |
 |---|---|---|

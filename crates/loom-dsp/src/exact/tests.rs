@@ -279,6 +279,30 @@ fn log2_is_close_to_the_platform() {
     }
 }
 
+/// Near 1, where the logarithm is near 0, `log2` is within a few `f64` ulp of the
+/// platform's, relative to the result, on a dense grid with `|x - 1|` below 0.01.
+/// The bound is relative, so it holds where `log2_is_close_to_the_platform`'s
+/// absolute bound below 1 would let a small result be wrong in every bit. The
+/// series' last two terms, `ODD[10]` and `ODD[11]`, add about 2^-57 and 2^-62 at the
+/// edge of the reduced range, `|s|` of 0.172: under a sixth of an ulp of `ln m`
+/// there. A series with either left out passes every test, so no test guards them.
+#[test]
+fn log2_near_one_is_close_relative_to_its_size() {
+    let mut worst: f64 = 0.0;
+    for i in -1_000_000..=1_000_000 {
+        if i == 0 {
+            continue;
+        }
+        let x = 1.0 + f64::from(i) * 1e-8;
+        let (ours, theirs) = (log2(x), x.log2());
+        worst = worst.max(((ours - theirs) / theirs).abs());
+    }
+    assert!(worst < WORST_NEAR_ONE, "worst {worst:e}");
+}
+
+/// The relative bound of `log2_near_one_is_close_relative_to_its_size`: 4 `f64` ulp.
+const WORST_NEAR_ONE: f64 = 4.0 * f64::EPSILON;
+
 /// `log2` undoes `exp2_wide` on every `f32` tried: the logarithm is off by far less
 /// than half an `f32` ulp of the power, and an `f32` lies far from a rounding boundary,
 /// so `2^log2(x)` rounds back to `x`. Steps of a prime number of bits cover every

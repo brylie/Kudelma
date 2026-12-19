@@ -88,19 +88,25 @@ If the base branch is missing or has no merge base with `HEAD`, every test runs.
 
 ### What a file reaches
 
-Each changed file falls in one of three classes. The first rule that matches wins.
+Each changed file falls in one of four classes. The first rule that matches wins.
 
-1. **Everything.** Files that any crate's build or tests may read, or that change how every crate builds: `Cargo.lock`, the root `Cargo.toml`, each crate's `Cargo.toml` (it can change the features of shared dependencies), `mise.toml`, `rust-toolchain` and `rust-toolchain.toml`, `.config/`, `.cargo/`, `examples/`, `docs/modules/`, `crates/loom-app/library/`, and single files that a test reads, such as `docs/design/style-tokens.json`, `docs/dev/commands.md`, and `CONTRIBUTING.md`. `RUN_ALL` in the script is the full list. These run every test.
-2. **One crate.** A file under `crates/NAME/` belongs to that workspace member. It selects that crate and every crate that depends on it, through normal, dev, or build dependencies, as `cargo metadata` lists them.
-3. **Nothing.** Files no Rust test reads: `docs/`, `scripts/`, `site/`, `.github/` (but not what class 1 names), `.claude/`, `fuzz/`, the Markdown files at the root (but not `CONTRIBUTING.md`), `prek.toml`, `_typos.toml`, `rustfmt.toml`, `deny.toml`, `codecov.yml`, `skills-lock.json`, `.gitignore`, `LICENSE`, and `AI_POLICY.md`. Their own checks (typos, the script tests, the ADR checks) still run in `mise run check`.
+1. **Everything.** Files that many crates' builds or tests read, or that change how every crate builds: `Cargo.lock`, the root `Cargo.toml`, each crate's `Cargo.toml` (it can change the features of shared dependencies), `mise.toml`, `rust-toolchain` and `rust-toolchain.toml`, `.config/`, `.cargo/`, `examples/`, `patch-library/`, and `crates/loom-app/library/`. `RUN_ALL` in the script is the full list. These run every test.
+2. **Some crates.** Files outside the crates that only some crates read. Each selects the crates that read it and every crate that depends on them. `READ_BY` in the script is the full list, with the readers:
+   - `docs/modules/`, the module help pages: loom-app (its build embeds them), loom-cli (checks they are current), and loom-modules (two tests read their own page).
+   - `docs/design/style-tokens.json`, `CONTRIBUTING.md`, and `.github/ISSUE_TEMPLATE/module.yml`: loom-style.
+   - `docs/design/audio-codecs.md`: loom-codecs. `docs/design/port-and-parameter-text.md`: loom-core. `docs/dev/commands.md`: loom-app. `site/src/lib/featured.json`: loom-web.
+3. **One crate.** A file under `crates/NAME/` belongs to that workspace member. It selects that crate and every crate that depends on it, through normal, dev, or build dependencies, as `cargo metadata` lists them.
+4. **Nothing.** Files no Rust test reads: `docs/`, `scripts/`, `site/`, `.github/` (but not what classes 1 and 2 name), `.claude/`, `.agents/`, `fuzz/`, the Markdown files at the root (but not `CONTRIBUTING.md`), `prek.toml`, `_typos.toml`, `rustfmt.toml`, `deny.toml`, `codecov.yml`, `skills-lock.json`, `.gitignore`, `LICENSE`, and `AI_POLICY.md`. Their own checks (typos, the script tests, the ADR checks) still run in `mise run check`.
+
+Class 2 exists because a module change also changes its help page, and a style change the token export. In class 1 they would run every test for most changes (in the week to 2026-12-19, `docs/modules/README.md` alone was the reason for 145 full runs, and the token export for 125). As class 2, a help page runs 7 of 20 crates and the token export 5, and neither runs loom-lab, whose tests are among the slowest.
 
 Any other file runs everything. The list of files that select nothing is an allow list on purpose: a new kind of file outside `crates/` is tested in full until someone checks that no test reads it and adds it here.
 
-A test that reads another crate's files by path, not through a dependency, would be missed. So what such a test reads must be in class 1. A test of the script looks for paths in the crates' source that lead to `docs/`, `site/`, `scripts/`, `.github/`, or a Markdown file at the root, and fails when one is not in class 1. It cannot see a path that is built from parts, or a file at the root that is named without its path.
+A test that reads another crate's files by path, not through a dependency, would be missed. So what such a test reads must be in class 1, or in class 2 with its crate as a reader. A test of the script looks for paths in the crates' source that lead to `docs/`, `site/`, `scripts/`, `.github/`, or a Markdown file at the root, and fails when one is in neither, or when class 2 lists it without the crate whose source names it. Another test checks that every reader in class 2 is a crate of the workspace, and the script runs every test when one is not. It cannot see a path that is built from parts, or a file at the root that is named without its path.
 
 ### Docs-only pull requests in CI
 
-CI's first job, What changed, runs `python3 scripts/test_run.py --ci-jobs` on a pull request. It prints `rust=false` when every changed file is in `docs/`, `site/`, or `.claude/`, is `LICENSE`, or is a Markdown file at the root, and none of them is in class 1. Then the jobs that build Rust are skipped, and CI success passes with Lint and policy alone. This list is shorter than class 3, because `scripts/` and `.github/` hold what those jobs run.
+CI's first job, What changed, runs `python3 scripts/test_run.py --ci-jobs` on a pull request. It prints `rust=false` when every changed file is in `docs/`, `site/`, `.claude/`, or `.agents/`, is `LICENSE`, or is a Markdown file at the root, and none of them is in class 1 or 2. Then the jobs that build Rust are skipped, and CI success passes with Lint and policy alone. This list is shorter than class 4, because `scripts/` and `.github/` hold what those jobs run.
 
 A push to `main`, the weekly run, and a run by hand always run every job. So the full test suite still runs on each docs change once it is merged.
 
