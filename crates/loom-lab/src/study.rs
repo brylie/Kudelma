@@ -375,7 +375,10 @@ impl Study<'_> {
                 track("Frozen", &rows[frozen]),
             ];
             if gesture && note == "E5" {
-                tracks.push(drive::shaped(self.report, &rows[0].x)?);
+                let gate = rows[0].meta["gate"]
+                    .as_f64()
+                    .ok_or_else(|| Fault::new("the stock take has no gate"))?;
+                tracks.push(drive::shaped(self.report, &rows[0].x, gate)?);
             }
             tracks.push(track("Per-note best", &rows[optimum]));
             let (a, b) = bounds(&recording.x);
@@ -483,7 +486,15 @@ pub fn map(out: &Path, study: &Path, folder: &Path) -> Result<(), Failure> {
 /// and the same note with a stroke that leans in.
 pub fn drive(out: &Path) -> Result<(), Failure> {
     let mut report = start(out, "drive")?;
-    let stock = render(&report.out, "violin", "E5", 76, 0, &grid("violin", None)[0], 1.125)?;
+    let stock = render(
+        &report.out,
+        "violin",
+        "E5",
+        76,
+        0,
+        &grid("violin", None)[0],
+        drive::GATE,
+    )?;
     drive::add(&mut report, &stock.x)?;
     println!("{}", report.finish()?.display());
     Ok(())

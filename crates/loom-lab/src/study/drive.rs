@@ -19,23 +19,38 @@ const ONSET: usize = 5040;
 /// The pitch of E5, in hertz.
 const E5: f64 = 659.255_114;
 
-/// The samples of the gesture: 100 ms of rest, a gate of 1.125 s, and the
-/// release.
-const FRAMES: usize = 126_000;
+/// The length of the note that `drive` plays, in seconds.
+pub const GATE: f64 = 1.125;
+
+/// The sample where the note starts: after 100 ms of rest.
+const START: usize = 4800;
+
+/// The sample where a note held for `gate` seconds is let go.
+fn release(gate: f64) -> usize {
+    START + (gate * RATE as f64).round() as usize
+}
+
+/// The samples of the gesture: the rest, the note, and 1.4 s for the
+/// release, as the lab's own scene of the note has them.
+fn frames(gate: f64) -> usize {
+    (((gate + 1.5) * 1e3).round() / 1e3 * RATE as f64).round() as usize
+}
 
 /// The seed of the bow's noise, the lab's own.
 const SEED: u32 = 0x7669_6f6c;
 
-/// Plays the gesture with the body filter mixed in by `body`. With `shaped`
-/// the speed and the weight rise over 800 ms as the bow moves to the bridge.
-fn stroke(body: f32, shaped: bool) -> Vec<f64> {
+/// Plays the gesture with the body filter mixed in by `body`, the note held
+/// for `gate` seconds. With `shaped` the speed and the weight rise over
+/// 800 ms as the bow moves to the bridge.
+fn stroke(body: f32, shaped: bool, gate: f64) -> Vec<f64> {
+    let end = release(gate);
     let mut engine = Bowed::new(RATE as f32, SEED);
     let mut settings = Settings::usual(Instrument::Violin);
     settings.body = body;
-    (0..FRAMES)
+    (0..frames(gate))
         .map(|i| {
             if shaped {
-                let t = ((i as f32 - 4800.0) / RATE as f32).max(0.0);
+                let t = ((i as f32 - START as f32) / RATE as f32).max(0.0);
                 let k = (t / 0.8).min(1.0);
                 let u = k * k * (3.0 - 2.0 * k);
                 settings.speed = 0.105 + 0.20 * u;
@@ -43,9 +58,9 @@ fn stroke(body: f32, shaped: bool) -> Vec<f64> {
                 settings.place = 0.115 - 0.03 * u;
             }
             let play = Play {
-                hz: if i < 4800 { 220.0 } else { 659.255_1 },
-                gate: (4800..58_800).contains(&i),
-                strike: (i == 4800).then_some(1.0),
+                hz: if i < START { 220.0 } else { 659.255_1 },
+                gate: (START..end).contains(&i),
+                strike: (i == START).then_some(1.0),
                 arm: 0.0,
             };
             f64::from(engine.tick(&settings, play))
@@ -53,14 +68,15 @@ fn stroke(body: f32, shaped: bool) -> Vec<f64> {
         .collect()
 }
 
-/// The gesture at the usual body setting, checked to be the lab's own
-/// render of the note, sample for sample.
+/// The gesture at the usual body setting, with the note held for `gate`
+/// seconds, checked to be the lab's own render of that note, sample for
+/// sample.
 ///
 /// # Errors
 ///
 /// When the two differ: the lab's defaults or the gesture have moved.
-fn stock_checked(stock: &[f64]) -> Result<(), Fault> {
-    if stroke(0.8, false) != stock {
+fn stock_checked(stock: &[f64], gate: f64) -> Result<(), Fault> {
+    if stroke(0.8, false, gate) != stock {
         return Err(Fault::new(
             "E5 stock mismatch against the lab. Check the build, defaults and gesture.",
         ));
@@ -101,19 +117,20 @@ fn measure(spectra: &Spectra, x: &[f64]) -> Result<Vec<Vec<(&'static str, Value)
     Ok(rows)
 }
 
-/// The track of the stroke that leans in. Its sound is kept as `shaped.wav`.
+/// The track of the stroke that leans in, the note held for `gate` seconds
+/// as in `stock`. Its sound is kept as `shaped.wav`.
 ///
 /// # Errors
 ///
 /// When `stock` is not this gesture at the usual settings, or the file
 /// cannot be written.
-pub fn shaped(report: &mut Report, stock: &[f64]) -> Result<Track, Failure> {
-    stock_checked(stock)?;
+pub fn shaped(report: &mut Report, stock: &[f64], gate: f64) -> Result<Track, Failure> {
+    stock_checked(stock, gate)?;
     report.info.insert(
         "e5".into(),
-        json!({ "stock_exact": true, "seed": "0x76696f6c", "gate_frames": [4800, 58_800], "origin_frame": ONSET }),
+        json!({ "stock_exact": true, "seed": "0x76696f6c", "gate_frames": [START, release(gate)], "origin_frame": ONSET }),
     );
-    let lean = stroke(0.8, true);
+    let lean = stroke(0.8, true, gate);
     let path = report.out.join("shaped.wav");
     write_float(&path, &lean)?;
     let meta = json!({
@@ -135,10 +152,10 @@ pub fn shaped(report: &mut Report, stock: &[f64]) -> Result<Track, Failure> {
 ///
 /// As [`shaped`].
 pub fn add(report: &mut Report, stock: &[f64]) -> Result<(), Failure> {
-    let gesture = shaped(report, stock)?;
+    let gesture = shaped(report, stock, GATE)?;
     let (mut tracks, mut table) = (Vec::new(), Vec::<Vec<Value>>::new());
     for (name, body) in STAGES {
-        let x = stroke(body, false);
+        let x = stroke(body, false, GATE);
         let rows = measure(&report.spectra, &x)?;
         if table.is_empty() {
             table.push(

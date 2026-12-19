@@ -11,7 +11,7 @@ fn the_gesture_is_the_labs_own_note() {
     let folder = tempfile::tempdir().unwrap();
     let mut report = Report::new(folder.path().to_path_buf(), "drive", json!({ "commit": "test" }));
     let stock = render(folder.path(), "violin", "E5", 76, 0, &grid("violin", None)[0], 1.125).unwrap();
-    assert_eq!(stock.x.len(), FRAMES);
+    assert_eq!(stock.x.len(), frames(GATE));
     add(&mut report, &stock.x).unwrap();
     assert_eq!(report.cases.len(), 2);
     let stages = report.cases[0]["tracks"].as_array().unwrap();
@@ -38,7 +38,7 @@ fn the_gesture_is_the_labs_own_note() {
 fn another_sound_is_not_taken_for_the_gesture() {
     let folder = tempfile::tempdir().unwrap();
     let mut report = Report::new(folder.path().to_path_buf(), "drive", json!({}));
-    let error = add(&mut report, &vec![0.0; FRAMES]).unwrap_err();
+    let error = add(&mut report, &vec![0.0; frames(GATE)]).unwrap_err();
     assert!(error.to_string().contains("stock mismatch"), "{error}");
     assert!(report.cases.is_empty());
 }
@@ -47,6 +47,25 @@ fn another_sound_is_not_taken_for_the_gesture() {
 /// the same on every run.
 #[test]
 fn the_leaning_stroke_differs_and_repeats() {
-    assert_ne!(stroke(0.8, true), stroke(0.8, false));
-    assert_eq!(stroke(0.8, true), stroke(0.8, true));
+    assert_ne!(stroke(0.8, true, GATE), stroke(0.8, false, GATE));
+    assert_eq!(stroke(0.8, true, GATE), stroke(0.8, true, GATE));
+}
+
+/// A recording of another length gives a note of another length, and the
+/// stroke follows it: the lab's render of an E5 held for 0.9 s or 1.3334 s
+/// is taken for the gesture, and one of another length is not.
+#[test]
+fn the_gesture_follows_the_length_of_the_note() {
+    let folder = tempfile::tempdir().unwrap();
+    let controls = crate::study::grid("violin", None)[0];
+    for (index, gate) in [0.9, 1.3334].into_iter().enumerate() {
+        let stock = crate::study::render(folder.path(), "violin", "E5", 76, index, &controls, gate).unwrap();
+        assert_eq!(stock.x.len(), frames(gate));
+        let mut report = Report::new(folder.path().to_path_buf(), "fit", json!({}));
+        let track = shaped(&mut report, &stock.x, gate).unwrap();
+        assert_eq!(track.label, "Shaped");
+        assert_eq!(report.info["e5"]["gate_frames"], json!([4800, release(gate)]));
+        let error = shaped(&mut report, &stock.x, GATE).unwrap_err();
+        assert!(error.to_string().contains("stock mismatch"), "{error}");
+    }
 }
