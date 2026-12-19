@@ -579,11 +579,13 @@ fn build(panel: &Panel) -> Element {
             .takes_first(ESCAPE)
             .access(Access::new(Role::TextInput, "Filter modules or parameters")),
         Element::row([
-            Element::checkbox(
+            // A setting chosen and left: a switch, never a check box
+            // outside a menu (designer, 2026-12-19).
+            crate::switch::switch(
+                style::SWITCH_LOOK,
                 "Selected module only",
-                style::CONTROL_TEXT,
+                "Selected module only",
                 panel.selected_only,
-                style::CHECK_MARK,
             )
             .key("selected-only")
             .takes_first(ESCAPE),
@@ -743,14 +745,11 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         .action(Action::SetValue);
     let mut lines = vec![
         Element::row([
-            Element::checkbox("On", style::BODY_TEXT, card.on, style::CHECK_MARK).key("on"),
+            // The track alone: the source beside it says what it turns on
+            // (designer, 2026-12-19).
+            crate::switch::switch(style::SWITCH_LOOK, "Modulation on", "", card.on).key("on"),
             narrowing(cell("Source", card.sources(&panel.sources), card.source)).key("source"),
-            Element::text("×", style::CONTROL_TEXT)
-                .padding(Padding::symmetric(0.0, style::SPACE_GAP))
-                .looks(ButtonRole::Plain.looks())
-                .hover_text("Remove modulation")
-                .key("remove")
-                .access(Access::new(Role::Button, "Remove modulation").action(Action::Click)),
+            crate::sidebar::remove_button("remove", card.name.replacen("Modulation from ", "Remove ", 1)),
         ])
         .spacing(style::SPACE_SMALL)
         .align_y(Align::Center)

@@ -7,8 +7,9 @@ use loom_ui::{Align, Element, Length};
 
 /// A switch named `name` to a screen reader, showing `shown` beside it: a
 /// track with its knob at the end it is turned to. The stats bar's developer
-/// switches and the inspector's Off and On use it (visual-system.md,
-/// Switches).
+/// switches, the inspector's Off and On, and a modulation card's on use it
+/// (visual-system.md, Switches). With `shown` empty it is the track alone,
+/// where the row around it already says what it turns on.
 pub(crate) fn switch(look: style::SwitchLook, name: &str, shown: &str, on: bool) -> Element {
     let inset = style::SPACE_TIGHT;
     let knob = style::SWITCH - inset - inset;
@@ -22,7 +23,11 @@ pub(crate) fn switch(look: style::SwitchLook, name: &str, shown: &str, on: bool)
     .align_y(Align::Center)
     .background(if on { look.on } else { look.off })
     .radius(style::SWITCH / 2.0);
-    Element::row([track, Element::text(shown, style::BODY_TEXT)])
+    let mut parts = vec![track];
+    if !shown.is_empty() {
+        parts.push(Element::text(shown, style::BODY_TEXT));
+    }
+    Element::row(parts)
         .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .focusable()

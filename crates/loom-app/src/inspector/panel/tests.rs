@@ -2319,3 +2319,42 @@ fn the_value_box_is_one_control_and_opens_for_typing() {
     ui.typewrite("7");
     assert_eq!(draft(&ui).as_deref(), Some("7"), "everything was selected");
 }
+
+/// A modulation card's on is a switch with no word beside it, named
+/// "Modulation on", that Space turns off and on; its × says which source
+/// it takes out and is a target of 24 px or more each way (designer,
+/// 2026-12-19; visual-system.md, The inspector).
+#[test]
+fn a_cards_on_is_a_switch_and_its_remove_names_the_source() {
+    let mut ui = Ui::open("modulation.ron");
+    let filter = 4;
+    let (id, _) = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .assignments()
+        .find(|(_, a)| a.target.0 == filter)
+        .expect("an assignment on the filter");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![filter])));
+    let _ = ui.redraw();
+    let row = ids::row(filter, ids::Kind::Param, "cutoff");
+    let card = ids::assignment(&row, id.0);
+    let (on, remove) = (ids::part(&card, "on"), ids::part(&card, "remove"));
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&on).role(), accesskit::Role::Switch);
+    assert_eq!(tree.node_by_id(&on).name(), Some("Modulation on"));
+    assert_eq!(tree.node_by_id(&remove).name(), Some("Remove modulation from LFO: Out"));
+    let target = ui.runtime().bounds(&remove).expect("the ×'s box");
+    assert!(target.width >= 24.0 && target.height >= 24.0, "{target:?}");
+
+    let enabled = |ui: &Ui| ui.app().session.controller.graph().assignment(id).unwrap().enabled;
+    assert!(enabled(&ui));
+    ui.a11y_action(&on, accesskit::Action::Focus);
+    assert_eq!(focused(&ui), Some(on.clone()), "the switch has the focus");
+    let heard = ui.tap(Key::Space, Modifiers::NONE);
+    assert!(!enabled(&ui), "Space turns it off: {heard:?}");
+    let _ = ui.redraw();
+    ui.tap(Key::Space, Modifiers::NONE);
+    assert!(enabled(&ui), "and on again");
+}

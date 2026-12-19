@@ -374,7 +374,7 @@ fn a_screen_reader_meets_a_list_of_cards() {
         assert_eq!(item.name(), Some(name.as_str()));
         assert_eq!(item.position_in_set(), Some(at));
         for (column, role) in [
-            (Column::On, accesskit::Role::CheckBox),
+            (Column::On, accesskit::Role::Switch),
             (Column::Source, accesskit::Role::ComboBox),
             (Column::Target, accesskit::Role::ComboBox),
             (Column::Polarity, accesskit::Role::ComboBox),
@@ -382,7 +382,18 @@ fn a_screen_reader_meets_a_list_of_cards() {
         ] {
             assert_eq!(tree.node_by_id(&access::cell(id, column)).role(), role, "{column:?}");
         }
-        assert_eq!(tree.node_by_id(&access::remove(id)).role(), accesskit::Role::Button);
+        // The × says which card it takes out, and is a target of 24 px or
+        // more each way (designer, 2026-12-19).
+        let remove = tree.node_by_id(&access::remove(id));
+        assert_eq!(remove.role(), accesskit::Role::Button);
+        let named = format!("Remove {} to {}", row.source, row.target);
+        assert_eq!(remove.name(), Some(named.as_str()));
+        let target = remove.bounds().expect("the ×'s bounds");
+        assert!(target.width() >= 24.0 && target.height() >= 24.0, "{target:?}");
+        assert_eq!(
+            tree.node_by_id(&access::cell(id, Column::On)).name(),
+            Some("Modulation on")
+        );
     }
     assert!(tree.node_by_id(&cell(1, Column::On)).is_focused());
 }

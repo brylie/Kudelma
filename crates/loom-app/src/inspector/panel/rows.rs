@@ -925,18 +925,20 @@ fn modulation(assignments: &[AssignmentRow], looks: Looks) -> Element {
         .key("assignment")
 }
 
-/// One assignment's card, as the matrix's without its target line: On,
-/// the source, ×, the polarity, and the depth with its text.
+/// One assignment's card, as the matrix's without its target line: its
+/// on switch, the source, ×, the polarity, and the depth with its text.
 fn card(a: &AssignmentRow, looks: Looks) -> Element {
     let polarities = a.polarities.iter().map(ToString::to_string).collect();
     let at = a.polarities.iter().position(|choice| *choice == a.polarity);
     col([
         Element::row([
-            Element::checkbox("On", style::SMALL_TEXT, a.enabled, style::CHECK_MARK).key("on"),
-            Element::text(a.source.clone(), style::SMALL_TEXT)
+            // The track alone: the source beside it says what it turns on
+            // (designer, 2026-12-19).
+            crate::switch::switch(style::SWITCH_LOOK, "Modulation on", "", a.enabled).key("on"),
+            Element::text(a.source.clone(), style::BODY_TEXT)
                 .colour(looks.text)
                 .width(Length::FILL),
-            remove("remove", "Remove modulation"),
+            crate::sidebar::remove_button("remove", format!("Remove modulation from {}", a.source)),
         ])
         .spacing(style::SPACE_SMALL)
         .align_y(Align::Center)
@@ -1243,14 +1245,7 @@ pub(super) fn button(key: &'static str, label: &'static str, name: &str, role: B
 /// The small × that removes a row's item, named and with hover text for
 /// what it removes (panels.md, The inspector).
 fn remove(key: &'static str, what: &'static str) -> Element {
-    Element::text("×", style::CONTROL_TEXT)
-        .padding(Padding::symmetric(0.0, style::SPACE_GAP))
-        .looks(ButtonRole::Plain.looks())
-        .hover_text(what)
-        .key(key)
-        .focusable()
-        .takes_first(ESCAPE)
-        .access(Access::new(Role::Button, what).action(Action::Click))
+    crate::sidebar::remove_button(key, what.to_owned())
 }
 
 /// A sub-patch tile's inspector (sub-patches.md, Editor model): its name

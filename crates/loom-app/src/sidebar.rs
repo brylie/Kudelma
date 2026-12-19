@@ -107,3 +107,27 @@ impl App {
 
 #[cfg(test)]
 mod tests;
+
+/// The sidebar's × that takes an item out, keyed `key` and named `name`
+/// in full, such as "Remove LFO: Out to SVF: Cutoff": a quiet icon button
+/// at the row icon's size, padded to a target of 24 px or more, in the
+/// Plain role, as the header's Help is (visual-system.md, The sidebar;
+/// designer, 2026-12-19). Escape on it goes back to the canvas.
+pub(crate) fn remove_button(key: &'static str, name: String) -> Element {
+    use crate::style;
+    use loom_ui::access::{Access, Action, Role};
+    use loom_ui_core::Key;
+    let role = style::Role::Plain;
+    let face = style::icon_look("remove", style::QUIET)
+        .map(|look| Element::icon(look, style::ICON_ROW))
+        .unwrap_or_else(|| Element::text("×", style::CONTROL_TEXT));
+    Element::row([face])
+        .padding(style::ICON_BUTTON_PADDING)
+        .radius(role.tokens().radius)
+        .looks(role.looks())
+        .hover_text(name.clone())
+        .key(key)
+        .focusable()
+        .takes_first([Key::Escape])
+        .access(Access::new(Role::Button, name).action(Action::Click))
+}

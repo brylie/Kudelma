@@ -49,6 +49,9 @@ crate::group! {
         /// A submenu: a small triangle pointing right, in a menu item's key
         /// column, as Open recent's.
         submenu: Icon,
+        /// Remove: a small ×, the quiet icon button that takes an item out
+        /// of the sidebar, such as a modulation card.
+        remove: Icon,
         /// The family icons' one colour.
         colour: Colour,
         /// The width of every icon's stroke, in logical pixels at any size.
@@ -93,6 +96,7 @@ impl Icons {
             "sidebar" => self.sidebar,
             "help" => self.help,
             "submenu" => self.submenu,
+            "remove" => self.remove,
             _ => return None,
         })
     }

@@ -47,6 +47,7 @@ pub(crate) const ICONS: Icons = Icons {
         "M7.3 11.3a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0Z",
     ),
     submenu: ("", "M5 2.5L12 8L5 13.5Z"),
+    remove: ("M4 4L12 12M12 4L4 12", ""),
     colour: hex(0xC5CBD3),
     stroke: 1.5,
     header: 16.0,

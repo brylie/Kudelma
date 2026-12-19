@@ -338,6 +338,8 @@ A switch turns one thing on and off at once. It is a track, `SWITCH` (14) high a
 
 - **The developer switches** in the stats bar, each with its name beside it.
 - **The inspector's switch** for a parameter whose choice names are exactly Off and On, with the state's own word, On or Off, beside it. Its row is 24 px high, the pointer target's floor. Its accessible name is the parameter's label and does not change with the state ([WAI-ARIA switch pattern](https://www.w3.org/WAI/ARIA/apg/patterns/switch/)).
+- **A modulation card's on,** in the inspector and the Matrix: the track alone, since the source beside it says what it turns on, named "Modulation on" (designer, 2026-12-19).
+- **The Matrix's Selected module only,** with its name beside it: a setting chosen and left.
 
 A check box looks different, on purpose: it adds a setting to something else, such as Invert. *Why one look:* a player knows a switch at a glance, and it never looks like a choice of two names.
 
