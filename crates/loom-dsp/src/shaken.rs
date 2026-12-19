@@ -1,7 +1,12 @@
 //! Shaken and scraped instruments: maracas, shaker, tambourine, sleigh bells,
 //! and güiro. Many small hits, each waking a few short modes.
 //!
-//! - **Shaken.** Nobody follows the beads one by one. They hold some energy,
+//! - **Loose parts.** The peas of the maracas, the jingles of the tambourine,
+//!   and the sleigh bells are each followed on their own, as they fly and
+//!   bounce, in `shaken/loose.rs`. The grains of the shaker are too many and too fine
+//!   for that, and are shaken as below.
+//!
+//! - **Shaken.** Nobody follows the grains of the shaker one by one. They hold some energy,
 //!   which dies away, and each hit comes at a random moment and is as strong as
 //!   the energy left (P. R. Cook, "Physically Informed Sonic Modeling",
 //!   *Computer Music Journal* 21(3), 1997, and as told in P. R. Cook and
@@ -28,13 +33,13 @@ use loose::{Loose, Rattle};
 /// Which instrument is shaken or scraped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instrument {
-    /// A gourd with seeds.
+    /// A gourd with some tens of peas, each of which flies and lands.
     Maracas,
     /// A metal tube with steel shot.
     Shaker,
-    /// Pairs of small plates in a frame with a skin.
+    /// Pairs of small plates, loose on pins in a frame with a skin.
     Tambourine,
-    /// Two dozen small round bells with a ball in each.
+    /// A dozen round bells on a strap, with a pellet in each.
     SleighBells,
     /// A long gourd with notches, and a stick.
     Guiro,
@@ -723,11 +728,10 @@ impl Shaken {
         // The energy is what the face shows, as for beads.
         let _ = self.throw(settings, play);
         // More parts, and tones that ring for longer, add up. That is taken
-        // away as it is for beads. Fewer parts, or shorter tones, are not
-        // made louder: each bounce is as high as it is, however short.
+        // away as it is for beads, and fewer parts are each a little louder.
         if self.beads.made != Some([settings.beads, settings.ring]) {
             self.beads.made = Some([settings.beads, settings.ring]);
-            self.beads.even = evens(rattle.parts(kind.beads) as f32, count as f32, settings.ring).min(1.0);
+            self.beads.even = evens(rattle.parts(kind.beads) as f32, count as f32, settings.ring);
         }
         let speed = self.hand.speed * loose::REACH;
         let shape = [settings.settling, self.beads.even];

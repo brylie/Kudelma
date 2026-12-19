@@ -158,40 +158,43 @@ fn a_new_size_keeps_what_rings() {
     }
 }
 
-/// A stroke on parts that the moving hand holds on the far wall throws them
+/// A stroke on parts that the slowing hand holds on the far wall throws them
 /// back from it, each at its own time. They do not all sound in one sample.
 #[test]
 fn a_stroke_on_held_parts_is_no_single_bang() {
     for kind in [&JINGLES, &BELLS, &PEAS] {
         let count = kind.count[1];
         let mut seed = 1;
+        let made = || {
+            let mut loose = Loose::new(kind, RATE);
+            loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
+            loose
+        };
         // A stroke from rest, for the size of one.
-        let mut loose = Loose::new(kind, RATE);
-        loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
+        let mut loose = made();
         loose.stroke(1.0, count);
         let usual = (0..4800)
             .map(|_| loose.tick(kind, 0.0, count, [1.0, 1.0], &mut seed).abs())
             .fold(0.0, f32::max);
-        // The hand slows for a long time, so every part comes to lie on the
-        // far wall. Then the stroke.
-        let mut loose = Loose::new(kind, RATE);
-        loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
-        let mut speed = 0.0;
-        for _ in 0..9600 {
-            speed -= 30.0 / RATE;
-            loose.tick(kind, speed, count, [1.0, 1.0], &mut seed);
-        }
+        // The hand moves fast, and then slows for a fifth of a second, so the
+        // parts come to lie on the far wall. The stroke comes while it slows.
+        let mut loose = made();
+        let mut speed = 3.0;
         for _ in 0..4800 {
-            speed -= 30.0 / RATE;
             loose.tick(kind, speed, count, [1.0, 1.0], &mut seed);
         }
+        let mut slows = |loose: &mut Loose, seed: &mut u32| {
+            speed -= 20.0 / RATE;
+            loose.tick(kind, speed, count, [1.0, 1.0], seed).abs()
+        };
+        for _ in 0..9600 {
+            slows(&mut loose, &mut seed);
+        }
+        // A pellet with a lively bounce may be in the air, close to that wall.
+        let held = (0..count).filter(|&b| loose.place[b] > 0.5 * loose.gap[b]).count();
+        assert!(2 * held > count, "{held} of {count} are at the far wall");
         loose.stroke(1.0, count);
-        let held = (0..4800)
-            .map(|_| {
-                speed -= 30.0 / RATE;
-                loose.tick(kind, speed, count, [1.0, 1.0], &mut seed).abs()
-            })
-            .fold(0.0, f32::max);
-        assert!(held < 2.0 * usual, "{usual}, held {held}");
+        let after = (0..2400).map(|_| slows(&mut loose, &mut seed)).fold(0.0, f32::max);
+        assert!(after < 2.0 * usual, "{usual}, held {after}");
     }
 }
