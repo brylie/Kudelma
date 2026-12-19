@@ -168,4 +168,3 @@ Ask which findings to act on, and do only what the user chooses. In a run with n
 - Findings that would be fixed together are one issue with a checklist, and an umbrella with a per-file checklist is better than six issues for six file splits.
 - Bugs and rule breaks are P1 in the current milestone. Costs in quiet areas go to Later.
 - Each issue links the open issues it touches with "Relates to", and the snapshot's "Used by" line lists the issue numbers.
-- A small, self-contained item with an existing pattern to copy gets `good first issue`.
