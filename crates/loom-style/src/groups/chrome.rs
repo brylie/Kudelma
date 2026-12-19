@@ -284,14 +284,16 @@ crate::group! {
         /// The fewest pixels of drag for one value of a whole-number value
         /// box, so a large range, such as a seed, never skips one.
         value_step_drag: Size,
+        /// The height of the bar under a value box that pictures its
+        /// modulation: a card's depth, or the sum on a parameter's box, from
+        /// the box's middle to the depth's sign and size.
+        depth_bar: Size,
         /// The inspector's MIDI range fields.
         range_field: Size,
         /// The inspector's MIDI encoding select.
         midi_select: Size,
         /// The inspector's MIDI range mode select.
         range_select: Size,
-        /// A modulation card's depth text in the inspector.
-        depth_text: Size,
         /// A modulation card's depth text in the matrix.
         matrix_depth_text: Size,
     }

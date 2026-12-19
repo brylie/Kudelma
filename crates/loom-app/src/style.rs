@@ -532,6 +532,16 @@ pub const SLIDER: loom_ui::SliderLook = loom_ui::SliderLook {
 /// `roles.warning_text` (visual-system.md, The inspector).
 pub const WARNING_TINT: loom_ui_core::Color = DARK.roles.warning_text;
 
+/// How far out the focus ring reaches from a control: its gap and its
+/// width. Something drawn under a control starts this far below it, so
+/// the ring never covers it.
+pub const FOCUS_RING_CLEAR: f32 = DARK.chrome.focus.gap + DARK.chrome.focus.width;
+
+/// A modulation assignment's colour (`roles.assignment`): the bar under a
+/// card's depth box and the sum bar under a parameter's value box, as the
+/// arc on a modulated knob (visual-system.md, The inspector, Modulation).
+pub const ASSIGNMENT: loom_ui_core::Color = DARK.roles.assignment;
+
 /// Status bar text for a warning and for an error, which the word
 /// `Warning:` or `Error:`, an error's bold, and from #944 a triangle tell
 /// apart, never the colour alone (visual-system.md, Status messages).

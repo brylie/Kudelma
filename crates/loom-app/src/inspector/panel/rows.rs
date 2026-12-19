@@ -57,9 +57,6 @@ const MIDI_SELECT_WIDTH: f32 = style::PANELS.midi_select;
 /// The width of the Range select.
 const RANGE_SELECT_WIDTH: f32 = style::PANELS.range_select;
 
-/// The width of a modulation card's depth text.
-const DEPTH_TEXT_WIDTH: f32 = style::PANELS.depth_text;
-
 /// A column whose children start at its left edge: a part
 /// that fills the width still fills it, and a button or a select that
 /// takes its own width keeps it, not stretched across the column.
@@ -433,12 +430,13 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             step,
             control,
             assignments,
+            reach,
         } => {
             // A number is one value box on the label line, with its Range
             // select before it (one control per value); a switch or a
             // select goes on its own line under the label.
             let number = p.field.as_ref().map(|field| (field, *position, *step));
-            parts.push(head(label, p, own, number, looks));
+            parts.push(head(label, p, own, number, *reach, looks));
             if number.is_none() {
                 parts.push(value_control(label, control, looks));
             }
@@ -546,6 +544,7 @@ fn head(
     p: &ParamRow,
     own: Option<&ExposureRow>,
     number: Option<(&ValueField, f32, f32)>,
+    reach: Option<(f32, f32)>,
     looks: Looks,
 ) -> Element {
     let hover = match &p.name {
@@ -557,13 +556,19 @@ fn head(
     if let (Some(range), Some(_)) = (&p.range, number) {
         line.push(range_select(range, looks));
     }
-    line.push(match number {
+    let shown = match number {
         Some((field, _, _)) if field.editing => value_field(label, field, &p.value, looks),
         Some((_, position, step)) => value_box(label, p, position, step, looks),
         None => Element::text(p.value.clone(), style::BODY_TEXT)
             .colour(looks.quiet)
             .key("shown")
             .access(Access::label(p.value.clone())),
+    };
+    // The modulation's range under the box or the field in its place, as
+    // a tile's arc shows it.
+    line.push(match (number, reach) {
+        (Some(_), Some((low, high))) => under_bar(shown, reach_bar(low, high)),
+        _ => shown,
     });
     // The value sits at the right of the label line, as on every row
     // (#901), so the line never wraps it away.
@@ -699,6 +704,29 @@ fn value_box(label: &str, p: &ParamRow, position: f32, step: f32, looks: Looks) 
             .action(Action::Decrement)
             .action(Action::SetValue),
     )
+}
+
+/// The bar under a value box that pictures modulation, `depth_bar` high in
+/// the assignment colour, across the box's width from position `from` to
+/// `to`, each from 0 to 1 (visual-system.md, The inspector, Modulation). A
+/// picture only: the box's text and the cards say the numbers.
+fn reach_bar(from: f32, to: f32) -> Element {
+    let (start, end) = (from.min(to).clamp(0.0, 1.0), from.max(to).clamp(0.0, 1.0));
+    let high = Length::Fixed(style::PANELS.depth_bar);
+    Element::row([
+        Element::space(Length::Fixed(start * VALUE_FIELD_WIDTH), high),
+        Element::space(Length::Fixed((end - start) * VALUE_FIELD_WIDTH), high)
+            .background(style::ASSIGNMENT)
+            .key("fill"),
+    ])
+    .width(Length::Fixed(VALUE_FIELD_WIDTH))
+    .key("reach")
+}
+
+/// `box_` with `bar` under it, clear of the focus ring that goes round the
+/// box (modulation.md: the ring goes outside the range, never over it).
+fn under_bar(box_: Element, bar: Element) -> Element {
+    col([box_, bar]).spacing(style::FOCUS_RING_CLEAR).width(Length::Shrink)
 }
 
 /// A value box or the field in its place: a sunk well of one size, so the
@@ -926,7 +954,7 @@ fn modulation(assignments: &[AssignmentRow], looks: Looks) -> Element {
 }
 
 /// One assignment's card, as the matrix's without its target line: its
-/// on switch, the source, ×, the polarity, and the depth with its text.
+/// on switch, the source, ×, the polarity, and the depth in its value box.
 fn card(a: &AssignmentRow, looks: Looks) -> Element {
     let polarities = a.polarities.iter().map(ToString::to_string).collect();
     let at = a.polarities.iter().position(|choice| *choice == a.polarity);
@@ -946,33 +974,23 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
         Element::select(Select::new("Polarity", polarities, at, looks.quiet_select))
             .width(Length::Shrink)
             .key("polarity"),
+        // The depth's line, as a parameter's: its word, and its value box
+        // at the right with its bar under it. The box's name says the word
+        // to a screen reader.
         Element::row([
-            Element::slider(
-                Slider::new((a.depth + 1.0) / 2.0, style::SLIDER)
-                    .centred()
-                    .key_step(0.005)
-                    .fine_key_step(0.0005),
-            )
-            .key("depth")
-            .access(
-                Access::new(Role::Slider, "Depth")
-                    .description(a.depth_text.clone())
-                    .value(Value::Number {
-                        value: crate::modulation::percent_value(a.depth),
-                        min: -100.0,
-                        max: 100.0,
-                        step: Some(1.0),
-                    })
-                    .action(Action::Increment)
-                    .action(Action::Decrement)
-                    .action(Action::SetValue),
-            ),
-            Element::text(a.depth_text.clone(), style::SMALL_TEXT)
+            // On the box's middle line: the row aligns to the top, so the
+            // bar under the box moves nothing.
+            Element::text("Depth", style::BODY_TEXT)
                 .colour(looks.text)
-                .width(Length::Fixed(DEPTH_TEXT_WIDTH)),
+                .padding(Padding::symmetric(
+                    ((style::SIDEBAR_ROW - style::BODY_TEXT.size * style::BODY_TEXT.line_height) / 2.0).max(0.0),
+                    0.0,
+                )),
+            Element::space(Length::FILL, Length::Shrink),
+            under_bar(depth_box(a, looks), reach_bar(0.5, (a.depth + 1.0) / 2.0)),
         ])
         .spacing(style::SPACE_GAP)
-        .align_y(Align::Center)
+        .align_y(Align::Start)
         .width(Length::FILL),
     ])
     .spacing(style::SPACE_TIGHT)
@@ -982,6 +1000,62 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
     .radius(style::CARD_RADIUS)
     .key(a.id.0)
     .access(Access::new(Role::Group, format!("Modulation from {}", a.source)))
+}
+
+/// A card's depth (`<card>/depth`): a signed percent in a value box, as a
+/// parameter's (panel-widgets.md, Number), from -100% to 100% with 0 in
+/// the middle. A drag up or down, the keys, typing, and a screen reader
+/// change it; an arrow key steps 1%, 0.1% with Shift, and a double-click
+/// sets 0. While it is typed in, the field takes its place.
+fn depth_box(a: &AssignmentRow, looks: Looks) -> Element {
+    let well = |element: Element| {
+        element
+            .padding(Padding::symmetric(0.0, style::SPACE_SMALL))
+            .background(style::WELL)
+            .relief(Relief::sunk(style::WELL_SHADE))
+            .radius(looks.field.radius)
+            .width(Length::Fixed(VALUE_FIELD_WIDTH))
+            .min_height(style::SIDEBAR_ROW)
+            .key("depth")
+            .takes_first(ESCAPE)
+    };
+    if let Some(field) = &a.typing {
+        let mut access = Access::new(Role::TextInput, "Depth");
+        if let Some(reason) = &field.error {
+            access = access.description(reason.clone());
+        }
+        let line = style::BODY_TEXT.size * style::BODY_TEXT.line_height;
+        let above = ((style::SIDEBAR_ROW - line) / 2.0).max(0.0);
+        let mut element = well(
+            Element::field(field.text.clone(), style::BODY_TEXT, style::CARET_MARGIN)
+                .placeholder(a.depth_text.clone(), looks.quiet),
+        )
+        .padding(Padding::symmetric(above, style::SPACE_SMALL))
+        .access(access);
+        if let Some(reason) = &field.error {
+            element = element
+                .border(style::INVALID_BORDER, looks.danger)
+                .hover_text(reason.clone());
+        }
+        return element;
+    }
+    let number = NumberBox::new((a.depth + 1.0) / 2.0, style::PANELS.value_throw)
+        .default(0.5)
+        .key_step(0.005)
+        .fine_key_step(0.0005);
+    well(Element::number_box(number, a.depth_text.clone(), style::BODY_TEXT).align_x(Align::Start)).access(
+        Access::new(Role::Slider, "Depth")
+            .description(a.depth_text.clone())
+            .value(Value::Number {
+                value: crate::modulation::percent_value(a.depth),
+                min: -100.0,
+                max: 100.0,
+                step: Some(1.0),
+            })
+            .action(Action::Increment)
+            .action(Action::Decrement)
+            .action(Action::SetValue),
+    )
 }
 
 /// An unknown module's inspector: its kind, what it is, its Label field

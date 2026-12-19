@@ -2358,3 +2358,69 @@ fn a_cards_on_is_a_switch_and_its_remove_names_the_source() {
     ui.tap(Key::Space, Modifiers::NONE);
     assert!(enabled(&ui), "and on again");
 }
+
+/// A card's depth is one value box (visual-system.md, The inspector,
+/// Modulation): a slider in percent to a screen reader, typed like a
+/// parameter's box, with Enter committing one undo step, a true minus
+/// sign reading as a hyphen, and Escape dropping the draft. Its bar sits
+/// under it, and the parameter's box shows the sum bar.
+#[test]
+fn a_cards_depth_is_a_value_box_with_its_bar_under_it() {
+    let mut ui = Ui::open("modulation.ron");
+    let filter = 4;
+    let (id, _) = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .assignments()
+        .find(|(_, a)| a.target.0 == filter)
+        .expect("an assignment on the filter");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![filter])));
+    let _ = ui.redraw();
+    let row = ids::row(filter, ids::Kind::Param, "cutoff");
+    let card = ids::assignment(&row, id.0);
+    let depth = ids::part(&card, "depth");
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&depth).role(), accesskit::Role::Slider);
+    assert_eq!(tree.node_by_id(&depth).name(), Some("Depth"));
+    let bar = |ui: &Ui, under: &UiId| ui.runtime().bounds(&ids::part(under, "reach"));
+    let shown = ui.runtime().bounds(&depth).expect("the depth box");
+    let drawn = bar(&ui, &card).expect("the depth's bar");
+    assert!(
+        drawn.y >= shown.y + shown.height + crate::style::FOCUS_RING_CLEAR - 0.5,
+        "the bar sits under the box, clear of the ring: {shown:?} {drawn:?}"
+    );
+    assert!(bar(&ui, &row).is_some(), "the parameter's box shows the sum bar");
+
+    let depth_now = |ui: &Ui| ui.app().session.controller.graph().assignment(id).unwrap().depth;
+    let steps = ui.app().session.edits.history.len();
+    ui.a11y_action(&depth, accesskit::Action::Focus);
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused_field(), Some(&depth), "Enter opens it for typing");
+    ui.typewrite("\u{2212}40");
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!((depth_now(&ui) + 0.4).abs() < 1e-6, "{}", depth_now(&ui));
+    assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
+    assert!(ui.app().session.value_draft.is_none());
+    let fill = ids::part(&ids::part(&card, "reach"), "fill");
+    let drawn = ui.runtime().bounds(&fill).expect("the bar's fill");
+    assert!(
+        (drawn.width - shown.width * 0.2).abs() <= 1.0,
+        "40% of the half: {shown:?} {drawn:?}"
+    );
+    assert!(
+        drawn.x + drawn.width <= shown.x + shown.width / 2.0 + 0.5,
+        "a negative depth grows left of the middle: {shown:?} {drawn:?}"
+    );
+
+    ui.typewrite("9");
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused_field(), Some(&depth), "a digit opens it");
+    ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().session.value_draft.is_none(), "Escape drops the draft");
+    assert!((depth_now(&ui) + 0.4).abs() < 1e-6, "and changes nothing");
+}

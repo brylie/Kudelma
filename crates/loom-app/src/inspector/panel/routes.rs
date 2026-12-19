@@ -175,14 +175,27 @@ impl App {
     /// value).
     pub(crate) fn inspector_typing(&self, id: &UiId, start: Option<&str>) -> Option<crate::Message> {
         let model = self.inspector_model();
+        let start = start.map(str::to_string);
         rows(&model).into_iter().find_map(|(module, p)| {
-            (*id == ids::part(&p.ui, "value") && p.field.is_some()).then(|| {
-                crate::Message::Inspector(super::super::Message::ValueOpen {
+            if *id == ids::part(&p.ui, "value") && p.field.is_some() {
+                return Some(crate::Message::Inspector(super::super::Message::ValueOpen {
                     module,
                     index: p.index,
-                    start: start.map(str::to_string),
+                    start: start.clone(),
+                }));
+            }
+            let ParamMode::Edit { assignments, .. } = &p.mode else {
+                return None;
+            };
+            assignments
+                .iter()
+                .find(|a| *id == ids::part(&ids::assignment(&p.ui, a.id.0), "depth"))
+                .map(|a| {
+                    crate::Message::Inspector(super::super::Message::DepthOpen {
+                        id: a.id,
+                        start: start.clone(),
+                    })
                 })
-            })
         })
     }
 
@@ -315,6 +328,18 @@ impl App {
                         text: text.clone(),
                     })),
                     FieldEvent::Committed(_) => Some(Message::Inspector(Inspect::ValueSubmit { module, index })),
+                    _ => None,
+                };
+            }
+            if let ParamMode::Edit { assignments, .. } = &p.mode
+                && let Some(a) = assignments
+                    .iter()
+                    .find(|a| a.typing.is_some() && *id == ids::part(&ids::assignment(&p.ui, a.id.0), "depth"))
+            {
+                let id = a.id;
+                return match event {
+                    FieldEvent::Edited(text) => Some(Message::Inspector(Inspect::DepthText { id, text: text.clone() })),
+                    FieldEvent::Committed(_) => Some(Message::Inspector(Inspect::DepthSubmit { id })),
                     _ => None,
                 };
             }

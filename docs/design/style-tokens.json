@@ -5898,6 +5898,16 @@
           }
         }
       },
+      "depth_bar": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The height of the bar under a value box that pictures its modulation: a card's depth, or the sum on a parameter's box, from the box's middle to the depth's sign and size.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "range_field": {
         "$type": "dimension",
         "$value": { "value": 72, "unit": "px" },
@@ -5922,16 +5932,6 @@
         "$type": "dimension",
         "$value": { "value": 96, "unit": "px" },
         "$description": "The inspector's MIDI range mode select.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "size"
-          }
-        }
-      },
-      "depth_text": {
-        "$type": "dimension",
-        "$value": { "value": 40, "unit": "px" },
-        "$description": "A modulation card's depth text in the inspector.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"

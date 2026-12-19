@@ -24,7 +24,7 @@ How a user takes back and replays edits on the canvas, the inspector, and the pa
 |---|---|
 | **Edit** | One change to the patch that the user makes: add a module, turn a knob, and so on. |
 | **Step** | One entry in the history. Undo takes back one step; redo replays one step. A step can hold several changes that the user sees as one action. |
-| **Gesture** | A user action that sends many events and ends at a known moment: a knob drag, a depth slider drag, a module move drag, a held arrow key. One gesture is one step. |
+| **Gesture** | A user action that sends many events and ends at a known moment: a knob drag, a depth drag, a module move drag, a held arrow key. One gesture is one step. |
 | **History** | The list of steps, with a position. Steps before the position can be undone; steps after it can be redone. |
 
 ## Behaviour
@@ -210,7 +210,7 @@ The edit log itself lives in `loom-app` and knows nothing about the audio thread
 - [x] Undoing a delete right after it, with the patch at the module limit, either works or changes nothing and says why in the status bar.
 - [x] Undo of a connect that replaced a cable brings the old cable back.
 - [x] A knob drag of many values is one step; undo returns the value from before the drag, redo returns the value at the end.
-- [ ] A depth slider drag is one step.
+- [ ] A depth drag is one step.
 - [x] A click that does not change a value adds no step.
 - [x] A double-click reset is one step. On a step grid's cell, through the window's own pointer events (`grid_edits/tests.rs`: `the_window_s_double_click_is_one_step`, `a_double_click_is_one_step`).
 - [x] Holding an arrow key on a focused control is one step.

@@ -2779,8 +2779,11 @@ fn a_draft_ends_when_focus_moves_or_the_patch_changes() {
     // The other box opens holding its own value, all selected.
     let draft = ui.app().session.value_draft.as_ref().expect("the other row's draft");
     assert_eq!(
-        (draft.index, draft.draft.text.as_str() != "abc"),
-        (other, true),
+        (
+            draft.value().map(|(_, index)| index),
+            draft.draft.text.as_str() != "abc"
+        ),
+        (Some(other), true),
         "the bad text went with the focus"
     );
     assert!(ui.app().focus.is_some(), "the other field has focus now");

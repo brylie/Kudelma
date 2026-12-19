@@ -45,6 +45,13 @@ pub(crate) enum Message {
     },
     /// Enter in a value field.
     ValueSubmit { module: u32, index: usize },
+    /// A modulation card's depth box asked to be typed in, as `ValueOpen`
+    /// for a value: starting with `start`, or holding the depth.
+    DepthOpen { id: AssignmentId, start: Option<String> },
+    /// The text in a card's open depth box, as typed.
+    DepthText { id: AssignmentId, text: String },
+    /// Enter in a card's open depth box.
+    DepthSubmit { id: AssignmentId },
     /// Escape with a draft in a value field: it is dropped.
     ValueDraftClear,
     /// A choice name was picked: value `min + choice` of the parameter, as one
@@ -698,6 +705,12 @@ pub enum ParamMode {
         control: ParamControl,
         /// One per assignment, in engine order.
         assignments: Vec<AssignmentRow>,
+        /// How far the assignments that are on can move it, as positions
+        /// `(low, high)` with `low < high`: the range a tile's arc shows,
+        /// drawn as the bar under the value box (visual-system.md, The
+        /// inspector, Modulation). `None` with no assignment on, or a range
+        /// of no length.
+        reach: Option<(f32, f32)>,
     },
 }
 
@@ -755,6 +768,9 @@ pub struct AssignmentRow {
     #[serde(skip)]
     pub polarities: [PolarityChoice; 3],
     pub enabled: bool,
+    /// The depth box's open field while it is typed in: the text and why
+    /// it is not a depth yet. `None` shows the box.
+    pub typing: Option<ValueField>,
 }
 
 /// One output in the **Add modulation** list.
@@ -1007,6 +1023,9 @@ impl App {
             }
             Message::ValueText { module, index, text } => self.type_value_draft(module, index, text),
             Message::ValueOpen { module, index, start } => self.open_value(module, index, start),
+            Message::DepthOpen { id, start } => self.open_depth(id, start),
+            Message::DepthText { id, text } => self.type_depth_draft(id, text),
+            Message::DepthSubmit { id } => self.submit_depth_draft(id),
             Message::ValueDraftClear => self.clear_value_draft(),
             Message::Range { module, index, range } => self.set_range(module, index, range),
             Message::FullRange { module, index } => self.set_full_range(module, index),
@@ -1102,11 +1121,21 @@ impl App {
             };
             ParamMode::Learn { armed, detail }
         } else {
+            let reaches: Vec<_> = modulation::on_param(graph, ModuleId(id), index)
+                .iter()
+                .filter_map(|(_, a)| modulation::reach(graph, a))
+                .collect();
+            let reach = reaches
+                .iter()
+                .any(|r| r.enabled)
+                .then(|| modulation::range_positions(spec, value, &reaches))
+                .filter(|(low, high)| high > low);
             ParamMode::Edit {
                 position: spec.normalize(value),
                 step: param::slider_step(spec),
                 control: ParamControl::of(spec, value),
                 assignments: self.assignment_rows(names, id, index),
+                reach,
             }
         };
         let unused = unused_text(graph, ModuleId(id), index);
@@ -1117,7 +1146,7 @@ impl App {
                 .session
                 .value_draft
                 .as_ref()
-                .filter(|d| d.module == id && d.index == index)
+                .filter(|d| d.value() == Some((id, index)))
             {
                 Some(value) => ValueField {
                     text: value.draft.text.clone(),
@@ -1932,6 +1961,16 @@ impl App {
                     polarity: PolarityChoice::of(a.polarity, own),
                     polarities: PolarityChoice::options(own),
                     enabled: a.enabled,
+                    typing: self
+                        .session
+                        .value_draft
+                        .as_ref()
+                        .filter(|draft| draft.depth() == Some(id))
+                        .map(|draft| ValueField {
+                            text: draft.draft.text.clone(),
+                            editing: true,
+                            error: draft.draft.error().map(str::to_string),
+                        }),
                 }
             })
             .collect()

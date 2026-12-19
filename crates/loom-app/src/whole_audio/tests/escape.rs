@@ -163,8 +163,7 @@ fn a_draft_goes_first() {
     let dir = library("escape-draft");
     let (mut ui, held) = waiting(&dir);
     ui.app_mut().session.value_draft = Some(crate::controls::ValueDraft {
-        module: 2,
-        index: 0,
+        of: crate::controls::Drafted::Value { module: 2, index: 0 },
         draft: loom_canvas::TypedDraft::new("1".to_string(), |_| Ok(())),
     });
     escape(&mut ui);

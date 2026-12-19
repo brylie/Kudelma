@@ -856,6 +856,9 @@ impl Message {
                     M::ValueText { .. }
                     | M::ValueOpen { .. }
                     | M::ValueSubmit { .. }
+                    | M::DepthOpen { .. }
+                    | M::DepthText { .. }
+                    | M::DepthSubmit { .. }
                     | M::UnknownLabelDraft { .. }
                     | M::UnknownLabelApply { .. }
                     | M::TextDraft { .. }

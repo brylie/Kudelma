@@ -41,8 +41,10 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         source: 0,
     });
     app.session.value_draft = Some(controls::ValueDraft {
-        module: added.0,
-        index: 0,
+        of: controls::Drafted::Value {
+            module: added.0,
+            index: 0,
+        },
         draft: loom_canvas::TypedDraft::new("1".to_string(), |_| Ok(())),
     });
     app.focus = Some(crate::patch_info::tags_part());

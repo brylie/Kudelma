@@ -507,7 +507,9 @@ impl fmt::Display for SortPick {
 }
 
 /// Parses a signed percentage and rejects anything outside the edit range.
+/// A true minus sign reads as a hyphen.
 pub fn parse_depth(input: &str) -> Option<f32> {
+    let input = input.replace('\u{2212}', "-");
     let percent: f32 = input.trim().trim_end_matches('%').trim().parse().ok()?;
     (percent.is_finite() && (-100.0..=100.0).contains(&percent)).then_some(percent / 100.0)
 }
