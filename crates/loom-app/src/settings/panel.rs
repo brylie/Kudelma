@@ -111,8 +111,8 @@ impl App {
         self.input_owner() == crate::input_owner::InputOwner::Preferences
     }
 
-    /// The message for a click on a part of Preferences: a button, a
-    /// radio, or a check box. From the pointer, a key, or a screen reader.
+    /// The message for a click on a part of Preferences: a button or a
+    /// switch. From the pointer, a key, or a screen reader.
     pub(crate) fn preferences_click(&self, id: &UiId) -> Option<crate::Message> {
         if !id.is_under(&preferences_id()) || !self.preferences_owns() {
             return None;
@@ -133,8 +133,6 @@ impl App {
             Message::ChooseLicence
         } else if *id == part_id("activity") {
             Message::Activity(!model.activity)
-        } else if let Some(mode) = model.safety.iter().find(|mode| *id == part_id("safety").with(mode.key)) {
-            Message::Safety(mode.mode)
         } else {
             model.midi.iter().find_map(|part| match part {
                 Part::Midi { name, on, id: input } if input == id => Some(Message::Midi(name.clone(), !on)),
@@ -151,6 +149,10 @@ impl App {
     pub(crate) fn preferences_chose(&self, id: &UiId, at: usize) -> Option<crate::Message> {
         if !id.is_under(&preferences_id()) || !self.preferences_owns() {
             return None;
+        }
+        if *id == part_id("safety") {
+            let mode = self.preferences_model()?.safety.get(at)?.mode;
+            return Some(crate::Message::Preferences(Message::Safety(mode)));
         }
         if *id == part_id("patch_map") {
             let mode = MapMode::ALL.get(at)?;
@@ -173,16 +175,13 @@ impl App {
     }
 
     /// Preferences' focus stops, in reading order (preferences.md, Keys and
-    /// focus): Close; the output safety group, as one stop on its chosen
-    /// mode; then each control below it. A turned-off one is no stop.
+    /// focus): Close; the output safety select; then each control below
+    /// it. A turned-off one is no stop.
     pub(crate) fn preferences_stops(&self) -> Vec<UiId> {
         let Some(model) = self.preferences_model().filter(|_| self.preferences_owns()) else {
             return Vec::new();
         };
-        let mut stops = vec![close_id()];
-        if let Some(mode) = model.safety.iter().find(|mode| mode.chosen).or(model.safety.first()) {
-            stops.push(part_id("safety").with(mode.key));
-        }
+        let mut stops = vec![close_id(), part_id("safety")];
         stops.push(part_id("activity"));
         stops.push(part_id("patch_map"));
         stops.push(part_id("reduced_motion"));
@@ -210,15 +209,11 @@ impl App {
 
     /// The stop Tab goes to inside Preferences from `from`, or the one
     /// before when `back`, wrapping at both ends, so the focus stays in the
-    /// dialog (the WAI-ARIA modal dialog pattern). Any radio of the output
-    /// safety group stands for the group's one stop.
+    /// dialog (the WAI-ARIA modal dialog pattern).
     pub(crate) fn preferences_next_stop(&self, from: &UiId, back: bool) -> Option<UiId> {
         let stops = self.preferences_stops();
         let last = stops.len().checked_sub(1)?;
-        let safety = part_id("safety");
-        let at = stops
-            .iter()
-            .position(|stop| stop == from || (from.is_under(&safety) && stop.is_under(&safety)))?;
+        let at = stops.iter().position(|stop| stop == from)?;
         let to = match back {
             false if at == last => 0,
             false => at + 1,
@@ -271,33 +266,55 @@ fn build_contents(panel: &Panel) -> Element {
     let rule = || Element::space(Length::FILL, Length::Fixed(style::RULE)).background(looks.rule);
     let mut body = Vec::new();
 
+    // Named choices are a select, never radio rows (visual-system.md,
+    // Select lists); each option's line says what it does, in the open
+    // list, and the chosen one's under the select.
     body.push(heading("Output safety"));
-    let radios = model.safety.iter().map(|mode| {
-        Element::radio(mode.label, style::CONTROL_TEXT, mode.chosen, style::RADIO_MARK)
-            .note(mode.note, style::BODY_TEXT)
-            .key(mode.key)
-    });
+    let chosen = model.safety.iter().position(|mode| mode.chosen);
     body.push(
-        Element::radio_group("Output safety", radios)
-            .spacing(style::SPACE_GAP)
-            .key("safety"),
+        Element::select(
+            Select::new(
+                "Output safety",
+                model.safety.iter().map(|mode| mode.label.to_string()).collect(),
+                chosen,
+                looks.select,
+            )
+            .notes(
+                model.safety.iter().map(|mode| mode.note.to_string()).collect(),
+                style::BODY_TEXT,
+                looks.quiet,
+            ),
+        )
+        .width(Length::FILL)
+        .key("safety"),
     );
+    // Heard as the select's description, so it has no node of its own.
+    if let Some(mode) = chosen.and_then(|at| model.safety.get(at)) {
+        body.push(
+            Element::text(mode.note, style::BODY_TEXT)
+                .colour(looks.quiet)
+                .wrap()
+                .width(Length::FILL)
+                .key("safety-line"),
+        );
+    }
     body.extend(model.safety_notes.iter().map(|line| note(line, looks)));
     body.push(rule());
 
+    // Each setting here that is on or off takes effect at once: a switch,
+    // its label at the left and the track in the value column with the
+    // selects (visual-system.md, Switches).
+    body.push(crate::switch::in_form(
+        "activity",
+        "Show signal activity on ports",
+        style::BODY_TEXT,
+        looks.text,
+        model.activity,
+    ));
     body.push(
         Element::row([
-            // Each setting here takes effect at once: a switch
-            // (visual-system.md, Switches).
-            crate::switch::switch(
-                style::SWITCH_LOOK,
-                "Show signal activity on ports",
-                "Show signal activity on ports",
-                model.activity,
-            )
-            .key("activity"),
-            Element::space(Length::FILL, Length::Shrink),
             Element::text("Patch map", style::BODY_TEXT).colour(looks.text),
+            Element::space(Length::FILL, Length::Shrink),
             Element::select(Select::new(
                 "Patch map",
                 MapMode::ALL.iter().map(ToString::to_string).collect(),
@@ -469,14 +486,18 @@ fn parts(parts: &[Part], looks: Looks) -> Vec<Element> {
         match part {
             Part::Midi { name, on, id } => {
                 let key = id.keys().last().cloned().unwrap_or_else(|| IdKey::from(name.as_str()));
-                inputs.push(crate::switch::switch(style::SWITCH_LOOK, name, name, *on).key(key));
+                inputs.push(crate::switch::in_form(key, name, style::BODY_TEXT, looks.text, *on));
             }
             Part::SendClock { name, on } => {
                 flush(&mut out, &mut inputs, &mut Vec::new());
-                outputs.push({
-                    let named = format!("Send clock to {name}");
-                    crate::switch::switch(style::SWITCH_LOOK, &named, &named, *on).key(name.as_str())
-                });
+                let named = format!("Send clock to {name}");
+                outputs.push(crate::switch::in_form(
+                    name.as_str(),
+                    &named,
+                    style::BODY_TEXT,
+                    looks.text,
+                    *on,
+                ));
             }
             Part::Picks(picks) => {
                 flush(&mut out, &mut inputs, &mut outputs);

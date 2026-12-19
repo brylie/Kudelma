@@ -116,25 +116,18 @@ fn preferences_is_a_dialog_of_named_parts() {
     let window = tree.node_by_id(&preferences_id());
     assert_eq!(window.role(), KitRole::Dialog);
     assert_eq!(window.name(), Some("Preferences"));
-    let group = tree.node_by_id(&part_id("safety"));
-    assert_eq!(group.role(), KitRole::RadioGroup);
-    let radios: Vec<_> = group
-        .children()
-        .into_iter()
-        .filter(|node| node.role() == KitRole::RadioButton)
-        .collect();
-    assert_eq!(radios.len(), 3);
-    assert_eq!(
-        radios
-            .iter()
-            .filter(|radio| radio.toggled() == Some(Toggled::True))
-            .count(),
-        1,
-        "one mode is chosen"
-    );
+    // Named choices are a select, never radio rows; the chosen mode's line
+    // is its description (preferences.md, Output safety).
+    let safety = tree.node_by_id(&part_id("safety"));
+    assert_eq!(safety.role(), KitRole::ComboBox);
+    assert_eq!(safety.name(), Some("Output safety"));
+    assert_eq!(safety.value(), Some("Low latency (default)"));
     assert!(
-        radios.iter().all(|radio| radio.description().is_some()),
-        "each has its line"
+        safety
+            .description()
+            .is_some_and(|line| line.starts_with("Catches accidents")),
+        "{:?}",
+        safety.description()
     );
     let device = tree.node_by_id(&part_id("device"));
     assert_eq!(device.role(), KitRole::ComboBox);
@@ -188,7 +181,7 @@ fn it_opens_on_close_and_tab_cycles_its_stops() {
     assert_eq!(ui.runtime().focused(), Some(&close_id()), "Close keeps the focus");
 
     let stops = ui.app().preferences_stops();
-    assert_eq!(stops[1], part_id("safety").with("low-latency"), "the group is one stop");
+    assert_eq!(stops[1], part_id("safety"), "the select is one stop");
     assert!(!stops.contains(&part_id("panic").with("clear")), "Clear is off");
     let mut met = vec![close_id()];
     for _ in 1..stops.len() {
@@ -202,14 +195,20 @@ fn it_opens_on_close_and_tab_cycles_its_stops() {
     assert_eq!(ui.runtime().focused(), stops.last(), "Shift+Tab wraps back");
 }
 
-/// Down on the output safety group chooses the next mode, and Up on Low
-/// latency wraps to Off: the WAI-ARIA radio group's default (Brylie's
-/// decision, 2026-11-24).
+/// The output safety select opens with Down and chooses with Enter, as
+/// every select does, and its list stops at Off, the last (the
+/// select-only combobox pattern, ui-layer.md, section 6, rule 12). The
+/// choice is saved and the engine runs it.
 #[test]
-fn the_safety_arrows_choose_off_included() {
+fn the_safety_select_chooses_off_included() {
     let (_dir, mut ui, _) = open("safety", two_of_each());
-    tab_to(&mut ui, &part_id("safety").with("low-latency"));
-    tap(&mut ui, Key::Down, Modifiers::NONE);
+    tab_to(&mut ui, &part_id("safety"));
+    let choose_next = |ui: &mut Ui| {
+        tap(ui, Key::Down, Modifiers::NONE);
+        tap(ui, Key::Down, Modifiers::NONE);
+        tap(ui, Key::Enter, Modifiers::NONE);
+    };
+    choose_next(&mut ui);
     assert_eq!(safety(&ui), OutputSafety::Clean);
     assert_eq!(ui.app().rig.store.saved().output_safety, OutputSafety::Clean, "saved");
     assert_eq!(
@@ -217,10 +216,10 @@ fn the_safety_arrows_choose_off_included() {
         OutputSafety::Clean,
         "the engine runs it"
     );
-    tap(&mut ui, Key::Up, Modifiers::NONE);
-    assert_eq!(safety(&ui), OutputSafety::LowLatency);
-    tap(&mut ui, Key::Up, Modifiers::NONE);
-    assert_eq!(safety(&ui), OutputSafety::Off, "it wraps to Off");
+    choose_next(&mut ui);
+    assert_eq!(safety(&ui), OutputSafety::Off);
+    choose_next(&mut ui);
+    assert_eq!(safety(&ui), OutputSafety::Off, "the list stops at the end");
 }
 
 /// A list opened by keyboard chooses its highlighted option with Enter,

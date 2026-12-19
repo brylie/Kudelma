@@ -2392,6 +2392,11 @@ fn a_cards_depth_is_a_value_box_with_its_bar_under_it() {
         "the bar sits under the box, clear of the ring: {shown:?} {drawn:?}"
     );
     assert!(bar(&ui, &row).is_some(), "the parameter's box shows the sum bar");
+    let value = ui.runtime().bounds(&ids::part(&row, "value")).expect("the value box");
+    assert!(
+        (value.x + value.width - (shown.x + shown.width)).abs() < 0.5,
+        "one value column: the depth box ends where the value box ends: {value:?} {shown:?}"
+    );
 
     let depth_now = |ui: &Ui| ui.app().session.controller.graph().assignment(id).unwrap().depth;
     let steps = ui.app().session.edits.history.len();

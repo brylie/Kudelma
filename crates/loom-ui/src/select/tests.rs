@@ -313,3 +313,31 @@ fn a_select_is_heard_by_its_spoken_words() {
     assert_eq!(select.words(1), "Scale 2, root E flat");
     assert_eq!(select.words(2), "", "past the end");
 }
+
+/// A select with notes shows each option's line under its label in the
+/// open list, as a menu item's second line, so each row is a line taller;
+/// a screen reader hears the line as the option's description, and the
+/// chosen option's as the select's.
+#[test]
+fn an_option_note_is_a_second_line_and_its_description() {
+    let mut notes = vec![String::new(); rates().len()];
+    notes[0] = "Smallest".to_string();
+    notes[1] = "The usual".to_string();
+    let note_style = SELECT.text;
+    let select = Select::new("Rate", rates(), Some(1), SELECT).notes(notes, note_style, SELECT.colour);
+    assert_eq!(select.access().node(true).description(), Some("The usual"));
+    let plain = Select::new("Rate", rates(), Some(1), SELECT);
+    let line = note_style.size * note_style.line_height;
+    assert_eq!(select.row_height(), plain.row_height() + line, "one line more");
+    assert_eq!(select.note(2), None, "an empty line is none");
+
+    let open = Open {
+        id: UiId::panel("list").with("rate"),
+        select,
+        highlight: 0,
+        anchor: None,
+    };
+    let first = row(&open, 0, "44.1 kHz");
+    let access = first.access.as_ref().expect("the option's node");
+    assert_eq!(access.node(false).description(), Some("Smallest"));
+}

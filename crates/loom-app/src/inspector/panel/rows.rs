@@ -433,11 +433,14 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             reach,
         } => {
             // A number is one value box on the label line, with its Range
-            // select before it (one control per value); a switch or a
-            // select goes on its own line under the label.
+            // select before it (one control per value); a switch sits in
+            // the same value column (visual-system.md, Switches); a select
+            // goes on its own line under the label.
             let number = p.field.as_ref().map(|field| (field, *position, *step));
-            parts.push(head(label, p, own, number, *reach, looks));
-            if number.is_none() {
+            let switch = matches!(control, ParamControl::Switch { .. }).then(|| value_control(label, control, looks));
+            let inline = switch.is_some();
+            parts.push(head(label, p, own, number, switch, *reach, looks));
+            if number.is_none() && !inline {
                 parts.push(value_control(label, control, looks));
             }
             if let Some(reason) = p.field.as_ref().and_then(|field| field.error.as_deref()) {
@@ -537,13 +540,15 @@ fn label(text: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Ele
 }
 
 /// The label line: the label, with the description and the patch name in
-/// hover text, and the value field or the value as text; under it the
+/// hover text, and at the right the value field, the switch, or the value
+/// as text; under it the
 /// "not used" note, wrapping, and the Expose buttons.
 fn head(
     label: &str,
     p: &ParamRow,
     own: Option<&ExposureRow>,
     number: Option<(&ValueField, f32, f32)>,
+    switch: Option<Element>,
     reach: Option<(f32, f32)>,
     looks: Looks,
 ) -> Element {
@@ -556,10 +561,11 @@ fn head(
     if let (Some(range), Some(_)) = (&p.range, number) {
         line.push(range_select(range, looks));
     }
-    let shown = match number {
-        Some((field, _, _)) if field.editing => value_field(label, field, &p.value, looks),
-        Some((_, position, step)) => value_box(label, p, position, step, looks),
-        None => Element::text(p.value.clone(), style::BODY_TEXT)
+    let shown = match (number, switch) {
+        (Some((field, _, _)), _) if field.editing => value_field(label, field, &p.value, looks),
+        (Some((_, position, step)), _) => value_box(label, p, position, step, looks),
+        (None, Some(switch)) => switch,
+        (None, None) => Element::text(p.value.clone(), style::BODY_TEXT)
             .colour(looks.quiet)
             .key("shown")
             .access(Access::label(p.value.clone())),
@@ -920,9 +926,16 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
         if let Some(reason) = &row.range_error {
             parts.push(warning(reason, looks.danger).key("range_error"));
         }
-        // One setting that takes effect at once: a switch (visual-system.md,
-        // Switches).
-        parts.push(crate::switch::switch(style::SWITCH_LOOK, "Invert", "Invert", options.invert).key("invert"));
+        // One setting that takes effect at once: a switch, its label at
+        // the left as Mode's and Range's, and the track in the value
+        // column (visual-system.md, Switches).
+        parts.push(crate::switch::in_form(
+            "invert",
+            "Invert",
+            style::SMALL_TEXT,
+            looks.quiet,
+            options.invert,
+        ));
     }
     if let Some(note) = &row.range_note {
         parts.push(
@@ -960,6 +973,13 @@ fn modulation(assignments: &[AssignmentRow], looks: Looks) -> Element {
 fn card(a: &AssignmentRow, looks: Looks) -> Element {
     let polarities = a.polarities.iter().map(ToString::to_string).collect();
     let at = a.polarities.iter().position(|choice| *choice == a.polarity);
+    // The card has no inset at its right, so the depth box ends where the
+    // parameters' value boxes end: one value column down the inspector
+    // (designer, 2026-12-19). The lines above keep the inset themselves.
+    let inset_right = Padding {
+        right: style::SPACE_GAP,
+        ..Padding::default()
+    };
     col([
         Element::row([
             // The track alone: the source beside it says what it turns on
@@ -972,7 +992,8 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
         ])
         .spacing(style::SPACE_SMALL)
         .align_y(Align::Center)
-        .width(Length::FILL),
+        .width(Length::FILL)
+        .padding(inset_right),
         Element::select(Select::new("Polarity", polarities, at, looks.quiet_select))
             .width(Length::Shrink)
             .key("polarity"),
@@ -996,7 +1017,12 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
         .width(Length::FILL),
     ])
     .spacing(style::SPACE_TIGHT)
-    .padding(style::SPACE_GAP)
+    .padding(Padding {
+        top: style::SPACE_GAP,
+        bottom: style::SPACE_GAP,
+        left: style::SPACE_GAP,
+        right: 0.0,
+    })
     .width(Length::FILL)
     .background(looks.card_fill)
     .radius(style::CARD_RADIUS)
@@ -1494,10 +1520,13 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
             .spacing(style::SPACE_ROW)
             .align_y(Align::Center),
         );
-        parts.push(
-            crate::switch::switch(style::SWITCH_LOOK, "Stereo spread", "Stereo spread", s.stereo_spread)
-                .key("stereo_spread"),
-        );
+        parts.push(crate::switch::in_form(
+            "stereo_spread",
+            "Stereo spread",
+            style::BODY_TEXT,
+            looks.text,
+            s.stereo_spread,
+        ));
         if !s.spread.is_empty() {
             let mut spreads = vec![Element::text("Spread", style::BODY_TEXT).colour(looks.quiet)];
             for spread in &s.spread {

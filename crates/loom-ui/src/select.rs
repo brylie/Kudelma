@@ -86,6 +86,20 @@ pub struct Select {
     pub(crate) from: Option<usize>,
     pub(crate) style: SelectStyle,
     pub(crate) in_cell: bool,
+    /// A line under each option's label in the open list, with its style
+    /// and colour, or none.
+    pub(crate) notes: Option<Notes>,
+}
+
+/// The lines under the options' labels in an open list ([`Select::notes`]).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Notes {
+    /// One line for each option.
+    lines: Arc<[String]>,
+    /// Their text style.
+    text: TextStyle,
+    /// Their colour.
+    colour: Color,
 }
 
 impl Select {
@@ -109,6 +123,7 @@ impl Select {
             from: None,
             style,
             in_cell: false,
+            notes: None,
         }
     }
 
@@ -146,6 +161,31 @@ impl Select {
         self
     }
 
+    /// Shows `lines` under the options' labels in the open list, one for
+    /// each option, in `text` and `colour`, as a menu item's second line
+    /// does: what each choice does, where the label alone does not say it.
+    /// A screen reader hears each line as its option's description.
+    #[must_use]
+    pub fn notes(mut self, lines: Vec<String>, text: TextStyle, colour: Color) -> Self {
+        debug_assert_eq!(lines.len(), self.options.len(), "each option has its line");
+        self.notes = Some(Notes {
+            lines: lines.into(),
+            text,
+            colour,
+        });
+        self
+    }
+
+    /// The line under the option at `index`, if it has one.
+    fn note(&self, index: usize) -> Option<&str> {
+        let notes = self.notes.as_ref()?;
+        notes
+            .lines
+            .get(index)
+            .map(String::as_str)
+            .filter(|line| !line.is_empty())
+    }
+
     /// What a screen reader hears for the option at `index`.
     pub(crate) fn words(&self, index: usize) -> &str {
         (self.spoken.get(index).or_else(|| self.options.get(index))).map_or("", String::as_str)
@@ -163,7 +203,8 @@ impl Select {
     }
 
     /// The select's node (section 7, rule 32): a combo box with the chosen
-    /// option as its value, offering Increment, Decrement, and Expand, and
+    /// option as its value, and its line as the description when the
+    /// options have lines, offering Increment, Decrement, and Expand, and
     /// turned off when it has no options (section 5, rule 18).
     pub(crate) fn access(&self) -> Access {
         let states = States {
@@ -171,7 +212,7 @@ impl Select {
             expanded: Some(false),
             ..States::default()
         };
-        Access::new(Role::ComboBox, self.name.clone())
+        let access = Access::new(Role::ComboBox, self.name.clone())
             .value(Value::Text(
                 self.chosen
                     .map_or_else(String::new, |index| self.words(index).to_owned()),
@@ -179,12 +220,22 @@ impl Select {
             .action(Action::Increment)
             .action(Action::Decrement)
             .action(Action::Expand)
-            .states(states)
+            .states(states);
+        // The chosen option's line, when the options have them, as the
+        // description: what the choice does.
+        match self.chosen.and_then(|index| self.note(index)) {
+            Some(line) => access.description(line),
+            None => access,
+        }
     }
 
     /// The height of one option's row in the list.
     fn row_height(&self) -> f32 {
-        self.style.text.size * self.style.text.line_height + 2.0 * self.style.row_padding_y
+        let note = self
+            .notes
+            .as_ref()
+            .map_or(0.0, |notes| notes.text.size * notes.text.line_height);
+        self.style.text.size * self.style.text.line_height + note + 2.0 * self.style.row_padding_y
     }
 }
 
@@ -455,7 +506,22 @@ fn row(open: &Open, index: usize, label: &str) -> Element {
         ..Padding::default()
     });
     let highlighted = index == open.highlight;
-    let mut row = Element::row([tick, Element::text(label, style.text).colour(style.colour)])
+    let mut words = vec![Element::text(label, style.text).colour(style.colour)];
+    let note = open.select.note(index);
+    if let (Some(line), Some(notes)) = (note, open.select.notes.as_ref()) {
+        words.push(Element::text(line, notes.text).colour(notes.colour));
+    }
+    let mut access = Access::new(Role::ListBoxOption, open.select.words(index))
+        .states(States {
+            selected: highlighted,
+            ..States::default()
+        })
+        .position_in_set(index)
+        .action(Action::Click);
+    if let Some(line) = note {
+        access = access.description(line);
+    }
+    let mut row = Element::row([tick, Element::column(words)])
         .key(format!("o{index}"))
         .width(Length::FILL)
         .spacing(style.mark_gap)
@@ -465,15 +531,7 @@ fn row(open: &Open, index: usize, label: &str) -> Element {
             left: style.row_padding_x,
             right: style.row_padding_x,
         })
-        .access(
-            Access::new(Role::ListBoxOption, open.select.words(index))
-                .states(States {
-                    selected: highlighted,
-                    ..States::default()
-                })
-                .position_in_set(index)
-                .action(Action::Click),
-        );
+        .access(access);
     if highlighted {
         row = row.background(style.highlight);
     }
