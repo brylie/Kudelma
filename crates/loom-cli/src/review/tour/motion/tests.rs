@@ -5,21 +5,27 @@ use super::*;
 use loom_analysis::review::notebook::Report;
 use loom_test::TempDir;
 
-/// A control that is a choice or a whole number is left out, and each
-/// module's own continuous controls are found by name.
+/// The names of the stepped controls of one instrument.
+fn names(family: &str, name: &str) -> Vec<&'static str> {
+    continuous(family, name).unwrap().iter().map(|spec| spec.name).collect()
+}
+
+/// A control that is a choice or a whole number is left out, and so is one
+/// that the module hides for the instrument: a tom has no snares.
 #[test]
-fn only_continuous_controls_are_stepped() {
-    let bars: Vec<&str> = continuous(BARS).unwrap().iter().map(|spec| spec.name).collect();
+fn only_the_shown_continuous_controls_are_stepped() {
+    let bars = names(BARS, "Marimba");
     assert!(bars.contains(&"hardness") && bars.contains(&"position"));
     assert!(!bars.contains(&"instrument") && !bars.contains(&"let_ring"));
-    assert!(continuous(BOW).unwrap().iter().any(|spec| spec.name == "weight"));
-    assert!(continuous("no-such-module").is_err());
+    assert!(names(BOW, "Violin").contains(&"weight"));
+    assert!(names("drum", "Snare drum").contains(&"snares") && !names("drum", "Tom").contains(&"snares"));
+    assert!(continuous("no-such-module", "Tom").is_err() && continuous(BARS, "Tom").is_err());
 }
 
 /// The five settings cross the control's whole range in order.
 #[test]
 fn the_settings_cross_the_range() {
-    for spec in continuous(BARS).unwrap() {
+    for spec in continuous(BARS, "Marimba").unwrap() {
         let values = settings_of(spec);
         assert_eq!(values.len(), 5);
         assert!((values[0] - f64::from(spec.min)).abs() < 1e-6);
@@ -50,6 +56,11 @@ fn apart_is_measured_against_the_sound() {
     let half: Vec<f64> = x.iter().map(|v| v * 0.5).collect();
     assert!(apart(&x, &x) < SAME);
     assert!((apart(&x, &half) + 6.0206).abs() < 0.01);
+    // A control whose two ends sound the same is still heard in between.
+    let ends = [x.as_slice(), half.as_slice(), x.as_slice()];
+    assert!((furthest(ends.into_iter()) + 6.0206).abs() < 0.01);
+    assert!(furthest([x.as_slice(), x.as_slice()].into_iter()) < SAME);
+    assert_eq!(furthest(std::iter::empty()), f64::NEG_INFINITY);
 }
 
 /// Sounds that do not differ are `no change` whatever else is said. A
@@ -65,8 +76,7 @@ fn a_control_is_flagged_for_no_change_or_a_jump() {
     assert_eq!(verdict(-10.0, (1.0, 1.0), Some((0.1, 1.0))), "");
 }
 
-/// On the engine: a bow's speed is compared at every setting, since its two
-/// ends sound the same. A harder mallet changes a marimba note, and the moved
+/// On the engine: a harder mallet changes a marimba note, and the moved
 /// test of a violin's bow weight gives its five numbers with no flag,
 /// since the weight is read while the note is held.
 #[test]
@@ -76,14 +86,11 @@ fn a_control_changes_one_note_and_a_held_one() {
     std::fs::create_dir(&folder).unwrap();
     let mut report = Report::new(folder, "tour", json!({ "commit": "test" }));
     let mut tour = Tour::new(&mut report, None).unwrap();
-    // A bow sounds the same in either direction, and is silent when still.
-    let [back, still, forth] = [-0.6, 0.0, 0.6].map(|speed| tour.set(BOW, "Violin", 76, "speed", speed).unwrap().0);
-    assert!(apart(&back, &forth) < SAME && apart(&back, &still) > SAME);
     let (soft, _) = tour.set(BARS, "Marimba", 60, "hardness", 0.0).unwrap();
     let (hard, meta) = tour.set(BARS, "Marimba", 60, "hardness", 1.0).unwrap();
     assert_eq!(meta["safety"], "off");
     assert!(apart(&soft, &hard) > SAME);
-    let weight = continuous(BOW)
+    let weight = continuous(BOW, "Violin")
         .unwrap()
         .into_iter()
         .find(|spec| spec.name == "weight")
@@ -91,5 +98,8 @@ fn a_control_changes_one_note_and_a_held_one() {
     let moved = tour.moved(BOW, "Violin", 76, weight, true).unwrap();
     assert_eq!(moved.len(), 5);
     assert!(moved[0].as_f64().unwrap() > SAME && moved[4] == "");
-    assert!(tour.report.cases.is_empty());
+    // The violin's moved controls are kept on the page, flagged or not.
+    assert_eq!(tour.report.cases[0]["group"], "Controls · moved");
+    tour.moved(BOW, "Viola", 60, weight, true).unwrap();
+    assert_eq!(tour.report.cases.len(), 1);
 }

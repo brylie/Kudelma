@@ -8,8 +8,9 @@
 //! wheel takes the control over its whole range, against the same note with
 //! the control left alone.
 //!
-//! Every control is written to a table. Only a control that is flagged gets
-//! a case with its sound, so the page stays small.
+//! Every control is written to a table. Only a control that jumps gets a
+//! case with its sound, and the moved controls of one violin, so the page
+//! stays small.
 
 use super::super::super::Result;
 use super::{BOW, Event, Play, SECTION, Step, Tour, families};
@@ -34,12 +35,17 @@ const SOME_LEVEL: f64 = 3.0;
 /// a jump.
 const SOME_BRIGHTNESS: f64 = 0.25;
 
+/// The bowed instrument whose moved controls are always kept on the page.
+const SHOWN: &str = "Violin";
+
 /// One step holds this share of all the change: the control jumps there.
 const JUMP: f64 = 0.75;
 
-/// The controls of a module that take any value of a range: not a choice,
-/// not a whole number, and not a live gesture.
-pub(super) fn continuous(family: &str) -> Result<Vec<&'static ParamSpec>> {
+/// The controls of instrument `name` of a module that take any value of a
+/// range: not a choice, not a whole number, and not a live gesture. A
+/// control that the module hides for that instrument is left out, since
+/// the module says itself that it does nothing there.
+pub(super) fn continuous(family: &str, name: &str) -> Result<Vec<&'static ParamSpec>> {
     use loom_modules::acoustic;
     let descriptor = [
         &acoustic::BARS_AND_BELLS,
@@ -52,10 +58,21 @@ pub(super) fn continuous(family: &str) -> Result<Vec<&'static ParamSpec>> {
     .into_iter()
     .find(|descriptor| descriptor.id.strip_prefix("loom.acoustic.") == Some(family))
     .ok_or_else(|| format!("no acoustic module {family}"))?;
+    let chosen = descriptor
+        .params
+        .iter()
+        .find(|spec| spec.name == "instrument")
+        .and_then(|spec| spec.options.choices.iter().position(|choice| *choice == name))
+        .ok_or_else(|| format!("no instrument {name} in {family}"))?;
+    let shown = |spec: &ParamSpec| {
+        spec.options.shown_when.is_none_or(|when| {
+            when.param != "instrument" || u32::try_from(chosen).is_ok_and(|index| when.choices.contains(&index))
+        })
+    };
     Ok(descriptor
         .params
         .iter()
-        .filter(|spec| !spec.options.integer && !spec.is_transient() && spec.max > spec.min)
+        .filter(|spec| !spec.options.integer && !spec.is_transient() && spec.max > spec.min && shown(spec))
         .collect())
 }
 
@@ -79,6 +96,17 @@ pub(super) fn change(values: &[f64]) -> (f64, f64) {
         0.0
     };
     (total, share)
+}
+
+/// How far the setting furthest from the first is from it, in decibels
+/// against the first sound. Every setting is asked, not only the highest: a
+/// control that crosses zero, such as the speed of a bow, can sound the same
+/// at both of its ends.
+pub(super) fn furthest<'a>(mut sounds: impl Iterator<Item = &'a [f64]>) -> f64 {
+    let Some(first) = sounds.next() else {
+        return f64::NEG_INFINITY;
+    };
+    sounds.map(|x| apart(first, x)).fold(f64::NEG_INFINITY, f64::max)
 }
 
 /// How far `b` is from `a`, against `a` itself, in decibels.
@@ -147,9 +175,8 @@ impl Tour<'_> {
         ];
         let mut changes: Vec<Vec<Value>> = vec![names.map(|n| json!(n)).to_vec()];
         for (family, voices) in families() {
-            let controls = continuous(family)?;
             for (name, key) in voices {
-                for spec in &controls {
+                for spec in continuous(family, name)? {
                     let values = settings_of(spec);
                     let mut sounds = Vec::new();
                     let mut steps: Vec<Step> = Vec::new();
@@ -169,13 +196,7 @@ impl Tour<'_> {
                         steps.push(step);
                         sounds.push((x, meta));
                     }
-                    // Against every other setting, not only the highest: a
-                    // control that crosses zero, such as the speed of a
-                    // bow, can sound the same at both of its ends.
-                    let ends = sounds[1..]
-                        .iter()
-                        .map(|(x, _)| apart(&sounds[0].0, x))
-                        .fold(f64::NEG_INFINITY, f64::max);
+                    let ends = furthest(sounds.iter().map(|(x, _)| x.as_slice()));
                     let levels: Vec<f64> = steps.iter().map(|s| s.level).collect();
                     let octaves: Option<Vec<f64>> = steps.iter().map(|s| s.brightness.map(f64::log2)).collect();
                     let (loud, bright) = (change(&levels), octaves.as_deref().map(change));
@@ -283,18 +304,23 @@ impl Tour<'_> {
         } else {
             "no change"
         };
-        if flag == "only at the start of a note" {
+        // One instrument is always kept, so that a moved control can be
+        // heard and not only read. Any other is kept when it is flagged.
+        let shown = family == BOW && name == SHOWN;
+        if shown || flag == "only at the start of a note" {
             self.report.case(&Case {
                 title: format!("{name}{} · {}", if family == SECTION { " section" } else { "" }, spec.label),
-                group: "Controls · only at the start of a note".into(),
+                group: format!("Controls · {}", if flag.is_empty() { "moved" } else { flag }),
                 tracks: vec![
                     Track::mono("Moved", x.clone(), meta),
                     Track::mono("At rest", flat.clone(), json!({ "control": spec.name })),
                 ],
                 cues: vec![("While it moves".into(), 0.6, 2.6)],
                 note: format!(
-                    "One held note. The wheel takes {} over its whole range from 0.6 to 2.6 s. The two differ by {moved_apart:.0} dB against the sound itself, though a new note at another setting does differ.",
-                    spec.label
+                    "One held note. The wheel takes {} over its whole range from 0.6 to 2.6 s. Against the note at rest, at the end of the move: level {:+.1} dB, brightness {}. The two differ by {moved_apart:.0} dB against the sound itself.",
+                    spec.label,
+                    level(&after(&x)) - level(&after(&flat)),
+                    octaves.map_or_else(|| "not measured".to_owned(), |o| format!("{o:+.2} octaves")),
                 ),
                 ..Case::default()
             })?;

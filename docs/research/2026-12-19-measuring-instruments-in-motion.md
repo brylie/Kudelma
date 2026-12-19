@@ -84,11 +84,24 @@ Three things stand out.
   softest note is mostly bow noise, and above it the colour does not
   follow the hand.
 
-An earlier reading of this table measured the six notes inside one
-take, a second apart. The tail of one note then lay under the next, and
-the double bass seemed to rise and fall by up to 10 dB from step to
-step. Measured alone, its level rises at every step, from -33.8 to
--23.3 dBFS. A ladder is measured one render for each step.
+The table reads each note from rest. The tour also keeps the six notes
+in one take, a second apart, and compares the same 300 ms of each note in
+both. Where they differ, the voice carries something from one note to
+the next.
+
+- **The solo double bass is 8 dB quieter on its third and fifth notes**
+  when they follow the others than when each starts from rest. The cello
+  and the viola da gamba lose 2 dB on the same notes. The other three
+  solo strings stay within 1.5 dB.
+- **The sections are up to 6 dB louder in sequence**, since the players
+  of the note before are still sounding.
+- **Every struck, plucked, and shaken voice stays within 1.5 dB**, but for
+  the singing bowl, which rings on under the next note by up to 2.6 dB.
+
+An earlier reading of this table measured the six notes inside the take
+alone, and so mixed the two questions: the double bass seemed not to get
+louder with velocity. From rest it does, at every step, from -33.8 to
+-23.3 dBFS. What it loses is on a note that follows another.
 
 These are single notes at one pitch for each voice. They say where to
 listen, and the listening decides.
@@ -98,22 +111,21 @@ listen, and the listening decides.
 The tour steps each continuous control of each voice through five
 settings, in equal steps of the control's travel, with one note at each.
 The names and ranges come from the modules' own descriptions, so a new
-control is tested without a change to the tour. That is 239 controls
-over the 37 voices.
+control is tested without a change to the tour. A control that a module
+hides for an instrument, such as the snares of a tom, is left out. That
+leaves 204 controls over the 37 voices.
 
-- **35 change nothing on one note**, to 60 dB below the sound. All are
-  what the instrument's build says: the snares of a drum that has none,
-  the notches of an instrument that is shaken, the beads of the güiro,
-  the beating of a bar that has one mode pair, the tube of a voice with
-  no resonator, and the striking position of a bell or a tine. A control
-  is compared at every setting, since one that crosses zero, such as the
-  speed of a bow, sounds the same at both of its ends.
+- **None changes nothing.** Every control that a module shows for an
+  instrument changes one note of it, by more than 60 dB below the sound.
+  A control is compared at every setting, since one that crosses zero,
+  such as the speed of a bow, sounds the same at both of its ends.
 - **14 make most of their change in one step.** Bow weight on four solo
   strings and two sections, the striking position on three drums and
   two plucked strings, hardness on the singing bowl and the snare drum,
   and the ring of the tambourine.
 - **Every control of a bowed voice that takes modulation is heard while
-  a note is held.** None is read only when the note starts.
+  a note is held.** None is read only when the note starts. The page
+  keeps the six moved controls of the violin to hear.
 
 ## Third result: nine recordings against two voices
 
@@ -124,7 +136,7 @@ fortissimo, so they place one point each.
 | | Recording | Voice, velocity 20 to 127 |
 |---|---|---|
 | Marimba, rise time | 25 to 54 ms | 0.1 to 1.1 ms |
-| Marimba, brightness of the body | 3 to 5 Hz above the note | at the note |
+| Marimba, brightness of the body | 2 to 5 Hz above the note | at the note |
 | Marimba, noise share of the attack | -57 to -65 dB | -106 to -110 dB |
 | Violin, rise time | 48 to 239 ms | 61 to 79 ms |
 | Violin, brightness of the body | 1930 to 3840 Hz | 1230 to 1630 Hz |
@@ -135,7 +147,7 @@ fortissimo, so they place one point each.
   tube under the bar, which the recording holds and the voice is asked
   for dry.
 - **The violin voice is darker than the recorded one at every
-  velocity**, by half an octave to more than an octave, and its attack
+  velocity**, by 0.3 to 1.5 octaves at its hardest, and its attack
   has far less noise. The recorded violin's rise time varies five-fold
   between notes, and the voice's hardly at all.
 

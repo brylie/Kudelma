@@ -18,18 +18,15 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 /// The measures of the table, by their names in [`Texture`]. None of them
-/// depends on the level of the sound.
-const MEASURES: [&str; 10] = [
+/// depends on the level of the sound, and all are read in the first 550 ms,
+/// which every note here outlasts. The hits and the waver read further, past
+/// the end of a short note, so they are left out.
+const MEASURES: [&str; 5] = [
     "attack_ms",
     "attack_brightness_hz",
     "body_brightness_hz",
     "attack_flatness_db",
     "body_flatness_db",
-    "hits_per_second",
-    "hit_unevenness",
-    "hit_spread_db",
-    "waver_hz",
-    "waver_db",
 ];
 
 /// The velocities whose sound is kept on the page, soft to hard. The table

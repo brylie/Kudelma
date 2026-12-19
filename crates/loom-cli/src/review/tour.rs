@@ -63,6 +63,10 @@ struct Step {
     flatness: Option<f64>,
     /// The brightness of its first 30 ms, where a harder blow shows first.
     attack: Option<f64>,
+    /// How much louder the same 300 ms are where the note follows the
+    /// softer notes in one take, in decibels. A voice that carries something
+    /// from one note to the next shows it here.
+    carried: f64,
 }
 
 /// What the modulation wheel moves in the wheel test: speed, weight, and
@@ -610,6 +614,7 @@ impl<'a> Tour<'a> {
             brightness: centroid(&power),
             flatness: flatness(&power),
             attack: centroid(&self.report.spectra.power(frame(heard, 0.0, 0.03))),
+            carried: 0.0,
         }
     }
 
@@ -618,8 +623,9 @@ impl<'a> Tour<'a> {
     /// it is.
     ///
     /// The sound that is kept holds the six notes a second apart. Each step
-    /// is measured on a render of its own, so that the tail of one note and
-    /// the place its noise has reached do not colour the next.
+    /// is measured on a render of its own, from rest, so that the ladder
+    /// shows velocity alone. The level of each note inside the take is kept
+    /// too: where it differs, the voice carries something between notes.
     fn ladder(&mut self, family: &str, name: &str, key: u16) -> Result<(Vec<f64>, Value, Vec<Step>)> {
         let held = if family == BOW || family == SECTION { 600 } else { 190 };
         let events: Vec<Event> = LADDER
@@ -629,9 +635,15 @@ impl<'a> Tour<'a> {
             .collect();
         let (x, meta) = self.play(family, name, &events, 1000 * LADDER.len(), &Play::default())?;
         let mut steps = Vec::new();
-        for velocity in LADDER {
+        for (velocity, second) in LADDER.into_iter().zip(0_u8..) {
             let (alone, _) = self.play(family, name, &[vec![100, key, velocity, held]], 1000, &Play::default())?;
-            steps.push(self.step(&alone));
+            // The same window by the clock in both, from the key going
+            // down, so that a tail under the note cannot move its onset.
+            let start = f64::from(second) + 0.1;
+            steps.push(Step {
+                carried: level(frame(&x, start, start + 0.3)) - level(frame(&alone, 0.1, 0.4)),
+                ..self.step(&alone)
+            });
         }
         Ok((x, meta, steps))
     }
@@ -649,6 +661,7 @@ impl<'a> Tour<'a> {
             "brightness_hz",
             "flatness_db",
             "attack_brightness_hz",
+            "in_sequence_change_db",
         ];
         let mut table: Vec<Vec<Value>> = vec![names.map(|n| json!(n)).to_vec()];
         for (family, voices) in families() {
@@ -664,8 +677,10 @@ impl<'a> Tour<'a> {
                         json!(step.brightness),
                         json!(step.flatness),
                         json!(step.attack),
+                        json!(step.carried),
                     ]);
                 }
+                let carried = steps.iter().map(|s| s.carried).fold(0.0, f64::min);
                 let (soft, hard) = (steps[0], steps[steps.len() - 1]);
                 let octaves = match (soft.brightness, hard.brightness) {
                     (Some(a), Some(b)) => format!("{:+.2} octaves", (b / a).log2()),
@@ -680,8 +695,16 @@ impl<'a> Tour<'a> {
                         .map(|(v, i)| (format!("Velocity {v}"), f64::from(i), f64::from(i) + 1.0))
                         .collect(),
                     note: format!(
-                        "One note at velocities 20 to 127. From the softest to the hardest: level {:+.1} dB, brightness {octaves}. Each step is in dynamics.csv.",
-                        hard.level - soft.level
+                        "One note at velocities 20 to 127. From the softest to the hardest, each from rest: level {:+.1} dB, brightness {octaves}.{} Each step is in dynamics.csv.",
+                        hard.level - soft.level,
+                        if carried < -3.0 {
+                            format!(
+                                " In this take, where each note follows the last, one note is {:.1} dB quieter than from rest.",
+                                -carried
+                            )
+                        } else {
+                            String::new()
+                        }
                     ),
                     ..Case::default()
                 };
