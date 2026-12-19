@@ -98,13 +98,14 @@ fn a_stroke_lands_on_the_beat() {
         loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
         let mut seed = 1;
         loose.stroke(1.0, kind.count[1]);
-        let sound: Vec<f32> = (0..96)
+        let sound: Vec<f32> = (0..192)
             .map(|_| loose.tick(kind, 0.0, kind.count[1], [1.0, 1.0], &mut seed))
             .collect();
+        // Within 2 ms, as the specification says.
         let first = sound.iter().position(|&x| x != 0.0).expect("no part landed");
-        assert!(first < 48, "the first part landed after {first} samples");
+        assert!(first < 96, "the first part landed after {first} samples");
         let flying = loose.speed.iter().filter(|&&speed| speed != 0.0).count();
-        assert!(flying > 1, "no part flies on after 2 ms");
+        assert!(flying > 1, "no part flies on after 4 ms");
     }
 }
 
@@ -196,5 +197,79 @@ fn a_stroke_on_held_parts_is_no_single_bang() {
         loose.stroke(1.0, count);
         let after = (0..2400).map(|_| slows(&mut loose, &mut seed)).fold(0.0, f32::max);
         assert!(after < 2.0 * usual, "{usual}, held {after}");
+    }
+}
+
+/// The tones of a free round plate are in the ratios that Leissa's tables 2.5
+/// and 2.6 print for five of them: 5.253, 9.084, 12.23, 20.52, and 35.25, as
+/// Dong and Liu quote them.
+#[test]
+fn a_plate_has_the_printed_ratios() {
+    let printed = [(0, 5.253), (1, 9.084), (2, 12.23), (3, 20.52), (6, 35.25)];
+    for (at, value) in printed {
+        let ratio = value / 5.253;
+        assert!(
+            (PLATE[at] / ratio - 1.0).abs() < 0.0015,
+            "{at}: {} for {ratio}",
+            PLATE[at]
+        );
+    }
+    assert!(PLATE.is_sorted());
+}
+
+/// A smooth part with no drag, thrown up from its wall at a speed `v`, falls
+/// back after `2 v / g`, and leaves again with the share of its speed that it
+/// keeps: a ball on a table (Holmes, 1982).
+#[test]
+fn a_part_falls_back_and_keeps_its_share() {
+    const BALL: Rattle = Rattle {
+        gap: 0.5,
+        gaps_differ: 0.0,
+        keeps: 0.6,
+        keeps_differ: 0.0,
+        rough: 0.0,
+        drag: 0.0,
+        drags_differ: 0.0,
+        least: 0.01,
+        feels: 1.0,
+        pull: 1.0,
+        lag: [0.0, 0.0],
+        tones: Tones::Shell(&[(3000.0, 0.01, 1.0)]),
+        soft: 5000.0,
+        left: 1.0,
+        count: [1, 1],
+    };
+    let mut loose = Loose::new(&BALL, RATE);
+    loose.look(&BALL, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
+    assert_eq!((loose.pull[0], loose.keeps[0], loose.slides[0]), (WEIGHT, 0.6, 1.0));
+    let thrown = 1.0;
+    loose.speed[0] = thrown;
+    loose.awake = true;
+    let mut seed = 1;
+    let mut flights = Vec::new();
+    let mut since = 0;
+    let mut before = thrown;
+    for _ in 0..48_000 {
+        let _ = loose.tick(&BALL, 0.0, 1, [1.0, 1.0], &mut seed);
+        since += 1;
+        // It fell, and now it rises: a bounce.
+        if before < 0.0 && loose.speed[0] > 0.0 {
+            flights.push((since as f32 / RATE, loose.speed[0]));
+            since = 0;
+        }
+        before = loose.speed[0];
+    }
+    assert!(flights.len() >= 3, "{flights:?}");
+    let mut speed = thrown;
+    for &(seconds, leaves) in &flights[..3] {
+        assert!(
+            (seconds / (2.0 * speed / WEIGHT) - 1.0).abs() < 0.02,
+            "{seconds} s for {speed} m/s"
+        );
+        assert!(
+            (leaves / (0.6 * speed) - 1.0).abs() < 0.02,
+            "{leaves} m/s after {speed} m/s"
+        );
+        speed = leaves;
     }
 }

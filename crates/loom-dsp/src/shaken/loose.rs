@@ -31,10 +31,14 @@
 //! maracas (Wikimedia Commons, "Sleigh bells.wav" and "Maracas.ogg"). The
 //! research note of 2026-12-18 has the measurements.
 //!
-//! The parts move in every sample, with sums, products, and comparisons alone,
-//! so the same strokes give the same bounces at any block size and on any
-//! machine.
+//! The parts move in every sample, with sums, products, square roots, and
+//! comparisons alone, and a stroke adds an exponential from [`exact`]. So the
+//! same strokes give the same bounces at any block size and on any machine.
+//! How high and how long each tone is comes from the platform's own functions,
+//! as in [`ring`](crate::ring), so the sound may differ in its last bits from
+//! one machine to the next, and the bounces do not.
 
+use crate::exact;
 use crate::noise::next_white;
 use crate::ring::turn;
 use crate::share::per_sample;
@@ -550,7 +554,9 @@ impl Loose {
             // What a part on a strap has felt of the stroke by now, and how far
             // that took it.
             let (felt, went) = if self.late[b] > 0.0 {
-                let still = (-ago / self.late[b]).exp();
+                // The same bits on every machine, as a last bit here would in
+                // time change every bounce.
+                let still = exact::exp(-ago / self.late[b]);
                 self.behind[b] -= lost * still;
                 (1.0 - still, ago - self.late[b] * (1.0 - still))
             } else {

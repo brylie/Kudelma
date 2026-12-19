@@ -62,7 +62,7 @@ There is no Pitch, as none of these plays a note.
    - **Tambourine:** 8 pairs of jingles, loose on pins with a gap of 6 mm. Each pair has 16 tones of its own, in the ratios of a thin round plate, and no two pairs are in tune.
    - **Sleigh bells:** 12 bells on a strap, each with six tones of its own and a pellet inside. The strap bends, so each bell follows the hand late by its own time, from 4 to 34 ms, and one stroke is many bounces spread over a moment.
    - **Shaker** is fine grains in a metal tube. Its grains share one energy and are not followed one by one.
-9. **A stroke lands on the beat.** Loose parts need a moment to cross their gaps, and a player starts early by that much. So a stroke of the gate is a hand that stopped a moment ago: every part is where it would then be, and the first lands at once. *Why:* with the crossing after the gate, a full stroke sounded 17 to 67 ms late, and a soft one later. This is our own rule.
+9. **A stroke lands on the beat.** Loose parts need a moment to cross their gaps, and a player starts early by that much. So a stroke of the gate is a hand that stopped a moment ago: every part is where it would then be, and the first lands at once. *Why:* a part needs 17 to 67 ms to cross its gap at a full stroke, and longer at a soft one, so a stroke that starts at the gate sounds late by that much. This is our own rule.
 10. **No hand is faster than a hard stroke and a half,** and none changes its speed sooner than a stroke that stops in 2 ms. Parts that the hand holds on the far wall are thrown back from it, and a part that bounces again while it rings gives its tones no more than its hardest bounce would. *Why:* a Motion that jumps would land every part in one sample, and the sum would reach the limit of a sample.
 
 ### Face
@@ -87,6 +87,7 @@ For the shaker and the güiro: These were read: P. R. Cook and S. Lakatos, "Usin
 - [x] A hard stroke is brighter and sharper than a light one (`an_accent_is_brighter`, `an_accent_is_sharper`), and wakes the skin and the rim of the tambourine (`a_strong_stroke_meets_the_palm`).
 - [x] Every loose part has tones of its own, and peas share one shell (`every_part_has_tones_of_its_own`, `peas_share_one_shell`). A strap spreads the stroke (`a_strap_spreads_the_stroke`).
 - [x] The first part of a stroke lands within 2 ms of the gate (`a_stroke_lands_on_the_beat`).
+- [x] A jingle's tones are in the printed ratios of a free round plate, and a part falls back after `2 v / g` with the share of its speed that it keeps (`a_plate_has_the_printed_ratios`, `a_part_falls_back_and_keeps_its_share`).
 - [x] The parts come to rest, and a still frame is silent (`the_parts_come_to_rest`, `a_still_frame_is_silent`).
 - [x] A stroke on parts that the hand holds on a wall, and a size that changes while the tones ring, make no bang (`a_stroke_on_held_parts_is_no_single_bang`, `a_new_size_keeps_what_rings`).
 - [x] Output is the same for every block size and every run.
