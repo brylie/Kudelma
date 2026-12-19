@@ -756,3 +756,68 @@ fn a_cards_depth_is_a_value_box_the_grid_types_into() {
         "a negative depth grows left of the middle: {shown:?} {fill:?}"
     );
 }
+
+/// Two characters typed on the depth box before the field takes its
+/// place both reach the draft: the second joins the first, as on the
+/// inspector card.
+#[test]
+fn characters_typed_before_the_field_draws_join_the_draft() {
+    let mut ui = matrix_open();
+    let id = AssignmentId(ui.app().matrix_model().rows[0].id);
+    ui.send(Message::Matrix(Event::DepthOpen(id, Some("-".to_string()))));
+    ui.send(Message::Matrix(Event::DepthOpen(id, Some("4".to_string()))));
+    assert_eq!(
+        ui.app().session.matrix.edit.as_ref().map(|edit| edit.depth.as_str()),
+        Some("-4")
+    );
+}
+
+/// A keyboard user steps the depth without typing a number: Enter opens
+/// the Depth cell's field, and there Up and Down step the draft by 1% and
+/// Page Up and Page Down by 10%, kept within -100% to 100%. Enter applies
+/// it as one undo step and hands the arrows back to the grid; Escape drops
+/// the steps (the WAI-ARIA data grid pattern, the cell's widget).
+#[test]
+fn the_open_depth_field_steps_with_the_arrows_and_page_keys() {
+    let mut ui = matrix_open();
+    let id = AssignmentId(ui.app().matrix_model().rows[0].id);
+    let depth_now = |ui: &Ui| ui.app().session.controller.graph().assignment(id).unwrap().depth;
+    let draft = |ui: &Ui| ui.app().session.matrix.edit.as_ref().map(|edit| edit.depth.clone());
+    let start = depth_now(&ui);
+    key(&mut ui, Key::End);
+    key(&mut ui, Key::Enter);
+    key(&mut ui, Key::Up);
+    let up = crate::modulation::depth_text(((start * 100.0).round() + 1.0) / 100.0);
+    assert_eq!(draft(&ui), Some(up), "Up steps 1%");
+    assert_eq!(depth_now(&ui), start, "only the draft moves");
+    key(&mut ui, Key::PageDown);
+    key(&mut ui, Key::Down);
+    let to = ((start * 100.0).round() - 10.0) / 100.0;
+    assert_eq!(
+        draft(&ui),
+        Some(crate::modulation::depth_text(to)),
+        "Page Down steps 10%"
+    );
+    let steps = ui.app().session.edits.history.len();
+    key(&mut ui, Key::Enter);
+    assert!((depth_now(&ui) - to).abs() < 1e-6, "{}", depth_now(&ui));
+    assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
+    assert_eq!(focused(&ui), Some(access::cell(id, Column::Depth)));
+    key(&mut ui, Key::Up);
+    assert_eq!(ui.app().session.matrix.selected, Some(id));
+    assert!(
+        ui.app().session.matrix.edit.is_none(),
+        "the arrows are the grid's again"
+    );
+
+    for _ in 0..30 {
+        ui.send(Message::Matrix(Event::Select(id, Column::Depth)));
+    }
+    key(&mut ui, Key::Enter);
+    for _ in 0..30 {
+        key(&mut ui, Key::PageUp);
+    }
+    assert_eq!(draft(&ui).as_deref(), Some("+100%"), "kept within 100%");
+    key(&mut ui, Key::Escape);
+    assert!((depth_now(&ui) - to).abs() < 1e-6, "Escape drops the steps");
+}

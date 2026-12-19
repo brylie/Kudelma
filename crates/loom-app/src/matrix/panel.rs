@@ -403,9 +403,10 @@ impl App {
     }
 
     /// The message for one of the keys the matrix takes first: the grid's
-    /// keys on a cell, Escape on its other parts. In the Depth field, only
-    /// Escape, which closes it: every other key is the field's, so Delete
-    /// and the arrows edit the text and never remove or leave the row.
+    /// keys on a cell, Escape on its other parts. In the Depth field,
+    /// Escape, which closes it, and the steps: Up and Down by 1%, Page Up
+    /// and Page Down by 10%. Every other key is the field's, so Delete,
+    /// Left, and Right edit the text and never remove or leave the row.
     pub(crate) fn matrix_panel_key(&self, id: &UiId, key: &KeyEvent) -> Option<Message> {
         if !self.matrix_owns() || !id.is_under(&matrix_id()) {
             return None;
@@ -429,7 +430,22 @@ impl App {
             let open = in_field || self.session.matrix.edit.is_some() || self.session.matrix.add.is_some();
             return Some(Message::Matrix(if open { Event::Cancel } else { Event::Leave }));
         }
-        if in_field || *id != list_id() {
+        // In the open Depth field, the arrows up and down and the Page
+        // keys step the depth, as on any value box; Left, Right, Home, and
+        // End move the caret.
+        if in_field {
+            let step = match key {
+                _ if !plain => return None,
+                Key::Up => 1.0,
+                Key::Down => -1.0,
+                Key::PageUp => 10.0,
+                Key::PageDown => -10.0,
+                _ => return None,
+            };
+            let edit = self.session.matrix.edit.as_ref()?;
+            return Some(Message::Matrix(Event::DepthStep(edit.id, step)));
+        }
+        if *id != list_id() {
             return None;
         }
         // Ctrl+Home and Ctrl+End, Cmd on macOS: the platform's shortcut.
@@ -760,7 +776,15 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         Element::row([
             // The track alone: the source beside it says what it turns on
             // (designer, 2026-12-19).
-            crate::switch::switch(style::SWITCH_LOOK, "Modulation on", "", card.on).key("on"),
+            // Clear of the source select by the focus ring's width more,
+            // so the ring round the switch never touches the select's box
+            // (designer, 2026-12-19).
+            Element::row([crate::switch::switch(style::SWITCH_LOOK, "Modulation on", "", card.on).key("on")]).padding(
+                Padding {
+                    right: style::FOCUS_RING_CLEAR,
+                    ..Padding::default()
+                },
+            ),
             narrowing(cell("Source", card.sources(&panel.sources), card.source)).key("source"),
             crate::sidebar::remove_button("remove", card.name.replacen("Modulation from ", "Remove ", 1)),
         ])

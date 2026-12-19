@@ -425,6 +425,9 @@ pub enum Event {
     Select(AssignmentId, Column),
     /// An edit of a row's Depth field: its text as typed.
     DepthText(AssignmentId, String),
+    /// Up, Down, Page Up, or Page Down in a row's open Depth field: steps
+    /// the draft by this many percent.
+    DepthStep(AssignmentId, f32),
     /// A row's depth box asks to be typed in: a still click (`None`), or
     /// the character typed on it, which starts the text.
     DepthOpen(AssignmentId, Option<String>),
@@ -630,6 +633,7 @@ impl App {
                 }
             },
             Event::DepthOpen(id, start) => self.matrix_open_depth(id, start),
+            Event::DepthStep(id, percent) => self.matrix_step_depth(id, percent),
             Event::DepthReleased => self.handle(Message::SliderReleased),
             Event::Source(id, source) => self.matrix_retarget(id, Some(source.output), None),
             Event::Target(id, target) => self.matrix_retarget(id, None, Some((target.module, target.param))),
@@ -773,7 +777,7 @@ impl App {
     }
 
     /// Opens a row's depth box for typing: with the character typed on it,
-    /// which the caret follows, or, from Enter, F2, or a still click, with
+    /// which the caret follows and which joins a draft already open, or, from Enter, F2, or a still click, with
     /// the depth shown and all of it selected, so typing replaces it.
     fn matrix_open_depth(&mut self, id: AssignmentId, start: Option<String>) {
         let Some(a) = self.session.controller.graph().assignment(id).copied() else {
@@ -781,7 +785,13 @@ impl App {
         };
         self.matrix_select(id, Column::Depth);
         let select_all = start.is_none();
-        let depth = start.unwrap_or_else(|| modulation::depth_text(a.depth));
+        // A second character typed before the field takes the box's place
+        // joins the draft, as the inspector card's does.
+        let depth = match (start, &self.session.matrix.edit) {
+            (Some(typed), Some(edit)) if edit.id == id => format!("{}{typed}", edit.depth),
+            (Some(typed), _) => typed,
+            (None, _) => modulation::depth_text(a.depth),
+        };
         self.session.matrix.edit = Some(Edit {
             id,
             column: Column::Depth,
@@ -790,6 +800,24 @@ impl App {
         if select_all {
             self.effect(loom_ui::Effects::focus_and_select_all(panel::depth_field(id)));
         }
+    }
+
+    /// Steps a row's open Depth field by `percent`, from the depth its text
+    /// gives, or the assignment's when the text is no depth, kept between
+    /// -100% and 100%. Only the draft changes: Enter applies it as one undo
+    /// step and Escape drops it, as for typed text (the WAI-ARIA data grid
+    /// pattern: in the cell's widget the arrows are the widget's until
+    /// Enter or Escape gives them back to the grid).
+    fn matrix_step_depth(&mut self, id: AssignmentId, percent: f32) {
+        let Some(a) = self.session.controller.graph().assignment(id).copied() else {
+            return;
+        };
+        let Some(edit) = self.session.matrix.edit.as_mut().filter(|edit| edit.id == id) else {
+            return;
+        };
+        let from = parse_depth(&edit.depth).unwrap_or(a.depth);
+        let to = (((from * 100.0).round() + percent) / 100.0).clamp(-1.0, 1.0);
+        edit.depth = modulation::depth_text(to);
     }
 
     /// One of the grid's keys on the chosen cell. With no row chosen, or
