@@ -63,6 +63,7 @@ including the start of the patch.
 [Pocket orchestra](#what-makes-pocket-orchestra-sound-like-a-toy) ·
 [First gate](#find-an-instrument-and-play-the-first-gate) ·
 [Design proposal](#a-shared-design-for-playing-and-ringing) ·
+[Which changes travel](#which-improvements-travel-across-voices) ·
 [Tools](#make-the-next-review-repeatable) ·
 [Development order](#what-to-try-and-what-to-release)
 
@@ -863,6 +864,55 @@ Avoid lookahead, unbounded iteration and global state. Cache immutable
 data, retire inaudible tails deterministically, flush denormals and test
 complete reset, copy, panic and rapid instrument changes. Budget the
 worst simultaneous tail, pedal and voice-steal load.
+
+## Which improvements travel across voices?
+
+A smoother bow change could help an entire string section. Giving one
+bar time to ring could help all eight voices in Bars and Bells. Neither
+change gives the violin a deeper body. **Share the behaviour that caused
+the problem. Check every instrument that uses it.**
+
+At the reviewed revision, [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)
+separates reusable calculations from playable modules. Two players can
+run the same calculation with different histories. A string's motion,
+the hand's position and the sound still ringing belong to particular
+instances. Even [taking over a running channel's state](../adr/0022-copies-take-state-from-the-running-instance.md)
+gives the new copy its own state from then on. Making several strings
+drive one body would require an explicit owner and signal path.
+
+The second column describes the baseline. The last two propose what to
+try and what to protect. Use the [voice comparisons](2026-12-19-acoustic-reference-plan.md#where-each-voice-needs-evidence)
+to pick a matching acoustic gesture for each test.
+
+| What changes | Who uses it today | Likely reach and limit | Play before and after |
+|---|---|---|---|
+| Bow contact and travel | [Solo](../../crates/loom-modules/src/acoustic/bowed.rs) and each [section player](../../crates/loom-dsp/src/bowed/section.rs) own a [Bowed](../../crates/loom-dsp/src/bowed.rs) with its own string and bow history. | Relief at a finite travel limit can reach every player using Turns. The section starts on Endless. Neither a slow bass start without a turn nor a shared vowel follows from the reversal alone. | Compare the second stroke, sustained C4 and low bass entry. Check staggered and coordinated turns on a held chord. Preserve the section's motion and deliberate separation. |
+| Pitch and ringing state | Each [Bars and Bells copy](../../crates/loom-modules/src/acoustic/bars.rs) owns one [Solid](../../crates/loom-dsp/src/solids.rs). Across all eight choices, `turn_to` keeps the same pitch and instrument but stops the old ringing modes on a new pitch. | Routing different bars to independent copies tests the benefit first. A bounded instrument could retain separate bars, re-strike the same object and obey damping. Extending Ring on one copy cannot preserve the old pitch. | Use the [two-strike test](#where-the-first-bar-goes), then lift the pedal. Protect short rubber contact on marimba and all eight clean colours in the mix. |
+| Finger release and body | Each [Plucked String](../../crates/loom-modules/src/acoustic/plucked.rs) owns one [Plucked](../../crates/loom-dsp/src/plucks.rs). A new release clears its body modes. The body shapes the push into two string paths. [Bowed wood](../../crates/loom-dsp/src/bowed/wood.rs) colours the output. | A better landing or release can reach six plucks. String choice and losses still vary. Neither path supplies a common vibrating neck, two-way bridge or a set of sympathetic strings for separate copies. | Compare one pitch on two strings, a repeated pluck, a free neighbour and an intentional mute. Keep nylon and steel in the mix and the colour change in Moving hand. |
+| Modes and short impacts | [Ring and Mallet](../../crates/loom-dsp/src/ring.rs) serve solids and [skins](../../crates/loom-dsp/src/skins.rs). Plucked bodies and [shaken objects](../../crates/loom-dsp/src/shaken.rs) also use Ring. The tambourine uses Mallet for the palm hit. [Modal Bank](../../crates/loom-dsp/src/modal.rs) uses a separate calculation. | Numerical changes to Ring travel widely. Its users own separate modes. Stick hardness, wire movement and scraper ridges belong to different mechanisms. | Sweep soft to hard impacts on a low drum and high bar. Check tuning and decay, then a soft guitar release and a tambourine shake without a palm hit. |
+| Hands and instrument-specific contact | Each [drum](../../crates/loom-modules/src/acoustic/drum.rs) drives a Skin. Snare wires respond above a tension-dependent threshold. The [shaker module](../../crates/loom-modules/src/acoustic/shaker.rs) drives a Shaken. Its scraper counts notch crossings while the other choices throw beads. | A beater change may move the snare threshold crossing indirectly. A change to the güiro stroke can stay within the scraper. The pattern and balance belong to the patch. | Test soft and strong snare, open Tom and concert bass. Compare gate and Motion scrapes, then restore the unchanged Shaken groove. Protect the crisp snare, long Tom and swing. |
+| Control mapping and measurement | The [module player](../../crates/loom-modules/src/acoustic/bowing.rs) scales bow speed with velocity. The [lab bow](../../crates/loom-lab/src/bowed.rs) receives a full stroke with level handled by the [lab player](../../crates/loom-lab/src/player.rs). [Signal checks](../../crates/loom-analysis/src/lib.rs) and [lab measurements](../../crates/loom-lab/src/sound.rs) observe the result. | Analysis can serve every family. Equal knob labels or MIDI values need not produce equal physical inputs. A better lab result still needs a playable test. | Match actual speed, weight, pitch, mode and gate history, then play the unmodified first gate and wheel. Keep the improvement in both dry sound and Pocket orchestra. |
+
+### Decide where to change the sound
+
+1. **Find the smallest cause.** If the dry voice works, isolate routing,
+   touch and balance before changing the solver. If a normal gesture
+   works only after adjustment, test a named starting setting. If a
+   physical transition still fails across settings, test the family
+   mechanism. Move a change into a common calculation only when its
+   other users need the same behaviour.
+2. **Freeze the choice.** Give stock and candidate the same inputs and
+   search budget. Use [held-out notes and players](2026-12-19-acoustic-reference-plan.md#can-the-existing-controls-get-closer).
+   Keep gains fixed for continuity checks and match levels separately
+   for listening. Compare the intended improvement, the protected sound
+   and one distant user of each changed calculation. Check the
+   [ensemble separately](2026-12-19-acoustic-reference-plan.md#would-you-write-music-with-it).
+3. **Count the actual work.** Run the [engineering checks](#engineering-checks-before-adopting-a-change)
+   with identical seeds at blocks 1, 77 and 512. Verify zero audio-thread
+   allocations. Measure worst callback time and memory with full sections,
+   overlapping tails, external copies and repeated steals. Record the
+   machine, rate and active counts beside the old and new results. If a
+   shared change harms a protected voice, narrow it or keep the baseline.
 
 ## Make the next review repeatable
 

@@ -60,7 +60,8 @@ a labelled series of smooth turns on one held viola note.
 Every row points to a listening question. A catalogue match is a lead.
 The [inventory](2026-12-19-acoustic-reference-inventory.csv) names the
 source, rights evidence and limits. A gap here means we still need a
-verified match for this test.
+verified match for this test. Use the [map of shared parts](2026-12-19-acoustic-instrument-listening-review.md#which-improvements-travel-across-voices)
+to choose a second voice that might change when the first is improved.
 
 | Choices in the review | First comparison and missing gesture |
 |---|---|
