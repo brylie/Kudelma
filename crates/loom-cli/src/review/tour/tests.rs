@@ -30,7 +30,7 @@ fn the_voice_patch_follows_the_instrument() {
     assert!(!drum.contains("\"pitch\"") && drum.contains("\"instrument\":\"Tom\""));
     let play = Play {
         params: json!({ "speed": 0.145 }),
-        wheel: true,
+        wheel: WHEEL.to_vec(),
         mode: "Retrigger",
         port: "turn",
         ..Play::default()
@@ -77,7 +77,8 @@ fn one_voice_plays_through_the_engine() {
 }
 
 /// The ladder plays one note at each of six velocities, and a harder
-/// marimba strike is louder at every step.
+/// marimba strike is louder at every step. Each note is also compared
+/// with itself inside the take.
 #[test]
 fn a_harder_strike_is_louder_at_every_step() {
     let temp = TempDir::new("cli-review-ladder");
@@ -93,11 +94,31 @@ fn a_harder_strike_is_louder_at_every_step() {
             .all(|pair| pair[1].level > pair[0].level && pair[1].peak > pair[0].peak)
     );
     assert!(steps[5].level - steps[0].level > 6.0);
+    // The first note of the take is the note from rest, and a marimba bar
+    // carries little from one note to the next.
+    assert!(steps[0].carried == 0.0 && steps.iter().all(|step| step.carried.abs() < 1.5));
     assert!(
         steps
             .iter()
             .all(|step| step.brightness.is_some() && step.flatness.is_some() && step.attack.is_some())
     );
+}
+
+/// A singing bowl rings on under the next note, so its notes in the take
+/// are louder than from rest, and the change furthest from zero keeps its
+/// sign in either direction.
+#[test]
+fn a_voice_that_rings_on_is_louder_in_sequence() {
+    let temp = TempDir::new("cli-review-carried");
+    let mut report = report(temp.path());
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    let (_, _, steps) = tour.ladder(BARS, "Singing bowl", 55).unwrap();
+    assert!(steps[0].carried == 0.0 && steps[5].carried > 1.0);
+    assert!(furthest_from_rest(&steps) > 1.0);
+    let with = |carried: [f64; 3]| carried.map(|carried| Step { carried, ..steps[0] });
+    assert!((furthest_from_rest(&with([0.5, -8.0, 2.0])) + 8.0).abs() < 1e-12);
+    assert!((furthest_from_rest(&with([0.5, -2.0, 6.0])) - 6.0).abs() < 1e-12);
+    assert!(furthest_from_rest(&[]) == 0.0);
 }
 
 /// A kept sound is written with its hash, and a later tour refuses an

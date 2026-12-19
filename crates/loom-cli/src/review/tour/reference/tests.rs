@@ -1,0 +1,154 @@
+//! Tests of the recordings against their voices, with a made-up recording.
+
+use super::*;
+use loom_analysis::review::notebook::Report;
+use loom_analysis::review::read::{digest, write_float};
+use loom_analysis::review::references::recordings;
+use loom_test::TempDir;
+
+/// A run in a new folder under `temp`.
+fn report(temp: &TempDir) -> Report {
+    let folder = temp.path().join("run");
+    std::fs::create_dir(&folder).unwrap();
+    Report::new(folder, "tour", json!({ "commit": "test" }))
+}
+
+/// A made-up recording in `folder`, listed with its true hash: a quarter
+/// second of silence, then a tone of `hz` that is `shaped` over its
+/// `seconds`, as a WAV file named `file`.
+fn written(folder: &Path, file: &str, hz: f64, seconds: f64, shaped: impl Fn(f64) -> f64) -> Recording {
+    let silence = RATE / 4;
+    let x: Vec<f64> = (0..silence + (seconds * RATE as f64) as usize)
+        .map(|i| {
+            let t = (i as f64 - silence as f64) / RATE as f64;
+            if t < 0.0 {
+                0.0
+            } else {
+                0.5 * shaped(t) * (std::f64::consts::TAU * hz * t).sin()
+            }
+        })
+        .collect();
+    let mut item = recordings().remove(0);
+    item.file = file.into();
+    write_float(&folder.join(&item.file), &x).unwrap();
+    item.sha256 = digest(&folder.join(&item.file)).unwrap();
+    item
+}
+
+/// A made-up recording of a marimba's C4: a decaying tone.
+fn made_up(folder: &Path) -> Recording {
+    written(folder, "made-up.wav", 261.63, 1.0, |t| (-4.0 * t).exp())
+}
+
+/// One number of a line of the table.
+fn number(line: &str, column: usize) -> f64 {
+    line.split(',').nth(column).unwrap().parse().unwrap()
+}
+
+/// With no folder the tour reads no recording, writes no table, adds no
+/// case, and says so in the page's heading.
+#[test]
+fn no_folder_reads_no_recording() {
+    let temp = TempDir::new("cli-review-no-references");
+    let mut report = report(&temp);
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    tour.recordings(None, &recordings()).unwrap();
+    assert!(tour.report.cases.is_empty());
+    assert!(!tour.report.out.join("references.csv").exists());
+    assert!(tour.report.info["skipped"][0].as_str().unwrap().contains("no folder"));
+}
+
+/// A recording that is there is measured against its voice at every
+/// velocity. A missing one is named and passed over. The kept sounds of
+/// the tour gain nothing, so a recording is never taken for our own sound.
+#[test]
+fn a_recording_is_measured_against_its_voice() {
+    let temp = TempDir::new("cli-review-references");
+    let shared = temp.path().join("shared");
+    std::fs::create_dir(&shared).unwrap();
+    let mut missing = made_up(&shared);
+    let item = made_up(&shared);
+    missing.file = "absent.wav".into();
+    let mut report = report(&temp);
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    tour.recordings(Some(&shared), &[item.clone(), missing]).unwrap();
+    let text = std::fs::read_to_string(tour.report.out.join("references.csv")).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 2 + LADDER.len());
+    assert!(lines[0].starts_with("recording,instrument,key,source,velocity,dynamic,attack_ms"));
+    assert!(lines[1].contains(",recording,,ff,") && lines[7].contains(",voice,127,,"));
+    // The row that the tour wrote. The recording is read from its onset,
+    // past the silence before it: its first 80 ms hold the tone.
+    assert!((number(lines[1], 7) - 261.63).abs() < 8.0 && (number(lines[1], 8) - 261.63).abs() < 5.0);
+    let case = &tour.report.cases[0];
+    assert_eq!(case["group"], "Against a recording");
+    assert_eq!(case["tracks"].as_array().unwrap().len(), 1 + HEARD.len());
+    assert!(case["note"].as_str().unwrap().contains(&item.credit));
+    assert_eq!(tour.report.info["references"]["missing"], json!(["absent.wav"]));
+    assert!(tour.report.info["skipped"][0].as_str().unwrap().contains("1 of 2"));
+    assert_eq!(tour.report.info["references"]["used"], json!(["made-up.wav"]));
+    assert!(tour.index.is_empty() && tour.report.cases.len() == 1);
+}
+
+/// A bowed recording is answered with a note held as long as its own, and
+/// the note under the case gives the voice's softest velocity first.
+#[test]
+fn a_bowed_voice_holds_as_long_as_the_recording() {
+    let temp = TempDir::new("cli-review-bowed-reference");
+    let shared = temp.path().join("shared");
+    std::fs::create_dir(&shared).unwrap();
+    let mut item = written(&shared, "held.wav", 659.26, 0.7, |_| 1.0);
+    (item.module, item.voice, item.key) = ("bowed-string".into(), "Violin".into(), 76);
+    let mut report = report(&temp);
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    tour.recordings(Some(&shared), &[item]).unwrap();
+    let case = &tour.report.cases[0];
+    let held = case["tracks"][1]["source"]["events"][0][3].as_f64().unwrap();
+    assert!((held - 700.0).abs() < 15.0, "{held}");
+    let text = std::fs::read_to_string(tour.report.out.join("references.csv")).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    let (soft, hard) = (number(lines[2], 8), number(lines[7], 8));
+    assert!(format!("{soft:.0}") != format!("{hard:.0}"));
+    let note = case["note"].as_str().unwrap();
+    assert!(note.contains(&format!("voice {soft:.0} Hz at velocity 20 and {hard:.0} Hz at 127")));
+}
+
+/// A folder that is named and is not there stops the tour: it is not read
+/// as a folder with every recording missing.
+#[test]
+fn a_folder_that_is_not_there_stops_the_tour() {
+    let temp = TempDir::new("cli-review-absent-references");
+    let mut report = report(&temp);
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    let error = tour
+        .recordings(Some(&temp.path().join("absent")), &recordings())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("not a folder of recordings"));
+}
+
+/// A file that is not the listed one stops the tour.
+#[test]
+fn a_changed_recording_stops_the_tour() {
+    let temp = TempDir::new("cli-review-changed");
+    let shared = temp.path().join("shared");
+    std::fs::create_dir(&shared).unwrap();
+    let mut item = made_up(&shared);
+    item.sha256 = "0".repeat(64);
+    let mut report = report(&temp);
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    let error = tour.recordings(Some(&shared), &[item]).unwrap_err().to_string();
+    assert!(error.contains("not the listed recording"));
+}
+
+/// A recording is placed below, inside, or above the voice's own range,
+/// and not at all when either was not measured.
+#[test]
+fn a_recording_is_placed_against_the_range_of_the_voice() {
+    let voice = [Some(100.0), None, Some(300.0)];
+    assert!(placed(Some(50.0), &voice).contains("below"));
+    assert!(placed(Some(200.0), &voice).contains("inside"));
+    assert!(placed(Some(400.0), &voice).contains("above"));
+    assert_eq!(placed(None, &voice), "cannot be placed");
+    assert_eq!(placed(Some(1.0), &[None]), "cannot be placed");
+}

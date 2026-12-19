@@ -7,15 +7,15 @@
 //! It writes no product setting.
 
 mod drive;
-mod library;
 mod sound_map;
 
 use loom_analysis::review::Fault;
 use loom_analysis::review::notebook::{Case, Report, Track, csv_rows, fresh_folder, save};
 use loom_analysis::review::read::{digest, digest_bytes, read_audio, write_float};
+use loom_analysis::review::references as library;
+pub use loom_analysis::review::references::{MANIFEST, recordings};
 use loom_analysis::review::signals::{Features, Gaps, RATE, bounds, compare_features, gaps};
 use loom_lab::{Player, Scene};
-use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -23,37 +23,6 @@ use std::process::Command;
 
 /// What can go wrong, as text for the person who ran the command.
 type Failure = Box<dyn std::error::Error>;
-
-/// The list of the nine recordings: file names, hashes, credits, and terms.
-pub const MANIFEST: &str = include_str!("iowa.json");
-
-/// One recording of the list.
-#[derive(Debug, Clone, Deserialize, serde::Serialize)]
-pub struct Recording {
-    /// The family and the note, as one word.
-    pub id: String,
-    /// The file's name, with no folder.
-    pub file: String,
-    /// The SHA-256 hash the file must have.
-    pub sha256: String,
-    /// `development`, `reserve`, or `alternate string`.
-    pub split: String,
-    /// Who made it.
-    pub credit: String,
-    /// When its terms were read.
-    pub date: String,
-    /// Where its terms are.
-    pub terms: String,
-    /// The page that lists it.
-    pub catalogue: String,
-    /// Where it came from.
-    pub source: String,
-}
-
-/// The recordings of the list.
-pub fn recordings() -> Vec<Recording> {
-    serde_json::from_str(MANIFEST).expect("the bundled list of recordings is valid JSON")
-}
 
 /// Each family's notes and their MIDI keys. `E5A` is E5 on another string.
 pub fn pitches(family: &str) -> &'static [(&'static str, u8)] {
