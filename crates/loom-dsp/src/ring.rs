@@ -38,6 +38,20 @@ pub const LN_1000: f32 = 6.907_755_3;
 /// A mode at or above this share of the sample rate is silent.
 const HIGHEST_SHARE: f32 = 0.45;
 
+/// The turn of one sample of a mode at `hz` that falls by 60 dB in `decay`
+/// seconds, shrunk by that decay: its cosine and its sine. `None` for a mode
+/// too high for `rate` to carry.
+#[inline]
+#[must_use]
+pub fn turn(hz: f32, decay: f32, rate: f32) -> Option<(f32, f32)> {
+    if hz >= HIGHEST_SHARE * rate {
+        return None;
+    }
+    let shrink = (-LN_1000 / (decay.max(0.001) * rate)).exp();
+    let (sin, cos) = (TAU * hz / rate).sin_cos();
+    Some((shrink * cos, shrink * sin))
+}
+
 /// `N` decaying sines.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Ring<const N: usize> {
@@ -74,14 +88,12 @@ impl<const N: usize> Ring<N> {
     /// the height it rings at after a push that adds up to 1.
     #[inline]
     pub fn set(&mut self, k: usize, hz: f32, decay: f32, gain: f32) {
-        if hz >= HIGHEST_SHARE * self.rate {
+        let Some((cos, sin)) = turn(hz, decay, self.rate) else {
             self.silence(k);
             return;
-        }
-        let shrink = (-LN_1000 / (decay.max(0.001) * self.rate)).exp();
-        let (sin, cos) = (TAU * hz / self.rate).sin_cos();
-        self.cos[k] = shrink * cos;
-        self.sin[k] = shrink * sin;
+        };
+        self.cos[k] = cos;
+        self.sin[k] = sin;
         self.gain[k] = gain;
     }
 

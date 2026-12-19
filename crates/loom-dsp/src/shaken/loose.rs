@@ -36,7 +36,7 @@
 //! machine.
 
 use crate::noise::next_white;
-use crate::ring::Ring;
+use crate::ring::turn;
 use crate::share::per_sample;
 
 /// How many loose parts a rattle can have.
@@ -45,9 +45,8 @@ pub(super) const PARTS: usize = 70;
 /// How many of them can have tones of their own.
 pub(super) const SETS: usize = 18;
 
-/// How many tones each has, and how many a part with few has.
+/// How many tones each can have.
 pub(super) const TONES: usize = 16;
-const FEW: usize = 6;
 
 /// The tones of a thin round plate with a free edge, as ratios to the lowest,
 /// for a Poisson's ratio of 1/3. Solved from the condition of a free edge; the
@@ -254,8 +253,24 @@ pub(super) const FULL: f32 = 2.2;
 /// shakes as fast as it can throws no harder than this.
 const HARDEST: f32 = 1.0;
 
+/// The fastest a hand moves, in metres a second, and the fastest a part flies.
+/// A hand that jumps from one end of its range to the other would throw every
+/// part across its gap in one sample, again and again, and all of them would
+/// land as one.
+const HAND_FASTEST: f32 = 1.5 * FULL;
+
+/// The most a hand's speed changes in a second, in metres a second squared: a
+/// full stroke that stops on the palm in 2 ms. A hand that is told to jump
+/// would else drive its wall into every part that lies on it, in one sample,
+/// and all of them would sound as one.
+const HAND_QUICKEST: f32 = FULL / 0.002;
+const FASTEST: f32 = 1.5 * FULL;
+
 /// How far the hand goes from the middle to one end of its range, in metres.
 pub(super) const REACH: f32 = 0.15;
+
+/// The most that [`around`] gives to the tones of one bounce.
+const MOST_AROUND: f32 = 1.5;
 
 /// The longest a stroke is taken to have begun before its gate, in seconds.
 const LONGEST_FLIGHT: f32 = 0.25;
@@ -266,39 +281,59 @@ const WEIGHT: f32 = 9.8;
 /// The seed the parts are made from: every rattle of a kind is the same one.
 const MADE_FROM: u32 = 0x9E37_79B9;
 
-/// One loose part.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Part {
-    gap: f32,
-    keeps: f32,
-    /// The share of the frame's movement it feels along its own line.
-    feels: f32,
-    /// The share of its weight that pulls it along that line.
-    pull: f32,
-    drag: f32,
-    /// The share of what it is behind the hand that it catches up in a sample,
-    /// or 0 when it is never behind.
-    catches: f32,
-}
+/// How many tones a rattle can have in all, and how many are worked out as
+/// one group.
+const MODES: usize = SETS * TONES;
+const GROUP: usize = 8;
 
 /// The loose parts of one rattle, and what rings in them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Loose {
-    parts: [Part; PARTS],
+    /// How far each part can go, in metres.
+    gap: [f32; PARTS],
+    /// The share of its speed each keeps at a bounce.
+    keeps: [f32; PARTS],
+    /// The share of the frame's movement each feels along its own line.
+    feels: [f32; PARTS],
+    /// How its weight pulls each along that line, in metres a second squared.
+    pull: [f32; PARTS],
+    /// What each keeps of its speed in a sample as it flies.
+    slides: [f32; PARTS],
+    /// The share of what each is behind the hand that it catches up in a
+    /// sample: all of it in a stiff frame.
+    catches: [f32; PARTS],
+    /// How late each follows the hand, in seconds.
+    late: [f32; PARTS],
     place: [f32; PARTS],
     speed: [f32; PARTS],
     /// How much of the hand's change of speed each part has still to feel.
     behind: [f32; PARTS],
-    /// How late each part follows the hand, in seconds.
-    late: [f32; PARTS],
-    /// How many sets of tones there are, and how many tones each has.
+    /// Whether any part moves, or has something still to feel.
+    awake: bool,
+    /// How fast the frame moves, in metres a second.
+    frame: f32,
+    /// How many sets of tones there are, how many tones each has, and how many
+    /// of the sets may ring.
     sets: usize,
     each: usize,
+    live: usize,
     tones: [[Tone; TONES]; SETS],
-    rings: [Ring<TONES>; SETS],
+    /// Every tone as a decaying sine, set after set: its last two samples, and
+    /// what the next is made of them (J. O. Smith, *Introduction to Digital
+    /// Filters*, 2007, on the resonator of two poles). This is the decaying sine
+    /// of [`ring`](crate::ring) with half the work, which so many tones need.
+    last: [f32; MODES],
+    before: [f32; MODES],
+    of_last: [f32; MODES],
+    of_before: [f32; MODES],
+    /// What a bounce of 1 adds to the sample before the last of each tone, so
+    /// that the tone starts from nothing, as a thing that is struck moves away
+    /// from where it lay, and rings as high as it is loud. So a tone starts in
+    /// the same way at any sample rate.
+    starts: [f32; MODES],
     /// What a slow bounce loses of each tone: the square of its pitch over
     /// [`Rattle::soft`].
-    high: [[f32; TONES]; SETS],
+    high: [f32; MODES],
     /// The settings each set is tuned to.
     tuned: [Option<[f32; 3]>; SETS],
     /// Which set is looked at next.
@@ -321,36 +356,53 @@ impl Loose {
         // From 0 to 1, and 1, more or less `by`.
         let mut any = || 0.5 + 0.5 * next_white(&mut seed);
         let mut differs = |by: f32| 1.0 + by * (2.0 * any() - 1.0);
-        let mut parts = [Part {
-            gap: kind.gap,
-            keeps: kind.keeps,
-            feels: 1.0,
-            pull: WEIGHT,
-            drag: kind.drag,
-            catches: 0.0,
-        }; PARTS];
-        let mut late = [0.0; PARTS];
-        let mut tones = [[(0.0, 1.0, 0.0); TONES]; SETS];
-        let mut each = 0;
-        for (b, part) in parts.iter_mut().enumerate().take(kind.count[1]) {
-            part.gap = kind.gap * differs(kind.gaps_differ);
-            part.keeps = kind.keeps * differs(kind.keeps_differ);
-            part.drag = kind.drag * differs(kind.drags_differ);
+        let mut new = Self {
+            gap: [kind.gap; PARTS],
+            keeps: [kind.keeps; PARTS],
+            feels: [1.0; PARTS],
+            pull: [WEIGHT; PARTS],
+            slides: [1.0; PARTS],
+            catches: [1.0; PARTS],
+            late: [0.0; PARTS],
+            place: [0.0; PARTS],
+            speed: [0.0; PARTS],
+            behind: [0.0; PARTS],
+            awake: false,
+            frame: 0.0,
+            sets: kind.sets(),
+            each: 0,
+            live: 0,
+            tones: [[(0.0, 1.0, 0.0); TONES]; SETS],
+            last: [0.0; MODES],
+            before: [0.0; MODES],
+            of_last: [0.0; MODES],
+            of_before: [0.0; MODES],
+            starts: [0.0; MODES],
+            high: [0.0; MODES],
+            tuned: [None; SETS],
+            turn: 0,
+            rings_on: [false; SETS],
+            rate,
+        };
+        for b in 0..kind.count[1] {
+            new.gap[b] = kind.gap * differs(kind.gaps_differ);
+            new.keeps[b] = kind.keeps * differs(kind.keeps_differ);
+            new.slides[b] = 1.0 - kind.drag * differs(kind.drags_differ) / rate;
             // Each part lies along a line of its own, so it feels its own share
             // of the stroke and of its weight.
-            part.feels = kind.feels + (1.0 - kind.feels) * differs(1.0) * 0.5;
-            part.pull = WEIGHT * (kind.pull + (1.0 - kind.pull) * differs(1.0) * 0.5);
+            new.feels[b] = kind.feels + (1.0 - kind.feels) * differs(1.0) * 0.5;
+            new.pull[b] = WEIGHT * (kind.pull + (1.0 - kind.pull) * differs(1.0) * 0.5);
             let [soon, latest] = kind.lag;
             if latest > 0.0 {
-                late[b] = soon + (latest - soon) * differs(1.0) * 0.5;
-                part.catches = per_sample(late[b], rate);
+                new.late[b] = soon + (latest - soon) * differs(1.0) * 0.5;
+                new.catches[b] = per_sample(new.late[b], rate);
             }
             match kind.tones {
                 Tones::Plates { low, differ, long } => {
                     // Two discs in a slot, each with a lowest tone of its own.
                     // Each sounds some of a plate's tones, and no two discs the
                     // same ones.
-                    each = TONES;
+                    new.each = TONES;
                     let mut at = 0;
                     for disc in 0..2 {
                         let low = low * differs(differ);
@@ -360,7 +412,7 @@ impl Loose {
                             let hz = low * PLATE[k] * differs(0.01);
                             let seconds = long * (PLATE_LONG_HZ / hz).powf(FALLS) * differs(0.2);
                             let sends = (hz / SENDS_HZ).powi(2);
-                            tones[b][at] = (hz, seconds, sends / (1.0 + sends));
+                            new.tones[b][at] = (hz, seconds, sends / (1.0 + sends));
                             at += 1;
                         }
                     }
@@ -372,38 +424,23 @@ impl Loose {
                 } => {
                     // No two bells are one size. They are strung in no order, so
                     // a few of them are spread as widely as all.
-                    each = of_one.len();
+                    new.each = of_one.len();
                     let spot = (b as f32 * 0.618_034).fract();
                     let [lowest, highest] = BELLS_SPAN;
                     let low = low * (lowest + (highest - lowest) * spot) * differs(0.04);
-                    for (tone, &(ratio, level)) in tones[b].iter_mut().zip(of_one) {
+                    for (tone, &(ratio, level)) in new.tones[b].iter_mut().zip(of_one) {
                         let hz = low * ratio * differs(0.015);
                         *tone = (hz, long * (BELL_LONG_HZ / hz).powf(FALLS) * differs(0.2), level);
                     }
                 }
                 Tones::Shell(shell) => {
-                    each = shell.len();
-                    tones[0][..each].copy_from_slice(shell);
+                    new.each = shell.len();
+                    new.tones[0][..shell.len()].copy_from_slice(shell);
                 }
             }
         }
-        debug_assert!(each <= TONES && kind.count[1] <= PARTS && kind.sets() <= SETS);
-        Self {
-            parts,
-            place: [0.0; PARTS],
-            speed: [0.0; PARTS],
-            behind: [0.0; PARTS],
-            late,
-            sets: kind.sets(),
-            each,
-            tones,
-            rings: [Ring::new(rate); SETS],
-            high: [[0.0; TONES]; SETS],
-            tuned: [None; SETS],
-            turn: 0,
-            rings_on: [false; SETS],
-            rate,
-        }
+        debug_assert!(new.each <= TONES && kind.count[1] <= PARTS && new.sets <= SETS);
+        new
     }
 
     /// Tunes one set of tones, if a setting is new for it: `[size, ring,
@@ -417,8 +454,18 @@ impl Loose {
         }
         let s = self.turn;
         self.turn = (s + 1) % self.sets;
-        self.rings[s].rest();
-        self.rings_on[s] = !self.rings[s].is_still();
+        // Ends tones too weak to hear, so none runs on numbers too small for
+        // the processor to handle quickly.
+        let mut rings = false;
+        for at in s * self.each..(s + 1) * self.each {
+            if self.last[at].abs() + self.before[at].abs() < 1e-9 {
+                (self.last[at], self.before[at]) = (0.0, 0.0);
+            } else {
+                rings = true;
+            }
+        }
+        self.rings_on[s] = rings;
+        self.live = self.rings_on.iter().rposition(|&on| on).map_or(0, |last| last + 1);
         if self.tuned[s] != Some(wanted) {
             self.tune(s, kind, wanted, level, &colours);
         }
@@ -438,8 +485,27 @@ impl Loose {
         let even = if after > 0.0 { (before / after).sqrt() } else { 1.0 };
         for (k, &(hz, seconds, loud)) in tones.iter().enumerate() {
             let hz = hz / size;
-            self.rings[s].set(k, hz, seconds * ring, loud * level * even * colours(hardness, hz));
-            self.high[s][k] = (hz / kind.soft).powi(2);
+            let at = s * self.each + k;
+            self.high[at] = (hz / kind.soft).powi(2);
+            if let Some((cos, sin)) = turn(hz, seconds * ring, self.rate) {
+                let shrinks = cos * cos + sin * sin;
+                // A tone that rings goes on as high as it was, and from where
+                // it was in its turn. Its last sample stays, and the one before
+                // is worked out anew: the same two samples would be a tone of
+                // another height at the new pitch.
+                let (was_cos, was_shrinks) = (0.5 * self.of_last[at], self.of_before[at]);
+                let was_sin = (was_shrinks - was_cos * was_cos).max(0.0).sqrt();
+                if was_sin > 0.0 {
+                    let across = (self.last[at] * was_cos - was_shrinks * self.before[at]) / was_sin;
+                    self.before[at] = (self.last[at] * cos - across * sin) / shrinks;
+                }
+                (self.of_last[at], self.of_before[at]) = (2.0 * cos, shrinks);
+                self.starts[at] = -loud * level * even * colours(hardness, hz) * sin / shrinks;
+            } else {
+                // Too high to carry at this sample rate.
+                (self.of_last[at], self.of_before[at], self.starts[at]) = (0.0, 0.0, 0.0);
+                (self.last[at], self.before[at]) = (0.0, 0.0);
+            }
         }
     }
 
@@ -454,34 +520,33 @@ impl Loose {
         let count = count.min(PARTS);
         // When each part would land, if the hand stopped now.
         let mut first = f32::MAX;
+        let mut gains = [0.0; PARTS];
         for b in 0..count {
-            let part = &self.parts[b];
-            let speed = self.speed[b] + lost * part.feels;
+            let (gap, pull, place) = (self.gap[b], self.pull[b], self.place[b]);
+            // A part that the hand holds on the far wall is thrown back from
+            // it. Thrown at it, all such parts would sound as one.
+            let side = if place >= gap { -1.0 } else { 1.0 };
+            gains[b] = side * lost * self.feels[b];
+            let speed = self.speed[b] + gains[b];
             let lands = if self.late[b] > 0.0 {
                 // It has all of the stroke's speed by the time it is this late,
                 // at the latest.
-                let far = if speed > 0.0 {
-                    part.gap - self.place[b]
-                } else {
-                    self.place[b]
-                };
+                let far = if speed > 0.0 { gap - place } else { place };
                 self.late[b] + far / speed.abs().max(1e-3)
             } else {
-                let up = speed * speed - 2.0 * part.pull * (part.gap - self.place[b]);
+                let up = speed * speed - 2.0 * pull * (gap - place);
                 if speed > 0.0 && up > 0.0 {
                     // It reaches the far wall against its weight.
-                    (speed - up.sqrt()) / part.pull
+                    (speed - up.sqrt()) / pull
                 } else {
                     // It turns, and falls back to the wall it lay on.
-                    (speed + (speed * speed + 2.0 * part.pull * self.place[b]).sqrt()) / part.pull
+                    (speed + (speed * speed + 2.0 * pull * place).sqrt()) / pull
                 }
             };
             first = first.min(lands);
         }
         let ago = (0.97 * first).clamp(0.0, LONGEST_FLIGHT);
-        for b in 0..count {
-            let part = &self.parts[b];
-            let gains = lost * part.feels;
+        for (b, &gains) in gains.iter().enumerate().take(count) {
             // What a part on a strap has felt of the stroke by now, and how far
             // that took it.
             let (felt, went) = if self.late[b] > 0.0 {
@@ -491,88 +556,136 @@ impl Loose {
             } else {
                 (1.0, ago)
             };
-            let place = self.place[b] + self.speed[b] * ago + gains * went - 0.5 * part.pull * ago * ago;
-            self.place[b] = place.clamp(0.0, part.gap);
-            self.speed[b] += gains * felt - part.pull * ago;
+            let place = self.place[b] + self.speed[b] * ago + gains * went - 0.5 * self.pull[b] * ago * ago;
+            self.place[b] = place.clamp(0.0, self.gap[b]);
+            self.speed[b] += gains * felt - self.pull[b] * ago;
         }
+        self.awake = true;
     }
 
-    /// The next sample. The frame's speed changed by `moved` metres a second,
-    /// `count` parts play, and a bounce keeps `lasting` times its usual share of
-    /// what it loses.
+    /// The next sample. The hand moves at `speed` metres a second, `count`
+    /// parts play, a bounce keeps `lasting` times its usual share of what it
+    /// loses, and is `loud` times as loud as usual.
     #[inline]
-    pub(super) fn tick(&mut self, kind: &Rattle, moved: f32, count: usize, lasting: f32, seed: &mut u32) -> f32 {
+    pub(super) fn tick(
+        &mut self,
+        kind: &Rattle,
+        speed: f32,
+        count: usize,
+        [lasting, loud]: [f32; 2],
+        seed: &mut u32,
+    ) -> f32 {
+        // No hand is faster than this, or changes its speed sooner, whatever
+        // it is told.
+        let speed = speed.clamp(-HAND_FASTEST, HAND_FASTEST);
+        let most = HAND_QUICKEST / self.rate;
+        let moved = (speed - self.frame).clamp(-most, most);
+        self.frame += moved;
+        // Parts that lie on their walls under a still frame stay there. A part
+        // that is taken away stays where it is, and what rang in it rings out.
+        if self.awake || moved != 0.0 {
+            self.fly(kind, moved, count.min(PARTS), [lasting, loud], seed);
+        }
+        self.ring()
+    }
+
+    /// Moves every part by one sample, and lets those that meet a wall bounce.
+    #[inline]
+    fn fly(&mut self, kind: &Rattle, moved: f32, count: usize, [lasting, loud]: [f32; 2], seed: &mut u32) {
         let dt = 1.0 / self.rate;
+        // Every part alike, with no bounce yet.
+        for b in 0..count {
+            let behind = self.behind[b] + moved;
+            let felt = behind * self.catches[b];
+            let rest = behind - felt;
+            self.behind[b] = if rest.abs() < 1e-9 { 0.0 } else { rest };
+            // No hand throws a part faster than this, whatever it is told.
+            let speed = (self.speed[b] - felt * self.feels[b] - self.pull[b] * dt) * self.slides[b];
+            let speed = speed.clamp(-FASTEST, FASTEST);
+            self.speed[b] = speed;
+            self.place[b] += speed * dt;
+        }
         let shared = self.sets == 1;
-        let mut keep = [1.0; SETS];
-        // A part that is taken away stays where it is, and what rang in it
-        // rings out.
-        for b in 0..count.min(PARTS) {
-            let part = &self.parts[b];
-            let felt = if part.catches > 0.0 {
-                let behind = self.behind[b] + moved;
-                let felt = behind * part.catches;
-                self.behind[b] = if (behind - felt).abs() < 1e-9 {
-                    0.0
-                } else {
-                    behind - felt
-                };
-                felt
+        let mut awake = false;
+        for b in 0..count {
+            let (place, speed) = (self.place[b], self.speed[b]);
+            let (hit, wall) = if place <= 0.0 && speed < 0.0 {
+                (-speed, 0.0)
+            } else if place >= self.gap[b] && speed > 0.0 {
+                (speed, self.gap[b])
             } else {
-                moved
+                awake = true;
+                continue;
             };
-            // A part that lies on its wall under a still frame stays there.
-            if felt == 0.0 && self.speed[b] == 0.0 && self.place[b] == 0.0 {
+            self.place[b] = wall;
+            if hit < kind.least {
+                // It rests on the wall.
+                self.speed[b] = 0.0;
+                awake |= self.behind[b] != 0.0 || wall != 0.0;
                 continue;
             }
-            let mut speed = self.speed[b] - felt * part.feels - part.pull * dt;
-            speed -= speed * part.drag * dt;
-            let mut place = self.place[b] + speed * dt;
-            let mut hit = 0.0;
-            if place <= 0.0 && speed < 0.0 {
-                hit = -speed;
-                place = 0.0;
-                speed = hit;
-            } else if place >= part.gap && speed > 0.0 {
-                hit = speed;
-                place = part.gap;
-                speed = -hit;
-            }
-            if hit > 0.0 {
-                if hit < kind.least {
-                    speed = 0.0;
+            awake = true;
+            // What it loses at a bounce, made longer or shorter.
+            let loses = ((1.0 - self.keeps[b]) / lasting).clamp(0.05, 1.0);
+            self.speed[b] = -speed * (1.0 - loses) * around(seed, kind.rough);
+            // No bounce is harder than the hardest stroke.
+            let strength = (hit / FULL).min(HARDEST);
+            let slow = 1.0 - strength.min(1.0);
+            let s = if shared { 0 } else { b };
+            for at in s * self.each..(s + 1) * self.each {
+                // The wall takes from what rang before, and not from this bounce.
+                let wakes = loud * strength * around(seed, 0.5) / (1.0 + slow * self.high[at]);
+                // Parts that share a shell land at places of their own, and a
+                // tone moves one way at one place and the other way at the
+                // next. So parts that land together do not add up as one.
+                let wakes = if shared && next_white(seed) < 0.0 {
+                    -wakes
                 } else {
-                    // What it loses at a bounce, made longer or shorter.
-                    let loses = ((1.0 - part.keeps) / lasting).clamp(0.05, 1.0);
-                    speed *= (1.0 - loses) * around(seed, kind.rough);
-                    // No bounce is harder than the hardest stroke.
-                    let strength = (hit / FULL).min(HARDEST);
-                    let slow = 1.0 - strength.min(1.0);
-                    // The wall takes from what rang before, and not from this bounce.
-                    let fresh = strength / kind.left;
-                    let s = if shared { 0 } else { b };
-                    for k in 0..self.each {
-                        let wake = 1.0 / (1.0 + slow * self.high[s][k]);
-                        self.rings[s].hit(k, fresh * wake * around(seed, 0.5));
-                    }
-                    keep[s] = kind.left;
-                    self.rings_on[s] = true;
-                }
-            }
-            self.place[b] = place;
-            self.speed[b] = speed;
-        }
-        let mut sound = 0.0;
-        for s in 0..self.sets {
-            if self.rings_on[s] {
-                sound += if self.each <= FEW {
-                    self.rings[s].tick_first::<FEW>(0.0, keep[s])
-                } else {
-                    self.rings[s].tick(0.0, keep[s])
+                    wakes
                 };
+                let last = self.last[at] * kind.left;
+                let before = self.before[at] * kind.left + wakes * self.starts[at];
+                // A part of its own that bounces again and again while it
+                // rings gives its tones no more than its hardest bounce from
+                // rest would. It has no more to give.
+                let (cos, shrinks) = (0.5 * self.of_last[at], self.of_before[at]);
+                let sin2 = shrinks - cos * cos;
+                let across2 = (last * cos - shrinks * before).powi(2);
+                let high2 = last * last * sin2 + across2;
+                let most2 = (MOST_AROUND * loud * self.starts[at] * shrinks).powi(2);
+                let fits = if !shared && high2 > most2 {
+                    (most2 / high2).sqrt()
+                } else {
+                    1.0
+                };
+                self.last[at] = last * fits;
+                self.before[at] = before * fits;
+            }
+            self.rings_on[s] = true;
+            self.live = self.live.max(s + 1);
+        }
+        self.awake = awake;
+    }
+
+    /// The next sample of every tone that may ring. The tones are added up in
+    /// groups, in an order that is the same on every machine.
+    #[inline]
+    fn ring(&mut self) -> f32 {
+        let to = (self.live * self.each).next_multiple_of(GROUP);
+        let (last, _) = self.last[..to].as_chunks_mut::<GROUP>();
+        let (before, _) = self.before[..to].as_chunks_mut::<GROUP>();
+        let (of_last, _) = self.of_last[..to].as_chunks::<GROUP>();
+        let (of_before, _) = self.of_before[..to].as_chunks::<GROUP>();
+        let mut sums = [0.0; GROUP];
+        for (((last, before), of_last), of_before) in last.iter_mut().zip(before).zip(of_last).zip(of_before) {
+            for k in 0..GROUP {
+                let next = of_last[k] * last[k] - of_before[k] * before[k];
+                before[k] = last[k];
+                last[k] = next;
+                sums[k] += next;
             }
         }
-        sound
+        ((sums[0] + sums[4]) + (sums[1] + sums[5])) + ((sums[2] + sums[6]) + (sums[3] + sums[7]))
     }
 }
 

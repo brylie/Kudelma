@@ -9,10 +9,10 @@ const RATE: f32 = 48_000.0;
 fn struck(count: usize) -> (Loose, Vec<f32>) {
     let mut loose = Loose::new(&JINGLES, RATE);
     loose.look(&JINGLES, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
-    loose.stroke(1.0, JINGLES.count[1]);
     let mut seed = 1;
+    loose.stroke(1.0, JINGLES.count[1]);
     let sound = (0..count)
-        .map(|_| loose.tick(&JINGLES, 0.0, JINGLES.count[1], 1.0, &mut seed))
+        .map(|_| loose.tick(&JINGLES, 0.0, JINGLES.count[1], [1.0, 1.0], &mut seed))
         .collect();
     (loose, sound)
 }
@@ -41,7 +41,7 @@ fn every_part_has_tones_of_its_own() {
 #[test]
 fn a_few_bells_are_spread_as_all() {
     let loose = Loose::new(&BELLS, RATE);
-    assert_eq!((loose.sets, loose.each), (BELLS.count[1], FEW));
+    assert_eq!((loose.sets, loose.each), (BELLS.count[1], 6));
     let lowest = |bells: &[[Tone; TONES]]| -> [f32; 2] {
         let lows = bells.iter().map(|tones| tones[0].0);
         [lows.clone().fold(f32::MAX, f32::min), lows.fold(0.0, f32::max)]
@@ -63,10 +63,10 @@ fn peas_share_one_shell() {
 fn half_by(kind: &Rattle) -> usize {
     let mut loose = Loose::new(kind, RATE);
     loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
-    loose.stroke(1.0, kind.count[1]);
     let mut seed = 1;
+    loose.stroke(1.0, kind.count[1]);
     let sound: Vec<f32> = (0..48_000)
-        .map(|_| loose.tick(kind, 0.0, kind.count[1], 1.0, &mut seed))
+        .map(|_| loose.tick(kind, 0.0, kind.count[1], [1.0, 1.0], &mut seed))
         .collect();
     assert!(loose.behind.iter().all(|&behind| behind == 0.0));
     let all: f32 = sound.iter().map(|x| x * x).sum();
@@ -96,10 +96,10 @@ fn a_stroke_lands_on_the_beat() {
     for kind in [&JINGLES, &BELLS, &PEAS] {
         let mut loose = Loose::new(kind, RATE);
         loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
-        loose.stroke(1.0, kind.count[1]);
         let mut seed = 1;
+        loose.stroke(1.0, kind.count[1]);
         let sound: Vec<f32> = (0..96)
-            .map(|_| loose.tick(kind, 0.0, kind.count[1], 1.0, &mut seed))
+            .map(|_| loose.tick(kind, 0.0, kind.count[1], [1.0, 1.0], &mut seed))
             .collect();
         let first = sound.iter().position(|&x| x != 0.0).expect("no part landed");
         assert!(first < 48, "the first part landed after {first} samples");
@@ -114,12 +114,13 @@ fn the_parts_come_to_rest() {
     let (mut loose, _) = struck(48_000);
     let mut seed = 1;
     for _ in 0..240_000 {
-        let _ = loose.tick(&JINGLES, 0.0, JINGLES.count[1], 1.0, &mut seed);
+        let _ = loose.tick(&JINGLES, 0.0, JINGLES.count[1], [1.0, 1.0], &mut seed);
         loose.look(&JINGLES, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
     }
     assert_eq!([loose.place, loose.speed, loose.behind], [[0.0; PARTS]; 3]);
-    assert!(loose.rings.iter().all(Ring::is_still));
-    assert_eq!(loose.tick(&JINGLES, 0.0, JINGLES.count[1], 1.0, &mut seed), 0.0);
+    assert!(loose.last.iter().chain(&loose.before).all(|&sample| sample == 0.0));
+    assert!(!loose.awake);
+    assert_eq!(loose.tick(&JINGLES, 0.0, JINGLES.count[1], [1.0, 1.0], &mut seed), 0.0);
 }
 
 /// A still frame leaves the parts where they lie, in silence.
@@ -128,5 +129,69 @@ fn a_still_frame_is_silent() {
     let mut loose = Loose::new(&JINGLES, RATE);
     loose.look(&JINGLES, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
     let mut seed = 1;
-    assert!((0..4800).all(|_| loose.tick(&JINGLES, 0.0, JINGLES.count[1], 1.0, &mut seed) == 0.0));
+    assert!((0..4800).all(|_| loose.tick(&JINGLES, 0.0, JINGLES.count[1], [1.0, 1.0], &mut seed) == 0.0));
+}
+
+/// A tone that rings while its size changes goes on as high as it was: no
+/// setting that moves makes it louder.
+#[test]
+fn a_new_size_keeps_what_rings() {
+    for kind in [&JINGLES, &BELLS, &PEAS] {
+        let mut loose = Loose::new(kind, RATE);
+        loose.look(kind, [1.0, 3.0, 0.5], 1.0, |_, _| 1.0);
+        let mut seed = 1;
+        loose.stroke(1.0, kind.count[1]);
+        let mut peak = |loose: &mut Loose, count: usize| {
+            (0..count)
+                .map(|_| loose.tick(kind, 0.0, kind.count[1], [1.0, 1.0], &mut seed).abs())
+                .fold(0.0, f32::max)
+        };
+        let before = peak(&mut loose, 960);
+        // Every set is tuned to each new size in turn, while it rings.
+        let mut after = 0.0f32;
+        for step in 0..200 {
+            let size = if step % 2 == 0 { 0.6 } else { 1.6 };
+            loose.look(kind, [size, 3.0, 0.5], 1.0, |_, _| 1.0);
+            after = after.max(peak(&mut loose, 32));
+        }
+        assert!(after < 1.5 * before, "{before}, then {after}");
+    }
+}
+
+/// A stroke on parts that the moving hand holds on the far wall throws them
+/// back from it, each at its own time. They do not all sound in one sample.
+#[test]
+fn a_stroke_on_held_parts_is_no_single_bang() {
+    for kind in [&JINGLES, &BELLS, &PEAS] {
+        let count = kind.count[1];
+        let mut seed = 1;
+        // A stroke from rest, for the size of one.
+        let mut loose = Loose::new(kind, RATE);
+        loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
+        loose.stroke(1.0, count);
+        let usual = (0..4800)
+            .map(|_| loose.tick(kind, 0.0, count, [1.0, 1.0], &mut seed).abs())
+            .fold(0.0, f32::max);
+        // The hand slows for a long time, so every part comes to lie on the
+        // far wall. Then the stroke.
+        let mut loose = Loose::new(kind, RATE);
+        loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
+        let mut speed = 0.0;
+        for _ in 0..9600 {
+            speed -= 30.0 / RATE;
+            loose.tick(kind, speed, count, [1.0, 1.0], &mut seed);
+        }
+        for _ in 0..4800 {
+            speed -= 30.0 / RATE;
+            loose.tick(kind, speed, count, [1.0, 1.0], &mut seed);
+        }
+        loose.stroke(1.0, count);
+        let held = (0..4800)
+            .map(|_| {
+                speed -= 30.0 / RATE;
+                loose.tick(kind, speed, count, [1.0, 1.0], &mut seed).abs()
+            })
+            .fold(0.0, f32::max);
+        assert!(held < 2.0 * usual, "{usual}, held {held}");
+    }
 }

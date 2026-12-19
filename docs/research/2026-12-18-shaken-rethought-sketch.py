@@ -46,17 +46,12 @@ def frame_speed(seconds, strokes, shakes):
 def bounce(speed_of_frame, bodies, rand):
     """Each loose body flies in its gap as the frame moves. Returns (sample, body, speed of the hit)."""
     hits = []
-    place = [0.0] * len(bodies); speed = [0.0] * len(bodies); own = [0.0] * len(bodies)
+    place = [0.0] * len(bodies); speed = [0.0] * len(bodies)
     last = 0.0
     for i, v in enumerate(speed_of_frame):
         moved = v - last; last = v
         for b, body in enumerate(bodies):
-            # A part on a loose strap follows the hand late: its own frame catches up in `lag` seconds.
-            if body.get('lag', 0.0) > 0.0:
-                before = own[b]; own[b] += (v - own[b]) * DT / body['lag']; felt = own[b] - before
-            else:
-                felt = moved
-            s = speed[b] - felt * body.get('feels', 1.0) - body['pull'] * DT
+            s = speed[b] - moved * body.get('feels', 1.0) - body['pull'] * DT
             s -= s * body['drag'] * DT
             p = place[b] + s * DT
             hit = 0.0
@@ -115,8 +110,8 @@ def thumps(seconds, strokes, modes, touch=0.002):
     return out
 
 def tambourine(rand, o):
-    slots = int(o.get('slots', 8)); each = int(o.get('each', 16))
-    low = o.get('low', 950.0); long = o.get('long', 0.6)
+    slots = int(o.get('slots', 8)); each = int(o.get('each', 11))
+    low = o.get('low', 900.0); long = o.get('long', 0.30)
     bodies = []; tones = []
     for b in range(slots):
         # The slots stand round the ring, so each pair feels its own share of its weight.
@@ -126,34 +121,34 @@ def tambourine(rand, o):
         # Two discs in a slot, each with its own lowest tone. Each sounds some of a plate's tones.
         for disc in range(2):
             base = low * rand.around(0.12)
-            picks = [k for k in range(4, len(PLATE)) if (k + b + disc) % 2 == 0 or (k * 7 + b * 3 + disc) % 5 == 0]
+            picks = [k for k in range(2, len(PLATE)) if (k + b + 2 * disc) % 4 < 1 or (k * 7 + b * 3 + disc) % 5 == 0]
             for k in picks[: (each + 1 - disc) // 2]:
                 hz = base * PLATE[k] * rand.around(0.01)
                 if hz > 0.45 * RATE: continue
-                t60 = long * (8000.0 / hz) ** 0.3 * rand.around(0.2)
+                t60 = long * (3000.0 / hz) ** 0.55 * rand.around(0.2)
                 # A small disc sends out little of what is low: its size is a wavelength at about 2 kHz.
-                level = (hz / 7000.0) ** 2 / (1.0 + (hz / 7000.0) ** 2)
+                level = (hz / 2200.0) ** 2 / (1.0 + (hz / 2200.0) ** 2) / (1.0 + (hz / 14000.0) ** 2)
                 tones.append((b, hz, t60, level))
-    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 12000.0), damp=o.get('damp', 0.7), level=o.get('level', 0.05),
+    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 5000.0), damp=o.get('damp', 0.5), level=o.get('level', 0.05),
                                skin=[(210.0, 0.12, 1.0), (340.0, 0.07, 0.5), (880.0, 0.02, 0.25)], skin_level=0.11)
 
 def bells(rand, o):
-    count = int(o.get('bells', 12)); each = int(o.get('each', 6))
-    low = o.get('low', 2400.0); long = o.get('long', 1.3)
-    ratios = [1.0, 2.25, 2.9, 4.2, 6.6, 3.4, 5.2]        # our own, after the groups of a recording
-    levels = [0.5, 0.6, 0.8, 1.0, 0.7, 0.5, 0.5]
+    count = int(o.get('bells', 12)); each = int(o.get('each', 5))
+    low = o.get('low', 3300.0); long = o.get('long', 0.5)
+    ratios = [1.0, 1.47, 2.09, 2.56, 3.39, 4.1, 5.3]        # our own: no table for a ball with a cut was found
+    levels = [1.0, 0.8, 0.6, 0.45, 0.35, 0.25, 0.2]
     bodies = []; tones = []
     for b in range(count):
         # The bells hang from the strap each its own way, and a pellet meets a round wall at any angle.
-        bodies.append(dict(gap=0.022 * rand.around(0.2), keeps=o.get('keeps', 0.55) * rand.around(0.15), rough=0.4, lag=0.004 + 0.03 * rand.next(),
+        bodies.append(dict(gap=0.016 * rand.around(0.2), keeps=o.get('keeps', 0.55) * rand.around(0.15), rough=0.4,
                            feels=0.7 + 0.3 * rand.next(), pull=o.get('pull', 9.8) * (0.4 + 0.6 * rand.next()),
                            drag=1.0, least=0.04))
         base = low * (0.82 + 0.4 * b / max(1, count - 1)) * rand.around(0.04)
         for k in range(each):
             hz = base * ratios[k] * rand.around(0.015)
             if hz > 0.45 * RATE: continue
-            tones.append((b, hz, long * (6000.0 / hz) ** 0.3 * rand.around(0.2), levels[k]))
-    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 14000.0), damp=o.get('damp', 0.8), level=o.get('level', 0.06), skin=[], skin_level=0.0)
+            tones.append((b, hz, long * (3300.0 / hz) ** 0.5 * rand.around(0.2), levels[k]))
+    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 7000.0), damp=o.get('damp', 0.7), level=o.get('level', 0.06), skin=[], skin_level=0.0)
 
 def gourd(rand, o):
     peas = int(o.get('peas', 40))
@@ -165,11 +160,11 @@ def gourd(rand, o):
                            feels=0.55 + 0.45 * rand.next(), pull=o.get('pull', 9.8) * (0.3 + 0.7 * rand.next()),
                            drag=2.0 * rand.around(0.5), least=0.06))
     # One shell for all: every pea wakes the same few short tones of the gourd's wall.
-    shell = [(3300.0, 0.014, 0.25), (4600.0, 0.012, 0.6), (6000.0, 0.01, 1.0), (7600.0, 0.009, 1.0), (9500.0, 0.008, 0.8), (12500.0, 0.006, 0.5)]
+    shell = [(1400.0, 0.018, 0.5), (2300.0, 0.014, 0.8), (3400.0, 0.011, 1.0), (4700.0, 0.009, 0.9), (6500.0, 0.007, 0.7), (9000.0, 0.005, 0.4)]
     for b in range(peas):
         for hz, t60, level in shell:
             tones.append((b, hz * o.get('size', 1.0), t60, level))
-    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 9000.0), damp=1.0, level=o.get('level', 0.035), skin=[], skin_level=0.0, shared=len(shell))
+    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 4000.0), damp=1.0, level=o.get('level', 0.035), skin=[], skin_level=0.0, shared=len(shell))
 
 def scene():
     """Light shakes, full strokes, and a pattern with accents."""

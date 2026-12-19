@@ -237,9 +237,9 @@ const TAMBOURINE: Kind = Kind {
     settle: 0.32,
     throw: 0.004,
     // The level of the whole is for the jingles. This keeps the skin as loud as it was.
-    thump: 4.4,
+    thump: 4.6,
     back: 0.7,
-    level: 0.025,
+    level: 0.03,
     loose: Some(&loose::JINGLES),
 };
 
@@ -253,7 +253,7 @@ const SLEIGH_BELLS: Kind = Kind {
     throw: 0.01,
     thump: 0.0,
     back: 0.6,
-    level: 0.03,
+    level: 0.026,
     loose: Some(&loose::BELLS),
 };
 
@@ -721,10 +721,17 @@ impl Shaken {
             self.loose.stroke(kind.back * self.velocity, count);
         }
         // The energy is what the face shows, as for beads.
-        let change = self.throw(settings, play);
-        let sound = self
-            .loose
-            .tick(rattle, change * loose::REACH, count, settings.settling, &mut self.seed);
+        let _ = self.throw(settings, play);
+        // More parts, and tones that ring for longer, add up. That is taken
+        // away as it is for beads. Fewer parts, or shorter tones, are not
+        // made louder: each bounce is as high as it is, however short.
+        if self.beads.made != Some([settings.beads, settings.ring]) {
+            self.beads.made = Some([settings.beads, settings.ring]);
+            self.beads.even = evens(rattle.parts(kind.beads) as f32, count as f32, settings.ring).min(1.0);
+        }
+        let speed = self.hand.speed * loose::REACH;
+        let shape = [settings.settling, self.beads.even];
+        let sound = self.loose.tick(rattle, speed, count, shape, &mut self.seed);
         if kind.thump > 0.0 {
             let (push, _) = self.thump.tick();
             (0..SKIN).for_each(|k| self.ring.hit(k, push));
