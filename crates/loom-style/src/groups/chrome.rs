@@ -120,7 +120,7 @@ crate::group! {
         mark: Size,
         /// The room between that mark and the label.
         mark_gap: Spacing,
-        /// The dot before a chosen radio item.
+        /// The dot before a menu's chosen item of a set.
         dot: Size,
     }
 }

@@ -665,7 +665,7 @@ fn hovering_the_toolbar_rebuilds_no_panel() {
 }
 
 /// The UI IDs and bounds of the parts a player operates under `panel`:
-/// buttons, radios, check boxes, sliders, fields, selects, and options,
+/// buttons, check boxes, sliders, fields, selects, and options,
 /// as the accessibility tree names them and the runtime lays them out.
 fn operated_parts(ui: &mut crate::ui_test::Ui, panel: &UiId) -> Vec<(UiId, loom_ui_core::Rect)> {
     use accesskit::Role;
@@ -677,7 +677,6 @@ fn operated_parts(ui: &mut crate::ui_test::Ui, panel: &UiId) -> Vec<(UiId, loom_
             matches!(
                 tree.node_by_id(id).role(),
                 Role::Button
-                    | Role::RadioButton
                     | Role::CheckBox
                     | Role::Slider
                     | Role::TextInput
@@ -720,14 +719,14 @@ fn rings_reach_no_neighbour(parts: &[(UiId, loom_ui_core::Rect)], what: &str) {
 
 /// Every focus ring in the right column is clear of its neighbours, as the
 /// toolbar's are (`no_focus_ring_reaches_a_neighbour`): the inspector's
-/// parts, within a row and between rows, with Envelope's Mode as two
-/// radios and the SVF's rows each a value field over a slider; the
+/// parts, within a row and between rows, with Envelope's Mode as a
+/// select and the SVF's rows each a value field over a slider; the
 /// matrix's own parts, its new assignment form, and each card's source,
 /// polarity, target, depth, and remove; and the outline's rows and jump
 /// options (visual-system.md, Selection and focus; #948, review item 2).
 #[test]
 fn no_focus_ring_reaches_a_neighbour_in_the_right_column() {
-    // The inspector: Envelope's radios, then the SVF's fields and sliders.
+    // The inspector: Envelope's select, then the SVF's fields and sliders.
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     for module in [5, 4] {
         ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![module])));

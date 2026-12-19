@@ -29,10 +29,6 @@ pub enum Role {
     /// A spin button: a number stepped by one with − and + buttons, or the
     /// keys (the WAI-ARIA spinbutton pattern).
     SpinButton,
-    /// A group of radio buttons.
-    RadioGroup,
-    /// One radio button.
-    RadioButton,
     /// A select, which shows its chosen option.
     ComboBox,
     /// A text field.
@@ -111,7 +107,6 @@ impl Role {
                 | Self::CheckBox
                 | Self::Slider
                 | Self::SpinButton
-                | Self::RadioButton
                 | Self::ComboBox
                 | Self::TextInput
                 | Self::MenuItem
@@ -132,8 +127,6 @@ impl Role {
             Self::CheckBox => KitRole::CheckBox,
             Self::Slider => KitRole::Slider,
             Self::SpinButton => KitRole::SpinButton,
-            Self::RadioGroup => KitRole::RadioGroup,
-            Self::RadioButton => KitRole::RadioButton,
             Self::ComboBox => KitRole::ComboBox,
             Self::TextInput => KitRole::TextInput,
             Self::Label => KitRole::Label,

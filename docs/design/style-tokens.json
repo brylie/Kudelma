@@ -1884,7 +1884,7 @@
       "body_edge": {
         "$type": "dimension",
         "$value": { "value": 1.5, "unit": "px" },
-        "$description": "The edge of the body of a control a player operates (a number, a select, a toggle, a segment, a button, a radio, an XY pad): a mark, as the knob's ring is (visual-system.md, Which lines are marks).",
+        "$description": "The edge of the body of a control a player operates (a number, a select, a toggle, a button, an XY pad): a mark, as the knob's ring is (visual-system.md, Which lines are marks).",
         "$extensions": {
           "org.loomdsp": {
             "kind": "stroke",
@@ -1917,16 +1917,6 @@
         "$type": "dimension",
         "$value": { "value": 9, "unit": "px" },
         "$description": "A toggle's knob, its radius. Its centre sits at the centre of the track's rounded end.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "size"
-          }
-        }
-      },
-      "radio_dot": {
-        "$type": "dimension",
-        "$value": { "value": 5.75, "unit": "px" },
-        "$description": "A radio's dot, its radius.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -2535,36 +2525,6 @@
           }
         }
       },
-      "radio_inset": {
-        "$type": "dimension",
-        "$value": { "value": 9.75, "unit": "px" },
-        "$description": "A radio's dots, in from the cell's left edge.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
-          }
-        }
-      },
-      "segment_inset": {
-        "$type": "dimension",
-        "$value": { "value": 3.25, "unit": "px" },
-        "$description": "A segmented control's segments, in from each side of the cell.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
-          }
-        }
-      },
-      "segment_gap": {
-        "$type": "dimension",
-        "$value": { "value": 1.75, "unit": "px" },
-        "$description": "The room between two segments, and under them.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
-          }
-        }
-      },
       "focus_round": {
         "$description": "The focus ring's room around a toggle's track and a button's body, and its corner radius.",
         "gap": {
@@ -2611,31 +2571,8 @@
           }
         }
       },
-      "focus_segments": {
-        "$description": "The focus ring's room around a segmented control's segments, and its corner radius.",
-        "gap": {
-          "$type": "dimension",
-          "$value": { "value": 3, "unit": "px" },
-          "$description": "The room between the control and the ring.",
-          "$extensions": {
-            "org.loomdsp": {
-              "kind": "spacing"
-            }
-          }
-        },
-        "radius": {
-          "$type": "dimension",
-          "$value": { "value": 9, "unit": "px" },
-          "$description": "The ring's corner radius.",
-          "$extensions": {
-            "org.loomdsp": {
-              "kind": "radius"
-            }
-          }
-        }
-      },
       "focus_plain": {
-        "$description": "The focus ring's room around the radios or a display, and its corner radius, which a fader's, a range's, and an XY pad's ring share round what each draws.",
+        "$description": "The focus ring's room around a display, and its corner radius, which a fader's, a range's, and an XY pad's ring share round what each draws.",
         "gap": {
           "$type": "dimension",
           "$value": { "value": 1.75, "unit": "px" },
@@ -2671,16 +2608,6 @@
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },
         "$description": "The corner radius of a display's box: a scope, a level history, a readout, a shape preview.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "radius"
-          }
-        }
-      },
-      "segment_radius": {
-        "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
-        "$description": "The corner radius of a segmented control's segment.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "radius"
@@ -4672,7 +4599,7 @@
       "dot": {
         "$type": "dimension",
         "$value": { "value": 6, "unit": "px" },
-        "$description": "The dot before a chosen radio item.",
+        "$description": "The dot before a menu's chosen item of a set.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -7403,7 +7330,7 @@
     "switch": {
       "$type": "dimension",
       "$value": { "value": 14, "unit": "px" },
-      "$description": "The marker of a toggle, checkbox, or radio button.",
+      "$description": "The marker of a toggle or a checkbox.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",

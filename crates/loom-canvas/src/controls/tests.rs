@@ -7,8 +7,10 @@ fn scene() -> Scene {
         (WidgetViewKind::Knob { steps: 0 }, 0),
         (WidgetViewKind::TOGGLE, 3),
         (
-            WidgetViewKind::Radio {
+            WidgetViewKind::Select {
                 options: vec!["a".into(), "b".into(), "c".into()],
+                app: None,
+                name: crate::NameSide::Above,
             },
             6,
         ),
@@ -258,7 +260,7 @@ fn a_knob_range_draws_one_arc_and_no_dot() {
 }
 
 #[test]
-fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
+fn dots_show_on_knobs_without_a_range_and_on_toggles_and_selects() {
     let colour = packed(loom_style::DARK.roles.assignment);
     let clear = packed(Color::TRANSPARENT);
     let scene = scene();
@@ -568,20 +570,6 @@ fn stereo_meter_draws_two_tracks() {
     let shapes = ControlGeometry::build(&meter, &values, crate::Steps::default(), &loom_style::DARK).shapes;
     assert_eq!(shapes.len(), 4, "two tracks and the left bar and peak");
     assert!(shapes[0].rect()[0] < shapes[3].rect()[0]);
-}
-
-/// Each option takes two grid rows under the label row, so each is a
-/// 24 px target at 100% zoom (visual-system.md, Module anatomy).
-#[test]
-fn radio_rows() {
-    let rect = Rect::new(Point::ORIGIN, Size::new(6.0 * GRID, 7.0 * GRID));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 5.0)), None);
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, GRID + 1.0)), Some(0));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 3.0 * GRID - 1.0)), Some(0));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 3.0 * GRID + 1.0)), Some(1));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 5.0 * GRID + 1.0)), Some(2));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 7.0 * GRID + 1.0)), None);
-    const { assert!(2.0 * GRID >= crate::scene::TARGET) };
 }
 
 /// A result preview is one joined line of equal-width pieces inside its
@@ -1147,27 +1135,6 @@ fn no_arrow_step_on_a_button_or_a_display() {
     ] {
         assert_eq!(arrow_step(&kind, ControlPart::Main, 0.5, 0.0, true, false), None);
     }
-}
-
-/// An option's bounds hold the point a click on that option lands on.
-#[test]
-fn an_option_is_where_a_click_finds_it() {
-    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(6.0 * GRID, 7.0 * GRID));
-    let options: Vec<String> = vec!["a".into(), "b".into(), "c".into()];
-    let radio = WidgetViewKind::Radio {
-        options: options.clone(),
-    };
-    for index in 0..3 {
-        let bounds = option_bounds(&radio, rect, index, &loom_style::DARK).unwrap();
-        assert_eq!(radio_option(rect, 3, bounds.center()), Some(index));
-    }
-    assert_eq!(option_bounds(&radio, rect, 3, &loom_style::DARK), None);
-    let segmented = WidgetViewKind::Segmented { options, width: 6 };
-    for index in 0..3 {
-        let bounds = option_bounds(&segmented, rect, index, &loom_style::DARK).unwrap();
-        assert_eq!(segment_at(rect, 3, bounds.center(), &loom_style::DARK), Some(index));
-    }
-    assert_eq!(option_bounds(&WidgetViewKind::TOGGLE, rect, 0, &loom_style::DARK), None);
 }
 
 /// A knob is a raised body in the cap's colour, its track in the slot's,

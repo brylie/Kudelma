@@ -768,11 +768,12 @@ fn a_caption_is_not_a_name() {
     assert_eq!(find_control(graph, &hierarchy, 1, "Res"), None);
 }
 
-/// A saved panel that names a segmented control or radio buttons opens as it
-/// was saved: the built-in modules show lists, and the panel keeps its own
-/// widgets (panels.md, Panel layout, principle 6).
+/// A saved panel that names a segmented control or radio buttons, kinds
+/// LoomDSP no longer has, opens with select lists: the unknown kinds
+/// settle to the module's own, and named choices are select lists
+/// (ui-layer.md, rule 9).
 #[test]
-fn a_saved_panel_keeps_its_segmented_control_and_radio_buttons() {
+fn a_saved_panel_with_radio_or_segmented_opens_with_lists() {
     let text = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Saved"),
@@ -797,14 +798,11 @@ fn a_saved_panel_keeps_its_segmented_control_and_radio_buttons() {
         PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("mix"), position: Some((200.0, 0.0))),
     ],
 )"#;
-    let (controller, mut hierarchy, positions) = load(text);
-    assert!(hierarchy.take_panel_notes().is_empty(), "nothing is put right");
+    let (controller, hierarchy, positions) = load(text);
     let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
-    let panel = &scene.module(1).expect("the Mix tile").panel;
-    assert!(
-        matches!(&panel.widgets[0].kind, WidgetViewKind::Segmented { options, .. } if options == &["White", "Pink", "Brown"])
-    );
-    assert!(matches!(&panel.widgets[1].kind, WidgetViewKind::Radio { options } if options.len() == 5));
+    for widget in &scene.module(1).expect("the Mix tile").panel.widgets {
+        assert!(matches!(widget.kind, WidgetViewKind::Select { .. }), "{}", widget.label);
+    }
     // With no saved panel, both show as the inner tiles do: lists.
     let start = text.find("            panel:").expect("the saved panel");
     let end = text.find("            exposed:").expect("what it exposes");
@@ -872,7 +870,6 @@ fn a_designed_panel_sets_the_tiles_size() {
 /// keeps for it, so a drawn widget never covers its neighbour.
 #[test]
 fn a_drawn_widget_is_as_large_as_its_place() {
-    let names = ["a", "b", "c", "d"];
     let spec = || ParamSpec {
         name: "p",
         label: "P",
@@ -895,9 +892,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
         },
         WidgetKind::Number { symbol: None },
         WidgetKind::Toggle,
-        WidgetKind::Radio,
         WidgetKind::Select,
-        WidgetKind::segmented(names.len()),
         WidgetKind::Button {
             mode: "mode",
             hold: "hold",
@@ -919,7 +914,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             level: false,
             joined: None,
         };
-        assert_eq!(view.size(), kind.size(names.len()), "{kind:?}");
+        assert_eq!(view.size(), kind.size(), "{kind:?}");
     }
     for (kind, view) in [
         (
@@ -974,7 +969,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             level: false,
             joined: None,
         };
-        assert_eq!(view.size(), kind.size(0), "{kind:?}");
+        assert_eq!(view.size(), kind.size(), "{kind:?}");
     }
 }
 

@@ -1380,18 +1380,6 @@ impl CanvasModel<'_> {
                     Some(WidgetViewKind::Toggle { .. }) => {
                         Some(ChoiceClick::Set(module, widget, if position > 0.5 { 0.0 } else { 1.0 }))
                     }
-                    Some(WidgetViewKind::Radio { options }) => self
-                        .scene
-                        .module(module)
-                        .and_then(|m| m.widget_bounds(widget))
-                        .and_then(|rect| radio_option(rect, options.len(), world))
-                        .map(|option| ChoiceClick::Set(module, widget, option as f32)),
-                    Some(WidgetViewKind::Segmented { options, .. }) => self
-                        .scene
-                        .module(module)
-                        .and_then(|m| m.widget_bounds(widget))
-                        .and_then(|rect| crate::controls::segment_at(rect, options.len(), world, self.style))
-                        .map(|option| ChoiceClick::Set(module, widget, option as f32)),
                     Some(WidgetViewKind::Select { .. }) => Some(ChoiceClick::Open(module, widget)),
                     _ => None,
                 };

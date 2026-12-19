@@ -57,14 +57,12 @@ pub(crate) enum Command {
 }
 
 /// The kinds that a widget can be shown as, as the menu lists them.
-const KINDS: [PanelKind; 13] = [
+const KINDS: [PanelKind; 11] = [
     PanelKind::Knob,
     PanelKind::Fader,
     PanelKind::HorizontalFader,
     PanelKind::Number,
     PanelKind::Toggle,
-    PanelKind::Segmented,
-    PanelKind::Radio,
     PanelKind::Select,
     PanelKind::Button,
     PanelKind::Light,
@@ -81,9 +79,7 @@ pub(super) fn kind_words(kind: PanelKind) -> (&'static str, &'static str) {
         PanelKind::HorizontalFader => ("Horizontal fader", "horizontal fader"),
         PanelKind::Number => ("Number", "number"),
         PanelKind::Toggle => ("Toggle", "toggle"),
-        PanelKind::Radio => ("Radio buttons", "radio buttons"),
         PanelKind::Select => ("Select list", "select list"),
-        PanelKind::Segmented => ("Segmented control", "segmented control"),
         PanelKind::Button => ("Button", "button"),
         PanelKind::Light => ("Light", "light"),
         PanelKind::Readout => ("Readout", "readout"),
@@ -386,10 +382,9 @@ impl App {
     pub(super) fn show_as(&mut self, part: &PanelPart, name: &str, kind: PanelKind) {
         let called = self.parts_called(std::slice::from_ref(part));
         let word = kind_words(kind).1;
-        let one = if kind == PanelKind::Radio { "" } else { "a " };
         let step = format!("show {called} as {word}");
         let change = Change::ShowAs(name.to_string(), kind);
-        self.change_panel(step, &[], &change, |_, _| format!("{called} is now {one}{word}."));
+        self.change_panel(step, &[], &change, |_, _| format!("{called} is now a {word}."));
     }
 
     /// Goes to the `row` of `part` on the next turn: a menu that closes gives

@@ -51,8 +51,10 @@ fn module() -> ModuleView {
                 widget(WidgetViewKind::LIGHT, 8, 0, "level"),
                 widget(WidgetViewKind::TOGGLE, 0, 3, "Drive"),
                 widget(
-                    WidgetViewKind::Radio {
+                    WidgetViewKind::Select {
                         options: vec!["12".into(), "24".into()],
+                        app: None,
+                        name: crate::NameSide::Above,
                     },
                     3,
                     3,
@@ -166,50 +168,6 @@ fn every_text_stays_inside_its_tile() {
             item.content
         );
     }
-}
-
-/// #394: a long option on a narrow radio is cut with "…" to fit its
-/// widget, as captions are, so it never wraps onto a second line.
-/// Options that fit are left as they are.
-#[test]
-fn long_radio_options_are_cut_to_fit() {
-    let mut module = module();
-    module.panel = PanelView {
-        width: 6,
-        height: 4,
-        widgets: vec![widget(
-            WidgetViewKind::Radio {
-                options: vec!["Pink".into(), "Exponential decay".into(), "Brown".into()],
-            },
-            0,
-            0,
-            "Colour",
-        )],
-        ..PanelView::default()
-    };
-    let rect = module.widget_bounds(0).unwrap();
-    let options: Vec<_> = items(&module)
-        .into_iter()
-        .filter(|item| matches!(item.kind, TextKind::Option(..)))
-        .collect();
-    assert_eq!(options.len(), 3);
-    for item in &options {
-        assert!(
-            text_width(&item.content, item.size) <= item.width,
-            "{} fits on one line",
-            item.content
-        );
-        let text = item.bounds();
-        assert!(
-            text.x + text.width <= rect.x + rect.width,
-            "{} stays in its widget",
-            item.content
-        );
-    }
-    assert_eq!(options[0].content, "Pink");
-    assert!(options[1].content.ends_with('…'), "{}", options[1].content);
-    assert!("Exponential decay".starts_with(options[1].content.trim_end_matches('…')));
-    assert_eq!(options[2].content, "Brown");
 }
 
 #[test]

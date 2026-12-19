@@ -125,11 +125,11 @@ fn a_scroll_container_keeps_room_for_the_ring() {
     assert_eq!(super::scroll().ring, ring.offset + ring.width);
 }
 
-/// A radio's note, in the panel style's quiet colour, reads at 4.5:1 or
-/// more against the panel (WCAG 2.2, 1.4.3), and a radio's mark at 3:1 or
-/// more (1.4.11; ui-layer.md, section 6, rule 9).
+/// A note in the panel style's quiet colour reads at 4.5:1 or more
+/// against the panel (WCAG 2.2, 1.4.3), and a mark, such as a check box's
+/// tick, at 3:1 or more (1.4.11).
 #[test]
-fn a_radio_note_and_mark_read_against_the_panel() {
+fn a_quiet_note_and_a_mark_read_against_the_panel() {
     use loom_style::measure::contrast_ratio;
     let panel = super::PANEL_FILL;
     let style = crate::drawing::panel_style();
@@ -381,7 +381,7 @@ impl Need {
 /// card's half-clear fill lies between `PANEL_FILL` and `RAISED`, both
 /// checked. Pairs other tests already pin are not repeated: the role
 /// tokens (`the_role_tokens_meet_their_table`), the focus ring, the check
-/// box, the scroll thumb, the menus, the radio, links, the highlighted
+/// box, the scroll thumb, the menus, a quiet note, links, the highlighted
 /// row, the family swatches, and the canvas's own marks.
 ///
 /// One row is exempt, with its reason beside it: a slider's track.

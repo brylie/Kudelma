@@ -168,15 +168,14 @@ fn every_assignment_off_shows_the_ring() {
 }
 
 #[test]
-fn toggles_and_radio_buttons_show_the_dot() {
+fn toggles_and_select_lists_show_the_dot() {
     let on_off = param(0.0, 1.0).integer();
     assert_eq!(
         mark(WidgetKind::Toggle, &on_off, 0.0, &[on(1.0, Unipolar)]),
         ModulationMark::Dot
     );
-    let radio = WidgetKind::Radio;
     assert_eq!(
-        mark(radio, &param(0.0, 2.0).integer(), 1.0, &[on(0.5, Bipolar)]),
+        mark(WidgetKind::Select, &param(0.0, 2.0).integer(), 1.0, &[on(0.5, Bipolar)]),
         ModulationMark::Dot
     );
 }

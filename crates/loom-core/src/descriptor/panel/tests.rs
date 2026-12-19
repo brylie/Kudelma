@@ -356,7 +356,7 @@ fn a_ring_needs_a_counted_step_and_a_whole_number_length() {
     };
     assert!(descriptor(&GOOD).check_panel().is_ok());
     assert!(!GOOD[0].is_control(), "a ring is a display");
-    assert_eq!(GOOD[0].kind.size(0), (2, 2));
+    assert_eq!(GOOD[0].kind.size(), (2, 2));
     for widgets in [&TRIGGER[..], &FREE[..], &NONE[..]] {
         let error = descriptor(widgets).check_panel().unwrap_err();
         assert!(error.contains("a ring needs"), "{error}");
@@ -463,7 +463,7 @@ fn a_readout_needs_a_level_display_and_a_known_width() {
     assert!(descriptor(&GOOD).check_panel().is_ok());
     assert!(descriptor(&WIDE_TEXT).check_panel().is_ok());
     assert!(descriptor(&WELL).check_panel().is_ok());
-    assert_eq!(WELL[0].kind.size(0), (15, 5), "the text box fills the well");
+    assert_eq!(WELL[0].kind.size(), (15, 5), "the text box fills the well");
     assert!(!GOOD[0].is_control(), "a readout is a display");
     for (widgets, why) in [
         (&MISSING[..], "needs a display value"),
@@ -601,11 +601,6 @@ fn widget_builders_set_kind_place_and_names() {
         K::Number { symbol: None }
     ));
     assert!(matches!(one(Widget::toggle(1, 2, "p"), "p").kind, K::Toggle));
-    assert!(matches!(one(Widget::radio(1, 2, "p"), "p").kind, K::Radio));
-    assert!(matches!(
-        one(Widget::segmented(1, 2, 3, "p"), "p").kind,
-        K::Segmented { width: 3 }
-    ));
     assert!(matches!(one(Widget::scope(1, 2, "out"), "out").kind, K::Scope));
     assert!(matches!(one(Widget::spectrum(1, 2, "out"), "out").kind, K::Spectrum));
     assert!(matches!(
@@ -1028,9 +1023,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::Fader { .. }
             | WidgetKind::Number { .. }
             | WidgetKind::Toggle
-            | WidgetKind::Radio
             | WidgetKind::Select
-            | WidgetKind::Segmented { .. }
             | WidgetKind::XyPad { .. }
             | WidgetKind::Range { .. } => true,
             WidgetKind::Light
@@ -1066,13 +1059,11 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
         },
         WidgetKind::Number { symbol: None },
         WidgetKind::Toggle,
-        WidgetKind::Radio,
         WidgetKind::Select,
         WidgetKind::GridShow,
         WidgetKind::ChordField {
             field: crate::ChordField::Root,
         },
-        WidgetKind::Segmented { width: 6 },
         WidgetKind::XyPad { y: "y", corners: None },
         WidgetKind::Range {
             high: "high",
@@ -1491,7 +1482,7 @@ fn a_keys_widget_binds_twelve_holds_and_an_octave() {
     assert_eq!(module.keys_params(widget), Some((1..13, 0)));
     assert!(!widget.is_control());
     assert!(!widget.binds("key1") && !widget.binds("octave"));
-    assert_eq!(widget.kind.size(0), (14, 5));
+    assert_eq!(widget.kind.size(), (14, 5));
     assert!(module.keys_params(&Widget::knob(0, 0, "octave")).is_none());
 }
 

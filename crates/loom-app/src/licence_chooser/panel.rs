@@ -109,7 +109,7 @@ impl App {
     }
 
     /// The message for a click on a part of the chooser, from the pointer,
-    /// a key that chooses a radio, Enter or Space on a button, or a screen
+    /// a key that chooses an option, Enter or Space on a button, or a screen
     /// reader. `None` for any other part, and while it is covered.
     pub(crate) fn chooser_click(&self, id: &UiId) -> Option<crate::Message> {
         if !self.chooser_owns() {

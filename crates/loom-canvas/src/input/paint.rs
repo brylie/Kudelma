@@ -1046,16 +1046,6 @@ impl CanvasModel<'_> {
                         }
                         return;
                     }
-                    // The chosen segment is filled with the value colour,
-                    // so its name is dark (visual-system.md, contrast).
-                    TextKind::Option(widget, option)
-                        if matches!(
-                            module.panel.widgets.get(widget).map(|w| &w.kind),
-                            Some(WidgetViewKind::Segmented { .. })
-                        ) && self.position(module.id, widget).round() as usize == option =>
-                    {
-                        (label_px, self.style.surfaces.canvas, Weight::Regular)
-                    }
                     // A two-state button that is on is filled with the value
                     // colour, so its letter is dark as well (WCAG 2.2,
                     // SC 1.4.3).

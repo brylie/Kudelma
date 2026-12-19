@@ -16,9 +16,8 @@
 
 use crate::camera::Camera;
 use crate::controls::{
-    ArmedInFocus, PanelValues, RangeGrab, ValueDrag, armed_in_focus, arrow_step, focus_ring, radio_option,
-    range_bar_at, range_handle, range_nearest, range_track, xy_area, xy_bar_at, xy_edge_ring, xy_nearest_edge,
-    xy_position, xy_throw,
+    ArmedInFocus, PanelValues, RangeGrab, ValueDrag, armed_in_focus, arrow_step, focus_ring, range_bar_at,
+    range_handle, range_nearest, range_track, xy_area, xy_bar_at, xy_edge_ring, xy_nearest_edge, xy_position, xy_throw,
 };
 use crate::draft::{DraftSubmit, TypedDraft};
 use crate::gpu::{Cable, Overlay};

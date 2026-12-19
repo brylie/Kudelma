@@ -105,7 +105,7 @@ fn safety(ui: &Ui) -> OutputSafety {
 }
 
 /// The window is a dialog named "Preferences", its parts under its body,
-/// each named, with output safety a radio group, each list a combo box
+/// each named, each list (output safety too) a combo box
 /// saying its chosen option, each MIDI input a check box named by its
 /// port, Clear turned off with no trigger, and **Your name** a text input
 /// (ui-layer.md, section 7, rules 29 and 32).

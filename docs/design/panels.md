@@ -30,8 +30,6 @@ Every panel uses the same widget set.
 | Knob | Continuous values. Shows modulation depth as an arc (FR-MOD-04). |
 | Fader, horizontal or vertical | Continuous values where a long throw helps. |
 | Toggle | On or off. |
-| Segmented control | Two to four short named choices, shown at once in one row. No built-in module uses it. |
-| Radio buttons | Five named choices, shown at once. No built-in module uses them. |
 | Select list | Any named choice, as a menu. |
 | Button | A momentary action or trigger. |
 | XY pad | Two parameters at once. |
@@ -80,7 +78,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 3. **Play row.** Continuous controls follow in one row, in the order the sound happens (Attack, Decay, Sustain, Release; Cutoff, then Resonance). Controls set less often go in a second row. There are two kinds of row. In a row of knobs or faders, the parts stand on one line with their names under them. In a row of lists, numbers, and switches, the boxes stand on one line with their names or symbols over them. A panel keeps the two kinds in rows of their own where it can. A row is a row of knobs only while a knob or fader in it shows: when a mode hides them, the boxes left in the row name themselves above, as in a row of boxes (`a_row_without_its_knobs_names_its_boxes_above`). Every name in one row sits on the same side, so a row that mixes a knob with lists or numbers names them all under, as the Amplifier's Response and Gain, Subharmonic's Division and Mix, and Audio In's Pair, Active, and Gain. Two rows of one tile can differ: on MIDI Controller the row of boxes names Source and Controller above, and the row with the Smoothing knob names Channel and Smoothing under. *Why:* one line of parts and one line of names is what makes a row read as one. *Why:* the hand finds the most-played controls in the same place on every tile.
 4. **Report next to the cause.** A light sits beside the control or port it reports on, or at the right end of the mode row. It never floats alone. *Why:* a light only helps when the eye knows where to look.
 5. **Show only what the mode uses.** A control its mode ignores is hidden ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). The tile keeps its width: a row with a hidden control closes up, each widget that stays keeps the gap the panel gave it to its next neighbour, up to one unit more than the row's smallest gap (the smallest alone when that would not fit), and the row is centred again, and the tile gets shorter only when whole rows empty, so ports and cables never move. The inspector still lists the hidden parameter and says which choice does not use it. *Why:* a knob that does nothing misleads a performer; a tile that changes width would move cables on stage.
-6. **The current choice, not every choice.** On and off is a toggle. Every other named choice is a [select list](panel-widgets.md#select-list), up to the 128 names a list can hold: a caption, the current value, and a down mark that says there are more. Lists, numbers, and lights may share a row. Six choices are knobs: Clock's Rate, because players sweep its 24 values, and Clock's Ratio 2 to Ratio 4, which stand under Rate in the same column and are swept the same way, as speeds of the same clock; and Gate Shaper's Note length and Note delay, because players sweep the same note lengths as Clock's Rate, and each takes the place of the knob for seconds when its mode changes. *Why:* a row of buttons shows the options that are not chosen, takes the width of all of them, and makes a tile dense (Brylie, 2026-12-03). *Cost:* picking another choice takes two clicks instead of one, and the other names are hidden until the list opens. Up and Down still change it with one key. Built-in modules and [default panels](#default-panels) use no segmented control and no radio buttons; **Show as** still offers them on a sub-patch's panel.
+6. **The current choice, not every choice.** On and off is a toggle. Every other named choice is a [select list](panel-widgets.md#select-list), up to the 128 names a list can hold: a caption, the current value, and a down mark that says there are more. Lists, numbers, and lights may share a row. Six choices are knobs: Clock's Rate, because players sweep its 24 values, and Clock's Ratio 2 to Ratio 4, which stand under Rate in the same column and are swept the same way, as speeds of the same clock; and Gate Shaper's Note length and Note delay, because players sweep the same note lengths as Clock's Rate, and each takes the place of the knob for seconds when its mode changes. *Why:* a row of buttons shows the options that are not chosen, takes the width of all of them, and makes a tile dense (Brylie, 2026-12-03). *Cost:* picking another choice takes two clicks instead of one, and the other names are hidden until the list opens. Up and Down still change it with one key. No panel has a widget that shows every choice at once: LoomDSP has no radio buttons or segmented control. A saved panel that names one opens with the item's own widget ([Saved format](#saved-format)).
 7. **One alignment grid.** Captions are centred under or over their widget, and parts in one row share one centre line and one caption line. Every knob, number, toggle, light, and list is 3 rows high, caption included, so a row needs no offsets. Groups are one grid unit apart, and a row of controls is centred in the panel, or keeps the columns of the row over it, as Voices does under Mode. A row may also fill the panel from end to end. The panel is as wide as its widest row, with the same margin at each side and at the foot; there are no empty quarters.
 8. **Words fit.** No built-in panel cuts a caption or port label at 100% zoom. If a word does not fit, the layout changes, never the stable ID ([Labels and hover text](#labels-and-hover-text)).
 9. **Details on demand.** Exact values, ranges, units, and descriptions are in hover text, the inspector, and help. The tile shows only what is played or watched.
@@ -359,7 +357,7 @@ Opened by a right-click, Alt+Enter, Shift+F10, the Menu key, or a screen reader'
 - **Every item:** last, **Add to selection**, or **Remove from selection** when it is selected, also when it is the only one. *Why:* a screen reader's Click selects one item alone, and it has no other way to select several. *Why last:* what the item itself can do comes first.
 - **An item in a selection of several** has **Group** and **Delete** for all of them, **Remove from selection** for itself, and nothing more. Group that cannot act is dimmed and says why: "Select a control", or "A frame cannot hold a frame".
 - **A widget:** **Show as**, **Reset clip** on a meter with a clip light, **Caption…**, on the front panel **Controller slot…**, and **Unexpose**.
-  - **Show as** is a group of radio items, one for each widget of the same group ([panel widgets](panel-widgets.md#the-baseline-set)), such as Knob, Fader, Horizontal fader, and Number. For a named choice it offers a segmented control for 2 to 4, radio buttons for 5, and a select list for any number; for on and off a toggle too. A module's own panel uses none of the rows of buttons ([Panel layout](#panel-layout), principle 6). The widget the module itself shows is always offered. The chosen one has the mark. The new widget has its own size, and keeps its corner where there is room, else it goes to the nearest free place. A widget with one choice has no group.
+  - **Show as** is a group of radio items, one for each widget of the same group ([panel widgets](panel-widgets.md#the-baseline-set)), such as Knob, Fader, Horizontal fader, and Number. For a named choice it offers a select list; for on and off a toggle too. No widget shows every choice at once ([Panel layout](#panel-layout), principle 6). The widget the module itself shows is always offered. The chosen one has the mark. The new widget has its own size, and keeps its corner where there is room, else it goes to the nearest free place. A widget with one choice has no group.
   - **Caption…** and **Controller slot…** go to the inspector's row ([Edit](#edit)). Controller slot… is there where its row is.
 - **A label:** **Edit text…** and **Delete**.
 - **A frame:** **Rename…** and **Ungroup**.
@@ -422,7 +420,7 @@ panel: Some(Panel(
 ```
 
 - `bind` names an exposed item. A panel with no `panel` field gets the derived one ([exposed controls](#exposed-controls-in-a-sub-patch)). Exposing alone never adds the field.
-- `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Radio, Select, Segmented, Button, Light, Readout, Meter, and Scope. What else a widget needs, such as a segmented control's width or a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
+- `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Select, Button, Light, Readout, Meter, and Scope. What else a widget needs, such as a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
 - The file lists widgets, labels, and frames each in [reading order](#focus-order). A file in another order is read, and saved in this one, with nothing said: it is not a repair. *Why:* the order in the list is the order the keys and a screen reader go in, so there is one order to keep, and moving a widget and moving it back leaves the file as it was.
 - `at` is the column and row of the top-left corner. `caption` is the text under the widget on this panel, and what a screen reader calls it there. *Why:* the spoken name must hold the words on the screen (WCAG 2.2, 2.5.3). `slot` is the controller slot of a widget on the front panel. On another panel it is kept and does nothing. `size` is written for a meter or a scope that is larger than its own size. A field that is not set is not written.
 - A library file's panel is the panel of the sub-patch it becomes, and opening the file alone keeps it ([sub-patches](sub-patches.md)).
@@ -440,7 +438,7 @@ panel: Some(Panel(
 | A front-panel item that stands for nothing in the patch | It is left out. An item of a module this build does not have stays |
 | A front-panel range that is no range | It is cleared |
 | An item has no widget | It gets its own widget at the first free place |
-| A kind from another group ([panel widgets](panel-widgets.md#the-baseline-set)), or a name this build does not know | The item's own kind. A trigger display keeps its light |
+| A kind from another group ([panel widgets](panel-widgets.md#the-baseline-set)), or a name this build does not know, such as Radio or Segmented in an older file | The item's own kind. A trigger display keeps its light |
 | A size on a widget that cannot grow, or smaller than its own | The widget's own size |
 | A widget off the panel, below row 64, or on one before it in the file | It moves to the nearest free place. With none, one below row 64 stays there |
 | A label or frame off the panel | It moves onto it. A frame too large is cut |
@@ -506,7 +504,7 @@ panel: Some(Panel(
 - [x] Expose on a full panel is refused, and the status line says why (`a_full_panel_refuses_expose`). An edit that outgrows a panel is done, and says so (`a_full_panel_grows_for_an_edit_and_refuses_expose`).
 - [x] An exposed entry has one key, `param`, `display`, or `output`: an entry with none or two, or a display with a range, is refused by name (`a_bad_entry_is_refused_by_name`).
 - [x] Open, Insert, Swap, and Paste put a bad panel right and say what changed; on Open a screen reader hears it (`a_repaired_panel_is_announced`, `inserting_a_file_with_a_bad_panel_says_what_was_put_right`, `swapping_to_a_part_with_a_bad_panel_says_what_was_put_right`, `pasting_a_bad_panel_says_what_was_put_right`).
-- [x] Named choices show as the widgets their number allows (`choices_show_as_the_widgets_their_number_allows`).
+- [x] Named choices show as a select list, whatever their number (`choices_show_as_a_select_list`).
 - [x] One meter's clip light and peak hold are reset by keys, by a right-click, and by a screen reader, and no other light or peak changes; More is at least 24 pixels and is whole beside a title that wraps, at 200% too (`one_meters_clip_is_reset_by_keys`, `more_is_a_menu_button`, `more_is_large_enough_and_whole_beside_a_long_title`, `a_menu_closes_when_the_pane_shows_another_level`, `tab_from_a_meters_menu_goes_as_tab_in_the_pane_goes`, `a_right_click_on_a_meter_resets_its_clip`, `a_screen_reader_meets_more`, `a_screen_reader_resets_a_meter_by_its_node`, `the_keys_go_through_more`, `tab_stops_on_more_alone_where_there_is_no_control`, `more_goes_with_the_last_meter`, `meters_called_the_same_are_told_apart`).
 - [x] A designed panel round-trips through the patch file; a widget bound to a missing exposed item is dropped with a status message (`a_designed_panel_round_trips`, `every_item_has_exactly_one_widget`, `a_repaired_panel_is_noted_and_saved_only_by_the_player`).
 - [x] The front panel saves with the patch (`the_front_panel_is_saved_as_it_was_read`, `expose_puts_a_seventh_knob_on_the_designed_panel`).
@@ -541,7 +539,7 @@ panel: Some(Panel(
 | Gesture | On a control | On a display or empty panel area | On the tile header |
 |---|---|---|---|
 | Drag | Changes the value | Moves the tile | Moves the tile |
-| Click | Select list, toggle, segmented control, radio, button: acts | Selects the tile | Selects the tile |
+| Click | Select list, toggle, button: acts | Selects the tile | Selects the tile |
 | Double-click | Resets to the default | Opens the larger editor, if the module has one | Opens a sub-patch |
 | Shift-drag | Fine adjustment | | |
 | Cmd-drag, or Ctrl-drag where the key is Ctrl | Exposes it on the panel ([adding and removing](#adding-and-removing)) | Exposes a display; an empty area moves the tile | Moves the tile |
@@ -715,13 +713,12 @@ At confirmation, recheck the chosen endpoints and port pair. If the cable change
 
 - A `ModuleDescriptor` has a `panel`: its size in grid units (width and height), and a list of widgets. A module with nothing on its tile has an empty panel.
 - Each widget has a kind, a grid position inside the panel, and a binding by name: a parameter for controls, a display value for lights. *Why names:* parameter names are stable IDs (AGENTS.md rule 5), and the M3 panel editor will save bindings the same way.
-- M1 widgets. Most are 3 grid units wide. The button is wider, so a performance control can be large. Radio buttons are wider too, so their choice names fit ([#394](https://github.com/brylie/LoomDSP/issues/394)).
+- M1 widgets. Most are 3 grid units wide. The button is wider, so a performance control can be large.
 
 | Widget | Size (grid units) | Binds to | Behaviour |
 |---|---|---|---|
 | Knob | 3 × 3 | Any parameter | A dial with its label below. Uses the parameter's mapping (`ParamSpec::normalize`). |
 | Toggle | 3 × 3 | A whole-number parameter from 0 to 1 | Off or on, with its label below. |
-| Radio buttons | 6 × (2 × choices + 1) | A whole-number parameter with [choice names](#choice-names) | Two rows per choice name, so each option is at least a 24 px target at 100% zoom (40 px; #945), top = minimum value. Label above. |
 | Button | 6 × 3 | A whole-number parameter from 0 to 1, and a different whole-number `mode` parameter from 0 to 1 | A large button. Its fill shows the bound parameter. Gestures are under [Interaction](#interaction-68). |
 | Light | 3 × 3 | A display value | Brightness is the value clamped to 0 to 1. Label below. |
 
@@ -740,7 +737,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 - A wider fader's track stays in the middle of its cell. A toggle, a light, a number, and a list say on which side their name stands (`NameSide`): below, level with a knob's caption, or above, level with a list's. A press takes the whole cell.
 - Only a built-in panel gives these sizes. A [saved panel](#saved-format) does not hold them: it saves a size only for a widget that can grow, so a fader, a toggle, or a light on a sub-patch's panel has its kind's own size, and so it has on a derived panel. *Why:* there the player places each widget, and one that stands beside a knob can be moved.
 
-- **The registry refuses a panel that does not fit its module:** a binding to a parameter or display value the module does not have, a toggle, radio, or button on a parameter that does not match it (radio buttons need choice names), a button whose mode is missing, out of range, or the same parameter, a widget outside the panel, or two widgets that overlap, unless they [share a place](#a-shared-place). *Why:* a third-party module gets the same checks as a built-in one, at registration, not as a broken tile later.
+- **The registry refuses a panel that does not fit its module:** a binding to a parameter or display value the module does not have, a toggle or button on a parameter that does not match it, a button whose mode is missing, out of range, or the same parameter, a widget outside the panel, or two widgets that overlap, unless they [share a place](#a-shared-place). *Why:* a third-party module gets the same checks as a built-in one, at registration, not as a broken tile later.
 - **Built-in panels:** a knob for every parameter except the noise seed, MIDI Note's channel and bend range, and Button's `mode`, which stay in the inspector. Button's `on` is the button, not a knob. MIDI Note and Voice Assigner each have a light for their gate. Envelope has none: its face's dot shows the level ([envelope](envelope.md#panel)). Clock Divide has a [trigger light](#lights-for-one-sample-triggers) on its output; Phase Trigger's face has a lamp that reads the same trigger, in place of a light ([module faces](module-faces.md#the-phase-ring-as-built)).
 
 #### A shared place
@@ -781,7 +778,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 
 **Status:** Implemented. Code: `loom-canvas/src/input/`, `controls.rs`.
 
-| Gesture | Knob | Select list, toggle, segmented control, radio | Light, empty panel area | Header |
+| Gesture | Knob | Select list, toggle | Light, empty panel area | Header |
 |---|---|---|---|---|
 | Drag | Up raises, down lowers. The full range is 200 screen pixels at any zoom. | Moves the tile | Moves the tile | Moves the tile |
 | Shift-drag | 10 times finer | | | |
@@ -939,8 +936,7 @@ A user zooms in on Clock Divide. The knob says "Division". They rest the mouse o
 | Place | Showed before | Shows now |
 |---|---|---|
 | Port label on a tile | name | label, grown into empty space on its row, then cut with "…" |
-| Caption of a knob, toggle, button, or radio group | parameter name | parameter label, grown into empty space on its line, then cut with "…" |
-| Option of a radio group | choice name | choice name, cut with "…" to fit the widget ([#394](https://github.com/brylie/LoomDSP/issues/394)) |
+| Caption of a knob, toggle, or button | parameter name | parameter label, grown into empty space on its line, then cut with "…" |
 | Caption of a meter | output name | output label |
 | Caption of a light | display value name | display value label ([#118](https://github.com/brylie/LoomDSP/issues/118)) |
 | Inspector parameter row | name | label |
@@ -950,8 +946,8 @@ A user zooms in on Clock Divide. The knob says "Division". They rest the mouse o
 **Agreed (2026-11-19).** The hover text of an editable knob, fader, or number adds “Enter to type a value”. Focusing it puts “Arrows change, Enter types a value, Escape leaves” in the status line. Selecting a module with Tab shows “Enter for its controls” when the module has a control to enter. Warnings and errors take precedence over these hints, and the typing hint stays hidden in MIDI learn mode.
 
 - **Names stay out of sight, except in hover text.** The hover text shows the stable name below the description, dimmed, when it differs from the label other than in letter case. So `beats` shows under "Beats per bar", but `cutoff` does not repeat under "Cutoff". *Why:* names are what patch files and `loom modules` use, so a user who edits a RON file can find the port. Everywhere else, the label is the better text.
-- **Captions and radio options are cut, never wrapped.** A label that does not fit is cut with "…", and the hover text shows it in full. Radio buttons are 6 units wide, so a short choice name fits. Every built-in choice name fits its [select list](panel-widgets.md#select-list)'s box whole; a test checks this for every module. A longer name from a third-party module is cut and shows in full in the inspector. Widths are estimated per character, with narrow letters counting less. *Why:* the grid layout of tiles does not change with text length, and estimating keeps text layout out of every frame.
-- **Labels use empty space before they are cut** ([#455](https://github.com/brylie/LoomDSP/issues/455)). A port label runs inward along its row, which the panel no longer shares, and stops 4 px short of the tile's middle, at the inner edge of the port row's focus ring ([#945](https://github.com/brylie/LoomDSP/issues/945); [visual system, How a jack is drawn](visual-system.md#how-a-jack-is-drawn)). A caption may grow on both sides along its line: up to 3 units before another widget's drawn part (a knob's ring and range arc, a radio's buttons), halfway into a gap it shares with other text less 1.5 units, up to 3 units before a port label, and no further than the port markers' inset. A caption that fits is centred on its widget. One that fits only off centre moves the least it needs toward the free side, and its centre stays over its widget. A shape that reaches 1 unit or less into a line of text does not count, because the line's box is taller than its letters. Labels grow only within the tile's grid size, so tiles never change size with text. A test checks every built-in module: no port label or caption is cut, and no two pieces of text are closer than 1 unit. *Why:* "Resonance" and "Highpass" were cut on the filters although empty space sat beside them. Where no rule finds room, the panel layout changes: SVF's panel is 8 units wide with centred knobs, and MIDI Controller's Smoothing knob sits under Channel.
+- **Captions are cut, never wrapped.** A label that does not fit is cut with "…", and the hover text shows it in full. Every built-in choice name fits its [select list](panel-widgets.md#select-list)'s box whole; a test checks this for every module. A longer name from a third-party module is cut and shows in full in the inspector. Widths are estimated per character, with narrow letters counting less. *Why:* the grid layout of tiles does not change with text length, and estimating keeps text layout out of every frame.
+- **Labels use empty space before they are cut** ([#455](https://github.com/brylie/LoomDSP/issues/455)). A port label runs inward along its row, which the panel no longer shares, and stops 4 px short of the tile's middle, at the inner edge of the port row's focus ring ([#945](https://github.com/brylie/LoomDSP/issues/945); [visual system, How a jack is drawn](visual-system.md#how-a-jack-is-drawn)). A caption may grow on both sides along its line: up to 3 units before another widget's drawn part (a knob's ring and range arc), halfway into a gap it shares with other text less 1.5 units, up to 3 units before a port label, and no further than the port markers' inset. A caption that fits is centred on its widget. One that fits only off centre moves the least it needs toward the free side, and its centre stays over its widget. A shape that reaches 1 unit or less into a line of text does not count, because the line's box is taller than its letters. Labels grow only within the tile's grid size, so tiles never change size with text. A test checks every built-in module: no port label or caption is cut, and no two pieces of text are closer than 1 unit. *Why:* "Resonance" and "Highpass" were cut on the filters although empty space sat beside them. Where no rule finds room, the panel layout changes: SVF's panel is 8 units wide with centred knobs, and MIDI Controller's Smoothing knob sits under Channel.
 
 ### Hover text
 
@@ -1084,7 +1080,7 @@ What M1 builds. The rest of this spec is M2 and M3: exposed controls and most wi
 ([#101](https://github.com/brylie/LoomDSP/issues/101).) Closes the gap that nothing selects a module by key. Keys have four owners, tried in this order, and the first one that has a use for the key takes it:
 
 1. **A text field or text box with focus.** The owners below get no key press, wherever the pointer is, whether or not the field uses the key ([Keys in a text field](panel-widgets.md)). *Why:* a space in an author's name must not stop the music, and a person typing should never change the patch behind the field. Escape leaves the field, and the other owners then have the keys again. Where a view has several text fields, Tab and Shift-Tab move between them in reading order and wrap at the ends: Authors and Tags in the patch form, and search and Author in the patch browser. Focus never leaves the view, so it cannot land behind an overlay. In any other field, Tab closes the field and moves the canvas's focus.
-2. **A focused panel control** (knob, toggle, segmented control, radio, select list, button).
+2. **A focused panel control** (knob, toggle, select list, button).
 3. **The canvas** (selection, movement, clipboard, undo).
 4. **Global keys** (Space for Run).
 
@@ -1094,7 +1090,7 @@ The table below applies when no text field has focus.
 |---|---|---|---|
 | Tab, Shift-Tab | Next or previous control of the module; after the last, the next module | Next or previous module in reading order | Selects the first or last module |
 | Enter | Acts on the control (toggle, press). On a one-number control, opens the field for [typing a value](panel-widgets.md#typing-a-value). In MIDI learn mode, arms it | Focuses the module's first control | Nothing |
-| Space | Acts on a toggle, radio buttons, a segmented control, a select list, or a button, and on a part inside a range. Other focused controls leave Run unchanged | Toggles Run | Toggles Run |
+| Space | Acts on a toggle, a select list, or a button, and on a part inside a range. Other focused controls leave Run unchanged | Toggles Run | Toggles Run |
 | Arrow keys | Change the value ([Interaction](#interaction-68)) | Move the selected modules one grid unit; Shift moves 10 | Nothing |
 | Escape | Clears control focus | Clears the selection | Nothing (after the other uses of Escape: a drag, then pinned lines) |
 | A | Opens the [module browser](module-browser.md#opening-the-browser) | Opens the module browser | Opens the module browser |

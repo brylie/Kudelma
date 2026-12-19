@@ -725,11 +725,11 @@ fn test_modules_are_listed_only_with_the_flag() {
     assert!(!app.modules.iter().any(|d| d.id == sample::READER.id));
 }
 
-/// A drop on a toggle gives depth 1, and on radio buttons with three
+/// A drop on a toggle gives depth 1, and on a select list with three
 /// options 0.5: one step of the parameter. The assignment follows the
 /// source's polarity, unipolar or bipolar (spec, Making an assignment).
 #[test]
-fn a_drop_on_a_toggle_or_radio_moves_one_step() {
+fn a_drop_on_a_toggle_or_select_moves_one_step() {
     let mut app = app();
     let source = app.session.controller.add_module(&test_modules::PANEL).unwrap();
     let target = app.session.controller.add_module(&test_modules::PANEL).unwrap();

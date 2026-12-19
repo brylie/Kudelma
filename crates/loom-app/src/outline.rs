@@ -751,9 +751,9 @@ impl App {
             let panel = crate::inspector::access::items(&self.inspector_model());
             let stops = inspector_stops(&panel);
             // The stop last focused, while it is still there and turned on:
-            // any part the runtime let take the focus, a selected radio
-            // too, which offers no click and so is in no list of stops
-            // (CodeRabbit on #900, #905).
+            // any part the runtime let take the focus, also one that
+            // offers no click and so is in no list of stops (CodeRabbit on
+            // #900, #905).
             let saved = self
                 .session
                 .outline

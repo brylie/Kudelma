@@ -210,7 +210,7 @@ The [manual check for audio and MIDI devices](../dev/manual-checks/issue-26-devi
 
 | Command | Fields | Does | Reply |
 |---|---|---|---|
-| `output_safety` | `mode`: `low-latency`, `clean`, or `off` | Chooses the mode, as its radio button in Preferences does | `playing`, `status` |
+| `output_safety` | `mode`: `low-latency`, `clean`, or `off` | Chooses the mode, as its select in Preferences does | `playing`, `status` |
 | `audio` | Exactly one of `device`, `rate`, or `buffer`. `device`: `"default"` (System default) or a device name. `rate`: `"default"` (Device default) or Hz. `buffer`: `"default"` (Device default) or frames | Picks one entry in one list, as the Device, Sample rate, or Buffer size list does. The stream restarts, and the choice is saved | `playing`, `status`, `audio` |
 | `midi` | `input`: a MIDI input name, `on`: true or false | Turns the input on or off, as its switch does. The choice is saved | `status`, `inputs`: the open inputs |
 | `new` | | Starts an empty patch, as the toolbar New button does after the unsaved-changes dialog | |

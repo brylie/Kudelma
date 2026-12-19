@@ -8,9 +8,7 @@
 //! Positions are anchors, as the text painter reads them: centred text is
 //! centred on its anchor, and right-aligned text ends at it.
 
-use crate::controls::{
-    control_box, fader_drawn, knob_drawn, letter_button, radio_centre, readout_box, symbol_value_centre,
-};
+use crate::controls::{control_box, fader_drawn, knob_drawn, letter_button, readout_box, symbol_value_centre};
 use crate::scene::{GRID, HEADER, ModuleView, NameSide, PortRef, WidgetViewKind, fit_label, text_width};
 use loom_style::{DARK, Style};
 use loom_ui::paint::Align;
@@ -42,8 +40,8 @@ pub enum TextKind {
     Port(PortRef),
     /// The caption of a panel widget, by index.
     Caption(usize),
-    /// Option `.1` of the radio group or segmented switch at widget index
-    /// `.0`, or the name of lane `.1` of the step grid there.
+    /// The letter of the lettered toggle at widget index `.0` (`.1` is 0),
+    /// or the name of lane `.1` of the step grid there.
     Option(usize, usize),
     /// The live text in the box of the widget at this index: a number, or a
     /// select list's choice. The content is only a stand-in for the bar drawn
@@ -372,21 +370,6 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                 width: rect.width,
             });
         }
-        if let WidgetViewKind::Segmented { options, .. } = &widget.kind {
-            // Each name is centred in its segment, and cut to fit it.
-            for (i, option) in options.iter().enumerate() {
-                let segment = crate::controls::segment_rect(rect, i, options.len(), style);
-                let width = segment.width - 4.0;
-                f(TextItem {
-                    kind: TextKind::Option(index, i),
-                    content: fit_label(option, width, LABEL_SIZE),
-                    anchor: segment.center(),
-                    align: Align::Center,
-                    size: LABEL_SIZE,
-                    width,
-                });
-            }
-        }
         if let WidgetViewKind::Grid(view) = &widget.kind {
             // Each lane's name, in the column left of its cells or in the
             // middle of its rings, cut with "…" to fit: the app gives the
@@ -425,25 +408,6 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                 size: LABEL_SIZE,
                 width: rect.width,
             });
-        }
-        if let WidgetViewKind::Radio { options } = &widget.kind {
-            // Option text runs from just right of its button to the
-            // widget's right edge. It is cut with "…" like a caption, never
-            // wrapped (#394): a word split over two lines is hard to read,
-            // and the second line runs into the next option.
-            for (i, option) in options.iter().enumerate() {
-                let centre = radio_centre(rect, i, style);
-                let start = radio_text_start(centre, style);
-                let option_width = rect.x + rect.width - start;
-                f(TextItem {
-                    kind: TextKind::Option(index, i),
-                    content: fit_label(option, option_width, LABEL_SIZE),
-                    anchor: Point::new(start, centre.y),
-                    align: Align::Left,
-                    size: LABEL_SIZE,
-                    width: option_width,
-                });
-            }
         }
     }
 }
@@ -587,7 +551,7 @@ struct PanelBox {
     owner: usize,
     /// Its box in world units.
     bounds: Rect,
-    /// True for text: a caption or a radio option, at the width it has
+    /// True for text: a caption, at the width it has
     /// before any label grows. Other text shares the gap between them;
     /// drawn parts keep [`GAP`] clear.
     text: bool,
@@ -621,7 +585,7 @@ fn panel_text(module: &ModuleView) -> impl Iterator<Item = TextItem<'_>> {
 }
 
 /// What every widget on a module's panel draws: its control or display,
-/// its caption, and its radio options. Then the panel's own text.
+/// and its caption. Then the panel's own text.
 fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
     let mut boxes: Vec<PanelBox> = panel_text(module)
         .map(|item| PanelBox {
@@ -653,19 +617,6 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
                 control_box(rect, widget.kind.name_side(), style)
             }
             WidgetViewKind::Readout { status, .. } => readout_box(rect, *status, style),
-            // The buttons, in a column below the caption row.
-            WidgetViewKind::Radio { .. } => {
-                let right = radio_text_start(radio_centre(rect, 0, style), style);
-                Rect::new(
-                    Point::new(rect.x, rect.y + GRID),
-                    Size::new(right - rect.x, rect.height - GRID),
-                )
-            }
-            // The segments, in the row below the caption.
-            WidgetViewKind::Segmented { .. } => Rect::new(
-                Point::new(rect.x, rect.y + GRID),
-                Size::new(rect.width, rect.height - GRID),
-            ),
             _ => rect,
         };
         boxes.push(PanelBox {
@@ -688,33 +639,12 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             ),
             text: true,
         });
-        if let WidgetViewKind::Radio { options } = &widget.kind {
-            for (i, option) in options.iter().enumerate() {
-                let start = radio_text_start(radio_centre(rect, i, style), style);
-                let width = text_width(option, LABEL_SIZE).min(rect.x + rect.width - start);
-                boxes.push(PanelBox {
-                    owner,
-                    bounds: line_box(start, width, centre_y(rect, i, style)),
-                    text: true,
-                });
-            }
-        }
     }
     boxes
 }
 
 /// Space kept between a label that grew and what is beside it.
 pub(crate) const GAP: f32 = DARK.chrome.space.small;
-
-/// Where a radio option's text starts: past its dot and a little room.
-fn radio_text_start(centre: Point, style: &Style) -> f32 {
-    centre.x + style.canvas.controls.radio_dot + style.chrome.space.tight
-}
-
-/// The middle of radio option `i`'s row.
-fn centre_y(rect: Rect, i: usize, style: &Style) -> f32 {
-    radio_centre(rect, i, style).y
-}
 
 /// True for a widget that draws no name: a shape, whose picture fills its
 /// cell, and a box in a cell that holds the box alone.
@@ -793,8 +723,6 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         WidgetViewKind::Ring { .. } => rect.y + rect.height - GRID * 0.5,
         // On the face of the button.
         WidgetViewKind::Button => crate::controls::button_body(rect, style).center_y(),
-        WidgetViewKind::Radio { .. } => rect.y + GRID * 0.5,
-        WidgetViewKind::Segmented { .. } => rect.y + GRID * 0.5,
         WidgetViewKind::Toggle { .. }
         | WidgetViewKind::Light { .. }
         | WidgetViewKind::Number { .. }

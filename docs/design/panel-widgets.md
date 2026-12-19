@@ -3,7 +3,7 @@
 The baseline set of panel widgets that LoomDSP modules, sub-patches, and front panels share, so each kind of interaction has one common way to work.
 
 - **Kind:** living specification.
-- **Status:** Agreed, M2. The plan and its open points were settled with the maintainer on 2026-11-01 ([#278](https://github.com/brylie/LoomDSP/issues/278)); see [Settled in review](#settled-in-review). The [read-only shape preview](#read-only-shape-preview), the [select list](#select-list), and the [segmented control](#segmented-control) are Implemented. The widgets that exist today (knob, toggle, radio buttons, button, light, meter) are specified and Implemented in [panels.md](panels.md#module-panels-on-tiles-m1). Sizes marked "starting size" may be tuned while building, against the estimated label widths ([#120](https://github.com/brylie/LoomDSP/issues/120)), without a spec change. **Agreed at the M2.5 plan sign-off** (2026-11-30): the [face](#face) widget, the new rule 9, and the M2.5 changes marked in [Read-only shape preview](#read-only-shape-preview), [Bindings](#bindings), and [Open points](#open-points).
+- **Status:** Agreed, M2. The plan and its open points were settled with the maintainer on 2026-11-01 ([#278](https://github.com/brylie/LoomDSP/issues/278)); see [Settled in review](#settled-in-review). The [read-only shape preview](#read-only-shape-preview) and the [select list](#select-list) are Implemented. The widgets that exist today (knob, toggle, button, light, meter) are specified and Implemented in [panels.md](panels.md#module-panels-on-tiles-m1). Sizes marked "starting size" may be tuned while building, against the estimated label widths ([#120](https://github.com/brylie/LoomDSP/issues/120)), without a spec change. **Agreed at the M2.5 plan sign-off** (2026-11-30): the [face](#face) widget, the new rule 9, and the M2.5 changes marked in [Read-only shape preview](#read-only-shape-preview), [Bindings](#bindings), and [Open points](#open-points).
 - **Decision behind it:** [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) (widgets follow the kind of value, and structured data has shared kinds with one editor each). Builds on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md) (modules carry their own panel).
 - **Use case and requirements:** UC2, UC3. FR-PANEL-02, FR-PANEL-03, FR-PANEL-04, FR-LIB-02, FR-LIB-12, FR-LIB-16, FR-LIB-17, FR-LIB-18, FR-LIB-19, FR-LIB-29, FR-MOD-04, FR-VIS-02, FR-VIS-03, NFR-UX-01, NFR-UX-02, NFR-UX-03.
 - **Builds on:** [panels.md](panels.md) (widgets, layout, interaction, level of detail, redraw), [modulation.md](modulation.md) (range arcs, dots, live value), [telemetry.md](telemetry.md) (probes), [port and parameter text](port-and-parameter-text.md) (labels and descriptions).
@@ -53,8 +53,6 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 | | Fader | A parameter | Yes | M2 |
 | | Number | A parameter | Yes | M2 |
 | One choice | Toggle | A whole-number parameter, 0 to 1 | Yes | M1 |
-| | Segmented control | A whole-number parameter | Yes | M1 |
-| | Radio buttons | A whole-number parameter | Yes | M1 |
 | | Select list | A whole-number parameter | Yes | M2 |
 | Action | Button | A whole-number parameter, 0 to 1, and a mode parameter | Yes | M1 |
 | | Keys | 12 transient holds, one per key, and an octave parameter | No | M3 |
@@ -75,7 +73,7 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 
 [FR-PANEL-02](../product/requirements.md) lists this set, with these names, since ADR-0024 was accepted. Earlier names: "slider" is now the **fader**, "selector" the **select list**, and "graph" the **curve**. Each widget is still built only once its section here is Agreed.
 
-*Why these and no more:* every widget above is used by at least three catalogue entries (see [Which modules use which widget](#which-modules-use-which-widget)), or by one entry that cannot work without it. Radio buttons and the segmented control are the exceptions: a saved panel can name them, and no catalogue entry uses them. A widget that only one module wants is a sign that the module needs a different control, not a new widget.
+*Why these and no more:* every widget above is used by at least three catalogue entries (see [Which modules use which widget](#which-modules-use-which-widget)), or by one entry that cannot work without it. A widget that only one module wants is a sign that the module needs a different control, not a new widget.
 
 ## Bindings
 
@@ -83,7 +81,7 @@ Today a widget binds to a parameter, a display value, or one output (panels.md, 
 
 | Binding | Used by | New? | What it needs |
 |---|---|---|---|
-| One parameter | Knob, fader, number, toggle, segmented control, radio, select list, button | No | Choice names for whole-number parameters ([#160](https://github.com/brylie/LoomDSP/issues/160), [#99](https://github.com/brylie/LoomDSP/issues/99)), so the select list, the segmented control, and radio buttons can show words. |
+| One parameter | Knob, fader, number, toggle, select list, button | No | Choice names for whole-number parameters ([#160](https://github.com/brylie/LoomDSP/issues/160), [#99](https://github.com/brylie/LoomDSP/issues/99)), so the select list can show words. |
 | Two parameters | XY pad, range | Yes | Two names on one widget. The registry checks both. A range's two parameters must have the same range and mapping, because they share one track. |
 | Parameter as a marker | Waveform (start, end, loop points). Later: handles on a curve. | Yes | A widget part bound to a parameter, drawn on a data view. |
 | Parameter as a handle | Face (M2.5) | Yes | A handle on a face, with one axis or two, each bound to a parameter that also has a one-number widget on the same panel, its twin ([Face](#face)). |
@@ -117,7 +115,7 @@ These rules hold for every widget. Each widget section below says only what diff
 
 1. **The same gesture means the same thing everywhere.** Each group has one set of gestures, and the groups follow the M1 widgets (panels.md, Interaction):
 
-   | Gesture | One number (knob, fader, number), XY pad, range, and the parts of a data editor (see below) | One choice (toggle, segmented control, radio buttons, select list) | Display, and empty space in a display |
+   | Gesture | One number (knob, fader, number), XY pad, range, and the parts of a data editor (see below) | One choice (toggle, select list) | Display, and empty space in a display |
    |---|---|---|---|
    | Drag | Changes the value | Moves the tile | Moves the tile |
    | Shift-drag | 10 times finer | | |
@@ -125,20 +123,20 @@ These rules hold for every widget. Each widget section below says only what diff
    | Double-click | Resets to the default | Resets to the default | Opens the larger view, if the module has one. On a meter bound to an output, resets its clip light and peak hold ([panels](panels.md#meter-widget)) |
    | Mouse wheel | Zooms the canvas | Zooms the canvas, except over an open select list | Zooms the canvas |
 
-   The button is its own case (panels.md, Interaction). Data editors (curve, step grid, waveform) follow the first column for drags, Shift, and double-click, but a click acts on the part under the pointer: it selects a curve point or segment, adds a point on empty curve space, or flips a gate cell. Each widget's section gives the details. *Why:* a part of a data editor is a small control of its own, and clicking it should do the obvious thing, as clicking a toggle does. *Why:* a gesture learned once must work on every widget, or users hesitate on stage. *Why a choice control does not change on a drag:* toggles and radio buttons already move the tile on a drag, and a value that changes during a drag meant to move the tile is heard at once.
+   The button is its own case (panels.md, Interaction). Data editors (curve, step grid, waveform) follow the first column for drags, Shift, and double-click, but a click acts on the part under the pointer: it selects a curve point or segment, adds a point on empty curve space, or flips a gate cell. Each widget's section gives the details. *Why:* a part of a data editor is a small control of its own, and clicking it should do the obvious thing, as clicking a toggle does. *Why:* a gesture learned once must work on every widget, or users hesitate on stage. *Why a choice control does not change on a drag:* toggles already move the tile on a drag, and a value that changes during a drag meant to move the tile is heard at once.
 2. **Drags are relative, never jumps.** Pressing a control does not move its value. Only movement does. There are two exceptions, both only while Alt is held, so Alt always means "the value follows the pointer": pressing an XY pad jumps the point to the pointer ([XY pad](#xy-pad)), and dragging across a value lane of a step grid draws the values ([Step grid](#step-grid)). *Why:* a value that jumps to the pointer is heard at once on stage. *Why one modifier for both:* a user who learns "Alt draws" on one widget knows it on the other.
 3. **Modulation shows the same way for the same kind of value.**
 
    | Value | Range | Live value | When all assignments are off |
    |---|---|---|---|
    | One number (knob, fader, number) | Arc or bar beside the control | Dot on the arc or bar | Hollow ring, no range |
-   | One choice (toggle, segmented control, radio, select list, button) | None. A filled dot beside the control. | None | Hollow ring |
+   | One choice (toggle, select list, button) | None. A filled dot beside the control. | None | Hollow ring |
    | Two numbers (XY pad) | A bar along each axis | A hollow point in the pad | Hollow ring at that axis's edge, no bar for it |
    | Two numbers on one axis (range) | A bar beside the track for each handle | A thin line at each handle's live value | Hollow ring at that handle, no bar for it |
    | Marker on a data view | A band along the marker's axis | A thin line | Hollow ring on the marker |
    | Data (curve points, steps, buffer) | Not modulated. Modulate the module's parameters instead. | | |
 
-   *Why:* the rules for knobs, toggles, and radio buttons are Agreed in [modulation.md](modulation.md#seeing-assignments). Every new control reuses the rule of the closest existing one. On a two-number widget each parameter has its own mark, so one axis can show a bar while the other shows a ring. *Why:* the two assignments are separate, and one mark would hide which one is off. *Why data is not modulated:* a curve point or a step is not a parameter, so it has no cell for an assignment. A module that reads data has parameters, such as a curve reader's offset and scale, and those can be modulated.
+   *Why:* the rules for knobs and toggles are Agreed in [modulation.md](modulation.md#seeing-assignments). Every new control reuses the rule of the closest existing one. On a two-number widget each parameter has its own mark, so one axis can show a bar while the other shows a ring. *Why:* the two assignments are separate, and one mark would hide which one is off. *Why data is not modulated:* a curve point or a step is not a parameter, so it has no cell for an assignment. A module that reads data has parameters, such as a curve reader's offset and scale, and those can be modulated.
 4. **Composite widgets have an inside.** A widget with more than one editable part (range, curve, step grid, waveform) takes focus as one control. The XY pad has one point, so it has no inside. Enter goes inside. Inside, the arrow keys move between parts and stop at the ends without wrapping, Space or Enter grabs a part, the arrows then change it, and Enter or Escape lets it go and keeps the change. Escape again leaves the widget. Tab always leaves the widget and moves focus as usual, from any state. A grab counts as a drag in progress, so Escape lets go before it hides pinned lines. Leaving focus, deselecting the module, or hiding or removing the widget ends the inside and any grab. Arrow presses during a grab join one undo step within 500 ms, as on a knob. *Why Tab leaves:* a keyboard user must never be trapped in a control. *Why:* without an inside, Tab would have to visit every step of a 64-step pattern before reaching the next control. A grab step means the arrows never both move focus and change a value, so a keyboard user always knows which one they do.
 5. **Text comes from the descriptor.** Captions are labels. Hover text is the label and description. Choice names come from the parameter, display units from the display value, data slot labels from the slot. A screen reader gets the widget's label, its kind, and its value as text (NFR-UX-02). *Why:* the same rule as ADR-0016. Text written in the descriptor reaches the tile, the inspector, hover text, and screen readers alike.
 6. **Displays never change the sound.** Reading display values, probes, or data never changes output (AGENTS.md rule 3). Editors change the sound only through parameters and module data, and every edit is one undo step per gesture.
@@ -230,11 +228,11 @@ A value shown as text in a sunk box, such as "120.0" or "7", with two small arro
 
 ## One choice
 
-Toggle, segmented control, radio buttons, and select list are Implemented. All four bind to a whole-number parameter, and the last three are ways to show the same named choices.
+Toggle and select list are Implemented. Both bind to a whole-number parameter. A named choice is a select list, and on and off is a toggle. No widget shows every choice at once ([Panel layout](panels.md#panel-layout), principle 6).
 
 ### Choice names
 
-A whole-number parameter can name its values, such as "6 dB", "12 dB", "18 dB", "24 dB" for a filter slope. Segmented controls, radio buttons, and select lists show these names. A parameter without names shows its number and unit, such as "4 voices". Choice names live in the `ParamSpec`, so the inspector shows them too, and a patch file saves them ([choices go by name](port-and-parameter-text.md#choices-go-by-name)) ([#160](https://github.com/brylie/LoomDSP/issues/160)). `WidgetKind::Radio` carries no labels of its own: the radio widget reads them from the parameter. *Why:* two places for the same names can disagree, and a panel that switches one choice widget for another must show the same words. This is the "stepped" mapping of FR-PANEL-04 ([#99](https://github.com/brylie/LoomDSP/issues/99)).
+A whole-number parameter can name its values, such as "6 dB", "12 dB", "18 dB", "24 dB" for a filter slope. Select lists show these names. A parameter without names shows its number and unit, such as "4 voices". Choice names live in the `ParamSpec`, so the inspector shows them too, and a patch file saves them ([choices go by name](port-and-parameter-text.md#choices-go-by-name)) ([#160](https://github.com/brylie/LoomDSP/issues/160)). `WidgetKind::Select` carries no labels of its own: the select list reads them from the parameter. *Why:* two places for the same names can disagree, and a panel that switches one choice widget for another must show the same words. This is the "stepped" mapping of FR-PANEL-04 ([#99](https://github.com/brylie/LoomDSP/issues/99)).
 
 ### Select list
 
@@ -248,13 +246,13 @@ The current choice is shown as text. Clicking it shows the other choices in a li
 - **List size:** fixed screen size with 12 px text, whatever the zoom. Up to 12 rows show at once, and fewer on a canvas too short for them. A longer list scrolls inside that size, with the mouse wheel or the keyboard, and a bar at its right edge shows how much is out of view. *Why fixed size:* the list is for reading and picking, so it must be readable at every step.
 - **Wheel:** over an open list it scrolls the list, and a list too short to scroll stays open. Elsewhere it closes the list, as rule 1 says for the canvas.
 - **Type-ahead:** in an open list, typing a character jumps to the next choice that starts with it, ignoring case and wrapping round. Any character counts, so "1/16" can be found. A key that matches nothing is used up. *Why:* a letter must not reach the canvas behind the list, where `a` opens the module browser.
-- **Drag on the closed box:** moves the tile, as on toggles and radio buttons (rule 1). *Why not step through the choices:* a select list is a choice control, and choice controls do not change on a drag. A performer sweeps through choices with a MIDI controller or the arrow keys instead.
+- **Drag on the closed box:** moves the tile, as on toggles (rule 1). *Why not step through the choices:* a select list is a choice control, and choice controls do not change on a drag. A performer sweeps through choices with a MIDI controller or the arrow keys instead.
 - **Double-click:** resets to the default.
-- **Modulation:** a dot, as on radio buttons. The box shows the base choice.
+- **Modulation:** a dot, as on toggles. The box shows the base choice.
 - **Keyboard:** focused, Down and Right step to the next choice at once, and Up and Left to the one before, stopping at the ends: a performer changes a choice with one key. Space or Enter opens the list, unlike toggles. The closed list steps in the order the open list shows, whether the choices are names or numbers. *Why not Up for the next, as on a knob or a number:* a list is read from top to bottom, and the open list moves down with Down. Alt with Down opens the list too, as the WAI-ARIA select-only combobox pattern gives it, except on a growable tile, where Alt with an arrow resizes the tile. *Why the exception:* on a growable tile Alt with the arrows is already the resize gesture, and one key must not do two things there. In the list, Up and Down move the highlight, Enter or Space picks, and Escape closes without a change. In the list, Home, End, Page Up, Page Down, and Alt with Up work as in the inspector's list, and Ctrl with Up or Down (Cmd on a Mac, as in the step grid) goes to the first or the last choice, for a keyboard with no Home or End; on a closed list those keys edit nothing and go on, as on the inspector's select, and Tab picks the highlighted choice, closes the list, and moves on, or back with Shift. The focus stays on the control while the list is open and after it closes. A closed list keeps the canvas's own keys: Home frames the patch. *Why these differ from the [WAI-ARIA select-only combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/):* on a closed list the pattern gives those keys, and Up and Down, to opening it; here they already have a canvas meaning, and Space and Enter open it.
 - **Screen reader:** a combo box that opens and closes its list, with the options inside ([ui-layer](ui-layer.md), section 7, rule 15). An inert list opens for nobody, and its description says why.
 - **MIDI learn mode:** a press, Space or Enter, or a screen reader's Expand on the control arms it and opens no list.
-- **MIDI learn:** a controller sweeps through the choices, as on radio buttons.
+- **MIDI learn:** a controller sweeps through the choices.
 - **Reduced step:** drawn in full, with its text (rule 9).
 - **Size:** 6 × 3, or wider where the panel says so. The caption is above the box, or below it where the panel says so. The box is tall enough for its text: no letter touches the box's edge, letters that reach below the line included, at 100% and at 200% (test). The text stays on the middle of its box at every zoom: it is placed by the font's own ascent and descent, not by a baseline rounded before zoom (`centred_text_stays_centred_at_every_size`). The focus ring stays inside the control's cell, over the outer part of the box's edge, and covers no letter (test). *Why inside:* a ring with its 2 px gap would need a taller cell, and on an element that touches its neighbours the ring goes inside the bounds ([ui-layer](ui-layer.md), section 6, rule 15).
 
@@ -274,28 +272,12 @@ An app list is a select list whose choices and current choice come from the app,
 - **No modulation and no MIDI learn.** A cable or an assignment dropped on it does nothing. In MIDI learn mode it picks as usual and arms nothing. *Why:* it binds no parameter, so there is nothing to modulate or to map.
 - *Why one carrier:* every list the app fills goes through the same places as a select list, so a new one needs no new branch in them.
 
-### Segmented control
-
-**Status:** Implemented ([#453](https://github.com/brylie/LoomDSP/issues/453)).
-
-A row of joined buttons, one per choice name. The chosen one is filled in the value colour; the others are outlined. All choices are visible, and one click picks any of them.
-
-- **Binds to:** a whole-number parameter with 2 to 5 choice names. The registry refuses one without names, or with more than 5. Five needs a wider row; the usual compact panel uses at most four.
-- **Size:** `width` × 2 grid units, declared on the widget, as for a shape preview. The caption sits in the top row and the segments in the bottom row. Segments share the width equally. The author picks a width that fits the longest name; the cut-label test catches one that does not.
-- **Click:** on a segment picks it: one undo step. **Drag:** moves the tile, as on radio buttons (rule 1). **Double-click:** resets to the default.
-- **Keyboard:** focused, Space or Enter picks the next choice, wrapping round; Up and Right step up, Down and Left step down, as with every whole-number control.
-- **Modulation:** a dot, as on radio buttons. The filled segment shows the base choice.
-- **MIDI learn:** a controller sweeps through the choices.
-- **Reduced step:** drawn in full, with its text (rule 9).
-- *Why a new widget, not radio buttons in a row:* a segment is a button the size of its name, which is easier to hit than a small dot, and the filled segment reads as the current choice from across a room.
-
 ### Which choice widget?
 
-They bind to the same parameter, so the author or the panel editor can switch one for the other. A [default panel](panels.md#default-panels) applies these rules when the module gives no hint.
+A toggle and a select list can bind to the same on and off parameter, so the author or the panel editor can switch one for the other. A [default panel](panels.md#default-panels) applies these rules when the module gives no hint.
 
 - **Select list** for every named choice that is not off and on, up to 128 names. *Why:* see [Panel layout](panels.md#panel-layout), principle 6.
-- **Toggle** for exactly two states that read as off and on. A toggle with a letter, such as a mixer's M, is a two-state button: a screen reader hears it as a button with a pressed state, the APG toggle button, under the parameter's full name ("Mute 1"), never its letter. On, it is pressed in as well as lit: its body moves down by its shadow's drop and a shade lies along its top, so the state shows without colour (`a_pressed_button_sits_lower_with_a_shade_on_top`; gallery view "mute"). Its letter is dark while it is lit, as a chosen segment's name is, so it keeps its contrast (`a_lit_buttons_letter_is_dark`). A toggle without one is a switch, for a setting such as Loop (`a_short_caption_is_not_a_controls_whole_name`). Two named states that are not off and on, such as "Linear" and "Equal power", are a select list.
-- **Segmented control** and **radio buttons** are widgets a saved panel can name, and **Show as** offers them on a sub-patch's panel. No built-in module uses them.
+- **Toggle** for exactly two states that read as off and on. A toggle with a letter, such as a mixer's M, is a two-state button: a screen reader hears it as a button with a pressed state, the APG toggle button, under the parameter's full name ("Mute 1"), never its letter. On, it is pressed in as well as lit: its body moves down by its shadow's drop and a shade lies along its top, so the state shows without colour (`a_pressed_button_sits_lower_with_a_shade_on_top`; gallery view "mute"). Its letter is dark while it is lit, so it keeps its contrast (`a_lit_buttons_letter_is_dark`). A toggle without one is a switch, for a setting such as Loop (`a_short_caption_is_not_a_controls_whole_name`). Two named states that are not off and on, such as "Linear" and "Equal power", are a select list.
 
 ## Action
 
@@ -786,8 +768,6 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 |---|---|
 | Fader | MT-MIX-01 levels, MT-MIX-02, MT-UI-02, MT-EQ-01 band gains, MT-ARR-06, MT-SRC-03 group levels |
 | Number | MT-IO-03 voices, MT-VOICE-04 voices and unison, MT-VOICE-02 first voice, MT-CLOCK-01 tempo, MT-CLOCK-03 division, MT-PHASE-02 ratio, MT-PHASE-06, MT-GATE-02 hits, steps, and rotation, MT-LOGIC-04 count, MT-LOGIC-05 steps, MT-PITCH-01 offsets, MT-IO-04 controller number, MT-DELAY-04 taps, MT-DELAY-05 copies, MT-ARR-01 and MT-ARR-02 length in bars, MT-NOTE-02 division, steps, inversion, and spread, MT-SHAPE-01 harmonic, MT-FILTER-09 bands, MT-FILTER-08 peaks, MT-SHAPE-04 division, TR-07 seed |
-| Segmented control | None |
-| Radio buttons | None |
 | Select list | MT-SRC-08 unison voices, MT-LEVEL-01 unit, MT-MATH-02 function, MT-MATH-03 conversion, MT-LOGIC-01 mode (until its list of choices is settled: two are built), MT-LOGIC-02 operation (until its list of choices is settled: three are built), MT-SHAPE-01 curve, MT-DYN-01 mode, MT-FX-01 mode, MT-SEQ-04 algorithm, MT-PITCH-02 and MT-PITCH-03 scale, MT-IO-03 mode, MT-VOICE-04 mode, MT-VOICE-01 merge mode, MT-VOICE-03 spread mode, MT-FILTER-04 slope, MT-DELAY-04 mode and time change, MT-SRC-02 colour, TR-02 timebase, TR-03 retrigger, MT-MIX-02 law, MT-LEVEL-02 response, MT-PHASE-08 wrap or fold, MT-ROUTE-02 how to choose, MT-ENV-01 mode, MT-GATE-02 source, MT-RAND-01 mode and shape, MT-DYN-01 detect, MT-EQ-01 slopes, TR-01 basic shape, TR-02 musical division, TR-05 character, TR-06 quality, MT-GATE-01 length mode, delay mode, and retrigger, MT-PHASE-05 shape |
 | Toggle | MT-MIX-01 mute, MT-ENV-01 loop, MT-DELAY-04 ping-pong, MT-SRC-01 sync |
 | XY pad | MT-UI-03, MT-STATE-02, MT-FX-10 position |

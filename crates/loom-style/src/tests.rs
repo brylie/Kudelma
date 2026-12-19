@@ -217,7 +217,7 @@ fn the_chromes_marks_are_strokes() {
 }
 
 /// The edge of the body of a canvas control a player operates (a number, a
-/// select, a toggle, a segment, a button, a radio, an XY pad) and the XY
+/// select, a toggle, a button, an XY pad) and the XY
 /// pad's live ring are marks, kind Stroke at the mark width or more, as
 /// the knob's ring is; a display box's edge only separates, and is a Rule
 /// (visual-system.md, Which lines are marks; E6).

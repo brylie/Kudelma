@@ -246,11 +246,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/loom-canvas/src/controls.rs",
-        "SEGMENT_SLOP",
-        "how far outside a segment a press takes it: hit slop",
-    ),
-    behaviour(
-        "crates/loom-canvas/src/controls.rs",
         "ARROW_SHARE",
         "an arrow key's step: a gesture",
     ),

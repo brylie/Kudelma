@@ -351,7 +351,7 @@ crate::group! {
         /// shape preview): it only separates.
         edge: Rule,
         /// The edge of the body of a control a player operates (a number,
-        /// a select, a toggle, a segment, a button, a radio, an XY pad):
+        /// a select, a toggle, a button, an XY pad):
         /// a mark, as the knob's ring is (visual-system.md, Which lines
         /// are marks).
         body_edge: Stroke,
@@ -363,8 +363,6 @@ crate::group! {
         /// A toggle's knob, its radius. Its centre sits at the centre of
         /// the track's rounded end.
         toggle_knob: Size,
-        /// A radio's dot, its radius.
-        radio_dot: Size,
         /// A vertical fader's or range's handle: across the track and
         /// along it.
         upright_handle: [Size; 2],
@@ -465,22 +463,13 @@ crate::group! {
         /// A toggle's track: wide and high. Its knob is centred on half its
         /// height.
         toggle_track: [Size; 2],
-        /// A radio's dots, in from the cell's left edge.
-        radio_inset: Spacing,
-        /// A segmented control's segments, in from each side of the cell.
-        segment_inset: Spacing,
-        /// The room between two segments, and under them.
-        segment_gap: Spacing,
         /// The focus ring's room around a toggle's track and a button's
         /// body, and its corner radius.
         focus_round: (FocusShape),
         /// The focus ring's room around a number's or a select's box, and
         /// its corner radius.
         focus_box: (FocusShape),
-        /// The focus ring's room around a segmented control's segments, and
-        /// its corner radius.
-        focus_segments: (FocusShape),
-        /// The focus ring's room around the radios or a display, and its
+        /// The focus ring's room around a display, and its
         /// corner radius, which a fader's, a range's, and an XY pad's ring
         /// share round what each draws.
         focus_plain: (FocusShape),
@@ -489,8 +478,6 @@ crate::group! {
         /// The corner radius of a display's box: a scope, a level history, a
         /// readout, a shape preview.
         display_radius: Radius,
-        /// The corner radius of a segmented control's segment.
-        segment_radius: Radius,
         /// The corner radius of a number's and a select's box.
         box_radius: Radius,
         /// The corner radius of a toggle's track.

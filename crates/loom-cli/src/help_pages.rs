@@ -390,16 +390,7 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
         WidgetKind::XyPad { y, .. } => format!("XY pad: {}, {}", param(w.bind()), param(y)),
         WidgetKind::Range { high, .. } => format!("Range: {} to {}", param(w.bind()), param(high)),
         WidgetKind::Toggle => format!("Toggle: {}", param(w.bind())),
-        WidgetKind::Radio => {
-            let choices = d
-                .params
-                .iter()
-                .find(|p| p.name == w.bind())
-                .map_or(&[][..], |p| p.options.choices);
-            format!("Radio buttons: {} ({})", param(w.bind()), cell(&choices.join(", ")))
-        }
         WidgetKind::Select => format!("Select: {}", param(w.bind())),
-        WidgetKind::Segmented { .. } => format!("Segmented control: {}", param(w.bind())),
         WidgetKind::Button { mode: "", hold } => format!("Button: {} (momentary)", param(hold)),
         WidgetKind::Button { mode, hold } => format!(
             "Button: {} (toggle), {} (momentary), chosen by {}",

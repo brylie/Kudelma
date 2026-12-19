@@ -250,9 +250,8 @@ impl GridCells {
 }
 
 /// Which node of a widget an ID names. Most widgets are one node. An XY
-/// pad and a range hold one slider per value, a radio or segmented control
-/// holds one radio button per option, and a select's open list holds one
-/// list box option per choice.
+/// pad and a range hold one slider per value, and a select's open list
+/// holds one list box option per choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Piece {
     /// The widget's own node.
@@ -261,7 +260,7 @@ pub(crate) enum Piece {
     Main,
     /// The slider of the second value: `y`, or `high`.
     Second,
-    /// The radio button, or the list box option, with this index.
+    /// The list box option with this index.
     Option(usize),
     /// One axis of a face's handle, counted across the face's handles in
     /// order: a slider that moves the axis's knob twin (module-faces.md, A
@@ -405,9 +404,7 @@ pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> Ui
 pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
     match kind {
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } => vec![Piece::Main, Piece::Second],
-        WidgetViewKind::Radio { options }
-        | WidgetViewKind::Segmented { options, .. }
-        | WidgetViewKind::Select { options, .. } => (0..options.len()).map(Piece::Option).collect(),
+        WidgetViewKind::Select { options, .. } => (0..options.len()).map(Piece::Option).collect(),
         WidgetViewKind::Face(_) => (0..face_axes(kind).len()).map(Piece::Axis).collect(),
         WidgetViewKind::Keys => (0..loom_canvas::KEYS).map(Piece::Key).collect(),
         _ => Vec::new(),

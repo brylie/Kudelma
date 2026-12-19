@@ -644,8 +644,6 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
         ("number", Role::SpinButton),
         ("toggle", Role::Switch),
         ("button", Role::Button),
-        ("radio", Role::RadioGroup),
-        ("segmented", Role::RadioGroup),
         ("select", Role::ComboBox),
         ("xy_pad", Role::Group),
         ("range", Role::Group),
@@ -683,21 +681,6 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
                 assert!(found.supports_action(Action::Expand));
                 assert_eq!(found.is_expanded(), Some(false), "its list is closed");
                 assert!(found.children().is_empty(), "a closed list gives no options");
-            }
-            "radio" | "segmented" => {
-                let options = found.children();
-                assert!(options.len() > 1);
-                let chosen = options
-                    .iter()
-                    .filter(|option| node(&update, **option).toggled() == Some(accesskit::Toggled::True))
-                    .count();
-                assert_eq!(chosen, 1, "one option is chosen");
-                for option in options {
-                    let option = node(&update, *option);
-                    assert_eq!(option.role(), Role::RadioButton);
-                    assert!(option.label().is_some_and(|name| !name.is_empty()));
-                    assert!(option.supports_action(Action::Click));
-                }
             }
             "xy_pad" | "range" => {
                 let values = found.children();
@@ -1596,30 +1579,6 @@ fn increment_and_decrement_take_the_arrow_keys_step() {
     }
 }
 
-/// A click on a radio option chooses it, and a click on the chosen one
-/// does nothing.
-#[test]
-fn click_on_an_option_chooses_it() {
-    let mut app = app_with_every_widget();
-    let (module, radio) = first_of(&app, "radio");
-    let chosen = position(&app, module, radio).round() as usize;
-    let other = if chosen == 0 { 1 } else { 0 };
-    let option = piece_node(&mut app, module, radio, tree::Piece::Option(other));
-    assert_eq!(
-        bare_events(&app, &request(Action::Click, option, None)),
-        vec![CanvasEvent::SetControl {
-            module,
-            widget: radio,
-            position: other as f32,
-            part: ControlPart::Main,
-        }]
-    );
-    let same = piece_node(&mut app, module, radio, tree::Piece::Option(chosen));
-    assert!(bare_events(&app, &request(Action::Click, same, None)).is_empty());
-    let whole = bare_widget_node(&app, module, radio);
-    assert!(bare_events(&app, &request(Action::Click, whole, None)).is_empty());
-}
-
 /// Each value of an XY pad and of a range is its own slider. Increment
 /// moves that value alone, and a range's handle set past the other handle
 /// stops at it.
@@ -2184,7 +2143,7 @@ fn focus_is_reported_on_the_focused_control() {
 fn controls_offer_focus_and_displays_do_not() {
     let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
     let update = tree(&mut ui);
-    for kind in ["knob", "toggle", "button", "select", "radio", "xy_pad"] {
+    for kind in ["knob", "toggle", "button", "select", "xy_pad"] {
         let (module, index) = first_of(ui.app(), kind);
         let found = node(&update, widget_node(&mut ui, module, index));
         assert!(found.supports_action(Action::Focus), "{kind}");
@@ -2523,7 +2482,8 @@ fn a_range_handle_stops_on_its_own_side() {
 }
 
 /// A Click that changes nothing, such as one on the option already
-/// chosen, still ends an open undo group, as a pointer press does. A
+/// chosen in an open list, still ends an open undo group, as a pointer
+/// press does. A
 /// request for a node that is gone ends nothing.
 #[test]
 fn a_click_that_changes_nothing_ends_the_group() {
@@ -2531,8 +2491,11 @@ fn a_click_that_changes_nothing_ends_the_group() {
     let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
     let _ = tree(&mut ui);
     let (module, knob) = first_of(ui.app(), "knob");
-    let (radio_module, radio) = first_of(ui.app(), "radio");
+    let (list_module, list) = first_of(ui.app(), "select");
     let now = std::time::Instant::now();
+    // The list opens first: opening it is no edit, but ends a group.
+    let list_node = widget_node(&mut ui, list_module, list);
+    let _ = act_at(&mut ui, request(Action::Expand, list_node, None), now);
     let knob_node = widget_node(&mut ui, module, knob);
     let steps = ui.app().session.edits.history.len();
 
@@ -2548,8 +2511,8 @@ fn a_click_that_changes_nothing_ends_the_group() {
     assert!(!act_at(&mut ui, gone, now));
     assert_ne!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
 
-    let chosen = position(ui.app(), radio_module, radio).round() as usize;
-    let option = ui.node_of(&piece_ui_id(ui.app(), radio_module, radio, tree::Piece::Option(chosen)));
+    let chosen = position(ui.app(), list_module, list).round() as usize;
+    let option = ui.node_of(&piece_ui_id(ui.app(), list_module, list, tree::Piece::Option(chosen)));
     assert!(!act_at(&mut ui, request(Action::Click, option, None), now));
     assert_eq!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
     assert_eq!(
@@ -5102,7 +5065,6 @@ fn an_inert_control_keeps_the_role_of_its_kind() {
         }),
         Role::ComboBox
     );
-    assert_eq!(role(&WidgetViewKind::Radio { options: Vec::new() }), Role::RadioGroup);
 }
 
 /// A screen reader that starts takes the window's scale, so the first

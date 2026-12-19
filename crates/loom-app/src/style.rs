@@ -25,7 +25,7 @@ pub const CONTROL: f32 = DARK.type_scale.control;
 pub const HEADING: f32 = DARK.type_scale.heading;
 /// Help and dialog titles.
 pub const TITLE: f32 = DARK.type_scale.title;
-/// The marker of a toggle, checkbox, or radio button.
+/// The marker of a toggle or a checkbox.
 pub const SWITCH: f32 = DARK.type_scale.switch;
 
 /// How high the stats bar is, in logical pixels: the bar and its slot in

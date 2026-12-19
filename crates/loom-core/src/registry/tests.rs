@@ -764,15 +764,13 @@ macro_rules! with_panel {
 
 #[test]
 fn accepts_a_panel_that_fits() {
-    // A radio takes two rows per choice and one for its label: 9 for
-    // four choices.
     let result = with_panel!(
         15,
         9,
         [
             Widget::knob(0, 0, "level"),
             Widget::toggle(3, 0, "on"),
-            Widget::radio(6, 0, "slope"),
+            Widget::select(6, 0, "slope"),
             Widget::light(0, 3, "busy"),
             Widget::meter(12, 0, "out")
         ]
@@ -789,12 +787,8 @@ fn refuses_panels_that_do_not_fit() {
         ),
         (with_panel!(3, 2, [Widget::toggle(0, 0, "level")]), "a toggle needs"),
         (
-            with_panel!(3, 4, [Widget::radio(0, 0, "on")]),
-            "radio buttons need a whole-number parameter with choice names",
-        ),
-        (
-            with_panel!(3, 4, [Widget::radio(0, 0, "slope")]),
-            "`slope` (Radio): outside the panel",
+            with_panel!(3, 4, [Widget::select(0, 0, "slope")]),
+            "`slope` (Select): outside the panel",
         ),
         (
             with_panel!(9, 6, [Widget::fader(0, 0, "level").wide(1)]),
@@ -1075,11 +1069,10 @@ fn refuses_parameters_and_displays_on_non_dsp_modules() {
 }
 
 /// `shown_when` names a choice parameter, or an on and off switch, of
-/// the same module, and choices it has (ADR-0030). A segmented control
-/// binds 2 to 5 named choices. Count filtering needs two nonempty groups
+/// the same module, and choices it has (ADR-0030). Count filtering needs two nonempty groups
 /// and an integer count that can cross one. The errors name what is wrong.
 #[test]
-fn refuses_bad_mode_conditions_and_segmented_controls() {
+fn refuses_bad_mode_conditions() {
     macro_rules! with {
         ($params:expr, $widgets:expr) => {{
             static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
@@ -1105,31 +1098,9 @@ fn refuses_bad_mode_conditions_and_segmented_controls() {
     assert_eq!(
         with!(
             &[MODE, param("depth", 0.0, 1.0, 0.0, "").shown_when("mode", &[1])],
-            &[
-                crate::Widget::segmented(0, 0, 6, "mode"),
-                crate::Widget::knob(0, 2, "depth")
-            ]
+            &[crate::Widget::select(0, 0, "mode"), crate::Widget::knob(6, 0, "depth")]
         ),
         Ok(())
-    );
-    assert_eq!(
-        with!(
-            &[param("mode", 0.0, 4.0, 0.0, "")
-                .integer()
-                .choices(&["A", "B", "C", "D", "E"])],
-            &[crate::Widget::segmented(0, 0, 9, "mode")]
-        ),
-        Ok(())
-    );
-    assert!(
-        with!(
-            &[param("mode", 0.0, 5.0, 0.0, "")
-                .integer()
-                .choices(&["A", "B", "C", "D", "E", "F"])],
-            &[crate::Widget::segmented(0, 0, 9, "mode")]
-        )
-        .unwrap_err()
-        .contains("2 to 5")
     );
     const COUNT: crate::ParamSpec = param("count", 1.0, 16.0, 1.0, "").integer();
     assert_eq!(with!(&[COUNT, MODE.choices_by_count("count", 1)], &[]), Ok(()));
@@ -1198,13 +1169,6 @@ fn refuses_bad_mode_conditions_and_segmented_controls() {
                 &[]
             ),
             "needs a parameter with choice names",
-        ),
-        (
-            with!(
-                &[param("level", 0.0, 1.0, 0.0, "")],
-                &[crate::Widget::segmented(0, 0, 6, "level")]
-            ),
-            "a segmented control needs a width and 2 to 5 named whole-number choices",
         ),
     ];
     for (result, expected) in refused {
