@@ -18,6 +18,7 @@ use crate::App;
 use crate::matrix::Tab;
 use crate::pane::edit::inspect::{FieldRow, ItemRow, ItemRows, Row};
 use crate::patch_info::PatchRows;
+use crate::style::SunkField;
 use crate::style::{self, Role as ButtonRole};
 use loom_ui::access::{Access, Action, Role, States};
 use loom_ui::{Align, Element, Layer, Length, Select, SelectStyle, View};
@@ -103,17 +104,12 @@ impl App {
         small_select.text = style::SMALL_TEXT;
         small_select.padding_y = style::SPACE_HAIR;
         small_select.padding_x = style::SPACE_SMALL;
-        let mut quiet_select = small_select;
-        quiet_select.background = Color::TRANSPARENT;
-        quiet_select.border = Color::TRANSPARENT;
-        quiet_select.mark = crate::style::QUIET;
         let rows = rows::Looks {
             text: looks.text,
             quiet: looks.quiet,
             field: looks.field,
             select: crate::style::select(),
             small_select,
-            quiet_select,
             danger: crate::style::ERROR_TEXT,
             drop: crate::style::SELECTION,
             card_fill: crate::style::CARD_FILL,
@@ -423,9 +419,7 @@ fn item_field(row: &FieldRow, looks: Looks) -> Element {
     if let Some(about) = row.error.as_ref().or(row.about.as_ref()) {
         access = access.description(about.clone());
     }
-    let mut border = (style::FIELD_BORDER, looks.field.border);
     if row.error.is_some() {
-        border = (style::INVALID_BORDER, looks.danger);
         access = access.states(States {
             invalid: true,
             ..States::default()
@@ -433,10 +427,12 @@ fn item_field(row: &FieldRow, looks: Looks) -> Element {
     }
     let mut field = Element::field(row.text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
         .padding(style::FIELD_PADDING)
-        .background(looks.field.fill)
-        .border(border.0, border.1)
-        .radius(looks.field.radius)
+        .sunk_field()
         .width(Length::FILL);
+    // Only text that is not a value draws an edge.
+    if row.error.is_some() {
+        field = field.border(style::INVALID_BORDER, looks.danger);
+    }
     if !row.hint.is_empty() {
         field = field.placeholder(row.hint.clone(), looks.quiet);
     }
@@ -475,14 +471,7 @@ fn scroll(content: Element, key: Option<loom_ui_core::IdKey>, label: &str) -> El
 /// Keyboard shortcuts.
 fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
     let quiet = |words: &'static str| Element::text(words, style::BODY_TEXT).colour(looks.quiet);
-    let field = |element: Element| {
-        element
-            .padding(style::FIELD_PADDING)
-            .background(looks.field.fill)
-            .border(style::FIELD_BORDER, looks.field.border)
-            .radius(looks.field.radius)
-            .width(Length::FILL)
-    };
+    let field = |element: Element| element.padding(style::FIELD_PADDING).sunk_field().width(Length::FILL);
     let mut parts = vec![
         Element::text(rows.name.clone(), style::HEADING_TEXT)
             .colour(looks.text)
@@ -631,21 +620,22 @@ fn credit(row: &crate::patch_info::credits::Row, looks: Looks) -> Element {
     let mut parts = vec![Element::text(row.heading.clone(), style::CONTROL_TEXT).colour(looks.text)];
     for (field, (text, error)) in Field::ALL.into_iter().zip(row.fields.iter().zip(row.errors)) {
         let mut access = Access::new(Role::TextInput, field.label());
-        let mut border = (style::FIELD_BORDER, looks.field.border);
         if let Some(reason) = error {
             access = access.description(reason).states(States {
                 invalid: true,
                 ..States::default()
             });
-            border = (style::INVALID_BORDER, looks.danger);
+        }
+        let mut shown = Element::field(text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
+            .padding(style::FIELD_PADDING)
+            .sunk_field();
+        // Only text that is not a value draws an edge.
+        if error.is_some() {
+            shown = shown.border(style::INVALID_BORDER, looks.danger);
         }
         parts.push(Element::text(field.label(), style::BODY_TEXT).colour(looks.quiet));
         parts.push(
-            Element::field(text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
-                .padding(style::FIELD_PADDING)
-                .background(looks.field.fill)
-                .border(border.0, border.1)
-                .radius(looks.field.radius)
+            shown
                 .width(Length::FILL)
                 .key(field.key())
                 .takes_first(ESCAPE)

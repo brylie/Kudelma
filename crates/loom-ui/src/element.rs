@@ -846,7 +846,22 @@ impl Element {
             })
             .background(style.background)
             .border(style.border_width, style.border)
+            .relief(style.relief)
             .radius(style.radius);
+        // Under the pointer its well lightens a step; pressed, it stays so.
+        if let Some(hovered) = style.hovered {
+            let state = |background| crate::element::StateLook {
+                background: Some(background),
+                relief: style.relief,
+                ..crate::element::StateLook::default()
+            };
+            element = element.looks(Looks {
+                normal: state(style.background),
+                hovered: state(hovered),
+                pressed: state(hovered),
+                off: state(style.background),
+            });
+        }
         element.focusable = true;
         element.access = Some(access);
         element

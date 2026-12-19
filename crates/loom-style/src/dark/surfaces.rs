@@ -14,6 +14,7 @@ pub(crate) const SURFACES: Surfaces = Surfaces {
     canvas_dot: hex(0x262B32),
     cap: hex(0x565C69),
     well: hex(0x1E2025),
+    well_hovered: hex(0x262A31),
     slot: hex(0x15171B),
     control_body: hex(0x3A3E47),
     control_track: hex(0x454954),

@@ -24,6 +24,7 @@
 
 use super::{Column, Event, GridKey, SortPick, SourcePick, TargetPick, access, row_sources, sources, targets};
 use crate::modulation::{self, PolarityChoice};
+use crate::style::SunkField;
 use crate::style::{self, Role as ButtonRole};
 use crate::{App, Message};
 use loom_core::AssignmentId;
@@ -212,7 +213,7 @@ impl App {
             quiet: crate::style::QUIET,
             field: crate::style::FIELD,
             select: crate::style::select(),
-            cell: crate::style::sunk_select(),
+            cell: crate::style::select(),
             card_fill: crate::style::CARD_FILL,
             danger: crate::style::ERROR_TEXT,
         };
@@ -609,9 +610,7 @@ fn build(panel: &Panel) -> Element {
         Element::field(panel.filter.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
             .placeholder("Filter modules or parameters", looks.quiet)
             .padding(style::FIELD_PADDING)
-            .background(looks.field.fill)
-            .border(style::FIELD_BORDER, looks.field.border)
-            .radius(looks.field.radius)
+            .sunk_field()
             .width(Length::FILL)
             .key("filter")
             .takes_first(ESCAPE)
@@ -755,7 +754,6 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
     let cell = |name: &'static str, options: Arc<[String]>, at: Option<usize>| {
         // A sunk box, as a tile draws one: a part to fill in.
         Element::select(Select::shared(name, options, at, looks.cell).in_cell())
-            .relief(Relief::sunk(style::WELL_SHADE))
             .min_height(style::SIDEBAR_ROW)
             .align_y(Align::Center)
     };

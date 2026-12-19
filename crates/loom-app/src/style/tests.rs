@@ -444,20 +444,43 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
         ),
         ("selected text in a field", TEXT, SELECTION, Text),
         ("a row's text while it is lit as a drop target", TEXT, SELECTION, Text),
-        ("a text field's border, its only edge", FIELD.border, FIELD.fill, Mark),
-        ("a select's border, its only edge", select().border, PANEL_FILL, Mark),
         (
-            "a select's text on its raised fill (8.85:1)",
+            "a text field's edge, inside on its well",
+            FIELD.border,
+            FIELD.fill,
+            Mark,
+        ),
+        (
+            "a text field's edge, outside on the panel",
+            FIELD.border,
+            PANEL_FILL,
+            Mark,
+        ),
+        (
+            "a select's value in its well",
             select().colour,
             select().background,
             Text,
         ),
         (
-            "a select's open mark on its raised fill",
+            "a select's value in its hovered well",
+            select().colour,
+            select().hovered.unwrap(),
+            Text,
+        ),
+        (
+            "a select's down mark in its well",
             select().mark,
             select().background,
             Mark,
         ),
+        (
+            "a select's down mark in its hovered well",
+            select().mark,
+            select().hovered.unwrap(),
+            Mark,
+        ),
+        ("a field's hint in its well", QUIET, WELL, Text),
         (
             "a browser field's edge, on the browser",
             FIELD_EDGE,
@@ -529,7 +552,6 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
             SIDEBAR_FILL,
             Mark,
         ),
-        ("a select's border, on the sidebar", select().border, SIDEBAR_FILL, Mark),
         ("a slider's thumb and fill, on the sidebar", ACCENT, SIDEBAR_FILL, Mark),
         (
             "a switch's track while off, on the sidebar",
@@ -564,20 +586,29 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
     assert!(failing.is_empty(), "{}", failing.join("\n"));
 }
 
-/// A select has a raised fill, so it reads apart from a text field, which
-/// is an outline on the panel (#901): its text on that fill and its edge on
-/// the panel are pinned, so a token that drifts shows here first.
+/// A select is a sunk well with no outline, as a value box is, and its
+/// down mark is what tells it from a text field and says that it opens
+/// (#901; designer, 2026-12-19): the well is no boundary at 3:1 on the
+/// panel (1.05:1), so the mark and the value carry it, at 3:1 and 4.5:1 or
+/// more in the well at rest and hovered. The values are pinned, so a token
+/// that drifts shows here first.
 #[test]
-fn a_select_reads_apart_from_a_text_field() {
-    use super::{FIELD, FIELD_EDGE, PANEL_FILL, RAISED, TEXT, select};
+fn a_select_is_told_by_its_mark() {
+    use super::{TEXT, TEXT_DIM, WELL, WELL_HOVERED, select};
     use loom_style::measure::contrast_ratio;
-    assert_ne!(select().background, FIELD.fill, "a select is filled, a field is not");
-    assert_eq!(select().background, RAISED);
+    let select = select();
+    assert_eq!(select.background, WELL);
+    assert_eq!(select.hovered, Some(WELL_HOVERED));
+    assert_eq!(select.relief, loom_ui::paint::Relief::sunk(super::WELL_SHADE));
+    assert_eq!(select.border_width * select.border.a, 0.0, "no outline");
+    assert_eq!((select.colour, select.mark), (TEXT, TEXT_DIM));
     let near = |got: f32, want: f32| (got - want).abs() < 0.01;
-    let text = contrast_ratio(TEXT, RAISED);
-    assert!(near(text, 8.85), "the text on its fill: {text:.2}:1");
-    let edge = contrast_ratio(FIELD_EDGE, PANEL_FILL);
-    assert!(near(edge, 7.12), "its edge on the panel: {edge:.2}:1");
+    for (well, mark, value) in [(WELL, 6.21, 13.30), (WELL_HOVERED, 5.49, 11.76)] {
+        let got = contrast_ratio(TEXT_DIM, well);
+        assert!(near(got, mark), "the mark in {well:?}: {got:.2}:1");
+        let got = contrast_ratio(TEXT, well);
+        assert!(near(got, value), "the value in {well:?}: {got:.2}:1");
+    }
 }
 
 mod behaviour;

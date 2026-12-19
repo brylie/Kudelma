@@ -405,6 +405,19 @@
         }
       }
     },
+    "well_hovered": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1490, 0.1647, 0.1922], "alpha": 1.0000, "hex": "#262a31" },
+      "$description": "A well under the pointer that opens or takes text, a select or a field: one step lighter than [`well`](Self::well).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "surface",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 35.3, "vision": "deuteranopia" }
+        }
+      }
+    },
     "slot": {
       "$type": "color",
       "$value": { "colorSpace": "srgb", "components": [0.0824, 0.0902, 0.1059], "alpha": 1.0000, "hex": "#15171b" },
@@ -556,7 +569,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 6.21 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }, { "surface": "surfaces.knob_body", "floor": "mark 3:1", "contrast": 5.49 }],
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 6.21 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }, { "surface": "surfaces.knob_body", "floor": "mark 3:1", "contrast": 5.49 }, { "surface": "surfaces.well", "floor": "mark 3:1", "contrast": 6.21 }, { "surface": "surfaces.well_hovered", "floor": "mark 3:1", "contrast": 5.49 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
         }
       }
@@ -4289,7 +4302,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 12.66 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 8.85 }, { "surface": "chrome.menu.fill", "floor": "text 4.5:1", "contrast": 9.75 }],
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 12.66 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 8.85 }, { "surface": "chrome.menu.fill", "floor": "text 4.5:1", "contrast": 9.75 }, { "surface": "surfaces.well", "floor": "text 4.5:1", "contrast": 13.30 }, { "surface": "surfaces.well_hovered", "floor": "text 4.5:1", "contrast": 11.76 }],
           "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
         }
       }
@@ -4302,7 +4315,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 7.12 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 4.98 }, { "surface": "chrome.menu.fill", "floor": "text 4.5:1", "contrast": 5.48 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.23 }],
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 7.12 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 4.98 }, { "surface": "chrome.menu.fill", "floor": "text 4.5:1", "contrast": 5.48 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.23 }, { "surface": "surfaces.well", "floor": "text 4.5:1", "contrast": 7.48 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.0, "vision": "deuteranopia" }
         }
       }
@@ -4968,16 +4981,6 @@
         "$type": "dimension",
         "$value": { "value": 2, "unit": "px" },
         "$description": "A text field and a select.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "radius"
-          }
-        }
-      },
-      "browser_field": {
-        "$type": "dimension",
-        "$value": { "value": 4, "unit": "px" },
-        "$description": "A browser's search or Author field.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "radius"

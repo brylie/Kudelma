@@ -462,7 +462,7 @@ impl Layout {
         let mut open: Vec<usize> = Vec::new();
         // Each state look around the record, innermost last: its index,
         // its text colour, its quiet text colour, and how far its body is
-        // sunk, which its label drops with.
+        // sunk below where it rests, which its label drops with.
         let mut tints: Vec<(usize, Option<Color>, Option<Color>, f32)> = Vec::new();
         for (index, record) in records.iter().enumerate() {
             while let Some(&clipping) = open.last() {
@@ -486,7 +486,10 @@ impl Layout {
                 states.of(state)
             });
             if let Some(shown) = shown {
-                tints.push((index, shown.text, shown.quiet, shown.relief.sink));
+                // A body that rests sunk, as a select's well does, keeps its
+                // label where it is: only a press or a light sinks it more.
+                let below_rest = (shown.relief.sink - look.relief.sink).max(0.0);
+                tints.push((index, shown.text, shown.quiet, below_rest));
             }
             let tint = tints.last().and_then(|(_, colour, _, _)| *colour);
             let quiet_tint = tints.last().and_then(|(_, _, quiet, _)| *quiet);

@@ -18,6 +18,7 @@
 use super::{DISCLAIMER, Given, Message, Model, Pick, UNANSWERED, UNSTATED};
 use crate::App;
 use crate::input_owner::InputOwner;
+use crate::style::SunkField;
 use crate::style::{self, Role as ButtonRole};
 use loom_ui::access::{Access, Action, Role, States};
 use loom_ui::{Align, Element, Layer, Length, Select, View};
@@ -339,9 +340,7 @@ fn another(model: &Model, error: Option<&str>, looks: Looks) -> Element {
     let access = Access::new(Role::TextInput, "Licence (SPDX)").description(error.unwrap_or(note));
     let field = Element::field(model.other_text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
         .padding(style::FIELD_PADDING)
-        .background(looks.field.fill)
-        .border(style::FIELD_BORDER, looks.field.border)
-        .radius(looks.field.radius)
+        .sunk_field()
         .width(Length::FILL)
         .key("other-text")
         .access(access);

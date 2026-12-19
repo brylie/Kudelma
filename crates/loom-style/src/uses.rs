@@ -183,6 +183,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("surfaces.canvas_dot", Use::Decoration, NONE),
     colour("surfaces.cap", Use::Fill, NONE),
     colour("surfaces.well", Use::Surface, NONE),
+    colour("surfaces.well_hovered", Use::Surface, NONE),
     colour("surfaces.slot", Use::Surface, NONE),
     colour("surfaces.control_body", Use::Fill, NONE),
     colour("surfaces.control_track", Use::Fill, NONE),
@@ -255,6 +256,9 @@ pub const COLOUR_USES: &[ColourUse] = &[
             ("surfaces.control_body", Floor::Mark),
             // An XY pad's corner ticks (panel-widgets.md, XY pad).
             ("surfaces.knob_body", Floor::Mark),
+            // A select's down mark, in its well at rest and hovered.
+            ("surfaces.well", Floor::Mark),
+            ("surfaces.well_hovered", Floor::Mark),
         ],
     ),
     colour("canvas.title_bar", Use::Decoration, NONE),
@@ -289,6 +293,9 @@ pub const COLOUR_USES: &[ColourUse] = &[
             ("chrome.panel_fill", Floor::Text),
             ("chrome.raised", Floor::Text),
             ("chrome.menu.fill", Floor::Text),
+            // A select's value and a field's text, in their sunk wells.
+            ("surfaces.well", Floor::Text),
+            ("surfaces.well_hovered", Floor::Text),
         ],
     ),
     // Text on the window's panels and on a raised fill over them: a row
@@ -302,6 +309,8 @@ pub const COLOUR_USES: &[ColourUse] = &[
             ("chrome.raised", Floor::Text),
             ("chrome.menu.fill", Floor::Text),
             ("surfaces.tile", Floor::Mark),
+            // A field's hint, in its sunk well.
+            ("surfaces.well", Floor::Text),
         ],
     ),
     colour("chrome.accent", Use::Mark, &[("chrome.panel_fill", Floor::Mark)]),

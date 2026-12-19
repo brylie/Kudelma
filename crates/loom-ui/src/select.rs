@@ -36,6 +36,12 @@ pub struct SelectStyle {
     pub colour: Color,
     /// The select's fill.
     pub background: Color,
+    /// The select's fill under the pointer, or `None` to keep
+    /// [`background`](Self::background).
+    pub hovered: Option<Color>,
+    /// How the select's box stands: sunk, as a value box's well is, or
+    /// flat (visual-system.md, Selects).
+    pub relief: crate::paint::Relief,
     /// The select's border colour.
     pub border: Color,
     /// The width of the select's and the list's borders.

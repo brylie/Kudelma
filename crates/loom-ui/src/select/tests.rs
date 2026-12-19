@@ -14,6 +14,8 @@ pub(crate) const SELECT: SelectStyle = SelectStyle {
     text: STYLE,
     colour: Color::rgb(0.9, 0.9, 0.9),
     background: Color::rgb(0.2, 0.2, 0.2),
+    hovered: None,
+    relief: crate::paint::Relief::FLAT,
     border: Color::rgb(0.5, 0.5, 0.5),
     border_width: 1.0,
     radius: 4.0,

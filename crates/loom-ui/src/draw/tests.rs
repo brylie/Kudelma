@@ -1250,3 +1250,83 @@ fn a_sunk_body_carries_its_icon_down() {
     };
     assert_eq!(icon_top(Some("b")), icon_top(None) + 3.0);
 }
+
+/// A body that rests sunk, as a select's well does, keeps its label where
+/// it is in every state: only a sink below its rest drops the label, so
+/// the value in a select does not sit low (visual-system.md, Selects and
+/// fields).
+#[test]
+fn a_body_that_rests_sunk_keeps_its_label() {
+    let sink = 3.0;
+    let mut sunk = looks();
+    for state in [&mut sunk.normal, &mut sunk.hovered, &mut sunk.pressed, &mut sunk.off] {
+        state.relief = crate::paint::Relief::sunk(sink);
+    }
+    let resting = || {
+        button_with_looks(false)
+            .looks(sunk)
+            .relief(crate::paint::Relief::sunk(sink))
+    };
+    let (_, text_flat) = tops(button_with_looks(false), None);
+    let (_, text_rest) = tops(resting(), None);
+    let (_, text_held) = tops(resting(), Some("b"));
+    assert_eq!(text_rest, text_flat, "the label stays at rest");
+    assert_eq!(text_held, text_flat, "and while held");
+}
+
+/// A select with a hover fill draws its well in it under the pointer, and
+/// keeps its sunk relief and its resting fill otherwise.
+#[test]
+fn a_select_lightens_its_well_under_the_pointer() {
+    let mut style = crate::select::tests::SELECT;
+    let well = Color::rgb(0.1, 0.1, 0.1);
+    let lighter = Color::rgb(0.15, 0.15, 0.15);
+    style.background = well;
+    style.hovered = Some(lighter);
+    style.relief = crate::paint::Relief::sunk(3.0);
+    let select = || {
+        Element::select(crate::select::Select::new(
+            "Rate",
+            vec!["One".into(), "Two".into()],
+            Some(0),
+            style,
+        ))
+        .key("b")
+    };
+    let first_quad = |over: Option<&str>| {
+        let layout = lay_out(select(), 200.0, 100.0);
+        let fields = crate::field::Fields::default();
+        let over = over.map(crate::layout::tests::id);
+        let state = crate::draw::PaintState {
+            fields: &fields,
+            focus: None,
+            hovered: over.as_ref(),
+            pressed: None,
+            scale: 1.0,
+            live: &crate::live::LiveValues::default(),
+        };
+        let mut recorder = Recorder::default();
+        layout.paint(
+            Point::ORIGIN,
+            rect(0.0, 0.0, 1000.0, 1000.0),
+            &mut recorder,
+            &PANEL,
+            Some(&state),
+            &mut crate::custom::NoCustoms,
+        );
+        recorder
+            .painted
+            .iter()
+            .find_map(|painted| match painted {
+                Painted::Quad(quad) => Some(*quad),
+                _ => None,
+            })
+            .expect("the well")
+    };
+    let rest = first_quad(None);
+    assert_eq!(rest.fill, well);
+    assert_eq!(rest.relief, crate::paint::Relief::sunk(3.0));
+    let hovered = first_quad(Some("b"));
+    assert_eq!(hovered.fill, lighter);
+    assert_eq!(hovered.relief, crate::paint::Relief::sunk(3.0));
+}

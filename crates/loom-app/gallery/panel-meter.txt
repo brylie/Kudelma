@@ -69,7 +69,7 @@ Panels Begin(Rect { x: 1160.0, y: 77.0, width: 280.0, height: 798.0 })
 Panels Begin(Rect { x: 1160.0, y: 77.0, width: 280.0, height: 798.0 })
 Panels text "gallery-edit.ron" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "Authors, one per line" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1180.0, y: 148.0, width: 240.0, height: 31.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1180.0, y: 148.0, width: 240.0, height: 31.0 }, fill: #1e2025ff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Panels Begin(Rect { x: 1187.0, y: 155.0, width: 227.0, height: 18.0 })
 Panels text "Your name" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=true
@@ -82,7 +82,7 @@ Panels Shadow(Shadow { rect: Rect { x: 1180.0, y: 249.0, width: 94.0, height: 30
 Panels Quad(Quad { rect: Rect { x: 1180.0, y: 247.0, width: 94.0, height: 30.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
 Panels text "Add credit" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
 Panels text "Tags" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1180.0, y: 307.0, width: 240.0, height: 31.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1180.0, y: 307.0, width: 240.0, height: 31.0 }, fill: #1e2025ff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Panels Begin(Rect { x: 1187.0, y: 313.0, width: 227.0, height: 19.0 })
 Panels text "Type a tag, then Enter or comma" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false

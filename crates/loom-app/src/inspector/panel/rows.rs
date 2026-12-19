@@ -12,6 +12,7 @@ use super::super::{
     ParamRow, RangeRow, SlotRows, TextRow, TuningRow, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of,
     mode_name,
 };
+use crate::style::SunkField;
 use crate::style::{self, Role as ButtonRole};
 use loom_core::{MidiEncoding, MidiMode};
 use loom_ui::access::{Access, Action, Role, States, Value};
@@ -27,7 +28,6 @@ pub(super) struct Looks {
     pub(super) field: style::FieldLook,
     pub(super) select: SelectStyle,
     pub(super) small_select: SelectStyle,
-    pub(super) quiet_select: SelectStyle,
     pub(super) danger: Color,
     pub(super) drop: Color,
     pub(super) card_fill: Color,
@@ -317,9 +317,7 @@ fn text_row(row: &TextRow, looks: Looks) -> Element {
     let field = Element::field(row.text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
         .placeholder(row.label, looks.quiet)
         .padding(style::FIELD_PADDING)
-        .background(looks.field.fill)
-        .border(style::FIELD_BORDER, looks.field.border)
-        .radius(looks.field.radius)
+        .sunk_field()
         .width(Length::FILL)
         .key("field")
         .takes_first(ESCAPE)
@@ -871,6 +869,9 @@ fn range_select(range: &RangeRow, looks: Looks) -> Element {
     let chosen = range.selected.map_or(0, |at| at + 1);
     Element::select(Select::new("Range", options, Some(chosen), looks.small_select))
         .width(Length::Fixed(RANGE_SELECT_WIDTH))
+        // The pointer target's floor, as a switch's (SC 2.5.8).
+        .min_height(style::SLIDER.target)
+        .align_y(Align::Center)
         .hover_text("Range: what a full turn of the control covers.")
         .key("range")
 }
@@ -970,6 +971,8 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
         Element::space(Length::FILL, Length::Shrink),
         Element::select(Select::new("MIDI mode", names, at, looks.small_select))
             .width(Length::Fixed(MIDI_SELECT_WIDTH))
+            .min_height(style::SLIDER.target)
+            .align_y(Align::Center)
             .key("mode"),
     ])];
     if let Some(encoding) = encoding_of(options.mode) {
@@ -980,25 +983,31 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
             Element::space(Length::FILL, Length::Shrink),
             Element::select(Select::new("Encoding", names, at, looks.small_select))
                 .width(Length::Fixed(MIDI_SELECT_WIDTH))
+                .min_height(style::SLIDER.target)
+                .align_y(Align::Center)
                 .key("encoding"),
         ]));
     } else {
         let bad = row.range_error.is_some();
         let field = |text: &str, key: &'static str, name: &'static str| {
-            let (border, width) = if bad {
-                (looks.danger, style::INVALID_BORDER)
-            } else {
-                (looks.field.border, style::FIELD_BORDER)
-            };
             let mut access = Access::new(Role::TextInput, name);
             if let Some(reason) = &row.range_error {
                 access = access.description(reason.clone());
             }
-            Element::field(text.to_string(), style::SMALL_TEXT, style::CARET_MARGIN)
-                .padding(Padding::all(style::SPACE_HAIR))
-                .background(looks.field.fill)
-                .border(width, border)
-                .radius(looks.field.radius)
+            // Padded to the pointer target's floor (SC 2.5.8), its text
+            // centred in it.
+            let line = style::SMALL_TEXT.size * style::SMALL_TEXT.line_height;
+            let above = ((style::SLIDER.target - line) / 2.0).max(style::SPACE_HAIR);
+            let shown = Element::field(text.to_string(), style::SMALL_TEXT, style::CARET_MARGIN)
+                .padding(Padding::symmetric(above, style::SPACE_HAIR))
+                .sunk_field();
+            // Only text that is not a value draws an edge.
+            let shown = if bad {
+                shown.border(style::INVALID_BORDER, looks.danger)
+            } else {
+                shown
+            };
+            shown
                 .width(Length::Fixed(RANGE_FIELD_WIDTH))
                 .key(key)
                 .takes_first(ESCAPE)
@@ -1084,9 +1093,22 @@ fn card(a: &AssignmentRow, pins: usize, looks: Looks) -> Element {
         .align_y(Align::Center)
         .width(Length::FILL)
         .padding(inset_right),
-        Element::select(Select::new("Polarity", polarities, at, looks.quiet_select))
-            .width(Length::Shrink)
-            .key("polarity"),
+        // A select as the Matrix's cell is, at the sidebar's row height, and
+        // across to the value column's right edge, so the card's right side
+        // is one line (designer, 2026-12-19).
+        Element::row(
+            std::iter::once(
+                Element::select(Select::new("Polarity", polarities, at, looks.select))
+                    .width(Length::FILL)
+                    .min_height(style::SIDEBAR_ROW)
+                    .align_y(Align::Center)
+                    .key("polarity"),
+            )
+            .chain((pins > 0).then(|| Element::space(Length::Fixed(pin_column(pins)), Length::Shrink)))
+            .collect::<Vec<_>>(),
+        )
+        .spacing(style::SPACE_GAP)
+        .width(Length::FILL),
         // The depth's line, as a parameter's: its word, and its value box
         // at the right with its bar under it. The box's name says the word
         // to a screen reader.
@@ -1202,9 +1224,7 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
             Element::field(m.label.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
                 .placeholder("Label", looks.quiet)
                 .padding(style::FIELD_PADDING)
-                .background(looks.field.fill)
-                .border(style::FIELD_BORDER, looks.field.border)
-                .radius(looks.field.radius)
+                .sunk_field()
                 .width(Length::FILL)
                 .key("label")
                 .takes_first(ESCAPE)
@@ -1465,9 +1485,7 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
         Element::field(s.name.clone(), style::HEADING_TEXT, style::CARET_MARGIN)
             .placeholder("Sub-patch name", looks.quiet)
             .padding(style::FIELD_PADDING)
-            .background(looks.field.fill)
-            .border(style::FIELD_BORDER, looks.field.border)
-            .radius(looks.field.radius)
+            .sunk_field()
             .width(Length::FILL)
             .key("name")
             .takes_first(ESCAPE)
@@ -1531,9 +1549,7 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
         Element::text_area(authors, style::CONTROL_TEXT, style::CARET_MARGIN)
             .placeholder("Author name", looks.quiet)
             .padding(style::FIELD_PADDING)
-            .background(looks.field.fill)
-            .border(style::FIELD_BORDER, looks.field.border)
-            .radius(looks.field.radius)
+            .sunk_field()
             .width(Length::FILL)
             .key("authors")
             .takes_first(ESCAPE)

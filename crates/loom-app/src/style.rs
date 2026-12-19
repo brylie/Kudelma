@@ -200,10 +200,6 @@ pub const RULE: f32 = DARK.chrome.rule;
 /// It is drawn in [`ERROR_TEXT`], 5.06:1 on the panel (#463).
 pub const INVALID_BORDER: f32 = DARK.chrome.field.invalid;
 
-/// The width of a text field's border: a mark, since it is the field's
-/// only boundary (visual-system.md, Which lines are marks).
-pub const FIELD_BORDER: f32 = DARK.chrome.field.border;
-
 /// How far inside a text field's box its caret stays when its text slides.
 pub const CARET_MARGIN: f32 = DARK.chrome.field.caret_margin;
 
@@ -320,10 +316,6 @@ pub const MENU_CLOSE_DELAY: std::time::Duration = std::time::Duration::from_mill
 /// `MENU_ITEM`).
 pub const MENU_ITEM_RADIUS: f32 = DARK.chrome.radius.menu_item;
 
-/// The corner radius of a browser's text field (visual-system.md,
-/// Overlays, `BROWSER_FIELD`).
-pub const FIELD_RADIUS: f32 = DARK.chrome.radius.browser_field;
-
 /// A Your patches tag's outline width and corner radius (visual-system.md,
 /// Overlays, `TAG`): the open-tab look while it filters.
 pub const TAG_BORDER: f32 = DARK.chrome.rule;
@@ -377,17 +369,30 @@ pub const WELL: loom_ui_core::Color = DARK.surfaces.well;
 /// How far a sunk box's inner shade reaches from its top: the tile's.
 pub const WELL_SHADE: f32 = DARK.canvas.controls.well_shade;
 
-/// A select drawn as a sunk box, as a tile draws one: in [`WELL`], shaded
-/// inside its top edge, with no outline, in [`CONTROL_TEXT`]. The Matrix's
-/// cells take it; the element that shows it adds
-/// `.relief(loom_ui::paint::Relief::sunk(WELL_SHADE))` and is
-/// [`SIDEBAR_ROW`] high, its words centred.
-pub fn sunk_select() -> loom_ui::SelectStyle {
-    let mut sunk = select();
-    sunk.background = WELL;
-    sunk.border = loom_ui_core::Color::TRANSPARENT;
-    sunk
+/// A sunk box's fill under the pointer, a select's or a field's: one
+/// step lighter than [`WELL`], `#262A31`.
+pub const WELL_HOVERED: loom_ui_core::Color = DARK.surfaces.well_hovered;
+
+/// A text field drawn as the [`FIELD`] look: a sunk well, shaded inside
+/// its top edge, with a quiet edge, since an empty field is the one
+/// control found only by its outline (visual-system.md, Text fields). A
+/// refused field's edge is [`INVALID_BORDER`] wide in the error colour.
+pub trait SunkField {
+    /// Draws it as a sunk text field.
+    fn sunk_field(self) -> Self;
 }
+
+impl SunkField for loom_ui::Element {
+    fn sunk_field(self) -> Self {
+        self.background(FIELD.fill)
+            .relief(loom_ui::paint::Relief::sunk(WELL_SHADE))
+            .border(FIELD_BORDER, FIELD.border)
+            .radius(FIELD.radius)
+    }
+}
+
+/// The width of a text field's edge: a mark, so 1.5 px.
+pub const FIELD_BORDER: f32 = DARK.chrome.field.border;
 
 /// [`HEADING`] text, for `loom-ui` elements: the patch name in the
 /// toolbar.
@@ -771,10 +776,10 @@ pub struct FieldLook {
     pub radius: f32,
 }
 
-/// The text field look: the inspector's, the matrix's, and the licence
-/// chooser's fields read it.
+/// The text field look, which [`SunkField`] draws: every text field of
+/// the window takes it.
 pub const FIELD: FieldLook = FieldLook {
-    fill: PANEL_FILL,
+    fill: WELL,
     border: FIELD_EDGE,
     radius: DARK.chrome.radius.field,
 };
@@ -855,24 +860,27 @@ pub const HIGHLIGHTED_ROW: RowLook = RowLook {
 };
 
 /// How a select of the runtime's looks, and its open list (ui-layer.md,
-/// section 5, rule 18): the box in [`RAISED`] with a 1 px outline in
-/// [`FIELD_EDGE`]; the list in
-/// the floating panel's look with the menu's shadow, and the highlighted
-/// option in the highlighted row's fill. The mark is the text colour, so it
-/// keeps 3:1 against the box (WCAG 2.2, SC 1.4.11).
+/// section 5, rule 18): the box a sunk well, as a value box and a tile's
+/// select are, in [`WELL`], shaded inside its top edge, with no outline,
+/// a step lighter under the pointer; its value in [`TEXT`] and its down
+/// mark in [`TEXT_DIM`], the sign that it opens (designer, 2026-12-19:
+/// a select shows a value the player chose, so it reads as the value box;
+/// raised is for buttons). The list takes the floating panel's look with
+/// the menu's shadow, and the highlighted option the highlighted row's
+/// fill.
 pub fn select() -> loom_ui::SelectStyle {
     loom_ui::SelectStyle {
         text: CONTROL_TEXT,
         colour: TEXT,
-        // A raised fill, so a select reads apart from a text field, which
-        // is an outline on the panel (#901).
-        background: RAISED,
-        border: FIELD_EDGE,
+        background: WELL,
+        hovered: Some(WELL_HOVERED),
+        relief: loom_ui::paint::Relief::sunk(WELL_SHADE),
+        border: loom_ui_core::Color::TRANSPARENT,
         border_width: DARK.chrome.select.border,
         radius: DARK.chrome.radius.field,
         padding_x: DARK.chrome.select.padding_x,
         padding_y: DARK.chrome.select.padding_y,
-        mark: TEXT,
+        mark: TEXT_DIM,
         list_background: FLOATING_PANEL.fill,
         list_border: FLOATING_PANEL.border,
         highlight: HIGHLIGHTED_ROW.fill,

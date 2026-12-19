@@ -13,6 +13,7 @@
 
 use super::{Message, PAGE_ROWS, PatchBrowser, ROW_HEIGHT, licence_id, part_id, patches_id, tag_id};
 use crate::App;
+use crate::style::SunkField;
 use crate::style::{self, Role as ButtonRole};
 use loom_ui::access::{Access, Action, Role, States, Value};
 use loom_ui::{Align, Element, Layer, Length, View};
@@ -47,7 +48,6 @@ struct Looks {
     fill: Color,
     text: Color,
     quiet: Color,
-    field: Color,
     radius: f32,
     row: style::RowLook,
     /// A picked tag's fill and outline.
@@ -109,7 +109,6 @@ impl App {
             fill: dialog.fill,
             text: dialog.text,
             quiet: crate::style::QUIET,
-            field: crate::style::RAISED,
             radius: dialog.radius,
             row: crate::style::HIGHLIGHTED_ROW,
             picked: crate::style::RAISED,
@@ -319,9 +318,7 @@ fn build_contents(panel: &Panel) -> Element {
             .placeholder(label, looks.quiet)
             .padding(style::SPACE_GAP)
             .width(width)
-            .background(looks.field)
-            .border(style::FIELD_BORDER, style::FIELD_EDGE)
-            .radius(style::FIELD_RADIUS)
+            .sunk_field()
             .key(key)
             .takes_first(FIELD_KEYS)
             .access(access)

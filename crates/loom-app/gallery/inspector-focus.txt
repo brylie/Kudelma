@@ -80,10 +80,10 @@ Panels text "Beat unit" style=TextStyle { size: 14.0, line_height: 1.3, weight: 
 Panels text "4" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1400.0, y: 324.0, width: 24.0, height: 24.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", fill: "" }, grid: 16.0, rect: Rect { x: 1404.0, y: 328.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 798.0 } })
-Panels Quad(Quad { rect: Rect { x: 1180.0, y: 354.0, width: 240.0, height: 29.0 }, fill: #393d48ff, border: #a8b0bfff, border_width: 1.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1180.0, y: 354.0, width: 240.0, height: 29.0 }, fill: #1e2025ff, border: #00000000, border_width: 1.0, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Panels text "4" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Segment(Segment { from: Point { x: 1402.5, y: 367.5 }, to: Point { x: 1406.0, y: 371.0 }, width: 1.5, colour: #e6e8eeff })
-Panels Segment(Segment { from: Point { x: 1406.0, y: 371.0 }, to: Point { x: 1409.5, y: 367.5 }, width: 1.5, colour: #e6e8eeff })
+Panels Segment(Segment { from: Point { x: 1402.5, y: 367.5 }, to: Point { x: 1406.0, y: 371.0 }, width: 1.5, colour: #9aa0adff })
+Panels Segment(Segment { from: Point { x: 1406.0, y: 371.0 }, to: Point { x: 1409.5, y: 367.5 }, width: 1.5, colour: #9aa0adff })
 Panels text "Run" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1342.0, y: 396.0, width: 28.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
 Panels Quad(Quad { rect: Rect { x: 1358.0, y: 398.0, width: 10.0, height: 10.0 }, fill: #22242aff, border: #00000000, border_width: 0.0, radius: 5.0, angle: 0.0 })

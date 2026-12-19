@@ -90,7 +90,6 @@ pub(crate) const CHROME: Chrome = Chrome {
         menu: 8.0,
         menu_item: 6.0,
         field: 2.0,
-        browser_field: 4.0,
         tag: 4.0,
         card: 5.0,
         row: 4.0,

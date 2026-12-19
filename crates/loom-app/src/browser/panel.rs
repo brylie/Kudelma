@@ -18,6 +18,7 @@ use super::{
 };
 use crate::App;
 use crate::style;
+use crate::style::SunkField;
 use loom_ui::access::{Access, Action, Role, States};
 use loom_ui::{Align, Element, Layer, Length, Placement, View};
 use loom_ui_core::{Color, IdKey, Key, KeyEvent, Point, UiId};
@@ -48,7 +49,6 @@ struct Looks {
     border: Color,
     border_width: f32,
     radius: f32,
-    field: Color,
     row: style::RowLook,
 }
 
@@ -126,7 +126,6 @@ impl App {
             border: floating.border,
             border_width: floating.border_width,
             radius: floating.radius,
-            field: crate::style::RAISED,
             row: crate::style::HIGHLIGHTED_ROW,
         };
         let panel = browser.panel(looks);
@@ -304,9 +303,7 @@ fn build_contents(panel: &Panel) -> Element {
         .padding(style::SPACE_GAP)
         .width(Length::FILL)
         .height(Length::Fixed(INPUT_HEIGHT))
-        .background(looks.field)
-        .border(style::FIELD_BORDER, style::FIELD_EDGE)
-        .radius(style::FIELD_RADIUS)
+        .sunk_field()
         .key("search")
         .takes_first(KEYS)
         .access(access);

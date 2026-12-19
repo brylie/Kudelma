@@ -372,8 +372,6 @@ crate::group! {
         menu_item: Radius,
         /// A text field and a select.
         field: Radius,
-        /// A browser's search or Author field.
-        browser_field: Radius,
         /// A Your patches tag.
         tag: Radius,
         /// A modulation card.
