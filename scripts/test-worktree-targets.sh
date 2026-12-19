@@ -270,4 +270,43 @@ grep -Fq "busy	$old_target" "$scratch/busy.txt"
 grep -Fq "pruned	$old_target" "$scratch/unused-prune.txt"
 [ ! -e "$old_target" ]
 [ -d "$mbx_worktree" ]
+
+# Cargo reads `.cargo/config` too, before `config.toml`. One in Cargo's
+# home that sets target-dir keeps mbx off as well.
+printf '[build]\ntarget-dir = "%s/shared"\n' "$targets" > "$CARGO_HOME/config"
+LOOM_MBX=$stub "$scripts_dir/setup-worktree-target.sh" "$targets" "$mbx_worktree" > /dev/null 2> "$scratch/legacy-name.txt"
+grep -Fq "$CARGO_HOME/config sets a target-dir" "$scratch/legacy-name.txt"
+rm "$CARGO_HOME/config"
+
+# A target stays in use whatever form its config gives the line: a comment
+# after it, the dotted key, or the old file name. A value that cannot be
+# read, or a relative one, keeps it too, since a doubt never deletes.
+kept="$scratch/kept worktree"
+git worktree add -q -b test-kept "$kept"
+"$scripts_dir/setup-worktree-target.sh" "$targets" "$kept" >/dev/null
+kept_key=$(printf '%s' "$kept" | git hash-object --stdin | cut -c 1-16)
+kept_target="$targets/$kept_key"
+kept_config="$kept/.cargo/config.toml"
+check_kept() {
+    "$scripts_dir/worktree-targets.sh" "$targets" > "$scratch/kept.txt"
+    if ! grep -Fq "	$kept_target	$kept" "$scratch/kept.txt" || grep -Fq "would prune	$kept_target" "$scratch/kept.txt"; then
+        echo "a target in use counted as unused: $1" >&2
+        exit 1
+    fi
+}
+check_kept 'as setup writes it'
+sed "s|^target-dir = .*|target-dir = \"$kept_target\" # kept|" "$kept_config" > "$kept_config.new"
+mv "$kept_config.new" "$kept_config"
+check_kept 'with a comment'
+printf 'build.target-dir = "%s"\n' "$kept_target" > "$kept_config"
+check_kept 'as a dotted key'
+mv "$kept_config" "$kept/.cargo/config"
+check_kept 'in .cargo/config'
+printf '[build]\ntarget-dir = "target"\n' > "$kept/.cargo/config"
+check_kept 'relative'
+printf '[build]\ntarget-dir = { odd = 1 }\n' > "$kept/.cargo/config"
+check_kept 'unreadable value'
+rm "$kept/.cargo/config"
+"$scripts_dir/worktree-targets.sh" "$targets" > "$scratch/kept.txt"
+grep -Fq "would prune	$kept_target" "$scratch/kept.txt"
 printf 'worktree target tests passed\n'

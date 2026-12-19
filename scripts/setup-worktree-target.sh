@@ -84,21 +84,32 @@ fi
 # checkout's target-dir. Then mbx would not manage the target, and every
 # worktree there would share one, so the worktree keeps a target of its own
 # until that config no longer sets target-dir.
+# In each folder Cargo reads `config` when it exists and `config.toml`
+# otherwise.
+cargo_config() {
+    if [ -f "$1/config" ]; then
+        printf '%s\n' "$1/config"
+    else
+        printf '%s\n' "$1/config.toml"
+    fi
+}
 sets_target_dir() {
-    [ -f "$1" ] && grep -q '^[[:space:]]*target-dir' "$1"
+    [ -f "$1" ] && grep -Eq '^[[:space:]]*(build\.)?target-dir[[:space:]]*=' "$1"
 }
 inherited=""
 dir=$(dirname "$root")
 while :; do
-    if sets_target_dir "$dir/.cargo/config.toml"; then
-        inherited="$dir/.cargo/config.toml"
+    candidate=$(cargo_config "$dir/.cargo")
+    if sets_target_dir "$candidate"; then
+        inherited=$candidate
         break
     fi
     [ "$dir" = / ] && break
     dir=$(dirname "$dir")
 done
-if [ -z "$inherited" ] && sets_target_dir "${CARGO_HOME:-$HOME/.cargo}/config.toml"; then
-    inherited="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+candidate=$(cargo_config "${CARGO_HOME:-$HOME/.cargo}")
+if [ -z "$inherited" ] && sets_target_dir "$candidate"; then
+    inherited=$candidate
 fi
 if [ -n "$mbx" ] && [ -n "$inherited" ]; then
     echo "warning: $inherited sets a target-dir that $root inherits, so mbx cannot manage its target." >&2
