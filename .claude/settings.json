@@ -51,5 +51,20 @@
   },
   "enabledPlugins": {
     "ast-grep@ast-grep-marketplace": true
+  },
+  "permissions": {
+    "deny": [
+      "Edit(/clippy.toml)",
+      "Edit(/crates/*/clippy.toml)",
+      "Edit(/deny.toml)",
+      "Edit(/prek.toml)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.github/workflows/**)",
+      "Edit(/.config/harness/**)",
+      "Edit(/policy/**)",
+      "Edit(/scripts/claude/hook-check.sh)",
+      "Edit(/scripts/collect/**)",
+      "Edit(/scripts/harness.sh)"
+    ]
   }
 }
