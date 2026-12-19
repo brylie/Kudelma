@@ -48,7 +48,9 @@ fn first(ui: &Ui) -> loom_core::Assignment {
 }
 
 /// A new base value changes both the visible range and the Depth
-/// slider's spoken description. The same focused cell keeps its node.
+/// slider's spoken description, which says the depth with its unit first,
+/// since the value is a bare number (ui-layer.md, section 7, rule 4). The
+/// same focused cell keeps its node.
 #[test]
 fn a_new_base_value_updates_the_range_in_place() {
     let mut ui = matrix_open();
@@ -73,7 +75,8 @@ fn a_new_base_value_updates_the_range_in_place() {
     assert!(ui.text(range).is_some());
     let after = ui.a11y_tree();
     let slider = after.node_by_id(&cell);
-    assert_eq!(slider.description(), Some(range));
+    let said = crate::modulation::depth_text(first(&ui).depth);
+    assert_eq!(slider.description(), Some(format!("{said}, {range}").as_str()));
     assert_eq!(slider.node_id(), id);
     assert_eq!(focused(&ui), Some(cell));
 }
@@ -527,7 +530,7 @@ fn an_invalid_depth_draft_commits_nothing_on_leaving() {
     assert_eq!(first(&ui).depth, 0.08, "the depth stays");
     assert!(ui.app().session.matrix.edit.is_none(), "the draft goes");
     assert!(
-        ui.app().alerts.status().contains("not changed"),
+        ui.app().alerts.status().contains("not used"),
         "{}",
         ui.app().alerts.status()
     );
@@ -773,34 +776,44 @@ fn characters_typed_before_the_field_draws_join_the_draft() {
 }
 
 /// A keyboard user steps the depth without typing a number: Enter opens
-/// the Depth cell's field, and there Up and Down step the draft by 1% and
-/// Page Up and Page Down by 10%, kept within -100% to 100%. Enter applies
-/// it as one undo step and hands the arrows back to the grid; Escape drops
-/// the steps (the WAI-ARIA data grid pattern, the cell's widget).
+/// the Depth cell's field, and there Up and Down step the depth by 1% and
+/// Page Up and Page Down by 10%, kept within -100% to 100%. Each step plays
+/// at once: the graph has it and it is sent to the engine, so the player
+/// hears it. Enter closes the steps as one undo step and hands the arrows
+/// back to the grid; Escape takes them back to the depth the field opened
+/// with, adding no undo step; leaving by Tab keeps them, as one undo step,
+/// and drops only text that is no depth (navigator, 2026-12-19; the
+/// WAI-ARIA data grid pattern, the cell's widget).
 #[test]
-fn the_open_depth_field_steps_with_the_arrows_and_page_keys() {
+fn the_open_depth_field_steps_live_with_the_arrows_and_page_keys() {
     let mut ui = matrix_open();
     let id = AssignmentId(ui.app().matrix_model().rows[0].id);
     let depth_now = |ui: &Ui| ui.app().session.controller.graph().assignment(id).unwrap().depth;
     let draft = |ui: &Ui| ui.app().session.matrix.edit.as_ref().map(|edit| edit.depth.clone());
+    let sent = |ui: &Ui| !ui.app().session.controller.has_uncommitted_changes();
     let start = depth_now(&ui);
+    let at = |percent: f32| ((start * 100.0).round() + percent) / 100.0;
+    let steps = ui.app().session.edits.history.len();
     key(&mut ui, Key::End);
     key(&mut ui, Key::Enter);
     key(&mut ui, Key::Up);
-    let up = crate::modulation::depth_text(((start * 100.0).round() + 1.0) / 100.0);
-    assert_eq!(draft(&ui), Some(up), "Up steps 1%");
-    assert_eq!(depth_now(&ui), start, "only the draft moves");
+    assert_eq!(draft(&ui), Some(crate::modulation::depth_text(at(1.0))), "Up steps 1%");
+    assert!(
+        (depth_now(&ui) - at(1.0)).abs() < 1e-6,
+        "the step plays: {}",
+        depth_now(&ui)
+    );
+    assert!(sent(&ui), "the engine has it");
     key(&mut ui, Key::PageDown);
     key(&mut ui, Key::Down);
-    let to = ((start * 100.0).round() - 10.0) / 100.0;
     assert_eq!(
         draft(&ui),
-        Some(crate::modulation::depth_text(to)),
+        Some(crate::modulation::depth_text(at(-10.0))),
         "Page Down steps 10%"
     );
-    let steps = ui.app().session.edits.history.len();
+    assert!((depth_now(&ui) - at(-10.0)).abs() < 1e-6, "{}", depth_now(&ui));
     key(&mut ui, Key::Enter);
-    assert!((depth_now(&ui) - to).abs() < 1e-6, "{}", depth_now(&ui));
+    assert!((depth_now(&ui) - at(-10.0)).abs() < 1e-6, "{}", depth_now(&ui));
     assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
     assert_eq!(focused(&ui), Some(access::cell(id, Column::Depth)));
     key(&mut ui, Key::Up);
@@ -809,15 +822,42 @@ fn the_open_depth_field_steps_with_the_arrows_and_page_keys() {
         ui.app().session.matrix.edit.is_none(),
         "the arrows are the grid's again"
     );
+    ui.app_mut().undo();
+    assert!((depth_now(&ui) - start).abs() < 1e-6, "one undo takes back every step");
 
-    for _ in 0..30 {
-        ui.send(Message::Matrix(Event::Select(id, Column::Depth)));
-    }
+    let steps = ui.app().session.edits.history.len();
+    ui.send(Message::Matrix(Event::Select(id, Column::Depth)));
     key(&mut ui, Key::Enter);
     for _ in 0..30 {
         key(&mut ui, Key::PageUp);
     }
     assert_eq!(draft(&ui).as_deref(), Some("+100%"), "kept within 100%");
+    assert!((depth_now(&ui) - 1.0).abs() < 1e-6, "played");
     key(&mut ui, Key::Escape);
-    assert!((depth_now(&ui) - to).abs() < 1e-6, "Escape drops the steps");
+    assert!((depth_now(&ui) - start).abs() < 1e-6, "Escape takes the steps back");
+    assert!(sent(&ui), "and the engine has that");
+    assert_eq!(ui.app().session.edits.history.len(), steps, "no undo step");
+    assert!(ui.app().session.matrix.edit.is_none());
+
+    // Leaving any other way keeps the last depth heard, as one undo step,
+    // even when the text typed after the steps is no depth: only Escape
+    // takes steps back (navigator, 2026-12-19).
+    ui.send(Message::Matrix(Event::Select(id, Column::Depth)));
+    key(&mut ui, Key::Enter);
+    key(&mut ui, Key::Up);
+    key(&mut ui, Key::Up);
+    ui.typewrite("x");
+    let typed = draft(&ui).unwrap_or_default();
+    assert!(crate::matrix::parse_depth(&typed).is_none(), "no depth: {typed}");
+    key(&mut ui, Key::Tab);
+    assert!(ui.app().session.matrix.edit.is_none(), "the text is dropped");
+    assert!(
+        (depth_now(&ui) - at(2.0)).abs() < 1e-6,
+        "the steps stay: {}",
+        depth_now(&ui)
+    );
+    // The history's length counts the step undone above, which this one
+    // replaces, so one undo shows the steps were one step.
+    ui.app_mut().undo();
+    assert!((depth_now(&ui) - start).abs() < 1e-6, "one undo takes back both steps");
 }

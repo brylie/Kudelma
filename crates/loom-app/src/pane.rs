@@ -313,7 +313,7 @@ impl App {
                 self.session.outline.active = false;
                 self.session.outline.inspector_action = None;
                 self.session.outline.close_jump();
-                self.session.matrix.edit = None;
+                self.matrix_drop_depth_edit();
                 self.session.matrix.add = None;
                 if !self.view_has_focus(View::Pane) {
                     self.effect(Effects::focus_as_input(controls_id()));

@@ -159,7 +159,8 @@ fn matrix_surface_target_and_range_survive_rename_and_reopen() {
         ui.a11y_tree()
             .node_by_id(&access::cell(AssignmentId(rows[0].id), Column::Depth))
             .description(),
-        rows[0].range.as_deref()
+        Some("+25%, 178 Hz to 5.6 kHz"),
+        "the depth with its unit, then the span"
     );
     ui.send(Message::Matrix(Event::Select(AssignmentId(rows[0].id), Column::Target)));
     assert_eq!(ui.app().session.selection, [2].into());

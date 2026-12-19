@@ -147,6 +147,11 @@ pub struct Edit {
     pub id: AssignmentId,
     pub column: Column,
     pub depth: String,
+    /// The depth when the first step played, once Up, Down, or a Page key
+    /// has stepped it live: what Escape restores. `None` while nothing has
+    /// stepped.
+    #[serde(skip)]
+    pub stepped_from: Option<f32>,
 }
 
 /// The two picks for a new assignment.
@@ -595,7 +600,7 @@ impl App {
                     self.effect(loom_ui::Effects::unfocus());
                 }
                 self.session.outline.active = false;
-                self.session.matrix.edit = None;
+                self.matrix_drop_depth_edit();
                 self.session.matrix.add = None;
                 if tab == Tab::Outline && !on_tabs {
                     self.focus_outline();
@@ -629,6 +634,7 @@ impl App {
                         id,
                         column: Column::Depth,
                         depth: text,
+                        stepped_from: None,
                     })
                 }
             },
@@ -680,8 +686,14 @@ impl App {
     /// Closes the Depth field or the Add form with no change, and puts the
     /// focus back where it came from: the Depth cell, or the Add button.
     fn matrix_cancel(&mut self) {
-        if let Some(id) = self.session.matrix.edit.take().map(|edit| edit.id) {
-            self.effect(loom_ui::Effects::focus(access::cell(id, Column::Depth)));
+        if let Some(edit) = self.session.matrix.edit.take() {
+            // Steps that played go back, and the gesture ends where it
+            // began, which records no step.
+            if let Some(depth) = edit.stepped_from {
+                self.modulation_message(crate::modulation::Message::Depth { id: edit.id, depth });
+                self.handle(Message::SliderReleased);
+            }
+            self.effect(loom_ui::Effects::focus(access::cell(edit.id, Column::Depth)));
         }
         if self.session.matrix.add.take().is_some() {
             self.effect(loom_ui::Effects::focus(access::part("add")));
@@ -796,6 +808,7 @@ impl App {
             id,
             column: Column::Depth,
             depth,
+            stepped_from: None,
         });
         if select_all {
             self.effect(loom_ui::Effects::focus_and_select_all(panel::depth_field(id)));
@@ -804,8 +817,10 @@ impl App {
 
     /// Steps a row's open Depth field by `percent`, from the depth its text
     /// gives, or the assignment's when the text is no depth, kept between
-    /// -100% and 100%. Only the draft changes: Enter applies it as one undo
-    /// step and Escape drops it, as for typed text (the WAI-ARIA data grid
+    /// -100% and 100%. Each step plays at once, so the player hears it, and
+    /// the field shows it; the steps are one gesture, which Enter or leaving
+    /// closes as one undo step and Escape takes back to the depth the first
+    /// step started from (navigator, 2026-12-19; the WAI-ARIA data grid
     /// pattern: in the cell's widget the arrows are the widget's until
     /// Enter or Escape gives them back to the grid).
     fn matrix_step_depth(&mut self, id: AssignmentId, percent: f32) {
@@ -818,6 +833,23 @@ impl App {
         let from = parse_depth(&edit.depth).unwrap_or(a.depth);
         let to = (((from * 100.0).round() + percent) / 100.0).clamp(-1.0, 1.0);
         edit.depth = modulation::depth_text(to);
+        edit.stepped_from.get_or_insert(a.depth);
+        self.modulation_message(crate::modulation::Message::Depth { id, depth: to });
+    }
+
+    /// Lets go of a row's open Depth field without its text, as a press on
+    /// the canvas or another tab does: the field closes, and steps already
+    /// played stay, closed as one undo step, since they were heard.
+    pub(crate) fn matrix_drop_depth_edit(&mut self) {
+        if self
+            .session
+            .matrix
+            .edit
+            .take()
+            .is_some_and(|edit| edit.stepped_from.is_some())
+        {
+            self.handle(Message::SliderReleased);
+        }
     }
 
     /// One of the grid's keys on the chosen cell. With no row chosen, or
@@ -1014,6 +1046,9 @@ impl App {
         if shown.as_deref() != Some(edit.depth.trim()) {
             self.modulation_message(crate::modulation::Message::Depth { id: edit.id, depth });
             self.handle(Message::SliderReleased);
+        } else if edit.stepped_from.is_some() {
+            // The steps played already: this closes them as one step.
+            self.handle(Message::SliderReleased);
         }
         Some(())
     }
@@ -1021,15 +1056,20 @@ impl App {
     /// Commits the Depth field's draft as the focus leaves it, by Tab, a
     /// press elsewhere, or any other move (Brylie's decision, 2026-11-25,
     /// as the inspector's value field does): as Enter does, when the text
-    /// is a depth; otherwise the depth stays as it was, the draft goes, and
-    /// the status line says why. It leaves the focus where it went.
+    /// is a depth; otherwise the depth stays the last one the player heard,
+    /// steps included, as one undo step, only the text goes, and the status
+    /// line says why. Only Escape takes steps back (navigator, 2026-12-19).
+    /// It leaves the focus where it went.
     fn matrix_leave_depth_field(&mut self) {
         let Some(edit) = self.session.matrix.edit.take() else {
             return;
         };
         if self.matrix_commit_depth(&edit).is_none() {
+            if edit.stepped_from.is_some() {
+                self.handle(Message::SliderReleased);
+            }
             self.alerts
-                .warn("The depth was not changed: it must be between -100% and 100%".to_string());
+                .warn("The typed depth was not used: it must be between -100% and 100%".to_string());
         }
     }
 

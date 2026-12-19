@@ -251,6 +251,15 @@ impl App {
                 let polarities = PolarityChoice::options(own);
                 let now = PolarityChoice::of(a.polarity, own);
                 let has_range = row.range.is_some();
+                // The depth box's description: its depth with the unit, then
+                // the range line, since its value is a bare number for
+                // VoiceOver to step (ui-layer.md, section 7, rule 4).
+                let said = modulation::depth_text(row.depth);
+                let said = match &row.range {
+                    Some(range) => format!("{said}, {range}"),
+                    None => said,
+                };
+                ranges.insert(depth_said(row.id), said);
                 if let Some(range) = row.range {
                     ranges.insert(IdKey::from(row.id), range);
                 }
@@ -885,7 +894,13 @@ fn depth_box(card: &Card, draft: Option<String>, access: Access, looks: Looks) -
         .fine_key_step(0.0005);
     well(Element::number_box(number, modulation::depth_text(card.depth), style::BODY_TEXT).align_x(Align::Start))
         .access(access)
-        .described_by_text(card.id)
+        .described_by_text(depth_said(card.id))
+}
+
+/// The text entry that describes card `id`'s depth box: its depth with
+/// the unit, then the range line when there is one.
+fn depth_said(id: u32) -> IdKey {
+    IdKey::from(format!("depth-said-{id}"))
 }
 
 /// A button in `role`, keyed `key`, showing `label`, named `name`.
