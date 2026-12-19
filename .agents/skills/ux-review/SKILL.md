@@ -34,7 +34,7 @@ Use the narrowest scope that fits:
 Run the bundled script from the repository root, with a folder outside the repository:
 
 ```sh
-.claude/skills/ux-review/scripts/capture.sh OUT_DIR [PATCH] [MODULE]
+.agents/skills/ux-review/scripts/capture.sh OUT_DIR [PATCH] [MODULE]
 ```
 
 It defaults to `patch-library/patches/subtractive.ron` and module 4. `MODULE` is the module to select, so choose one that exists in `PATCH`. The script needs a display, and takes under a minute once the app is built. It writes:
@@ -75,7 +75,7 @@ A module is judged on its look in every state, not only from its descriptor. For
 **The pictures.** Use the folder you were given. If you were given none, draw the pictures with the bundled script, from the repository root:
 
 ```sh
-.claude/skills/ux-review/scripts/module-pictures.sh OUT_DIR MODULE_ID [SIBLING_ID]
+.agents/skills/ux-review/scripts/module-pictures.sh OUT_DIR MODULE_ID [SIBLING_ID]
 ```
 
 The script writes these files:

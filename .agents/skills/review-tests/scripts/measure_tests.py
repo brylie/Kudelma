@@ -6,7 +6,7 @@ look, not findings: a slow test that renders a whole patch may be fine.
 
 Run from the repository root:
 
-    python3 .claude/skills/review-tests/scripts/measure_tests.py [options]
+    python3 .agents/skills/review-tests/scripts/measure_tests.py [options]
 
 Sections, each skipped with a note when its tool is missing:
 

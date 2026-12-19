@@ -51,6 +51,12 @@ fails "a superseded ADR in a skill"
 case_dir .claude/skills/x/references/lenses.md 'Read ADR-0002.\n'
 fails "a superseded ADR in a skill reference"
 
+case_dir .agents/skills/x/SKILL.md 'Read ADR-0002.\n'
+fails "a superseded ADR in a skill under .agents"
+
+case_dir .agents/skills/rust-skills/SKILL.md 'Read ADR-0002.\n'
+passes "the vendored rust-skills, which is not ours"
+
 case_dir crates/a/CLAUDE.md 'Read ADR-0002.\n'
 fails "a superseded ADR in a nested CLAUDE.md"
 
