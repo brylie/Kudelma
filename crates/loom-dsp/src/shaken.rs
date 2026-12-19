@@ -189,23 +189,18 @@ struct Kind {
 // No measured table was found for the modes below, except where one is named.
 // They are our own round numbers for the regions the sources name.
 
-/// A gourd with seeds. Most of its sound is from 3 to 10 kHz.
+/// A gourd with seeds, which are its loose parts.
 const MARACAS: Kind = Kind {
-    modes: &[
-        (3400.0, 0.006, 0.7),
-        (5800.0, 0.0045, 0.9),
-        (9400.0, 0.003, 0.8),
-        (1700.0, 0.005, 0.12),
-    ],
+    modes: &[],
     one_each: false,
     hits: [150.0, 7000.0],
     beads: 0.5,
     settle: 0.14,
     throw: 0.006,
     thump: 0.0,
-    back: 0.45,
-    level: 0.22,
-    loose: None,
+    back: 0.6,
+    level: 0.038,
+    loose: Some(&loose::PEAS),
 };
 
 /// A metal tube with steel shot. Most of its sound is above 6 kHz.
@@ -242,32 +237,15 @@ const TAMBOURINE: Kind = Kind {
     settle: 0.32,
     throw: 0.004,
     // The level of the whole is for the jingles. This keeps the skin as loud as it was.
-    thump: 5.0,
+    thump: 4.4,
     back: 0.7,
-    level: 0.022,
+    level: 0.025,
     loose: Some(&loose::JINGLES),
 };
 
-/// Two dozen small round bells with a ball in each, no two alike.
+/// Bells on a strap, no two alike, with a pellet in each: its loose parts.
 const SLEIGH_BELLS: Kind = Kind {
-    modes: &[
-        (2410.0, 0.5, 0.5),
-        (2690.0, 0.45, 0.6),
-        (2980.0, 0.5, 0.7),
-        (3270.0, 0.42, 0.7),
-        (3590.0, 0.4, 0.8),
-        (3880.0, 0.4, 0.8),
-        (4230.0, 0.36, 0.8),
-        (4610.0, 0.34, 0.7),
-        (5350.0, 0.25, 0.5),
-        (5980.0, 0.24, 0.5),
-        (6640.0, 0.22, 0.5),
-        (7310.0, 0.2, 0.4),
-        (8020.0, 0.18, 0.4),
-        (8830.0, 0.16, 0.35),
-        (9710.0, 0.14, 0.3),
-        (10_700.0, 0.12, 0.25),
-    ],
+    modes: &[],
     one_each: true,
     hits: [40.0, 400.0],
     beads: 0.6,
@@ -275,8 +253,8 @@ const SLEIGH_BELLS: Kind = Kind {
     throw: 0.01,
     thump: 0.0,
     back: 0.6,
-    level: 0.22,
-    loose: None,
+    level: 0.03,
+    loose: Some(&loose::BELLS),
 };
 
 /// A long gourd with notches. Modes near the two regions a listening test used
@@ -543,7 +521,7 @@ impl Shaken {
             gate: false,
             velocity: 0.0,
             beads: Beads::new(instrument.kind(), rate),
-            loose: Loose::new(&loose::JINGLES, rate),
+            loose: Loose::new(instrument.kind().loose.unwrap_or(&loose::JINGLES), rate),
             stick: Stick::new(rate),
             thump: Mallet::new(),
             parting: Parting::new(rate),
@@ -736,16 +714,14 @@ impl Shaken {
     #[inline]
     fn rattle(&mut self, rattle: &Rattle, settings: &Settings, play: Play) -> f32 {
         let kind = self.instrument.kind();
+        let count = rattle.parts(settings.beads);
         if let Some(velocity) = play.strike {
-            // A light stroke stops in the air, and a full one on the palm.
-            self.loose.stroke(rattle, velocity, velocity.powi(SMACKS));
+            self.loose.stroke(velocity, count);
         } else if self.gate && !play.gate {
-            self.loose.stroke(rattle, kind.back * self.velocity, 0.0);
+            self.loose.stroke(kind.back * self.velocity, count);
         }
         // The energy is what the face shows, as for beads.
         let change = self.throw(settings, play);
-        let [few, many] = rattle.count;
-        let count = few + ((many - few) as f32 * settings.beads.clamp(0.0, 1.0) + 0.5) as usize;
         let sound = self
             .loose
             .tick(rattle, change * loose::REACH, count, settings.settling, &mut self.seed);

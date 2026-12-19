@@ -9,41 +9,103 @@ const RATE: f32 = 48_000.0;
 fn struck(count: usize) -> (Loose, Vec<f32>) {
     let mut loose = Loose::new(&JINGLES, RATE);
     loose.look(&JINGLES, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
-    loose.stroke(&JINGLES, 1.0, 1.0);
+    loose.stroke(1.0, JINGLES.count[1]);
     let mut seed = 1;
     let sound = (0..count)
-        .map(|_| loose.tick(&JINGLES, 0.0, PARTS, 1.0, &mut seed))
+        .map(|_| loose.tick(&JINGLES, 0.0, JINGLES.count[1], 1.0, &mut seed))
         .collect();
     (loose, sound)
 }
 
-/// Every part has all its tones, each above the lowest of a jingle, and no two
-/// parts have the same ones.
+/// Every pair of jingles has all its tones, each above the lowest of a jingle,
+/// and no two pairs have the same ones.
 #[test]
 fn every_part_has_tones_of_its_own() {
     let loose = Loose::new(&JINGLES, RATE);
-    for part in &loose.parts {
+    let sets = &loose.tones[..loose.sets];
+    assert_eq!((loose.sets, loose.each), (JINGLES.count[1], TONES));
+    for tones in sets {
         assert!(
-            part.tones
+            tones
                 .iter()
-                .all(|&(hz, seconds, level)| hz > 1500.0 && seconds > 0.0 && level > 0.0)
+                .all(|&(hz, seconds, level)| hz > 3000.0 && seconds > 0.0 && level > 0.0)
         );
     }
-    for (a, b) in loose.parts.iter().zip(&loose.parts[1..]) {
-        assert_ne!(a.tones, b.tones);
+    for (a, b) in sets.iter().zip(&sets[1..]) {
+        assert_ne!(a, b);
     }
 }
 
-/// A full stroke throws every part across its gap: silence while they fly, and
-/// then sound within 10 ms.
+/// Every bell has its few tones, and any few bells are spread over most of the
+/// range of all of them.
 #[test]
-fn the_parts_fly_before_they_sound() {
-    let (_, sound) = struck(480);
-    let first = sound.iter().position(|&x| x != 0.0).expect("no part landed");
-    assert!(
-        (48..480).contains(&first),
-        "the first part landed after {first} samples"
-    );
+fn a_few_bells_are_spread_as_all() {
+    let loose = Loose::new(&BELLS, RATE);
+    assert_eq!((loose.sets, loose.each), (BELLS.count[1], FEW));
+    let lowest = |bells: &[[Tone; TONES]]| -> [f32; 2] {
+        let lows = bells.iter().map(|tones| tones[0].0);
+        [lows.clone().fold(f32::MAX, f32::min), lows.fold(0.0, f32::max)]
+    };
+    let [low, high] = lowest(&loose.tones[..loose.sets]);
+    let [first_low, first_high] = lowest(&loose.tones[..6]);
+    assert!(high / low > 1.3, "{low} to {high}");
+    assert!(first_high / first_low > 0.8 * high / low, "{first_low} to {first_high}");
+}
+
+/// Peas wake one shell: one set of tones, however many peas there are.
+#[test]
+fn peas_share_one_shell() {
+    let loose = Loose::new(&PEAS, RATE);
+    assert_eq!((loose.sets, loose.each), (1, 6));
+}
+
+/// When half of the sound of one full stroke has come, in samples.
+fn half_by(kind: &Rattle) -> usize {
+    let mut loose = Loose::new(kind, RATE);
+    loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
+    loose.stroke(1.0, kind.count[1]);
+    let mut seed = 1;
+    let sound: Vec<f32> = (0..48_000)
+        .map(|_| loose.tick(kind, 0.0, kind.count[1], 1.0, &mut seed))
+        .collect();
+    assert!(loose.behind.iter().all(|&behind| behind == 0.0));
+    let all: f32 = sound.iter().map(|x| x * x).sum();
+    let mut so_far = 0.0;
+    sound
+        .iter()
+        .position(|x| {
+            so_far += x * x;
+            so_far >= 0.5 * all
+        })
+        .expect("nothing landed")
+}
+
+/// Bells on a strap feel a stroke late, each by its own time, and all of it in
+/// the end. So their stroke is spread over far longer than that of jingles in
+/// a stiff frame.
+#[test]
+fn a_strap_spreads_the_stroke() {
+    let [bells, jingles] = [half_by(&BELLS), half_by(&JINGLES)];
+    assert!(bells > 3 * jingles && bells > 1920, "{bells} and {jingles} samples");
+}
+
+/// A stroke lands on the beat: the first part within a millisecond for every
+/// kind, and others fly on after it.
+#[test]
+fn a_stroke_lands_on_the_beat() {
+    for kind in [&JINGLES, &BELLS, &PEAS] {
+        let mut loose = Loose::new(kind, RATE);
+        loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
+        loose.stroke(1.0, kind.count[1]);
+        let mut seed = 1;
+        let sound: Vec<f32> = (0..96)
+            .map(|_| loose.tick(kind, 0.0, kind.count[1], 1.0, &mut seed))
+            .collect();
+        let first = sound.iter().position(|&x| x != 0.0).expect("no part landed");
+        assert!(first < 48, "the first part landed after {first} samples");
+        let flying = loose.speed.iter().filter(|&&speed| speed != 0.0).count();
+        assert!(flying > 1, "no part flies on after 2 ms");
+    }
 }
 
 /// After a stroke every part comes to rest on its wall, and what rang ends.
@@ -52,13 +114,12 @@ fn the_parts_come_to_rest() {
     let (mut loose, _) = struck(48_000);
     let mut seed = 1;
     for _ in 0..240_000 {
-        let _ = loose.tick(&JINGLES, 0.0, PARTS, 1.0, &mut seed);
+        let _ = loose.tick(&JINGLES, 0.0, JINGLES.count[1], 1.0, &mut seed);
         loose.look(&JINGLES, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
     }
-    assert_eq!([loose.place, loose.speed], [[0.0; PARTS]; 2]);
-    assert_eq!(loose.thrown, 0.0);
+    assert_eq!([loose.place, loose.speed, loose.behind], [[0.0; PARTS]; 3]);
     assert!(loose.rings.iter().all(Ring::is_still));
-    assert_eq!(loose.tick(&JINGLES, 0.0, PARTS, 1.0, &mut seed), 0.0);
+    assert_eq!(loose.tick(&JINGLES, 0.0, JINGLES.count[1], 1.0, &mut seed), 0.0);
 }
 
 /// A still frame leaves the parts where they lie, in silence.
@@ -67,5 +128,5 @@ fn a_still_frame_is_silent() {
     let mut loose = Loose::new(&JINGLES, RATE);
     loose.look(&JINGLES, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
     let mut seed = 1;
-    assert!((0..4800).all(|_| loose.tick(&JINGLES, 0.0, PARTS, 1.0, &mut seed) == 0.0));
+    assert!((0..4800).all(|_| loose.tick(&JINGLES, 0.0, JINGLES.count[1], 1.0, &mut seed) == 0.0));
 }

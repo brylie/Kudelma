@@ -58,7 +58,7 @@ fn every_table_fits() {
         assert!(kind.modes.len() <= MODES, "{instrument:?}");
         assert_eq!(instrument.is_scraped(), kind.hits[1] == 0.0, "{instrument:?}");
         assert_eq!(kind.thump > 0.0, instrument == Instrument::Tambourine);
-        let lowest = kind.modes[..SKIN].iter().map(|mode| mode.0).fold(f32::MAX, f32::min);
+        let lowest = kind.modes.iter().take(SKIN).map(|mode| mode.0).fold(f32::MAX, f32::min);
         assert_eq!(lowest < 500.0, kind.thump > 0.0, "{instrument:?}");
     }
     assert_eq!(SHAKEN.iter().filter(|one| one.is_scraped()).count(), 0);
