@@ -1,17 +1,20 @@
-# Review skills
+# Review and process skills
 
-A review skill is a short checklist an agent follows to review a change from one point of view. Each one lives in `.claude/skills/<name>/SKILL.md`. This page lists the review skills we plan, so none is forgotten, and the rules for adding them.
+A skill is a short set of instructions an agent loads for one kind of work. Each one lives in `.claude/skills/<name>/SKILL.md`. This page lists the skills we plan, so none is forgotten, and the rules for adding them.
 
-## Rules for every review skill
+- A **review skill** is a checklist for reviewing a change from one point of view.
+- A **process skill** reminds an agent when to use one of our working tools, and how.
+
+## Rules for every skill
 
 - **Short, and it points to the docs.** A skill is about a page: a checklist and links. The rules themselves live in the specs, explainers, and CONTRIBUTING.md. A skill never copies a rule out of them. *Why:* a copied rule goes stale the day the doc changes.
-- **It runs only when its paths are touched.** Each skill names the paths that trigger it, and says "out of scope" for any other change. *Why:* a review with nothing to check still costs time and tokens.
-- **It starts as an extra Foundry perspective that gates nothing.** The Foundry oversight agent runs it through `foundry:reviewer` and records its verdict under its own perspective name. Foundry shows an extra perspective but does not count it toward approval. Only after it has proved useful over several batches may the maintainer add it to the `reviewers` setting, which makes it required.
+- **It runs only when it applies.** A review skill names the paths that trigger it, and says "out of scope" for any other change. A process skill names the moments it is for. *Why:* a skill with nothing to do still costs time and tokens.
+- **A review skill starts as an extra Foundry perspective that gates nothing.** The Foundry oversight agent runs it through `foundry:reviewer` and records its verdict under its own perspective name. Foundry shows an extra perspective but does not count it toward approval. Only after it has proved useful over several batches may the maintainer add it to the `reviewers` setting, which makes it required.
 - **One at a time.** Add the next skill only after the one before has proved itself. *Why:* each skill's first runs show what its checklist misses, and that lesson shapes the next one.
 - **Clean room** ([ADR-0018](../adr/0018-clean-room-module-development.md)). No skill asks anyone to read another audio project's source code. Skills are committed to the repository, so they hold no private notes.
-- **The same output.** A verdict of ready, revise, or rethink, then numbered findings, each with `path:line`, a severity, and the concrete failure.
+- **The same output for reviews.** A verdict of ready, revise, or rethink, then numbered findings, each with `path:line`, a severity, and the concrete failure.
 
-## The skills
+## Review skills
 
 | Skill | Status | Triggers on |
 |---|---|---|
@@ -56,3 +59,17 @@ A review skill is a short checklist an agent follows to review a change from one
 - **Scope:** no names, layouts, parameter sets, presets, or text copied from another product. Every new dependency is permissive and passes `deny.toml`. Every reference recording and every audio file in a patch has open terms and a credit. It is cheap: a read of the diff and its pull request text.
 - **Triggers on:** every pull request.
 - **Points to:** [ADR-0018](../adr/0018-clean-room-module-development.md), [ADR-0006](../adr/0006-dependency-and-licence-policy.md), [prior art rules](../../AGENTS.md#prior-art), [patch licences](../learn/patch-licences.md).
+
+## Process skills
+
+| Skill | Status | For |
+|---|---|---|
+| [Devtel](#devtel) | Planned | Claims about time, process changes, new checks, retros |
+
+### Devtel
+
+- **Status:** Planned.
+- **Scope:** using [development telemetry](devtel.md) to measure rather than guess. It says when to reach for devtel: before claiming that something is slow or fast, when weighing a process change, when adding a check, hook, or CI step (measure before and after), and in a retro. It maps each question to the command or view that answers it: where a session's time went, which checks ran again on an unchanged tree, test queue waits, CI time per branch, and the cost of tool calls and tokens. It gives ready-made queries for the common questions, each tested against a real store.
+- **Privacy:** everything stays on the machine; only `mise run devtel-ci-import` calls GitHub, and only when run. Raw transcripts and private paths never go into a pull request or an issue.
+- **Reports:** key numbers first, then actions, then details on demand. No money figures.
+- **Points to:** [devtel](devtel.md), [ADR-0048](../adr/0048-local-development-telemetry-in-files.md), [check reuse](check-reuse.md), [test runs](test-runs.md), and the `mise run devtel*` tasks in [commands](commands.md).
