@@ -139,7 +139,7 @@ class ClassifyTests(unittest.TestCase):
 # of the repository ("docs/x.md"). A bare "README.md" is left out: it can be
 # in any folder.
 OUTSIDE = re.compile(
-    r'"(?:/?(?:\.\./){2,})?((?:docs|site|scripts|\.github|\.claude)/[^"\s]*)"'
+    r'"(?:/?(?:\.\./){2,})?((?:docs|site|scripts|\.github|\.claude|\.agents)/[^"\s]*)"'
     r'|"/?(?:\.\./){2,}([^"/\s]+\.md)"'
 )
 
@@ -171,6 +171,7 @@ class DocsOnlyTests(unittest.TestCase):
             ('concat!(env!("CARGO_MANIFEST_DIR"), "/../../CONTRIBUTING.md")', {"CONTRIBUTING.md"}),
             ('root.join("docs/modules").join(name)', {"docs/modules"}),
             ('const PATH: &str = "docs/design/a.json";', {"docs/design/a.json"}),
+            ('root.join(".agents/skills/a/SKILL.md")', {".agents/skills/a/SKILL.md"}),
             ('root.join("README.md")', set()),
             ('"see docs/a.md for more"', set()),
             ('"../fixtures/a.md"', set()),
