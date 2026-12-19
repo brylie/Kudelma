@@ -52,6 +52,12 @@ crate::group! {
         /// Remove: a small ×, the quiet icon button that takes an item out
         /// of the sidebar, such as a modulation card.
         remove: Icon,
+        /// A push-pin, outlined: the inspector's toggle that shows a row's
+        /// item on the panel, while it is not shown.
+        pin: Icon,
+        /// The same push-pin with its head filled: the toggle while the
+        /// item is on the panel.
+        pinned: Icon,
         /// The family icons' one colour.
         colour: Colour,
         /// The width of every icon's stroke, in logical pixels at any size.
@@ -97,6 +103,8 @@ impl Icons {
             "help" => self.help,
             "submenu" => self.submenu,
             "remove" => self.remove,
+            "pin" => self.pin,
+            "pinned" => self.pinned,
             _ => return None,
         })
     }

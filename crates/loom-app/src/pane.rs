@@ -21,11 +21,10 @@ pub(crate) mod edit;
 pub(crate) mod menu;
 
 /// What an empty panel says inside a sub-patch.
-const EMPTY_INSIDE: &str = "Nothing exposed yet. Select a module and use Expose in the inspector.";
+const EMPTY_INSIDE: &str = "Nothing exposed yet. Select a module and press a pin in the inspector.";
 
 /// What the empty front panel says.
-const EMPTY_FRONT: &str =
-    "Nothing on the front panel yet. Select a module and use Expose on front panel in the inspector.";
+const EMPTY_FRONT: &str = "Nothing on the front panel yet. Select a module and press a pin in the inspector.";
 
 /// The pane's panel.
 pub(crate) fn surface_id() -> UiId {

@@ -324,7 +324,21 @@ pub struct ExposureRow {
 }
 
 impl ExposureRow {
-    /// The action label shared by the inspector and its accessibility tree.
+    /// The pin's name for the row's `item`: "Show Cutoff on the panel" at
+    /// the top, "Show Cutoff on Voice" inside a sub-patch, the same whether
+    /// it is pressed or not, as a toggle's name is (visual-system.md, The
+    /// inspector, Pins).
+    pub(crate) fn pin_name(&self, item: &str) -> String {
+        let surface = if self.surface == FRONT_PANEL_NAME {
+            "the panel"
+        } else {
+            self.surface.as_str()
+        };
+        format!("Show {item} on {surface}")
+    }
+
+    /// The canvas menu's words for it: "Expose on Voice", "Unexpose on
+    /// front panel".
     pub(crate) fn button_label(&self) -> String {
         let verb = if self.name.is_some() { "Unexpose" } else { "Expose" };
         format!("{verb} on {}", self.surface)

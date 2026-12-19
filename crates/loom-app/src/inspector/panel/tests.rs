@@ -1259,9 +1259,10 @@ fn leaving_a_row_that_went_clears_the_drop_row() {
     assert!(ui.app().inspector_hovered(&gone, true).is_none(), "it takes no drop");
 }
 
-/// On a sub-patch's exposed row the value box stays at the right of the
-/// label line, as on a module's row, and the Expose or Unexpose button
-/// goes on a line of its own under it (#901).
+/// On a sub-patch's exposed row the value box stays on the label line, as
+/// on a module's row, with the pin column after it at the row's right edge:
+/// the tile's ×, then the outer surface's pin (#901; visual-system.md, The
+/// inspector, Pins).
 #[test]
 fn an_exposed_rows_field_stays_on_its_label_line() {
     let patch = include_str!("../../../../../patch-library/patches/nested-subtractive.ron");
@@ -1273,12 +1274,16 @@ fn an_exposed_rows_field_stays_on_its_label_line() {
     let bounds = |part: &'static str| ui.runtime().bounds(&ids::part(&row, part)).expect(part);
     let (value, expose) = (bounds("value"), bounds("expose"));
     assert!(
-        (value.x + value.width - (whole.x + whole.width)).abs() < 0.5,
-        "the value box ends at the row's right edge: {value:?}, {whole:?}"
+        (expose.x + expose.width - (whole.x + whole.width)).abs() < 0.5,
+        "the pin column ends at the row's right edge: {expose:?}, {whole:?}"
     );
     assert!(
-        value.y + value.height <= expose.y,
-        "the button's line is under the box's: {value:?}, {expose:?}"
+        value.x + value.width <= expose.x,
+        "the value box ends before it: {value:?}, {expose:?}"
+    );
+    assert!(
+        expose.y < value.y + value.height && value.y < expose.y + expose.height,
+        "on one line: {value:?}, {expose:?}"
     );
 }
 
@@ -2428,4 +2433,49 @@ fn a_cards_depth_is_a_value_box_with_its_bar_under_it() {
     let _ = ui.redraw();
     assert!(ui.app().session.value_draft.is_none(), "Escape drops the draft");
     assert!((depth_now(&ui) + 0.4).abs() < 1e-6, "and changes nothing");
+}
+
+/// A row's pin ends its label line, beside the value box, is named for
+/// what it shows where ("Show Cutoff on the panel") whether it is pressed
+/// or not, is a target of 24 px or more, and Space presses it in, which
+/// puts the parameter on the front panel, and lets it out again
+/// (visual-system.md, The inspector, Pins; designer, 2026-12-19).
+#[test]
+fn a_rows_pin_shows_it_on_the_panel_and_says_when_it_is_pressed() {
+    let mut ui = Ui::open("modulation.ron");
+    let filter = 4;
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![filter])));
+    let _ = ui.redraw();
+    let row = ids::row(filter, ids::Kind::Param, "cutoff");
+    let pin = ids::expose(&row, false);
+    let pressed = |ui: &mut Ui| ui.a11y_tree().node_by_id(&pin).toggled();
+    assert_eq!(ui.a11y_tree().node_by_id(&pin).name(), Some("Show Cutoff on the panel"));
+    assert_eq!(pressed(&mut ui), Some(accesskit::Toggled::False));
+    let target = ui.runtime().bounds(&pin).expect("the pin's box");
+    assert!(target.width >= 24.0 && target.height >= 24.0, "{target:?}");
+    let value = ui.runtime().bounds(&ids::part(&row, "value")).expect("the value box");
+    assert!(
+        (target.center().y - value.center().y).abs() < 1.0,
+        "on the label line: {target:?} {value:?}"
+    );
+    assert!(target.x >= value.x + value.width, "after the value box");
+
+    let shown = |ui: &Ui| {
+        ui.app()
+            .session
+            .hierarchy
+            .exposed_items(loom_patch::FRONT_PANEL)
+            .count()
+    };
+    let before = shown(&ui);
+    ui.a11y_action(&pin, accesskit::Action::Focus);
+    let _ = ui.tap(Key::Space, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(shown(&ui), before + 1, "Space shows it on the panel");
+    assert_eq!(pressed(&mut ui), Some(accesskit::Toggled::True));
+    assert_eq!(ui.a11y_tree().node_by_id(&pin).name(), Some("Show Cutoff on the panel"));
+    let _ = ui.tap(Key::Space, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(shown(&ui), before, "and takes it off");
+    assert_eq!(pressed(&mut ui), Some(accesskit::Toggled::False));
 }

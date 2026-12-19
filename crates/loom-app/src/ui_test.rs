@@ -1139,6 +1139,18 @@ impl Ui {
         messages
     }
 
+    /// Clicks the middle of the one shown part whose accessible name is
+    /// `name`, such as an icon button's, which shows no text to find.
+    pub(crate) fn click_named(&mut self, name: &str) -> Vec<Message> {
+        let id = self
+            .a11y_tree()
+            .node(name)
+            .ui_id()
+            .unwrap_or_else(|| panic!("`{name}` has no UI ID"))
+            .clone();
+        self.click_at(&id)
+    }
+
     /// Sends one message, and everything that comes of it, as the runtime
     /// runs it: [`Ui::deliver`], with no log.
     pub(crate) fn send(&mut self, message: Message) {

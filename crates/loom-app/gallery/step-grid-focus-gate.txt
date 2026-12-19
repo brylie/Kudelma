@@ -62,36 +62,36 @@ Panels Icon(IconRun { icon: VectorIcon { stroke: "M8 1.5A6.5 6.5 0 1 1 8 14.5A6.
 Panels text "Reads its curves, patterns, and notes, for tests." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Panels text "Parameters" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Length" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1336.0, y: 226.0, width: 84.0, height: 32.0 }, fill: #1e2025ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
+Panels Quad(Quad { rect: Rect { x: 1306.0, y: 226.0, width: 84.0, height: 32.0 }, fill: #1e2025ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Panels text "12" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1180.0, y: 260.0, width: 128.0, height: 18.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Panels text "Expose on front panel" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Shadow(Shadow { rect: Rect { x: 1180.0, y: 288.0, width: 129.0, height: 30.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 1180.0, y: 286.0, width: 129.0, height: 30.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
+Panels Quad(Quad { rect: Rect { x: 1400.0, y: 230.0, width: 24.0, height: 24.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", fill: "" }, grid: 16.0, rect: Rect { x: 1404.0, y: 234.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 798.0 } })
+Panels Shadow(Shadow { rect: Rect { x: 1180.0, y: 268.0, width: 129.0, height: 30.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
+Panels Quad(Quad { rect: Rect { x: 1180.0, y: 266.0, width: 129.0, height: 30.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
 Panels text "Add modulation…" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
 Panels text "Inputs" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1183.111, y: 372.1109, width: 9.778175, height: 9.778175 }, fill: #00000000, border: #8399ffff, border_width: 2.0, radius: 1.0, angle: 0.7853982 })
+Panels Quad(Quad { rect: Rect { x: 1183.111, y: 352.1109, width: 9.778175, height: 9.778175 }, fill: #00000000, border: #8399ffff, border_width: 2.0, radius: 1.0, angle: 0.7853982 })
 Panels text "Position" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "modulation, 0 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1183.111, y: 407.1109, width: 9.778175, height: 9.778175 }, fill: #00000000, border: #8399ffff, border_width: 2.0, radius: 1.0, angle: 0.7853982 })
+Panels Quad(Quad { rect: Rect { x: 1183.111, y: 388.1109, width: 9.778175, height: 9.778175 }, fill: #00000000, border: #8399ffff, border_width: 2.0, radius: 1.0, angle: 0.7853982 })
 Panels text "Beat" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "modulation, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Panels text "Outputs" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1182.0, y: 491.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1182.0, y: 471.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels text "out" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "audio, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1182.0, y: 526.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1182.0, y: 507.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels text "steps" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "audio, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1182.0, y: 562.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1182.0, y: 542.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels text "chord" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "audio, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1182.0, y: 598.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1182.0, y: 578.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels text "notes" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "audio, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true

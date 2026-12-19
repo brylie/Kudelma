@@ -48,6 +48,13 @@ pub(crate) const ICONS: Icons = Icons {
     ),
     submenu: ("", "M5 2.5L12 8L5 13.5Z"),
     remove: ("M4 4L12 12M12 4L4 12", ""),
+    // A push-pin standing up: a cap, a body that widens to a flange, and
+    // the point under it. Pinned fills the body.
+    pin: ("M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", ""),
+    pinned: (
+        "M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25",
+        "M6.5 1.75H9.5V6.5L12 9H4L6.5 6.5Z",
+    ),
     colour: hex(0xC5CBD3),
     stroke: 1.5,
     header: 16.0,

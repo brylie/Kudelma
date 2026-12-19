@@ -347,6 +347,8 @@ fn build(panel: &Panel) -> Element {
             let shown = rows::Shown {
                 looks: panel.rows,
                 drop_row: panel.drop_row,
+                // Each list counts its own pin column.
+                pins: 0,
             };
             let (id, label, content) = match &panel.model {
                 Inspector::Module(m) => (m.id, m.name.clone(), rows::module(m, shown)),

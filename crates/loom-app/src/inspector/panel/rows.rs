@@ -39,6 +39,25 @@ pub(super) struct Looks {
 pub(super) struct Shown {
     pub(super) looks: Looks,
     pub(super) drop_row: Option<(u32, usize)>,
+    /// How many icon buttons the list's pin column holds, the most any
+    /// of its rows has: every row keeps that room, so the value boxes keep
+    /// one right edge (designer, 2026-12-19).
+    pub(super) pins: usize,
+}
+
+/// The width of one pin or ×: the row icon in its padding, a target of
+/// 24 px or more.
+const PIN_WIDTH: f32 = style::ICON_ROW + style::ICON_BUTTON_PADDING.left + style::ICON_BUTTON_PADDING.right;
+
+/// The width of a pin column `room` buttons wide.
+fn pin_column(room: usize) -> f32 {
+    room as f32 * PIN_WIDTH + room.saturating_sub(1) as f32 * style::SPACE_SMALL
+}
+
+/// How many icon buttons a row's pin column needs: the tile's own ×, and
+/// the enclosing surface's pin.
+fn pin_count(own: Option<&ExposureRow>, enclosing: Option<&ExposureRow>) -> usize {
+    usize::from(own.is_some()) + usize::from(enclosing.is_some())
 }
 
 /// The key each button and field of the rows takes first: Escape gives
@@ -108,6 +127,13 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     }
     if !m.params.is_empty() {
         parts.push(section("Parameters", looks));
+        let pins = m
+            .params
+            .iter()
+            .map(|p| pin_count(None, p.exposure.as_ref()))
+            .max()
+            .unwrap_or(0);
+        let shown = Shown { pins, ..shown };
         let rows = m.params.iter().map(|p| param_row(m.id, p.label, p, None, shown));
         parts.push(rows_column(rows, "param"));
     }
@@ -439,7 +465,7 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             let number = p.field.as_ref().map(|field| (field, *position, *step));
             let switch = matches!(control, ParamControl::Switch { .. }).then(|| value_control(label, control, looks));
             let inline = switch.is_some();
-            parts.push(head(label, p, own, number, switch, *reach, looks));
+            parts.push(head(label, p, own, number, switch, *reach, shown));
             if number.is_none() && !inline {
                 parts.push(value_control(label, control, looks));
             }
@@ -450,7 +476,7 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
                 parts.push(midi(module, p, label, None, looks));
             }
             if !assignments.is_empty() {
-                parts.push(modulation(assignments, looks));
+                parts.push(modulation(assignments, shown.pins, looks));
             }
         }
     }
@@ -466,22 +492,30 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
     row.key(last(&p.ui)).access(access)
 }
 
-/// **Displays**: one row per display, with its Expose buttons, in groups by
+/// **Displays**: one row per display, with its pins at the right, in groups by
 /// the kind key in their IDs (`<t>/displays/<kind>/<name>`). Nothing with no
 /// rows.
 fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
     if rows.is_empty() {
         return None;
     }
+    let count = rows
+        .iter()
+        .map(|row| pin_count(row.own.as_ref(), row.exposure.as_ref()));
+    let count = count.max().unwrap_or(0);
     let mut groups: Vec<(IdKey, Vec<Element>)> = Vec::new();
     for row in rows {
         let keys = row.ui.keys();
         let kind = keys[keys.len() - 2].clone();
         let drags = row.exposure.is_some();
-        let mut parts = vec![label(&row.label, row.description.clone(), drags, row.drag_tip, looks)];
-        parts.extend(expose_line(row.own.as_ref(), row.exposure.as_ref(), looks));
-        let element = col(parts)
-            .spacing(style::SPACE_TIGHT)
+        let mut line = vec![
+            label(&row.label, row.description.clone(), drags, row.drag_tip, looks),
+            Element::space(Length::FILL, Length::Shrink),
+        ];
+        line.extend(pins(&row.label, row.own.as_ref(), row.exposure.as_ref(), count, looks));
+        let element = Element::row(line)
+            .spacing(style::SPACE_GAP)
+            .align_y(Align::Center)
             .width(Length::FILL)
             .key(last(&row.ui))
             .access(Access::new(Role::Group, row.label.clone()).description(row.description.clone()));
@@ -503,22 +537,37 @@ fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
     )
 }
 
-/// The line of a row's Expose or Unexpose buttons: `own` for the tile's own
-/// surface, then the enclosing sub-patch's. It wraps: two surfaces, each with
-/// the name it is exposed as, can be wider than the column on their own.
-fn expose_line(own: Option<&ExposureRow>, enclosing: Option<&ExposureRow>, looks: Looks) -> Option<Element> {
+/// A row's pin column, keyed `expose`, for the end of its label line: the
+/// tile's own surface's × (`own`), then the enclosing sub-patch's or the
+/// front panel's pin. `item` is the row's label, which their names say.
+/// It is `room` buttons wide, so a row with fewer, or none, keeps the
+/// list's value boxes on one right edge (designer, 2026-12-19).
+fn pins(
+    item: &str,
+    own: Option<&ExposureRow>,
+    enclosing: Option<&ExposureRow>,
+    room: usize,
+    looks: Looks,
+) -> Option<Element> {
+    if room == 0 {
+        return None;
+    }
     let buttons: Vec<Element> = own
-        .map(|exposure| expose(exposure, true, looks))
+        .map(|exposure| remove_from_surface(item, exposure))
         .into_iter()
-        .chain(enclosing.map(|exposure| expose(exposure, false, looks)))
+        .chain(enclosing.map(|exposure| pin(item, exposure, looks)))
         .collect();
-    (!buttons.is_empty()).then(|| {
-        Element::row(buttons)
-            .spacing(style::SPACE_GAP)
+    let (gap, width) = (style::SPACE_SMALL, pin_column(room));
+    // The buttons sit at the column's right, so a pin keeps its place
+    // whether the row has a × before it or not.
+    let parts = std::iter::once(Element::space(Length::FILL, Length::Shrink)).chain(buttons);
+    Some(
+        Element::row(parts)
+            .spacing(gap)
             .align_y(Align::Center)
-            .wrap()
-            .key("expose")
-    })
+            .width(Length::Fixed(width))
+            .key("expose"),
+    )
 }
 
 /// A row's label with its hover text, keyed, as hover text needs. With
@@ -541,8 +590,7 @@ fn label(text: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Ele
 
 /// The label line: the label, with the description and the patch name in
 /// hover text, and at the right the value field, the switch, or the value
-/// as text; under it the
-/// "not used" note, wrapping, and the Expose buttons.
+/// as text, then the pins; under it the "not used" note, wrapping.
 fn head(
     label: &str,
     p: &ParamRow,
@@ -550,8 +598,9 @@ fn head(
     number: Option<(&ValueField, f32, f32)>,
     switch: Option<Element>,
     reach: Option<(f32, f32)>,
-    looks: Looks,
+    shown: Shown,
 ) -> Element {
+    let (looks, pin_room) = (shown.looks, shown.pins);
     let hover = match &p.name {
         Some(name) => format!("{}\n{name}", p.description),
         None => p.description.to_string(),
@@ -576,6 +625,21 @@ fn head(
         (Some(_), Some((low, high))) => crate::sidebar::under_bar(shown, crate::sidebar::reach_bar(low, high)),
         _ => shown,
     });
+    // The pins end the line: the row's own surface's, then the one
+    // around it (visual-system.md, The inspector, Pins). With a bar under
+    // the box, the column has the bar's room under it too, so the pins sit
+    // on the box's middle line.
+    let column = pins(label, own, p.exposure.as_ref(), pin_room, looks);
+    line.extend(column.map(|column| match (number, reach) {
+        (Some(_), Some(_)) => crate::sidebar::under_bar(
+            column,
+            Element::space(
+                Length::Fixed(pin_column(pin_room)),
+                Length::Fixed(style::PANELS.depth_bar),
+            ),
+        ),
+        _ => column,
+    }));
     // The value sits at the right of the label line, as on every row
     // (#901), so the line never wraps it away.
     let line = Element::row(line)
@@ -591,47 +655,94 @@ fn head(
             .wrap()
             .width(Length::FILL)
     });
-    // A sub-patch's Expose or Unexpose buttons go on their own line under it.
-    let buttons = expose_line(own, p.exposure.as_ref(), looks);
-    if note.is_none() && buttons.is_none() {
+    let Some(note) = note else {
         return line;
-    }
-    Element::column(std::iter::once(line).chain(note).chain(buttons))
+    };
+    Element::column([line, note])
         .spacing(style::SPACE_TIGHT)
         .width(Length::FILL)
 }
 
-/// The Expose or Unexpose button for its surface, keyed by that role, with
-/// the name it is exposed as before it.
-fn expose(exposure: &ExposureRow, own: bool, looks: Looks) -> Element {
-    let label = exposure.button_label();
-    let key = if own { "own" } else { "enclosing" };
-    let (name, shown_name) = match &exposure.name {
-        Some(name) => (format!("{label}, exposed as {name}"), Some(format!("as {name}"))),
-        None => (label.clone(), None),
-    };
-    let button = Element::text(label, style::SMALL_TEXT)
-        .padding(Padding::all(style::SPACE_HAIR))
-        .looks(ButtonRole::Plain.looks())
-        .key(key)
+/// The pin for one surface, keyed `own` or `enclosing` by that role: a
+/// quiet icon button that shows the row's item on the surface, a push-pin
+/// outline while it is not there, filled and pressed in while it is, never
+/// orange (visual-system.md, The inspector, Pins; designer, 2026-12-19).
+/// Named "Show Cutoff on the panel", or "on Voice", with the name it is
+/// shown as when that differs. A press exposes or unexposes it.
+fn pin(item: &str, exposure: &ExposureRow, looks: Looks) -> Element {
+    let on = exposure.name.is_some();
+    let name = exposure.pin_name(item);
+    let shown_as = exposure.name.as_ref().filter(|name| name.as_str() != item);
+    let colour = if on { looks.text } else { looks.quiet };
+    // At the key-text icon size, 16 px, centred in the same 24 px target
+    // as the ×, so the pin reads as a pin and its two states apart
+    // (designer, 2026-12-19).
+    let face = style::icon_look(if on { "pinned" } else { "pin" }, colour)
+        .map(|look| Element::icon(look, style::ICON_HEADER))
+        .unwrap_or_else(|| Element::text(if on { "●" } else { "○" }, style::CONTROL_TEXT).colour(colour));
+    // Quiet at rest; pressed in, in the Secondary role's pressed look,
+    // while the item is on the surface, as the Sidebar icon is while the
+    // sidebar is open.
+    let (plain, secondary) = (ButtonRole::Plain, ButtonRole::Secondary);
+    let mut button_looks = plain.looks();
+    if on {
+        let pressed = secondary.looks().pressed;
+        button_looks.normal = pressed;
+        button_looks.hovered = pressed;
+        button_looks.pressed = pressed;
+    }
+    let mut hover = name.clone();
+    if let Some(shown) = shown_as {
+        hover = format!("{hover}\nAs {shown}");
+    }
+    if let Some(reason) = exposure.off {
+        hover = format!("{hover}\n{reason}");
+    }
+    let button = Element::row([face])
+        .padding(Padding::all((PIN_WIDTH - style::ICON_HEADER) / 2.0))
+        // Secondary's corners, so pressed in it is the Secondary pressed
+        // button, as the Sidebar icon is, not a square tile.
+        .radius(secondary.tokens().radius)
+        .looks(button_looks)
+        .hover_text(hover)
+        .key("enclosing")
         .takes_first(ESCAPE);
-    // An off button says why, and stays a stop so the keys find it
+    let mut access = Access::new(Role::Button, name).value(Value::On(on));
+    if let Some(shown) = shown_as {
+        access = access.description(format!("As {shown}"));
+    }
+    // An off pin says why, and stays a stop so the keys find it
     // (ui-layer.md, section 6, rule 2).
-    let button = match exposure.off {
-        Some(reason) => button.focusable_while_off().hover_text(reason).access(
-            Access::new(Role::Button, format!("{name}. {reason}")).states(States {
+    match exposure.off {
+        Some(reason) => {
+            let access = Access::new(Role::Button, format!("{}. {reason}", exposure.pin_name(item)))
+                .value(Value::On(on))
+                .states(States {
+                    disabled: true,
+                    ..States::default()
+                });
+            button.focusable_while_off().access(access)
+        }
+        None => button.focusable().access(access.action(Action::Click)),
+    }
+}
+
+/// The × on a sub-patch tile's own row, keyed `own`: it takes the item off
+/// the tile's surface, so the row goes, as one step of Undo. A quiet icon
+/// button named "Remove Cutoff from Voice", as a modulation card's × is,
+/// not a pin: a toggle only changes its state, and never takes its own row
+/// away (designer, 2026-12-19; APG Button pattern).
+fn remove_from_surface(item: &str, exposure: &ExposureRow) -> Element {
+    let name = format!("Remove {item} from {}", exposure.surface);
+    let button = crate::sidebar::remove_button("own", name.clone());
+    match exposure.off {
+        Some(reason) => button
+            .focusable_while_off()
+            .hover_text(format!("{name}\n{reason}"))
+            .access(Access::new(Role::Button, format!("{name}. {reason}")).states(States {
                 disabled: true,
                 ..States::default()
-            }),
-        ),
-        None => button
-            .focusable()
-            .access(Access::new(Role::Button, name).action(Action::Click)),
-    };
-    match shown_name {
-        Some(words) => Element::row([Element::text(words, style::SMALL_TEXT).colour(looks.quiet), button])
-            .spacing(style::SPACE_SMALL)
-            .align_y(Align::Center),
+            })),
         None => button,
     }
 }
@@ -937,8 +1048,8 @@ pub(crate) const ENCODINGS: [MidiEncoding; 3] = [
 /// A row's assignments' cards (`<row>/assignment/<id>`). New ones come
 /// from the tile's one **Add modulation…** chooser, at the end of its
 /// rows (`chooser.rs`).
-fn modulation(assignments: &[AssignmentRow], looks: Looks) -> Element {
-    let cards = assignments.iter().map(|a| card(a, looks));
+fn modulation(assignments: &[AssignmentRow], pins: usize, looks: Looks) -> Element {
+    let cards = assignments.iter().map(|a| card(a, pins, looks));
     col(cards)
         .spacing(style::SPACE_GAP)
         .width(Length::FILL)
@@ -946,8 +1057,10 @@ fn modulation(assignments: &[AssignmentRow], looks: Looks) -> Element {
 }
 
 /// One assignment's card, as the matrix's without its target line: its
-/// on switch, the source, ×, the polarity, and the depth in its value box.
-fn card(a: &AssignmentRow, looks: Looks) -> Element {
+/// on switch, the source, ×, the polarity, and the depth in its value box,
+/// which keeps the room of the rows' pin column, `pins` buttons wide, at
+/// its right.
+fn card(a: &AssignmentRow, pins: usize, looks: Looks) -> Element {
     let polarities = a.polarities.iter().map(ToString::to_string).collect();
     let at = a.polarities.iter().position(|choice| *choice == a.polarity);
     // The card has no inset at its right, so the depth box ends where the
@@ -977,21 +1090,28 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
         // The depth's line, as a parameter's: its word, and its value box
         // at the right with its bar under it. The box's name says the word
         // to a screen reader.
-        Element::row([
-            // On the box's middle line: the row aligns to the top, so the
-            // bar under the box moves nothing.
-            Element::text("Depth", style::BODY_TEXT)
-                .colour(looks.text)
-                .padding(Padding::symmetric(
-                    ((style::SIDEBAR_ROW - style::BODY_TEXT.size * style::BODY_TEXT.line_height) / 2.0).max(0.0),
-                    0.0,
-                )),
-            Element::space(Length::FILL, Length::Shrink),
-            crate::sidebar::under_bar(
-                depth_box(a, looks),
-                crate::sidebar::reach_bar(0.5, (a.depth + 1.0) / 2.0),
-            ),
-        ])
+        Element::row(
+            [
+                // On the box's middle line: the row aligns to the top, so the
+                // bar under the box moves nothing.
+                Element::text("Depth", style::BODY_TEXT)
+                    .colour(looks.text)
+                    .padding(Padding::symmetric(
+                        ((style::SIDEBAR_ROW - style::BODY_TEXT.size * style::BODY_TEXT.line_height) / 2.0).max(0.0),
+                        0.0,
+                    )),
+                Element::space(Length::FILL, Length::Shrink),
+                crate::sidebar::under_bar(
+                    depth_box(a, looks),
+                    crate::sidebar::reach_bar(0.5, (a.depth + 1.0) / 2.0),
+                ),
+            ]
+            .into_iter()
+            // The rows' pin column, so the depth box ends where the value
+            // boxes end.
+            .chain((pins > 0).then(|| Element::space(Length::Fixed(pin_column(pins)), Length::Shrink)))
+            .collect::<Vec<_>>(),
+        )
         .spacing(style::SPACE_GAP)
         .align_y(Align::Start)
         .width(Length::FILL),
@@ -1211,6 +1331,12 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
 /// A slot's rows, grouped by their kind key (`param`, `exposed`), each
 /// group in order.
 fn slot_rows(rows: &[(String, u32, ParamRow)], shown: Shown) -> Vec<Element> {
+    let pins = rows
+        .iter()
+        .map(|(_, _, p)| pin_count(None, p.exposure.as_ref()))
+        .max()
+        .unwrap_or(0);
+    let shown = Shown { pins, ..shown };
     let mut out: Vec<(IdKey, Vec<Element>)> = Vec::new();
     for (label, module, row) in rows {
         let keys = row.ui.keys();
@@ -1373,7 +1499,7 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
     }
     parts.extend(mode_rows(s, looks));
     if s.params.is_empty() && s.displays.is_empty() {
-        const NOTHING: &str = "Nothing exposed. Open it and press Expose on a parameter or a display.";
+        const NOTHING: &str = "Nothing exposed. Open it and press the pin of a parameter or a display.";
         parts.push(
             body(NOTHING, looks.quiet)
                 .key("nothing_exposed")
@@ -1381,6 +1507,14 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
         );
     }
     if !s.params.is_empty() {
+        let pins = s
+            .params
+            .iter()
+            .map(|exposed| usize::from(!exposed.member) + usize::from(exposed.row.exposure.is_some()));
+        let shown = Shown {
+            pins: pins.max().unwrap_or(0),
+            ..shown
+        };
         let rows = s.params.iter().map(|exposed| {
             // The Member control is the select's own: no Unexpose.
             let own = (!exposed.member).then_some(&exposed.own);
