@@ -63,7 +63,9 @@ and SciPy runs the same scripts. Give the short name this meaning instead:
 acoustic_review() {
     python3 -B -m scripts.acoustic_review "$@"
 }
-``` For your own files replace the two paths and give the expected pitch
+```
+
+For your own files replace the two paths and give the expected pitch
 in Hz for an exposed pitched note. Omit `--hz` for percussion or mixtures.
 Use two to six mono or stereo WAVs per case (8 to 192 kHz, 10 ms to 60 s,
 at most 128 MiB each). For several cases save a JSON list beside the WAVs
