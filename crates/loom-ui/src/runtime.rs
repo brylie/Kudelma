@@ -41,7 +41,7 @@ use crate::hit::Hit;
 use crate::pointer::{EndHolds, Pointer};
 use crate::view::{Layer, View};
 use crate::waker::{Wake, Waker};
-use crate::widget::{Cx, GroupSteps, KeyPress};
+use crate::widget::{Cx, KeyPress};
 use crate::window::Window;
 use accesskit::{Action as KitAction, ActionData, ScrollUnit};
 use key_route::{KEY_ROUTE, KeyStep, KeyTurn};
@@ -485,8 +485,6 @@ impl<A: App> Runtime<A> {
     /// that is not a stop, focus comes in from outside: the first stop, or
     /// the last when `back` is set. [`FocusStep::PastEnd`] past either end.
     /// It moves nothing.
-    ///
-    /// A radio group is one stop on the way (section 6, rule 9).
     pub fn focus_step(&self, from: Option<&UiId>, back: bool) -> FocusStep {
         self.step_among(self.panels.tab_stops(from), from, back)
     }
@@ -1660,29 +1658,22 @@ impl<A: App> Runtime<A> {
             return (false, false);
         };
         let gate = self.gate_of(&id);
-        let group = self
-            .panels
-            .radio_step(&id, false)
-            .zip(self.panels.radio_step(&id, true))
-            .map(|(next, back)| GroupSteps { next, back });
         let mut cx = Cx::new(&id, Some(now), press.modifiers.shift, gate, self.lasting());
-        cx.group = group;
         let taken = widget.key(&mut cx, &press);
         let effects = cx.effects;
-        let moved = self.apply_widget_effects(effects);
+        self.apply_widget_effects(effects);
         if !taken {
             return (false, false);
         }
         let ring = !self.focus.ring;
         self.focus.ring = true;
-        (true, ring || moved)
+        (true, ring)
     }
 
     /// Carries out what a widget's part asked for (`Panels::apply`), and
     /// moves the focus where it asked. Returns whether the focus changed.
-    fn apply_widget_effects(&mut self, effects: Vec<crate::widget::Effect>) -> bool {
-        let to = self.panels().apply(effects);
-        to.is_some_and(|to| self.focus_to(Some(to)))
+    fn apply_widget_effects(&mut self, effects: Vec<crate::widget::Effect>) {
+        self.panels().apply(effects);
     }
 
     /// Whether the element `id` is turned off, and whether it is in the

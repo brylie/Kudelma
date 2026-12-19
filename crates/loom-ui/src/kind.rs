@@ -9,7 +9,7 @@
 //! The kinds come in two families, because they do different jobs:
 //!
 //! - **Widgets** (`widget.rs`): kinds the runtime runs itself, such as the
-//!   slider, the select, and the radio. Their parts are listed in
+//!   slider, the select, and the number box. Their parts are listed in
 //!   `widget.rs`: `paint`, the two key steps, `step`, `press`, `grabs`.
 //! - **Blocks**: kinds that lay out or hold others: the flows (row,
 //!   column, stack, space, and a check box's row), a text, a text field, a
@@ -182,13 +182,8 @@ kinds! {
         /// A select: a closed list of named choices, its chosen label, then
         /// its V (section 5, rule 18).
         Select(Box<crate::select::Select>) => select,
-        /// A radio group, or one radio: its mark, then its label and its
-        /// note (section 6, rule 9).
-        Radio(crate::radio::RadioPart) => radio,
         /// A check box's box, with its check mark when on.
         CheckMark(bool) => check,
-        /// A radio's round mark, filled when the radio is chosen.
-        RadioMark(bool) => radio_mark,
         /// A drawn mark: a select's V, or a chosen option's tick.
         Glyph(crate::glyph::Glyph) => glyph,
         /// One of the host's vector icons.

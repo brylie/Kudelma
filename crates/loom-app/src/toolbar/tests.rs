@@ -945,7 +945,7 @@ fn a_menu_marks_only_what_is_on() {
     let _ = ui.click_at(&toolbar_id().with(BarMenu::View.name()));
     let _ = ui.redraw();
     let quads = ui.painted_quads(loom_ui::Layer::Overlays);
-    let dot = crate::drawing::panel_style().radio.dot;
+    let dot = crate::drawing::panel_style().dot;
     let dots = quads
         .iter()
         .filter(|quad| quad.fill == crate::style::TEXT && quad.rect.width == dot)

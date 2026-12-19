@@ -40,7 +40,7 @@ fn a_still_paints_each_layer_of_the_view() {
             radius: 2.0,
             stroke: 2.0,
         },
-        radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
+        dot: 6.0,
     };
     let mut panels = PaintList::new(whole);
     still.paint(Layer::Panels, &mut ListPainter::new(&text, &mut panels), &style);

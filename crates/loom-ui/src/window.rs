@@ -70,16 +70,12 @@ pub(crate) struct Window {
     /// (`order.rs`).
     stops: Vec<UiId>,
     /// The roots in reading order when the focus stops were built. Cleared
-    /// when the stops, their radio groups, or the slots in a panel change.
+    /// when the stops or the slots in a panel change.
     focus_roots: Option<Vec<UiId>>,
     /// The stops Tab passes over ([`crate::Element::focus_target`]), in
     /// focus order: still stops, for a press, a focus effect, or a screen
     /// reader's Focus (`order.rs`).
     skipped_by_tab: Vec<UiId>,
-    /// For each stop, in the same order: the panel and the group record of
-    /// its radio group, and whether it is the chosen radio, or `None` when
-    /// it is no radio in a group (`order.rs`).
-    groups: Vec<Option<(UiId, usize, bool)>>,
     /// An element to bring into view once the layout is current: the one a
     /// keyboard focus move or a scroll effect named (section 5, rule 12).
     pub(crate) reveal: Option<UiId>,
@@ -280,7 +276,6 @@ impl Default for Window {
             typed: crate::select::Typed::default(),
             select_changed: false,
             select_reported: false,
-            groups: Vec::new(),
             reveal: None,
             caret_reveal: None,
             custom_nodes: std::collections::BTreeMap::new(),

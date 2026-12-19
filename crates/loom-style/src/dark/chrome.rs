@@ -4,8 +4,8 @@
 
 use super::{hex, hexa};
 use crate::{
-    Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Menu, Panels, Radii, Radio, Scroll, Select, Shadow,
-    Sidebar, Slider, Space, Stats, Toolbar, Window,
+    Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Menu, Panels, Radii, Scroll, Select, Shadow, Sidebar,
+    Slider, Space, Stats, Toolbar, Window,
 };
 use loom_ui_core::Color;
 
@@ -55,6 +55,9 @@ pub(crate) const CHROME: Chrome = Chrome {
         separator_space: 4.0,
         open_delay: 250.0,
         close_delay: 300.0,
+        mark: 14.0,
+        mark_gap: 6.0,
+        dot: 6.0,
     },
     focus: Focus { width: 2.0, gap: 2.0 },
     bars: Bars {
@@ -111,14 +114,6 @@ pub(crate) const CHROME: Chrome = Chrome {
         border: 1.5,
         radius: 2.0,
         stroke: 2.0,
-    },
-    radio: Radio {
-        size: 14.0,
-        gap: 6.0,
-        ring: 1.5,
-        dot: 6.0,
-        spacing: 10.0,
-        indent: 20.0,
     },
     slider: Slider {
         thumb: 14.0,

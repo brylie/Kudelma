@@ -207,7 +207,7 @@ fn the_chromes_marks_are_strokes() {
             .map(|(_, kind, value)| (*kind, value.number().unwrap_or_default()))
             .unwrap_or_else(|| panic!("{want}"))
     };
-    for path in ["chrome.field.border", "chrome.check.border", "chrome.radio.ring"] {
+    for path in ["chrome.field.border", "chrome.check.border"] {
         let (kind, width) = token(path);
         assert_eq!(kind, Kind::Stroke, "{path}");
         assert!(width >= crate::floors::MARK_WIDTH, "{path}: {width}");

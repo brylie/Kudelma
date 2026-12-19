@@ -68,8 +68,6 @@ crate::group! {
         field: (Field),
         /// A check box's metrics.
         check: (Check),
-        /// A radio's metrics.
-        radio: (Radio),
         /// A slider's sizes.
         slider: (Slider),
         /// A scroll container's bar.
@@ -118,6 +116,12 @@ crate::group! {
         /// How long the pointer is away from an item and its submenu before
         /// the submenu closes: long enough that a slow hand never loses it.
         close_delay: Duration,
+        /// The room for an item's mark, a tick or a dot, before its label.
+        mark: Size,
+        /// The room between that mark and the label.
+        mark_gap: Spacing,
+        /// The dot before a chosen radio item.
+        dot: Size,
     }
 }
 
@@ -424,26 +428,6 @@ crate::group! {
         radius: Radius,
         /// The check mark's stroke.
         stroke: Stroke,
-    }
-}
-
-crate::group! {
-    /// A radio's metrics.
-    pub struct Radio {
-        /// The round mark's size.
-        size: Size,
-        /// The room between the mark and its label.
-        gap: Spacing,
-        /// The mark's ring: a mark.
-        ring: Stroke,
-        /// The dot inside a chosen radio's mark.
-        dot: Size,
-        /// The room between the radios of a group: more than two focus
-        /// rings, so no ring touches a neighbour's.
-        spacing: Spacing,
-        /// How far a part that belongs to a radio sits in from its mark, so
-        /// it lines up with the radio's label: the mark and the gap.
-        indent: Spacing,
     }
 }
 

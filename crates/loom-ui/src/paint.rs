@@ -79,12 +79,13 @@ pub struct PanelStyle {
     /// How the focus ring looks, around the element the keyboard focused
     /// (ui-layer.md, section 6, rule 3).
     pub ring: crate::focus::RingStyle,
-    /// The colour of quiet text, such as a radio's note, that sets none of
+    /// The colour of quiet text, such as a select option's note, that sets none of
     /// its own. It needs a contrast of 4.5:1 or more against the panel
     /// (WCAG 2.2, SC 1.4.3).
     pub quiet: Color,
-    /// The colour of a radio's mark: its ring, and its dot when chosen. It
-    /// needs a contrast of 3:1 or more against the panel (SC 1.4.11).
+    /// The colour of a mark: a select's V and a chosen option's tick, and a
+    /// menu's dot. It needs a contrast of 3:1 or more against the panel
+    /// (SC 1.4.11).
     pub mark: Color,
     /// The colour of a slider's thumb and the filled part of its track
     /// (section 5, rule 16). It needs
@@ -94,17 +95,8 @@ pub struct PanelStyle {
     pub track: Color,
     /// How a check box looks (section 5, rule 17).
     pub check: CheckLook,
-    /// A radio mark's sizes; its colour is [`PanelStyle::mark`].
-    pub radio: RadioLook,
-}
-
-/// A radio mark's sizes, in logical pixels: its ring's width, and the dot
-/// inside a chosen one.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RadioLook {
-    /// The ring's width.
-    pub ring: f32,
-    /// The dot's size.
+    /// The size of the dot before a menu's chosen radio item, in logical
+    /// pixels.
     pub dot: f32,
 }
 

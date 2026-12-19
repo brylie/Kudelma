@@ -597,7 +597,7 @@ fn first_line(panel: &Panel, item: &Item, label: Element) -> Element {
             Some(super::Check::Box(on)) => (false, on),
             None => (false, false),
         };
-        Element::menu_mark(radio, on, colour, style::RADIO_MARK.size)
+        Element::menu_mark(radio, on, colour, style::MENU_MARK.size)
     });
     let key = item.key.as_ref().map(|key| {
         // A submenu's mark is drawn at the key text's size, so it reads as
@@ -616,7 +616,7 @@ fn first_line(panel: &Panel, item: &Item, label: Element) -> Element {
     });
     let parts = [mark, Some(label.width(Length::FILL)), key];
     Element::row(parts.into_iter().flatten())
-        .spacing(style::RADIO_MARK.gap)
+        .spacing(style::MENU_MARK.gap)
         .align_y(Align::Center)
         .width(Length::FILL)
 }

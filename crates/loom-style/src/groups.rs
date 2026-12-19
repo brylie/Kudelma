@@ -20,8 +20,8 @@ pub use canvas::{
     ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Tile, TraceLines, TypedField,
 };
 pub use chrome::{
-    Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Menu, Panels, Radii, Radio, Scroll, Select, Shadow,
-    Sidebar, Slider, Space, Stats, Toolbar, Window,
+    Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Menu, Panels, Radii, Scroll, Select, Shadow, Sidebar,
+    Slider, Space, Stats, Toolbar, Window,
 };
 pub use faces::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceLegend, FaceLine,

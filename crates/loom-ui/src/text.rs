@@ -24,7 +24,7 @@ pub(crate) struct TextBlock {
     pub(crate) wrap: bool,
     /// Its colour, or `None` for the panel style's.
     pub(crate) colour: Option<Color>,
-    /// It is a radio's note.
+    /// It is quiet text ([`crate::Element::quiet`]).
     pub(crate) quiet: bool,
     /// Its words are the live value table's.
     pub(crate) live: bool,

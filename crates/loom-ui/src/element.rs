@@ -53,7 +53,6 @@ use crate::access::Access;
 use crate::field::FieldBlock;
 use crate::flow::Flow;
 pub(crate) use crate::kind::Kind;
-use crate::radio::RadioPart;
 use crate::text::TextBlock;
 use loom_ui_core::{Color, Face, IdKey, Key, Point, Span, TextStyle, UiId, Weight};
 use std::num::NonZeroU16;
@@ -296,7 +295,7 @@ impl Looks {
     }
 }
 
-/// The size of a radio's round mark or a check box's box, and the room
+/// The size of a check box's box, or a menu item's mark, and the room
 /// between it and its label, in logical pixels, which the host gives from
 /// its style tokens (ui-layer.md, section 5, rule 17).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -739,69 +738,12 @@ impl Element {
         self
     }
 
-    /// A group of `radios`, built with [`Element::radio`], one under
-    /// another, named `label` for a screen reader (ui-layer.md, section 6,
-    /// rule 9; the WAI-ARIA radio group pattern). The group is one focus
-    /// stop: Tab lands on the chosen radio, or the first when none is, and
-    /// the arrows move among them and choose. Give it a key, and space the
-    /// radios with [`Element::spacing`] so no ring touches a neighbour.
-    ///
-    /// A group of one radio gives no node of its own (section 7, rule 29):
-    /// it would only say the radio's name twice, so the radio's node sits
-    /// where the group's would, and `label` is not used. It stays a keyed
-    /// element in the layout, so the radio's UI ID is the same either way.
-    pub fn radio_group(label: impl Into<String>, radios: impl IntoIterator<Item = Element>) -> Self {
-        let radios: Vec<Element> = radios.into_iter().collect();
-        let alone = radios.len() == 1;
-        let mut group = Self::new(Kind::Radio(RadioPart::Group), radios);
-        if !alone {
-            group.access = Some(Access::new(crate::access::Role::RadioGroup, label));
-        }
-        group
-    }
-
-    /// The mark of a radio alone, `size` across, for a menu's radio item,
-    /// whose row is a menu item and no radio of a group.
-    pub fn radio_mark(selected: bool, size: f32) -> Self {
-        Self::new(Kind::RadioMark(selected), Vec::new())
-            .width(Length::Fixed(size))
-            .height(Length::Fixed(size))
-    }
-
     /// The mark of a check box alone, `size` across, for a menu's
     /// checkable item (`menuitemcheckbox`), whose row is the menu item.
     pub fn check_mark(on: bool, size: f32) -> Self {
         Self::new(Kind::CheckMark(on), Vec::new())
             .width(Length::Fixed(size))
             .height(Length::Fixed(size))
-    }
-
-    /// A radio named `label`, set in `style`, chosen when `selected`, its
-    /// mark sized by `mark`, for [`Element::radio_group`]. A press on it, or
-    /// a key that chooses it, reaches the app as
-    /// [`App::clicked`](crate::App::clicked) on the next turn; the app keeps
-    /// which one is chosen. It needs a key.
-    pub fn radio(label: impl Into<String>, style: TextStyle, selected: bool, mark: MarkSize) -> Self {
-        let label = label.into();
-        let size = mark.size;
-        // The mark sits on the middle of the label's first line.
-        let lift = ((style.size * style.line_height - size) / 2.0).max(0.0);
-        let mark_element = Self::radio_mark(selected, size);
-        let gap = mark.gap;
-        let mark = Self::column([mark_element]).padding(Padding {
-            top: lift,
-            ..Padding::default()
-        });
-        let words = Self::column([Self::text(label.clone(), style)]);
-        let mut radio = Self::new(Kind::Radio(RadioPart::Radio { selected }), vec![mark, words]);
-        radio.spacing = gap;
-        radio.focusable = true;
-        radio.access = Some(
-            Access::new(crate::access::Role::RadioButton, label)
-                .value(crate::access::Value::On(selected))
-                .action(crate::access::Action::Click),
-        );
-        radio
     }
 
     /// A slider showing `slider`'s position, from 0 to 1 along its travel
@@ -941,7 +883,7 @@ impl Element {
     }
 
     /// A menu item's mark, `size` square, in `colour`: a tick for a
-    /// checked item, or a dot for the chosen radio of a group, and empty
+    /// checked item, or a dot for the chosen radio item of a group, and empty
     /// space of the same size when `on` is false, so every label in the
     /// menu starts at one place. The item's row carries its role and its
     /// checked state; the mark only draws.
@@ -969,28 +911,6 @@ impl Element {
     /// panel, as a select's open list does.
     pub(crate) fn passive(mut self) -> Self {
         self.passive = true;
-        self
-    }
-
-    /// For a radio, a second line under its label, `text` set in `style`,
-    /// in the panel style's quiet colour. It is part of the radio: a press
-    /// on it chooses the radio, the ring goes around both lines, and it is
-    /// the radio's description. Other elements have no note, so a debug
-    /// build panics on one.
-    pub fn note(mut self, text: impl Into<String>, style: TextStyle) -> Self {
-        if !matches!(self.kind, Kind::Radio(RadioPart::Radio { .. })) {
-            debug_assert!(false, "only a radio has a note");
-            return self;
-        }
-        let text = text.into();
-        if let Some(words) = self.children.last_mut() {
-            let mut note = Self::text(text.clone(), style);
-            if let Kind::Text(TextBlock { quiet, .. }) = &mut note.kind {
-                *quiet = true;
-            }
-            words.children.push(note);
-        }
-        self.access = self.access.map(|access| access.description(text));
         self
     }
 

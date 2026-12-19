@@ -4648,6 +4648,36 @@
             "kind": "duration"
           }
         }
+      },
+      "mark": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The room for an item's mark, a tick or a dot, before its label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "mark_gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between that mark and the label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The dot before a chosen radio item.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
       }
     },
     "sidebar": {
@@ -5205,70 +5235,6 @@
           "org.loomdsp": {
             "kind": "stroke",
             "floor": { "name": "mark width", "at_least": 1.5 }
-          }
-        }
-      }
-    },
-    "radio": {
-      "$description": "A radio's metrics.",
-      "size": {
-        "$type": "dimension",
-        "$value": { "value": 14, "unit": "px" },
-        "$description": "The round mark's size.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "size"
-          }
-        }
-      },
-      "gap": {
-        "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
-        "$description": "The room between the mark and its label.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
-          }
-        }
-      },
-      "ring": {
-        "$type": "dimension",
-        "$value": { "value": 1.5, "unit": "px" },
-        "$description": "The mark's ring: a mark.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "stroke",
-            "floor": { "name": "mark width", "at_least": 1.5 }
-          }
-        }
-      },
-      "dot": {
-        "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
-        "$description": "The dot inside a chosen radio's mark.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "size"
-          }
-        }
-      },
-      "spacing": {
-        "$type": "dimension",
-        "$value": { "value": 10, "unit": "px" },
-        "$description": "The room between the radios of a group: more than two focus rings, so no ring touches a neighbour's.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
-          }
-        }
-      },
-      "indent": {
-        "$type": "dimension",
-        "$value": { "value": 20, "unit": "px" },
-        "$description": "How far a part that belongs to a radio sits in from its mark, so it lines up with the radio's label: the mark and the gap.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
           }
         }
       }

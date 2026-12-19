@@ -31,7 +31,7 @@ pub(crate) const PANEL: PanelStyle = PanelStyle {
         radius: 2.0,
         stroke: 2.0,
     },
-    radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
+    dot: 6.0,
 };
 
 /// A red the tests set on boxes and text.
@@ -877,19 +877,17 @@ fn painted_in(root: Element, style: &PanelStyle) -> Vec<Painted> {
     recorder.painted
 }
 
-/// A check box and a radio take every size from their host: the box's and
-/// the mark's size from the `MarkSize` they are built with, and the box's
-/// edge, its radius, the tick's stroke, the radio's ring, and its dot from
-/// the panel style, so the runtime holds no size of its own
-/// (visual-system.md, The literal rule).
+/// A check box takes every size from its host: the box's size from the
+/// `MarkSize` it is built with, and the box's edge, its radius, and the
+/// tick's stroke from the panel style, so the runtime holds no size of its
+/// own (visual-system.md, The literal rule).
 #[test]
-fn a_check_box_and_a_radio_take_their_hosts_sizes() {
+fn a_check_box_takes_its_hosts_sizes() {
     let mark = crate::MarkSize { size: 18.0, gap: 4.0 };
     let mut style = PANEL;
     style.check.border = 2.5;
     style.check.radius = 3.0;
     style.check.stroke = 3.5;
-    style.radio = crate::paint::RadioLook { ring: 2.25, dot: 8.0 };
     let off = painted_in(Element::checkbox("Follow", STYLE, false, mark).key("follow"), &style);
     let boxes = quads(&off);
     assert_eq!(boxes[0].rect.size(), Size::new(18.0, 18.0));
@@ -899,14 +897,6 @@ fn a_check_box_and_a_radio_take_their_hosts_sizes() {
         on.iter()
             .any(|piece| matches!(piece, Painted::Segment(s) if s.width == 3.5))
     );
-    let radio = painted_in(
-        Element::radio_group("Mode", [Element::radio("One", STYLE, true, mark).key("one")]).key("mode"),
-        &style,
-    );
-    let marks = quads(&radio);
-    assert_eq!(marks[0].rect.size(), Size::new(18.0, 18.0));
-    assert_eq!(marks[0].border_width, 2.25);
-    assert_eq!(marks[1].rect.size(), Size::new(8.0, 8.0), "the dot");
 }
 
 /// Section 5, rule 18: a select paints its box from its style, its label,
@@ -1096,7 +1086,7 @@ fn a_menu_mark_shows_only_what_is_on() {
     let marks = |radio: bool, on: bool| painted(Element::menu_mark(radio, on, colour, 12.0), Point::new(0.0, 0.0));
     let dot = marks(true, true);
     assert!(
-        matches!(dot.as_slice(), [Painted::Quad(quad)] if quad.fill == colour && quad.rect.width == PANEL.radio.dot),
+        matches!(dot.as_slice(), [Painted::Quad(quad)] if quad.fill == colour && quad.rect.width == PANEL.dot),
         "{dot:?}"
     );
     let tick = marks(false, true);

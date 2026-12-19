@@ -312,7 +312,8 @@ pub(crate) struct TextPaint<'a> {
     pub(crate) colour: Option<Color>,
     /// It is a text field's text, which the field paints from its editor.
     pub(crate) field: bool,
-    /// It is a radio's note, in the quiet colour unless it sets its own.
+    /// It is quiet text, in the quiet colour unless it sets its own
+    /// ([`crate::Element::quiet`]).
     pub(crate) quiet: bool,
     /// A field's placeholder and its colour, shown while it is empty.
     pub(crate) placeholder: Option<(&'a str, Color)>,
@@ -394,7 +395,7 @@ pub(crate) struct TextLeaf {
     style: TextStyle,
     wrap: bool,
     colour: Option<Color>,
-    /// It is a radio's note.
+    /// It is quiet text ([`crate::Element::quiet`]).
     quiet: bool,
     /// Its words are the live value table's ([`crate::Element::live_text`]).
     live: bool,
@@ -510,10 +511,8 @@ pub(crate) enum Arrange {
     /// A scroll container: a column that runs past its bounds, with room
     /// for its thumb at the right.
     Scroll(ScrollStyle),
-    /// A radio group: a column of its radios.
-    Choices,
     /// A mark beside its label, at the top of the label's first line, as
-    /// a check box, a radio, or a select.
+    /// a check box or a select.
     Labelled,
     /// A leaf: what it shows is its own.
     Leaf,
@@ -524,7 +523,7 @@ impl Arrange {
     fn inside(self) -> Parent {
         match self {
             Self::Row | Self::Labelled => Parent::Row,
-            Self::Column | Self::Choices => Parent::Column,
+            Self::Column => Parent::Column,
             Self::Scroll(_) => Parent::Scroll,
             Self::Stack | Self::Leaf => Parent::Stack,
         }
@@ -569,7 +568,7 @@ pub(crate) struct TextSource {
     pub(crate) wrap: bool,
     /// Its colour, or `None` for the panel style's.
     pub(crate) colour: Option<Color>,
-    /// It is a radio's note.
+    /// It is quiet text ([`crate::Element::quiet`]).
     pub(crate) quiet: bool,
     /// Its words are the live value table's.
     pub(crate) live: bool,
@@ -1451,10 +1450,6 @@ fn style(element: &Element, around: Parent, arrange: Arrange) -> Style {
                 y: Overflow::Scroll,
             };
             style.scrollbar_width = bar.gutter();
-        }
-        Arrange::Choices => {
-            style.display = Display::Flex;
-            style.flex_direction = FlexDirection::Column;
         }
         Arrange::Labelled => {
             // The mark at the top, beside the label's first line.

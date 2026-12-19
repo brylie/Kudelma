@@ -42,8 +42,8 @@ pub(crate) const SCROLL: ScrollStyle = ScrollStyle {
 pub(crate) enum Message {
     /// Show what the builder makes, with this version.
     Show(u32),
-    /// A click on the runtime's element with this UI ID: a radio becomes
-    /// the chosen one.
+    /// A click on the runtime's element with this UI ID: it becomes the
+    /// chosen one, as a check box's click is kept.
     Clicked(UiId),
     /// Scroll this element into view.
     Reveal(UiId),
@@ -76,16 +76,16 @@ pub(crate) enum Message {
     Typing(UiId, Option<String>),
 }
 
-/// Builds the panels from the version shown and the radio chosen.
+/// Builds the panels from the version shown and the element chosen.
 pub(crate) type Build = fn(u32, Option<&UiId>) -> Vec<(UiId, Layer, Element)>;
 
-/// An app that shows what its builder makes, keeps the radio a click
+/// An app that shows what its builder makes, keeps the element a click
 /// chooses, and maps nodes to UI IDs by its own table, as an app does
 /// (section 7, rule 6).
 pub(crate) struct Shown {
     build: Build,
     version: u32,
-    /// The radio chosen, as the app's model keeps it.
+    /// The element chosen, as the app's model keeps it.
     pub(crate) chosen: Option<UiId>,
     /// Every click, in order.
     pub(crate) clicks: Vec<UiId>,
@@ -905,7 +905,7 @@ fn painted_ring(harness: &mut Harness<Shown>) -> (Rect, Rect) {
             width: 2.0,
             offset: 2.0,
         },
-        radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
+        dot: 6.0,
     };
     harness.lay_out(&mut Mono::default());
     let mut recorder = crate::paint::testing::Recorder::default();

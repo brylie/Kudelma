@@ -950,7 +950,7 @@ fn ring_style() -> crate::paint::PanelStyle {
             radius: 2.0,
             stroke: 2.0,
         },
-        radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
+        dot: 6.0,
         ring: crate::focus::RingStyle {
             color: RING,
             width: 2.0,

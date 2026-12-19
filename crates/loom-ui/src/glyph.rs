@@ -24,8 +24,7 @@ pub(crate) fn paint(glyph: &Glyph, bounds: Rect, _clip: Rect, painter: &mut dyn 
         Glyph::Opens(colour) => ([at(0.15, 0.35), at(0.5, 0.7), at(0.85, 0.35)], colour),
         Glyph::Tick(colour) => ([at(0.1, 0.55), at(0.4, 0.85), at(0.9, 0.2)], colour),
         Glyph::Dot(colour) => {
-            // A radio's dot, alone: the same size as in a radio's ring.
-            let dot = style.radio.dot;
+            let dot = style.dot;
             let centre = at(0.5, 0.5);
             painter.quad(Quad {
                 relief: Default::default(),

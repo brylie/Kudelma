@@ -496,17 +496,15 @@ pub const CHECK_MARK: loom_ui::MarkSize = loom_ui::MarkSize {
     gap: DARK.chrome.check.gap,
 };
 
-/// A radio's mark size and the room beside it, for `Element::radio`.
-pub const RADIO_MARK: loom_ui::MarkSize = loom_ui::MarkSize {
-    size: DARK.chrome.radio.size,
-    gap: DARK.chrome.radio.gap,
+/// The room for a menu item's mark, a tick or a dot, and the room beside
+/// it, for `Element::menu_mark`.
+pub const MENU_MARK: loom_ui::MarkSize = loom_ui::MarkSize {
+    size: DARK.chrome.menu.mark,
+    gap: DARK.chrome.menu.mark_gap,
 };
 
-/// A radio mark's ring and dot, for `PanelStyle::radio`.
-pub const RADIO_LOOK: loom_ui::paint::RadioLook = loom_ui::paint::RadioLook {
-    ring: DARK.chrome.radio.ring,
-    dot: DARK.chrome.radio.dot,
-};
+/// The dot before a menu's chosen radio item, for `PanelStyle::dot`.
+pub const MENU_DOT: f32 = DARK.chrome.menu.dot;
 
 /// A slider's sizes, for `Slider::new` (ui-layer.md, section 5, rule 16).
 pub const SLIDER: loom_ui::SliderLook = loom_ui::SliderLook {

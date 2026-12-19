@@ -221,7 +221,7 @@ fn style() -> PanelStyle {
             radius: 2.0,
             stroke: 2.0,
         },
-        radio: loom_ui::paint::RadioLook { ring: 1.5, dot: 6.0 },
+        dot: 6.0,
     }
 }
 

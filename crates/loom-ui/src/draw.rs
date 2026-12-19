@@ -24,10 +24,7 @@
 //! - an element that clips starts a layer cut to its bounds, and ends it
 //!   after its last child. The cut is a rectangle, even on round corners;
 //! - a scroll container's thumb is painted after its layer ends, so the
-//!   content never covers it (section 5, rule 12);
-//! - a radio's mark is a ring in the panel style's mark colour, with a dot
-//!   inside when the radio is chosen, and a radio's note is in its quiet
-//!   colour (section 6, rule 9).
+//!   content never covers it (section 5, rule 12).
 //!
 //! Each panel is painted inside a layer cut to its slot, and to every clip
 //! around the slot, so what overflows a slot shows nowhere, as it is hit

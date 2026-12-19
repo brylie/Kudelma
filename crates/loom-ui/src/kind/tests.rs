@@ -36,17 +36,10 @@ fn each_flow_arranges_as_named() {
     }
 }
 
-/// A radio group is a column of its radios, and a radio, a select, and a
-/// check box's row each sit a mark beside a label at the top; a kind that
-/// only draws arranges nothing.
+/// A select and a check box's row each sit a mark beside a label at the
+/// top; a kind that only draws arranges nothing.
 #[test]
 fn the_labelled_kinds_arrange_beside_their_labels() {
-    use crate::radio::RadioPart;
-    assert_eq!(Kind::Radio(RadioPart::Group).arrange(), Arrange::Choices);
-    assert_eq!(
-        Kind::Radio(RadioPart::Radio { selected: true }).arrange(),
-        Arrange::Labelled
-    );
     assert_eq!(Kind::Select(crate::select::sample()).arrange(), Arrange::Labelled);
     assert_eq!(Kind::CheckMark(true).arrange(), Arrange::Leaf);
 }

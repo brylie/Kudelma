@@ -173,7 +173,7 @@ impl WindowPainter {
 
 /// How the runtime's panels look: text in the text colour, and a field with
 /// its caret in the text colour and its selection in `style::SELECTION`,
-/// quiet text in the app's quiet colour, a radio's mark in the text colour,
+/// quiet text in the app's quiet colour, a select's marks in the text colour,
 /// a check box from the app's one check box look (`style::check_look`), a
 /// slider's thumb and fill in the accent, and a slider's track in the edge
 /// colour (`style.rs`).
@@ -188,6 +188,6 @@ pub(crate) fn panel_style() -> PanelStyle {
         primary: crate::style::ACCENT,
         track: crate::style::SLIDER_TRACK,
         check: crate::style::check_look(),
-        radio: crate::style::RADIO_LOOK,
+        dot: crate::style::MENU_DOT,
     }
 }

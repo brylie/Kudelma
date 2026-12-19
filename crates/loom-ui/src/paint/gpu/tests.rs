@@ -344,7 +344,7 @@ fn a_panel_draws_its_box_border_text_and_clip_on_the_gpu() {
                 radius: 2.0,
                 stroke: 2.0,
             },
-            radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
+            dot: 6.0,
         },
         None,
         &mut crate::custom::NoCustoms,
