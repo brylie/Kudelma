@@ -155,14 +155,45 @@ listed SHA-256 and 44.1 kHz stereo 24-bit format. Investigate any
 mismatch. Do not silently substitute another take.
 
 ```sh
-lab references
 lab fit --gesture -o "$scratch/study"
 ```
 
-`references` lists each recording as ready, missing or changed, and gives
-the terms and the address of each one that is not ready. It fails when a
-file of a listed name has other bytes. `fit` and `map` take another folder
-as an argument, after the study for `map`.
+### The shared folder of recordings
+
+Set the folder once, for example in `~/.zshrc` or `~/.bashrc`. The path
+is your own choice. Nothing in the repository names it.
+
+```sh
+export LOOM_REFERENCES="$HOME/loom-references"
+```
+
+Then ask what the folder holds, from any checkout:
+
+```sh
+lab references
+```
+
+```text
+ready    Marimba.rubber.ff.C4.stereo.aif  (University of Iowa Electronic Music Studios / Andrew Thierauf)
+missing  Violin.arco.ff.sulA.E5.stereo.aif  (University of Iowa Electronic Music Studios / Leonid Iogansen)
+         terms  https://theremin.music.uiowa.edu/mis.html
+         from   https://theremin.music.uiowa.edu/sound%20files/MIS%20Pitches%20-%202014/Strings/Violin/Violin.arco.ff.sulA.E5.stereo.aif
+1 ready, 1 missing, 0 changed
+```
+
+- **ready**: the file is there and its bytes are the listed ones.
+- **missing**: the file is not there. Read the terms, then save the
+  address under the listed name yourself.
+- **CHANGED**: a file of that name has other bytes. The command fails,
+  since a measurement of it would be credited to the wrong recording.
+
+`lab references DIR` checks another folder. `fit` and `map` read the same
+variable, and take another folder as an argument, after the study for
+`map`. With no folder and no variable, each command stops and names the
+variable. The list is the
+[Iowa manifest](../../crates/loom-lab/src/iowa.json); a new recording
+joins it with its hash, credit, terms and address, after its terms are
+read.
 
 Omit `--gesture` to skip the E5 probe. The study plays the lab's own
 instruments in the same program, and writes the hash of that program in
