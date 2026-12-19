@@ -77,6 +77,22 @@ def listen(x):
     return base64.b64encode(file.getvalue()).decode("ascii")
 
 
+def playback_gains(audio, channels, times, match):
+    """Match on the analysis channel and allow headroom on every channel."""
+    # Apply the same headroom reduction to all tracks, including stereo mixes.
+    gains = [1.0] * len(audio)
+    if match:
+        for j, x in enumerate(channels):
+            level = rms(x[times[j] : times[j] + round(match * RATE)])
+            if level is not None and level > -80:
+                gains[j] = 10 ** ((-21 - level) / 20)
+    scale = min(
+        1.0,
+        0.78 / max([1e-8] + [float(abs(x).max()) * g for x, g in zip(audio, gains)]),
+    )
+    return [float(g * scale) for g in gains]
+
+
 class Report:
     """One run in a new private directory. Media is kept out of the sidecar JSON."""
 
@@ -127,27 +143,12 @@ class Report:
         channels = [x if x.ndim == 1 else x[:, 0] for _, x, _ in tracks]
         times = [bounds(x)[0] if origin is None else origin for x in channels]
         start = max(round(0.16 * RATE), max(times)) if match else 0
-        # Apply the same headroom reduction to all tracks, including stereo mixes.
-        gains = [1.0] * len(tracks)
-        if match:
-            for j, x in enumerate(channels):
-                level = rms(x[times[j] : times[j] + round(match * RATE)])
-                if level is not None and level > -80:
-                    gains[j] = 10 ** ((-21 - level) / 20)
-        scale = min(
-            1.0,
-            0.78
-            / max(
-                [1e-8]
-                + [float(abs(x).max()) * g for (_, x, _), g in zip(tracks, gains)]
-            ),
-        )
+        gains = playback_gains([x for _, x, _ in tracks], channels, times, match)
         data = []
         bar = family == "marimba"
         for (label, playback, meta), at, gain, x in zip(tracks, times, gains, channels):
             if not isinstance(label, str) or not np.isfinite(x).all():
                 raise ValueError("invalid track name or samples")
-            gain = float(gain * scale)
             y = x[at:] if match else x
             pad = start - at if match else 0
             preview = (
@@ -214,20 +215,34 @@ class Report:
         obj = dict(run=self.info, cases=self.cases)
         save(self.out / "report.json", obj)
         csv_rows(self.out / "tracks.csv", self.rows)
-        # No markup from filenames or user labels. Escape the raw script terminator too.
-        payload = json.dumps(obj, allow_nan=False).replace("<", r"\u003c")
-        with (self.out / "listen.html").open("w", encoding="utf-8") as file:
-            file.write((HERE / "listen.html").read_text(encoding="utf-8"))
-            file.write(
-                '<script type="application/json" id="data">' + payload + "</script>\n"
-            )
-            for i, clip in enumerate(self.media):
-                file.write(
-                    f'<audio preload="none" id="clip{i}" src="data:audio/wav;base64,{clip}"></audio>\n'
-                )
-            file.write(
-                "<script>"
-                + (HERE / "listen.js").read_text(encoding="utf-8")
-                + "</script></body></html>\n"
-            )
+        link = (
+            '<a href="map.html">Explore all settings on the sound map</a>'
+            if (self.out / "map.html").is_file()
+            else ""
+        )
+        write_player(self.out, "listen", obj, self.media, link)
         print(self.out / "listen.html")
+
+
+def write_player(out, name, obj, media, link=""):
+    """Keep the player, data and audio together. Only use bundled templates."""
+    # No markup from filenames or user labels. Escape the raw script terminator too.
+    payload = json.dumps(obj, allow_nan=False).replace("<", r"\u003c")
+    with (out / f"{name}.html").open("w", encoding="utf-8") as file:
+        file.write(
+            (HERE / f"{name}.html")
+            .read_text(encoding="utf-8")
+            .replace("<!-- map link -->", link)
+        )
+        file.write(
+            '<script type="application/json" id="data">' + payload + "</script>\n"
+        )
+        for i, clip in enumerate(media):
+            file.write(
+                f'<audio preload="none" id="clip{i}" src="data:audio/wav;base64,{clip}"></audio>\n'
+            )
+        file.write(
+            "<script>"
+            + (HERE / f"{name}.js").read_text(encoding="utf-8")
+            + "</script></body></html>\n"
+        )

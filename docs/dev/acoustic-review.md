@@ -5,6 +5,8 @@ lab from outside the application. No settings go back into the instruments.
 The original [listening review](../research/2026-12-19-acoustic-instrument-listening-review.md)
 describes one historical revision. Measure each new build on its own.
 
+[Explore the sound map](#explore-the-sound-map) to hear every tested setting.
+
 ## What to check
 
 - A dry tour plays the same gestures across voices. Keep the controller,
@@ -183,10 +185,71 @@ detected pitch. Shares have a −45 dB floor. Marimba uses 0 to 40 and
 RMS windows relative to body RMS at 0, 80, 200, 400 and 600 ms (550 ms
 last for violin). None of these terms scores acoustic realism.
 
+## Explore the sound map
+
+Both `demo` and `fit` write a separate `map.html` beside `listen.html`.
+Open it directly or follow the link in the player. The demo gives two
+pitches and nine ways to change a sixth harmonic. The study lets you hear
+every tested pair, including settings that did poorly in the search.
+Each page works on its own offline. Both contain private audio.
+
+If you already have a complete `fit` folder, make a map in a new directory
+without Cargo or another search. Keep the original AIFF files available
+for both microphones. Use the shell setup from [Start with two sounds](#start-with-two-sounds).
+
+```sh
+acoustic_review map "$scratch/study" "$scratch/originals" -o "$scratch/map"
+```
+
+1. **Start in Sound.** The opening violin view shows four E-string
+   recordings as diamonds and 52 model strokes as circles. Choose E5,
+   try a numbered setting, then compare the recording. Select a point to
+   play it or use the keyboard to reach its button. Hover is silent.
+   Use Shuffle A/B to listen before revealing which is which.
+2. **Switch to Controls.** One point is one actual render at the current
+   pitch. Try the same bow weight at several contact points. The numbers
+   match the buttons, even if measured sounds overlap. No parameter values
+   are inferred for the recording. Select another pitch to keep the same
+   controls. Use the collection menu for E5 on the A string or marimba.
+3. **Check the microphone.** The right channel changes both the recording
+   you hear and its coordinates. It uses the left channel's onset, active
+   duration and fundamental for the same windows and band boundary.
+   Neither model coordinates nor the fit change. Both channels and all
+   settings share a headroom adjustment per note after RMS matching.
+4. **Listen beyond the distance.** The nearest buttons use ordinary
+   straight-line distance from this recording on the two sound axes in dB.
+   Axis scales may differ on screen. The study chose Frozen on three other
+   error terms using only development notes. Exploring the reserve does
+   not update that choice. Once it informs another design decision, choose
+   new reserve material.
+
+For violin, read across for the upper-band share in the attack (0 to 80 ms)
+and up for body share (180 to 550 ms) minus attack share. A value above
+zero means the upper band gains relative power. The band starts at 5.5
+times the detected body fundamental and ends at 12 kHz. The denominator
+covers 80 Hz to 12 kHz. Both use the study's Hann power calculation.
+A hollow point marks the −45 dB floor. Its change is uncertain and it
+does not enter the nearest list.
+
+For marimba, high-band shares often hit that floor. The table keeps them
+visible. The map uses RMS level in the attack (0 to 40 ms) and tail
+(450 to 600 ms), each in dB relative to the body (40 to 200 ms).
+
+[Map generation](../../scripts/acoustic_review/sound_map.py) reads the
+study metadata, saved locks, scenes and WAVs. It checks hashes and control
+identities. Supply a complete local run you trust. Missing, mismatched,
+silent or too-short material can stop the run. `map.json` identifies the
+analysis and audio revisions, settings, channels in left then right order,
+clip indices, gains, onset and padding in 48 kHz frames. The numbered
+buttons start at 1, the study's array indices at 0. Only single notes
+play here. The [proposal for performing a path](../research/2026-12-19-playing-a-path-through-timbres.md)
+discusses a future creative interface and a possible measurement comparison
+with Calyx.
+
 ## Read the plots and check a run
 
 - The analysis channel is left or mono, resampled to 48 kHz. Local WAV
-  and library playback retains stereo. The Iowa study uses left only.
+  and library playback retains stereo. The fit uses left only. The map also measures right.
   Check channel balance and background sound before trusting the plots.
 - Onset is the first 5 ms block within 28 dB of peak block RMS. The last
   block within 12 dB estimates the end. For matched comparisons the player

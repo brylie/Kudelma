@@ -174,6 +174,19 @@ def motion(y, hz, rate):
     return dict(span_db=spans, windows_db=samples)
 
 
+def shares(signal, pitch):
+    """Hann power shares in four bands. Keep the floor visible to callers."""
+    f, p = spectrum(signal)
+    total = p[(f > 80) & (f < 12000)].sum()
+    if total <= 0:
+        raise ValueError("empty measurement band")
+    edges = [80, 1.5 * pitch, 3.5 * pitch, 5.5 * pitch, 12000]
+    return [
+        float(max(-45, db(p[(f >= a) & (f < b)].sum() / total)))
+        for a, b in zip(edges, edges[1:])
+    ]
+
+
 def compare_features(x, hz, family):
     """The pilot's three equally weighted gaps, plus independent pitch and release checks."""
     onset, end = bounds(x)
@@ -188,25 +201,14 @@ def compare_features(x, hz, family):
     if power < 0.0001 * p.max() or abs(pitch / hz - 1) > 0.06:
         raise ValueError(f"check pitch near {hz:.1f} Hz")
 
-    def shares(signal):
-        f, p = spectrum(signal)
-        total = p[(f > 80) & (f < 12000)].sum()
-        if total <= 0:
-            raise ValueError("empty measurement band")
-        edges = [80, 1.5 * pitch, 3.5 * pitch, 5.5 * pitch, 12000]
-        return [
-            float(max(-45, db(p[(f >= a) & (f < b)].sum() / total)))
-            for a, b in zip(edges, edges[1:])
-        ]
-
     tail = frame(y, 0.45, 0.6) if bar else frame(x[end:], 0.045, 0.145)
     levels = [
         rms(frame(y, t, t + 0.04)) - rms(body)
         for t in (0, 0.08, 0.2, 0.4, 0.6 if bar else 0.55)
     ]
     return dict(
-        attack=shares(attack),
-        body=shares(body),
+        attack=shares(attack, pitch),
+        body=shares(body, pitch),
         envelope=levels,
         pitch_hz=pitch,
         cents=float(1200 * np.log2(pitch / hz)),

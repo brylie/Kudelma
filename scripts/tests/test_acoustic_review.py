@@ -21,7 +21,7 @@ except ModuleNotFoundError:
     np = None
 
 if np is not None:
-    from scripts.acoustic_review import drive, fit, signals, tour
+    from scripts.acoustic_review import drive, fit, signals, sound_map, tour
     from scripts.acoustic_review.__main__ import main
     from scripts.acoustic_review.report import Report
 
@@ -175,3 +175,76 @@ class AcousticReview(unittest.TestCase):
             "",
         )
         self.assertEqual(report.cases[1]["cues"][4], ("Viola", 0.4, 0.5))
+
+    def test_map_band_motion_and_right_mic(self):
+        # The sixth harmonic carries 1/5 of attack power, 1/2 of body power.
+        f = 2 * np.pi * 500 * self.t
+        tone = np.sin(f)
+        high = np.sin(6 * f)
+        level = np.where(self.t < 0.1, 0.5, 1.0)
+        x = tone + level * high
+        left = sound_map.point(x, "violin", 500)
+        self.assertAlmostEqual(left["x"], 10 * np.log10(0.2), places=3)
+        self.assertAlmostEqual(left["y"], 10 * np.log10(2.5), places=3)
+        right = sound_map.point(tone + 0.5 * high, "violin", 500, left)
+        self.assertEqual(right["onset"], left["onset"])
+        self.assertEqual(right["pitch"], left["pitch"])
+        self.assertAlmostEqual(right["y"], 0, places=3)
+        self.assertTrue(sound_map.point(tone, "violin", 500)["limited"])
+        for bad in [tone * 0, x[:3000], np.full_like(x, np.nan)]:
+            with self.assertRaises(ValueError):
+                sound_map.point(bad, "violin", 500)
+
+    def test_map_bar_uses_level_even_when_upper_band_is_floored(self):
+        tone = np.sin(2 * np.pi * 500 * self.t)
+        x = tone * np.where(self.t < 0.04, 1, np.where(self.t < 0.4, 0.5, 0.05))
+        p = sound_map.point(x, "marimba", 500)
+        self.assertEqual(p["body"], -45)
+        self.assertFalse(p["limited"])
+        self.assertAlmostEqual(p["x"], 20 * np.log10(2))
+        self.assertAlmostEqual(p["y"], -20)
+
+    def test_synthetic_map_has_all_audio_and_no_external_assets(self):
+        out = self.root / "demo"
+        self.command("demo", "-o", out)
+        self.assertIn(
+            'href="map.html"', (out / "listen.html").read_text(encoding="utf-8")
+        )
+        html = (out / "map.html").read_text(encoding="utf-8")
+        self.assertIn("default-src 'none'", html)
+        self.assertNotRegex(html, r'(src|href)="https?://')
+        data = json.loads((out / "map.json").read_text(encoding="utf-8"))
+        points = [p for n in data["notes"] for p in n["refs"] + n["models"]]
+        self.assertEqual([p["clip"] for p in points], list(range(20)))
+        self.assertEqual(html.count("data:audio/wav;base64,"), len(points))
+        for p in points:
+            self.assertEqual(p["onset"] + p["pad"], 7680)
+        self.assertLess(points[7]["y"], points[9]["y"])
+
+    def test_only_verified_scenes_and_wavs_are_reused(self):
+        wav = self.root / "violin-E5-0.wav"
+        scene = wav.with_suffix(".scene")
+        controls = {"weight": 40, "place": 10}
+        settings = dict(**controls, bow="Turns at its end")
+        scene.write_text("".join(f"{k} = {v}\n" for k, v in settings.items()))
+        wavfile.write(wav, 48000, self.t)
+        record = dict(
+            index=0,
+            scene=scene.name,
+            scene_hash=signals.digest(scene),
+            filename=wav.name,
+            sha256=signals.digest(wav),
+            settings=settings,
+        )
+        args = (self.root, "violin", "E5", 0, controls, record)
+        y, _ = sound_map.model(*args)
+        np.testing.assert_array_equal(y, self.t)
+        wavfile.write(wav, 48000, self.t * 0.5)
+        with self.assertRaisesRegex(ValueError, "render"):
+            sound_map.model(*args)
+        wav.unlink()
+        with self.assertRaises(FileNotFoundError):
+            sound_map.model(*args)
+        scene.write_text("changed")
+        with self.assertRaisesRegex(ValueError, "scene"):
+            sound_map.model(*args)

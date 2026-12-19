@@ -86,6 +86,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Growls, plucks, and accents, 2026-12-17](research/2026-12-17-growls-plucks-and-accents.md) | What changed after the first listening: a growl that keeps its note, real pizzicato and staccato, a high harmonic, and shakers whose accents differ in tone |
 | [Acoustic instruments under the hands, 2026-12-19](research/2026-12-19-acoustic-instrument-listening-review.md) | Listening to 31 solo voices and six sections, tracing lost notes and testing how to improve touch, resonance and the first sound |
 | [Acoustic references for listening and measurement, 2026-12-19](research/2026-12-19-acoustic-reference-plan.md) | [Source inventory](research/2026-12-19-acoustic-reference-inventory.csv), permissions, gestures to record and ways to compare a model with a player |
+| [Playing a path through timbres, 2026-12-19](research/2026-12-19-playing-a-path-through-timbres.md) | A proposal for turning a path between sounds into a playable gesture, with a possible measurement comparison with Calyx |
 
 ## Benchmarks
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 
-from . import fit, tour
+from . import fit, sound_map, tour
 from .report import Report
 from .signals import RATE, read_audio
 
@@ -58,6 +58,10 @@ def run(args):
     report = Report(out, args.command)
     if args.command == "demo":
         demo(report)
+        sound_map.demo(report)
+    elif args.command == "map":
+        sound_map.study(report, args.study, args.folder)
+        return
     elif args.command == "tour":
         tour.run(report, args)
     elif args.command == "compare":
@@ -88,6 +92,8 @@ def run(args):
             )
     else:
         fit.run(report, args)
+        if args.command == "fit":
+            sound_map.study(report, out, args.folder, report.info)
     report.finish()
 
 
@@ -98,6 +104,7 @@ def main():
         ("demo", "synthetic listening and harmonic motion"),
         ("tour", "fresh MIDI, performance and library renders"),
         ("compare", "local WAV pairs or a JSON set"),
+        ("map", "explore an existing study without running the lab"),
         ("fit", "bounded study of nine audited Iowa files"),
         ("drive", "E5 gesture and protected body comparison"),
     ]:
@@ -131,10 +138,13 @@ def main():
                 type=Path,
                 help="trusted local loom-lab binary instead of a fresh Cargo build",
             )
-        if name == "fit":
+        if name == "map":
+            cmd.add_argument("study", type=Path, help="directory of a completed fit")
+        if name in ("fit", "map"):
             cmd.add_argument(
                 "folder", type=Path, help="local AIFF files matching iowa.json"
             )
+        if name == "fit":
             cmd.add_argument(
                 "--gesture",
                 action="store_true",
