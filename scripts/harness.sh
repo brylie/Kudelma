@@ -114,17 +114,21 @@ stop)
     if git diff --quiet "$base" && [ -z "$(git ls-files --others --exclude-standard)" ]; then
         exit 0
     fi
+    # The tree as it stands, committed or not. When the last stop passed on
+    # this same tree, with the same base, there is nothing new to check: an
+    # agent's turn often ends with no edit since the last one.
+    stamp="$(git rev-parse --git-path loom-harness-stop)"
+    index="$scratch/index"
+    cp "$(git rev-parse --git-path index)" "$index" 2>/dev/null || true
+    tree=$(GIT_INDEX_FILE="$index" git add -A > /dev/null 2>&1 && GIT_INDEX_FILE="$index" git write-tree)
+    key="$base $tree $(cat .config/harness/limits.yaml policy/*.rego scripts/collect/*.sh | git hash-object --stdin)"
+    if [ -n "$tree" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$key" ]; then
+        exit 0
+    fi
     status=0
-    # The quick checks that need no build, as their mise tasks run them for
-    # the git hooks and CI. Each runs through devtel's runner, so it is timed,
-    # and a pass on the same tree is reused (docs/dev/check-reuse.md). Only a
-    # failure prints.
-    for task in fmt names typos test-placement portable; do
-        if ! out=$(sh scripts/devtel/run.sh "$task" mise run --quiet "$task" 2>&1); then
-            printf 'mise run %s failed:\n%s\n\n' "$task" "$out"
-            status=1
-        fi
-    done
+    # The quick checks with mise tasks (fmt, names, typos, and so on) are left
+    # to the commit hook, which runs them on what is committed. This runs only
+    # the policies, which nothing else runs before CI.
     changed=$(changed_rust)
     # shellcheck disable=SC2086 # one path per word; paths have no spaces
     {
@@ -141,6 +145,10 @@ stop)
     } || exit 1
     merge "$scratch"/sizes.json "$scratch"/suppressions.json "$scratch"/diff.json "$scratch"/crates.json "$scratch"/protected.json
     policies sizes suppressions footprint layering protected || status=1
+    # Remember a pass, so the next stop on the same tree is free.
+    if [ "$status" -eq 0 ] && [ -n "$tree" ]; then
+        printf '%s\n' "$key" > "$stamp"
+    fi
     exit "$status"
     ;;
 ci)

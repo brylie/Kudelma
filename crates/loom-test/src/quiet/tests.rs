@@ -11,6 +11,13 @@ fn blocks(region: impl FnOnce() + std::panic::UnwindSafe) -> bool {
     catch_unwind(|| assert_no_blocking(region)).is_err()
 }
 
+/// On Linux, where CI runs, the counters are readable, so the check is on.
+/// Without this, a missing `/proc` would turn every check into a pass.
+#[test]
+fn linux_can_check() {
+    assert_eq!(can_check_blocking(), cfg!(target_os = "linux"));
+}
+
 /// Arithmetic and memory on the stack pass, and the value comes back.
 #[test]
 fn a_quiet_region_passes_and_returns_its_value() {

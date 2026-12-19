@@ -4,6 +4,8 @@
 # writes under crates/ and removes again.
 # Usage: scripts/test-hook-check.sh
 set -eu
+# CI sets the base for the real branch; the scratch repository has its own.
+unset LOOM_HARNESS_BASE
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 hook="$root/scripts/claude/hook-check.sh"

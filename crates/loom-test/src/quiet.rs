@@ -9,15 +9,21 @@
 //!   read, a console write, or a socket call shows up.
 //! - `voluntary_ctxt_switches` in `status` counts the times the thread gave up
 //!   the processor, so a sleep or a wait on a held lock shows up.
+//! - `majflt` in `stat` counts page faults that had to read the disk. Such a
+//!   fault also makes the thread wait, through no fault of the code under
+//!   test, so a region with one is not failed for its waits. Reads and writes
+//!   still count.
 //!
 //! It cannot see a lock that nobody else holds: taking a free `Mutex` makes no
 //! system call. The `realtime-blocking` ast-grep rule bans locks in the engine
 //! crates for that reason.
 //!
-//! On other systems there is no such counter, so the region runs unchecked.
-//! CI runs the tests on Linux.
+//! Where the counters cannot be read (other systems, or a Linux without
+//! `/proc`), the region runs unchecked, and [`can_check_blocking`] says so.
+//! CI runs the tests on Linux, and this module's own tests fail there if the
+//! counters are missing, so the check cannot switch itself off unseen.
 
-/// The calling thread's system-call counters.
+/// The calling thread's counters.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Counters {
     /// Read system calls (`syscr`).
@@ -26,6 +32,8 @@ struct Counters {
     writes: u64,
     /// Times the thread gave up the processor (`voluntary_ctxt_switches`).
     waits: u64,
+    /// Page faults that read the disk (`majflt`).
+    faults: u64,
 }
 
 impl Counters {
@@ -35,51 +43,60 @@ impl Counters {
             reads: self.reads.saturating_sub(earlier.reads),
             writes: self.writes.saturating_sub(earlier.writes),
             waits: self.waits.saturating_sub(earlier.waits),
+            faults: self.faults.saturating_sub(earlier.faults),
         }
     }
 }
 
-/// Reads the calling thread's counters. Each call makes the same system calls
-/// (two opens and two single reads into a buffer on the stack), so the cost of
-/// reading cancels out against an empty region.
+/// Reads the calling thread's counters, or `None` if a file or a field is
+/// missing. Each call makes the same system calls (three opens and three
+/// single reads into buffers on the stack), so the cost of reading cancels
+/// out against an empty region.
 #[cfg(target_os = "linux")]
-fn counters() -> Counters {
+fn counters() -> Option<Counters> {
     use std::io::Read;
     /// The text of one small `/proc` file, read with a single `read` call.
-    fn read(path: &str, buffer: &mut [u8; 4096]) -> usize {
-        std::fs::File::open(path)
-            .and_then(|mut file| file.read(buffer))
-            .unwrap_or(0)
+    fn read<'a>(path: &str, buffer: &'a mut [u8; 4096]) -> Option<&'a str> {
+        let len = std::fs::File::open(path).and_then(|mut file| file.read(buffer)).ok()?;
+        std::str::from_utf8(buffer.get(..len)?).ok()
     }
-    /// The number after `name` in a `/proc` file.
-    fn field(text: &[u8], name: &str) -> u64 {
-        let text = String::from_utf8_lossy(text);
+    /// The number after `name` on a line of a `/proc` file.
+    fn field(text: &str, name: &str) -> Option<u64> {
         text.lines()
-            .find_map(|line| line.strip_prefix(name))
-            .and_then(|value| value.trim().parse().ok())
-            .unwrap_or(0)
+            .find_map(|line| line.strip_prefix(name))?
+            .trim()
+            .parse()
+            .ok()
     }
     let mut io = [0; 4096];
     let mut status = [0; 4096];
-    let io_len = read("/proc/thread-self/io", &mut io);
-    let status_len = read("/proc/thread-self/status", &mut status);
-    Counters {
-        reads: field(&io[..io_len], "syscr:"),
-        writes: field(&io[..io_len], "syscw:"),
-        waits: field(&status[..status_len], "voluntary_ctxt_switches:"),
-    }
+    let mut stat = [0; 4096];
+    let io = read("/proc/thread-self/io", &mut io)?;
+    let status = read("/proc/thread-self/status", &mut status)?;
+    let stat = read("/proc/thread-self/stat", &mut stat)?;
+    // `stat` is one line; the fields after the command name's closing
+    // parenthesis start with the state (field 3), so `majflt` (field 12) is
+    // the tenth.
+    let after_name = stat.rsplit_once(')')?.1;
+    Some(Counters {
+        reads: field(io, "syscr:")?,
+        writes: field(io, "syscw:")?,
+        waits: field(status, "voluntary_ctxt_switches:")?,
+        faults: after_name.split_whitespace().nth(9)?.parse().ok()?,
+    })
 }
 
-/// No counters on this system: every region looks quiet.
+/// No counters on this system.
 #[cfg(not(target_os = "linux"))]
-fn counters() -> Counters {
-    Counters::default()
+fn counters() -> Option<Counters> {
+    None
 }
 
-/// Whether this system can check a region. Only Linux has the counters.
+/// Whether this system can check a region: Linux, with the counters in
+/// `/proc/thread-self` readable.
 #[must_use]
-pub const fn can_check_blocking() -> bool {
-    cfg!(target_os = "linux")
+pub fn can_check_blocking() -> bool {
+    counters().is_some()
 }
 
 /// Runs `region` and panics if it made a read or write system call, slept, or
@@ -92,19 +109,31 @@ pub const fn can_check_blocking() -> bool {
 /// loom_test::assert_no_blocking(|| process());
 /// ```
 ///
+/// Where the counters cannot be read, the region runs unchecked
+/// ([`can_check_blocking`]).
+///
 /// # Panics
 ///
-/// Panics if the region blocked. A wait can also come from a page fault that
-/// had to read the disk, which is rare once a test has warmed up.
+/// Panics if the region blocked.
 pub fn assert_no_blocking<T>(region: impl FnOnce() -> T) -> T {
     // Measure the cost of measuring: an empty region.
-    let start = counters();
-    let overhead = counters().since(start);
+    let (Some(start), Some(empty)) = (counters(), counters()) else {
+        return region();
+    };
+    let overhead = empty.since(start);
     let before = counters();
     let result = region();
-    let blocked = counters().since(before).since(overhead);
+    let (Some(before), Some(after)) = (before, counters()) else {
+        return result;
+    };
+    let mut blocked = after.since(before).since(overhead);
+    // A page fault that read the disk made the thread wait; the region's own
+    // waits cannot be told apart from it, so only its reads and writes count.
+    if blocked.faults > 0 {
+        blocked.waits = 0;
+    }
     assert!(
-        blocked == Counters::default(),
+        blocked.reads == 0 && blocked.writes == 0 && blocked.waits == 0,
         "the audio path blocked: {} read calls, {} write calls, {} waits. \
          Why: a system call or a wait can miss the buffer's deadline, and the \
          user hears a dropout (CONTRIBUTING.md, Rules for audio code). \

@@ -241,7 +241,7 @@ impl Hold {
     /// An input's fixed-value default.
     #[expect(
         clippy::panic,
-        reason = "the descriptor is fixed, so this fails on every call or on none; the module's first test makes it"
+        reason = "every caller is a constant, so a default that is not a fixed value stops the build"
     )]
     const fn port_default(port: usize) -> f32 {
         match HOLD.inputs[port].default {

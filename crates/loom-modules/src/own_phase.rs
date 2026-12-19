@@ -269,7 +269,7 @@ impl OwnPhasePorts {
     )]
     #[expect(
         clippy::unwrap_used,
-        reason = "the descriptor is fixed, so this fails on every call or on none; the module's first test makes it"
+        reason = "the descriptor is fixed, so this fails on every call or on none, and every test that makes the module calls it, so a wrong one never reaches a patch"
     )]
     const fn shared(descriptor: &ModuleDescriptor) -> Self {
         use loom_core::shared_names::own_phase::{OCTAVE, PHASE, PHASE_MOD, PITCH, TUNE};

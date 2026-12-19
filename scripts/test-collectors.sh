@@ -4,6 +4,8 @@
 # tests (policy/*_test.rego, `scripts/harness.sh verify`).
 # Usage: scripts/test-collectors.sh
 set -eu
+# CI sets the base for the real branch; the scratch repository has its own.
+unset LOOM_HARNESS_BASE
 
 collect=$(cd "$(dirname "$0")/collect" && pwd -P)
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/loom-collectors.XXXXXX")

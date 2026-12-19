@@ -78,7 +78,7 @@ Hard rule 1 says the audio path must not allocate, lock, wait, print, or do I/O.
 
 - **Lints.** `loom-core`, `loom-modules`, `loom-rt`, and `loom-midi` deny `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!`, printing, and `dbg!` outside tests, as `loom-dsp`, `loom-theory`, and `loom-codecs` already did. Control-thread code and checks that run when the crate builds opt out with `#[expect]` and a reason. On the audio thread, a broken invariant falls back to silence or skips the event instead.
 - **The `realtime-blocking` ast-grep rule** bans `Mutex`, `RwLock`, `Condvar`, `Barrier`, `std::fs`, `std::net`, `std::process`, `std::thread`, and the console streams in the engine crates' sources. A lock-free queue (`rtrb`) or an atomic passes data between threads instead.
-- **At run time,** the no-allocation tests in `crates/loom-modules/tests/no_alloc.rs` run every audio-thread region under both `assert_no_alloc` and `loom_test::assert_no_blocking`. The second reads the thread's counters in Linux's `/proc/thread-self`: read and write system calls, and the times the thread gave up the processor. So a file read, a console write, a sleep, or a wait on a lock another thread holds fails the test. It checks on Linux, where CI runs; on other systems it only runs the region.
+- **At run time,** the no-allocation tests in `crates/loom-modules/tests/no_alloc.rs` run every audio-thread region under both `assert_no_alloc` and `loom_test::assert_no_blocking`. The second reads the thread's counters in Linux's `/proc/thread-self`: read and write system calls, and the times the thread gave up the processor. So a file read, a console write, a sleep, or a wait on a lock another thread holds fails the test. A page fault that had to read the disk also makes the thread wait, so a region with one (`majflt` in `stat`) is judged on its reads and writes only. It checks on Linux, where CI runs; elsewhere, or where `/proc` cannot be read, it only runs the region, and its own tests fail on a Linux that cannot be checked.
 
 A lock that nobody else holds makes no system call, so no runtime check can see it. The ast-grep rule covers that case.
 
@@ -87,7 +87,7 @@ A lock that nobody else holds makes no system call, so no runtime check can see 
 `.claude/settings.json` runs the adapter on two Claude Code events.
 
 - **After each Edit or Write** of a Rust file (`edit`): rustfmt formats the file, the ast-grep rules check it, and the `sizes` and `suppressions` policies run on it. A failure goes back to the agent at once (exit code 2). Warnings go back as context the agent reads.
-- **When the agent stops** (`stop`): the quick checks that need no build (`fmt`, `names`, `typos`, `test-placement`, `portable`, each through its mise task) and every policy on the branch's changes. A failure sends the agent back to work, with the instruction never to weaken a check. If the stop hook already sent it back once (`stop_hook_active`), it lets the agent stop, so it can never trap it in a loop.
+- **When the agent stops** (`stop`): every policy on the branch's changes. The quick checks with mise tasks (`fmt`, `names`, `typos`, and so on) are left to the commit hook, which runs them on what is committed. A stop on the same tree, base, and rules as the last passing stop does nothing: an agent's turn often ends with no edit since the last one. A failure sends the agent back to work, with the instruction never to weaken a check. If the stop hook already sent it back once (`stop_hook_active`), it lets the agent stop, so it can never trap it in a loop.
 
 Both hooks run through devtel's runner (`scripts/devtel/run.sh`), as spans named `agent-edit` and `agent-stop`, so their cost can be measured ([devtel](devtel.md)). The edit hook enters mise once and skips devtel's tree hash, which would cost more than the check.
 
@@ -96,7 +96,7 @@ What they cost, measured on 2026-12-19 with a load average between 100 and 200 o
 | Hook | Before | After |
 |---|---|---|
 | After an edit | none | about 0.7 s of CPU (1 to 2 s of wall time) for most crates; about 2 s of CPU for `loom-core`, the largest |
-| When the agent stops | none | about 35 s of CPU (96 s of wall time at that load), mostly the quick checks; devtel reuses their passes while the tree has not changed |
+| When the agent stops | none | about 7 s of CPU (19 s of wall time at a load of 156) on a branch with about 190 changed files; 0.5 s of CPU (2 s of wall time) when the tree has not changed since the last pass |
 
 The hooks fail open: with no mise, an untrusted `mise.toml`, or a missing tool, they let the agent go on. The commit hook and CI check again.
 
