@@ -428,7 +428,7 @@ Only permissively licensed dependencies are allowed (MIT, Apache-2.0, BSD, ISC, 
 
 ## Pull requests
 
-- One feature or fix per pull request, opened as a draft early so the review can follow it. Split work only into parts that do not depend on each other, and avoid stacked pull requests ([how work becomes pull requests](docs/dev/pull-requests.md)).
+- One feature or fix per pull request, reviewed as it grows. Open it as ready once the check passes (see below); an early draft is only for a long feature that wants early comments. Split work only into parts that do not depend on each other, and avoid stacked pull requests ([how work becomes pull requests](docs/dev/pull-requests.md)).
 - Include tests.
 - Add `///` doc comments to new structs, functions, and tests.
 - Before you ask for review, run `mise run check` once, from the start, on the exact tree you push. Do not also run `prek run --all-files` by hand: the check runs it. Then commit with `git add -A` (or `git commit -a`), so the hook sees the same tree and reuses the passes ([check reuse](docs/dev/check-reuse.md)). Never skip a hook with `--no-verify`; fix the cause instead.

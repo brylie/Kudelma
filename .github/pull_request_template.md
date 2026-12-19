@@ -8,7 +8,7 @@ Specification (for features): <!-- link to docs/design/..., and the acceptance c
 
 ## Breaking changes
 
-<!-- Module IDs, ports, parameters, or patch fields this pull request changes, and the patches and tests it updates. Write "None" if there are none. -->
+<!-- What this pull request breaks, for example module IDs, port or parameter names, the patch format, or the Rust API, and the patches, tests, and reference renders it updates. Write "None" if there are none. -->
 
 ## Checklist
 
