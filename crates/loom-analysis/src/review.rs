@@ -26,6 +26,7 @@ pub mod notebook;
 pub mod read;
 pub mod signals;
 pub mod sound_map;
+pub mod texture;
 
 use std::fmt;
 

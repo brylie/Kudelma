@@ -108,6 +108,7 @@ diagnostics of the current build. On a revision without `loom review`, use
 | Dry and Second stroke | Soft, loud, repeated, up a fifth, back home. The second gate runs from 700 to 890 ms. Compare with Endless. | `second_minimum` is the quietest complete 10 ms in 760 to 890 ms. Check `turn_frames` separately. A dip can begin before a turn. |
 | Performance | A long viola bow, CC1 against a flat stroke, or two overlapping keys in Legato and Retrigger modes | Loop each turn. Inspect the 200 ms around it for the minimum and largest adjacent sample step. CC1 moves speed, weight and position together. |
 | Ringing | Repeat the same bar, then test jumps of 7 and 12 semitones with Let ring On. | Compare one voice with the sum of two independent strikes. Compare the first alone against the pair minus the second alone at 720 to 920 ms. Retrigger state can change the second attack too. |
+| Dynamics | One note of each of the 37 choices at velocities 20, 40, 60, 80, 100 and 127, a second apart. Does a harder hand change the colour, or only the volume? | `dynamics.csv` has one row for each note: its peak, the level, brightness and noise share of its first 300 ms from the onset, and the brightness of its first 30 ms, where a harder blow shows first. The header of each case gives the change from the softest to the hardest. A level that does not rise, or a brightness that falls, is worth a look. |
 | Library | Start with a whole phrase of Pocket orchestra. Listen again after the dry choices. | Separate enjoyment of the arrangement from instrument identity. Check the mix in stereo. |
 
 The tour's `render` function plays timed MIDI through the real engine
@@ -146,13 +147,22 @@ This optional study needs the nine original AIFF files listed in the
 [Iowa manifest](../../crates/loom-lab/src/iowa.json). Check the
 [collection terms](https://theremin.music.uiowa.edu/mis.html), credits and
 instrument pages before obtaining the files yourself. Save each `source`
-under its exact `file` name in a private folder such as `$scratch/originals`.
-It has to match the listed SHA-256 and 44.1 kHz stereo 24-bit format.
-Investigate any mismatch. Do not silently substitute another take.
+under its exact `file` name in one private folder outside every checkout,
+and name that folder once in `LOOM_REFERENCES`, in your shell's own
+settings. Every branch and worktree then reads the same files, and no file
+is fetched twice. No command fetches a file. Each file has to match the
+listed SHA-256 and 44.1 kHz stereo 24-bit format. Investigate any
+mismatch. Do not silently substitute another take.
 
 ```sh
-lab fit "$scratch/originals" --gesture -o "$scratch/study"
+lab references
+lab fit --gesture -o "$scratch/study"
 ```
+
+`references` lists each recording as ready, missing or changed, and gives
+the terms and the address of each one that is not ready. It fails when a
+file of a listed name has other bytes. `fit` and `map` take another folder
+as an argument, after the study for `map`.
 
 Omit `--gesture` to skip the E5 probe. The study plays the lab's own
 instruments in the same program, and writes the hash of that program in
@@ -212,7 +222,7 @@ hash. Keep the original AIFF files available
 for both microphones. Use the shell setup from [Start with two sounds](#start-with-two-sounds).
 
 ```sh
-lab map "$scratch/study" "$scratch/originals" -o "$scratch/map"
+lab map "$scratch/study" -o "$scratch/map"
 ```
 
 1. **Start in Sound.** The opening violin view shows four E-string
@@ -279,6 +289,21 @@ discusses a future creative interface.
   of that multiple. A short note, drift, noise or a missing fundamental
   can invalidate the comparison. Dashes mean unavailable. Do not interpret
   the test on chords, inharmonic bars or a change of note.
+- The [texture table](../../crates/loom-analysis/src/review/texture.rs)
+  reads each track from its onset. **Attack ms** is the rise of the 1 ms
+  level from a tenth to nine tenths of its highest in the first 300 ms.
+  **Bright** is the mean frequency from 80 Hz to 12 kHz weighted by power,
+  in the first 80 ms and from 180 to 550 ms. **Noise** is the spectral
+  flatness of the same two windows in dB: a clear tone is far below −20,
+  and a hiss is near −2.5. **Hits /s** counts each jump of 6 dB within
+  4 ms in the first two seconds, no further than 40 dB below the loudest
+  2 ms and at least 8 ms after the hit before. **Uneven** is the standard
+  deviation of the time between hits over its mean: 0 is a steady pulse,
+  and hits at random times are near 1. **Waver** is the strongest change
+  of the 10 ms level from 1 to 20 Hz after 150 ms, with any straight rise
+  or fall taken out. The hits are for shaken and scraped sounds. A held
+  note is one hit. Dashes mean unavailable. The same ten values are the
+  last columns of `tracks.csv`.
 - Keep `report.json`, `tracks.csv`, the run directory and original inputs
   together. They identify the revision, local changes flag, analysis
   versions, hashes, levels and settings. A dirty flag cannot identify

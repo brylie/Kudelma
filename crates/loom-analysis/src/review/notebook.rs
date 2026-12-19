@@ -8,6 +8,7 @@ use super::read::{Sound, digest_bytes};
 use super::signals::{
     RATE, Spectra, bounds, db, largest, level, motion, playback_gains, round_to, sample_at, thumbnail, windows,
 };
+use super::texture::texture;
 use serde_json::{Map, Value, json};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -18,6 +19,21 @@ const ASSETS: [(&str, &str); 4] = [
     ("listen.js", include_str!("assets/listen.js")),
     ("map.html", include_str!("assets/map.html")),
     ("map.js", include_str!("assets/map.js")),
+];
+
+/// The texture measures in the table of tracks, in the order of their
+/// columns.
+const TEXTURE_COLUMNS: [&str; 10] = [
+    "attack_ms",
+    "attack_brightness_hz",
+    "body_brightness_hz",
+    "attack_flatness_db",
+    "body_flatness_db",
+    "hits_per_second",
+    "hit_unevenness",
+    "hit_spread_db",
+    "waver_hz",
+    "waver_db",
 ];
 
 /// The 64 characters of base64, in order.
@@ -272,6 +288,7 @@ impl Report {
         .map(|name| json!(name))
         .to_vec();
         header.extend((2..7).map(|k| json!(format!("H{k}_span_db"))));
+        header.extend(TEXTURE_COLUMNS.map(|name| json!(name)));
         Self {
             out,
             info,
@@ -345,6 +362,8 @@ impl Report {
                 item.insert("attack".into(), json!(thumbnail(&self.spectra, attack)));
                 item.insert("body".into(), json!(thumbnail(&self.spectra, body)));
             }
+            let felt = serde_json::to_value(texture(&self.spectra, &x[at.min(x.len())..]))?;
+            item.insert("texture".into(), felt.clone());
             let mut spans = vec![None; 6];
             if let Some(hz) = case.hz.filter(|&hz| hz != 0.0) {
                 let rate = track
@@ -367,6 +386,7 @@ impl Report {
                 track.meta.pointer("/gap/mean").cloned().unwrap_or(Value::Null),
             ];
             row.extend(spans.into_iter().map(|span| json!(span)));
+            row.extend(TEXTURE_COLUMNS.map(|name| felt[name].clone()));
             self.rows.push(row);
             data.push(Value::Object(item));
         }

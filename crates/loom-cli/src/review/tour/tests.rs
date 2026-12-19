@@ -76,6 +76,30 @@ fn one_voice_plays_through_the_engine() {
     );
 }
 
+/// The ladder plays one note at each of six velocities, and a harder
+/// marimba strike is louder at every step.
+#[test]
+fn a_harder_strike_is_louder_at_every_step() {
+    let temp = TempDir::new("cli-review-ladder");
+    let mut report = report(temp.path());
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    let (x, meta, steps) = tour.ladder(BARS, "Marimba", 60).unwrap();
+    assert_eq!(x.len(), 6 * 48_000);
+    assert_eq!(meta["events"][5], json!([5100, 60, 127, 190]));
+    assert_eq!(steps.len(), LADDER.len());
+    assert!(
+        steps
+            .windows(2)
+            .all(|pair| pair[1].level > pair[0].level && pair[1].peak > pair[0].peak)
+    );
+    assert!(steps[5].level - steps[0].level > 6.0);
+    assert!(
+        steps
+            .iter()
+            .all(|step| step.brightness.is_some() && step.flatness.is_some() && step.attack.is_some())
+    );
+}
+
 /// A kept sound is written with its hash, and a later tour refuses an
 /// earlier sound whose file no longer matches its index.
 #[test]

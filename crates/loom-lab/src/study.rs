@@ -7,6 +7,7 @@
 //! It writes no product setting.
 
 mod drive;
+mod library;
 mod sound_map;
 
 use loom_analysis::review::Fault;
@@ -485,6 +486,18 @@ pub fn drive(out: &Path) -> Result<(), Failure> {
     let stock = render(&report.out, "violin", "E5", 76, 0, &grid("violin", None)[0], 1.125)?;
     drive::add(&mut report, &stock.x)?;
     println!("{}", report.finish()?.display());
+    Ok(())
+}
+
+/// The shared folder of recordings: `given`, or the one that
+/// `LOOM_REFERENCES` names.
+pub fn shared(given: Option<PathBuf>) -> Result<PathBuf, Failure> {
+    Ok(library::folder(given.as_deref(), std::env::var_os(library::VARIABLE))?)
+}
+
+/// `loom-lab references`: which of the listed recordings `folder` holds.
+pub fn references(folder: &Path) -> Result<(), Failure> {
+    print!("{}", library::check(folder, &recordings())?);
     Ok(())
 }
 

@@ -4,9 +4,11 @@
 use super::super::Result;
 use super::shortcuts;
 use loom_analysis::review::Fault;
+use loom_analysis::review::notebook::csv_rows;
 use loom_analysis::review::notebook::{Case, Cue, Report, Track, save};
 use loom_analysis::review::read::{Sound, digest, read_audio, write_sound};
-use loom_analysis::review::signals::{RATE, frame, level, minimum};
+use loom_analysis::review::signals::{RATE, bounds, frame, largest, level, minimum};
+use loom_analysis::review::texture::{centroid, flatness};
 use loom_core::{EngineConfig, MidiEvent, OutputSafety, offline};
 use loom_host_desktop::opening::ReadPatch;
 use serde_json::{Map, Value, json};
@@ -43,6 +45,24 @@ const BAR_VOICES: [(&str, u16); 8] = [
 
 /// The key each bar or bell is struck on for the ringing test.
 const BAR_KEYS: [u16; 8] = [60, 72, 60, 79, 60, 55, 67, 72];
+
+/// One note of the dynamics test, measured.
+#[derive(Debug, Clone, Copy)]
+struct Step {
+    /// The largest sample of the note.
+    peak: f64,
+    /// The level of its first 300 ms, in dBFS.
+    level: f64,
+    /// The brightness of its first 300 ms, in hertz.
+    brightness: Option<f64>,
+    /// How like noise its first 300 ms are, in decibels.
+    flatness: Option<f64>,
+    /// The brightness of its first 30 ms, where a harder blow shows first.
+    attack: Option<f64>,
+}
+
+/// The velocities of the dynamics test, soft to hard.
+const LADDER: [u16; 6] = [20, 40, 60, 80, 100, 127];
 
 /// One MIDI event on channel one: a note as `[ms, key, velocity, length in
 /// ms]`, or a control change as `[ms, controller, value]`.
@@ -552,6 +572,91 @@ impl<'a> Tour<'a> {
         Ok(())
     }
 
+    /// One note of `name` at each velocity of the ladder, a second apart, and
+    /// the first 300 ms of each from its onset: level, brightness, and how
+    /// like noise it is.
+    fn ladder(&mut self, family: &str, name: &str, key: u16) -> Result<(Vec<f64>, Value, Vec<Step>)> {
+        let held = if family == BOW || family == SECTION { 600 } else { 190 };
+        let events: Vec<Event> = LADDER
+            .iter()
+            .zip(0..)
+            .map(|(&v, i)| vec![100 + 1000 * i, key, v, held])
+            .collect();
+        let (x, meta) = self.play(family, name, &events, 1000 * LADDER.len(), &Play::default())?;
+        let steps = (0..LADDER.len())
+            .map(|i| {
+                let start = 0.1 + i as f64;
+                let note = frame(&x, start, start + 0.9);
+                let heard = frame(&note[bounds(note).0..], 0.0, 0.3);
+                let power = self.report.spectra.power(heard);
+                Step {
+                    peak: largest(note),
+                    level: level(heard),
+                    brightness: centroid(&power),
+                    flatness: flatness(&power),
+                    attack: centroid(&self.report.spectra.power(frame(heard, 0.0, 0.03))),
+                }
+            })
+            .collect();
+        Ok((x, meta, steps))
+    }
+
+    /// How every instrument answers the hand: one note at six velocities,
+    /// with the level, the brightness, and the share of noise of each.
+    /// Writes `dynamics.csv`.
+    fn dynamics(&mut self) -> Result<()> {
+        let names = [
+            "family",
+            "instrument",
+            "velocity",
+            "peak",
+            "level_dbfs",
+            "brightness_hz",
+            "flatness_db",
+            "attack_brightness_hz",
+        ];
+        let mut table: Vec<Vec<Value>> = vec![names.map(|n| json!(n)).to_vec()];
+        for (family, voices) in families() {
+            for (name, key) in voices {
+                let (x, meta, steps) = self.ladder(family, name, key)?;
+                for (velocity, step) in LADDER.iter().zip(&steps) {
+                    table.push(vec![
+                        json!(family),
+                        json!(name),
+                        json!(velocity),
+                        json!(step.peak),
+                        json!(step.level),
+                        json!(step.brightness),
+                        json!(step.flatness),
+                        json!(step.attack),
+                    ]);
+                }
+                let (soft, hard) = (steps[0], steps[steps.len() - 1]);
+                let octaves = match (soft.brightness, hard.brightness) {
+                    (Some(a), Some(b)) => format!("{:+.2} octaves", (b / a).log2()),
+                    _ => "not measured".to_owned(),
+                };
+                let case = Case {
+                    title: format!("{name}{}", if family == SECTION { " section" } else { "" }),
+                    group: format!("Dynamics · {family}"),
+                    cues: LADDER
+                        .iter()
+                        .zip(0..)
+                        .map(|(v, i)| (format!("Velocity {v}"), f64::from(i), f64::from(i) + 1.0))
+                        .collect(),
+                    note: format!(
+                        "One note at velocities 20 to 127. From the softest to the hardest: level {:+.1} dB, brightness {octaves}. Each step is in dynamics.csv.",
+                        hard.level - soft.level
+                    ),
+                    ..Case::default()
+                };
+                self.add(&format!("{family}-{}-dynamics", slug(name)), Sound::mono(x), meta, case)?;
+            }
+        }
+        csv_rows(&self.report.out.join("dynamics.csv"), &table)?;
+        Ok(())
+    }
+
     /// Every library patch that holds an acoustic instrument, as it plays by
     /// itself.
     fn library(&mut self, folder: &Path) -> Result<()> {
@@ -608,6 +713,7 @@ pub fn run(report: &mut Report, against: Option<&Path>, library: &Path) -> Resul
     shortcuts::journeys(&mut tour)?;
     tour.controls()?;
     tour.bars()?;
+    tour.dynamics()?;
     tour.library(library)?;
     let index = std::mem::take(&mut tour.index);
     // A stable sort: the first-listen reels go first, the rest keep their order.
