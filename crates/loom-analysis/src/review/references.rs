@@ -5,11 +5,56 @@
 //! holds only the list: each file's name, hash, credit, terms, and address.
 //! Nothing here fetches a file.
 
-use super::{Fault, Recording};
-use loom_analysis::review::read::digest;
+use super::Fault;
+use super::read::digest;
+use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+
+/// The list of recordings: file names, hashes, credits, and terms.
+pub const MANIFEST: &str = include_str!("iowa.json");
+
+/// One recording of the list.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct Recording {
+    /// The family and the note, as one word.
+    pub id: String,
+    /// The file's name, with no folder.
+    pub file: String,
+    /// The acoustic module that holds the instrument, as in its kind.
+    pub module: String,
+    /// The instrument's name in that module.
+    pub voice: String,
+    /// The MIDI key of the note.
+    pub key: u8,
+    /// How hard it was played, in the recording's own word.
+    pub dynamic: String,
+    /// The SHA-256 hash the file must have.
+    pub sha256: String,
+    /// `development`, `reserve`, or `alternate string`.
+    pub split: String,
+    /// Who made it.
+    pub credit: String,
+    /// When its terms were read.
+    pub date: String,
+    /// Where its terms are.
+    pub terms: String,
+    /// The page that lists it.
+    pub catalogue: String,
+    /// Where it came from.
+    pub source: String,
+}
+
+/// The recordings of the list.
+///
+/// # Panics
+///
+/// Never: the list is part of the build, and a test reads it.
+#[must_use]
+pub fn recordings() -> Vec<Recording> {
+    serde_json::from_str(MANIFEST).expect("the bundled list of recordings is valid JSON")
+}
 
 /// The environment variable that names the shared folder.
 pub const VARIABLE: &str = "LOOM_REFERENCES";
@@ -79,7 +124,7 @@ pub fn listing(list: &[Recording], states: &[State]) -> String {
     text
 }
 
-/// `loom-lab references`: prints the list against `folder`. An error when a
+/// `loom-lab references`: the list against `folder`. An error when a
 /// file is not the listed one, since a measurement of it would be credited
 /// to the wrong recording.
 pub fn check(folder: &Path, list: &[Recording]) -> Result<String, Fault> {
