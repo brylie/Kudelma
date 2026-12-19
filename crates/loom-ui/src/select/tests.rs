@@ -341,3 +341,56 @@ fn an_option_note_is_a_second_line_and_its_description() {
     let access = first.access.as_ref().expect("the option's node");
     assert_eq!(access.node(false).description(), Some("Smallest"));
 }
+
+/// A select with a prompt shows it, in its own colour, while nothing is
+/// chosen, and a screen reader hears no value then; once an option is
+/// chosen, the select shows its label in the labels' colour.
+#[test]
+fn a_prompt_shows_until_an_option_is_chosen() {
+    let quiet = Color::rgb(0.5, 0.5, 0.5);
+    let shown = |select: &Select| match &select_children(select)[0].kind {
+        crate::element::Kind::Text(block) => (block.text.clone(), block.colour),
+        other => panic!("the label is text: {other:?}"),
+    };
+    let open = Select::new("Rate", rates(), None, SELECT).prompt("Choose a rate", quiet);
+    assert_eq!(shown(&open), ("Choose a rate".to_string(), Some(quiet)));
+    assert_eq!(open.access().node(true).value(), Some(""), "the prompt is no value");
+    let chosen = Select::new("Rate", rates(), Some(1), SELECT).prompt("Choose a rate", quiet);
+    assert_eq!(shown(&chosen), (rates()[1].clone(), Some(SELECT.colour)));
+}
+
+/// A separator draws a rule above its option in the open list, in the
+/// list's border colour, inside the row's top padding, so the row keeps
+/// its height and its key; the other rows have none. One before the first
+/// option, or past the last, is none.
+#[test]
+fn a_separator_is_a_rule_above_its_option() {
+    let select = Select::new("Rate", rates(), Some(1), SELECT).separator_before(2);
+    let open = Open {
+        id: UiId::panel("list").with("rate"),
+        select,
+        highlight: 0,
+        anchor: None,
+    };
+    let ruled = row(&open, 2, &rates()[2]);
+    assert_eq!(ruled.children.len(), 2, "the rule, then the row");
+    let rule = &ruled.children[0];
+    let line = SELECT.border_width.max(1.0);
+    assert_eq!(rule.height, Length::Fixed(line));
+    assert_eq!(rule.look.background, Some(SELECT.list_border));
+    let inner = &ruled.children[1];
+    assert_eq!(inner.key.as_ref().map(ToString::to_string).as_deref(), Some("o2"));
+    assert_eq!(inner.padding.top + line, SELECT.row_padding_y, "the same height");
+    let plain = row(&open, 1, &rates()[1]);
+    assert_eq!(plain.key.as_ref().map(ToString::to_string).as_deref(), Some("o1"));
+    assert_eq!(
+        Select::new("Rate", rates(), None, SELECT).separator_before(0).separator,
+        None
+    );
+    assert_eq!(
+        Select::new("Rate", rates(), None, SELECT)
+            .separator_before(rates().len())
+            .separator,
+        None
+    );
+}

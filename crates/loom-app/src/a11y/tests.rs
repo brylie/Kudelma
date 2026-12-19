@@ -4856,16 +4856,15 @@ fn the_chooser_over_preferences_hides_it_until_it_closes() {
     assert!(!tree.has_part_under(&preferences_id()), "only the chooser");
     assert_eq!(
         tree.focused().ui_id(),
-        Some(&question_id("changes").with("yes")),
+        Some(&question_id("changes")),
         "the first question has the focus"
     );
     let before = ui.app().rig.store.saved().show_activity;
     let _ = reader(&mut ui, request(Action::Click, activity, None));
     assert_eq!(ui.app().rig.store.saved().show_activity, before, "Preferences is inert");
 
-    for part in [question_id("changes").with("give-up"), button_id("use")] {
-        ui.a11y_action(&part, Action::Click);
-    }
+    choose_in_chooser(&mut ui, "changes", 3);
+    ui.a11y_action(&button_id("use"), Action::Click);
     assert!(ui.app().overlays.chooser.is_none(), "Use closed it");
     assert!(ui.app().rig.store.saved().licence.is_some(), "the default is set");
     let tree = ui.a11y_tree();
@@ -4878,13 +4877,31 @@ fn the_chooser_over_preferences_hides_it_until_it_closes() {
     assert_ne!(tree.node_by_id(&part_id("licence")).value(), Some("No default"));
 }
 
+/// Chooses answer `index` of the licence chooser's question `question`
+/// from its select: Focus, then Down opens the list, on the chosen answer
+/// if any, Home goes to the first, Down moves the highlight, and Enter
+/// chooses.
+fn choose_in_chooser(ui: &mut crate::ui_test::Ui, question: &str, index: usize) {
+    use loom_ui_core::{Key, Modifiers};
+    ui.a11y_action(&crate::licence_chooser::panel::question_id(question), Action::Focus);
+    for key in std::iter::once(Key::Down)
+        .chain(std::iter::once(Key::Home))
+        .chain(std::iter::repeat_n(Key::Down, index))
+    {
+        ui.tap(key, Modifiers::NONE);
+        let _ = ui.redraw();
+    }
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+}
+
 /// The chooser opened from the patch's details sets the patch's licence
 /// and marks the patch unsaved. Patch details are not undo steps
 /// (patch-metadata.md), and a default licence is a preference, so neither
 /// adds one.
 #[test]
 fn a_licence_from_the_chooser_adds_no_undo_step() {
-    use crate::licence_chooser::panel::{button_id, question_id};
+    use crate::licence_chooser::panel::button_id;
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     let before = ui.app().session.document.info().license.clone();
     let steps = ui.app().session.edits.history.len();
@@ -4892,13 +4909,9 @@ fn a_licence_from_the_chooser_adds_no_undo_step() {
         .app_mut()
         .send(Message::PatchInfo(crate::patch_info::Message::ChooseLicence));
     let _ = ui.redraw();
-    for part in [
-        question_id("changes").with("no"),
-        question_id("commercial").with("yes"),
-        button_id("use"),
-    ] {
-        ui.a11y_action(&part, Action::Click);
-    }
+    choose_in_chooser(&mut ui, "changes", 2);
+    choose_in_chooser(&mut ui, "commercial", 0);
+    ui.a11y_action(&button_id("use"), Action::Click);
     assert_ne!(ui.app().session.document.info().license, before, "the licence is set");
     assert!(ui.app().session.document.info_unsaved());
     assert_eq!(ui.app().session.edits.history.len(), steps, "no undo step");

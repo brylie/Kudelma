@@ -145,6 +145,7 @@ impl loom_ui::App for App {
             .or_else(|| self.preferences_chose(id, index))
             .or_else(|| self.inspector_chose(id, index))
             .or_else(|| self.matrix_chose(id, index))
+            .or_else(|| self.chooser_chose(id, index))
     }
 
     /// Where Tab goes from one of the runtime's stops (`chrome.rs`).

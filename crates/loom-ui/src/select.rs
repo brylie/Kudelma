@@ -89,6 +89,12 @@ pub struct Select {
     /// A line under each option's label in the open list, with its style
     /// and colour, or none.
     pub(crate) notes: Option<Notes>,
+    /// What the select shows while nothing is chosen, and its colour, or
+    /// none ([`Select::prompt`]).
+    pub(crate) prompt: Option<(String, Color)>,
+    /// The option with a rule above it in the open list, or none
+    /// ([`Select::separator_before`]).
+    pub(crate) separator: Option<usize>,
 }
 
 /// The lines under the options' labels in an open list ([`Select::notes`]).
@@ -124,6 +130,8 @@ impl Select {
             style,
             in_cell: false,
             notes: None,
+            prompt: None,
+            separator: None,
         }
     }
 
@@ -173,6 +181,28 @@ impl Select {
             text,
             colour,
         });
+        self
+    }
+
+    /// Shows `text` in `colour`, a quiet one, while no option is chosen, as
+    /// a field's placeholder does, so a question not yet answered reads as
+    /// one and not as an empty box. A screen reader hears no value then,
+    /// as for any select with nothing chosen: the prompt is a picture of
+    /// that, not a choice.
+    #[must_use]
+    pub fn prompt(mut self, text: impl Into<String>, colour: Color) -> Self {
+        self.prompt = Some((text.into(), colour));
+        self
+    }
+
+    /// Draws a rule above the option at `index` in the open list, in the
+    /// list's border colour, as a menu's separator does: the options after
+    /// it leave the usual path. The rule sits in the row's top padding, so
+    /// every row keeps its height, and it is no node: a screen reader meets
+    /// the options as before.
+    #[must_use]
+    pub fn separator_before(mut self, index: usize) -> Self {
+        self.separator = Some(index).filter(|index| *index > 0 && *index < self.options.len());
         self
     }
 
@@ -521,12 +551,13 @@ fn row(open: &Open, index: usize, label: &str) -> Element {
     if let Some(line) = note {
         access = access.description(line);
     }
+    let rule = (open.select.separator == Some(index)).then_some(style.border_width.max(1.0));
     let mut row = Element::row([tick, Element::column(words)])
         .key(format!("o{index}"))
         .width(Length::FILL)
         .spacing(style.mark_gap)
         .padding(Padding {
-            top: style.row_padding_y,
+            top: style.row_padding_y - rule.unwrap_or(0.0),
             bottom: style.row_padding_y,
             left: style.row_padding_x,
             right: style.row_padding_x,
@@ -535,16 +566,26 @@ fn row(open: &Open, index: usize, label: &str) -> Element {
     if highlighted {
         row = row.background(style.highlight);
     }
-    row
+    match rule {
+        // The rule takes its height from the row's top padding.
+        Some(height) => Element::column([
+            Element::space(Length::FILL, Length::Fixed(height)).background(style.list_border),
+            row,
+        ])
+        .width(Length::FILL),
+        None => row,
+    }
 }
 
 /// The select element itself: its chosen label filling the box, and the
 /// mark that says it opens at its right, in the select's border and fill.
 pub(crate) fn select_children(select: &Select) -> Vec<Element> {
     let style = &select.style;
-    let label = Element::text(select.label(), style.text)
-        .colour(style.colour)
-        .width(Length::FILL);
+    let label = match (&select.prompt, select.chosen) {
+        (Some((prompt, colour)), None) => Element::text(prompt.clone(), style.text).colour(*colour),
+        _ => Element::text(select.label(), style.text).colour(style.colour),
+    }
+    .width(Length::FILL);
     let lift = ((style.text.size * style.text.line_height - style.mark_size) / 2.0).max(0.0);
     let mark = Element::column([Element::glyph(Glyph::Opens(style.mark), style.mark_size)]).padding(Padding {
         top: lift,

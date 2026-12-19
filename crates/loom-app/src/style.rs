@@ -272,19 +272,9 @@ pub const CHOOSER_WIDTH: f32 = DARK.chrome.panels.chooser_width;
 /// A shorter window shrinks it, and its body scrolls.
 pub const CHOOSER_HEIGHT: f32 = DARK.chrome.panels.chooser_height;
 
-/// The room between the radios of a group: more than two focus rings
-/// ([`focus_ring`], 4 each side), so no ring touches a neighbour's
-/// (ui-layer.md, section 6, rule 9).
-pub const RADIO_SPACING: f32 = DARK.chrome.radio.spacing;
-
 /// The room between two ports' lines in the inspector's port list, in
 /// logical pixels: about 18 px from one port to the next (#901).
 pub const PORT_LINE_SPACING: f32 = DARK.chrome.space.small;
-
-/// How far a part that belongs to a radio sits in from the radio's mark,
-/// so it lines up with the radio's label: the mark's width, 14, and the
-/// gap after it, 6 (`loom-ui`'s `Element::radio`).
-pub const RADIO_INDENT: f32 = DARK.chrome.radio.indent;
 
 /// The room inside a text field around its text.
 pub const FIELD_PADDING: f32 = DARK.chrome.field.padding;

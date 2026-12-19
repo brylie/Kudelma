@@ -222,6 +222,24 @@ fn the_safety_select_chooses_off_included() {
     assert_eq!(safety(&ui), OutputSafety::Off, "the list stops at the end");
 }
 
+/// Escape in the open Output safety list closes only the list, back on
+/// the select, with the protection unchanged: moving through the list
+/// toward Off and leaving it turns nothing off (preferences.md, Output
+/// safety). Preferences stays open.
+#[test]
+fn escape_in_the_safety_list_changes_nothing() {
+    let (_dir, mut ui, _) = open("safety-escape", two_of_each());
+    tab_to(&mut ui, &part_id("safety"));
+    let before = safety(&ui);
+    tap(&mut ui, Key::Down, Modifiers::NONE);
+    tap(&mut ui, Key::End, Modifiers::NONE);
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert_eq!(safety(&ui), before, "nothing chosen");
+    assert_eq!(ui.app().rig.store.saved().output_safety, before, "nothing saved");
+    assert!(ui.app().overlays.preferences().is_some(), "Preferences stays open");
+    assert_eq!(ui.runtime().focused(), Some(&part_id("safety")), "back on the select");
+}
+
 /// A list opened by keyboard chooses its highlighted option with Enter,
 /// and plays on that device; Escape closes an open list with no choice,
 /// and a second Escape closes the window.
