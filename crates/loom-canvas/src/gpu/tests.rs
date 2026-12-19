@@ -216,6 +216,7 @@ fn only_a_small_title_leaves_a_bar() {
                 given_size: None,
                 takes_modulation: true,
                 level: false,
+                joined: None,
             }],
             ..crate::scene::PanelView::default()
         },

@@ -136,7 +136,7 @@ impl Case {
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{acoustic, display, dynamics, env, eq, filter, fx, gate, lfo, mix, route, seq, time};
+use loom_modules::{acoustic, display, dynamics, env, eq, filter, fx, gate, lfo, mix, route, seq, time, transport};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -343,7 +343,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 21] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 22] = [
     (&env::ENVELOPE, ENVELOPE),
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
@@ -365,6 +365,40 @@ const OWN: [(&ModuleDescriptor, &[Case]); 21] = [
     (&seq::LANES, LANES),
     (&mix::MIXER, MIXER),
     (&mix::STEREO_MIXER, MIXER),
+    (&transport::TRANSPORT, TRANSPORT),
+];
+
+/// The Transport's bar in the meters a player meets most, each part way
+/// through the bar at 300 BPM, so the past beats, the beat now, and the
+/// groups all show: 3/4 in single beats, 6/8 and 12/8 in threes, 7/8 in
+/// twos and a three (module-faces.md, The bar form; clock.md, The beats of
+/// a bar fall in groups).
+const TRANSPORT: &[Case] = &[
+    Case::of("3/4", &[("tempo", Number(300.0)), ("beats", Number(3.0))]),
+    Case::of(
+        "6/8, in two groups of three",
+        &[
+            ("tempo", Number(300.0)),
+            ("beats", Number(6.0)),
+            ("beat_unit", Choice("8")),
+        ],
+    ),
+    Case::of(
+        "7/8, in 2 + 2 + 3",
+        &[
+            ("tempo", Number(300.0)),
+            ("beats", Number(7.0)),
+            ("beat_unit", Choice("8")),
+        ],
+    ),
+    Case::of(
+        "12/8, in four groups of three",
+        &[
+            ("tempo", Number(300.0)),
+            ("beats", Number(12.0)),
+            ("beat_unit", Choice("8")),
+        ],
+    ),
 ];
 
 /// The bodies that Bars and Bells rings with, each while it swings

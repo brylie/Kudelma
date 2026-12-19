@@ -25,9 +25,9 @@ pub use data::{
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
-    BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis, ContourDraw, ContourPart,
-    ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, ResponsePeaks, RingForm, Ruler,
-    RulerUnit, Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
+    BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis, ContourDraw,
+    ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, ResponsePeaks,
+    RingForm, Ruler, RulerUnit, Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
 };
 pub use format::{decibel_text, note_text, number_text, percent_points, percent_text};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};

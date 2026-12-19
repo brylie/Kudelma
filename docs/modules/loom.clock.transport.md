@@ -44,9 +44,8 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 
 12 by 10 grid units.
 
-- Phase ring face
+- Bar face
 - Toggle: **Run** (`run`)
-- Light: **Beat** (`beat`): Flashes on each beat.
 - Number: **Tempo** (`tempo`)
 - Number: **Beats per bar** (`beats`)
 - Select: **Beat unit** (`beat_unit`)

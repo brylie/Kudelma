@@ -683,9 +683,12 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
             TextKind::Title => Some(&module.title),
             TextKind::Label(index) => module.panel.labels.get(index).map(|l| &l.text),
             TextKind::FrameTitle(index) => module.panel.frames.get(index).map(|f| &f.title),
-            TextKind::Badge | TextKind::Unknown | TextKind::Option(..) | TextKind::Value(..) | TextKind::Status(..) => {
-                None
-            }
+            TextKind::Badge
+            | TextKind::Unknown
+            | TextKind::Option(..)
+            | TextKind::Value(..)
+            | TextKind::Status(..)
+            | TextKind::Joiner(..) => None,
         };
         // A widget whose picture or box says what it is draws no caption at
         // all, so none is cut.

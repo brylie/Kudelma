@@ -364,13 +364,16 @@ fn the_moving_cells_are_played() {
 }
 
 /// Every other cell runs for a moment, so a face shows its readings as it
-/// does in the running app: the Transport's ring says where it is, and Add
+/// does in the running app: the Transport's bar says where it is, and Add
 /// its equation.
 #[test]
 fn a_still_cell_runs_for_a_moment() {
     let transport = sheet(transport::TRANSPORT.id, RUN);
     let lines = transport.header(2.0, None);
-    assert!(lines[2].contains("Bar phase 0.1"), "a quarter of a second: {lines:?}");
+    assert!(
+        lines[2].contains("Bar 1, beat 1 of 4."),
+        "a quarter of a second: {lines:?}"
+    );
     let lines = sheet(math::ADD.id, RUN).header(2.0, None);
     assert!(lines[2].contains("equals 0.00."), "{lines:?}");
     let mut live = sheet(transport::TRANSPORT.id, RUN);

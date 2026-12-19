@@ -60,6 +60,8 @@ crate::group! {
         body: (FaceBody),
         /// A contour face's voice dot (module-faces.md, The contour form).
         contour: (FaceContour),
+        /// A bar face's beat cells (module-faces.md, The bar form).
+        bar: (FaceBar),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -347,6 +349,32 @@ crate::group! {
 }
 
 crate::group! {
+    /// A bar face's beat cells (module-faces.md, The bar form). Beats to
+    /// come are `surfaces.slot`, and the edge of the beat now playing is
+    /// white, `now`, as every live point is.
+    pub struct FaceBar {
+        /// A cell's height.
+        cell: Size,
+        /// The room between two cells of one group.
+        gap: Spacing,
+        /// The room between two groups of the bar's pulses.
+        group_gap: Spacing,
+        /// The room between two cells of one group when the usual gap would
+        /// leave a cell narrower than the gap, as at 32 beats.
+        tight_gap: Spacing,
+        /// The room between two groups then.
+        tight_group_gap: Spacing,
+        /// A beat already played in this bar: a dim warm tone.
+        past: Colour,
+        /// The beat now playing, as far as it has played: a brighter warm
+        /// tone, at 3:1 against the slot.
+        now: Colour,
+        /// The white edge where the beat now playing's fill ends.
+        edge: Stroke,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -368,5 +396,7 @@ crate::group! {
         body: [Size; 2],
         /// A contour face: width and height.
         contour: [Size; 2],
+        /// A bar face: width and height.
+        bar: [Size; 2],
     }
 }

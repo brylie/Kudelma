@@ -17,6 +17,9 @@ Patch(
         PatchModule(id: 3, kind: "loom.clock.transport@1", position: Some((560.0, 0.0))),
         // A readout of each format, and a meter on a value around zero.
         PatchModule(id: 4, kind: "test.readout@1", position: Some((1000.0, 0.0))),
+        // A Clock on the transport: its Fired light flashes every beat, a
+        // live value that moves while the patch plays.
+        PatchModule(id: 5, kind: "loom.clock.clock@2", position: Some((1440.0, 0.0))),
     ],
     modulation: [
         // Knobs: a range arc on a linear, a logarithmic, and a whole-number one.

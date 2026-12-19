@@ -262,6 +262,8 @@ pub(crate) enum Newest<'a> {
     Body(&'a crate::BodyLive),
     /// Where a contour's voice is, drawn in the overlay.
     Contour(&'a crate::ContourLive),
+    /// Where a bar face's transport is, drawn in the overlay.
+    Bar(&'a crate::BarLive),
 }
 
 /// A moving face's picture as drawn: what a [`Newest`] was when a tick let
@@ -278,6 +280,8 @@ pub(crate) enum Picture {
     Body(crate::BodyLive),
     /// Where a contour's voice is.
     Contour(crate::ContourLive),
+    /// Where a bar face's transport is.
+    Bar(crate::BarLive),
 }
 
 /// About how many shapes a ring's live marks build: two arcs of 48 pieces
@@ -297,6 +301,7 @@ impl Newest<'_> {
             Self::Ring(ring) => Picture::Ring(ring.clone()),
             Self::Body(body) => Picture::Body(body.clone()),
             Self::Contour(contour) => Picture::Contour(*contour),
+            Self::Bar(bar) => Picture::Bar(*bar),
         }
     }
 
@@ -308,6 +313,7 @@ impl Newest<'_> {
             (Self::Ring(a), Picture::Ring(b)) => a == b,
             (Self::Body(a), Picture::Body(b)) => a == b,
             (Self::Contour(a), Picture::Contour(b)) => a == b,
+            (Self::Bar(a), Picture::Bar(b)) => a == b,
             _ => false,
         }
     }
@@ -322,6 +328,9 @@ impl Newest<'_> {
             Self::Body(_) => BODY_UNITS,
             // One dot.
             Self::Contour(_) => 1,
+            // The cells played, the fill, and its edge: a bar has at most
+            // 32 beats.
+            Self::Bar(_) => 34,
         }
     }
 
@@ -391,6 +400,14 @@ impl MovingFaces {
     pub fn ring(&self, face: (u32, usize)) -> Option<&crate::phase_ring::RingLive> {
         match self.drawn.get(&face) {
             Some((Picture::Ring(ring), _)) => Some(ring),
+            _ => None,
+        }
+    }
+
+    /// Where `face`'s bar draws the transport, when the budget holds it.
+    pub fn bar(&self, face: (u32, usize)) -> Option<&crate::BarLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Bar(bar), _)) => Some(bar),
             _ => None,
         }
     }

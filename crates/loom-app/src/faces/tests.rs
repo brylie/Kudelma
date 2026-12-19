@@ -501,7 +501,7 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
 #[test]
 fn every_built_in_face_is_at_least_its_minimum_size() {
     let grid = loom_style::DARK.canvas.tile.grid;
-    let mut faces = [0; 7];
+    let mut faces = [0; 8];
     for d in loom_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -532,6 +532,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             loom_core::FaceKind::Chain => (loom_style::DARK.faces.min.chain, 4),
             loom_core::FaceKind::Body => (loom_style::DARK.faces.min.body, 5),
             loom_core::FaceKind::Contour => (loom_style::DARK.faces.min.contour, 6),
+            loom_core::FaceKind::Bar => (loom_style::DARK.faces.min.bar, 7),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -557,6 +558,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Bars and Bells, Bowed String, Drum, Plucked String, Shaker and Scraper, and String Section"
     );
     assert_eq!(faces[6], 1, "the Envelope");
+    assert_eq!(faces[7], 1, "the Transport");
     // Both faces are 5 rows, so the Delay Line's readouts fit under its
     // plot, and the All-Pass, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,

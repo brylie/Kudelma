@@ -74,6 +74,7 @@ pub use data_view::{
     NOTES_ACROSS, NoteSet, PAST_LENGTH, ROOT_WORD, chord_prompt, chord_text_room, length_words, step_number,
 };
 pub use draft::{DraftSubmit, TypedDraft};
+pub use face::bar::{BarLive, BarPicture};
 pub use face::body::{BodyLive, BodyPicture, BodyShape, handle_place as body_handle_place};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture};
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};

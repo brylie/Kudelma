@@ -150,6 +150,7 @@ fn surface_widget(
         given_size: None,
         takes_modulation,
         level: false,
+        joined: None,
     }
 }
 

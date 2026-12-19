@@ -52,6 +52,7 @@ fn widget(kind: WidgetViewKind) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
         level: false,
+        joined: None,
         kind,
         x: 0,
         y: 0,

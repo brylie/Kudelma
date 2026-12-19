@@ -40,6 +40,7 @@ fn with_knob(mut tile: ModuleView) -> ModuleView {
         widgets: vec![WidgetView {
             takes_modulation: true,
             level: false,
+            joined: None,
             kind: WidgetViewKind::Knob { steps: 0 },
             x: 0,
             y: 0,

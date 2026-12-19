@@ -64,8 +64,6 @@ fn each_phase_ring_says_its_line() {
         from_bar: bar,
         ..RingInputs::default()
     };
-    let t = transport(&mut c);
-    assert_eq!(line(&c, t, &out(0.25)), "Transport phase ring. Bar phase 0.25.");
     let clock = add(&mut c, &clock::CLOCK, &[]);
     assert_eq!(
         line(&c, clock, &out(0.5)),
@@ -155,9 +153,8 @@ fn each_phase_ring_says_its_line() {
         line(&c, from_clock, &with(false)),
         "Clock to Phase phase ring. Stopped. Cycle phase 0.37."
     );
-    for (id, words) in [(t, line(&c, t, &out(0.25))), (clock, line(&c, clock, &out(0.5)))] {
-        assert!(!words.contains("own phase"), "{id:?}: {words}");
-    }
+    let words = line(&c, clock, &out(0.5));
+    assert!(!words.contains("own phase"), "{words}");
 }
 
 /// An unpatched phase input reads the bar phase from its probe, and the
@@ -254,7 +251,7 @@ fn a_cable_into_a_clock_mode_euclid_reaches_its_ring() {
     assert!(is_driven(&c, euclid, &form));
 }
 
-/// The transport drives Transport's and Clock's rings, an unpatched phase
+/// The transport drives Clock's ring, an unpatched phase
 /// input, and one cabled from Clock or Transport, directly or through
 /// Phase Reset, Reverse, Scale, and Shift; not Phase's own ring, a ring
 /// after Phase Mirror or Phase Warp, a ring cabled from another output, nor
@@ -264,7 +261,7 @@ fn a_cable_into_a_clock_mode_euclid_reaches_its_ring() {
 #[test]
 fn which_rings_the_transport_drives() {
     let mut c = controller();
-    let t = transport(&mut c);
+    transport(&mut c);
     let clock = add(&mut c, &clock::CLOCK, &[]);
     let phase = add(&mut c, &phase::PHASE, &[]);
     let shift = add(&mut c, &phase::SHIFT, &[]);
@@ -330,7 +327,7 @@ fn which_rings_the_transport_drives() {
     c.connect_ports(lfo, output!(lfo::LFO, "out"), reverse, input!(phase::REVERSE, "phase"))
         .unwrap();
     let driven = |c: &Controller, id| is_driven(c, id, &form_of(c, id));
-    assert!(driven(&c, t) && driven(&c, clock), "Transport and Clock");
+    assert!(driven(&c, clock), "Clock");
     assert!(driven(&c, unpatched), "an unpatched input reads the bar phase");
     assert!(driven(&c, shift) && driven(&c, scale), "Clock, through Shift");
     assert!(driven(&c, mirror), "Mirror's own ring, on Clock");
@@ -727,8 +724,9 @@ fn an_unpatched_ring_reads_the_bar_from_a_real_probe() {
 }
 
 /// The beat phase's probe exists only while motion is reduced and a ring
-/// the transport drives is on screen; and with motion reduced, Transport's
-/// ring, driven by the running engine, shows a new phase once per beat
+/// the transport drives is on screen; and with motion reduced, an unpatched
+/// Phase Reset's ring, driven by the running engine through the bar phase,
+/// shows a new phase once per beat
 /// (module-faces.md, Reduced motion; #947 Checkpoint B review, item 10).
 #[test]
 fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
@@ -739,8 +737,8 @@ fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
             .app_mut()
             .send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(ids)));
     };
-    // Transport's own ring: driven.
-    show(&mut ui, vec![1]);
+    // An unpatched Phase Reset reads the bar phase: driven.
+    show(&mut ui, vec![6]);
     assert!(
         transport_probe(&ui, ProbeTarget::BeatPhase).is_none(),
         "full motion: no beat probe"
@@ -758,10 +756,10 @@ fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
         transport_probe(&ui, ProbeTarget::BeatPhase).is_none(),
         "no driven ring shown"
     );
-    show(&mut ui, vec![1]);
+    show(&mut ui, vec![6]);
     assert!(transport_probe(&ui, ProbeTarget::BeatPhase).is_some());
 
-    assert_a_step_per_beat(&mut ui, 1);
+    assert_a_step_per_beat(&mut ui, 6);
 }
 
 /// With motion reduced in 6/8, the app's beat is an eighth note: at 60 BPM

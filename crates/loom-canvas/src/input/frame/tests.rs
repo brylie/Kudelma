@@ -34,6 +34,7 @@ fn scene() -> Scene {
                     given_size: None,
                     takes_modulation: true,
                     level: false,
+                    joined: None,
                 }],
                 ..PanelView::default()
             },
@@ -208,6 +209,7 @@ fn restyle_scene() -> Scene {
     let widget = |kind| WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
         level: false,
+        joined: None,
         kind,
         x: 0,
         y: 0,

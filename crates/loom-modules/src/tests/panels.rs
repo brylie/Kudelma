@@ -285,7 +285,6 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&clock::QUANTISE], &["waiting", "fired"]),
     (&[&clock::START_RESET], &["started", "stopped", "reset"]),
     (&[&clock::CLOCK], &["fired"]),
-    (&[&transport::TRANSPORT], &["beat"]),
     (&[&phase::FROM_CLOCK], &["running"]),
     (&[&logic::COUNTER], &["wrapped"]),
     (&[&gate::SHAPER, &env::ENVELOPE_FOLLOWER], &["gate"]),

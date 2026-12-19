@@ -12,6 +12,7 @@
 // edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
 #![allow(clippy::disallowed_methods)]
 
+pub(crate) mod bar;
 pub(crate) mod body;
 pub(crate) mod chain;
 pub(crate) mod contour;
@@ -96,6 +97,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // No readouts: the strip of boxes under it shows every value
         // (module-faces.md, The contour form).
         FaceDraw::Contour(draw) => (loom_canvas::Archetype::Contour { band: draw.band }, 0),
+        // Its words stand under the row (module-faces.md, The bar form).
+        FaceDraw::Bar(_) => (loom_canvas::Archetype::Bar, 0),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -377,6 +380,7 @@ pub(crate) fn value(
         }
         FaceDraw::Body { .. } => return body::value(d, face, node),
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
+        FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -723,7 +727,7 @@ pub(crate) fn band_terms(
         | FaceDraw::PhaseRing { .. } => Some((node.params[along], BandAxis::Hz { sample_rate }, spec)),
         // A chain face has no handle, and a body's place is read at the
         // strike, so neither has a band.
-        FaceDraw::Chain { .. } | FaceDraw::Body { .. } | FaceDraw::Contour(_) => None,
+        FaceDraw::Chain { .. } | FaceDraw::Body { .. } | FaceDraw::Contour(_) | FaceDraw::Bar(_) => None,
     }
 }
 
@@ -936,6 +940,9 @@ pub(crate) struct FaceReadings {
     /// The span each contour face's axis is held at during a drag, by
     /// (module, widget) (module-faces.md, The contour form).
     pub(crate) held_axes: std::collections::BTreeMap<(u32, usize), f32>,
+    /// True while motion is reduced: a bar face then fills its beat whole
+    /// (module-faces.md, The bar form).
+    pub(crate) reduced: bool,
 }
 
 /// The tempo the taps faces draw at. An edit of the Transport's tempo or
@@ -1047,6 +1054,7 @@ impl crate::App {
             tempo: None,
             ramped_from: None,
             held_axes: self.session.gestures.held_axes().clone(),
+            reduced: self.motion_reduced(),
         }
     }
 
@@ -1135,7 +1143,7 @@ impl crate::App {
         })
     }
 
-    /// True for a phase ring, a body, or a contour at `widget` of module
+    /// True for a phase ring, a body, a contour, or a bar at `widget` of module
     /// `id`: the faces whose moving parts come from display values.
     fn reads_displays(&self, id: u32, widget: usize) -> bool {
         self.session
@@ -1144,11 +1152,13 @@ impl crate::App {
             .node(ModuleId(id))
             .and_then(|node| node.descriptor.panel.widgets.get(widget))
             .and_then(|w| w.face_spec())
-            .is_some_and(|face| {
-                matches!(
-                    face.draws,
-                    FaceDraw::PhaseRing { .. } | FaceDraw::Body { .. } | FaceDraw::Contour(_)
-                )
+            .is_some_and(|face| match face.draws {
+                FaceDraw::PhaseRing { .. } | FaceDraw::Body { .. } | FaceDraw::Contour(_) | FaceDraw::Bar(_) => true,
+                FaceDraw::NumberLine { .. }
+                | FaceDraw::ResponseCurve { .. }
+                | FaceDraw::Measured { .. }
+                | FaceDraw::Taps { .. }
+                | FaceDraw::Chain { .. } => false,
             })
     }
 
@@ -1388,6 +1398,12 @@ impl crate::App {
             FaceDraw::Contour(_) => {
                 let (_, stages) = contour::live(id, widget, face, node, &self.face_readings(), None);
                 line.extend(contour::live_words(&stages));
+                return Some(line.join(" "));
+            }
+            FaceDraw::Bar(_) => {
+                let live = bar::live(id, widget, face, node, &self.face_readings());
+                let beats = loom_modules::transport::settings_of(&node.params).1.numerator as usize;
+                line.push(bar::live_words(&live, beats));
                 return Some(line.join(" "));
             }
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}

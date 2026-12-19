@@ -114,7 +114,8 @@ impl App {
                             | loom_core::FaceDraw::PhaseRing { .. }
                             | loom_core::FaceDraw::Chain { .. }
                             | loom_core::FaceDraw::Body { .. }
-                            | loom_core::FaceDraw::Contour(_) => false,
+                            | loom_core::FaceDraw::Contour(_)
+                            | loom_core::FaceDraw::Bar(_) => false,
                         };
                         return face
                             .reads
@@ -135,13 +136,21 @@ impl App {
                                         swing, rattle, moves, ..
                                     } => swing == *name || rattle == Some(*name) || moves == Some(*name),
                                     loom_core::FaceDraw::Contour(draw) => draw.place == *name,
+                                    // The transport moves through the bar
+                                    // all the time.
+                                    loom_core::FaceDraw::Bar(draw) => draw.place == *name,
                                     _ => false,
                                 };
                                 let readout =
                                     (spec.kind != loom_core::DisplayKind::Trigger && !swings).then_some(spec.range);
                                 // A contour's place runs past 1, so it is
                                 // compared in its own range, by steps.
-                                let contour = matches!(face.draws, loom_core::FaceDraw::Contour(_));
+                                // A bar face's place runs past 1 too: by
+                                // steps of its unit range, 1/256 of a bar.
+                                let contour = matches!(
+                                    face.draws,
+                                    loom_core::FaceDraw::Contour(_) | loom_core::FaceDraw::Bar(_)
+                                );
                                 let range = contour.then_some(spec.range);
                                 Some(((id, index, read), (module, display), range, readout, band))
                             })
@@ -242,9 +251,12 @@ impl App {
                     .is_some_and(|w| {
                         // A contour's place and its voices step as a
                         // playing step does (module-faces.md, One voice).
-                        let contour = w
-                            .face_spec()
-                            .is_some_and(|face| matches!(face.draws, loom_core::FaceDraw::Contour(_)));
+                        let contour = w.face_spec().is_some_and(|face| {
+                            matches!(
+                                face.draws,
+                                loom_core::FaceDraw::Contour(_) | loom_core::FaceDraw::Bar(_)
+                            )
+                        });
                         contour
                             || matches!(
                                 w.kind,

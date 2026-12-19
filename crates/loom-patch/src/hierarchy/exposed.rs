@@ -40,10 +40,12 @@ pub fn shown_item(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<Item
         WidgetKind::Meter if descriptor.meter_display(widget).is_some() => Some(ItemRef::display(widget.bind())),
         WidgetKind::Meter | WidgetKind::Scope => Some(ItemRef::output(widget.bind())),
         // A contour face stands for its module's level display, which it
-        // shows as its dots, so the level can still be exposed
-        // (module-faces.md, The contour form, The level).
+        // shows as its dots, and a bar face for the Transport's beat, which
+        // it shows as its cells, so each can still be exposed
+        // (module-faces.md, The contour form, The level; The bar form).
         WidgetKind::Face { .. } => match widget.face_spec()?.draws {
             loom_core::FaceDraw::Contour(draw) => draw.level.map(ItemRef::display),
+            loom_core::FaceDraw::Bar(draw) => draw.beat.map(ItemRef::display),
             _ => None,
         },
         // A ring draws its step out of its module's length parameter, which

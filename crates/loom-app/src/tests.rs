@@ -705,10 +705,11 @@ fn test_modules_are_listed_only_with_the_flag() {
         test_modules: true,
         ..app_args()
     });
-    // The three test modules and the patch's Transport.
+    // The three test modules, the patch's Transport, and the Clock whose
+    // ring moves for the live-value tests.
     assert_eq!(
         app.session.controller.graph().nodes().count(),
-        4,
+        5,
         "{}",
         app.alerts.status()
     );

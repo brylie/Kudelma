@@ -497,6 +497,11 @@ pub struct WidgetView {
     /// grid's row of cells: half a grid unit higher than its place, so its
     /// box is centred on the row (panels.md, Level with a grid's rows).
     pub level: bool,
+    /// The mark between this box and the next widget, the box just to
+    /// its right, when the two are joined: this box's caption spans both,
+    /// and the mark stands between them in `surfaces.text_dim`, as "/"
+    /// between beats and the beat unit (panel-widgets.md, Joined boxes).
+    pub joined: Option<String>,
 }
 
 /// A shape preview's height in grid units.

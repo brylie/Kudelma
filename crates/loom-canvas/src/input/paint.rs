@@ -619,6 +619,37 @@ impl CanvasModel<'_> {
                         ));
                     }
                 }
+                // A bar face's words under its row: the bar at the left,
+                // the beat at the right (module-faces.md, The bar form).
+                crate::face::FacePicture::Bar(picture) => {
+                    let live = state
+                        .faces
+                        .bar((module.id, widget))
+                        .or_else(|| values.bar_live(module.id, widget));
+                    if let Some(live) = live {
+                        let [(bar, left), (beat, right)] = crate::face::bar::words(&layout, picture, live, self.style);
+                        let room = layout.plot.width * 0.5 * zoom;
+                        painter.text(&one_line(
+                            &bar,
+                            label_px,
+                            room,
+                            Align::Left,
+                            to_screen(left),
+                            self.style.surfaces.text,
+                            clip,
+                        ));
+                        painter.text(&one_line(
+                            &beat,
+                            // At the badge's size, as the label's is quantised.
+                            (crate::tile_text::BADGE_SIZE * zoom * 2.0).round() / 2.0,
+                            room,
+                            Align::Right,
+                            to_screen(right),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                    }
+                }
                 crate::face::FacePicture::Response => {}
             }
             // The legend's names, each after its line sample, in its output's

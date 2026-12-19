@@ -129,6 +129,17 @@ impl CanvasModel<'_> {
                                 .extend(crate::face::body::marks(&layout, value, live, full, self.style));
                         }
                     }
+                    (crate::face::FacePicture::Bar(picture), Some(values)) => {
+                        if let Some(live) = state
+                            .faces
+                            .bar((module.id, widget))
+                            .or_else(|| values.bar_live(module.id, widget))
+                        {
+                            overlay
+                                .shapes
+                                .extend(crate::face::bar::marks(&layout, picture, live, self.style));
+                        }
+                    }
                     (crate::face::FacePicture::Contour(_), Some(values)) => {
                         if let Some(live) = state
                             .faces
@@ -150,7 +161,8 @@ impl CanvasModel<'_> {
                         crate::face::FacePicture::NumberLine(_)
                         | crate::face::FacePicture::PhaseRing(_)
                         | crate::face::FacePicture::Body(_)
-                        | crate::face::FacePicture::Contour(_),
+                        | crate::face::FacePicture::Contour(_)
+                        | crate::face::FacePicture::Bar(_),
                         None,
                     ) => {}
                 }

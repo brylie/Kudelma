@@ -35,6 +35,9 @@ pub enum FaceKind {
     /// starts, with handles on its corners (module-faces.md, The contour
     /// form).
     Contour,
+    /// The Event lanes archetype in its bar form: the beats of one bar as
+    /// cells that fill as they play (module-faces.md, The bar form).
+    Bar,
 }
 
 impl FaceKind {
@@ -49,6 +52,7 @@ impl FaceKind {
             Self::Chain => "chain",
             Self::Body => "body",
             Self::Contour => "contour",
+            Self::Bar => "bar",
         }
     }
 }
@@ -548,6 +552,23 @@ pub enum FaceDraw {
     /// The contour a gate starts, with handles on its corners and a dot
     /// where voice 1 is (module-faces.md, The contour form).
     Contour(ContourDraw),
+    /// The beats of one bar, grouped as the time signature counts them, and
+    /// where the transport is in it (module-faces.md, The bar form).
+    Bar(BarDraw),
+}
+
+/// What a bar face needs from its module (module-faces.md, The bar form).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BarDraw {
+    /// The display value of where the transport is: the bar from 0 plus
+    /// the bar phase, in one value so the two always agree.
+    pub place: &'static str,
+    /// The display value that is 1 while the transport runs.
+    pub running: &'static str,
+    /// The beat display the face stands for, if any: the face shows the
+    /// beat, so the tile draws no light for it, and a sub-patch can still
+    /// expose it, where it draws as a light.
+    pub beat: Option<&'static str>,
 }
 
 /// What a contour face needs from its module (module-faces.md, The contour
@@ -737,6 +758,7 @@ impl PartialEq for FaceDraw {
                 },
             ) => ag == bg && a == b && ar == br && at == bt && am == bm,
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
+            (Self::Bar(a), Self::Bar(b)) => a == b,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
@@ -747,7 +769,8 @@ impl PartialEq for FaceDraw {
                 | Self::Taps { .. }
                 | Self::Chain { .. }
                 | Self::Body { .. }
-                | Self::Contour(_),
+                | Self::Contour(_)
+                | Self::Bar(_),
                 _,
             ) => false,
         }
@@ -767,7 +790,8 @@ impl FaceSpec {
             | FaceDraw::Taps { .. }
             | FaceDraw::Chain { .. }
             | FaceDraw::Body { .. }
-            | FaceDraw::Contour(_) => None,
+            | FaceDraw::Contour(_)
+            | FaceDraw::Bar(_) => None,
         }
     }
 
@@ -782,7 +806,8 @@ impl FaceSpec {
             | FaceDraw::Taps { .. }
             | FaceDraw::Chain { .. }
             | FaceDraw::Body { .. }
-            | FaceDraw::Contour(_) => &[],
+            | FaceDraw::Contour(_)
+            | FaceDraw::Bar(_) => &[],
         }
     }
 

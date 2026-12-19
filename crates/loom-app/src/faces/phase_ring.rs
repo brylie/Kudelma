@@ -312,7 +312,7 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
 }
 
 /// True when the transport drives the ring at `widget` of module `id`:
-/// Transport's and Clock's rings, a phase input that reads the bar phase
+/// Clock's ring, a phase input that reads the bar phase
 /// with no cable, and one cabled from Transport's or Clock's phase,
 /// directly or through a chain of Phase Reset, Reverse, Scale, and Shift,
 /// each of which keeps the transport's timing and the wrap that shows it.
@@ -330,7 +330,7 @@ pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) 
         return false;
     }
     match *form {
-        RingForm::One { from_transport, .. } => from_transport || node.descriptor.id == loom_core::TRANSPORT_MODULE,
+        RingForm::One { from_transport, .. } => from_transport,
         _ => form
             .input()
             .is_some_and(|name| input_is_driven(controller, id, name, 0)),

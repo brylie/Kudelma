@@ -42,6 +42,7 @@ fn knob(x: u8, y: u8) -> WidgetView {
         given_size: None,
         takes_modulation: true,
         level: false,
+        joined: None,
     }
 }
 
@@ -53,6 +54,7 @@ fn a_meter_does_not_grow_over_a_widget() {
     let widget = |kind, x, y| WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
         level: false,
+        joined: None,
         kind,
         x,
         y,
@@ -155,6 +157,7 @@ fn a_growing_scope_moves_the_controls_below_it_down() {
                 given_size: None,
                 takes_modulation: false,
                 level: false,
+                joined: None,
             },
             knob(0, 8),
         ],
@@ -201,6 +204,7 @@ fn growable_tiles_use_saved_dimensions() {
                 given_size: None,
                 takes_modulation: false,
                 level: false,
+                joined: None,
             },
         ],
         ..PanelView::default()
@@ -286,6 +290,7 @@ fn controls_take_the_press_and_lights_do_not() {
                 given_size: None,
                 takes_modulation: false,
                 level: false,
+                joined: None,
             },
         ],
         ..PanelView::default()
@@ -548,6 +553,7 @@ fn tile_with(kind: WidgetViewKind, width: u8, height: u8) -> ModuleView {
         widgets: vec![WidgetView {
             takes_modulation: crate::scene::tests::takes_modulation(&kind),
             level: false,
+            joined: None,
             kind,
             x: 0,
             y: 0,
@@ -645,6 +651,7 @@ fn a_widget_below_any_trace_display_moves_down() {
             given_size: None,
             takes_modulation: true,
             level: false,
+            joined: None,
         });
         tile.size = Some((40, 40));
         let display = tile.widget_bounds(0).unwrap();
@@ -671,6 +678,7 @@ fn stacked_displays_never_cover_each_other() {
         given_size: None,
         takes_modulation: false,
         level: false,
+        joined: None,
     });
     tile.size = Some((40, 60));
     let upper = tile.widget_bounds(0).unwrap();
@@ -686,6 +694,7 @@ fn placed(kind: WidgetViewKind, x: u8, y: u8) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
         level: false,
+        joined: None,
         kind,
         x,
         y,
@@ -980,6 +989,7 @@ fn a_growing_xy_scope_moves_what_is_below_it() {
         given_size: None,
         takes_modulation: true,
         level: false,
+        joined: None,
     });
     let before = tile.widget_bounds(1).unwrap().y;
     tile.size = Some((40, 40));
@@ -1184,6 +1194,7 @@ fn a_designed_panel_does_not_grow() {
             given_size: Some((14, 7)),
             takes_modulation: false,
             level: false,
+            joined: None,
         }],
         labels: vec![LabelView {
             x: 2,
@@ -1281,6 +1292,7 @@ fn a_drop_follows_what_the_app_set() {
     let widget = |kind| WidgetView {
         takes_modulation: takes_modulation(&kind),
         level: false,
+        joined: None,
         kind,
         x: 0,
         y: 0,

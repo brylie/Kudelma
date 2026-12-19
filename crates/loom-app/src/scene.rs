@@ -426,7 +426,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     | loom_core::FaceDraw::Taps { .. }
                     | loom_core::FaceDraw::Chain { .. }
                     | loom_core::FaceDraw::Body { .. }
-                    | loom_core::FaceDraw::Contour(_) => "",
+                    | loom_core::FaceDraw::Contour(_)
+                    | loom_core::FaceDraw::Bar(_) => "",
                 };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
@@ -492,6 +493,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     .then(|| d.widget_size(w)),
                 takes_modulation: d.widget_takes_modulation(w),
                 level: w.level,
+                joined: w.joined.map(str::to_string),
             }
         })
         .collect();
@@ -1359,6 +1361,37 @@ fn fill_contour(
     }
 }
 
+/// Sets a bar face's picture, description, and where the transport is
+/// (module-faces.md, The bar form). The cells are built again only when
+/// the time signature changes; where the transport is, is a live value.
+fn fill_bar(
+    values: &mut PanelValues,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let face_value = crate::faces::bar::value(node.descriptor, face, node);
+    let live = crate::faces::bar::live(id, index, face, node, readings);
+    let beats = match &face_value.picture {
+        loom_canvas::FacePicture::Bar(picture) => picture.beats(),
+        _ => 0,
+    };
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    description.push(crate::faces::bar::live_words(&live, beats));
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_bar_live(tile, index, live);
+    }
+}
+
 /// Sets one number line's picture, description, and live marks: its
 /// picture again only when its parameters or chosen ranges changed; each
 /// input it draws from the probe on the output its cable comes from, or
@@ -1512,7 +1545,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | loom_core::FaceDraw::Taps { .. }
                     | loom_core::FaceDraw::Chain { .. }
                     | loom_core::FaceDraw::Body { .. }
-                    | loom_core::FaceDraw::Contour(_),
+                    | loom_core::FaceDraw::Contour(_)
+                    | loom_core::FaceDraw::Bar(_),
                 )
                 | None => {
                     continue;
@@ -1743,6 +1777,10 @@ pub fn update_panel_values_dragging(
                     }
                     loom_core::FaceDraw::Body { .. } => {
                         fill_body(values, controller, hierarchy, (id, node, index, face), readings);
+                        continue;
+                    }
+                    loom_core::FaceDraw::Bar(_) => {
+                        fill_bar(values, hierarchy, (id, node, index, face), readings);
                         continue;
                     }
                     loom_core::FaceDraw::Contour(draw) => {
@@ -2979,6 +3017,7 @@ pub fn build_with_clock(
                                     kind: WidgetViewKind::Note { width: 10 },
                                     takes_modulation: false,
                                     level: false,
+                                    joined: None,
                                     x: 0,
                                     y: row as u8,
                                     label: (*line).to_string(),

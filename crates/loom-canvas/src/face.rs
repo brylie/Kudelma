@@ -13,6 +13,7 @@
 //! handle and no target. Colours and line widths come from the borrowed
 //! style (visual-system.md, How the definition is built).
 
+pub mod bar;
 pub mod body;
 pub mod chain;
 pub mod contour;
@@ -84,6 +85,9 @@ pub enum Archetype {
         /// Loop stand.
         band: u8,
     },
+    /// The beats of one bar as cells that fill as they play
+    /// (module-faces.md, The bar form).
+    Bar,
 }
 
 impl Archetype {
@@ -99,6 +103,7 @@ impl Archetype {
             Self::Chain => DARK.faces.min.chain,
             Self::Body => DARK.faces.min.body,
             Self::Contour { .. } => DARK.faces.min.contour,
+            Self::Bar => DARK.faces.min.bar,
         }
     }
 }
@@ -265,6 +270,8 @@ pub enum FacePicture {
     Body(body::BodyPicture),
     /// A contour face's line colour; its shape is the face's one curve.
     Contour(contour::ContourPicture),
+    /// A bar face's cells, grouped as the time signature counts them.
+    Bar(bar::BarPicture),
 }
 
 /// One response curve.
@@ -409,6 +416,7 @@ impl FaceLayout {
         match face.archetype {
             Archetype::ResponseCurve => Self::curve(rect, 0),
             Archetype::NumberLine
+            | Archetype::Bar
             | Archetype::PhaseRing(_)
             | Archetype::Taps(_)
             | Archetype::Chain
@@ -489,6 +497,7 @@ impl FaceLayout {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
             Archetype::Taps(_) => taps::handle_centre(self, place),
             Archetype::ResponseCurve
+            | Archetype::Bar
             | Archetype::NumberLine
             | Archetype::Chain
             | Archetype::Body
@@ -734,6 +743,10 @@ pub(crate) fn build(
             chain::build(layout, picture, full, style, shapes);
             return;
         }
+        FacePicture::Bar(picture) => {
+            bar::build(layout, picture, style, shapes);
+            return;
+        }
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
             if full {
@@ -922,7 +935,9 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
             vec![handle_disc(layout.handle_rect(*place), style)]
         }
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
-        FacePicture::NumberLine(_) | FacePicture::PhaseRing(_) | FacePicture::Chain(_) => Vec::new(),
+        FacePicture::NumberLine(_) | FacePicture::PhaseRing(_) | FacePicture::Chain(_) | FacePicture::Bar(_) => {
+            Vec::new()
+        }
     }
 }
 

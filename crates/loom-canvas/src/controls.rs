@@ -373,6 +373,7 @@ pub struct PanelValues {
     /// Where each contour face's voice is now (module-faces.md, The contour
     /// form).
     contour_live: HashMap<(u32, usize), crate::ContourLive>,
+    bar_live: HashMap<(u32, usize), crate::BarLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
@@ -430,6 +431,7 @@ impl PanelValues {
             ring_live: HashMap::new(),
             body_live: HashMap::new(),
             contour_live: HashMap::new(),
+            bar_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
             marks: 0,
@@ -676,6 +678,22 @@ impl PanelValues {
         self.contour_live.insert((module, widget), live);
         self.marks += 1;
         true
+    }
+
+    /// Sets where a bar face's transport is. Gives whether it changed. No
+    /// generation moves: the overlay draws the fill on every frame.
+    pub fn set_bar_live(&mut self, module: u32, widget: usize, live: crate::BarLive) -> bool {
+        if self.bar_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.bar_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Where a bar face's transport is, if it has read anything.
+    pub fn bar_live(&self, module: u32, widget: usize) -> Option<&crate::BarLive> {
+        self.bar_live.get(&(module, widget))
     }
 
     /// Where a contour face's voice is, if it has read anything.

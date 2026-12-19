@@ -7548,6 +7548,96 @@
         }
       }
     },
+    "bar": {
+      "$description": "A bar face's beat cells (module-faces.md, The bar form).",
+      "cell": {
+        "$type": "dimension",
+        "$value": { "value": 36, "unit": "px" },
+        "$description": "A cell's height.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between two cells of one group.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "group_gap": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room between two groups of the bar's pulses.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "tight_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The room between two cells of one group when the usual gap would leave a cell narrower than the gap, as at 32 beats.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "tight_group_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room between two groups then.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "past": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.3529, 0.2902, 0.1804], "alpha": 1.0000, "hex": "#5a4a2e" },
+        "$description": "A beat already played in this bar: a dim warm tone.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.warning", "delta_e": 14.8, "vision": "protanopia" }
+          }
+        }
+      },
+      "now": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.5412, 0.4314, 0.2275], "alpha": 1.0000, "hex": "#8a6e3a" },
+        "$description": "The beat now playing, as far as it has played: a brighter warm tone, at 3:1 against the slot.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.slot", "floor": "mark 3:1", "contrast": 3.74 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.39 }],
+            "nearest_role": { "role": "roles.warning", "delta_e": 9.9, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The white edge where the beat now playing's fill ends.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -7736,6 +7826,29 @@
           "$type": "dimension",
           "$value": { "value": 64, "unit": "px" },
           "$description": "A contour face: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "bar": {
+        "$description": "A bar face: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A bar face: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 64, "unit": "px" },
+          "$description": "A bar face: width and height.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "size"

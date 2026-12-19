@@ -247,6 +247,7 @@ fn a_surface_wraps_at_twelve_units() {
         given_size: None,
         takes_modulation: true,
         level: false,
+        joined: None,
     };
     let panel = flow_layout((0..5).map(|i| knob(&i.to_string())).collect());
     let places: Vec<(u8, u8)> = panel.widgets.iter().map(|w| (w.x, w.y)).collect();
@@ -916,6 +917,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             given_size: None,
             takes_modulation: kind.takes_modulation(),
             level: false,
+            joined: None,
         };
         assert_eq!(view.size(), kind.size(names.len()), "{kind:?}");
     }
@@ -970,6 +972,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             given_size: None,
             takes_modulation: false,
             level: false,
+            joined: None,
         };
         assert_eq!(view.size(), kind.size(0), "{kind:?}");
     }

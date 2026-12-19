@@ -216,7 +216,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
-    use loom_core::FaceKind::{Body, Chain, Contour, NumberLine, PhaseRing, ResponseCurve, Taps};
+    use loom_core::FaceKind::{Bar, Body, Chain, Contour, NumberLine, PhaseRing, ResponseCurve, Taps};
     let built = [
         (env::ENVELOPE.id, Contour),
         (acoustic::BARS_AND_BELLS.id, Body),
@@ -251,7 +251,7 @@ fn the_built_faces_match_their_archetype() {
         (phase::SPLIT.id, PhaseRing),
         (phase::SPAN.id, PhaseRing),
         (clock::CLOCK.id, PhaseRing),
-        (transport::TRANSPORT.id, PhaseRing),
+        (transport::TRANSPORT.id, Bar),
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
         (time::DELAY.id, Taps),

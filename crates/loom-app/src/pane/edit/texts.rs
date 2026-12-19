@@ -24,9 +24,11 @@ impl Texts {
         };
         for_each_tile_text(tile, style, |item| {
             let owner = match item.kind {
-                TextKind::Caption(at) | TextKind::Option(at, _) | TextKind::Value(at) | TextKind::Status(at) => {
-                    Some(at)
-                }
+                TextKind::Caption(at)
+                | TextKind::Option(at, _)
+                | TextKind::Value(at)
+                | TextKind::Status(at)
+                | TextKind::Joiner(at) => Some(at),
                 TextKind::Label(_) | TextKind::FrameTitle(_) => None,
                 TextKind::Title | TextKind::Badge | TextKind::Unknown | TextKind::Port(_) => return,
             };

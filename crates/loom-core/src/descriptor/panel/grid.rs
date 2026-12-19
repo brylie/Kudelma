@@ -326,6 +326,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -344,6 +345,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -363,6 +365,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 

@@ -208,6 +208,12 @@ pub struct Widget {
     /// alone, as tall as the row, with no caption (panels.md, Level with a
     /// grid's rows). Set with [`Widget::level_with_cells`].
     pub level: bool,
+    /// The mark drawn between this box and the box just to its right, whose
+    /// caption this one's spans: "Time" over a beats number and a beat unit
+    /// list, with "/" between them, read as a musician says "4 / 4"
+    /// (panel-widgets.md, Joined boxes). The box to its right shows no
+    /// caption of its own. Set with [`Widget::joined`].
+    pub joined: Option<&'static str>,
 }
 
 /// The shortest window an XY scope's trail shows, in seconds: the default
@@ -326,6 +332,14 @@ impl Widget {
         self
     }
 
+    /// The same box joined to the box just to its right by `mark`: its
+    /// caption spans both, and `mark` stands between them
+    /// (panel-widgets.md, Joined boxes).
+    pub const fn joined(mut self, mark: &'static str) -> Self {
+        self.joined = Some(mark);
+        self
+    }
+
     /// The same display widget, shown only while the choice parameter `param`
     /// holds one of `choices`, counted from 0. Its columns close up when it
     /// hides, so the panel gets narrower (panel-widgets.md, Level history).
@@ -356,6 +370,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -383,6 +398,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -483,6 +499,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -501,6 +518,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -522,6 +540,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -551,6 +570,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -567,6 +587,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -583,6 +604,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -603,6 +625,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -635,6 +658,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -652,6 +676,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -676,6 +701,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -695,6 +721,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -712,6 +739,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -728,6 +756,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -744,6 +773,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -762,6 +792,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -787,6 +818,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -813,6 +845,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -893,6 +926,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -910,6 +944,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -942,6 +977,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -976,6 +1012,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -996,6 +1033,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -1014,6 +1052,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -1034,6 +1073,7 @@ impl Widget {
             height: None,
             letter: None,
             level: false,
+            joined: None,
         }
     }
 
@@ -2325,6 +2365,25 @@ impl ModuleDescriptor {
             if widget.letter.is_some() && widget.kind != WidgetKind::Toggle {
                 return Err(name("only a toggle can be a button with a letter"));
             }
+            // A joined box's caption spans the box listed after it, so that
+            // box stands just to its right, as tall, and shows no caption of
+            // its own (panel-widgets.md, Joined boxes).
+            if widget.joined.is_some() {
+                let boxed = |w: &Widget| matches!(w.kind, WidgetKind::Number { .. } | WidgetKind::Select);
+                let size = self.widget_size(widget);
+                let next = panel.widgets.get(i + 1).filter(|next| {
+                    boxed(next)
+                        && next.y == widget.y
+                        && next.x == widget.x + size.0
+                        && self.widget_size(next).1 == size.1
+                        && next.caption == Some("")
+                });
+                if !boxed(widget) || next.is_none() {
+                    return Err(name(
+                        "a joined box is a number or a select list, followed by one just to its right, as tall, with no caption",
+                    ));
+                }
+            }
             let (w, h) = self.widget_size(widget);
             if u16::from(widget.x) + u16::from(w) > u16::from(panel.width)
                 || u16::from(widget.y) + u16::from(h) > u16::from(panel.height)
@@ -2478,6 +2537,25 @@ impl ModuleDescriptor {
             }
         }
         match face.draws {
+            FaceDraw::Bar(draw) => {
+                for name in [draw.place, draw.running] {
+                    if !face.reads.contains(&name) {
+                        return Err(format!("a bar face draws `{name}`, so it must read it"));
+                    }
+                }
+                if let Some(beat) = draw.beat
+                    && self
+                        .display_index(beat)
+                        .is_none_or(|i| self.displays[i].kind != DisplayKind::Trigger)
+                {
+                    return Err(format!(
+                        "a bar face stands for `{beat}`, which must be a trigger display"
+                    ));
+                }
+                if !face.handles.is_empty() {
+                    return Err("a bar face has no handles: the transport moves it".to_string());
+                }
+            }
             FaceDraw::Contour(draw) => {
                 if !face.reads.contains(&draw.place) {
                     return Err(format!("a contour face draws `{}`, so it must read it", draw.place));

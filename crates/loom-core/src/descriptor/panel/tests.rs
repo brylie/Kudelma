@@ -1648,3 +1648,101 @@ fn a_control_stands_on_a_face_only_in_its_title_band() {
     ];
     refused(&NO_BAND);
 }
+
+/// A bar face that reads its `place` and `running` and stands for a
+/// trigger display.
+static BAR: FaceSpec = FaceSpec {
+    kind: FaceKind::Bar,
+    handles: &[],
+    reads: &["place", "running"],
+    mode: None,
+    draws: FaceDraw::Bar(crate::descriptor::BarDraw {
+        place: "place",
+        running: "running",
+        beat: Some("beat"),
+    }),
+};
+
+/// The registry takes a bar face that reads what it draws and stands for
+/// a trigger display, and refuses one that does not read its place, or
+/// that stands for a level (module-faces.md, The bar form).
+#[test]
+fn a_bar_face_reads_its_place_and_stands_for_a_trigger() {
+    /// One test display value.
+    const fn spec(name: &'static str, kind: DisplayKind) -> DisplaySpec {
+        DisplaySpec {
+            name,
+            label: name,
+            description: "A test value.",
+            kind,
+            range: DisplayRange::UNIT,
+            text: None,
+        }
+    }
+    /// The Transport's three display values; `beat` of the given kind.
+    const fn displays(beat: DisplayKind) -> [DisplaySpec; 3] {
+        [
+            spec("place", DisplayKind::Level),
+            spec("running", DisplayKind::Level),
+            spec("beat", beat),
+        ]
+    }
+    static TRIGGER: [DisplaySpec; 3] = displays(DisplayKind::Trigger);
+    static LEVEL: [DisplaySpec; 3] = displays(DisplayKind::Level);
+    static ON_BAR: [Widget; 1] = [Widget::face(0, 0, 12, 4, &BAR)];
+    static ON_BLIND: [Widget; 1] = [Widget::face(0, 0, 12, 4, &BLIND)];
+    static BLIND: FaceSpec = FaceSpec {
+        reads: &["running"],
+        ..BAR
+    };
+    let check = |widgets: &'static [Widget], displays: &'static [DisplaySpec]| {
+        ModuleDescriptor {
+            panel: Panel::new(12, 4, widgets),
+            displays,
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&ON_BAR, &TRIGGER), Ok(()));
+    let error = check(&ON_BAR, &LEVEL).unwrap_err();
+    assert!(error.contains("must be a trigger display"), "{error}");
+    let error = check(&ON_BLIND, &TRIGGER).unwrap_err();
+    assert!(error.contains("so it must read it"), "{error}");
+}
+
+/// A joined box is a number or a select list followed by one just to its
+/// right, as tall, with no caption; the registry refuses any other pair
+/// (panel-widgets.md, Joined boxes).
+#[test]
+fn a_joined_box_needs_its_partner_beside_it() {
+    let check = |widgets: &'static [Widget]| {
+        ModuleDescriptor {
+            params: &[GAIN, CUTOFF],
+            panel: Panel::new(8, 3, widgets),
+            ..NAMED
+        }
+        .check_panel()
+    };
+    static JOINED: [Widget; 2] = [
+        Widget::number(0, 0, "gain").captioned("Both").joined("/").wide(4),
+        Widget::number(4, 0, "cutoff").captioned("").wide(4),
+    ];
+    assert_eq!(check(&JOINED), Ok(()));
+    static CAPTIONED: [Widget; 2] = [
+        Widget::number(0, 0, "gain").joined("/").wide(4),
+        Widget::number(4, 0, "cutoff").wide(4),
+    ];
+    static APART: [Widget; 2] = [
+        Widget::number(0, 0, "gain").joined("/").wide(3),
+        Widget::number(4, 0, "cutoff").captioned("").wide(4),
+    ];
+    static ALONE: [Widget; 1] = [Widget::number(0, 0, "gain").joined("/").wide(4)];
+    static KNOB: [Widget; 2] = [
+        Widget::knob(0, 0, "gain").joined("/"),
+        Widget::number(3, 0, "cutoff").captioned("").wide(4),
+    ];
+    for widgets in [&CAPTIONED[..], &APART[..], &ALONE[..], &KNOB[..]] {
+        let error = check(widgets).unwrap_err();
+        assert!(error.contains("a joined box"), "{error}");
+    }
+}

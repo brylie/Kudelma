@@ -451,7 +451,9 @@ fn a_modulation_dot_is_clear_of_the_edge_and_the_captions() {
 
 /// The caption of a number, a readout, and a select list stands over the
 /// middle of its box when it is no wider than its cell, on every built-in
-/// panel (panels.md, Panel layout, principle 7).
+/// panel (panels.md, Panel layout, principle 7). A joined box's caption
+/// stands over the middle of it and the box to its right together
+/// (panel-widgets.md, Joined boxes).
 #[test]
 fn the_caption_of_a_box_stands_over_it() {
     let mut boxes = 0;
@@ -467,7 +469,11 @@ fn the_caption_of_a_box_stands_over_it() {
                     widget.kind,
                     WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } | WidgetViewKind::Select { .. }
                 );
-                let cell = tile.widget_bounds(index).unwrap();
+                let mut cell = tile.widget_bounds(index).unwrap();
+                if widget.joined.is_some() {
+                    let next = tile.widget_bounds(index + 1).unwrap();
+                    cell.width = next.x + next.width - cell.x;
+                }
                 if !boxed || loom_canvas::text_width(&widget.label, item.size) > cell.width {
                     return;
                 }
@@ -768,4 +774,40 @@ fn no_number_loses_its_scale() {
     }
     assert!(checked > 1_000, "{checked} values");
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The Transport's beats and beat unit are joined boxes: one caption,
+/// "Time", centred over both, none over the unit list, and "/" centred in
+/// the gap between the boxes, level with their text, inside neither box
+/// (panel-widgets.md, Joined boxes).
+#[test]
+fn the_time_signature_reads_as_one_value() {
+    let d = &loom_modules::transport::TRANSPORT;
+    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let tile = tile_of(d, &values);
+    let index = |name: &str| d.panel.widgets.iter().position(|w| w.binds(name)).unwrap();
+    let (beats, unit) = (index("beats"), index("beat_unit"));
+    let (left, right) = (tile.widget_bounds(beats).unwrap(), tile.widget_bounds(unit).unwrap());
+    let mut captions = Vec::new();
+    let mut marks = Vec::new();
+    loom_canvas::for_each_tile_text(&tile, &loom_style::DARK, |item| match item.kind {
+        loom_canvas::TextKind::Caption(at) if at == beats || at == unit => {
+            captions.push((at, item.content.to_string(), item.anchor));
+        }
+        loom_canvas::TextKind::Joiner(at) => marks.push((at, item.content.to_string(), item.anchor)),
+        _ => {}
+    });
+    let time = captions.iter().find(|(at, ..)| *at == beats).unwrap();
+    assert_eq!(time.1, "Time");
+    let middle = (left.x + right.x + right.width) * 0.5;
+    assert!((time.2.x - middle).abs() < 0.5, "{} against {middle}", time.2.x);
+    assert!(
+        captions.iter().all(|(at, text, _)| *at != unit || text.is_empty()),
+        "{captions:?}"
+    );
+    assert_eq!(marks.len(), 1, "{marks:?}");
+    let (at, mark, place) = &marks[0];
+    assert_eq!((*at, mark.as_str()), (beats, "/"));
+    assert!(place.x > left.x + left.width * 0.5 && place.x < right.x + right.width * 0.5);
+    assert!(place.y > time.2.y, "under the caption");
 }
