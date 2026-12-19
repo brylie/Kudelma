@@ -62,7 +62,7 @@ There is no Pitch, as none of these plays a note.
    - **Tambourine:** 8 pairs of jingles, loose on pins with a gap of 6 mm. Each pair has 16 tones of its own, in the ratios of a thin round plate, and no two pairs are in tune.
    - **Sleigh bells:** 12 bells on a strap, each with six tones of its own and a pellet inside. The strap bends, so each bell follows the hand late by its own time, from 4 to 34 ms, and one stroke is many bounces spread over a moment.
    - **Shaker** is fine grains in a metal tube. Its grains share one energy and are not followed one by one.
-9. **A stroke lands on the beat.** Loose parts need a moment to cross their gaps, and a player starts early by that much. So a stroke of the gate is a hand that stopped a moment ago: every part is where it would then be, and the first lands at once. *Why:* a part needs 17 to 67 ms to cross its gap at a full stroke, and longer at a soft one, so a stroke that starts at the gate sounds late by that much. This is our own rule.
+9. **A stroke lands on the beat.** Loose parts need a moment to cross their gaps, and a player starts early by that much. So a stroke of the gate is a hand that stopped a moment ago: every part is where it would then be, and the first that sounds lands at once. A part that the stroke is too soft to lift stays on its wall, and a part that only hops and falls back too slowly to sound is not the first. So a softer stroke is softer and never louder, down to silence, and it is as much on the beat. *Why:* a part needs 17 to 67 ms to cross its gap at a full stroke, and longer at a soft one, so a stroke that starts at the gate sounds late by that much. This is our own rule.
 10. **No hand is faster than a hard stroke and a half,** and none changes its speed sooner than a stroke that stops in 2 ms. Parts that the hand holds on the far wall are thrown back from it, and a part that bounces again while it rings gives its tones no more than its hardest bounce would. *Why:* a Motion that jumps would land every part in one sample, and the sum would reach the limit of a sample.
 
 ### Face
@@ -81,15 +81,17 @@ For the shaker and the güiro: These were read: P. R. Cook and S. Lakatos, "Usin
 
 ## Acceptance criteria
 
-- [x] Each instrument meets the [limits](physical-instruments.md#limits), the pitch limit aside, as the lab measures them: after one stroke a voice of loose parts costs 0.12 to 0.18% of real time, and 64 voices 5.6 to 14.5%. While every voice is shaken at 6 Hz and struck four times a second, a voice costs 0.33 to 0.47%, and 64 voices 26 to 32%. That is over the limit, and it is accepted for this busiest case. No setting brings it to the limit of a sample (`extremes_stay_in_range`).
+- [x] Each instrument meets the [limits](physical-instruments.md#limits), the pitch limit aside, as the lab measures them: after one stroke a voice of loose parts costs 0.12 to 0.19% of real time, and 64 voices 5.5 to 14.4%. While every voice is shaken at 6 Hz and struck four times a second, a voice costs 0.33 to 0.47%, and 64 voices 25 to 32%. That is over the limit, and it is accepted for this busiest case. No setting brings it to the limit of a sample (`extremes_stay_in_range`).
 - [x] An LFO on Motion plays it with no gate, louder when it is faster, and a still one is silent (`the_hand_alone_plays`). A loose part sounds only when the hand turns sharply enough to lift it from its wall. So a slow and shallow LFO, such as 1 Hz at half depth, plays no maracas, tambourine, or sleigh bells, and at 4 Hz the jingles of the tambourine, which have 6 mm to gather speed in, are soft against a stroke of the gate.
 - [x] A keyboard alone plays it.
 - [x] A hard stroke is brighter and sharper than a light one (`an_accent_is_brighter`, `an_accent_is_sharper`), and wakes the skin and the rim of the tambourine (`a_strong_stroke_meets_the_palm`).
 - [x] Every loose part has tones of its own, and peas share one shell (`every_part_has_tones_of_its_own`, `peas_share_one_shell`). A strap spreads the stroke (`a_strap_spreads_the_stroke`).
-- [x] The first part of a stroke lands within 2 ms of the gate (`a_stroke_lands_on_the_beat`).
+- [x] The first part of a stroke lands within 2 ms of the gate (`a_stroke_lands_on_the_beat`), and a soft stroke that sounds does so within 2.5 ms (`a_soft_stroke_lands_on_the_beat`).
+- [x] A softer stroke is never louder, and the softest is silent, for the loose parts alone and for each instrument with its stroke back (`a_softer_stroke_is_never_louder`, `a_softer_gate_is_never_louder`, `a_weak_stroke_on_flying_parts_is_no_bang`).
+- [x] At the usual settings there are 40 peas, 8 pairs of jingles, and 12 bells (`the_usual_number_of_loose_parts`).
 - [x] A jingle's tones are in the printed ratios of a free round plate, and a part falls back after `2 v / g` with the share of its speed that it keeps (`a_plate_has_the_printed_ratios`, `a_part_falls_back_and_keeps_its_share`).
 - [x] The parts come to rest, and a still frame is silent (`the_parts_come_to_rest`, `a_still_frame_is_silent`). After the hardest throw every instrument is silent in the end (`a_hard_throw_ends_in_silence`).
-- [x] A stroke on parts that the hand holds on a wall, and a size that changes while the tones ring, make no bang (`a_stroke_on_held_parts_is_no_single_bang`, `a_new_size_keeps_what_rings`).
+- [x] A stroke on parts that the hand holds on a wall, and a size that changes while the tones ring, make no bang (`a_stroke_on_held_parts_is_no_single_bang`, `a_new_size_keeps_what_rings`). A bell that is held on the far wall is thrown back from it by the whole of the stroke, the part that its strap gives it late too (`the_rest_of_a_stroke_goes_the_way_it_began`). A tone that a new size puts too high for the sample rate fades in 2 ms, and is not cut (`a_tone_too_high_to_carry_fades_out`).
 - [x] Output is the same for every block size and every run.
 
 ## Out of scope

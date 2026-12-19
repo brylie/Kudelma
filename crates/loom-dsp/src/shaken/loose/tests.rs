@@ -273,3 +273,137 @@ fn a_part_falls_back_and_keeps_its_share() {
         speed = leaves;
     }
 }
+
+/// The sound of `count` samples after a stroke of a `strength` on fresh parts.
+fn stroke_of(kind: &Rattle, strength: f32, count: usize) -> Vec<f32> {
+    let mut loose = Loose::new(kind, RATE);
+    loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
+    let mut seed = 1;
+    loose.stroke(strength, kind.count[1]);
+    (0..count)
+        .map(|_| loose.tick(kind, 0.0, kind.count[1], [1.0, 1.0], &mut seed))
+        .collect()
+}
+
+/// The loudest sample of a sound.
+fn peak_of(sound: &[f32]) -> f32 {
+    sound.iter().fold(0.0, |most, x| most.max(x.abs()))
+}
+
+/// A softer stroke is never louder, and the softest is silent. A part on a
+/// strap that the stroke cannot lift stays on its wall: it does not fall for a
+/// quarter of a second and then land hard.
+#[test]
+fn a_softer_stroke_is_never_louder() {
+    for kind in [&JINGLES, &BELLS, &PEAS] {
+        let peaks =
+            [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0].map(|strength| peak_of(&stroke_of(kind, strength, 24_000)));
+        assert_eq!(peaks[0], 0.0, "{peaks:?}");
+        assert!(peaks.windows(2).all(|pair| pair[0] <= pair[1]), "{peaks:?}");
+        assert!(peaks[4] < 0.2 * peaks[6], "{peaks:?}");
+    }
+}
+
+/// A weak stroke on parts that fly already adds next to nothing to their
+/// sound.
+#[test]
+fn a_weak_stroke_on_flying_parts_is_no_bang() {
+    for kind in [&JINGLES, &BELLS, &PEAS] {
+        let after = |strength: f32| {
+            let mut loose = Loose::new(kind, RATE);
+            loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
+            let mut seed = 1;
+            for i in 0..4_800 {
+                let speed = FULL * (core::f32::consts::TAU * 6.0 * i as f32 / RATE).sin();
+                let _ = loose.tick(kind, speed, kind.count[1], [1.0, 1.0], &mut seed);
+            }
+            loose.stroke(strength, kind.count[1]);
+            (0..24_000)
+                .map(|_| loose.tick(kind, 0.0, kind.count[1], [1.0, 1.0], &mut seed).abs())
+                .fold(0.0, f32::max)
+        };
+        let [none, weak] = [after(0.0), after(0.01)];
+        assert!(weak <= 1.2 * none, "{weak} against {none} with no stroke");
+    }
+}
+
+/// Every stroke that sounds lands on the beat, a soft one as a full one: a part
+/// that only hops and falls back too slowly to sound does not count as the
+/// first.
+#[test]
+fn a_soft_stroke_lands_on_the_beat() {
+    for kind in [&JINGLES, &BELLS, &PEAS] {
+        for strength in [0.03, 0.1, 0.3, 1.0] {
+            let sound = stroke_of(kind, strength, 24_000);
+            let peak = peak_of(&sound);
+            if peak == 0.0 {
+                continue;
+            }
+            let first = sound.iter().position(|x| x.abs() > 0.01 * peak).expect("it sounds");
+            assert!(first < 120, "a stroke of {strength} first sounds after {first} samples");
+        }
+    }
+}
+
+/// A bell that the hand holds on the far wall is thrown back from it, and the
+/// part of the stroke that its strap still owes it goes the same way.
+#[test]
+fn the_rest_of_a_stroke_goes_the_way_it_began() {
+    let kind = &BELLS;
+    let count = kind.count[1];
+    let mut loose = Loose::new(kind, RATE);
+    loose.look(kind, [1.0, 1.0, 0.5], 1.0, |_, _| 1.0);
+    let mut seed = 1;
+    // The hand moves fast, and then slows, so the bells come to lie on the
+    // far wall.
+    let mut speed = 3.0;
+    for _ in 0..4_800 {
+        let _ = loose.tick(kind, speed, count, [1.0, 1.0], &mut seed);
+    }
+    for _ in 0..9_600 {
+        speed -= 20.0 / RATE;
+        let _ = loose.tick(kind, speed, count, [1.0, 1.0], &mut seed);
+    }
+    let held: Vec<usize> = (0..count).filter(|&b| loose.place[b] >= loose.gap[b]).collect();
+    // The others bounce close to it still.
+    assert!(held.len() >= 3, "{} of {count} bells are held", held.len());
+    let before = loose.behind;
+    loose.stroke(1.0, count);
+    for &b in &held {
+        assert!(loose.speed[b] < 0.0, "bell {b} is not thrown back");
+        assert!(loose.behind[b] > before[b], "bell {b} is owed a push at its wall");
+    }
+}
+
+/// A tone that a new size puts too high to carry is not cut in one sample. It
+/// fades in a few milliseconds, and nothing wakes it again.
+#[test]
+fn a_tone_too_high_to_carry_fades_out() {
+    let kind = &JINGLES;
+    let mut loose = Loose::new(kind, RATE);
+    loose.look(kind, [1.0, 3.0, 0.5], 1.0, |_, _| 1.0);
+    let mut seed = 1;
+    loose.stroke(1.0, kind.count[1]);
+    let mut run = |loose: &mut Loose, count: usize| {
+        (0..count).for_each(|_| {
+            let _ = loose.tick(kind, 0.0, kind.count[1], [1.0, 1.0], &mut seed);
+        });
+    };
+    run(&mut loose, 960);
+    loose.look(kind, [0.6, 3.0, 0.5], 1.0, |_, _| 1.0);
+    let gone: Vec<usize> = (0..loose.sets * loose.each)
+        .filter(|&at| loose.starts[at] == 0.0)
+        .collect();
+    assert!(!gone.is_empty(), "no tone is too high at this size");
+    let swing = |loose: &Loose| {
+        gone.iter()
+            .map(|&at| loose.last[at].abs().max(loose.before[at].abs()))
+            .sum::<f32>()
+    };
+    let at_first = swing(&loose);
+    assert!(at_first > 0.1, "the tones that go did not ring: {at_first}");
+    run(&mut loose, 1);
+    assert!(swing(&loose) > 0.5 * at_first, "cut in one sample");
+    run(&mut loose, 480);
+    assert!(swing(&loose) < 1e-3 * at_first, "still rings after 10 ms");
+}

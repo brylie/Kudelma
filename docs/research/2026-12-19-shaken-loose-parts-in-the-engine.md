@@ -27,7 +27,7 @@ The script of the second sketch is [2026-12-19-shaken-at-full-size-sketch.py](20
 
 The sketch could not be carried over as it was. Each of these is our own choice, made to meet a test or a limit, and is not from a source.
 
-1. **A stroke lands on the beat.** In the sketch a gate starts the hand, and the parts then cross their gaps. A full stroke sounded 17 to 67 ms after the gate on the bells and the gourd, and a soft one later. In the engine a stroke of the gate is a hand that stopped a moment ago, so the first part lands at once. Measured: the first sound comes 0.1 to 2 ms after a full stroke, and within 10 ms at a velocity of 0.3 on the bells.
+1. **A stroke lands on the beat.** In the sketch a gate starts the hand, and the parts then cross their gaps. A full stroke sounded 17 to 67 ms after the gate on the bells and the gourd, and a soft one later. In the engine a stroke of the gate is a hand that stopped a moment ago, so the first part lands at once. Measured: the first sound comes 0.1 to 2 ms after a full stroke, and within 2.5 ms after every softer stroke that sounds.
 2. **Two samples for each tone, and no more.** The engine keeps the last two samples of each tone, where the shared tone bank keeps a complex pair. A tone starts from nothing, at the same height at any sample rate. With 288 tones for a voice, this brought the cost within the limit.
 3. **Peas land at places of their own.** In the sketch every pea pushed the shell the same way, so peas that landed together added up, and the low end of the sound changed with the sample rate. Each landing now has a direction of its own. The gourd has less below 1 kHz for it: 24 dB under the whole, where the sketch had 15 to 19 dB and the recording 31 to 44 dB.
 4. **A soft bounce is duller on the gourd** than in the sketch (the height at which a slow bounce loses its high tones is 5 kHz, and was 9 kHz). The test that an accent is brighter needed it.
@@ -41,13 +41,13 @@ Measured with `loom-lab report`, at 48 kHz, on the maintainer's machine.
 
 | | Limit | Maracas | Tambourine | Sleigh bells |
 |---|---|---:|---:|---:|
-| One voice, % of real time | 0.3 | 0.12 | 0.12 | 0.18 |
-| 64 voices, % of real time | 16 | 5.6 | 6.2 | 14.5 |
+| One voice, % of real time | 0.3 | 0.12 | 0.14 | 0.19 |
+| 64 voices, % of real time | 16 | 5.5 | 6.1 | 14.4 |
 | Memory for a voice, KB | 64 | 14 | 14 | 14 |
 | Most an octave differs at 44.1 kHz, dB | 2.3 | 0.5 | 1.0 | 0.2 |
-| Most an octave differs at 96 kHz, dB | 2.3 | 0.4 | 1.6 | 0.2 |
+| Most an octave differs at 96 kHz, dB | 2.3 | 0.4 | 1.6 | 0.3 |
 | Samples at the limit, 20 s of random controls | 0 | 0 | 0 | 0 |
-| Peak of a full stroke | 0.5 | 0.12 | 0.47 | 0.14 |
+| Peak of a full stroke | 0.5 | 0.12 | 0.47 | 0.15 |
 
 The lab times the least of 20 blocks after one stroke. A harder case was also timed, outside the lab: every voice shaken at 6 Hz and struck four times a second. There one voice costs 0.47% (maracas), 0.36% (tambourine), and 0.33% (sleigh bells), and 64 voices 26 to 32%. The shaker, which is not changed, costs 0.15% in that case. So the limit is met as the lab measures it, and not in the busiest case. A voice was 1 KB and is 14 KB.
 
@@ -87,12 +87,12 @@ The review heard the baseline, and not this work. Its notes on these three were:
 | Tambourine | Stroke 2 | Time to a tenth of its peak | 0.73 ms | 0.06 ms | Unchanged for the ear |
 | Tambourine | Stroke back of 2 | Level against the stroke | -9.7 dB | -4.0 dB | Louder. Inconclusive |
 | Tambourine | After the last stroke, 3400 to 4400 ms | Level, dBFS | -139.9 | -92.3 | A long quiet tail. It is silent in the end |
-| Sleigh bells | Whole take | Level, dBFS | -36.6 | -36.3 | Unchanged |
-| Sleigh bells | Whole take | Centre of the spectrum | 4000 Hz | 7531 Hz | Nearer the recording, and what the maintainer asked for ("too low"). The review heard the old bells as bright and artificial. Inconclusive until heard |
-| Sleigh bells | Whole take | Above 10 kHz, of the whole | -27.4 dB | -6.7 dB | Much more. The same doubt |
+| Sleigh bells | Whole take | Level, dBFS | -36.6 | -36.4 | Unchanged |
+| Sleigh bells | Whole take | Centre of the spectrum | 4000 Hz | 7651 Hz | Nearer the recording, and what the maintainer asked for ("too low"). The review heard the old bells as bright and artificial. Inconclusive until heard |
+| Sleigh bells | Whole take | Above 10 kHz, of the whole | -27.4 dB | -6.4 dB | Much more. The same doubt |
 | Sleigh bells | Stroke 2 | Time to a tenth of its peak | 7.2 ms | 0.5 ms | On the beat |
-| Sleigh bells | Between strokes 2 and 3 | Level against stroke 2 | -26.6 dB | -11.3 dB | The bells swing on between strokes |
-| Sleigh bells | Stroke 1 against stroke 2 | Centre of the hard one over the soft one | 1.15 | 1.03 | Light shakes are hardly softer in tone. The review asks for the opposite. Regression |
+| Sleigh bells | Between strokes 2 and 3 | Level against stroke 2 | -26.6 dB | -11.7 dB | The bells swing on between strokes |
+| Sleigh bells | Stroke 1 against stroke 2 | Centre of the hard one over the soft one | 1.15 | 1.09 | Light shakes are a little softer in tone, and less so than they were. The review asks for the opposite. Regression |
 
 **A hand alone.** A sine on Motion with no gate, level of seconds 1 to 3 in dBFS, the same recipe otherwise.
 
@@ -113,19 +113,27 @@ A faster hand is louder on every one, up to 12 Hz, and the old model stopped gro
 |---|---|---:|---:|
 | Six drums and sleigh bells | Peak | 0.58 | 0.56 |
 | Six drums and sleigh bells | Level, dBFS | -20.6 | -20.6 |
-| Six drums and sleigh bells | Above 10 kHz, of the whole | -30.3 dB | -19.8 dB |
+| Six drums and sleigh bells | Above 10 kHz, of the whole | -30.3 dB | -20.2 dB |
 | Hand on an LFO | Peak | 0.54 | 0.27 |
 | Hand on an LFO | Level, dBFS | -28.3 | -31.4 |
 | Pocket orchestra, mixer set anew | Peak | 0.70 | 0.70 |
 | Pocket orchestra, mixer set anew | Above 10 kHz, of the whole | -46.0 dB | -39.2 dB |
 | Shaken groove, mixer as it was | Peak | 0.60 | 0.84 |
 | Shaken groove, mixer as it was | Above 10 kHz, of the whole | -15.4 dB | -6.0 dB |
-| Shaken groove, mixer set anew | Peak | 0.60 | 0.60 |
-| Shaken groove, mixer set anew | Level, dBFS | -28.1 | -28.8 |
-| Shaken groove, mixer set anew | Centre of the spectrum | 3362 Hz | 3555 Hz |
-| Shaken groove, mixer set anew | Above 10 kHz, of the whole | -15.4 dB | -9.1 dB |
+| Shaken groove, mixer set anew | Peak | 0.60 | 0.64 |
+| Shaken groove, mixer set anew | Level, dBFS | -28.1 | -28.6 |
+| Shaken groove, mixer set anew | Centre of the spectrum | 3362 Hz | 3685 Hz |
+| Shaken groove, mixer set anew | Above 10 kHz, of the whole | -15.4 dB | -9.3 dB |
 
-With its mixer as it was, the groove peaked at 0.84, because the tambourine is 4.9 dB louder and the maracas 3.5 dB softer. So the mixers of Shaken groove and Pocket orchestra are set to give each instrument the level it had: in the groove the maracas go from 1.8 to 2.7 and the tambourine from 1.3 to 0.75, and in Pocket orchestra the tambourine goes from 1.2 to 0.7. No other value of a patch is changed. The groove still has 6 dB more above 10 kHz than it had. The review's listener wanted it warmer, so by that measure this is a regression until it is heard.
+With its mixer as it was, the groove peaked at 0.84, because the tambourine is 4.9 dB louder and the maracas 3.5 dB softer. So the mixers of Shaken groove and Pocket orchestra are set to give each instrument the level it had: in the groove the maracas go from 1.8 to 2.7 and the tambourine from 1.3 to 0.75, as the levels of two mixers in a row, since one mixer gives 2.0 at most (the Shakers mixer has 2.0, 0.556 and 0.333, and its input of the All mixer has 1.35), and in Pocket orchestra the tambourine goes from 1.2 to 0.7. No other value of a patch is changed. The groove still has 6 dB more above 10 kHz than it had. The review's listener wanted it warmer, so by that measure this is a regression until it is heard.
+
+## Found in review
+
+The review of the pull request found a fault in the stroke of the sleigh bells, and the measurements confirmed it. The time at which a bell on its strap lands was worked out without its weight. So a stroke too soft to lift the bells moved them by a quarter of a second of free fall, and they then landed hard and all at once. With the parts alone, a stroke of 0.001 peaked at 40.0, where a full one peaked at 7.3. Through the instrument, a gate of velocity 0.01 peaked at 0.67, where a full one peaked at 0.17.
+
+The landing time now takes the weight in. A bell that a stroke cannot lift stays on its wall, and a part that only hops is not the first bounce that is put on the beat. The same strokes now peak at 0 and 7.5 with the parts alone, and no softer stroke is louder than a harder one, for any of the three. In the five strokes of the listening review, of velocities 45 to 115, the maracas, the tambourine, the shaker, and the güiro are the same sample for sample as before this fix. The sleigh bells differ by 0.15 dB in level, and their rows above are measured again. So the clips that were heard had the fault only in strokes softer than those.
+
+Three smaller things changed with it. The part of a stroke that a strap gives late now goes the way the stroke began, where it pushed a bell that was held on the far wall back into that wall. A tone that a new size puts too high for the sample rate fades in 2 ms, where it was cut in one sample. And the level of the maracas in Shaken groove was written as 2.7 on one mixer, which gives 2.0 at most, so they played 2.6 dB softer than this note said. The groove peaks at 0.64 with the level it was meant to have.
 
 ## What is still weak
 

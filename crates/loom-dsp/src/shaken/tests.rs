@@ -73,6 +73,48 @@ fn half_a_knob_is_the_usual_number() {
     }
 }
 
+/// At their usual settings the maracas have 40 peas, the tambourine 8 pairs of
+/// jingles, and the sleigh bells 12 bells, as the specification says.
+#[test]
+fn the_usual_number_of_loose_parts() {
+    let parts = |instrument: Instrument| {
+        let rattle = instrument.kind().loose.expect("it has loose parts");
+        rattle.parts(instrument.beads_at(0.5))
+    };
+    assert_eq!(
+        [Instrument::Maracas, Instrument::Tambourine, Instrument::SleighBells].map(parts),
+        [40, 8, 12]
+    );
+}
+
+/// A softer stroke of the gate, with the stroke back that follows when the
+/// gate ends, is never louder than a harder one, for every instrument. The
+/// softest is next to silent.
+#[test]
+fn a_softer_gate_is_never_louder() {
+    for instrument in Instrument::ALL {
+        let settings = Settings::usual(instrument);
+        let peaks = [0.01, 0.03, 0.1, 0.3, 1.0].map(|velocity| {
+            let mut shaken = Shaken::new(RATE, 1);
+            (0..48_000)
+                .map(|i| {
+                    let play = Play {
+                        gate: i < 4_800,
+                        strike: (i == 0).then_some(velocity),
+                        ..Play::default()
+                    };
+                    shaken.tick(&settings, play).abs()
+                })
+                .fold(0.0, f32::max)
+        });
+        assert!(
+            peaks.windows(2).all(|pair| pair[0] <= pair[1]),
+            "{instrument:?}: {peaks:?}"
+        );
+        assert!(peaks[0] < 0.05 * peaks[4], "{instrument:?}: {peaks:?}");
+    }
+}
+
 /// A still hand is silent wherever it is, and a hand that moves plays every
 /// instrument, louder when it is faster.
 #[test]

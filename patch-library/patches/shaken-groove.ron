@@ -56,8 +56,8 @@ Patch(
         PatchModule(id: 8, kind: "loom.pitch.constant@1", label: Some("Clave pitch"), params: {"semitones": 34.0}, position: Some((1520.0, 1320.0))),
         PatchModule(id: 9, kind: "loom.acoustic.bars-and-bells@1", label: Some("Clave"), params: {"instrument": "Xylophone", "ring": 0.3}, position: Some((1840.0, 1320.0))),
         PatchModule(id: 10, kind: "loom.acoustic.drum@1", label: Some("Hand drum"), params: {"instrument": "Hand drum", "position": 0.0}, position: Some((1840.0, 1760.0))),
-        PatchModule(id: 11, kind: "loom.mix.mixer@1", label: Some("Shakers"), params: {"level1": 2.7, "level2": 0.75, "level3": 0.45}, position: Some((1940.0, 0.0))),
-        PatchModule(id: 12, kind: "loom.mix.mixer@1", label: Some("All"), position: Some((2280.0, 0.0))),
+        PatchModule(id: 11, kind: "loom.mix.mixer@1", label: Some("Shakers"), params: {"level1": 2.0, "level2": 0.556, "level3": 0.333}, position: Some((1940.0, 0.0))),
+        PatchModule(id: 12, kind: "loom.mix.mixer@1", label: Some("All"), params: {"level1": 1.35}, position: Some((2280.0, 0.0))),
         PatchModule(id: 13, kind: "loom.io.audio-out@1", position: Some((2620.0, 0.0))),
     ],
     cables: [

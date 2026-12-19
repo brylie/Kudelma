@@ -1,6 +1,6 @@
 """Prototype: shaken instruments as loose bodies in gaps, each waking tones of its own.
 
-python3 loose.py tambourine|bells|gourd OUT.wav [name=value ...]
+python3 docs/research/2026-12-19-shaken-at-full-size-sketch.py tambourine|bells|gourd OUT.wav [name=value ...]
 
 Not the engine: a sketch to listen to and to measure before any engine code is written.
 Every number is our own unless the research note of 2026-12-18 names a source.
@@ -134,7 +134,7 @@ def tambourine(rand, o):
                 # A small disc sends out little of what is low: its size is a wavelength at about 2 kHz.
                 level = (hz / 7000.0) ** 2 / (1.0 + (hz / 7000.0) ** 2)
                 tones.append((b, hz, t60, level))
-    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 12000.0), damp=o.get('damp', 0.7), level=o.get('level', 0.05),
+    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 12000.0), damp=o.get('damp', 0.7),
                                skin=[(210.0, 0.12, 1.0), (340.0, 0.07, 0.5), (880.0, 0.02, 0.25)], skin_level=0.11)
 
 def bells(rand, o):
@@ -153,7 +153,7 @@ def bells(rand, o):
             hz = base * ratios[k] * rand.around(0.015)
             if hz > 0.45 * RATE: continue
             tones.append((b, hz, long * (6000.0 / hz) ** 0.3 * rand.around(0.2), levels[k]))
-    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 14000.0), damp=o.get('damp', 0.8), level=o.get('level', 0.06), skin=[], skin_level=0.0)
+    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 14000.0), damp=o.get('damp', 0.8), skin=[], skin_level=0.0)
 
 def gourd(rand, o):
     peas = int(o.get('peas', 40))
@@ -169,7 +169,7 @@ def gourd(rand, o):
     for b in range(peas):
         for hz, t60, level in shell:
             tones.append((b, hz * o.get('size', 1.0), t60, level))
-    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 9000.0), damp=1.0, level=o.get('level', 0.035), skin=[], skin_level=0.0, shared=len(shell))
+    return bodies, tones, dict(full=2.2, soft_hz=o.get('soft', 9000.0), damp=1.0, skin=[], skin_level=0.0, shared=len(shell))
 
 def scene():
     """Light shakes, full strokes, and a pattern with accents."""

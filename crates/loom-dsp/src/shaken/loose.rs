@@ -279,6 +279,15 @@ const MOST_AROUND: f32 = 1.5;
 /// The longest a stroke is taken to have begun before its gate, in seconds.
 const LONGEST_FLIGHT: f32 = 0.25;
 
+/// How long a tone takes to fade by 60 dB when a new size puts it too high to
+/// carry, in seconds.
+const FADES_IN: f32 = 0.002;
+
+/// How many even steps, and then how many halves of one step, a part on a
+/// strap is looked for in after a stroke, to find when it lands.
+const STEPS: usize = 24;
+const HALVES: usize = 10;
+
 /// The pull of the earth, in metres a second squared.
 const WEIGHT: f32 = 9.8;
 
@@ -293,6 +302,8 @@ const GROUP: usize = 8;
 /// The loose parts of one rattle, and what rings in them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Loose {
+    /// The slowest bounce that sounds, in metres a second.
+    least: f32,
     /// How far each part can go, in metres.
     gap: [f32; PARTS],
     /// The share of its speed each keeps at a bounce.
@@ -361,6 +372,7 @@ impl Loose {
         let mut any = || 0.5 + 0.5 * next_white(&mut seed);
         let mut differs = |by: f32| 1.0 + by * (2.0 * any() - 1.0);
         let mut new = Self {
+            least: kind.least,
             gap: [kind.gap; PARTS],
             keeps: [kind.keeps; PARTS],
             feels: [1.0; PARTS],
@@ -487,6 +499,8 @@ impl Loose {
         }
         // As loud as the usual ones, so that the hardness changes the colour alone.
         let even = if after > 0.0 { (before / after).sqrt() } else { 1.0 };
+        // What a tone that is no longer carried keeps of its swing in a sample.
+        let fades = exact::exp(-6.908 / (FADES_IN * self.rate));
         for (k, &(hz, seconds, loud)) in tones.iter().enumerate() {
             let hz = hz / size;
             let at = s * self.each + k;
@@ -506,9 +520,12 @@ impl Loose {
                 (self.of_last[at], self.of_before[at]) = (2.0 * cos, shrinks);
                 self.starts[at] = -loud * level * even * colours(hardness, hz) * sin / shrinks;
             } else {
-                // Too high to carry at this sample rate.
-                (self.of_last[at], self.of_before[at], self.starts[at]) = (0.0, 0.0, 0.0);
-                (self.last[at], self.before[at]) = (0.0, 0.0);
+                // Too high to carry at this sample rate. Nothing wakes it, and
+                // what rings of it fades at the height it had: cut at once, it
+                // would step the sound.
+                self.of_last[at] *= fades;
+                self.of_before[at] *= fades * fades;
+                self.starts[at] = 0.0;
             }
         }
     }
@@ -525,6 +542,7 @@ impl Loose {
         // When each part would land, if the hand stopped now.
         let mut first = f32::MAX;
         let mut gains = [0.0; PARTS];
+        let mut rests = [false; PARTS];
         for b in 0..count {
             let (gap, pull, place) = (self.gap[b], self.pull[b], self.place[b]);
             // A part that the hand holds on the far wall is thrown back from
@@ -533,10 +551,55 @@ impl Loose {
             gains[b] = side * lost * self.feels[b];
             let speed = self.speed[b] + gains[b];
             let lands = if self.late[b] > 0.0 {
-                // It has all of the stroke's speed by the time it is this late,
-                // at the latest.
-                let far = if speed > 0.0 { gap - place } else { place };
-                self.late[b] + far / speed.abs().max(1e-3)
+                let (late, was) = (self.late[b], self.speed[b]);
+                if place <= 0.0 && was <= 0.0 && gains[b] <= pull * late {
+                    // The strap gives it the stroke more slowly than its weight
+                    // takes it away: it never leaves its wall.
+                    rests[b] = true;
+                    continue;
+                }
+                // Where it is after a time, of which `still` of the stroke is
+                // still to come, and whether that is between its walls.
+                let between = |after: f32, still: f32| {
+                    let at =
+                        place + was * after + gains[b] * (after - late * (1.0 - still)) - 0.5 * pull * after * after;
+                    (0.0..=gap).contains(&at)
+                };
+                // It is looked for in even steps, and then in halves of the
+                // step it left its gap in. The count of both is fixed.
+                let step = LONGEST_FLIGHT / STEPS as f32;
+                let shrinks = exact::exp(-step / late);
+                let (mut still, mut inside, mut outside) = (1.0, 0.0, f32::MAX);
+                for k in 1..=STEPS {
+                    still *= shrinks;
+                    let after = k as f32 * step;
+                    if !between(after, still) {
+                        outside = after;
+                        break;
+                    }
+                    inside = after;
+                }
+                if outside == f32::MAX {
+                    continue;
+                }
+                for _ in 0..HALVES {
+                    let middle = 0.5 * (inside + outside);
+                    if between(middle, exact::exp(-middle / late)) {
+                        inside = middle;
+                    } else {
+                        outside = middle;
+                    }
+                }
+                let still = exact::exp(-inside / late);
+                let lands_at = was + gains[b] * (1.0 - still) - pull * inside;
+                if lands_at < 0.0 && -lands_at < self.least {
+                    // It only hops, and falls back too slowly to sound. It is
+                    // no first bounce to put on the beat.
+                    (self.place[b], self.speed[b]) = (0.0, 0.0);
+                    rests[b] = true;
+                    continue;
+                }
+                inside
             } else {
                 let up = speed * speed - 2.0 * pull * (gap - place);
                 if speed > 0.0 && up > 0.0 {
@@ -544,7 +607,15 @@ impl Loose {
                     (speed - up.sqrt()) / pull
                 } else {
                     // It turns, and falls back to the wall it lay on.
-                    (speed + (speed * speed + 2.0 * pull * place).sqrt()) / pull
+                    let lands_at = (speed * speed + 2.0 * pull * place).sqrt();
+                    if lands_at < self.least {
+                        // Too slowly to sound: no first bounce to put on the
+                        // beat.
+                        (self.place[b], self.speed[b]) = (0.0, 0.0);
+                        rests[b] = true;
+                        continue;
+                    }
+                    (speed + lands_at) / pull
                 }
             };
             first = first.min(lands);
@@ -557,8 +628,15 @@ impl Loose {
                 // The same bits on every machine, as a last bit here would in
                 // time change every bounce.
                 let still = exact::exp(-ago / self.late[b]);
-                self.behind[b] -= lost * still;
+                // The rest of the stroke comes the same way as its start: back
+                // from the far wall for a part that was held on it.
+                self.behind[b] -= gains.signum() * lost * still;
+                if rests[b] {
+                    continue;
+                }
                 (1.0 - still, ago - self.late[b] * (1.0 - still))
+            } else if rests[b] {
+                continue;
             } else {
                 (1.0, ago)
             };
