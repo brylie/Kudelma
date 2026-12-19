@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Flatten the module help pages into one table, and print views of it.
 
-The module audit skill (.claude/skills/review-modules) reads this report. It
+The module audit skill (.agents/skills/review-modules) reads this report. It
 reads `docs/modules/*.md` (the part `loom modules --markdown` generates), the
 example and library patches, and the patches inside the help pages. It builds
 nothing and writes nothing in the repository.
@@ -10,9 +10,9 @@ The views are a map of where to read, not findings: a name that looks like
 it has two jobs may have one, and only the descriptor and the `process` code
 say what a module does.
 
-    python3 .claude/skills/review-modules/scripts/module_table.py
-    python3 .claude/skills/review-modules/scripts/module_table.py --tsv /tmp/modules.tsv
-    python3 .claude/skills/review-modules/scripts/module_table.py --full
+    python3 .agents/skills/review-modules/scripts/module_table.py
+    python3 .agents/skills/review-modules/scripts/module_table.py --tsv /tmp/modules.tsv
+    python3 .agents/skills/review-modules/scripts/module_table.py --full
 """
 
 import argparse

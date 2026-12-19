@@ -53,7 +53,7 @@ Then run the script from the repository root, writing into your scratchpad:
 mise run module-table -- --full --tsv SCRATCH/modules.tsv > SCRATCH/table.md
 ```
 
-`mise run module-table` runs `python3 .claude/skills/review-modules/scripts/module_table.py`. It finds the release `loom` in this worktree's target folder by itself (the folder is the `target_directory` that `cargo metadata --no-deps --format-version 1` reports, which on a shared machine is often not `./target`), and prints its path under "Checks run"; use that path for your own renders. `--loom PATH` names another one. `--full` prints every row and every name; without it long tables and lists are cut. It reads the generated part of every help page in `docs/modules`, and the patches, and prints Markdown:
+`mise run module-table` runs `python3 .agents/skills/review-modules/scripts/module_table.py`. It finds the release `loom` in this worktree's target folder by itself (the folder is the `target_directory` that `cargo metadata --no-deps --format-version 1` reports, which on a shared machine is often not `./target`), and prints its path under "Checks run"; use that path for your own renders. `--loom PATH` names another one. `--full` prints every row and every name; without it long tables and lists are cut. It reads the generated part of every help page in `docs/modules`, and the patches, and prints Markdown:
 
 | Section | Shows |
 |---|---|
@@ -101,7 +101,7 @@ A lens with nothing to say gets one line in "What looked right" or "Not checked"
 ## 4. Verify each candidate
 
 1. **Open the cited line yourself, at the audited commit.** This includes every line a reviewer cites. A reviewer's summary is a lead; the report is yours. Say in the report which findings rest on a reviewer's reading alone.
-2. **Settle behaviour by running it** when reading leaves doubt. Write a small patch in the scratchpad, then `loom check`, `loom render X.ron -o X.wav --seconds N`, and `loom analyze X.wav` for peak and level, or `python3 .claude/skills/review-modules/scripts/wav_probe.py X.wav --at T` for a value at a time and `--edges` for a trigger count. Keep a table of who ran what: your renders and a reviewer's renders are different evidence.
+2. **Settle behaviour by running it** when reading leaves doubt. Write a small patch in the scratchpad, then `loom check`, `loom render X.ron -o X.wav --seconds N`, and `loom analyze X.wav` for peak and level, or `python3 .agents/skills/review-modules/scripts/wav_probe.py X.wav --at T` for a value at a time and `--edges` for a trigger count. Keep a table of who ran what: your renders and a reviewer's renders are different evidence.
 3. **Check the claim against the spec's own rule.** Two parameters in different units are a finding only if the difference reaches the user or the saved patch. Read what the modulation spec says a depth is before you claim a unit changes what an assignment does.
 4. **Look for the twin.** Grep the pattern once one case is confirmed; the table usually shows the others.
 5. **Ask whether it is deliberate, known, or in flight** (section 2). Search for each finding by keyword before calling it new: `gh issue list --state all --search "WORDS"`. Before a sentence of the form "the spec does not say", grep the specs for the module's name; a spec may ask for the thing and mark it not built.
