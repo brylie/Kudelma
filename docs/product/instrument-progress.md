@@ -66,14 +66,14 @@ One row stands for the single player and for the section.
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
-| Violin | Compared | Iowa, five takes, E5 to C6 | −0.2 to −1.2, and −0.3 to −1.5 | 2026-12-18: the section's legato "too flat". Harmonics "like MIDI". Tremolo like "grating wool". | Duller than every take. It reaches full level in 70 ms, where the takes need 50 to 240 ms. |
+| Violin | Refined | Iowa, five takes, E5 to C6 | +0.2 to −0.75, and +0.1 to −0.3, but for A5 at −1.1 | 2026-12-18: the section's legato "too flat". Harmonics "like MIDI". Tremolo like "grating wool". 2026-12-20, after the body changed: the solo strings "still sound like electronic synthesizer or some kind of horn", the sections "a bit better". | The body's bridge hill and high cut follow the takes (#1312). A5 stays an octave duller, and the attack of the E string takes up to 0.75 duller: [why](../design/bowed-string.md#against-recordings). It reaches full level in 70 ms, where the takes need 50 to 240 ms. |
 | Viola | Compared | Iowa, C4 on two strings | 0.0 and 0.0 on the C string, −0.45 and −0.71 on the G string | 2026-12-17: "good" for a first pass | One string for each note is not chosen as a player chooses it |
-| Cello | Compared | Iowa, C3 and E3 | −0.26 and 0.0, +0.26 and −0.10 | 2026-12-18: legato "sounds nice" | E3 is 15 dB noisier in the attack than the take |
-| Double bass | Refined | Iowa, E1 and A1 | +0.47 and +0.61, +0.36 and +0.49 | | Brighter than both takes, and 12 to 19 dB noisier in the attack. #1292 mended its level in a phrase. |
+| Cello | Compared | Iowa, C3 and E3 | −0.25 and 0.0, +0.26 and −0.10 | 2026-12-18: legato "sounds nice" | E3 is 15 dB noisier in the attack than the take |
+| Double bass | Refined | Iowa, E1 and A1 | +0.07 and +0.19, −0.02 and +0.10 | | The body's top follows the two takes (#1312). 7 to 14 dB noisier in the attack. #1292 mended its level in a phrase. |
 | Erhu | Built | None | | | VCSL and Iowa have no erhu, and no other instrument stands in for it. Names and techniques are checked with sources of the tradition. |
 | Viola da gamba | Built | None | | | VCSL and Iowa have none. A cello is not a viol. |
 
-Still open for the whole family: the change of bow, the swell of legato, glassy harmonics, and sections that are up to 5.9 dB louder inside a phrase.
+Still open for the whole family: a held note that stands still where a recorded one moves ([measured](../design/bowed-string.md#against-recordings)), which Brylie hears in every solo voice, the erhu and the viola da gamba too ("artificial", 2026-12-20), the change of bow, the swell of legato, glassy harmonics, and sections that are up to 5.9 dB louder inside a phrase.
 
 ## Drums (MT-ACOUS-07)
 
@@ -121,6 +121,6 @@ By distance among the built voices, on 2026-12-20:
 
 1. **Drums.** The snare is the furthest voice, 1.5 to 1.7 octaves off. The tom, the frame drum, and the timpani are 0.7 to 0.8 off. The bass drum and the hand drum are just inside half an octave.
 2. **Glockenspiel and tubular bells.** Both are far duller than their takes in the attack: the glockenspiel by 1.6 octaves, and the tubular bells by 1.0 to 1.5.
-3. **Violin.** Duller than all five takes by up to an octave and a half.
+3. **Violin.** One take of five, A5, is an octave duller in the body, and the attacks are up to 0.75 octaves duller. The other bodies are within a third of an octave (#1312).
 
 Ten voices are not compared, since no open recording of them is at hand: celesta, singing bowl, nylon guitar, steel guitar, lute, koto, kora, erhu, viola da gamba, and maracas.
