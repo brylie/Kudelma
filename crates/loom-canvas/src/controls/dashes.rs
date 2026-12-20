@@ -15,7 +15,7 @@ const MOST: f32 = 10_000.0;
 /// and the space after it `off`. A dash that turns a corner is two pieces
 /// that meet there. With a length that is not above 0, or more than [`MOST`]
 /// dashes, there are no dashes to see, so the line comes back whole.
-pub(super) fn dashes(points: &[Point], [on, off]: [f32; 2]) -> Vec<(Point, Point)> {
+pub(crate) fn dashes(points: &[Point], [on, off]: [f32; 2]) -> Vec<(Point, Point)> {
     let mut pieces = Vec::new();
     let whole: f32 = points
         .windows(2)

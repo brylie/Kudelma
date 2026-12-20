@@ -138,9 +138,11 @@ mod surface;
 mod switch;
 mod tabs;
 mod targets;
+mod telemetry;
 mod terminal;
 #[cfg(any(test, feature = "test-ui"))]
 mod test_panels;
+mod time_traces;
 mod timers;
 mod toolbar;
 mod tuning_import;
@@ -1854,6 +1856,7 @@ impl App {
                 .into_iter()
                 .map(|spectrum| spectrum.output),
         )
+        .chain(self.time_trace_outputs())
         .collect();
         self.session
             .engine
@@ -1962,6 +1965,7 @@ impl App {
             histories,
             spectra,
             xy,
+            time_traces: self.time_trace_wants(),
             peak_resets: self.peak_resets(),
             full_traces: self.session.seen.full_traces(),
             reduced_motion: self.motion_reduced(),
@@ -1995,6 +1999,7 @@ impl App {
                 .filter(|scope| self.session.engine.live.xy_probe(scope.source).is_some())
                 .map(|scope| scope.widget),
         )
+        .chain(self.time_trace_widgets())
         .collect();
         let hierarchy = &self.session.hierarchy;
         self.session
@@ -2036,15 +2041,7 @@ impl App {
     ) -> std::collections::HashMap<ProbeId, monitor::TraceWant<T>> {
         let mut wants = std::collections::HashMap::<_, monitor::TraceWant<T>>::new();
         for (probe, (module, index), settings) in displays {
-            let drawn = self.drawn_tile(module).and_then(|(tile, zoom)| {
-                let bounds = tile.widget_bounds(index)?;
-                let aged = loom_canvas::Steps::new(zoom, self.full_tile())
-                    .reduced_motion(self.motion_reduced())
-                    .shows_age(tile.id);
-                let area = loom_canvas::trace_draw_area(bounds, &tile.panel.widgets.get(index)?.kind, aged);
-                let scale = zoom * self.window_scale;
-                Some(monitor::DrawnSize::new(area.width * scale, area.height * scale))
-            });
+            let drawn = self.trace_area_size((module, index));
             let drawn = wants.get(&probe).map_or(drawn, |previous| {
                 previous.drawn.zip(drawn).map(|(previous, drawn)| previous.max(drawn))
             });
@@ -3269,25 +3266,7 @@ impl App {
                     .extend(levels.into_iter().filter(|(probe, _)| live.contains(probe)));
                 self.refresh_values();
             }
-            Message::Telemetry(update) => {
-                self.take_traces(update.traces);
-                self.take_histories(update.histories);
-                self.take_spectra(update.spectra);
-                self.take_xy(update.xy);
-                self.take_peaks(update.peaks);
-                for (probe, carrying) in update.activity {
-                    if let Some(output) = self.session.engine.live.output_of(probe) {
-                        if carrying {
-                            self.session.carrying.insert(output);
-                        } else {
-                            self.session.carrying.remove(&output);
-                        }
-                    }
-                }
-                if !update.levels.is_empty() {
-                    self.handle(Message::Meters(update.levels));
-                }
-            }
+            Message::Telemetry(update) => self.take_telemetry(update),
             Message::Lights(readings) => {
                 self.take_lights(readings);
                 self.sync_audio_input();

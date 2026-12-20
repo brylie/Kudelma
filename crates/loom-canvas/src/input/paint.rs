@@ -394,7 +394,7 @@ impl CanvasModel<'_> {
             let silent = self
                 .traces
                 .and_then(|traces| crate::trace::drawn_trace(module.id, widget, traces, &state.faces, self.newest))
-                .is_none_or(|trace| trace.points.is_empty());
+                .is_none_or(|trace| trace.is_empty());
             if face.measured && layout.fits && silent {
                 painter.text(&one_line(
                     crate::face::NO_SIGNAL,
@@ -633,7 +633,7 @@ impl CanvasModel<'_> {
                         ));
                     }
                 }
-                crate::face::FacePicture::Response => {}
+                crate::face::FacePicture::Response | crate::face::FacePicture::TimeTrace => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).
