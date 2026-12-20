@@ -106,7 +106,7 @@ Canvas.text text "Free" style=TextStyle { size: 14.0, line_height: 1.2, weight: 
 Canvas.text text "Shape" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Sine" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "1.00Hz" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
+Canvas.text text "1.0 Hz" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
 Canvas.text text "" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "1.00" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
 Canvas.text text "" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false

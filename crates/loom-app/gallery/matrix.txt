@@ -57,7 +57,7 @@ Panels Begin(Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 })
 Panels Quad(Quad { rect: Rect { x: 1176.0, y: 93.0, width: 248.0, height: 31.0 }, fill: #1e2025ff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Panels Begin(Rect { x: 1183.0, y: 100.0, width: 235.0, height: 18.0 })
 Panels text "Filter modules or parameters" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels text "" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels spans "" [Span { len: 0, weight: Regular, face: Interface, colour: None, underline: false, proportional: true }] style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
 Panels Begin(Rect { x: 1176.0, y: 93.0, width: 248.0, height: 31.0 })
 Panels End
@@ -190,7 +190,7 @@ Canvas.text text "Free" style=TextStyle { size: 14.0, line_height: 1.2, weight: 
 Canvas.text text "Shape" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Sine" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "1.00Hz" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
+Canvas.text text "1.0 Hz" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
 Canvas.text text "" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "1.00" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
 Canvas.text text "" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false

@@ -36,7 +36,7 @@ pub use face::{
     RingForm, Ruler, RulerUnit, Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo, WaveCapture,
     WaveformDraw,
 };
-pub use format::{decibel_text, note_text, number_text, percent_points, percent_text};
+pub use format::{decibel_text, minus_signs, note_text, number_text, percent_points, percent_text, shown_number};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{

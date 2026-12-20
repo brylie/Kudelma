@@ -434,3 +434,30 @@ fn bounds_by_a_choice_name_each_alternative() {
         Some("0 to 1")
     );
 }
+
+/// A shown number below 0 takes the true minus sign (U+2212), as wide as
+/// the plus, while a hyphen in a word stays (control-ranges.md, Showing the
+/// value): in the shared texts every face and readout writes with.
+#[test]
+fn shown_numbers_take_the_true_minus_sign() {
+    assert_eq!(minus_signs("-1 to 1"), "\u{2212}1 to 1");
+    assert_eq!(minus_signs("Pre-delay -3"), "Pre-delay \u{2212}3");
+    assert_eq!(minus_signs("Low-pass"), "Low-pass");
+    assert_eq!(percent_text(-0.4), "\u{2212}40%");
+    assert_eq!(percent_text(-0.001), "0%");
+    assert_eq!(note_text(-0.12 / 120.0), "C4 \u{2212}12¢");
+    assert_eq!(note_text(0.12 / 120.0), "C4 +12¢");
+    assert_eq!(note_text(-60.0 / 120.0), "C\u{2212}1");
+    assert_eq!(format::read_note_name("C\u{2212}1"), Some(-60.0));
+    assert_eq!(format::read_note_name("C-1"), Some(-60.0));
+    assert_eq!(crate::seconds_text(-0.0124, None), "\u{2212}12.4 ms");
+    let range = DisplayRange {
+        min: -1.0,
+        max: 1.0,
+        unit: "V",
+        format: DisplayFormat::Number { decimals: 2 },
+    };
+    assert_eq!(range.text(-0.42), "\u{2212}0.42 V");
+    assert_eq!(range.text(-0.001), "0.00 V");
+    assert_eq!(range.text(0.42), "0.42 V");
+}

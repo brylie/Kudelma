@@ -14,7 +14,7 @@ fn a_readout_writes_its_value_by_format() {
     // Around silence the text does not flip between "-0.0" and "0.0".
     assert_eq!(number.text(-0.04), "0.0 cents");
     assert_eq!(number.text(-0.0), "0.0 cents");
-    assert_eq!(number.text(-0.06), "-0.1 cents");
+    assert_eq!(number.text(-0.06), "\u{2212}0.1 cents");
     let plain = DisplayRange {
         unit: "",
         format: DisplayFormat::Number { decimals: 0 },
@@ -30,7 +30,7 @@ fn a_readout_writes_its_value_by_format() {
     assert_eq!(note.text(0.075), "A4", "9 semitones at 0.1 per octave");
     assert_eq!(note.text(-0.1), "C3", "an octave down");
     assert_eq!(note.text(1.0 / 1200.0), "C4 +10¢");
-    assert_eq!(note.text(-1.0 / 1200.0), "C4 -10¢");
+    assert_eq!(note.text(-1.0 / 1200.0), "C4 \u{2212}10¢");
     assert_eq!(note.text(0.1 / 12.0), "C#4");
 
     let choices = DisplayRange {

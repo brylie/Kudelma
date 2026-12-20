@@ -1987,7 +1987,7 @@ fn a_fields_selection_takes_the_fixed_measure() {
     let Some(Painted::Quad(selection)) = painted.get(start + 1) else {
         panic!("the selection's box first in the field's layer");
     };
-    let Some(Painted::Text { text, run }) = painted.get(start + 2) else {
+    let Some(Painted::Text { text, run } | Painted::Spans { text, run, .. }) = painted.get(start + 2) else {
         panic!("the field's text after its selection");
     };
     assert_eq!(selection.fill, crate::style::SELECTION);

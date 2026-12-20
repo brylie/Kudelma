@@ -966,19 +966,10 @@ impl CanvasModel<'_> {
                     // readout's words for no value yet are dim.
                     TextKind::Value(widget) => {
                         let shown = self.box_text(values, module, widget);
-                        // Symbols stand in a row, so each value's unit closes
-                        // up the same way, "0ms" beside "200ms".
-                        let symbol = matches!(
-                            module.panel.widgets[widget].kind,
-                            WidgetViewKind::Number { symbol: Some(_), .. }
-                        );
+                        // The one format for each unit, "50.0 ms", under a
+                        // symbol too (module-faces.md, rule 8).
                         let short = crate::tile_text::short_value(shown, item.width, item.size);
-                        let closed = if symbol {
-                            crate::tile_text::closed_unit(&short)
-                        } else {
-                            short.as_ref().into()
-                        };
-                        let shown = crate::scene::fit_label(&closed, item.width, item.size);
+                        let shown = crate::scene::fit_label(&short, item.width, item.size);
                         let empty = values.get(module.id, widget).is_some_and(|value| value.empty);
                         painter.text(&one_line(
                             &shown,

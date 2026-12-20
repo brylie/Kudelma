@@ -2819,7 +2819,7 @@ fn a_readout_shows_text_and_a_press_selects_its_module() {
         (widget.kind, widget.text.clone())
     };
     assert_eq!(shown("Count"), ("readout", "7".to_string()));
-    assert_eq!(shown("Pitch"), ("readout", "B4 -20¢".to_string()));
+    assert_eq!(shown("Pitch"), ("readout", "B4 \u{2212}20¢".to_string()));
     assert_eq!(shown("Input"), ("readout", "Second".to_string()));
     assert_eq!(shown("Cents").1, "12.5 cents");
     let view = ui.app().session.scene.module(id.0).unwrap();

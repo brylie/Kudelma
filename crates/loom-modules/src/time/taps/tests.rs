@@ -192,7 +192,7 @@ fn the_all_pass_says_its_time_gain_and_echoes() {
     );
     assert_eq!(
         words(-0.5),
-        "All-Pass. 10.0 ms, feedback -50%, 10 echoes above minus 60 dB."
+        "All-Pass. 10.0 ms, feedback \u{2212}50%, 10 echoes above minus 60 dB."
     );
     assert_eq!(words(0.0), "All-Pass. 10.0 ms, feedback 0%, a plain delay.");
     assert_eq!(
