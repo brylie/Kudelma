@@ -812,8 +812,14 @@ pub(crate) fn span_words(low: &str, high: &str) -> String {
 /// its knob shows it, a time in the one format for seconds, and any other
 /// number with two decimals and its unit.
 /// So every face says a value of one unit the same way, whatever the knob's
-/// range.
+/// range. A negative number shows the minus sign, as the knob does
+/// ([`crate::param::with_minus_signs`]).
 pub(crate) fn value_words(spec: &loom_core::ParamSpec, value: f32) -> String {
+    crate::param::with_minus_signs(&words_of(spec, value))
+}
+
+/// [`value_words`] before its hyphens become minus signs.
+fn words_of(spec: &loom_core::ParamSpec, value: f32) -> String {
     // A named choice reads its name, "1/8 dotted", and a percent in whole
     // points, "40%", as the spoken line says it (delay-effect.md, When the
     // face is built).

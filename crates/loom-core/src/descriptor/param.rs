@@ -576,7 +576,8 @@ impl ParamSpec {
     pub fn read_value_text(&self, text: &str) -> Result<f32, NotANumber> {
         // The same order as `value_text`, so each kind reads what it writes.
         let bad = NotANumber;
-        let lower = text.trim().replace(',', ".").to_lowercase();
+        // A minus sign (U+2212), as every value is shown, reads as a hyphen.
+        let lower = text.trim().replace(',', ".").replace('\u{2212}', "-").to_lowercase();
         if let Some(word) = self.options.zero_word
             && lower == word.to_lowercase()
         {

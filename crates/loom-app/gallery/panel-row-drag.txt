@@ -6,15 +6,15 @@ Panels End
 Panels Begin(Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 })
 Panels Quad(Quad { rect: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 }, fill: #22242aff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels Begin(Rect { x: 16.0, y: 10.0, width: 381.0, height: 20.0 })
-Panels text "gallery-edit.ron" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "gallery-edit.ron" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
 Panels Shadow(Shadow { rect: Rect { x: 413.0, y: 6.0, width: 68.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
 Panels Quad(Quad { rect: Rect { x: 413.0, y: 4.0, width: 68.0, height: 32.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "File" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
+Panels text "File" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#eceef2ff align=Left vertical=Top wrap=false
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M4 6L8 10L12 6", fill: "" }, grid: 16.0, rect: Rect { x: 457.0, y: 14.0, width: 12.0, height: 12.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
 Panels Shadow(Shadow { rect: Rect { x: 489.0, y: 6.0, width: 68.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
 Panels Quad(Quad { rect: Rect { x: 489.0, y: 4.0, width: 68.0, height: 32.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "View" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
+Panels text "View" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#eceef2ff align=Left vertical=Top wrap=false
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M4 6L8 10L12 6", fill: "" }, grid: 16.0, rect: Rect { x: 533.0, y: 14.0, width: 12.0, height: 12.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
 Panels Quad(Quad { rect: Rect { x: 573.0, y: 4.0, width: 32.0, height: 32.0 }, fill: #33363eff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.6 4L2.8 6.8L5.6 9.6M3.2 6.8H9.6A3.6 3.6 0 0 1 9.6 14H7.2", fill: "" }, grid: 16.0, rect: Rect { x: 579.0, y: 10.0, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
@@ -23,15 +23,15 @@ Panels Icon(IconRun { icon: VectorIcon { stroke: "M10.4 4L13.2 6.8L10.4 9.6M12.8
 Panels Shadow(Shadow { rect: Rect { x: 661.0, y: 6.0, width: 118.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
 Panels Quad(Quad { rect: Rect { x: 661.0, y: 4.0, width: 118.0, height: 32.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.06, light: 0.22, sink: 0.0 } })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M8 3.2V12.8M3.2 8H12.8", fill: "" }, grid: 16.0, rect: Rect { x: 673.0, y: 10.0, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #2a1a00ff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
-Panels text "Add module" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#2a1a00ff align=Left vertical=Top wrap=false
+Panels text "Add module" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#2a1a00ff align=Left vertical=Top wrap=false
 Panels Shadow(Shadow { rect: Rect { x: 1112.0, y: 6.0, width: 94.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
 Panels Quad(Quad { rect: Rect { x: 1112.0, y: 4.0, width: 94.0, height: 32.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "MIDI learn" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
+Panels text "MIDI learn" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#eceef2ff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1214.0, y: 4.0, width: 87.0, height: 32.0 }, fill: #33363eff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
-Panels text "Hold note" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Hold note" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels Shadow(Shadow { rect: Rect { x: 1317.0, y: 6.0, width: 59.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
 Panels Quad(Quad { rect: Rect { x: 1317.0, y: 4.0, width: 59.0, height: 32.0 }, fill: #ed8787ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.06, light: 0.22, sink: 0.0 } })
-Panels text "Panic" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels text "Panic" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#0e0e10ff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1392.0, y: 4.0, width: 32.0, height: 32.0 }, fill: #3a3f49ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M3.6 3.2H12.4A1.6 1.6 0 0 1 14 4.8V11.2A1.6 1.6 0 0 1 12.4 12.8H3.6A1.6 1.6 0 0 1 2 11.2V4.8A1.6 1.6 0 0 1 3.6 3.2ZM10 3.2V12.8", fill: "" }, grid: 16.0, rect: Rect { x: 1398.0, y: 13.0, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
 Panels End
@@ -40,13 +40,13 @@ Panels Begin(Rect { x: 0.0, y: 40.0, width: 761.0, height: 832.0 })
 Panels End
 Panels End
 Panels Begin(Rect { x: 762.0, y: 40.0, width: 398.0, height: 832.0 })
-Panels text "Panel: gallery-edit.ron" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=true
+Panels text "Panel: gallery-edit.ron" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=true
 Panels Shadow(Shadow { rect: Rect { x: 1042.0, y: 48.0, width: 52.0, height: 30.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
 Panels Quad(Quad { rect: Rect { x: 1042.0, y: 46.0, width: 52.0, height: 30.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "Edit" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
+Panels text "Edit" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#eceef2ff align=Left vertical=Top wrap=false
 Panels Shadow(Shadow { rect: Rect { x: 1100.0, y: 48.0, width: 52.0, height: 30.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
 Panels Quad(Quad { rect: Rect { x: 1100.0, y: 46.0, width: 52.0, height: 30.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "More" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
+Panels text "More" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#eceef2ff align=Left vertical=Top wrap=false
 Panels Begin(Rect { x: 762.0, y: 82.0, width: 398.0, height: 790.0 })
 Panels End
 Panels End
@@ -55,68 +55,68 @@ Panels Shadow(Shadow { rect: Rect { x: 1156.0, y: 40.0, width: 280.0, height: 83
 Panels End
 Panels Begin(Rect { x: 1160.0, y: 40.0, width: 280.0, height: 37.0 })
 Panels Quad(Quad { rect: Rect { x: 1168.0, y: 40.0, width: 79.0, height: 37.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Panels text "Inspector" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "Inspector" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1168.0, y: 75.0, width: 79.0, height: 2.0 }, fill: #e6e8eeff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels Quad(Quad { rect: Rect { x: 1247.0, y: 40.0, width: 58.0, height: 37.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Panels text "Matrix" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Matrix" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1247.0, y: 75.0, width: 58.0, height: 2.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels Quad(Quad { rect: Rect { x: 1305.0, y: 40.0, width: 65.0, height: 37.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Panels text "Outline" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Outline" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1305.0, y: 75.0, width: 65.0, height: 2.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels End
 Panels Begin(Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 })
 Panels Begin(Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 1180.0, y: 105.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
-Panels text "Sine" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "Sine" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1388.0, y: 97.0, width: 32.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M8 1.5A6.5 6.5 0 1 1 8 14.5A6.5 6.5 0 1 1 8 1.5ZM6 6.3C6 3.8 10 3.8 10 6.3C10 7.9 8 7.6 8 9.3", fill: "M7.3 11.3a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0Z" }, grid: 16.0, rect: Rect { x: 1394.0, y: 103.0, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #e6e8eeff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
-Panels text "A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels text "Parameters" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels text "Tune" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
+Panels text "Parameters" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Tune" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1306.0, y: 299.0, width: 84.0, height: 32.0 }, fill: #1e2025ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
-Panels text "0.000 st" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "0.000 st" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1400.0, y: 303.0, width: 24.0, height: 24.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", fill: "" }, grid: 16.0, rect: Rect { x: 1404.0, y: 307.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
-Panels text "Octave" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "Octave" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1306.0, y: 339.0, width: 84.0, height: 32.0 }, fill: #1e2025ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
-Panels text "0 oct" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "0 oct" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1400.0, y: 343.0, width: 24.0, height: 24.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", fill: "" }, grid: 16.0, rect: Rect { x: 1404.0, y: 347.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
 Panels Shadow(Shadow { rect: Rect { x: 1180.0, y: 381.0, width: 129.0, height: 30.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
 Panels Quad(Quad { rect: Rect { x: 1180.0, y: 379.0, width: 129.0, height: 30.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
-Panels text "Add modulation…" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
-Panels text "Inputs" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Add modulation…" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#eceef2ff align=Left vertical=Top wrap=false
+Panels text "Inputs" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1184.0, y: 463.0, width: 8.0, height: 14.0 }, fill: #00000000, border: #ec854dff, border_width: 2.0, radius: 4.0, angle: 0.0 })
-Panels text "Pitch" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels text "pitch, -0.5 to 0.5" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
+Panels text "Pitch" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "pitch, -0.5 to 0.5" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Panels Quad(Quad { rect: Rect { x: 1182.0, y: 500.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #9154f2ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels Quad(Quad { rect: Rect { x: 1187.0, y: 502.0, width: 2.0, height: 5.0 }, fill: #9154f2ff, border: #00000000, border_width: 0.0, radius: 1.0, angle: 0.0 })
-Panels text "Phase" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels text "phase, 0 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels text "Not connected, reads own phase." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
+Panels text "Phase" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "phase, 0 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Not connected, reads own phase." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Panels Quad(Quad { rect: Rect { x: 1183.111, y: 536.1109, width: 9.778175, height: 9.778175 }, fill: #00000000, border: #8399ffff, border_width: 2.0, radius: 1.0, angle: 0.7853982 })
-Panels text "Phase mod" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels text "modulation, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
+Panels text "Phase mod" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "modulation, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Panels Quad(Quad { rect: Rect { x: 1182.0, y: 571.0, width: 12.0, height: 12.0 }, fill: #00000000, border: #9154f2ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels Quad(Quad { rect: Rect { x: 1187.0, y: 573.0, width: 2.0, height: 5.0 }, fill: #9154f2ff, border: #00000000, border_width: 0.0, radius: 1.0, angle: 0.0 })
-Panels text "Sync" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels text "phase, 0 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels text "Outputs" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Sync" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "phase, 0 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
+Panels text "Outputs" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1182.0, y: 655.0, width: 12.0, height: 12.0 }, fill: #35e6f5ff, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
-Panels text "Out" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels text "audio, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels text "To SVF In." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
+Panels text "Out" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "audio, -1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "To SVF In." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Panels End
 Panels End
 Panels Begin(Rect { x: 0.0, y: 872.0, width: 1440.0, height: 28.0 })
-Panels text "5 modules, 3 cables" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels text "no audio (audio off)" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels text "MIDI: no inputs" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "5 modules, 3 cables" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "no audio (audio off)" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "MIDI: no inputs" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels Begin(Rect { x: 406.0, y: 878.0, width: 1024.0, height: 16.0 })
-Panels text "Panel, 4 items" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Panel, 4 items" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels End
 Panels End
 Drop Quad(Quad { rect: Rect { x: 935.2857, y: 451.2857, width: 51.428574, height: 51.428574 }, fill: #3a3e4799, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
@@ -148,7 +148,7 @@ Drop Quad(Quad { rect: Rect { x: 935.2857, y: 490.16327, width: 1.5, height: 4.7
 Drop Quad(Quad { rect: Rect { x: 985.2143, y: 490.16327, width: 1.5, height: 4.7755103 }, fill: #888e9aff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Drop Quad(Quad { rect: Rect { x: 935.2857, y: 497.93878, width: 1.5, height: 4.7755103 }, fill: #888e9aff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Drop Quad(Quad { rect: Rect { x: 985.2143, y: 497.93878, width: 1.5, height: 4.7755103 }, fill: #888e9aff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Drop text "Tune" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
+Drop text "Tune" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
 Drop Begin(Rect { x: 762.0, y: 82.0, width: 398.0, height: 790.0 })
 Drop Quad(Quad { rect: Rect { x: 937.8572, y: 269.85715, width: 53.428574, height: 53.428574 }, fill: #00000000, border: #2b2e35ff, border_width: 4.0, radius: 0.0, angle: 0.0 })
 Drop Quad(Quad { rect: Rect { x: 938.8572, y: 270.85715, width: 51.428574, height: 51.428574 }, fill: #00000000, border: #888e9aff, border_width: 2.0, radius: 0.0, angle: 0.0 })
@@ -160,53 +160,53 @@ Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M5 1.75V6M11 1.75V6M8 11V14.5M3 6H13V7.5A5 4 0 0 1 3 7.5Z", fill: "M3 6H13V7.5A5 4 0 0 1 3 7.5Z" }, grid: 16.0, rect: Rect { x: 501.56665, y: 275.6611, width: 10.088889, height: 10.088889 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 494.0, y: 266.8333, width: 138.72223, height: 63.055542 } })
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5", fill: "" }, grid: 16.0, rect: Rect { x: 501.56665, y: 452.21667, width: 10.088889, height: 10.088889 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 494.0, y: 443.3889, width: 227.0, height: 201.7778 } })
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M5 1.75V6M11 1.75V6M8 11V14.5M3 6H13V7.5A5 4 0 0 1 3 7.5Z", fill: "M3 6H13V7.5A5 4 0 0 1 3 7.5Z" }, grid: 16.0, rect: Rect { x: 47.56665, y: 502.6611, width: 10.088889, height: 10.088889 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 39.999985, y: 493.8333, width: 138.72223, height: 138.72223 } })
-Canvas.text text "Sine" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "Pitch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Phase mod" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Sync" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Out" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "Tune" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Octave" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "0" style=TextStyle { size: 8.827778, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "SVF" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "In" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Low-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "Band-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "High-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "Notch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Audio Out" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "In" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Transport" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "Run" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Reset" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Bar phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "Beat phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "Playing" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "On bar" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "On beat" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "Jump" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "Reset" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Run" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#1c1e23ff align=Center vertical=Center wrap=false
-Canvas.text text "Tempo" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "120.0 BPM" style=TextStyle { size: 8.827778, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "Time" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "/" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "4" style=TextStyle { size: 8.827778, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "4" style=TextStyle { size: 8.827778, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "Reset" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
-Canvas.text text "Level Meter" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "In" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Out" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "--" style=TextStyle { size: 8.827778, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
+Canvas.text text "Sine" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Pitch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Phase mod" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Sync" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Out" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Tune" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Octave" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "0" style=TextStyle { size: 8.827778, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "SVF" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "In" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Low-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Band-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "High-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Notch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Audio Out" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "In" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Transport" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Run" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Reset" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Bar phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Beat phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Playing" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "On bar" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "On beat" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Jump" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Reset" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Run" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#1c1e23ff align=Center vertical=Center wrap=false
+Canvas.text text "Tempo" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "120.0 BPM" style=TextStyle { size: 8.827778, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Time" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "/" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "4" style=TextStyle { size: 8.827778, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "4" style=TextStyle { size: 8.827778, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Reset" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
+Canvas.text text "Level Meter" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "In" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Out" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "--" style=TextStyle { size: 8.827778, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
 canvas.camera -63.436096 -359.73566 0.63055557
 canvas.background #1c1e23ff
 canvas.scene.cables 220 58 320 58 #35e6f5ff 2.4 0 1.2 0.42
@@ -444,13 +444,13 @@ canvas.overlay.shapes 205.34314 569.81055 11.313708 2.3788545 #888e9aff #0000000
 canvas.overlay.shapes 210.17157 571.81055 5.656854 2.3788545 #888e9aff #00000000 0 0 1 -0.7853982 0 0 0 0
 canvas.overlay.shapes 0 0 220 240 #00000000 #f4f6f8ff 12 3.171806 1 0 0 0 0 0
 canvas.grid #262b32ff 40 1.2 8 0
-Pane.text text "Voice one" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Left vertical=Center wrap=false
-Pane.text text "Filter" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Left vertical=Center wrap=false
-Pane.text text "Cutoff" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Pane.text text "Resonance depth" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Pane.text text "Tempo" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Pane.text text "" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Pane.text text "--" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
+Pane.text text "Voice one" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Left vertical=Center wrap=false
+Pane.text text "Filter" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Left vertical=Center wrap=false
+Pane.text text "Cutoff" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Pane.text text "Resonance depth" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Pane.text text "Tempo" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Pane.text text "" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Pane.text text "--" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
 Pane.text Begin(Rect { x: 762.0, y: 82.0, width: 398.0, height: 790.0 })
 Pane.text Quad(Quad { rect: Rect { x: 1150.0, y: 82.0, width: 10.0, height: 790.0 }, fill: #2b2e35ff, border: #2b2e35ff, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Pane.text Quad(Quad { rect: Rect { x: 762.0, y: 862.0, width: 388.0, height: 10.0 }, fill: #2b2e35ff, border: #2b2e35ff, border_width: 0.0, radius: 0.0, angle: 0.0 })

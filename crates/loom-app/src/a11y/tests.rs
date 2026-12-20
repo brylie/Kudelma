@@ -1452,7 +1452,7 @@ fn a_level_is_spoken_as_its_tile_shows_it() {
     let graph = ui.app().session.controller.graph();
     let stored = graph.node(loom_core::ModuleId(module)).unwrap().params[target.index];
     assert_eq!(stored, -0.938);
-    assert_eq!(crate::param::format_exact(&target.spec, stored), "-0.938 dB");
+    assert_eq!(crate::param::format_exact(&target.spec, stored), "\u{2212}0.938 dB");
 }
 
 /// SetValue at the ends of a range, at the default, and on each side of a whole
