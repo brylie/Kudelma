@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { imageMetadata } from "astro/assets/utils";
 import Player from "../../components/Player.astro";
 import { listening } from "../../lib/guide.js";
+import cues from "../../lib/listening.json";
 import Base from "../../layouts/Base.astro";
 import Play from "../../components/Play.astro";
 import { pages, renderHelp } from "../../lib/modules.js";
@@ -18,13 +19,12 @@ const base = import.meta.env.BASE_URL;
 const path = `images/modules/${page.id}.png`;
 const panel = page.family ? await imageMetadata(readFileSync(`public/${path}`), path) : null;
 const example = panel ? listening(page) : null;
-// Keep the original instructions with the source when the listening version
-// supplies the notes or changes the wiring.
-const split = example?.note
-  ? /(?<=<h2 id="example-patch">Example patch<\/h2>)([\s\S]*?<\/pre>)/
-  : /(<pre><code class="language-ron">[\s\S]*?<\/code><\/pre>)/;
+// Keep desktop instructions with the original source, separate from the live controls.
+const split = /(?<=<h2 id="example-patch">Example patch<\/h2>)([\s\S]*?<\/pre>)/;
 const [before, source, after] = example ? html.split(split) : [html];
 if (example && !source) throw new Error(`Missing example source for ${page.id}`);
+const cue = cues[page.id as keyof typeof cues];
+if (example && !cue) throw new Error(`Missing listening guide for ${page.id}`);
 ---
 <Base title={`${page.name} · LoomDSP modules`} description={page.description}>
   <article class="reference">
@@ -78,8 +78,11 @@ if (example && !source) throw new Error(`Missing example source for ${page.id}`)
         <Fragment set:html={before} />
         {example && (
           <>
-            {example.note && <p class="demo-note">{example.note}</p>}
+            <p class="listening-guide">{cue.split(/\[([^\]]+)\]/).map((part, i) =>
+              i % 2 ? <strong>{part}</strong> : part
+            )}</p>
             <Player stem={page.id} name={example.title} controls={example.controls} example />
+            {example.note && <p class="demo-note">{example.note}</p>}
             <details class="original">
               <summary>Original example source</summary>
               <Fragment set:html={source} />

@@ -1,4 +1,4 @@
-// Each bar starts a low sweep. Shorten Time for a quicker rise.
+// The sweep starts again each bar and covers two octaves.
 Patch(
     version: 1,
     metadata: Metadata(name: "Tidal sweep"),

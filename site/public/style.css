@@ -305,7 +305,8 @@ summary { cursor: pointer; }
 .help pre code { overflow-wrap: normal; }
 .original { margin-block: 1.6rem; color: var(--accent); }
 .original pre { color: var(--fg); }
-.demo-note { color: var(--muted); }
+.listening-guide strong { color: var(--accent); }
+.demo-note { color: var(--muted); font-size: 0.95rem; }
 .help .player { margin-block: 1.2rem; }
 .help .transport strong { font-size: 1.35rem; letter-spacing: -0.035em; }
 @media (max-width: 60rem) {

@@ -1,4 +1,4 @@
-// A harp plays five plucks per bar. Raise Time to separate the echoes, then turn up Feedback to stretch the tail.
+// A harp replaces the pulse wave so you can hear the echoes between plucks.
 Patch(
     version: 1,
     metadata: Metadata(name: "Harp in the pines"),

@@ -154,6 +154,22 @@ test("every module example makes sound without devices", () => {
   }
 });
 
+/** Listening cues refer only to controls the visitor can see in this example. */
+test("every module has a listening guide above its player with matching slider labels", () => {
+  for (const file of readdirSync("dist/examples")) {
+    if (!file.endsWith(".ron")) continue;
+    const id = file.slice(0, -4);
+    const html = page(`modules/${id}/`);
+    const [intro, player] = html.split(`data-example="${id}"`);
+    const cue = intro.match(/<p class="listening-guide">(.+?)<\/p>/s)?.[1];
+    assert.ok(cue?.trim() && !/[\[\]]/.test(cue), id);
+    const labels = [...player.matchAll(/<label for="turn-\d+">([^<]+)<\/label>/g)].map((m) => m[1]);
+    const named = [...cue.matchAll(/<strong>([^<]+)<\/strong>/g)].map((m) => m[1]);
+    assert.equal(named.length > 0, labels.length > 0, id);
+    for (const name of named) assert.ok(labels.includes(name), `${id} has no ${name} slider`);
+  }
+});
+
 /** The harp is the listening version. The pulse in the guide stays in the source. */
 test("All-Pass has live Time and Feedback controls below its still panel", () => {
   const html = page("modules/loom.filter.all-pass/");

@@ -46,6 +46,8 @@ After changing a panel or theme, build the app again and rerun the script from `
 
 ## Listening examples
 
+Write a short cue for each module in `src/lib/listening.json`. Put the exact player label in brackets, as in “Raise [Time] to separate the echoes.” The page highlights the label and the site tests check it against the rendered sliders. If the example has no audible adjustment, give the listener a detail to follow instead.
+
 Run `node scripts/examples.mjs` from `site/` after editing a guide, a listening patch or the picture renderer. It uses `../target/debug/loom` unless you pass the path to another build. The script takes the marked RON example in each guide and writes a playable file and its map to `public/examples/`. The guide keeps the original code and instructions.
 
 A few examples need different wiring to demonstrate the module by ear. Their listening versions live in `examples/`. The first comment explains the difference to the reader. Two pairs of guides share a patch, listed in `scripts/examples.mjs`. For steady test tones, `scripts/phrases.mjs` adds a melody or an envelope to the example before the command-line tool checks it and draws the map.

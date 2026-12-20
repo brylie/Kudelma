@@ -127,12 +127,15 @@ Each module page shows its desktop panel at the default settings beside the intr
 
 A patch links to the help for each module it uses. A module links back to the library patches whose detail files name it, ignoring the version. Featured self-playing patches come first and [play in the page](web-player.md#in-the-library). These are whole patches, so a visitor can hear even a control module in context. The [Example patch](web-player.md#in-module-guides) section has its own live player, a map of the example and the original source. Every module links to the desktop guide.
 
+A short listening guide above each example tells the visitor what to listen for. It names one or two sliders in bold and describes what changes as the visitor moves them. If the patch has no audible adjustment during playback, the guide points out a sound or rhythm to follow. Notes about how the browser plays the example sit below the player. The original instructions stay with the source.
+
 ### Acceptance criteria
 
 - The site builds a page for every module and role. Links between help pages and to library patches stay on the site.
 - Every module guide links to its own full-size panel. A missing panel fails the site build. Slot roles show no panel.
 - Search narrows the directory, reports the count and can be cleared. A phone can read the tables without scrolling the whole page sideways.
 - Every module example plays without a device after Start. The page identifies listening adaptations and keeps the original example.
+- Every example has a listening guide, visible without JavaScript. Each control it names appears on that example's player.
 - Only a library patch that names this module and has both play flags offers library playback here. Playing another example stops the first. Help without a matching patch still leads to the desktop guide.
 
 ## Out of scope
