@@ -3,7 +3,8 @@
 Where each acoustic instrument stands: built or not, compared with a recording or not, how far it is from that recording, and what Brylie hears.
 
 - **Kind:** living record. The [instrument catalogue](instrument-catalogue.md) holds the plan and the order. This page holds the state.
-- **Last measured:** 2026-12-20, with the tour of the [acoustic review](../dev/acoustic-review.md#play-a-build), on the revision before the marimba's low bars changed (#1308). The marimba's own tables are newer.
+- **Source coverage:** the dated [acoustic instrument audit](../research/2026-12-20-acoustic-instrument-coverage.md) maps collection groups and current selectors. A named source match is not a progress state.
+- **Last measured:** 2026-12-20, with the tour of the [acoustic review](../dev/acoustic-review.md#play-a-build), on the revision after the marimba's low bars changed (#1308). Each distance below is the voice at velocity 127 against one take.
 - **Why it exists:** so that work goes to the family that is missing or furthest from its recordings, and no family is polished while another waits.
 
 ## How to read it
@@ -37,25 +38,25 @@ Specification: [bars and bells](../design/bars-and-bells.md).
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
-| Marimba | Accepted | Iowa, ten takes, three mallets, C2 to C6. VCSL, seven notes at three strengths. | [Its own tables](../design/bars-and-bells.md#the-marimba-against-recordings). From C4 up: −0.25 to 0.0, and 0.0. | 2026-12-20: "Wow! Much more clean and realistic! loving it". Later rounds: "They sound alright", and a yes to the low bars. | The click on C2, the fourth mode, and a second instrument that rings twice as long. #1300, #1304, #1308. |
-| Xylophone | Built | None | | 2026-12-18: "all good", with the other bars | Recordings are in VCSL and Iowa |
+| Marimba | Accepted | Iowa, ten takes, three mallets, C2 to C6. VCSL, seven notes at three strengths. | [Its own tables](../design/bars-and-bells.md#the-marimba-against-recordings). From C4 up: −0.23 to +0.02, and 0.0. Below, with yarn: C3 is −1.49 in the attack, and C2 is −1.24 in the body. | 2026-12-20: "Wow! Much more clean and realistic! loving it". Later rounds: "They sound alright", and a yes to the low bars. | The click on C2, the fourth mode, and a second instrument that rings twice as long. #1300, #1304, #1308. |
+| Xylophone | Compared | VCSL, C6, medium mallets, a soft and a loud take | Soft: +0.13 and −0.01. Loud: −0.43 and −0.02. | 2026-12-18: "all good", with the other bars | The loud take's attack is brighter than ours at full strength. Iowa also has a xylophone, which is not fetched. |
 | Vibraphone | Compared | VCSL, A4, a hard and a soft mallet | −0.06 and 0.0, +0.01 and 0.0 | 2026-12-18: "a little like a lo-fi ringtone, still a good start" | Motor and pedal are not compared |
-| Glockenspiel | Compared | VCSL, one take, its octave not yet sure | −1.62, −0.17 | | The attack is far duller than the take. Check the octave first. |
-| Celesta | Built | None | | | No open recording is found yet |
-| Tubular bells | Built | None | | | Recordings are in VCSL |
-| Singing bowl | Built | None | | | No open recording is found yet |
-| Kalimba | Compared | VCSL, one take, its octave not yet sure | −0.06, −0.02 | | The recorded attack takes 45 ms to rise, ours 0.1 ms |
+| Glockenspiel | Compared | VCSL, one take, C6 | −1.62, −0.17 | | The attack is far duller than the take. The octave is sure: the take measures 1054 Hz with nothing an octave under it, though its file is named C5. |
+| Celesta | Built | None | | | VCSL and Iowa have none |
+| Tubular bells | Compared | VCSL, C4, a soft and a loud take | Soft: −1.03 and −0.82. Loud: −1.54 and −1.11. | | Far duller than both takes in the attack. The tour lets our note go after 190 ms while the take rings on, and what that does to the body measure was not measured. |
+| Singing bowl | Built | None | | | VCSL and Iowa have none |
+| Kalimba | Compared | VCSL, one take, C#5 | −0.06, −0.02 | | The recorded attack takes 45 ms to rise, ours 0.1 ms. The octave is sure: the take measures 561 Hz, 21 cents sharp, though its file is named C#4. Its other tines ring along. |
 
 ## Plucked strings (MT-ACOUS-02)
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
-| Nylon guitar | Built | None | | 2026-12-18: "kind of nailed", and "a little metallic" | A CC0 nylon guitar collection is allowed and not yet fetched |
-| Steel guitar | Built | None | | | |
+| Nylon guitar | Built | None | | 2026-12-18: "kind of nailed", and "a little metallic" | VCSL has none. Iowa has a classical guitar, and a CC0 nylon guitar collection is allowed: neither is fetched. |
+| Steel guitar | Built | None | | | VCSL and Iowa have none |
 | Harp | Compared | VCSL, D4, one take | −0.12, −0.22 | 2026-12-18: "really good" | |
-| Lute | Built | None | | | |
-| Koto | Built | None | | | Names and techniques are checked with sources of the tradition |
-| Kora | Built | None | | | The same |
+| Lute | Built | None | | | VCSL and Iowa have none. A harpsichord's lute stop is not a lute. |
+| Koto | Built | None | | | VCSL and Iowa have no koto, and no other instrument stands in for it. Names and techniques are checked with sources of the tradition. |
+| Kora | Built | None | | | The same, for the kora |
 
 Brylie wants to hear each plucked instrument in its own register.
 
@@ -65,12 +66,12 @@ One row stands for the single player and for the section.
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
-| Violin | Refined | Iowa, five takes, E5 to C6 | +0.2 to −0.75, and +0.1 to −0.3, but for A5 at −1.1 | 2026-12-18: the section's legato "too flat". Harmonics "like MIDI". Tremolo like "grating wool". 2026-12-20, after the body changed: the solo strings "still sound like electronic synthesizer or some kind of horn", the sections "a bit better". | The body's bridge hill and high cut follow the takes. A5 stays an octave duller, and the attack of the E string takes up to 0.75 duller: [why](../design/bowed-string.md#against-recordings). It reaches full level in 70 ms, where the takes need 50 to 240 ms. |
+| Violin | Refined | Iowa, five takes, E5 to C6 | +0.2 to −0.75, and +0.1 to −0.3, but for A5 at −1.1 | 2026-12-18: the section's legato "too flat". Harmonics "like MIDI". Tremolo like "grating wool". 2026-12-20, after the body changed: the solo strings "still sound like electronic synthesizer or some kind of horn", the sections "a bit better". | The body's bridge hill and high cut follow the takes (#1312). A5 stays an octave duller, and the attack of the E string takes up to 0.75 duller: [why](../design/bowed-string.md#against-recordings). It reaches full level in 70 ms, where the takes need 50 to 240 ms. |
 | Viola | Compared | Iowa, C4 on two strings | 0.0 and 0.0 on the C string, −0.45 and −0.71 on the G string | 2026-12-17: "good" for a first pass | One string for each note is not chosen as a player chooses it |
 | Cello | Compared | Iowa, C3 and E3 | −0.25 and 0.0, +0.26 and −0.10 | 2026-12-18: legato "sounds nice" | E3 is 15 dB noisier in the attack than the take |
-| Double bass | Refined | Iowa, E1 and A1 | +0.07 and +0.19, −0.02 and +0.10 | | The body's top follows the two takes. 7 to 14 dB noisier in the attack. #1292 mended its level in a phrase. |
-| Erhu | Built | None | | | Names and techniques are checked with sources of the tradition |
-| Viola da gamba | Built | None | | | |
+| Double bass | Refined | Iowa, E1 and A1 | +0.07 and +0.19, −0.02 and +0.10 | | The body's top follows the two takes (#1312). 7 to 14 dB noisier in the attack. #1292 mended its level in a phrase. |
+| Erhu | Built | None | | | VCSL and Iowa have no erhu, and no other instrument stands in for it. Names and techniques are checked with sources of the tradition. |
+| Viola da gamba | Built | None | | | VCSL and Iowa have none. A cello is not a viol. |
 
 Still open for the whole family: a held note that stands still where a recorded one moves ([measured](../design/bowed-string.md#against-recordings)), which Brylie hears in every solo voice, the erhu and the viola da gamba too ("artificial", 2026-12-20), the change of bow, the swell of legato, glassy harmonics, and sections that are up to 5.9 dB louder inside a phrase.
 
@@ -82,8 +83,8 @@ Still open for the whole family: a held note that stands still where a recorded 
 | Tom | Compared | VCSL, a high tom, stick | −0.77, +0.13 | | |
 | Frame drum | Compared | VCSL, muted | +0.72, +0.05 | | |
 | Bass drum | Compared | VCSL, one take | +0.48, +0.22 | | The recorded attack takes 27 ms to rise, ours 2 ms |
-| Timpani | Built | None | | | Recordings are in VCSL |
-| Hand drum | Built | None | | | VCSL has congas, bongos, and a darbuka |
+| Timpani | Compared | VCSL, one drum, a soft and a loud take. Its main tone is 169 Hz, ours 172 Hz. | Soft: +0.56 and +0.81. Loud: −0.77 and +0.34. | | Our full stroke lies between the two takes in the attack, and is brighter than both in the body. It takes 25 ms to rise, the takes 14 to 16 ms. |
+| Hand drum | Compared | VCSL, a high bongo, a soft and a loud take. Its main tone is 300 Hz, ours 313 Hz. | Soft: −0.36 and −0.06. Loud: −0.46 and −0.10. | | The hand drum is no one real drum, so the bongo is a nearby instrument and not its own. VCSL's darbuka sounds an octave lower, and the tour does not read its files. |
 
 Brylie has not given a listening verdict on the drums.
 
@@ -91,7 +92,7 @@ Brylie has not given a listening verdict on the drums.
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
-| Maracas | Refined | None | | 2026-12-18: "sort of sound like maracas", then like "an egg shaker": wanted bigger, with more mass | #1273 |
+| Maracas | Refined | None. VCSL and Iowa have none. | | 2026-12-18: "sort of sound like maracas", then like "an egg shaker": wanted bigger, with more mass | #1273 |
 | Shaker | Refined | VCSL, a large shaker, one stroke | +0.27, +0.49 | 2026-12-18: "sound basically like toys, like they're miniaturized in plastic" | Which instrument Shaker is, is Brylie's to say. #1273. |
 | Tambourine | Refined | VCSL, a shake | +0.29, +0.32 | 2026-12-18: "closer", and still "a small child's toy" | The recorded shake takes 33 ms to rise, ours 1 ms. #1273. |
 | Sleigh bells | Refined | VCSL, a shake | −0.25, −0.18 | 2026-12-18: "like a Christmas decoration" | #1273 |
@@ -118,8 +119,8 @@ Brylie has not heard the shaken instruments since #1273.
 
 By distance among the built voices, on 2026-12-20:
 
-1. **Drums.** All four compared drums are 0.5 to 1.7 octaves off, the snare the most, and two more have no recording yet.
-2. **Violin.** One take of five, A5, is an octave duller in the body, and the attacks are up to 0.75 octaves duller. The other bodies are within a third of an octave.
-3. **Glockenspiel.** One take, 1.6 octaves duller in the attack, once its octave is sure.
+1. **Drums.** The snare is the furthest voice, 1.5 to 1.7 octaves off. The tom, the frame drum, and the timpani are 0.7 to 0.8 off. The bass drum and the hand drum are just inside half an octave.
+2. **Glockenspiel and tubular bells.** Both are far duller than their takes in the attack: the glockenspiel by 1.6 octaves, and the tubular bells by 1.0 to 1.5.
+3. **Violin.** One take of five, A5, is an octave duller in the body, and the attacks are up to 0.75 octaves duller. The other bodies are within a third of an octave (#1312).
 
-Ten voices are not compared at all. Comparing them is cheap, and comes before any of them is changed.
+Ten voices are not compared, since no open recording of them is at hand: celesta, singing bowl, nylon guitar, steel guitar, lute, koto, kora, erhu, viola da gamba, and maracas.

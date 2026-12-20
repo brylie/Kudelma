@@ -175,5 +175,5 @@ fn a_vcsl_scrape_has_no_pitch_and_names_its_limits() {
             .unwrap()
             .contains("Room, microphone and processing")
     );
-    assert!(case["note"].as_str().unwrap().contains("not verified fundamentals"));
+    assert!(case["note"].as_str().unwrap().contains("A filename's pitch is a label"));
 }
