@@ -46,9 +46,11 @@ fuzz_target!(|input: Input| {
         .collect();
     let frames = sides[0].len();
     let mut writer = Writer::new(format).expect("a format it writes");
-    let mut at = 0;
-    for cut in input.cuts.iter().chain(std::iter::once(&u16::MAX)) {
-        let end = (at + usize::from(*cut)).min(frames);
+    // The cuts the input gives, then all that is left.
+    let mut at = 0usize;
+    let ends = input.cuts.iter().map(|cut| usize::from(*cut)).chain(std::iter::once(usize::MAX));
+    for length in ends {
+        let end = at.saturating_add(length).min(frames);
         let piece: Vec<&[i32]> = sides.iter().map(|side| &side[at..end]).collect();
         writer.write(&piece).expect("samples within the bits");
         at = end;

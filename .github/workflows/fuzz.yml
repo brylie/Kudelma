@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       minutes:
-        description: "Minutes for each target"
+        description: "Minutes for each target, 1 to 25"
         default: "5"
 
 permissions:
@@ -57,15 +57,31 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - name: Fuzz
-        run: mise run fuzz ${{ matrix.target }} --minutes ${{ inputs.minutes || '5' }}
-      - name: Fail on a found input
+        # The step stops in time to keep what was found: at most 25 minutes of
+        # fuzzing, after the build, inside the job's 45.
+        timeout-minutes: 38
+        env:
+          MINUTES: ${{ inputs.minutes || '5' }}
+          TARGET: ${{ matrix.target }}
         run: |
-          if [ -n "$(ls -A fuzz/artifacts/${{ matrix.target }} 2>/dev/null)" ]; then
-            ls -l fuzz/artifacts/${{ matrix.target }}
+          case $MINUTES in
+            '' | *[!0-9]*) echo "minutes must be a whole number: $MINUTES" >&2; exit 2 ;;
+          esac
+          if [ "$MINUTES" -lt 1 ] || [ "$MINUTES" -gt 25 ]; then
+            echo "minutes must be 1 to 25: $MINUTES" >&2
+            exit 2
+          fi
+          mise run fuzz "$TARGET" --minutes "$MINUTES"
+      - name: Fail on a found input
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          if [ -n "$(ls -A "fuzz/artifacts/$TARGET" 2>/dev/null)" ]; then
+            ls -l "fuzz/artifacts/$TARGET"
             exit 1
           fi
       - name: Keep what was found
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: fuzz-${{ matrix.target }}

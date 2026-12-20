@@ -41,7 +41,7 @@ mise run fuzz-deny                           # the licences of the fuzz targets'
 - keeps going after a crash, so one bug does not stop the search for the next;
 - gives the audio readers little memory, so a file that makes them allocate a lot fails.
 
-Fuzz builds need the nightly compiler for every step, but mise and mbx run the stable one ([build performance](build-performance.md)), even under `cargo +nightly`. So run every other cargo-fuzz command through `scripts/fuzz-env.sh`, which puts the nightly toolchain first, turns mbx off, and runs the command in `fuzz/`. Builds go in `fuzz/target`, or in `LOOM_FUZZ_TARGET` when it is set.
+Fuzz builds need the nightly compiler for every step, but mise and mbx run the stable one ([build performance](build-performance.md)), even under `cargo +nightly`. So run every other cargo-fuzz command through `scripts/fuzz-env.sh`, which puts the nightly toolchain first, turns mbx off, and runs the command in `fuzz/`. Start it with `mise exec cargo:cargo-fuzz@0.13.2 --`, which gives it the same cargo-fuzz as `mise run fuzz`. Builds go in `fuzz/target`, or in `LOOM_FUZZ_TARGET` when it is set.
 
 `fuzz/` is a workspace of its own. The main workspace never builds it, so the engine crates still build on stable and for WebAssembly, and `mise run check` stays fast.
 
@@ -52,13 +52,13 @@ Fuzz builds need the nightly compiler for every step, but mise and mbx run the s
 
 ## Turn a crash into a test
 
-1. Shrink the input: `scripts/fuzz-env.sh cargo fuzz tmin -a <target> artifacts/<target>/crash-…`. The path is from `fuzz/`.
-2. See it fail: `scripts/fuzz-env.sh cargo fuzz run -a <target> artifacts/<target>/minimized-…`.
+1. Shrink the input: `mise exec cargo:cargo-fuzz@0.13.2 -- scripts/fuzz-env.sh cargo fuzz tmin -a <target> artifacts/<target>/crash-…`. The path is from `fuzz/`.
+2. See it fail: `mise exec cargo:cargo-fuzz@0.13.2 -- scripts/fuzz-env.sh cargo fuzz run -a <target> artifacts/<target>/minimized-…`.
 3. Fix the cause. Keep the [rules for audio code](../../CONTRIBUTING.md#rules-for-audio-code): a fix inside `process` must not allocate, lock, or print.
 4. Add the input as a test that runs on stable, in `mise run check`:
    - **A patch:** copy the file into `crates/loom-patch/tests/malformed/`, with a `//` comment on its first line that says what it found. `tests/malformed.rs` loads every file there.
    - **A FLAC or WAV file:** a test in `crates/loom-codecs/tests/`, with the bytes in the test or in `tests/files/`.
-   - **An engine edit list:** `scripts/fuzz-env.sh cargo fuzz fmt -a <target> <file>` prints the steps. Write them again as code in a test of the crate that had the bug, not as the raw bytes: the bytes mean other steps once the step list changes.
+   - **An engine edit list:** `mise exec cargo:cargo-fuzz@0.13.2 -- scripts/fuzz-env.sh cargo fuzz fmt -a <target> <file>` prints the steps. Write them again as code in a test of the crate that had the bug, not as the raw bytes: the bytes mean other steps once the step list changes.
 5. Run the target again from its corpus, to check that nothing else breaks first.
 
 ## In CI

@@ -27,27 +27,34 @@ jobs=${3:-2}
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 corpus="$root/fuzz/corpus/$target"
 
-# Seeds a new corpus, so the fuzzer starts from real files.
+# Seeds a new corpus, so the fuzzer starts from real files. The seeds are
+# made in a folder beside it and moved in place only when all of them are
+# there, so a seeding that fails is done again on the next run.
 if [ ! -d "$corpus" ]; then
-    mkdir -p "$corpus"
+    seeds="$corpus.seeding"
+    rm -rf "$seeds"
+    mkdir -p "$seeds"
     case $target in
         patch_loader)
-            cp "$root"/patch-library/patches/*.ron "$corpus"/
-            cp "$root"/crates/loom-patch/tests/malformed/* "$corpus"/
+            cp "$root"/patch-library/patches/*.ron "$seeds"/
+            cp "$root"/crates/loom-patch/tests/malformed/* "$seeds"/
             # No example links a library item, so make linked copies of those
             # with sub-patches: the library of the target serves any path.
-            for patch in $(grep -l 'SubPatch(' "$root"/patch-library/patches/*.ron); do
-                sed 's/SubPatch(/SubPatch(library: Some("linked.ron"), /' "$patch" \
-                    >"$corpus/linked-$(basename "$patch")"
+            for patch in "$root"/patch-library/patches/*.ron; do
+                if grep -q 'SubPatch(' "$patch"; then
+                    sed 's/SubPatch(/SubPatch(library: Some("linked.ron"), /' "$patch" \
+                        >"$seeds/linked-$(basename "$patch")"
+                fi
             done
             ;;
         flac_read)
-            cp "$root"/crates/loom-codecs/tests/files/*.flac "$corpus"/
+            cp "$root"/crates/loom-codecs/tests/files/*.flac "$seeds"/
             ;;
         wav_read)
-            python3 "$root/scripts/fuzz_wav_seeds.py" "$corpus"
+            python3 "$root/scripts/fuzz_wav_seeds.py" "$seeds"
             ;;
     esac
+    mv "$seeds" "$corpus"
 fi
 
 # Target-specific options. A patch fuzzer learns the format faster from its
