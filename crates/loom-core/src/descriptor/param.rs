@@ -574,9 +574,8 @@ impl ParamSpec {
     /// A typed value as [`ParamSpec::parse_value_text`] reads it, but not
     /// rounded, and not clamped: for a caller that says what it moved.
     pub fn read_value_text(&self, text: &str) -> Result<f32, NotANumber> {
-        // The same order as `value_text`, so each kind reads what it writes.
+        // In `value_text`'s order, so each kind reads what it writes; U+2212 is "-".
         let bad = NotANumber;
-        // A minus sign (U+2212), as every value is shown, reads as a hyphen.
         let lower = text.trim().replace(',', ".").replace('\u{2212}', "-").to_lowercase();
         if let Some(word) = self.options.zero_word
             && lower == word.to_lowercase()
