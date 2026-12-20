@@ -10,7 +10,7 @@ pub(crate) const ROLES: Roles = Roles {
     pitch: hex(0xEC854D),
     gate: hex(0xF6DE5F),
     phase: hex(0x9154F2),
-    value: hex(0xF5A623),
+    value: super::ACCENT,
     assignment: hex(0xE86AC8),
     focus: hex(0x6CB4F0),
     selection: hex(0xF4F6F8),

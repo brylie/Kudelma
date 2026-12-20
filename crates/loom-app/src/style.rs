@@ -419,7 +419,7 @@ pub const PANEL_FILL: loom_ui_core::Color = DARK.chrome.panel_fill;
 /// [`BODY_TEXT`], which is a size and a line height.
 pub const TEXT: loom_ui_core::Color = DARK.chrome.text;
 
-/// The accent colour, `#F5A623`: a highlighted row's outline, a link, and
+/// The accent colour, `#70B88C`: a highlighted row's outline, a link, and
 /// a switch that is on.
 pub const ACCENT: loom_ui_core::Color = DARK.chrome.accent;
 
@@ -440,7 +440,7 @@ pub const RAISED_EDGE: loom_ui_core::Color = DARK.chrome.raised_edge;
 pub const PICKED_BORDER: loom_ui_core::Color = QUIET;
 
 /// A slider's track, about `#454A59`: quiet, since it only shows the
-/// range, so the amber fill reads apart from it.
+/// range, so the pine green fill reads apart from it.
 pub const SLIDER_TRACK: loom_ui_core::Color = DARK.chrome.slider_track;
 
 /// A modulation card's fill: [`RAISED`] at the card's opacity, half. A
@@ -605,10 +605,10 @@ const fn role(tokens: loom_style::ButtonRole, radius: f32) -> RoleTokens {
     }
 }
 
-/// Primary: the one main action of a view. Orange, raised.
+/// Primary: the one main action of a view. Pine green, raised.
 pub const PRIMARY: RoleTokens = role(DARK.buttons.primary, DARK.chrome.radius.button);
 
-/// Lit: a mode that is on. Orange, and pressed in while it stays on.
+/// Lit: a mode that is on. Pine green, and pressed in while it stays on.
 pub const LIT: RoleTokens = role(DARK.buttons.lit, DARK.chrome.radius.button);
 
 /// Secondary: every other button, and the default. A lifted grey.

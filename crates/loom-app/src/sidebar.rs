@@ -26,7 +26,7 @@ pub(crate) fn edge_id() -> UiId {
 /// `part` after a line at its left, as wide as the open tab's underline:
 /// in `colour` while `on`, clear otherwise, so nothing moves when it
 /// changes. It marks the Outline's current row and the Matrix's chosen
-/// card. The caller passes the text colour: never orange, which is the
+/// card. The caller passes the text colour: never pine green, which is the
 /// player's hand, nor the focus colour, which can be on another row at the
 /// same time (designer, 2026-12-19).
 pub(crate) fn chosen_line(part: Element, on: bool, colour: Color) -> Element {

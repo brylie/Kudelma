@@ -186,7 +186,7 @@ fn values_change_only_the_control_geometry() {
     assert!((after.arcs[1].sweep() - loom_style::DARK.canvas.knob.sweep * 0.5).abs() < 1e-6);
 }
 
-/// A knob at its minimum still draws an orange start cap, so it reads as
+/// A knob at its minimum still draws a pine green start cap, so it reads as
 /// live; at its maximum it draws the whole arc (visual-system.md,
 /// Knobs).
 #[test]
@@ -437,8 +437,8 @@ fn knob_steps() {
 
 /// A meter's bar is light on below -12 dB, its middle zone's own colour
 /// up to -3 dB, and the warning red above. The middle zone is a level, not
-/// an edit, so it reads `canvas.meter_mid`, which a restyle can set apart
-/// from the editable value's orange (visual-system.md, Status messages).
+/// an edit, so it reads `canvas.meter_mid`, which stands apart
+/// from the editable value's pine green (visual-system.md, Status messages).
 #[test]
 fn meter_colours_follow_the_decibel_zones() {
     let style = loom_style::DARK;
@@ -448,7 +448,7 @@ fn meter_colours_follow_the_decibel_zones() {
     let mut apart = style.clone();
     apart.canvas.meter_mid = style.roles.light_on;
     assert_eq!(meter_colour(level_of_db(-6.0), &apart), style.roles.light_on);
-    assert_eq!(apart.roles.value, style.roles.value, "the value's orange stays");
+    assert_eq!(apart.roles.value, style.roles.value, "the value's accent stays");
 }
 
 #[test]
@@ -1138,7 +1138,7 @@ fn no_arrow_step_on_a_button_or_a_display() {
 }
 
 /// A knob is a raised body in the cap's colour, its track in the slot's,
-/// its value arc and an orange pointer at the value's angle, turned from
+/// its value arc and a light pointer at the value's angle, turned from
 /// the top; no part of it is white (visual-system.md, Knobs).
 #[test]
 fn a_knob_has_a_raised_body_and_a_light_pointer() {

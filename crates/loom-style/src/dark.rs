@@ -26,6 +26,9 @@ pub(crate) use type_scale::TYPE_SCALE;
 
 use loom_ui_core::Color;
 
+/// The shared accent for editable values and primary actions.
+const ACCENT: Color = hex(0x70B88C);
+
 /// `#RRGGBB` as a solid colour.
 const fn hex(rgb: u32) -> Color {
     Color::rgb8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)

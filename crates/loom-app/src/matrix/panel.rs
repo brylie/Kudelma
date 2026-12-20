@@ -843,7 +843,7 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
     // the part above or below it (visual-system.md, Selection and focus).
     // No outline: the card's fill groups its parts, and the chosen card
     // takes the Outline's line at its left, in the text colour, never
-    // orange (visual-system.md, The sidebar).
+    // pine green (visual-system.md, The sidebar).
     let body = Element::column(lines)
         .spacing(style::SIDEBAR_ROW_GAP)
         .padding(style::SPACE_GAP)

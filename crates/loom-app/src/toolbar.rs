@@ -608,7 +608,7 @@ fn bar_button(button: &Button, open: Option<BarMenu>) -> Element {
     let face = face.min_height(style::BUTTON_HEIGHT).align_y(Align::Center);
     let mut looks = role.looks();
     // Pressed in while its menu is open, and the Sidebar icon while the
-    // sidebar is open: plain, so the orange of a mode that is on stays for
+    // sidebar is open: plain, so the pine green of a mode that is on stays for
     // what changes the player's hands, MIDI learn and Hold note.
     let held = button.group == Group::Sidebar && button.on == Some(true);
     if expanded == Some(true) || held {

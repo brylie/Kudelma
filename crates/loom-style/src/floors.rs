@@ -242,7 +242,7 @@ const RING_MEET: &str = "A patched jack and its activity ring";
 /// The ring is a line outside the jack.
 const RING_CUE: &str = "The ring is a line 2 px outside the jack, the jack a fill or an outline of its own shape";
 /// A signal beside a value.
-const VALUE_MEET: &str = "A jack or a cable beside a knob; the response curve with its orange handle";
+const VALUE_MEET: &str = "A jack or a cable beside a knob; the response curve with its accent handle";
 /// A value is an arc, a pointer, or a handle.
 const VALUE_CUE: &str = "The value is a knob's arc and pointer, or a face's handle; a signal is a jack of its own shape, a cable's strip, or a curve's line";
 /// A focused port row beside its jack.
@@ -266,7 +266,7 @@ const SELECTION_CUE: &str = "The selection is an outline on both sides of the ca
 /// theme's values, each with its cue. [`close_pairs`] works out every pair,
 /// so one that is not here is at least 1.5:1 apart. A new pair under 1.5:1 joins here, in
 /// the change that brings it under.
-pub const PAIRS: [Pair; 27] = [
+pub const PAIRS: [Pair; 25] = [
     pair("modulation", "pitch", JACKS_MEET, JACKS_CUE),
     pair("audio", "gate", JACKS_MEET, JACKS_CUE),
     pair("audio", "light_on", RING_MEET, RING_CUE),
@@ -279,8 +279,6 @@ pub const PAIRS: [Pair; 27] = [
     ),
     pair("pitch", "value", VALUE_MEET, VALUE_CUE),
     pair("modulation", "value", VALUE_MEET, VALUE_CUE),
-    pair("audio", "value", VALUE_MEET, VALUE_CUE),
-    pair("gate", "value", VALUE_MEET, VALUE_CUE),
     pair("pitch", "focus", FOCUS_MEET, FOCUS_CUE),
     pair("modulation", "focus", FOCUS_MEET, FOCUS_CUE),
     pair("audio", "focus", FOCUS_MEET, FOCUS_CUE),

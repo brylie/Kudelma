@@ -24,7 +24,7 @@ crate::group! {
         /// 3:1 on the raised fill.
         raised_edge: Colour,
         /// A slider's track: it only shows the range, so it is quiet, at
-        /// 1.76:1 on the panel, and the amber fill and thumb carry the
+        /// 1.76:1 on the panel, and the pine green fill and thumb carry the
         /// value at 3:1 or more against it (Brylie, 2026-11-27).
         slider_track: Colour,
         /// A warning's and an error's text in the status bar, which their

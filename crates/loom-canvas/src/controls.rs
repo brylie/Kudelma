@@ -890,7 +890,7 @@ impl ControlGeometry {
                         let metered = values.get(module.id, index).and_then(|v| v.slot_meter);
                         if let Some(meter) = metered.filter(|m| m.patched) {
                             // The slot is the strip's meter, and the cap
-                            // shows the setting, so no orange fill
+                            // shows the setting, so no pine green fill
                             // (module-faces.md, Levels).
                             shapes.extend(slot_meter_shapes(track, *vertical, meter, style));
                         } else {
@@ -1343,7 +1343,7 @@ impl ControlGeometry {
                                     Size::new(track.width, height),
                                 );
                                 // A strip's output meter shows level in the
-                                // audio colour; orange is never a level.
+                                // audio colour; pine green is never a level.
                                 let colour = if *strip {
                                     style.slot_meter()
                                 } else {
@@ -1982,7 +1982,7 @@ fn slot_meter_shapes(track: Rect, vertical: bool, meter: SlotMeter, style: &Styl
 }
 
 /// The keys of a Keys widget: white keys first, then the black keys over
-/// them, each held key in the amber of its own kind, and a dot at the foot
+/// them, each held key in the pine green of its own kind, and a dot at the foot
 /// of each latched key (panel-widgets.md, Keys). The gaps are the tile's
 /// colour showing between the keys, so a key has no edge.
 fn keys_shapes(rect: Rect, keys: Option<&crate::KeysValue>, style: &Style) -> Vec<Shape> {
@@ -2008,7 +2008,7 @@ fn keys_shapes(rect: Rect, keys: Option<&crate::KeysValue>, style: &Style) -> Ve
         shapes.push(Shape::new(body, controls.key_radius, fill, fill, 0.0));
         if keys.is_some_and(|k| k.is_latched(key)) {
             // Against the held fill: the light of a white key on a dark
-            // amber, the dark of a black key on a bright one.
+            // pine green, the dark of a black key on a bright one.
             let dot = if black { surfaces.key_black } else { surfaces.key_white };
             let size = controls.key_dot;
             let centre = Point::new(body.center_x(), body.y + body.height - size * 1.5);

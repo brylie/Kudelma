@@ -10,7 +10,7 @@
 //! Fold's axis are behaviour constants of their faces (questions 2 and 3).
 //!
 //! **The walk starts at the offset.** Adding is walking, and order does not
-//! change a sum, so Add's walk starts at its offset, the orange handle, and
+//! change a sum, so Add's walk starts at its offset, the pine green handle, and
 //! walks A, then B, to the output. So the handle sits at the offset's own
 //! value, set by the knob, and moves only when the knob does.
 

@@ -664,7 +664,7 @@ fn head(
 /// The pin for one surface, keyed `own` or `enclosing` by that role: a
 /// quiet icon button that shows the row's item on the surface, a push-pin
 /// outline while it is not there, filled and pressed in while it is, never
-/// orange (visual-system.md, The inspector, Pins; designer, 2026-12-19).
+/// pine green (visual-system.md, The inspector, Pins; designer, 2026-12-19).
 /// Named "Show Cutoff on the panel", or "on Voice", with the name it is
 /// shown as when that differs. A press exposes or unexposes it.
 fn pin(item: &str, exposure: &ExposureRow, looks: Looks) -> Element {

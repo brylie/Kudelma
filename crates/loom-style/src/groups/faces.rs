@@ -26,7 +26,7 @@ crate::group! {
         curve: (FaceCurve),
         /// The legend under a face with more than one response (H3).
         legend: (FaceLegend),
-        /// The orange line through a handle at its frequency, the face's
+        /// The pine green line through a handle at its frequency, the face's
         /// height (G9).
         cutoff_line: (CutoffLine),
         /// The opacity of the pink band that shows how far inputs and

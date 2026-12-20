@@ -277,7 +277,7 @@ pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, styl
 
 /// The live marks, for the overlay: each ring's arc from 0 to its phase in
 /// its colour, a white hand across it, the step it is on, the lamp, and
-/// Phase Shift's orange arc and its handle. At the Reduced step only the
+/// Phase Shift's pine green arc and its handle. At the Reduced step only the
 /// main ring's arc and hand (rule 7).
 pub(crate) fn marks(
     layout: &FaceLayout,

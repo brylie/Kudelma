@@ -585,7 +585,7 @@ fn first_line(panel: &Panel, item: &Item, label: Element) -> Element {
         return label;
     }
     // Only a state that is on shows: a tick for a checked item, a dot for
-    // the chosen radio, in the text's colour, not a value's orange. An off
+    // the chosen radio, in the text's colour, not a value's pine green. An off
     // one leaves the column empty, as the row's node still says it.
     let colour = if item.off {
         style::Role::Plain.looks().off.text.unwrap_or(crate::style::QUIET)

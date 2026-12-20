@@ -739,7 +739,7 @@ pub static SHIFT: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Phase Shift's face: the phase input outside, the output inside, and
-/// the Offset as the orange arc between their hands, its far end the
+/// the Offset as the editable arc between their hands, its far end the
 /// handle (module-faces.md, Handles on the number line and the phase ring).
 static SHIFT_FACE: FaceSpec = ring_face(
     &[loom_core::Handle::along("offset")],

@@ -1184,7 +1184,7 @@ impl CanvasModel<'_> {
                         return;
                     }
                     // A button's label is on its face: light on the off
-                    // face, dark on the orange face while on.
+                    // face, dark on the pine green face while on.
                     TextKind::Caption(widget)
                         if matches!(
                             module.panel.widgets.get(widget).map(|w| &w.kind),

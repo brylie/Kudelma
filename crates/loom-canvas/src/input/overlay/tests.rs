@@ -379,9 +379,9 @@ fn learn_mode_keeps_the_focus_ring_outermost() {
             let overlay = model.overlay_in(&state, &LinesCache::default(), visible);
             let focus = ringed(&overlay, DARK.roles.focus);
             assert_eq!(focus.len(), 1, "one solid ring at {zoom}");
-            let orange = ringed(&overlay, DARK.canvas.learn_armed);
-            assert_eq!(orange.len(), usize::from(armed));
-            for ring in orange {
+            let accent = ringed(&overlay, DARK.canvas.learn_armed);
+            assert_eq!(accent.len(), usize::from(armed));
+            for ring in accent {
                 let (outer, inner) = (focus[0].rect(), ring.rect());
                 let room = (inner[0] - outer[0]) * zoom;
                 assert!((room - DARK.chrome.focus.width).abs() < 0.01, "{room} at {zoom}");
@@ -391,7 +391,7 @@ fn learn_mode_keeps_the_focus_ring_outermost() {
 }
 
 /// A focused and armed list has the focus ring in its usual place and an
-/// orange bar at each end inside it, each its token's width on screen.
+/// pine green bar at each end inside it, each its token's width on screen.
 #[test]
 fn an_armed_and_focused_list_has_a_bar_at_each_end() {
     let select = widget(WidgetViewKind::Select {
@@ -416,8 +416,8 @@ fn an_armed_and_focused_list_has_a_bar_at_each_end() {
         let focus = ringed(&overlay, DARK.roles.focus);
         assert_eq!(focus.len(), 1, "one solid blue ring at {zoom}");
         assert!(ringed(&overlay, DARK.canvas.learn_armed).is_empty(), "no second ring");
-        let orange = packed(DARK.canvas.learn_armed);
-        let bars: Vec<_> = overlay.shapes.iter().filter(|s| s.fill() == orange).collect();
+        let accent = packed(DARK.canvas.learn_armed);
+        let bars: Vec<_> = overlay.shapes.iter().filter(|s| s.fill() == accent).collect();
         assert_eq!(bars.len(), 2);
         for bar in &bars {
             assert!(
@@ -689,11 +689,11 @@ fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
 }
 
 /// A control that would take a dragged output has a dashed ring in the drop
-/// target's orange, 2 px outside the part it takes: each dash its token's
+/// target's pine green, 2 px outside the part it takes: each dash its token's
 /// width and at most its dash's length on screen, 3 px apart, at every zoom
 /// (visual-system.md, Marks on controls).
 #[test]
-fn the_drop_target_is_a_dashed_orange_ring_outside_the_part() {
+fn the_drop_target_is_a_dashed_accent_ring_outside_the_part() {
     let mut pad = tile(
         2,
         300.0,

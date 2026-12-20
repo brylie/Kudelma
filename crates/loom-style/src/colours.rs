@@ -63,7 +63,7 @@ impl SignalRole {
 pub enum MeterZone {
     /// Below the middle zone: light on.
     Low,
-    /// The middle zone: today the editable value's orange.
+    /// The middle zone: amber between the green and red zones.
     Middle,
     /// The loudest zone: the warning red.
     High,

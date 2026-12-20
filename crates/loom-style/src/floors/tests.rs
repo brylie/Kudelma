@@ -21,8 +21,8 @@ fn role_colours_stay_apart_in_four_visions() {
     );
 }
 
-/// The smallest ΔE among the role pairs is the 15.5 the visual system
-/// records (assignment and focus, in protanopia), so the margin over the
+/// The smallest ΔE among the role pairs is the 14.4 the visual system
+/// records (value and light on, in tritanopia), so the margin over the
 /// floor shows when a value moves.
 #[test]
 fn the_closest_role_pair_is_the_one_recorded() {
@@ -38,10 +38,10 @@ fn the_closest_role_pair_is_the_one_recorded() {
             }
         }
     }
-    assert!((smallest.0 - 15.54).abs() < 0.05, "{smallest:?}");
+    assert!((smallest.0 - 14.38).abs() < 0.05, "{smallest:?}");
     assert_eq!(
         (smallest.1, smallest.2, smallest.3),
-        ("assignment", "focus", Vision::Protanopia)
+        ("value", "light_on", Vision::Tritanopia)
     );
 }
 
@@ -124,11 +124,11 @@ fn every_close_pair_has_a_cue() {
 }
 
 /// Each pair in the table is under 1.5:1 with today's values, so the table
-/// holds no stale row, and it holds the 27 pairs the visual system counts,
+/// holds no stale row, and it holds the 25 pairs the visual system counts,
 /// each once.
 #[test]
 fn every_row_of_the_pairs_table_is_a_close_pair() {
-    assert_eq!(PAIRS.len(), 27, "the 27 pairs the visual system counts");
+    assert_eq!(PAIRS.len(), 25, "the 25 pairs the visual system counts");
     let mut seen = std::collections::BTreeSet::new();
     for p in PAIRS {
         let key = if p.a < p.b { (p.a, p.b) } else { (p.b, p.a) };
@@ -296,7 +296,7 @@ fn the_role_table_is_as_measured() {
         ("phase", r.phase, 3.78, 3.08),
         ("phase_text", r.phase_text, 7.91, 6.45),
         ("modulation_text", r.modulation_text, 9.47, 7.72),
-        ("value", r.value, 8.23, 6.71),
+        ("value", r.value, 7.09, 5.78),
         ("assignment", r.assignment, 5.82, 4.74),
         ("focus", r.focus, 7.48, 6.10),
         ("selection", r.selection, 15.39, 12.55),
@@ -373,7 +373,7 @@ fn every_jack_outline_reads_on_the_tile() {
 
 /// Every mark a face draws on its well reads at 3:1 or better: each
 /// signal colour a dot, an arrow, a ring, or a hand takes, the
-/// Modulation tint of a second input, the orange of a handle or an offset,
+/// Modulation tint of a second input, the pine green of a handle or an offset,
 /// the warning red of Divide's guard line, the hands' white, and the dim
 /// text of a tick and a hollow rest; and the tick labels, dim text, at
 /// 4.5:1 (WCAG 2.2, SC 1.4.11 and 1.4.3; #947 fixes, item 15). Phase

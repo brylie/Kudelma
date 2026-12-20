@@ -332,7 +332,7 @@ fn jumps(panel: &Jumps) -> Element {
 /// `words` after a 2 px line at its left, in the text colour while the row
 /// is the current or chosen one and clear otherwise. With its fill, the
 /// line marks the row at more than 3:1 (WCAG 2.2, SC 1.4.11): never
-/// orange, which is the player's hand, nor the focus colour, which can be
+/// pine green, which is the player's hand, nor the focus colour, which can be
 /// on another row at the same time (designer, 2026-12-19).
 fn chosen_row(words: Element, on: bool, looks: RowLooks) -> Element {
     crate::sidebar::chosen_line(words, on, looks.text).min_height(style::SIDEBAR_ROW)

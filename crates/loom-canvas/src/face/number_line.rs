@@ -50,7 +50,7 @@ pub struct LinePicture {
     /// True when the output's dot is the handle, as on a constant: at the
     /// Full step the handle shows it, so the live dot is not drawn over it.
     pub dot_is_handle: bool,
-    /// The offset as the orange arrow it adds, from 0 to the offset along a
+    /// The offset as the pine green arrow it adds, from 0 to the offset along a
     /// ruler, with the handle at its head: the ruler, and the two places
     /// (module-faces.md, the number line's handles table; Add and Scale).
     pub offset: Option<(u8, [f32; 2])>,

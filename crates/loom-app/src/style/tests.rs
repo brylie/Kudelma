@@ -197,7 +197,7 @@ type Row = (&'static str, super::RoleTokens, [f32; 4], [f32; 4], [f32; 2]);
 /// window's outline comes back with increased contrast.
 #[test]
 fn the_role_tokens_meet_their_table() {
-    use super::{DANGER, PLAIN, PRIMARY, RoleState, SECONDARY};
+    use super::{DANGER, LIT, PLAIN, PRIMARY, RoleState, SECONDARY};
     use loom_style::measure::contrast_ratio;
     assert_eq!(
         super::PANEL_FILL,
@@ -212,13 +212,20 @@ fn the_role_tokens_meet_their_table() {
     // Each role's table rows: text on fill for normal, hovered, pressed,
     // off; fill on background for the same; and hovered and pressed
     // against normal.
-    let table: [Row; 4] = [
+    let table: [Row; 5] = [
         (
             "primary",
             PRIMARY,
-            [8.31, 10.87, 6.31, 4.60],
-            [7.65, 10.01, 5.80, 1.83],
-            [1.31, 1.32],
+            [6.88, 9.57, 4.95, 5.34],
+            [6.59, 9.17, 4.75, 1.86],
+            [1.39, 1.39],
+        ),
+        (
+            "lit",
+            LIT,
+            [6.88, 8.35, 4.95, 5.34],
+            [6.59, 8.00, 4.75, 1.86],
+            [1.21, 1.39],
         ),
         (
             "secondary",
@@ -265,10 +272,17 @@ fn the_role_tokens_meet_their_table() {
             );
         } else {
             assert!(steps[0] >= 1.1 && steps[1] >= 1.3, "{name}: no state is lost");
-            assert!(
-                tokens.normal.relief.is_raised() && tokens.hovered.relief.is_raised(),
-                "{name}: raised while it waits"
-            );
+            if name == "lit" {
+                assert!(
+                    tokens.normal.relief.sink > 0.0 && tokens.hovered.relief.sink > 0.0,
+                    "an active mode stays sunk"
+                );
+            } else {
+                assert!(
+                    tokens.normal.relief.is_raised() && tokens.hovered.relief.is_raised(),
+                    "{name}: raised while it waits"
+                );
+            }
             assert!(
                 tokens.pressed.relief.sink > 0.0 && !tokens.pressed.relief.is_raised(),
                 "{name}: sunk while held"
@@ -281,7 +295,7 @@ fn the_role_tokens_meet_their_table() {
 /// (WCAG 2.2, 1.4.3), always. Against the body text beside them, a link
 /// that reaches less than 3:1 cannot be told apart by colour alone, so it
 /// must be underlined (1.4.1, technique G183); at 3:1 or more the
-/// underline is optional. Today's link colour is 1.65:1 against the body
+/// underline is optional. Today's link colour is 1.92:1 against the body
 /// text, which is why the link token underlines.
 #[test]
 fn help_links_read_and_stand_apart_from_the_text() {
@@ -518,7 +532,7 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
             PANEL_FILL,
             // Brylie, 2026-11-27. WCAG 2.2 Understanding 1.4.11 asks 3:1
             // of what identifies a control and its state; a track that
-            // passed would need a grey too close to the amber fill to tell
+            // passed would need a grey too close to the pine green fill to tell
             // the two apart (1.08:1 for the quiet colour).
             Exempt("the thumb and fill carry the value at 3:1 or more; the track only shows the range"),
         ),
@@ -918,8 +932,8 @@ fn every_family_and_the_sub_patch_has_an_icon() {
     assert!(loom_style::DARK.icon("nothing").is_none());
 }
 
-/// The raised orange buttons painted on `layer`: Primary at rest or under
-/// the pointer. Lit shares the orange but is sunk, so it is not counted.
+/// The raised pine green buttons painted on `layer`: Primary at rest or under
+/// the pointer. Lit shares the pine green but is sunk, so it is not counted.
 fn primaries(ui: &mut crate::ui_test::Ui, layer: loom_ui::Layer) -> usize {
     let tokens = super::Role::Primary.tokens();
     let fills = [tokens.normal.fill, tokens.hovered.fill];
@@ -932,7 +946,7 @@ fn primaries(ui: &mut crate::ui_test::Ui, layer: loom_ui::Layer) -> usize {
         .count()
 }
 
-/// Orange marks the player's hand: a value they set, and the one main
+/// Pine green marks the player's hand: a value they set, and the one main
 /// action of a view, which is never more than one (visual-system.md,
 /// Button roles, rule 2). So each view shows one Primary at most: the
 /// window, with the Matrix's Add form open too, and a question over it.

@@ -20,9 +20,9 @@ Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.6 4L2.8 6.8L5.6 9.6M3.2 6.8
 Panels Quad(Quad { rect: Rect { x: 613.0, y: 4.0, width: 32.0, height: 32.0 }, fill: #33363eff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M10.4 4L13.2 6.8L10.4 9.6M12.8 6.8H6.4A3.6 3.6 0 0 0 6.4 14H8.8", fill: "" }, grid: 16.0, rect: Rect { x: 619.0, y: 10.0, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
 Panels Shadow(Shadow { rect: Rect { x: 661.0, y: 6.0, width: 118.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 661.0, y: 4.0, width: 118.0, height: 32.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.06, light: 0.22, sink: 0.0 } })
-Panels Icon(IconRun { icon: VectorIcon { stroke: "M8 3.2V12.8M3.2 8H12.8", fill: "" }, grid: 16.0, rect: Rect { x: 673.0, y: 10.0, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #2a1a00ff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
-Panels text "Add module" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#2a1a00ff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 661.0, y: 4.0, width: 118.0, height: 32.0 }, fill: #70b88cff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.06, light: 0.22, sink: 0.0 } })
+Panels Icon(IconRun { icon: VectorIcon { stroke: "M8 3.2V12.8M3.2 8H12.8", fill: "" }, grid: 16.0, rect: Rect { x: 673.0, y: 10.0, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #14241aff, clip: Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 } })
+Panels text "Add module" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#14241aff align=Left vertical=Top wrap=false
 Panels Shadow(Shadow { rect: Rect { x: 1112.0, y: 6.0, width: 94.0, height: 32.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
 Panels Quad(Quad { rect: Rect { x: 1112.0, y: 4.0, width: 94.0, height: 32.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
 Panels text "MIDI learn" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Top wrap=false
@@ -67,7 +67,7 @@ Panels Quad(Quad { rect: Rect { x: 1331.0, y: 335.0, width: 33.0, height: 2.0 },
 Panels Quad(Quad { rect: Rect { x: 1400.0, y: 303.0, width: 24.0, height: 24.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", fill: "" }, grid: 16.0, rect: Rect { x: 1404.0, y: 307.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
 Panels Quad(Quad { rect: Rect { x: 1180.0, y: 343.0, width: 240.0, height: 110.0 }, fill: #393d4880, border: #00000000, border_width: 0.0, radius: 5.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1186.0, y: 354.0, width: 28.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1186.0, y: 354.0, width: 28.0, height: 14.0 }, fill: #70b88cff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
 Panels Quad(Quad { rect: Rect { x: 1202.0, y: 356.0, width: 10.0, height: 10.0 }, fill: #22242aff, border: #00000000, border_width: 0.0, radius: 5.0, angle: 0.0 })
 Panels text "LFO: Out" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1390.0, y: 349.0, width: 24.0, height: 24.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
@@ -231,18 +231,18 @@ canvas.scene.shapes 354.5 1832.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
 canvas.scene.shapes 354.5 1860.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
 canvas.scene.bars 8 10
 canvas.controls.arcs 80 414.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
-canvas.controls.arcs 80 414.5 20.5 4 -2.3561945 2.5479467 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 80 414.5 20.5 4 -2.3561945 2.5479467 0 0 #70b88cff 0 0 0 0
 canvas.controls.arcs 160 414.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
-canvas.controls.arcs 160 414.5 20.5 4 0 2.3561945 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 160 414.5 20.5 4 0 2.3561945 0 0 #70b88cff 0 0 0 0
 canvas.controls.arcs 240 414.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
-canvas.controls.arcs 240 414.5 20.5 4 -0.04712391 0.09424769 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 240 414.5 20.5 4 -0.04712391 0.09424769 0 0 #70b88cff 0 0 0 0
 canvas.controls.arcs 540 354.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
-canvas.controls.arcs 540 354.5 20.5 4 -2.3561945 2.3202567 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 540 354.5 20.5 4 -2.3561945 2.3202567 0 0 #70b88cff 0 0 0 0
 canvas.controls.arcs 540 354.5 23.25 1.5 -0.9784155 1.8849555 0 0 #e86ac8ff 0 0 0 0
 canvas.controls.arcs 620 354.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
-canvas.controls.arcs 620 354.5 20.5 4 -2.3561945 0.69910175 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 620 354.5 20.5 4 -2.3561945 0.69910175 0 0 #70b88cff 0 0 0 0
 canvas.controls.arcs 1060 134.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
-canvas.controls.arcs 1060 134.5 20.5 4 -2.3561945 3.8529174 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 1060 134.5 20.5 4 -2.3561945 3.8529174 0 0 #70b88cff 0 0 0 0
 canvas.controls.shapes 14 208 292 112 #1e2025ff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 14 352 132 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 126 365.59375 10 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
@@ -315,7 +315,7 @@ canvas.controls.shapes 78.3125 1760.625 47.6875 36 #15171bff #00000000 4 0 1 0 0
 canvas.controls.shapes 134 1760.625 47.6875 36 #15171bff #00000000 4 0 1 0 0 0 0 0
 canvas.controls.shapes 189.6875 1760.625 47.6875 36 #15171bff #00000000 4 0 1 0 0 0 0 0
 canvas.controls.shapes 14 1854 52 32 #00000080 #00000000 8 0 1 0 0 0 0 0
-canvas.controls.shapes 14 1856 52 30 #f5a623ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 14 1856 52 30 #70b88cff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 74 1852 172 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 231.5 1864.8125 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 231.9375 1864.375 6.125 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
@@ -580,17 +580,17 @@ canvas.controls.lines 651.00256 234.05585 653.03125 235.21582 #35e6f5ff 470 168 
 canvas.controls.lines 653.03125 235.21582 653.30096 235.375 #35e6f5ff 470 168 220 160 2.75 1 0 0
 canvas.controls.lines 653.30096 235.375 655.05994 235.375 #35e6f5ff 470 168 220 160 2.75 1 0 0
 canvas.controls.lines 479.375 250 497.875 250 #35e6f5ff 470 168 220 160 2.75 1 0 0
-canvas.controls.over 577.5148 176 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 577.5148 182 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 577.5148 188 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 577.5148 194 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 577.5148 200 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 577.5148 206 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 577.5148 212 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 577.5148 218 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 577.5148 224 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 577.5148 230 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 571.8898 220.62762 13.25 13.25 #f5a623ff #9aa0adff 6.625 1.5 1 0 0 0 0 0
+canvas.controls.over 577.5148 176 2 3 #70b88cff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.over 577.5148 182 2 3 #70b88cff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.over 577.5148 188 2 3 #70b88cff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.over 577.5148 194 2 3 #70b88cff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.over 577.5148 200 2 3 #70b88cff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.over 577.5148 206 2 3 #70b88cff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.over 577.5148 212 2 3 #70b88cff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.over 577.5148 218 2 3 #70b88cff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.over 577.5148 224 2 3 #70b88cff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.over 577.5148 230 2 3 #70b88cff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.over 571.8898 220.62762 13.25 13.25 #70b88cff #9aa0adff 6.625 1.5 1 0 0 0 0 0
 canvas.overlay.cables 700 58 880 58 #35e6f5ff 2.4 0 1.2 1
 canvas.overlay.cables 320 58 540 354.5 #e86ac8ff 0.8 1 1.2 1
 canvas.overlay.shapes 460 0 240 400 #00000000 #f4f6f8ff 12 2 1 0 0 0 0 0

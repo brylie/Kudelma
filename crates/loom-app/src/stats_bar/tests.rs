@@ -880,7 +880,7 @@ fn the_underruns_warn_and_new_dropouts_alarm() {
 
 /// A warning in the status line reads `Warning:` and an error `Error:`,
 /// both in the error colour, and only the error's word is bold; no status
-/// text is orange (visual-system.md, Status messages; F2).
+/// text is pine green (visual-system.md, Status messages; F2).
 #[test]
 fn a_warning_and_an_error_share_a_colour_and_differ_by_word_and_weight() {
     let red = crate::snapshot::colour_text(style::ERROR_TEXT);
@@ -904,14 +904,14 @@ fn a_warning_and_an_error_share_a_colour_and_differ_by_word_and_weight() {
     assert_eq!(snapshot.status_look.bold, Some("Error:"));
     assert_eq!(snapshot.status_look.icon, Some("error"), "a filled triangle");
     triangle_before(&mut ui, "Error: ", crate::canvas::canvas_style().icons.error);
-    let orange = crate::snapshot::colour_text(style::ACCENT);
+    let accent = crate::snapshot::colour_text(style::ACCENT);
     assert!(
         snapshot
             .stats_items
             .iter()
-            .all(|item| item.colour.as_deref() != Some(orange.as_str()))
+            .all(|item| item.colour.as_deref() != Some(accent.as_str()))
     );
-    assert_ne!(snapshot.status_look.colour, orange);
+    assert_ne!(snapshot.status_look.colour, accent);
 }
 
 /// The triangle `icon` is painted in the error colour, 12 px, just before

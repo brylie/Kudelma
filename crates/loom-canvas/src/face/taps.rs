@@ -294,7 +294,7 @@ pub(crate) fn build(
     }
 }
 
-/// Handle `index`'s mark at `place`: the orange disc, or the hollow mark's
+/// Handle `index`'s mark at `place`: the pine green disc, or the hollow mark's
 /// ring with an empty centre; and the end arrow when its value lies past
 /// the axis, on the handle's inner side, pointing out, so it stays inside
 /// the plot. The overlay draws the hovered or focused handle's again, on

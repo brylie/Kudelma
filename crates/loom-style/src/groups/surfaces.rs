@@ -39,14 +39,14 @@ crate::group! {
         key_white: Colour,
         /// A black key of the Keys widget.
         key_black: Colour,
-        /// A held white key: the amber of an on toggle, dark, so it stands
+        /// A held white key: the pine green of an on toggle, dark, so it stands
         /// out from the light key.
         key_held_white: Colour,
-        /// A held black key: the amber of an on toggle, light, so it stands
+        /// A held black key: the pine green of an on toggle, light, so it stands
         /// out from the dark key.
         key_held_black: Colour,
         /// A held white key whose note sounds in another octave than the
-        /// keys play now: the held amber, dimmed (panel-widgets.md, Keys).
+        /// keys play now: the held pine green, dimmed (panel-widgets.md, Keys).
         key_away_white: Colour,
         /// A held black key whose note sounds in another octave.
         key_away_black: Colour,

@@ -63,18 +63,18 @@ const fn bare(text: Color) -> ButtonState {
 /// module's buttons are (visual-system.md, Button roles, ADR-0093).
 pub(crate) const BUTTONS: Buttons = Buttons {
     primary: ButtonRole {
-        normal: raised(hex(0xF5A623), hex(0x2A1A00), COLOUR_SHADE),
-        hovered: raised(hex(0xF9C876), hex(0x2A1A00), COLOUR_SHADE),
-        pressed: sunk(hex(0xDC8D0A), hex(0x2A1A00)),
-        off: filled(hex(0x5C4A2E), hex(0xCDBD9E)),
+        normal: raised(super::ACCENT, hex(0x14241A), COLOUR_SHADE),
+        hovered: raised(hex(0x95D5AF), hex(0x14241A), COLOUR_SHADE),
+        pressed: sunk(hex(0x539D70), hex(0x14241A)),
+        off: filled(hex(0x435149), hex(0xC4D2C9)),
     },
-    // Lit and pressed in: the primary's orange, sunk in every state, so a
+    // Lit and pressed in: the primary's pine green, sunk in every state, so a
     // mode that is on reads as held down, not as the view's main action.
     lit: ButtonRole {
-        normal: sunk(hex(0xF5A623), hex(0x2A1A00)),
-        hovered: sunk(hex(0xF7B444), hex(0x2A1A00)),
-        pressed: sunk(hex(0xDC8D0A), hex(0x2A1A00)),
-        off: filled(hex(0x5C4A2E), hex(0xCDBD9E)),
+        normal: sunk(super::ACCENT, hex(0x14241A)),
+        hovered: sunk(hex(0x84C99F), hex(0x14241A)),
+        pressed: sunk(hex(0x539D70), hex(0x14241A)),
+        off: filled(hex(0x435149), hex(0xC4D2C9)),
     },
     secondary: ButtonRole {
         normal: raised(hex(0x565C69), hex(0xECEEF2), GREY_SHADE),

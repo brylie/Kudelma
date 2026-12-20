@@ -299,7 +299,7 @@ impl CanvasModel<'_> {
                         continue;
                     };
                     // The armed control has a whole ring in the value
-                    // orange, and the others a dashed one, so the one solid
+                    // pine green, and the others a dashed one, so the one solid
                     // blue ring is the focus (visual-system.md, Marks on
                     // controls). Every width is its token's on screen.
                     let (ring, radius) = focus_ring(&view.kind, rect, self.style);
@@ -680,7 +680,7 @@ impl CanvasModel<'_> {
                     && let Some(m) = self.scene.module(module)
                     && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
                 {
-                    // A dashed ring in the value orange, where the focus
+                    // A dashed ring in the value pine green, where the focus
                     // ring would sit, its gap outside the part it takes
                     // (visual-system.md, Marks on controls).
                     let part = state.cursor.map(|world| self.drop_part(module, widget, world));

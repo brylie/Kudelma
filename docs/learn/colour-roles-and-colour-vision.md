@@ -8,7 +8,7 @@ Every cable and jack in LoomDSP has a colour, and every colour means one thing. 
 
 ## One colour, one meaning
 
-A player looking at a patch asks first what each cable carries: sound, a slow control signal, a pitch, a gate, or a phase. So each of these five signal types has a colour: audio cyan, modulation blue, pitch orange, gate yellow, and phase violet. Some colours mean a state instead: the orange of a value you can turn, the pink of a modulation assignment, the blue of keyboard focus, the white of a selection, the red of a warning, and the green and grey of a lit and an unlit lamp. Twelve colours, twelve meanings. We call them **roles**.
+A player looking at a patch asks first what each cable carries: sound, a slow control signal, a pitch, a gate, or a phase. So each of these five signal types has a colour: audio cyan, modulation blue, pitch orange, gate yellow, and phase violet. Some colours mean a state instead: the pine green of a value you can turn, the pink of a modulation assignment, the blue of keyboard focus, the white of a selection, the red of a warning, and the green and grey of a lit and an unlit lamp. Twelve colours, twelve meanings. We call them **roles**.
 
 A colour that means two things means neither. Before the design system of M2.5, audio and warnings shared one red, a pitch cable sat beside the orange of a knob's value, and each module family coloured its header, so headers competed with cables for the same hues. The design gives a module's family its name and an icon instead, and leaves colour for what moves through the patch: the role colours came with [#942](https://github.com/brylie/LoomDSP/issues/942), and neutral headers with their family icons came with [#944](https://github.com/brylie/LoomDSP/issues/944).
 
@@ -35,7 +35,7 @@ About one man in twelve and one woman in two hundred sees colour differently. Th
 | Deuteranopia | Medium | Reds with greens, the most common case |
 | Tritanopia | Short | Blues with greens, yellows with pinks; rare |
 
-We cannot ask every player to look at every colour, so we simulate. Machado, Oliveira, and Fernandes (2009) give, for each kind, a 3 × 3 matrix that maps a colour, in linear light, to how that viewer sees it. We take each pair of role colours, simulate both for each vision, and measure ΔE again. **Every pair stays at least ΔE 14 apart in normal vision and in all three simulations.** The closest is 15.5: assignment pink and focus blue, as a viewer with protanopia sees them.
+We cannot ask every player to look at every colour, so we simulate. Machado, Oliveira, and Fernandes (2009) give, for each kind, a 3 × 3 matrix that maps a colour, in linear light, to how that viewer sees it. We take each pair of role colours, simulate both for each vision, and measure ΔE again. **Every pair stays at least ΔE 14 apart in normal vision and in all three simulations.** The closest pair is the pine green of an editable value and the green of a lit lamp. They are 14.4 apart in the tritanopia simulation.
 
 Why simulate in linear light? The matrices describe what the cones absorb, which is light, not the sRGB numbers on screen. Applied to the sRGB numbers directly, they give the wrong answer for mid-tones.
 
@@ -43,7 +43,7 @@ Why simulate in linear light? The matrices describe what the cones absorb, which
 
 Distance in colour is not enough. Some players see no colour at all, a screenshot may be printed in grey, and a dim stage washes colour out. So in the design every role has a **second cue** that is not colour (NFR-UX-03): each signal type has its own jack shape (a circle, a diamond, a pill, a square, and a ring with a hand), a lamp is filled or a ring, focus is a ring with a gap, and a warning has a word and an icon. The jack shapes came with [#943](https://github.com/brylie/LoomDSP/issues/943), with a jack filled when a cable reaches it and hollow when none does, and a ring round it while it carries signal; the warning's icon comes with [#944](https://github.com/brylie/LoomDSP/issues/944). A lamp's fill and ring, the focus ring, and the warning's word are drawn already.
 
-The second cue matters most where two roles are close in lightness, because in grey only lightness is left. Modulation blue and pitch orange are about ΔE 100 apart in normal vision, as different as two hues get, but their lightness is almost the same: a luminance ratio of 1.01. So the visual system lists every pair of role colours under 1.5:1 with where the two meet and the shape or line that tells them apart there. With today's colours that is 27 of the 66 pairs.
+The second cue matters most where two roles are close in lightness, because in grey only lightness is left. Modulation blue and pitch orange are about ΔE 100 apart in normal vision, as different as two hues get, but their lightness is almost the same: a luminance ratio of 1.01. So the visual system lists every pair of role colours under 1.5:1 with where the two meet and the shape or line that tells them apart there. With today's colours that is 25 of the 66 pairs.
 
 ## Measured, not checked by eye
 

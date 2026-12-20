@@ -406,7 +406,7 @@ fn row_element(row: &Row, at: usize, looks: Looks) -> Element {
         None => Element::space(Length::Fixed(style::ICON_ROW), Length::Fixed(style::ICON_ROW)),
     };
     // The highlighted row is a raised button, the secondary role's, as a
-    // menu's is, never an orange outline; its mark takes the row's text
+    // menu's is, never a pine green outline; its mark takes the row's text
     // colour there, since the quiet colour on the raised grey would fall
     // under 4.5:1 (visual-system.md, The module browser).
     let mark = if row.highlighted { looks.text } else { looks.quiet };

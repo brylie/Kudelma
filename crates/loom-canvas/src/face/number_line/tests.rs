@@ -298,14 +298,14 @@ fn overlapping_arrows_take_two_lanes_and_end_markers_sit_below() {
     assert_eq!(marks(&layout, &picture(), &[short], true, style).len(), 1, "a stub");
 }
 
-/// The offset draws as its own orange arrow, from 0 to the offset, its
+/// The offset draws as its own pine green arrow, from 0 to the offset, its
 /// head at the handle; Divide's guard line draws at the Reduced step too,
 /// as part of its main mark (module-faces.md, the number line; #947 fixes,
 /// items 4 and 8).
 #[test]
 fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
     let style = &loom_style::DARK;
-    let orange = loom_ui::paint::packed(style.roles.value);
+    let accent = loom_ui::paint::packed(style.roles.value);
     let red = loom_ui::paint::packed(style.roles.warning);
     let with_offset = LinePicture {
         offset: Some((0, [0.5, 0.8])),
@@ -323,7 +323,7 @@ fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
         &mut shapes,
     );
     assert_eq!(
-        shapes.iter().filter(|s| s.fill() == orange).count(),
+        shapes.iter().filter(|s| s.fill() == accent).count(),
         4,
         "the arrow, its two arms, and the handle"
     );

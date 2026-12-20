@@ -908,7 +908,7 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     shapes
 }
 
-/// A handle's orange disc in `rect`, with its edge.
+/// A handle's pine green disc in `rect`, with its edge.
 fn handle_disc(rect: Rect, style: &Style) -> Shape {
     Shape::new(
         rect,
@@ -1118,7 +1118,7 @@ pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve
         .collect()
 }
 
-/// The orange dashed line through a handle, the face's height, at its
+/// The pine green dashed line through a handle, the face's height, at its
 /// frequency (G9). It ties the handle to its frequency when the handle sits
 /// off the curve.
 fn cutoff_line(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut Vec<Shape>) {

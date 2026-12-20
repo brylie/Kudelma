@@ -14,7 +14,7 @@ pub(crate) const CHROME: Chrome = Chrome {
     panel_fill: hex(0x22242A),
     text: hex(0xE6E8EE),
     quiet: Color::rgb(0.66, 0.69, 0.75),
-    accent: hex(0xF5A623),
+    accent: super::ACCENT,
     raised: Color::rgb(0.224_145_3, 0.238_989_3, 0.284_014_14),
     edge: hex(0x686E80),
     raised_edge: hex(0x83899C),
