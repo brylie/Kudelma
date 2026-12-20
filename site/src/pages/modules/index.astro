@@ -1,0 +1,58 @@
+---
+import Base from "../../layouts/Base.astro";
+import { modules, pages } from "../../lib/modules.js";
+
+const base = import.meta.env.BASE_URL;
+const families = [...new Set(modules.map((page) => page.family))].sort();
+const roles = pages.length - modules.length;
+---
+<Base title="Module reference · LoomDSP" description="Find a LoomDSP module, look up its controls and hear it in a patch.">
+  <section class="directory">
+    <p class="eyebrow">Reference</p>
+    <h1>Modules</h1>
+    <p class="lead">Explore {modules.length} modules and {roles} slot roles. Look for ▶ to hear a module in a live patch.</p>
+    <div class="filters" hidden>
+      <label for="find">Find a module or role</label>
+      <input id="find" type="search" placeholder="Search by name, family or description">
+      <span class="hint" role="status"></span>
+    </div>
+    {[...families, undefined].map((family) => (
+      <section>
+        <h2>{family ?? "Slot roles"}</h2>
+        <ul class="directory-list">
+          {pages.filter((page) => page.family === family).map((page) => (
+            <li data-search={[page.name, page.id, page.category, family ?? "Slot roles", page.description].join(" ").toLowerCase()}>
+              <a href={`${base}modules/${page.id}/`}>
+                <strong>{page.name}</strong>
+                {page.plays.length > 0 && <span aria-label="Live example" role="img">▶</span>}
+                <small>{page.category ?? "Slot role"}</small>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </section>
+</Base>
+<script>
+  const search = document.querySelector<HTMLInputElement>("#find")!;
+  const count = document.querySelector(".filters [role=status]")!;
+  const groups = document.querySelectorAll(".directory section");
+  /** Keep each family with its visible entries, including when clearing search. */
+  function filter() {
+    const query = search.value.trim().toLowerCase();
+    let matches = 0;
+    groups.forEach((group) => {
+      const before = matches;
+      group.querySelectorAll<HTMLElement>("[data-search]").forEach((item) => {
+        item.hidden = !item.dataset.search!.includes(query);
+        if (!item.hidden) matches++;
+      });
+      group.hidden = before === matches;
+    });
+    count.textContent = matches ? `${matches} ${matches === 1 ? "result" : "results"}` : "No results. Try a shorter search.";
+  }
+  search.parentElement!.hidden = false;
+  search.addEventListener("input", filter);
+  filter();
+</script>

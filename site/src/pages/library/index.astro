@@ -4,15 +4,16 @@
 // filters of the app's library browser (patch-metadata.md, Patch browser
 // filters). Without JavaScript the list shows every patch and the controls
 // stay hidden.
-import Play from "../../components/Play.astro";
+import PatchCard from "../../components/PatchCard.astro";
 import Base from "../../layouts/Base.astro";
 import { detail, index } from "../../lib/library.js";
 
 const base = import.meta.env.BASE_URL;
 const library = index();
 const rows = library.patches.map((row) => {
-  const { license_terms: terms, featured, self_playing } = detail(row.stem);
-  return { ...row, change: terms.lets_me_change, commercial: terms.allows_commercial_use, plays: featured && self_playing };
+  const patch = detail(row.stem);
+  const { license_terms: terms, featured, self_playing } = patch;
+  return { ...row, patch, change: terms.lets_me_change, commercial: terms.allows_commercial_use, plays: featured && self_playing };
 });
 // The patches that play here come first; each group keeps the index's order.
 rows.sort((a, b) => Number(b.plays) - Number(a.plays));
@@ -26,7 +27,7 @@ const built = library.built.slice(0, 10);
   <section>
     <h1>Patch library</h1>
     <p class="lead">Patches to open, play, and take apart. Download one and open it in LoomDSP, or save it as your own.</p>
-    <p class="hint">The first patches play here, live, in the real engine. The first Play loads it (about 1.3 MB).</p>
+    <p class="hint">Play runs the patch live in your browser. The first play loads the engine (about 1.3 MB).</p>
 
     <form class="filters" id="filters" hidden role="search" aria-label="Search the patch library">
       <p class="field">
@@ -59,7 +60,7 @@ const built = library.built.slice(0, 10);
 
     <p id="count" role="status">{rows.length} patches</p>
 
-    <ul class="patches" id="patches">
+    <ul class="gallery" id="patches">
       {rows.map((row) => (
         <li
           data-name={row.name.toLowerCase()}
@@ -68,14 +69,12 @@ const built = library.built.slice(0, 10);
           data-authors={row.authors.join("\n").toLowerCase()}
           data-change={String(row.change)}
           data-commercial={String(row.commercial)}>
-          <img src={`${base}library/pictures/${row.stem}.svg`} loading="lazy" alt="">
-          <h2><a href={`${base}library/${row.stem}/`}>{row.name}</a></h2>
+          <PatchCard patch={row.patch} heading="h2" />
           <p class="tags">{row.tags.map((tag) => <span class="chip">{tag}</span>)}</p>
           <p class="meta">
             By {row.authors.join(", ")}. {row.license}.
             {row.credit_to.length > 0 && <span> Credit to {row.credit_to.join(", ")}.</span>}
           </p>
-          {row.plays && <Play stem={row.stem} name={row.name} />}
         </li>
       ))}
     </ul>

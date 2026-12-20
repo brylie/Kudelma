@@ -1,0 +1,18 @@
+---
+// The library's own picture, with a scope for live playback.
+interface Props {
+  stem: string;
+  name: string;
+  eager?: boolean;
+  playable?: boolean;
+}
+const { stem, name, eager = false, playable = true } = Astro.props;
+const base = import.meta.env.BASE_URL;
+---
+<a class="cover" href={`${base}library/${stem}/`}>
+  <img src={`${base}library/pictures/${stem}.svg`} alt={`How the modules of ${name} are connected`}
+    loading={eager ? "eager" : "lazy"}>
+  {playable
+    ? <canvas width="1200" height="180" aria-hidden="true"></canvas>
+    : <span class="desktop">Desktop patch</span>}
+</a>

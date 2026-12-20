@@ -5,8 +5,10 @@
 // file, so the site says what the app says.
 import Play from "../../components/Play.astro";
 import Base from "../../layouts/Base.astro";
-import { creditParts, detail, index, moduleOf } from "../../lib/library.js";
+import { creditParts, detail, index } from "../../lib/library.js";
+import { modules } from "../../lib/modules.js";
 
+/** Build one page per library patch. */
 export function getStaticPaths() {
   return index().patches.map((row) => ({ params: { stem: row.stem } }));
 }
@@ -86,9 +88,16 @@ const kib = (patch.bytes / 1024).toFixed(1);
 
     <h2>Modules it uses</h2>
     <ul class="modules">
-      {patch.modules.map(moduleOf).map((module) => (
-        <li>{module.url ? <a href={module.url}>{module.name}</a> : module.name} <code class="hint">{module.id}</code></li>
-      ))}
+      {patch.modules.map((kind) => {
+        const id = kind.split("@")[0];
+        const module = modules.find((page) => page.id === id);
+        return (
+          <li>
+            {module && <a href={`${base}modules/${id}/`}>{module.name}</a>}
+            {" "}<code class="hint">{id}</code>
+          </li>
+        );
+      })}
     </ul>
   </article>
 </Base>

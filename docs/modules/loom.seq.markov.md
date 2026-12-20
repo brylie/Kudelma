@@ -78,7 +78,9 @@ Plays a line in the patch scale that moves as melodies do, each note picked from
 
 Open `patch-library/patches/markov-learner.ron` to hear it learn from the built-in Changing melody. [Markov chains](../learn/markov-chains.md) explains the table and the styles.
 
-A random line in the patch scale teaches Markov, and Markov plays a sine pluck from what it learned:
+## Example patch
+
+A random line in the patch scale teaches Markov, and Markov plays a sine pluck from what it learned.
 
 ```ron example
 Patch(

@@ -102,7 +102,7 @@ class ClassifyTests(unittest.TestCase):
         """Help pages, the token export, and the other files in READ_BY select their readers."""
         self.assertEqual(
             test_run.classify("docs/modules/loom.osc.sine.md", MEMBERS),
-            ("crates", ("loom-app", "loom-cli", "loom-modules")),
+            ("crates", ("loom-app", "loom-cli", "loom-modules", "loom-web")),
         )
         self.assertEqual(test_run.classify("docs/modules/README.md", MEMBERS)[0], "crates")
         self.assertEqual(test_run.classify("docs/design/audio-codecs.md", MEMBERS), ("crates", ("loom-codecs",)))

@@ -38,3 +38,11 @@ fn nothing_open_is_silent_and_a_bad_patch_says_why() {
     assert_eq!(web_position(0), 0.0);
     assert_eq!(web_value(0), 0);
 }
+
+/// The example entry point reports errors just like the library player.
+#[test]
+fn the_example_host_reports_invalid_patches() {
+    assert!(web_open_example(write("invalid"), 48_000.0) > 0);
+    assert_eq!(web_open_example(write(PATCH), 48_000.0), 0);
+    assert_ne!(web_run(), SILENCE.as_ptr());
+}
