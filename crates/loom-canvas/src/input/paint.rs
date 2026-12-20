@@ -112,22 +112,36 @@ impl CanvasModel<'_> {
     /// (visual-system.md, The empty patch): centred on the canvas, or, when
     /// the level holds a module (a new patch's Transport), centred under
     /// the modules, a section's room below them, so it never covers one.
+    /// With no room for its line under them it sits above them, and with
+    /// no room there either it is not drawn: the canvas's description still
+    /// says it.
     fn paint_empty_hint(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn TextPainter) {
         let Some(hint) = self.empty_hint else {
             return;
         };
         let scale = &self.style.type_scale;
-        let under = self.scene.bounds().map(|modules| {
-            let foot = state
-                .camera
-                .to_screen(Point::new(modules.center().x, modules.y + modules.height));
-            Point::new(bounds.x + foot.x, bounds.y + foot.y + self.style.chrome.space.section)
-        });
-        let (anchor, vertical) =
-            match under.filter(|at| at.y + scale.body * scale.line_height <= bounds.y + bounds.height) {
-                Some(at) => (at, Vertical::Top),
-                None => (bounds.center(), Vertical::Center),
-            };
+        let line = scale.body * scale.line_height;
+        let section = self.style.chrome.space.section;
+        let (anchor, vertical) = match self.scene.bounds() {
+            None => (bounds.center(), Vertical::Center),
+            Some(modules) => {
+                let at = |y: f32| {
+                    let point = state.camera.to_screen(Point::new(modules.center().x, y));
+                    Point::new(bounds.x + point.x, bounds.y + point.y)
+                };
+                let foot = at(modules.y + modules.height);
+                let under = Point::new(foot.x, foot.y + section);
+                let head = at(modules.y);
+                let over = Point::new(head.x, head.y - section - line);
+                if under.y + line <= bounds.y + bounds.height {
+                    (under, Vertical::Top)
+                } else if over.y >= bounds.y {
+                    (over, Vertical::Top)
+                } else {
+                    return;
+                }
+            }
+        };
         painter.text(&TextRun {
             text: hint,
             anchor,
