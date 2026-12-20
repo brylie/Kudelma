@@ -60,7 +60,7 @@ pub struct LinePicture {
 }
 
 /// What a number line shows live: its marks, and lines of text under its
-/// rulers, such as Divide's counts, in tabular figures.
+/// rulers, such as Divide's counts, every digit one width.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LineLive {
     /// Its dots, arrows, and links.

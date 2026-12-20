@@ -229,7 +229,6 @@ pub(crate) fn paint_drop(marks: &DropMarks, painter: &mut dyn Painter) {
                 size: ghost.text,
                 line_height: style.type_scale.line_height,
                 weight: Weight::Regular,
-                tabular: false,
             },
             wrap: false,
             colour: style.surfaces.text,

@@ -89,7 +89,7 @@ fn a_level_shows_one_decimal_and_its_sign() {
         assert_eq!(format(&gain, value), text);
         assert_eq!(crate::faces::value_words(&gain, value), text, "a face says the same");
     }
-    assert_eq!(format_exact(&gain, -0.938), "-0.938 dB");
+    assert_eq!(format_exact(&gain, -0.938), "\u{2212}0.938 dB");
     assert_eq!(spoken_value(&gain, -0.938), -0.9);
     let knee = param("knee", 0.0, 24.0, 6.0, "dB");
     assert_eq!(format(&knee, 6.0), "6.0 dB", "it is never negative");
@@ -139,7 +139,7 @@ fn a_fine_range_shows_four_decimals() {
     let fine = GAIN.in_range(FINE);
     assert_eq!(format(&fine, 0.0004), "0.0004");
     assert_eq!(format(&fine, 0.00041), "0.0004");
-    assert_eq!(format(&fine, -0.01), "-0.0100");
+    assert_eq!(format(&fine, -0.01), "\u{2212}0.0100");
     assert_eq!(
         format(&param("drift", -10.0, 10.0, 0.0, "st").in_range(FINE), 0.0004),
         "0.0004 st"
@@ -195,7 +195,7 @@ fn a_parameters_values_read_alike() {
     assert_eq!(format(&unit, 0.25), "0.25");
     let both = GAIN.in_range(loom_core::ParamRange::new(-1.0, 1.0));
     assert_eq!(format(&both, 0.0), "0.00", "as on Remap, beside 1.00");
-    assert_eq!(format(&both, -0.5), "-0.50");
+    assert_eq!(format(&both, -0.5), "\u{2212}0.50");
     let tenth = GAIN.in_range(loom_core::ParamRange::new(-0.1, 0.1));
     assert_eq!(format(&tenth, 0.05), "0.050");
     assert_eq!(format(&tenth, 0.0004), "0.000");
@@ -252,7 +252,10 @@ fn odd_spans_give_a_short_string() {
         let spec = ParamSpec { min, max, ..GAIN };
         for value in [0.0, 0.0004, 0.5, -0.5, f32::NAN] {
             let text = format(&spec, value);
-            assert!(!text.is_empty() && text.len() <= 8, "{min} to {max}, {value}: {text:?}");
+            assert!(
+                !text.is_empty() && text.chars().count() <= 8,
+                "{min} to {max}, {value}: {text:?}"
+            );
         }
     }
     let subnormal = ParamSpec {
@@ -336,7 +339,7 @@ fn a_centred_knob_shows_its_words() {
     assert_eq!(format(&spec, -0.4), "Dark 40%");
     assert_eq!(format(&spec, 0.0), "Flat");
     assert_eq!(format(&spec, 0.4), "Thin 40%");
-    assert_eq!(format_exact(&spec, -0.4), "-0.400");
+    assert_eq!(format_exact(&spec, -0.4), "\u{2212}0.400");
 }
 
 /// A time reads in the one format for seconds on a knob, keeps every digit
@@ -438,7 +441,7 @@ fn bits_read_whole_and_type_in_tenths() {
 fn a_value_just_below_zero_reads_as_zero() {
     let octave = param("octave", -4.0, 4.0, 0.0, "").integer();
     assert_eq!(format(&octave, -0.4), "0");
-    assert_eq!(format(&octave, -1.0), "-1");
+    assert_eq!(format(&octave, -1.0), "\u{2212}1");
     assert!(!format(&GAIN, -0.0001).starts_with('-'));
 }
 
@@ -447,9 +450,9 @@ fn a_value_just_below_zero_reads_as_zero() {
 #[test]
 fn a_typed_coefficient_shows_its_digits() {
     let spec = param("back1", -2.0, 2.0, 0.0, "").typed(4);
-    assert_eq!(format(&spec, -1.8227), "-1.8227");
+    assert_eq!(format(&spec, -1.8227), "\u{2212}1.8227");
     assert_eq!(format(&spec, 1.0), "1.0000");
-    assert_eq!(format_exact(&spec, -1.8227), "-1.8227");
+    assert_eq!(format_exact(&spec, -1.8227), "\u{2212}1.8227");
 }
 
 /// A choice's name shows a minus sign before a digit, and keeps a hyphen
@@ -461,4 +464,23 @@ fn a_choice_shows_a_minus_sign() {
     assert_eq!(shown_name("-10 to -1"), "\u{2212}10 to \u{2212}1");
     assert_eq!(shown_name("ping-pong"), "ping-pong");
     assert_eq!(shown_name("x-1"), "x-1");
+}
+
+/// A negative value shows the minus sign (U+2212), never a hyphen, so it
+/// does not stand apart from a digit of one width and read as a dash: the
+/// Envelope's curve at its minimum reads "−1.00". The field's exact text
+/// uses it too and types back to the value, and a screen reader still gets
+/// the negative number (ui-layer.md, section 8, rule 6).
+#[test]
+fn a_negative_value_uses_the_minus_sign() {
+    let curve = param("curve", -1.0, 1.0, 0.0, "");
+    let shown = format(&curve, -1.0);
+    assert_eq!(shown, "\u{2212}1.00");
+    assert!(!shown.contains('-'), "{shown:?}");
+    let exact = format_exact(&curve, -0.25);
+    assert_eq!(exact, "\u{2212}0.250");
+    assert_eq!(curve.read_value_text(&exact), Ok(-0.25));
+    assert_eq!(curve.read_value_text(&shown), Ok(-1.0));
+    let position = curve.normalize(-1.0);
+    assert_eq!(SliderNumber::parameter(&curve, position, None).value, -1.0);
 }

@@ -25,7 +25,6 @@ impl CanvasModel<'_> {
             size: scale.body,
             weight: Weight::Regular,
             line_height: scale.line_height,
-            tabular: false,
         };
         let (anchor, vertical, wrap) = match self.scene.bounds() {
             None => (bounds.center(), Vertical::Center, true),

@@ -60,7 +60,7 @@ crate::group! {
         buttons: (Buttons),
         /// The user colours of FR-CANVAS-07.
         swatches: (Swatches),
-        /// The app's text sizes.
+        /// The app's text: its font family and sizes.
         type_scale: (TypeScale),
         /// The faces' tokens.
         faces: (Faces),
@@ -148,6 +148,7 @@ impl Style {
                 Value::Number(n) => n.to_bits().hash(&mut hasher),
                 Value::Weight(w) => (w as u8).hash(&mut hasher),
                 Value::Icon((a, b)) => (a, b).hash(&mut hasher),
+                Value::FontFamily(name) => name.hash(&mut hasher),
             }
         });
         hasher.finish()

@@ -327,7 +327,8 @@ crate::group! {
     pub struct Window {
         /// The floor of the window's least width. The app measures the
         /// toolbar's widest set of buttons, inside a sub-patch, beside the
-        /// title at its least, and takes the larger: system fonts differ.
+        /// title at its least, and takes the larger: a translation changes
+        /// the labels' widths.
         min_width: Size,
         /// The lowest the window gets: the toolbar, the breadcrumb, the
         /// stats bar, and some canvas.

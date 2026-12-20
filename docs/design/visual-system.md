@@ -84,7 +84,7 @@ Every colour, text size, spacing, radius, stroke width, and tile metric that the
 | `chrome` | The window's palette of [Palette tokens](#palette-tokens) and [Overlays](#overlays), and its metrics: bar heights, paddings, radii, spacings, rules, scroll bars, and the focus ring's width and gap (`chrome.focus.width`, `chrome.focus.gap`), which the canvas reads too | Colours and the focus ring's two tokens #942, since the focus ring's floor lands there; the other metrics #948 (Implemented, 2026-11-30) |
 | `buttons` | The four role tables of [Role tokens](#role-tokens): each state's fill and text | #942 |
 | `swatches` | The 8 user colours of FR-CANVAS-07 and the mix that makes their tints | #942 |
-| `type_scale` | `small`, `body`, `control`, `heading`, `title`, `switch`, and the line height | #942 |
+| `type_scale` | The interface's font family (ADR-0098), `small`, `body`, `control`, `heading`, `title`, `switch`, and the line height | #942 |
 | `faces` | Each face kind's size, stroke, and marks | #946, #947 |
 | `icons` | The nine [family icons](#family-icons), the warning and error triangles (`icons.warning`, `icons.error`, [The icons' path data](#family-icons)), the arrow on a drop's outline (`icons.drop_arrow`, [Selection and focus](#selection-and-focus)), the question mark of a module this build does not know (`icons.unknown`, [Module icons](#module-icons)), the inspector's pins (`icons.pin`, `icons.pinned`, [The inspector](#the-inspector)), the Outline's marks (`icons.submenu`, `icons.expanded`, [The sidebar](#the-sidebar)), their colour, stroke, and sizes | #944, #76 |
 | `picture` | The sizes of the [picture of a patch](patch-library.md#the-picture): its squares, icons, gaps, and lines | ADR-0088 |
@@ -111,6 +111,7 @@ Everything else is look and reads the borrowed style: colours, line widths (a ja
 | Duration | A time, in milliseconds, such as how long the pointer rests before a submenu opens. The export writes it as the format's duration, in `ms` | `f32` |
 | Weight | A text weight | `Weight` |
 | Icon | An icon's path data | two `&'static str` |
+| Font family | A font family's name, such as the interface's, `type_scale.family`. The export writes it as the format's `fontFamily` | `&'static str` |
 
 Tests walk every token, and the token export of [#949](https://github.com/brylie/LoomDSP/issues/949) writes the same walk to its file. *Why a declarative macro and not a derive:* a derive needs a procedural macro crate, which would be the crate's second dependency, and a `macro_rules!` list is enough to give each field a path.
 
@@ -246,6 +247,8 @@ Every control takes its size from this list, in logical pixels at 100% zoom. *Wh
 - **A module is laid out as a whole,** after its parts are known: shared centre lines, shared edges, and nothing that says again what another part shows.
 
 ### Type scale
+
+All text, in the app's widgets and on the canvas, is set in **Inter**, a font LoomDSP bundles, so it measures the same on every platform ([ADR-0098](../adr/0098-the-interface-is-set-in-a-bundled-font.md); [UI layer, section 8, rule 6](ui-layer.md#8-text-input-and-ime)). Every digit is one width in all text (tabular figures), so a number that changes keeps its place. The family is the token `type_scale.family`, of kind font family. A theme may name another family only once `loom-ui` bundles it, and a test holds the token equal to the family `loom-ui` registers.
 
 The app's own widgets (toolbar, inspector, matrix, browser, help, dialogs, status bar) use five text sizes, in logical pixels, with nothing under 12 (Brylie, 2026-12-18, the app frame):
 
@@ -403,7 +406,7 @@ Inside a sub-patch, the breadcrumb sits under the toolbar: "Patch", then one ent
 
 *Why menus:* a toolbar with every command in it read as a wall of equal grey buttons, and the actions a player reaches for while playing were lost among the ones used once a session (Brylie, 2026-12-18, the app frame). Each command keeps its key, and the menus list the keys, so a player learns them.
 
-**The window's minimum size** ([#948](https://github.com/brylie/LoomDSP/issues/948); [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). The window has a minimum width and height. At the minimum width the whole toolbar fits in its one row, with Add module in the middle; a test checks it at the top level and inside a sub-patch. The minimum height leaves room for the toolbar, the breadcrumb, the status bar, and some canvas. So no toolbar button is ever cut, and Panic shows at every size the window can take. The patch name gives way first: it shrinks to `chrome.window.title_min` (120 px) and is cut, and its hover text, what a screen reader hears, and the window's title keep the whole name, so no name can push a button out. The minimum width is the toolbar's widest set, measured with the window's own typesetter on its first layout: the wider side twice, so Add module can stay in the middle, then Add module, the paddings and gaps, and the name at its least. It is never less than `chrome.window.min_width` (1200 px), the floor. The minimum height is `chrome.window.min_height` (300 px): the three bars, 96 px, and 204 px of canvas. Implemented with #948, 2026-11-30. *Why measured:* text is set in the system font, and system fonts differ in width, so a fixed number either cuts the toolbar on a wider font or wastes room on a narrower one; the floor keeps the window from getting smaller than the layout is designed for. *Why:* with no minimum, a narrow window cuts the toolbar from the right: at 800 × 600 Undo, Redo, MIDI learn, and Preferences went, and at 640 × 480 Hold note and Panic too, so a player using the pointer loses the control that silences the patch.
+**The window's minimum size** ([#948](https://github.com/brylie/LoomDSP/issues/948); [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). The window has a minimum width and height. At the minimum width the whole toolbar fits in its one row, with Add module in the middle; a test checks it at the top level and inside a sub-patch. The minimum height leaves room for the toolbar, the breadcrumb, the status bar, and some canvas. So no toolbar button is ever cut, and Panic shows at every size the window can take. The patch name gives way first: it shrinks to `chrome.window.title_min` (120 px) and is cut, and its hover text, what a screen reader hears, and the window's title keep the whole name, so no name can push a button out. The minimum width is the toolbar's widest set, measured with the window's own typesetter on its first layout: the wider side twice, so Add module can stay in the middle, then Add module, the paddings and gaps, and the name at its least. It is never less than `chrome.window.min_width` (1200 px), the floor. The minimum height is `chrome.window.min_height` (300 px): the three bars, 96 px, and 204 px of canvas. Implemented with #948, 2026-11-30. *Why measured:* the labels' widths come from the font and from the words, which a translation changes, so a fixed number either cuts the toolbar on longer words or wastes room on shorter ones; the floor keeps the window from getting smaller than the layout is designed for. *Why:* with no minimum, a narrow window cuts the toolbar from the right: at 800 × 600 Undo, Redo, MIDI learn, and Preferences went, and at 640 × 480 Hold note and Panic too, so a player using the pointer loses the control that silences the patch.
 
 ### Knobs
 
@@ -1074,6 +1077,7 @@ Both are plain data and need no GPU, so they gate on every CI job, the same on e
   - a size, spacing, radius, stroke, or rule is `dimension`, a value in `px`;
   - a ratio is `number`, and an angle too, in radians;
   - a weight is `fontWeight`, on the 1 to 1000 scale.
+  - a font family is `fontFamily`, its value the family's name.
 - **LoomDSP's own data** sits under `$extensions."org.loomdsp"`:
   - the token's kind;
   - for a colour, its use (role, tint, surface, text, mark, fill, decoration, shade, inactive, or swatch), each surface it is checked on with its floor and measured contrast, and its nearest role colour with the ΔE and the vision in which that distance is smallest;

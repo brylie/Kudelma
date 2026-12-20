@@ -600,14 +600,13 @@ impl ParamSpec {
             return if db.is_finite() { Ok(db / span) } else { Err(bad) };
         }
         if let Some(one) = self.options.whole_one {
-            let number = lower.replace('−', "-");
-            let unit = self.unit.to_lowercase();
+            let (number, unit) = (&lower, self.unit.to_lowercase());
             let number = number
                 .strip_suffix(unit.as_str())
                 .or_else(|| number.strip_suffix(one.to_lowercase().as_str()))
-                .unwrap_or(&number)
+                .unwrap_or(number)
                 .trim_end();
-            let value = number.parse::<f32>().map_err(|_| bad)?;
+            let value = number.replace('\u{2212}', "-").parse::<f32>().map_err(|_| bad)?;
             return if value.is_finite() { Ok(value) } else { Err(bad) };
         }
         if self.options.mapping.reads_in_decibels() {
@@ -632,8 +631,8 @@ impl ParamSpec {
             None => (number, 1.0),
         };
         // In double precision, rounded once, so "375.1 ms" is the nearest
-        // value to 0.3751 s.
-        let value = digits.parse::<f64>().map_err(|_| bad)? * scale * unit_scale;
+        // value to 0.3751 s. Either minus sign reads as one.
+        let value = digits.replace('\u{2212}', "-").parse::<f64>().map_err(|_| bad)? * scale * unit_scale;
         let value = if self.options.share_of_range {
             (f64::from(self.min) + value / 100.0 * f64::from(self.max - self.min)) as f32
         } else if self.options.percent {
@@ -657,8 +656,8 @@ impl ParamSpec {
             return Some(0.0);
         }
         let share = |rest: &str| -> Option<f32> {
-            let rest = rest.trim();
-            let digits = rest.strip_suffix('%').unwrap_or(rest).trim_end();
+            let rest = rest.trim().replace('\u{2212}', "-");
+            let digits = rest.strip_suffix('%').unwrap_or(&rest).trim_end();
             digits
                 .parse::<f32>()
                 .ok()
@@ -677,7 +676,7 @@ impl ParamSpec {
         } else if let Some(rest) = side(centred.above_typed, centred.above) {
             share(rest)? * self.max.abs()
         } else {
-            text.parse::<f32>().ok()?
+            text.replace('\u{2212}', "-").parse::<f32>().ok()?
         };
         value.is_finite().then_some(value)
     }
@@ -699,11 +698,12 @@ impl ParamSpec {
         }
         let wet = words.wet.to_lowercase();
         let rest = text.strip_suffix(wet.as_str()).unwrap_or(text).trim_end();
-        let value = match rest.strip_suffix('%') {
+        let shown = rest.replace('\u{2212}', "-");
+        let value = match shown.strip_suffix('%') {
             Some(digits) => self.min + digits.trim_end().parse::<f32>().ok()? / 100.0 * span,
             // A bare number with the word is a share too: "70 ring".
-            None if rest.len() < text.len() => self.min + rest.parse::<f32>().ok()? / 100.0 * span,
-            None => rest.parse::<f32>().ok()?,
+            None if rest.len() < text.len() => self.min + shown.parse::<f32>().ok()? / 100.0 * span,
+            None => shown.parse::<f32>().ok()?,
         };
         value.is_finite().then_some(value)
     }

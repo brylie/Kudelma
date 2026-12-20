@@ -8,7 +8,9 @@
 //! dropped one frame later (see [`Typesetter::begin_frame`]), so a still
 //! view sets no text again, and a zoom gesture leaves no old sizes behind.
 //!
-//! The system's fonts are found once for the whole process: each
+//! The interface family is the bundled Inter (`fonts.rs`, ADR-0098), so
+//! text measures the same on every platform; the system's fonts fill in
+//! the letters it lacks. The fonts are found once for the whole process: each
 //! `Typesetter` clones one font context, whose collection shares its scan,
 //! so one made again, as LoomDSP's canvas is on New or Open, scans
 //! nothing. Its source cache shares loaded font files between clones while
@@ -40,16 +42,19 @@ use std::sync::{Mutex, OnceLock};
 /// looked up from the span, so a colour of its own keys no layout.
 pub(crate) type TextLayout = Layout<u16>;
 
-/// The system's fonts, scanned and loaded once for the process. A clone
-/// shares the scan and the loaded files.
+/// The bundled fonts and the system's, scanned and loaded once for the
+/// process, with the bundled interface family first in `system-ui`
+/// ([`fonts`](super::fonts)). A clone shares the scan and the loaded files.
 fn shared_fonts() -> FontContext {
     static BASE: OnceLock<Mutex<FontContext>> = OnceLock::new();
     BASE.get_or_init(|| {
+        let mut collection = Collection::new(CollectionOptions {
+            shared: true,
+            ..CollectionOptions::default()
+        });
+        super::fonts::register(&mut collection);
         Mutex::new(FontContext {
-            collection: Collection::new(CollectionOptions {
-                shared: true,
-                ..CollectionOptions::default()
-            }),
+            collection,
             source_cache: SourceCache::new_shared(),
         })
     })
@@ -72,12 +77,12 @@ pub(crate) fn properties<B: Brush>(style: TextStyle) -> impl Iterator<Item = Sty
         ))),
         (style.weight != Weight::Regular)
             .then_some(StyleProperty::FontWeight(parley::FontWeight::new(style.weight.value()))),
-        // Tabular figures: every digit one width (OpenType `tnum`).
-        style
-            .tabular
-            .then_some(StyleProperty::FontFeatures(parley::FontFeatures::Source(
-                std::borrow::Cow::Borrowed("\"tnum\" 1"),
-            ))),
+        // Tabular figures, always: every digit is one width (OpenType
+        // `tnum`), so a number that changes keeps its place wherever it
+        // shows (ui-layer.md, section 8, rule 6; module-faces.md, rule 8).
+        Some(StyleProperty::FontFeatures(parley::FontFeatures::Source(
+            std::borrow::Cow::Borrowed("\"tnum\" 1"),
+        ))),
     ]
     .into_iter()
     .flatten()
@@ -108,9 +113,9 @@ pub(crate) fn span_of(spans: &[Span], brush: u16) -> Option<&Span> {
 }
 
 /// The system's fonts, with the interface family (`system-ui`) set in the
-/// system's monospace family. A test that sets text with these and with the
-/// system's own, and gets the same picture, shows the picture reads no
-/// font's measure. The collection is its own, scanned once for the
+/// system's monospace family, and no bundled font. A test that sets text
+/// with these and with the bundled interface font, and gets the same
+/// picture, shows the picture reads no font's measure. The collection is its own, scanned once for the
 /// process, so it never changes the shared one's families.
 pub(crate) fn monospace_fonts() -> FontContext {
     static BASE: OnceLock<Mutex<FontContext>> = OnceLock::new();
@@ -148,7 +153,6 @@ struct StyleKey {
     size: u32,
     line_height: u32,
     weight: Weight,
-    tabular: bool,
     wrap: Option<u32>,
 }
 
@@ -194,7 +198,6 @@ impl StyleKey {
             size: style.size.to_bits(),
             line_height: style.line_height.to_bits(),
             weight: style.weight,
-            tabular: style.tabular,
             wrap: wrap.map(f32::to_bits),
         }
     }
@@ -259,8 +262,9 @@ impl std::fmt::Debug for Typesetter {
 }
 
 impl Typesetter {
-    /// Text set in the system's interface font (`system-ui`), with the
-    /// optical size at its default (spec section 8, rule 6).
+    /// Text set in the interface family, the bundled Inter, first in
+    /// `system-ui`, with the optical size at its default (spec section 8,
+    /// rule 6).
     pub fn new() -> Self {
         Self {
             fonts: shared_fonts(),

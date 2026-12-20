@@ -11,7 +11,6 @@ const STYLE: TextStyle = TextStyle {
     size: 12.0,
     line_height: 1.25,
     weight: Weight::Regular,
-    tabular: false,
 };
 
 /// A new element shrinks to its content, has no key, and is not opaque.

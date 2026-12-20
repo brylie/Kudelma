@@ -11,6 +11,7 @@
 //! | `name: Size` (also `Spacing`, `Radius`, `Stroke`, `Rule`, `Ratio`, `Angle`, `Duration`) | that kind | `f32` |
 //! | `name: Weight` | [`Kind::Weight`] | `Weight` |
 //! | `name: Icon` | [`Kind::Icon`] | [`Icon`] |
+//! | `name: FontFamily` | [`Kind::FontFamily`] | `&'static str` |
 //! | `name: (Other)` | a nested group | `Other` |
 //! | `name: [Size; 2]` | a list, each item by its index | `[f32; 2]` |
 //!
@@ -49,6 +50,8 @@ pub enum Kind {
     Weight,
     /// An icon's path data.
     Icon,
+    /// A font family's name, such as the interface's.
+    FontFamily,
 }
 
 /// An icon's path data: two strings, kind [`Kind::Icon`]. The family icons
@@ -68,6 +71,8 @@ pub enum Value {
     Weight(Weight),
     /// An icon's path data.
     Icon(Icon),
+    /// A font family's name.
+    FontFamily(&'static str),
 }
 
 impl Value {
@@ -183,6 +188,9 @@ macro_rules! token_type {
     (Icon) => {
         $crate::Icon
     };
+    (FontFamily) => {
+        &'static str
+    };
     (Size) => {
         f32
     };
@@ -252,6 +260,9 @@ macro_rules! token_visit {
     };
     (Icon, $value:expr, $path:ident, $visit:ident) => {
         $visit($path, $crate::Kind::Icon, $crate::Value::Icon($value))
+    };
+    (FontFamily, $value:expr, $path:ident, $visit:ident) => {
+        $visit($path, $crate::Kind::FontFamily, $crate::Value::FontFamily($value))
     };
     ($kind:ident, $value:expr, $path:ident, $visit:ident) => {
         $visit($path, $crate::Kind::$kind, $crate::Value::Number($value))

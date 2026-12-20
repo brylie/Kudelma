@@ -51,7 +51,16 @@ const MAX_DIGITS: usize = 6;
 /// (`ParamSpec::in_range`, as `Node::spec` gives it). A linear parameter
 /// on a span under 0.1 shows 4 decimals; otherwise the value's size picks
 /// them, as it always has (control-ranges.md, Showing the value).
+///
+/// A negative number shows the minus sign (U+2212), never a hyphen, so
+/// beside a digit of one width it does not stand apart and read as a dash
+/// ([`with_minus_signs`]).
 pub fn format(spec: &ParamSpec, value: f32) -> String {
+    with_minus_signs(&format_text(spec, value))
+}
+
+/// [`format()`] before its hyphens become minus signs.
+fn format_text(spec: &ParamSpec, value: f32) -> String {
     // A note reads as its name, "E4", and 0 may read as a word, "All"
     // (`ParamSpec::reads_as_note`, `ParamSpec::reads_zero_as`).
     if spec.options.note_name || (spec.options.zero_word.is_some() && value == 0.0) {
@@ -206,7 +215,15 @@ fn hz_rounded(hz: f32) -> f32 {
 /// text a player edits is the value, not its rounding. A share of a
 /// narrower range is in whole percents (panels.md, Values on the front
 /// panel).
+///
+/// A negative number shows the minus sign, as [`format()`] does, and
+/// `ParamSpec::read_value_text` reads it back.
 pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
+    with_minus_signs(&exact_text(spec, value))
+}
+
+/// [`format_exact`] before its hyphens become minus signs.
+fn exact_text(spec: &ParamSpec, value: f32) -> String {
     // Only a parameter with names is asked, because naming clamps the
     // value, and a clamp to bounds that are not a span would panic.
     if let Some(name) = Some(spec)
@@ -249,14 +266,20 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     format_digits(spec, value, digits(spec, value))
 }
 
-/// A choice's name as the screen shows it: a hyphen before a digit, at
-/// the start or after a space, is a minus sign (U+2212), as a number in dB
-/// shows it, so "-1 to 1" reads "−1 to 1". The patch file keeps the name
-/// as written (ADR-0092).
+/// A choice's name as the screen shows it, with [`with_minus_signs`]: "-1
+/// to 1" reads "−1 to 1". The patch file keeps the name as written
+/// (ADR-0092).
 pub(crate) fn shown_name(name: &str) -> String {
-    let mut shown = String::with_capacity(name.len() + 2);
+    with_minus_signs(name)
+}
+
+/// `text` with each hyphen before a digit, at the start or after a space,
+/// as the minus sign (U+2212), as a number in dB shows it. A hyphen inside
+/// a word, as in "Low-pass", stays.
+pub(crate) fn with_minus_signs(text: &str) -> String {
+    let mut shown = String::with_capacity(text.len() + 2);
     let mut previous = ' ';
-    let mut chars = name.chars().peekable();
+    let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
         let minus = c == '-' && previous == ' ' && chars.peek().is_some_and(char::is_ascii_digit);
         shown.push(if minus { '\u{2212}' } else { c });
@@ -282,7 +305,7 @@ fn format_digits(spec: &ParamSpec, value: f32, digits: usize) -> String {
         || spec.db_span().is_some()
         || spec.options.whole_one.is_some()
     {
-        return format_exact(spec, value);
+        return exact_text(spec, value);
     }
     let number = format!("{value:.digits$}");
     // A value just below 0 rounds to 0, never "-0".
