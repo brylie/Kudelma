@@ -10,6 +10,9 @@ name: Fuzz
 on:
   schedule:
     - cron: "41 5 * * 2"
+  # TEMPORARY: one run on the pull request that adds this workflow, removed
+  # before merge.
+  pull_request:
   workflow_dispatch:
     inputs:
       minutes:
@@ -57,7 +60,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - name: Fuzz
-        run: mise run fuzz ${{ matrix.target }} --minutes ${{ inputs.minutes || '5' }}
+        run: mise run fuzz ${{ matrix.target }} --minutes ${{ inputs.minutes || (github.event_name == 'pull_request' && '1') || '5' }}
       - name: Fail on a found input
         run: |
           if [ -n "$(ls -A fuzz/artifacts/${{ matrix.target }} 2>/dev/null)" ]; then
