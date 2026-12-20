@@ -4806,7 +4806,7 @@
       "min_width": {
         "$type": "dimension",
         "$value": { "value": 1200, "unit": "px" },
-        "$description": "The floor of the window's least width. The app measures the toolbar's widest set of buttons, inside a sub-patch, beside the title at its least, and takes the larger: system fonts differ.",
+        "$description": "The floor of the window's least width. The app measures the toolbar's widest set of buttons, inside a sub-patch, beside the title at its least, and takes the larger: a translation changes the labels' widths.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -7288,7 +7288,17 @@
     }
   },
   "type_scale": {
-    "$description": "The app's text sizes.",
+    "$description": "The app's text: its font family and sizes.",
+    "family": {
+      "$type": "fontFamily",
+      "$value": "Inter Variable",
+      "$description": "The interface's font family: the one LoomDSP bundles, so text measures the same on every platform (ADR-0098).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "font family"
+        }
+      }
+    },
     "small": {
       "$type": "dimension",
       "$value": { "value": 12, "unit": "px" },

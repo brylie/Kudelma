@@ -212,7 +212,6 @@ pub const BODY_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     size: BODY,
     line_height: LINE_HEIGHT,
     weight: loom_ui_core::Weight::Regular,
-    tabular: false,
 };
 
 /// [`BODY`] text in bold, for `loom-ui` elements: a module sheet's
@@ -221,7 +220,6 @@ pub const BODY_BOLD_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     size: BODY,
     line_height: LINE_HEIGHT,
     weight: loom_ui_core::Weight::Bold,
-    tabular: false,
 };
 
 /// [`SMALL`] text, for `loom-ui` elements: details and IDs.
@@ -229,7 +227,6 @@ pub const SMALL_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     size: SMALL,
     line_height: LINE_HEIGHT,
     weight: loom_ui_core::Weight::Regular,
-    tabular: false,
 };
 
 /// [`SMALL`] text in bold: a status bar item at its alarm, which differs
@@ -247,7 +244,6 @@ pub const CONTROL_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     size: CONTROL,
     line_height: LINE_HEIGHT,
     weight: loom_ui_core::Weight::Regular,
-    tabular: false,
 };
 
 /// [`TITLE`] text, for `loom-ui` elements: a dialog's title.
@@ -255,7 +251,6 @@ pub const TITLE_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     size: TITLE,
     line_height: LINE_HEIGHT,
     weight: loom_ui_core::Weight::Regular,
-    tabular: false,
 };
 
 /// The wash over the window behind a dialog (visual-system.md, Overlays):
@@ -407,7 +402,6 @@ pub const HEADING_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     size: HEADING,
     line_height: LINE_HEIGHT,
     weight: loom_ui_core::Weight::Regular,
-    tabular: false,
 };
 
 /// The fill of the window's panels: the toolbar, the right column, the

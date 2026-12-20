@@ -185,6 +185,8 @@ LoomDSP does not accept pull requests from outside the project. The maintainer a
 
 Apache-2.0. See [LICENSE](LICENSE). Patches you create are yours, under any licence you choose.
 
+The interface is set in [Inter](https://github.com/rsms/inter) by the Inter Project Authors, bundled under the SIL Open Font License 1.1 ([crates/loom-ui/fonts/inter](crates/loom-ui/fonts/inter/README.md)).
+
 ## Contributors ✨
 
 Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/docs/en/emoji-key)):

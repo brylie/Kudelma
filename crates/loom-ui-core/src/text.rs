@@ -51,16 +51,12 @@ pub struct TextStyle {
     pub line_height: f32,
     /// How heavy the letters are.
     pub weight: Weight,
-    /// True to set every digit the same width (the font's tabular
-    /// figures), so a number that changes keeps its place: a face's
-    /// readouts (module-faces.md, rule 8).
-    pub tabular: bool,
 }
 
 /// Which family of letters a span is set in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Face {
-    /// The interface font, the system's own.
+    /// The interface font: the one the UI bundles (ui-layer.md, section 8, rule 6).
     #[default]
     Interface,
     /// The system's monospace font, for code.

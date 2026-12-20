@@ -3701,7 +3701,6 @@ fn the_ink_of_a_text_with_spans_is_measured_with_its_spans() {
             size: style.canvas.text.label,
             line_height: style.type_scale.line_height,
             weight: Weight::Regular,
-            tabular: false,
         },
         wrap: false,
         colour: style.surfaces.text,
