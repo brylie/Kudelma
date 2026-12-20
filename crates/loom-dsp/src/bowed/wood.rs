@@ -7,7 +7,7 @@
 //! has the same shapes one at a time. Here all eight work at once, which is what a
 //! section of players can afford.
 //!
-//! The tops of the violin and the double bass are measured. The string here
+//! The tops of the violin and the double bass follow recordings. The string here
 //! gives a wave whose partial `n` is `1/n` as high as the first, at any weight
 //! and place of the bow. So what a recorded note has above or below that is
 //! the body's, the player's, and the room's. It was read from the fortissimo
@@ -93,9 +93,14 @@ pub(super) const CELLO: Body = [
 /// Brown's flat-backed bass. No source was found for its bridge. In the two Iowa
 /// takes the partials fall under the string's own from 250 Hz up: by 9 dB near
 /// 800 Hz and by 14 dB near 2 kHz, against the partials from 80 to 160 Hz. So
-/// there is a wide dip in the place of a bridge's hill, and a low cut-off. With a
-/// hill of 6 dB at 700 Hz under a cut at 2,500 Hz, both notes were two thirds of
-/// an octave brighter than the takes.
+/// there is a shallow, wide dip in the place of a bridge's hill. With a hill of
+/// 6 dB at 700 Hz under a cut at 2,500 Hz, both notes were half an octave
+/// brighter than the takes. With a dip of 3 dB under a cut at 2,000 Hz they are
+/// within a fifth of an octave. A dip of 9 dB at 1 kHz under a cut at 1,700 Hz
+/// fits the takes more closely still. But
+/// the notes are made equally loud, and so a body that gives so little above
+/// 800 Hz has its high notes and harmonics made much louder, with the push of
+/// the bow under them: random settings in the lab then came to full scale.
 pub(super) const BASS: Body = [
     Part::LowCut(36.0),
     Part::Peak(65.0, 8.0, 4.0),
@@ -103,8 +108,8 @@ pub(super) const BASS: Body = [
     Part::Peak(145.0, 6.0, 6.0),
     Part::Peak(185.0, -8.0, 4.0),
     Part::Peak(240.0, 5.0, 5.0),
-    Part::Peak(1000.0, -9.0, 0.7),
-    Part::HighCut(1700.0),
+    Part::Peak(700.0, -3.0, 0.7),
+    Part::HighCut(2000.0),
 ];
 
 /// A bass viola da gamba's body. No source was read that gives the modes of one,
@@ -227,8 +232,9 @@ fn of([b0, b1, b2, a1, a2]: [f32; 5], hz: f32) -> (f32, f32) {
 ///
 /// The two waves no longer cancel near the high cut, as they did when one passed
 /// beside it. So the high cuts of the viola, the cello, the viola da gamba, and
-/// the erhu are a fifth lower than they were, which leaves each curve within
-/// 1 dB of what it was up to 8 kHz.
+/// the erhu are a fifth lower than they were. That leaves each curve within 1 dB
+/// of what it was up to 5 kHz and within 3 dB up to 10 kHz, and above that it now
+/// goes on falling. The violin and the double bass have new tops altogether.
 ///
 /// What a section gives is read again one place further on. That is slow when the
 /// numbers lie across the blocks of 16 bytes that a processor reads and writes, so

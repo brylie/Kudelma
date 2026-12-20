@@ -124,7 +124,7 @@ The string gives a wave whose partial `n` is `1/n` as high as the first, a sawto
 
 **Method.** One rule for the recording and for the voice. The note starts where its level first passes 40 dB under its peak. Brightness is the mean frequency from 80 Hz to 12 kHz, weighted by power (J. M. Grey and J. W. Gordon, 1978), over the first 80 ms for the attack and from 180 to 550 ms for the body. The rise is the time from a tenth to nine tenths of the highest level in the first 300 ms (J. M. Grey, 1977). Both are the review tour's own measures ([comparing offline](../dev/acoustic-review.md)). The level of each partial over the steady part, against a sawtooth, was read with a script of our own in the same way for both.
 
-**Recordings.** The fortissimo arco takes of the University of Iowa Musical Instrument Samples (University of Iowa Electronic Music Studios), measured on 2026-12-20: five of the violin, two of the viola, two of the cello, and two of the double bass. The repository holds none of them, only these numbers.
+**Recordings.** The fortissimo arco takes of the University of Iowa Musical Instrument Samples (University of Iowa Electronic Music Studios), measured on 2026-12-20: five of the violin, two of the viola, two of the cello, and two of the double bass. The violin's numbers are fitted to all five of its takes, also to the two that the review's list keeps in reserve, so none of them is a test that the fit has not seen. The repository holds none of them, only these numbers.
 
 Brightness, as the voice at velocity 127 against the take, in octaves. Below 0 the voice is duller.
 
@@ -139,22 +139,24 @@ Brightness, as the voice at velocity 127 against the take, in octaves. Below 0 t
 | Viola C4, G string | 605 and 747 Hz | −0.45 and −0.71 | −0.45 and −0.71 | 203 ms, 62 ms |
 | Cello C3 | 337 and 326 Hz | −0.26 and 0.00 | −0.25 and 0.00 | 63 ms, 39 ms |
 | Cello E3 | 236 and 312 Hz | +0.26 and −0.10 | +0.26 and −0.10 | 233 ms, 37 ms |
-| Double bass E1 | 158 and 142 Hz | +0.47 and +0.61 | −0.11 and +0.01 | 200 ms, 123 ms |
-| Double bass A1 | 170 and 156 Hz | +0.36 and +0.49 | −0.19 and −0.07 | 160 ms, 92 ms |
+| Double bass E1 | 158 and 142 Hz | +0.47 and +0.61 | +0.07 and +0.19 | 200 ms, 123 ms |
+| Double bass A1 | 170 and 156 Hz | +0.36 and +0.49 | −0.02 and +0.10 | 160 ms, 110 ms |
 
 What the takes showed, and what follows from it:
 
 - **Violin.** The partials of the five takes stand 3 to 10 dB over a sawtooth from 1.6 to 6.3 kHz, against the first partials near 800 Hz, and fall from there by about 6 dB in each third of an octave. So the bridge's hill is 10 dB at 3 kHz, and the high cut is at 8 kHz. Before, a hill of 6 dB at 2,300 Hz under a cut at 5,500 Hz lay 6 to 10 dB under the takes from 3 to 10 kHz.
-- **Double bass.** The partials of the two takes fall under a sawtooth from 250 Hz up: by 9 dB near 800 Hz and by 14 dB near 2 kHz, against those from 80 to 160 Hz. So the body has a wide dip of 9 dB at 1 kHz in the place of a hill, and its high cut is at 1,700 Hz. Its attack is 8 dB less like noise than it was by the tour's measure, and still 4 to 11 dB more than the takes.
-- **Every instrument.** A fifth of the sound, the string alone, used to pass beside the body's high cut. So above the cut a partial was never more than 14 dB under the string's own. In the takes of the cello and the double bass they lie 20 to 50 dB under it from 4 kHz up. The string alone now goes through the high cut too. The high cuts of the viola, the cello, the viola da gamba, and the erhu are a fifth lower for it, which leaves each of their curves within 1 dB of what it was up to 8 kHz.
+- **Double bass.** The partials of the two takes fall under a sawtooth from 250 Hz up: by 9 dB near 800 Hz and by 14 dB near 2 kHz, against those from 80 to 160 Hz. So the body has a shallow, wide dip of 3 dB at 700 Hz in the place of a hill of 6 dB, and its high cut is at 2,000 Hz, not 2,500 Hz. These numbers follow the two takes, so the match in the table is no test of them: no other take of a double bass was measured. By the tour's measure of noise its attack is 5 dB nearer to the takes and still 7 to 14 dB from them. Most of that is the steeper fall of the high partials, which the measure counts too, and not less noise of the hair.
+  A dip of 9 dB at 1 kHz under a cut at 1,700 Hz fits the two takes more closely, within 0.2 octaves on both. It is not used. *Why:* each note is made equally loud, so a body that gives so little above 800 Hz has its high notes and harmonics made much louder, and the push of the bow under them with them. With that body, random settings in the lab came to full scale. With this one they come to 0.91, and a section to 0.92, where they came to 0.70 and 0.77 before.
+- **Every instrument.** A fifth of the sound, the string alone, used to pass beside the body's high cut. So above the cut a partial was never more than 14 dB under the string's own. In the takes of the cello and the double bass they lie 20 to 50 dB under it from 4 kHz up. The string alone now goes through the high cut too. The two waves used to cancel in part near the cut, and no longer do. So the high cuts of the viola, the cello, the viola da gamba, and the erhu are a fifth lower, which leaves each of their curves within 1 dB of what it was up to 5 kHz and within 3 dB up to 10 kHz. Above that they now go on falling.
 
 Open, and why:
 
 - **Violin A5** is still 1.1 octaves duller in its body. In that take the fifth and sixth partials, at 4.4 and 5.3 kHz, are as high as the first. A wide hill that gave A5 so much would make C6 brighter than its take. A narrow peak fitted to one take of one violin would be that violin, not a violin.
+- **The violin's steady noise** is 2 dB stronger than it was at the usual Hair, since the hair's noise goes through the higher hill. It lies inside the spread of the takes, and 2 to 5 dB over three of them.
 - **The violin's attack** is 0.2 to 0.75 octaves duller than the four E string takes. Their first 80 ms are mostly the noise of the bow before the string speaks, 10 to 23 dB more like noise than ours. The takes also rise more slowly than the voice, in 48 to 239 ms against 64 to 71 ms: a fortissimo player leans into the note.
 - **The viola's G string take** is 0.7 octaves brighter than its C string take at the same pitch. One voice has one colour for a pitch, and it follows the C string.
 - **The cello and the viola fall faster than the voice** above 1 and 2.5 kHz, by 10 to 15 dB, in these takes. The brightness does not show it, since little power lies there. Their bodies are not changed here.
-- **A harder bow is no brighter.** Velocity changes the level of a note and not its colour: 577 Hz at velocity 20 and 604 Hz at 127 on one violin note. On a real string a heavier bow makes a sharper corner and more high partials (L. Cremer, 1981). There are only fortissimo takes to measure, so this waits.
+- **A harder bow is no brighter.** Velocity changes the level of a note and hardly its colour: 699 Hz at velocity 20 and 788 Hz at 127 on one violin note, a sixth of an octave. On a real string a heavier bow makes a sharper corner and more high partials (L. Cremer, 1981). There are only fortissimo takes to measure, so this waits.
 
 ## Recipe
 
@@ -165,8 +167,8 @@ The first texts on the rest were not opened: M. E. McIntyre, R. T. Schumacher, a
 ## Acceptance criteria
 
 - [x] Each instrument meets the [limits](physical-instruments.md#limits), and each semitone of its normal range is within 5 cents. A section counts its cost and memory for each player. One player costs 0.25% of real time. 64 players in sections are just over the limit of 16%: they cost 16.7% when 128 play, and about 18% when 512 play. *Why:* every hand rocks, so the pitch of each string moves all the time, and its filters follow it. A small movement gets a new loss filter at every eighth look, 188 times a second at 48 kHz. That makes a player a little dearer than a single string. These small differences in sound are known too. The lab's tolerances stay as they are, and the modules ship with them (Brylie, 2026-12-16):
-  - **Nearly the same sound at 96 kHz.** The lab proposes 1.5 dB in each octave. The highest notes differ by more: the violin 3.1 dB, the viola 1.6 dB, the erhu 2.8 dB, and 3.3 dB at 44.1 kHz. Sections of violins differ by 3.0 dB, and of violas by 1.8 dB. *Why:* a period of a high note has few samples, so the slip and the body's highest cut differ a little from rate to rate. At 44.1 kHz all but the erhu and a section of violins (2.2 dB) are within 1.5 dB.
-  - **Even loudness in a section.** The softest and the loudest note of the violas are 6.0 dB apart, which is the lab's tolerance itself. The violins are 5.1 dB apart, and one player about 1 dB. *Why:* players who differ come together and drift apart by chance.
+  - **Nearly the same sound at 96 kHz.** The lab proposes 1.5 dB in each octave. The highest notes differ by more: the violin 3.1 dB, the viola 1.7 dB, the erhu 3.1 dB, and 3.4 dB at 44.1 kHz. Sections of violins differ by 2.9 dB, and of violas by 1.9 dB. *Why:* a period of a high note has few samples, so the slip and the body's highest cut differ a little from rate to rate. At 44.1 kHz all but the erhu and a section of violins (2.2 dB) are within 1.5 dB.
+  - **Even loudness in a section.** The softest and the loudest note of the violas are 6.0 dB apart, which is the lab's tolerance itself. The violins are 4.8 dB apart, the double basses 5.9 dB, and one player 1 to 2 dB. *Why:* players who differ come together and drift apart by chance.
 - [x] A keyboard alone plays it, and so does an LFO on Arm alone.
 - [x] A bow at Weight 150% keeps the note in its growl (`a_growl_keeps_its_note`), more weight is never less (`more_weight_is_never_less`), and a heavy bow still speaks (`a_heavy_bow_still_speaks`).
 - [x] Staccato fades while the bow slows down, and is then gone, sooner than Spiccato (`staccato_is_short`), speaks on the lowest note of each instrument (`a_low_staccato_speaks`), and High harmonic is softer than a bowed note (`a_high_harmonic_is_soft`).
@@ -175,7 +177,7 @@ The first texts on the rest were not opened: M. E. McIntyre, R. T. Schumacher, a
 - [x] Bow runs from 0 to 1, and Turn fires once for each turn.
 - [x] A change of Technique during a note is not heard in that note.
 - [x] Output is the same for every block size and every run.
-- [x] The violin's body is within a third of an octave of four of its five Iowa takes in brightness, and the double bass's of both ([against recordings](#against-recordings)). The body's curves hold it (`the_violin_is_bright_up_to_six_kilohertz`, `the_double_bass_falls_from_its_low_partials`, `the_plain_wave_has_the_high_cut`).
+- [x] The violin's body is within a third of an octave of four of its five Iowa takes in brightness, and the double bass's within a fifth of an octave of both ([against recordings](#against-recordings)). The body's curves hold it (`the_violin_is_bright_up_to_six_kilohertz`, `the_double_bass_falls_from_its_low_partials`, `the_plain_wave_has_the_high_cut`).
 
 ## Out of scope
 

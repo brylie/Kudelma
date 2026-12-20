@@ -63,15 +63,15 @@ fn both_waves_come_out_together() {
 
 /// What [`answer`] says of a body is what the body does, for the wave without
 /// the body, the usual mix, and the body alone. The sections work in 32 bits,
-/// which costs up to half a decibel far down a low body's cut at 96 kHz.
+/// which costs the double bass up to half a decibel far down its cut at 96 kHz.
 #[test]
 fn the_answer_is_what_the_body_does() {
-    for body in [VIOLIN, BASS] {
+    for (body, near) in [(VIOLIN, 0.1), (BASS, 1.0)] {
         for share in [0.0, 0.8, 1.0] {
             for hz in [100.0, 440.0, 1500.0, 4000.0, 9000.0] {
                 let told = 20.0 * answer(&body, hz, share).log10();
                 let done = gain_of(&body, hz, 96_000.0, share);
-                assert!((told - done).abs() < 1.0, "{share} at {hz} Hz: {told}, not {done}");
+                assert!((told - done).abs() < near, "{share} at {hz} Hz: {told}, not {done}");
             }
         }
     }
@@ -112,17 +112,17 @@ fn the_violin_is_bright_up_to_six_kilohertz() {
     assert!(at(8000.0) < low - 3.0 && at(12_000.0) < low - 8.0);
 }
 
-/// The double bass's top follows the Iowa takes: against its partials near 110 Hz
-/// the usual mix falls from 250 Hz up, and is 10 dB down by 800 Hz and 12 dB down
-/// by 2 kHz.
+/// The double bass's top leans towards the Iowa takes: against its partials near
+/// 110 Hz the usual mix is 6 dB down or more from 500 Hz to 2 kHz, with no hill
+/// there, and not so far down that its high notes must be made much louder.
 #[test]
 fn the_double_bass_falls_from_its_low_partials() {
     let at = |hz: f32| 20.0 * answer(&BASS, hz, 0.8).log10();
     let low = at(110.0);
-    assert!(at(500.0) < low - 8.0, "{}", at(500.0) - low);
-    assert!(at(800.0) < low - 10.0, "{}", at(800.0) - low);
-    assert!(at(2000.0) < low - 12.0, "{}", at(2000.0) - low);
-    assert!(at(2000.0) > low - 25.0, "{}", at(2000.0) - low);
+    for hz in [500.0, 800.0, 1000.0, 2000.0] {
+        let under = low - at(hz);
+        assert!((6.0..=12.0).contains(&under), "{hz} Hz: {under} dB");
+    }
 }
 
 /// The wave without the body loses what lies below the body's low cut, so the slow
