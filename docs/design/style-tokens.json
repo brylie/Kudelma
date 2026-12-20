@@ -5923,6 +5923,16 @@
             "kind": "spacing"
           }
         }
+      },
+      "kept_floor": {
+        "$type": "dimension",
+        "$value": { "value": 120, "unit": "px" },
+        "$description": "The least width of the message that shows the kept error: the latest message gives way first, down to nothing.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
       }
     },
     "dialog": {

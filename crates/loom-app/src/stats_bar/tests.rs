@@ -994,3 +994,109 @@ fn an_audio_warning_is_announced_once_and_its_counts_never() {
     let input = tree.node_by_id(&stats_id().with("input"));
     assert_eq!(input.value(), Some("input underruns 7, overruns 3"), "there to be read");
 }
+
+/// The input's underruns and overruns show as symbols and numbers, "↓7
+/// ↑3", at every width. The words are its accessible value and its hover
+/// text (visual-system.md, Status bar, Room for the kept error).
+#[test]
+fn the_input_counts_show_as_symbols_with_the_words_aloud_and_on_hover() {
+    let (_dir, mut ui) = playing("stats-input-short");
+    ui.app_mut().alerts.set_input_drift(Some((7, 3)));
+    ui.redraw();
+    let words = "input underruns 7, overruns 3";
+    let shown = ui.text("↓7 ↑3").expect("the short form shows");
+    assert!(ui.text(words).is_none(), "the words do not show in the bar");
+    let tree = ui.a11y_tree();
+    let input = tree.node_by_id(&stats_id().with("input"));
+    assert_eq!(input.value(), Some(words), "a screen reader hears the words");
+    ui.move_to(shown.center());
+    ui.lay_out_panels();
+    let hover = ui.painted_texts(loom_ui::Layer::Overlays);
+    assert!(
+        hover.iter().any(|(text, _)| text == words),
+        "the words on hover: {hover:?}"
+    );
+}
+
+/// With no MIDI input, the bar shows "MIDI: none", and its accessible text
+/// and hover text say "MIDI: no inputs".
+#[test]
+fn no_midi_input_shows_none_with_the_words_aloud_and_on_hover() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.app_mut().rig.midi.ports.clear();
+    ui.redraw();
+    let words = "MIDI: no inputs";
+    let shown = ui.text("MIDI: none").expect("the short form shows");
+    let tree = ui.a11y_tree();
+    let midi = tree.node_by_id(&stats_id().with("midi"));
+    // A label's words are its text, which accesskit carries as its value.
+    assert_eq!(midi.value(), Some(words), "a screen reader hears the words");
+    ui.move_to(shown.center());
+    ui.lay_out_panels();
+    let hover = ui.painted_texts(loom_ui::Layer::Overlays);
+    assert!(
+        hover.iter().any(|(text, _)| text == words),
+        "the words on hover: {hover:?}"
+    );
+}
+
+/// The kept error's floor follows the error: on the status line while it
+/// says the kept error, and on the kept error's own field once a later
+/// message takes the status line, which then gives way first. At the
+/// window's least width, the field with the error keeps the floor.
+#[test]
+fn the_floor_follows_the_kept_error() {
+    let long = "a message long enough to fill the whole window ".repeat(8);
+    let mut ui = Ui::open("subtractive.ron");
+    ui.app_mut()
+        .alerts
+        .error(alerts::Cause::File, format!("save failed {long}"));
+    let min = loom_ui::App::window(ui.app()).min_size.expect("a minimum size");
+    ui.resize(min.width, min.height.max(600.0));
+    ui.redraw();
+    let model = ui.app().bars_model();
+    assert!(model.kept.is_none() && model.status.floor, "the status line says it");
+    let status = ui.box_of(&stats_id().with("status"));
+    assert!(
+        status.width >= style::STATS_KEPT_FLOOR,
+        "the status line holds {} px",
+        status.width
+    );
+    ui.app_mut().alerts.say(format!("latest {long}"));
+    ui.redraw();
+    let model = ui.app().bars_model();
+    let kept = model.kept.expect("the error has its own field");
+    assert!(kept.floor && !model.status.floor, "the floor moved with it");
+    let field = ui.box_of(&stats_id().with("kept"));
+    assert!(
+        field.width >= style::STATS_KEPT_FLOOR,
+        "the kept field holds {} px",
+        field.width
+    );
+}
+
+/// No node in the status bar says an arrow: a screen reader hears the
+/// short forms' words, "input underruns 12, overruns 34" and "MIDI: no
+/// inputs", never "↓" or "↑" (visual-system.md, Status bar, Room for the
+/// kept error).
+#[test]
+fn a_screen_reader_never_hears_the_bars_arrows() {
+    let (_dir, mut ui) = playing("stats-no-arrows");
+    ui.app_mut().rig.midi.ports.clear();
+    ui.app_mut().alerts.set_input_drift(Some((12, 34)));
+    ui.redraw();
+    assert!(ui.text("↓12 ↑34").is_some(), "the bar shows the arrows");
+    let tree = ui.a11y_tree();
+    let parts = tree.parts_under(&stats_id());
+    assert!(parts.len() > 3, "the bar's nodes: {parts:?}");
+    for part in parts {
+        let node = tree.node_by_id(&part);
+        for said in [node.name(), node.value(), node.description()].into_iter().flatten() {
+            assert!(!said.contains(['↓', '↑']), "{part} says {said:?}");
+        }
+    }
+    let input = tree.node_by_id(&stats_id().with("input"));
+    assert_eq!(input.value(), Some("input underruns 12, overruns 34"));
+    let midi = tree.node_by_id(&stats_id().with("midi"));
+    assert_eq!(midi.value(), Some("MIDI: no inputs"));
+}

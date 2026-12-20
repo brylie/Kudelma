@@ -200,6 +200,7 @@ pub(crate) const CHROME: Chrome = Chrome {
         padding_x: 10.0,
         spacing: 24.0,
         audio_gap: 10.0,
+        kept_floor: 120.0,
     },
     dialog: Dialog {
         margin: 30.0,

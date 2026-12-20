@@ -26,8 +26,13 @@ pub(crate) struct Item {
     pub name: &'static str,
     /// Its UI ID as text, for the container that wraps it in the window.
     pub id: &'static str,
-    /// The text shown.
+    /// Its words: the accessible text, the snapshot's, and its hover text
+    /// when the bar shows `short`.
     pub text: String,
+    /// What the bar shows in place of `text`, when that is a short form of
+    /// symbols and numbers: "↓12 ↑34" for the input's underruns and
+    /// overruns (visual-system.md, Status bar).
+    pub short: Option<String>,
     /// Its hover text, if it has one.
     pub hover: Option<String>,
     /// How loudly it is shown. `None` is the window's plain text colour.
@@ -55,6 +60,9 @@ pub(crate) struct Field {
     pub spoken: Option<u64>,
     /// What a screen reader hears, when it is not what is shown.
     pub words: Option<String>,
+    /// It shows the kept error, which keeps its floor of width
+    /// (`chrome.stats.kept_floor`) while the other message gives way.
+    pub floor: bool,
 }
 
 impl Item {
@@ -156,6 +164,7 @@ impl App {
             name,
             id,
             text,
+            short: None,
             hover: None,
             tone,
             kind,
@@ -201,6 +210,7 @@ impl App {
             if let Some((underruns, overruns)) = stats.input_alert {
                 items.push(Item {
                     announced: Some("input underruns or overruns"),
+                    short: Some(format!("↓{underruns} ↑{overruns}")),
                     ..item(
                         "input",
                         "stats/input",
@@ -253,6 +263,7 @@ impl App {
         let ports = self.rig.midi.ports.as_slice();
         items.push(Item {
             hover: (!ports.is_empty()).then(|| ports.iter().map(|port| port.name()).collect::<Vec<_>>().join("\n")),
+            short: ports.is_empty().then(|| "MIDI: none".to_string()),
             ..item(
                 "midi",
                 "stats/midi",
@@ -284,6 +295,7 @@ impl App {
             dismiss: kept.dismissible.then_some(kept.cause),
             spoken: Some(kept.number),
             words: None,
+            floor: true,
         });
         let shown = alerts::labelled(self.alerts.severity(), self.alerts.status());
         let status = Field {
@@ -296,6 +308,8 @@ impl App {
             severity: self.alerts.severity(),
             spoken: self.alerts.spoken(),
             words: self.alerts.spoken_words().map(str::to_string),
+            // With no field of its own, the kept error is the status line's.
+            floor: kept.is_none() && self.alerts.status_is_kept(),
             dismiss: self
                 .alerts
                 .top_kept()

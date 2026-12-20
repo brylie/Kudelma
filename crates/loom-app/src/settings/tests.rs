@@ -1729,10 +1729,12 @@ fn output_warnings_show_until_the_stream_stops() {
 }
 
 /// With everything on at once, every fixed item, its triangle included,
-/// fits at the window's minimum width, 1200 px, and at 1280 and 1366. The
-/// two messages share what is left instead of pushing anything off, and
-/// from 1366 px each shows at least [`MESSAGE_SHOWN`] of itself
-/// (visual-system.md, rule 7, Status bar; the triangles with #944).
+/// fits at the window's minimum width, 1200 px, and at 1280 and 1366, the
+/// input's counts as "↓12 ↑34". The kept error keeps its floor of
+/// [`crate::style::STATS_KEPT_FLOOR`] at every width, and the latest message gives
+/// way first; from 1366 px it shows at least [`MESSAGE_SHOWN`] of itself
+/// too (visual-system.md, rule 7, Status bar, Room for the kept error; the
+/// triangles with #944).
 ///
 /// It lays out with the harness's fixed text measure, as the gallery does,
 /// not the machine's fonts: it checks the bar's layout, and fixed metrics
@@ -1759,22 +1761,23 @@ fn the_status_bar_fits_with_everything_on() {
     app.alerts.say(format!("latest {long}"));
     let mut ui = crate::ui_test::Ui::with_fixed_text(app);
     let min = loom_ui::App::window(ui.app()).min_size.expect("a minimum size");
+    let fixed = [
+        "1 module, 0 cables",
+        "Fake A at 48000 Hz",
+        "↓12 ↑34",
+        "Output: bad samples silenced",
+        "Output clipped",
+        "MIDI: 4 inputs",
+        "Learning",
+    ];
     for width in [min.width, 1280.0, 1366.0] {
         ui.resize(width, min.height.max(600.0));
         ui.redraw();
-        for item in [
-            "MIDI: 4 inputs",
-            "Learning",
-            "Output: bad samples silenced",
-            "Output clipped",
-            "input underruns 12, overruns 34",
-        ] {
+        let mut fixed_end = 0.0_f32;
+        for item in fixed {
             let bounds = ui.text(item).unwrap_or_else(|| panic!("{item} at {width}"));
-            assert!(
-                bounds.x + bounds.width <= width,
-                "{item} ends at {} in {width}",
-                bounds.x + bounds.width
-            );
+            fixed_end = fixed_end.max(bounds.x + bounds.width);
+            assert!(fixed_end <= width, "{item} ends at {fixed_end} in {width}");
         }
         let icons = ui
             .painted(loom_ui::Layer::Panels)
@@ -1788,38 +1791,37 @@ fn the_status_bar_fits_with_everything_on() {
         for icon in icons {
             assert!(icon.rect.x + icon.rect.width <= width, "{icon:?} in {width}");
         }
-        // The messages share what is left. From 1366 px, a common laptop
-        // width, each shows a real part of itself: the kept error its bold
-        // `Error:` and more. Narrower, they may be cut to nothing; their
-        // whole text stays in hover text and the kept error in the alerts.
+        // The kept error's field keeps its floor, and ends in the window.
+        let left = width - fixed_end;
+        let kept = ui.box_of(&crate::stats_bar::stats_id().with("kept"));
+        assert!(
+            kept.width >= crate::style::STATS_KEPT_FLOOR && kept.x + kept.width <= width,
+            "the kept error at {width}: {} px from {}, needs {}; the fixed items end at {fixed_end}, leaving {left} px for both messages",
+            kept.width,
+            kept.x,
+            crate::style::STATS_KEPT_FLOOR
+        );
+        let shown = ui
+            .text(&format!("Error: kept {long}"))
+            .map_or(0.0, |bounds| bounds.width);
+        assert!(
+            shown >= MESSAGE_SHOWN,
+            "the kept error's words at {width}: {shown} px, needs {MESSAGE_SHOWN}"
+        );
+        // The latest message gives way first: from 1366 px, a common
+        // laptop width, it shows a real part of itself too.
         if width >= 1366.0 {
-            let fixed_end = [
-                "MIDI: 4 inputs",
-                "Learning",
-                "Output: bad samples silenced",
-                "Output clipped",
-                "input underruns 12, overruns 34",
-            ]
-            .iter()
-            .filter_map(|item| ui.text(item))
-            .map(|bounds| bounds.x + bounds.width)
-            .fold(0.0_f32, f32::max);
-            let left = width - fixed_end;
-            for message in [format!("Error: kept {long}"), format!("latest {long}")] {
-                let shown = ui.text(&message).map_or(0.0, |bounds| bounds.width);
-                assert!(
-                    shown >= MESSAGE_SHOWN,
-                    "{}... at {width}: shows {shown} px, needs {MESSAGE_SHOWN}; the fixed items end at {fixed_end}, leaving {left} px for both messages",
-                    &message[..12]
-                );
-            }
+            let shown = ui.text(&format!("latest {long}")).map_or(0.0, |bounds| bounds.width);
+            assert!(
+                shown >= MESSAGE_SHOWN,
+                "the latest message at {width}: {shown} px, needs {MESSAGE_SHOWN}; the fixed items end at {fixed_end}, leaving {left} px for both messages"
+            );
         }
     }
 }
 
-/// The least width of a status bar message, kept error or latest, that
-/// shows a real part of it with everything on: `Error:` and a letter more
-/// in the fixed text measure.
+/// The least width of a status bar message that shows a real part of it:
+/// `Error:` and a letter more in the fixed text measure.
 const MESSAGE_SHOWN: f32 = 40.0;
 
 /// An input error is over if the new patch's stream opened, so opening a patch
