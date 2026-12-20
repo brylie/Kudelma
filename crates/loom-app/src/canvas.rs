@@ -995,7 +995,7 @@ impl App {
     /// purpose, the module view's or a module sheet's, is never new, even
     /// when its module is the Transport or an audio output.
     pub(crate) fn level_is_new(&self) -> bool {
-        if self.one_module {
+        if self.session.one_module {
             return false;
         }
         let graph = self.session.controller.graph();

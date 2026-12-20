@@ -287,7 +287,28 @@ impl App {
                 Kind::Text,
             ));
         }
-        // The kept error and the status share the remaining width.
+        let (kept, status) = self.message_fields();
+        Model {
+            dev: self.dev_tools.then(|| DevTools {
+                measuring: self.measuring,
+                animating: self.animating,
+                frames: if self.measuring {
+                    self.meter.stats().summary()
+                } else {
+                    "redraws on change".to_string()
+                },
+            }),
+            items,
+            kept,
+            status,
+        }
+    }
+
+    /// The bar's two messages, which share the width the items leave: the
+    /// kept error, when it has a field of its own, and the status line.
+    /// The one that shows the kept error keeps its floor (visual-system.md,
+    /// Room for the kept error).
+    fn message_fields(&self) -> (Option<Field>, Field) {
         let kept = self.alerts.kept_field().map(|kept| Field {
             shown: alerts::labelled(kept.severity, &kept.text),
             hover: self.alerts.kept_hover(),
@@ -316,20 +337,7 @@ impl App {
                 .filter(|kept| kept.dismissible && self.alerts.kept_field().is_none())
                 .map(|kept| kept.cause),
         };
-        Model {
-            dev: self.dev_tools.then(|| DevTools {
-                measuring: self.measuring,
-                animating: self.animating,
-                frames: if self.measuring {
-                    self.meter.stats().summary()
-                } else {
-                    "redraws on change".to_string()
-                },
-            }),
-            items,
-            kept,
-            status,
-        }
+        (kept, status)
     }
 }
 

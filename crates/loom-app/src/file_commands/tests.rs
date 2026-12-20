@@ -60,7 +60,6 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     app.session.engine.holding = true;
     app.session.patch_info.tag_draft = "draft".to_string();
     app.drops.push("dropped.ron".into());
-    app.one_module = true;
     let now = Instant::now();
     for frame in 0..20 {
         app.meter.record(now + Duration::from_millis(frame * 10));
@@ -157,8 +156,6 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         still: _,
         // The run's, not the patch's: a measured run opens there once.
         opening: _,
-        // The patch's: a new patch is new again.
-        one_module,
         // The window's: the setting outlives every patch.
         motion_seen: _,
         // Set and taken within one `update`.
@@ -198,10 +195,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         // Taken by the first turn, before anything can replace the patch.
         recovery_offer: _,
     } = &app;
-    assert!(!one_module, "a new patch is no longer one module on purpose");
     let PatchSession {
-        // A new number for the new patch: `dialogs/tests.rs` covers what it
-        // is for.
+        // A new number for the new patch (`dialogs/tests.rs`).
         id: _,
         controller,
         hierarchy,
@@ -227,6 +222,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         learn,
         matrix,
         run_driven,
+        one_module,
         scene,
         // Worked out again from the new patch's scene, when it is wanted.
         icons: _,
@@ -307,7 +303,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(value_draft.is_none());
     assert!(lights.is_empty());
     assert!(face_ranges.is_empty() && band_rings.is_empty());
-    assert!(!run_driven);
+    assert!(!run_driven && !one_module, "neither driven nor one module");
     assert!(meter_levels.is_empty());
     assert_eq!(clip_holds.resets((added.0, 0)), 0);
     assert!(count_resets.is_empty() && line_lasts.is_empty());

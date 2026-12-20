@@ -974,7 +974,7 @@ pub(crate) fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     let mut app = App::assemble(Err("headless".to_string()), SAMPLE_RATE, loaded, 1, &args, rig, false);
     // The module is the point of the sheet: its canvas never says how to
     // add one, which would draw over the cells.
-    app.one_module = true;
+    app.session.one_module = true;
     Ok(app)
 }
 

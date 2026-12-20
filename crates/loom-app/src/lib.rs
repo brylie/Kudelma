@@ -1275,10 +1275,6 @@ struct App {
     /// the module view's tile (`--module`), which a new patch clears. `None`
     /// in the app.
     opening: Option<loom_canvas::Opening>,
-    /// The patch shows one module on purpose: the module view's
-    /// (`--module`) or a module sheet's. Its canvas never says how to add a
-    /// module (`level_is_new`), and a new patch clears it.
-    one_module: bool,
     /// A shortcut on the patch waiting for the check that no text field
     /// has focus (`shortcut.rs`).
     pending_shortcut: Option<shortcut::Shortcut>,
