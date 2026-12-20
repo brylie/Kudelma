@@ -1,0 +1,73 @@
+// Run after astro build. Check the pages that GitHub Pages will serve.
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+import { detail, index } from "../src/lib/library.js";
+import config from "../astro.config.mjs";
+
+const base = config.base;
+const patches = index().patches.map(({ stem }) => detail(stem));
+
+/** Read a built page by its path below the site root. */
+function page(path) {
+  return readFileSync(`dist/${path}index.html`, "utf8");
+}
+
+/** Follow every local link, including the table of contents in module help. */
+test("site links resolve under the configured Pages base", () => {
+  for (const file of readdirSync("dist", { recursive: true })) {
+    if (!file.endsWith(".html")) continue;
+    const html = readFileSync(`dist/${file}`, "utf8");
+    for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      if (/^https?:/.test(url)) continue;
+      const [path, anchor] = url.split("#");
+      if (path) {
+        assert.ok(path.startsWith(base), `${file} links outside the site to ${url}`);
+        const target = path.slice(base.length) + (path.endsWith("/") ? "index.html" : "");
+        assert.ok(existsSync(`dist/${target}`), `${file} links to missing ${target}`);
+      }
+      if (anchor) {
+        const destination = path ? page(path.slice(base.length)) : html;
+        assert.ok(destination.includes(`id="${anchor}"`), `${file} links to missing ${url}`);
+      }
+    }
+  }
+});
+
+/** A role has help but no examples of its own. A module only plays patches that use it. */
+test("the directory and every patch lead to help with the right examples", () => {
+  const directory = page("modules/");
+  for (const file of readdirSync("../docs/modules")) {
+    if (!file.startsWith("loom.") || !file.endsWith(".md")) continue;
+    const id = file.slice(0, -3);
+    const link = `href="${base}modules/${id}/"`;
+    const html = page(`modules/${id}/`);
+    assert.ok(directory.includes(link), id);
+    assert.ok(html.includes('id="inputs"') && html.includes('id="outputs"'), id);
+    assert.ok(html.includes("guide/getting-started.md"), id);
+    const uses = patches.filter((patch) => patch.modules.some((kind) => kind.startsWith(id + "@")));
+    for (const { stem } of uses) {
+      assert.ok(html.includes(`href="${base}library/${stem}/"`), `${id} to ${stem}`);
+      assert.ok(page(`library/${stem}/`).includes(link), `${stem} to ${id}`);
+    }
+    const players = Array.from(html.matchAll(/data-stem="([^"]+)"/g), (match) => match[1]);
+    const playable = uses.filter((patch) => patch.self_playing && patch.featured);
+    assert.deepEqual(players.sort(), playable.map(({ stem }) => stem).sort(), id);
+  }
+});
+
+/** Every front page example uses its own live patch, map and recording fallback. */
+test("the front page pairs live players and waveforms with their library maps", () => {
+  const { player, gallery } = JSON.parse(readFileSync("src/lib/featured.json", "utf8"));
+  const home = page("");
+  const stems = [player.stem, ...gallery];
+  const players = Array.from(home.matchAll(/data-stem="([^"]+)"/g), (match) => match[1]);
+  assert.deepEqual(players, stems);
+  assert.equal(home.match(/class="waveform"/g)?.length, stems.length);
+  assert.equal(home.match(/<canvas /g)?.length, stems.length);
+  for (const stem of stems) {
+    assert.ok(home.includes(`src="${base}library/pictures/${stem}.svg"`), stem);
+    assert.ok(home.includes(`src="${base}clips/${stem}.flac"`), stem);
+    assert.ok(existsSync(`dist/library/patches/${stem}.ron`), stem);
+  }
+});

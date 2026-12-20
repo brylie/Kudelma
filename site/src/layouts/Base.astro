@@ -6,7 +6,7 @@ interface Props {
   /** The title and description for link previews, when they differ. */
   shareTitle?: string;
   shareDescription?: string;
-  /** The front page: its sections reach from edge to edge. */
+  /** Apply the front page layout. */
   front?: boolean;
 }
 const { title, description, shareTitle = title, shareDescription = description, front = false } = Astro.props;
@@ -22,21 +22,23 @@ const base = import.meta.env.BASE_URL;
   <meta property="og:title" content={shareTitle}>
   <meta property="og:description" content={shareDescription}>
   <meta property="og:type" content="website">
+  <link rel="icon" href={`${base}loom.svg`} type="image/svg+xml">
   <link rel="stylesheet" href={`${base}style.css`}>
 </head>
 <body class:list={{ front }}>
+  <a class="skip" href="#content">Skip to content</a>
   <header class="top">
-    <a class="brand" href={base}>LoomDSP</a>
+    <a class="brand" href={base}><img src={`${base}loom.svg`} alt="" width="42" height="36">LoomDSP</a>
     <nav aria-label="Main">
-      <a href={`${base}#play`}>Play</a>
-      <a href={`${base}library/`}>Patches</a>
-      <a href={`${base}#get`}>Get it</a>
+      <a href={`${base}library/`}>Patch library</a>
+      <a href={`${base}modules/`}>Modules</a>
       <a href={`${base}#learn`}>Learn</a>
-      <a href="https://github.com/brylie/LoomDSP">GitHub</a>
+      <a href="https://github.com/brylie/LoomDSP">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
+    <a class="button" href={`${base}#get`}>Get LoomDSP <span aria-hidden="true">↓</span></a>
   </header>
 
-  <main>
+  <main id="content">
     <slot />
   </main>
 

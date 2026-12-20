@@ -9,7 +9,7 @@
 // rounds to 16 bits, and the `flac` command packs it. The same patch always
 // gives the same samples, the dither included.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -77,23 +77,35 @@ function finish(stem, { rate, samples }) {
   return pcm;
 }
 
+/** The peak of both channels in each slice of the finished recording. */
+function waveform(pcm) {
+  const peaks = Array(144).fill(0);
+  for (let at = 0; at < pcm.length; at += 4) {
+    const slice = Math.floor(at * peaks.length / pcm.length);
+    peaks[slice] = Math.max(peaks[slice], Math.abs(pcm.readInt16LE(at)), Math.abs(pcm.readInt16LE(at + 2)));
+  }
+  const peak = Math.max(...peaks);
+  return peaks.map((value) => Math.round(100 * value / peak));
+}
+
 const loom = process.argv[2];
 if (!loom) {
   console.error("usage: node site/scripts/clips.mjs PATH_TO_LOOM");
   process.exit(2);
 }
-const { hero, gallery } = JSON.parse(readFileSync(join(site, "src", "lib", "featured.json"), "utf8"));
+const { player, gallery } = JSON.parse(readFileSync(join(site, "src", "lib", "featured.json"), "utf8"));
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), "loom-clips-"));
 try {
-  for (const stem of [hero, ...gallery]) {
+  for (const stem of [player.stem, ...gallery]) {
     const wav = join(work, `${stem}.wav`);
     execFileSync(loom, ["render", join(patches, `${stem}.ron`), "-o", wav, "--seconds", String(SECONDS)], {
       stdio: ["ignore", "ignore", "inherit"],
     });
     const sound = readFloats(wav);
     const pcm = finish(stem, sound);
+    writeFileSync(join(out, `${stem}.json`), JSON.stringify(waveform(pcm)));
     execFileSync(
       "flac",
       [

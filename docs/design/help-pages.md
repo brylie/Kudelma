@@ -117,10 +117,24 @@ Help is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal)](htt
 - [x] Help and examples work without access to the repository or network.
 - [x] With M2.5: the overlay's family line shows the family's icon before the family word, and the icon adds no node (`ui.a11y_tree()` test).
 
+## Help on the website
+
+**Status** Agreed.
+
+The [website](patch-library.md#the-published-site) makes a page at `/modules/<id>/` from each module and slot role in `docs/modules/`. The directory at `/modules/` groups modules by family and keeps roles separate. Search matches the name, ID, category, family and short description without regard to case. With no JavaScript the whole directory and help text are still there.
+
+A patch links to the help for each module it uses. A module links back to the library patches whose detail files name it, ignoring the version. Featured self-playing patches come first and [play in the page](web-player.md#in-the-library). These are whole patches, so a visitor can hear even a control module in context. The help's own example stays in the text. An example can need a keyboard or a cable, so the page never treats a code block as a playable patch. Every module links to the desktop guide.
+
+### Acceptance criteria
+
+- The site builds a page for every module and role. Links between help pages and to library patches stay on the site.
+- Search narrows the directory, reports the count and can be cleared. A phone can read the tables without scrolling the whole page sideways.
+- Only a patch that names this module and has both play flags offers playback here. Playing another example stops the first. Help without a matching patch still leads to the desktop guide.
+
 ## Out of scope
 - Text for display values is listed with each light, from its `DisplaySpec` ([port and parameter text](port-and-parameter-text.md#display-values)).
 - Translation (NFR-UX-04).
-- HTML output or a documentation website.
+- HTML output from the command-line tool. Astro renders the Markdown on the site.
 
 ## Open points
 

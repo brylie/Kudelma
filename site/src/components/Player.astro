@@ -1,6 +1,10 @@
 ---
 // Plays a patch with the LoomDSP engine in the page (docs/design/web-player.md).
 // Nothing is downloaded until Start. Without JavaScript, the panel says so.
+import Clip from "./Clip.astro";
+import Cover from "./Cover.astro";
+import { preview } from "../lib/preview.js";
+
 interface Props {
   stem: string;
   name: string;
@@ -8,6 +12,7 @@ interface Props {
   controls: { name: string; module: number; param: string }[];
 }
 const { stem, name, controls } = Astro.props;
+const settings = await preview(stem, controls);
 ---
 <div
   class="player"
@@ -15,31 +20,46 @@ const { stem, name, controls } = Astro.props;
   data-controls={JSON.stringify(controls)}
   role="group"
   aria-label={`${name}, live`}>
-  <noscript><p>This needs JavaScript. The clips on this page play without it.</p></noscript>
-  <canvas width="1200" height="240" aria-hidden="true"></canvas>
+  <div class="transport">
+    <div>
+      <p class="patch-label">Live patch</p>
+      <a href={`${import.meta.env.BASE_URL}library/${stem}/`}>{name} <span aria-hidden="true">↗</span></a>
+    </div>
+    <button type="button" class="button start" hidden><span>Start</span></button>
+  </div>
+  <Cover stem={stem} name={name} eager />
   <div class="panel">
-    <button type="button" class="button">Start</button>
-    {controls.map((control, index) => (
-      <p class="slider">
-        <label for={`turn-${index}`}>{control.name}</label>
-        <output for={`turn-${index}`}></output>
-        <input id={`turn-${index}`} type="range" min="0" max="1" step="0.01" value="0.5" disabled>
-      </p>
+    {settings.map(({ name, value, position }, index) => (
+      <div class="slider">
+        <label for={`turn-${index}`}>{name}</label>
+        <output for={`turn-${index}`}>{value}</output>
+        <input id={`turn-${index}`} type="range" min="0" max="1" step="0.01"
+          style={`--position: ${position * 100}%`} value={position} aria-valuetext={value} disabled>
+      </div>
     ))}
   </div>
-  <p class="hint" role="status">Press Start to load the engine (about 1.3 MB). The sliders work once it plays.</p>
+  <div class="playback">
+    <noscript>Live playback needs JavaScript. Listen to the recording here.</noscript>
+    <p class="hint" role="status" hidden>Start loads the engine (about 1.3 MB). Then try the sliders.</p>
+    <Clip stem={stem} name={name} label="Recording" />
+  </div>
 </div>
 
 <script>
+  import { scopeDisplay } from "../lib/scope";
   import { fadeOut, LEVEL, open, output, type State } from "../lib/live";
 
   for (const player of document.querySelectorAll<HTMLElement>(".player")) {
-    const button = player.querySelector("button")!;
+    const button = player.querySelector<HTMLButtonElement>(".start")!;
+    const label = button.querySelector("span")!;
     const sliders = [...player.querySelectorAll("input")];
     const outputs = [...player.querySelectorAll("output")];
     const status = player.querySelector<HTMLElement>("[role=status]")!;
     const canvas = player.querySelector("canvas")!;
-    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const display = scopeDisplay(canvas);
+    const recording = player.querySelector<HTMLElement>(".clip")!;
+    recording.hidden = true;
+    status.hidden = button.hidden = false;
     let audio: AudioContext | null = null;
     let node: AudioWorkletNode | null = null;
     let level: GainNode | null = null;
@@ -51,33 +71,16 @@ const { stem, name, controls } = Astro.props;
     const show = ({ index, position, value }: State, move: boolean) => {
       const words = new TextDecoder().decode(value);
       if (move) sliders[index].value = String(position);
+      sliders[index].style.setProperty("--position", `${sliders[index].valueAsNumber * 100}%`);
       sliders[index].setAttribute("aria-valuetext", words);
       outputs[index].textContent = words;
     };
 
-    /** The sound as a line. A player who asks for less motion gets none. */
-    const draw = () => {
-      const paint = canvas.getContext("2d")!;
-      const { width, height } = canvas;
-      paint.clearRect(0, 0, width, height);
-      paint.beginPath();
-      if (scope && playing && !still.matches) {
-        const samples = new Float32Array(scope.fftSize);
-        scope.getFloatTimeDomainData(samples);
-        samples.forEach((sample, n) => paint.lineTo((n / samples.length) * width, (0.5 - sample) * height));
-        requestAnimationFrame(draw);
-      } else {
-        paint.moveTo(0, height / 2);
-        paint.lineTo(width, height / 2);
-      }
-      paint.strokeStyle = "#35e6f5";
-      paint.lineWidth = 3;
-      paint.stroke();
-    };
-
     const set = (on: boolean) => {
       playing = on;
-      button.textContent = on ? "Stop" : "Start";
+      player.classList.toggle("running", on);
+      display(on ? scope : null);
+      label.textContent = on ? "Stop" : "Start";
       button.removeAttribute("aria-busy");
     };
 
@@ -94,7 +97,8 @@ const { stem, name, controls } = Astro.props;
       console.error(`LoomDSP player: ${reason}`);
       close();
       set(false);
-      status.textContent = "The live version did not work in this browser. You can still hear the patch with the button at the top of the page.";
+      recording.hidden = false;
+      status.textContent = "Live playback failed. Try the recording.";
     };
 
     /** Loads everything and resolves when the patch is ready to sound. An
@@ -125,13 +129,13 @@ const { stem, name, controls } = Astro.props;
       }
       if (!playing) return;
       set(false);
-      status.textContent = "Stopped. Start goes on from the same place.";
+      status.textContent = "Stopped. Press Start to resume.";
       fadeOut(audio!, level!, () => !playing && void audio?.suspend());
     };
 
     button.addEventListener("click", async () => {
-      if (button.getAttribute("aria-busy")) return;
-      if (playing) return stop();
+      if (loading || playing) return stop();
+      recording.hidden = true;
       document.dispatchEvent(new CustomEvent("loom:sound"));
       button.setAttribute("aria-busy", "true");
       const attempt = new AbortController();
@@ -140,7 +144,7 @@ const { stem, name, controls } = Astro.props;
         audio ??= output();
         void audio.resume();
         if (!node) {
-          button.textContent = "Loading";
+          label.textContent = "Loading";
           status.textContent = "Loading the engine and the patch.";
           loading = attempt;
           await load(audio, attempt.signal);
@@ -149,7 +153,6 @@ const { stem, name, controls } = Astro.props;
         level!.gain.setTargetAtTime(LEVEL, audio.currentTime, 0.02);
         set(true);
         status.textContent = "Playing. Turn the sliders.";
-        draw();
       } catch (error) {
         // Another sound took over while this one loaded, which is no fault.
         if (!attempt.signal.aborted) fail(String(error));
@@ -160,6 +163,5 @@ const { stem, name, controls } = Astro.props;
       slider.addEventListener("input", () => node?.port.postMessage({ index, position: slider.valueAsNumber })),
     );
     document.addEventListener("loom:sound", stop);
-    draw();
   }
 </script>

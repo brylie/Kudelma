@@ -1,11 +1,12 @@
 # Official website
 
-The site at <https://brylie.github.io/LoomDSP/> is built with [Astro](https://astro.build) (MIT). It has the front page and the [patch library](../docs/design/patch-library.md): a page listing every patch, and a page for each one.
+The site at <https://brylie.github.io/LoomDSP/> is built with [Astro](https://astro.build) (MIT). It has a live front page, the [patch library](../docs/design/patch-library.md) and the [module reference](../docs/design/help-pages.md#help-on-the-website).
 
 - `src/pages/index.astro` is the front page, and `public/style.css` is the style of every page. `src/layouts/Base.astro` holds the head, header, and footer.
 - `src/lib/featured.json` lists the patches the front page shows and plays. Their names and descriptions come from the library's data.
-- `src/components/Clip.astro` is the button that plays a sound clip.
+- `src/components/Clip.astro` plays a recording if live playback fails or JavaScript is off. Every gallery patch must have both play flags. Its Play button runs the engine until stopped.
 - `src/pages/library/` holds the library's list page and patch page. They read the files `loom library build` writes into `public/library/` (`src/lib/library.js`), and add no words about a patch of their own: a credit's sentence, the licence's summary, and the module names all come from the data or the help pages.
+- `src/pages/modules/` has the directory and help pages. `src/lib/modules.js` reads `docs/modules/` at build time, renders the Markdown with Astro's renderer, and finds examples by matching module IDs in patch details. Edit the descriptor or the notes in the help page to change what the site says.
 - Screenshots live in `docs/images/`. The build copies them into `public/images/`, so the repository keeps one copy.
 - GitHub Pages serves the site under `/LoomDSP/`, so links go through `import.meta.env.BASE_URL` (`astro.config.mjs`).
 - Keep the writing style of the rest of the project: short, plain sentences, no em dashes. Write for musicians and sound designers, not developers. Do not name other products' modules.
@@ -18,23 +19,20 @@ You need Node.js 22.23.4 or newer. From the repository's root:
 cargo run --release -p loom-cli -- library build patch-library/patches -o site/public/library
 mkdir -p site/public/images && cp docs/images/*.png site/public/images/   # git ignores these folders
 node site/scripts/clips.mjs target/release/loom   # needs the flac command; git ignores the clips
+cargo build --profile web --target wasm32-unknown-unknown -p loom-web
+cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/
 cd site
 npm ci
 npm run dev
 ```
 
-Then open <http://localhost:4321/LoomDSP/>. `npm run build` writes the site to `site/dist/`, and `npm run preview` serves that.
+Then open <http://localhost:4321/LoomDSP/>. `npm run build` writes the site to `site/dist/` and checks local links, module pages and playable examples. `npm run preview` serves that build.
 
 ## The live player
 
-`src/components/Player.astro` plays one patch with the real engine ([web player](../docs/design/web-player.md)). `featured.json` names the patch and the parameters its sliders turn. The worklet is `public/player/worklet.js`. Build the engine's file before a preview:
+`src/components/Player.astro` plays one patch with the real engine ([web player](../docs/design/web-player.md)). `featured.json` names the patch and the parameters its sliders turn. The worklet is `public/player/worklet.js`. At build time, `src/lib/preview.js` opens the same patch with the WebAssembly engine to read the sliders' positions and values. The visitor downloads the engine only on Start.
 
-```sh
-cargo build --profile web --target wasm32-unknown-unknown -p loom-web
-cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/   # git ignores it
-```
-
-A library patch with `self_playing` and `featured` in its metadata gets a Play button in the library ([the play flags](../docs/design/patch-library.md#the-play-flags)). Listen to it there, on a phone too, before you feature it.
+A library patch with `self_playing` and `featured` in its metadata gets a Play button in the library and on every module page it belongs to ([the play flags](../docs/design/patch-library.md#the-play-flags)). Listen to it there, on a phone too, before you feature it.
 
 ## Sound clips
 
@@ -44,15 +42,9 @@ With a worktree's own target folder, give the script the path of the `loom` comm
 
 ## Screenshots of patches
 
-Each patch in `featured.json` needs `docs/images/patch-<stem>.png`: real pixels of the app's canvas while the patch plays, with nothing redrawn. A build machine has no GPU, so these are made by hand, with the commands below and a crop. Make them again when the look of modules changes.
+The front page uses the library’s SVG patch maps. `scripts/clips.mjs` saves the peak levels of each recording beside the FLAC file. `src/components/Cover.astro` draws them over the map, and `src/lib/scope.ts` draws the live signal during playback. No screenshots are needed for new patches.
 
-```sh
-loom-app patch-library/patches/<stem>.ron --screenshot-window window.png --size 2000x1240 --scale 2 --frames 200000
-```
-
-The first patch, at the top of the page, is 2880 by 1300 pixels, cut from the canvas's top-left corner just under the toolbar (from x 16, y 96 in the 4000 by 2480 render). The others are 1200 by 750: cut 1800 by 1125 from the same corner and scale it to two thirds, so the text stays readable.
-
-The README pictures and the social preview are made the same way:
+The README pictures and the social preview come from the app:
 
 - `docs/images/readme-subtractive.png` (2720 by 1320) is the whole window, with the inspector showing the filter:
   `loom-app patch-library/patches/subtractive.ron --screenshot-window readme-subtractive.png --size 1700x825 --scale 1.6 --frames 200000 --sidebar --select 4`

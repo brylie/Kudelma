@@ -1,103 +1,102 @@
 ---
-// The front page. The patches it plays are listed in lib/featured.json, and
-// every word about a patch comes from the library's own data (site/README.md).
 import Base from "../layouts/Base.astro";
 import Clip from "../components/Clip.astro";
+import Play from "../components/Play.astro";
 import Player from "../components/Player.astro";
-import { detail } from "../lib/library.js";
+import Cover from "../components/Cover.astro";
+import { detail, index } from "../lib/library.js";
+import { modules } from "../lib/modules.js";
 import featured from "../lib/featured.json";
+
 const base = import.meta.env.BASE_URL;
-const hero = detail(featured.hero);
+const repo = "https://github.com/brylie/LoomDSP";
+const docs = `${repo}/blob/main/docs`;
 const live = detail(featured.player.stem);
-const gallery = featured.gallery.map((stem) => ({ stem, ...detail(stem) }));
+const gallery = featured.gallery.map((stem) => {
+  const patch = detail(stem);
+  if (!patch.featured || !patch.self_playing) throw new Error(`${stem} needs both play flags to appear in the gallery`);
+  return patch;
+});
 ---
 <Base
   front
-  title="LoomDSP: a free modular synthesizer and sound lab"
-  description="LoomDSP is a free, open-source modular synthesizer and sound lab. Build living patches, play them live with MIDI, and share them. Early alpha."
-  shareTitle="LoomDSP"
-  shareDescription="Build music that plays itself. A free, open-source modular synthesizer and sound lab.">
-    <section class="hero">
-      <div class="wrap">
-        <p class="badge">Early alpha</p>
-        <h1>Build music that plays itself.</h1>
-        <p class="lead">LoomDSP is a free modular synthesizer for your computer. Connect small modules, hear every change as you make it, and play the result live.</p>
-        <div class="actions">
-          <Clip stem={featured.hero} name={hero.name} label="Hear this patch" big />
-          <a class="button ghost" href="#play">Change it as it plays</a>
-        </div>
+  title="LoomDSP · Free modular synthesizer and sound lab"
+  description="Play a real LoomDSP patch in your browser. Build your own instruments and effects with a free, open-source modular synthesizer on desktop.">
+  <section class="hero" id="play">
+    <div class="intro">
+      <p class="eyebrow">Open-source modular synth</p>
+      <h1>Build music<br>that plays<br> <em>itself.</em></h1>
+      <p class="lead">Connect modules to make instruments that evolve as you listen. Play a patch here, then build your own on desktop.</p>
+      <div class="facts">
+        <a href={`${base}modules/`}>{modules.length} modules</a>
+        <a href={`${base}library/`}>{index().patches.length} patches</a>
+        <a href={`${repo}/blob/main/LICENSE`}>Free · Apache 2.0</a>
       </div>
-      <img class="canvas" src={`${base}images/patch-${featured.hero}.png`} width="2880" height="1300" alt={`The patch ${hero.name} in LoomDSP. ${hero.description}`}>
-    </section>
+    </div>
+    <Player stem={live.stem} name={live.name} controls={featured.player.controls} />
+  </section>
 
-    <section id="play" class="wrap">
-      <h2>Play one here</h2>
-      <p class="lead">This is the real LoomDSP engine, running {live.name} in your browser. Turn the sliders while it plays. Making your own patches needs the desktop app.</p>
-      <Player stem={featured.player.stem} name={live.name} controls={featured.player.controls} />
-    </section>
+  <section id="listen">
+    <div class="section-title">
+      <h2>Play live patches</h2>
+      <a href={`${base}library/`}>All {index().patches.length} patches →</a>
+    </div>
+    <p class="hint">Each patch makes music as it runs. The first play loads the engine (about 1.3 MB).</p>
+    <ul class="gallery">
+      {gallery.map((patch) => (
+        <li>
+          <div class="sleeve">
+            <Cover stem={patch.stem} name={patch.name} />
+            <Play stem={patch.stem} name={patch.name} />
+            <Clip stem={patch.stem} name={patch.name} label="Recording" />
+          </div>
+          <h3><a href={`${base}library/${patch.stem}/`}>{patch.name} →</a></h3>
+          <p>{patch.description}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
 
-    <section id="listen" class="wrap">
-      <h2>Press play</h2>
-      <p class="lead">Nobody is playing these. Each patch makes its own music, and you can open it and change anything.</p>
-      <ul class="gallery">
-        {gallery.map((patch) => (
-          <li>
-            <img src={`${base}images/patch-${patch.stem}.png`} width="1200" height="750" loading="lazy" alt={`Part of the patch ${patch.name} in LoomDSP`}>
-            <h3><a href={`${base}library/${patch.stem}/`}>{patch.name}</a></h3>
-            <p>{patch.description}</p>
-            <Clip stem={patch.stem} name={patch.name} label="Listen" />
-          </li>
-        ))}
-      </ul>
-      <p><a href={`${base}library/`}>See every patch in the library</a></p>
-    </section>
+  <section id="learn">
+    <p class="eyebrow">Inside LoomDSP</p>
+    <h2>Follow the sound</h2>
+    <div class="lessons">
+      <article>
+        <h3>Start with a single wave</h3>
+        <p>A sine wave makes a pure tone. Feed it back into its own pitch and a whole family of overtones appears.</p>
+        <a href={`${base}modules/loom.osc.sine/`}>Explore Sine →</a>
+      </article>
+      <article>
+        <h3>Shape the tone</h3>
+        <p>Patch an envelope into a filter to brighten each note as it starts. Try moving the cutoff with a second oscillator.</p>
+        <a href={`${base}modules/loom.filter.multimode/`}>Explore the filter →</a>
+      </article>
+      <article>
+        <h3>Play it live</h3>
+        <p>Map a knob to your MIDI controller. Change a cable while the sound runs, then share the whole instrument as a plain text file.</p>
+        <a href={`${docs}/guide/getting-started.md`}>Make your first patch ↗</a>
+      </article>
+    </div>
+    <div class="actions">
+      <a href={`${base}modules/`}>All modules →</a>
+      <a href={`${docs}/learn/README.md`}>Sound and synthesis ↗</a>
+      <a href={`${docs}/README.md`}>Documentation ↗</a>
+    </div>
+  </section>
 
-    <section id="who" class="wrap">
-      <h2>Who it is for</h2>
-      <ul class="cards">
-        <li><h3>Live performers</h3><p>Play patches on stage with your MIDI controllers. Change them while they sound.</p></li>
-        <li><h3>Sound designers</h3><p>Build a sound from the smallest parts. Try odd ideas fast and keep the ones you like.</p></li>
-        <li><h3>Modular fans</h3><p>Patch anything to anything, with real feedback loops, and no rack to buy.</p></li>
-        <li><h3>Curious learners</h3><p>Every module explains itself on hover. Short guides explain the ideas behind the sound.</p></li>
-      </ul>
-    </section>
-
-    <section id="why" class="wrap">
-      <h2>What makes it different</h2>
-      <ul class="points">
-        <li><strong>Edit while it plays.</strong> Add, remove, and rewire modules during a performance with no dropouts.</li>
-        <li><strong>Patch anything to anything.</strong> Audio can shape a filter, and an envelope can drive pitch. Colours guide you but never block a cable.</li>
-        <li><strong>Real feedback loops.</strong> Patch an oscillator back into itself and it sounds right, one sample at a time.</li>
-        <li><strong>The same sound every time.</strong> A patch gives identical audio on every run, at any buffer size.</li>
-        <li><strong>Safe for your ears.</strong> A limiter and a short fade-in sit before the output, so a wild patch never blasts you.</li>
-        <li><strong>Fast and native.</strong> Drawn on the GPU. No web view, no Electron.</li>
-        <li><strong>Open all the way down.</strong> Apache-2.0 code. Patches are plain text files that never run code, and the patches you make are yours.</li>
-      </ul>
-      <figure>
-        <img src={`${base}images/readme-fm-feedback.png`} width="2400" height="840" loading="lazy" alt="Feedback FM in LoomDSP: a sine wave's output feeds back into its own pitch. A dashed cable marks where the engine added a one-sample delay.">
-        <figcaption>Feedback FM. The sine feeds its own pitch. The dashed cable shows where the engine added a one-sample delay.</figcaption>
-      </figure>
-    </section>
-
-    <section id="get" class="wrap">
-      <h2>Get LoomDSP</h2>
-      <p>LoomDSP is in early alpha, and there is no ready-made download yet. Today you build it from source, with three commands:</p>
+  <section id="get">
+    <p class="eyebrow">Desktop · Alpha</p>
+    <h2>Get LoomDSP</h2>
+    <p class="lead">The first beta, 0.1.0, is coming. You can build from source today. LoomDSP is free, with no account or subscription.</p>
+    <p>Install <a href="https://rustup.rs">Rust</a> 1.100 or newer. On Linux, also install the ALSA development package (<code>libasound2-dev</code> on Debian and Ubuntu). The first build takes a few minutes.</p>
 <pre><code>git clone https://github.com/brylie/LoomDSP
 cd LoomDSP
 cargo run --release -p loom-app -- patch-library/patches/drifting-bed.ron</code></pre>
-      <p>You need <a href="https://rustup.rs">Rust</a> 1.100 or newer. On Linux, also install the ALSA development package (<code>libasound2-dev</code> on Debian and Ubuntu). The first build takes a few minutes.</p>
-      <p>LoomDSP is not a finished instrument yet, and patches may stop loading between versions. To hear when there is a download, <a href="https://github.com/brylie/LoomDSP">watch the project on GitHub</a>.</p>
-    </section>
-
-    <section id="learn" class="wrap">
-      <h2>Learn and get involved</h2>
-      <ul class="links">
-        <li><a href="https://github.com/brylie/LoomDSP/blob/main/docs/guide/getting-started.md">Getting started</a>: run the app and patch your first sound</li>
-        <li><a href={`${base}library/`}>Patch library</a>: patches to open, play, and take apart</li>
-        <li><a href="https://github.com/brylie/LoomDSP/blob/main/docs/learn/README.md">Learn</a>: the theory behind the design, for musicians and developers</li>
-        <li><a href="https://github.com/brylie/LoomDSP/blob/main/docs/product/vision.md">Vision</a> and <a href="https://github.com/brylie/LoomDSP/blob/main/docs/product/roadmap.md">roadmap</a>: where LoomDSP is going</li>
-        <li><a href="https://github.com/brylie/LoomDSP/blob/main/docs/README.md">All documentation</a></li>
-        <li><a href="https://github.com/brylie/LoomDSP/issues">Report an issue</a> or tell us what felt good and what got in the way</li>
-      </ul>
-    </section>
+    <p>Patch files may change before 1.0. Keep a copy of the version you use for a performance.</p>
+    <div class="actions">
+      <a href={`${repo}/releases`}>Check releases ↗</a>
+      <a href={`${docs}/product/roadmap.md`}>Roadmap ↗</a>
+      <a href={`${repo}/issues`}>Report an issue ↗</a>
+    </div>
+  </section>
 </Base>

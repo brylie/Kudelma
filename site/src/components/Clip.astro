@@ -7,15 +7,13 @@ interface Props {
   /** The patch's name, so each button says which patch it plays. */
   name: string;
   label: string;
-  /** The page's main action. */
-  big?: boolean;
 }
-const { stem, name, label, big = false } = Astro.props;
+const { stem, name, label } = Astro.props;
 const src = `${import.meta.env.BASE_URL}clips/${stem}.flac`;
 ---
 <div class="sound clip" data-label={label}>
   <audio controls preload="none" src={src} aria-label={name}></audio>
-  <button type="button" hidden class:list={["button", { quiet: !big }]}>
+  <button type="button" hidden class="button quiet">
     <svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M4.5 2.5v11l9-5.5z" /><path class="stop" d="M3.5 3.5h9v9h-9z" /></svg>
     <span class="label">{label}</span><span class="unseen">: {name}</span>
   </button>

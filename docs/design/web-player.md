@@ -14,7 +14,7 @@ The website plays a patch with the real engine, so a visitor can try LoomDSP bef
 
 ## Behaviour
 
-The front page has a panel with a Start button, a picture of the sound, and a few sliders. The patch and its sliders are listed in `site/src/lib/featured.json`.
+The front page leads with a panel with a Start button, a picture of the sound, and a few sliders. The player and gallery show the same [patch map](patch-library.md#the-picture) as the library, with the waveform over its lower edge. The waveform shows peaks from the recorded clip before Start and follows the audio while the engine plays. The front page offers a recording only if live playback fails or JavaScript is off. The patch and its sliders are listed in `site/src/lib/featured.json`.
 
 1. **Nothing loads until Start.** The page shows the size of the download beside the button. *Why:* a visitor on a phone pays for it.
 2. **The patch is the library's own file,** unchanged.
@@ -27,12 +27,14 @@ The front page has a panel with a Start button, a picture of the sound, and a fe
 
 ### In the library
 
-A [featured](patch-library.md#the-play-flags) patch has a **Play** button on its card in the library's list and on its own page. It plays the patch itself, live, with no sliders. Rules 1, 2, 5, 6, and 7 hold, with these differences:
+Each gallery entry is a featured self-playing patch. Its **Play** button follows the library rules below. The patch runs until stopped, even after the recorded example would end. The same seed gives the same start on each play.
+
+A [featured](patch-library.md#the-play-flags) patch has a **Play** button on its card in the library's list, on its own page and in the [help for modules it uses](help-pages.md#help-on-the-website). It plays the patch itself, live, with no sliders. Rules 1, 2, 5, 6, and 7 hold, with these differences:
 
 - The button reads **Play**, then **Loading**, then **Stop**. Pressing it while it loads cancels the load.
 - **Stop ends the patch.** Play starts it again from its beginning. *Why:* a list can hold many patches, and one that waits keeps its memory and its audio output.
 - **A patch that a filter hides stops,** since its Stop button is gone.
-- There is no recorded clip to point to, so a failure points to the download.
+- Outside the front page there is no recorded clip to point to, so a failure points to the download.
 
 ### Accessibility
 
@@ -63,4 +65,5 @@ Opening the patch takes longer than one block, so it happens before the first so
 - [x] A patch that cannot be read gives its reason, and the page stays usable (`what_is_not_there_is_refused`, `nothing_open_is_silent_and_a_bad_patch_says_why`).
 - [x] In a Chromium browser: Start, the sliders, Stop, and a clip taking over all work, by keyboard too. Checked by hand.
 - [x] In a Chromium browser: each featured patch plays from the library's list, one at a time, a patch plays from its own page, and a load can be cancelled. Checked by hand.
+- [x] On the front page each Play runs the patch itself with no recording download. Playback continues beyond the clip length. If the engine fails, a recording is available. Checked in Chromium.
 - [ ] The same in Firefox, in Safari, and on a phone, with no dropouts. To check by hand.
