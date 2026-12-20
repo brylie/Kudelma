@@ -18,8 +18,10 @@ on:
   workflow_dispatch:
 
 # A newer push to the same branch or PR cancels the older run.
+# The weekly scheduled run has its own group, so a merge to main never
+# cancels it and its metrics report is kept.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && '-schedule' || '' }}
   cancel-in-progress: true
 
 permissions:
