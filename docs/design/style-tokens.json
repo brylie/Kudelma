@@ -8697,6 +8697,17 @@
           }
         }
       },
+      "band_plot": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "The least plot height under a title band: a face with a band whose plot would be shorter shows its spoken line as text, since a flat strip with its handles stacked says nothing (module-faces.md, The title band).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "face size", "at_least": 32 }
+          }
+        }
+      },
       "bar": {
         "$description": "A bar face: width and height.",
         "0": {

@@ -1252,6 +1252,8 @@ static TAPS: FaceSpec = FaceSpec {
         beats: false,
         signed: false,
         choice_place: Some(by_index),
+        band: 0,
+        edge: None,
     },
 };
 
@@ -1311,6 +1313,8 @@ fn the_registry_refuses_each_bad_taps_face() {
                 beats: false,
                 signed: false,
                 choice_place: Some(by_index),
+                band: 0,
+                edge: None,
             },
             ..TAPS
         }));
@@ -1351,6 +1355,8 @@ fn the_registry_refuses_each_bad_taps_face() {
             beats: false,
             signed: false,
             choice_place: None,
+            band: 0,
+            edge: None,
         },
         ..TAPS
     };

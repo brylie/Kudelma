@@ -45,11 +45,11 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 
 ## Panel
 
-18 by 15 grid units.
+18 by 17 grid units.
 
-- Shape preview: **Curve** (`out`) (read-only)
-- Meter: **Reduction** (`reduction`): How far the gain has fallen.
 - Select: **Mode** (`mode`)
+- Transfer curve face, with handles on **Threshold** (`threshold`), **Ratio** (`ratio`)
+- Meter: **Reduction** (`reduction`): How far the gain has fallen.
 - Select: **Detect** (`detect`)
 - Select: **Make-up** (`make_up`)
 - Knob: **Threshold** (`threshold`)
@@ -68,7 +68,7 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 
 Use Dynamics to even out a vocal, hold a peak down, clean up noise between phrases, or make room for a kick. Pick the mode first, and the knobs that do nothing in that mode hide themselves.
 
-Watch the curve to see what the settings mean, and the meter to see how hard it works. Everything to the right of the threshold on the curve is where it compresses or limits, and everything to the left is where it expands or gates.
+Watch the curve to see what the settings mean, and the meter to see how hard it works. Everything to the right of the threshold on the curve is where it compresses or limits, and everything to the left is where it expands or gates. Drag the knee point on the curve to set Threshold, and the point on the slope up or down to set Ratio: drag it down for a flatter slope, a higher ratio. While sound comes in, a white dot shows where it lands on the curve, so you see each hit pushed down.
 
 A cable on Side sets the level instead of the input. Duck with a kick on Side lowers a pad on each hit. The Factor output carries the same gain, from 0 to 1, so one detector can move anything else in a patch.
 

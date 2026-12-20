@@ -22,12 +22,14 @@ use crate::fx::blend::Blend;
 use crate::fx::{OUTPUT_TOP, output_level};
 use crate::mix::stereo_port;
 use crate::time::MappedKnob;
+use face::{EDGE, Edge, REVERB_FACE};
 use interval_fade::IntervalFade;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::signal::hold_finite;
 use loom_core::{
-    Channels, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortIo,
-    ProcessContext, Widget, input_index, output_index, param_index, roles,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FillsRole, Module, ModuleConfig, ModuleDescriptor,
+    ModuleRole, Panel, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, input_index, output_index, param_index,
+    roles,
 };
 use loom_dsp::delay::DelayLine;
 use loom_dsp::filter::dc_blocker::DcBlocker;
@@ -41,7 +43,6 @@ use loom_dsp::reverb::{
 };
 use loom_dsp::slew::Slew;
 use loom_rt::Smoothed;
-use text::{spoken_line, tail_preview};
 
 /// The modes. A patch names its mode, and the numbers below are the places here
 /// (rule 9).
@@ -339,27 +340,53 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
         output_level("The level after the mix.", OUTPUT_TOP, 0.01),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Reverb::new(config))),
-    // As wide as three knobs, 5 units apart, with a unit's margin each side.
+    // The face across the top, the mode at its top left and Interval at its
+    // top right in its title band. Then two rows: Space (Size, Decay,
+    // Pre-delay, Diffusion) and Sound (Damping, Mod, Shimmer, Mix, Output).
+    // A hidden knob's row closes up and is centred again, so Spring's Space
+    // row and every mode's Sound row but Shimmer's hold four (reverb.md,
+    // Panel). The Tab order is the mode, the face, then Interval.
     panel: Panel::new(
-        19,
-        15,
+        20,
+        14,
         &[
-            Widget::shape(0, 0, 19, "out", "Tail", tail_preview).decoration(),
-            Widget::select(2, 6, "mode").wide(7),
-            Widget::select(9, 6, "interval").wide(7),
-            Widget::knob(0, 9, "size"),
-            Widget::knob(4, 9, "decay"),
-            Widget::knob(8, 9, "pre_delay"),
-            Widget::knob(12, 9, "diffusion"),
-            Widget::knob(16, 9, "damping"),
-            Widget::knob(0, 12, "modulation").captioned("Mod"),
-            Widget::knob(4, 12, "shimmer"),
-            Widget::knob(12, 12, "mix"),
-            Widget::knob(16, 12, "output"),
+            Widget::select(0, 0, "mode").wide(6).high(2),
+            Widget::face(0, 0, 20, 8, &REVERB_FACE),
+            Widget::select(13, 0, "interval").wide(7).high(2),
+            Widget::knob(2, 8, "size"),
+            Widget::knob(6, 8, "decay"),
+            Widget::knob(10, 8, "pre_delay"),
+            Widget::knob(14, 8, "diffusion"),
+            Widget::knob(0, 11, "damping"),
+            Widget::knob(4, 11, "modulation").captioned("Mod"),
+            Widget::knob(8, 11, "shimmer"),
+            Widget::knob(12, 11, "mix"),
+            Widget::knob(16, 11, "output"),
         ],
-    )
-    .spoken(spoken_line),
-    displays: &[],
+    ),
+    displays: &[
+        DisplaySpec {
+            name: "time_now",
+            label: "Decay time now",
+            description: "The decay the reverb plays now, after its glide and any modulation.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                format: DisplayFormat::Number { decimals: 2 },
+                min: 0.1,
+                max: 60.0,
+                unit: "s",
+            },
+            text: None,
+        },
+        DisplaySpec {
+            name: EDGE,
+            label: "Tail edge",
+            description: "Where the bright edge runs down the tail while sound comes in: 0 while none runs, else the share of the decay it has run.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
@@ -464,6 +491,10 @@ struct State {
     shimmer: Smoothed,
     mix: Smoothed,
     output: MappedKnob,
+    /// The decay played on the last frame, for the face's band.
+    decay_now: f32,
+    /// Where the face's bright edge runs down the tail.
+    edge: Edge,
 }
 
 /// Runtime state for `loom.fx.reverb`.
@@ -565,6 +596,8 @@ impl Reverb {
             },
             state: State {
                 settle: true,
+                decay_now: params[Self::DECAY].default,
+                edge: Edge::default(),
                 mode,
                 blend: Blend::new(mode),
                 structure: Blend::new(Self::structure_of(mode)),
@@ -623,6 +656,12 @@ impl Reverb {
     }
 
     /// The mode a parameter value names.
+    /// The early taps' scale at `size`: `0.25 + 0.75 × size`, which the
+    /// face's stems take too.
+    fn tap_scale(size: f32) -> f64 {
+        0.25 + 0.75 * f64::from(size.clamp(0.0, 1.0))
+    }
+
     fn mode_of(value: f32) -> u32 {
         (value.round().max(0.0) as u32).min(MODES.len() as u32 - 1)
     }
@@ -691,7 +730,7 @@ impl Reverb {
     /// the scale moves, which sets the spring's round trips (rule 17); the
     /// network keeps its targets while it fades out.
     fn set_targets(&mut self, mode: u32, size: f32) {
-        let scale = 0.25 + 0.75 * f64::from(size.clamp(0.0, 1.0));
+        let scale = Self::tap_scale(size);
         let Some(shape) = Self::shape_of(mode) else {
             self.state.scale_target = scale;
             return;
@@ -1076,6 +1115,12 @@ impl Module for Reverb {
             // after it, and the pre-delayed input, scaled and AC-coupled,
             // through the diffuser (rules 5, 6, 8, and 16).
             let x = [loom_dsp::guard(left_in[i]), loom_dsp::guard(right_in[i])];
+            // The face's edge runs down the tail at the decay's pace while
+            // sound comes in (reverb.md, The running edge).
+            state.decay_now = decay;
+            state
+                .edge
+                .tick(x[0].abs().max(x[1].abs()), 1.0 / (f64::from(decay) * self.rate));
             let delay = f64::from(predelay) * self.rate;
             let diffuser_gain = MOST_DIFFUSER_GAIN * diffusion;
             let blend = state.blend.level(self.stage_frames);
@@ -1216,6 +1261,12 @@ impl Module for Reverb {
 
     /// Clears every line and filter and snaps every smoother (rule 20). The
     /// glides go to their targets on the next frame.
+    /// The decay played now, for the face's band, and where its edge runs.
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.state.decay_now;
+        values[1] = self.state.edge.place();
+    }
+
     fn reset(&mut self) {
         let memory = &mut self.memory;
         memory.lines.iter_mut().for_each(DelayLine::reset);
@@ -1235,6 +1286,7 @@ impl Module for Reverb {
         state.structure = Blend::new(Self::structure_of(state.mode));
         state.size = f32::NAN;
         state.settle = true;
+        state.edge.clear();
         state.decay.settle();
         state.predelay.settle();
         state.predelay_read.reset();
@@ -1253,6 +1305,7 @@ impl Module for Reverb {
     }
 }
 
+mod face;
 mod interval_fade;
 mod text;
 

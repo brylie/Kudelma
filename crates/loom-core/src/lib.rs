@@ -204,6 +204,7 @@ pub use descriptor::TapsStems;
 pub use descriptor::TapsTime;
 pub use descriptor::Tempo;
 pub use descriptor::TextSpec;
+pub use descriptor::TransferDraw;
 pub use descriptor::Undocumented;
 pub use descriptor::Unplugged;
 pub use descriptor::WAVETABLE_FRAME;

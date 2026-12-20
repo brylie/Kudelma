@@ -376,11 +376,16 @@ impl CanvasModel<'_> {
         };
         // A level handle's one axis follows the pointer up and down, as an
         // across axis does, and nothing follows it sideways.
-        let upright = self
+        let view = self
             .scene
             .module(module)
-            .and_then(|tile| tile.panel.widgets.get(widget)?.face()?.handles.get(handle))
-            .is_some_and(|view| view.upright);
+            .and_then(|tile| tile.panel.widgets.get(widget)?.face()?.handles.get(handle));
+        let upright = view.is_some_and(|view| view.upright);
+        // Which way the handle goes as its value rises is the face's now,
+        // taken at the press (module-faces.md, The level form).
+        let falls = self
+            .face_parts(module, widget)
+            .is_some_and(|(_, _, value)| value.falls.get(handle).copied().unwrap_or(false));
         let axes = if upright {
             [None, axis(along)]
         } else {
@@ -399,6 +404,7 @@ impl CanvasModel<'_> {
                 widget,
                 last: screen,
                 axes,
+                falls,
                 choice,
             },
             out,

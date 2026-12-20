@@ -420,7 +420,11 @@ fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
 #[test]
 fn every_face_ring_lies_inside_the_face() {
     use crate::face::Archetype;
-    for archetype in [Archetype::ResponseCurve, Archetype::Taps(false), Archetype::Taps(true)] {
+    for archetype in [
+        Archetype::ResponseCurve,
+        Archetype::Taps { signed: false, band: 0 },
+        Archetype::Taps { signed: true, band: 0 },
+    ] {
         rings_inside(archetype);
     }
 }
@@ -1708,6 +1712,26 @@ fn a_level_handle_moves_up_and_down_only() {
     assert!(sideways.is_empty(), "{sideways:?}");
 }
 
+/// A handle the face says falls now turns the drag over: a drag down by
+/// 100 px raises the value by half its range, as the Dynamics' Ratio handle
+/// does with Manual make-up (module-faces.md, The level form).
+#[test]
+fn a_falling_handle_rises_as_the_pointer_moves_down() {
+    let scene = Scene::new(vec![face_module(vec![level_handle()])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    let mut face = values.get(1, 0).unwrap().clone();
+    face.face.as_mut().unwrap().falls = vec![true];
+    values.set(1, 0, face);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let mut state = CanvasInput::default();
+    let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
+    let down = drag_from(&canvas, &mut state, at, Point::new(at.x, at.y + 100.0));
+    assert_eq!(down.len(), 1, "{down:?}");
+    assert!((down[0].1 - 1.0).abs() < 1e-6, "down raises the value: {down:?}");
+}
+
 /// Where two handles' targets overlap, a press takes the handle whose
 /// centre is nearest, and a tie goes to the later one in the face's order
 /// (module-faces.md, Handles that overlap).
@@ -1930,7 +1954,7 @@ fn a_taps_face_paints_two_readout_rows_each_whole() {
     };
     let mut module = face_module(vec![labelled(1, "Time"), labelled(3, "Feedback")]);
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::Taps(false);
+        face.archetype = crate::face::Archetype::Taps { signed: false, band: 0 };
         (face.width, face.height) = (8, 6);
         for (handle, widest) in face.handles.iter_mut().zip(["8.00 s", "100%"]) {
             handle.axes[0].widest = widest.into();
@@ -1994,7 +2018,7 @@ fn a_taps_readout_too_wide_for_its_row_wraps_after_its_label() {
     };
     let mut module = face_module(vec![labelled(1, "Note length"), labelled(3, "Feedback")]);
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::Taps(false);
+        face.archetype = crate::face::Archetype::Taps { signed: false, band: 0 };
         (face.width, face.height) = (8, 7);
         for (handle, widest) in face.handles.iter_mut().zip(["2 bars dotted, held", "100%"]) {
             handle.axes[0].widest = widest.into();
@@ -2068,7 +2092,7 @@ fn a_taps_face_with_two_shown_handles_shows_its_readouts_at_rest() {
     }
     module.panel.width = 24;
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::Taps(true);
+        face.archetype = crate::face::Archetype::Taps { signed: true, band: 0 };
         face.width = 24;
     }
     let layout = match &module.panel.widgets[0].kind {

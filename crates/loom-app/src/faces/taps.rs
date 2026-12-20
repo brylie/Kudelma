@@ -12,7 +12,7 @@
 )]
 
 use super::value_words;
-use loom_canvas::{Decade, EchoPicture, EchoStem, End, FacePicture, FaceValue, HandlePlace, log_position};
+use loom_canvas::{Decade, EchoPicture, EchoStem, EchoTail, End, FacePicture, FaceValue, HandlePlace, log_position};
 use loom_core::{FaceDraw, FaceSpec, ModuleDescriptor, Node, PanelRead, TapsPicture, Tempo};
 
 /// The decades a taps axis may tick, in seconds, with their labels
@@ -22,6 +22,63 @@ const DECADES: [(f32, &str); 4] = [(0.001, "1 ms"), (0.01, "10 ms"), (0.1, "100 
 /// The least step along the axis, as a share of its length, between two
 /// stems the face keeps (see [`thinned`]).
 const THIN: f32 = 0.001;
+
+/// The points a tail is drawn with: enough for a smooth fall at every
+/// size the face takes.
+const TAIL_POINTS: usize = 48;
+
+/// A tail on the axis: points evenly spaced in time from its start to its
+/// end, each at its place along the axis and its height, falling evenly
+/// in decibels from 1 at full level to 0 at -60 dB. Even in time, a
+/// share of the points is the same share of the tail, so the running
+/// edge's place needs no axis (reverb.md, The running edge).
+pub(crate) fn tail_picture(tail: loom_core::Tail, axis: [f32; 2]) -> EchoTail {
+    let last = (TAIL_POINTS - 1) as f32;
+    let points = (0..TAIL_POINTS)
+        .map(|i| {
+            let share = i as f32 / last;
+            let seconds = tail.from + (tail.to - tail.from) * share;
+            [log_position(seconds.max(axis[0]), axis), 1.0 - share]
+        })
+        .collect();
+    EchoTail {
+        points,
+        bright: tail.bright.clamp(0.0, 1.0),
+    }
+}
+
+/// Where the face's bright edge runs down its tail now, from its `edge`
+/// display value: nothing at rest or before any reading. While motion is
+/// reduced the edge does not run, and the tail's start glows instead while
+/// sound comes in (reverb.md, The running edge).
+pub(crate) fn live(
+    id: loom_core::ModuleId,
+    widget: usize,
+    face: &FaceSpec,
+    readings: &super::FaceReadings,
+) -> loom_canvas::TapsLive {
+    let FaceDraw::Taps { edge: Some(edge), .. } = face.draws else {
+        return loom_canvas::TapsLive::default();
+    };
+    let place = face
+        .reads
+        .iter()
+        .position(|read| *read == edge)
+        .and_then(|index| readings.reads.get(&(id.0, widget, index)).copied())
+        .filter(|place| place.is_finite() && *place > 0.0);
+    // With reduced motion the edge does not run: the tail's start glows
+    // while it would, held as a light is, for 250 ms steps.
+    if readings.reduced {
+        return loom_canvas::TapsLive {
+            edge: None,
+            glow: place.is_some(),
+        };
+    }
+    loom_canvas::TapsLive {
+        edge: place.map(|place| place.min(1.0)),
+        glow: false,
+    }
+}
 
 /// What a taps face shows now: its stems from the module's own function,
 /// each handle's place, its readouts, and its words in sentences.
@@ -75,6 +132,10 @@ pub(crate) fn value(
                 }
             })
             .collect(),
+        // A tail runs from 0 dB to -60 dB, so a face with one has its
+        // heights in dB, and says so (reverb.md, The taps face).
+        floor: picture.tail.map(|_| "\u{2212}60 dB".to_string()),
+        tail: picture.tail.map(|tail| tail_picture(tail, axis)),
     };
     let handles = face
         .handles
@@ -134,6 +195,7 @@ pub(crate) fn value(
         link: None,
     }));
     FaceValue {
+        falls: Vec::new(),
         curves: Vec::new(),
         handles,
         line: parts.join(" "),

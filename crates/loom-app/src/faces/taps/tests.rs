@@ -55,7 +55,7 @@ fn the_delay_lines_face_shows_its_time() {
     assert_eq!(value.readouts, [("Time".to_string(), "200 ms".to_string())]);
     assert_eq!(value.line, "Delay Line. 200 ms.");
     let view = crate::faces::view(d, face, 9, 5, &node.params);
-    assert_eq!(view.archetype, loom_canvas::Archetype::Taps(false));
+    assert_eq!(view.archetype, loom_canvas::Archetype::Taps { signed: false, band: 0 });
     assert_eq!(view.name, "Delay Line taps");
     assert_eq!(view.readout_rows, 1);
 }
@@ -91,7 +91,7 @@ fn the_all_pass_face_shows_its_impulse_response() {
         "All-Pass. 10.0 ms, feedback 50%, 10 echoes above minus 60 dB."
     );
     let view = crate::faces::view(d, face, 9, 5, &node.params);
-    assert_eq!(view.archetype, loom_canvas::Archetype::Taps(true));
+    assert_eq!(view.archetype, loom_canvas::Archetype::Taps { signed: true, band: 0 });
     assert_eq!(view.name, "All-Pass taps");
 }
 
@@ -234,7 +234,7 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
     let node = controller.graph().node(id).unwrap();
     let (_, face) = node.descriptor.face().unwrap();
     let view = crate::faces::view(node.descriptor, face, 24, 6, &node.params);
-    assert_eq!(view.archetype, loom_canvas::Archetype::Taps(false));
+    assert_eq!(view.archetype, loom_canvas::Archetype::Taps { signed: false, band: 0 });
     assert_eq!(view.name, "Delay taps, Reverse mode");
 }
 

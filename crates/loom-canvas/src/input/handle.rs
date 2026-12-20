@@ -774,6 +774,7 @@ impl CanvasModel<'_> {
                         module,
                         last,
                         axes,
+                        falls,
                         choice,
                         ..
                     } => {
@@ -781,6 +782,9 @@ impl CanvasModel<'_> {
                         *last = screen;
                         let module = *module;
                         let pointer = state.camera.to_world(screen);
+                        // A falling handle's value rises as the pointer
+                        // moves down: the drag's up and down turn over.
+                        let moved = if *falls { Vector::new(moved.x, -moved.y) } else { moved };
                         self.drag_handle(module, (axes, choice), (moved, pointer), state.modifiers.shift, out);
                     }
                     Interaction::Pad {

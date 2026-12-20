@@ -151,18 +151,37 @@ impl CanvasModel<'_> {
                                 .extend(crate::face::contour::marks(&layout, live, self.style));
                         }
                     }
-                    (
-                        crate::face::FacePicture::Response
-                        | crate::face::FacePicture::Taps(_)
-                        | crate::face::FacePicture::Chain(_),
-                        _,
-                    )
+                    (crate::face::FacePicture::Taps(picture), Some(values)) => {
+                        if let Some(live) = state
+                            .faces
+                            .taps((module.id, widget))
+                            .or_else(|| values.taps_live(module.id, widget))
+                        {
+                            overlay
+                                .shapes
+                                .extend(crate::face::taps::marks(&layout, picture, live, self.style));
+                        }
+                    }
+                    (crate::face::FacePicture::Transfer(_), Some(values)) => {
+                        if let Some(live) = state
+                            .faces
+                            .transfer((module.id, widget))
+                            .or_else(|| values.transfer_live(module.id, widget))
+                        {
+                            overlay
+                                .shapes
+                                .extend(crate::face::transfer::marks(&layout, live, self.style));
+                        }
+                    }
+                    (crate::face::FacePicture::Response | crate::face::FacePicture::Chain(_), _)
                     | (
                         crate::face::FacePicture::NumberLine(_)
                         | crate::face::FacePicture::PhaseRing(_)
                         | crate::face::FacePicture::Body(_)
                         | crate::face::FacePicture::Contour(_)
-                        | crate::face::FacePicture::Bar(_),
+                        | crate::face::FacePicture::Bar(_)
+                        | crate::face::FacePicture::Taps(_)
+                        | crate::face::FacePicture::Transfer(_),
                         None,
                     ) => {}
                 }

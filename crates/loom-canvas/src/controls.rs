@@ -360,6 +360,12 @@ pub struct PanelValues {
     /// Where each contour face's voice is now (module-faces.md, The contour
     /// form).
     contour_live: HashMap<(u32, usize), crate::ContourLive>,
+    /// Where each taps face's running edge is now (module-faces.md, The
+    /// running edge).
+    taps_live: HashMap<(u32, usize), crate::TapsLive>,
+    /// Where each transfer face's input lands now (module-faces.md, The
+    /// level form).
+    transfer_live: HashMap<(u32, usize), crate::TransferLive>,
     bar_live: HashMap<(u32, usize), crate::BarLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
@@ -415,6 +421,8 @@ impl PanelValues {
             ring_live: HashMap::new(),
             body_live: HashMap::new(),
             contour_live: HashMap::new(),
+            taps_live: HashMap::new(),
+            transfer_live: HashMap::new(),
             bar_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
@@ -635,6 +643,38 @@ impl PanelValues {
     /// Where a bar face's transport is, if it has read anything.
     pub fn bar_live(&self, module: u32, widget: usize) -> Option<&crate::BarLive> {
         self.bar_live.get(&(module, widget))
+    }
+
+    /// Sets where a taps face's running edge is. Gives whether it changed.
+    /// No generation moves: the overlay draws the edge on every frame.
+    pub fn set_taps_live(&mut self, module: u32, widget: usize, live: crate::TapsLive) -> bool {
+        if self.taps_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.taps_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Where a taps face's running edge is, if it has read anything.
+    pub fn taps_live(&self, module: u32, widget: usize) -> Option<&crate::TapsLive> {
+        self.taps_live.get(&(module, widget))
+    }
+
+    /// Sets where a transfer face's input lands. Gives whether it changed.
+    /// No generation moves: the overlay draws the dot on every frame.
+    pub fn set_transfer_live(&mut self, module: u32, widget: usize, live: crate::TransferLive) -> bool {
+        if self.transfer_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.transfer_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Where a transfer face's input lands, if it has read anything.
+    pub fn transfer_live(&self, module: u32, widget: usize) -> Option<&crate::TransferLive> {
+        self.transfer_live.get(&(module, widget))
     }
 
     /// Where a contour face's voice is, if it has read anything.

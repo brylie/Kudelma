@@ -210,13 +210,14 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
 /// Phase, Phase Mirror, Reset, Reverse, Scale, Shift, and Trigger, Clock,
 /// Clock to Phase, Phase Split, Span Phase, Transport, and Euclidean Rhythm; and the taps face on the
-/// Delay Line, the All-Pass, and the Delay (The taps face); and the body form
+/// Delay Line, the All-Pass, the Delay, and the Reverb (The taps face); the
+/// level form on Dynamics (The level form); and the body form
 /// on Bars and Bells, Drum, Plucked String, and Shaker and Scraper. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
-    use loom_core::FaceKind::{Bar, Body, Chain, Contour, NumberLine, PhaseRing, ResponseCurve, Taps};
+    use loom_core::FaceKind::{Bar, Body, Chain, Contour, NumberLine, PhaseRing, ResponseCurve, Taps, Transfer};
     let built = [
         (env::ENVELOPE.id, Contour),
         (acoustic::BARS_AND_BELLS.id, Body),
@@ -257,6 +258,8 @@ fn the_built_faces_match_their_archetype() {
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
         (fx::delay::DELAY.id, Taps),
+        (fx::reverb::REVERB.id, Taps),
+        (loom_modules::dynamics::DYNAMICS.id, Transfer),
     ];
     let registry = loom_modules::registry();
     let mut found = Vec::new();

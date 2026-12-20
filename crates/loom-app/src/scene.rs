@@ -429,7 +429,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     | loom_core::FaceDraw::Chain { .. }
                     | loom_core::FaceDraw::Body { .. }
                     | loom_core::FaceDraw::Contour(_)
-                    | loom_core::FaceDraw::Bar(_) => "",
+                    | loom_core::FaceDraw::Bar(_)
+                    | loom_core::FaceDraw::Transfer(_) => "",
                 };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
@@ -746,14 +747,11 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
     panel.height -= lines_before(&closed, panel.height);
 }
 
-/// True for a contour face, and for a widget that stands in a contour
-/// face's title band.
+/// True for a face with a title band, and for a widget that stands in
+/// such a face's title band (module-faces.md, The title band).
 fn on_a_contour(widgets: &[WidgetView], w: &WidgetView) -> bool {
     let band = |face: &WidgetView| match &face.kind {
-        loom_canvas::WidgetViewKind::Face(view) => match view.archetype {
-            loom_canvas::Archetype::Contour { band } => Some(band),
-            _ => None,
-        },
+        loom_canvas::WidgetViewKind::Face(view) => Some(view.archetype.band()).filter(|band| *band > 0),
         _ => None,
     };
     band(w).is_some()
@@ -1053,6 +1051,14 @@ fn update_live_shapes(
                 set_contour_live_shape(values, hierarchy, (id, index), live, true);
                 continue;
             }
+            if let Some(loom_core::FaceDraw::Transfer(draw)) = w.face_spec().map(|spec| spec.draws) {
+                let moved = params.iter().map(|&(_, param)| param);
+                let live = live_shape::live_params(controller, (id, node), moved, source)
+                    .map(|live| crate::faces::transfer::live_points(draw, &node.params, &live))
+                    .unwrap_or_default();
+                set_contour_live_shape(values, hierarchy, (id, index), live, true);
+                continue;
+            }
             let WidgetKind::Shape { sample, .. } = w.kind else {
                 continue;
             };
@@ -1077,8 +1083,9 @@ fn update_live_shapes(
     }
 }
 
-/// Puts `live`, the contour at the modulated values, into the contour face
-/// `index` of module `id`, and of the slot that holds it, when it changed.
+/// Puts `live`, the curve at the modulated values, into the contour or
+/// transfer face `index` of module `id`, and of the slot that holds it,
+/// when it changed.
 /// `as_live` sets it as a live value, which a frame's refresh does.
 fn set_contour_live_shape(
     values: &mut PanelValues,
@@ -1091,13 +1098,16 @@ fn set_contour_live_shape(
         return;
     };
     let mut next = value.clone();
-    let Some(loom_canvas::FacePicture::Contour(picture)) = next.face.as_mut().map(|f| &mut f.picture) else {
-        return;
+    // A contour's and a transfer face's modulated curve, dashed over it.
+    let shown = match next.face.as_mut().map(|f| &mut f.picture) {
+        Some(loom_canvas::FacePicture::Contour(picture)) => &mut picture.live,
+        Some(loom_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
+        _ => return,
     };
-    if picture.live == live {
+    if *shown == live {
         return;
     }
-    picture.live = live;
+    *shown = live;
     let slot = hierarchy.slot_of_part(id).map(|slot| slot.0);
     for tile in slot.into_iter().chain([id.0]) {
         if as_live {
@@ -1394,6 +1404,44 @@ fn fill_bar(
     }
 }
 
+/// Sets a transfer face's picture, its words, and where its input lands:
+/// the picture is the static curve, and the dot and the words' last
+/// sentence are live values (module-faces.md, The level form).
+fn fill_transfer(
+    values: &mut PanelValues,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let mut face_value = crate::faces::transfer::value(node.descriptor, face, node);
+    // The modulated curve is a live value, set apart: keep the one shown,
+    // so a refresh moves no steady value for it.
+    if let (Some(loom_canvas::FacePicture::Transfer(old)), loom_canvas::FacePicture::Transfer(new)) = (
+        values
+            .get(id.0, index)
+            .and_then(|v| v.face.as_ref())
+            .map(|f| &f.picture),
+        &mut face_value.picture,
+    ) {
+        new.live.clone_from(&old.live);
+    }
+    let now = crate::faces::transfer::now(id, index, face, readings);
+    let live = crate::faces::transfer::live(face, node, now);
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    description.push(crate::faces::transfer::live_words(face, now));
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_transfer_live(tile, index, live);
+    }
+}
+
 /// Sets one number line's picture, description, and live marks: its
 /// picture again only when its parameters or chosen ranges changed; each
 /// input it draws from the probe on the output its cable comes from, or
@@ -1548,7 +1596,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | loom_core::FaceDraw::Chain { .. }
                     | loom_core::FaceDraw::Body { .. }
                     | loom_core::FaceDraw::Contour(_)
-                    | loom_core::FaceDraw::Bar(_),
+                    | loom_core::FaceDraw::Bar(_)
+                    | loom_core::FaceDraw::Transfer(_),
                 )
                 | None => {
                     continue;
@@ -1788,6 +1837,17 @@ pub fn update_panel_values_dragging(
                         fill_bar(values, hierarchy, (id, node, index, face), readings);
                         continue;
                     }
+                    loom_core::FaceDraw::Transfer(draw) => {
+                        fill_transfer(values, hierarchy, (id, node, index, face), readings);
+                        // The curve at the modulated values, dashed over it.
+                        let moved = (0..node.params.len())
+                            .filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
+                        let live = live_shape::live_params(controller, (id, node), moved, source)
+                            .map(|live| crate::faces::transfer::live_points(draw, &node.params, &live))
+                            .unwrap_or_default();
+                        set_contour_live_shape(values, hierarchy, (id, index), live, true);
+                        continue;
+                    }
                     loom_core::FaceDraw::Contour(draw) => {
                         fill_contour(values, controller, hierarchy, (id, node, index, face), readings);
                         // The shape at the modulated values, dashed over it.
@@ -1814,6 +1874,17 @@ pub fn update_panel_values_dragging(
                     (reading, tempo, readings.ramped_from),
                     reduced,
                 );
+                // A taps face's running edge, a live value the overlay
+                // draws (reverb.md, The running edge).
+                if let (id, _, index, face) = face
+                    && let loom_core::FaceDraw::Taps { edge: Some(_), .. } = face.draws
+                {
+                    let live = crate::faces::taps::live(id, index, face, readings);
+                    let slot = hierarchy.slot_of_part(id);
+                    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+                        values.set_taps_live(tile, index, live);
+                    }
+                }
                 continue;
             }
             let value = if let WidgetKind::Shape { sample, .. } = w.kind {

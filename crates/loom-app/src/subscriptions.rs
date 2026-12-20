@@ -117,7 +117,8 @@ impl App {
                             | loom_core::FaceDraw::Chain { .. }
                             | loom_core::FaceDraw::Body { .. }
                             | loom_core::FaceDraw::Contour(_)
-                            | loom_core::FaceDraw::Bar(_) => false,
+                            | loom_core::FaceDraw::Bar(_)
+                            | loom_core::FaceDraw::Transfer(_) => false,
                         };
                         return face
                             .reads
@@ -141,17 +142,31 @@ impl App {
                                     // The transport moves through the bar
                                     // all the time.
                                     loom_core::FaceDraw::Bar(draw) => draw.place == *name,
+                                    // A taps face's edge runs down its tail,
+                                    // and a transfer face's dot follows the
+                                    // input.
+                                    loom_core::FaceDraw::Taps { edge, .. } => edge == Some(*name),
+                                    loom_core::FaceDraw::Transfer(draw) => {
+                                        draw.level == *name || draw.reduction == *name
+                                    }
                                     _ => false,
                                 };
+                                // A taps face's band is its time; its edge
+                                // is no band.
+                                let band = band && !swings;
                                 let readout =
                                     (spec.kind != loom_core::DisplayKind::Trigger && !swings).then_some(spec.range);
                                 // A contour's place runs past 1, so it is
                                 // compared in its own range, by steps.
                                 // A bar face's place runs past 1 too: by
                                 // steps of its unit range, 1/256 of a bar.
+                                // A transfer face's levels are in dB: by
+                                // steps of their own range too.
                                 let contour = matches!(
                                     face.draws,
-                                    loom_core::FaceDraw::Contour(_) | loom_core::FaceDraw::Bar(_)
+                                    loom_core::FaceDraw::Contour(_)
+                                        | loom_core::FaceDraw::Bar(_)
+                                        | loom_core::FaceDraw::Transfer(_)
                                 );
                                 let range = contour.then_some(spec.range);
                                 Some(((id, index, read), (module, display), range, readout, band))

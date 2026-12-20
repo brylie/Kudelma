@@ -5156,24 +5156,21 @@ fn the_delays_face_says_its_line_and_its_tile_does_not() {
     );
 }
 
-/// The Reverb's tile, whose face is not built yet either, says its spoken
-/// line after its neighbours, and its decorative Tail preview is no node
-/// (reverb.md, Panel).
+/// The Reverb's face says its settings and that it shows the left side,
+/// and its tile still names its neighbours (reverb.md, Panel; module-faces.md,
+/// The taps face, Stereo).
 #[test]
-fn a_reverb_tile_says_its_spoken_line_after_its_neighbours() {
+fn a_reverb_face_says_its_settings_and_the_side_it_shows() {
     let mut ui = crate::ui_test::Ui::open("hall-pluck.ron");
     let tree_update = ui.a11y_update();
     let reverb = ui.node_of(&tile_id(9));
     let words = node(&tree_update, reverb).description().unwrap().to_string();
-    let spoken = "Reverb, Hall. Decay 3.5 s, pre-delay 30.0 ms, size 70%.";
-    assert!(words.ends_with(spoken), "{words}");
-    let line = words.find(spoken).expect("the spoken line is in the description");
-    assert!(line > 0, "the neighbours come first: {words}");
-    assert!(words[..line].contains("Amplifier"), "{words}");
-    assert!(
-        !tree_update.nodes.iter().any(|(_, n)| n.label() == Some("Tail")),
-        "the decorative preview is no node"
-    );
+    assert!(words.contains("Amplifier"), "the neighbours: {words}");
+    let tree = ui.a11y_tree();
+    let face = tree.node("Reverb taps, Hall mode");
+    let said = face.description().expect("a description").to_string();
+    assert!(said.contains("Decay 3.5 s, pre-delay 30.0 ms, size 70%."), "{said}");
+    assert!(said.contains("Left side shown."), "{said}");
 }
 
 /// The Bit Reducer's tile, whose face is not built yet, says its spoken

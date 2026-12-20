@@ -396,6 +396,11 @@ crate::group! {
         body: [Size; 2],
         /// A contour face: width and height.
         contour: [Size; 2],
+        /// The least plot height under a title band: a face with a band
+        /// whose plot would be shorter shows its spoken line as text, since
+        /// a flat strip with its handles stacked says nothing
+        /// (module-faces.md, The title band).
+        band_plot: Size,
         /// A bar face: width and height.
         bar: [Size; 2],
     }

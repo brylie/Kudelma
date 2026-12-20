@@ -840,12 +840,17 @@ impl<'a> CanvasModel<'a> {
                             .values
                             .and_then(|v| v.bar_live(module.id, widget))
                             .map(crate::budget::Newest::Bar),
-                        Some(
-                            crate::face::FacePicture::Response
-                            | crate::face::FacePicture::Taps(_)
-                            | crate::face::FacePicture::Chain(_),
-                        )
-                        | None => {
+                        Some(crate::face::FacePicture::Taps(_)) => self
+                            .values
+                            .and_then(|v| v.taps_live(module.id, widget))
+                            // At rest the edge asks for no frames.
+                            .filter(|live| live.shows())
+                            .map(crate::budget::Newest::Taps),
+                        Some(crate::face::FacePicture::Transfer(_)) => self
+                            .values
+                            .and_then(|v| v.transfer_live(module.id, widget))
+                            .map(crate::budget::Newest::Transfer),
+                        Some(crate::face::FacePicture::Response | crate::face::FacePicture::Chain(_)) | None => {
                             continue;
                         }
                     }
@@ -1630,6 +1635,9 @@ enum Interaction {
         /// Each axis's twin, the piece of it the axis moves, and its
         /// position now.
         axes: HandleAxes,
+        /// True for a falling level handle, whose value rises as the
+        /// pointer moves down (module-faces.md, The level form).
+        falls: bool,
         /// For a handle on a choice: where the pointer is along the axis,
         /// and the choices' places (module-faces.md, A choice as a
         /// handle's twin).

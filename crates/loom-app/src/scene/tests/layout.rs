@@ -21,16 +21,18 @@ fn no_two_shown_widgets_overlap_for_any_mode_values() {
                 for b in &shown[..i] {
                     let (bw, bh) = b.size();
                     let apart = a.x >= b.x + bw || b.x >= a.x + aw || a.y >= b.y + bh || b.y >= a.y + ah;
-                    // A control in a contour face's title band stands on
-                    // the face by design (module-faces.md, The contour form).
+                    // A control in a face's title band stands on the face by
+                    // design (module-faces.md, The title band).
                     let banded = |face: &WidgetView, w: &WidgetView, (ww, wh): (u8, u8)| match &face.kind {
-                        WidgetViewKind::Face(view) => match view.archetype {
-                            loom_canvas::Archetype::Contour { band } => {
-                                let (fw, _) = face.size();
-                                w.x >= face.x && w.x + ww <= face.x + fw && w.y >= face.y && w.y + wh <= face.y + band
-                            }
-                            _ => false,
-                        },
+                        WidgetViewKind::Face(view) => {
+                            let band = view.archetype.band();
+                            let (fw, _) = face.size();
+                            band > 0
+                                && w.x >= face.x
+                                && w.x + ww <= face.x + fw
+                                && w.y >= face.y
+                                && w.y + wh <= face.y + band
+                        }
                         _ => false,
                     };
                     if !apart && !banded(a, b, (bw, bh)) && !banded(b, a, (aw, ah)) {
