@@ -516,6 +516,18 @@ pub(crate) struct Reverb {
     state: State,
 }
 
+impl State {
+    /// Keeps what the face shows up to date for one frame: the decay played
+    /// now, and the edge running down the tail at the decay's pace while
+    /// sound comes in, from input `x` at `rate` frames a second (reverb.md,
+    /// The running edge). Arithmetic only, for the audio thread.
+    fn follow_face(&mut self, decay: f32, x: [f32; 2], rate: f64) {
+        self.decay_now = decay;
+        self.edge
+            .tick(x[0].abs().max(x[1].abs()), 1.0 / (f64::from(decay) * rate));
+    }
+}
+
 impl Reverb {
     const IN: usize = input_index!(REVERB, "in");
     const OUT: usize = output_index!(REVERB, "out");
@@ -1111,16 +1123,10 @@ impl Module for Reverb {
             state.settings.depth = f64::from(modulation) * state.depth_now * self.rate;
             state.settings.inline_gain = INLINE_GAIN * diffusion;
 
-            // Each side: the guarded input into the pre-delay, the early taps
-            // after it, and the pre-delayed input, scaled and AC-coupled,
-            // through the diffuser (rules 5, 6, 8, and 16).
+            // Each side: the guarded input into the pre-delay, the early taps after it, and the pre-delayed
+            // input, scaled and AC-coupled, through the diffuser (rules 5, 6, 8, and 16).
             let x = [loom_dsp::guard(left_in[i]), loom_dsp::guard(right_in[i])];
-            // The face's edge runs down the tail at the decay's pace while
-            // sound comes in (reverb.md, The running edge).
-            state.decay_now = decay;
-            state
-                .edge
-                .tick(x[0].abs().max(x[1].abs()), 1.0 / (f64::from(decay) * self.rate));
+            state.follow_face(decay, x, self.rate);
             let delay = f64::from(predelay) * self.rate;
             let diffuser_gain = MOST_DIFFUSER_GAIN * diffusion;
             let blend = state.blend.level(self.stage_frames);
@@ -1259,14 +1265,14 @@ impl Module for Reverb {
         }
     }
 
-    /// Clears every line and filter and snaps every smoother (rule 20). The
-    /// glides go to their targets on the next frame.
     /// The decay played now, for the face's band, and where its edge runs.
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.state.decay_now;
         values[1] = self.state.edge.place();
     }
 
+    /// Clears every line and filter and snaps every smoother (rule 20). The
+    /// glides go to their targets on the next frame.
     fn reset(&mut self) {
         let memory = &mut self.memory;
         memory.lines.iter_mut().for_each(DelayLine::reset);

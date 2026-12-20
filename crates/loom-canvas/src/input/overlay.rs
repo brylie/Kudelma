@@ -60,6 +60,106 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A face's live marks for this frame: what the frame budget let it
+    /// draw, or with nothing held, as at the Reduced step or with reduced
+    /// motion, the newest. None for a face that draws none (module-faces.md,
+    /// Drawing).
+    fn live_marks(
+        &self,
+        state: &CanvasInput,
+        (module, widget): (u32, usize),
+        layout: &crate::face::FaceLayout,
+        value: &crate::face::FaceValue,
+        full: bool,
+    ) -> Vec<Shape> {
+        let mut shapes = Vec::new();
+        // A number line's dots and arrows: at the Reduced step,
+        // only the output's dot (rule 7).
+        // What the frame budget let it draw, or with nothing held,
+        // as at the Reduced step or with reduced motion, the newest.
+        match (&value.picture, self.values) {
+            (crate::face::FacePicture::NumberLine(picture), Some(values)) => {
+                let held = state.faces.line((module, widget));
+                let marks = held
+                    .or_else(|| values.line_live(module, widget))
+                    .map_or(&[][..], |live| &live.marks);
+                shapes.extend(crate::face::number_line::marks(
+                    layout,
+                    picture,
+                    marks,
+                    full,
+                    self.style,
+                ));
+            }
+            (crate::face::FacePicture::PhaseRing(picture), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .ring((module, widget))
+                    .or_else(|| values.ring_live(module, widget))
+                {
+                    shapes.extend(crate::face::phase_ring::marks(layout, picture, live, full, self.style));
+                }
+            }
+            (crate::face::FacePicture::Body(_), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .body((module, widget))
+                    .or_else(|| values.body_live(module, widget))
+                {
+                    shapes.extend(crate::face::body::marks(layout, value, live, full, self.style));
+                }
+            }
+            (crate::face::FacePicture::Bar(picture), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .bar((module, widget))
+                    .or_else(|| values.bar_live(module, widget))
+                {
+                    shapes.extend(crate::face::bar::marks(layout, picture, live, self.style));
+                }
+            }
+            (crate::face::FacePicture::Contour(_), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .contour((module, widget))
+                    .or_else(|| values.contour_live(module, widget))
+                {
+                    shapes.extend(crate::face::contour::marks(layout, live, self.style));
+                }
+            }
+            (crate::face::FacePicture::Taps(picture), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .taps((module, widget))
+                    .or_else(|| values.taps_live(module, widget))
+                {
+                    shapes.extend(crate::face::taps::marks(layout, picture, live, self.style));
+                }
+            }
+            (crate::face::FacePicture::Transfer(_), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .transfer((module, widget))
+                    .or_else(|| values.transfer_live(module, widget))
+                {
+                    shapes.extend(crate::face::transfer::marks(layout, live, self.style));
+                }
+            }
+            (crate::face::FacePicture::Response | crate::face::FacePicture::Chain(_), _)
+            | (
+                crate::face::FacePicture::NumberLine(_)
+                | crate::face::FacePicture::PhaseRing(_)
+                | crate::face::FacePicture::Body(_)
+                | crate::face::FacePicture::Contour(_)
+                | crate::face::FacePicture::Bar(_)
+                | crate::face::FacePicture::Taps(_)
+                | crate::face::FacePicture::Transfer(_),
+                None,
+            ) => {}
+        }
+        shapes
+    }
+
     /// A face's marks over the scene (module-faces.md): the thicker curve
     /// of the response the handles sit on while the face has the focus, and
     /// of a response whose output's row has the focus or the pointer; and,
@@ -85,106 +185,9 @@ impl CanvasModel<'_> {
                 if !layout.fits {
                     continue;
                 }
-                // A number line's dots and arrows: at the Reduced step,
-                // only the output's dot (rule 7).
-                // What the frame budget let it draw, or with nothing held,
-                // as at the Reduced step or with reduced motion, the newest.
-                match (&value.picture, self.values) {
-                    (crate::face::FacePicture::NumberLine(picture), Some(values)) => {
-                        let held = state.faces.line((module.id, widget));
-                        let marks = held
-                            .or_else(|| values.line_live(module.id, widget))
-                            .map_or(&[][..], |live| &live.marks);
-                        overlay.shapes.extend(crate::face::number_line::marks(
-                            &layout,
-                            picture,
-                            marks,
-                            full,
-                            self.style,
-                        ));
-                    }
-                    (crate::face::FacePicture::PhaseRing(picture), Some(values)) => {
-                        if let Some(live) = state
-                            .faces
-                            .ring((module.id, widget))
-                            .or_else(|| values.ring_live(module.id, widget))
-                        {
-                            overlay.shapes.extend(crate::face::phase_ring::marks(
-                                &layout,
-                                picture,
-                                live,
-                                full,
-                                self.style,
-                            ));
-                        }
-                    }
-                    (crate::face::FacePicture::Body(_), Some(values)) => {
-                        if let Some(live) = state
-                            .faces
-                            .body((module.id, widget))
-                            .or_else(|| values.body_live(module.id, widget))
-                        {
-                            overlay
-                                .shapes
-                                .extend(crate::face::body::marks(&layout, value, live, full, self.style));
-                        }
-                    }
-                    (crate::face::FacePicture::Bar(picture), Some(values)) => {
-                        if let Some(live) = state
-                            .faces
-                            .bar((module.id, widget))
-                            .or_else(|| values.bar_live(module.id, widget))
-                        {
-                            overlay
-                                .shapes
-                                .extend(crate::face::bar::marks(&layout, picture, live, self.style));
-                        }
-                    }
-                    (crate::face::FacePicture::Contour(_), Some(values)) => {
-                        if let Some(live) = state
-                            .faces
-                            .contour((module.id, widget))
-                            .or_else(|| values.contour_live(module.id, widget))
-                        {
-                            overlay
-                                .shapes
-                                .extend(crate::face::contour::marks(&layout, live, self.style));
-                        }
-                    }
-                    (crate::face::FacePicture::Taps(picture), Some(values)) => {
-                        if let Some(live) = state
-                            .faces
-                            .taps((module.id, widget))
-                            .or_else(|| values.taps_live(module.id, widget))
-                        {
-                            overlay
-                                .shapes
-                                .extend(crate::face::taps::marks(&layout, picture, live, self.style));
-                        }
-                    }
-                    (crate::face::FacePicture::Transfer(_), Some(values)) => {
-                        if let Some(live) = state
-                            .faces
-                            .transfer((module.id, widget))
-                            .or_else(|| values.transfer_live(module.id, widget))
-                        {
-                            overlay
-                                .shapes
-                                .extend(crate::face::transfer::marks(&layout, live, self.style));
-                        }
-                    }
-                    (crate::face::FacePicture::Response | crate::face::FacePicture::Chain(_), _)
-                    | (
-                        crate::face::FacePicture::NumberLine(_)
-                        | crate::face::FacePicture::PhaseRing(_)
-                        | crate::face::FacePicture::Body(_)
-                        | crate::face::FacePicture::Contour(_)
-                        | crate::face::FacePicture::Bar(_)
-                        | crate::face::FacePicture::Taps(_)
-                        | crate::face::FacePicture::Transfer(_),
-                        None,
-                    ) => {}
-                }
+                overlay
+                    .shapes
+                    .extend(self.live_marks(state, (module.id, widget), &layout, value, full));
                 if !full {
                     continue;
                 }

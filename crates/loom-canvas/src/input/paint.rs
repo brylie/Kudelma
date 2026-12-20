@@ -424,16 +424,7 @@ impl CanvasModel<'_> {
                     .cloned()
                     .chain(corner)
                     .collect();
-                // Under a title band the words start below its controls,
-                // which stay on the face (module-faces.md, The title band).
-                let mut inner = inner;
-                if face.archetype.band() > 0 {
-                    let style = self.style;
-                    let below = style.chrome.space.row + style.canvas.controls.button_height + style.faces.band_clear;
-                    let top = (layout.area.y + below).max(inner.y);
-                    inner.height = (inner.y + inner.height - top).max(0.0);
-                    inner.y = top;
-                }
+                let inner = layout.text_area(inner);
                 let lines = crate::face::fit_line(&parts, inner.width, inner.height, LABEL_SIZE);
                 for (row, line) in lines.iter().enumerate() {
                     let y = inner.y + (row as f32 + 0.5) * LABEL_SIZE * crate::face::LINE_HEIGHT;
@@ -691,10 +682,8 @@ impl CanvasModel<'_> {
                     at += 1;
                     // Each readout is its label, then its number, every digit
                     // one width, right-aligned in a box as wide as its widest
-                    // value, so a number that changes keeps its place;
-                    // readouts stand at least `space.section` apart, so a
-                    // value never touches the next label (module-faces.md,
-                    // rule 8).
+                    // value, so a number that changes keeps its place, at least
+                    // `space.section` from the next label (module-faces.md, rule 8).
                     // A row too narrow first drops what follows each
                     // value's first comma, as "1/8 dotted, 375 ms" gives
                     // "1/8 dotted", but keeps the warning that a time is

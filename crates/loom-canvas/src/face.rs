@@ -450,6 +450,22 @@ impl FaceLayout {
         layout
     }
 
+    /// Where a face too small for its picture writes its spoken line:
+    /// `inner`, the area inside its padding, starting below its title
+    /// band's controls when it has a band, as they stay on the face
+    /// (module-faces.md, The title band).
+    pub(crate) fn text_area(&self, inner: Rect) -> Rect {
+        if self.archetype.band() == 0 {
+            return inner;
+        }
+        let below = DARK.chrome.space.row + DARK.canvas.controls.button_height + DARK.faces.band_clear;
+        let top = (self.area.y + below).max(inner.y);
+        Rect::new(
+            Point::new(inner.x, top),
+            Size::new(inner.width, (inner.y + inner.height - top).max(0.0)),
+        )
+    }
+
     /// The layout of a face in `rect` at the Reduced step. A response curve
     /// draws no legend and no readouts there, so its graph takes their
     /// rows: a zoom step changes the detail, not the size, and the graph

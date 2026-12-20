@@ -419,6 +419,30 @@ impl CanvasModel<'_> {
         nearest(places, (world.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON))
     }
 
+    /// Moves the face handle held by the pointer, now at `screen`, by how
+    /// far the pointer moved since the last move. A falling handle's value
+    /// rises as the pointer moves down, so its drag's up and down turn
+    /// over (module-faces.md, The level form).
+    pub(super) fn move_handle(&self, state: &mut CanvasInput, screen: Point, out: &mut Reaction) {
+        let pointer = state.camera.to_world(screen);
+        let fine = state.modifiers.shift;
+        let Interaction::Handle {
+            module,
+            last,
+            axes,
+            falls,
+            choice,
+            ..
+        } = &mut state.interaction
+        else {
+            return;
+        };
+        let moved = screen - *last;
+        *last = screen;
+        let moved = if *falls { Vector::new(moved.x, -moved.y) } else { moved };
+        self.drag_handle(*module, (axes, choice), (moved, pointer), fine, out);
+    }
+
     /// A handle dragged by `moved` screen pixels: across moves `along`,
     /// up moves `across`, or a level handle's one axis, each through its
     /// knob twin's throw, Shift 10 times finer (module-faces.md, How a

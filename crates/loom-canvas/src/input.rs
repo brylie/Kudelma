@@ -819,41 +819,13 @@ impl<'a> CanvasModel<'a> {
                         .and_then(|newest| newest.get(module.id, widget))
                         .map(crate::budget::Newest::Trace)
                 } else {
-                    match value.map(|v| &v.picture) {
-                        Some(crate::face::FacePicture::NumberLine(_)) => self
-                            .values
-                            .and_then(|v| v.line_live(module.id, widget))
-                            .map(crate::budget::Newest::Line),
-                        Some(crate::face::FacePicture::PhaseRing(_)) => self
-                            .values
-                            .and_then(|v| v.ring_live(module.id, widget))
-                            .map(crate::budget::Newest::Ring),
-                        Some(crate::face::FacePicture::Body(_)) => self
-                            .values
-                            .and_then(|v| v.body_live(module.id, widget))
-                            .map(crate::budget::Newest::Body),
-                        Some(crate::face::FacePicture::Contour(_)) => self
-                            .values
-                            .and_then(|v| v.contour_live(module.id, widget))
-                            .map(crate::budget::Newest::Contour),
-                        Some(crate::face::FacePicture::Bar(_)) => self
-                            .values
-                            .and_then(|v| v.bar_live(module.id, widget))
-                            .map(crate::budget::Newest::Bar),
-                        Some(crate::face::FacePicture::Taps(_)) => self
-                            .values
-                            .and_then(|v| v.taps_live(module.id, widget))
-                            // At rest the edge asks for no frames.
-                            .filter(|live| live.shows())
-                            .map(crate::budget::Newest::Taps),
-                        Some(crate::face::FacePicture::Transfer(_)) => self
-                            .values
-                            .and_then(|v| v.transfer_live(module.id, widget))
-                            .map(crate::budget::Newest::Transfer),
-                        Some(crate::face::FacePicture::Response | crate::face::FacePicture::Chain(_)) | None => {
-                            continue;
-                        }
-                    }
+                    // A face with no live marks, as a response curve, takes
+                    // no part.
+                    let marks = value.and_then(|v| self.values?.newest_marks(&v.picture, module.id, widget));
+                    let Some(marks) = marks else {
+                        continue;
+                    };
+                    marks
                 };
                 faces.push(crate::budget::MovingFace {
                     face: (module.id, widget),

@@ -1,5 +1,6 @@
-//! Tests for where a face's readouts are painted: a label and its number
-//! keep a measured space between them (module-faces.md, G8).
+//! Tests for a face's readouts: how many rows a taps face gives them, and
+//! where they are painted, a label and its number keeping a measured space
+//! between them (module-faces.md, G8, The taps face, Readouts).
 
 use super::*;
 use loom_canvas::{Camera, CanvasInput, Still};
@@ -217,4 +218,77 @@ fn every_readout_is_whole_with_the_widths_of_macos() {
             readout.row_end
         );
     }
+}
+
+/// A taps face counts the readouts it shows together, Time or Note with
+/// Feedback on the Delay, at their widest short forms: on its panel they
+/// share one row, and at 120 px wide each takes its own, so Feedback is
+/// never cut after Note. The rows follow the width the face is drawn at,
+/// so a face a designed panel makes narrow takes them too. Two rows need
+/// one row's height more, so at 120 × 75 px the Delay leaves them out and
+/// at 120 × 90 shows both (module-faces.md, The taps face, Readouts).
+#[test]
+fn a_taps_face_has_a_row_for_each_readout_that_does_not_share_one() {
+    let padding = loom_style::DARK.faces.well.padding;
+    for d in loom_modules::registry().iter() {
+        let Some((index, face)) = d.face() else { continue };
+        if face.kind != loom_core::FaceKind::Taps {
+            continue;
+        }
+        let (width, _) = d.widget_size(&d.panel.widgets[index]);
+        let lines = widest_readouts(d, face);
+        let room = f32::from(width) * loom_canvas::GRID - 2.0 * padding;
+        assert_eq!(readout_rows(d, face, width), 1, "{}: {lines:?}", d.id);
+        let line = lines.join("   ");
+        assert!(loom_canvas::text_width(&line, LABEL_SIZE) <= room, "{}: {line:?}", d.id);
+    }
+    let delay = &fx::delay::DELAY;
+    let face = delay.face().expect("the Delay's face").1;
+    let lines = widest_readouts(delay, face);
+    assert_eq!(lines.len(), 2, "Note length or Time, and Feedback: {lines:?}");
+    assert!(
+        lines[0].starts_with("Note length ") && lines[0].ends_with(", held"),
+        "{lines:?}"
+    );
+    assert!(lines[1].starts_with("Feedback "), "{lines:?}");
+    // The worst case, "Note length 2 bars dotted, held", is wider than a
+    // row at 120 px, so it wraps between its label and its value: two rows
+    // for it and one for Feedback (module-faces.md, The taps face,
+    // Readouts). Its label and its value each fit a row, so nothing is cut.
+    assert_eq!(lines[0], "Note length 2 bars dotted, held");
+    assert_eq!(readout_rows(delay, face, 8), 3);
+    let narrow = 8.0 * loom_canvas::GRID - 2.0 * padding;
+    let (label, value) = lines[0].split_at("Note length".len());
+    for part in [label, value.trim_start(), lines[1].as_str()] {
+        let wide = loom_canvas::text_width(part, LABEL_SIZE);
+        assert!(wide <= narrow, "{part:?} is {wide} wide in {narrow}");
+    }
+    // The view at the panel's own size, drawn at 120 px wide, as a
+    // designed panel gives it: the rows follow the drawn width, and the
+    // readouts show only where the picture keeps at least its own minimum
+    // height over them.
+    let (index, _) = delay.face().expect("the Delay's face");
+    let (width, height) = delay.widget_size(&delay.panel.widgets[index]);
+    let view = view(delay, face, width, height, &delay.default_params());
+    let grid = loom_canvas::GRID;
+    let row = loom_style::DARK.faces.readout_row;
+    let [_, picture] = loom_style::DARK.faces.min.taps;
+    let mut seen = false;
+    for rows in 4..=12 {
+        let rect = loom_ui_core::Rect::new(
+            loom_ui_core::Point::ORIGIN,
+            loom_ui_core::Size::new(8.0 * grid, rows as f32 * grid),
+        );
+        let layout = loom_canvas::FaceLayout::new(rect, &view);
+        let height = layout.readouts.map_or(0.0, |r| r.height);
+        assert!(height == 0.0 || height == 3.0 * row, "{rows} rows: {height}");
+        if height > 0.0 {
+            seen = true;
+            assert!(
+                rect.height - height >= picture,
+                "{rows} rows: the picture keeps {picture} px"
+            );
+        }
+    }
+    assert!(seen, "some height shows all three rows");
 }

@@ -129,46 +129,13 @@ impl App {
                                 // A trigger, as Phase Trigger's lamp reads,
                                 // fades and holds as a trigger light does.
                                 let spec = &d.displays[display];
-                                // A body's swing, its wires, and the hand move
-                                // all the time, and so does a contour's voice,
-                                // so they are read as a light's brightness is,
-                                // by steps, which reduced motion holds for
-                                // 250 ms.
-                                let swings = match face.draws {
-                                    loom_core::FaceDraw::Body {
-                                        swing, rattle, moves, ..
-                                    } => swing == *name || rattle == Some(*name) || moves == Some(*name),
-                                    loom_core::FaceDraw::Contour(draw) => draw.place == *name,
-                                    // The transport moves through the bar
-                                    // all the time.
-                                    loom_core::FaceDraw::Bar(draw) => draw.place == *name,
-                                    // A taps face's edge runs down its tail,
-                                    // and a transfer face's dot follows the
-                                    // input.
-                                    loom_core::FaceDraw::Taps { edge, .. } => edge == Some(*name),
-                                    loom_core::FaceDraw::Transfer(draw) => {
-                                        draw.level == *name || draw.reduction == *name
-                                    }
-                                    _ => false,
-                                };
+                                let swings = swings(face.draws, name);
                                 // A taps face's band is its time; its edge
                                 // is no band.
                                 let band = band && !swings;
                                 let readout =
                                     (spec.kind != loom_core::DisplayKind::Trigger && !swings).then_some(spec.range);
-                                // A contour's place runs past 1, so it is
-                                // compared in its own range, by steps.
-                                // A bar face's place runs past 1 too: by
-                                // steps of its unit range, 1/256 of a bar.
-                                // A transfer face's levels are in dB: by
-                                // steps of their own range too.
-                                let contour = matches!(
-                                    face.draws,
-                                    loom_core::FaceDraw::Contour(_)
-                                        | loom_core::FaceDraw::Bar(_)
-                                        | loom_core::FaceDraw::Transfer(_)
-                                );
-                                let range = contour.then_some(spec.range);
+                                let range = in_own_range(face.draws).then_some(spec.range);
                                 Some(((id, index, read), (module, display), range, readout, band))
                             })
                             // A contour face also reads its place from each
@@ -547,6 +514,34 @@ pub(crate) fn window_message(event: &loom_ui::WindowEvent) -> Option<Message> {
         loom_ui::WindowEvent::Contrast(_) => Some(Message::SystemContrast),
         _ => None,
     }
+}
+
+/// True for a face's read that moves all the time, so it is read as a
+/// light's brightness is, by steps, which reduced motion holds for 250 ms:
+/// a body's swing, its wires, and the hand; a contour's voice; the bar's
+/// place, as the transport moves through it; a taps face's running edge;
+/// and a transfer face's level and reduction, which its dot follows.
+fn swings(draws: loom_core::FaceDraw, name: &str) -> bool {
+    match draws {
+        loom_core::FaceDraw::Body {
+            swing, rattle, moves, ..
+        } => swing == name || rattle == Some(name) || moves == Some(name),
+        loom_core::FaceDraw::Contour(draw) => draw.place == name,
+        loom_core::FaceDraw::Bar(draw) => draw.place == name,
+        loom_core::FaceDraw::Taps { edge, .. } => edge == Some(name),
+        loom_core::FaceDraw::Transfer(draw) => draw.level == name || draw.reduction == name,
+        _ => false,
+    }
+}
+
+/// True for a face whose reads are compared in their own range, by steps:
+/// a contour's place and a bar's place run past 1 (a bar's by steps of its
+/// unit range, 1/256 of a bar), and a transfer face's levels are in dB.
+fn in_own_range(draws: loom_core::FaceDraw) -> bool {
+    matches!(
+        draws,
+        loom_core::FaceDraw::Contour(_) | loom_core::FaceDraw::Bar(_) | loom_core::FaceDraw::Transfer(_)
+    )
 }
 
 #[cfg(test)]

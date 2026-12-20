@@ -770,23 +770,7 @@ impl CanvasModel<'_> {
                         let world = state.camera.to_world(screen);
                         self.drag_bar(state, world, out);
                     }
-                    Interaction::Handle {
-                        module,
-                        last,
-                        axes,
-                        falls,
-                        choice,
-                        ..
-                    } => {
-                        let moved = screen - *last;
-                        *last = screen;
-                        let module = *module;
-                        let pointer = state.camera.to_world(screen);
-                        // A falling handle's value rises as the pointer
-                        // moves down: the drag's up and down turn over.
-                        let moved = if *falls { Vector::new(moved.x, -moved.y) } else { moved };
-                        self.drag_handle(module, (axes, choice), (moved, pointer), state.modifiers.shift, out);
-                    }
+                    Interaction::Handle { .. } => self.move_handle(state, screen, out),
                     Interaction::Pad {
                         module,
                         widget,
