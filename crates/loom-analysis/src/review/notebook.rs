@@ -3,12 +3,12 @@
 //! it. Nothing is fetched from a network, and the previews never leave the
 //! folder.
 
-use super::Fault;
 use super::read::{Sound, digest_bytes};
 use super::signals::{
     RATE, Spectra, bounds, db, largest, level, motion, playback_gains, round_to, sample_at, thumbnail, windows,
 };
 use super::texture::texture;
+use super::{Fault, envelope};
 use serde_json::{Map, Value, json};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -223,6 +223,99 @@ impl Track {
 /// start and end in seconds.
 pub type Cue = (String, f64, f64);
 
+/// Keep listening cues aligned to the same part of the clock. Include
+/// the first 20 ms of lead-in so a blow at the onset is heard in full.
+fn listening_cues(case: &Case, matched: bool, times: &[usize], start: usize) -> Vec<Cue> {
+    if !matched || !case.cues.is_empty() {
+        return case.cues.clone();
+    }
+    let origin = start as f64 / RATE as f64;
+    let common = case
+        .tracks
+        .iter()
+        .zip(times)
+        .map(|(track, &at)| track.sound.left.len().saturating_sub(at))
+        .min()
+        .unwrap_or(0);
+    [
+        ("Start · 0 to 85 ms", -0.02, 0.085),
+        ("Middle · 85 to 550 ms", 0.085, 0.55),
+        ("Late · 550 to 1800 ms", 0.55, 1.8),
+    ]
+    .into_iter()
+    .filter(|&(_, _, end)| sample_at(end) <= common)
+    .map(|(label, begin, end)| (label.into(), origin + begin, origin + end))
+    .collect()
+}
+
+/// Long table for comparing many takes. Keep a row for a band with no
+/// measurement so the gap stays visible. Use the same values as the page.
+fn band_rows(cases: &[Value]) -> Vec<Vec<Value>> {
+    let mut rows = vec![
+        vec![
+            "case",
+            "track",
+            "sha256",
+            "part",
+            "from_ms",
+            "to_ms",
+            "low_hz",
+            "high_hz",
+            "level_db",
+            "peak_hz",
+            "above_median_db",
+            "width_ms",
+            "peak_ms",
+            "fall_10_ms",
+            "fall_20_ms",
+            "share_percent",
+            "spread_percent",
+            "note_hz",
+            "first_multiple",
+            "last_multiple",
+        ]
+        .into_iter()
+        .map(Value::from)
+        .collect(),
+    ];
+    for case in cases {
+        for track in case["tracks"].as_array().into_iter().flatten() {
+            let e = &track["envelope"];
+            let Some(bands) = e["bands"].as_array() else { continue };
+            let source = &track["source"];
+            let digest = source.get("sha256").unwrap_or(&source["read"]["sha256"]);
+            for w in e["windows"].as_array().into_iter().flatten() {
+                for (i, band) in bands.iter().enumerate() {
+                    let r = &w["readings"][i];
+                    rows.push(vec![
+                        case["title"].clone(),
+                        track["label"].clone(),
+                        digest.clone(),
+                        w["part"].clone(),
+                        w["from_ms"].clone(),
+                        w["to_ms"].clone(),
+                        band["low_hz"].clone(),
+                        band["high_hz"].clone(),
+                        r["level_db"].clone(),
+                        r["peak_hz"].clone(),
+                        r["above_median_db"].clone(),
+                        band["width_ms"].clone(),
+                        band["peak_ms"].clone(),
+                        band["fall_10_ms"].clone(),
+                        band["fall_20_ms"].clone(),
+                        r["share_percent"].clone(),
+                        r["spread_percent"].clone(),
+                        band["multiples"]["note_hz"].clone(),
+                        band["multiples"]["first"].clone(),
+                        band["multiples"]["last"].clone(),
+                    ]);
+                }
+            }
+        }
+    }
+    rows
+}
+
 /// One comparison on the page: one to six tracks heard and measured together.
 #[derive(Debug, Clone, Default)]
 pub struct Case {
@@ -306,7 +399,83 @@ impl Report {
         }
     }
 
-    /// Adds a case: measures each track, and makes its preview.
+    /// Measures the original samples of one track. Only the listening copy
+    /// gets the gain and the silence that line up a matched pair.
+    fn track(
+        &mut self,
+        case: &Case,
+        track: &Track,
+        at: usize,
+        gain: f64,
+        origin: Option<usize>,
+    ) -> Result<Value, Fault> {
+        let x = track.sound.left.as_slice();
+        let y = if origin.is_some() { &x[at.min(x.len())..] } else { x };
+        let pad = origin.map_or(0, |start| start - at);
+        let index = self.media.len();
+        self.media.push(listen(&track.sound, gain, pad));
+        let levels: Vec<f64> = y
+            .as_chunks::<{ RATE / 100 }>()
+            .0
+            .iter()
+            .map(|block| round_to(db(block.iter().map(|v| v * v).sum::<f64>() / block.len() as f64), 2))
+            .collect();
+        let mut item = Map::new();
+        item.insert("label".into(), json!(track.label));
+        item.insert("media".into(), json!(index));
+        item.insert("playback_channels".into(), json!(track.sound.count()));
+        item.insert("source".into(), track.meta.clone());
+        item.insert("onset".into(), json!(at));
+        item.insert("preview_pad".into(), json!(pad));
+        item.insert("peak".into(), json!(largest(x)));
+        item.insert("rms_dbfs".into(), json!(level(x)));
+        item.insert("gain_db".into(), json!(20.0 * gain.log10()));
+        item.insert("level_db".into(), json!(levels));
+        if origin.is_some() {
+            let (attack, body) = windows(y, case.bar);
+            item.insert("attack".into(), json!(thumbnail(&self.spectra, attack)));
+            item.insert("body".into(), json!(thumbnail(&self.spectra, body)));
+            let rate = track
+                .meta
+                .get("sample_rate")
+                .or_else(|| track.meta.pointer("/read/sample_rate"))
+                .and_then(Value::as_f64)
+                .unwrap_or(RATE as f64);
+            item.insert(
+                "envelope".into(),
+                serde_json::to_value(envelope::with_pitch(&self.spectra, y, rate, case.hz))?,
+            );
+        }
+        let felt = serde_json::to_value(texture(&self.spectra, &x[at.min(x.len())..]))?;
+        item.insert("texture".into(), felt.clone());
+        let mut spans = vec![None; 6];
+        if let Some(hz) = case.hz.filter(|&hz| hz != 0.0) {
+            let rate = track
+                .meta
+                .get("sample_rate")
+                .and_then(Value::as_f64)
+                .unwrap_or(RATE as f64);
+            let moved = motion(&self.spectra, y, Some(hz), rate);
+            spans = moved.spans();
+            item.insert("motion".into(), serde_json::to_value(moved)?);
+        }
+        let mut row = vec![
+            json!(case.title),
+            json!(track.label),
+            track.meta.get("sha256").cloned().unwrap_or(Value::Null),
+            json!(at),
+            item["peak"].clone(),
+            item["rms_dbfs"].clone(),
+            item["gain_db"].clone(),
+            track.meta.pointer("/gap/mean").cloned().unwrap_or(Value::Null),
+        ];
+        row.extend(spans.into_iter().map(|span| json!(span)));
+        row.extend(TEXTURE_COLUMNS.map(|name| felt[name].clone()));
+        self.rows.push(row);
+        Ok(Value::Object(item))
+    }
+
+    /// Adds a case with a preview and measurements for each track.
     ///
     /// # Errors
     ///
@@ -342,60 +511,8 @@ impl Report {
             .collect();
         let gains = playback_gains(&peaks, &channels, &times, matched);
         let mut data = Vec::new();
-        for (((track, &at), &gain), &x) in case.tracks.iter().zip(&times).zip(&gains).zip(&channels) {
-            let y = if matched.is_some() { &x[at.min(x.len())..] } else { x };
-            let pad = if matched.is_some() { start - at } else { 0 };
-            let index = self.media.len();
-            self.media.push(listen(&track.sound, gain, pad));
-            let levels: Vec<f64> = y
-                .as_chunks::<{ RATE / 100 }>()
-                .0
-                .iter()
-                .map(|block| round_to(db(block.iter().map(|v| v * v).sum::<f64>() / block.len() as f64), 2))
-                .collect();
-            let mut item = Map::new();
-            item.insert("label".into(), json!(track.label));
-            item.insert("media".into(), json!(index));
-            item.insert("playback_channels".into(), json!(track.sound.count()));
-            item.insert("source".into(), track.meta.clone());
-            item.insert("onset".into(), json!(at));
-            item.insert("preview_pad".into(), json!(pad));
-            item.insert("peak".into(), json!(largest(x)));
-            item.insert("rms_dbfs".into(), json!(level(x)));
-            item.insert("gain_db".into(), json!(20.0 * gain.log10()));
-            item.insert("level_db".into(), json!(levels));
-            if matched.is_some() {
-                let (attack, body) = windows(y, case.bar);
-                item.insert("attack".into(), json!(thumbnail(&self.spectra, attack)));
-                item.insert("body".into(), json!(thumbnail(&self.spectra, body)));
-            }
-            let felt = serde_json::to_value(texture(&self.spectra, &x[at.min(x.len())..]))?;
-            item.insert("texture".into(), felt.clone());
-            let mut spans = vec![None; 6];
-            if let Some(hz) = case.hz.filter(|&hz| hz != 0.0) {
-                let rate = track
-                    .meta
-                    .get("sample_rate")
-                    .and_then(Value::as_f64)
-                    .unwrap_or(RATE as f64);
-                let moved = motion(&self.spectra, y, Some(hz), rate);
-                spans = moved.spans();
-                item.insert("motion".into(), serde_json::to_value(moved)?);
-            }
-            let mut row = vec![
-                json!(case.title),
-                json!(track.label),
-                track.meta.get("sha256").cloned().unwrap_or(Value::Null),
-                json!(at),
-                item["peak"].clone(),
-                item["rms_dbfs"].clone(),
-                item["gain_db"].clone(),
-                track.meta.pointer("/gap/mean").cloned().unwrap_or(Value::Null),
-            ];
-            row.extend(spans.into_iter().map(|span| json!(span)));
-            row.extend(TEXTURE_COLUMNS.map(|name| felt[name].clone()));
-            self.rows.push(row);
-            data.push(Value::Object(item));
+        for ((track, &at), &gain) in case.tracks.iter().zip(&times).zip(&gains) {
+            data.push(self.track(case, track, at, gain, matched.map(|_| start))?);
         }
         self.cases.push(json!({
             "title": case.title,
@@ -404,15 +521,15 @@ impl Report {
             "hz": case.hz,
             "match": case.matched,
             "origin": start as f64 / RATE as f64,
-            "cues": case.cues,
+            "cues": listening_cues(case, matched.is_some(), &times, start),
             "tracks": data,
             "bar": case.bar,
         }));
         Ok(())
     }
 
-    /// Writes `report.json`, `tracks.csv`, and `listen.html`, and gives the
-    /// page's path.
+    /// Writes `report.json`, `tracks.csv`, `bands.csv` and `listen.html`,
+    /// and gives the page's path.
     ///
     /// # Errors
     ///
@@ -424,6 +541,7 @@ impl Report {
         let data = json!({ "run": self.info, "cases": self.cases });
         save(&self.out.join("report.json"), &data)?;
         csv_rows(&self.out.join("tracks.csv"), &self.rows)?;
+        csv_rows(&self.out.join("bands.csv"), &band_rows(&self.cases))?;
         let link = if self.out.join("map.html").is_file() {
             "<a href=\"map.html\">Explore all settings on the sound map</a>"
         } else {
