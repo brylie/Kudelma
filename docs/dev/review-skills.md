@@ -77,11 +77,11 @@ The vendored `rust-skills` is a third-party skill: the formatting, spelling, and
 
 | Skill | Status | For |
 |---|---|---|
-| [Devtel](#devtel) | Planned | Claims about time, process changes, new checks, retros |
+| [Devtel](#devtel) | Drafted | Claims about time, process changes, new checks, retros |
 
 ### Devtel
 
-- **Status:** Planned.
+- **Status:** Drafted: [`.agents/skills/devtel/SKILL.md`](../../.agents/skills/devtel/SKILL.md).
 - **Scope:** using [development telemetry](devtel.md) to measure rather than guess. It says when to reach for devtel: before claiming that something is slow or fast, when weighing a process change, when adding a check, hook, or CI step (measure before and after), and in a retro. It maps each question to the command or view that answers it: where a session's time went, which checks ran again on an unchanged tree, test queue waits, CI time per branch, and the cost of tool calls and tokens. It gives ready-made queries for the common questions, each tested against a real store.
 - **Privacy:** everything stays on the machine; only `mise run devtel-ci-import` calls GitHub, and only when run. Raw transcripts and private paths never go into a pull request or an issue.
 - **Reports:** key numbers first, then actions, then details on demand. No money figures.
