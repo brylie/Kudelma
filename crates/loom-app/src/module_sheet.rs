@@ -969,15 +969,11 @@ pub(crate) fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     // The store has no file, so it only keeps the choice for this run.
     let _ = rig.store.save(preferences);
     let args = <crate::Args as clap::Parser>::parse_from(["loom-app"]);
-    Ok(App::assemble(
-        Err("headless".to_string()),
-        SAMPLE_RATE,
-        loaded,
-        1,
-        &args,
-        rig,
-        false,
-    ))
+    let mut app = App::assemble(Err("headless".to_string()), SAMPLE_RATE, loaded, 1, &args, rig, false);
+    // The module is the point of the sheet: its canvas never says how to
+    // add one, which would draw over the cells.
+    app.one_module = true;
+    Ok(app)
 }
 
 /// Plays a patch's engine in slices of one reduced-motion step, on a clock

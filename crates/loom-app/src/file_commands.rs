@@ -523,6 +523,7 @@ impl App {
         if matches!(self.opening, Some(loom_canvas::Opening::Fit { .. })) {
             self.opening = None;
         }
+        self.one_module = false;
         self.meter = bench::FrameMeter::default();
         // A part of the old patch's inspector lets go of the focus too, so
         // the runtime does not move it to the new inspector's first stop

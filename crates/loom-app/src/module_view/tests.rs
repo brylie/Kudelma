@@ -327,3 +327,30 @@ fn flags_that_do_not_go_together_are_refused() {
     }
     assert!(parse(&["--drive"]).is_err(), "--drive needs --module");
 }
+
+/// The module view and a module sheet show one module on purpose, so their
+/// canvas never says how to add one, even when that module is the
+/// Transport or an audio output, which would count as a new patch: the
+/// line would draw over the module. A new patch is new again
+/// (visual-system.md, The empty patch).
+#[test]
+fn the_module_view_never_says_how_to_add_a_module() {
+    use loom_modules::io::AUDIO_OUT;
+    for descriptor in [&TRANSPORT, &AUDIO_OUT] {
+        let app = view(descriptor.id);
+        assert!(!app.level_is_new(), "the module view of {}", descriptor.id);
+        let sheet = crate::module_sheet::open(hollow(descriptor), crate::preferences::ReducedMotion::Off)
+            .expect("the sheet's patch");
+        assert!(!sheet.level_is_new(), "the sheet of {}", descriptor.id);
+    }
+    let mut ui = Ui::with_app(view(TRANSPORT.id));
+    let canvas = ui.node_of(&crate::canvas::canvas_id());
+    let tree = ui.a11y_tree();
+    assert_eq!(
+        tree.node_by_id(&crate::canvas::canvas_id()).description(),
+        None,
+        "{canvas:?}"
+    );
+    ui.send(Message::File(FileAction::New));
+    assert!(ui.app().level_is_new(), "a new patch is new");
+}

@@ -60,6 +60,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     app.session.engine.holding = true;
     app.session.patch_info.tag_draft = "draft".to_string();
     app.drops.push("dropped.ron".into());
+    app.one_module = true;
     let now = Instant::now();
     for frame in 0..20 {
         app.meter.record(now + Duration::from_millis(frame * 10));
@@ -156,6 +157,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         still: _,
         // The run's, not the patch's: a measured run opens there once.
         opening: _,
+        // The patch's: a new patch is new again.
+        one_module,
         // The window's: the setting outlives every patch.
         motion_seen: _,
         // Set and taken within one `update`.
@@ -195,6 +198,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         // Taken by the first turn, before anything can replace the patch.
         recovery_offer: _,
     } = &app;
+    assert!(!one_module, "a new patch is no longer one module on purpose");
     let PatchSession {
         // A new number for the new patch: `dialogs/tests.rs` covers what it
         // is for.

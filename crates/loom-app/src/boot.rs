@@ -352,6 +352,7 @@ impl App {
             dev_tools: args.dev || args.bench.reporter().is_some(),
             still: None,
             opening: None,
+            one_module: false,
             motion_seen: None,
             pending_shortcut: None,
             a11y: crate::a11y::Access::default(),
@@ -371,6 +372,7 @@ impl App {
         };
         app.settle_session(first_midi, connect_midi, recording_stopped, fresh, repaired);
         app.opening = args.module_view.opening(&app.session.scene);
+        app.one_module = args.module_view.module.is_some();
         (app, buffer_note)
     }
 

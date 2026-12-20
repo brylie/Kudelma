@@ -991,8 +991,13 @@ impl App {
     /// True while the level shown holds nothing the player added: no
     /// modules, or only the patch's Transport, which every patch has, and
     /// an audio output. Its hint goes with the first module
-    /// (visual-system.md, The empty patch).
+    /// (visual-system.md, The empty patch). A patch that shows one module on
+    /// purpose, the module view's or a module sheet's, is never new, even
+    /// when its module is the Transport or an audio output.
     pub(crate) fn level_is_new(&self) -> bool {
+        if self.one_module {
+            return false;
+        }
         let graph = self.session.controller.graph();
         let given = [loom_modules::transport::TRANSPORT.id, loom_modules::io::AUDIO_OUT.id];
         self.session.scene.modules().iter().all(|module| {
