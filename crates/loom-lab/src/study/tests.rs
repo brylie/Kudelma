@@ -8,13 +8,13 @@ fn bar(hardness: f64, ring: f64) -> Controls {
     [("hardness", hardness), ("ring", ring)]
 }
 
-/// The list names eleven different recordings by file name alone, each with a
+/// The list names fifteen different recordings by file name alone, each with a
 /// full hash, a source that ends in that name, and a known role.
 #[test]
-fn the_list_names_eleven_local_recordings() {
+fn the_list_names_fifteen_local_recordings() {
     let files = recordings();
     let hashes: std::collections::BTreeSet<&str> = files.iter().map(|r| r.sha256.as_str()).collect();
-    assert_eq!(hashes.len(), 11);
+    assert_eq!(hashes.len(), 15);
     for item in &files {
         assert!(item.sha256.len() == 64 && item.sha256.chars().all(|c| matches!(c, 'a'..='f' | '0'..='9')));
         assert_eq!(

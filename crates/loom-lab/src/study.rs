@@ -1,5 +1,5 @@
 //! `loom-lab fit`, `map`, and `drive`: a small, fixed listening study of the
-//! violin and the marimba against nine of the eleven audited recordings
+//! violin and the marimba against nine of the fifteen audited recordings
 //! (`docs/dev/acoustic-review.md`).
 //!
 //! The study tries a fixed grid of settings, picks one on two development
@@ -408,7 +408,7 @@ fn start(out: &Path, command: &str) -> Result<Report, Failure> {
 }
 
 /// `loom-lab fit`: the whole study, its page, and its sound map. `folder`
-/// holds the eleven recordings.
+/// holds the fifteen recordings.
 pub fn fit(out: &Path, folder: &Path, gesture: bool) -> Result<(), Failure> {
     let mut report = start(out, "fit")?;
     let mut inputs = BTreeMap::new();
