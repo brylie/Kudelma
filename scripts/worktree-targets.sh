@@ -72,13 +72,32 @@ common=$(cd "$common" && pwd -P)
 is_live() {
     candidate=$1
     candidate_target=$2
-    escaped_target=$(printf '%s' "$candidate_target" | sed 's/\\/\\\\/g; s/"/\\"/g')
+    # Each target-dir the worktree's own config sets, in either file name
+    # and in either TOML form. A value this cannot read, or a relative one,
+    # prints an empty line, which counts as naming this target.
     names_target() {
-        config="$1/.cargo/config.toml"
-        if [ -e "$config" ] && [ ! -r "$config" ]; then
-            return 0
-        fi
-        [ -f "$config" ] && grep -Fxq "target-dir = \"$escaped_target\"" "$config"
+        for config in "$1/.cargo/config" "$1/.cargo/config.toml"; do
+            if [ -e "$config" ] && [ ! -r "$config" ]; then
+                return 0
+            fi
+            [ -f "$config" ] || continue
+            if perl -ne '
+                next unless /^\s*(?:build\.)?target-dir\s*=\s*(.*?)\s*$/;
+                my $v = $1;
+                if ($v =~ /^"((?:[^"\\]|\\.)*)"\s*(?:#.*)?$/) {
+                    (my $s = $1) =~ s/\\(.)/$1/g;
+                    print $s =~ m{^(?:/|[A-Za-z]:[\\/])} ? "$s\n" : "\n";
+                } elsif ($v =~ /^\x27([^\x27]*)\x27\s*(?:#.*)?$/) {
+                    my $s = $1;
+                    print $s =~ m{^(?:/|[A-Za-z]:[\\/])} ? "$s\n" : "\n";
+                } else {
+                    print "\n";
+                }
+            ' "$config" | grep -Fxq -e "$candidate_target" -e ''; then
+                return 0
+            fi
+        done
+        return 1
     }
     if names_target "$candidate"; then
         return 0

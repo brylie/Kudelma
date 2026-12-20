@@ -58,6 +58,8 @@ The linker is already fast: Xcode's ld-prime (`ld -v` gives `ld-27037`).
 
 mbx reports each build in one line at its end, and `mbx stats` sums them up.
 
+To build without mbx in a worktree whose target mbx manages, run setup with `LOOM_MBX=0` first, so the worktree gets a target of its own on the chosen disk. `MBX_DISABLE=1` alone would make Cargo build into the checkout's `target` folder, on the internal disk, since that config sets no `target-dir`.
+
 ## Disk: one place, one budget
 
 `scripts/setup-worktree-target.sh <target-root>` puts mbx's store, and the targets it manages, in a folder named `mbx` beside the target root (`/Volumes/External/LoomDSP/mbx` for `/Volumes/External/LoomDSP/targets`). The target root is the one setting that says where builds go. To move builds to another disk, run setup with a target root there. Setup writes three mbx settings, each only when it differs. mbx keeps them in its own configuration file, for the whole machine (`mbx settings ls`):
