@@ -162,9 +162,9 @@ impl CanvasModel<'_> {
                 .or(Some(HoverTarget::Control(module, widget))),
             // A step grid takes the pointer ahead of its tile. A lane's name
             // in its column gives the whole name, which the column may cut;
-            // a cell gives what it holds; the gap with a lane's length mark
-            // gives the length; elsewhere the grid has its own text. A port
-            // label painted over it hovers as the port.
+            // a cell gives what it holds; the scroll bar's thumb gives its
+            // own text; elsewhere the grid has its own text. A port label
+            // painted over it hovers as the port.
             Some(Hit::Grid { module, widget, .. }) => state.cursor.and_then(|world| {
                 let label = tile_text::port_label_at(self.scene, self.style, world).map(HoverTarget::Port);
                 let tile = self.scene.module(module);

@@ -640,7 +640,7 @@ impl App {
             },
             Event::DepthOpen(id, start) => self.matrix_open_depth(id, start),
             Event::DepthStep(id, percent) => self.matrix_step_depth(id, percent),
-            Event::DepthReleased => self.handle(Message::SliderReleased),
+            Event::DepthReleased => self.post(Message::SliderReleased),
             Event::Source(id, source) => self.matrix_retarget(id, Some(source.output), None),
             Event::Target(id, target) => self.matrix_retarget(id, None, Some((target.module, target.param))),
             Event::Polarity(id, choice) => {
@@ -691,7 +691,7 @@ impl App {
             // began, which records no step.
             if let Some(depth) = edit.stepped_from {
                 self.modulation_message(crate::modulation::Message::Depth { id: edit.id, depth });
-                self.handle(Message::SliderReleased);
+                self.post(Message::SliderReleased);
             }
             self.effect(loom_ui::Effects::focus(access::cell(edit.id, Column::Depth)));
         }
@@ -848,7 +848,7 @@ impl App {
             .take()
             .is_some_and(|edit| edit.stepped_from.is_some())
         {
-            self.handle(Message::SliderReleased);
+            self.post(Message::SliderReleased);
         }
     }
 
@@ -1045,10 +1045,10 @@ impl App {
             .map(|a| modulation::depth_text(a.depth));
         if shown.as_deref() != Some(edit.depth.trim()) {
             self.modulation_message(crate::modulation::Message::Depth { id: edit.id, depth });
-            self.handle(Message::SliderReleased);
+            self.post(Message::SliderReleased);
         } else if edit.stepped_from.is_some() {
             // The steps played already: this closes them as one step.
-            self.handle(Message::SliderReleased);
+            self.post(Message::SliderReleased);
         }
         Some(())
     }
@@ -1066,7 +1066,7 @@ impl App {
         };
         if self.matrix_commit_depth(&edit).is_none() {
             if edit.stepped_from.is_some() {
-                self.handle(Message::SliderReleased);
+                self.post(Message::SliderReleased);
             }
             self.alerts
                 .warn("The typed depth was not used: it must be between -100% and 100%".to_string());

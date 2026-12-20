@@ -442,9 +442,13 @@ impl App {
         }
         // In the open Depth field, the arrows up and down and the Page
         // keys step the depth, as on any value box; Left, Right, Home, and
-        // End move the caret.
+        // End move the caret. Ctrl or Cmd with Up and Down takes the big
+        // step too, as on the number box, for keyboards with no Page keys.
         if in_field {
+            let big = modifiers.shortcut() && !modifiers.shift && !modifiers.alt;
             let step = match key {
+                Key::Up if big => 10.0,
+                Key::Down if big => -10.0,
                 _ if !plain => return None,
                 Key::Up => 1.0,
                 Key::Down => -1.0,
@@ -889,6 +893,7 @@ fn depth_box(card: &Card, draft: Option<String>, access: Access, looks: Looks) -
     let number = NumberBox::new((card.depth + 1.0) / 2.0, style::PANELS.value_throw)
         .default(0.5)
         .key_step(0.005)
+        .page_step(0.05)
         .fine_key_step(0.0005);
     well(Element::number_box(number, modulation::depth_text(card.depth), style::BODY_TEXT).align_x(Align::Start))
         .access(access)

@@ -1,5 +1,5 @@
 //! Tests for a step grid's larger view: its blocks of 16 steps, its step
-//! numbers, its length mark, and the expand mark on a tile
+//! numbers, and the expand mark on a tile
 //! (panel-widgets.md, Step grid, In the larger view).
 
 use super::*;

@@ -79,6 +79,25 @@ fn a_whole_box_steps_by_one_value_and_pages_by_four() {
     assert!(near(to(Key::Down, shortcut()), 0.3));
 }
 
+/// A box given its own big step takes it by Page Up and Page Down and by
+/// the shortcut key with Up and Down, and keeps its arrow step: a depth's
+/// box, whose travel is -100 to 100, steps 1 and 10 points as its field
+/// does.
+#[test]
+fn a_box_takes_the_big_step_it_is_given() {
+    let number = NumberBox::new(0.5, 200.0).key_step(0.005).page_step(0.05);
+    let to = |key, modifiers| {
+        number
+            .after_key(0.5, key, modifiers, shortcut())
+            .expect("a key it takes")
+    };
+    assert!(near(to(Key::Up, NONE), 0.505), "the arrow step stays");
+    assert!(near(to(Key::PageUp, NONE), 0.55));
+    assert!(near(to(Key::PageDown, NONE), 0.45));
+    assert!(near(to(Key::Up, shortcut()), 0.55));
+    assert!(near(to(Key::Down, shortcut()), 0.45));
+}
+
 /// The box's UI ID.
 fn tempo() -> UiId {
     id("tempo")

@@ -6,7 +6,7 @@
 //! focus back to the button. A picked item closes the menu and its command
 //! runs on the next turn, as its own update.
 
-use super::{Place, toolbar_id};
+use super::Place;
 use crate::App;
 use crate::menus::{Check, MenuItem, MenuKind, MenuModel};
 use crate::overlays::{ContextMenu, Overlay};
@@ -113,7 +113,10 @@ impl App {
             self.overlays.close_tile_menu();
             return;
         }
-        let by_key = self.focus.as_ref() == Some(&toolbar_id().with(menu.name()));
+        // Opened by Enter or Space, it starts on its first item; by a
+        // click, on none, even on a button that has the focus (the latest
+        // press decides, as for Open recent).
+        let by_key = self.window_now.by_key;
         self.overlays.open(Overlay::Menu(ContextMenu::Bar(menu)));
         if by_key {
             self.menu_move(0);

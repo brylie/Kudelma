@@ -1192,6 +1192,7 @@ fn depth_box(a: &AssignmentRow, looks: Looks) -> Element {
     let number = NumberBox::new((a.depth + 1.0) / 2.0, style::PANELS.value_throw)
         .default(0.5)
         .key_step(0.005)
+        .page_step(0.05)
         .fine_key_step(0.0005);
     well(Element::number_box(number, a.depth_text.clone(), style::BODY_TEXT).align_x(Align::Start)).access(
         Access::new(Role::Slider, "Depth")

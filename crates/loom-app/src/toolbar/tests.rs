@@ -906,6 +906,31 @@ fn the_map_items_are_a_named_group() {
     );
 }
 
+/// A toolbar menu opened by Enter starts on its first item; opened by a
+/// click, it starts on none, also when the button it opens from still has
+/// the focus from the keys: the latest press decides, not the focus
+/// (WAI-ARIA APG, Menu Button).
+#[test]
+fn a_menu_opened_by_a_click_starts_on_no_item_even_from_a_focused_button() {
+    use loom_ui_core::{Key, Modifiers};
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let file = toolbar_id().with(BarMenu::File.name());
+    ui.a11y_action(&file, accesskit::Action::Focus);
+    let _ = ui.redraw();
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().overlays.bar_menu(), Some(BarMenu::File));
+    assert_eq!(ui.app().overlays.menu_highlight(), Some(0), "by Enter: the first item");
+    ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().overlays.bar_menu(), None, "Escape closes it");
+    assert_eq!(ui.runtime().focused(), Some(&file), "the focus is back on File");
+    let _ = ui.click_at(&file);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().overlays.bar_menu(), Some(BarMenu::File));
+    assert_eq!(ui.app().overlays.menu_highlight(), None, "by a click: no item");
+}
+
 /// A menu item's key is quiet, and takes the row's own text colour on the
 /// raised highlight, where quiet would fall under 4.5:1 (visual-system.md,
 /// Menus).

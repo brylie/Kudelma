@@ -95,6 +95,14 @@ impl NumberBox {
         self
     }
 
+    /// How far Page Up and Page Down, and the shortcut key with Up and Down,
+    /// move it, as a share of the travel: the big step.
+    #[must_use]
+    pub fn page_step(mut self, step: f32) -> Self {
+        self.page_step = step.abs();
+        self
+    }
+
     /// The position a double-click resets it to, the default's place on
     /// the travel.
     #[must_use]

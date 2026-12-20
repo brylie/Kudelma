@@ -811,6 +811,20 @@ fn the_open_depth_field_steps_live_with_the_arrows_and_page_keys() {
         Some(crate::modulation::depth_text(at(-10.0))),
         "Page Down steps 10%"
     );
+    // Ctrl or Cmd with Up and Down takes the same big step, for a keyboard
+    // with no Page keys.
+    key_with(&mut ui, Key::Up, Modifiers::platform_shortcut());
+    assert_eq!(
+        draft(&ui),
+        Some(crate::modulation::depth_text(at(0.0))),
+        "the shortcut and Up steps 10%"
+    );
+    key_with(&mut ui, Key::Down, Modifiers::platform_shortcut());
+    assert_eq!(
+        draft(&ui),
+        Some(crate::modulation::depth_text(at(-10.0))),
+        "the shortcut and Down steps 10%"
+    );
     assert!((depth_now(&ui) - at(-10.0)).abs() < 1e-6, "{}", depth_now(&ui));
     key(&mut ui, Key::Enter);
     assert!((depth_now(&ui) - at(-10.0)).abs() < 1e-6, "{}", depth_now(&ui));

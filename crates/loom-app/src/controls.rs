@@ -719,7 +719,7 @@ impl App {
                 if let Some(depth) = crate::matrix::parse_depth(&draft.draft.text) {
                     self.close_slider_gesture();
                     self.modulation_message(crate::modulation::Message::Depth { id, depth });
-                    self.handle(Message::SliderReleased);
+                    self.post(Message::SliderReleased);
                 }
                 self.session.value_draft = None;
             }
