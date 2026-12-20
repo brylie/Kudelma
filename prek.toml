@@ -48,9 +48,9 @@
 default_install_hook_types = ["pre-commit", "pre-push", "post-commit", "post-checkout", "post-merge", "post-rewrite"]
 default_stages = ["pre-commit", "pre-push"]
 
-# Build output, and third-party agent skills vendored into .agents/, are not
-# ours to reformat.
-exclude = { glob = ["**/target/**", ".agents/**"] }
+# Build output, and the third-party rust-skills vendored into .agents/skills/,
+# are not ours to reformat. Our own skills in .agents/skills/ are checked.
+exclude = { glob = ["**/target/**", ".agents/skills/rust-skills/**"] }
 
 # ---------------------------------------------------------------------------
 # Fast, built-in file checks (no network, no setup).
@@ -194,7 +194,7 @@ name = "ADR citations in agent instruction files"
 entry = "sh scripts/devtel/run.sh adr-citations sh scripts/check-adr-citations.sh"
 language = "system"
 verbose = true
-files = "^(docs/adr/[0-9]{4}-.*|(.*/)?(AGENTS|CLAUDE)|\\.claude/.*)\\.md$"
+files = "^(docs/adr/[0-9]{4}-.*|(.*/)?(AGENTS|CLAUDE)|\\.(claude|agents)/.*)\\.md$"
 pass_filenames = false
 
 [[repos.hooks]]

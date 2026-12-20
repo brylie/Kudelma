@@ -6,6 +6,13 @@ scripts_dir=$(cd "$(dirname "$0")" && pwd -P)
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/loom-worktree-targets.XXXXXX")
 scratch=$(cd "$scratch" && pwd -P)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
+# The tests up to the mbx ones below are for a target of the worktree's own,
+# so they turn mbx off. Cargo's home is empty, so no config of the person
+# running the tests sets a target-dir.
+LOOM_MBX=0
+CARGO_HOME="$scratch/cargo home"
+mkdir -p "$CARGO_HOME"
+export LOOM_MBX CARGO_HOME
 repo="$scratch/repo with spaces"
 targets="$scratch/target root with spaces"
 worktree="$scratch/worktree with spaces"
@@ -169,4 +176,137 @@ printf '%s\n' "$out" | grep -Fq "scripts/setup-worktree-target.sh \"$targets\""
 printf '%s\n' "$out" | grep -Fq 'mise trust && mise install'
 LOOM_SCCACHE= PATH=/usr/bin:/bin CARGO_MANIFEST_DIR="$guard/crates/x" sh "$guard/scripts/rustc-wrapper.sh" true
 LOOM_SCCACHE= PATH=/usr/bin:/bin CARGO_MANIFEST_DIR="$HOME/.cargo/registry/src/x" sh "$guard/scripts/rustc-wrapper.sh" true
+
+# With mbx, setup leaves the target to mbx: the config sets no target-dir,
+# and keeps a comment the external-drive hook looks for. It
+# sets mbx's store beside the target root, one budget, and the idle age,
+# each only when it differs. A stub mbx keeps the settings in a file.
+stub="$scratch/mbx stub"
+settings="$scratch/mbx settings"
+sets="$scratch/mbx sets"
+: > "$settings"
+: > "$sets"
+cat > "$stub" <<STUB
+#!/bin/sh
+[ "\$1" = settings ] || exit 2
+case \$2 in
+get) sed -n "s|^\$3=||p" "$settings" ;;
+set)
+    grep -v "^\$3=" "$settings" > "$settings.new" || true
+    printf '%s=%s\n' "\$3" "\$4" >> "$settings.new"
+    mv "$settings.new" "$settings"
+    printf '%s\n' "\$3" >> "$sets"
+    ;;
+esac
+STUB
+chmod +x "$stub"
+mbx_worktree="$scratch/mbx worktree"
+cd "$repo"
+git worktree add -q -b test-mbx "$mbx_worktree"
+mbx_config="$mbx_worktree/.cargo/config.toml"
+LOOM_MBX=$stub "$scripts_dir/setup-worktree-target.sh" "$targets" "$mbx_worktree" > "$scratch/mbx.txt"
+grep -Fq 'mbx manages the Cargo target' "$scratch/mbx.txt"
+if grep -q '^target-dir' "$mbx_config"; then
+    echo 'setup set a target-dir for mbx' >&2
+    exit 1
+fi
+grep -q '^jobs = ' "$mbx_config"
+grep -Fq "target-dir = \"$targets/\"" "$mbx_config"
+grep -Fxq "cache_dir=$scratch/mbx" "$settings"
+grep -Fxq 'gc.max_total_size=300GiB' "$settings"
+grep -Fxq 'target.max_age=1d' "$settings"
+[ "$(wc -l < "$sets")" -eq 3 ]
+LOOM_MBX=$stub "$scripts_dir/setup-worktree-target.sh" "$targets" "$mbx_worktree" >/dev/null
+[ "$(wc -l < "$sets")" -eq 3 ]
+LOOM_MBX=$stub LOOM_BUILD_BUDGET=100GiB "$scripts_dir/setup-worktree-target.sh" "$targets" "$mbx_worktree" >/dev/null
+grep -Fxq 'gc.max_total_size=100GiB' "$settings"
+# On Windows there is no mbx.
+LOOM_MBX=$stub LOOM_UNAME=MINGW64_NT-10.0 "$scripts_dir/setup-worktree-target.sh" "$targets" "$mbx_worktree" >/dev/null
+grep -q '^target-dir' "$mbx_config"
+
+# A target-dir that the worktree would inherit, from a checkout above it or
+# from Cargo's home, keeps mbx off, with a warning that says what to fix.
+mkdir -p "$repo/.cargo"
+printf '[build]\ntarget-dir = "%s/shared"\n' "$targets" > "$repo/.cargo/config.toml"
+nested="$repo/.claude/worktrees/nested"
+git worktree add -q -b test-nested "$nested"
+LOOM_MBX=$stub "$scripts_dir/setup-worktree-target.sh" "$targets" "$nested" > /dev/null 2> "$scratch/nested.txt"
+grep -Fq "$repo/.cargo/config.toml sets a target-dir" "$scratch/nested.txt"
+grep -q '^target-dir' "$nested/.cargo/config.toml"
+git worktree remove --force "$nested"
+rm "$repo/.cargo/config.toml"
+printf '[build]\ntarget-dir = "%s/shared"\n' "$targets" > "$CARGO_HOME/config.toml"
+LOOM_MBX=$stub "$scripts_dir/setup-worktree-target.sh" "$targets" "$mbx_worktree" > /dev/null 2> "$scratch/home.txt"
+grep -Fq 'Remove the target-dir line there' "$scratch/home.txt"
+grep -q '^target-dir' "$mbx_config"
+rm "$CARGO_HOME/config.toml"
+LOOM_MBX=$stub "$scripts_dir/setup-worktree-target.sh" "$targets" "$mbx_worktree" >/dev/null
+if grep -q '^target-dir' "$mbx_config"; then
+    echo 'setup kept a target-dir after the inherited one went' >&2
+    exit 1
+fi
+
+# Crack 1: a worktree still on disk whose config no longer names its old
+# target (here mbx took over) leaves that target an orphan, and a prune
+# empties it. A build that still holds Cargo's lock there keeps it.
+mbx_key=$(printf '%s' "$mbx_worktree" | git hash-object --stdin | cut -c 1-16)
+old_target="$targets/$mbx_key"
+[ -f "$old_target/.loomdsp-worktree-target" ]
+[ -d "$mbx_worktree" ]
+"$scripts_dir/worktree-targets.sh" "$targets" > "$scratch/unused.txt"
+grep -Fq "would prune	$old_target" "$scratch/unused.txt"
+mkdir -p "$old_target/debug"
+: > "$old_target/debug/.cargo-lock"
+perl -e 'use Fcntl qw(:flock); open(my $l, "<", $ARGV[0]) or die; flock($l, LOCK_EX) or die; print "held\n"; $| = 1; sleep 60' \
+    "$old_target/debug/.cargo-lock" > "$scratch/held.txt" &
+holder=$!
+while [ ! -s "$scratch/held.txt" ]; do sleep 0.1; done
+"$scripts_dir/worktree-targets.sh" "$targets" --prune > "$scratch/busy.txt"
+kill "$holder"
+wait "$holder" 2>/dev/null || true
+grep -Fq "busy	$old_target" "$scratch/busy.txt"
+[ -d "$old_target" ]
+"$scripts_dir/worktree-targets.sh" "$targets" --prune > "$scratch/unused-prune.txt"
+grep -Fq "pruned	$old_target" "$scratch/unused-prune.txt"
+[ ! -e "$old_target" ]
+[ -d "$mbx_worktree" ]
+
+# Cargo reads `.cargo/config` too, before `config.toml`. One in Cargo's
+# home that sets target-dir keeps mbx off as well.
+printf '[build]\ntarget-dir = "%s/shared"\n' "$targets" > "$CARGO_HOME/config"
+LOOM_MBX=$stub "$scripts_dir/setup-worktree-target.sh" "$targets" "$mbx_worktree" > /dev/null 2> "$scratch/legacy-name.txt"
+grep -Fq "$CARGO_HOME/config sets a target-dir" "$scratch/legacy-name.txt"
+rm "$CARGO_HOME/config"
+
+# A target stays in use whatever form its config gives the line: a comment
+# after it, the dotted key, or the old file name. A value that cannot be
+# read, or a relative one, keeps it too, since a doubt never deletes.
+kept="$scratch/kept worktree"
+git worktree add -q -b test-kept "$kept"
+"$scripts_dir/setup-worktree-target.sh" "$targets" "$kept" >/dev/null
+kept_key=$(printf '%s' "$kept" | git hash-object --stdin | cut -c 1-16)
+kept_target="$targets/$kept_key"
+kept_config="$kept/.cargo/config.toml"
+check_kept() {
+    "$scripts_dir/worktree-targets.sh" "$targets" > "$scratch/kept.txt"
+    if ! grep -Fq "	$kept_target	$kept" "$scratch/kept.txt" || grep -Fq "would prune	$kept_target" "$scratch/kept.txt"; then
+        echo "a target in use counted as unused: $1" >&2
+        exit 1
+    fi
+}
+check_kept 'as setup writes it'
+sed "s|^target-dir = .*|target-dir = \"$kept_target\" # kept|" "$kept_config" > "$kept_config.new"
+mv "$kept_config.new" "$kept_config"
+check_kept 'with a comment'
+printf 'build.target-dir = "%s"\n' "$kept_target" > "$kept_config"
+check_kept 'as a dotted key'
+mv "$kept_config" "$kept/.cargo/config"
+check_kept 'in .cargo/config'
+printf '[build]\ntarget-dir = "target"\n' > "$kept/.cargo/config"
+check_kept 'relative'
+printf '[build]\ntarget-dir = { odd = 1 }\n' > "$kept/.cargo/config"
+check_kept 'unreadable value'
+rm "$kept/.cargo/config"
+"$scripts_dir/worktree-targets.sh" "$targets" > "$scratch/kept.txt"
+grep -Fq "would prune	$kept_target" "$scratch/kept.txt"
 printf 'worktree target tests passed\n'

@@ -82,23 +82,26 @@ The steps, and how to pull a bad release, are in [Releasing](../dev/releasing.md
 
 ### Signing
 
-The macOS app is signed with a Developer ID certificate and notarised by Apple when the six signing secrets are set in the `release` environment. The workflow imports the certificate into a keychain that lives only for the job, stores the notarisation API key there as a `notarytool` profile, and names both for the packaging script, which signs, notarises, and staples the app before it zips it. **Check signature** then checks the app in the zip. The secrets, and the commands that set them, are in [Releasing](../dev/releasing.md#signing-secrets).
+The macOS app is signed with a Developer ID certificate and notarised by Apple when the six signing secrets are set in the `release` environment. The workflow imports the certificate into a keychain that lives only for the job, stores the notarisation API key there as a `notarytool` profile, and sets the names `LOOM_SIGN_IDENTITY`, `LOOM_NOTARY_PROFILE`, and `LOOM_NOTARY_KEYCHAIN`. `scripts/package-release.sh` then runs `scripts/sign-macos.sh`, which signs, notarises, and staples the app before it is zipped. **Check signature** then checks the app in the zip. The secrets, and the commands that set them, are in [Releasing](../dev/releasing.md#set-up-once-on-github).
 
 With no secrets set, the build is unsigned, and the workflow and the release notes say so. *Why:* the path without a certificate must keep working, for a dry run from a branch and before the secrets exist.
 
+A local build on the maintainer's Mac is signed the same way. With `LOOM_SIGN_IDENTITY` set, `scripts/sign-macos.sh` signs with the Developer ID certificate and the hardened runtime, using the entitlements in `scripts/macos-entitlements.plist`. With `LOOM_NOTARY_PROFILE` set too, it notarises the app with `notarytool` and staples the ticket. Both settings are names: the key and the password stay in the keychain. With neither set, it says so and leaves the ad hoc signature. The steps for the certificate and the profile are in [macOS signing](../dev/macos-signing.md). *Why a script of its own:* the same step serves a build on the maintainer's Mac and the workflow, so the workflow only has to fill a temporary keychain and set the names.
+
+Without a certificate, `scripts/bundle-macos.sh` signs the bundle ad hoc, which needs no certificate. *Why:* the linker signs only the bare binary, and that signature does not cover `Info.plist`. A bundle signed that way fails `codesign --verify`, and a downloaded copy can be reported as damaged, with no way to open it from System Settings. An ad hoc signature over the whole bundle is valid, so the player meets the ordinary first-launch check in the table below.
+
 | System | Needs | Where it goes |
 |---|---|---|
-| macOS | Developer ID certificate and a notarisation API key, as GitHub secrets | The workflow fills a temporary keychain. `scripts/package-release.sh` signs, notarises, and staples `LoomDSP.app` before it is zipped. |
+| macOS | Developer ID certificate and a notarisation API key, as GitHub secrets | The workflow fills a temporary keychain and sets the names. `scripts/package-release.sh` signs, notarises, and staples `LoomDSP.app` before it is zipped, as it does locally. |
 | Windows | A signing certificate, or a signing service account | Not yet: Windows has no download (ADR-0097). |
 
 ### First launch
 
-Unsigned builds make the operating system warn. `README.txt`, the project README, and the getting-started guide give these steps.
+Builds without a certificate make the operating system warn. `README.txt`, the project README, and the getting-started guide give these steps. A notarised macOS build only asks once whether to open an app downloaded from the internet, and its `README.txt` says so instead: `scripts/package-release.sh` chooses the text by checking the stapled ticket.
 
 | System | What happens | What to do |
 |---|---|---|
-| macOS | "LoomDSP cannot be opened" because the developer is not verified | Right-click `LoomDSP.app`, choose **Open**, then **Open** again. Or allow it under System Settings, Privacy & Security. |
-| Windows | SmartScreen shows "Windows protected your PC" | Choose **More info**, then **Run anyway**. |
+| macOS | The app is not opened, because Apple cannot check it | Close the message. In System Settings, Privacy & Security, choose **Open Anyway** beside LoomDSP, and confirm with **Open Anyway** and the password when asked. On macOS 14 or older, right-click the app and choose **Open**. Since macOS 15, that right-click no longer passes the check. |
 | Linux | No warning | Run `chmod +x loom-app` if the file is not executable, then `./loom-app`. |
 
 Each page says why the warning appears (the build is not signed yet) and how to check the download: compare its SHA-256 with `SHA256SUMS.txt`.
@@ -129,6 +132,15 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 - [x] Given `fnox.toml` and the release workflow, then they name the same six CI signing secrets (`scripts/tests/test_release_version.py`).
 - [ ] Manual, on each system: download the release, check the checksum, open the app following `README.txt`, play `subtractive.ron` with a MIDI keyboard or **Hold note**, and hear sound.
 - [ ] Manual: `loom --help` runs from the unpacked Linux archive.
+
+### macOS signing
+
+- [x] Given a bundle from `scripts/bundle-macos.sh`, when it is checked with `codesign --verify --deep --strict`, then it is valid (it is signed ad hoc over the whole bundle).
+- [x] Given no `LOOM_SIGN_IDENTITY`, when `scripts/package-release.sh macos arm64` runs, then `scripts/sign-macos.sh` says the app keeps its ad hoc signature, exits 0, and the zip's `README.txt` gives the Open Anyway steps.
+- [x] Given `LOOM_SIGN_IDENTITY=-` (an ad hoc stand-in for a certificate), when `scripts/sign-macos.sh` runs, then the app is signed with the hardened runtime and the audio input entitlement, and it starts.
+- [ ] Manual: with Brylie's Developer ID and notary profile set, the script signs, notarises, and staples; on a second Mac, `spctl --assess` answers `source=Notarized Developer ID` and `xcrun stapler validate` succeeds ([macOS signing](../dev/macos-signing.md)).
+- [ ] Manual: the notarised app plays `subtractive.ron` with sound from a MIDI keyboard, so the hardened runtime blocks neither audio nor MIDI.
+- [ ] Manual: on macOS 15 or later, a downloaded build without a Developer ID opens after Open Anyway in System Settings, as `README.txt` says.
 
 ## Out of scope
 

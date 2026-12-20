@@ -1,8 +1,7 @@
 //! Tests of the shared folder of recordings, with made-up files.
 
 use super::*;
-use crate::study::recordings;
-use loom_analysis::review::read::digest_bytes;
+use crate::review::read::digest_bytes;
 
 /// Two made-up recordings whose listed hashes are those of `first` and
 /// `second`.

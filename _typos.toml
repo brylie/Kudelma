@@ -1,8 +1,8 @@
 # Spell-check configuration for the `typos` CI job.
 [files]
 # Generated files: hashes and crate names, not prose.
-# Third-party agent skills vendored into .agents/ are not ours to fix.
-extend-exclude = ["*.lock", "*.png", "target/", ".agents/"]
+# The third-party rust-skills vendored into .agents/skills/ are not ours to fix.
+extend-exclude = ["*.lock", "*.png", "target/", ".agents/skills/rust-skills/"]
 
 [default.extend-words]
 # Udo Zölzer, editor of DAFX, cited in the filter explainers.

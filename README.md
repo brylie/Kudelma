@@ -82,7 +82,7 @@ There is no download yet for Intel Macs or Windows, so [build it yourself](#buil
 
 These early alpha builds are not signed yet, so macOS warns the first time. Each download has a `README.txt` with the steps:
 
-- **macOS:** right-click `LoomDSP.app`, choose **Open**, then **Open** again.
+- **macOS:** double-click `LoomDSP.app`. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside LoomDSP. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
 - **Linux:** run `./loom-app` in a terminal.
 
 Open `patch-library/patches/subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `patch-library/patches/polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
