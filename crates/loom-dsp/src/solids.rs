@@ -111,8 +111,8 @@ impl Instrument {
     #[inline]
     #[must_use]
     pub fn rings_for(self, hz: f32) -> f32 {
-        let [outside, inside] = self.kind().loss;
-        LN_1000 / (outside + inside * hz * hz)
+        let [outside, wood, inside] = self.kind().loss;
+        LN_1000 / (outside + wood * hz + inside * hz * hz)
     }
 
     /// How far its tube is open when the player asks for `resonator`. One that has no
@@ -255,11 +255,12 @@ enum Start {
 struct Kind {
     /// Its partials, the transverse modes of the bar first.
     partials: &'static [Partial],
-    /// How fast the first mode dies, with its tube: `a + b f²`, in nepers a
-    /// second. `a` is what the cords and the tube take, and `b` is the loss
+    /// How fast the first mode dies, with its tube: `a + c f + b f²`, in nepers
+    /// a second. `a` is what the cords and the tube take, and `b` is the loss
     /// inside the material (A. Chaigne and V. Doutaut, *JASA* 101(1), 1997, as
-    /// T. D. Rossing, *Acoust. Sci. & Tech.* 22(3), 2001, tells it).
-    loss: [f32; 2],
+    /// T. D. Rossing, *Acoust. Sci. & Tech.* 22(3), 2001, tells it). `c` is 0
+    /// but for the marimba, whose recorded bars lose in step with their pitch.
+    loss: [f32; 3],
     /// What sets it going.
     start: Start,
     /// How long the softest and the hardest mallet touch the bar at 440 Hz, in
@@ -326,11 +327,14 @@ const HARDEST_MOST: f32 = 0.9;
 /// share of the length from one end.
 const USUAL_PLACE: f32 = 0.42;
 
-// The ratios of the marimba and the xylophone are one measured bar of each (J.
-// Woodhouse, *Euphonics*, section 3.3). How the marimba's slide on small bars is
-// from T. D. Rossing, J. Yoo, and A. Morrison, *Acoust. Sci. & Tech.* 25(6),
-// 2004. That mode 2 rings a quarter as long as mode 1 and mode 3 a tenth is from
-// I. Bork, *Applied Acoustics* 46, 1995, as others quote it. The tube's effect
+// The ratios of the xylophone, and of the marimba's fourth and fifth modes, are
+// one measured bar of each (J. Woodhouse, *Euphonics*, section 3.3). The
+// marimba's second and third modes are at 4 and 10 times the note, as its maker
+// tunes them and as the recordings below have them from C2 to C4. How they
+// slide on small bars is from T. D. Rossing, J. Yoo, and A. Morrison, *Acoust.
+// Sci. & Tech.* 25(6), 2004, and the third starts to slide at E4, where the
+// recorded one does. That mode 2 rings a quarter as long as mode 1 and mode 3 a
+// tenth is from I. Bork, *Applied Acoustics* 46, 1995, as others quote it. The tube's effect
 // on the ring is from F. Soares and others, *Tecniacústica*, 2022, at a middle
 // distance from the bar. How loud each mode sounds, what the tube adds, and the
 // mallets' times are our own round numbers, set by measuring in the lab. Nobody
@@ -347,7 +351,7 @@ const USUAL_PLACE: f32 = 0.42;
 // fades fast up the keyboard: 2 dB over the first mode on C3, 13 dB under on
 // C4, 37 dB under on C5, and gone on C6. So that player's mallet touches every
 // bar for about as long, and ours does too: the usual one for two thirds of a
-// millisecond in a full blow. The third mode is twice as loud as the first for
+// millisecond in a full blow. The third mode is 2.5 times as loud as the first for
 // a blow that wakes all alike, as a higher mode sends more sound out for the
 // same swing.
 //
@@ -355,18 +359,29 @@ const USUAL_PLACE: f32 = 0.42;
 // and loud on seven notes, gives how the blow's speed changes the touch
 // ([`WOUND`]).
 //
-// Not settled: on C2 the recorded third mode is 16 dB lower than ours, and the
-// two lowest octaves ring two to three times longer than ours.
+// How long a bar rings is our own fit to the same ten notes: the first mode
+// falls by 0.6 nepers a second and by 0.0122 more for each hertz of the note.
+// That is 4.9 s on C2, 1.8 s on C4, and 0.5 s on C6, where the recordings have
+// 5.0 to 5.4 s, 1.5 to 1.6 s, and 0.5 s. A loss in step with the pitch is a
+// bar that loses the same share of its sound in every swing, a Q of about 260.
+// The marimba of the Versilian library rings two to three times longer on
+// every note, so this is one instrument in one room.
+//
+// Not settled: on C2 the third mode starts 16 dB lower in the one Iowa take
+// than ours. The low loud notes of the Versilian library start it level with
+// the first mode or up to 9 dB over, as ours do, so ours stays. The recorded
+// fourth mode is near 19 times the note on the low bars, where ours is at
+// 16.27.
 
 const MARIMBA: Kind = Kind {
     partials: &[
         p(1.0, 1.0, 1.0),
-        p(3.92, 0.5, 0.25).slides(740.0, 2.5),
-        p(9.24, 2.0, 0.06).slides(262.0, 4.5),
+        p(4.0, 0.5, 0.25).slides(740.0, 2.5),
+        p(10.0, 2.5, 0.06).slides(330.0, 4.5),
         p(16.27, 0.2, 0.06).slides(131.0, 6.0),
         p(24.22, 0.12, 0.04),
     ],
-    loss: [4.0, 9.0e-6],
+    loss: [0.6, 0.0122, 0.0],
     start: Start::Bar,
     touch: [0.003, 0.0003],
     tube: [2.0, 0.35],
@@ -385,7 +400,7 @@ const XYLOPHONE: Kind = Kind {
         p(14.01, 0.2, 0.08),
         p(19.66, 0.12, 0.06),
     ],
-    loss: [9.0, 5.0e-6],
+    loss: [9.0, 0.0, 5.0e-6],
     start: Start::Bar,
     touch: [0.0015, 0.0002],
     tube: [2.0, 0.4],
@@ -405,7 +420,7 @@ const VIBRAPHONE: Kind = Kind {
         p(9.9, 0.25, 0.15),
         p(16.3, 0.12, 0.08),
     ],
-    loss: [1.18, 2.5e-7],
+    loss: [1.18, 0.0, 2.5e-7],
     start: Start::Bar,
     touch: [0.003, 0.0003],
     tube: [2.0, 0.35],
@@ -425,7 +440,7 @@ const GLOCKENSPIEL: Kind = Kind {
         p(8.93, 0.3, 0.2),
         p(13.34, 0.2, 0.12),
     ],
-    loss: [0.8, 8.0e-8],
+    loss: [0.8, 0.0, 8.0e-8],
     start: Start::Bar,
     touch: [0.0012, 0.00028],
     tube: [1.0, 1.0],
@@ -453,7 +468,7 @@ const TUBULAR_BELLS: Kind = Kind {
         p(7.3, 0.25, 0.28).pair(),
         p(8.62, 0.18, 0.22).pair(),
     ],
-    loss: [0.75, 5.0e-7],
+    loss: [0.75, 0.0, 5.0e-7],
     start: Start::Blow,
     touch: [0.0016, 0.0003],
     tube: [1.0, 1.0],
@@ -473,7 +488,7 @@ const SINGING_BOWL: Kind = Kind {
         p(7.92, 0.3, 0.13).pair(),
         p(10.94, 0.2, 0.08).pair(),
     ],
-    loss: [0.25, 1.5e-6],
+    loss: [0.25, 0.0, 1.5e-6],
     start: Start::Blow,
     touch: [0.005, 0.0008],
     tube: [1.0, 1.0],
@@ -489,7 +504,7 @@ const SINGING_BOWL: Kind = Kind {
 /// figure 2.
 const KALIMBA: Kind = Kind {
     partials: &[p(1.0, 1.0, 1.0), p(5.63, 1.2, 0.3), p(15.8, 1.0, 0.1)],
-    loss: [4.3, 6.5e-6],
+    loss: [4.3, 0.0, 6.5e-6],
     start: Start::Pluck,
     touch: [0.003, 0.0003],
     tube: [1.0, 1.0],
@@ -510,7 +525,7 @@ const CELESTA: Kind = Kind {
         p(5.15, 0.12, 0.3),
         p(8.43, 0.06, 0.2),
     ],
-    loss: [1.6, 4.0e-7],
+    loss: [1.6, 0.0, 4.0e-7],
     start: Start::Blow,
     touch: [0.003, 0.0004],
     tube: [1.0, 1.0],

@@ -79,30 +79,47 @@ The marimba's third mode and its mallet are set against two open collections. Ea
 
 | Note and mallet | Second mode, recorded | Second mode, ours | Third mode, recorded | Third mode, ours |
 |---|---|---|---|---|
-| C2, yarn | on a node | −9 | −9 | +7 |
-| C3, yarn | −14 | −9 | +2 | +2 |
-| C4, yarn | −12 | −11 | −13 | −12 |
-| C5, yarn | −29 | −19 | −37 | −25 |
-| C6, yarn | −31 | −28 | gone | −57 |
+| C2, yarn | on a node | −9 | −9 | +6 |
+| C3, yarn | −14 | −9 | +2 | +3 |
+| C4, yarn | −12 | −11 | −13 | −14 |
+| C5, yarn | −29 | −20 | −37 | −29 |
+| C6, yarn | −31 | −29 | gone | −57 |
 | C4, cord | on a node | | −10 | |
-| C4, rubber | on a node | −9 with the hardest | −5 | +2 with the hardest |
+| C4, rubber | on a node | −9 with the hardest | −5 | +3 with the hardest |
 | E4, rubber | −18 | | −8 | |
 | G4, rubber | −12 | | −17 | |
 | C5, rubber | −15 | −11 with the hardest | −19 | −3 with the hardest |
 
 The recorded third mode rings 0.06 to 0.08 as long as the first on C4. Ours rings 0.06 as long.
 
-**Soft, medium, and loud strokes** of the marimba in the [Versilian Community Sample Library](https://versilian-studios.com/vcsl/) (CC0), on seven notes. Its files are named an octave under the pitch they sound. From loud to soft, about 28 dB of level, the second mode loses 8 to 30 dB against the first and the third loses 20 to 47 dB. Ours, over the 18 dB from a full blow to a sixth of its speed: 8 to 26 dB and 18 to 28 dB.
+**Soft, medium, and loud strokes** of the marimba in the [Versilian Community Sample Library](https://versilian-studios.com/vcsl/) (CC0), on seven notes. Its files are named an octave under the pitch they sound. From loud to soft, about 28 dB of level, the second mode loses 8 to 30 dB against the first and the third loses 20 to 47 dB. Ours, over the 18 dB from a full blow to a sixth of its speed: 8 to 27 dB and 14 to 20 dB.
 
-Five choices follow. Each is a departure that the recordings ask for, and each holds for the marimba alone.
+Seven choices follow. Each is a departure that the recordings ask for, and each holds for the marimba alone.
 
-- **The third mode is twice as loud as the first** for a blow that wakes all alike. *Why:* a higher mode sends more sound out for the same swing, and no shorter touch alone reaches the recorded click.
+- **The third mode is two and a half times as loud as the first** for a blow that wakes all alike. *Why:* a higher mode sends more sound out for the same swing, and no shorter touch alone reaches the recorded click.
 - **The third mode rings 0.06 as long as the first,** where I. Bork's figure, as others quote it, is a tenth.
 - **The usual mallet is at 67% of the way from the softest to the hardest,** and touches a bar for two thirds of a millisecond in a full blow.
 - **One mallet touches every bar for as long,** where the other instruments' mallets get shorter up the keyboard. *Why:* the recorded player used one pair of yarn mallets from C2 to C6, and the click fades up the keyboard as a touch of one length makes it fade. In a full blow the touch is never longer than half a swing of the note, since the bar pushes the mallet off as it comes back. The half is our own round number. A softer blow still touches longer than that, by the law below, because the recorded soft strokes lose their upper modes on the high notes too. So from about C6 up, Hardness changes little.
 - **A softer blow touches longer than Hertz's law says:** the touch follows the speed to the power −0.375, where Hertz gives −0.2. *Why:* a wound head stiffens as a harder blow presses the winding flat. The number is our own fit to the soft and loud strokes above.
 
-Two players and two instruments stand behind these numbers. Three things stay open. On C2 the recorded third mode is 16 dB lower than ours. The two lowest octaves ring two to three times longer than ours: 5.4 s on C2 and 3.0 s on C3, against 1.7 s. And the recordings put the second mode at 4.00 times the note, where ours is 3.92 from one measured bar.
+- **A bar loses its sound in step with its pitch:** the first mode falls by 0.6 nepers a second, and by 0.0122 more for each hertz of the note. The other instruments keep the law of A. Chaigne and V. Doutaut, a fixed loss and one that grows with the square of the pitch. *Why:* a fixed loss ends every low bar after the same time, and the recorded bars ring longer the lower they are, for 3 to 5 s in the two lowest octaves. A loss in step with the pitch is a bar that loses the same share of its sound in every swing, a Q of about 260. The number is our own fit to the ring times below.
+- **The second and third modes are at 4 and 10 times the note,** as a maker tunes them, where one measured bar gives 3.92 and 9.24. The third starts to slide down at E4. *Why:* the recordings have them at 3.99 to 4.03 and at 9.9 to 10.3 from C2 to C4, and the third at 8.1 to 8.6 on C5.
+
+How long the first mode takes to fall by 60 dB, in seconds:
+
+| Note | Recorded, Iowa | Ours |
+|---|---|---|
+| C2 | 5.0 to 5.4 | 4.9 |
+| C3 | 3.0 to 3.3 | 3.1 |
+| C4 | 1.5 to 1.6, three mallets | 1.8 |
+| E4 | 1.6 | 1.5 |
+| G4 | 1.3 | 1.3 |
+| C5 | 1.0, two mallets | 1.0 |
+| C6 | 0.5 | 0.5 |
+
+The upper modes ring as a share of the first, so they ring longer on the low bars too. The recorded second mode rings for 1.0 s on C2 and C3, and the third for 0.7 s and 0.3 s.
+
+Two players and two instruments stand behind these numbers, and the two instruments differ: the Versilian marimba rings two to three times longer than the Iowa one on every note, 5.7 s on G3 and 2.2 s on C5. Ours follows the Iowa one, and Ring reaches the other. Two things stay open. On C2 the third mode starts 16 dB lower in the one Iowa take than ours. The low loud notes of the Versilian marimba start it level with the first mode or up to 9 dB over, as ours do, so ours stays. And the recorded fourth mode is near 19 times the note on the low bars, where ours is at 16.27.
 
 ## Acceptance criteria
 
