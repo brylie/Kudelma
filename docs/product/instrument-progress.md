@@ -3,6 +3,7 @@
 Where each acoustic instrument stands: built or not, compared with a recording or not, how far it is from that recording, and what Brylie hears.
 
 - **Kind:** living record. The [instrument catalogue](instrument-catalogue.md) holds the plan and the order. This page holds the state.
+- **Source coverage:** the dated [acoustic instrument audit](../research/2026-12-20-acoustic-instrument-coverage.md) maps collection groups and current selectors. A named source match is not a progress state.
 - **Last measured:** 2026-12-20, with the tour of the [acoustic review](../dev/acoustic-review.md#play-a-build), on the revision before the marimba's low bars changed (#1308). The marimba's own tables are newer.
 - **Why it exists:** so that work goes to the family that is missing or furthest from its recordings, and no family is polished while another waits.
 
