@@ -52,6 +52,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Open questions](product/open-questions.md) | Unresolved decisions and known risks |
 | [Module catalogue](product/module-catalogue.md) | Every planned module type, trait, and role, with stable IDs, phases, and requirements |
 | [Instrument catalogue](product/instrument-catalogue.md) | The acoustic instruments to play, in families, with their techniques and the order to build them |
+| [Instrument progress](product/instrument-progress.md) | Where each acoustic instrument stands: built, compared with a recording, refined, or accepted by ear |
 | [Theory catalogue](product/theory-catalogue.md) | The music theory modules share in `loom-theory`, with stable IDs, from built to idea |
 | [Glossary](product/glossary.md) | Shared vocabulary |
 

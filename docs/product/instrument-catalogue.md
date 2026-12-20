@@ -4,6 +4,7 @@ The acoustic instruments LoomDSP aims to play, in families, with their playing t
 
 - **Kind:** living plan. The outcome, the limits, and the way of working are in the [physical instruments specification](../design/physical-instruments.md).
 - **Where the list comes from:** Brylie's research on General MIDI 1 and 2, the Western orchestra, and folk, regional, and historical instruments, given on 2026-12-15. It is sorted here by how the sound is made, as instruments that make sound in the same way share a model.
+- **Where each instrument stands:** [instrument progress](instrument-progress.md): built, compared with a recording, refined, or accepted by ear.
 - **Evidence for each model:** [coverage by mechanism](../research/2026-12-15-physical-modelling.md#coverage-by-mechanism).
 
 ## How to read it
