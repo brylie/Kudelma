@@ -177,7 +177,8 @@ the cello and bass at both pitches. Verify tuning and gesture by ear before
 interpreting metrics. The cello recordings appear sharper than their labels
 in a preliminary window. Do not silently pitch-correct them. No single player
 is an ensemble reference. Erhu, viola da gamba, guitar and true ensemble
-recordings remain gaps in this curated tour. Use the dry section examples
+recordings remain gaps in this curated tour, with the other voices that
+[have no recording](#credits). Use the dry section examples
 and obtain separately verified, permissioned performances for those gaps.
 
 ### The shared folder of recordings
@@ -258,20 +259,75 @@ only measured.
 
 The tour reads and plays the left channel of each reference.
 
-The tour includes selected [VCSL](https://versilian-studios.com/vcsl/)
-(CC0) takes for kalimba, glockenspiel, hard and soft vibraphone mallets,
+The tour includes 21 selected [VCSL](https://versilian-studios.com/vcsl/)
+(CC0) takes: kalimba, glockenspiel, hard and soft vibraphone mallets,
 harp, güiro, shaker, sleigh bells, tambourine, snare, tom, frame drum and
-bass drum. Treat each as one example. The takes may contain room sound,
-microphone colour, editing and processing. The recording environment is
-not verified as anechoic. Filename pitch labels need independent checking,
-and a short shake or scrape does not establish a sustained gesture. The
-tour's gate and MIDI key may not reproduce the player's touch or tuning.
-For drums and shakers the key is a trigger rather than a measured pitch.
-The kalimba, glockenspiel and vibraphone files have strongest peaks near
-twice the filename's nominal pitch. The model keys follow those peaks as
-provisional comparisons. A strong partial may not be the fundamental, so
-verify tuning by ear and measurement before drawing conclusions. The comparison
-is an aid to listening, not a realism score.
+bass drum, one take each, and a soft and a loud take of xylophone, tubular
+bells and timpani. The hand drum has a soft and a loud take of a real
+drum near its note, a high bongo. Treat each as one example. The takes
+may contain room sound, microphone colour, editing and processing. The
+recording environment is not verified as anechoic. A short shake or scrape
+does not establish a sustained gesture. The tour's gate and MIDI key may
+not reproduce the player's touch or tuning. The comparison is an aid to
+listening, not a realism score.
+
+The pitch of each pitched take is measured, and the list gives it. The
+kalimba, glockenspiel, vibraphone and xylophone files are named an octave
+below the note they sound:
+
+| Take | Named | Measured | Key |
+|---|---|---|---|
+| Kalimba | C#4 | 561 Hz, a C#5 that is 21 cents sharp | 73 |
+| Glockenspiel | C5 | 1054 Hz, C6 | 84 |
+| Vibraphone, both mallets | A4 | 880 Hz, A5 | 81 |
+| Xylophone, soft and loud | C5 | 1056 Hz, C6 | 84 |
+| Tubular bells, soft and loud | C4 | Fourth mode at 525 Hz, so C4 is heard | 60 |
+
+In each bar the measured tone is the lowest strong partial, with nothing
+an octave under it, so it is the fundamental. The kalimba take also
+carries the other tines, which ring along: after half a second a tine at
+499 Hz is the strongest, so read its body measures with care. A tube's
+note is heard an octave below its fourth mode, as the voice also places
+it. VCSL's other set of tubular bells is named an octave lower for the
+same modes, and is not listed.
+
+The tour lets a bar go after 190 ms, and the body is measured from 180 to
+550 ms. A voice with a damper, the vibraphone or the tubular bells, is
+then measured while its damper closes, and its take rings on. Read the
+body of those two with that in mind. The attack is not touched.
+
+A drum in the tour gets no pitch, so it plays its own usual note and the
+key is only a trigger. A take is chosen near that note, so that brightness
+is compared on a like note:
+
+| Voice | Its own note | Take | Measured tone |
+|---|---|---|---|
+| Timpani | 172 Hz | Drum 4 of the first set | 169 Hz |
+| Hand drum | 313 Hz | High bongo, open stroke | 300 Hz |
+
+The hand drum is a mix of two measured drums and no one real drum
+([drum](../design/drum.md)), so no take is its own instrument. The bongo
+is the nearest in note. VCSL's darbuka is nearer to its skin, but its low
+stroke measures 144 Hz, more than an octave under the voice, and the
+tour's reader does not read the form of its files. It is not listed. The tom, snare, frame drum and bass drum takes were not
+chosen by note.
+
+Ten voices have no recording in the tour. VCSL holds no take of them,
+and the Iowa list of instruments and its pages for guitar, bells,
+xylophone and hand percussion were
+read for them too:
+
+- **Celesta, singing bowl, maracas, steel guitar, lute:** neither
+  collection has one. VCSL's Nepalese hand bells are not a bowl, its
+  cabasa and shakers are not maracas, and the lute stop of its
+  harpsichord is not a lute.
+- **Koto, kora, erhu:** neither collection has one, and another
+  instrument does not stand in for one of a living tradition. VCSL's Dan
+  Tranh is not a koto.
+- **Viola da gamba:** neither collection has one, and a cello is not a
+  viol.
+- **Nylon guitar:** the Iowa collection has a classical guitar. Its files
+  are not in the list, and most of them hold several notes each.
 
 Two more collections are agreed as sources but not listed here:
 [VSCO 2 Community Edition](https://versilian-studios.com/vsco-community/)
