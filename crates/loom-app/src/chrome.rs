@@ -3,9 +3,10 @@
 //!
 //! One root panel, `window`, fills the window and holds, top to bottom, the
 //! toolbar's slot, the breadcrumb's (inside a sub-patch only), a row of the
-//! canvas's slot, a 1 px rule, and the right column, then a 1 px rule and
-//! the stats bar's slot. The Panel pane's slot, while it is open, and a
-//! rule of its own are between the canvas and the column. The canvas is a
+//! canvas's slot and the sidebar's column while it is open, then a 1 px
+//! rule and the stats bar's slot. The sidebar has no rule: its tile
+//! surface and its shadow mark its edge. The Panel pane's slot, while it
+//! is open, and a rule of its own are between the canvas and the column. The canvas is a
 //! panel of its own in its slot, one custom element (`canvas.rs`). One root,
 //! not one per part, so the window is laid out and hit-tested once, and each
 //! part keeps its own panel and UI IDs.
@@ -35,6 +36,7 @@ impl App {
             },
             tab: crate::tabs::label(self.right_tab),
             pane: self.pane_open.then(|| self.pane_width()),
+            sidebar: self.sidebar_open,
         };
         view.panel_with(window_id(), Layer::Panels, shape, root);
         self.canvas_panel(view);
@@ -43,6 +45,7 @@ impl App {
         self.breadcrumb_panel(view);
         self.bar_panel(view);
         self.tabs_panel(view);
+        self.sidebar_edge_panel(view);
         self.inspector_panel(view);
         self.outline_panels(view);
         self.matrix_panel(view);
@@ -430,13 +433,14 @@ struct Shape {
     tab: &'static str,
     /// The Panel pane's width, while it is open.
     pane: Option<f32>,
+    /// True while the sidebar is open: the column is laid out only then.
+    sidebar: bool,
 }
 
 /// The root: the toolbar's slot, the breadcrumb's inside a sub-patch, the
-/// canvas's slot with a rule beside the right column, a rule over the bar,
-/// and the bar's slot. The column is at the right edge: the tabs' slot,
-/// then the content's slot, which holds the open tab's panel. The rules
-/// are 1 px in the edge colour.
+/// canvas's slot, a rule over the bar, and the bar's slot. The sidebar's
+/// column is at the right edge: the tabs' slot, then the content's slot,
+/// which holds the open tab's panel. The rules are 1 px in the edge colour.
 fn root(shape: &Shape) -> Element {
     let slot = |id: UiId, height: f32| Element::slot(id).width(Length::FILL).height(Length::Fixed(height));
     let mut parts = vec![slot(crate::toolbar::toolbar_id(), style::TOOLBAR_HEIGHT)];
@@ -467,22 +471,52 @@ fn root(shape: &Shape) -> Element {
     } else {
         Element::space(Length::FILL, Length::FILL)
     };
+    // On the tile's surface, with no line at its edge (visual-system.md,
+    // The sidebar). Its shadow is drawn over what is beside it by a panel
+    // of its own (`sidebar::edge_panel`).
     let column = Element::column([slot(crate::tabs::tabs_id(), style::RIGHT_TABS_HEIGHT), content])
         .width(Length::Fixed(style::RIGHT_COLUMN_WIDTH))
-        .height(Length::FILL);
+        .height(Length::FILL)
+        .background(style::SIDEBAR_FILL);
     let upright = || rule(Length::Fixed(style::RULE), Length::FILL);
-    let mut row = vec![canvas, upright()];
+    // The sidebar's shadow falls on the part beside it, drawn by a slot
+    // over that part's right edge, after it.
+    let shaded = |part: Element| {
+        if !shape.sidebar {
+            return part;
+        }
+        let edge = Element::slot(crate::sidebar::edge_id())
+            .width(Length::Fixed(style::SIDEBAR_SHADOW_REACH))
+            .height(Length::FILL);
+        Element::stack([
+            part,
+            Element::row([Element::space(Length::FILL, Length::FILL), edge])
+                .width(Length::FILL)
+                .height(Length::FILL),
+        ])
+        .width(Length::FILL)
+        .height(Length::FILL)
+        .min_width(0.0)
+        .min_height(0.0)
+    };
+    let mut row = Vec::new();
     if let Some(width) = shape.pane {
         // The Panel pane, between the canvas and the column (`pane.rs`).
         let pane = Element::slot(crate::pane::surface_id())
             .width(Length::Fixed(width))
             .height(Length::FILL)
             .min_height(0.0);
-        row.extend([pane, upright()]);
+        row.extend([canvas, upright(), shaded(pane).width(Length::Fixed(width))]);
+    } else {
+        row.push(shaded(canvas));
     }
-    row.push(column);
+    // The sidebar, at the right edge while it is open (`sidebar.rs`).
+    if shape.sidebar {
+        row.push(column);
+    }
     parts.push(Element::row(row).width(Length::FILL).height(Length::FILL));
-    parts.push(rule(Length::FILL, Length::Fixed(style::RULE)));
+    // No line above the status bar: its tone sets it apart (visual-system.md,
+    // Status bar).
     parts.push(slot(crate::stats_bar::stats_id(), style::STATS_BAR_HEIGHT));
     Element::column(parts).width(Length::FILL).height(Length::FILL)
 }

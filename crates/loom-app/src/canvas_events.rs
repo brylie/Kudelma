@@ -25,7 +25,7 @@ impl App {
             if self.focus_in_matrix() {
                 self.effect(loom_ui::Effects::unfocus());
             }
-            self.session.matrix.edit = None;
+            self.matrix_drop_depth_edit();
             self.session.matrix.add = None;
             return;
         }

@@ -316,6 +316,20 @@ fn open_branch(ui: &mut Ui) {
     );
 }
 
+/// A branching cable's jump list shows in the sidebar, so it opens a
+/// closed one (visual-system.md, The sidebar).
+#[test]
+fn the_jump_list_opens_a_closed_sidebar() {
+    let mut ui = Ui::with_app(crate::tests::app_with_text(include_str!(
+        "../../../../patch-library/patches/subtractive.ron"
+    )));
+    ui.send(Message::ToggleSidebar);
+    let _ = ui.redraw();
+    assert!(!ui.app().sidebar_open);
+    open_branch(&mut ui);
+    assert!(ui.app().sidebar_open);
+}
+
 /// Save and Run reach the app while a jump list is open. A canvas press dismisses it.
 #[test]
 fn the_jump_list_only_takes_its_navigation_keys_and_closes_on_click() {
@@ -438,9 +452,9 @@ fn f6_leaves_a_field_and_does_nothing_under_an_overlay() {
     ui.redraw();
     let field = crate::inspector::ids::part(
         &crate::inspector::ids::row(4, crate::inspector::ids::Kind::Param, "cutoff"),
-        "field",
+        "value",
     );
-    ui.focus(&field);
+    ui.open_value_field(4, 0);
     assert_eq!(focused(&mut ui), field);
     f6(&mut ui, false);
     ui.redraw();
@@ -1177,9 +1191,9 @@ fn a_reader_focus_on_the_toolbar_takes_it_from_the_outline() {
     let mut ui = Ui::open("subtractive.ron");
     ui.tap(Key::Character('o'), NONE);
     assert!(focused(&mut ui).is_under(&tree_id()), "an outline row");
-    let new = crate::toolbar::toolbar_id().with("new");
-    ui.a11y_action(&new, accesskit::Action::Focus);
-    assert_eq!(focused(&mut ui), new);
+    let file = crate::toolbar::toolbar_id().with("file");
+    ui.a11y_action(&file, accesskit::Action::Focus);
+    assert_eq!(focused(&mut ui), file);
     assert!(!ui.app().session.outline.active);
 }
 
@@ -1305,4 +1319,71 @@ fn a_map_line_takes_its_cables_role() {
             assert_eq!(line.kind, loom_canvas::MapLineKind::Signal(first.role), "{patch}");
         }
     }
+}
+
+/// The expanded state of the outline row `id`, as the screen reader hears
+/// it.
+fn expanded(ui: &mut Ui, id: &UiId) -> Option<bool> {
+    ui.app()
+        .outline_rows()
+        .iter()
+        .find(|row| &row.id == id)
+        .and_then(|row| row.expanded)
+}
+
+/// A click anywhere on a grouping row, which has nothing else to select,
+/// opens or closes it; a click on a module row's words selects it and
+/// leaves it as it is, and a click on its mark opens or closes it. The
+/// mark's target is 24 px or more (SC 2.5.8; visual-system.md, The
+/// sidebar; designer, 2026-12-19).
+#[test]
+fn a_click_on_a_grouping_row_or_a_mark_opens_and_closes_it() {
+    let mut ui = Ui::open("fm-feedback.ron");
+    ui.tap(Key::Character('o'), NONE);
+    let group = loop_id(
+        ui.app()
+            .session
+            .patch_map
+            .structure
+            .loops
+            .first()
+            .expect("one feedback loop"),
+    );
+    assert_eq!(expanded(&mut ui, &group), Some(true));
+    // Its words, right of the mark: the whole row is the target.
+    let words = ui.box_of(&group);
+    ui.move_to(Point::new(words.x + words.width * 0.75, words.center().y));
+    ui.press();
+    ui.release();
+    assert_eq!(
+        expanded(&mut ui, &group),
+        Some(false),
+        "a grouping row closes on a click"
+    );
+    assert_eq!(focused(&mut ui), group);
+    ui.click_at(&group);
+    assert_eq!(expanded(&mut ui, &group), Some(true), "and opens again");
+
+    let module = ui
+        .app()
+        .outline_rows()
+        .iter()
+        .find(|row| row.target.is_some() && row.expanded == Some(false))
+        .expect("a closed module row")
+        .id
+        .clone();
+    let words = ui.box_of(&module);
+    ui.move_to(Point::new(words.x + words.width * 0.75, words.center().y));
+    ui.press();
+    ui.release();
+    assert_eq!(focused(&mut ui), module, "a click on its words selects it");
+    assert_eq!(expanded(&mut ui, &module), Some(false), "and leaves it closed");
+    let mark = module.clone().with(panel::MARK);
+    let target = ui.box_of(&mark);
+    assert!(target.width >= 24.0 && target.height >= 24.0, "{target:?}");
+    ui.click_at(&mark);
+    assert_eq!(expanded(&mut ui, &module), Some(true), "its mark opens it");
+    assert_eq!(focused(&mut ui), module);
+    ui.click_at(&mark);
+    assert_eq!(expanded(&mut ui, &module), Some(false), "and closes it");
 }

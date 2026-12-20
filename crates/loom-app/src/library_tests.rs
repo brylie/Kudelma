@@ -749,14 +749,22 @@ fn save_to_library_inside_a_sub_patch_writes_a_file_that_opens_on_its_own() {
     let dir = library();
     let mut ui = Ui::with_app(app_with(HOST, &dir.0));
     let voice = insert(&mut ui, "Voice", false);
-    assert!(ui.text("Save to library").is_none(), "not at the top level");
+    let offered = |ui: &Ui| {
+        ui.app()
+            .toolbar_model()
+            .buttons
+            .iter()
+            .any(|button| button.name == "save_to_library")
+    };
+    assert!(!offered(&ui), "not at the top level");
     let inside = ui.app().session.hierarchy.path_of(ModuleId(voice));
     ui.app_mut().show_level(&inside);
     ui.redraw();
     let _ = fake::asked();
     let target = dir.0.join("Mine").join("Lead.ron");
     fake::answer_save(Some(target.clone()));
-    ui.click_text("Save to library");
+    assert!(offered(&ui), "inside the sub-patch");
+    ui.choose(crate::toolbar::BarMenu::File, "save_to_library");
     assert_eq!(
         fake::asked(),
         [Asked::Save(Some(dir.0.join("Voice.ron")))],

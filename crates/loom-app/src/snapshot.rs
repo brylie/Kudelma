@@ -488,8 +488,8 @@ pub struct Widget {
     /// `Reson…` for `Resonance`. Left out when the whole label shows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shown: Option<String>,
-    /// knob, fader, number, toggle, radio, segmented, select, button, light,
-    /// readout, meter, or scope.
+    /// knob, fader, number, toggle, select, button, light, readout, meter,
+    /// or scope.
     pub kind: &'static str,
     /// Where the widget is drawn. Left out while it is hidden.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -708,9 +708,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::Range { .. } => "range",
         WidgetViewKind::Number { .. } => "number",
         WidgetViewKind::Toggle { .. } => "toggle",
-        WidgetViewKind::Radio { .. } => "radio",
         WidgetViewKind::Select { .. } => "select",
-        WidgetViewKind::Segmented { .. } => "segmented",
         WidgetViewKind::Light { .. } => "light",
         WidgetViewKind::Ring { .. } => "ring",
         WidgetViewKind::Readout { .. } => "readout",
@@ -1214,6 +1212,7 @@ pub fn headless(args: &Args) -> Result<App, String> {
         crate::settings::Rig::empty(),
         false,
     );
+    app.sidebar_open = args.sidebar;
     for &id in &args.select {
         // Any tile: a module, a sub-patch tile, or a port tile.
         let known = app

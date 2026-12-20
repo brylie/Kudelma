@@ -13,7 +13,7 @@ crate::group! {
         heading: Size,
         /// Help and dialog titles.
         title: Size,
-        /// The marker of a toggle, checkbox, or radio button.
+        /// The marker of a toggle or a checkbox.
         switch: Size,
         /// The line height, as a multiple of the text size.
         line_height: Ratio,

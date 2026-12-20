@@ -76,13 +76,16 @@ fn expose_at_the_top_puts_an_item_on_the_front_panel() {
         let tree = ui.a11y_tree();
         tree.node_by_id(&id).name().map(str::to_string).expect("a name")
     };
-    assert_eq!(said(&mut ui), "Expose on front panel");
+    let pressed = |ui: &mut Ui| ui.a11y_tree().node_by_id(&id).toggled() == Some(accesskit::Toggled::True);
+    assert_eq!(said(&mut ui), "Show Cutoff on the panel");
+    assert!(!pressed(&mut ui));
     press(&mut ui, &id);
     assert_eq!(names(ui.app()), ["Cutoff"]);
     assert_eq!(ui.app().ui_snapshot().status, "Cutoff added to the panel");
     assert_eq!(ui.app().ui_snapshot().undo.as_deref(), Some("expose Cutoff"));
     assert_eq!(ui.runtime().focused(), Some(&id), "the focus stays");
-    assert_eq!(said(&mut ui), "Unexpose on front panel, exposed as Cutoff");
+    assert_eq!(said(&mut ui), "Show Cutoff on the panel", "a toggle keeps its name");
+    assert!(pressed(&mut ui));
     ui.app_mut().undo();
     assert!(names(ui.app()).is_empty());
     ui.app_mut().redo();

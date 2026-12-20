@@ -123,7 +123,7 @@ fn a_grid_is_two_units_a_step_and_a_lane() {
     };
     assert!(short.check_panel().is_ok(), "{:?}", short.check_panel());
     assert_eq!(GOOD.size(), (30, 5));
-    assert_eq!(WidgetKind::Grid { spec: &GOOD }.size(0), (30, 5));
+    assert_eq!(WidgetKind::Grid { spec: &GOOD }.size(), (30, 5));
     assert_eq!(short.widget_size(&ON_SHORT[0]), (8, 4), "a caption row under one lane");
     assert!(!short.grid_scrolls(&ON_SHORT[0]));
     static PANEL: [Widget; 1] = [Widget::grid(0, 0, "scale", &GOOD)];

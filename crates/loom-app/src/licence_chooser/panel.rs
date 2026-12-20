@@ -1,22 +1,27 @@
 //! The licence chooser as a panel of `loom-ui`'s Overlays layer
 //! (patch-metadata.md, Licence chooser, Keys; plan 3.2, row 3c): a scrim
 //! over the window holding a box with the title, one scrolling body with
-//! the two questions, **Other** and its field, and what the answers give,
+//! the two questions, **Another licence…**'s field while it is chosen,
+//! and what the answers give,
 //! then the three buttons, which stay in view. It is drawn from the
 //! chooser's model, which the snapshot reads too, and its nodes are the
 //! runtime's: the tree puts them in a dialog named by the title, with no
 //! description (`a11y.rs`, `ours_overlay`).
 //!
-//! Each question is a radio group whose radios carry their explanations as
-//! notes. **Other** is the one radio of a group of its own, which gives no
-//! node (ui-layer.md, section 7, rule 29), and its field follows it.
+//! Each question is a select whose options carry their explanations as
+//! lines (visual-system.md, Select lists), with the chosen answer's line
+//! under it. The first question's last answer, **Another licence…**,
+//! under a rule, leaves the guided path: its field shows under the
+//! select, labelled **Licence (SPDX)**, and takes the focus as it is
+//! chosen (designer, 2026-12-19).
 
-use super::{Answer, DISCLAIMER, Given, Message, Model, Pick, UNANSWERED};
+use super::{DISCLAIMER, Given, Message, Model, Pick, UNANSWERED, UNSTATED};
 use crate::App;
 use crate::input_owner::InputOwner;
+use crate::style::SunkField;
 use crate::style::{self, Role as ButtonRole};
 use loom_ui::access::{Access, Action, Role, States};
-use loom_ui::{Align, Element, Layer, Length, View};
+use loom_ui::{Align, Element, Layer, Length, Select, View};
 use loom_ui_core::{Color, UiId};
 
 /// The UI ID of the licence chooser's panel.
@@ -31,18 +36,13 @@ pub(crate) fn body_id() -> UiId {
     licence_id().with("body")
 }
 
-/// The UI ID of a question's group: `changes` or `commercial`. An
-/// answer's is under it, by the answer's key.
+/// The UI ID of a question's select: `changes` or `commercial`.
 pub(crate) fn question_id(key: &str) -> UiId {
     body_id().with(key)
 }
 
-/// The UI ID of **Other**'s radio, the one radio of its group.
-pub(crate) fn other_id() -> UiId {
-    body_id().with("other").with("expression")
-}
-
-/// The UI ID of the **Other** field.
+/// The UI ID of the **Licence (SPDX)** field, which **Another licence…**
+/// shows.
 pub(crate) fn other_text_id() -> UiId {
     body_id().with("other-text")
 }
@@ -71,6 +71,9 @@ struct Looks {
     quiet: Color,
     radius: f32,
     field: style::FieldLook,
+    select: loom_ui::SelectStyle,
+    /// What is wrong with typed text.
+    error: Color,
 }
 
 impl App {
@@ -90,6 +93,8 @@ impl App {
             quiet: crate::style::QUIET,
             radius: dialog.radius,
             field: crate::style::FIELD,
+            select: crate::style::select(),
+            error: crate::style::ERROR_TEXT,
         };
         let panel = Panel {
             model: chooser.model(),
@@ -105,35 +110,46 @@ impl App {
     }
 
     /// The message for a click on a part of the chooser, from the pointer,
-    /// a key that chooses a radio, Enter or Space on a button, or a screen
+    /// a key that chooses an option, Enter or Space on a button, or a screen
     /// reader. `None` for any other part, and while it is covered.
     pub(crate) fn chooser_click(&self, id: &UiId) -> Option<crate::Message> {
         if !self.chooser_owns() {
             return None;
         }
         let model = self.overlays.chooser.as_ref()?.model();
-        let pick = |key: &str, picks: &[Pick]| {
-            picks
-                .iter()
-                .find(|pick| question_id(key).with(pick.key) == *id)
-                .map(|pick| pick.message.clone())
-        };
-        let message = if *id == other_id() {
-            Some(Message::Answer(Answer::Other))
-        } else if *id == button_id("clear") {
+        let message = if *id == button_id("clear") {
             Some(Message::Clear)
         } else if *id == button_id("cancel") {
             Some(Message::Cancel)
         } else if *id == button_id("use") {
             model.ready.then_some(Message::Use)
         } else {
-            pick("changes", &model.changes).or_else(|| pick("commercial", model.commercial.as_deref()?))
+            None
         };
         message.map(crate::Message::Licence)
     }
 
+    /// The message for answer `index` chosen in one of the questions'
+    /// selects, from the list, a step, or a screen reader. `None` for any
+    /// other select, and while the chooser is covered.
+    pub(crate) fn chooser_chose(&self, id: &UiId, index: usize) -> Option<crate::Message> {
+        if !id.is_under(&licence_id()) || !self.chooser_owns() {
+            return None;
+        }
+        let model = self.overlays.chooser.as_ref()?.model();
+        let picks = if *id == question_id("changes") {
+            model.changes
+        } else if *id == question_id("commercial") {
+            model.commercial?
+        } else {
+            return None;
+        };
+        Some(crate::Message::Licence(picks.get(index)?.message.clone()))
+    }
+
     /// Every focus stop of the chooser, while it owns the input: each
-    /// radio, the field, and the buttons, **Use this licence** only while
+    /// question's select, the **Licence (SPDX)** field while **Another
+    /// licence…** is chosen, and the buttons, **Use this licence** only while
     /// it is turned on. A screen reader's Focus can reach any of them; Tab
     /// meets each question once ([`Self::chooser_tab`]).
     pub(crate) fn chooser_stops(&self) -> Vec<UiId> {
@@ -143,15 +159,14 @@ impl App {
         if !self.chooser_owns() {
             return Vec::new();
         }
-        let mut stops: Vec<UiId> = model
-            .changes
-            .iter()
-            .map(|pick| question_id("changes").with(pick.key))
-            .collect();
-        for pick in model.commercial.iter().flatten() {
-            stops.push(question_id("commercial").with(pick.key));
+        let mut stops = vec![question_id("changes")];
+        if model.commercial.is_some() {
+            stops.push(question_id("commercial"));
         }
-        stops.extend([other_id(), other_text_id(), button_id("clear"), button_id("cancel")]);
+        if model.other {
+            stops.push(other_text_id());
+        }
+        stops.extend([button_id("clear"), button_id("cancel")]);
         if model.ready {
             stops.push(button_id("use"));
         }
@@ -181,18 +196,10 @@ impl App {
 
 impl super::Chooser {
     /// Where the focus goes when the chooser opens: the first question's
-    /// chosen answer, or its first when none is, the first focusable
-    /// element, as the WAI-ARIA modal dialog pattern says
-    /// (patch-metadata.md, Keys).
+    /// select, the first focusable element, as the WAI-ARIA modal dialog
+    /// pattern says (patch-metadata.md, Keys).
     pub(crate) fn first_stop(&self) -> UiId {
-        let model = self.model();
-        let pick = model
-            .changes
-            .iter()
-            .find(|pick| pick.chosen)
-            .or_else(|| model.changes.first())
-            .map_or("yes", |pick| pick.key);
-        question_id("changes").with(pick)
+        question_id("changes")
     }
 }
 
@@ -217,17 +224,28 @@ fn build(panel: &Panel) -> Element {
 fn build_contents(panel: &Panel) -> Element {
     let model = &panel.model;
     let looks = panel.looks;
-    let mut body = vec![question(
+    let error = match &model.given {
+        Given::Error(error) => Some(error.as_str()),
+        _ => None,
+    };
+    let mut first = question(
         "changes",
         "Allow others to change it and share the result?",
         &model.changes,
+        Some(super::ANOTHER),
         looks,
-    )];
-    if let Some(picks) = &model.commercial {
-        body.push(question("commercial", "Allow commercial use?", picks, looks));
+    );
+    // Another licence…'s field takes the place of its line under the
+    // select, since its note says the same.
+    if model.other {
+        first = Element::column([first, another(model, error, looks)])
+            .spacing(style::SPACE_SMALL)
+            .width(Length::FILL);
     }
-    body.push(rule(looks));
-    body.push(other(model, looks));
+    let mut body = vec![first];
+    if let Some(picks) = &model.commercial {
+        body.push(question("commercial", "Allow commercial use?", picks, None, looks));
+    }
     body.push(rule(looks));
     body.push(result(&model.given, looks));
     let content = Element::column(body).spacing(style::SPACE_GROUP).width(Length::FILL);
@@ -252,7 +270,7 @@ fn build_contents(panel: &Panel) -> Element {
         buttons,
     ])
     .spacing(style::SPACE_GROUP)
-    .padding(style::SPACE_SECTION)
+    .padding(style::DIALOG_PADDING)
     .width(Length::Fixed(style::CHOOSER_WIDTH))
     .max_height(style::CHOOSER_HEIGHT)
     .min_height(0.0)
@@ -268,54 +286,83 @@ fn build_contents(panel: &Panel) -> Element {
         .opaque()
 }
 
-/// A question: its heading, then its answers as one radio group named by
-/// it, each with its explanation as its note.
-fn question(key: &'static str, heading: &'static str, picks: &[Pick], looks: Looks) -> Element {
-    let radios = picks.iter().map(|pick| {
-        Element::radio(pick.label, style::CONTROL_TEXT, pick.chosen, style::RADIO_MARK)
-            .note(pick.note, style::BODY_TEXT)
-            .key(pick.key)
-    });
-    Element::column([
+/// A question: its heading, then its answers as one select named by it
+/// (visual-system.md, Select lists), each answer's explanation its line in
+/// the open list, and the chosen answer's line under the select. With no
+/// answer yet, the select says so in the quiet colour: the chooser never
+/// answers for the player (patch-metadata.md, Licence chooser).
+fn question(
+    key: &'static str,
+    heading: &'static str,
+    picks: &[Pick],
+    separator: Option<usize>,
+    looks: Looks,
+) -> Element {
+    let chosen = picks.iter().position(|pick| pick.chosen);
+    let mut select = Select::new(
+        heading,
+        picks.iter().map(|pick| pick.label.to_string()).collect(),
+        chosen,
+        looks.select,
+    )
+    .notes(
+        picks.iter().map(|pick| pick.note.to_string()).collect(),
+        style::BODY_TEXT,
+        looks.quiet,
+    )
+    .prompt("Choose an answer", looks.quiet);
+    if let Some(at) = separator {
+        select = select.separator_before(at);
+    }
+    let mut parts = vec![
         Element::text(heading, style::HEADING_TEXT).colour(looks.text).wrap(),
-        Element::radio_group(heading, radios)
-            .spacing(style::RADIO_SPACING)
-            .key(key),
-    ])
-    .spacing(style::SPACE_SMALL)
-    .width(Length::FILL)
+        Element::select(select).width(Length::FILL).key(key),
+    ];
+    // Heard as the select's description, so it has no node of its own.
+    if let Some(pick) = chosen.filter(|at| Some(*at) != separator).and_then(|at| picks.get(at)) {
+        parts.push(
+            Element::text(pick.note, style::BODY_TEXT)
+                .colour(looks.quiet)
+                .wrap()
+                .width(Length::FILL)
+                .key(format!("{key}-line")),
+        );
+    }
+    Element::column(parts).spacing(style::SPACE_SMALL).width(Length::FILL)
 }
 
-/// **Other**: its radio, alone in its group, and its field under it,
-/// indented to the radio's label.
-fn other(model: &Model, looks: Looks) -> Element {
-    let radio = Element::radio(
-        "Other: any SPDX licence expression",
-        style::CONTROL_TEXT,
-        model.other,
-        style::RADIO_MARK,
-    )
-    .key("expression");
+/// **Another licence…**'s field, under the first question while that
+/// answer is chosen: its visible label, the field, and its note, then, for
+/// text that is no licence, what is wrong, in words. The field is named by
+/// the label and described by the error, or else by the note.
+fn another(model: &Model, error: Option<&str>, looks: Looks) -> Element {
+    let note = model.changes[super::ANOTHER].note;
+    let access = Access::new(Role::TextInput, "Licence (SPDX)").description(error.unwrap_or(note));
     let field = Element::field(model.other_text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
-        .placeholder("For example MIT, or CC-BY-4.0 OR MIT", looks.quiet)
         .padding(style::FIELD_PADDING)
-        .background(looks.field.fill)
-        .border(style::FIELD_BORDER, looks.field.border)
-        .radius(looks.field.radius)
+        .sunk_field()
         .width(Length::FILL)
         .key("other-text")
-        .access(Access::new(Role::TextInput, "Other licence expression"));
-    Element::column([
-        Element::radio_group("Other", [radio]).key("other"),
-        Element::row([field])
-            .padding(loom_ui::Padding {
-                left: style::RADIO_INDENT,
-                ..loom_ui::Padding::default()
-            })
+        .access(access);
+    // Each line is heard as the field's description, so none has a node.
+    let mut parts = vec![
+        Element::text("Licence (SPDX)", style::BODY_TEXT).colour(looks.text),
+        field,
+        Element::text(note, style::BODY_TEXT)
+            .colour(looks.quiet)
+            .wrap()
             .width(Length::FILL),
-    ])
-    .spacing(style::SPACE_SMALL)
-    .width(Length::FILL)
+    ];
+    if let Some(error) = error {
+        parts.push(
+            Element::text(error, style::BODY_TEXT)
+                .colour(looks.error)
+                .wrap()
+                .width(Length::FILL)
+                .key("other-error"),
+        );
+    }
+    Element::column(parts).spacing(style::SPACE_SMALL).width(Length::FILL)
 }
 
 /// What the answers give: the licence and what it means, the error in the
@@ -338,8 +385,9 @@ fn result(given: &Given, looks: Looks) -> Element {
                 lines.push(line("url", url.clone(), style::SMALL_TEXT, looks.quiet));
             }
         }
-        Given::Error(error) => lines.push(line("error", error.clone(), style::BODY_TEXT, looks.text)),
-        Given::Unlisted => {}
+        // Said under the field, where it was typed.
+        Given::Error(_) | Given::Unlisted => {}
+        Given::Unstated => lines.push(line("open", UNSTATED.to_string(), style::BODY_TEXT, looks.quiet)),
         Given::Open => lines.push(line("open", UNANSWERED.to_string(), style::BODY_TEXT, looks.quiet)),
     }
     lines.push(line(

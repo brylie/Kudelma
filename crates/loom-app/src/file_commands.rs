@@ -8,13 +8,14 @@ use crate::question::{AfterDiscard, Answer, Kind, Message as QuestionMessage, Qu
 use crate::saving::Target;
 use crate::session::{PatchSession, Started};
 use crate::whole_audio::Opens;
-use crate::{App, Args, FileAction, Loaded, alerts, bench, control, files, settings};
+use crate::{App, Args, FileAction, Loaded, Message, alerts, bench, control, files, settings};
 #[cfg(test)]
 use crate::{Source, opening::Read};
 use loom_core::EngineConfig;
 use loom_host_desktop::AudioOutput;
 use loom_patch::Patch;
 use loom_patch::data::name::{self, visible};
+use loom_ui_core::UiId;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -628,48 +629,150 @@ impl App {
         );
     }
 
-    /// Opens the recent list, if it has anything to show. Whether a file is
-    /// missing is looked up here, not on every frame. The matrix gives up the
-    /// keys, or Delete would remove an assignment behind the list.
-    pub(crate) fn open_recent_list(&mut self) {
+    /// Opens Open recent's submenu beside File, opening File first when it
+    /// is closed, if the list has anything to show. Whether a file is
+    /// missing is looked up here, not on every frame. From the keys the
+    /// focus goes to its first item, as the WAI-ARIA menu pattern does
+    /// (visual-system.md, Submenus); from the pointer it stays on Open
+    /// recent, and a second click leaves the submenu open (rule 4).
+    pub(crate) fn open_recent(&mut self, by_keys: bool) {
         if self.rig.recent.files().is_empty() {
-            self.overlays.close_recent_list();
-        } else {
-            let rows = crate::recent::rows(self.rig.recent.files());
-            // Opened from the keyboard (the Recent button had the focus,
-            // which a press never gives it), it starts on its first item,
-            // as the WAI-ARIA menu pattern does (section 6, rule 8).
-            let by_key = self.focus.as_ref() == Some(&crate::toolbar::toolbar_id().with("recent"));
-            let first = rows.first().map(|row| crate::menus::recent_row_id(&row.path));
-            self.overlays.open(Overlay::RecentList(rows));
-            if by_key && let Some(first) = first {
-                self.overlays.set_menu_highlight(Some(0));
-                self.effect(loom_ui::Effects::focus(first));
+            return;
+        }
+        let file = crate::toolbar::BarMenu::File;
+        if self.overlays.bar_menu() != Some(file) {
+            self.overlays
+                .open(Overlay::Menu(crate::overlays::ContextMenu::Bar(file)));
+        }
+        let rows = crate::recent::rows(self.rig.recent.files(), self.rig.recent.home());
+        self.overlays.open_submenu(rows, by_keys);
+        if by_keys {
+            self.menu_move_to_item(crate::menus::open_recent_id(), false);
+            if let Some(submenu) = self.overlays.submenu_mut() {
+                submenu.highlight = Some(0);
+            }
+            if let Some(first) = self.recent_model().and_then(|menu| menu.items.into_iter().next()) {
+                self.effect(loom_ui::Effects::focus(first.id));
             }
         }
     }
 
-    /// Handles a message for the open list.
+    /// Notes File's highlight on its item `id`, and with `focus`, moves the
+    /// focus there with a ring.
+    fn menu_move_to_item(&mut self, id: UiId, focus: bool) {
+        let at = self
+            .parent_menu_model()
+            .and_then(|menu| menu.items.iter().position(|item| item.id == id));
+        if let Some(at) = at {
+            self.overlays.set_menu_highlight(Some(at));
+            if focus {
+                self.effect(loom_ui::Effects::focus(id));
+            }
+        }
+    }
+
+    /// Handles a message for Open recent's submenu.
     pub(crate) fn recent_message(&mut self, message: crate::recent::Message) {
-        let rows = self.overlays.take_recent_rows();
-        let crate::recent::Message::Pick(index) = message else {
-            return;
+        use crate::recent::{Hover, Message as Recent};
+        let file_button = crate::toolbar::toolbar_id().with(crate::toolbar::BarMenu::File.name());
+        match message {
+            Recent::Open { by_keys } => self.open_recent(by_keys),
+            Recent::Pick(index) => {
+                let rows = self.overlays.take_recent_rows();
+                self.effect(loom_ui::Effects::focus_as_input(file_button));
+                if let Some(path) = rows.and_then(|rows| rows.into_iter().nth(index)).map(|row| row.path) {
+                    self.open_recent_path(&path);
+                }
+            }
+            // The list only: the last folder stays, as it is a place, not
+            // a file (files.md, Recent files).
+            Recent::Clear => {
+                self.overlays.close_tile_menu();
+                self.effect(loom_ui::Effects::focus_as_input(file_button));
+                if let Err(e) = self.rig.recent.clear() {
+                    self.alerts.warn(format!("Could not clear the recent patches: {e}."));
+                }
+            }
+            Recent::Back => {
+                self.overlays.close_submenu();
+                self.menu_move_to_item(crate::menus::open_recent_id(), true);
+            }
+            Recent::Close => self.overlays.close_submenu(),
+            Recent::Hovered(hover) => self.overlays.set_hover(hover, self.clock.now()),
+            Recent::OpenDue => {
+                if self.overlays.hover().is_some_and(|(hover, _)| hover == Hover::Item)
+                    && self.overlays.submenu().is_none()
+                {
+                    self.open_recent(false);
+                }
+            }
+            Recent::CloseDue => {
+                if self.overlays.hover().is_some_and(|(hover, _)| hover == Hover::Other)
+                    && self.overlays.submenu().is_some_and(|submenu| !submenu.by_keys)
+                {
+                    self.overlays.close_submenu();
+                }
+            }
+        }
+    }
+
+    /// Where the pointer is for the submenu's delays, as it comes onto
+    /// (`on`) or leaves the item `id` of File or the submenu. `None` for
+    /// any other element.
+    pub(crate) fn submenu_hovered(&self, id: &UiId, on: bool) -> Option<Message> {
+        use crate::recent::Hover;
+        let file = crate::toolbar::menu::menu_id(crate::toolbar::BarMenu::File);
+        let hover = if !on {
+            Hover::Nowhere
+        } else if *id == crate::menus::open_recent_id() {
+            Hover::Item
+        } else if id.is_under(&crate::menus::recent_id()) {
+            Hover::Submenu
+        } else if id.is_under(&file) {
+            Hover::Other
+        } else {
+            return None;
         };
-        let Some(path) = rows.and_then(|rows| rows.into_iter().nth(index)).map(|row| row.path) else {
-            return;
+        (id.is_under(&file) || id.is_under(&crate::menus::recent_id()))
+            .then_some(Message::Recent(crate::recent::Message::Hovered(hover)))
+    }
+
+    /// When the submenu's next delay ends, and what it sends: the pointer
+    /// resting on Open recent opens it (rule 1), and the pointer on another
+    /// item of File closes one the pointer opened (rules 2 and 6).
+    pub(crate) fn submenu_deadline(&self) -> Option<loom_ui::Deadline<Message>> {
+        use crate::recent::{Hover, Message as Recent};
+        let (hover, since) = self.overlays.hover()?;
+        let submenu = self.overlays.submenu();
+        let (delay, message) = match hover {
+            Hover::Item if submenu.is_none() && !self.rig.recent.files().is_empty() => {
+                (crate::style::MENU_OPEN_DELAY, Recent::OpenDue)
+            }
+            Hover::Other if submenu.is_some_and(|submenu| !submenu.by_keys) => {
+                (crate::style::MENU_CLOSE_DELAY, Recent::CloseDue)
+            }
+            _ => return None,
         };
-        // Looked up again: it may have gone since the list opened.
+        Some(loom_ui::Deadline {
+            at: since + delay,
+            message: Message::Recent(message),
+        })
+    }
+
+    /// Opens the recent patch at `path`, or, when it has gone since the
+    /// list opened, takes it off the list and says so.
+    fn open_recent_path(&mut self, path: &Path) {
         if !path.is_file() {
-            if let Err(e) = self.rig.recent.forget(&path) {
+            if let Err(e) = self.rig.recent.forget(path) {
                 self.alerts.warn(format!("Could not keep the recent patches: {e}."));
                 return;
             }
-            let name = files::display_name(Some(&path));
+            let name = crate::recent::patch_name(path);
             self.alerts
                 .warn(format!("\"{name}\" is no longer there, so it is off the list."));
             return;
         }
-        self.open_path(&path);
+        self.open_path(path);
     }
 
     /// Adds a file to the drop being collected. A drop while a question is

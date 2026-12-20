@@ -644,8 +644,6 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
         ("number", Role::SpinButton),
         ("toggle", Role::Switch),
         ("button", Role::Button),
-        ("radio", Role::RadioGroup),
-        ("segmented", Role::RadioGroup),
         ("select", Role::ComboBox),
         ("xy_pad", Role::Group),
         ("range", Role::Group),
@@ -683,21 +681,6 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
                 assert!(found.supports_action(Action::Expand));
                 assert_eq!(found.is_expanded(), Some(false), "its list is closed");
                 assert!(found.children().is_empty(), "a closed list gives no options");
-            }
-            "radio" | "segmented" => {
-                let options = found.children();
-                assert!(options.len() > 1);
-                let chosen = options
-                    .iter()
-                    .filter(|option| node(&update, **option).toggled() == Some(accesskit::Toggled::True))
-                    .count();
-                assert_eq!(chosen, 1, "one option is chosen");
-                for option in options {
-                    let option = node(&update, *option);
-                    assert_eq!(option.role(), Role::RadioButton);
-                    assert!(option.label().is_some_and(|name| !name.is_empty()));
-                    assert!(option.supports_action(Action::Click));
-                }
             }
             "xy_pad" | "range" => {
                 let values = found.children();
@@ -1596,30 +1579,6 @@ fn increment_and_decrement_take_the_arrow_keys_step() {
     }
 }
 
-/// A click on a radio option chooses it, and a click on the chosen one
-/// does nothing.
-#[test]
-fn click_on_an_option_chooses_it() {
-    let mut app = app_with_every_widget();
-    let (module, radio) = first_of(&app, "radio");
-    let chosen = position(&app, module, radio).round() as usize;
-    let other = if chosen == 0 { 1 } else { 0 };
-    let option = piece_node(&mut app, module, radio, tree::Piece::Option(other));
-    assert_eq!(
-        bare_events(&app, &request(Action::Click, option, None)),
-        vec![CanvasEvent::SetControl {
-            module,
-            widget: radio,
-            position: other as f32,
-            part: ControlPart::Main,
-        }]
-    );
-    let same = piece_node(&mut app, module, radio, tree::Piece::Option(chosen));
-    assert!(bare_events(&app, &request(Action::Click, same, None)).is_empty());
-    let whole = bare_widget_node(&app, module, radio);
-    assert!(bare_events(&app, &request(Action::Click, whole, None)).is_empty());
-}
-
 /// Each value of an XY pad and of a range is its own slider. Increment
 /// moves that value alone, and a range's handle set past the other handle
 /// stops at it.
@@ -1901,7 +1860,7 @@ fn hidden_widgets_ignore_actions() {
 fn actions_wait_while_a_panel_owns_input() {
     let (mut app, module, knob) = app_with_filter();
     let cutoff = bare_widget_node(&app, module, knob);
-    app.overlays.open(crate::overlays::Overlay::RecentList(Vec::new()));
+    app.overlays.open_file_with_recent(Vec::new());
     assert!(!app.no_overlay(), "the recent list owns input");
     let before = position(&app, module, knob);
     let _ = app.send(bare_action(request(Action::Increment, cutoff, None)));
@@ -2184,7 +2143,7 @@ fn focus_is_reported_on_the_focused_control() {
 fn controls_offer_focus_and_displays_do_not() {
     let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
     let update = tree(&mut ui);
-    for kind in ["knob", "toggle", "button", "select", "radio", "xy_pad"] {
+    for kind in ["knob", "toggle", "button", "select", "xy_pad"] {
         let (module, index) = first_of(ui.app(), kind);
         let found = node(&update, widget_node(&mut ui, module, index));
         assert!(found.supports_action(Action::Focus), "{kind}");
@@ -2275,9 +2234,7 @@ fn tiles_below_a_panel_are_hidden_and_keep_their_values() {
     ui.send(Message::Canvas(CanvasEvent::FocusChanged(Some((module, knob)))));
     let _ = sent(&mut ui);
 
-    ui.app_mut()
-        .overlays
-        .open(crate::overlays::Overlay::RecentList(Vec::new()));
+    ui.app_mut().overlays.open_file_with_recent(Vec::new());
     // The patch changes behind the panel, as MIDI or a script can do.
     ui.app_mut().set_param(module, 0, 0.5);
     ui.send(Message::Canvas(CanvasEvent::SetControl {
@@ -2292,15 +2249,15 @@ fn tiles_below_a_panel_are_hidden_and_keep_their_values() {
     assert!(node(&whole, tile).is_hidden());
     assert_eq!(
         whole.focus,
-        ui.node_of(&crate::menus::recent_id()),
-        "no focus inside a hidden tile: it is on the open list"
+        ui.node_of(&crate::toolbar::menu::menu_id(crate::toolbar::BarMenu::File)),
+        "no focus inside a hidden tile: it is on the open menu"
     );
     let sent_now: Vec<NodeId> = changes.iter().flat_map(sent_ids).collect();
     assert!(sent_now.contains(&tile), "the tile is sent, hidden");
     assert!(!sent_now.contains(&cutoff), "the knob keeps the value last sent");
 
-    // Escape closes the list, as a screen reader user would.
-    ui.send(Message::Recent(crate::recent::Message::Close));
+    // Escape closes the menu, as a screen reader user would.
+    ui.send(Message::CloseTileMenu);
     let changes = sent(&mut ui);
     let whole = ui.take_sent_trees().pop().expect("the whole tree is sent");
     assert!(!node(&whole, tile).is_hidden());
@@ -2525,7 +2482,8 @@ fn a_range_handle_stops_on_its_own_side() {
 }
 
 /// A Click that changes nothing, such as one on the option already
-/// chosen, still ends an open undo group, as a pointer press does. A
+/// chosen in an open list, still ends an open undo group, as a pointer
+/// press does. A
 /// request for a node that is gone ends nothing.
 #[test]
 fn a_click_that_changes_nothing_ends_the_group() {
@@ -2533,8 +2491,11 @@ fn a_click_that_changes_nothing_ends_the_group() {
     let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
     let _ = tree(&mut ui);
     let (module, knob) = first_of(ui.app(), "knob");
-    let (radio_module, radio) = first_of(ui.app(), "radio");
+    let (list_module, list) = first_of(ui.app(), "select");
     let now = std::time::Instant::now();
+    // The list opens first: opening it is no edit, but ends a group.
+    let list_node = widget_node(&mut ui, list_module, list);
+    let _ = act_at(&mut ui, request(Action::Expand, list_node, None), now);
     let knob_node = widget_node(&mut ui, module, knob);
     let steps = ui.app().session.edits.history.len();
 
@@ -2550,8 +2511,8 @@ fn a_click_that_changes_nothing_ends_the_group() {
     assert!(!act_at(&mut ui, gone, now));
     assert_ne!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
 
-    let chosen = position(ui.app(), radio_module, radio).round() as usize;
-    let option = ui.node_of(&piece_ui_id(ui.app(), radio_module, radio, tree::Piece::Option(chosen)));
+    let chosen = position(ui.app(), list_module, list).round() as usize;
+    let option = ui.node_of(&piece_ui_id(ui.app(), list_module, list, tree::Piece::Option(chosen)));
     assert!(!act_at(&mut ui, request(Action::Click, option, None), now));
     assert_eq!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
     assert_eq!(
@@ -2774,9 +2735,7 @@ fn tabs_are_told_by_their_ids() {
 fn frame_nodes_are_hidden_below_a_panel() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     let add = ui.node_of(&crate::toolbar::toolbar_id().with("add_module"));
-    ui.app_mut()
-        .overlays
-        .open(crate::overlays::Overlay::RecentList(Vec::new()));
+    ui.app_mut().overlays.open_file_with_recent(Vec::new());
     ui.redraw();
     assert!(!ui.app().no_overlay());
     ui.read_runtime_nodes();
@@ -2826,7 +2785,7 @@ fn with_each_panel() -> Vec<(crate::input_owner::InputOwner, crate::ui_test::Ui)
             let menu = crate::probe_menu::ProbeMenu::open(output, at, at, area);
             app.overlays.open(Overlay::Menu(ContextMenu::Probe(menu)));
         }),
-        open(&|app, _| app.overlays.open(Overlay::RecentList(Vec::new()))),
+        open(&|app, _| app.overlays.open_file_with_recent(Vec::new())),
         open(&|app, _| {
             let _ = app.send(Message::Preferences(crate::settings::Message::Open));
         }),
@@ -2854,7 +2813,6 @@ fn with_each_panel() -> Vec<(crate::input_owner::InputOwner, crate::ui_test::Ui)
         InputOwner::Canvas,
         InputOwner::TileMenu,
         InputOwner::ProbeMenu,
-        InputOwner::RecentList,
         InputOwner::Preferences,
         InputOwner::Patches,
         InputOwner::Help,
@@ -3107,19 +3065,21 @@ fn an_inspector_slider_steps_as_its_own_arrow_key_and_groups() {
     assert!((value - 1000.0).abs() < 1.0, "{value}");
 }
 
-/// A row's value field takes text as typing and Enter would, offers Focus,
-/// and is reported as focused while it has keyboard focus.
+/// A row's value box takes text as typing and Enter would, offers Focus,
+/// and is reported as focused while it has keyboard focus: a continuous
+/// parameter's box is a slider that still takes a typed value
+/// (panel-widgets.md, Typing a value, Inspector).
 #[test]
 fn an_inspector_field_takes_text_and_focus() {
     let (app, module, _) = app_with_filter();
     let mut ui = crate::ui_test::Ui::with_app(app);
     let (_, update, _) = inspector_of(&mut ui, &[module]);
     let row = crate::inspector::ids::row(module, crate::inspector::ids::Kind::Param, "cutoff");
-    let field_id = crate::inspector::ids::part(&row, "field");
+    let field_id = crate::inspector::ids::part(&row, "value");
     let field = ui.node_of(&field_id);
     let found = node(&update, field);
-    assert_eq!(found.role(), Role::TextInput);
-    assert!(found.label().is_some_and(|name| name.contains("value")));
+    assert_eq!(found.role(), Role::Slider);
+    assert!(found.label().is_some_and(|name| name.contains("Cutoff")));
     assert!(found.supports_action(Action::Focus) && found.supports_action(Action::SetValue));
 
     let _ = reader(
@@ -3139,7 +3099,10 @@ fn an_inspector_field_takes_text_and_focus() {
 
     // Focus moves keyboard focus to the field, and the tree says so.
     let _ = reader(&mut ui, request(Action::Focus, field, None));
-    assert_eq!(ui.focused_field(), ui.app().value_field_part(module, index));
+    assert_eq!(
+        ui.runtime().focused().cloned(),
+        ui.app().value_field_part(module, index)
+    );
     assert_eq!(
         ui.app().focus,
         ui.app().value_field_part(module, index),
@@ -3290,7 +3253,7 @@ fn a_covered_field_is_not_focused() {
     let mut ui = crate::ui_test::Ui::with_app(app);
     let _ = inspector_of(&mut ui, &[module]);
     let row = crate::inspector::ids::row(module, crate::inspector::ids::Kind::Param, "cutoff");
-    let field = ui.node_of(&crate::inspector::ids::part(&row, "field"));
+    let field = ui.node_of(&crate::inspector::ids::part(&row, "value"));
     let _ = reader(&mut ui, request(Action::Focus, field, None));
     ui.read_runtime_nodes();
     assert_eq!(ui.a11y_update().focus, field, "focused while open");
@@ -3823,7 +3786,7 @@ fn with_each_small_overlay() -> Vec<(&'static str, crate::ui_test::Ui)> {
             "recent",
             open(&|app| {
                 let rows = rows(app);
-                app.overlays.open(Overlay::RecentList(rows));
+                app.overlays.open_file_with_recent(rows);
             }),
         ),
         (
@@ -4856,16 +4819,15 @@ fn the_chooser_over_preferences_hides_it_until_it_closes() {
     assert!(!tree.has_part_under(&preferences_id()), "only the chooser");
     assert_eq!(
         tree.focused().ui_id(),
-        Some(&question_id("changes").with("yes")),
+        Some(&question_id("changes")),
         "the first question has the focus"
     );
     let before = ui.app().rig.store.saved().show_activity;
     let _ = reader(&mut ui, request(Action::Click, activity, None));
     assert_eq!(ui.app().rig.store.saved().show_activity, before, "Preferences is inert");
 
-    for part in [question_id("changes").with("give-up"), button_id("use")] {
-        ui.a11y_action(&part, Action::Click);
-    }
+    choose_in_chooser(&mut ui, "changes", 3);
+    ui.a11y_action(&button_id("use"), Action::Click);
     assert!(ui.app().overlays.chooser.is_none(), "Use closed it");
     assert!(ui.app().rig.store.saved().licence.is_some(), "the default is set");
     let tree = ui.a11y_tree();
@@ -4878,13 +4840,31 @@ fn the_chooser_over_preferences_hides_it_until_it_closes() {
     assert_ne!(tree.node_by_id(&part_id("licence")).value(), Some("No default"));
 }
 
+/// Chooses answer `index` of the licence chooser's question `question`
+/// from its select: Focus, then Down opens the list, on the chosen answer
+/// if any, Home goes to the first, Down moves the highlight, and Enter
+/// chooses.
+fn choose_in_chooser(ui: &mut crate::ui_test::Ui, question: &str, index: usize) {
+    use loom_ui_core::{Key, Modifiers};
+    ui.a11y_action(&crate::licence_chooser::panel::question_id(question), Action::Focus);
+    for key in std::iter::once(Key::Down)
+        .chain(std::iter::once(Key::Home))
+        .chain(std::iter::repeat_n(Key::Down, index))
+    {
+        ui.tap(key, Modifiers::NONE);
+        let _ = ui.redraw();
+    }
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+}
+
 /// The chooser opened from the patch's details sets the patch's licence
 /// and marks the patch unsaved. Patch details are not undo steps
 /// (patch-metadata.md), and a default licence is a preference, so neither
 /// adds one.
 #[test]
 fn a_licence_from_the_chooser_adds_no_undo_step() {
-    use crate::licence_chooser::panel::{button_id, question_id};
+    use crate::licence_chooser::panel::button_id;
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     let before = ui.app().session.document.info().license.clone();
     let steps = ui.app().session.edits.history.len();
@@ -4892,13 +4872,9 @@ fn a_licence_from_the_chooser_adds_no_undo_step() {
         .app_mut()
         .send(Message::PatchInfo(crate::patch_info::Message::ChooseLicence));
     let _ = ui.redraw();
-    for part in [
-        question_id("changes").with("no"),
-        question_id("commercial").with("yes"),
-        button_id("use"),
-    ] {
-        ui.a11y_action(&part, Action::Click);
-    }
+    choose_in_chooser(&mut ui, "changes", 2);
+    choose_in_chooser(&mut ui, "commercial", 0);
+    ui.a11y_action(&button_id("use"), Action::Click);
     assert_ne!(ui.app().session.document.info().license, before, "the licence is set");
     assert!(ui.app().session.document.info_unsaved());
     assert_eq!(ui.app().session.edits.history.len(), steps, "no undo step");
@@ -5089,7 +5065,6 @@ fn an_inert_control_keeps_the_role_of_its_kind() {
         }),
         Role::ComboBox
     );
-    assert_eq!(role(&WidgetViewKind::Radio { options: Vec::new() }), Role::RadioGroup);
 }
 
 /// A screen reader that starts takes the window's scale, so the first
@@ -5684,7 +5659,7 @@ fn a_focus_effect_on_a_canvas_part_lands_on_it() {
     ui.redraw();
     assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&port));
 
-    let toolbar = crate::toolbar::toolbar_id().with("new");
+    let toolbar = crate::toolbar::toolbar_id().with("file");
     ui.send(Message::ToolbarFocus(Some(toolbar.clone())));
     ui.send(Message::ToolbarFocus(Some(tile_id(3))));
     ui.redraw();
@@ -5976,7 +5951,7 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .find(|(text, _)| text.starts_with("SVF"))
         .map(|(_, rect)| rect)
         .expect("the outline lists the SVF");
     ui.move_to(row.center());
@@ -6011,7 +5986,7 @@ fn select_svf_then_press_its_outline_row(ui: &mut crate::ui_test::Ui) {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .find(|(text, _)| text.starts_with("SVF"))
         .map(|(_, rect)| rect)
         .expect("the outline lists the SVF");
     ui.move_to(row.center());
@@ -6147,7 +6122,7 @@ fn a_press_after_escape_from_the_outline_keeps_a_paste_ringless() {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .find(|(text, _)| text.starts_with("SVF"))
         .map(|(_, rect)| rect)
         .expect("the outline lists the SVF");
     ui.move_to(row.center());
@@ -6240,7 +6215,7 @@ fn enter_on_an_outline_row_with_no_controls_shows_the_ring() {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with(&format!("▸ {title}")))
+        .find(|(text, _)| text.starts_with(title.as_str()))
         .map(|(_, rect)| rect)
         .expect("the outline lists the tile");
     ui.move_to(row.center());
@@ -6646,4 +6621,28 @@ fn an_unpatched_mixer_strip_is_veiled_and_still_reachable() {
     assert_eq!(solo.role(), accesskit::Role::Button);
     assert_eq!(solo.toggled(), Some(accesskit::Toggled::True));
     assert!(tile.spoken.as_deref() == Some("Channel 2 soloed."), "{:?}", tile.spoken);
+}
+
+/// A new patch's canvas, which holds only its Transport, says what to
+/// do first, in its node's description, as it shows it centred on the
+/// canvas. The words go with the first module the player adds
+/// (visual-system.md, The empty patch).
+#[test]
+fn an_empty_canvas_says_how_to_add_a_module() {
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app());
+    let update = tree(&mut ui);
+    let canvas = ui.node_of(&canvas_id());
+    assert_eq!(
+        node(&update, canvas).description(),
+        Some(crate::canvas::access::EMPTY_HINT)
+    );
+    ui.app_mut().session.controller.add_module(&filter::SVF).unwrap();
+    ui.app_mut().commit();
+    let update = tree(&mut ui);
+    let canvas = ui.node_of(&canvas_id());
+    assert_eq!(
+        node(&update, canvas).description(),
+        None,
+        "the hint goes with the first module"
+    );
 }

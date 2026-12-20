@@ -244,11 +244,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         }
         // A choice's position is the index of its option.
         (Action::Click, Piece::Option(option)) => match &detail.kind {
-            WidgetViewKind::Radio { options }
-            | WidgetViewKind::Segmented { options, .. }
-            | WidgetViewKind::Select { options, .. }
-                if option < options.len() && option != main.round() as usize =>
-            {
+            WidgetViewKind::Select { options, .. } if option < options.len() && option != main.round() as usize => {
                 set(ControlPart::Main, option as f32)
             }
             _ => Vec::new(),

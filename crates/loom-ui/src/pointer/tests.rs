@@ -950,7 +950,7 @@ fn ring_style() -> crate::paint::PanelStyle {
             radius: 2.0,
             stroke: 2.0,
         },
-        radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
+        dot: 6.0,
         ring: crate::focus::RingStyle {
             color: RING,
             width: 2.0,
@@ -1693,3 +1693,5 @@ fn a_press_on_no_stop_over_an_overlay_keeps_the_focus() {
     click(&mut harness, 10.0, 10.0);
     assert_eq!(harness.runtime().focused(), Some(&item), "kept over the overlay");
 }
+
+mod submenu;

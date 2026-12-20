@@ -2,7 +2,7 @@
 
 use super::*;
 use loom_core::param;
-use loom_modules::{dynamics, fx, mix, test_modules};
+use loom_modules::{dynamics, fx, mix};
 
 /// For every combination of mode values, no two widgets the panel shows
 /// overlap: a shared place holds one widget at a time (panels.md, A shared
@@ -45,23 +45,6 @@ fn no_two_shown_widgets_overlap_for_any_mode_values() {
     }
     assert!(problems.is_empty(), "{problems:#?}");
     assert!(combinations > loom_modules::registry().iter().count(), "{combinations}");
-}
-
-/// Every option of the radio buttons and the segmented control that a panel
-/// can show draws whole on its tile. `test.panel` holds one of each: no
-/// built-in module does (#394; panels.md, Panel layout, principle 6).
-#[test]
-fn no_radio_or_segmented_option_is_cut() {
-    let d = &test_modules::PANEL;
-    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-    let mut checked = 0;
-    loom_canvas::for_each_tile_text(&tile_of(d, &values), &loom_style::DARK, |item| {
-        if matches!(item.kind, loom_canvas::TextKind::Option(..)) {
-            checked += 1;
-            assert!(!item.content.ends_with('…'), "{} is cut", item.content);
-        }
-    });
-    assert_eq!(checked, 6, "three options each");
 }
 
 /// Every built-in select list's choices fit its closed box, so the current
@@ -632,15 +615,15 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
 }
 
 #[test]
-fn toggles_and_radio_buttons_use_whole_values() {
+fn toggles_and_select_lists_use_whole_values() {
     let on = param("on", 0.0, 1.0, 0.0, "").integer();
     assert_eq!(control_value(WidgetKind::Toggle, &on, 1.0, &[]), 1.0);
     assert_eq!(control_position(WidgetKind::Toggle, &on, 1.0), 1.0);
     let slope = param("slope", 1.0, 4.0, 1.0, "").integer();
-    let radio = WidgetKind::Radio;
-    assert_eq!(control_value(radio, &slope, 2.0, &[]), 3.0);
-    assert_eq!(control_position(radio, &slope, 3.0), 2.0);
-    assert_eq!(control_value(radio, &slope, 9.0, &[]), 4.0);
+    let select = WidgetKind::Select;
+    assert_eq!(control_value(select, &slope, 2.0, &[]), 3.0);
+    assert_eq!(control_position(select, &slope, 3.0), 2.0);
+    assert_eq!(control_value(select, &slope, 9.0, &[]), 4.0);
 }
 
 /// The target report (visual-system.md, Module anatomy, Pointer targets;

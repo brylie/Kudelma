@@ -963,10 +963,6 @@ impl CanvasModel<'_> {
                         Some(WidgetViewKind::Button) => {
                             self.press_button_key(state, named, module, widget, out);
                         }
-                        Some(WidgetViewKind::Radio { options } | WidgetViewKind::Segmented { options, .. }) => {
-                            let next = (position.round() as usize + 1) % options.len().max(1);
-                            self.set_control(out, module, widget, next as f32);
-                        }
                         Some(WidgetViewKind::Select { .. }) if !repeat => self.open_select(state, module, widget),
                         // Keep an accidental Space on a focused control away from Run.
                         _ => {}

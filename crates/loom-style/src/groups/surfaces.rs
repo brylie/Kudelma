@@ -23,6 +23,9 @@ crate::group! {
         cap: Colour,
         /// A sunk body that is read or filled in: a box, a display.
         well: Colour,
+        /// A well under the pointer that opens or takes text, a select or
+        /// a field: one step lighter than [`well`](Self::well).
+        well_hovered: Colour,
         /// The slot a cap slides in, and an empty step.
         slot: Colour,
         /// The raised body of a control a player presses or types into.

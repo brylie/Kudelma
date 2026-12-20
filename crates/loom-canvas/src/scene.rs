@@ -169,7 +169,7 @@ pub enum NameSide {
     /// Below it: a row with a knob or a vertical fader.
     Below,
     /// On one line in a contour face's title band, on the face's well: a
-    /// select list drawn raised with no caption, a switch with its name to
+    /// select list sunk a step deeper with no caption, a switch with its name to
     /// its left (module-faces.md, The contour form, The title band).
     OnFace,
 }
@@ -190,11 +190,6 @@ pub enum WidgetViewKind {
         letter: Option<&'static str>,
         /// The side its name is on.
         name: NameSide,
-    },
-    /// One button per option, top option first.
-    Radio {
-        /// Option labels.
-        options: Vec<String>,
     },
     /// A straight track with a handle (panel-widgets.md, Fader).
     Fader {
@@ -245,14 +240,6 @@ pub enum WidgetViewKind {
         app: Option<AppList>,
         /// The side its name is on.
         name: NameSide,
-    },
-    /// A row of joined buttons, one per option (panel-widgets.md,
-    /// Segmented control).
-    Segmented {
-        /// Option labels, left to right.
-        options: Vec<String>,
-        /// Width in panel grid units.
-        width: u8,
     },
     /// A brightness.
     Light {
@@ -546,9 +533,7 @@ impl WidgetView {
             WidgetViewKind::Ring { .. } => (2, 2),
             WidgetViewKind::Button => (6, 3),
             WidgetViewKind::Keys => (14, 5),
-            WidgetViewKind::Radio { options } => (6, 2 * options.len() as u8 + 1),
             WidgetViewKind::Select { .. } => (6, 3),
-            WidgetViewKind::Segmented { width, .. } => (*width, 2),
             WidgetViewKind::Note { width } => (*width, 1),
             WidgetViewKind::Face(face) => (face.width, face.height),
             WidgetViewKind::Grid(grid) => grid.size(),

@@ -113,7 +113,12 @@ fn help_from_selected_tile_inspector_and_menu() {
     let line = format!("{} · {} · {}", expected.family, expected.category, expected.id);
     assert!(!expected.family.is_empty() && ui.text(&line).is_some(), "{line}");
     ui.tap(Key::Escape, Modifiers::NONE);
-    let at = ui.text("Help").expect("inspector help action").center();
+    // The inspector's ? button, an icon with no words on it, found by its
+    // name, "Help for" the module.
+    let tree = ui.a11y_tree();
+    let name = tree.names().into_iter().find(|name| name.starts_with("Help for "));
+    let b = tree.node(&name.expect("inspector help action")).bounds().unwrap();
+    let at = Point::new(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32);
     ui.move_to(at);
     ui.press();
     ui.release();

@@ -120,11 +120,13 @@ fn each_rows_length_and_rate_stand_level_with_its_cells() {
     }
 }
 
-/// On the sequencer's own grid, a row's cells past its length are dimmed,
-/// stay editable, and come back unchanged when the row lengthens.
+/// On the sequencer's own grid, a row ends at its length: nothing is drawn
+/// past it, a press there flips nothing and names no cell, and the tile
+/// keeps its width. The steps past it keep their data, and come back
+/// unchanged when the row lengthens (panel-widgets.md, Step grid, Cells).
 #[test]
-fn a_short_rows_dimmed_cells_edit_and_come_back() {
-    let (mut ui, id) = sequencer([16.0, 5.0, 16.0, 16.0]);
+fn a_short_row_ends_at_its_length_and_keeps_its_steps() {
+    let (mut ui, id) = sequencer([16.0, 16.0, 16.0, 16.0]);
     let grid = seq::LANES
         .panel
         .widgets
@@ -140,10 +142,15 @@ fn a_short_rows_dimmed_cells_edit_and_come_back() {
             .cloned()
             .expect("the grid")
     };
+    let width = |ui: &Ui| ui.app().session.scene.module(id.0).expect("the tile").bounds().width;
+    let (full, wide) = (shown(&ui).lanes[1].clone(), width(&ui));
+    let steps2 = param!(seq::LANES, "steps2").index();
+    ui.set_value(id.0, steps2, 5.0);
     let data = shown(&ui);
-    assert_eq!((data.drawn(1), data.played(1)), (16, 5));
-    assert!(data.past_length(1, 6) && !data.past_length(1, 4));
-    // A press on row 2's step 7, past the length, flips its gate.
+    assert_eq!(data.drawn(1), 5);
+    assert_eq!(data.drawn(0), 16, "the other rows keep their length");
+    assert_eq!(width(&ui), wide, "the tile keeps its width");
+    // A press where row 2's step 7 was lands on no cell.
     let at = {
         let tile = ui.app().session.scene.module(id.0).expect("the tile");
         let rect = tile.widget_bounds(grid).expect("the grid is placed");
@@ -153,31 +160,22 @@ fn a_short_rows_dimmed_cells_edit_and_come_back() {
         let place = loom_canvas::GridPlace::new(loom_ui_core::Point::new(rect.x, rect.y), 0);
         view.cell_rect(place, 1, 6).center()
     };
-    // A new sequencer's slot holds its default, rows 2 and 3 full of
-    // gates, so the grid is what says the gate's state.
-    let on = |ui: &Ui| shown(ui).lanes[1][6].on;
-    let was = on(&ui);
     let at = ui.canvas().to_window(at);
     ui.move_to(at);
     ui.press();
     ui.release();
-    assert_ne!(on(&ui), was, "a press flips a dimmed gate");
-    // The cell's node says it does not play.
     let cell = crate::a11y::tree::tile_id(id.0)
         .with("grid")
         .with("pattern")
         .with("lane")
-        .with(1u64)
-        .with(6u64);
-    let tree = ui.a11y_tree();
-    let description = tree.node_by_id(&cell).description().unwrap_or_default().to_owned();
-    assert!(description.contains(loom_canvas::PAST_LENGTH), "{description}");
-    // At a length of 8 it plays, as the press left it.
-    ui.set_value(id.0, param!(seq::LANES, "steps2").index(), 8.0);
-    let data = shown(&ui);
-    assert_eq!(data.played(1), 8);
-    assert!(!data.past_length(1, 6));
-    assert_eq!(data.lanes[1][6].on, !was);
+        .with(1u64);
+    let snapshot = ui.app().ui_snapshot();
+    let ids = ui.app().a11y_widget_ids(&snapshot);
+    assert!(ids.find_piece(&cell.clone().with(4u64)).is_some());
+    assert!(ids.find_piece(&cell.with(5u64)).is_none(), "no step past the length");
+    // At its full length again, every step is as it was.
+    ui.set_value(id.0, steps2, 16.0);
+    assert_eq!(shown(&ui).lanes[1], full, "the steps come back unchanged");
 }
 
 /// The pattern with its attributes (accent, chance, repeat) saves and

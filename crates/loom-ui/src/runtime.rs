@@ -41,7 +41,7 @@ use crate::hit::Hit;
 use crate::pointer::{EndHolds, Pointer};
 use crate::view::{Layer, View};
 use crate::waker::{Wake, Waker};
-use crate::widget::{Cx, GroupSteps, KeyPress};
+use crate::widget::{Cx, KeyPress};
 use crate::window::Window;
 use accesskit::{Action as KitAction, ActionData, ScrollUnit};
 use key_route::{KEY_ROUTE, KeyStep, KeyTurn};
@@ -485,8 +485,6 @@ impl<A: App> Runtime<A> {
     /// that is not a stop, focus comes in from outside: the first stop, or
     /// the last when `back` is set. [`FocusStep::PastEnd`] past either end.
     /// It moves nothing.
-    ///
-    /// A radio group is one stop on the way (section 6, rule 9).
     pub fn focus_step(&self, from: Option<&UiId>, back: bool) -> FocusStep {
         self.step_among(self.panels.tab_stops(from), from, back)
     }
@@ -1252,6 +1250,16 @@ impl<A: App> Runtime<A> {
         self.panels.fields.get(id).map(crate::field::FieldState::text)
     }
 
+    /// The selection of the field with UI ID `id` now, as its anchor's and
+    /// its caret's byte offsets, for tests.
+    #[cfg(test)]
+    pub(crate) fn field_selection(&self, id: &UiId) -> Option<(usize, usize)> {
+        self.panels
+            .fields
+            .get(id)
+            .map(crate::field::FieldState::selection_bytes)
+    }
+
     /// What the keyboard can activate the element with UI ID `id` as, now
     /// ([`activatable`]).
     fn activatable(&self, id: &UiId) -> Option<Activation> {
@@ -1365,11 +1373,19 @@ impl<A: App> Runtime<A> {
             let armed = self.live_arm();
             self.pointer.space = None;
             let input = self.app.input().layer;
+            // A menu item's text is left to the menu, which Escape closes
+            // with it ([`Self::escape_hint`]).
+            let menu_item = |id: &UiId| {
+                self.panels
+                    .access_of(id)
+                    .is_some_and(|access| access.role().is_menu_item())
+            };
             let shown = self
                 .panels
                 .hint()
                 .map(|hint| hint.source.clone())
-                .filter(|source| self.panels.layer_of(source).is_some_and(|layer| layer >= input));
+                .filter(|source| self.panels.layer_of(source).is_some_and(|layer| layer >= input))
+                .filter(|source| !menu_item(source));
             let hid = self
                 .pointer
                 .hint
@@ -1635,29 +1651,22 @@ impl<A: App> Runtime<A> {
             return (false, false);
         };
         let gate = self.gate_of(&id);
-        let group = self
-            .panels
-            .radio_step(&id, false)
-            .zip(self.panels.radio_step(&id, true))
-            .map(|(next, back)| GroupSteps { next, back });
         let mut cx = Cx::new(&id, Some(now), press.modifiers.shift, gate, self.lasting());
-        cx.group = group;
         let taken = widget.key(&mut cx, &press);
         let effects = cx.effects;
-        let moved = self.apply_widget_effects(effects);
+        self.apply_widget_effects(effects);
         if !taken {
             return (false, false);
         }
         let ring = !self.focus.ring;
         self.focus.ring = true;
-        (true, ring || moved)
+        (true, ring)
     }
 
     /// Carries out what a widget's part asked for (`Panels::apply`), and
     /// moves the focus where it asked. Returns whether the focus changed.
-    fn apply_widget_effects(&mut self, effects: Vec<crate::widget::Effect>) -> bool {
-        let to = self.panels().apply(effects);
-        to.is_some_and(|to| self.focus_to(Some(to)))
+    fn apply_widget_effects(&mut self, effects: Vec<crate::widget::Effect>) {
+        self.panels().apply(effects);
     }
 
     /// Whether the element `id` is turned off, and whether it is in the
@@ -1903,6 +1912,10 @@ impl<A: App> Runtime<A> {
         // A group of keys on a slider closes 500 ms after its last key.
         let closed = self.pointer.slide.close_keys_if(now, self.focus.id());
         self.panels().report_slid(closed);
+        // A number box clicked still opens for typing once its click can no
+        // longer be half of a double-click, while it still has the focus.
+        self.pointer.slide.forget_still_unless(self.focus.id());
+        self.panels().report_still();
         // A layout between turns may have moved focus off a field, or
         // changed what a field reports.
         // What shows as pressed is painted from the runtime's own state,
@@ -2036,6 +2049,10 @@ impl<A: App> Runtime<A> {
         // Focus leaving a slider closes its group of keys.
         let closed = self.pointer.slide.close_keys_if(now, self.focus.id());
         self.panels().report_slid(closed);
+        // A number box clicked still opens for typing once its click can no
+        // longer be half of a double-click, while it still has the focus.
+        self.pointer.slide.forget_still_unless(self.focus.id());
+        self.panels().report_still();
         // Or a select its list.
         self.check_select();
         // A keyboard focus move shows its element now, when the layout is
@@ -2684,6 +2701,17 @@ impl<A: App> Runtime<A> {
                     {
                         self.focus.wanted_select = Some(id.clone());
                     }
+                    // A focused element that the next layout makes a field
+                    // under the same ID, as a number box opened for typing
+                    // is, selects all when that layout shows it.
+                    if select == Selection::All
+                        && let FocusTarget::Element(id) = &target
+                        && self.focus.id() == Some(id)
+                        && !self.panels.fields.has(id)
+                    {
+                        self.focus.wanted = Some(id.clone());
+                        self.focus.wanted_select = Some(id.clone());
+                    }
                     // One of the runtime's fields that took the focus
                     // selects all of its text when asked.
                     if select == Selection::All
@@ -2896,9 +2924,10 @@ pub(crate) fn activatable<A: App>(window: &Window, app: &A, id: &UiId) -> Option
     }
     match access.role() {
         // A menu item is a button in a list (section 3, rule 4).
-        crate::access::Role::Button | crate::access::Role::MenuItem | crate::access::Role::MenuItemRadio => {
-            Some(Activation::Button)
-        }
+        crate::access::Role::Button
+        | crate::access::Role::MenuItem
+        | crate::access::Role::MenuItemRadio
+        | crate::access::Role::MenuItemCheckBox => Some(Activation::Button),
         crate::access::Role::Switch | crate::access::Role::CheckBox => Some(Activation::Switch),
         crate::access::Role::Link => Some(Activation::Link),
         _ => None,

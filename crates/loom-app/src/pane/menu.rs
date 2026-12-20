@@ -144,14 +144,10 @@ pub(super) struct Header {
     arranging: bool,
 }
 
-/// A button of the header: a secondary button, and the primary one while it
+/// A button of the header: a secondary button, lit and pressed in while it
 /// is a mode that is `on`, as in the toolbar.
 fn button(key: &'static str, label: &'static str, access: Access, on: bool) -> Element {
-    let role = if on {
-        style::Role::Primary
-    } else {
-        style::Role::Secondary
-    };
+    let role = if on { style::Role::Lit } else { style::Role::Secondary };
     Element::text(label, style::CONTROL_TEXT)
         .padding(style::BUTTON_PADDING)
         .radius(role.tokens().radius)

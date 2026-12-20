@@ -62,13 +62,13 @@ fn default_depth_is_a_quarter_or_one_step() {
 #[test]
 fn depths_read_as_signed_percentages() {
     assert_eq!(depth_text(0.25), "+25%");
-    assert_eq!(depth_text(-0.1), "-10%");
+    assert_eq!(depth_text(-0.1), "\u{2212}10%");
     assert_eq!(depth_text(0.0), "0%");
     assert_eq!(depth_text(-0.0004), "0%");
     // Shift and an arrow key move a depth by a tenth of a percent, and
     // the text shows it.
     assert_eq!(depth_text(0.253), "+25.3%");
-    assert_eq!(depth_text(-0.001), "-0.1%");
+    assert_eq!(depth_text(-0.001), "\u{2212}0.1%");
     assert_eq!(percent_text(0.5), "50%");
     assert_eq!(percent_text(0.501), "50.1%");
     assert!((percent_value(0.253) - 25.3).abs() < 1e-9);
@@ -168,15 +168,14 @@ fn every_assignment_off_shows_the_ring() {
 }
 
 #[test]
-fn toggles_and_radio_buttons_show_the_dot() {
+fn toggles_and_select_lists_show_the_dot() {
     let on_off = param(0.0, 1.0).integer();
     assert_eq!(
         mark(WidgetKind::Toggle, &on_off, 0.0, &[on(1.0, Unipolar)]),
         ModulationMark::Dot
     );
-    let radio = WidgetKind::Radio;
     assert_eq!(
-        mark(radio, &param(0.0, 2.0).integer(), 1.0, &[on(0.5, Bipolar)]),
+        mark(WidgetKind::Select, &param(0.0, 2.0).integer(), 1.0, &[on(0.5, Bipolar)]),
         ModulationMark::Dot
     );
 }

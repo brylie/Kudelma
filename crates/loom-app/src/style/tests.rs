@@ -125,11 +125,11 @@ fn a_scroll_container_keeps_room_for_the_ring() {
     assert_eq!(super::scroll().ring, ring.offset + ring.width);
 }
 
-/// A radio's note, in the panel style's quiet colour, reads at 4.5:1 or
-/// more against the panel (WCAG 2.2, 1.4.3), and a radio's mark at 3:1 or
-/// more (1.4.11; ui-layer.md, section 6, rule 9).
+/// A note in the panel style's quiet colour reads at 4.5:1 or more
+/// against the panel (WCAG 2.2, 1.4.3), and a mark, such as a check box's
+/// tick, at 3:1 or more (1.4.11).
 #[test]
-fn a_radio_note_and_mark_read_against_the_panel() {
+fn a_quiet_note_and_a_mark_read_against_the_panel() {
     use loom_style::measure::contrast_ratio;
     let panel = super::PANEL_FILL;
     let style = crate::drawing::panel_style();
@@ -187,10 +187,14 @@ type Row = (&'static str, super::RoleTokens, [f32; 4], [f32; 4], [f32; 2]);
 
 /// Every role's tokens meet visual-system.md, Role tokens, and match its
 /// table to two decimals: text at least 4.5:1 on its fill (or on the
-/// background, for a state with no fill) in every state; a turned-on fill
-/// of a filled role at least 3:1 against the background; hovered and
-/// pressed at least 1.3:1 against normal for a filled role, and plain's
-/// hover at least 1.5:1 on the background, with pressed a further step.
+/// background, for a state with no fill) in every state; hovered a visible
+/// step from normal (1.1:1 or more) and pressed a further one (1.3:1 or
+/// more) for a filled role, and plain's hover at least 1.5:1 on the
+/// background, with pressed a further step. A raised role is raised while
+/// it waits and hovers, and sunk while it is held, so a press never rests
+/// on colour alone. A raised fill needs no 3:1 against the bar: its label
+/// at 4.5:1 is what identifies it, as a module's button (ADR-0093), and the
+/// window's outline comes back with increased contrast.
 #[test]
 fn the_role_tokens_meet_their_table() {
     use super::{DANGER, PLAIN, PRIMARY, RoleState, SECONDARY};
@@ -219,16 +223,16 @@ fn the_role_tokens_meet_their_table() {
         (
             "secondary",
             SECONDARY,
-            [5.03, 6.61, 4.51, 4.75],
-            [4.05, 5.31, 3.10, 1.52],
-            [1.31, 1.31],
+            [5.77, 5.75, 9.10, 5.54],
+            [2.31, 2.70, 1.47, 1.28],
+            [1.17, 1.58],
         ),
         (
             "danger",
             DANGER,
-            [4.96, 6.56, 4.63, 5.01],
-            [3.99, 5.28, 3.02, 1.46],
-            [1.32, 1.32],
+            [7.73, 9.78, 5.47, 5.01],
+            [6.22, 7.87, 4.40, 1.46],
+            [1.27, 1.41],
         ),
         (
             "plain",
@@ -260,13 +264,15 @@ fn the_role_tokens_meet_their_table() {
                 "plain's press is a step past hover"
             );
         } else {
-            for state in &states[..3] {
-                assert!(
-                    edge(*state) >= loom_style::floors::MARK_CONTRAST,
-                    "{name}: a turned-on fill at 3:1 or more"
-                );
-            }
-            assert!(steps.iter().all(|step| *step >= 1.3), "{name}: no state is lost");
+            assert!(steps[0] >= 1.1 && steps[1] >= 1.3, "{name}: no state is lost");
+            assert!(
+                tokens.normal.relief.is_raised() && tokens.hovered.relief.is_raised(),
+                "{name}: raised while it waits"
+            );
+            assert!(
+                tokens.pressed.relief.sink > 0.0 && !tokens.pressed.relief.is_raised(),
+                "{name}: sunk while held"
+            );
         }
     }
 }
@@ -375,7 +381,7 @@ impl Need {
 /// card's half-clear fill lies between `PANEL_FILL` and `RAISED`, both
 /// checked. Pairs other tests already pin are not repeated: the role
 /// tokens (`the_role_tokens_meet_their_table`), the focus ring, the check
-/// box, the scroll thumb, the menus, the radio, links, the highlighted
+/// box, the scroll thumb, the menus, a quiet note, links, the highlighted
 /// row, the family swatches, and the canvas's own marks.
 ///
 /// One row is exempt, with its reason beside it: a slider's track.
@@ -438,28 +444,55 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
         ),
         ("selected text in a field", TEXT, SELECTION, Text),
         ("a row's text while it is lit as a drop target", TEXT, SELECTION, Text),
-        ("a text field's border, its only edge", FIELD.border, FIELD.fill, Mark),
-        ("a select's border, its only edge", select().border, PANEL_FILL, Mark),
         (
-            "a select's text on its raised fill (8.85:1)",
+            "a text field's edge, inside on its well",
+            FIELD.border,
+            FIELD.fill,
+            Mark,
+        ),
+        (
+            "a text field's edge, outside on the panel",
+            FIELD.border,
+            PANEL_FILL,
+            Mark,
+        ),
+        (
+            "a select's value in its well",
             select().colour,
             select().background,
             Text,
         ),
         (
-            "a select's open mark on its raised fill",
+            "a select's value in its hovered well",
+            select().colour,
+            select().hovered.unwrap(),
+            Text,
+        ),
+        (
+            "a select's down mark in its well",
             select().mark,
             select().background,
             Mark,
         ),
+        (
+            "a select's down mark in its hovered well",
+            select().mark,
+            select().hovered.unwrap(),
+            Mark,
+        ),
+        ("a field's hint in its well", QUIET, WELL, Text),
         (
             "a browser field's edge, on the browser",
             FIELD_EDGE,
             FLOATING_PANEL.fill,
             Mark,
         ),
-        ("the open right-column tab's border", FIELD_EDGE, PANEL_FILL, Mark),
-        ("the Outline's chosen row's border", FIELD_EDGE, PANEL_FILL, Mark),
+        (
+            "the line at the left of the Outline's current row, on its raised fill",
+            TEXT,
+            RAISED,
+            Mark,
+        ),
         ("a switch's track while off", CONTROL_EDGE, PANEL_FILL, Mark),
         ("a switch's knob on its off track", PANEL_FILL, CONTROL_EDGE, Mark),
         ("a switch's track while on", ACCENT, PANEL_FILL, Mark),
@@ -490,6 +523,55 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
             Exempt("the thumb and fill carry the value at 3:1 or more; the track only shows the range"),
         ),
         ("a refused field's outline", ERROR_TEXT, PANEL_FILL, Mark),
+        // The sidebar is on the tile's surface (visual-system.md, The
+        // sidebar), so what it draws is measured there too.
+        ("body text on the sidebar", TEXT, SIDEBAR_FILL, Text),
+        (
+            "quiet text on the sidebar: a description, a section heading, a closed tab",
+            QUIET,
+            SIDEBAR_FILL,
+            Text,
+        ),
+        ("the open tab's line, on the sidebar", TEXT, SIDEBAR_FILL, Mark),
+        ("the Help icon, on the sidebar", TEXT, SIDEBAR_FILL, Mark),
+        (
+            "a family icon in the inspector's title",
+            ICON_COLOUR,
+            SIDEBAR_FILL,
+            Mark,
+        ),
+        (
+            "an inspector warning's word and reason, on the sidebar",
+            WARNING_TINT,
+            SIDEBAR_FILL,
+            Text,
+        ),
+        (
+            "a warning's triangle and a refused field's outline, on the sidebar",
+            ERROR_TEXT,
+            SIDEBAR_FILL,
+            Mark,
+        ),
+        ("a slider's thumb and fill, on the sidebar", ACCENT, SIDEBAR_FILL, Mark),
+        (
+            "a switch's track while off, on the sidebar",
+            CONTROL_EDGE,
+            SIDEBAR_FILL,
+            Mark,
+        ),
+        ("a switch's track while on, on the sidebar", ACCENT, SIDEBAR_FILL, Mark),
+        (
+            "a text field's border, on the sidebar",
+            FIELD.border,
+            SIDEBAR_FILL,
+            Mark,
+        ),
+        (
+            "the canvas, past the sidebar's edge",
+            loom_style::DARK.surfaces.canvas,
+            SIDEBAR_FILL,
+            Exempt("the edge is the tone and the shadow; nothing there is a control"),
+        ),
     ];
     let failing: Vec<String> = rows
         .iter()
@@ -504,20 +586,29 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
     assert!(failing.is_empty(), "{}", failing.join("\n"));
 }
 
-/// A select has a raised fill, so it reads apart from a text field, which
-/// is an outline on the panel (#901): its text on that fill and its edge on
-/// the panel are pinned, so a token that drifts shows here first.
+/// A select is a sunk well with no outline, as a value box is, and its
+/// down mark is what tells it from a text field and says that it opens
+/// (#901; designer, 2026-12-19): the well is no boundary at 3:1 on the
+/// panel (1.05:1), so the mark and the value carry it, at 3:1 and 4.5:1 or
+/// more in the well at rest and hovered. The values are pinned, so a token
+/// that drifts shows here first.
 #[test]
-fn a_select_reads_apart_from_a_text_field() {
-    use super::{FIELD, FIELD_EDGE, PANEL_FILL, RAISED, TEXT, select};
+fn a_select_is_told_by_its_mark() {
+    use super::{TEXT, TEXT_DIM, WELL, WELL_HOVERED, select};
     use loom_style::measure::contrast_ratio;
-    assert_ne!(select().background, FIELD.fill, "a select is filled, a field is not");
-    assert_eq!(select().background, RAISED);
+    let select = select();
+    assert_eq!(select.background, WELL);
+    assert_eq!(select.hovered, Some(WELL_HOVERED));
+    assert_eq!(select.relief, loom_ui::paint::Relief::sunk(super::WELL_SHADE));
+    assert_eq!(select.border_width * select.border.a, 0.0, "no outline");
+    assert_eq!((select.colour, select.mark), (TEXT, TEXT_DIM));
     let near = |got: f32, want: f32| (got - want).abs() < 0.01;
-    let text = contrast_ratio(TEXT, RAISED);
-    assert!(near(text, 8.85), "the text on its fill: {text:.2}:1");
-    let edge = contrast_ratio(FIELD_EDGE, PANEL_FILL);
-    assert!(near(edge, 7.12), "its edge on the panel: {edge:.2}:1");
+    for (well, mark, value) in [(WELL, 6.21, 13.30), (WELL_HOVERED, 5.49, 11.76)] {
+        let got = contrast_ratio(TEXT_DIM, well);
+        assert!(near(got, mark), "the mark in {well:?}: {got:.2}:1");
+        let got = contrast_ratio(TEXT, well);
+        assert!(near(got, value), "the value in {well:?}: {got:.2}:1");
+    }
 }
 
 mod behaviour;
@@ -825,4 +916,45 @@ fn every_family_and_the_sub_patch_has_an_icon() {
     }
     assert!(loom_style::DARK.icon("sub_patch").is_some());
     assert!(loom_style::DARK.icon("nothing").is_none());
+}
+
+/// The raised orange buttons painted on `layer`: Primary at rest or under
+/// the pointer. Lit shares the orange but is sunk, so it is not counted.
+fn primaries(ui: &mut crate::ui_test::Ui, layer: loom_ui::Layer) -> usize {
+    let tokens = super::Role::Primary.tokens();
+    let fills = [tokens.normal.fill, tokens.hovered.fill];
+    ui.painted(layer)
+        .iter()
+        .filter(|piece| match piece {
+            loom_ui::paint::testing::Painted::Quad(quad) => fills.contains(&Some(quad.fill)) && quad.relief.is_raised(),
+            _ => false,
+        })
+        .count()
+}
+
+/// Orange marks the player's hand: a value they set, and the one main
+/// action of a view, which is never more than one (visual-system.md,
+/// Button roles, rule 2). So each view shows one Primary at most: the
+/// window, with the Matrix's Add form open too, and a question over it.
+#[test]
+fn a_view_shows_one_primary_at_most() {
+    use crate::{CanvasEvent, FileAction, Message};
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    let _ = ui.redraw();
+    assert_eq!(primaries(&mut ui, loom_ui::Layer::Panels), 1, "Add module alone");
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Matrix)));
+    ui.send(Message::Matrix(crate::matrix::Event::AddOpen));
+    let _ = ui.redraw();
+    assert!(ui.text("Create").is_some(), "the Add form is open");
+    assert_eq!(primaries(&mut ui, loom_ui::Layer::Panels), 1, "with the Add form open");
+    ui.app_mut().edit(|app| {
+        app.session.controller.add_module(&loom_modules::osc::SINE).unwrap();
+        app.commit();
+    });
+    ui.send(Message::File(FileAction::New));
+    let _ = ui.redraw();
+    assert!(ui.app().overlays.question.is_some(), "a question is open");
+    assert!(primaries(&mut ui, loom_ui::Layer::Question) <= 1, "the question");
+    assert_eq!(primaries(&mut ui, loom_ui::Layer::Panels), 1, "the window under it");
 }

@@ -7,8 +7,10 @@ fn scene() -> Scene {
         (WidgetViewKind::Knob { steps: 0 }, 0),
         (WidgetViewKind::TOGGLE, 3),
         (
-            WidgetViewKind::Radio {
+            WidgetViewKind::Select {
                 options: vec!["a".into(), "b".into(), "c".into()],
+                app: None,
+                name: crate::NameSide::Above,
             },
             6,
         ),
@@ -258,7 +260,7 @@ fn a_knob_range_draws_one_arc_and_no_dot() {
 }
 
 #[test]
-fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
+fn dots_show_on_knobs_without_a_range_and_on_toggles_and_selects() {
     let colour = packed(loom_style::DARK.roles.assignment);
     let clear = packed(Color::TRANSPARENT);
     let scene = scene();
@@ -568,20 +570,6 @@ fn stereo_meter_draws_two_tracks() {
     let shapes = ControlGeometry::build(&meter, &values, crate::Steps::default(), &loom_style::DARK).shapes;
     assert_eq!(shapes.len(), 4, "two tracks and the left bar and peak");
     assert!(shapes[0].rect()[0] < shapes[3].rect()[0]);
-}
-
-/// Each option takes two grid rows under the label row, so each is a
-/// 24 px target at 100% zoom (visual-system.md, Module anatomy).
-#[test]
-fn radio_rows() {
-    let rect = Rect::new(Point::ORIGIN, Size::new(6.0 * GRID, 7.0 * GRID));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 5.0)), None);
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, GRID + 1.0)), Some(0));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 3.0 * GRID - 1.0)), Some(0));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 3.0 * GRID + 1.0)), Some(1));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 5.0 * GRID + 1.0)), Some(2));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 7.0 * GRID + 1.0)), None);
-    const { assert!(2.0 * GRID >= crate::scene::TARGET) };
 }
 
 /// A result preview is one joined line of equal-width pieces inside its
@@ -1149,27 +1137,6 @@ fn no_arrow_step_on_a_button_or_a_display() {
     }
 }
 
-/// An option's bounds hold the point a click on that option lands on.
-#[test]
-fn an_option_is_where_a_click_finds_it() {
-    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(6.0 * GRID, 7.0 * GRID));
-    let options: Vec<String> = vec!["a".into(), "b".into(), "c".into()];
-    let radio = WidgetViewKind::Radio {
-        options: options.clone(),
-    };
-    for index in 0..3 {
-        let bounds = option_bounds(&radio, rect, index, &loom_style::DARK).unwrap();
-        assert_eq!(radio_option(rect, 3, bounds.center()), Some(index));
-    }
-    assert_eq!(option_bounds(&radio, rect, 3, &loom_style::DARK), None);
-    let segmented = WidgetViewKind::Segmented { options, width: 6 };
-    for index in 0..3 {
-        let bounds = option_bounds(&segmented, rect, index, &loom_style::DARK).unwrap();
-        assert_eq!(segment_at(rect, 3, bounds.center(), &loom_style::DARK), Some(index));
-    }
-    assert_eq!(option_bounds(&WidgetViewKind::TOGGLE, rect, 0, &loom_style::DARK), None);
-}
-
 /// A knob is a raised body in the cap's colour, its track in the slot's,
 /// its value arc and an orange pointer at the value's angle, turned from
 /// the top; no part of it is white (visual-system.md, Knobs).
@@ -1678,49 +1645,6 @@ fn a_spoken_line_is_a_live_value() {
     assert_eq!(values.spoken(4), None);
 }
 
-/// A length mark's words are built only when the mark changes: the same
-/// mark on the next tick builds none and moves nothing, a new value
-/// playing builds new words and moves the live generation, a mark whose
-/// words read the same moves nothing, and clearing the mark moves it once.
-#[test]
-fn a_length_mark_builds_its_words_only_when_it_changes() {
-    let mut values = PanelValues::new();
-    let mark = crate::LengthMark {
-        length: 12,
-        now: None,
-        most: 16,
-        control: Some("Length"),
-    };
-    values.set_grid_mark(3, 1, 0, Some(mark));
-    assert_eq!(values.mark_words_built, 1);
-    assert_eq!(
-        values.grid_mark(3, 1, 0),
-        Some("Length: 12 steps. The most is 16. Set it with the Length control.")
-    );
-    let live = values.live_generation();
-    values.set_grid_mark(3, 1, 0, Some(mark));
-    assert_eq!(values.mark_words_built, 1, "the same mark builds no words");
-    assert_eq!(values.live_generation(), live);
-    let playing = crate::LengthMark { now: Some(10), ..mark };
-    values.set_grid_mark(3, 1, 0, Some(playing));
-    assert_eq!(values.mark_words_built, 2);
-    assert_ne!(values.live_generation(), live, "new words are a live change");
-    assert!(values.grid_mark(3, 1, 0).unwrap().contains(", now 10"));
-    // The value playing back at the length says what no value says.
-    let live = values.live_generation();
-    values.set_grid_mark(3, 1, 0, Some(crate::LengthMark { now: None, ..mark }));
-    let live_again = values.live_generation();
-    assert_ne!(live_again, live);
-    values.set_grid_mark(3, 1, 0, Some(crate::LengthMark { now: Some(12), ..mark }));
-    assert_eq!(values.live_generation(), live_again, "the same words move nothing");
-    values.set_grid_mark(3, 1, 0, None);
-    assert_eq!(values.grid_mark(3, 1, 0), None);
-    let cleared = values.live_generation();
-    assert_ne!(cleared, live_again);
-    values.set_grid_mark(3, 1, 0, None);
-    assert_eq!(values.live_generation(), cleared, "nothing to clear moves nothing");
-}
-
 /// A read-only app list draws no down mark, and turning a list read-only
 /// or back moves the control geometry's key, while new choices that keep
 /// its state do not (panel-widgets.md, App list).
@@ -2059,4 +1983,41 @@ fn the_label_drop_is_where_the_lit_face_sits() {
     };
     let (rest, lit) = (rest.last().unwrap(), lit.last().unwrap());
     assert!((centre(lit) - centre(rest) - button_label_drop(style)).abs() < 1e-3);
+}
+
+/// A lit button on a face and a pressed button in the window drop their
+/// label by the same amount, so a press reads the same on a tile and in
+/// the window (visual-system.md, A button or a switch).
+#[test]
+fn a_lit_face_button_drops_its_label_as_a_pressed_window_button_does() {
+    let style = &loom_style::DARK;
+    assert_eq!(button_label_drop(style), style.buttons.lit.pressed.sink);
+    assert_eq!(button_label_drop(style), style.buttons.secondary.pressed.sink);
+}
+
+/// A select is a sunk box one step deeper than what it sits on: a well on
+/// the tile, and a slot in a face's title band, on the face's well, which
+/// is the well's colour. Neither is raised in the cap colour
+/// (visual-system.md, Selects; designer, 2026-12-19).
+#[test]
+fn a_select_is_one_step_deeper_than_what_it_sits_on() {
+    let style = loom_style::DARK;
+    let values = PanelValues::new();
+    let fill_of = |name: NameSide| {
+        let list = WidgetViewKind::Select {
+            name,
+            app: None,
+            options: vec!["ADSR".into(), "AR".into()],
+        };
+        let scene = scene_with(vec![(list, 0)]);
+        let geometry = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
+        geometry.shapes.first().expect("the select's box").fill()
+    };
+    assert_eq!(fill_of(NameSide::Above), packed(style.surfaces.well), "on the tile");
+    assert_eq!(
+        fill_of(NameSide::OnFace),
+        packed(style.surfaces.slot),
+        "on a face's well"
+    );
+    assert_ne!(fill_of(NameSide::OnFace), packed(style.surfaces.cap));
 }

@@ -746,7 +746,7 @@ fn paint_counts_what_it_painted() {
             radius: 2.0,
             stroke: 2.0,
         },
-        radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
+        dot: 6.0,
     };
     let mut recorder = crate::paint::testing::Recorder::default();
     runtime.paint(Layer::Panels, &mut recorder, &style);
@@ -788,7 +788,7 @@ fn paint_before_lay_out_panics() {
             radius: 2.0,
             stroke: 2.0,
         },
-        radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
+        dot: 6.0,
     };
     runtime.paint(Layer::Panels, &mut crate::paint::testing::Recorder::default(), &style);
 }

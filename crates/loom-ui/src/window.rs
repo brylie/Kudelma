@@ -70,16 +70,12 @@ pub(crate) struct Window {
     /// (`order.rs`).
     stops: Vec<UiId>,
     /// The roots in reading order when the focus stops were built. Cleared
-    /// when the stops, their radio groups, or the slots in a panel change.
+    /// when the stops or the slots in a panel change.
     focus_roots: Option<Vec<UiId>>,
     /// The stops Tab passes over ([`crate::Element::focus_target`]), in
     /// focus order: still stops, for a press, a focus effect, or a screen
     /// reader's Focus (`order.rs`).
     skipped_by_tab: Vec<UiId>,
-    /// For each stop, in the same order: the panel and the group record of
-    /// its radio group, and whether it is the chosen radio, or `None` when
-    /// it is no radio in a group (`order.rs`).
-    groups: Vec<Option<(UiId, usize, bool)>>,
     /// An element to bring into view once the layout is current: the one a
     /// keyboard focus move or a scroll effect named (section 5, rule 12).
     pub(crate) reveal: Option<UiId>,
@@ -280,7 +276,6 @@ impl Default for Window {
             typed: crate::select::Typed::default(),
             select_changed: false,
             select_reported: false,
-            groups: Vec::new(),
             reveal: None,
             caret_reveal: None,
             custom_nodes: std::collections::BTreeMap::new(),
@@ -499,6 +494,9 @@ impl Window {
                 crate::element::Placement::Under(id) | crate::element::Placement::Below { under: id, .. } => {
                     self.bounds(id).map(|at| Point::new(at.x, at.y + at.height))
                 }
+                crate::element::Placement::Beside { of, inset } => self
+                    .bounds(of)
+                    .map(|at| Point::new(at.x + at.width + inset, at.y - inset)),
                 // Its corner waits for its size, just below.
                 crate::element::Placement::Centred => Some(Point::ORIGIN),
             };
@@ -522,14 +520,17 @@ impl Window {
                 .records
                 .get(&root)
                 .map_or(Size::ZERO, |record| record.layout.size());
-            let anchor = if placement == crate::element::Placement::Centred {
+            let anchor = match &placement {
                 // On whole logical pixels, as every edge is.
-                Point::new(
+                crate::element::Placement::Centred => Point::new(
                     ((size.width - content.width) / 2.0).round(),
                     ((size.height - content.height) / 2.0).round(),
-                )
-            } else {
-                anchor
+                ),
+                // Past the window's right edge, it goes to the element's left.
+                crate::element::Placement::Beside { of, inset } if anchor.x + content.width > size.width => self
+                    .bounds(of)
+                    .map_or(anchor, |at| Point::new(at.x - inset - content.width, anchor.y)),
+                _ => anchor,
             };
             let origin = Point::new(
                 anchor.x.min(size.width - content.width).max(0.0),
@@ -1044,6 +1045,30 @@ impl Window {
             .is_some_and(|element| order::shows_through(element.bounds, element.clip, record.origin, record.clip))
     }
 
+    /// The box of the root drawn beside the element with UI ID `of`, its
+    /// submenu ([`Placement::Beside`](crate::element::Placement::Beside)),
+    /// as last laid out, if one is drawn.
+    pub(crate) fn beside_root(&self, of: &UiId) -> Option<Rect> {
+        self.drawn.iter().find_map(|key| {
+            let record = &self.records[key];
+            match record.layout.placement() {
+                Some(crate::element::Placement::Beside { of: anchor, .. }) if anchor == of => {
+                    Some(Rect::new(record.origin, record.layout.size()))
+                }
+                _ => None,
+            }
+        })
+    }
+
+    /// The element the root `root` is drawn beside, when it is a submenu
+    /// ([`Placement::Beside`](crate::element::Placement::Beside)).
+    pub(crate) fn beside_of(&self, root: &UiId) -> Option<&UiId> {
+        match self.records.get(root)?.layout.placement() {
+            Some(crate::element::Placement::Beside { of, .. }) => Some(of),
+            _ => None,
+        }
+    }
+
     /// The roots placed under an element that does not show: gone,
     /// scrolled out of view, or cut away (section 5, rule 13).
     pub(crate) fn hidden_anchors(&self) -> Vec<UiId> {
@@ -1054,7 +1079,9 @@ impl Window {
             .filter_map(|root| Some((root, self.records.get(root)?)))
             .filter_map(|(root, record)| match record.layout.placement() {
                 Some(
-                    crate::element::Placement::Under(anchor) | crate::element::Placement::Below { under: anchor, .. },
+                    crate::element::Placement::Under(anchor)
+                    | crate::element::Placement::Below { under: anchor, .. }
+                    | crate::element::Placement::Beside { of: anchor, .. },
                 ) if !self.shows(anchor) => Some(root.clone()),
                 _ => None,
             })

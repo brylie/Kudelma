@@ -147,6 +147,11 @@ pub struct Edit {
     pub id: AssignmentId,
     pub column: Column,
     pub depth: String,
+    /// The depth when the first step played, once Up, Down, or a Page key
+    /// has stepped it live: what Escape restores. `None` while nothing has
+    /// stepped.
+    #[serde(skip)]
+    pub stepped_from: Option<f32>,
 }
 
 /// The two picks for a new assignment.
@@ -425,6 +430,12 @@ pub enum Event {
     Select(AssignmentId, Column),
     /// An edit of a row's Depth field: its text as typed.
     DepthText(AssignmentId, String),
+    /// Up, Down, Page Up, or Page Down in a row's open Depth field: steps
+    /// the draft by this many percent.
+    DepthStep(AssignmentId, f32),
+    /// A row's depth box asks to be typed in: a still click (`None`), or
+    /// the character typed on it, which starts the text.
+    DepthOpen(AssignmentId, Option<String>),
     DepthReleased,
     Source(AssignmentId, SourcePick),
     Target(AssignmentId, TargetPick),
@@ -507,7 +518,9 @@ impl fmt::Display for SortPick {
 }
 
 /// Parses a signed percentage and rejects anything outside the edit range.
+/// A true minus sign reads as a hyphen.
 pub fn parse_depth(input: &str) -> Option<f32> {
+    let input = input.replace('\u{2212}', "-");
     let percent: f32 = input.trim().trim_end_matches('%').trim().parse().ok()?;
     (percent.is_finite() && (-100.0..=100.0).contains(&percent)).then_some(percent / 100.0)
 }
@@ -569,6 +582,9 @@ impl App {
     pub(crate) fn matrix_event(&mut self, event: Event) {
         match event {
             Event::Tab(tab) => {
+                // A tab is a part of the sidebar: choosing one, by a script
+                // too, shows it.
+                self.open_sidebar();
                 self.session.outline.close_jump();
                 self.session.outline.inspector_action = None;
                 self.right_tab = tab;
@@ -584,7 +600,7 @@ impl App {
                     self.effect(loom_ui::Effects::unfocus());
                 }
                 self.session.outline.active = false;
-                self.session.matrix.edit = None;
+                self.matrix_drop_depth_edit();
                 self.session.matrix.add = None;
                 if tab == Tab::Outline && !on_tabs {
                     self.focus_outline();
@@ -618,10 +634,13 @@ impl App {
                         id,
                         column: Column::Depth,
                         depth: text,
+                        stepped_from: None,
                     })
                 }
             },
-            Event::DepthReleased => self.handle(Message::SliderReleased),
+            Event::DepthOpen(id, start) => self.matrix_open_depth(id, start),
+            Event::DepthStep(id, percent) => self.matrix_step_depth(id, percent),
+            Event::DepthReleased => self.post(Message::SliderReleased),
             Event::Source(id, source) => self.matrix_retarget(id, Some(source.output), None),
             Event::Target(id, target) => self.matrix_retarget(id, None, Some((target.module, target.param))),
             Event::Polarity(id, choice) => {
@@ -667,16 +686,14 @@ impl App {
     /// Closes the Depth field or the Add form with no change, and puts the
     /// focus back where it came from: the Depth cell, or the Add button.
     fn matrix_cancel(&mut self) {
-        // The Depth field's row: the edit's, or the field's that has the
-        // focus with no edit open yet, after a press on it.
-        let field = self
-            .session
-            .controller
-            .graph()
-            .assignments()
-            .find_map(|(id, _)| (self.focus.as_ref() == Some(&panel::depth_field(id))).then_some(id));
-        if let Some(id) = self.session.matrix.edit.take().map(|edit| edit.id).or(field) {
-            self.effect(loom_ui::Effects::focus(access::cell(id, Column::Depth)));
+        if let Some(edit) = self.session.matrix.edit.take() {
+            // Steps that played go back, and the gesture ends where it
+            // began, which records no step.
+            if let Some(depth) = edit.stepped_from {
+                self.modulation_message(crate::modulation::Message::Depth { id: edit.id, depth });
+                self.post(Message::SliderReleased);
+            }
+            self.effect(loom_ui::Effects::focus(access::cell(edit.id, Column::Depth)));
         }
         if self.session.matrix.add.take().is_some() {
             self.effect(loom_ui::Effects::focus(access::part("add")));
@@ -766,15 +783,72 @@ impl App {
         self.matrix_select(id, column);
         match column {
             Column::On => self.matrix_event(Event::Enabled(id, !a.enabled)),
-            Column::Depth => {
-                self.session.matrix.edit = Some(Edit {
-                    id,
-                    column,
-                    depth: modulation::depth_text(a.depth),
-                });
-                self.effect(loom_ui::Effects::focus_and_select_all(panel::depth_field(id)));
-            }
+            Column::Depth => self.matrix_open_depth(id, None),
             Column::Source | Column::Target | Column::Polarity => {}
+        }
+    }
+
+    /// Opens a row's depth box for typing: with the character typed on it,
+    /// which the caret follows and which joins a draft already open, or, from Enter, F2, or a still click, with
+    /// the depth shown and all of it selected, so typing replaces it.
+    fn matrix_open_depth(&mut self, id: AssignmentId, start: Option<String>) {
+        let Some(a) = self.session.controller.graph().assignment(id).copied() else {
+            return;
+        };
+        self.matrix_select(id, Column::Depth);
+        let select_all = start.is_none();
+        // A second character typed before the field takes the box's place
+        // joins the draft, as the inspector card's does.
+        let depth = match (start, &self.session.matrix.edit) {
+            (Some(typed), Some(edit)) if edit.id == id => format!("{}{typed}", edit.depth),
+            (Some(typed), _) => typed,
+            (None, _) => modulation::depth_text(a.depth),
+        };
+        self.session.matrix.edit = Some(Edit {
+            id,
+            column: Column::Depth,
+            depth,
+            stepped_from: None,
+        });
+        if select_all {
+            self.effect(loom_ui::Effects::focus_and_select_all(panel::depth_field(id)));
+        }
+    }
+
+    /// Steps a row's open Depth field by `percent`, from the depth its text
+    /// gives, or the assignment's when the text is no depth, kept between
+    /// -100% and 100%. Each step plays at once, so the player hears it, and
+    /// the field shows it; the steps are one gesture, which Enter or leaving
+    /// closes as one undo step and Escape takes back to the depth the first
+    /// step started from (navigator, 2026-12-19; the WAI-ARIA data grid
+    /// pattern: in the cell's widget the arrows are the widget's until
+    /// Enter or Escape gives them back to the grid).
+    fn matrix_step_depth(&mut self, id: AssignmentId, percent: f32) {
+        let Some(a) = self.session.controller.graph().assignment(id).copied() else {
+            return;
+        };
+        let Some(edit) = self.session.matrix.edit.as_mut().filter(|edit| edit.id == id) else {
+            return;
+        };
+        let from = parse_depth(&edit.depth).unwrap_or(a.depth);
+        let to = (((from * 100.0).round() + percent) / 100.0).clamp(-1.0, 1.0);
+        edit.depth = modulation::depth_text(to);
+        edit.stepped_from.get_or_insert(a.depth);
+        self.modulation_message(crate::modulation::Message::Depth { id, depth: to });
+    }
+
+    /// Lets go of a row's open Depth field without its text, as a press on
+    /// the canvas or another tab does: the field closes, and steps already
+    /// played stay, closed as one undo step, since they were heard.
+    pub(crate) fn matrix_drop_depth_edit(&mut self) {
+        if self
+            .session
+            .matrix
+            .edit
+            .take()
+            .is_some_and(|edit| edit.stepped_from.is_some())
+        {
+            self.post(Message::SliderReleased);
         }
     }
 
@@ -971,7 +1045,10 @@ impl App {
             .map(|a| modulation::depth_text(a.depth));
         if shown.as_deref() != Some(edit.depth.trim()) {
             self.modulation_message(crate::modulation::Message::Depth { id: edit.id, depth });
-            self.handle(Message::SliderReleased);
+            self.post(Message::SliderReleased);
+        } else if edit.stepped_from.is_some() {
+            // The steps played already: this closes them as one step.
+            self.post(Message::SliderReleased);
         }
         Some(())
     }
@@ -979,15 +1056,20 @@ impl App {
     /// Commits the Depth field's draft as the focus leaves it, by Tab, a
     /// press elsewhere, or any other move (Brylie's decision, 2026-11-25,
     /// as the inspector's value field does): as Enter does, when the text
-    /// is a depth; otherwise the depth stays as it was, the draft goes, and
-    /// the status line says why. It leaves the focus where it went.
+    /// is a depth; otherwise the depth stays the last one the player heard,
+    /// steps included, as one undo step, only the text goes, and the status
+    /// line says why. Only Escape takes steps back (navigator, 2026-12-19).
+    /// It leaves the focus where it went.
     fn matrix_leave_depth_field(&mut self) {
         let Some(edit) = self.session.matrix.edit.take() else {
             return;
         };
         if self.matrix_commit_depth(&edit).is_none() {
+            if edit.stepped_from.is_some() {
+                self.post(Message::SliderReleased);
+            }
             self.alerts
-                .warn("The depth was not changed: it must be between -100% and 100%".to_string());
+                .warn("The typed depth was not used: it must be between -100% and 100%".to_string());
         }
     }
 
@@ -1024,9 +1106,6 @@ impl App {
             return;
         };
         let found = self.session.controller.graph().assignments().find_map(|(id, _)| {
-            if *focus == panel::depth_field(id) {
-                return Some((id, Column::Depth));
-            }
             Column::ALL
                 .into_iter()
                 .find(|column| *focus == access::cell(id, *column))

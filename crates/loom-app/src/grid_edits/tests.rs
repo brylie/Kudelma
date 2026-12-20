@@ -775,12 +775,12 @@ fn cell_point(ui: &mut crate::ui_test::Ui, module: u32, lane: usize, step: usize
     ui.canvas().to_window(centre)
 }
 
-/// Through the window's own events, a cell past its lane's length is a cell
-/// like any other: a press flips a dimmed gate, Right and Space flip the
-/// next, and lengthening the lane plays them with their values, undimmed
-/// (panel-widgets.md, Step grid, Cells).
+/// Through the window's own events, the keys stop at a lane's last step:
+/// Right on step 12 of 12 stays there, so Space flips step 12 and not the
+/// hidden step 13. A lane that shrinks under the focus moves it back to its
+/// new last step (panel-widgets.md, Step grid, Cells; APG Grid).
 #[test]
-fn a_dimmed_cell_edits_and_comes_back_when_the_length_grows() {
+fn the_keys_stop_at_a_lane_s_length() {
     use loom_ui_core::Key;
     let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
     let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
@@ -814,50 +814,37 @@ fn a_dimmed_cell_edits_and_comes_back_when_the_length_grows() {
             .cloned()
             .expect("the grid")
     };
-    let data = shown(&ui);
-    assert_eq!((data.drawn(0), data.played(0)), (16, 12), "a length of 12 draws 16");
-    // A press on step 13, past the length, flips it.
-    let at = {
-        let tile = ui.app().session.scene.module(1).expect("the tile");
-        let rect = tile.widget_bounds(scale).expect("the grid is placed");
-        let loom_canvas::WidgetViewKind::Grid(view) = &tile.panel.widgets[scale].kind else {
-            panic!("the Scale grid");
-        };
-        let place = loom_canvas::GridPlace::new(loom_ui_core::Point::new(rect.x, rect.y), 0);
-        view.cell_rect(place, 0, 12).center()
+    assert_eq!(shown(&ui).drawn(0), 12, "a length of 12 draws 12");
+    let cell = |step: u64| {
+        crate::a11y::tree::tile_id(1)
+            .with("grid")
+            .with("scale")
+            .with("lane")
+            .with(0u64)
+            .with(step)
     };
-    let at = ui.canvas().to_window(at);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
-    assert!(on(&ui, 12), "a press flips a dimmed gate");
-    // With the keys inside on step 13, Right moves on to step 14 and Space
-    // flips it.
-    let cell = crate::a11y::tree::tile_id(1)
-        .with("grid")
-        .with("scale")
-        .with("lane")
-        .with(0u64)
-        .with(12u64);
-    ui.a11y_action(&cell, accesskit::Action::Focus);
+    let (was_12, was_13) = (on(&ui, 11), on(&ui, 12));
+    ui.a11y_action(&cell(11), accesskit::Action::Focus);
     let _ = ui.redraw();
     ui.tap(Key::Right, loom_ui_core::Modifiers::NONE);
     ui.tap(Key::Space, loom_ui_core::Modifiers::NONE);
-    assert!(on(&ui, 13), "Space flips a dimmed gate");
-    // At a length of 16 both play, with their values.
+    assert_ne!(on(&ui, 11), was_12, "Space flips step 12");
+    assert_eq!(on(&ui, 12), was_13, "the hidden step 13 is unchanged");
+    // The lane shrinks to 8 under the focus: Space flips its step 8.
     let length = param_index!(test_modules::SEQUENCE, "length");
     ui.app_mut()
         .session
         .controller
-        .set_param(ModuleId(1), length, 16.0)
+        .set_param(ModuleId(1), length, 8.0)
         .unwrap();
     let session = &mut ui.app_mut().session;
     session
         .data_widgets
         .refresh(&session.controller, &session.hierarchy, None, &session.lights);
-    let data = shown(&ui);
-    assert_eq!(data.played(0), 16);
-    assert!(!data.past_length(0, 12) && data.lanes[0][12].on && data.lanes[0][13].on);
+    let _ = ui.redraw();
+    let was_8 = on(&ui, 7);
+    ui.tap(Key::Space, loom_ui_core::Modifiers::NONE);
+    assert_ne!(on(&ui, 7), was_8, "the focus moved back to step 8");
 }
 
 /// Through the window's own events, a double-click on a gate cell is one

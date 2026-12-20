@@ -44,8 +44,8 @@ pub struct Options {
     #[arg(long, value_name = "PNG", groups = ["image", "scaled", "focusable_output", "camera"])]
     pub screenshot: Option<std::path::PathBuf>,
     /// Draw one frame of the whole window to this PNG file and exit,
-    /// without a window, audio, or MIDI. With --select, the inspector shows
-    /// the selected modules. The canvas options below apply to the canvas
+    /// without a window, audio, or MIDI. With --sidebar and --select, the
+    /// inspector shows the selected modules. The canvas options below apply to the canvas
     /// inside it.
     #[arg(long, value_name = "PNG", groups = ["image", "scaled", "inspect", "focusable_output", "camera"])]
     pub screenshot_window: Option<std::path::PathBuf>,

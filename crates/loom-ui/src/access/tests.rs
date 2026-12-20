@@ -258,8 +258,6 @@ fn every_role_and_action_maps_to_its_own() {
         Role::Switch,
         Role::CheckBox,
         Role::Slider,
-        Role::RadioGroup,
-        Role::RadioButton,
         Role::ComboBox,
         Role::TextInput,
         Role::Label,

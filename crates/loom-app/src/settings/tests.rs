@@ -1729,9 +1729,15 @@ fn output_warnings_show_until_the_stream_stops() {
 }
 
 /// With everything on at once, every fixed item, its triangle included,
-/// still fits at 1280 px and at the window's measured minimum width, and
-/// the two messages share what is left instead of pushing anything off
-/// (visual-system.md, rule 7; the triangles with #944).
+/// fits at the window's minimum width, 1200 px, and at 1280 and 1366. The
+/// two messages share what is left instead of pushing anything off, and
+/// from 1366 px each shows at least [`MESSAGE_SHOWN`] of itself
+/// (visual-system.md, rule 7, Status bar; the triangles with #944).
+///
+/// It lays out with the harness's fixed text measure, as the gallery does,
+/// not the machine's fonts: it checks the bar's layout, and fixed metrics
+/// give the same numbers on macOS and on CI's Linux. How wide a system font
+/// sets the text is a known limit until the app bundles its own font.
 #[test]
 fn the_status_bar_fits_with_everything_on() {
     let dir = folder("status-everything");
@@ -1751,9 +1757,9 @@ fn the_status_bar_fits_with_everything_on() {
     let long = "a message long enough to fill the whole window ".repeat(8);
     app.alerts.error(crate::alerts::Cause::Other, format!("kept {long}"));
     app.alerts.say(format!("latest {long}"));
-    let mut ui = crate::ui_test::Ui::with_app(app);
+    let mut ui = crate::ui_test::Ui::with_fixed_text(app);
     let min = loom_ui::App::window(ui.app()).min_size.expect("a minimum size");
-    for width in [1280.0, min.width] {
+    for width in [min.width, 1280.0, 1366.0] {
         ui.resize(width, min.height.max(600.0));
         ui.redraw();
         for item in [
@@ -1782,10 +1788,39 @@ fn the_status_bar_fits_with_everything_on() {
         for icon in icons {
             assert!(icon.rect.x + icon.rect.width <= width, "{icon:?} in {width}");
         }
+        // The messages share what is left. From 1366 px, a common laptop
+        // width, each shows a real part of itself: the kept error its bold
+        // `Error:` and more. Narrower, they may be cut to nothing; their
+        // whole text stays in hover text and the kept error in the alerts.
+        if width >= 1366.0 {
+            let fixed_end = [
+                "MIDI: 4 inputs",
+                "Learning",
+                "Output: bad samples silenced",
+                "Output clipped",
+                "input underruns 12, overruns 34",
+            ]
+            .iter()
+            .filter_map(|item| ui.text(item))
+            .map(|bounds| bounds.x + bounds.width)
+            .fold(0.0_f32, f32::max);
+            let left = width - fixed_end;
+            for message in [format!("Error: kept {long}"), format!("latest {long}")] {
+                let shown = ui.text(&message).map_or(0.0, |bounds| bounds.width);
+                assert!(
+                    shown >= MESSAGE_SHOWN,
+                    "{}... at {width}: shows {shown} px, needs {MESSAGE_SHOWN}; the fixed items end at {fixed_end}, leaving {left} px for both messages",
+                    &message[..12]
+                );
+            }
+        }
     }
-    assert!(ui.text(&format!("Error: kept {long}")).is_some(), "the kept error");
-    assert!(ui.text(&format!("latest {long}")).is_some(), "the latest message");
 }
+
+/// The least width of a status bar message, kept error or latest, that
+/// shows a real part of it with everything on: `Error:` and a letter more
+/// in the fixed text measure.
+const MESSAGE_SHOWN: f32 = 40.0;
 
 /// An input error is over if the new patch's stream opened, so opening a patch
 /// does not carry it across. Nothing later would clear it.

@@ -588,6 +588,21 @@ fn commands_change_the_app_as_the_ui_would() {
     assert!(app.quit);
 }
 
+/// `toolbar sidebar` opens and closes the sidebar, as its button does. The
+/// app starts with it closed (visual-system.md, The sidebar).
+#[test]
+fn a_script_opens_and_closes_the_sidebar() {
+    let mut app = stepped_app();
+    assert!(!app.sidebar_open);
+    for open in [true, false] {
+        assert_eq!(
+            run(&mut app, r#"{"cmd": "toolbar", "button": "sidebar"}"#),
+            Ok(Map::new())
+        );
+        assert_eq!(app.sidebar_open, open);
+    }
+}
+
 /// The MIDI learn check from #256: turn learn mode on, arm a control,
 /// send a control change, turn learn mode off, and read the mapping.
 #[test]
@@ -721,7 +736,7 @@ fn a_script_changes_a_mappings_options() {
 }
 
 /// While a pickup waits, the hardware's position shows as a ghost mark on the
-/// inspector row and the tile, and the value stays. When the pickup catches,
+/// tile's knob, and the value stays. When the pickup catches,
 /// the ghost goes and the value moves, on the tile and in the inspector, by
 /// the time the app answers: the first redraw after the control change
 /// (midi-learn.md, Acceptance criteria).
@@ -749,10 +764,7 @@ fn a_waiting_pickup_shows_a_ghost_until_it_catches() {
         .position(|widget| widget.binds("cutoff"))
         .unwrap();
     let start = cutoff_row(&mut app)["mode"]["edit"]["position"].as_f64().unwrap();
-    assert!(
-        cutoff_row(&mut app)["mapping_options"]["ghost"].is_null(),
-        "no move yet"
-    );
+    assert_eq!(app.session.values.get(4, knob).unwrap().ghost, None, "no move yet");
 
     // Far away on one side: it waits.
     let (far, other) = if start < 0.5 { (127_u8, 0_u8) } else { (0_u8, 127_u8) };
@@ -770,7 +782,6 @@ fn a_waiting_pickup_shows_a_ghost_until_it_catches() {
         "the value stays"
     );
     let ghost = f32::from(far) / 127.0;
-    assert_eq!(row["mapping_options"]["ghost"].as_f64().unwrap() as f32, ghost, "{row}");
     assert_eq!(app.session.values.get(4, knob).unwrap().ghost, Some(ghost));
     assert!(app.session.values.get(4, knob).unwrap().position as f64 == start);
 
@@ -789,7 +800,6 @@ fn a_waiting_pickup_shows_a_ghost_until_it_catches() {
         position,
         "{row}"
     );
-    assert!(row["mapping_options"]["ghost"].is_null(), "{row}");
     assert_eq!(app.session.values.get(4, knob).unwrap().ghost, None);
     assert_eq!(app.session.values.get(4, knob).unwrap().position, position);
     assert!(
@@ -798,11 +808,12 @@ fn a_waiting_pickup_shows_a_ghost_until_it_catches() {
     );
 }
 
-/// A row with choice names has no travel, so a waiting pickup draws no ghost
-/// on it. Neither does a learn mode row, which has no slider (midi-learn.md,
-/// Mapping modes).
+/// An inspector row draws no ghost mark for a waiting pickup: a row with
+/// choice names has no travel, and a number's value box shows its value as
+/// text, so the mark stays on the tile's knob (midi-learn.md, Seeing a
+/// waiting pickup).
 #[test]
-fn a_row_with_no_slider_shows_no_ghost() {
+fn an_inspector_row_shows_no_ghost() {
     let mut app = app_with_mapped_cutoff();
     let ok = Ok(Map::new());
     let (module, index) = app
@@ -848,7 +859,7 @@ fn a_row_with_no_slider_shows_no_ghost() {
     assert_eq!(row["mapping_options"]["mode"], json!("Pickup"), "{row}");
     assert!(row["mapping_options"]["ghost"].is_null(), "{row}");
 
-    // A slider row loses its mark in learn mode too.
+    // A number's row has none either, while the knob's ghost waits.
     let mut app = app_with_mapped_cutoff();
     assert_eq!(
         run(
@@ -866,9 +877,14 @@ fn a_row_with_no_slider_shows_no_ghost() {
         ),
         ok
     );
-    assert!(!cutoff_row(&mut app)["mapping_options"]["ghost"].is_null());
-    assert_eq!(run(&mut app, r#"{"cmd": "toolbar", "button": "learn"}"#), ok);
-    assert!(cutoff_row(&mut app)["mapping_options"]["ghost"].is_null());
+    let cutoff = param!(filter::SVF, "cutoff").index();
+    assert!(
+        app.session.learn.ghosts().shown().contains_key(&(4, cutoff)),
+        "the knob's ghost waits"
+    );
+    let row = cutoff_row(&mut app);
+    assert_eq!(row["mapping_options"]["mode"], json!("Pickup"), "{row}");
+    assert!(row["mapping_options"]["ghost"].is_null(), "{row}");
 }
 
 /// `sample` records a knob's live value once per frame (#255): with a
@@ -2917,7 +2933,7 @@ fn a_script_can_raise_and_answer_the_question() {
     run(&mut app, r#"{"cmd": "toolbar", "button": "new"}"#).unwrap();
     let snapshot = run(&mut app, r#"{"cmd": "snapshot"}"#).unwrap();
     let question = &snapshot["snapshot"]["question"];
-    assert_eq!(question["buttons"], serde_json::json!(["save", "dont-save", "cancel"]));
+    assert_eq!(question["buttons"], serde_json::json!(["dont-save", "cancel", "save"]));
     assert_eq!(question["highlight"], "save");
     assert!(app.unsaved(), "it waits for the answer");
 
@@ -3133,14 +3149,13 @@ fn the_audio_field_reports_the_input_stream() {
 fn an_audio_command_leaves_an_open_panel_alone() {
     use crate::devices::fake::{self, Fake};
     use crate::input_owner::InputOwner;
-    use crate::overlays::Overlay;
     let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A"), fake::device("Fake B")], &[]));
     let (_dir, mut app) = on_fake_devices("audio-over-panel", &fake);
-    app.overlays.open(Overlay::RecentList(Vec::new()));
+    app.overlays.open_file_with_recent(Vec::new());
 
     run(&mut app, r#"{"cmd": "audio", "device": "fake b"}"#).unwrap();
 
-    assert_eq!(app.input_owner(), InputOwner::RecentList);
+    assert_eq!(app.input_owner(), InputOwner::TileMenu);
     assert_eq!(
         app.rig.shown_audio().device,
         crate::preferences::DeviceChoice::Named("Fake B".into())
@@ -3218,12 +3233,12 @@ fn locate_takes_a_ui_id_as_text() {
         found.ours = ui.runtime().bounds(&id.parse().unwrap());
         found
     };
-    let undo = locate(ui.app(), "toolbar/undo", &ours("toolbar/undo")).unwrap();
-    let label = ui.runtime().text_bounds("Undo").expect("the toolbar shows Undo");
-    assert!(undo.contains(label.center()), "the button holds its label");
-    assert!(undo.width < 200.0, "the button, not the toolbar");
+    let file = locate(ui.app(), "toolbar/file", &ours("toolbar/file")).unwrap();
+    let label = ui.runtime().text_bounds("File").expect("the toolbar shows File");
+    assert!(file.contains(label.center()), "the button holds its label");
+    assert!(file.width < 200.0, "the button, not the toolbar");
     let toolbar = locate(ui.app(), "toolbar", &ours("toolbar")).unwrap();
-    assert!(toolbar.contains(undo.center()));
+    assert!(toolbar.contains(file.center()));
     for id in [
         "panel/inspector",
         "panel/matrix",
@@ -4062,7 +4077,7 @@ fn a_scripted_tab_after_a_click_stays_in_the_column() {
         (Vec::new(), crate::patch_info::authors_part(), ids::patch()),
         (
             vec![4],
-            ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "field"),
+            ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "value"),
             ids::panel(4),
         ),
         (

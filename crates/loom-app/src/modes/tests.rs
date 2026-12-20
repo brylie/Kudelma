@@ -424,6 +424,38 @@ fn the_mode_rows_draw_and_answer_clicks() {
     assert!(ui.app().session.hierarchy.modes_of(ModuleId(2)).unwrap().stereo_spread);
 }
 
+/// Stereo spread is a switch in a form (visual-system.md, Switches): its
+/// label at the row's left and its track at the right are one control, so
+/// a press on the track toggles it, as a press on the label does
+/// (`the_mode_rows_draw_and_answer_clicks`), and a screen reader meets one
+/// switch named by the label.
+#[test]
+fn stereo_spread_toggles_from_its_track_too() {
+    let mut app = app_with(VOICE);
+    mode(
+        &mut app,
+        Message::SetMode {
+            tile: 2,
+            mode: Mode::Stack,
+        },
+    );
+    mode(&mut app, Message::SetCopies { tile: 2, copies: 2 });
+    app.session.selection = [2].into();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    ui.redraw();
+    let switch = crate::inspector::ids::part(&crate::inspector::ids::panel(2), "stereo_spread");
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&switch);
+    assert_eq!(node.role(), accesskit::Role::Switch);
+    assert_eq!(node.name(), Some("Stereo spread"));
+    let row = ui.runtime().bounds(&switch).expect("the switch's row");
+    let track = loom_ui_core::Point::new(row.x + row.width - crate::style::SWITCH, row.y + row.height / 2.0);
+    ui.move_to(track);
+    ui.press();
+    ui.release();
+    assert!(ui.app().session.hierarchy.modes_of(ModuleId(2)).unwrap().stereo_spread);
+}
+
 /// Member follows the member that plays: moving it up keeps it playing,
 /// and removing an earlier member keeps it too (sub-patches.md, The editor
 /// for modes).

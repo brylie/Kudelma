@@ -203,9 +203,9 @@ fn presses_above_the_bar_reach_the_canvas_and_the_toolbar() {
     ui.press();
     ui.release();
     assert!(ui.app().session.selection.contains(&4), "the press reached the canvas");
-    let heard = ui.click_text("Preferences");
+    let heard = ui.click_text("View");
     assert!(
-        heard.iter().any(|m| matches!(m, Message::Preferences(_))),
+        heard.iter().any(|m| matches!(m, Message::BarMenu(_))),
         "the press reached the toolbar: {heard:?}"
     );
 }
@@ -223,9 +223,7 @@ fn the_bar_is_hidden_below_an_open_panel() {
             .any(|child| child.name() == Some("Status bar"))
     };
     assert!(shown(&mut ui), "the bar shows");
-    ui.app_mut()
-        .overlays
-        .open(crate::overlays::Overlay::RecentList(Vec::new()));
+    ui.app_mut().overlays.open_file_with_recent(Vec::new());
     ui.redraw();
     assert!(!shown(&mut ui), "the bar is hidden below the open list");
 }
@@ -268,7 +266,7 @@ fn tab_reads_the_canvas_patch_info_the_bar_then_the_toolbar() {
     let patch = crate::inspector::ids::patch();
     let part = |key: &'static str| crate::inspector::ids::part(&patch, key);
     let x = id(bars::STATUS_DISMISS_ID);
-    let new = crate::toolbar::toolbar_id().with("new");
+    let new = crate::toolbar::toolbar_id().with("file");
     let mut from_nothing = ui_with_patch_info(true);
     tap(&mut from_nothing, Key::Tab);
     assert_eq!(
@@ -337,6 +335,25 @@ fn shift_tab_from_nothing_enters_the_bar() {
     );
 }
 
+/// With the sidebar closed, patch info is not shown, so Shift+Tab from
+/// the bar's × goes on past it, not into a field that is not laid out
+/// (visual-system.md, The sidebar).
+#[test]
+fn shift_tab_from_the_bar_passes_a_closed_sidebar_by() {
+    let x = id(bars::STATUS_DISMISS_ID);
+    let mut ui = ui_with_patch_info(true);
+    ui.send(crate::Message::ToggleSidebar);
+    ui.redraw();
+    ui.tap(Key::Tab, Modifiers::SHIFT);
+    assert_eq!(at(&mut ui), (None, Some(x.clone())), "from nothing, the last stop");
+    ui.tap(Key::Tab, Modifiers::SHIFT);
+    let (field, focus) = at(&mut ui);
+    assert_eq!(field, None, "no field of patch info");
+    let focus = focus.expect("the keys went on");
+    assert_ne!(focus, x, "the keys left the ×");
+    assert!(!crate::sidebar::holds(&focus), "{focus:?} is in the closed sidebar");
+}
+
 /// With no stop in the bar, patch info's stops hand Tab on to the
 /// toolbar, which always has a stop: past the last, the toolbar's first
 /// button.
@@ -353,7 +370,7 @@ fn with_no_stop_in_the_bar_the_fields_hand_on_to_the_toolbar() {
     tap(&mut ui, Key::Tab);
     assert_eq!(
         at(&mut ui),
-        (None, Some(crate::toolbar::toolbar_id().with("new"))),
+        (None, Some(crate::toolbar::toolbar_id().with("file"))),
         "past patch info, the toolbar"
     );
 }

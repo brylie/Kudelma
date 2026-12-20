@@ -78,6 +78,8 @@ pub(crate) enum SetText {
         /// The parameter's index on it.
         index: usize,
     },
+    /// A modulation card's depth, in percent.
+    Depth(loom_core::AssignmentId),
     /// The low end of a MIDI mapping's range, beside its high end.
     MidiLow {
         /// The module.
@@ -132,6 +134,10 @@ impl SetText {
                     module: *module,
                     index: *index,
                 }),
+            ],
+            Self::Depth(id) => vec![
+                Message::Inspector(Inspector::DepthText { id: *id, text }),
+                Message::Inspector(Inspector::DepthSubmit { id: *id }),
             ],
             Self::MidiLow { module, index, high } => vec![
                 Message::Learn(Learn::MidiRangeText {

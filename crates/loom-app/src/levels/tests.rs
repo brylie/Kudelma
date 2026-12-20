@@ -1050,8 +1050,8 @@ fn exposing_a_fader_puts_a_fader_on_the_surface() {
     ui.app_mut().show_level(&inside);
     ui.app_mut().session.selection = [mixer.0].into_iter().collect();
     ui.redraw();
-    // The first row is the first level, and its button is the first Expose.
-    ui.click_text("Expose on Mix");
+    // The first row is the first level; its pin shows it on Mix.
+    ui.click_named("Show Level 1 on Mix");
     assert_eq!(ui.app().ui_snapshot().status, "Level 1 is exposed on Mix");
     assert_eq!(ui.app().ui_snapshot().undo.as_deref(), Some("expose Level 1"));
     let definition = ui.app().session.hierarchy.definition_of(ModuleId(1)).unwrap();
@@ -1068,7 +1068,8 @@ fn exposing_a_fader_puts_a_fader_on_the_surface() {
     let snapshot = ui.app().ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == mixer.0).unwrap();
     assert!(tile.widgets[level1].exposed);
-    assert!(ui.text("Unexpose on Mix").is_some());
+    let pin = ui.a11y_tree().node("Show Level 1 on Mix").toggled();
+    assert_eq!(pin, Some(accesskit::Toggled::True));
 
     ui.app_mut().show_level(&ModulePath::root());
     ui.redraw();
@@ -1292,14 +1293,22 @@ fn same_named_exposure_buttons_name_their_level() {
     app.show_level(&outer);
     let mut ui = Ui::with_app(app);
     ui.send(Message::Canvas(loom_canvas::CanvasEvent::Select(vec![tile.0])));
-    for surface in ["Voice (this tile)", "Voice (outer)"] {
-        let label = format!("Unexpose on {surface}");
-        let bounds = ui.text(&label).unwrap_or_else(|| panic!("{label}"));
-        // The column keeps a margin at its right, so a label that reaches
+    // The tile's own surface has a ×, the outer one a pin, pressed in.
+    for label in ["Remove cutoff from Voice (this tile)", "Show cutoff on Voice (outer)"] {
+        let id = ui
+            .a11y_tree()
+            .node(label)
+            .ui_id()
+            .cloned()
+            .unwrap_or_else(|| panic!("{label}"));
+        if label.starts_with("Show") {
+            assert_eq!(ui.a11y_tree().node(label).toggled(), Some(accesskit::Toggled::True));
+        }
+        // The column keeps a margin at its right, so a pin that reaches
         // the window's edge was cut by the column's clip.
+        let bounds = ui.box_of(&id);
         let right = bounds.x + bounds.width;
         assert!(right < crate::ui_test::WINDOW.width - 1.0, "{label} is cut at {right}");
-        assert!(ui.a11y_tree().names().contains(&format!("{label}, exposed as cutoff")));
     }
 }
 
@@ -1365,9 +1374,10 @@ fn cutoff_knob(app: &App) -> usize {
 }
 
 /// A waiting pickup's ghost mark sits at the hardware's value on every
-/// control that shows the parameter, each on its own scale: the surface
-/// knob and the sub-patch inspector row on the exposed 200 to 2000 Hz, the
-/// inner knob on 20 to 20 000 Hz (sub-patches.md, MIDI follows the range).
+/// knob that shows the parameter, each on its own scale: the surface knob
+/// on the exposed 200 to 2000 Hz, the inner knob on 20 to 20 000 Hz
+/// (sub-patches.md, MIDI follows the range). An inspector row's value box
+/// shows none (midi-learn.md, Seeing a waiting pickup).
 /// The ends are checked, because the middle lands near the middle of both.
 #[test]
 fn a_ghost_mark_sits_on_each_controls_own_scale() {
@@ -1381,16 +1391,6 @@ fn a_ghost_mark_sits_on_each_controls_own_scale() {
         );
         let knob = cutoff_knob(&app);
         assert!((ghost_on(&app, svf.0, knob) - inner).abs() < 1e-3, "CC {value} inside");
-
-        app.session.selection = [2].into_iter().collect();
-        let Inspector::SubPatch(rows) = app.inspector_model() else {
-            panic!("the sub-patch tile's inspector");
-        };
-        let ghost = rows.params[0].row.mapping_options.as_ref().and_then(|m| m.ghost);
-        assert!(
-            ghost.is_some_and(|g| (g - surface).abs() < 1e-3),
-            "CC {value} on the inspector row: {ghost:?}"
-        );
     }
 }
 

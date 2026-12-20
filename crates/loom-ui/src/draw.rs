@@ -24,10 +24,7 @@
 //! - an element that clips starts a layer cut to its bounds, and ends it
 //!   after its last child. The cut is a rectangle, even on round corners;
 //! - a scroll container's thumb is painted after its layer ends, so the
-//!   content never covers it (section 5, rule 12);
-//! - a radio's mark is a ring in the panel style's mark colour, with a dot
-//!   inside when the radio is chosen, and a radio's note is in its quiet
-//!   colour (section 6, rule 9).
+//!   content never covers it (section 5, rule 12).
 //!
 //! Each panel is painted inside a layer cut to its slot, and to every clip
 //! around the slot, so what overflows a slot shows nowhere, as it is hit
@@ -408,6 +405,7 @@ impl<A: App> Panels<'_, A> {
 pub(crate) fn ring(bounds: Rect, radius: f32, style: crate::focus::RingStyle) -> Quad {
     let grow = style.offset + style.width;
     Quad {
+        relief: Default::default(),
         angle: 0.0,
         rect: Rect::new(
             Point::new(bounds.x - grow, bounds.y - grow),
@@ -462,9 +460,10 @@ impl Layout {
         let records = self.records();
         // The clipping elements whose layers are open, outermost first.
         let mut open: Vec<usize> = Vec::new();
-        // The elements with looks around this one, innermost last, with
-        // the text colour of the state each shows.
-        let mut tints: Vec<(usize, Option<Color>)> = Vec::new();
+        // Each state look around the record, innermost last: its index,
+        // its text colour, its quiet text colour, and how far its body is
+        // sunk below where it rests, which its label drops with.
+        let mut tints: Vec<(usize, Option<Color>, Option<Color>, f32)> = Vec::new();
         for (index, record) in records.iter().enumerate() {
             while let Some(&clipping) = open.last() {
                 if is_around(records, clipping, index) {
@@ -474,7 +473,7 @@ impl Layout {
                 painter.end_layer();
                 paint_thumb(&records[clipping], by, painter);
             }
-            while let Some(&(tinting, _)) = tints.last() {
+            while let Some(&(tinting, _, _, _)) = tints.last() {
                 if is_around(records, tinting, index) {
                     break;
                 }
@@ -487,10 +486,19 @@ impl Layout {
                 states.of(state)
             });
             if let Some(shown) = shown {
-                tints.push((index, shown.text));
+                // A body that rests sunk, as a select's well does, keeps its
+                // label where it is: only a press or a light sinks it more.
+                let below_rest = (shown.relief.sink - look.relief.sink).max(0.0);
+                tints.push((index, shown.text, shown.quiet, below_rest));
             }
-            let tint = tints.last().and_then(|(_, colour)| *colour);
-            if let Some(shadow) = look.shadow {
+            let tint = tints.last().and_then(|(_, colour, _, _)| *colour);
+            let quiet_tint = tints.last().and_then(|(_, _, quiet, _)| *quiet);
+            // A body pressed in, or lit and so sunk, carries its label and
+            // icon down with it: a label left where the raised body had it
+            // sits high in the sunk one (visual-system.md, Button roles).
+            // The box itself stays: its shade draws the sink.
+            let drop = Vector::new(0.0, tints.iter().map(|(_, _, _, sink)| sink).sum());
+            if let Some(shadow) = shown.and_then(|shown| shown.shadow).or(look.shadow) {
                 painter.shadow(crate::paint::Shadow {
                     rect: Rect::new(bounds.position() + shadow.offset, bounds.size()),
                     radius: look.radius,
@@ -501,6 +509,7 @@ impl Layout {
             if look.draws_box() {
                 let (border_width, border) = look.border.unwrap_or((0.0, Color::TRANSPARENT));
                 painter.quad(Quad {
+                    relief: shown.map_or(look.relief, |shown| shown.relief),
                     angle: 0.0,
                     rect: bounds,
                     fill: shown
@@ -513,10 +522,11 @@ impl Layout {
                 });
             }
             if let Some(widget) = &record.widget {
-                widget.paint(bounds, clip, painter, style);
+                widget.paint(moved(bounds, drop), clip, painter, style);
             }
             if let Some(text) = self.text(index) {
                 let content = moved(record.content, by);
+                let shifted = moved(content, drop);
                 // Its own clip too: a text that clips cuts its own letters.
                 let shows = record.inner_clip().map_or(clip, |inner| cut(clip, moved(inner, by)));
                 let field = record
@@ -565,9 +575,16 @@ impl Layout {
                 } else {
                     text.text
                 };
+                let cut;
+                let words = if text.cut {
+                    cut = cut_middle(words, text.style, content.width, painter);
+                    cut.as_str()
+                } else {
+                    words
+                };
                 let run = TextRun {
                     text: words,
-                    anchor: content.position(),
+                    anchor: shifted.position(),
                     // A wrapping text breaks its lines at the width it was
                     // measured at, so it fits the height it was given.
                     bounds: Size::new(
@@ -580,7 +597,7 @@ impl Layout {
                     wrap: text.wrap,
                     colour: text
                         .colour
-                        .or(text.quiet.then_some(style.quiet))
+                        .or(text.quiet.then_some(quiet_tint.unwrap_or(style.quiet)))
                         .or(tint)
                         .unwrap_or(style.text),
                     clip: shows,
@@ -622,6 +639,7 @@ fn paint_thumb(record: &Record, by: Vector, painter: &mut dyn TextPainter) {
         return;
     };
     painter.quad(Quad {
+        relief: Default::default(),
         angle: 0.0,
         rect: moved(thumb, by),
         fill: scroll.style.thumb,
@@ -664,6 +682,7 @@ fn paint_field(
     painter.begin_layer(shows);
     for rect in &geometry.selection {
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(Point::new(start.x + rect.x, start.y + rect.y), rect.size()),
             fill: style.selection,
@@ -715,6 +734,7 @@ fn paint_field(
     // foot of each box it covers, in the text colour.
     for rect in &geometry.preedit {
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(
                 Point::new(start.x + rect.x, snap(start.y + rect.y + rect.height - width, scale)),
@@ -728,6 +748,7 @@ fn paint_field(
     }
     if focused && let Some(caret) = geometry.caret {
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(
                 Point::new(snap(start.x + caret.x, scale), snap(start.y + caret.y, scale)),
@@ -744,3 +765,43 @@ fn paint_field(
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+/// What stands for the letters a line cut in the middle leaves out.
+pub(crate) const CUT: &str = "…";
+
+/// `words`, with as few letters from their middle swapped for [`CUT`] as
+/// makes them fit `width` in `style`: both ends stay, the end a letter
+/// longer where the two cannot be even, as a path's last folder matters
+/// most. Whole when they fit, and [`CUT`] alone when nothing more does.
+pub(crate) fn cut_middle(
+    words: &str,
+    style: loom_ui_core::TextStyle,
+    width: f32,
+    painter: &mut dyn TextPainter,
+) -> String {
+    let fits = |text: &str, painter: &mut dyn TextPainter| painter.measure(text, style, None).width <= width + 0.5;
+    if fits(words, painter) {
+        return words.to_string();
+    }
+    let letters: Vec<char> = words.chars().collect();
+    let with = |kept: usize| {
+        let head = kept / 2;
+        let tail = kept - head;
+        let mut text: String = letters[..head].iter().collect();
+        text.push_str(CUT);
+        text.extend(&letters[letters.len() - tail..]);
+        text
+    };
+    // The most letters kept that still fit, found by halving: fewer kept
+    // is never wider.
+    let (mut low, mut high) = (0, letters.len());
+    while low < high {
+        let mid = (low + high).div_ceil(2);
+        if fits(&with(mid), painter) {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    with(low)
+}

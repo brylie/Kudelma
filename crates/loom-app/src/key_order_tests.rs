@@ -210,10 +210,7 @@ fn step_6_a_shortcut_acts_unless_a_field_has_focus() {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().session.selection = [4].into_iter().collect();
     ui.redraw();
-    let field = ui.value_field(4, 0);
-    ui.move_to(field);
-    ui.press();
-    ui.release();
+    ui.open_value_field(4, 0);
     assert!(ui.text_field_focused(), "the value field has focus");
     let before = modules(&ui);
     ui.tap(Key::Character('d'), Modifiers::platform_shortcut());

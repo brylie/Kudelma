@@ -312,7 +312,8 @@ pub(crate) struct TextPaint<'a> {
     pub(crate) colour: Option<Color>,
     /// It is a text field's text, which the field paints from its editor.
     pub(crate) field: bool,
-    /// It is a radio's note, in the quiet colour unless it sets its own.
+    /// It is quiet text, in the quiet colour unless it sets its own
+    /// ([`crate::Element::quiet`]).
     pub(crate) quiet: bool,
     /// A field's placeholder and its colour, shown while it is empty.
     pub(crate) placeholder: Option<(&'a str, Color)>,
@@ -321,6 +322,8 @@ pub(crate) struct TextPaint<'a> {
     pub(crate) live: bool,
     /// How far inside a field's box its caret stays when it scrolls.
     pub(crate) caret_margin: f32,
+    /// One line, cut in the middle to fit its box.
+    pub(crate) cut: bool,
 }
 
 /// What a leaf's node holds: a text, or a slot.
@@ -392,10 +395,13 @@ pub(crate) struct TextLeaf {
     style: TextStyle,
     wrap: bool,
     colour: Option<Color>,
-    /// It is a radio's note.
+    /// It is quiet text ([`crate::Element::quiet`]).
     quiet: bool,
     /// Its words are the live value table's ([`crate::Element::live_text`]).
     live: bool,
+    /// One line, cut in the middle to fit its box
+    /// ([`crate::Element::cut_middle`]).
+    cut: bool,
     /// It is a text field's: one line, at least one em wide and one line
     /// tall, so an empty field still has room for its caret and a press.
     field: bool,
@@ -424,7 +430,7 @@ impl TextLeaf {
     ) -> Size {
         if !self.wrap {
             let (text, spans, style, field) = (&self.text, &self.spans, self.style, self.field);
-            return *self.line.get_or_insert_with(|| {
+            let line = *self.line.get_or_insert_with(|| {
                 let size = measure.text().measure_spans(text, spans, style, None);
                 if field {
                     Size::new(
@@ -435,6 +441,22 @@ impl TextLeaf {
                     size
                 }
             });
+            if !self.cut {
+                return line;
+            }
+            // A line cut in the middle takes the room it is given, from
+            // the "…" alone up to its whole width.
+            let least = measure.text().measure_spans(crate::draw::CUT, &[], style, None).width;
+            let room = known
+                .width
+                .map(|width| (width - self.inset).max(0.0))
+                .or(match available.width {
+                    AvailableSpace::Definite(width) => Some(width),
+                    AvailableSpace::MinContent => Some(least),
+                    AvailableSpace::MaxContent => None,
+                });
+            let width = room.map_or(line.width, |room| line.width.min(room.max(least)));
+            return Size::new(width, line.height);
         }
         // The narrowest it can be is its longest word, which is what
         // breaking at every space gives. A known width is the whole box,
@@ -489,10 +511,8 @@ pub(crate) enum Arrange {
     /// A scroll container: a column that runs past its bounds, with room
     /// for its thumb at the right.
     Scroll(ScrollStyle),
-    /// A radio group: a column of its radios.
-    Choices,
     /// A mark beside its label, at the top of the label's first line, as
-    /// a check box, a radio, or a select.
+    /// a check box or a select.
     Labelled,
     /// A leaf: what it shows is its own.
     Leaf,
@@ -503,7 +523,7 @@ impl Arrange {
     fn inside(self) -> Parent {
         match self {
             Self::Row | Self::Labelled => Parent::Row,
-            Self::Column | Self::Choices => Parent::Column,
+            Self::Column => Parent::Column,
             Self::Scroll(_) => Parent::Scroll,
             Self::Stack | Self::Leaf => Parent::Stack,
         }
@@ -548,10 +568,12 @@ pub(crate) struct TextSource {
     pub(crate) wrap: bool,
     /// Its colour, or `None` for the panel style's.
     pub(crate) colour: Option<Color>,
-    /// It is a radio's note.
+    /// It is quiet text ([`crate::Element::quiet`]).
     pub(crate) quiet: bool,
     /// Its words are the live value table's.
     pub(crate) live: bool,
+    /// One line, cut in the middle to fit its box.
+    pub(crate) cut: bool,
     /// It is a text field's.
     pub(crate) field: bool,
     /// A field's placeholder and its colour.
@@ -572,6 +594,7 @@ impl TextLeaf {
             colour,
             quiet,
             live,
+            cut,
             field,
             placeholder,
             caret_margin,
@@ -584,6 +607,7 @@ impl TextLeaf {
             colour,
             quiet,
             live,
+            cut,
             field,
             placeholder,
             caret_margin,
@@ -1073,6 +1097,7 @@ impl Layout {
                 placeholder: leaf.placeholder.as_ref().map(|(text, colour)| (text.as_str(), *colour)),
                 live: leaf.live,
                 caret_margin: leaf.caret_margin,
+                cut: leaf.cut,
             }),
             Leaf::Slot { .. } => None,
         }
@@ -1426,10 +1451,6 @@ fn style(element: &Element, around: Parent, arrange: Arrange) -> Style {
             };
             style.scrollbar_width = bar.gutter();
         }
-        Arrange::Choices => {
-            style.display = Display::Flex;
-            style.flex_direction = FlexDirection::Column;
-        }
         Arrange::Labelled => {
             // The mark at the top, beside the label's first line.
             style.display = Display::Flex;
@@ -1470,6 +1491,10 @@ fn style(element: &Element, around: Parent, arrange: Arrange) -> Style {
     // A fill size grows along its parent's main axis and stretches across
     // it. In a stack, both sizes stretch, each in its own direction.
     let fills = |length: Length| matches!(length, Length::Fill(_));
+    // An even fill grows from nothing (`Element::even`).
+    if element.even {
+        style.flex_basis = Dimension::length(0.0);
+    }
     match around {
         Parent::Row => {
             if let Length::Fill(share) = element.width {

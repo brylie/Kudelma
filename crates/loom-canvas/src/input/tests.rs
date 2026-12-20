@@ -5227,39 +5227,52 @@ fn the_map_rebuilds_its_marks_when_only_its_graph_changes() {
     assert_eq!(paint(&MapGraph::default(), 2), 0);
 }
 
-/// The map's miniature tiles take the tile colour with its edge, the same
-/// for every family: no family has a colour (visual-system.md, What stays
-/// of the family colours).
+/// The map's miniature tiles take the tile colour, the same for every
+/// family: no family has a colour (visual-system.md, What stays of the
+/// family colours). The map is a sunk well, and neither it nor its tiles
+/// have an outline, until the system asks for more contrast: then both
+/// take their edge, as a tile does (canvas-accessibility.md, The map). The
+/// view rectangle keeps its 2 px frame in `chrome.text` in both.
 #[test]
-fn the_maps_tiles_take_the_tile_colour_and_its_edge() {
+fn the_maps_tiles_take_the_tile_colour_and_its_edge_only_with_more_contrast() {
     use loom_ui::paint::testing::{Painted, Recorder};
-    let style = loom_style::DARK;
-    let scene = Scene::new(vec![module(1, 0.0), module(2, 300.0)], Vec::new());
-    let selection = BTreeSet::new();
-    let state = CanvasInput::default();
-    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
-    let graph = MapGraph::default();
-    let mut recorder = Recorder::default();
-    let mut model = CanvasModel::new(&scene, &selection);
-    model.map = Some(MapView {
-        graph: &graph,
-        generation: 1,
-        auto: false,
-        text_size: 12.0,
-    });
-    model.paint_map(&state, bounds, &mut recorder);
-    let tiles: Vec<_> = recorder
-        .painted
-        .iter()
-        .filter_map(|piece| match piece {
-            Painted::Quad(quad) if quad.fill == style.surfaces.tile => Some(*quad),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(tiles.len(), 2, "one per tile");
-    for tile in tiles {
-        assert_eq!(tile.border, style.surfaces.tile_edge);
-        assert_eq!(tile.border_width, style.canvas.map.tile_edge);
+    for (style, edged) in [(&loom_style::DARK, false), (loom_style::more_contrast(), true)] {
+        let scene = Scene::new(vec![module(1, 0.0), module(2, 300.0)], Vec::new());
+        let selection = BTreeSet::new();
+        let state = CanvasInput::default();
+        let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+        let graph = MapGraph::default();
+        let mut recorder = Recorder::default();
+        let mut model = CanvasModel::new(&scene, &selection).style(style);
+        model.map = Some(MapView {
+            graph: &graph,
+            generation: 1,
+            auto: false,
+            text_size: 12.0,
+        });
+        model.paint_map(&state, bounds, &mut recorder);
+        let quads: Vec<_> = recorder
+            .painted
+            .iter()
+            .filter_map(|piece| match piece {
+                Painted::Quad(quad) => Some(*quad),
+                _ => None,
+            })
+            .collect();
+        let well = quads.first().expect("the map's well");
+        assert_eq!(well.fill, style.surfaces.face_well);
+        assert!(well.relief.sink > 0.0, "the well is sunk");
+        let edge = |width: f32| if edged { width } else { 0.0 };
+        assert_eq!(well.border_width, edge(style.canvas.map.border), "the well's edge");
+        let tiles: Vec<_> = quads.iter().filter(|quad| quad.fill == style.surfaces.tile).collect();
+        assert_eq!(tiles.len(), 2, "one per tile");
+        for tile in tiles {
+            assert_eq!(tile.border, style.surfaces.tile_edge);
+            assert_eq!(tile.border_width, edge(style.canvas.map.tile_edge));
+        }
+        let view = quads.last().expect("the view rectangle");
+        assert_eq!(view.border, style.chrome.text);
+        assert_eq!(view.border_width, 2.0);
     }
 }
 
@@ -7058,4 +7071,54 @@ fn a_model_takes_the_fingerprint_of_the_style_it_is_given() {
     assert_eq!(key(&model), other.fingerprint());
     assert_ne!(key(&model), dark.fingerprint());
     assert_eq!(key(&model.style(dark)), dark.fingerprint());
+}
+
+/// An empty level paints the hint the app gives, centred, in body text in
+/// `chrome.quiet`; with none given, nothing. With a module on the level,
+/// the hint sits under it, never over it (visual-system.md, The empty
+/// patch).
+#[test]
+fn an_empty_level_paints_its_hint_until_it_has_a_module() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let hint = "Press A, or choose Add module, to add one.";
+    let style = &loom_style::DARK;
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let painted = |given: Option<&str>| {
+        let scene = Scene::new(Vec::new(), Vec::new());
+        let selection = BTreeSet::new();
+        let model = CanvasModel::new(&scene, &selection).style(style).empty_hint(given);
+        let mut recorder = Recorder::default();
+        CanvasInput::default().paint(&model, bounds, &mut recorder);
+        recorder
+            .painted
+            .into_iter()
+            .filter_map(|piece| match piece {
+                Painted::Text { text, run } if text == hint => Some(run),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let runs = painted(Some(hint));
+    assert_eq!(runs.len(), 1, "the hint once");
+    assert_eq!(runs[0].colour, style.chrome.quiet);
+    assert_eq!(runs[0].style.size, style.type_scale.body);
+    assert_eq!(runs[0].anchor, bounds.center());
+    assert!(painted(None).is_empty(), "no hint once the app gives none");
+    let scene = Scene::new(vec![module(1, 0.0)], Vec::new());
+    let selection = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &selection).style(style).empty_hint(Some(hint));
+    let mut recorder = Recorder::default();
+    let state = CanvasInput::default();
+    state.paint(&model, bounds, &mut recorder);
+    let run = recorder
+        .painted
+        .iter()
+        .find_map(|piece| match piece {
+            Painted::Text { text, run } if text == hint => Some(*run),
+            _ => None,
+        })
+        .expect("the hint");
+    let tile = scene.bounds().expect("a tile");
+    let foot = state.camera.to_screen(Point::new(0.0, tile.y + tile.height)).y;
+    assert!(run.anchor.y > foot, "under the tile: {} against {foot}", run.anchor.y);
 }

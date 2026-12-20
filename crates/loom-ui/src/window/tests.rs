@@ -1080,3 +1080,44 @@ fn a_panel_node_holds_the_panels_nodes() {
         "no element over empty toolbar"
     );
 }
+
+/// A menu 40 wide placed beside the toolbar's label, 6 out from its box.
+fn placed_beside(_: &()) -> Element {
+    Element::column([Element::space(Length::Fixed(40.0), Length::Fixed(30.0))]).placed(
+        crate::element::Placement::Beside {
+            of: "toolbar/label".parse().expect("a UI ID"),
+            inset: 6.0,
+        },
+    )
+}
+
+/// A label 100 in from the left, so a menu beside it has room on both
+/// sides in a wide window.
+fn label_in(_: &()) -> Element {
+    Element::row([
+        Element::space(Length::Fixed(100.0), Length::Fixed(10.0)),
+        Element::text("Open", STYLE).key("label"),
+    ])
+}
+
+/// A root placed beside an element goes past its right edge, raised by the
+/// inset, and to its left instead when the window has no room at the right
+/// (visual-system.md, Submenus).
+#[test]
+fn a_root_placed_beside_an_element_flips_at_the_edge() {
+    for (width, flips) in [(400.0, false), (170.0, true)] {
+        let mut view = View::new();
+        view.panel_with(panel("toolbar"), Layer::Panels, (), label_in);
+        view.panel_with(panel("menu"), Layer::Overlays, (), placed_beside);
+        let mut screen = Screen::new();
+        screen.show_view(view);
+        screen.lay_out(Size::new(width, 200.0));
+        let label = screen.at("toolbar/label").expect("the label");
+        let menu = screen.at("menu").expect("the menu");
+        assert_eq!(menu.y, (label.y - 6.0).max(0.0), "raised by the inset, at {width}");
+        let right = label.x + label.width + 6.0;
+        assert_eq!(right + 40.0 > width, flips, "the case, at {width}: {label:?}");
+        let x = if flips { label.x - 6.0 - 40.0 } else { right };
+        assert_eq!(menu.x, x, "at {width}");
+    }
+}

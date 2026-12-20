@@ -23,20 +23,31 @@ use crate::clip::Hold;
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
 use loom_canvas::{
     CanvasList, CanvasTyped, CanvasView, ControlPart, FocusedCell, GridAttribute, GridView, LaneForm, WidgetViewKind,
-    arrow_share, option_bounds, part_bounds,
+    arrow_share, part_bounds,
 };
 use loom_core::ParamSpec;
 use loom_ui::CustomNodes;
 use loom_ui::access::{Access, Action, Role, States, Value};
 use loom_ui_core::{Point, Rect, Size, UiId};
 
+/// What an empty level shows on the canvas, and what its node says: the
+/// first thing to do (visual-system.md, The empty patch).
+pub(crate) const EMPTY_HINT: &str = "Press A, or choose Add module, to add one.";
+
 /// The canvas's own node: a group named "Patch canvas". Inside a
 /// sub-patch, its description names the level shown, as the breadcrumb's
-/// current entry does.
-pub(crate) fn canvas_access(level: Option<&str>) -> Access {
+/// current entry does. While the level is `empty`, it says the hint the
+/// canvas shows, so a screen reader hears it too.
+pub(crate) fn canvas_access(level: Option<&str>, empty: bool) -> Access {
     let access = Access::new(Role::Group, "Patch canvas");
-    match level {
-        Some(level) => access.description(level),
+    let words = match (level, empty) {
+        (Some(level), true) => Some(format!("{level}. {EMPTY_HINT}")),
+        (Some(level), false) => Some(level.to_string()),
+        (None, true) => Some(EMPTY_HINT.to_string()),
+        (None, false) => None,
+    };
+    match words {
+        Some(words) => access.description(words),
         None => access,
     }
 }
@@ -406,15 +417,12 @@ fn panel_nodes(
     designed.add_before(tile.widgets.len(), nodes, window);
 }
 
-/// A step grid cell's name: its lane, its step, and the lane's played
-/// length, "Pitch, step 3 of 16", or "Row 1, step 13, past the length" for
-/// a dimmed cell past it. A note has its name instead: "Scale, E flat".
+/// A step grid cell's name: its lane, its step, and the lane's length,
+/// "Pitch, step 3 of 16". A note has its name instead: "Scale, E flat".
 fn cell_name(label: &str, data: &loom_canvas::GridData, lane: usize, step: usize) -> String {
-    let (number, played) = (data.number(step), data.played(lane));
+    let (number, played) = (data.number(step), data.drawn(lane));
     if let Some(note) = data.notes.as_ref().and_then(|notes| notes.names.get(step)) {
         format!("{}, {note}", data.lane_name(label))
-    } else if step >= played {
-        format!("{label}, step {number}, past the length")
     } else {
         format!("{label}, step {number} of {played}")
     }
@@ -597,9 +605,7 @@ fn slider_value(kind: &WidgetViewKind, spec: Option<&ParamSpec>, position: f32) 
 /// its option; `None` for every other kind.
 fn choice_count(kind: &WidgetViewKind) -> Option<usize> {
     match kind {
-        WidgetViewKind::Radio { options }
-        | WidgetViewKind::Select { options, .. }
-        | WidgetViewKind::Segmented { options, .. } => Some(options.len()),
+        WidgetViewKind::Select { options, .. } => Some(options.len()),
         _ => None,
     }
 }
@@ -688,7 +694,6 @@ pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
         WidgetViewKind::Toggle { letter: Some(_), .. } => Role::Button,
         WidgetViewKind::Toggle { .. } => Role::Switch,
         WidgetViewKind::Button => Role::Button,
-        WidgetViewKind::Radio { .. } | WidgetViewKind::Segmented { .. } => Role::RadioGroup,
         WidgetViewKind::Select { .. } => Role::ComboBox,
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } => Role::Group,
         WidgetViewKind::Keys => Role::Toolbar,
@@ -782,8 +787,6 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
             .value(Value::On(widget.position >= 0.5))
             .action(Action::Click),
         WidgetViewKind::Button => Access::new(role, detail.name.clone()).action(Action::Click),
-        // One radio button per option, inside.
-        WidgetViewKind::Radio { .. } | WidgetViewKind::Segmented { .. } => Access::new(role, detail.name.clone()),
         // It says its chosen option, steps one option at a time, and opens
         // its list ([`select_access`]).
         WidgetViewKind::Select { .. } => {
@@ -890,7 +893,7 @@ fn grid_access(name: &str, view: &GridView, cells: Option<&GridCells>) -> Access
     };
     // A grid of one lane holds its cells itself, so it says how many.
     match (view.lanes.len(), cells) {
-        (1, Some(cells)) => access.size_of_set(cells.played(0)),
+        (1, Some(cells)) => access.size_of_set(cells.drawn(0)),
         _ => access,
     }
 }
@@ -1191,8 +1194,7 @@ fn sentences(words: &[String]) -> String {
 /// on"); a value, both, or chord lane's count of steps with a value above
 /// 0 or a chord ("Values set on 7 of 16 steps").
 fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
-    // The steps it plays, not the dimmed ones past its length.
-    let drawn = cells.played(lane);
+    let drawn = cells.drawn(lane);
     let shown = cells.data.lanes.get(lane).map_or(&[][..], |cells| &cells[..drawn]);
     match form {
         LaneForm::Gates => {
@@ -1347,7 +1349,7 @@ impl GridNodes<'_> {
         let one_lane = self.view.lanes.len() == 1;
         let place = |origin: Point| loom_canvas::GridPlace::new(origin, self.cells.first);
         for (lane, lane_view) in self.view.lanes.iter().enumerate() {
-            let played = self.cells.played(lane);
+            let played = self.cells.drawn(lane);
             let shown = self.cells.in_view(self.view.across, lane);
             // A grid of one lane is its lane's group: its cells sit in the
             // grid's node, which says its summary.
@@ -1396,11 +1398,7 @@ impl GridNodes<'_> {
                 let grab = self
                     .focused
                     .is_some_and(|cell| (cell.lane, cell.step) == (lane, step) && cell.grab);
-                let mut access = self.cell_access(lane, step, played, grab);
-                // A dimmed cell is no member of the lane's set.
-                if step < played {
-                    access = access.position_in_set(step);
-                }
+                let mut access = self.cell_access(lane, step, grab).position_in_set(step);
                 if self.menu && lane_view.form != LaneForm::Chords {
                     access = access.action(Action::ShowContextMenu);
                 }
@@ -1478,20 +1476,16 @@ impl GridNodes<'_> {
     /// Click, and a chord cell a read-only text input whose value is its
     /// chord. A grabbed cell says so, with the keys that change it. In an
     /// attribute view the cell is its attribute ([`attribute_access`]).
-    fn cell_access(&self, lane: usize, step: usize, played: usize, grab: bool) -> Access {
+    fn cell_access(&self, lane: usize, step: usize, grab: bool) -> Access {
         let access = self.cell_node(lane, step, grab);
-        // A dimmed cell says that it does not play (panel-widgets.md, Step
-        // grid, Cells).
-        if step >= played {
-            access.note(loom_canvas::PAST_LENGTH)
-        } else if is_root(self.cells, step) {
+        if is_root(self.cells, step) {
             access.note(ROOT_NOTE)
         } else {
             access
         }
     }
 
-    /// [`Self::cell_access`] without the note of a dimmed cell.
+    /// [`Self::cell_access`] without the note of a root.
     fn cell_node(&self, lane: usize, step: usize, grab: bool) -> Access {
         let lane_view = &self.view.lanes[lane];
         let name = cell_name(&lane_view.label, &self.cells.data, lane, step);
@@ -1686,19 +1680,9 @@ fn add_list(
 }
 
 /// The node of one piece inside a widget: a slider for one value of an XY
-/// pad or a range, or a radio button for one option.
+/// pad or a range.
 fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
     match piece {
-        Piece::Option(index) => {
-            let options = match &detail.kind {
-                WidgetViewKind::Radio { options } | WidgetViewKind::Segmented { options, .. } => options.as_slice(),
-                _ => &[],
-            };
-            let chosen = widget.position.round() as usize == index;
-            Access::new(Role::RadioButton, options.get(index).cloned().unwrap_or_default())
-                .value(Value::On(chosen))
-                .action(Action::Click)
-        }
         Piece::Main | Piece::Whole => {
             // Named by its parameter, or by the widget when it has none.
             let name = detail
@@ -1711,10 +1695,11 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
                 None => access,
             }
         }
-        // Built by `canvas_nodes` from the twin it moves, and a grid's
-        // lanes, cells, and scrollbar by `GridNodes`.
-        // and a curve's sliders by `curve_nodes`.
-        Piece::Axis(_)
+        // Built by `canvas_nodes` from the twin it moves, a grid's lanes,
+        // cells, and scrollbar by `GridNodes`, a curve's sliders by
+        // `curve_nodes`, and a select's options by `add_list`.
+        Piece::Option(_)
+        | Piece::Axis(_)
         | Piece::Lane(_)
         | Piece::Cell { .. }
         | Piece::Bar
@@ -1751,6 +1736,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
     let core = Rect::new(Point::new(rect.x, rect.y), Size::new(rect.width, rect.height));
     let found = match piece {
         Piece::Whole
+        | Piece::Option(_)
         | Piece::Axis(_)
         | Piece::Lane(_)
         | Piece::Cell { .. }
@@ -1759,7 +1745,6 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         | Piece::CurveSegment(_)
         | Piece::Expand => None,
         Piece::Key(key) => Some(loom_canvas::key_rect(core, key, crate::canvas::canvas_style())),
-        Piece::Option(index) => option_bounds(&detail.kind, core, index, crate::canvas::canvas_style()),
         Piece::Main => part_bounds(
             &detail.kind,
             core,

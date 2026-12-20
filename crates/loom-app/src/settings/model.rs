@@ -46,7 +46,7 @@ pub(crate) struct Model {
 pub(crate) struct SafetyMode {
     /// Its key in UI IDs: `low-latency`, `clean`, or `off`.
     pub key: &'static str,
-    /// What its radio says.
+    /// What its option in the select says.
     pub label: &'static str,
     /// The line under it.
     pub note: &'static str,
@@ -137,7 +137,7 @@ pub(crate) struct Panic {
     pub can_clear: bool,
 }
 
-/// The output safety modes, with what each one's radio and note say.
+/// The output safety modes, with what each one's option and note say.
 const SAFETY: [(OutputSafety, &str, &str, &str); 3] = [
     (
         OutputSafety::LowLatency,

@@ -14,7 +14,8 @@ crate::group! {
         quiet: Colour,
         /// Links, a highlighted row's outline, a switch that is on.
         accent: Colour,
-        /// A raised fill: open tabs, cards, dialogs, hover text.
+        /// A raised fill: the Outline's current row, cards, dialogs, hover
+        /// text.
         raised: Colour,
         /// The rules between parts of the window, on the panel: a mark, at
         /// least 3:1 on the panel and on the canvas beside it.
@@ -40,6 +41,11 @@ crate::group! {
         card_alpha: Ratio,
         /// The shadow under a menu.
         menu_shadow: (Shadow),
+        /// A menu's raised surface and its rows (visual-system.md, Menus).
+        menu: (Menu),
+        /// The sidebar's room, tabs, and shadow (visual-system.md, The
+        /// sidebar).
+        sidebar: (Sidebar),
         /// The focus ring, on the panels and on the canvas.
         focus: (Focus),
         /// The heights of the window's bars.
@@ -54,7 +60,7 @@ crate::group! {
         /// The corner radii.
         radius: (Radii),
         /// The width of a rule between parts of the window, a menu's or a
-        /// floating panel's border, a tab's and a tag's outline.
+        /// floating panel's border, a tag's outline.
         rule: Rule,
         /// A button's padding and the room between buttons.
         button: (Button),
@@ -62,8 +68,6 @@ crate::group! {
         field: (Field),
         /// A check box's metrics.
         check: (Check),
-        /// A radio's metrics.
-        radio: (Radio),
         /// A slider's sizes.
         slider: (Slider),
         /// A scroll container's bar.
@@ -80,6 +84,66 @@ crate::group! {
         stats: (Stats),
         /// A dialog's room.
         dialog: (Dialog),
+    }
+}
+
+crate::group! {
+    /// A menu: a raised surface with no outline, its rows, and the lines
+    /// between its groups (visual-system.md, Menus).
+    pub struct Menu {
+        /// Its fill, the middle of its raised gradient: lighter at the top
+        /// and darker at the foot by `shade`.
+        fill: Colour,
+        /// How far the fill lightens at its top and darkens at its foot, as
+        /// a share of it.
+        shade: Ratio,
+        /// The opacity of the light line along its top edge.
+        light: Ratio,
+        /// The width of its outline. 0 by default: its raised fill and its
+        /// shadow part it from what is under it.
+        outline: Rule,
+        /// Around its list of rows.
+        padding: Spacing,
+        /// The line between groups of items: the one line a menu keeps, by
+        /// convention.
+        separator: Colour,
+        /// Above and below that line.
+        separator_space: Spacing,
+        /// How long the pointer rests on an item before its submenu opens
+        /// (visual-system.md, Submenus): long enough that a pointer passing
+        /// over opens nothing.
+        open_delay: Duration,
+        /// How long the pointer is away from an item and its submenu before
+        /// the submenu closes: long enough that a slow hand never loses it.
+        close_delay: Duration,
+        /// The room for an item's mark, a tick or a dot, before its label.
+        mark: Size,
+        /// The room between that mark and the label.
+        mark_gap: Spacing,
+        /// The dot before a menu's chosen item of a set.
+        dot: Size,
+    }
+}
+
+crate::group! {
+    /// The sidebar: drawn on the tile's surface, as one large module, with
+    /// a soft shadow along its left edge and no line there (visual-system.md,
+    /// The sidebar).
+    pub struct Sidebar {
+        /// The shadow along its left edge, cast over the canvas.
+        shadow: (Shadow),
+        /// The room round its content, as round a tile's.
+        margin: Spacing,
+        /// Between one row and the next.
+        row_gap: Spacing,
+        /// Above a section's heading, such as Inputs, which needs no line.
+        section_above: Spacing,
+        /// The height of the open tab's line under its name, and the width
+        /// of the line at the left of the Outline's current row.
+        underline: Rule,
+        /// The least height of a row of the Outline or the jump list: the
+        /// shared box height.
+        row: Size,
     }
 }
 
@@ -114,8 +178,9 @@ crate::group! {
     pub struct Dialog {
         /// The least room between a dialog and the window's edge.
         margin: Spacing,
-        /// Inside help's box.
-        help_padding: Spacing,
+        /// Inside a dialog's box, on every side: the question, help, Your
+        /// patches, Preferences, and the licence chooser.
+        padding: Spacing,
         /// Inside the larger view of a curve or a step grid, at its left
         /// and right (panel-widgets.md, Larger view).
         larger_padding: Spacing,
@@ -192,12 +257,13 @@ crate::group! {
         browser_description: Size,
         /// The module browser's row menu.
         browser_menu: Size,
-        /// The Recent list.
+        /// The toolbar's menus and Open recent's submenu.
         recent_width: Size,
         /// A tile's menu.
         tile_menu_width: Size,
-        /// The room for the note at a menu's foot: two lines and their
-        /// padding.
+        /// The room for the note at a menu's foot: three lines and their
+        /// padding, so that every reason, with a name of 40 letters, fits
+        /// in it with any system font, also a wide one.
         menu_note: Size,
         /// The cable picker.
         cable_menu_width: Size,
@@ -207,24 +273,33 @@ crate::group! {
         probe_menu_width: Size,
         /// One item of the probe menu.
         menu_item: Size,
+        /// One row of Open recent's submenu: a patch's name over its
+        /// folder (visual-system.md, Submenus).
+        recent_item: Size,
         /// How far, in canvas grid cells, the probe menu opens from the
         /// port's tile.
         probe_gap_cells: Ratio,
         /// How far, in canvas grid cells, a second probe menu steps from the
         /// first.
         probe_step_cells: Ratio,
-        /// The inspector's typed value field.
+        /// The inspector's value box, and the typed field in its place.
         value_field: Size,
+        /// The fewest pixels of drag up or down for a value box's whole
+        /// travel, as on a tile's number (panel-widgets.md, Number).
+        value_throw: Size,
+        /// The fewest pixels of drag for one value of a whole-number value
+        /// box, so a large range, such as a seed, never skips one.
+        value_step_drag: Size,
+        /// The height of the bar under a value box that pictures its
+        /// modulation: a card's depth, or the sum on a parameter's box, from
+        /// the box's middle to the depth's sign and size.
+        depth_bar: Size,
         /// The inspector's MIDI range fields.
         range_field: Size,
         /// The inspector's MIDI encoding select.
         midi_select: Size,
         /// The inspector's MIDI range mode select.
         range_select: Size,
-        /// A modulation card's depth text in the inspector.
-        depth_text: Size,
-        /// A modulation card's depth text in the matrix.
-        matrix_depth_text: Size,
     }
 }
 
@@ -295,16 +370,14 @@ crate::group! {
         plain: Radius,
         /// A menu's box, and a floating panel's.
         menu: Radius,
+        /// A dialog's box: rounder than a menu, as the larger surface.
+        dialog: Radius,
         /// A menu item.
         menu_item: Radius,
         /// A text field and a select.
         field: Radius,
-        /// A browser's search or Author field.
-        browser_field: Radius,
         /// A Your patches tag.
         tag: Radius,
-        /// A right-column tab and an Outline row.
-        tab: Radius,
         /// A modulation card.
         card: Radius,
         /// An inspector row lit as a drop target, and a highlighted row.
@@ -322,6 +395,10 @@ crate::group! {
         /// The room between buttons side by side: at least the focus ring's
         /// reach plus a margin, so a ring never covers a neighbour.
         spacing: Spacing,
+        /// A window button's least height: a touch target, as high as a
+        /// module's buttons, with an icon's 20 px glyph and the padding
+        /// round it.
+        height: Size,
     }
 }
 
@@ -353,26 +430,6 @@ crate::group! {
         radius: Radius,
         /// The check mark's stroke.
         stroke: Stroke,
-    }
-}
-
-crate::group! {
-    /// A radio's metrics.
-    pub struct Radio {
-        /// The round mark's size.
-        size: Size,
-        /// The room between the mark and its label.
-        gap: Spacing,
-        /// The mark's ring: a mark.
-        ring: Stroke,
-        /// The dot inside a chosen radio's mark.
-        dot: Size,
-        /// The room between the radios of a group: more than two focus
-        /// rings, so no ring touches a neighbour's.
-        spacing: Spacing,
-        /// How far a part that belongs to a radio sits in from its mark, so
-        /// it lines up with the radio's label: the mark and the gap.
-        indent: Spacing,
     }
 }
 

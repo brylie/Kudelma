@@ -57,6 +57,19 @@ pub enum Answer {
 }
 
 impl Answer {
+    /// The button's role (visual-system.md, Dialogs): Save and OK are the
+    /// one Primary, Cancel is Secondary, and an answer that loses work or
+    /// overwrites a file is Danger, so the strongest colour never points at
+    /// a loss.
+    pub fn role(self) -> crate::style::Role {
+        use crate::style::Role;
+        match self {
+            Self::Save | Self::Ok => Role::Primary,
+            Self::Cancel => Role::Secondary,
+            Self::DontSave | Self::Replace | Self::QuitAnyway => Role::Danger,
+        }
+    }
+
     /// The words on the button.
     pub fn label(self) -> &'static str {
         match self {
@@ -113,8 +126,8 @@ pub struct Question {
     kind: Kind,
     /// Which answer Enter would give, by index into [`Self::answers`].
     highlight: usize,
-    /// The answer it starts on, which also has the primary style. *Why:* the
-    /// strongest colour must not point at overwriting a file.
+    /// The safe answer, which it starts on. *Why:* a stray Enter must never
+    /// lose work or overwrite a file.
     primary: Answer,
 }
 
@@ -140,7 +153,7 @@ pub struct Model {
     pub buttons: Vec<&'static str>,
     /// The button Enter would press.
     pub highlight: &'static str,
-    /// The button with the primary style: the safe answer.
+    /// The safe answer, where the highlight starts.
     pub primary: &'static str,
 }
 
@@ -190,10 +203,12 @@ impl Question {
         question
     }
 
-    /// The buttons, in the order they are drawn.
+    /// The buttons, in the order they are drawn, left to right: Cancel just
+    /// left of the action, and Don't Save apart at the left, so a hurried
+    /// click on the right never loses work (visual-system.md, Dialogs).
     pub fn answers(&self) -> &'static [Answer] {
         match self.kind {
-            Kind::Discard { .. } => &[Answer::Save, Answer::DontSave, Answer::Cancel],
+            Kind::Discard { .. } => &[Answer::DontSave, Answer::Cancel, Answer::Save],
             Kind::Replace { .. } | Kind::ReplaceLibrary { .. } => &[Answer::Replace, Answer::Cancel],
             Kind::QuitAnyway { .. } => &[Answer::Cancel, Answer::QuitAnyway],
             Kind::Error { .. } => &[Answer::Ok],

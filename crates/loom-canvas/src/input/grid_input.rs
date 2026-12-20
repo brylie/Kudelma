@@ -98,15 +98,9 @@ impl CanvasModel<'_> {
             if widget.hidden || !(rect.contains(world) || self.expands_at(module, index, world)) {
                 return None;
             }
-            // A press on a length mark, in the gap between two cells, does
-            // nothing (panel-widgets.md, Step grid, Length mark).
-            let inset = self.style.canvas.controls.cell_inset;
-            let cell = self.grid_parts(module, index).and_then(|(_, origin, data)| {
-                match view.mark_at(origin, data, world, inset) {
-                    Some(_) => None,
-                    None => view.cell_at(origin, data, world),
-                }
-            });
+            let cell = self
+                .grid_parts(module, index)
+                .and_then(|(_, origin, data)| view.cell_at(origin, data, world));
             Some((index, cell))
         })
     }
@@ -170,13 +164,12 @@ impl CanvasModel<'_> {
             return None;
         };
         let (view, origin, data) = self.grid_parts(*module, *widget)?;
-        let controls = &self.style.canvas.controls;
-        let mut inner = view.cell_rect(origin, *lane, *step).expand(-controls.cell_inset);
-        if data.past_length(*lane, *step) {
-            // As wide as the cell draws there, at its place and height.
-            let body = crate::data_view::thin_body(LaneForm::Both, data.shows, inner, self.style);
-            inner = Rect::new(Point::new(body.x, inner.y), Size::new(body.width, inner.height));
+        // A length that shrank under the press leaves no cell to mark.
+        if *step >= data.drawn(*lane) {
+            return None;
         }
+        let controls = &self.style.canvas.controls;
+        let inner = view.cell_rect(origin, *lane, *step).expand(-controls.cell_inset);
         let strip = controls.cell_strip.min(inner.height);
         let tile = self.style.surfaces.tile;
         let band = Rect::new(
