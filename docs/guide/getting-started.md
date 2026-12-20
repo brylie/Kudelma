@@ -11,13 +11,15 @@ LoomDSP is in early alpha. This guide covers the current source build. Check the
 ### Download (easiest)
 
 1. Open the [releases page](https://github.com/brylie/LoomDSP/releases) and download the file for your computer: `macos-arm64` for Apple Silicon Macs, or `linux-x86_64` for Linux. There is no download yet for Intel Macs or Windows; build LoomDSP from source there.
-2. Extract it: unzip it, or on Linux unpack the `.tar.gz` file with `tar -xzf`.
-3. Open LoomDSP. A signed macOS download asks once whether to open an app from the internet; choose **Open**. The release notes say whether a release is signed. Otherwise your system warns the first time:
-   - **macOS, unsigned:** double-click `LoomDSP.app`. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside LoomDSP. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
+2. Install it:
+   - **macOS:** open the `.dmg` file. A window shows LoomDSP and your Applications folder. Drag LoomDSP onto Applications.
+   - **Linux:** unpack the `.tar.gz` file with `tar -xzf`.
+3. Open LoomDSP. On macOS, open it from Applications. The first time, macOS asks whether to open an app downloaded from the internet; choose **Open**. The release notes say whether a release is signed. If it is not, your system warns the first time:
+   - **macOS, unsigned:** open LoomDSP from Applications. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside LoomDSP. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
    - **Linux:** run `./loom-app` in a terminal. If it does not start, run `chmod +x loom-app` first.
-4. In the app, open `fm-feedback.ron` from the `patch-library/patches` folder in the download.
+4. Get a patch to start from. Every patch is in the [patch library](https://brylie.github.io/LoomDSP/library/): download `fm-feedback.ron` and open it in the app. The Linux download also has them, in its `patch-library/patches` folder.
 
-Each download also has a `README.txt` with these steps. To check a download, compare its SHA-256 with the `SHA256SUMS.txt` file on the release page.
+The Linux download also has a `README.txt` with these steps. To check a download, compare its SHA-256 with the `SHA256SUMS.txt` file on the release page.
 
 ### Build from source
 

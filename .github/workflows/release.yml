@@ -193,9 +193,9 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: sh scripts/package-release.sh "$OS" "$ARCH"
 
-      # With the secrets set, the app in the zip must be signed, notarised,
-      # and stapled. This catches a packaging script that skipped a step,
-      # so a release never says "signed" about an app that is not.
+      # With the secrets set, the disk image and the app in it must both be
+      # signed, notarised, and stapled. This catches a packaging script that
+      # skipped a step, so a release never says "signed" about one that is not.
       - name: Check signature
         if: matrix.os == 'macos'
         env:
@@ -205,13 +205,20 @@ jobs:
         run: |
           echo "${SIGNED:-false}" > dist/macos-signing.txt
           if [ "$SIGNED" != true ]; then exit 0; fi
+          dmg="dist/LoomDSP-$VERSION-macos-$ARCH.dmg"
+          codesign --verify --strict --verbose=2 "$dmg"
+          xcrun stapler validate "$dmg"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
           check="$RUNNER_TEMP/check"
           rm -rf "$check" && mkdir -p "$check"
-          ditto -x -k "dist/LoomDSP-$VERSION-macos-$ARCH.zip" "$check"
-          app="$check/LoomDSP-$VERSION-macos-$ARCH/LoomDSP.app"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          xcrun stapler validate "$app"
-          spctl --assess --type execute --verbose=2 "$app"
+          hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$check" "$dmg"
+          app="$check/LoomDSP.app"
+          status=0
+          codesign --verify --deep --strict --verbose=2 "$app" || status=1
+          xcrun stapler validate "$app" || status=1
+          spctl --assess --type execute --verbose=2 "$app" || status=1
+          hdiutil detach -quiet "$check"
+          exit "$status"
 
       - name: Remove signing keychain
         if: always() && matrix.os == 'macos'
@@ -227,7 +234,7 @@ jobs:
           # Only the archives and the signing marker. The staging folder
           # next to them has a dot in its name too, and must not be uploaded.
           path: |
-            dist/LoomDSP-*.zip
+            dist/LoomDSP-*.dmg
             dist/LoomDSP-*.tar.gz
             dist/macos-signing.txt
           if-no-files-found: error
@@ -249,7 +256,7 @@ jobs:
           merge-multiple: true
       - name: Checksums
         working-directory: dist
-        run: sha256sum LoomDSP-*.zip LoomDSP-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: sha256sum LoomDSP-*.dmg LoomDSP-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Upload and note
         env:
           GH_TOKEN: ${{ github.token }}
@@ -257,7 +264,7 @@ jobs:
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          gh release upload "$TAG" dist/LoomDSP-*.zip dist/LoomDSP-*.tar.gz dist/SHA256SUMS.txt \
+          gh release upload "$TAG" dist/LoomDSP-*.dmg dist/LoomDSP-*.tar.gz dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --clobber
           signed=$(cat dist/macos-signing.txt 2>/dev/null || echo false)
           marker="<!-- loomdsp-downloads: written by the release workflow -->"
@@ -277,9 +284,9 @@ jobs:
             echo "macOS on Apple Silicon, and Linux on x86_64. On other systems, build from source. Check a download against \`SHA256SUMS.txt\`."
             echo
             if [ "$signed" = true ]; then
-              echo "The macOS app is signed and notarised. It opens with a double-click."
+              echo "The macOS disk image and the app in it are signed and notarised. Open the image and drag LoomDSP to Applications."
             else
-              echo "**The macOS app is not signed.** macOS warns the first time you open it. Each download has a README.txt with the steps."
+              echo "**The macOS app is not signed.** macOS warns the first time you open it. The getting-started guide has the steps."
             fi
             echo
             # ADR-0097: the promise about patches starts at 1.0.0.
