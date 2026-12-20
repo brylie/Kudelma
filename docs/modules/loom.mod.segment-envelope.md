@@ -51,6 +51,8 @@ A gate starts the curve. Put the `hold` marker on a point and the envelope stops
 
 A new module holds a familiar shape: a rise to 1, a fall to 0.6 where it holds, and a fall to 0. Drawing the curve on the panel comes with the curve editor. See [Envelopes](../learn/envelopes.md) for envelopes in general.
 
+## Example patch
+
 ```ron example
 Patch(
     version: 1,

@@ -11,10 +11,11 @@ class Patch extends AudioWorkletProcessor {
     this.open(processorOptions).catch((error) => this.fail(String(error)));
   }
 
-  async open({ engine, patch, controls }) {
+  async open({ engine, patch, controls, example }) {
     const { instance } = await WebAssembly.instantiate(engine);
     const loom = instance.exports;
-    const refused = loom.web_open(this.write(loom, patch), sampleRate);
+    const open = example ? loom.web_open_example : loom.web_open;
+    const refused = open(this.write(loom, patch), sampleRate);
     if (refused) {
       this.port.postMessage({ refused: this.read(loom, refused) });
       return;

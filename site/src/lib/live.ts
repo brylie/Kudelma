@@ -43,7 +43,7 @@ async function bytes(url: string, signal: AbortSignal) {
 }
 
 /**
- * Loads the engine and a library patch into `context`, and resolves when the
+ * Loads the engine and a library or example patch into `context`, and resolves when the
  * patch is ready. The caller connects `level`. An aborted load throws.
  * `failed` is called when the patch stops working after that.
  */
@@ -54,10 +54,11 @@ export async function open(
   signal: AbortSignal,
   turned: (state: State) => void,
   failed: (reason: string) => void,
+  example = false,
 ): Promise<Live> {
   const [engine, patch] = await Promise.all([
     bytes(`${base}player/loom_web.wasm`, signal),
-    bytes(`${base}library/patches/${stem}.ron`, signal),
+    bytes(`${base}${example ? "examples" : "library/patches"}/${stem}.ron`, signal),
     context.audioWorklet.addModule(`${base}player/worklet.js`),
   ]);
   signal.throwIfAborted();
@@ -68,6 +69,7 @@ export async function open(
     processorOptions: {
       engine,
       patch,
+      example,
       controls: controls.map(({ module, param }) => ({ module, param: encoder.encode(param) })),
     },
   });

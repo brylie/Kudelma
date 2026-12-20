@@ -1,6 +1,8 @@
 ---
 import { readFileSync } from "node:fs";
 import { imageMetadata } from "astro/assets/utils";
+import Player from "../../components/Player.astro";
+import { listening } from "../../lib/guide.js";
 import Base from "../../layouts/Base.astro";
 import Play from "../../components/Play.astro";
 import { pages, renderHelp } from "../../lib/modules.js";
@@ -15,6 +17,14 @@ const { html, headings } = await renderHelp(page.body);
 const base = import.meta.env.BASE_URL;
 const path = `images/modules/${page.id}.png`;
 const panel = page.family ? await imageMetadata(readFileSync(`public/${path}`), path) : null;
+const example = panel ? listening(page) : null;
+// Keep the original instructions with the source when the listening version
+// supplies the notes or changes the wiring.
+const split = example?.note
+  ? /(?<=<h2 id="example-patch">Example patch<\/h2>)([\s\S]*?<\/pre>)/
+  : /(<pre><code class="language-ron">[\s\S]*?<\/code><\/pre>)/;
+const [before, source, after] = example ? html.split(split) : [html];
+if (example && !source) throw new Error(`Missing example source for ${page.id}`);
 ---
 <Base title={`${page.name} · LoomDSP modules`} description={page.description}>
   <article class="reference">
@@ -64,7 +74,20 @@ const panel = page.family ? await imageMetadata(readFileSync(`public/${path}`), 
         <h2>Try it on desktop</h2>
         <a href="https://github.com/brylie/LoomDSP/blob/main/docs/guide/getting-started.md">Build your first patch ↗</a>
       </aside>
-      <div class="help" set:html={html} />
+      <div class="help">
+        <Fragment set:html={before} />
+        {example && (
+          <>
+            {example.note && <p class="demo-note">{example.note}</p>}
+            <Player stem={page.id} name={example.title} controls={example.controls} example />
+            <details class="original">
+              <summary>Original example source</summary>
+              <Fragment set:html={source} />
+            </details>
+            <Fragment set:html={after} />
+          </>
+        )}
+      </div>
     </div>
   </article>
 </Base>

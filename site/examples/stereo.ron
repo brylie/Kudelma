@@ -1,0 +1,21 @@
+// Two tones replace the constants so you can hear each stereo channel.
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Stereo channels"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.osc.sine@1"),
+        PatchModule(id: 2, kind: "loom.osc.sine@1", params: {"tune": 7}),
+        PatchModule(id: 3, kind: "loom.mix.join@1"),
+        PatchModule(id: 4, kind: "loom.mix.split@1"),
+        PatchModule(id: 6, kind: "loom.mix.join@1"),
+        PatchModule(id: 5, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (6, "out"), to: (5, "in")),
+        PatchCable(from: (1, "out"), to: (3, "left")),
+        PatchCable(from: (2, "out"), to: (3, "right")),
+        PatchCable(from: (3, "out"), to: (4, "in")),
+        PatchCable(from: (4, "left"), to: (6, "left")),
+        PatchCable(from: (4, "right"), to: (6, "right")),
+    ],
+)

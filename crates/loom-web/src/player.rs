@@ -3,6 +3,9 @@
 // edge: the page names the parameters of a patch file (ADR-0080).
 #![allow(clippy::disallowed_methods)]
 
+mod example;
+
+use example::Example;
 use loom_core::{EngineConfig, EngineParts, ModuleId, ParamSpec};
 use loom_patch::{ModulePath, Patch};
 
@@ -20,6 +23,7 @@ struct Control {
 /// A patch that plays, and the controls the page has asked for.
 pub struct Player {
     parts: EngineParts,
+    example: Option<Example>,
     hierarchy: loom_patch::Hierarchy,
     controls: Vec<Control>,
     /// The left channel's block, then the right channel's.
@@ -34,15 +38,22 @@ impl Player {
     ///
     /// Says why the patch cannot play.
     pub fn open(text: &str, rate: f32) -> Result<Self, String> {
+        Self::prepare(text, rate, false)
+    }
+
+    /// Only a guide can ask for automatic input. Library playback is unchanged.
+    pub(crate) fn prepare(text: &str, rate: f32, example: bool) -> Result<Self, String> {
         let config = EngineConfig::with_sample_rate(rate);
         let patch = Patch::from_ron(text).map_err(|error| error.to_string())?;
-        let prepared = patch
+        let mut prepared = patch
             .prepare(loom_modules::registry(), config, None)
             .map_err(|error| error.to_string())?;
+        let example = example.then(|| Example::new(&mut prepared)).transpose()?;
         let mut parts = prepared.parts;
         parts.controller.build_levels_now().map_err(|error| error.to_string())?;
         Ok(Self {
             parts,
+            example,
             hierarchy: prepared.hierarchy,
             controls: Vec::new(),
             block: [0.0; 2 * BLOCK],
@@ -55,7 +66,11 @@ impl Player {
         let module = self.hierarchy.id_at(&ModulePath::root(), module)?;
         let controller = &self.parts.controller;
         let param = controller.param_index(module, param).ok()?;
-        let spec = controller.graph().node(module)?.control_spec(param)?;
+        let node = controller.graph().node(module)?;
+        if self.example.is_some() && !node.descriptor.is_shown(param, &node.params) {
+            return None;
+        }
+        let spec = node.control_spec(param)?;
         self.controls.push(Control { module, param, spec });
         Some(self.controls.len() - 1)
     }
@@ -71,7 +86,17 @@ impl Player {
     pub fn value_text(&self, index: usize) -> Option<String> {
         let control = self.controls.get(index)?;
         let node = self.parts.controller.graph().node(control.module)?;
-        Some(control.spec.value_text(*node.params.get(control.param)?))
+        let value = *node.params.get(control.param)?;
+        let spec = &control.spec;
+        if let Some(choice) = spec.choice_name(value) {
+            return Some(choice.to_owned());
+        }
+        if spec.unit == "s" && !spec.reads_as_percent() {
+            let span = f64::from(spec.max) - f64::from(spec.min);
+            let step = matches!(spec.options.mapping, loom_core::ParamMapping::Linear).then_some(span / 100.0);
+            return Some(loom_core::seconds_text(f64::from(value), step));
+        }
+        Some(spec.value_text(value))
     }
 
     /// Turns control `index` to `position`, from 0 to 1. An unknown control
@@ -89,6 +114,9 @@ impl Player {
 
     /// Plays the next [`BLOCK`] frames: the left channel, then the right.
     pub fn run(&mut self) -> &[f32; 2 * BLOCK] {
+        if let Some(example) = &mut self.example {
+            example.play(&mut self.parts);
+        }
         let (left, right) = self.block.split_at_mut(BLOCK);
         self.parts.engine.process(left, right);
         &self.block

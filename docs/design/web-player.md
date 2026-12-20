@@ -41,6 +41,14 @@ A [featured](patch-library.md#the-play-flags) patch has a **Play** button on its
 - **Stop ends the patch.** Play starts it again from its beginning. *Why:* a list can hold many patches, and one that waits keeps its memory and its audio output.
 - **A patch that a filter hides stops,** since its Stop button is gone.
 
+### In module guides
+
+**Status** Agreed.
+
+The example below the reference runs the patch from the marked RON block or a listening version of it. Start plays it continuously without a physical keyboard, microphone or device permission. Stop, resume, output safety, downloads and switching between sounds work as on the front page. No page starts sound on its own. The map shows the patch that plays. A waveform follows the live signal. Up to four sliders turn the example module’s visible numeric controls where available. They start at the settings of the example. The panel beside the introduction is a still image.
+
+Some examples need a player. The example host supplies repeating notes, controller changes, key or button presses or a generated audio input as needed. Only examples receive these signals. For examples that show a silent connection or a display, the site supplies an audible path. The listening versions use changes in pitch, timing and dynamics to bring out the module. Long test tones give way to phrases. For All-Pass a changing harp line leaves space to hear each echo. The page describes adaptations, offers the listening patch for download and keeps the original source. The build checks that every example opens and makes sound.
+
 ### Accessibility
 
 - The button and the sliders are the browser's own, so they have its keys: Enter and Space, and the arrow keys. Each slider has a visible name, and a screen reader hears its value with the unit ([WAI-ARIA, Slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/), `aria-valuetext`).
@@ -58,7 +66,7 @@ Opening the patch takes longer than one block, so it happens before the first so
 ## Out of scope
 
 - The canvas, or any editing of the patch's structure ([#911](https://github.com/brylie/LoomDSP/issues/911)).
-- MIDI, audio input, and patches with audio files.
+- Physical MIDI devices, microphone capture and patches with audio files.
 - Opening a patch from a link (FR-APP-05).
 
 ## Acceptance criteria

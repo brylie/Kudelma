@@ -59,7 +59,18 @@ pub extern "C" fn web_text(len: usize) -> *mut u8 {
 /// reason, in the text buffer, and what played before goes on.
 #[unsafe(no_mangle)]
 pub extern "C" fn web_open(len: usize, rate: f32) -> usize {
-    with(|state| match Player::open(&text(state, len), rate) {
+    open(len, rate, false)
+}
+
+/// Opens a guide example with automatic input, using the same result as `web_open`.
+#[unsafe(no_mangle)]
+pub extern "C" fn web_open_example(len: usize, rate: f32) -> usize {
+    open(len, rate, true)
+}
+
+/// Installs only a patch that opened successfully.
+fn open(len: usize, rate: f32, example: bool) -> usize {
+    with(|state| match Player::prepare(&text(state, len), rate, example) {
         Ok(player) => {
             state.player = Some(player);
             0

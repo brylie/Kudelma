@@ -6,27 +6,36 @@ import { preview } from "../lib/preview.js";
 
 interface Props {
   stem: string;
+  example?: boolean;
   name: string;
   /** Parameters of modules at the patch's top level, by the patch file's IDs. */
   controls: { name: string; module: number; param: string }[];
 }
-const { stem, name, controls } = Astro.props;
-const settings = await preview(stem, controls);
+const { stem, name, controls, example = false } = Astro.props;
+const path = `${example ? "examples" : "library/patches"}/${stem}.ron`;
+const base = import.meta.env.BASE_URL;
+const settings = preview(path, controls, example);
 ---
 <div
   class="player"
-  data-stem={stem}
-  data-controls={JSON.stringify(controls)}
+  data-stem={example ? undefined : stem}
+  data-example={example ? stem : undefined}
+  data-controls={JSON.stringify(settings.map(({ module, param }) => ({ module, param })))}
   role="group"
   aria-label={`${name}, live`}>
   <div class="transport">
     <div>
       <p class="patch-label">Live patch</p>
-      <a href={`${import.meta.env.BASE_URL}library/${stem}/`}>{name} <span aria-hidden="true">↗</span></a>
+      {example ? <strong>{name}</strong> : <a href={`${base}library/${stem}/`}>{name} <span aria-hidden="true">↗</span></a>}
     </div>
     <button type="button" class="button start" hidden><span>Start</span></button>
   </div>
-  <Cover stem={stem} name={name} eager />
+  {example ? (
+    <a class="cover" href={`${base}examples/${stem}.svg`} target="_blank" rel="noopener">
+      <img src={`${base}examples/${stem}.svg`} alt={`Open the patch map for ${name} in a new tab`} loading="lazy" />
+      <canvas width="1200" height="180" aria-hidden="true"></canvas>
+    </a>
+  ) : <Cover stem={stem} name={name} eager />}
   <div class="panel">
     {settings.map(({ name, value, position }, index) => (
       <div class="slider">
@@ -40,7 +49,7 @@ const settings = await preview(stem, controls);
   <div class="playback">
     <noscript>Live playback needs JavaScript.</noscript>
     <p class="hint" role="status" hidden>Start loads the engine (about 1.3 MB).</p>
-    <a class="download" href={`${import.meta.env.BASE_URL}library/patches/${stem}.ron`} download>Download patch ↓</a>
+    <a class="download" href={base + path} download>Download patch ↓</a>
   </div>
 </div>
 
@@ -49,6 +58,7 @@ const settings = await preview(stem, controls);
   import { fadeOut, LEVEL, open, output, type State } from "../lib/live";
 
   for (const player of document.querySelectorAll<HTMLElement>(".player")) {
+    const { stem, example, controls } = player.dataset;
     const button = player.querySelector<HTMLButtonElement>(".start")!;
     const label = button.querySelector("span")!;
     const sliders = [...player.querySelectorAll("input")];
@@ -100,14 +110,14 @@ const settings = await preview(stem, controls);
     /** Loads everything and resolves when the patch is ready to sound. An
         aborted load throws and changes nothing here. */
     const load = async (context: AudioContext, signal: AbortSignal) => {
-      const { stem, controls } = player.dataset;
       const live = await open(
         context,
-        stem!,
+        example ?? stem!,
         JSON.parse(controls!),
         signal,
         (state) => show(state, false),
         (reason) => playing && fail(reason),
+        Boolean(example),
       );
       ({ node, level } = live);
       scope = new AnalyserNode(context, { fftSize: 2048 });
@@ -147,7 +157,7 @@ const settings = await preview(stem, controls);
         }
         level!.gain.setTargetAtTime(LEVEL, audio.currentTime, 0.02);
         set(true);
-        status.textContent = "Playing. Turn the sliders.";
+        status.textContent = sliders.length ? "Playing. Turn the sliders." : "Playing.";
       } catch (error) {
         // Another sound took over while this one loaded, which is no fault.
         if (!attempt.signal.aborted) fail(String(error));

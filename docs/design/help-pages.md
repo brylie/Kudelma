@@ -125,14 +125,15 @@ The [website](patch-library.md#the-published-site) makes a page at `/modules/<id
 
 Each module page shows its desktop panel at the default settings beside the introduction, or below it on a narrow screen. The picture opens at full size and works without JavaScript. The site build draws it with the desktop app's [single module view](../dev/module-view.md). The panel is a still image. The tables describe the controls in text and playback runs a whole patch. Slot roles have no panel.
 
-A patch links to the help for each module it uses. A module links back to the library patches whose detail files name it, ignoring the version. Featured self-playing patches come first and [play in the page](web-player.md#in-the-library). These are whole patches, so a visitor can hear even a control module in context. The help's own example stays in the text. An example can need a keyboard or a cable, so the page never treats a code block as a playable patch. Every module links to the desktop guide.
+A patch links to the help for each module it uses. A module links back to the library patches whose detail files name it, ignoring the version. Featured self-playing patches come first and [play in the page](web-player.md#in-the-library). These are whole patches, so a visitor can hear even a control module in context. The [Example patch](web-player.md#in-module-guides) section has its own live player, a map of the example and the original source. Every module links to the desktop guide.
 
 ### Acceptance criteria
 
 - The site builds a page for every module and role. Links between help pages and to library patches stay on the site.
 - Every module guide links to its own full-size panel. A missing panel fails the site build. Slot roles show no panel.
 - Search narrows the directory, reports the count and can be cleared. A phone can read the tables without scrolling the whole page sideways.
-- Only a patch that names this module and has both play flags offers playback here. Playing another example stops the first. Help without a matching patch still leads to the desktop guide.
+- Every module example plays without a device after Start. The page identifies listening adaptations and keeps the original example.
+- Only a library patch that names this module and has both play flags offers library playback here. Playing another example stops the first. Help without a matching patch still leads to the desktop guide.
 
 ## Out of scope
 - Text for display values is listed with each light, from its `DisplaySpec` ([port and parameter text](port-and-parameter-text.md#display-values)).

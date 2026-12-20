@@ -78,8 +78,8 @@ READ_BY = (
     # The commands the app's recorded sessions are checked against.
     ("docs/dev/commands.md", ("loom-app",)),
     # The module help pages: the app embeds them (build.rs), loom-cli checks
-    # they are current, and two module tests read their own page.
-    ("docs/modules/", ("loom-app", "loom-cli", "loom-modules")),
+    # they are current, and module and web player tests read the examples.
+    ("docs/modules/", ("loom-app", "loom-cli", "loom-modules", "loom-web")),
     # The patches the website plays, which a test checks.
     ("site/src/lib/featured.json", ("loom-web",)),
 )

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { detail, index } from "../src/lib/library.js";
+import { inspect } from "../src/lib/preview.js";
 import config from "../astro.config.mjs";
 
 const base = config.base;
@@ -120,4 +121,45 @@ test("each module has a full-size panel and slot roles have none", () => {
     assert.ok(html.includes(`src="${panel}"`), id);
     assert.ok(html.includes(`href="${panel}"`), id);
   }
+});
+
+/** A guide plays the patch on its map, independently of any library cards.
+ * Skip the startup fade and require a changing signal, not a DC offset. */
+test("every module example makes sound without devices", () => {
+  for (const file of readdirSync("../docs/modules")) {
+    if (!file.startsWith("loom.") || !file.endsWith(".md")) continue;
+    const id = file.slice(0, -3);
+    const html = page(`modules/${id}/`);
+    if (id.startsWith("loom.role.")) {
+      assert.ok(!html.includes("data-example="), id);
+      continue;
+    }
+    const example = `${base}examples/${id}`;
+    assert.ok(html.includes('id="example-patch"'), id);
+    assert.ok(html.includes(`data-example="${id}"`), id);
+    assert.ok(html.includes(`src="${example}.svg"`), id);
+    assert.ok(html.includes(`href="${example}.ron"`), id);
+    assert.ok(html.includes('<code class="language-ron">'), id);
+    const patch = inspect(readFileSync(`dist/examples/${id}.ron`), true);
+    let audible = false;
+    for (let block = 0; block < 3750 && !audible; block++) {
+      const samples = patch.run();
+      if (block < 20) continue;
+      for (let channel = 0; channel < 256; channel += 128) {
+        const part = samples.subarray(channel, channel + 128);
+        if (Math.max(...part) - Math.min(...part) > 0.01) audible = true;
+      }
+    }
+    assert.ok(audible, `${id} is silent for ten seconds`);
+  }
+});
+
+/** The harp is the listening version. The pulse in the guide stays in the source. */
+test("All-Pass has live Time and Feedback controls below its still panel", () => {
+  const html = page("modules/loom.filter.all-pass/");
+  const [intro, example] = html.split('<h2 id="example-patch">');
+  assert.ok(!intro.includes('type="range"'));
+  assert.ok(example.includes("Harp in the pines"));
+  assert.ok(example.includes('>Time</label>') && example.includes('>Feedback</label>'));
+  assert.ok(example.indexOf("loom.osc.pulse") > example.indexOf("<details"));
 });

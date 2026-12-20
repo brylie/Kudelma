@@ -113,11 +113,12 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: site/package-lock.json
-      - name: Draw module panels
+      - name: Draw module panels and example patches
         run: |
           cargo build --release -p loom-app
           cd site
           node scripts/panels.mjs ../target/release/loom-app
+          node scripts/examples.mjs ../target/release/loom
       - name: Build the web player
         run: |
           rustup target add wasm32-unknown-unknown

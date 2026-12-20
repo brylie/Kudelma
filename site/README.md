@@ -23,6 +23,7 @@ cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/
 cargo build --release -p loom-app
 cd site
 node scripts/panels.mjs ../target/release/loom-app
+node scripts/examples.mjs ../target/release/loom
 npm ci
 npm run dev
 ```
@@ -42,6 +43,14 @@ The front page uses the library's SVG patch maps. `src/lib/scope.ts` draws a wav
 `scripts/panels.mjs` draws each module in [the desktop app](../docs/dev/module-view.md) with its default settings. It reads the tile size from `--dump-ui` and uses `--screenshot` to draw just that module. Slot roles have no panel. The PNG files go in `public/images/modules/`, which Git ignores. The Pages build uses Mesa on Linux to draw without a physical GPU.
 
 After changing a panel or theme, build the app again and rerun the script from `site/`. With no argument it uses `../target/debug/loom-app`.
+
+## Listening examples
+
+Run `node scripts/examples.mjs` from `site/` after editing a guide, a listening patch or the picture renderer. It uses `../target/debug/loom` unless you pass the path to another build. The script takes the marked RON example in each guide and writes a playable file and its map to `public/examples/`. The guide keeps the original code and instructions.
+
+A few examples need different wiring to demonstrate the module by ear. Their listening versions live in `examples/`. The first comment explains the difference to the reader. Two pairs of guides share a patch, listed in `scripts/examples.mjs`. For steady test tones, `scripts/phrases.mjs` adds a melody or an envelope to the example before the command-line tool checks it and draws the map.
+
+`loom-web` supplies notes, button presses or a generated audio input to examples that need them. A downloaded patch still uses its usual inputs in the desktop app. The build runs each example in WebAssembly and checks for sound. The module picture at the top of the guide stays still.
 
 ## Screenshots of patches
 

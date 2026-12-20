@@ -303,6 +303,11 @@ summary { cursor: pointer; }
 .help th:empty { padding: 0; border: 0; }
 .help pre { font-size: 0.95rem; }
 .help pre code { overflow-wrap: normal; }
+.original { margin-block: 1.6rem; color: var(--accent); }
+.original pre { color: var(--fg); }
+.demo-note { color: var(--muted); }
+.help .player { margin-block: 1.2rem; }
+.help .transport strong { font-size: 1.35rem; letter-spacing: -0.035em; }
 @media (max-width: 60rem) {
   .hero { gap: 1.75rem; grid-template-columns: 0.86fr 1.14fr; }
   .hero h1 { font-size: 6.7vw; }
