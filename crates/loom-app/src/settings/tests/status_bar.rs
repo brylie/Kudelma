@@ -6,9 +6,9 @@ use super::*;
 /// With everything on at once, every fixed item, its triangle included,
 /// fits at the window's minimum width, 1200 px, and at 1280 and 1366, the
 /// input's counts as "↓12 ↑34". The kept error keeps its floor of
-/// [`crate::style::STATS_KEPT_FLOOR`] at every width, and the latest message gives
-/// way first; from 1366 px it shows at least [`MESSAGE_SHOWN`] of itself
-/// too (visual-system.md, rule 7, Status bar, Room for the kept error; the
+/// [`crate::style::STATS_KEPT_FLOOR`] at every width, with at least
+/// [`MESSAGE_SHOWN`] of its words, and the latest message gives way first
+/// (visual-system.md, rule 7, Status bar, Room for the kept error; the
 /// triangles with #944).
 ///
 /// It lays out with the harness's fixed text measure, as the gallery does,
@@ -83,18 +83,39 @@ fn the_status_bar_fits_with_everything_on() {
             shown >= MESSAGE_SHOWN,
             "the kept error's words at {width}: {shown} px, needs {MESSAGE_SHOWN}"
         );
-        // The latest message gives way first: from 1366 px, a common
-        // laptop width, it shows a real part of itself too.
-        if width >= 1366.0 {
-            let shown = ui.text(&format!("latest {long}")).map_or(0.0, |bounds| bounds.width);
-            assert!(
-                shown >= MESSAGE_SHOWN,
-                "the latest message at {width}: {shown} px, needs {MESSAGE_SHOWN}; the fixed items end at {fixed_end}, leaving {left} px for both messages"
-            );
-        }
     }
 }
 
 /// The least width of a status bar message that shows a real part of it:
 /// `Error:` and a letter more in the fixed text measure.
 const MESSAGE_SHOWN: f32 = 40.0;
+
+/// A short kept error shows in full at the window's minimum width beside a
+/// long latest message: the latest message has only the room the kept
+/// error leaves, so it gives way first (visual-system.md, Room for the kept
+/// error).
+#[test]
+fn a_short_kept_error_shows_in_full_beside_a_long_latest_message() {
+    let dir = folder("status-short-kept");
+    let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
+    let mut app = start(args(&dir), &fake);
+    app.alerts
+        .error(crate::alerts::Cause::Other, "audio device lost".to_string());
+    let mut ui = crate::ui_test::Ui::with_fixed_text(app);
+    let min = loom_ui::App::window(ui.app()).min_size.expect("a minimum size");
+    ui.resize(min.width, min.height.max(600.0));
+    ui.redraw();
+    let kept = "Error: audio device lost";
+    let whole = ui.text(kept).expect("the kept error alone").width;
+    let long = "a message long enough to fill the whole window ".repeat(8);
+    ui.app_mut().alerts.say(format!("latest {long}"));
+    ui.redraw();
+    let shown = ui.text(kept).map_or(0.0, |bounds| bounds.width);
+    assert!(
+        shown >= whole - 0.01,
+        "the kept error at {}: {shown} px of {whole}",
+        min.width
+    );
+    let latest = ui.text(&format!("latest {long}")).map_or(0.0, |bounds| bounds.width);
+    assert!(latest > 0.0, "the latest message has the rest: {latest} px");
+}

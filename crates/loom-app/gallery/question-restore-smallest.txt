@@ -112,7 +112,7 @@ Question Shadow(Shadow { rect: Rect { x: 754.0, y: 171.0, width: 52.0, height: 3
 Question Quad(Quad { rect: Rect { x: 754.0, y: 169.0, width: 52.0, height: 30.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.06, light: 0.22, sink: 0.0 } })
 Question text "Save" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#2a1a00ff align=Left vertical=Top wrap=false
 Question End
-Canvas.text text "Press A, or choose Add module, to add one." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Center vertical=Top wrap=true
+Canvas.text text "Press A, or choose Add module, to add one." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Center vertical=Top wrap=false
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5", fill: "" }, grid: 16.0, rect: Rect { x: 46.428574, y: 87.5, width: 8.571428, height: 8.571428 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 40.0, y: 80.0, width: 192.85713, height: 171.42856 } })
 Canvas.text text "Transport" style=TextStyle { size: 8.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Run" style=TextStyle { size: 7.5, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false

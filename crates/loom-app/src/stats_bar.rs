@@ -283,7 +283,15 @@ fn field(field: &Field, key: &str) -> Element {
                 .hover_text(hover),
         );
     }
+    // The kept error takes its own width, down to its floor, and the
+    // status line grows from nothing into what is left, so the latest
+    // message is the one that gives way.
     let row = row(parts).min_width(least).key(key.to_string());
+    let row = if key == "kept" {
+        row.width(Length::Shrink)
+    } else {
+        row.even()
+    };
     match access {
         // An empty status line has nothing to read or to point at.
         Some(access) if !field.shown.is_empty() => row.access(access).hover_text(field.hover.clone()),

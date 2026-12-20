@@ -12,7 +12,8 @@ impl CanvasModel<'_> {
     /// the modules, a section's room below them, so it never covers one.
     /// With no room for its line under them it sits above them, and with
     /// no room there either it is not drawn: the canvas's description still
-    /// says it.
+    /// says it. By the modules it is one line, moved in from a canvas edge
+    /// so the whole line shows.
     pub(super) fn paint_empty_hint(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn TextPainter) {
         let Some(hint) = self.empty_hint else {
             return;
@@ -20,8 +21,14 @@ impl CanvasModel<'_> {
         let scale = &self.style.type_scale;
         let line = scale.body * scale.line_height;
         let section = self.style.chrome.space.section;
-        let (anchor, vertical) = match self.scene.bounds() {
-            None => (bounds.center(), Vertical::Center),
+        let style = TextStyle {
+            size: scale.body,
+            weight: Weight::Regular,
+            line_height: scale.line_height,
+            tabular: false,
+        };
+        let (anchor, vertical, wrap) = match self.scene.bounds() {
+            None => (bounds.center(), Vertical::Center, true),
             Some(modules) => {
                 let at = |y: f32| {
                     let point = state.camera.to_screen(Point::new(modules.center().x, y));
@@ -31,13 +38,22 @@ impl CanvasModel<'_> {
                 let under = Point::new(foot.x, foot.y + section);
                 let head = at(modules.y);
                 let over = Point::new(head.x, head.y - section - line);
-                if under.y + line <= bounds.y + bounds.height {
-                    (under, Vertical::Top)
+                let mut anchor = if under.y + line <= bounds.y + bounds.height {
+                    under
                 } else if over.y >= bounds.y {
-                    (over, Vertical::Top)
+                    over
                 } else {
                     return;
-                }
+                };
+                // Centred on the modules, but never past a canvas edge; a
+                // line wider than the canvas is centred on it and cut.
+                let half = painter.measure(hint, style, None).width / 2.0;
+                anchor.x = if half * 2.0 >= bounds.width {
+                    bounds.center().x
+                } else {
+                    anchor.x.clamp(bounds.x + half, bounds.x + bounds.width - half)
+                };
+                (anchor, Vertical::Top, false)
             }
         };
         painter.text(&TextRun {
@@ -46,13 +62,8 @@ impl CanvasModel<'_> {
             bounds: bounds.size(),
             align: Align::Center,
             vertical,
-            style: TextStyle {
-                size: scale.body,
-                weight: Weight::Regular,
-                line_height: scale.line_height,
-                tabular: false,
-            },
-            wrap: true,
+            style,
+            wrap,
             colour: self.style.chrome.quiet,
             clip: bounds,
         });

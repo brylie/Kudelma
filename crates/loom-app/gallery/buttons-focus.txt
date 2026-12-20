@@ -124,7 +124,7 @@ Panels End
 Panels Begin(Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 })
 Panels Quad(Quad { rect: Rect { x: 36.0, y: 176.0, width: 95.0, height: 39.0 }, fill: #00000000, border: #6cb4f0ff, border_width: 2.0, radius: 10.0, angle: 0.0 })
 Panels End
-Canvas.text text "Press A, or choose Add module, to add one." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Center vertical=Top wrap=true
+Canvas.text text "Press A, or choose Add module, to add one." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Center vertical=Top wrap=false
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5", fill: "" }, grid: 16.0, rect: Rect { x: 441.99997, y: 336.0714, width: 13.142858, height: 13.142858 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 432.14282, y: 324.5714, width: 295.7143, height: 262.85718 } })
 Canvas.text text "Transport" style=TextStyle { size: 12.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Run" style=TextStyle { size: 11.5, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false

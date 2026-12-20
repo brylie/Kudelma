@@ -61,7 +61,11 @@ fn the_hint_of_a_new_patch_covers_none_of_its_modules() {
             _ => None,
         })
         .expect("the hint shows");
-    let size = Recorder::default().measure(crate::canvas::access::EMPTY_HINT, run.style, Some(run.bounds.width));
+    let size = Recorder::default().measure(
+        crate::canvas::access::EMPTY_HINT,
+        run.style,
+        run.wrap.then_some(run.bounds.width),
+    );
     let top = match run.vertical {
         Vertical::Top => run.anchor.y,
         _ => run.anchor.y - size.height / 2.0,
