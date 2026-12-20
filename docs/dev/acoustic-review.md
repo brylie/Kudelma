@@ -26,7 +26,7 @@ Keep all inputs and outputs on the developer's machine. Start with a new
 private folder outside version control for each command. A report contains
 audio even when it looks like an ordinary HTML file. Never publish or
 commit it. Review [recording permissions](../research/2026-12-19-acoustic-reference-plan.md#choosing-a-source)
-first. No recording is downloaded by these commands.
+first. The optional download script below fetches recordings only when asked.
 
 ## Start with two sounds
 
@@ -155,8 +155,7 @@ This optional study needs the nine original AIFF files listed in the
 instrument pages before obtaining the files yourself. Save each `source`
 under its exact `file` name in one private folder outside every checkout,
 and name that folder once in `LOOM_REFERENCES`, in your shell's own
-settings. Every branch and worktree then reads the same files, and no file
-is fetched twice. No command fetches a file. Each file has to match the
+settings. Every branch and worktree then reads the same files. Each file has to match the
 listed SHA-256 and 44.1 kHz stereo 24-bit format. Investigate any
 mismatch. Do not silently substitute another take.
 
@@ -172,6 +171,28 @@ is your own choice. Nothing in the repository names it.
 ```sh
 export LOOM_REFERENCES="$HOME/loom-references"
 ```
+
+Fetch the nine audited Iowa recordings into this folder. The script checks
+each SHA-256, reuses matching files and refuses to overwrite a changed file.
+
+```sh
+python3 scripts/download_references.py iowa
+```
+
+To collect VCSL, use the following command. The source archive is about 5 GB.
+It saves the ZIP under `vcsl/`, extracts only audio into `vcsl/audio/`,
+and records file and archive hashes in `vcsl/manifest.json`. To use an
+existing publisher ZIP, append `--archive /path/to/VCSL.zip`. Repeated
+runs verify extracted files. VCSL files can be compared as local WAVs with
+the review tool. They do not join the nine-file Iowa study automatically.
+
+```sh
+python3 scripts/download_references.py vcsl
+```
+
+Both commands need Python 3 and curl. They accept `--folder` instead of the environment variable. They
+require network access for missing downloads and reject a folder in Git.
+The Iowa recordings remain directly in the shared folder for `lab fit`.
 
 Then ask what the folder holds, from any checkout:
 
