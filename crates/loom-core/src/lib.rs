@@ -234,7 +234,7 @@ pub use descriptor::{LinkEnd, ModuleRole};
 pub use descriptor::{Magnitude, ResponsePeaks};
 pub use descriptor::{OutputBands, PortSymbol};
 pub use descriptor::{PanelStatus, PanelText, StatusLine};
-pub use descriptor::{minus_signs, note_text, percent_text};
+pub use descriptor::{minus_signs, note_text, percent_text, shown_number};
 pub use display::DisplayReader;
 pub use display::DisplaySource;
 pub use display::TriggerFlag;

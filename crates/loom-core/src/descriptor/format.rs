@@ -28,6 +28,12 @@ pub fn minus_signs(text: &str) -> String {
     shown
 }
 
+/// A plain number as the screen shows it, with the true minus sign below
+/// 0: a port's range in the inspector, "−1 to 1".
+pub fn shown_number(value: f32) -> String {
+    minus_signs(&value.to_string())
+}
+
 /// A number as help text shows it: no trailing zeros, and 0 for -0, which
 /// reads as 0 to people.
 pub fn number_text(value: f32) -> String {
