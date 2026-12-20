@@ -125,10 +125,10 @@ const WIDTHS: [f32; 8] = [
     41.15918,
     41.835938,
     43.20996,
-    92.11719,
+    92.08594,
     63.382813,
     75.140625,
-    88.85742,
+    89.53125,
 ];
 
 /// The one file gives three weights from its weight axis: each is wider

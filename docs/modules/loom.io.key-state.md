@@ -27,7 +27,7 @@ None.
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Key** (`key`) | -60 to 67 (shown as C-1 to G9), whole numbers | C4 | The key to watch, in semitones from middle C: 0 is C4, MIDI note 60. |
+| **Key** (`key`) | -60 to 67 (shown as C−1 to G9), whole numbers | C4 | The key to watch, in semitones from middle C: 0 is C4, MIDI note 60. |
 | **Channel** (`channel`) | 0 to 16 (shown as All to 16), whole numbers | All | The MIDI channel to listen to, from 1 to 16. 0 listens to all. |
 
 ## Panel

@@ -81,7 +81,8 @@ pub(super) fn parse_decibels(text: &str) -> Option<f32> {
     number.parse::<f32>().ok().filter(|db| db.is_finite()).map(db_to_gain)
 }
 
-/// A pitch as a note name and cents. Pitch is 0.1 per octave, with 0.0 as
+/// A pitch as a note name and cents, with the true minus sign (U+2212) in
+/// a low octave and in cents below the note: "C−1", "C4 −12¢". Pitch is 0.1 per octave, with 0.0 as
 /// middle C (ADR-0007), which is C4, or note 60 in MIDI.
 pub fn note_text(pitch: f32) -> String {
     const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -91,6 +92,9 @@ pub fn note_text(pitch: f32) -> String {
     let note = nearest as i64;
     let name = NAMES[note.rem_euclid(12) as usize];
     let octave = note.div_euclid(12) - 1;
+    // An octave below 0 shows the true minus sign, "C−1"; typing reads
+    // either sign ([`read_note_name`]).
+    let octave = minus_signs(&octave.to_string());
     if cents == 0 {
         format!("{name}{octave}")
     } else {

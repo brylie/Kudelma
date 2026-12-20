@@ -695,7 +695,7 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
                     assert!(value.supports_action(Action::Increment), "{kind}");
                 }
             }
-            // At rest its text is "below -60 dB": words, so no number.
+            // At rest its text is "below −60 dB": words, so no number.
             "meter" => {
                 assert_eq!(found.numeric_value(), None);
                 assert!(found.description().is_some_and(|text| text.contains("below")));

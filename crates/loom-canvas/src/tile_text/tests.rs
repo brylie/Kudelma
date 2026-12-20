@@ -551,7 +551,7 @@ fn a_short_value_keeps_its_scale() {
     assert_eq!(short("300 ms", "300 ms"), "300 ms", "whole where it fits");
     assert_eq!(short("300 ms", "300ms"), "300ms");
     assert_eq!(short("-12.0 dB", "-12.0"), "-12.0");
-    assert_eq!(short("1.0 kHz", "1.0kHz"), "1.0kHz");
+    assert_eq!(short("1.0 kHz", "1.0kHz"), "1 kHz", "a whole number keeps its space");
     assert_eq!(short("1.0 kHz", "1.0k"), "1.0k");
     assert_eq!(
         short("10.3 ms", "10ms"),
@@ -608,14 +608,34 @@ fn a_symbols_name_shows_over_it_at_the_focus() {
     );
 }
 
-/// Under a symbol a value's unit closes up, so a row of them reads the same:
-/// "0ms" beside "200ms" (panel-widgets.md, Number, Size).
+/// Under a symbol, whose box is narrow, a value keeps the space before its
+/// unit and gives up decimals first, "50 ms" and "1.0 Hz", down to two
+/// significant figures or to the whole number of a value of 1 or more,
+/// "−6 dB"; below that it closes up, "0.05Hz", so no number
+/// reads as another (panel-widgets.md, Number, Size; designer, 2026-12-20).
 #[test]
-fn a_value_under_a_symbol_closes_its_unit() {
-    assert_eq!(closed_unit("0 ms"), "0ms");
-    assert_eq!(closed_unit("-6.0 dB"), "-6.0dB");
-    assert_eq!(closed_unit("0.700"), "0.700");
-    assert_eq!(closed_unit("Dark 40%"), "Dark 40%", "words are not a number and a unit");
-    assert_eq!(closed_unit("2 bars"), "2 bars", "a unit that is a word keeps its space");
-    assert_eq!(closed_unit("1/8 note"), "1/8 note");
+fn a_value_under_a_symbol_keeps_the_space_before_its_unit() {
+    const LINES: crate::scene::SymbolLines = crate::scene::SymbolLines {
+        rest: &[[0.0, 0.0], [1.0, 1.0]],
+        lit: &[[0.0, 0.0], [0.5, 0.5]],
+    };
+    let rect = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 3.0 * GRID));
+    let kind = WidgetViewKind::Number {
+        key_step: 0.0,
+        steps: 0,
+        symbol: Some(LINES),
+        name: crate::NameSide::Above,
+    };
+    let (_, _, width) = value_text_place(&kind, rect, &loom_style::DARK).unwrap();
+    let short = |text| short_value(text, width, LABEL_SIZE).into_owned();
+    // Fewer decimals keep the space, down to two significant figures.
+    assert_eq!(short("50.0 ms"), "50 ms");
+    assert_eq!(short("1.00 Hz"), "1.0 Hz");
+    assert_eq!(short("50 Hz"), "50 Hz");
+    assert_eq!(short("\u{2212}12.4 dB"), "\u{2212}12 dB");
+    // Below that the unit closes up rather than a number reading as another.
+    assert_eq!(short("0.05 Hz"), "0.05Hz");
+    // A value of 1 or more may drop to its whole number, with the space.
+    assert_eq!(short("\u{2212}6.0 dB"), "\u{2212}6 dB");
+    assert_eq!(short("+0.0 dB"), "+0.0dB");
 }
