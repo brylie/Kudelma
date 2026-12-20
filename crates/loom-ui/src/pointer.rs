@@ -563,7 +563,7 @@ impl<A: App> Panels<'_, A> {
                     && self.window.is_stop(id)
                     && self.focus.id() != Some(id)
                 {
-                    self.window.drop_caret_reveal_leaving(self.focus.id(), Some(id));
+                    self.window.forget_caret_request(self.focus.id(), Some(id));
                     self.focus.wanted = None;
                     self.focus.set(Some(id.clone()));
                     self.focus.ring = false;
@@ -807,7 +807,7 @@ impl<A: App> Panels<'_, A> {
 
     /// Moves the focus to `to`, or to none, as a press does.
     fn focus_to(&mut self, to: Option<UiId>) {
-        self.window.drop_caret_reveal_leaving(self.focus.id(), to.as_ref());
+        self.window.forget_caret_request(self.focus.id(), to.as_ref());
         self.focus.wanted = None;
         self.focus.set(to);
         self.focus.ring = false;

@@ -243,36 +243,6 @@ fn bar_and_beat_triggers_agree_with_phase_trigger() {
     }
 }
 
-#[test]
-fn unpatched_phase_trigger_follows_the_running_bar() {
-    for block in [1, 77, 512] {
-        let mut button = None;
-        let (mut parts, _) = engine(block, |c, t| {
-            let b = c.add_module(&ui::BUTTON).unwrap();
-            c.connect_ports(b, output!(ui::BUTTON, "gate"), t, input!(transport::TRANSPORT, "run"))
-                .unwrap();
-            button = Some(b);
-            let watch = c.add_module(&phase::PHASE_TRIGGER).unwrap();
-            listen(
-                c,
-                (t, output!(transport::TRANSPORT, "on_bar")),
-                (watch, output!(phase::PHASE_TRIGGER, "trigger")),
-            );
-        });
-        let (bar, watched) = render(&mut parts, 2048, block, &[]);
-        assert!(highs(&bar).is_empty(), "block {block}: transport stopped");
-        assert!(highs(&watched).is_empty(), "block {block}: trigger stopped");
-        parts
-            .controller
-            .set(button.unwrap(), param!(ui::BUTTON, "on"), 1.0)
-            .unwrap();
-        let (bar, watched) = render(&mut parts, 2 * BAR + 1024, block, &[]);
-        let expected = highs(&bar);
-        assert_eq!(expected.len(), 3, "block {block}: three bar starts");
-        assert_eq!(highs(&watched), expected, "block {block}: follows the bar");
-    }
-}
-
 /// The beat follows the time signature's bottom number, as the Beats knob
 /// says (module audit A-09). Tempo stays in quarter notes, so at 120 BPM a
 /// bar of 6/8 is three quarter notes, 72 000 frames, and its six beats are
@@ -566,4 +536,60 @@ fn midi_clock_does_not_wrap_until_the_bar_pulse() {
     let reference = render_clock(1);
     assert_eq!(reference, render_clock(77));
     assert_eq!(reference, render_clock(512));
+}
+
+/// An unpatched Phase Trigger reads the bar phase (clock.md): it fires on
+/// exactly the frames of the Transport's bar trigger while the transport
+/// runs, and stays low before it starts and after it stops. The Transport
+/// runs while a toggle Button is on. The same at block sizes 1, 77, and
+/// 512.
+#[test]
+fn a_phase_trigger_with_no_cable_fires_with_the_bar() {
+    for block in [1, 77, 512] {
+        let mut run = None;
+        let (mut parts, _) = engine(block, |c, transport_id| {
+            let toggle = c.add_module(&ui::BUTTON).unwrap();
+            c.connect_ports(
+                toggle,
+                output!(ui::BUTTON, "gate"),
+                transport_id,
+                input!(transport::TRANSPORT, "run"),
+            )
+            .unwrap();
+            let trigger = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+            listen(
+                c,
+                (transport_id, output!(transport::TRANSPORT, "on_bar")),
+                (trigger, output!(phase::PHASE_TRIGGER, "trigger")),
+            );
+            run = Some(toggle);
+        });
+        let run = run.unwrap();
+        let on = param!(ui::BUTTON, "on");
+
+        let (bars, fired) = render(&mut parts, 3000, block, &[]);
+        assert_eq!(
+            (highs(&bars), highs(&fired)),
+            (vec![], vec![]),
+            "block {block}: before the start"
+        );
+
+        parts.controller.set(run, on, 1.0).unwrap();
+        let (bars, fired) = render(&mut parts, 2 * BAR + 500, block, &[]);
+        let bar_starts = highs(&bars);
+        assert_eq!(bar_starts.len(), 3, "block {block}: bars 1, 2 and 3 start");
+        assert_eq!(
+            highs(&fired),
+            bar_starts,
+            "block {block}: the same frames as the bar trigger"
+        );
+
+        parts.controller.set(run, on, 0.0).unwrap();
+        let (bars, fired) = render(&mut parts, BAR + 500, block, &[]);
+        assert_eq!(
+            (highs(&bars), highs(&fired)),
+            (vec![], vec![]),
+            "block {block}: after the stop"
+        );
+    }
 }

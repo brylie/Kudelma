@@ -51,6 +51,14 @@ const MODE_FADE_SECONDS: f32 = 0.03;
 /// The shortest and longest centre delay, in seconds (rule 1).
 const SHORTEST: f32 = 0.0005;
 const LONGEST: f32 = 0.04;
+
+/// A delay time in octaves above 1 s, the domain its glide runs in, from the exact
+/// logarithm so the glide is the same bits on every machine.
+#[inline]
+fn octaves(seconds: f32) -> f32 {
+    loom_dsp::exact::log2(f64::from(seconds)) as f32
+}
+
 /// The most feedback, either sign (rule 5).
 const MOST_FEEDBACK: f32 = 0.95;
 /// The most copies a side in Ensemble (rule 3).
@@ -444,7 +452,7 @@ impl ModulatedDelay {
             note: params[Self::NOTE].default,
             copies: params[Self::COPIES].default,
             seed: params[Self::SEED].default,
-            delay: Smoothed::new(params[Self::DELAY].default.log2(), rate, GLIDE_SECONDS),
+            delay: Smoothed::new(octaves(params[Self::DELAY].default), rate, GLIDE_SECONDS),
             depth: smoothed(Self::DEPTH),
             feedback: smoothed(Self::FEEDBACK),
             spread: smoothed(Self::SPREAD),
@@ -588,7 +596,7 @@ impl Module for ModulatedDelay {
                 p
             };
             let delay = held(
-                delay_p.map_or(i, self.delay.tick(), f32::log2).exp2(),
+                loom_dsp::exact::exp2(delay_p.map_or(i, self.delay.tick(), octaves)),
                 0.012,
                 SHORTEST,
                 LONGEST,
@@ -666,7 +674,7 @@ impl Module for ModulatedDelay {
             Self::NOTE => self.note = value,
             Self::COPIES => self.copies = value,
             Self::SEED => self.seed = value,
-            Self::DELAY => self.delay.set_target(value.max(SHORTEST).log2()),
+            Self::DELAY => self.delay.set_target(octaves(value.max(SHORTEST))),
             Self::DEPTH => self.depth.set_target(value),
             Self::FEEDBACK => self.feedback.set_target(value),
             Self::SPREAD => self.spread.set_target(value),
@@ -678,7 +686,7 @@ impl Module for ModulatedDelay {
 
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
-            Self::DELAY => self.delay.gliding().map(f32::exp2),
+            Self::DELAY => self.delay.gliding().map(loom_dsp::exact::exp2),
             Self::DEPTH => self.depth.gliding(),
             Self::FEEDBACK => self.feedback.gliding(),
             Self::SPREAD => self.spread.gliding(),

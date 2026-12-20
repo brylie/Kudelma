@@ -410,17 +410,20 @@ impl Registry {
                 port.name
             )));
         }
-        // Only DSP modules have a `Module` instance, so only they can read
-        // parameters or publish display values. On any other role they would
-        // be accepted and then silently do nothing.
-        let has_params_or_displays = !descriptor.params.is_empty() || !descriptor.displays.is_empty();
-        if descriptor.role.factory().is_none() && has_params_or_displays {
-            return Err(invalid("only DSP modules can have parameters or display values"));
-        }
-        // Data slots (module-data.md): the engine gives a module's data to its
-        // instance, so only a DSP module can have any.
-        if descriptor.role.factory().is_none() && !descriptor.data.is_empty() {
-            return Err(invalid("only DSP modules can have data slots"));
+        // A role with no factory (a unit delay, an audio output) is run by
+        // the engine itself, with no instance. Parameters, display values
+        // and data slots all reach a module through its instance, so on
+        // such a role they would load and then do nothing.
+        if descriptor.role.factory().is_none() {
+            if !descriptor.params.is_empty() || !descriptor.displays.is_empty() {
+                return Err(invalid(
+                    "a module the engine runs itself takes no parameters and shows no display values",
+                ));
+            }
+            // Data slots (module-data.md).
+            if !descriptor.data.is_empty() {
+                return Err(invalid("only DSP modules can have data slots"));
+            }
         }
         if descriptor.data.len() > crate::MAX_DATA_SLOTS {
             return Err(invalid("too many data slots"));

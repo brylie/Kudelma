@@ -17,7 +17,9 @@
 #
 # Test files are skipped: `tests.rs`, `*_tests.rs`, and files under a
 # `tests` folder. Test placement (scripts/check-test-placement.sh) keeps
-# all test code in those files, and test code never builds for wasm.
+# all test code in those files, and test code never builds for
+# wasm32-unknown-unknown. (The same-bits tests run under WASI, where std
+# has these calls, and use none of them.)
 #
 # Why a grep and not clippy: clippy's `disallowed-methods` names single
 # functions, and this rule bans whole modules.

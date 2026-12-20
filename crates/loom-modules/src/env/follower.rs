@@ -318,7 +318,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
 /// A linear level in dB, floored at [`FLOOR_DB`].
 fn decibels(level: f32) -> f32 {
     if level > 0.0 {
-        (20.0 * level.log10()).max(FLOOR_DB)
+        loom_dsp::decibels::gain_to_db(level).max(FLOOR_DB)
     } else {
         FLOOR_DB
     }

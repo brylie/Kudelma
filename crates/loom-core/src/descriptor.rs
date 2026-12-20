@@ -93,12 +93,12 @@ pub enum ModuleRole {
     },
     /// A one-sample delay, handled by the engine itself. It can break
     /// feedback loops without adding extra delay (ADR-0002).
-    /// Must have exactly one input and one output, and no parameters or
-    /// display values.
+    /// It has one input and one output. With no instance of its own, it
+    /// takes no parameters, display values, or data slots.
     UnitDelay,
     /// Sends its two inputs (left, right) to the engine output.
-    /// Must have exactly two inputs and no outputs, and no parameters or
-    /// display values.
+    /// It has one stereo input and no outputs, and like the unit delay
+    /// no parameters, display values, or data slots.
     AudioOutput,
     /// One end of a named link, a Send or a Receive (ADR-0083). The control
     /// thread joins the two ends as a cable before it compiles the graph, so

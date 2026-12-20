@@ -310,7 +310,7 @@ impl Dynamics {
         }
         let level_db = match detection {
             Detection::Peak if peak > 0.0 => crate::decibels::gain_to_db(peak),
-            Detection::Rms if self.power > 0.0 => 10.0 * self.power.log10(),
+            Detection::Rms if self.power > 0.0 => crate::decibels::power_to_db(self.power),
             _ => FLOOR_DB,
         };
         level_db.max(FLOOR_DB)

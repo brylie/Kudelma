@@ -16,5 +16,6 @@ mod modulation_non_finite;
 mod output_warnings;
 mod probes;
 mod reach;
+mod same_bits;
 mod stereo;
 mod transport;

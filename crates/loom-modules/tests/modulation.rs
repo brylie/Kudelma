@@ -1261,29 +1261,6 @@ fn depth_zero_does_not_reverse_a_mute_fade() {
     assert_close(&run(true), &run(false), 1e-6);
 }
 
-/// Guards the controller path: an assignment to a module that is not a DSP
-/// module must fail, not be stored and ignored. The built-in unit delay and
-/// audio output have no parameters, so this passes through `NoSuchParam`. The
-/// registry test `refuses_parameters_and_displays_on_non_dsp_modules` is the
-/// one that proves such modules can never declare parameters.
-#[test]
-fn assignment_to_non_dsp_module_is_rejected() {
-    let mut parts = engine();
-    let source = parts.controller.add_module(&math::CONSTANT).unwrap();
-    let delay = parts.controller.add_module(&io::UNIT_DELAY).unwrap();
-    let audio = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
-    let source_out = parts.controller.output(source, output!(math::CONSTANT, "out")).unwrap();
-
-    assert!(matches!(
-        parts.controller.add_assignment(source_out, delay, 0, 0.5),
-        Err(loom_core::LoomError::NoSuchParam { .. })
-    ));
-    assert!(matches!(
-        parts.controller.add_assignment(source_out, audio, 0, 0.5),
-        Err(loom_core::LoomError::NoSuchParam { .. })
-    ));
-}
-
 /// A whole-number parameter from 0 to 1, off, with one assignment at the
 /// depth the app gives a toggle (one step, 1.0): a unipolar source at 1
 /// turns it on, and at 0 leaves it off (modulation.md, slice 1). The
@@ -1798,5 +1775,27 @@ fn a_range_switch_keeps_a_value_inside_it() {
         parts.controller.set_params_across(&[(knob, range, choice)]).unwrap();
         let params = &parts.controller.graph().node(knob).unwrap().params;
         assert_eq!((params[range], params[value]), (choice, 0.3));
+    }
+}
+
+/// The controller refuses to modulate the unit delay or the audio output:
+/// the engine runs both itself and they have no parameters (the registry
+/// refuses any), so the first index past their list is no parameter, and
+/// the assignment fails rather than being kept and never read.
+#[test]
+fn modulating_an_engine_run_module_fails() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let constant = c.add_module(&math::CONSTANT).unwrap();
+    let from = c.output(constant, output!(math::CONSTANT, "out")).unwrap();
+    for descriptor in [&io::UNIT_DELAY, &io::AUDIO_OUT] {
+        let target = c.add_module(descriptor).unwrap();
+        let past_the_end = descriptor.params.len();
+        let refused = c.add_assignment(from, target, past_the_end, 0.5);
+        assert!(
+            matches!(refused, Err(loom_core::LoomError::NoSuchParam { .. })),
+            "{}: {refused:?}",
+            descriptor.id
+        );
     }
 }

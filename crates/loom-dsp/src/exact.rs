@@ -1,4 +1,4 @@
-//! Sine, cosine, `2^x`, `e^x`, the logarithm, and the arctangent from `+`, `-`,
+//! Sine, cosine, `2^x`, `e^x`, the logarithms, and the arctangent from `+`, `-`,
 //! `*`, `/`, `floor`, the square root, and exponent bits only, so every machine gives the same bits.
 //!
 //! # Sine and cosine
@@ -47,7 +47,7 @@
 //! **Method** (first principles). `x = n + f` with `n` whole and `f` in
 //! `[0, 1)`, both exact. `2^f = sqrt(2) 2^g` with `g = f - 1/2` in
 //! `[-1/2, 1/2)`, and `2^g = e^h` with `h = g ln 2`, `|h| <= 0.347`. The Taylor
-//! series of `e^h` through `h^13` leaves out terms below 2^-58, far under
+//! series of `e^h` through `h^13` leaves out terms below about 2^-58, far under
 //! half an `f32` ulp, and `2^n` is made from its exponent bits, exactly. The
 //! sum is in `f64` and rounds to `f32` once at the end, so the result is the
 //! correctly rounded `2^x` except where it lies within about 2^-50 of a
@@ -61,23 +61,28 @@
 //! assert_eq!(exp2(-1.0), 0.5);
 //! ```
 //!
-//! # The logarithm and the arctangent
+//! # The logarithms and the arctangent
 //!
 //! A string works its filters out from how much they take off a sine and how late
 //! they give it, which are a logarithm and an angle. The slip of a bow grows any
-//! difference in their last bits, as a chaotic system does.
+//! difference in their last bits, as a chaotic system does. A logarithmic
+//! parameter's span in octaves and a level in dB are logarithms too, and every
+//! modulated value is scaled by the span (modulation.md, Parameter mapping).
 //!
 //! **Method** (first principles). `x = 2^e m` with `m` from `sqrt(1/2)` to
 //! `sqrt(2)`, and `ln m = 2 (s + s^3/3 + s^5/5 + ...)` with `s = (m - 1) / (m + 1)`,
-//! so `|s| <= 0.172`. The angle of a point is first turned into the arctangent of a
-//! `t` from 0 to 1, and that is halved by `t / (1 + sqrt(1 + t^2))` until `t` is
+//! so `|s| <= 0.172` (M. Abramowitz and I. A. Stegun, *Handbook of
+//! Mathematical Functions*, NBS, 1964, 4.1.27). `log2 x` is `e + ln m / ln 2`,
+//! so a power of 2 gives its exponent exactly. The angle of a point is first
+//! turned into the arctangent of a `t` from 0 to 1, and that is halved by `t / (1 + sqrt(1 + t^2))` until `t` is
 //! at most 0.199, for `t - t^3/3 + t^5/5 - ...`. Both series leave out terms below
 //! 2^-55. IEEE 754 fixes the square root, so it is the same on every machine.
 //!
 //! ```
-//! use loom_dsp::exact::{atan2, ln};
+//! use loom_dsp::exact::{atan2, ln, log2};
 //!
 //! assert_eq!(ln(1.0), 0.0);
+//! assert_eq!(log2(1024.0), 10.0);
 //! assert!((atan2(1.0, 1.0) - 0.785_398_163_397_448_3).abs() < 1e-15);
 //! ```
 
@@ -195,6 +200,14 @@ pub fn exp2_wide(x: f64) -> f32 {
     if x < -150.0 {
         return 0.0;
     }
+    exp2_unrounded(x) as f32
+}
+
+/// `2^x` in `f64` before the one rounding to `f32`, for `x` from -150 to
+/// below 128. Tests check it in `f64` too, where every term of the series
+/// shows.
+#[inline]
+fn exp2_unrounded(x: f64) -> f64 {
     let n = x.floor();
     let h = (x - n - 0.5) * core::f64::consts::LN_2;
     let series = TAYLOR.iter().rev().fold(0.0, |sum, &c| sum * h + c);
@@ -202,7 +215,7 @@ pub fn exp2_wide(x: f64) -> f32 {
     // `n` is whole and from -150 to 127, so `2^n` is a normal `f64`, made
     // exactly from its exponent bits.
     let whole = f64::from_bits(((n as i64 + 1023) as u64) << 52);
-    (fraction * whole) as f32
+    fraction * whole
 }
 
 /// `e^x`, the same bits on every machine ([`exp2_wide`]).
@@ -237,19 +250,11 @@ const ODD: [f64; 12] = [
     1.0 / 23.0,
 ];
 
-/// The natural logarithm of `x`, the same bits on every machine. 0 gives minus
-/// infinity, and a negative number or NaN gives NaN.
+/// `x = 2^e m`, for a finite `x` above 0, as `e` and `ln m`, with `m` from
+/// `sqrt(1/2)` to `sqrt(2)`. `ln m` is `2 atanh s` with `s = (m - 1) / (m + 1)`,
+/// as the module's docs give. `m` is 1 for a power of 2, so `ln m` is then exactly 0.
 #[inline]
-pub fn ln(x: f64) -> f64 {
-    if x.is_nan() || x < 0.0 {
-        return f64::NAN;
-    }
-    if x == 0.0 {
-        return f64::NEG_INFINITY;
-    }
-    if x == f64::INFINITY {
-        return x;
-    }
+fn log_parts(x: f64) -> (f64, f64) {
     // A subnormal number is made a normal one first, exactly.
     let (x, small) = if x < f64::MIN_POSITIVE {
         (x * (1u64 << 54) as f64, 54.0)
@@ -266,7 +271,45 @@ pub fn ln(x: f64) -> f64 {
     let s = (m - 1.0) / (m + 1.0);
     let s2 = s * s;
     let series = ODD.iter().rev().fold(0.0, |sum, &c| sum * s2 + c);
-    e * core::f64::consts::LN_2 + 2.0 * s * series
+    (e, 2.0 * s * series)
+}
+
+/// What the logarithms give for an `x` with no finite logarithm: NaN for NaN
+/// or a negative number, minus infinity for 0, and infinity for infinity.
+#[inline]
+fn log_edge(x: f64) -> Option<f64> {
+    if x.is_nan() || x < 0.0 {
+        Some(f64::NAN)
+    } else if x == 0.0 {
+        Some(f64::NEG_INFINITY)
+    } else if x == f64::INFINITY {
+        Some(x)
+    } else {
+        None
+    }
+}
+
+/// The natural logarithm of `x`, the same bits on every machine. 0 gives minus
+/// infinity, and a negative number or NaN gives NaN.
+#[inline]
+pub fn ln(x: f64) -> f64 {
+    if let Some(edge) = log_edge(x) {
+        return edge;
+    }
+    let (e, ln_m) = log_parts(x);
+    e * core::f64::consts::LN_2 + ln_m
+}
+
+/// The logarithm of `x` to base 2, the same bits on every machine: `e +
+/// ln m / ln 2` for `x = 2^e m` ([`ln`]). A power of 2 gives its exponent
+/// exactly. 0 gives minus infinity, and a negative number or NaN gives NaN.
+#[inline]
+pub fn log2(x: f64) -> f64 {
+    if let Some(edge) = log_edge(x) {
+        return edge;
+    }
+    let (e, ln_m) = log_parts(x);
+    e + ln_m * core::f64::consts::LOG2_E
 }
 
 /// The angle of the point `(x, y)`, in radians from -π to π, the same bits on every
