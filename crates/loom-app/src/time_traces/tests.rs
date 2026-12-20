@@ -217,11 +217,8 @@ fn marks_are_flat_or_follow_their_line() {
 #[test]
 fn a_span_fills_from_end_to_end() {
     let mut traces = TimeTraces::default();
-    let mut face = want(
-        vec![line(LineSource::Constant(0.0), BRIGHT, true)],
-        Some([-1.0, 1.0]),
-        40,
-    );
+    feed(&mut traces, ProbeId(1), 0.5, |_| 0.0);
+    let mut face = want(vec![probe(1, BRIGHT)], Some([-1.0, 1.0]), 40);
     face.marks = vec![TraceMark::span(-0.5, 0.5)];
     let trace = one(&mut traces, face, true);
     assert_eq!(path(&trace, PathLook::Span).points, vec![[0.0, -0.5], [1.0, 0.5]]);
@@ -383,16 +380,17 @@ fn each_line_reports_what_it_reads_now() {
 }
 
 /// A face that has heard no sample from any probe sends no path: no lane,
-/// no zero line, no normal's line. So it reads as silent, with the
+/// no zero line, no normal's line, and no mark, even a flat one. So it reads as silent, with the
 /// no-signal text, not as a gate held low.
 #[test]
 fn a_face_that_heard_nothing_is_empty() {
     let mut traces = TimeTraces::default();
-    let face = want(
+    let mut face = want(
         vec![probe(1, LANE), line(LineSource::Constant(0.3), FAINT, false)],
         Some([-1.0, 1.0]),
         40,
     );
+    face.marks = vec![TraceMark::span(-0.5, 0.5), TraceMark::at(0.5)];
     let wants = HashMap::from([((1, 0), face)]);
     let sent = traces.traces(&wants, true, true);
     assert!(sent.iter().all(|(_, trace)| trace.is_empty()), "{sent:?}");

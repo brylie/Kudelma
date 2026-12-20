@@ -431,7 +431,7 @@ impl TimeTraces {
                 look: line.look,
             });
         }
-        for mark in want.marks.iter().filter(|_| full) {
+        for mark in want.marks.iter().filter(|_| full && heard_any) {
             paths.push(mark_path(mark, &lines, n, &x, &y));
         }
         let now = lines
