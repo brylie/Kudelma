@@ -7,7 +7,7 @@
 //! with Cycles above 1 the picture is still one wave.
 
 use crate::live::XySource;
-use loom_core::{Controller, FaceDraw, InputRef, ModuleId, OutputRef, ProbeId};
+use loom_core::{Controller, FaceDraw, InputRef, ModuleId, OutputRef, ProbeId, WaveformDraw};
 use std::collections::BTreeSet;
 
 /// Columns across one captured cycle.
@@ -27,8 +27,6 @@ pub(crate) struct CycleCutter {
     started: bool,
     /// The last whole cycle.
     done: Option<Vec<f32>>,
-    /// True while `done` has not been taken.
-    fresh: bool,
 }
 
 impl Default for CycleCutter {
@@ -38,21 +36,23 @@ impl Default for CycleCutter {
             last: None,
             started: false,
             done: None,
-            fresh: false,
         }
     }
 }
 
 impl CycleCutter {
     /// Takes one pair. A pair that is not finite is skipped. A phase that
-    /// falls back by more than half a cycle is a wrap: the cycle so far is
-    /// done, if it began at a wrap.
+    /// jumps by more than half a cycle is a wrap, the shorter way round: a
+    /// rising phase falls back at its wrap, and a falling one, as a cable
+    /// that runs backwards drives, jumps up. The cycle so far is then done,
+    /// if it began at a wrap. A phase moves by much less than half a cycle
+    /// between two pairs, so a jump that large is always a wrap.
     pub(crate) fn push(&mut self, phase: f32, value: f32) {
         if !phase.is_finite() || !value.is_finite() {
             return;
         }
         let phase = phase.rem_euclid(1.0);
-        if self.last.is_some_and(|last| phase < last - 0.5) {
+        if self.last.is_some_and(|last| (phase - last).abs() > 0.5) {
             if self.started {
                 self.finish();
             }
@@ -82,16 +82,10 @@ impl CycleCutter {
             })
             .collect();
         self.done = Some(filled);
-        self.fresh = true;
     }
 
-    /// The last whole cycle, once: `None` until another is done.
-    pub(crate) fn take(&mut self) -> Option<Vec<f32>> {
-        std::mem::take(&mut self.fresh).then(|| self.done.clone()).flatten()
-    }
-
-    /// The last whole cycle, taken or not, for a picture of where a run
-    /// ended.
+    /// The last whole cycle, `None` before the first. The monitor sends it
+    /// when it differs from the last one it sent.
     pub(crate) fn latest(&self) -> Option<&[f32]> {
         self.done.as_deref()
     }
@@ -128,9 +122,7 @@ pub(crate) fn wave_sources(controller: &Controller, modules: &[u32]) -> Vec<Wave
         let FaceDraw::Waveform(draw) = face.draws else { continue };
         let Some(capture) = draw.capture else { continue };
         let module = ModuleId(id);
-        let input = d.inputs.iter().position(|p| p.name == capture.input);
-        let cabled = input.is_some_and(|port| graph.source_of(InputRef { module, port }).is_some());
-        if !cabled && !(capture.always)(&node.params) {
+        if !phase_cabled(controller, (module, d)) && !(capture.always)(&node.params) {
             continue;
         }
         let port = |name: &str| d.outputs.iter().position(|p| p.name == name);
@@ -148,6 +140,20 @@ pub(crate) fn wave_sources(controller: &Controller, modules: &[u32]) -> Vec<Wave
         });
     }
     sources
+}
+
+/// True when a cable drives the phase input a waveform face's capture
+/// names: the face then follows that input.
+pub(crate) fn phase_cabled(controller: &Controller, (module, d): (ModuleId, &loom_core::ModuleDescriptor)) -> bool {
+    let Some((_, face)) = d.face() else { return false };
+    let FaceDraw::Waveform(WaveformDraw {
+        capture: Some(capture), ..
+    }) = face.draws
+    else {
+        return false;
+    };
+    let input = d.inputs.iter().position(|p| p.name == capture.input);
+    input.is_some_and(|port| controller.graph().source_of(InputRef { module, port }).is_some())
 }
 
 /// A captured cycle as the face draws it: each column's place across and

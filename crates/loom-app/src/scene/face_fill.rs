@@ -85,17 +85,14 @@ pub(super) fn fill_wave(
     (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
     readings: &crate::faces::FaceReadings,
 ) {
-    let mut notes = crate::faces::wave::notes(id, index, face, node.descriptor, readings);
-    if let loom_core::FaceDraw::Waveform(loom_core::WaveformDraw { words: Some(words), .. }) = face.draws
-        && notes.is_empty()
-    {
-        notes = panel_text(controller, (id, node), words, None);
-    }
+    let notes = crate::faces::wave::words(controller, (id, node, index, face), readings);
     let captured = readings.captures.get(&(id.0, index)).map(Vec::as_slice);
     let face_value = crate::faces::wave::value(node.descriptor, face, node, &notes, captured);
     let live = crate::faces::wave::live(id, index, face, node, readings, captured);
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    if captured.is_some() {
+    // A cycle the LFO captures on its own, on the Wavetable shape, follows
+    // no input.
+    if captured.is_some() && crate::wave_capture::phase_cabled(controller, (id, node.descriptor)) {
         description.push(crate::faces::wave::FOLLOWING.to_string());
     }
     if crate::faces::voices(controller, id) > 1 && face_value.parts.len() < 3 && notes.is_empty() {

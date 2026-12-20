@@ -221,8 +221,9 @@ impl ModuleDescriptor {
         {
             return Err("a waveform face captures from ports the module has".to_string());
         }
-        if draw.range[0] >= draw.range[1] {
-            return Err("a waveform face's axis runs up".to_string());
+        let [low, high] = draw.range;
+        if !(low.is_finite() && high.is_finite() && low < high) {
+            return Err("a waveform face's axis is finite and runs up".to_string());
         }
         if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
             return Err(format!(

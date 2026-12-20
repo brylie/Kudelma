@@ -1428,8 +1428,8 @@ impl crate::App {
             }
             FaceDraw::Waveform(_) => {
                 let readings = self.face_readings();
-                let notes = wave::notes(id, widget, face, d, &readings);
-                return Some(wave::value(d, face, node, &notes, None).line);
+                let words = wave::words(controller, (id, node, widget, face), &readings);
+                return Some(wave::value(d, face, node, &words, None).line);
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());

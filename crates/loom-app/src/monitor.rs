@@ -510,13 +510,16 @@ impl Watcher {
     }
 
     /// The captured cycles that changed since the last one sent, one for
-    /// each waveform face's probe that finished a cycle.
+    /// each waveform face's probe that has finished a cycle. A cycle is
+    /// compared with the last one `sent` recorded, so one that reduced
+    /// motion held back, or a full channel dropped, goes out with a later
+    /// update, and one already shown is not sent again.
     pub fn take_waves(&mut self, watch: &WatchList) -> Vec<(ProbeId, Vec<f32>)> {
         watch
             .waves
             .iter()
             .filter_map(|probe| {
-                let cycle = self.waves.get_mut(probe)?.take()?;
+                let cycle = self.waves.get(probe)?.latest()?.to_vec();
                 let shown = self.shown_waves.get(probe);
                 (!shown.is_some_and(|last| same_cycle(last, &cycle))).then_some((*probe, cycle))
             })

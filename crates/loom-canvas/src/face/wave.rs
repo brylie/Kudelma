@@ -89,18 +89,20 @@ pub(crate) fn build(
     let colour = style.signal(picture.signal);
     let (line, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
     for curve in &value.curves {
-        let points: Vec<Point> = curve.points.iter().map(|&[x, y]| layout.at(x, y)).collect();
-        for pair in points.windows(2) {
-            pictures
-                .lines
-                .push(Segment::with_width(pair[0], pair[1], colour, layout.area, line, min_px));
+        for run in inside_runs(&curve.points) {
+            let points: Vec<Point> = run.iter().map(|&[x, y]| layout.at(x, y)).collect();
+            for pair in points.windows(2) {
+                pictures
+                    .lines
+                    .push(Segment::with_width(pair[0], pair[1], colour, layout.area, line, min_px));
+            }
         }
     }
     // The cycle at the modulated values: a thin dashed line in the
     // assignment colour, under the handles, which stay on the set cycle.
-    if !picture.live.is_empty() {
-        let points: Vec<Point> = picture.live.iter().map(|&[x, y]| layout.at(x, y)).collect();
-        let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
+    let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
+    for run in inside_runs(&picture.live) {
+        let points: Vec<Point> = run.iter().map(|&[x, y]| layout.at(x, y)).collect();
         pictures.lines.extend(
             crate::controls::live_dashes(&points, style)
                 .into_iter()
@@ -110,6 +112,49 @@ pub(crate) fn build(
     if full {
         pictures.over.extend(handle_marks(layout, value, picture, style));
     }
+}
+
+/// The parts of a curve, in unit places, that lie inside the plot's
+/// height, 0 to 1. Each segment is cut where it crosses an edge, so a wave
+/// that runs past the plot keeps its slope up to the edge and is not drawn
+/// beyond it. Contiguous parts join into one run.
+pub(crate) fn inside_runs(points: &[[f32; 2]]) -> Vec<Vec<[f32; 2]>> {
+    let mut runs: Vec<Vec<[f32; 2]>> = Vec::new();
+    let mut joined = false;
+    for pair in points.windows(2) {
+        let Some((from, to)) = clip_height(pair[0], pair[1]) else {
+            joined = false;
+            continue;
+        };
+        match runs.last_mut() {
+            Some(run) if joined && run.last() == Some(&from) => run.push(to),
+            _ => runs.push(vec![from, to]),
+        }
+        // A cut end leaves the plot, so the next part starts a new run.
+        joined = to == pair[1];
+    }
+    runs
+}
+
+/// The part of the segment from `a` to `b` whose height is 0 to 1, or
+/// `None` when it lies wholly outside.
+fn clip_height(a: [f32; 2], b: [f32; 2]) -> Option<([f32; 2], [f32; 2])> {
+    let (dy, (mut t0, mut t1)) = (b[1] - a[1], (0.0_f32, 1.0_f32));
+    if dy == 0.0 {
+        return (0.0..=1.0).contains(&a[1]).then_some((a, b));
+    }
+    // Where the segment meets height 0 and height 1, along it.
+    let (low, high) = ((0.0 - a[1]) / dy, (1.0 - a[1]) / dy);
+    let (enter, leave) = if low < high { (low, high) } else { (high, low) };
+    t0 = t0.max(enter);
+    t1 = t1.min(leave);
+    if t0 > t1 {
+        return None;
+    }
+    let at = |t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + dy * t];
+    let from = if t0 == 0.0 { a } else { at(t0) };
+    let to = if t1 == 1.0 { b } else { at(t1) };
+    Some((from, to))
 }
 
 /// Each shown handle's mark.

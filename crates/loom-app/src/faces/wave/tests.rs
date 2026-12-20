@@ -244,3 +244,30 @@ fn a_wavetable_draws_nothing_before_its_first_cycle() {
     readings.reads.insert((1, widget, 0), 0.25);
     assert!(live(ModuleId(1), widget, face, &node, &readings, None).dots[0].is_none());
 }
+
+/// On the Wavetable shape with nothing patched, the LFO captures its own
+/// cycle: the description names the table and does not say it follows the
+/// Phase input, and the S line names the table too (module-faces.md, The
+/// Waveform face, The captured cycle; wavetables.md, The panel).
+#[test]
+fn an_unpatched_wavetable_names_its_table_and_follows_no_input() {
+    let mut app = crate::tests::app();
+    let lfo = app.session.controller.add_module(&LFO).unwrap();
+    let shape = LFO.param_index("shape").unwrap();
+    app.session.controller.set_param(lfo, shape, 5.0).unwrap();
+    app.commit();
+    let (widget, _) = face(&LFO);
+    let cycle: Vec<[f32; 2]> = (0..=4).map(|i| [i as f32 / 4.0, 0.5]).collect();
+    app.session.wave_captures.insert((lfo.0, widget), cycle);
+    app.refresh_values();
+    let text = app
+        .session
+        .values
+        .face_text(lfo.0, widget)
+        .expect("a description")
+        .to_string();
+    assert!(!text.contains(FOLLOWING), "{text}");
+    let line = app.face_line(lfo.0, widget).expect("an S line");
+    assert!(line.contains("Basic"), "the table's name: {line}");
+    assert!(text.contains("Basic"), "the table's name: {text}");
+}

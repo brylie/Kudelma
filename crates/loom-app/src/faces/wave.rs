@@ -229,6 +229,23 @@ pub(crate) fn live(
     live
 }
 
+/// The words the face writes: its voices' notes, or with none, the
+/// module's own words, as the LFO's wavetable name. The tile, its
+/// description, and the S line all take them from here.
+pub(crate) fn words(
+    controller: &loom_core::Controller,
+    (id, node, index, face): (ModuleId, &Node, usize, &FaceSpec),
+    readings: &FaceReadings,
+) -> String {
+    let notes = notes(id, index, face, node.descriptor, readings);
+    match face.draws {
+        FaceDraw::Waveform(WaveformDraw { words: Some(words), .. }) if notes.is_empty() => {
+            crate::scene::panel_text(controller, (id, node), words, None)
+        }
+        _ => notes,
+    }
+}
+
 /// The voices' notes the face writes: each voice's pitch from its voice
 /// reads, rounded to the nearest semitone, in voice order, the first
 /// [`MOST_NOTES`] by name and "+N" past them: "C4, E4, G4". Empty before

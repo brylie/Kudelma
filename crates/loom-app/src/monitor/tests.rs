@@ -1055,3 +1055,34 @@ fn with_reduced_motion_a_captured_cycle_goes_out_at_most_once_a_second() {
         assert!(pair[1] - pair[0] >= Duration::from_secs(1), "a second apart: {sent:?}");
     }
 }
+
+/// A captured cycle that is taken but not sent, as when reduced motion
+/// holds the update back or the channel is full, goes out with the next
+/// update; once sent, it is not sent again.
+#[test]
+fn a_captured_cycle_not_sent_goes_out_later() {
+    let watch = WatchList {
+        waves: HashSet::from([ProbeId(1)]),
+        ..WatchList::default()
+    };
+    let mut watcher = Watcher::default();
+    // Two and a half cycles at 40 Hz: one whole cycle between two wraps.
+    let chunks: Vec<PairChunk> = (0..3_000 / loom_core::PAIR_CHUNK as u64)
+        .map(|i| {
+            pair_chunk(ProbeId(1), i * loom_core::PAIR_CHUNK as u64, |n| {
+                let phase = (n as f32 * 40.0 / 48_000.0).fract();
+                [phase, phase]
+            })
+        })
+        .collect();
+    watcher.take_pairs(&watch, chunks, 48_000.0);
+    // Taken, then dropped unsent.
+    assert_eq!(watcher.take_waves(&watch).len(), 1);
+    let update = Update {
+        waves: watcher.take_waves(&watch),
+        ..Update::default()
+    };
+    assert_eq!(update.waves.len(), 1, "still pending after a drop");
+    watcher.sent(&update);
+    assert!(watcher.take_waves(&watch).is_empty(), "sent once");
+}
