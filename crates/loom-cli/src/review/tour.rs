@@ -789,7 +789,10 @@ pub fn run(report: &mut Report, against: Option<&Path>, library: &Path, recordin
     tour.bars()?;
     tour.dynamics()?;
     tour.settings()?;
-    tour.recordings(recordings, &references::recordings())?;
+    let mut references = references::recordings();
+    references.extend(references::vcsl_recordings());
+    references.extend(references::string_recordings());
+    tour.recordings(recordings, &references)?;
     tour.library(library)?;
     let index = std::mem::take(&mut tour.index);
     // A stable sort: the first-listen reels go first, the rest keep their order.

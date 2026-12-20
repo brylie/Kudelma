@@ -47,3 +47,44 @@ fn each_recording_is_ready_missing_or_changed() {
     let error = check(temp.path(), &list).unwrap_err().to_string();
     assert!(error.contains("CHANGED") && error.contains("not the listed recording"));
 }
+
+/// The supplementary catalogue is independent of the fixed Iowa study.
+#[test]
+fn the_vcsl_catalogue_has_safe_unique_paths_and_known_hashes() {
+    use std::collections::HashSet;
+    let list = vcsl_recordings();
+    assert_eq!(list.len(), 13);
+    let mut ids = HashSet::new();
+    for item in &list {
+        assert!(ids.insert(&item.id));
+        assert!(item.file.starts_with("vcsl/audio/"));
+        assert!(
+            Path::new(&item.file)
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_)))
+        );
+        assert_eq!(item.sha256.len(), 64);
+        assert!(item.sha256.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert_eq!(item.split, "reference");
+    }
+    assert!(recordings().iter().all(|item| !item.id.starts_with("vcsl-")));
+}
+
+/// Extra bowed strings do not alter the fixed fit or duplicate identifiers.
+#[test]
+fn additional_strings_are_safe_and_separate() {
+    use std::collections::HashSet;
+    let fixed = recordings();
+    let list = string_recordings();
+    assert_eq!(list.len(), 6);
+    let mut ids: HashSet<_> = fixed.iter().map(|item| item.id.as_str()).collect();
+    for item in &list {
+        assert!(ids.insert(&item.id));
+        assert!(matches!(item.voice.as_str(), "Viola" | "Cello" | "Double bass"));
+        assert_eq!(item.module, "bowed-string");
+        assert_eq!(item.split, "reference");
+        assert_eq!(Path::new(&item.file).components().count(), 1);
+        assert_eq!(item.sha256.len(), 64);
+        assert!(item.sha256.bytes().all(|b| b.is_ascii_hexdigit()));
+    }
+}
