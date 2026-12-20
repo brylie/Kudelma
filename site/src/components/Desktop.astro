@@ -1,0 +1,73 @@
+---
+import Play from "./Play.astro";
+import { detail } from "../lib/library.js";
+
+const base = import.meta.env.BASE_URL;
+const patch = detail("polymeter");
+if (!patch.featured || !patch.self_playing) throw new Error("The desktop walkthrough needs a live patch");
+
+const views = [
+  {
+    key: "overview",
+    title: "Full patch",
+    alt: "The sequencer feeds three paths for kick, bass and hi-hat. They meet at the mixer on the right.",
+    caption: "Follow the kick, bass and hi-hat from left to right. The yellow cables trigger notes and the cyan ones carry sound.",
+    link: "Open Polymeter",
+    path: "library/polymeter/",
+  },
+  {
+    key: "sequence",
+    title: "Sequencer",
+    alt: "Four rows of 16, 5, 7 and 12 steps, with a green outline around each current step.",
+    caption: "The bass repeats every five steps, but the kick follows a row of sixteen. All four rows line up again after 105 bars.",
+    link: "Multi-Lane Sequencer",
+    path: "modules/loom.seq.lanes/",
+  },
+  {
+    key: "filter",
+    title: "Filter",
+    alt: "A cable from row three lands on the filter’s Cutoff knob. The inspector shows a modulation depth of 30%.",
+    caption: "Drag the third row’s output onto Cutoff. Its seven steps open and close the filter, changing the brightness of each bass note.",
+    link: "SVF filter",
+    path: "modules/loom.filter.multimode/",
+  },
+  {
+    key: "mixer",
+    title: "Mixer",
+    alt: "Three audio cables enter the mixer. The second fader is focused and the output runs to Audio Out.",
+    caption: "The second fader controls the bass. Solo it to hear the filter moving, then bring the kick and hi-hat back in.",
+    link: "Mixer",
+    path: "modules/loom.mix.mixer/",
+  },
+];
+---
+<section id="desktop" aria-labelledby="desktop-title">
+  <p class="eyebrow">LoomDSP on desktop</p>
+  <div class="section-title">
+    <h2 id="desktop-title">Inside {patch.name}</h2>
+    <div class="audition">
+      <canvas width="600" height="144" aria-hidden="true"></canvas>
+      <Play stem={patch.stem} name={patch.name} />
+    </div>
+  </div>
+  <p class="hint">Listen to the live patch and explore screenshots from the desktop app.</p>
+  <div class="views" role="group" aria-label="Desktop screenshot">
+    {views.map(({ key, title, alt, caption, path, link }, index) => (
+      <>
+        <input class="unseen" type="radio" name="desktop-view" id={`view-${key}`} checked={index === 0} />
+        <label for={`view-${key}`}>{title}</label>
+        <figure>
+          <a class="enlarge" target="_blank" rel="noopener" href={`${base}images/polymeter-${key}.png`}>
+            <img src={`${base}images/polymeter-${key}.png`} alt={alt} loading="lazy"
+              width={index === 0 ? 2688 : 1920} height={index === 0 ? 1512 : 1080} />
+            <span>Full size ↗<span class="unseen"> (opens in a new tab)</span></span>
+          </a>
+          <figcaption>
+            <p>{caption}</p>
+            <a href={`${base}${path}`}>{link} →</a>
+          </figcaption>
+        </figure>
+      </>
+    ))}
+  </div>
+</section>

@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import Desktop from "../components/Desktop.astro";
 import PatchCard from "../components/PatchCard.astro";
 import Player from "../components/Player.astro";
 import { detail, index } from "../lib/library.js";
@@ -33,6 +34,8 @@ const gallery = featured.gallery.map((stem) => {
     </div>
     <Player stem={live.stem} name={live.name} controls={featured.player.controls} />
   </section>
+
+  <Desktop />
 
   <section id="listen">
     <div class="section-title">

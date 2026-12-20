@@ -37,6 +37,15 @@ The front page uses the library's SVG patch maps. `src/lib/scope.ts` draws a wav
 
 ## Screenshots of patches
 
+`src/components/Desktop.astro` shows Polymeter in the desktop app. The pictures stay still while the Play button runs the patch live. To refresh them, build the desktop app and run these commands from the repository root with `loom-app` on your path. The filter view shows a drag from the third row to Cutoff.
+
+```sh
+loom-app patch-library/patches/polymeter.ron --screenshot-window docs/images/polymeter-overview.png --size 1792x1008 --scale 1.5 --frames 146000 --center 1500,120 --zoom 0.55
+loom-app patch-library/patches/polymeter.ron --screenshot-window docs/images/polymeter-sequence.png --size 1280x720 --scale 1.5 --frames 146000 --center 685,0 --zoom 0.85 --select 2
+loom-app patch-library/patches/polymeter.ron --screenshot-window docs/images/polymeter-filter.png --size 1280x720 --scale 1.5 --frames 146000 --center 1470,314 --zoom 0.83 --sidebar --select 8 --pointer 8:cutoff --wire 2:value3
+loom-app patch-library/patches/polymeter.ron --screenshot-window docs/images/polymeter-mixer.png --size 1280x720 --scale 1.5 --frames 146000 --center 2450,277 --zoom 1.05 --select 15 --focus 15:level2
+```
+
 The README pictures and the social preview come from the app:
 
 - `docs/images/readme-subtractive.png` (2720 by 1320) is the whole window, with the inspector showing the filter:

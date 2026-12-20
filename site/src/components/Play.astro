@@ -28,8 +28,7 @@ const { stem, name } = Astro.props;
     const label = button.querySelector(".label")!;
     const problem = live.querySelector(".problem")!;
     const download = live.querySelector<HTMLAnchorElement>(".download")!;
-    const gallery = live.closest(".sleeve");
-    const canvas = gallery?.querySelector("canvas");
+    const canvas = live.closest(".sleeve, .audition")?.querySelector("canvas");
     const display = canvas ? scopeDisplay(canvas) : null;
 
     /** Ends the sound that plays or loads now, if any. */

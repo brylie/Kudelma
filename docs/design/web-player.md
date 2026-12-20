@@ -14,7 +14,7 @@ The website plays a patch with the real engine, so a visitor can try LoomDSP bef
 
 ## Behaviour
 
-The front page leads with a panel with a Start button, a picture of the sound, and a few sliders. The player and gallery show the same [patch map](patch-library.md#the-picture) as the library, with the waveform over its lower edge. The map stands alone until Play. The waveform follows the live signal only while the patch runs. No audio is recorded at build time. The site uses sage for the controls and waveform (`#9DBEA9` on dark surfaces, `#426A59` on light ones). The patch and its sliders are listed in `site/src/lib/featured.json`.
+The front page leads with a panel with a Start button, a picture of the sound, and a few sliders. The player and gallery show the same [patch map](patch-library.md#the-picture) as the library, with the waveform over its lower edge. The map stands alone until Play. The waveform follows the live signal only while the patch runs. No audio is recorded at build time. The controls and waveform use pine green (`#70B88C`) on dark surfaces and deep green (`#135437`) on light ones. The patch and its sliders are listed in `site/src/lib/featured.json`.
 
 1. **Nothing loads until Start.** The page shows the size of the download beside the button. *Why:* a visitor on a phone pays for it.
 2. **The patch is the library's own file,** unchanged.
@@ -24,6 +24,12 @@ The front page leads with a panel with a Start button, a picture of the sound, a
 6. **The output safety stage is on,** as in the desktop app, and the player is a little quieter than full level.
 7. **A failure is said in words** and points to the patch download. The patch also remains available without JavaScript. The rest of the page still works.
 8. **The page says it is not the editor:** making patches needs the desktop app.
+
+### The desktop walkthrough
+
+Below the player, the front page shows Polymeter in the desktop app. The visitor can switch between the whole patch, its sequencer, a modulation connection to the filter, and the mixer. Each screenshot opens at full size in a new tab so playback continues. Its caption explains what to look for and links to the patch or the module guide. The pictures and links work without JavaScript.
+
+Play runs the same Polymeter patch as the library. It follows the library rules below. The screenshots stay still while the audio runs. Changing the view leaves playback alone. Editing the patch needs the desktop app.
 
 ### In the library
 
@@ -64,5 +70,6 @@ Opening the patch takes longer than one block, so it happens before the first so
 - [x] A patch that cannot be read gives its reason, and the page stays usable (`what_is_not_there_is_refused`, `nothing_open_is_silent_and_a_bad_patch_says_why`).
 - [x] In a Chromium browser: Start, the sliders, Stop, and a second patch taking over all work, by keyboard too. Checked by hand.
 - [x] In a Chromium browser: each featured patch plays from the library's list, one at a time, a patch plays from its own page, and a load can be cancelled. Checked by hand.
+- [x] The four desktop views open at full size and link to their patch or module. Switching views keeps Polymeter playing. Starting another patch stops it.
 - [x] On the front page each Play runs the patch itself with no recording download. The waveform appears on Play and disappears on Stop. The patch download stays available if the engine fails. Checked in Chromium.
 - [ ] The same in Firefox, in Safari, and on a phone, with no dropouts. To check by hand.

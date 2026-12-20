@@ -62,9 +62,9 @@ test("the front page pairs live players and waveforms with their library maps", 
   const home = page("");
   const stems = [player.stem, ...gallery];
   const players = Array.from(home.matchAll(/data-stem="([^"]+)"/g), (match) => match[1]);
-  assert.deepEqual(players, stems);
+  assert.deepEqual(players, [player.stem, "polymeter", ...gallery]);
   assert.doesNotMatch(home, /<audio|\.flac|class="waveform"/);
-  assert.equal(home.match(/<canvas /g)?.length, stems.length);
+  assert.equal(home.match(/<canvas /g)?.length, stems.length + 1);
   for (const stem of stems) {
     assert.ok(home.includes(`src="${base}library/pictures/${stem}.svg"`), stem);
     assert.ok(home.includes(`href="${base}library/patches/${stem}.ron"`), stem);
@@ -85,5 +85,23 @@ test("the library shares the gallery cards and labels desktop patches", () => {
     assert.equal(card.includes(`data-stem="${stem}"`), live, stem);
     assert.equal(card.includes("<canvas "), live, stem);
     assert.equal(card.includes("Desktop patch"), !live, stem);
+  }
+});
+
+/** The walkthrough uses one playable patch and four screenshots, each available at full size. */
+test("the desktop walkthrough links to real controls and full-size views", () => {
+  const section = page("").split('<section id="desktop"')[1].split("</section>")[0];
+  assert.equal(section.match(/data-stem="polymeter"/g)?.length, 1);
+  assert.equal(section.match(/type="radio"/g)?.length, 4);
+  const patch = detail("polymeter");
+  for (const id of ["loom.seq.lanes", "loom.filter.multimode", "loom.mix.mixer"]) {
+    assert.ok(patch.modules.some((kind) => kind.startsWith(id + "@")));
+    assert.ok(section.includes(`href="${base}modules/${id}/"`));
+  }
+  for (const key of ["overview", "sequence", "filter", "mixer"]) {
+    const file = `images/polymeter-${key}.png`;
+    assert.ok(section.includes(`href="${base}${file}"`));
+    assert.ok(section.includes(`src="${base}${file}"`));
+    assert.ok(existsSync(`dist/${file}`), file);
   }
 });
