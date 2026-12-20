@@ -167,7 +167,7 @@ pub static PHASE_TRIGGER: ModuleDescriptor = ModuleDescriptor {
         name: "phase",
         label: "Phase",
         signal: SignalType::Phase,
-        description: "The phase to watch. Each wrap fires a trigger. With no cable, it follows the bar.",
+        description: "The phase to watch. Each wrap fires a trigger. Unpatched, it reads the bar phase, so it fires at each bar start while the transport runs.",
         default: PortDefault::BarPhase,
         range: loom_core::PortRange::Signal,
         channels: Channels::Downmix,
@@ -216,13 +216,16 @@ static TRIGGER_FACE: FaceSpec = FaceSpec {
     )
 };
 
-const TRIGGER_PHASE_IN: usize = input_index!(PHASE_TRIGGER, "phase");
-
 #[derive(Clone)]
 struct PhaseTrigger {
     wrap: WrapDetector,
     /// Whether the output fired since the light last read it.
     fired: TriggerFlag,
+}
+
+impl PhaseTrigger {
+    /// The `phase` input.
+    const PHASE_IN: usize = input_index!(PHASE_TRIGGER, "phase");
 }
 
 impl Module for PhaseTrigger {
@@ -232,15 +235,19 @@ impl Module for PhaseTrigger {
     }
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let follows_bar = io.uses_default(TRIGGER_PHASE_IN);
-        let transport = ctx.transport();
-        let active = !follows_bar || transport.playing();
-        if follows_bar && (!active || transport.jumped()) {
+        // Unpatched, the input is the bar phase (clock.md). That phase only
+        // means something while the transport runs: stopped, the trigger
+        // stays low and watches nothing, and a stop or a jump makes the
+        // next frame a fresh start, as for the Transport's bar trigger.
+        let on_the_bar = io.uses_default(Self::PHASE_IN);
+        let clock = ctx.transport();
+        let held_low = on_the_bar && !clock.playing();
+        if held_low || (on_the_bar && clock.jumped()) {
             self.wrap.reset();
         }
         let ([phase], [out]) = io.split::<1, 1>();
         for (out, &p) in out.iter_mut().zip(phase) {
-            let fired = active && self.wrap.wrapped(p);
+            let fired = !held_low && self.wrap.wrapped(p);
             self.fired.record(fired);
             *out = trigger(fired);
         }

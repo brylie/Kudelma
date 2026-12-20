@@ -996,84 +996,6 @@ fn refuses_ignored_input_defaults_on_delay_and_output_roles() {
     }
 }
 
-#[test]
-fn refuses_parameters_and_displays_on_non_dsp_modules() {
-    static DELAY_WITH_PARAMS: ModuleDescriptor = ModuleDescriptor {
-        id: "test.delay_params",
-        version: 1,
-        name: "Delay With Params",
-        category: "Test",
-        family: crate::Family::Interface,
-        description: "",
-        inputs: &[port("in", crate::SignalType::Audio)],
-        outputs: &[port("out", crate::SignalType::Audio)],
-        params: &[param("time", 0.0, 1.0, 0.5, "s")],
-        role: ModuleRole::UnitDelay,
-        panel: crate::Panel::EMPTY,
-        displays: &[],
-        data: &[],
-        roles: &[],
-    };
-    let error = Registry::new().register(&DELAY_WITH_PARAMS).unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("only DSP modules can have parameters or display values"),
-        "{error}"
-    );
-
-    static OUTPUT_WITH_PARAMS: ModuleDescriptor = ModuleDescriptor {
-        id: "test.output_params",
-        version: 1,
-        name: "Output With Params",
-        category: "Test",
-        family: crate::Family::Interface,
-        description: "",
-        inputs: &[crate::PortSpec {
-            channels: Channels::Stereo,
-            ..port("in", crate::SignalType::Audio)
-        }],
-        outputs: &[],
-        params: &[param("level", 0.0, 1.0, 0.5, "")],
-        role: ModuleRole::AudioOutput,
-        panel: crate::Panel::EMPTY,
-        displays: &[],
-        data: &[],
-        roles: &[],
-    };
-    let error = Registry::new().register(&OUTPUT_WITH_PARAMS).unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("only DSP modules can have parameters or display values"),
-        "{error}"
-    );
-
-    static DELAY_WITH_DISPLAYS: ModuleDescriptor = ModuleDescriptor {
-        id: "test.delay_displays",
-        version: 1,
-        name: "Delay With Displays",
-        category: "Test",
-        family: crate::Family::Interface,
-        description: "",
-        inputs: &[port("in", crate::SignalType::Audio)],
-        outputs: &[port("out", crate::SignalType::Audio)],
-        params: &[],
-        role: ModuleRole::UnitDelay,
-        panel: crate::Panel::EMPTY,
-        displays: &[display("level")],
-        data: &[],
-        roles: &[],
-    };
-    let error = Registry::new().register(&DELAY_WITH_DISPLAYS).unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("only DSP modules can have parameters or display values"),
-        "{error}"
-    );
-}
-
 /// `shown_when` names a choice parameter, or an on and off switch, of
 /// the same module, and choices it has (ADR-0030). A segmented control
 /// binds 2 to 5 named choices. Count filtering needs two nonempty groups
@@ -1751,6 +1673,67 @@ fn only_dsp_modules_have_data_slots() {
         error.to_string().contains("only DSP modules can have data slots"),
         "{error}"
     );
+}
+
+/// A module of `role`, which the engine runs itself, with the ports that
+/// role needs and these parameters and display values.
+fn engine_run(
+    role: ModuleRole,
+    params: &'static [crate::ParamSpec],
+    displays: &'static [crate::DisplaySpec],
+) -> &'static ModuleDescriptor {
+    let (inputs, outputs): (&'static [crate::PortSpec], &'static [crate::PortSpec]) = match role {
+        ModuleRole::AudioOutput => {
+            static STEREO_IN: [crate::PortSpec; 1] = [crate::PortSpec {
+                channels: Channels::Stereo,
+                ..port("in", crate::SignalType::Audio)
+            }];
+            (&STEREO_IN, &[])
+        }
+        _ => {
+            static IN: [crate::PortSpec; 1] = [port("in", crate::SignalType::Audio)];
+            static OUT: [crate::PortSpec; 1] = [port("out", crate::SignalType::Audio)];
+            (&IN, &OUT)
+        }
+    };
+    Box::leak(Box::new(ModuleDescriptor {
+        id: "test.engine-run",
+        version: 1,
+        name: "Engine Run",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "A test module the engine runs itself.",
+        inputs,
+        outputs,
+        params,
+        role,
+        panel: crate::Panel::EMPTY,
+        displays,
+        data: &[],
+        roles: &[],
+    }))
+}
+
+/// The unit delay and the audio output have no instance, so nothing would
+/// read a parameter or fill a display value: the registry refuses either
+/// on both roles, and takes both roles bare.
+#[test]
+fn engine_run_roles_take_no_parameters_or_display_values() {
+    static GAIN: [crate::ParamSpec; 1] = [param("gain", 0.0, 1.0, 1.0, "")];
+    static LEVEL: [crate::DisplaySpec; 1] = [display("level")];
+    for role in [ModuleRole::UnitDelay, ModuleRole::AudioOutput] {
+        assert!(Registry::new().register(engine_run(role, &[], &[])).is_ok());
+        for (params, displays) in [(&GAIN[..], &[][..]), (&[][..], &LEVEL[..])] {
+            let text = Registry::new()
+                .register(engine_run(role, params, displays))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                text.contains("takes no parameters and shows no display values"),
+                "{text}"
+            );
+        }
+    }
 }
 
 /// A slot's longest length follows the sample rate, and a table holds 256

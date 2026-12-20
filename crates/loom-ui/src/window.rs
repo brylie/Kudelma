@@ -724,19 +724,14 @@ impl Window {
         }
     }
 
-    /// Drops a waiting caret request when the focus moves from the field
-    /// `from` it is for to `to`, another element or none: the next layout
-    /// then shows what took the focus, not the old field's caret. A
-    /// request for a field that never had the focus, from a screen
-    /// reader's action, stays (#879).
-    pub(crate) fn drop_caret_reveal_leaving(&mut self, from: Option<&UiId>, to: Option<&UiId>) {
-        if let Some(from) = from
-            && Some(from) != to
-            && self
-                .caret_reveal
-                .as_ref()
-                .is_some_and(|(requested, _)| requested == from)
-        {
+    /// The focus moves from `from` to `to`. When it leaves a field whose
+    /// caret is still waiting to be shown, that request is forgotten, so
+    /// the next layout scrolls to what has the focus now and not back to
+    /// the old caret. A request for any other field is kept: a screen
+    /// reader can move the caret of a field that never had the focus.
+    pub(crate) fn forget_caret_request(&mut self, from: Option<&UiId>, to: Option<&UiId>) {
+        let left = from.filter(|&field| to != Some(field));
+        if left.is_some() && self.caret_reveal.as_ref().map(|(field, _)| field) == left {
             self.caret_reveal = None;
         }
     }
