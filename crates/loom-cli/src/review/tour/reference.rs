@@ -74,6 +74,23 @@ fn placed(recording: Option<f64>, voice: &[Option<f64>]) -> &'static str {
     }
 }
 
+/// Match the way the recorded drum is held. The tour's ordinary bass
+/// drum and every other comparison keep the usual settings.
+fn stroke(id: &str) -> (Play, &'static str) {
+    let (params, note) = match id {
+        "vcsl-bass-drum" => (json!({ "damp": 0.5 }), " The voice has Damp at 50% and Ring at 1."),
+        "vcsl-bass-drum-concert" => (json!({ "ring": 3.0 }), " The voice has Damp at zero and Ring at 3."),
+        _ => return (Play::default(), ""),
+    };
+    (
+        Play {
+            params,
+            ..Play::default()
+        },
+        note,
+    )
+}
+
 impl Tour<'_> {
     /// Each recording of `list` that `folder` holds, against its voice at
     /// every velocity of the ladder. Writes `references.csv`. With no folder
@@ -148,10 +165,11 @@ impl Tour<'_> {
         let mut meta = serde_json::to_value(item)?;
         meta["read"] = serde_json::to_value(source)?;
         let mut tracks = vec![Track::mono("Recording", recorded.to_vec(), meta)];
+        let (play, setting) = stroke(&item.id);
         let (mut bright, mut rise) = (Vec::new(), Vec::new());
         for velocity in LADDER {
             let events: Vec<Event> = vec![vec![100, u16::from(item.key), velocity, u16::try_from(held)?]];
-            let (x, meta) = self.play(&item.module, &item.voice, &events, ms, &Play::default())?;
+            let (x, meta) = self.play(&item.module, &item.voice, &events, ms, &play)?;
             let note = &x[bounds(&x).0..];
             let measured = texture(&self.report.spectra, note);
             table.push(row(item, "voice", Some(velocity), &measured)?);
@@ -177,7 +195,7 @@ impl Tour<'_> {
             bar,
             matched: Some(seconds),
             note: format!(
-                "{} recorded {}. Credit: {}. Brightness of the body: recording {}, voice {} at velocity 20 and {} at 127, so the recording {}. Rise time: recording {}, voice {} to {}, so the recording {}. The tracks are matched in level, and level is not compared. Every velocity is in references.csv.{}",
+                "{} recorded {}.{setting} Credit: {}. Brightness of the body: recording {}, voice {} at velocity 20 and {} at 127, so the recording {}. Rise time: recording {}, voice {} to {}, so the recording {}. The tracks are matched in level, and level is not compared. Every velocity is in references.csv.{}",
                 item.file,
                 item.dynamic,
                 item.credit,

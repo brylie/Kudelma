@@ -4,7 +4,7 @@ Where each acoustic instrument stands: built or not, compared with a recording o
 
 - **Kind:** living record. The [instrument catalogue](instrument-catalogue.md) holds the plan and the order. This page holds the state.
 - **Source coverage:** the dated [acoustic instrument audit](../research/2026-12-20-acoustic-instrument-coverage.md) maps collection groups and current selectors. A named source match is not a progress state.
-- **Last measured:** 2026-12-20, with the tour of the [acoustic review](../dev/acoustic-review.md#play-a-build), on the revision after the marimba's low bars changed (#1308). Each distance below is the voice at velocity 127 against one take.
+- **Last measured:** 2026-12-20, with the [acoustic review tour](../dev/acoustic-review.md#play-a-build) after #1313 and the drum refit. Each distance below is the voice at velocity 127 against one take.
 - **Why it exists:** so that work goes to the family that is missing or furthest from its recordings, and no family is polished while another waits.
 
 ## How to read it
@@ -52,7 +52,7 @@ Specification: [bars and bells](../design/bars-and-bells.md).
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
-| Nylon guitar | Built | None | | 2026-12-18: "kind of nailed", and "a little metallic" | VCSL has none. Iowa has a classical guitar, and a CC0 nylon guitar collection is allowed: neither is fetched. |
+| Nylon guitar | Built | None | | 2026-12-18: "kind of nailed", and "a little metallic" | Six Iowa classical guitar recordings are at hand. Iowa names the instrument and leaves the strings unspecified. |
 | Steel guitar | Built | None | | | VCSL and Iowa have none |
 | Harp | Compared | VCSL, D4, one take | −0.12, −0.22 | 2026-12-18: "really good" | |
 | Lute | Built | None | | | VCSL and Iowa have none. A harpsichord's lute stop is not a lute. |
@@ -80,14 +80,16 @@ Still open for the whole family: a held note that stands still where a recorded 
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
-| Snare drum | Compared | VCSL, one take, snares on | +1.47, −1.73 | | The furthest voice. The blow is far too bright, and then the snares' hiss is missing: the body is 27 dB less noisy than the take. |
-| Tom | Compared | VCSL, a high tom, stick | −0.77, +0.13 | | |
+| Snare drum | Refined | VCSL, Modern 1, snares on, v3 | +0.21, −1.64 | 2026-12-20, "Keep the round-four snare" | The wires were too loud, too early and too short. The rise now takes 12 ms beside 10 ms. The dry body still loses high frequencies early. [Drum refit][drums]. |
+| Tom | Refined | VCSL, high tom, stick, v2 | −0.53, +0.13 | 2026-12-20, "Replace Tom with the refit" | The blow is still duller and rises faster than this take. [Drum refit][drums]. |
 | Frame drum | Compared | VCSL, muted | +0.72, +0.05 | | |
-| Bass drum | Compared | VCSL, one take | +0.48, +0.22 | | The recorded attack takes 27 ms to rise, ours 2 ms |
+| Bass drum | Refined | VCSL, Bass Drum 1 v3 at half Damp and Bass Drum 2 ff at Ring 3 | Damped +0.17 and +0.33. Concert −0.19 and −0.06. | 2026-12-20, "a big beefy tail", then "Keep this default, Damp and Ring range" | The usual stroke rings for less time than the concert setting. The muffled blow rises in 8 ms beside 26 ms. [Drum refit][drums]. |
 | Timpani | Compared | VCSL, one drum, a soft and a loud take. Its main tone is 169 Hz, ours 172 Hz. | Soft: +0.56 and +0.81. Loud: −0.77 and +0.34. | | Our full stroke lies between the two takes in the attack, and is brighter than both in the body. It takes 25 ms to rise, the takes 14 to 16 ms. |
 | Hand drum | Compared | VCSL, a high bongo, a soft and a loud take. Its main tone is 300 Hz, ours 313 Hz. | Soft: −0.36 and −0.06. Loud: −0.46 and −0.10. | | The hand drum is no one real drum, so the bongo is a nearby instrument and not its own. VCSL's darbuka sounds an octave lower, and the tour does not read its files. |
 
-Brylie has not given a listening verdict on the drums.
+[drums]: https://github.com/brylie/LoomDSP/pulls?q=is%3Apr+head%3Acodex%2Fdrums-against-recordings
+
+The [drum specification](../design/drum.md#strikes-against-recordings) names the other takes used to fit each stroke. The body of a recording includes its room. On 2026-12-20 Brylie heard a separate trial of the frame drum and timpani as "a bell more than a drum" and the hand drum as "a bit more plastic than hitting an organic membrane". The three rows above still describe the earlier voices.
 
 ## Shaken and scraped (MT-ACOUS-08)
 
@@ -118,10 +120,10 @@ Brylie has not heard the shaken instruments since #1273.
 
 ## What comes next
 
-By distance among the built voices, on 2026-12-20:
+Priorities among the built voices on 2026-12-20
 
-1. **Drums.** The snare is the furthest voice, 1.5 to 1.7 octaves off. The tom, the frame drum, and the timpani are 0.7 to 0.8 off. The bass drum and the hand drum are just inside half an octave.
+1. **Drums.** Check where individual high tones ring through the strike on frame drum, timpani and hand drum. The frame drum and timpani are up to 0.8 octaves off. Check the snare's late high end separately from the room.
 2. **Glockenspiel and tubular bells.** Both are far duller than their takes in the attack: the glockenspiel by 1.6 octaves, and the tubular bells by 1.0 to 1.5.
 3. **Violin.** One take of five, A5, is an octave duller in the body, and the attacks are up to 0.75 octaves duller. The other bodies are within a third of an octave (#1312).
 
-Ten voices are not compared, since no open recording of them is at hand: celesta, singing bowl, nylon guitar, steel guitar, lute, koto, kora, erhu, viola da gamba, and maracas.
+The nylon guitar awaits comparison with Iowa. Nine voices have no recording at hand. They are celesta, singing bowl, steel guitar, lute, koto, kora, erhu, viola da gamba and maracas.

@@ -72,6 +72,36 @@ fn drum() {
         .check(reference!("drum"));
 }
 
+/// The bass drum rings freely, then the hand lands and stays for a second stroke.
+#[test]
+fn drum_bass() {
+    Harness::new(&acoustic::DRUM)
+        .seconds(0.4)
+        .input(
+            input!(acoustic::DRUM, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame % 9600 < 480))),
+        )
+        .param(param!(acoustic::DRUM, "instrument"), 2.0)
+        .param_at(0.15, param!(acoustic::DRUM, "damp"), 0.5)
+        .check(reference!("drum_bass"));
+}
+
+/// Two tom strokes at the usual tuning. The second is softer.
+#[test]
+fn drum_tom() {
+    Harness::new(&acoustic::DRUM)
+        .seconds(0.25)
+        .input(
+            input!(acoustic::DRUM, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame % 6000 < 480))),
+        )
+        .input(
+            input!(acoustic::DRUM, "velocity"),
+            Signal::from_fn(|frame| if frame < 6000 { 1.0 } else { 0.45 }),
+        )
+        .check(reference!("drum_tom"));
+}
+
 /// Reference render for `loom.acoustic.shaker-and-scraper`: maracas struck by a
 /// gate, whose end is the stroke back, and then shaken by a moving hand.
 #[test]

@@ -353,11 +353,12 @@ only measured.
 
 The tour reads and plays the left channel of each reference.
 
-The tour includes 21 selected [VCSL](https://versilian-studios.com/vcsl/)
-(CC0) takes: kalimba, glockenspiel, hard and soft vibraphone mallets,
-harp, güiro, shaker, sleigh bells, tambourine, snare, tom, frame drum and
-bass drum, one take each, and a soft and a loud take of xylophone, tubular
-bells and timpani. The hand drum has a soft and a loud take of a real
+The tour includes 22 selected [VCSL](https://versilian-studios.com/vcsl/)
+(CC0) takes. Kalimba, glockenspiel, hard and soft vibraphone mallets,
+harp, güiro, shaker, sleigh bells, tambourine, snare, tom and frame drum
+have one take each. Bass drum has a damped and an open stroke.
+Xylophone, tubular bells and timpani have a soft and a loud take each.
+The hand drum has a soft and a loud take of a real
 drum near its note, a high bongo. Treat each as one example. The takes
 may contain room sound, microphone colour, editing and processing. The
 recording environment is not verified as anechoic. A short shake or scrape
@@ -401,12 +402,18 @@ is compared on a like note:
 | Timpani | 172 Hz | Drum 4 of the first set | 169 Hz |
 | Hand drum | 313 Hz | High bongo, open stroke | 300 Hz |
 
+The two bass drums differ in how the skin rings. Bass Drum 1 has a short
+thump near 85 Hz. The tour sets Damp to 50% to bring out the thump near
+84 Hz. Bass Drum 2 has a long low ring. The tour sets Ring to 3 with
+Damp at zero. The normal bass drum has Ring at 1. The tour shows the
+settings under each comparison and saves them in the patch for each track.
+
 The hand drum is a mix of two measured drums and no one real drum
 ([drum](../design/drum.md)), so no take is its own instrument. The bongo
 is the nearest in note. VCSL's darbuka is nearer to its skin, but its low
 stroke measures 144 Hz, more than an octave under the voice, and the
-tour's reader does not read the form of its files. It is not listed. The tom, snare, frame drum and bass drum takes were not
-chosen by note.
+tour's reader does not read the form of its files. It is not listed. The
+tom, snare, frame drum and bass drum takes were not chosen by note.
 
 Ten voices have no recording in the tour. VCSL holds no take of them,
 and the Iowa list of instruments and its pages for guitar, bells,

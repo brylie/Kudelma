@@ -18,6 +18,9 @@ use crate::rand::{Streams, seed_from, seed_param};
 /// longer.
 const LONGEST: f32 = 120.0;
 
+/// The bass drum's place in the list. Its upper ring uses the seed.
+const BASS: u32 = 2;
+
 /// The snare drum's place in the list, whose wires have controls.
 const SNARE: u32 = 3;
 
@@ -151,7 +154,7 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "ring",
             label: "Ring",
-            description: "How long it rings: 1 is as the real drum does, and 2 is twice as long.",
+            description: "How long the main tone rings. At 2 it lasts twice as long. Try 3 for a long concert bass drum.",
             min: 0.2,
             max: 3.0,
             default: 1.0,
@@ -162,7 +165,7 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "damp",
             label: "Damp",
-            description: "A hand on the skin, which stops it sooner.",
+            description: "A hand on the skin. Halfway up muffles a bass drum. Fully up stops the ring.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -194,8 +197,8 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
         }.smooth(GLIDE)
         .percent()
         .shown_when("instrument", &[SNARE]),
-        seed_param("Picks the noise of the wires. The same seed gives the same noise.")
-            .shown_when("instrument", &[SNARE]),
+        seed_param("Picks the sound of the snare wires or the upper ring of the bass drum. The same seed repeats it.")
+            .shown_when("instrument", &[BASS, SNARE]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Drum::new(config))),
     panel: Panel::new(18, 12, &[
@@ -245,11 +248,10 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Drum's streams: one lane, the noise of the wires.
+/// One lane per voice for the wires or the upper ring of the bass drum.
 pub(crate) const DRUM_STREAMS: Streams = Streams::of(&DRUM, 1);
 
-/// The wires' seed word for `seed` on the copy at `channel`. The algorithm takes
-/// no 0.
+/// The drum's seed word on the copy at `channel`. The algorithm needs a nonzero word.
 fn word(seed: u32, channel: usize) -> u32 {
     DRUM_STREAMS.word(seed, channel, 0).max(1)
 }
@@ -318,7 +320,7 @@ impl Drum {
         }
     }
 
-    /// Starts the wires' noise again from `seed`. The skin rings on.
+    /// Starts the drum's noise again from `seed`. The skin rings on.
     fn reseed(&mut self, seed: u32) {
         self.active = seed;
         self.skin.reseed(word(seed, self.channel));
