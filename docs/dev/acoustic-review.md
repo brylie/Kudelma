@@ -281,6 +281,7 @@ below the note they sound:
 | Glockenspiel | C5 | 1054 Hz, C6 | 84 |
 | Vibraphone, both mallets | A4 | 880 Hz, A5 | 81 |
 | Xylophone, soft and loud | C5 | 1056 Hz, C6 | 84 |
+| Harp | D4 | 292 Hz, D4 | 62 |
 | Tubular bells, soft and loud | C4 | Fourth mode at 525 Hz, so C4 is heard | 60 |
 
 In each bar the measured tone is the lowest strong partial, with nothing
@@ -292,9 +293,10 @@ it. VCSL's other set of tubular bells is named an octave lower for the
 same modes, and is not listed.
 
 The tour lets a bar go after 190 ms, and the body is measured from 180 to
-550 ms. A voice with a damper, the vibraphone or the tubular bells, is
-then measured while its damper closes, and its take rings on. Read the
-body of those two with that in mind. The attack is not touched.
+550 ms, while each take rings on freely. The vibraphone and the tubular
+bells have dampers in the voice. What the early release does to their
+body measures was not measured, so read those with care. The attack is
+measured before the release.
 
 A drum in the tour gets no pitch, so it plays its own usual note and the
 key is only a trigger. A take is chosen near that note, so that brightness

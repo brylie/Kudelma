@@ -42,7 +42,7 @@ Specification: [bars and bells](../design/bars-and-bells.md).
 | Vibraphone | Compared | VCSL, A4, a hard and a soft mallet | −0.06 and 0.0, +0.01 and 0.0 | 2026-12-18: "a little like a lo-fi ringtone, still a good start" | Motor and pedal are not compared |
 | Glockenspiel | Compared | VCSL, one take, C6 | −1.62, −0.17 | | The attack is far duller than the take. The octave is sure: the take measures 1054 Hz with nothing an octave under it, though its file is named C5. |
 | Celesta | Built | None | | | VCSL and Iowa have none |
-| Tubular bells | Compared | VCSL, C4, a soft and a loud take | Soft: −1.03 and −0.82. Loud: −1.54 and −1.11. | | Far duller than both takes in the attack. The body is not a like measure: the tour lets the note go after 190 ms, and our damper then closes inside the measured time. |
+| Tubular bells | Compared | VCSL, C4, a soft and a loud take | Soft: −1.03 and −0.82. Loud: −1.54 and −1.11. | | Far duller than both takes in the attack. The tour lets our note go after 190 ms while the take rings on, and what that does to the body measure was not measured. |
 | Singing bowl | Built | None | | | VCSL and Iowa have none |
 | Kalimba | Compared | VCSL, one take, C#5 | −0.06, −0.02 | | The recorded attack takes 45 ms to rise, ours 0.1 ms. The octave is sure: the take measures 561 Hz, 21 cents sharp, though its file is named C#4. Its other tines ring along. |
 

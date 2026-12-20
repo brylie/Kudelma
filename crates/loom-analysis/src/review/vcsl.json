@@ -65,7 +65,7 @@
     "module": "plucked-string",
     "voice": "Harp",
     "key": 62,
-    "dynamic": "mf; D4 filename",
+    "dynamic": "mf; file named D4, measured at 292 Hz, a D4",
     "sha256": "ebfde8aab4411019e37e3426f4dd88d6a52a38c2d0261d7f10ec63d8ff584dc7",
     "split": "reference",
     "credit": "Versilian Community Sample Library",
