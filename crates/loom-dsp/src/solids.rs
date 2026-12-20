@@ -311,12 +311,27 @@ const USUAL_PLACE: f32 = 0.42;
 // distance from the bar. How loud each mode sounds, what the tube adds, and the
 // mallets' times are our own round numbers, set by measuring in the lab. Nobody
 // has judged them by ear yet.
+//
+// The marimba's third mode and its usual mallet are set against six fortissimo
+// notes of the University of Iowa Musical Instrument Samples: yarn, cord, and
+// rubber mallets on C4, and rubber on E4, G4, and C5. Each mode is read as a
+// straight fall in decibels and followed back to the blow, so a few
+// milliseconds of doubt about the onset are a few decibels of doubt here.
+// There the third mode starts 10, 7, and 2 dB under the first on C4, and
+// rings 0.06 as long, where Bork's tenth is the round figure. The second mode
+// of the yarn mallet starts 9 dB under the first. The mallets' times are as
+// they were. The usual mallet sits higher among them, and the third mode is
+// twice as loud as the first for a blow that wakes all alike: a higher mode
+// sends more sound out for the same swing. Two things are not settled. The
+// rubber mallet's third mode falls to 19 dB under the first by C5, and ours
+// does not. And no soft stroke is in that collection, so how the click falls
+// with a softer blow rests on Hertz alone.
 
 const MARIMBA: Kind = Kind {
     partials: &[
         p(1.0, 1.0, 1.0),
         p(3.92, 0.5, 0.25).slides(740.0, 2.5),
-        p(9.24, 0.3, 0.1).slides(262.0, 4.5),
+        p(9.24, 2.0, 0.06).slides(262.0, 4.5),
         p(16.27, 0.2, 0.06).slides(131.0, 6.0),
         p(24.22, 0.12, 0.04),
     ],
@@ -325,7 +340,7 @@ const MARIMBA: Kind = Kind {
     touch: [0.003, 0.0003],
     tube: [2.0, 0.35],
     damper: None,
-    hardness: 0.5,
+    hardness: 0.85,
 };
 
 const XYLOPHONE: Kind = Kind {

@@ -60,6 +60,36 @@
     "source": "https://theremin.music.uiowa.edu/sound%20files/MIS%20Pitches%20-%202014/Percussion/Marimba/Marimba.rubber.ff.C5.stereo.aif"
   },
   {
+    "id": "marimbaC4yarn",
+    "file": "Marimba.yarn.ff.C4.stereo.aif",
+    "module": "bars-and-bells",
+    "voice": "Marimba",
+    "key": 60,
+    "dynamic": "ff",
+    "sha256": "e3f111c24f516ae07b9b07425e518ed1d3a8fb419c0d3f97df500158cfb9603e",
+    "split": "other mallet",
+    "credit": "University of Iowa Electronic Music Studios / Andrew Thierauf",
+    "date": "2026-12-20",
+    "terms": "https://theremin.music.uiowa.edu/mis.html",
+    "catalogue": "https://theremin.music.uiowa.edu/MIS-Pitches-2012/MISMarimba2012.html",
+    "source": "https://theremin.music.uiowa.edu/sound%20files/MIS%20Pitches%20-%202014/Percussion/Marimba/Marimba.yarn.ff.C4.stereo.aif"
+  },
+  {
+    "id": "marimbaC4cord",
+    "file": "Marimba.cord.ff.C4.stereo.aif",
+    "module": "bars-and-bells",
+    "voice": "Marimba",
+    "key": 60,
+    "dynamic": "ff",
+    "sha256": "480b39d164369ea356a5a5a5b9a3296ee17c90aade70a790f6ef028f27131b59",
+    "split": "other mallet",
+    "credit": "University of Iowa Electronic Music Studios / Andrew Thierauf",
+    "date": "2026-12-20",
+    "terms": "https://theremin.music.uiowa.edu/mis.html",
+    "catalogue": "https://theremin.music.uiowa.edu/MIS-Pitches-2012/MISMarimba2012.html",
+    "source": "https://theremin.music.uiowa.edu/sound%20files/MIS%20Pitches%20-%202014/Percussion/Marimba/Marimba.cord.ff.C4.stereo.aif"
+  },
+  {
     "id": "violinE5",
     "file": "Violin.arco.ff.sulE.E5.stereo.aif",
     "module": "bowed-string",
