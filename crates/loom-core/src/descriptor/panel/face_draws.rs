@@ -1,0 +1,235 @@
+//! The checks each kind of face makes on its own drawing: the outputs,
+//! inputs, displays, and parameters it names must exist and be read, and
+//! its axes must be well formed (module-faces.md, A face as a panel
+//! widget). `check_face` makes the checks every face shares.
+
+use super::*;
+
+impl ModuleDescriptor {
+    /// Checks what `face`'s kind of drawing needs of this module, and
+    /// gives the first problem found.
+    pub(super) fn check_face_draws(&self, face: &FaceSpec) -> Result<(), String> {
+        match face.draws {
+            FaceDraw::Bar(_) => self.check_bar_draw(face)?,
+            FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
+            FaceDraw::Contour(_) => self.check_contour_draw(face)?,
+            FaceDraw::Body {
+                glow,
+                swing,
+                rings,
+                rattle,
+                moves,
+                ..
+            } => {
+                for name in [Some(swing), Some(rings), rattle, moves].into_iter().flatten() {
+                    if !face.reads.contains(&name) {
+                        return Err(format!("a body face draws `{name}`, so it must read it"));
+                    }
+                }
+                if let Some(glow) = glow
+                    && self.param_index(glow).is_none()
+                {
+                    return Err(format!("the body glows with `{glow}`: no such parameter"));
+                }
+                if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some() || h.level) {
+                    return Err("a body face has one handle at most, along the body".to_string());
+                }
+            }
+            FaceDraw::Chain { words, .. } => {
+                if words == 0 || words > crate::MAX_READOUT {
+                    return Err(format!(
+                        "a chain face reads 1 to {} words, not {words}",
+                        crate::MAX_READOUT
+                    ));
+                }
+                if !face.handles.is_empty() {
+                    return Err("a chain face has no handles: its table is learned".to_string());
+                }
+            }
+            FaceDraw::ResponseCurve { responses, .. } => {
+                if responses.is_empty() {
+                    return Err("a response curve names at least one response".to_string());
+                }
+                if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
+                    return Err(format!("response `{missing}`: no such output"));
+                }
+            }
+            FaceDraw::Measured { output } => {
+                if !self.outputs.iter().any(|p| p.name == output) {
+                    return Err(format!("measures `{output}`: no such output"));
+                }
+            }
+            FaceDraw::NumberLine { form } => {
+                if let Some(missing) = form
+                    .inputs()
+                    .into_iter()
+                    .find(|i| !self.inputs.iter().any(|p| p.name == *i))
+                {
+                    return Err(format!("draws input `{missing}`: no such input"));
+                }
+                if !self.outputs.iter().any(|p| p.name == form.output()) {
+                    return Err(format!("draws output `{}`: no such output", form.output()));
+                }
+                if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
+                    return Err(format!(
+                        "handle on `{}`: a number line's handles have one axis",
+                        handle.along
+                    ));
+                }
+            }
+            FaceDraw::Taps { axis, choice_place, .. } => {
+                if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
+                    return Err(format!("time axis {axis:?}: needs two positive ends, low then high"));
+                }
+                if !face.reads.contains(&crate::shared_names::taps::TIME_NOW) {
+                    return Err("a taps face reads `time_now`, the time its band runs to".to_string());
+                }
+                for handle in face.handles {
+                    let spec = self.param_index(handle.along).map(|i| &self.params[i]);
+                    let in_seconds = spec.is_some_and(|s| s.unit == "s");
+                    let choice = spec.is_some_and(|s| !s.options.choices.is_empty());
+                    if handle.across.is_some() {
+                        return Err(format!(
+                            "handle on `{}`: a taps face's handles have one axis",
+                            handle.along
+                        ));
+                    }
+                    if !(handle.level || in_seconds || choice) {
+                        return Err(format!(
+                            "handle on `{}`: a taps face's handle runs along a time in seconds, a placed choice, or a level",
+                            handle.along
+                        ));
+                    }
+                }
+                if choice_place.is_some()
+                    && !face.handles.iter().any(|h| {
+                        self.param_index(h.along)
+                            .is_some_and(|i| !self.params[i].options.choices.is_empty())
+                    })
+                {
+                    return Err("places choices, but no handle is on a choice".to_string());
+                }
+            }
+            FaceDraw::PhaseRing { form } => {
+                if let Some(input) = form.input().filter(|i| !self.inputs.iter().any(|p| p.name == *i)) {
+                    return Err(format!("ring on input `{input}`: no such input"));
+                }
+                if let Some(output) = form.output().filter(|o| !self.outputs.iter().any(|p| p.name == *o)) {
+                    return Err(format!("ring on output `{output}`: no such output"));
+                }
+                if let Some(gate) = form.running().filter(|g| !self.outputs.iter().any(|p| p.name == *g)) {
+                    return Err(format!("ring that runs with `{gate}`: no such output"));
+                }
+                if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
+                    return Err(format!(
+                        "handle on `{}`: a phase ring's handles have one axis",
+                        handle.along
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Checks a contour face: its stages, the displays it reads, and its handles.
+    fn check_contour_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::Contour(draw) = face.draws else {
+            return Ok(());
+        };
+        if !face.reads.contains(&draw.place) {
+            return Err(format!("a contour face draws `{}`, so it must read it", draw.place));
+        }
+        if let Some(level) = draw.level
+            && self
+                .display_index(level)
+                .is_none_or(|i| self.displays[i].kind != DisplayKind::Level)
+        {
+            return Err(format!(
+                "a contour face stands for `{level}`, which must be a level display"
+            ));
+        }
+        if draw.parts.len() != face.handles.len() {
+            return Err("a contour face names one stage for each handle".to_string());
+        }
+        for (handle, &part) in face.handles.iter().zip(draw.parts) {
+            // The sustain moves its level up and down; every other
+            // corner moves its time along the axis.
+            let sustain = part == crate::descriptor::ContourPart::Sustain;
+            let seconds = self
+                .param_index(handle.along)
+                .is_some_and(|i| self.params[i].unit == "s");
+            if handle.across.is_some() || handle.level != sustain || !(sustain || seconds) {
+                return Err(format!(
+                    "handle on `{}`: a contour's sustain moves its level, and each other corner its time in seconds",
+                    handle.along
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Checks a bar face: the displays it reads.
+    fn check_bar_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::Bar(draw) = face.draws else {
+            return Ok(());
+        };
+        for name in [draw.place, draw.running] {
+            if !face.reads.contains(&name) {
+                return Err(format!("a bar face draws `{name}`, so it must read it"));
+            }
+        }
+        if let Some(beat) = draw.beat
+            && self
+                .display_index(beat)
+                .is_none_or(|i| self.displays[i].kind != DisplayKind::Trigger)
+        {
+            return Err(format!(
+                "a bar face stands for `{beat}`, which must be a trigger display"
+            ));
+        }
+        if !face.handles.is_empty() {
+            return Err("a bar face has no handles: the transport moves it".to_string());
+        }
+        Ok(())
+    }
+
+    /// A waveform face reads its phase, writes a voices display, captures
+    /// from ports the module has, has an axis that runs up, and moves each
+    /// handle along one axis (module-faces.md, The Waveform face).
+    fn check_waveform_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::Waveform(draw) = face.draws else {
+            return Ok(());
+        };
+        if let Some(phase) = draw.phase
+            && !face.reads.contains(&phase)
+        {
+            return Err(format!("a waveform face draws `{phase}`, so it must read it"));
+        }
+        if let Some(notes) = draw.notes
+            && self
+                .display_index(notes)
+                .is_none_or(|i| self.displays[i].kind != DisplayKind::Voices)
+        {
+            return Err(format!(
+                "a waveform face writes `{notes}`, which must be a voices display"
+            ));
+        }
+        if let Some(capture) = draw.capture
+            && (self.input_index(capture.input).is_none()
+                || self.output_index(capture.phase).is_none()
+                || self.output_index(capture.out).is_none())
+        {
+            return Err("a waveform face captures from ports the module has".to_string());
+        }
+        if draw.range[0] >= draw.range[1] {
+            return Err("a waveform face's axis runs up".to_string());
+        }
+        if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
+            return Err(format!(
+                "handle on `{}`: a waveform's handle moves along one axis",
+                handle.along
+            ));
+        }
+        Ok(())
+    }
+}

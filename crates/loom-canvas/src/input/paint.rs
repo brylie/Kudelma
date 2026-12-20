@@ -584,41 +584,8 @@ impl CanvasModel<'_> {
                 // the middle of its title band, between the controls that
                 // stand at its ends (module-faces.md, The contour form,
                 // The dots).
-                // A waveform's notes, at its readout row's right, dim
-                // (module-faces.md, The Waveform face, The notes).
                 crate::face::FacePicture::Wave(picture) => {
-                    if !picture.notes.is_empty() {
-                        // The notes at the right of the row under the
-                        // picture. A face with no row, as the LFO's, writes
-                        // its words at its top left, clear of the Amount
-                        // handle at the top right; the Offset handle there
-                        // sits at mid height.
-                        let (row, align) = match layout.readouts {
-                            Some(row) => (row, Align::Right),
-                            None => {
-                                let plot = layout.plot;
-                                let row = loom_ui_core::Rect::new(
-                                    Point::new(plot.x, plot.y),
-                                    loom_ui_core::Size::new(plot.width, loom_style::tile::GRID),
-                                );
-                                (row, Align::Left)
-                            }
-                        };
-                        let x = if align == Align::Right {
-                            row.x + row.width
-                        } else {
-                            row.x
-                        };
-                        painter.text(&one_line(
-                            &picture.notes,
-                            label_px,
-                            row.width * zoom,
-                            align,
-                            to_screen(Point::new(x, row.center_y())),
-                            self.style.surfaces.text_dim,
-                            clip,
-                        ));
-                    }
+                    self.paint_wave_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Contour(_) => {
                     let words = state
@@ -641,32 +608,9 @@ impl CanvasModel<'_> {
                 // A bar face's words under its row: the bar at the left,
                 // the beat at the right (module-faces.md, The bar form).
                 crate::face::FacePicture::Bar(picture) => {
-                    let live = state
-                        .faces
-                        .bar((module.id, widget))
-                        .or_else(|| values.bar_live(module.id, widget));
-                    if let Some(live) = live {
-                        let [(bar, left), (beat, right)] = crate::face::bar::words(&layout, picture, live, self.style);
-                        let room = layout.plot.width * 0.5 * zoom;
-                        painter.text(&one_line(
-                            &bar,
-                            label_px,
-                            room,
-                            Align::Left,
-                            to_screen(left),
-                            self.style.surfaces.text,
-                            clip,
-                        ));
-                        painter.text(&one_line(
-                            &beat,
-                            // At the badge's size, as the label's is quantised.
-                            (crate::tile_text::BADGE_SIZE * zoom * 2.0).round() / 2.0,
-                            room,
-                            Align::Right,
-                            to_screen(right),
-                            self.style.surfaces.text_dim,
-                            clip,
-                        ));
+                    let live = state.faces.bar((module.id, widget));
+                    if let Some(live) = live.or_else(|| values.bar_live(module.id, widget)) {
+                        self.paint_bar_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                     }
                 }
                 crate::face::FacePicture::Response => {}
@@ -1698,6 +1642,7 @@ fn short_readout(number: &str) -> String {
 }
 
 mod empty_hint;
+mod face_words;
 
 #[cfg(test)]
 mod tests;

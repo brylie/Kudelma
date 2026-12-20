@@ -297,11 +297,8 @@ const SKEW_MOST: f64 = 0.999_999;
 #[must_use]
 pub fn skew_phase(p: f64, start: f64, corner: f64) -> f64 {
     // Exactly 0.5 is the knob at 0: no sums, so the wave is today's bit for bit.
-    #[expect(
-        clippy::float_cmp,
-        reason = "the knob at 0 gives exactly 0.5, and only it skips the bend"
-    )]
-    if corner == 0.5 {
+    // Compared by its bits: only the knob at 0 gives exactly 0.5.
+    if corner.to_bits() == 0.5_f64.to_bits() {
         return p;
     }
     let fract = |x: f64| x - x.floor();
