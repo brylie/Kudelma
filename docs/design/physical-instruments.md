@@ -129,7 +129,7 @@ flowchart LR
 
 Each instrument is an experiment until it sounds right. This loop keeps experiments short and honest:
 
-1. **Choose** the next instrument from the [catalogue](../product/instrument-catalogue.md#the-order).
+1. **Choose** the next instrument from the [catalogue](../product/instrument-catalogue.md#the-order). Among instruments that are built, [instrument progress](../product/instrument-progress.md) says which is furthest from its recordings.
 2. **Read** the published work on it, and write down the sources.
 3. **Sketch** it in the lab. Where two recipes look possible, sketch both and compare their sound, cost, and tuning.
 4. **Listen and measure.** Play it. Read its report, its picture, and a sweep of each control. Compare it with a recording where the terms allow.
