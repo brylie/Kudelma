@@ -1,6 +1,5 @@
 ---
 import Base from "../layouts/Base.astro";
-import Clip from "../components/Clip.astro";
 import Play from "../components/Play.astro";
 import Player from "../components/Player.astro";
 import Cover from "../components/Cover.astro";
@@ -48,7 +47,6 @@ const gallery = featured.gallery.map((stem) => {
           <div class="sleeve">
             <Cover stem={patch.stem} name={patch.name} />
             <Play stem={patch.stem} name={patch.name} />
-            <Clip stem={patch.stem} name={patch.name} label="Recording" />
           </div>
           <h3><a href={`${base}library/${patch.stem}/`}>{patch.name} →</a></h3>
           <p>{patch.description}</p>

@@ -4,7 +4,7 @@ The site at <https://brylie.github.io/LoomDSP/> is built with [Astro](https://as
 
 - `src/pages/index.astro` is the front page, and `public/style.css` is the style of every page. `src/layouts/Base.astro` holds the head, header, and footer.
 - `src/lib/featured.json` lists the patches the front page shows and plays. Their names and descriptions come from the library's data.
-- `src/components/Clip.astro` plays a recording if live playback fails or JavaScript is off. Every gallery patch must have both play flags. Its Play button runs the engine until stopped.
+- `src/components/Play.astro` plays a patch live. The patch download is available even if playback fails or JavaScript is off. Every gallery patch must have both play flags. Its Play button runs the engine until stopped.
 - `src/pages/library/` holds the library's list page and patch page. They read the files `loom library build` writes into `public/library/` (`src/lib/library.js`), and add no words about a patch of their own: a credit's sentence, the licence's summary, and the module names all come from the data or the help pages.
 - `src/pages/modules/` has the directory and help pages. `src/lib/modules.js` reads `docs/modules/` at build time, renders the Markdown with Astro's renderer, and finds examples by matching module IDs in patch details. Edit the descriptor or the notes in the help page to change what the site says.
 - Screenshots live in `docs/images/`. The build copies them into `public/images/`, so the repository keeps one copy.
@@ -18,7 +18,6 @@ You need Node.js 22.23.4 or newer. From the repository's root:
 ```sh
 cargo run --release -p loom-cli -- library build patch-library/patches -o site/public/library
 mkdir -p site/public/images && cp docs/images/*.png site/public/images/   # git ignores these folders
-node site/scripts/clips.mjs target/release/loom   # needs the flac command; git ignores the clips
 cargo build --profile web --target wasm32-unknown-unknown -p loom-web
 cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/
 cd site
@@ -34,15 +33,9 @@ Then open <http://localhost:4321/LoomDSP/>. `npm run build` writes the site to `
 
 A library patch with `self_playing` and `featured` in its metadata gets a Play button in the library and on every module page it belongs to ([the play flags](../docs/design/patch-library.md#the-play-flags)). Listen to it there, on a phone too, before you feature it.
 
-## Sound clips
-
-`scripts/clips.mjs` renders a clip of each patch in `featured.json` with `loom render`, brings the clips to one loudness, fades the end out, and packs them as FLAC ([ADR-0026](../docs/adr/0026-browser-demo-feasibility.md)). Every build renders them again, so a clip is never older than its patch. A patch that needs a player makes no sound here, and the script stops and says so.
-
-With a worktree's own target folder, give the script the path of the `loom` command there.
+The front page uses the library's SVG patch maps. `src/lib/scope.ts` draws a waveform over each map from the live audio. The build needs no recorded clips or peak data. If you have an older local build, move any old `public/clips/` folder outside `public/` before building.
 
 ## Screenshots of patches
-
-The front page uses the library’s SVG patch maps. `scripts/clips.mjs` saves the peak levels of each recording beside the FLAC file. `src/components/Cover.astro` draws them over the map, and `src/lib/scope.ts` draws the live signal during playback. No screenshots are needed for new patches.
 
 The README pictures and the social preview come from the app:
 

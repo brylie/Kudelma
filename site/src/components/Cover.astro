@@ -1,8 +1,5 @@
 ---
-// Use the same zoomed-out picture as the library. The clip renderer gives
-// each recording its own peak envelope, so no audio is needed to draw it.
-import { readFileSync } from "node:fs";
-
+// The library's own picture, with a scope for live playback.
 interface Props {
   stem: string;
   name: string;
@@ -10,17 +7,9 @@ interface Props {
 }
 const { stem, name, eager = false } = Astro.props;
 const base = import.meta.env.BASE_URL;
-const peaks: number[] = JSON.parse(readFileSync(`public/clips/${stem}.json`, "utf8"));
-const bars = peaks.map((value, i) => {
-  const height = Math.max(2, value);
-  return `M${i * 4 + 2} ${100 - height}v${2 * height}`;
-}).join("");
 ---
 <a class="cover" href={`${base}library/${stem}/`}>
   <img src={`${base}library/pictures/${stem}.svg`} alt={`How the modules of ${name} are connected`}
     loading={eager ? "eager" : "lazy"}>
-  <svg class="waveform" viewBox={`0 0 ${peaks.length * 4} 200`} preserveAspectRatio="none" aria-hidden="true">
-    <path d={bars} stroke-width="2.6" />
-  </svg>
   <canvas width="1200" height="180" aria-hidden="true"></canvas>
 </a>

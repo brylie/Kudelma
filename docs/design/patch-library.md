@@ -180,7 +180,7 @@ The same folder always gives the same files: patches are sorted by file name, JS
 | `/library/<stem>/` | A page for each patch: its name, picture, description, tags, licence, the modules it uses, its credits, and a download link. A featured patch has a [Play button](web-player.md#in-the-library). | Astro |
 | `/library/` | A page listing every patch, with its picture, name, tags, and credits, and the same search and filters as the app's library browser. The filters are folded away, and their heading says how many are on. Featured patches come first, each with its Play button. | Astro |
 
-Module names on a patch page link to [module help](help-pages.md#help-on-the-website). The rest of the site is in the same Astro project, so the site has one build. The front page shows and plays a few patches of the library: their names and descriptions come from the detail files, and the workflow renders their sound clips into `/clips/<stem>.flac` ([site/README.md](../../site/README.md#sound-clips)). The site's pages show credits with the sentence above.
+Module names on a patch page link to [module help](help-pages.md#help-on-the-website). The rest of the site is in the same Astro project, so the site has one build. The front page plays featured patches with the [web player](web-player.md). Their names and descriptions come from the detail files. The site's pages show credits with the sentence above.
 
 ### The picture
 

@@ -14,8 +14,9 @@ const { stem, name } = Astro.props;
     <svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M4.5 2.5v11l9-5.5z" /><path class="stop" d="M3.5 3.5h9v9h-9z" /></svg>
     <span class="label">Play</span><span class="unseen">: {name}</span>
   </button>
-  <!-- Always in the page, as in Clip.astro. -->
+  <!-- Keep the status in the page so screen readers hear any failure. -->
   <p class="problem hint" role="status"></p>
+  <a hidden class="download" href={`${import.meta.env.BASE_URL}library/patches/${stem}.ron`} download>Download {name}</a>
 </div>
 
 <script>
@@ -26,11 +27,10 @@ const { stem, name } = Astro.props;
     const button = live.querySelector("button")!;
     const label = button.querySelector(".label")!;
     const problem = live.querySelector(".problem")!;
+    const download = live.querySelector<HTMLAnchorElement>(".download")!;
     const gallery = live.closest(".sleeve");
-    const recording = gallery?.querySelector<HTMLElement>(".clip");
     const canvas = gallery?.querySelector("canvas");
     const display = canvas ? scopeDisplay(canvas) : null;
-    if (recording) recording.hidden = true;
 
     /** Ends the sound that plays or loads now, if any. */
     let end: (() => void) | null = null;
@@ -43,7 +43,7 @@ const { stem, name } = Astro.props;
       document.dispatchEvent(new CustomEvent("loom:sound"));
       if (on) return;
       problem.textContent = "";
-      if (recording) recording.hidden = true;
+      download.hidden = true;
       const attempt = new AbortController();
       let audio: AudioContext;
       let level: GainNode | null = null;
@@ -63,10 +63,8 @@ const { stem, name } = Astro.props;
         if (attempt.signal.aborted) return;
         console.error(`LoomDSP: ${reason}`);
         stop();
-        if (recording) recording.hidden = false;
-        problem.textContent = recording
-          ? "Live playback failed. Try the recording."
-          : "This patch did not play in this browser. You can download it and open it in LoomDSP.";
+        problem.textContent = "Live playback failed. You can open this patch in LoomDSP.";
+        download.hidden = false;
       };
       live.classList.add("playing");
       label.textContent = "Loading";

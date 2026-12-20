@@ -56,18 +56,18 @@ test("the directory and every patch lead to help with the right examples", () =>
   }
 });
 
-/** Every front page example uses its own live patch, map and recording fallback. */
+/** Every front page example uses its own live patch, map and download. */
 test("the front page pairs live players and waveforms with their library maps", () => {
   const { player, gallery } = JSON.parse(readFileSync("src/lib/featured.json", "utf8"));
   const home = page("");
   const stems = [player.stem, ...gallery];
   const players = Array.from(home.matchAll(/data-stem="([^"]+)"/g), (match) => match[1]);
   assert.deepEqual(players, stems);
-  assert.equal(home.match(/class="waveform"/g)?.length, stems.length);
+  assert.doesNotMatch(home, /<audio|\.flac|class="waveform"/);
   assert.equal(home.match(/<canvas /g)?.length, stems.length);
   for (const stem of stems) {
     assert.ok(home.includes(`src="${base}library/pictures/${stem}.svg"`), stem);
-    assert.ok(home.includes(`src="${base}clips/${stem}.flac"`), stem);
+    assert.ok(home.includes(`href="${base}library/patches/${stem}.ron"`), stem);
     assert.ok(existsSync(`dist/library/patches/${stem}.ron`), stem);
   }
 });

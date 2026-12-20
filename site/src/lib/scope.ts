@@ -4,6 +4,7 @@ export function scopeDisplay(canvas: HTMLCanvasElement) {
   const { width, height } = canvas;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const samples = new Float32Array(2048);
+  const colour = getComputedStyle(canvas).color;
   let frame = 0;
   let source: AnalyserNode | null = null;
 
@@ -11,11 +12,11 @@ export function scopeDisplay(canvas: HTMLCanvasElement) {
   function draw() {
     cancelAnimationFrame(frame);
     paint.clearRect(0, 0, width, height);
-    if (!source && !still.matches) return;
-    paint.strokeStyle = "#ff9059";
+    if (!source) return;
+    paint.strokeStyle = colour;
     paint.lineWidth = 4;
     paint.beginPath();
-    if (source && !still.matches) {
+    if (!still.matches) {
       source.getFloatTimeDomainData(samples);
       samples.forEach((value, i) => paint.lineTo(width * i / (samples.length - 1), height * (0.5 - 1.5 * value)));
       frame = requestAnimationFrame(draw);
