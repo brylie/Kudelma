@@ -27,7 +27,7 @@ The front page leads with a panel with a Start button, a picture of the sound, a
 
 ### The desktop walkthrough
 
-Below the player, the front page shows Polymeter in the desktop app. The visitor can switch between the whole patch, its sequencer, a modulation connection to the filter, and the mixer. Each screenshot opens at full size in a new tab so playback continues. Its caption explains what to look for and links to the patch or the module guide. The pictures and links work without JavaScript.
+Below the player, the front page shows Polymeter in the desktop app. The visitor can switch between the whole patch, its sequencer, a modulation connection to the filter, and the mixer. Each screenshot uses the same [full-size modal](help-pages.md#help-on-the-website) as the module panels so playback continues. Its caption explains what to look for and links to the patch or the module guide. The pictures and links work without JavaScript.
 
 Play runs the same Polymeter patch as the library. It follows the library rules below. The screenshots stay still while the audio runs. Changing the view leaves playback alone. Editing the patch needs the desktop app.
 

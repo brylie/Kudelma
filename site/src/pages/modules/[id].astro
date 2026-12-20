@@ -1,12 +1,14 @@
 ---
 import { readFileSync } from "node:fs";
 import { imageMetadata } from "astro/assets/utils";
+import ImagePreview from "../../components/ImagePreview.astro";
 import Player from "../../components/Player.astro";
 import { listening } from "../../lib/guide.js";
 import cues from "../../lib/listening.json";
 import Base from "../../layouts/Base.astro";
 import Play from "../../components/Play.astro";
-import { pages, renderHelp } from "../../lib/modules.js";
+import { renderHelp } from "../../lib/help.js";
+import { pages } from "../../lib/modules.js";
 
 /** Generate a stable route for each descriptor and slot role. */
 export function getStaticPaths() {
@@ -14,14 +16,11 @@ export function getStaticPaths() {
 }
 
 const { page } = Astro.props;
-const { html, headings } = await renderHelp(page.body);
 const base = import.meta.env.BASE_URL;
+const { before, source, after, headings } = await renderHelp(page.body, base);
 const path = `images/modules/${page.id}.png`;
 const panel = page.family ? await imageMetadata(readFileSync(`public/${path}`), path) : null;
 const example = panel ? listening(page) : null;
-// Keep desktop instructions with the original source, separate from the live controls.
-const split = /(?<=<h2 id="example-patch">Example patch<\/h2>)([\s\S]*?<\/pre>)/;
-const [before, source, after] = example ? html.split(split) : [html];
 if (example && !source) throw new Error(`Missing example source for ${page.id}`);
 const cue = cues[page.id as keyof typeof cues];
 if (example && !cue) throw new Error(`Missing listening guide for ${page.id}`);
@@ -38,11 +37,10 @@ if (example && !cue) throw new Error(`Missing listening guide for ${page.id}`);
         </nav>
       </div>
       {panel && (
-        <a class="module-panel" href={base + path} target="_blank" rel="noopener">
+        <ImagePreview title={page.name} panel>
           <img src={base + path} alt={`${page.name} in LoomDSP with its default settings`}
             width={panel.width} height={panel.height} style={`--aspect: ${panel.width / panel.height}`} />
-          <span>View full size ↗<span class="unseen"> (opens in a new tab)</span></span>
-        </a>
+        </ImagePreview>
       )}
     </div>
     <div class="reference-body">

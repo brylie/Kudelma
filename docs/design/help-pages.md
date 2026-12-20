@@ -123,7 +123,9 @@ Help is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal)](htt
 
 The [website](patch-library.md#the-published-site) makes a page at `/modules/<id>/` from each module and slot role in `docs/modules/`. The directory at `/modules/` groups modules by family and keeps roles separate. Search matches the name, ID, category, family and short description without regard to case. With no JavaScript the whole directory and help text are still there.
 
-Each module page shows its desktop panel at the default settings beside the introduction, or below it on a narrow screen. The picture opens at full size and works without JavaScript. The site build draws it with the desktop app's [single module view](../dev/module-view.md). The panel is a still image. The tables describe the controls in text and playback runs a whole patch. Slot roles have no panel.
+Each module page shows its desktop panel at the default settings beside the introduction, or below it on a narrow screen. The site build draws it with the desktop app's [single module view](../dev/module-view.md). The panel is a still image. The tables describe the controls in text and playback runs a whole patch. Slot roles have no panel.
+
+When a panel or desktop screenshot is smaller than the original, **View full size** opens it in a modal on the same page. A large picture scrolls inside the modal. **Fit** shows the whole picture. Close, Escape or a click outside returns to the same place without interrupting playback. Without JavaScript the picture stays visible with no enlarge control.
 
 A patch links to the help for each module it uses. A module links back to the library patches whose detail files name it, ignoring the version. Featured self-playing patches come first and [play in the page](web-player.md#in-the-library). These are whole patches, so a visitor can hear even a control module in context. The [Example patch](web-player.md#in-module-guides) section has its own live player, a map of the example and the original source. Every module links to the desktop guide.
 
@@ -132,7 +134,7 @@ A short listening guide above each example tells the visitor what to listen for.
 ### Acceptance criteria
 
 - The site builds a page for every module and role. Links between help pages and to library patches stay on the site.
-- Every module guide links to its own full-size panel. A missing panel fails the site build. Slot roles show no panel.
+- Every module guide shows its own panel. Closing an enlarged picture returns keyboard focus to the control. A missing panel fails the site build. Slot roles show no panel.
 - Search narrows the directory, reports the count and can be cleared. A phone can read the tables without scrolling the whole page sideways.
 - Every module example plays without a device after Start. The page identifies listening adaptations and keeps the original example.
 - Every example has a listening guide, visible without JavaScript. Each control it names appears on that example's player.

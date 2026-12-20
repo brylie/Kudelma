@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { detail, index } from "../src/lib/library.js";
+import { renderHelp } from "../src/lib/help.js";
 import { inspect } from "../src/lib/preview.js";
 import config from "../astro.config.mjs";
 
@@ -94,6 +95,7 @@ test("the desktop walkthrough links to real controls and full-size views", () =>
   const section = page("").split('<section id="desktop"')[1].split("</section>")[0];
   assert.equal(section.match(/data-stem="polymeter"/g)?.length, 1);
   assert.equal(section.match(/type="radio"/g)?.length, 4);
+  assert.equal(section.match(/<dialog /g)?.length, 4);
   const patch = detail("polymeter");
   for (const id of ["loom.seq.lanes", "loom.filter.multimode", "loom.mix.mixer"]) {
     assert.ok(patch.modules.some((kind) => kind.startsWith(id + "@")));
@@ -101,13 +103,13 @@ test("the desktop walkthrough links to real controls and full-size views", () =>
   }
   for (const key of ["overview", "sequence", "filter", "mixer"]) {
     const file = `images/polymeter-${key}.png`;
-    assert.ok(section.includes(`href="${base}${file}"`));
+    assert.ok(!section.includes(`href="${base}${file}"`));
     assert.ok(section.includes(`src="${base}${file}"`));
     assert.ok(existsSync(`dist/${file}`), file);
   }
 });
 
-/** Module guides link to their own desktop panels. Slot roles have no panel to draw. */
+/** Module guides enlarge their desktop panels in place. Slot roles have no panel to draw. */
 test("each module has a full-size panel and slot roles have none", () => {
   for (const file of readdirSync("../docs/modules")) {
     if (!file.startsWith("loom.") || !file.endsWith(".md")) continue;
@@ -119,7 +121,8 @@ test("each module has a full-size panel and slot roles have none", () => {
     }
     const panel = `${base}images/modules/${id}.png`;
     assert.ok(html.includes(`src="${panel}"`), id);
-    assert.ok(html.includes(`href="${panel}"`), id);
+    assert.ok(!html.includes(`href="${panel}"`), id);
+    assert.ok(html.includes('aria-haspopup="dialog"') && html.includes("<dialog "), id);
   }
 });
 
@@ -168,6 +171,22 @@ test("every module has a listening guide above its player with matching slider l
     assert.equal(named.length > 0, labels.length > 0, id);
     for (const name of named) assert.ok(labels.includes(name), `${id} has no ${name} slider`);
   }
+});
+
+/** Only the marked fence belongs to the player, even among other RON blocks. */
+test("the marked example keeps surrounding snippets and the rest of the guide", async () => {
+  const body = [
+    "## Example patch", "", "```ron", "Earlier()", "```", "",
+    "```ron example", "Playable()", "```", "",
+    "```ron", "Later()", "```", "", "## See also", "", "More text.",
+  ].join("\n");
+  const { before, source, after } = await renderHelp(body, base);
+  assert.match(before, /Earlier\(\)/);
+  assert.equal(source, '<pre><code class="language-ron">Playable()\n</code></pre>');
+  assert.match(after, /Later\(\).*See also.*More text\./s);
+  const plain = await renderHelp(body.replace("ron example", "ron"), base);
+  assert.equal(plain.source, undefined);
+  assert.match(plain.before, /Earlier.*Playable.*Later.*More text\./s);
 });
 
 /** The harp is the listening version. The pulse in the guide stays in the source. */
