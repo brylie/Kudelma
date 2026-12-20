@@ -1722,7 +1722,7 @@ fn output_warnings_show_until_the_stream_stops() {
     let stats = app.ui_snapshot().stats;
     assert!(stats.output_silenced && stats.output_clipped);
     let mut ui = crate::ui_test::Ui::with_app(app);
-    assert!(ui.text("Output: bad samples silenced").is_some());
+    assert!(ui.text("Bad samples silenced").is_some());
     assert!(ui.text("Output clipped").is_some());
 
     ui.app_mut().stop_audio();
