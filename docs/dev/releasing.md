@@ -99,12 +99,13 @@ GitHub has no "yank". To pull a release that is broken or unsafe:
    gh release edit v0.1.0 --prerelease
    ```
 
-2. If the downloads are harmful, first cancel the release run if it is still going, and wait until it has stopped, so it cannot upload the files again. Then delete the files, and keep the release page with its explanation:
+2. If the downloads are harmful, first cancel every release run that is running or queued, and wait until each has stopped, so none can upload the files again. Then delete the files, and keep the release page with its explanation:
 
    ```bash
    gh run list --workflow release.yml --event release --status in_progress
-   gh run cancel <run-id>
-   gh run watch <run-id>
+   gh run list --workflow release.yml --event release --status queued
+   gh run cancel <run-id>    # for each run listed
+   gh run watch <run-id>     # until each has stopped
    gh release delete-asset v0.1.0 LoomDSP-0.1.0-macos-arm64.zip
    ```
 
