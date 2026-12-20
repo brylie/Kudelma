@@ -39,7 +39,7 @@ The workflow stops before building, and signs nothing, when:
 
 3. On GitHub, open **Releases**, then **Draft a new release**.
 4. **Choose a tag:** type `v0.1.0-rc.1` and choose **Create new tag on publish**. Target: `main`.
-5. **Previous tag:** the `notes_start` tag from above, or leave it on auto for the first release. Press **Generate release notes**.
+5. **Previous tag:** the `notes_start` tag from above, then press **Generate release notes**. When `notes_start` is empty (the first rc, and 0.1.0), do not generate notes: the list would hold every pull request since the project began. Write a short summary of what LoomDSP can do instead.
 6. Edit the notes:
    - Add a short **Highlights** paragraph at the top if there is something new to try.
    - Read the description of each pull request in the list. Copy every break under **Breaking changes**, with how to move a patch by hand, or which release still opens it.
@@ -99,9 +99,12 @@ GitHub has no "yank". To pull a release that is broken or unsafe:
    gh release edit v0.1.0 --prerelease
    ```
 
-2. If the downloads are harmful, delete the files too, and keep the release page with its explanation:
+2. If the downloads are harmful, first cancel the release run if it is still going, and wait until it has stopped, so it cannot upload the files again. Then delete the files, and keep the release page with its explanation:
 
    ```bash
+   gh run list --workflow release.yml --event release --status in_progress
+   gh run cancel <run-id>
+   gh run watch <run-id>
    gh release delete-asset v0.1.0 LoomDSP-0.1.0-macos-arm64.zip
    ```
 

@@ -80,9 +80,9 @@ Get the file for your computer from the [releases page](https://github.com/bryli
 
 There is no download yet for Intel Macs or Windows, so [build it yourself](#build-it-yourself) there.
 
-These early alpha builds are not signed yet, so macOS warns the first time. Each download has a `README.txt` with the steps:
+A signed macOS download asks once whether to open an app from the internet; choose **Open**. The release notes say whether a release is signed. An unsigned one makes macOS warn the first time. Each download has a `README.txt` with the steps:
 
-- **macOS:** double-click `LoomDSP.app`. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside LoomDSP. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
+- **macOS, unsigned:** double-click `LoomDSP.app`. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside LoomDSP. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
 - **Linux:** run `./loom-app` in a terminal.
 
 Open `patch-library/patches/subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `patch-library/patches/polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.

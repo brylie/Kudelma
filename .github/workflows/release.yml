@@ -262,9 +262,11 @@ jobs:
           signed=$(cat dist/macos-signing.txt 2>/dev/null || echo false)
           marker="<!-- loomdsp-downloads: written by the release workflow -->"
           # The notes as written in the interface, without an older section.
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body \
-            | awk -v m="$marker" '$0 == m { exit } { lines[n++] = $0 }
-                END { while (n > 0 && lines[n-1] == "") n--; for (i = 0; i < n; i++) print lines[i] }' > notes.md
+          # Read them on their own first: if the read fails, stop here rather
+          # than replace the notes with only the Downloads section.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body > body.md
+          awk -v m="$marker" '$0 == m { exit } { lines[n++] = $0 }
+                END { while (n > 0 && lines[n-1] == "") n--; for (i = 0; i < n; i++) print lines[i] }' body.md > notes.md
           gap=""
           if [ -s notes.md ]; then gap=yes; fi
           {
