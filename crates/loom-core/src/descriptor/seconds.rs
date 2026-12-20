@@ -84,7 +84,7 @@ pub fn seconds_text(seconds: f64, step: Option<f64>) -> String {
             band += 1;
             continue;
         }
-        let sign = if seconds < 0.0 && shown > 0.0 { "-" } else { "" };
+        let sign = if seconds < 0.0 && shown > 0.0 { "\u{2212}" } else { "" };
         return format!("{sign}{shown:.decimals$} {unit}");
     }
 }

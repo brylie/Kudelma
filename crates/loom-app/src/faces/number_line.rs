@@ -257,14 +257,14 @@ fn value_at(ruler: &Ruler, at: f32) -> f32 {
 }
 
 /// A plain number as a tick says it: no trailing zeros, at most two
-/// decimals.
+/// decimals, and the true minus sign below 0.
 fn tick_number(value: f32) -> String {
     let text = format!("{value:.2}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     if text == "-0" {
         "0".to_string()
     } else {
-        text.to_string()
+        loom_core::minus_signs(text)
     }
 }
 

@@ -2064,7 +2064,7 @@ fn driven_run(controller: &Controller, id: ModuleId, w: &loom_core::Widget) -> O
 /// The one number a meter's text says, with the range the meter draws, or
 /// `None` for any other widget and for a meter whose text names no single
 /// number: a stereo meter says two, and a level under the meter's floor is
-/// "below -60 dB". [`display_text`] writes its number from this, so the
+/// "below −60 dB". [`display_text`] writes its number from this, so the
 /// text and the number a screen reader is given come from one place.
 fn meter_reading(
     d: &ModuleDescriptor,
@@ -2239,7 +2239,7 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
     }
     if let Some(display) = d.meter_display(w) {
         let value = reading.map_or(position, |reading| reading.value);
-        return format!("{}: {value:.1} {}", display.label, display.range.unit)
+        return crate::param::with_minus_signs(&format!("{}: {value:.1} {}", display.label, display.range.unit))
             .trim_end()
             .to_string();
     }
@@ -2251,14 +2251,14 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
             .map_or(w.bind(), |p| p.label);
         let level = |position| {
             if position > 0.0 {
-                format!("{:.1} dB", crate::live::position_db(position))
+                crate::param::with_minus_signs(&format!("{:.1} dB", crate::live::position_db(position)))
             } else {
-                "below -60 dB".to_string()
+                "below \u{2212}60 dB".to_string()
             }
         };
         return match (right, reading) {
             (Some((rms, _)), _) => format!("{label}: L {}, R {}", level(position), level(rms)),
-            (None, Some(reading)) => format!("{label}: {:.1} dB", reading.value),
+            (None, Some(reading)) => crate::param::with_minus_signs(&format!("{label}: {:.1} dB", reading.value)),
             (None, None) => format!("{label}: {}", level(position)),
         };
     }

@@ -714,22 +714,31 @@ fn paint_field(
     }
     // A multi-line field's text wraps at the width its editor wraps at, so
     // the letters sit on the lines its caret and selection do (section 8,
-    // rule 7); a single-line field's runs on, to scroll inside its box.
-    painter.text(&TextRun {
-        text: state.text(),
-        anchor: start,
-        bounds: if many {
-            Size::new(state.shown_width(), content.height)
-        } else {
-            Size::new(geometry.text_width.max(content.width), content.height)
+    // rule 7); a single-line field's runs on, to scroll inside its box. Its
+    // digits are proportional, as its editor sets them (rule 6).
+    let whole = [crate::paint::Span {
+        len: state.text().len(),
+        proportional: true,
+        ..Default::default()
+    }];
+    painter.text_spans(
+        &TextRun {
+            text: state.text(),
+            anchor: start,
+            bounds: if many {
+                Size::new(state.shown_width(), content.height)
+            } else {
+                Size::new(geometry.text_width.max(content.width), content.height)
+            },
+            align: Align::Left,
+            vertical: Vertical::Top,
+            style: text.style,
+            wrap: many,
+            colour: style.text,
+            clip: shows,
         },
-        align: Align::Left,
-        vertical: Vertical::Top,
-        style: text.style,
-        wrap: many,
-        colour: style.text,
-        clip: shows,
-    });
+        &whole,
+    );
     let scale = if scale > 0.0 { scale } else { 1.0 };
     let width = scale.round().max(1.0) / scale;
     // Text the input method is composing is underlined, as the platforms

@@ -164,3 +164,42 @@ fn a_changing_number_keeps_its_width() {
         }
     }
 }
+
+/// Tabular figures are set on the digits only: Inter's `tnum` also widens
+/// the hyphen, so a hyphen in a word adds its own narrow width, not a
+/// digit's ("Pre-delay", "Make-up"), while digits still line up in a value
+/// box (ui-layer.md, section 8, rule 6).
+#[test]
+fn a_hyphen_in_a_word_keeps_its_own_width() {
+    let mut typesetter = Typesetter::new();
+    let mut width = |text: &str| typesetter.measure(text, style(14.0, Weight::Regular), None).width;
+    let bare = width("ab");
+    let hyphen = width("a-b") - bare;
+    let digit = width("a0b") - bare;
+    assert!(hyphen > 0.0 && hyphen < 0.8 * digit, "hyphen {hyphen}, digit {digit}");
+    let space = width("a b") - bare;
+    assert!(space < 0.8 * digit, "space {space}, digit {digit}");
+    // A value box's digits stay one width, and the minus is the plus's.
+    let values = ["+0.42", "\u{2212}0.42", "+1.11", "\u{2212}8.88"].map(&mut width);
+    for value in values {
+        assert!((value - values[0]).abs() < 1.0 / 64.0, "{values:?}");
+    }
+}
+
+/// A text field's text is painted with proportional digits, as its editor
+/// sets them, so its letters stay on the caret (ui-layer.md, section 8,
+/// rules 6 and 9): a span that asks for them sets "1" narrower than "8".
+#[test]
+fn a_proportional_span_sets_its_own_digit_widths() {
+    let mut typesetter = Typesetter::new();
+    let span = [crate::paint::Span {
+        len: 3,
+        proportional: true,
+        ..Default::default()
+    }];
+    let mut width = |text: &str, spans: &[crate::paint::Span]| {
+        crate::paint::TextMeasure::measure_spans(&mut typesetter, text, spans, style(14.0, Weight::Regular), None).width
+    };
+    assert!(width("111", &span) + 1.0 < width("888", &span));
+    assert!((width("111", &[]) - width("888", &[])).abs() < 1.0 / 64.0);
+}

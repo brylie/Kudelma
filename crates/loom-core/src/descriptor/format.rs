@@ -12,6 +12,22 @@ pub(super) fn list_text(names: &[&str]) -> String {
     }
 }
 
+/// `text` with each hyphen before a digit, at the start or after a space,
+/// as the true minus sign (U+2212), which is as wide as the plus: "-1 to 1"
+/// reads "−1 to 1". A hyphen inside a word, as in "Low-pass", stays. Every
+/// shown number goes through it, and every reader of typed text takes both.
+pub fn minus_signs(text: &str) -> String {
+    let mut shown = String::with_capacity(text.len() + 2);
+    let mut previous = ' ';
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let minus = c == '-' && previous == ' ' && chars.peek().is_some_and(char::is_ascii_digit);
+        shown.push(if minus { '\u{2212}' } else { c });
+        previous = c;
+    }
+    shown
+}
+
 /// A number as help text shows it: no trailing zeros, and 0 for -0, which
 /// reads as 0 to people.
 pub fn number_text(value: f32) -> String {
@@ -78,7 +94,8 @@ pub fn note_text(pitch: f32) -> String {
     if cents == 0 {
         format!("{name}{octave}")
     } else {
-        format!("{name}{octave} {cents:+}¢")
+        let sign = if cents < 0 { '\u{2212}' } else { '+' };
+        format!("{name}{octave} {sign}{}¢", cents.unsigned_abs())
     }
 }
 
@@ -115,9 +132,9 @@ pub fn read_note_name(text: &str) -> Option<f32> {
 /// one rounding for a percent: the knob, a face's readout, and a spoken
 /// line all call it, so a value never reads one way on the knob and
 /// another in words. It works in double precision, and -0.001 reads "0%",
-/// never "-0%".
+/// never "-0%". A share below 0 reads with the true minus sign, "−40%".
 pub fn percent_text(value: f32) -> String {
-    format!("{}%", percent_points(value))
+    minus_signs(&format!("{}%", percent_points(value)))
 }
 
 /// A share in whole percentage points, as [`percent_text`] reads it: 0.55
