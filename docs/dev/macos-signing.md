@@ -6,7 +6,7 @@ The scripts do the work. You only create the certificate and the notary profile 
 
 - `scripts/bundle-macos.sh` builds `LoomDSP.app` and signs it ad hoc, which needs no certificate.
 - `scripts/sign-macos.sh` signs it again with your Developer ID and the hardened runtime, sends it to Apple for notarisation, and staples the ticket to it.
-- `scripts/package-release.sh` runs both, then zips the app with the patch library.
+- `scripts/package-release.sh` runs both, puts the signed app in a disk image with the install window, then signs, notarises, and staples the disk image too.
 - `scripts/macos-entitlements.plist` lists what the hardened runtime must still allow, with the reason for each.
 
 No key or password is ever in the repository, in an environment variable, or in a log. The scripts read two names, and macOS finds the secrets in your keychain by those names.
@@ -62,16 +62,22 @@ cargo build --release -p loom-app -p loom-cli --target x86_64-apple-darwin
 scripts/package-release.sh macos x86_64 x86_64-apple-darwin
 ```
 
-The zips are in `dist/`. To sign an app that is already built, without packaging it: `scripts/sign-macos.sh path/to/LoomDSP.app`.
+The disk images are in `dist/`. To sign an app that is already built, without packaging it: `scripts/sign-macos.sh path/to/LoomDSP.app`. The same script signs a disk image: `scripts/sign-macos.sh path/to/LoomDSP.dmg`.
 
 ## Check the result on a second Mac
 
-Download or copy the zip to a Mac that has never run LoomDSP, unzip it, and run these on the unzipped app before you open it:
+Download or copy the `.dmg` to a Mac that has never run LoomDSP. Check the disk image, then open it, drag LoomDSP to Applications, and check the app before you open it:
 
 ```sh
-codesign --verify --deep --strict --verbose=2 LoomDSP.app
-spctl --assess --type execute --verbose=2 LoomDSP.app
-xcrun stapler validate LoomDSP.app
+codesign --verify --strict --verbose=2 LoomDSP-*.dmg
+spctl --assess --type open --context context:primary-signature --verbose=2 LoomDSP-*.dmg
+xcrun stapler validate LoomDSP-*.dmg
+```
+
+```sh
+codesign --verify --deep --strict --verbose=2 /Applications/LoomDSP.app
+spctl --assess --type execute --verbose=2 /Applications/LoomDSP.app
+xcrun stapler validate /Applications/LoomDSP.app
 ```
 
 | Command | Good answer |
@@ -80,13 +86,13 @@ xcrun stapler validate LoomDSP.app
 | `spctl --assess` | `accepted` and `source=Notarized Developer ID` |
 | `stapler validate` | `The validate action worked!` |
 
-`spctl` answering `rejected` means the app is not notarised. `source=Unnotarized Developer ID` means it was signed but not notarised. Then double-click the app: macOS asks once whether to open an app downloaded from the internet, and opens it after Open. Play `subtractive.ron` with Hold note and a MIDI keyboard, to check that sound and MIDI work under the hardened runtime.
+`spctl` answering `rejected` means the app is not notarised. `source=Unnotarized Developer ID` means it was signed but not notarised. Then open the app: macOS asks once whether to open an app downloaded from the internet, and opens it after Open. Play `subtractive.ron` with Hold note and a MIDI keyboard, to check that sound and MIDI work under the hardened runtime.
 
 ## What to send testers
 
-- The zip for their Mac: `macos-arm64` for Apple Silicon, `macos-x86_64` for Intel. In System Settings, General, About, a chip name such as "Apple M1" means Apple Silicon.
-- Its SHA-256, from `shasum -a 256 dist/*.zip`, so they can check the download.
-- The note to unzip it and keep `LoomDSP.app` and the `patch-library` folder side by side. `README.txt` in the zip has the first-launch steps.
+- The `.dmg` for Apple Silicon (`macos-arm64`). In System Settings, General, About, a chip name such as "Apple M1" means Apple Silicon. There is no Intel download.
+- Its SHA-256, from `shasum -a 256 dist/*.dmg`, so they can check the download.
+- The note to open the disk image and drag LoomDSP to Applications, and where patches are: the [patch library](https://brylie.github.io/LoomDSP/library/).
 
 ## In CI
 

@@ -6,7 +6,8 @@
 # control channel (docs/design/control-channel.md) reaches what the tree
 # does not, such as the canvas's pointer state.
 #
-# Signed ad hoc only: no Developer ID, no notarisation, no icon. The
+# Signed ad hoc only: no Developer ID and no notarisation. The icon comes
+# from packaging/macos/AppIcon.iconset, made into AppIcon.icns. The
 # release workflow (docs/design/releases.md) uses it too, with these
 # optional variables:
 #   LOOM_TARGET=x86_64-apple-darwin   build for another target triple
@@ -55,8 +56,12 @@ bundle_id="${LOOM_BUNDLE_ID:-io.github.brylie.loomdsp.dev}"
 
 # Start from an empty bundle, so nothing from an older build is left in it.
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$target/loom-app" "$app/Contents/MacOS/loom-app"
+# The app icon. iconutil ships with macOS. The small sizes in the iconset
+# are drawn by hand (packaging/macos/source), because the master scaled
+# down below 64 pixels turns to mush.
+iconutil -c icns packaging/macos/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -71,6 +76,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <string>LoomDSP</string>
     <key>CFBundleExecutable</key>
     <string>loom-app</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key>

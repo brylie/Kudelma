@@ -6,7 +6,7 @@ How a tagged version of LoomDSP becomes downloads for macOS and Linux, for peopl
 - **Status:** Agreed
 - **Decisions behind it:** [ADR-0027](../adr/0027-prebuilt-release-downloads.md), [ADR-0097](../adr/0097-versions-and-what-a-release-promises.md) (versions, platforms, publishing, signing)
 - **Use case and requirements:** NFR-PORT-01 (the app builds on all three systems), NFR-OSS-03.
-- **Code:** `.github/workflows/release.yml`, `.github/release.yml`, `scripts/release_version.py`, `scripts/bundle-macos.sh`, `scripts/package-release.sh`.
+- **Code:** `.github/workflows/release.yml`, `.github/release.yml`, `scripts/release_version.py`, `scripts/bundle-macos.sh`, `scripts/package-release.sh`, `scripts/sign-macos.sh`, `packaging/macos/` (the install window's settings and background, and the app icon).
 - **Maintainer steps:** [Releasing](../dev/releasing.md).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
@@ -39,14 +39,17 @@ Each release carries these files, with `VERSION` as the tag without the `v`.
 
 | File | Contents |
 |---|---|
-| `LoomDSP-VERSION-macos-arm64.zip` | `LoomDSP.app` for Apple Silicon, `patch-library/patches/`, `LICENSE`, `README.txt` |
+| `LoomDSP-VERSION-macos-arm64.dmg` | A disk image with `LoomDSP.app` for Apple Silicon, with `LICENSE` inside the app, and a shortcut to the Applications folder |
 | `LoomDSP-VERSION-linux-x86_64.tar.gz` | `loom-app`, `loom`, `patch-library/patches/`, `LICENSE`, `README.txt` |
 | `SHA256SUMS.txt` | One SHA-256 line per file above |
 
 Intel Macs and Windows get no download: the project has no Windows certificate, and no Windows computer or Intel Mac to check a release on (ADR-0097). `scripts/package-release.sh` still packs a Windows build, so each can come back with one line in the workflow.
 
-`README.txt` is short and plain. It says how to open the app on that system (see "First launch") and links to the [getting-started guide](../guide/getting-started.md).
-The packaged `patch-library/patches` folder holds the [library patches](patch-library.md) until the app's patch library browser can download them. It has a `.loomdsp-bundled-library` marker. It lets the app recognize a library patch opened from the download folder when macOS runs a translocated copy of the app.
+The macOS disk image opens as one Finder window, the install window: the app on the left, the Applications folder on the right, and a background picture between them that shows the player to drag the app across. The window is 640 × 400 points with icons at 128 points, laid out by `packaging/macos/dmg-settings.py`. The background, `packaging/macos/dmg-background.tiff` at 1x and 2x, is dark like the canvas: a gold cable runs from the app to Applications, with the words "Drag LoomDSP to Applications". Grey pills sit under Finder's icon labels, so the label text reads in both Light Mode (black) and Dark Mode (white). *Why a cable:* dragging the app across is patching it into the Mac.
+
+The app's icon is the canvas in one picture: modules woven together by cables, as on a loom. `scripts/bundle-macos.sh` builds `AppIcon.icns` from `packaging/macos/AppIcon.iconset`, whose 16, 32, and 64 pixel sizes are drawn by hand rather than scaled down from the master. The SVG sources of the icon and the background are in `packaging/macos/source`. [dmgbuild](https://github.com/dmgbuild/dmgbuild) (MIT) writes the layout into the image, run at a pinned version through `uvx` or `pipx`. *Why a disk image:* it is how Mac players expect to install an app, and dragging to Applications puts LoomDSP where Launchpad, Spotlight, and updates find it. *Why dmgbuild:* it writes the window's layout directly, while the usual way scripts Finder, which needs a screen and is unreliable on a CI machine. The disk image holds no patches, no `README.txt`, and no loose `LICENSE`: the window explains itself, the player copies only the app, and the app bundles no library patches ([patch library](patch-library.md), rule 12). Players get patches from the patch library.
+
+The Linux archive's `README.txt` is short and plain. It says how to open the app (see "First launch") and links to the [getting-started guide](../guide/getting-started.md). The Linux archive's `patch-library/patches` folder holds the [library patches](patch-library.md) until the app's patch library browser can download them. It has a `.loomdsp-bundled-library` marker, so the app recognizes a library patch opened from the download folder.
 
 The release notes are the changelog. The maintainer writes them in the GitHub interface: GitHub generates the list from the titles of the pull requests merged since a previous tag, grouped by the type in each Conventional Commits title (`.github/release.yml`), and the maintainer adds to **Breaking changes** how to move each patch. The workflow then adds a **Downloads** section at the end (see Workflow, step 9). `scripts/release_version.py` names the previous tag to pick:
 
@@ -64,7 +67,7 @@ The release notes are the changelog. The maintainer writes them in the GitHub in
    - `loom render patch-library/patches/subtractive.ron -o smoke.wav --note 60` writes a non-empty file.
 5. **Sign** (macOS, published releases only). With the six signing secrets set, fill a temporary keychain and name it for the packaging script (see Signing). With none set, note that the build is unsigned and go on. With only some set, fail.
 6. **Package.** Pack the files in the table, using `scripts/package-release.sh`.
-7. **Check signature** (macOS, when signed). Unpack the zip and check the signature, the stapled ticket, and Gatekeeper's verdict. Fail if any check fails.
+7. **Check signature** (macOS, when signed). Check the disk image's signature, its stapled ticket, and Gatekeeper's verdict; then mount it and check the same for the app inside. Fail if any check fails.
 8. **Keep.** Upload each archive as a workflow artifact.
 9. **Upload** (published releases only). One final job downloads the artifacts, writes `SHA256SUMS.txt`, and uploads all files to the release that started the run, replacing any with the same name. It then adds a **Downloads** section to the end of the notes: the systems, whether the macOS app is signed, and what the release promises about patches (a pre-release, a 0.x beta release, or from 1.0.0 the full promise). A re-run replaces the section and keeps the notes above it.
 
@@ -82,7 +85,7 @@ The steps, and how to pull a bad release, are in [Releasing](../dev/releasing.md
 
 ### Signing
 
-The macOS app is signed with a Developer ID certificate and notarised by Apple when the six signing secrets are set in the `release` environment. The workflow imports the certificate into a keychain that lives only for the job, stores the notarisation API key there as a `notarytool` profile, and sets the names `LOOM_SIGN_IDENTITY`, `LOOM_NOTARY_PROFILE`, and `LOOM_NOTARY_KEYCHAIN`. `scripts/package-release.sh` then runs `scripts/sign-macos.sh`, which signs, notarises, and staples the app before it is zipped. **Check signature** then checks the app in the zip. The secrets, and the commands that set them, are in [Releasing](../dev/releasing.md#set-up-once-on-github).
+The macOS app is signed with a Developer ID certificate and notarised by Apple when the six signing secrets are set in the `release` environment. The workflow imports the certificate into a keychain that lives only for the job, stores the notarisation API key there as a `notarytool` profile, and sets the names `LOOM_SIGN_IDENTITY`, `LOOM_NOTARY_PROFILE`, and `LOOM_NOTARY_KEYCHAIN`. `scripts/package-release.sh` then runs `scripts/sign-macos.sh`, which signs, notarises, and staples the app, and again on the disk image once the app is in it. **Check signature** then checks the disk image, and the app inside it. *Why both:* the stapled image opens with no network check, and the stapled app passes Gatekeeper on its own once it is in Applications, even offline. The secrets, and the commands that set them, are in [Releasing](../dev/releasing.md#set-up-once-on-github).
 
 With no secrets set, the build is unsigned, and the workflow and the release notes say so. *Why:* the path without a certificate must keep working, for a dry run from a branch and before the secrets exist.
 
@@ -92,12 +95,12 @@ Without a certificate, `scripts/bundle-macos.sh` signs the bundle ad hoc, which 
 
 | System | Needs | Where it goes |
 |---|---|---|
-| macOS | Developer ID certificate and a notarisation API key, as GitHub secrets | The workflow fills a temporary keychain and sets the names. `scripts/package-release.sh` signs, notarises, and staples `LoomDSP.app` before it is zipped, as it does locally. |
+| macOS | Developer ID certificate and a notarisation API key, as GitHub secrets | The workflow fills a temporary keychain and sets the names. `scripts/package-release.sh` signs, notarises, and staples `LoomDSP.app`, then the disk image that holds it, as it does locally. |
 | Windows | A signing certificate, or a signing service account | Not yet: Windows has no download (ADR-0097). |
 
 ### First launch
 
-Builds without a certificate make the operating system warn. `README.txt`, the project README, and the getting-started guide give these steps. A notarised macOS build only asks once whether to open an app downloaded from the internet, and its `README.txt` says so instead: `scripts/package-release.sh` chooses the text by checking the stapled ticket.
+Builds without a certificate make the operating system warn. The project README and the getting-started guide give these steps, and on Linux the archive's `README.txt` too. A notarised macOS build only asks once whether to open an app downloaded from the internet, and the release notes say whether a release is signed.
 
 | System | What happens | What to do |
 |---|---|---|
@@ -123,24 +126,25 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 - [ ] Given a tag whose commit is not on `main`, then the workflow fails before building.
 - [x] Given an rc tag after another, `scripts/release_version.py` names the previous tag as the notes' start; given a full release, the previous full release (`scripts/tests/test_release_version.py`).
 - [ ] Given a saved draft, then no workflow runs.
-- [ ] Given all six signing secrets and a published release, then the macOS app in the zip passes `codesign --verify`, `stapler validate`, and `spctl --assess`, and the Downloads section says it is signed.
+- [ ] Given all six signing secrets and a published release, then the macOS disk image, and the app inside it, pass `codesign --verify`, `stapler validate`, and `spctl --assess`, and the Downloads section says it is signed.
 - [ ] Given no signing secrets, when the workflow runs, then it notes that the build is unsigned, and the Downloads section says so.
 - [ ] Given only some signing secrets, when the workflow runs, then the macOS build fails and names the missing ones.
 - [ ] Given a manual run, when it ends, then artifacts exist, the app is unsigned, and no release changed.
 - [ ] Given a re-run of a published release, then the files and the Downloads section are replaced, and the notes above it are kept.
 - [ ] Given a built binary, when the smoke test runs, then it exits with code 0 on each system.
 - [x] Given `fnox.toml` and the release workflow, then they name the same six CI signing secrets (`scripts/tests/test_release_version.py`).
-- [ ] Manual, on each system: download the release, check the checksum, open the app following `README.txt`, play `subtractive.ron` with a MIDI keyboard or **Hold note**, and hear sound.
+- [ ] Manual, on each system: download the release, check the checksum, install and open the app as the getting-started guide says, play `subtractive.ron` with a MIDI keyboard or **Hold note**, and hear sound.
+- [ ] Manual: the macOS disk image opens as the install window, with the app on the left, Applications on the right, and the background between them; dragging the app to Applications installs it.
 - [ ] Manual: `loom --help` runs from the unpacked Linux archive.
 
 ### macOS signing
 
 - [x] Given a bundle from `scripts/bundle-macos.sh`, when it is checked with `codesign --verify --deep --strict`, then it is valid (it is signed ad hoc over the whole bundle).
-- [x] Given no `LOOM_SIGN_IDENTITY`, when `scripts/package-release.sh macos arm64` runs, then `scripts/sign-macos.sh` says the app keeps its ad hoc signature, exits 0, and the zip's `README.txt` gives the Open Anyway steps.
+- [x] Given no `LOOM_SIGN_IDENTITY`, when `scripts/package-release.sh macos arm64` runs, then `scripts/sign-macos.sh` says the app keeps its ad hoc signature and the disk image is left unsigned, exits 0, and the disk image is written.
 - [x] Given `LOOM_SIGN_IDENTITY=-` (an ad hoc stand-in for a certificate), when `scripts/sign-macos.sh` runs, then the app is signed with the hardened runtime and the audio input entitlement, and it starts.
 - [ ] Manual: with Brylie's Developer ID and notary profile set, the script signs, notarises, and staples; on a second Mac, `spctl --assess` answers `source=Notarized Developer ID` and `xcrun stapler validate` succeeds ([macOS signing](../dev/macos-signing.md)).
 - [ ] Manual: the notarised app plays `subtractive.ron` with sound from a MIDI keyboard, so the hardened runtime blocks neither audio nor MIDI.
-- [ ] Manual: on macOS 15 or later, a downloaded build without a Developer ID opens after Open Anyway in System Settings, as `README.txt` says.
+- [ ] Manual: on macOS 15 or later, a downloaded build without a Developer ID opens after Open Anyway in System Settings, as the getting-started guide says.
 
 ## Out of scope
 

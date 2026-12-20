@@ -1,7 +1,9 @@
 #!/bin/sh
 # Packs the release-mode binaries into the download for one system. The
 # release workflow runs it once per target; you can run it by hand too.
-# What goes in each archive is in docs/design/releases.md.
+# What goes in each download is in docs/design/releases.md. On macOS it
+# is a disk image with an install window (packaging/macos/dmg-settings.py); on
+# Linux and Windows, an archive. The macOS art is in packaging/macos.
 #
 # Usage:
 #   scripts/package-release.sh OS ARCH [TARGET_TRIPLE]
@@ -17,7 +19,7 @@
 # Build first, for example:
 #   cargo build --release -p loom-app -p loom-cli
 #
-# The archive is written to dist/, and its path is printed last.
+# The download is written to dist/, and its path is printed last.
 set -eu
 
 if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
@@ -49,31 +51,24 @@ mkdir -p "$stage"
 
 case "$os" in
 macos)
-    # The app bundle is the download. `loom` is left out: a bare binary in
-    # a zip is not what a Mac user expects, and the app does everything.
+    # The app bundle is the download, in a disk image. `loom` is left out:
+    # a bare binary is not what a Mac user expects, and the app does
+    # everything.
     # macOS wants a plain number for the bundle version, so it gets the
     # Cargo.toml version and not a label like -alpha.1.
     LOOM_SKIP_BUILD=1 LOOM_TARGET="$triple" LOOM_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)" \
         LOOM_BUNDLE_ID=io.github.brylie.loomdsp \
         sh scripts/bundle-macos.sh >/dev/null
+    # The player drags only the app to Applications, so the licence goes
+    # inside it, before it is signed.
+    mkdir -p "$target/LoomDSP.app/Contents/Resources"
+    cp LICENSE "$target/LoomDSP.app/Contents/Resources/LICENSE"
     # Signs with a Developer ID and notarises when LOOM_SIGN_IDENTITY and
     # LOOM_NOTARY_PROFILE are set. Otherwise it says so and keeps the ad
     # hoc signature (docs/dev/macos-signing.md).
     sh scripts/sign-macos.sh "$target/LoomDSP.app"
     # ditto keeps the permissions and attributes that a plain copy drops.
     ditto --norsrc --noextattr --noqtn "$target/LoomDSP.app" "$stage/LoomDSP.app"
-    if xcrun stapler validate -q "$stage/LoomDSP.app" >/dev/null 2>&1; then
-        first_launch="Double-click LoomDSP.app. The first time, macOS asks whether you
-want to open an app downloaded from the internet. Choose Open."
-    else
-        first_launch="Double-click LoomDSP.app. macOS refuses to open it the first time,
-because Apple has not checked (notarised) this build yet. Close that
-message. Open System Settings, then Privacy & Security, and under
-Security choose Open Anyway beside LoomDSP. Confirm with Open Anyway and
-your password when macOS asks. You do this once.
-On macOS 14 or older, you can instead right-click LoomDSP.app and
-choose Open, then Open again."
-    fi
     ;;
 windows)
     cp "$target/loom-app.exe" "$target/loom.exe" "$stage/"
@@ -93,16 +88,19 @@ If it does not start, run: chmod +x loom-app"
     ;;
 esac
 
-# The library patches ship in the package until the app's patch library
-# browser can download them (docs/design/patch-library.md, rule 12).
-mkdir -p "$stage/patch-library"
-cp -R patch-library/patches "$stage/patch-library/patches"
-# The app can be translocated away from this folder on macOS. The marker
-# identifies these patches as bundled library patches when the player opens one.
-: > "$stage/patch-library/patches/.loomdsp-bundled-library"
-cp LICENSE "$stage/LICENSE"
+# The disk image holds only the app: the install window explains itself,
+# and the app bundles no library patches (docs/design/patch-library.md,
+# rule 12). The archives for Linux and Windows still carry the patches and
+# a README.txt until the app's patch library browser can download them.
+if [ "$os" != macos ]; then
+    mkdir -p "$stage/patch-library"
+    cp -R patch-library/patches "$stage/patch-library/patches"
+    # The marker identifies these patches as bundled library patches when
+    # the player opens one.
+    : > "$stage/patch-library/patches/.loomdsp-bundled-library"
+    cp LICENSE "$stage/LICENSE"
 
-cat > "$stage/README.txt" <<TEXT
+    cat > "$stage/README.txt" <<TEXT
 LoomDSP $version
 
 A free, open-source modular synthesizer. This is a beta release, before
@@ -123,12 +121,30 @@ Getting started: https://github.com/brylie/LoomDSP/blob/main/docs/guide/getting-
 Source and issues: https://github.com/brylie/LoomDSP
 Licence: Apache-2.0 (see LICENSE)
 TEXT
+fi
 
 case "$os" in
 macos)
-    archive="dist/$name.zip"
+    # dmgbuild (MIT) writes the window's layout into the image without
+    # scripting Finder, so it works on a CI machine with no screen. It runs
+    # at this exact version, through uvx or pipx, so nothing needs
+    # installing first.
+    dmgbuild_version=2.0.0
+    if command -v uvx >/dev/null 2>&1; then
+        dmgbuild="uvx --from dmgbuild==$dmgbuild_version dmgbuild"
+    elif command -v pipx >/dev/null 2>&1; then
+        dmgbuild="pipx run --spec dmgbuild==$dmgbuild_version dmgbuild"
+    else
+        echo "package-release.sh: the disk image needs uvx or pipx to run dmgbuild" >&2
+        exit 1
+    fi
+    archive="dist/$name.dmg"
     rm -f "$archive"
-    (cd dist && ditto -c -k --norsrc --noextattr --noqtn --keepParent "$name" "$name.zip")
+    $dmgbuild -s packaging/macos/dmg-settings.py -D app="$stage/LoomDSP.app" \
+        -D background=packaging/macos/dmg-background.tiff LoomDSP "$archive" >&2
+    # The image is signed and notarised too, so macOS checks it once when
+    # it opens and the app inside needs no further step.
+    sh scripts/sign-macos.sh "$archive"
     ;;
 windows)
     archive="dist/$name.zip"

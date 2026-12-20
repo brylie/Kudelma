@@ -64,8 +64,8 @@ Then:
    shasum -a 256 -c SHA256SUMS.txt --ignore-missing
    ```
 
-2. On a Mac, unzip and open `LoomDSP.app` with a double-click. A signed build opens after one question. An unsigned one needs the steps in its `README.txt`.
-3. Open `patch-library/patches/subtractive.ron`, play it with a MIDI keyboard or **Hold note**, and hear sound.
+2. On a Mac, open the `.dmg`. Check that the install window shows LoomDSP, the Applications folder, and the background between them. Drag LoomDSP to Applications and open it from there. A signed build opens after one question. An unsigned one needs the steps in the [getting-started guide](../guide/getting-started.md).
+3. Open `subtractive.ron` (from the [patch library](https://brylie.github.io/LoomDSP/library/), or the Linux download's `patch-library/patches`), play it with a MIDI keyboard or **Hold note**, and hear sound.
 4. On Linux, run `./loom-app` and `./loom --help` from the unpacked folder.
 
 ### If the build fails
@@ -106,7 +106,7 @@ GitHub has no "yank". To pull a release that is broken or unsafe:
    gh run list --workflow release.yml --event release --status queued
    gh run cancel <run-id>    # for each run listed
    gh run watch <run-id>     # until each has stopped
-   gh release delete-asset v0.1.0 LoomDSP-0.1.0-macos-arm64.zip
+   gh release delete-asset v0.1.0 LoomDSP-0.1.0-macos-arm64.dmg
    ```
 
 3. Publish a fixed release with a new version (0.1.1), never the same tag again. People and tools may already have the old files under that name.
@@ -241,8 +241,8 @@ The ruleset stops other people and other apps. It cannot tell you from an agent 
 
 1. The macOS build job of a published release imports the certificate into a keychain that lives only for that job, with a random password.
 2. It stores the API key as the `loomdsp-notary` profile in that keychain.
-3. It sets `LOOM_SIGN_IDENTITY`, `LOOM_NOTARY_PROFILE`, and `LOOM_NOTARY_KEYCHAIN`. `scripts/package-release.sh` then signs, notarises, and staples the app, as it does on your Mac.
-4. **Check signature** unpacks the zip and checks the signature, the stapled ticket, and Gatekeeper's verdict.
+3. It sets `LOOM_SIGN_IDENTITY`, `LOOM_NOTARY_PROFILE`, and `LOOM_NOTARY_KEYCHAIN`. `scripts/package-release.sh` then signs, notarises, and staples the app and then the disk image, as it does on your Mac.
+4. **Check signature** checks the disk image's signature, stapled ticket, and Gatekeeper's verdict, then mounts it and checks the same for the app inside.
 5. The keychain and the key files are deleted, even when a step fails.
 
 The job that writes to the release holds no secrets. The build jobs cannot write releases.
