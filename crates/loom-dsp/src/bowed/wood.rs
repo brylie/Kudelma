@@ -97,7 +97,8 @@ pub(super) const CELLO: Body = [
 /// 6 dB at 700 Hz under a cut at 2,500 Hz, both notes were half an octave
 /// brighter than the takes. With a dip of 3 dB under a cut at 2,000 Hz they are
 /// within a fifth of an octave. A dip of 9 dB at 1 kHz under a cut at 1,700 Hz
-/// fits the takes more closely still. But
+/// fits the steady part of the takes more closely still, and their start less
+/// closely. But
 /// the notes are made equally loud, and so a body that gives so little above
 /// 800 Hz has its high notes and harmonics made much louder, with the push of
 /// the bow under them: random settings in the lab then came to full scale.

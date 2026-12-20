@@ -128,34 +128,34 @@ The string gives a wave whose partial `n` is `1/n` as high as the first, a sawto
 
 Brightness, as the voice at velocity 127 against the take, in octaves. Below 0 the voice is duller.
 
-| Take | Recorded, attack and body | Before, attack and body | Now, attack and body | Rise: recorded, ours |
-|---|---|---|---|---|
-| Violin E5, E string | 3,455 and 2,167 Hz | −1.16 and −0.48 | −0.75 and −0.06 | 119 ms, 69 ms |
-| Violin E5, A string | 1,816 and 1,933 Hz | −0.23 and −0.31 | +0.18 and +0.10 | 48 ms, 69 ms |
-| Violin G5 | 2,426 and 2,049 Hz | −0.96 and −0.72 | −0.55 and −0.31 | 239 ms, 67 ms |
-| Violin A5 | 2,323 and 3,844 Hz | −0.79 and −1.51 | −0.40 and −1.12 | 204 ms, 71 ms |
-| Violin C6 | 2,424 and 2,391 Hz | −0.58 and −0.56 | −0.21 and −0.19 | 91 ms, 64 ms |
-| Viola C4, C string | 451 and 456 Hz | −0.02 and +0.01 | −0.03 and 0.00 | 281 ms, 62 ms |
-| Viola C4, G string | 605 and 747 Hz | −0.45 and −0.71 | −0.45 and −0.71 | 203 ms, 62 ms |
-| Cello C3 | 337 and 326 Hz | −0.26 and 0.00 | −0.25 and 0.00 | 63 ms, 39 ms |
-| Cello E3 | 236 and 312 Hz | +0.26 and −0.10 | +0.26 and −0.10 | 233 ms, 37 ms |
-| Double bass E1 | 158 and 142 Hz | +0.47 and +0.61 | +0.07 and +0.19 | 200 ms, 123 ms |
-| Double bass A1 | 170 and 156 Hz | +0.36 and +0.49 | −0.02 and +0.10 | 160 ms, 110 ms |
+| Take | Recorded, attack and body | Ours, attack and body | Rise: recorded, ours |
+|---|---|---|---|
+| Violin E5, E string | 3,455 and 2,167 Hz | −0.75 and −0.06 | 119 ms, 69 ms |
+| Violin E5, A string | 1,816 and 1,933 Hz | +0.18 and +0.10 | 48 ms, 69 ms |
+| Violin G5 | 2,426 and 2,049 Hz | −0.55 and −0.31 | 239 ms, 67 ms |
+| Violin A5 | 2,323 and 3,844 Hz | −0.40 and −1.12 | 204 ms, 71 ms |
+| Violin C6 | 2,424 and 2,391 Hz | −0.21 and −0.19 | 91 ms, 64 ms |
+| Viola C4, C string | 451 and 456 Hz | −0.03 and 0.00 | 281 ms, 62 ms |
+| Viola C4, G string | 605 and 747 Hz | −0.45 and −0.71 | 203 ms, 62 ms |
+| Cello C3 | 337 and 326 Hz | −0.25 and 0.00 | 63 ms, 39 ms |
+| Cello E3 | 236 and 312 Hz | +0.26 and −0.10 | 233 ms, 37 ms |
+| Double bass E1 | 158 and 142 Hz | +0.07 and +0.19 | 200 ms, 123 ms |
+| Double bass A1 | 170 and 156 Hz | −0.02 and +0.10 | 160 ms, 110 ms |
 
 What the takes showed, and what follows from it:
 
-- **Violin.** The partials of the five takes stand 3 to 10 dB over a sawtooth from 1.6 to 6.3 kHz, against the first partials near 800 Hz, and fall from there by about 6 dB in each third of an octave. So the bridge's hill is 10 dB at 3 kHz, and the high cut is at 8 kHz. Before, a hill of 6 dB at 2,300 Hz under a cut at 5,500 Hz lay 6 to 10 dB under the takes from 3 to 10 kHz.
-- **Double bass.** The partials of the two takes fall under a sawtooth from 250 Hz up: by 9 dB near 800 Hz and by 14 dB near 2 kHz, against those from 80 to 160 Hz. So the body has a shallow, wide dip of 3 dB at 700 Hz in the place of a hill of 6 dB, and its high cut is at 2,000 Hz, not 2,500 Hz. These numbers follow the two takes, so the match in the table is no test of them: no other take of a double bass was measured. By the tour's measure of noise its attack is 5 dB nearer to the takes and still 7 to 14 dB from them. Most of that is the steeper fall of the high partials, which the measure counts too, and not less noise of the hair.
-  A dip of 9 dB at 1 kHz under a cut at 1,700 Hz fits the two takes more closely, within 0.2 octaves on both. It is not used. *Why:* each note is made equally loud, so a body that gives so little above 800 Hz has its high notes and harmonics made much louder, and the push of the bow under them with them. With that body, random settings in the lab came to full scale. With this one they come to 0.91, and a section to 0.92, where they came to 0.70 and 0.77 before.
-- **Every instrument.** A fifth of the sound, the string alone, used to pass beside the body's high cut. So above the cut a partial was never more than 14 dB under the string's own. In the takes of the cello and the double bass they lie 20 to 50 dB under it from 4 kHz up. The string alone now goes through the high cut too. The two waves used to cancel in part near the cut, and no longer do. So the high cuts of the viola, the cello, the viola da gamba, and the erhu are a fifth lower, which leaves each of their curves within 1 dB of what it was up to 5 kHz and within 3 dB up to 10 kHz. Above that they now go on falling.
+- **Violin.** The partials of the five takes stand 3 to 10 dB over a sawtooth from 1.6 to 6.3 kHz, against the first partials near 800 Hz, and fall from there by about 6 dB in each third of an octave. So the bridge's hill is 10 dB at 3 kHz, and the high cut is at 8 kHz. A hill of 6 dB at 2,300 Hz under a cut at 5,500 Hz lies 6 to 10 dB under the takes from 3 to 10 kHz, and leaves the body of each note 0.3 to 1.5 octaves duller than its take.
+- **Double bass.** The partials of the two takes fall under a sawtooth from 250 Hz up: by 9 dB near 800 Hz and by 14 dB near 2 kHz, against those from 80 to 160 Hz. So the body has a shallow, wide dip of 3 dB at 700 Hz in the place of a bridge's hill, and its high cut is at 2,000 Hz. With a hill of 6 dB there and a cut at 2,500 Hz, both notes are half an octave brighter than the takes. These numbers follow the two takes, so the match in the table is no test of them: no other take of a double bass was measured. By the tour's measure of noise its attack is 7 to 14 dB more like noise than the takes. That measure counts the fall of the high partials too, and not only the noise of the hair.
+  A dip of 9 dB at 1 kHz under a cut at 1,700 Hz fits the body of the two takes more closely, within 0.1 octaves, and their attack less closely. It is not used. *Why:* each note is made equally loud, so a body that gives so little above 800 Hz has its high notes and harmonics made much louder, and the push of the bow under them with them. With that body, random settings in the lab come to full scale. With this one they come to 0.91, and a section to 0.92.
+- **Every instrument.** A fifth of the sound is the string alone, at the usual Body. If it passed beside the body's high cut, a partial above the cut would never be more than 14 dB under the string's own. In the takes of the cello and the double bass they lie 20 to 50 dB under it from 4 kHz up. So the string alone goes through the high cut too, and every curve goes on falling above its cut.
 
 Open, and why:
 
-- **Violin A5** is still 1.1 octaves duller in its body. In that take the fifth and sixth partials, at 4.4 and 5.3 kHz, are as high as the first. A wide hill that gave A5 so much would make C6 brighter than its take. A narrow peak fitted to one take of one violin would be that violin, not a violin.
-- **The violin's steady noise** is 2 dB stronger than it was at the usual Hair, since the hair's noise goes through the higher hill. It lies inside the spread of the takes, and 2 to 5 dB over three of them.
+- **Violin A5** is 1.1 octaves duller in its body. In that take the fifth and sixth partials, at 4.4 and 5.3 kHz, are as high as the first. A wide hill that gave A5 so much would make C6 brighter than its take. A narrow peak fitted to one take of one violin would be that violin, not a violin.
+- **The violin's steady noise** goes through the hill too. At the usual Hair it lies inside the spread of the takes, and 2 to 5 dB over three of them.
 - **The violin's attack** is 0.2 to 0.75 octaves duller than the four E string takes. Their first 80 ms are mostly the noise of the bow before the string speaks, 10 to 23 dB more like noise than ours. The takes also rise more slowly than the voice, in 48 to 239 ms against 64 to 71 ms: a fortissimo player leans into the note.
 - **The viola's G string take** is 0.7 octaves brighter than its C string take at the same pitch. One voice has one colour for a pitch, and it follows the C string.
-- **The cello and the viola fall faster than the voice** above 1 and 2.5 kHz, by 10 to 15 dB, in these takes. The brightness does not show it, since little power lies there. Their bodies are not changed here.
+- **The cello and the viola fall faster than the voice** above 1 and 2.5 kHz, by 10 to 15 dB, in these takes. The brightness does not show it, since little power lies there. Their bodies do not follow these takes there.
 - **A harder bow is no brighter.** Velocity changes the level of a note and hardly its colour: 699 Hz at velocity 20 and 788 Hz at 127 on one violin note, a sixth of an octave. On a real string a heavier bow makes a sharper corner and more high partials (L. Cremer, 1981). There are only fortissimo takes to measure, so this waits.
 
 ## Recipe
