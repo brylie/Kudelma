@@ -73,7 +73,7 @@ fn clean() -> Ui {
     ui.send(Message::PanelEdit(edit::Message::Command(Command::AddLabel)));
     ui.send(Message::PanelEdit(edit::Message::Toggle));
     ui.send(Message::TogglePane);
-    ui.focus(&crate::toolbar::toolbar_id().with("save"));
+    ui.focus(&crate::toolbar::toolbar_id().with("file"));
     ui.send(Message::File(FileAction::Save));
     assert!(!ui.app().unsaved(), "clean to start");
     let _ = fake::asked();
@@ -120,10 +120,7 @@ fn type_draft(ui: &mut Ui, kind: Draft, text: Text) -> UiId {
         }
         Draft::Value => {
             ui.send(Message::Inspector(crate::inspector::Message::SelectModule(FILTER)));
-            let at = ui.value_field(FILTER, CUTOFF);
-            let _ = ui.move_to(at);
-            let _ = ui.press();
-            let _ = ui.release();
+            ui.open_value_field(FILTER, CUTOFF);
             let _ = ui.typewrite(match text {
                 Text::Good => "1234",
                 Text::Bad => "abc",
@@ -377,8 +374,10 @@ fn save_commits_the_focused_fields_draft() {
         ui.tap(Key::Character('s'), Modifiers::platform_shortcut());
         assert!(holds(&path, kind), "{kind:?} is in the file");
         let _ = ui.redraw();
+        // A value's field gives its place back to the value box, under the
+        // same UI ID, so the focus stays on the part.
         assert_eq!(
-            ui.focused_field().as_ref(),
+            ui.runtime().focused(),
             Some(&field),
             "{kind:?}: the field keeps the focus"
         );
@@ -387,7 +386,7 @@ fn save_commits_the_focused_fields_draft() {
     }
 }
 
-/// A press on the toolbar's Save button is not leaving the field: a draft
+/// A pick of File › Save with the pointer is not leaving the field: a draft
 /// that cannot commit stays, and stops the save with its reason, rather
 /// than being dropped by the field's leave rule. A toolbar button takes no
 /// focus from a press, so the field keeps it and its leave rule never runs;
@@ -399,28 +398,20 @@ fn a_press_on_save_keeps_a_bad_draft() {
         let path = file(&ui);
         let before = std::fs::read(&path).unwrap();
         let field = type_draft(&mut ui, kind, Text::Bad);
-        let save = crate::toolbar::toolbar_id().with("save");
-        let at = ui.field(&save);
-        let _ = ui.move_to(at);
-        let _ = ui.press();
-        let _ = ui.release();
+        let _ = ui.choose(crate::toolbar::BarMenu::File, "save");
         assert_eq!(std::fs::read(&path).unwrap(), before, "{kind:?}: nothing written");
         assert_refused(&mut ui, &field, kind);
     }
 }
 
-/// A press on the toolbar's Save button writes a good draft.
+/// A pick of File › Save with the pointer writes a good draft.
 #[test]
 fn a_press_on_save_writes_the_draft() {
     for kind in DRAFTS {
         let mut ui = clean();
         let path = file(&ui);
         let _ = type_draft(&mut ui, kind, Text::Good);
-        let save = crate::toolbar::toolbar_id().with("save");
-        let at = ui.field(&save);
-        let _ = ui.move_to(at);
-        let _ = ui.press();
-        let _ = ui.release();
+        let _ = ui.choose(crate::toolbar::BarMenu::File, "save");
         assert!(holds(&path, kind), "{kind:?} is in the file");
         assert!(!ui.app().unsaved(), "{kind:?}: saved");
     }
@@ -664,5 +655,31 @@ fn a_refused_row_is_named() {
         let tree = ui.a11y_tree();
         let said = tree.node_by_id(&field).description().map(str::to_string);
         assert!(said.is_some_and(|said| said.starts_with(reason)), "{kind:?}");
+    }
+}
+
+/// Closing the sidebar with Cmd+I or Ctrl+I while its field holds a draft
+/// settles the draft as leaving the field does: a bad one is dropped and
+/// a good one commits. A save after it never stops on a field that is not
+/// laid out (visual-system.md, The sidebar).
+#[test]
+fn closing_the_sidebar_settles_its_draft() {
+    for text in [Text::Bad, Text::Good] {
+        let mut ui = clean();
+        let path = file(&ui);
+        let before = std::fs::read(&path).unwrap();
+        let _ = type_draft(&mut ui, Draft::Value, text);
+        let _ = ui.tap(
+            loom_ui_core::Key::Character('i'),
+            loom_ui_core::Modifiers::platform_shortcut(),
+        );
+        let _ = ui.redraw();
+        assert!(!ui.app().sidebar_open);
+        assert!(ui.app().session.value_draft.is_none(), "{text:?}: settled");
+        ui.send(Message::File(FileAction::Save));
+        let _ = ui.redraw();
+        let written = std::fs::read(&path).unwrap() != before;
+        assert_eq!(written, matches!(text, Text::Good), "{text:?}");
+        assert!(ui.app().alerts.status().starts_with("saved"), "{text:?}");
     }
 }

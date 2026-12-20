@@ -53,7 +53,6 @@ use crate::access::Access;
 use crate::field::FieldBlock;
 use crate::flow::Flow;
 pub(crate) use crate::kind::Kind;
-use crate::radio::RadioPart;
 use crate::text::TextBlock;
 use loom_ui_core::{Color, Face, IdKey, Key, Point, Span, TextStyle, UiId, Weight};
 use std::num::NonZeroU16;
@@ -159,6 +158,9 @@ pub(crate) struct Look {
     pub(crate) states: Option<Looks>,
     /// A soft shadow under its box (section 5, rule 15).
     pub(crate) shadow: Option<ShadowStyle>,
+    /// How its box stands when it has no state looks: flat, raised, or
+    /// sunk (visual-system.md, Surfaces).
+    pub(crate) relief: crate::paint::Relief,
 }
 
 /// A soft shadow under an element's box, from an app's token (section 5,
@@ -239,6 +241,17 @@ pub struct StateLook {
     /// The colour of the text inside it that sets none of its own. `None`
     /// leaves it to the panel style's text colour.
     pub text: Option<Color>,
+    /// The colour of the quiet text inside it ([`Element::quiet`]). `None`
+    /// leaves it to the panel style's quiet colour. A highlighted menu row
+    /// sets it, as quiet text on the row's raised fill is too faint to
+    /// read (visual-system.md, Menus).
+    pub quiet: Option<Color>,
+    /// How its box stands: raised while it waits to be pressed, sunk while
+    /// it is held or on (visual-system.md, Surfaces).
+    pub relief: crate::paint::Relief,
+    /// The soft shadow under it in this state, which a pressed button
+    /// loses as it sinks. `None` keeps the element's own.
+    pub shadow: Option<ShadowStyle>,
 }
 
 /// How an element that can be pressed looks in each state (visual-system.md,
@@ -282,7 +295,7 @@ impl Looks {
     }
 }
 
-/// The size of a radio's round mark or a check box's box, and the room
+/// The size of a check box's box, or a menu item's mark, and the room
 /// between it and its label, in logical pixels, which the host gives from
 /// its style tokens (ui-layer.md, section 5, rule 17).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -316,6 +329,18 @@ pub enum Placement {
     },
     /// Centred in the window, for a panel that belongs to no one place.
     Centred,
+    /// Beside the element with this UI ID, in another panel: a submenu
+    /// beside its item. Its left edge is `inset` past the element's right
+    /// edge and its top `inset` above the element's top, so with its own
+    /// padding as `inset` its first row is level with the element and its
+    /// edge meets the menu's. When it does not fit at the right, it goes
+    /// as far to the left of the element instead.
+    Beside {
+        /// The element it goes beside.
+        of: UiId,
+        /// How far out from the element's box it goes.
+        inset: f32,
+    },
 }
 
 /// A link inside a rich text: the bytes of the text it covers, and what
@@ -402,6 +427,9 @@ pub struct Element {
     pub(crate) height: Length,
     pub(crate) min: (Option<f32>, Option<f32>),
     pub(crate) max: (Option<f32>, Option<f32>),
+    /// A fill size that shares its parent's room from nothing, not from its
+    /// content ([`Element::even`]).
+    pub(crate) even: bool,
     pub(crate) padding: Padding,
     pub(crate) spacing: f32,
     pub(crate) align_x: Option<Align>,
@@ -455,6 +483,7 @@ impl Element {
             height: Length::Shrink,
             min: (None, None),
             max: (None, None),
+            even: false,
             padding: Padding::default(),
             spacing: 0.0,
             align_x: None,
@@ -551,6 +580,7 @@ impl Element {
                 colour: None,
                 quiet: false,
                 live: false,
+                cut: false,
             }),
             Vec::new(),
         )
@@ -590,6 +620,7 @@ impl Element {
                 colour: None,
                 quiet: false,
                 live: false,
+                cut: false,
             }),
             Vec::new(),
         )
@@ -707,61 +738,12 @@ impl Element {
         self
     }
 
-    /// A group of `radios`, built with [`Element::radio`], one under
-    /// another, named `label` for a screen reader (ui-layer.md, section 6,
-    /// rule 9; the WAI-ARIA radio group pattern). The group is one focus
-    /// stop: Tab lands on the chosen radio, or the first when none is, and
-    /// the arrows move among them and choose. Give it a key, and space the
-    /// radios with [`Element::spacing`] so no ring touches a neighbour.
-    ///
-    /// A group of one radio gives no node of its own (section 7, rule 29):
-    /// it would only say the radio's name twice, so the radio's node sits
-    /// where the group's would, and `label` is not used. It stays a keyed
-    /// element in the layout, so the radio's UI ID is the same either way.
-    pub fn radio_group(label: impl Into<String>, radios: impl IntoIterator<Item = Element>) -> Self {
-        let radios: Vec<Element> = radios.into_iter().collect();
-        let alone = radios.len() == 1;
-        let mut group = Self::new(Kind::Radio(RadioPart::Group), radios);
-        if !alone {
-            group.access = Some(Access::new(crate::access::Role::RadioGroup, label));
-        }
-        group
-    }
-
-    /// The mark of a radio alone, `size` across, for a menu's radio item,
-    /// whose row is a menu item and no radio of a group.
-    pub fn radio_mark(selected: bool, size: f32) -> Self {
-        Self::new(Kind::RadioMark(selected), Vec::new())
+    /// The mark of a check box alone, `size` across, for a menu's
+    /// checkable item (`menuitemcheckbox`), whose row is the menu item.
+    pub fn check_mark(on: bool, size: f32) -> Self {
+        Self::new(Kind::CheckMark(on), Vec::new())
             .width(Length::Fixed(size))
             .height(Length::Fixed(size))
-    }
-
-    /// A radio named `label`, set in `style`, chosen when `selected`, its
-    /// mark sized by `mark`, for [`Element::radio_group`]. A press on it, or
-    /// a key that chooses it, reaches the app as
-    /// [`App::clicked`](crate::App::clicked) on the next turn; the app keeps
-    /// which one is chosen. It needs a key.
-    pub fn radio(label: impl Into<String>, style: TextStyle, selected: bool, mark: MarkSize) -> Self {
-        let label = label.into();
-        let size = mark.size;
-        // The mark sits on the middle of the label's first line.
-        let lift = ((style.size * style.line_height - size) / 2.0).max(0.0);
-        let mark_element = Self::radio_mark(selected, size);
-        let gap = mark.gap;
-        let mark = Self::column([mark_element]).padding(Padding {
-            top: lift,
-            ..Padding::default()
-        });
-        let words = Self::column([Self::text(label.clone(), style)]);
-        let mut radio = Self::new(Kind::Radio(RadioPart::Radio { selected }), vec![mark, words]);
-        radio.spacing = gap;
-        radio.focusable = true;
-        radio.access = Some(
-            Access::new(crate::access::Role::RadioButton, label)
-                .value(crate::access::Value::On(selected))
-                .action(crate::access::Action::Click),
-        );
-        radio
     }
 
     /// A slider showing `slider`'s position, from 0 to 1 along its travel
@@ -782,6 +764,26 @@ impl Element {
         let mut element = Self::new(Kind::Slider(slider), Vec::new())
             .width(Length::FILL)
             .height(Length::Fixed(slider.look().target));
+        element.focusable = true;
+        element
+    }
+
+    /// A number box showing `number`'s value as `text`, set in `style`
+    /// (panel-widgets.md, Number): the text centred in a box the app
+    /// styles, with a background, a relief, padding, and a least height. It
+    /// is a focus stop. A drag up or down, a double-click's reset, a key,
+    /// and a screen reader's Increment and Decrement reach the app through
+    /// [`App::slid`](crate::App::slid), as a slider's do; typing and a
+    /// still click through [`App::typing`](crate::App::typing).
+    ///
+    /// It needs a key, and a node the app gives with [`Element::access`]:
+    /// `Role::SpinButton` for a whole number, `Role::Slider` for a
+    /// continuous one, named by its parameter, with the parameter's own
+    /// value and range, offering Increment, Decrement, and SetValue.
+    pub fn number_box(number: crate::number_box::NumberBox, text: impl Into<String>, style: TextStyle) -> Self {
+        let mut element = Self::new(Kind::NumberBox(number), vec![Self::text(text, style)])
+            .align_x(crate::Align::Center)
+            .align_y(crate::Align::Center);
         element.focusable = true;
         element
     }
@@ -844,7 +846,22 @@ impl Element {
             })
             .background(style.background)
             .border(style.border_width, style.border)
+            .relief(style.relief)
             .radius(style.radius);
+        // Under the pointer its well lightens a step; pressed, it stays so.
+        if let Some(hovered) = style.hovered {
+            let state = |background| crate::element::StateLook {
+                background: Some(background),
+                relief: style.relief,
+                ..crate::element::StateLook::default()
+            };
+            element = element.looks(Looks {
+                normal: state(style.background),
+                hovered: state(hovered),
+                pressed: state(hovered),
+                off: state(style.background),
+            });
+        }
         element.focusable = true;
         element.access = Some(access);
         element
@@ -880,6 +897,23 @@ impl Element {
             .min_height(height)
     }
 
+    /// A menu item's mark, `size` square, in `colour`: a tick for a
+    /// checked item, or a dot for the chosen radio item of a group, and empty
+    /// space of the same size when `on` is false, so every label in the
+    /// menu starts at one place. The item's row carries its role and its
+    /// checked state; the mark only draws.
+    pub fn menu_mark(radio: bool, on: bool, colour: Color, size: f32) -> Self {
+        if !on {
+            return Self::space(Length::Fixed(size), Length::Fixed(size));
+        }
+        let glyph = if radio {
+            crate::glyph::Glyph::Dot(colour)
+        } else {
+            crate::glyph::Glyph::Tick(colour)
+        };
+        Self::glyph(glyph, size)
+    }
+
     /// A drawn mark, `size` square.
     pub(crate) fn glyph(glyph: crate::glyph::Glyph, size: f32) -> Self {
         Self::new(Kind::Glyph(glyph), Vec::new())
@@ -892,28 +926,6 @@ impl Element {
     /// panel, as a select's open list does.
     pub(crate) fn passive(mut self) -> Self {
         self.passive = true;
-        self
-    }
-
-    /// For a radio, a second line under its label, `text` set in `style`,
-    /// in the panel style's quiet colour. It is part of the radio: a press
-    /// on it chooses the radio, the ring goes around both lines, and it is
-    /// the radio's description. Other elements have no note, so a debug
-    /// build panics on one.
-    pub fn note(mut self, text: impl Into<String>, style: TextStyle) -> Self {
-        if !matches!(self.kind, Kind::Radio(RadioPart::Radio { .. })) {
-            debug_assert!(false, "only a radio has a note");
-            return self;
-        }
-        let text = text.into();
-        if let Some(words) = self.children.last_mut() {
-            let mut note = Self::text(text.clone(), style);
-            if let Kind::Text(TextBlock { quiet, .. }) = &mut note.kind {
-                *quiet = true;
-            }
-            words.children.push(note);
-        }
-        self.access = self.access.map(|access| access.description(text));
         self
     }
 
@@ -980,6 +992,16 @@ impl Element {
         self
     }
 
+    /// Shares its parent's room evenly with the other fill sizes that do,
+    /// whatever its content: a fill size grows from nothing, not from its
+    /// content's size, though never under its least size. Two even sides
+    /// round a middle part keep the middle part in the middle, as a bar's
+    /// sides keep its centre button centred.
+    pub fn even(mut self) -> Self {
+        self.even = true;
+        self
+    }
+
     /// The narrowest it may get.
     pub fn min_width(mut self, width: f32) -> Self {
         self.min.0 = Some(width);
@@ -1038,6 +1060,20 @@ impl Element {
             *wrap = true;
         } else {
             self.wrap = true;
+        }
+        self
+    }
+
+    /// For one line of text: when its box is narrower than it, its middle
+    /// gives way to "…", measured, so its start and its end stay seen, as
+    /// a folder's path does in a menu (visual-system.md, Submenus). It can
+    /// shrink to the "…" alone, so it never widens what holds it. Other
+    /// elements have no letters, so a debug build panics on one.
+    #[must_use]
+    pub fn cut_middle(mut self) -> Self {
+        match &mut self.kind {
+            Kind::Text(TextBlock { cut, wrap: false, .. }) => *cut = true,
+            _ => debug_assert!(false, "only one line of text is cut in the middle"),
         }
         self
     }
@@ -1103,6 +1139,18 @@ impl Element {
         match &mut self.kind {
             Kind::Text(TextBlock { colour: set, .. }) => *set = Some(colour),
             _ => debug_assert!(false, "only text has a colour"),
+        }
+        self
+    }
+
+    /// For text, quiet letters: the panel style's quiet colour, or the
+    /// quiet colour of the state look around it ([`StateLook::quiet`]), so
+    /// a key beside a menu item's label reads on the item's highlight too.
+    /// Other elements have no letters, so a debug build panics on one.
+    pub fn quiet(mut self) -> Self {
+        match &mut self.kind {
+            Kind::Text(TextBlock { quiet, .. }) => *quiet = true,
+            _ => debug_assert!(false, "only text can be quiet"),
         }
         self
     }
@@ -1238,6 +1286,14 @@ impl Element {
     /// only by its panel's clip (section 5, rule 15).
     pub fn shadow(mut self, shadow: ShadowStyle) -> Self {
         self.look.shadow = Some(shadow);
+        self
+    }
+
+    /// Raises or sinks the element's box: raised for a part to press, sunk
+    /// for one to read or fill in (visual-system.md, Surfaces). States set
+    /// by [`Self::looks`] set their own.
+    pub fn relief(mut self, relief: crate::paint::Relief) -> Self {
+        self.look.relief = relief;
         self
     }
 

@@ -1225,6 +1225,7 @@ impl CanvasModel<'_> {
             let at = crate::hover::place(size, anchor, bounds, p);
             painter.begin_layer(bounds);
             painter.quad(Quad {
+                relief: Default::default(),
                 angle: 0.0,
                 rect: Rect::new(at, size),
                 fill: p.surfaces.tile,

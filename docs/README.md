@@ -10,6 +10,7 @@ LoomDSP is in early alpha. See the [roadmap](product/roadmap.md) for the current
 |---|---|---|
 | [Getting started](guide/getting-started.md) | Musicians and testers | Run the desktop app, play a patch, and patch while it plays |
 | [Architecture](dev/architecture.md) | Developers | How the crates, threads, compiler, and canvas fit together, and where to start |
+| [Design guidelines](dev/design-guidelines.md) | Developers, designers, and agents | How a module or a view should look and move, in short rules with links to their specifications |
 | [Looking at one module](dev/module-view.md) | Developers | Open one module alone, or draw all its states in one picture |
 | [Compare acoustic instruments offline](dev/acoustic-review.md) | Developers and musicians | Play dry voices and mixes, compare local WAVs and measure a stroke |
 | [Commands](dev/commands.md) | Developers and agents | Every command for checks, tests, reference files, reports, and the app |

@@ -424,22 +424,13 @@ impl CanvasModel<'_> {
             .and_then(|cells| cells.get(cell.step))
             .copied();
         let empty = held.is_some_and(|held| held.is_empty(form, data.shows));
-        // A step past the length is thin, so the ring and its band cover its
-        // ends: it is drawn again inside them, closed.
-        let thin = held.filter(|_| data.past_length(cell.lane, cell.step));
         let mut marks = Marks::default();
         if view.layout == crate::GridLayout::Ring {
             let whole = view.sector(place.origin, cell.lane, cell.step, controls.cell_inset);
             let bound = whole.trim(within);
-            if thin.is_some() {
-                marks.arcs.push(whole.past_length(data.shows, p).fill(tile));
-            }
             marks.arcs.extend(bound.frame(width + px, tile));
             marks.arcs.extend(bound.frame(width, colour));
-            if let Some(held) = thin {
-                let body = bound.trim(width + px).past_length(data.shows, p);
-                crate::data_view::ring::cell(held, data.shows, body, p, &mut marks.arcs);
-            } else if empty {
+            if empty {
                 marks
                     .arcs
                     .extend(bound.trim(width + px).frame(controls.body_edge, edge));
@@ -453,16 +444,7 @@ impl CanvasModel<'_> {
             super::overlay::marks::ring(bound.expand(-width), round(width), px, tile),
             super::overlay::marks::ring(bound, radius, width, colour),
         ];
-        if let Some(held) = thin {
-            let inner = view.cell_rect(place, cell.lane, cell.step).expand(-controls.cell_inset);
-            let within = inner.expand(-(width + px - controls.cell_inset).max(0.0));
-            let old = crate::data_view::thin_body(form, data.shows, inner, p);
-            let body = crate::data_view::thin_body(form, data.shows, within, p);
-            marks.shapes.insert(0, Shape::new(old, 0.0, tile, tile, 0.0));
-            marks
-                .shapes
-                .extend(crate::data_view::thin_cell(form, data.shows, held, body, p));
-        } else if empty {
+        if empty {
             let inside = width + px;
             marks.shapes.push(super::overlay::marks::ring(
                 bound.expand(-inside),

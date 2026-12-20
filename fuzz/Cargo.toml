@@ -2,10 +2,9 @@
 # needs a nightly compiler, and the engine crates must stay buildable on
 # stable and for WebAssembly. Run with:
 #
-#   cargo +nightly fuzz run patch_loader -- -max_total_time=300
-#   cargo +nightly fuzz run scala_parse -- -max_total_time=300
+#   mise run fuzz patch_loader
 #
-# See CONTRIBUTING.md, "Fuzzing".
+# See docs/dev/fuzzing.md.
 [package]
 name = "loom-fuzz"
 version = "0.0.0"
@@ -17,7 +16,16 @@ publish = false
 cargo-fuzz = true
 
 [dependencies]
+# libFuzzer, and the Rust side of it. Its licence adds NCSA (LLVM's own
+# permissive licence) to MIT OR Apache-2.0; it is linked into the fuzz
+# binaries only, never into a crate we ship.
 libfuzzer-sys = "0.4"
+# Structured inputs for the engine and round trip targets (MIT OR Apache-2.0).
+arbitrary = { version = "1", features = ["derive"] }
+# Aborts on an allocation inside `Engine::process` (BSD-2-Clause), as the
+# engine's own no_alloc tests do.
+assert_no_alloc = "1.1"
+loom-codecs = { path = "../crates/loom-codecs" }
 loom-core = { path = "../crates/loom-core" }
 loom-modules = { path = "../crates/loom-modules" }
 loom-patch = { path = "../crates/loom-patch" }
@@ -37,6 +45,41 @@ bench = false
 [[bin]]
 name = "scala_parse"
 path = "fuzz_targets/scala_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "engine_graph"
+path = "fuzz_targets/engine_graph.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "engine_rules"
+path = "fuzz_targets/engine_rules.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "flac_read"
+path = "fuzz_targets/flac_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wav_read"
+path = "fuzz_targets/wav_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "flac_round_trip"
+path = "fuzz_targets/flac_round_trip.rs"
 test = false
 doc = false
 bench = false

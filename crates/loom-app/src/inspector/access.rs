@@ -428,10 +428,15 @@ fn param_row(module: u32, p: &ParamRow, own: Option<&ExposureRow>) -> Item {
             step,
             control,
             assignments,
+            reach: _,
         } => {
-            parts.push(value_control(module, p, *position, *step, control));
-            if p.field.is_some() {
-                parts.push(field(ids::part(ui, "field"), SetText::Value { module, index }));
+            // A number's value box takes its field's place while a draft is
+            // typed, under the same UI ID (panel-widgets.md, Typing a value).
+            match &p.field {
+                Some(typed) if typed.editing => {
+                    parts.push(field(ids::part(ui, "value"), SetText::Value { module, index }));
+                }
+                _ => parts.push(value_control(module, p, *position, *step, control)),
             }
             if let Some(range) = &p.range {
                 let set = |at: usize| {
@@ -483,6 +488,10 @@ fn value_control(module: u32, p: &ParamRow, position: f32, step: f32, control: &
                     index,
                     spec: Box::new(spec),
                 }),
+                // A value box takes a value as text too, as a typed one
+                // commits, in one undo step (panel-widgets.md, Typing a
+                // value).
+                set_text: p.field.is_some().then_some(SetText::Value { module, index }),
                 groups: true,
                 ..Item::new(id)
             }
@@ -650,15 +659,21 @@ fn modulation(assignments: &[AssignmentRow], ui: &UiId, parts: &mut Vec<Item>) {
                     ..Item::new(ids::part(&key, "polarity"))
                 },
                 // In percent, as the card says it, so the number is what
-                // is heard.
-                Item {
-                    step: (
-                        (a.depth < 1.0).then(|| depth(((percent + 1.0) / 100.0).min(1.0))),
-                        (a.depth > -1.0).then(|| depth(((percent - 1.0) / 100.0).max(-1.0))),
-                    ),
-                    set_number: Some(SetNumber::Depth(id)),
-                    groups: true,
-                    ..Item::new(ids::part(&key, "depth"))
+                // is heard. Its text field takes the box's place while a
+                // draft is typed, under the same UI ID.
+                if a.typing.is_some() {
+                    field(ids::part(&key, "depth"), SetText::Depth(id))
+                } else {
+                    Item {
+                        step: (
+                            (a.depth < 1.0).then(|| depth(((percent + 1.0) / 100.0).min(1.0))),
+                            (a.depth > -1.0).then(|| depth(((percent - 1.0) / 100.0).max(-1.0))),
+                        ),
+                        set_number: Some(SetNumber::Depth(id)),
+                        set_text: Some(SetText::Depth(id)),
+                        groups: true,
+                        ..Item::new(ids::part(&key, "depth"))
+                    }
                 },
                 Item::button(
                     ids::part(&key, "remove"),

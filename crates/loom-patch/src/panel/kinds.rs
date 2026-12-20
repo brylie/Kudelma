@@ -156,12 +156,7 @@ impl ItemFacts {
                 _ => WidgetKind::Number { symbol: None },
             },
             PanelKind::Toggle => WidgetKind::Toggle,
-            PanelKind::Radio => WidgetKind::Radio,
             PanelKind::Select => WidgetKind::Select,
-            PanelKind::Segmented => match self.own {
-                WidgetKind::Segmented { .. } => self.own,
-                _ => WidgetKind::segmented(self.choices),
-            },
             PanelKind::Button => match self.own {
                 WidgetKind::Button { .. } => self.own,
                 _ => return None,
@@ -193,13 +188,8 @@ impl ItemFacts {
                 kind,
                 PanelKind::Knob | PanelKind::Fader | PanelKind::HorizontalFader | PanelKind::Number
             ),
-            (
-                ItemKind::Param,
-                WidgetKind::Toggle | WidgetKind::Radio | WidgetKind::Select | WidgetKind::Segmented { .. },
-            ) => match kind {
+            (ItemKind::Param, WidgetKind::Toggle | WidgetKind::Select) => match kind {
                 PanelKind::Toggle => self.switch,
-                PanelKind::Segmented => (2..=4).contains(&self.choices),
-                PanelKind::Radio => self.choices == 5,
                 PanelKind::Select => (1..=MAX_SELECT_VALUES).contains(&self.values),
                 _ => false,
             },
@@ -212,7 +202,7 @@ impl ItemFacts {
 
     /// How large the widget is, for the kind it is shown as.
     pub fn size(&self, shown: &WidgetKind) -> (u8, u8) {
-        shown.size(self.choices)
+        shown.size()
     }
 }
 
@@ -224,9 +214,7 @@ pub fn kind_of(kind: &WidgetKind) -> PanelKind {
         WidgetKind::Fader { vertical: false, .. } => PanelKind::HorizontalFader,
         WidgetKind::Number { .. } => PanelKind::Number,
         WidgetKind::Toggle => PanelKind::Toggle,
-        WidgetKind::Radio => PanelKind::Radio,
         WidgetKind::Select => PanelKind::Select,
-        WidgetKind::Segmented { .. } => PanelKind::Segmented,
         WidgetKind::Button { .. } => PanelKind::Button,
         WidgetKind::Light => PanelKind::Light,
         WidgetKind::Readout { .. } => PanelKind::Readout,

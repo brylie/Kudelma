@@ -8,7 +8,7 @@
 //! | Written | Kind | Type |
 //! |---|---|---|
 //! | `name: Colour` | [`Kind::Colour`] | `Color` |
-//! | `name: Size` (also `Spacing`, `Radius`, `Stroke`, `Rule`, `Ratio`, `Angle`) | that kind | `f32` |
+//! | `name: Size` (also `Spacing`, `Radius`, `Stroke`, `Rule`, `Ratio`, `Angle`, `Duration`) | that kind | `f32` |
 //! | `name: Weight` | [`Kind::Weight`] | `Weight` |
 //! | `name: Icon` | [`Kind::Icon`] | [`Icon`] |
 //! | `name: (Other)` | a nested group | `Other` |
@@ -42,6 +42,9 @@ pub enum Kind {
     Ratio,
     /// An angle, in radians.
     Angle,
+    /// A time, in milliseconds: how long a pointer rests before something
+    /// opens or closes.
+    Duration,
     /// A text weight.
     Weight,
     /// An icon's path data.
@@ -199,6 +202,9 @@ macro_rules! token_type {
         f32
     };
     (Angle) => {
+        f32
+    };
+    (Duration) => {
         f32
     };
     (($group:ty)) => {

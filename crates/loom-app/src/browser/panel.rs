@@ -18,6 +18,7 @@ use super::{
 };
 use crate::App;
 use crate::style;
+use crate::style::SunkField;
 use loom_ui::access::{Access, Action, Role, States};
 use loom_ui::{Align, Element, Layer, Length, Placement, View};
 use loom_ui_core::{Color, IdKey, Key, KeyEvent, Point, UiId};
@@ -39,17 +40,12 @@ const KEYS: [Key; 8] = [
 /// Width of a library item's menu.
 const MENU_WIDTH: f32 = crate::style::PANELS.browser_menu;
 
-/// The colours the browser is painted in, from the style tokens.
+/// The colours the browser is painted in, from the style tokens. It stands
+/// on a menu's raised surface (`menus::panel::surface`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Looks {
-    fill: Color,
     text: Color,
     quiet: Color,
-    border: Color,
-    border_width: f32,
-    radius: f32,
-    field: Color,
-    row: style::RowLook,
 }
 
 /// One row as the list shows it.
@@ -118,16 +114,9 @@ impl App {
         let Some(browser) = self.overlays.browser() else {
             return;
         };
-        let floating = crate::style::FLOATING_PANEL;
         let looks = Looks {
-            fill: floating.fill,
-            text: floating.text,
+            text: crate::style::TEXT,
             quiet: crate::style::QUIET,
-            border: floating.border,
-            border_width: floating.border_width,
-            radius: floating.radius,
-            field: crate::style::RAISED,
-            row: crate::style::HIGHLIGHTED_ROW,
         };
         let panel = browser.panel(looks);
         view.panel_with(browser_id(), Layer::Overlays, panel, build);
@@ -304,9 +293,7 @@ fn build_contents(panel: &Panel) -> Element {
         .padding(style::SPACE_GAP)
         .width(Length::FILL)
         .height(Length::Fixed(INPUT_HEIGHT))
-        .background(looks.field)
-        .border(style::FIELD_BORDER, style::FIELD_EDGE)
-        .radius(style::FIELD_RADIUS)
+        .sunk_field()
         .key("search")
         .takes_first(KEYS)
         .access(access);
@@ -344,20 +331,18 @@ fn build_contents(panel: &Panel) -> Element {
         .width(Length::FILL)
         .height(Length::Fixed(DESCRIPTION_HEIGHT))
         .clip();
-    // The border takes room, so the padding gives it back: the parts
-    // inside keep their widths, and the panel stays `WIDTH` by `HEIGHT`,
-    // which the canvas keeps it inside by.
-    Element::column([search, list, about])
-        .spacing(SPACING)
-        .padding(PADDING - looks.border_width)
-        .width(Length::Fixed(WIDTH))
-        .background(looks.fill)
-        .border(looks.border_width, looks.border)
-        .radius(looks.radius)
-        .shadow(style::MENU_SHADOW)
-        .placed(Placement::At(panel.at))
-        .closes_on_press_outside()
-        .opaque()
+    // A menu's raised surface, with no outline (visual-system.md, The
+    // module browser). The panel stays `WIDTH` by `HEIGHT`, which the
+    // canvas keeps it inside by.
+    crate::menus::panel::surface(
+        Element::column([search, list, about])
+            .spacing(SPACING)
+            .padding(PADDING)
+            .width(Length::Fixed(WIDTH)),
+    )
+    .placed(Placement::At(panel.at))
+    .closes_on_press_outside()
+    .opaque()
 }
 
 /// The list box: the rows, in a group per kind so each row's UI ID is
@@ -420,10 +405,15 @@ fn row_element(row: &Row, at: usize, looks: Looks) -> Element {
         Some(look) => Element::icon(look, style::ICON_ROW),
         None => Element::space(Length::Fixed(style::ICON_ROW), Length::Fixed(style::ICON_ROW)),
     };
+    // The highlighted row is a raised button, the secondary role's, as a
+    // menu's is, never an orange outline; its mark takes the row's text
+    // colour there, since the quiet colour on the raised grey would fall
+    // under 4.5:1 (visual-system.md, The module browser).
+    let mark = if row.highlighted { looks.text } else { looks.quiet };
     let mut element = Element::row([
         icon,
         Element::text(row.name.clone(), style::CONTROL_TEXT).colour(looks.text),
-        Element::text(row.mark, style::SMALL_TEXT).colour(looks.quiet),
+        Element::text(row.mark, style::SMALL_TEXT).colour(mark),
     ])
     .spacing(style::SPACE_ROW)
     .align_y(Align::Center)
@@ -431,10 +421,11 @@ fn row_element(row: &Row, at: usize, looks: Looks) -> Element {
     .width(Length::FILL)
     .height(Length::Fixed(ROW_HEIGHT));
     if row.highlighted {
+        let raised = style::Role::Secondary.looks().normal;
         element = element
-            .background(looks.row.fill)
-            .border(looks.row.border_width, looks.row.border)
-            .radius(looks.row.radius);
+            .background(raised.background.unwrap_or(style::RAISED))
+            .relief(raised.relief)
+            .radius(style::MENU_ITEM_RADIUS);
     }
     let access = Access::new(Role::ListBoxOption, row.label.clone())
         .description(row.description.clone())
@@ -457,12 +448,18 @@ fn build_menu(menu: &MenuPanel) -> Element {
 /// What a library row's menu holds, inside its node.
 fn build_menu_contents(menu: &MenuPanel) -> Element {
     let hovered = loom_ui::StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: Some(menu.hover),
         text: None,
+        quiet: None,
     };
     let normal = loom_ui::StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: menu.highlighted.then_some(menu.hover),
         text: None,
+        quiet: None,
     };
     let item = Element::text(INSERT_LINKED, style::CONTROL_TEXT)
         .colour(menu.text)

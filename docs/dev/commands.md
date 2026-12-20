@@ -4,7 +4,7 @@ Every command for working on LoomDSP, in one place. [AGENTS.md](../../AGENTS.md#
 
 ## Checks and tests
 
-`mise run check` is the check to run before you ask for a review ([test runs](test-runs.md), [check reuse](check-reuse.md)). It includes the [quality harness](quality-harness.md): size, suppression, pull request size, and layering policies, which also run in the agent hooks.
+`mise run check` is the check to run before you ask for a review ([test runs](test-runs.md), [check reuse](check-reuse.md)). It includes the [quality harness](quality-harness.md): size, suppression, pull request size, and layering policies, which also run in the agent hooks. [Fuzzing](fuzzing.md) says how to run the fuzz targets.
 
 ```sh
 mise run check                         # the local check: the quick checks through prek (the hooks then reuse their passes), the tests the change can reach (no coverage)
@@ -20,6 +20,7 @@ typos                                  # spelling
 cargo bench -p loom-modules
 mise run policy                        # the quality harness policies on every file, as CI runs them
 mise run ratchet-report                # how many files are under each size warning level
+mise run fuzz patch_loader             # one fuzz target, 10 minutes, gently (docs/dev/fuzzing.md)
 ```
 
 ## Reference files
@@ -134,7 +135,7 @@ Pictures and JSON of what the app shows, with no window ([looking at one module]
 ```sh
 cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --screenshot /tmp/canvas.png   # canvas to PNG, no window
 cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --screenshot /tmp/knob.png --zoom 2 --scale 2 --focus 4:cutoff
-cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --screenshot-window /tmp/window.png --select 4   # whole window to PNG, inspector showing module 4; no window, audio, or MIDI
+cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --screenshot-window /tmp/window.png --select 4 --sidebar   # whole window to PNG, inspector showing module 4; no window, audio, or MIDI
 cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --dump-ui --select 4   # what the UI shows, as JSON
 cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --dump-ui --frames 4800   # run the engine first, so live values, lights, and meters show; also with --screenshot-window
 cargo run --release -p loom-app -- examples/dev/test-widgets.ron --test-modules   # the `test.` modules: every panel widget, with assignments on each

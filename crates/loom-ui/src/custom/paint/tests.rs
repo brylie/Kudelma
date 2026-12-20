@@ -31,6 +31,7 @@ struct MeterState;
 impl Custom<Meters> for MeterState {
     fn paint(&self, app: &Meters, bounds: Rect, painter: &mut dyn TextPainter) {
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(bounds.position(), Size::new(bounds.width * app.level, bounds.height)),
             fill: BAR,

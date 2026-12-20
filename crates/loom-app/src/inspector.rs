@@ -37,8 +37,23 @@ pub(crate) enum Message {
     ParamValue { module: u32, index: usize, value: f32 },
     /// Text typed in a value field (panel-widgets.md, Typing a value).
     ValueText { module: u32, index: usize, text: String },
+    /// A value box asked to be typed in: `start` is the character a key
+    /// typed on it, or `None` for Enter or a still click, which open it
+    /// holding its value.
+    ValueOpen {
+        module: u32,
+        index: usize,
+        start: Option<String>,
+    },
     /// Enter in a value field.
     ValueSubmit { module: u32, index: usize },
+    /// A modulation card's depth box asked to be typed in, as `ValueOpen`
+    /// for a value: starting with `start`, or holding the depth.
+    DepthOpen { id: AssignmentId, start: Option<String> },
+    /// The text in a card's open depth box, as typed.
+    DepthText { id: AssignmentId, text: String },
+    /// Enter in a card's open depth box.
+    DepthSubmit { id: AssignmentId },
     /// Escape with a draft in a value field: it is dropped.
     ValueDraftClear,
     /// A choice name was picked: value `min + choice` of the parameter, as one
@@ -311,7 +326,21 @@ pub struct ExposureRow {
 }
 
 impl ExposureRow {
-    /// The action label shared by the inspector and its accessibility tree.
+    /// The pin's name for the row's `item`: "Show Cutoff on the panel" at
+    /// the top, "Show Cutoff on Voice" inside a sub-patch, the same whether
+    /// it is pressed or not, as a toggle's name is (visual-system.md, The
+    /// inspector, Pins).
+    pub(crate) fn pin_name(&self, item: &str) -> String {
+        let surface = if self.surface == FRONT_PANEL_NAME {
+            "the panel"
+        } else {
+            self.surface.as_str()
+        };
+        format!("Show {item} on {surface}")
+    }
+
+    /// The canvas menu's words for it: "Expose on Voice", "Unexpose on
+    /// front panel".
     pub(crate) fn button_label(&self) -> String {
         let verb = if self.name.is_some() { "Unexpose" } else { "Expose" };
         format!("{verb} on {}", self.surface)
@@ -561,7 +590,7 @@ pub struct ParamRow {
     pub field: Option<ValueField>,
     /// The MIDI control mapped to it.
     pub mapping: Option<String>,
-    /// The mapping's mode, range, and ghost mark.
+    /// The mapping's mode and range.
     pub mapping_options: Option<MappingRow>,
     /// The **Range** selector, for a parameter that offers ranges.
     pub range: Option<RangeRow>,
@@ -610,9 +639,6 @@ pub struct MappingRow {
     pub invert: bool,
     /// Whether the rows are open.
     pub open: bool,
-    /// Where a waiting pickup's hardware stands, from 0 to 1, while its
-    /// ghost mark shows on this row's slider. `None` on a row with no slider.
-    pub ghost: Option<f32>,
     /// A friendly note when a sub-patch surface narrows what MIDI sweeps:
     /// the range and the surface that gives it (sub-patches.md, MIDI follows
     /// the range). `None` for a parameter no surface narrows.
@@ -629,6 +655,9 @@ pub struct MappingRow {
 pub struct ValueField {
     /// The draft being typed, or else the value as text.
     pub text: String,
+    /// A draft is being typed: the row shows the text field in its value
+    /// box's place (panel-widgets.md, Typing a value).
+    pub editing: bool,
     /// Why the draft is not a value, if it is not.
     pub error: Option<String>,
 }
@@ -692,6 +721,12 @@ pub enum ParamMode {
         control: ParamControl,
         /// One per assignment, in engine order.
         assignments: Vec<AssignmentRow>,
+        /// How far the assignments that are on can move it, as positions
+        /// `(low, high)` with `low < high`: the range a tile's arc shows,
+        /// drawn as the bar under the value box (visual-system.md, The
+        /// inspector, Modulation). `None` with no assignment on, or a range
+        /// of no length.
+        reach: Option<(f32, f32)>,
     },
 }
 
@@ -749,6 +784,9 @@ pub struct AssignmentRow {
     #[serde(skip)]
     pub polarities: [PolarityChoice; 3],
     pub enabled: bool,
+    /// The depth box's open field while it is typed in: the text and why
+    /// it is not a depth yet. `None` shows the box.
+    pub typing: Option<ValueField>,
 }
 
 /// One output in the **Add modulation** list.
@@ -1000,6 +1038,10 @@ impl App {
                 }
             }
             Message::ValueText { module, index, text } => self.type_value_draft(module, index, text),
+            Message::ValueOpen { module, index, start } => self.open_value(module, index, start),
+            Message::DepthOpen { id, start } => self.open_depth(id, start),
+            Message::DepthText { id, text } => self.type_depth_draft(id, text),
+            Message::DepthSubmit { id } => self.submit_depth_draft(id),
             Message::ValueDraftClear => self.clear_value_draft(),
             Message::Range { module, index, range } => self.set_range(module, index, range),
             Message::FullRange { module, index } => self.set_full_range(module, index),
@@ -1078,18 +1120,6 @@ impl App {
                 range_error: draft.and_then(|d| d.error.clone()),
                 invert: m.options.invert,
                 open: self.session.learn.options_open((id, index)),
-                // Only a slider has a travel to mark, and a learn
-                // mode row has no slider (midi-learn.md, Mapping modes).
-                // The mark sits on this row's scale: the knob's, or the
-                // exposed range on a sub-patch row.
-                ghost: self
-                    .session
-                    .learn
-                    .ghosts()
-                    .shown()
-                    .get(&(id, index))
-                    .map(|&value| spec.normalize(value).clamp(0.0, 1.0))
-                    .filter(|_| spec.options.choices.is_empty() && !self.session.learn.is_on()),
                 range_note: self.range_note(id, index, m.options.mode),
                 options: m.options,
             }
@@ -1107,11 +1137,21 @@ impl App {
             };
             ParamMode::Learn { armed, detail }
         } else {
+            let reaches: Vec<_> = modulation::on_param(graph, ModuleId(id), index)
+                .iter()
+                .filter_map(|(_, a)| modulation::reach(graph, a))
+                .collect();
+            let reach = reaches
+                .iter()
+                .any(|r| r.enabled)
+                .then(|| modulation::range_positions(spec, value, &reaches))
+                .filter(|(low, high)| high > low);
             ParamMode::Edit {
                 position: spec.normalize(value),
                 step: param::slider_step(spec),
                 control: ParamControl::of(spec, value),
                 assignments: self.assignment_rows(names, id, index),
+                reach,
             }
         };
         let unused = unused_text(graph, ModuleId(id), index);
@@ -1122,14 +1162,16 @@ impl App {
                 .session
                 .value_draft
                 .as_ref()
-                .filter(|d| d.module == id && d.index == index)
+                .filter(|d| d.value() == Some((id, index)))
             {
                 Some(value) => ValueField {
                     text: value.draft.text.clone(),
+                    editing: true,
                     error: value.draft.error().map(str::to_string),
                 },
                 None => ValueField {
                     text: shown.clone(),
+                    editing: false,
                     error: None,
                 },
             }
@@ -1935,6 +1977,16 @@ impl App {
                     polarity: PolarityChoice::of(a.polarity, own),
                     polarities: PolarityChoice::options(own),
                     enabled: a.enabled,
+                    typing: self
+                        .session
+                        .value_draft
+                        .as_ref()
+                        .filter(|draft| draft.depth() == Some(id))
+                        .map(|draft| ValueField {
+                            text: draft.draft.text.clone(),
+                            editing: true,
+                            error: draft.draft.error().map(str::to_string),
+                        }),
                 }
             })
             .collect()

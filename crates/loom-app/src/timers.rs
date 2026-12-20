@@ -162,6 +162,7 @@ impl Timer {
             | Message::OpenBrowser
             | Message::OpenLevel(_)
             | Message::OpenRecent
+            | Message::BarMenu(_)
             | Message::OpenTile(_)
             | Message::OutlineKey { .. }
             | Message::OutlineRow(_)
@@ -203,6 +204,7 @@ impl Timer {
             | Message::SystemContrast
             | Message::Telemetry(_)
             | Message::TogglePane
+            | Message::ToggleSidebar
             | Message::ToolbarFocus(_)
             | Message::ToolbarMeasured(_)
             | Message::Tuning(_)
@@ -401,6 +403,7 @@ impl App {
             build,
             self.check_deadline(),
             self.quit_deadline(),
+            self.submenu_deadline(),
         ];
         due.into_iter().flatten().min_by_key(|deadline| deadline.at)
     }

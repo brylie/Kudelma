@@ -13,6 +13,7 @@
 
 use super::{Message, PAGE_ROWS, PatchBrowser, ROW_HEIGHT, licence_id, part_id, patches_id, tag_id};
 use crate::App;
+use crate::style::SunkField;
 use crate::style::{self, Role as ButtonRole};
 use loom_ui::access::{Access, Action, Role, States, Value};
 use loom_ui::{Align, Element, Layer, Length, View};
@@ -47,7 +48,6 @@ struct Looks {
     fill: Color,
     text: Color,
     quiet: Color,
-    field: Color,
     radius: f32,
     row: style::RowLook,
     /// A picked tag's fill and outline.
@@ -109,7 +109,6 @@ impl App {
             fill: dialog.fill,
             text: dialog.text,
             quiet: crate::style::QUIET,
-            field: crate::style::RAISED,
             radius: dialog.radius,
             row: crate::style::HIGHLIGHTED_ROW,
             picked: crate::style::RAISED,
@@ -319,9 +318,7 @@ fn build_contents(panel: &Panel) -> Element {
             .placeholder(label, looks.quiet)
             .padding(style::SPACE_GAP)
             .width(width)
-            .background(looks.field)
-            .border(style::FIELD_BORDER, style::FIELD_EDGE)
-            .radius(style::FIELD_RADIUS)
+            .sunk_field()
             .key(key)
             .takes_first(FIELD_KEYS)
             .access(access)
@@ -364,7 +361,7 @@ fn build_contents(panel: &Panel) -> Element {
         .access(Access::label(panel.folder.clone()));
     let dialog = Element::column([title, search, filters, tags, list, folder])
         .spacing(style::SPACE_ROW)
-        .padding(style::SPACE_SECTION)
+        .padding(style::DIALOG_PADDING)
         .max_width(WIDTH)
         .width(Length::FILL)
         .min_height(0.0)
@@ -445,12 +442,18 @@ fn row_element(row: &Row, at: usize, looks: Looks) -> Element {
 /// like an open tab, so the state never rests on colour alone.
 fn tag(text: &str, picked: bool, looks: Looks) -> Element {
     let normal = loom_ui::StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: picked.then_some(looks.picked),
         text: Some(if picked { looks.text } else { looks.quiet }),
+        quiet: None,
     };
     let hovered = loom_ui::StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: Some(looks.picked),
         text: Some(looks.text),
+        quiet: None,
     };
     Element::text(text.to_string(), style::SMALL_TEXT)
         .padding(loom_ui::Padding::symmetric(style::SPACE_TIGHT, style::SPACE_ROW))

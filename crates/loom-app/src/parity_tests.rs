@@ -566,10 +566,7 @@ fn open_chooser(ui: &mut Ui) {
 /// The filter's first value field open, its text all selected.
 fn value_field_selected() -> Ui {
     let mut ui = with_filter_selected();
-    let at = ui.value_field(4, 0);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
+    ui.open_value_field(4, 0);
     ui.tap(Key::Character('a'), Modifiers::platform_shortcut());
     ui
 }

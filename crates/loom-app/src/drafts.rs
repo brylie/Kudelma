@@ -104,18 +104,28 @@ impl App {
         self.alerts.warn(refused.status());
     }
 
-    /// Commits the value field's draft. After a commit, a field that still
-    /// has the focus selects its new text, as after Enter.
+    /// Commits the value box's draft, a parameter's value or a card's
+    /// depth. After a commit, a field that still has the focus selects its
+    /// new text, as after Enter.
     fn commit_value_draft(&mut self) -> Result<(), Refused> {
-        let Some((module, index)) = self.session.value_draft.as_ref().map(|d| (d.module, d.index)) else {
+        let Some(of) = self.session.value_draft.as_ref().map(|d| d.of) else {
             return Ok(());
         };
-        let field = self.value_field_part(module, index);
-        self.submit_value_draft(module, index);
+        let field = self.draft_part(of);
+        let label = match of {
+            crate::controls::Drafted::Value { module, index } => {
+                self.submit_value_draft(module, index);
+                self.param_label(module, index)
+            }
+            crate::controls::Drafted::Depth(id) => {
+                self.submit_depth_draft(id);
+                "Depth".to_string()
+            }
+        };
         if let Some(left) = &self.session.value_draft {
             return Err(Refused {
                 field,
-                label: self.param_label(module, index),
+                label,
                 reason: left.draft.error().unwrap_or("not a value").to_string(),
             });
         }

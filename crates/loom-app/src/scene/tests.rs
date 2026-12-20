@@ -376,20 +376,6 @@ fn targets_of(scene: &loom_canvas::Scene, m: &loom_canvas::ModuleView) -> Vec<Ta
                     );
                 }
             }
-            K::Radio { options } => {
-                for (o, option) in options.iter().enumerate() {
-                    let hit = loom_canvas::option_bounds(&w.kind, rect, o, style).expect("an option");
-                    add(format!("{} option {option}", w.label), hit);
-                }
-            }
-            K::Segmented { options, .. } => {
-                for (o, option) in options.iter().enumerate() {
-                    add(
-                        format!("{} segment {option}", w.label),
-                        loom_canvas::segment_target(rect, o, options.len(), style),
-                    );
-                }
-            }
             _ => add(format!("{} control", w.label), rect),
         }
     }

@@ -365,7 +365,7 @@ fn build_contents(panel: &Panel) -> Element {
         .access(Access::new(Role::ScrollView, "Help text"));
     let dialog = Element::column([title, scroll])
         .spacing(style::SPACE_GROUP)
-        .padding(style::HELP_PADDING)
+        .padding(style::DIALOG_PADDING)
         .max_width(style::HELP_WIDTH)
         .width(Length::FILL)
         .height(Length::FILL)

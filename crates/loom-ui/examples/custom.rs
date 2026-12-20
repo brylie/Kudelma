@@ -79,6 +79,7 @@ impl Custom<Meters> for MeterState {
     fn paint(&self, _app: &Meters, bounds: Rect, painter: &mut dyn loom_ui::paint::TextPainter) {
         let full = (self.shown - FLOOR) / -FLOOR;
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(bounds.position(), Size::new(bounds.width * full, bounds.height)),
             fill: BAR,
@@ -220,7 +221,7 @@ fn style() -> PanelStyle {
             radius: 2.0,
             stroke: 2.0,
         },
-        radio: loom_ui::paint::RadioLook { ring: 1.5, dot: 6.0 },
+        dot: 6.0,
     }
 }
 

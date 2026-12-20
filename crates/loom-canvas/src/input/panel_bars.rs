@@ -326,6 +326,7 @@ impl CanvasModel<'_> {
         }
         let view = self.panel_view(bounds);
         let strip = |x: f32, y: f32, width: f32, height: f32| Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(Point::new(x, y), Size::new(width, height)),
             fill: self.style.surfaces.tile,
@@ -339,6 +340,7 @@ impl CanvasModel<'_> {
         painter.quad(strip(bounds.x, bottom, view.width, bounds.y + bounds.height - bottom));
         for bar in (self.axes(bounds).iter()).filter_map(|&axis| self.bar(state.camera, bounds, axis)) {
             painter.quad(Quad {
+                relief: Default::default(),
                 fill: self.style.chrome.quiet,
                 border: self.style.chrome.quiet,
                 radius: self.style.chrome.scroll.radius,

@@ -38,13 +38,6 @@ fn derived_colours_keep_todays_values() {
         }
     );
     assert_eq!(
-        s.card_border(),
-        Color {
-            a: 0.5,
-            ..s.chrome.edge
-        }
-    );
-    assert_eq!(
         s.veil(),
         Color {
             a: 0.6,

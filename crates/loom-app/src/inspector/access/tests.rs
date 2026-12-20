@@ -82,8 +82,11 @@ fn row_item(mut rows: super::super::ModuleRows, at: usize, change: impl FnOnce(&
 #[test]
 fn a_fields_error_is_heard() {
     let (mut ui, rows) = filter_inspector();
-    let field = ids::part(&rows.params[0].ui, "field");
+    let field = ids::part(&rows.params[0].ui, "value");
+    // Enter opens the value box for typing, all of it selected.
     ui.focus(&field);
+    ui.tap(loom_ui_core::Key::Enter, loom_ui_core::Modifiers::NONE);
+    let _ = ui.redraw();
     let _ = ui.typewrite("abc");
     let Inspector::Module(rows) = ui.app().inspector_model() else {
         panic!("a module's inspector");

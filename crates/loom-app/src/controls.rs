@@ -477,11 +477,13 @@ impl App {
         // decision, 2026-11-25). Escape drops the draft before the focus
         // leaves, so nothing is left to commit.
         if let Some(draft) = &self.session.value_draft
-            && (focus.is_none() || focus != self.value_field_part(draft.module, draft.index))
+            && (focus.is_none() || focus != self.draft_part(draft.of))
             && !self.focus_went_into_an_overlay()
         {
-            let (module, index) = (draft.module, draft.index);
-            self.leave_value_field(module, index);
+            match draft.of {
+                Drafted::Value { module, index } => self.leave_value_field(module, index),
+                Drafted::Depth(id) => self.leave_depth_box(id),
+            }
         }
         // Leaving the MIDI range pair commits it (Brylie, 2026-11-25).
         if let Some(param) = self.session.learn.range_draft_param()
@@ -493,9 +495,16 @@ impl App {
             self.leave_midi_range(param);
         }
         self.item_field_focus_moved(focus.as_ref());
-        let gained = focus
-            .clone()
-            .filter(|part| self.focus.as_ref() != Some(part) && self.is_value_field(part));
+        // Only a row typing a draft shows a field; a value box has no text
+        // to select.
+        let gained = focus.clone().filter(|part| {
+            self.focus.as_ref() != Some(part)
+                && self
+                    .session
+                    .value_draft
+                    .as_ref()
+                    .is_some_and(|draft| self.draft_part(draft.of).as_ref() == Some(part))
+        });
         if self.right_tab == crate::matrix::Tab::Inspector
             && let Some(part) = focus.as_ref()
             && part.is_under(&UiId::panel("inspector"))
@@ -584,7 +593,7 @@ impl App {
         self.parameter_rows()
             .into_iter()
             .filter(|(_, row)| row.field.is_some())
-            .map(|(module, row)| (module, row.index, crate::inspector::ids::part(&row.ui, "field")))
+            .map(|(module, row)| (module, row.index, crate::inspector::ids::part(&row.ui, "value")))
             .collect()
     }
 
@@ -629,21 +638,147 @@ impl App {
             .map(|(_, _, part)| part)
     }
 
-    /// True if `part` is a value field the inspector shows.
-    fn is_value_field(&self, part: &UiId) -> bool {
-        self.value_fields().iter().any(|(_, _, shown)| shown == part)
+    /// The part of the box a draft types in, as the inspector shows it, or
+    /// `None` when it does not show it.
+    pub(crate) fn draft_part(&self, of: Drafted) -> Option<UiId> {
+        match of {
+            Drafted::Value { module, index } => self.value_field_part(module, index),
+            Drafted::Depth(id) => self.depth_part(id),
+        }
     }
 
-    /// Enter in an inspector value field. After a commit the field selects its
-    /// new text, so the next number replaces it. Bad text stays as it is, to be
-    /// corrected.
+    /// The part of assignment `id`'s depth box on its card, under the row
+    /// of the parameter it moves, or `None` when the inspector does not
+    /// show it.
+    pub(crate) fn depth_part(&self, id: loom_core::AssignmentId) -> Option<UiId> {
+        use crate::inspector::{ParamMode, ids};
+        self.parameter_rows().into_iter().find_map(|(_, row)| match &row.mode {
+            ParamMode::Edit { assignments, .. } if assignments.iter().any(|a| a.id == id) => {
+                Some(ids::part(&ids::assignment(&row.ui, id.0), "depth"))
+            }
+            _ => None,
+        })
+    }
+
+    /// The depth of assignment `id` as its box shows it: a signed percent.
+    fn shown_depth_text(&self, id: loom_core::AssignmentId) -> Option<String> {
+        let graph = self.session.controller.graph();
+        graph.assignment(id).map(|a| crate::modulation::depth_text(a.depth))
+    }
+
+    /// A card's depth box asked to be typed in, as a value box does
+    /// ([`Self::open_value`]): a typed character starts or adds to its
+    /// draft, and Enter or a still click opens it holding the depth, all of
+    /// it selected.
+    pub(crate) fn open_depth(&mut self, id: loom_core::AssignmentId, start: Option<String>) {
+        let Some(part) = self.depth_part(id) else {
+            return;
+        };
+        match start {
+            Some(typed) => {
+                let text = match &self.session.value_draft {
+                    Some(draft) if draft.depth() == Some(id) => format!("{}{typed}", draft.draft.text),
+                    _ => typed,
+                };
+                self.type_depth_draft(id, text);
+            }
+            None => {
+                let text = self.shown_depth_text(id).unwrap_or_default();
+                self.type_depth_draft(id, text);
+                self.effect(loom_ui::Effects::focus_and_select_all(part));
+            }
+        }
+    }
+
+    /// Typing in a card's depth box keeps the text as a draft, with the
+    /// reason when it is not a depth yet.
+    pub(crate) fn type_depth_draft(&mut self, id: loom_core::AssignmentId, text: String) {
+        let draft = loom_canvas::TypedDraft::new(text, |text| {
+            crate::matrix::parse_depth(text)
+                .map(|_| ())
+                .ok_or_else(|| DEPTH_RANGE.to_string())
+        });
+        self.session.value_draft = Some(ValueDraft {
+            of: Drafted::Depth(id),
+            draft,
+        });
+    }
+
+    /// Enter in a card's depth box: commits a draft that is a depth, as one
+    /// undo step. The text the box already showed changes nothing, since
+    /// it is rounded. Bad text stays, to be corrected.
+    pub(crate) fn submit_depth_draft(&mut self, id: loom_core::AssignmentId) {
+        let Some(draft) = self.session.value_draft.clone().filter(|d| d.depth() == Some(id)) else {
+            return;
+        };
+        let shown = self.shown_depth_text(id);
+        match draft.draft.submit(shown.as_deref()) {
+            loom_canvas::DraftSubmit::Unchanged => self.session.value_draft = None,
+            loom_canvas::DraftSubmit::Blocked => {}
+            loom_canvas::DraftSubmit::Commit => {
+                if let Some(depth) = crate::matrix::parse_depth(&draft.draft.text) {
+                    self.close_slider_gesture();
+                    self.modulation_message(crate::modulation::Message::Depth { id, depth });
+                    self.post(Message::SliderReleased);
+                }
+                self.session.value_draft = None;
+            }
+        }
+    }
+
+    /// Commits a card's depth draft as the focus leaves its box, as
+    /// [`Self::leave_value_field`] does for a value: bad text leaves the
+    /// depth as it was, and the status line says why.
+    pub(crate) fn leave_depth_box(&mut self, id: loom_core::AssignmentId) {
+        self.submit_depth_draft(id);
+        if self
+            .session
+            .value_draft
+            .take_if(|draft| draft.depth() == Some(id))
+            .is_some()
+        {
+            self.alerts.warn(format!("The depth was not changed: {DEPTH_RANGE}"));
+        }
+    }
+
+    /// Enter in an inspector value field. After a commit the value box is
+    /// back in the field's place, under the same UI ID, so the focus stays
+    /// on it and the next number typed replaces the value. Bad text stays
+    /// as it is, to be corrected.
     pub(crate) fn value_submit(&mut self, module: u32, index: usize) {
         self.submit_value_draft(module, index);
-        if self.session.value_draft.is_some() {
+    }
+
+    /// A value box asked to be typed in (panel-widgets.md, Typing a value):
+    /// a character a key typed starts a draft holding it, or adds to the
+    /// row's open draft, since keys can come before the field shows; Enter
+    /// or a still click opens a draft holding the value as the field shows
+    /// it, all of it selected. A true minus sign is read as a hyphen.
+    pub(crate) fn open_value(&mut self, module: u32, index: usize, start: Option<String>) {
+        let rows = self.parameter_rows();
+        let Some((_, row)) = rows
+            .iter()
+            .find(|(m, row)| (*m, row.index) == (module, index) && row.field.is_some())
+        else {
             return;
-        }
-        if let Some(part) = self.value_field_part(module, index) {
-            self.effect(loom_ui::Effects::focus_and_select_all(part));
+        };
+        let part = crate::inspector::ids::part(&row.ui, "value");
+        match start {
+            Some(typed) => {
+                let typed = typed.replace('\u{2212}', "-");
+                let text = match &self.session.value_draft {
+                    Some(draft) if draft.value() == Some((module, index)) => {
+                        format!("{}{typed}", draft.draft.text)
+                    }
+                    _ => typed,
+                };
+                self.type_value_draft(module, index, text);
+            }
+            None => {
+                let text = row.field.as_ref().map(|field| field.text.clone()).unwrap_or_default();
+                self.type_value_draft(module, index, text);
+                self.effect(loom_ui::Effects::focus_and_select_all(part));
+            }
         }
     }
 
@@ -666,7 +801,7 @@ impl App {
         let left = self
             .session
             .value_draft
-            .take_if(|draft| (draft.module, draft.index) == (module, index));
+            .take_if(|draft| draft.value() == Some((module, index)));
         if let Some(draft) = left {
             let reason = draft.draft.error().unwrap_or("not a value").to_string();
             self.alerts.warn(format!("The value was not changed: {reason}"));
@@ -703,7 +838,10 @@ impl App {
             Some(spec) => spec.parse_value_text(text).map(|_| ()).map_err(|why| why.to_string()),
             None => Ok(()),
         });
-        self.session.value_draft = Some(ValueDraft { module, index, draft });
+        self.session.value_draft = Some(ValueDraft {
+            of: Drafted::Value { module, index },
+            draft,
+        });
     }
 
     /// Enter in an inspector value field: commits a draft that is a value, as
@@ -714,7 +852,7 @@ impl App {
             .session
             .value_draft
             .clone()
-            .filter(|d| d.module == module && d.index == index)
+            .filter(|d| d.value() == Some((module, index)))
         else {
             return;
         };
@@ -928,14 +1066,49 @@ fn typing_spec<'a>(control: &'a loom_core::ParamSpec, full: &'a loom_core::Param
     if control.reads_as_percent() { control } else { full }
 }
 
-/// Text typed into an inspector value field that is not committed yet
-/// (panel-widgets.md, Typing a value).
+/// Why typed text is not a depth: the one range a depth takes.
+pub(crate) const DEPTH_RANGE: &str = "a depth is from -100% to 100%";
+
+/// What an inspector value box's typed text sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Drafted {
+    /// A parameter's value: `module`'s parameter `index`.
+    Value {
+        /// The module.
+        module: u32,
+        /// The parameter's index on it.
+        index: usize,
+    },
+    /// A modulation card's depth, in percent.
+    Depth(loom_core::AssignmentId),
+}
+
+/// Text typed into an inspector value box that is not committed yet
+/// (panel-widgets.md, Typing a value). One box is open at a time.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ValueDraft {
-    pub module: u32,
-    pub index: usize,
+    /// What it sets.
+    pub of: Drafted,
     /// The text and why it is not a value yet, as the canvas field keeps it.
     pub draft: loom_canvas::TypedDraft,
+}
+
+impl ValueDraft {
+    /// The parameter it sets, when it is a parameter's value.
+    pub(crate) fn value(&self) -> Option<(u32, usize)> {
+        match self.of {
+            Drafted::Value { module, index } => Some((module, index)),
+            Drafted::Depth(_) => None,
+        }
+    }
+
+    /// The assignment whose depth it sets, when it is a depth.
+    pub(crate) fn depth(&self) -> Option<loom_core::AssignmentId> {
+        match self.of {
+            Drafted::Depth(id) => Some(id),
+            Drafted::Value { .. } => None,
+        }
+    }
 }
 
 /// The inspector value field's Escape, heard whichever widget used it. It

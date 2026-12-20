@@ -45,6 +45,7 @@ pub(crate) fn grow(field: FieldBlock, grow: &mut Grow<'_>) -> Option<Leaf> {
         colour: None,
         quiet: false,
         live: false,
+        cut: false,
         field: true,
         placeholder,
         caret_margin,

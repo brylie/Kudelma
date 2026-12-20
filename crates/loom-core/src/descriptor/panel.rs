@@ -707,44 +707,6 @@ impl Widget {
         }
     }
 
-    /// Radio buttons for a whole-number parameter with choice names
-    /// ([`ParamSpec::choices`]), one button per name. The first is the
-    /// minimum value. The names come from the parameter, so a panel cannot
-    /// show other words than the inspector.
-    pub const fn radio(x: u8, y: u8, param: &'static str) -> Self {
-        Self {
-            kind: WidgetKind::Radio,
-            x,
-            y,
-            bind: param,
-            caption: None,
-            shown_when: None,
-            width: None,
-            height: None,
-            letter: None,
-            level: false,
-            joined: None,
-        }
-    }
-
-    /// A segmented control: one joined button per choice name, `width`
-    /// grid units wide, for a parameter with 2 to 5 named values.
-    pub const fn segmented(x: u8, y: u8, width: u8, param: &'static str) -> Self {
-        Self {
-            kind: WidgetKind::Segmented { width },
-            x,
-            y,
-            bind: param,
-            caption: None,
-            shown_when: None,
-            width: None,
-            height: None,
-            letter: None,
-            level: false,
-            joined: None,
-        }
-    }
-
     /// A compact choice list for a whole-number parameter with named values.
     pub const fn select(x: u8, y: u8, param: &'static str) -> Self {
         Self {
@@ -1243,17 +1205,8 @@ pub enum WidgetKind {
     },
     /// Off or on, for a whole-number parameter from 0 to 1.
     Toggle,
-    /// One button per choice name, for a whole-number parameter that names
-    /// its values. The names come from the parameter.
-    Radio,
     /// A compact box that opens a list of named choices.
     Select,
-    /// A row of joined buttons, one per choice name, for 2 to 5 named
-    /// choices (panel-widgets.md, Segmented control).
-    Segmented {
-        /// Width in panel grid units. The segments share it equally.
-        width: u8,
-    },
     /// A display value as brightness, clamped to 0 to 1.
     Light,
     /// A small ring of a cycle: a display value that counts the step
@@ -1454,7 +1407,7 @@ impl WidgetKind {
     /// True for a control that takes a dropped output as a modulation
     /// assignment (modulation.md, Making an assignment).
     pub const fn takes_modulation(&self) -> bool {
-        self.is_mapped() || matches!(self, Self::Toggle | Self::Radio | Self::Select | Self::Segmented { .. })
+        self.is_mapped() || matches!(self, Self::Toggle | Self::Select)
     }
 
     /// True for a display that takes a resized tile's extra size
@@ -1466,12 +1419,8 @@ impl WidgetKind {
         )
     }
 
-    /// Width and height in grid units, for a parameter with `choices` choice
-    /// names. Radio buttons are two rows per choice name, so each option is
-    /// at least a 24 px pointer target at 100% zoom (30 px)
-    /// (visual-system.md, Module anatomy), plus one for the label, and wide
-    /// enough that the built-in choice names are not cut (#394).
-    pub fn size(&self, choices: usize) -> (u8, u8) {
+    /// Width and height in grid units.
+    pub fn size(&self) -> (u8, u8) {
         match *self {
             Self::Knob => (3, 3),
             Self::Fader { vertical: true, .. } | Self::Range { vertical: true, .. } => (3, 8),
@@ -1494,10 +1443,8 @@ impl WidgetKind {
             Self::Toggle | Self::Light => (3, 3),
             Self::Ring { .. } => (2, 2),
             Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 3),
-            Self::Segmented { width } => (width, 2),
             Self::Button { .. } => (6, 3),
             Self::Keys { .. } => (14, 5),
-            Self::Radio => (6, u8::try_from(2 * choices + 1).unwrap_or(u8::MAX)),
         }
     }
 
@@ -1515,13 +1462,6 @@ impl WidgetKind {
             [] if spec.min == 0.0 && spec.max == 1.0 => Self::Toggle,
             choices if (1..=MAX_SELECT_VALUES).contains(&choices.len()) => Self::Select,
             _ => Self::Knob,
-        }
-    }
-
-    /// A segmented control wide enough for `choices` short names.
-    pub fn segmented(choices: usize) -> Self {
-        Self::Segmented {
-            width: u8::try_from(choices * 3).unwrap_or(u8::MAX),
         }
     }
 }
@@ -1564,7 +1504,6 @@ impl PartialEq for WidgetKind {
             (Self::Ring { steps: a }, Self::Ring { steps: b }) => a == b,
             (Self::Knob, Self::Knob)
             | (Self::Toggle, Self::Toggle)
-            | (Self::Radio, Self::Radio)
             | (Self::Select, Self::Select)
             | (Self::Light, Self::Light)
             | (Self::Meter, Self::Meter)
@@ -1587,7 +1526,6 @@ impl PartialEq for WidgetKind {
                     state: sb,
                 },
             ) => a == b && ta == tb && ua == ub && da == db && sa == sb,
-            (Self::Segmented { width: a }, Self::Segmented { width: b }) => a == b,
             // Kinds compare their visible form. Function addresses are not
             // stable identities for a shape sampler across codegen units.
             (
@@ -1629,9 +1567,7 @@ impl PartialEq for WidgetKind {
                 | Self::Fader { .. }
                 | Self::Number { .. }
                 | Self::Toggle
-                | Self::Radio
                 | Self::Select
-                | Self::Segmented { .. }
                 | Self::Light
                 | Self::Ring { .. }
                 | Self::Readout { .. }
@@ -1767,10 +1703,7 @@ impl ModuleDescriptor {
 
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
-        let choices = self
-            .param_index(widget.bind)
-            .map_or(0, |index| self.params[index].options.choices.len());
-        let (width, height) = widget.kind.size(choices);
+        let (width, height) = widget.kind.size();
         let height = match widget {
             Widget {
                 height: Some(given), ..
@@ -2219,16 +2152,6 @@ impl ModuleDescriptor {
                     WidgetKind::Toggle if !(integer && param.min == 0.0 && param.max == 1.0) => {
                         return Err(name("a toggle needs a whole-number parameter from 0 to 1"));
                     }
-                    WidgetKind::Radio if !integer || param.options.choices.is_empty() => {
-                        return Err(name("radio buttons need a whole-number parameter with choice names"));
-                    }
-                    WidgetKind::Segmented { width }
-                        if !integer || !(2..=5).contains(&param.options.choices.len()) || width == 0 =>
-                    {
-                        return Err(name(
-                            "a segmented control needs a width and 2 to 5 named whole-number choices",
-                        ));
-                    }
                     WidgetKind::Select if !integer || !(1..=MAX_SELECT_VALUES).contains(&param.value_count()) => {
                         return Err(name(
                             "a select list needs a whole-number parameter with 1 to 128 values",
@@ -2331,7 +2254,7 @@ impl ModuleDescriptor {
                     WidgetKind::Shape { .. } | WidgetKind::Face { .. } | WidgetKind::Readout { .. } => {
                         return Err(name("its own description gives its width"));
                     }
-                    kind => kind.size(0).0,
+                    kind => kind.size().0,
                 };
                 if width < least {
                     return Err(name("a given width leaves room for what it draws"));

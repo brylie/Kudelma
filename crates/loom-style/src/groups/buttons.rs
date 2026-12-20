@@ -1,10 +1,13 @@
-//! The four button roles' colours (visual-system.md, Role tokens).
+//! The four button roles' colours and relief (visual-system.md, Role tokens).
 
 crate::group! {
     /// Each button role's look in each state.
     pub struct Buttons {
-        /// The one main action of a view, or a mode that is on.
+        /// The one main action of a view.
         primary: (ButtonRole),
+        /// A mode that is on: lit and pressed in, as a lit button on a
+        /// hardware panel stays down.
+        lit: (ButtonRole),
         /// Every other button.
         secondary: (ButtonRole),
         /// Panic.
@@ -35,5 +38,14 @@ crate::group! {
         fill: Colour,
         /// The colour of its label.
         text: Colour,
+        /// A raised body's shading: how much lighter its fill is at its
+        /// top and darker at its foot, as a share. 0 when it is not raised.
+        shade: Ratio,
+        /// The opacity of a raised body's light top edge. 0 when it is not
+        /// raised.
+        light: Ratio,
+        /// How far a sunk body's inner shade reaches from its top. 0 when
+        /// it is not sunk.
+        sink: Size,
     }
 }

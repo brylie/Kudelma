@@ -504,10 +504,7 @@ fn a_draft_that_cannot_commit_stops_quit() {
     close(&mut ui);
     answer(&mut ui, Answer::Save);
     ui.send(Message::Inspector(crate::inspector::Message::SelectModule(filter)));
-    let at = ui.value_field(filter, 0);
-    let _ = ui.move_to(at);
-    let _ = ui.press();
-    let _ = ui.release();
+    ui.open_value_field(filter, 0);
     let _ = ui.typewrite("abc");
     assert!(ui.app().session.value_draft.is_some());
     finish(&mut ui);

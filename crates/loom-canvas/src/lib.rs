@@ -57,12 +57,9 @@ pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
 pub use controls::{
     ArmedInFocus, Beyond, GridPlaying, KeysValue, ModulationMark, PanelValues, PartValue, Reading, SlotMeter,
     WidgetValue, armed_in_focus, fader_bar_point, focus_ring, knob_range_ring, modulation_dot_centre, preview_distance,
-    segment_centre, xy_area, xy_edge_point,
+    xy_area, xy_edge_point,
 };
-pub use controls::{
-    arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, range_piece_step,
-    segment_target,
-};
+pub use controls::{arrow_share, arrow_step, part_bounds, range_bar_point, range_handle_target, range_piece_step};
 pub use current_cells::CurrentCells;
 pub use curve_view::{
     AXIS_UNITS, CurveData, CurveFlag, CurveLayout, CurveView, FlagPlace, FlagShape, QUARTER_WORDS, QUARTERS,
@@ -70,8 +67,8 @@ pub use curve_view::{
 };
 pub use data_view::{
     BAR_ARROW, BAR_UNITS, BLOCK_STEPS, BarPart, BarParts, CELL_UNITS, CHORD_LISTS_HINT, ChordMark, DataViews, GridCell,
-    GridData, GridLaneView, GridLayout, GridNotes, GridPlace, GridView, LABEL_UNITS, LaneForm, LengthMark,
-    NOTES_ACROSS, NoteSet, PAST_LENGTH, ROOT_WORD, chord_prompt, chord_text_room, length_words, step_number,
+    GridData, GridLaneView, GridLayout, GridNotes, GridPlace, GridView, LABEL_UNITS, LaneForm, NOTES_ACROSS, NoteSet,
+    ROOT_WORD, chord_prompt, chord_text_room, step_number,
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::bar::{BarLive, BarPicture};

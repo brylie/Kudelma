@@ -59,17 +59,6 @@ impl Sector {
         }
     }
 
-    /// Its strip `depth` deep along the middle of the ring.
-    pub fn thin(&self, depth: f32) -> Self {
-        let half = (depth * 0.5).min((self.outer - self.inner) * 0.5);
-        let middle = self.middle();
-        Self {
-            inner: middle - half,
-            outer: middle + half,
-            ..*self
-        }
-    }
-
     /// Its part `width` wide round the middle of the ring, as deep as it.
     pub fn narrow(&self, width: f32) -> Self {
         let sweep = (width / self.middle().max(f32::EPSILON)).min(self.sweep);
@@ -77,18 +66,6 @@ impl Sector {
             start: self.start + (self.sweep - sweep) * 0.5,
             sweep,
             ..*self
-        }
-    }
-
-    /// The part of this cell that a gate past its lane's length draws in,
-    /// in the view `shows`: a strip along the middle of the ring, or in the
-    /// Chance view, a narrow part of the full depth, so the chance keeps its
-    /// scale.
-    pub fn past_length(&self, shows: GridAttribute, style: &Style) -> Self {
-        let thin = 2.0 * style.canvas.controls.cell_strip;
-        match shows {
-            GridAttribute::Chance => self.narrow(thin),
-            _ => self.thin(thin),
         }
     }
 
@@ -245,9 +222,9 @@ impl GridView {
     }
 }
 
-/// The cells of the ring grid `view` at `place`. A cell past its lane's
-/// length is thin, in its own colour, not dimmed, since its on and
-/// off can still be changed and must stay readable.
+/// The cells of the ring grid `view` at `place`. A lane shorter than the
+/// ring draws its steps in their own places and leaves the rest of its ring
+/// empty, so every cell keeps its place as the length changes.
 pub(super) fn cells(view: &GridView, data: &GridData, place: GridPlace, style: &Style) -> Vec<ArcShape> {
     let controls = &style.canvas.controls;
     let mut arcs = Vec::new();
@@ -255,19 +232,12 @@ pub(super) fn cells(view: &GridView, data: &GridData, place: GridPlace, style: &
         for step in view.in_view(place, data, lane) {
             let whole = view.sector(place.origin, lane, step, controls.cell_inset);
             let held = cells[step];
-            let past = data.past_length(lane, step);
-            let body = if past {
-                whole.past_length(data.shows, style)
-            } else {
-                whole
-            };
-            cell(held, data.shows, body, style, &mut arcs);
+            cell(held, data.shows, whole, style, &mut arcs);
+            if !held.on && held.shows_default(data.shows) {
+                arcs.push(empty_dot(whole, style));
+            }
             if !held.on && held.hides_attributes(data.shows) {
-                // A thin cell leaves bare tile in the corner, so its tick
-                // needs no band.
-                let [band, tick] = tick(whole, style);
-                arcs.extend((!past).then_some(band));
-                arcs.push(tick);
+                arcs.extend(tick(whole, style));
             }
         }
     }
@@ -333,6 +303,21 @@ pub(crate) fn cell(cell: GridCell, shows: GridAttribute, body: Sector, style: &S
             _ => {}
         }
     }
+}
+
+/// The round dot at the middle of the empty cell `whole`, as a rows cell
+/// has at its centre: a disc `cell_dot` across in `surfaces.control_edge`,
+/// 3:1 or more on the slot (panel-widgets.md, Step grid, Cells; ADR-0096).
+pub(super) fn empty_dot(whole: Sector, style: &Style) -> ArcShape {
+    let side = style.canvas.controls.cell_dot;
+    let (radius, angle) = (whole.middle(), whole.start + whole.sweep * 0.5);
+    let centre = Point::new(
+        whole.centre.x + radius * angle.sin(),
+        whole.centre.y - radius * angle.cos(),
+    );
+    // A ring a quarter of the side round the centre, half the side deep, is
+    // a disc.
+    ArcShape::new(centre, side / 4.0, side / 2.0, 0.0, TAU, style.surfaces.control_edge)
 }
 
 /// An off cell's tick and the band of tile colour under it, in the outer

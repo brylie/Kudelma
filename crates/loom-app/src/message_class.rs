@@ -72,6 +72,18 @@ impl Message {
     /// can be forgotten in one place and given in another.
     pub(crate) fn class(&self) -> Class {
         match self {
+            // Open recent's submenu opening, closing, and following the
+            // pointer, and Clear recent, change no patch; only a row chosen
+            // opens one.
+            Self::Recent(
+                crate::recent::Message::Open { .. }
+                | crate::recent::Message::Clear
+                | crate::recent::Message::Back
+                | crate::recent::Message::Close
+                | crate::recent::Message::Hovered(_)
+                | crate::recent::Message::OpenDue
+                | crate::recent::Message::CloseDue,
+            ) => QUIET,
             // Timers (`timers.rs`). Each is a check on a clock. A poll for
             // a lost device or a pickup mark's check changes no patch, so
             // an app with no device still goes idle (#1097).
@@ -160,6 +172,7 @@ impl Message {
             | Self::Inspector(_)
             | Self::DismissError(_)
             | Self::TogglePane
+            | Self::ToggleSidebar
             | Self::EnterPane { .. }
             | Self::LeavePane
             | Self::PaneMenu(_)
@@ -223,7 +236,8 @@ impl Message {
             | Self::Patches(_)
             | Self::Question(_)
             | Self::OpenRecent
-            | Self::Recent(_)
+            | Self::BarMenu(_)
+            | Self::Recent(crate::recent::Message::Pick(_))
             | Self::FileDropped(_)
             | Self::ReadingDone
             | Self::Pasted { .. }

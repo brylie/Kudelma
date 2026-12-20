@@ -69,8 +69,9 @@ pub enum Outcome {
 }
 
 /// The first question's answers, with their keys in UI IDs and their
-/// explanations, in table order.
-const CHANGES: [(Answer, &str, &str, &str); 4] = [
+/// explanations, in table order, then **Another licence…**, which leaves
+/// the guided path for a typed SPDX expression.
+const CHANGES: [(Answer, &str, &str, &str); 5] = [
     (
         Answer::Changes(Changes::Yes),
         "yes",
@@ -95,7 +96,16 @@ const CHANGES: [(Answer, &str, &str, &str); 4] = [
         "I give up all rights: anyone may do anything with it",
         "Anyone may use, change, and share it for any purpose, even without credit.",
     ),
+    (
+        Answer::Other,
+        "another",
+        "Another licence\u{2026}",
+        "Type any licence from spdx.org/licenses, such as MIT.",
+    ),
 ];
+
+/// Where **Another licence…** is among the first question's answers.
+pub(crate) const ANOTHER: usize = CHANGES.len() - 1;
 
 /// The second question's answers, with their keys in UI IDs and their
 /// explanations.
@@ -150,10 +160,7 @@ impl Chooser {
             }
             Answer::Other if self.other.trim().is_empty() => None,
             Answer::Other if metadata::is_valid(&self.other) => Some(Ok(self.other.trim().to_string())),
-            Answer::Other => Some(Err(
-                "Not an SPDX licence expression. Use the names on spdx.org/licenses, such as MIT or CC-BY-4.0 OR MIT."
-                    .to_string(),
-            )),
+            Answer::Other => Some(Err(format!("Not a known licence: {}", self.other.trim()))),
         }
     }
 
@@ -213,6 +220,7 @@ impl Chooser {
                 _ => Given::Unlisted,
             },
             Some(Err(error)) => Given::Error(error),
+            None if self.answer == Some(Answer::Other) => Given::Unstated,
             None => Given::Open,
         };
         Model {
@@ -239,13 +247,13 @@ impl Chooser {
 pub(crate) struct Model {
     /// Its title, which says what the licence is for.
     pub title: &'static str,
-    /// The first question's answers, without **Other**.
+    /// The first question's answers, **Another licence…** last.
     pub changes: Vec<Pick>,
     /// The second question's answers, while it is asked.
     pub commercial: Option<Vec<Pick>>,
-    /// True while **Other** is chosen.
+    /// True while **Another licence…** is chosen.
     pub other: bool,
-    /// The **Other** field's text.
+    /// The **Licence (SPDX)** field's text.
     pub other_text: String,
     /// What the answers give so far.
     pub given: Given,
@@ -287,12 +295,19 @@ pub(crate) enum Given {
     },
     /// A valid licence the app has no words for: nothing more is shown.
     Unlisted,
-    /// The **Other** text is not a licence expression.
+    /// The typed text is not a licence expression: said under the field.
     Error(String),
+    /// **Another licence…** with nothing typed yet: no licence stated,
+    /// which is no error.
+    Unstated,
 }
 
 /// The line under every result.
 pub(crate) const DISCLAIMER: &str = "LoomDSP explains each licence in plain words. It does not give legal advice.";
+
+/// The line shown while **Another licence…** has nothing typed: no
+/// licence, and no error either.
+pub(crate) const UNSTATED: &str = "No licence stated.";
 
 /// The line shown while a question is still open.
 pub(crate) const UNANSWERED: &str = "Answer the questions to pick a licence.";
@@ -360,7 +375,14 @@ impl App {
             return;
         };
         let target = chooser.target();
+        // Choosing Another licence… asks for more: the focus goes into its
+        // field, as after any choice that needs more input (designer,
+        // 2026-12-19). Typing there chooses nothing new.
+        let leaves_the_path = message == Message::Answer(Answer::Other) && chooser.answer != Some(Answer::Other);
         match chooser.update(message) {
+            Outcome::Stay if leaves_the_path => {
+                self.effect(loom_ui::Effects::focus(panel::other_text_id()));
+            }
             Outcome::Stay => {}
             Outcome::Close => self.overlays.chooser = None,
             Outcome::Set(licence) => {

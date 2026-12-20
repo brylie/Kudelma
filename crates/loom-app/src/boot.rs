@@ -315,6 +315,7 @@ impl App {
             unfocused: 0,
             pressed_outside: crate::canvas::PressedOutside::default(),
             pane_open: false,
+            sidebar_open: false,
             focus_by_key: false,
             focus_left_by_key: false,
             canvas_keys: crate::canvas::CanvasKeys::default(),

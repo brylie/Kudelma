@@ -162,9 +162,9 @@ impl CanvasModel<'_> {
                 .or(Some(HoverTarget::Control(module, widget))),
             // A step grid takes the pointer ahead of its tile. A lane's name
             // in its column gives the whole name, which the column may cut;
-            // a cell gives what it holds; the gap with a lane's length mark
-            // gives the length; elsewhere the grid has its own text. A port
-            // label painted over it hovers as the port.
+            // a cell gives what it holds; the scroll bar's thumb gives its
+            // own text; elsewhere the grid has its own text. A port label
+            // painted over it hovers as the port.
             Some(Hit::Grid { module, widget, .. }) => state.cursor.and_then(|world| {
                 let label = tile_text::port_label_at(self.scene, self.style, world).map(HoverTarget::Port);
                 let tile = self.scene.module(module);
@@ -175,10 +175,6 @@ impl CanvasModel<'_> {
                     view.name_at(m.widget_bounds(widget)?.position(), world)
                 });
                 let parts = self.grid_parts(module, widget);
-                // The length mark sits in the gap between two cells, so it
-                // is found first.
-                let inset = self.style.canvas.controls.cell_inset;
-                let mark = parts.and_then(|(view, origin, data)| view.mark_at(origin, data, world, inset));
                 // The hit was found before the lane's length may have
                 // moved, so the cell is found again in what the grid draws
                 // now.
@@ -187,10 +183,9 @@ impl CanvasModel<'_> {
                     (self.bar_part_at(module, widget, world) == Some(crate::data_view::BarPart::Thumb))
                         .then_some(HoverTarget::Thumb(module, widget))
                 };
-                let part = match (mark, cell) {
-                    (Some(lane), _) => Some(HoverTarget::Mark(module, widget, lane)),
-                    (None, Some((lane, step))) => Some(HoverTarget::Cell(module, widget, lane, step)),
-                    (None, None) => name
+                let part = match cell {
+                    Some((lane, step)) => Some(HoverTarget::Cell(module, widget, lane, step)),
+                    None => name
                         .map(|(lane, block)| HoverTarget::Lane(module, widget, lane, block))
                         .or_else(thumb),
                 };
@@ -488,8 +483,7 @@ impl CanvasModel<'_> {
                         .and_then(|chords| chords.get(step)?.clone())
                         .unwrap_or_else(|| "no chord".to_owned()),
                 };
-                // A note says its name, and that it is the root. A step past
-                // the length says so in place of "of 16".
+                // A note says its name, and that it is the root.
                 let words = if let Some(notes) = &data.notes {
                     let name = notes.names.get(step).map_or("", String::as_str);
                     if notes.root == Some(step) {
@@ -497,14 +491,8 @@ impl CanvasModel<'_> {
                     } else {
                         format!("{name}, {holds}")
                     }
-                } else if data.past_length(lane, step) {
-                    format!(
-                        "Step {}, past the length, {holds}. {}",
-                        data.number(step),
-                        crate::data_view::PAST_LENGTH
-                    )
                 } else {
-                    format!("Step {} of {}, {holds}", data.number(step), data.played(lane))
+                    format!("Step {} of {}, {holds}", data.number(step), data.drawn(lane))
                 };
                 Some((
                     data.lane_name(&lane_view.label),
@@ -512,18 +500,6 @@ impl CanvasModel<'_> {
                     Some(Cow::from(words)),
                     view.cell_rect(origin, lane, step),
                 ))
-            }
-            HoverTarget::Mark(id, widget, lane) => {
-                let (view, origin, data) = self.grid_parts(id, widget)?;
-                let hover = &self.scene.module(id)?.panel.widgets.get(widget)?.hover;
-                let room = view.mark_rect(origin, data, lane, self.style.canvas.controls.cell_inset)?;
-                // The app writes the whole words, with the value playing;
-                // without them the length and the most still show.
-                let words = match self.values.and_then(|values| values.grid_mark(id, widget, lane)) {
-                    Some(words) => Cow::from(words),
-                    None => Cow::from(crate::data_view::length_words(data.played(lane), None, None, None)),
-                };
-                Some((&view.lanes.get(lane)?.label, hover, Some(words), room))
             }
             HoverTarget::Grip(id) => {
                 let grip = crate::scene::grip_target(self.scene.module(id)?)?;

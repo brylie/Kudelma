@@ -85,8 +85,7 @@ fn views() -> Vec<View> {
 /// The focus stops a keyboard user should meet in the tree `update`, by
 /// the UI ID of the node that stands for each stop. A shown node
 /// that offers Focus is a stop, but the spec makes some groups one stop:
-/// a toolbar, a radio group, and a grid are one stop each (section 6,
-/// rules 2 and 9), so a node inside one stands for its group's node. On the
+/// a toolbar and a grid are one stop each (section 6, rule 2), so a node inside one stands for its group's node. On the
 /// canvas, Tab walks the tiles (rule 1), and a tile's controls and ports
 /// are reached from the tile by Enter and the arrows, so only the tiles are
 /// stops; the canvas's own node is a focus target Tab passes over (rule 2).
@@ -124,7 +123,7 @@ fn stop_id(ui: &crate::ui_test::Ui, update: &TreeUpdate, id: NodeId) -> UiId {
 }
 
 /// The node that stands for the stop `id` is part of in `update`: its
-/// nearest toolbar, radio group, or grid above it, or itself.
+/// nearest toolbar or grid above it, or itself.
 fn stop_of(update: &TreeUpdate, id: NodeId) -> NodeId {
     let parent: HashMap<NodeId, NodeId> = update
         .nodes
@@ -134,10 +133,7 @@ fn stop_of(update: &TreeUpdate, id: NodeId) -> NodeId {
     let role = |id: NodeId| update.nodes.iter().find(|(n, _)| *n == id).map(|(_, node)| node.role());
     let mut above = parent.get(&id).copied();
     while let Some(up) = above {
-        if matches!(
-            role(up),
-            Some(Role::Toolbar | Role::RadioGroup | Role::Grid | Role::TreeGrid)
-        ) {
+        if matches!(role(up), Some(Role::Toolbar | Role::Grid | Role::TreeGrid)) {
             return up;
         }
         above = parent.get(&up).copied();

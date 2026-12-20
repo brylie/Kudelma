@@ -89,7 +89,9 @@ fn set_value_sets_a_knob_and_a_field() {
     ui.a11y_set_value(&cutoff_id(), 1000.0);
     assert_eq!(param(&ui, 4, param!(filter::SVF, "cutoff")), 1000.0);
     ui.a11y_action("SVF, Filters and effects", Action::Click);
-    ui.a11y_set_value("Cutoff value", "2000");
+    // The inspector's value box takes a typed value too.
+    let row = crate::inspector::ids::row(4, crate::inspector::ids::Kind::Param, "cutoff");
+    ui.a11y_set_value(&crate::inspector::ids::part(&row, "value"), "2000");
     assert_eq!(param(&ui, 4, param!(filter::SVF, "cutoff")), 2000.0);
 }
 

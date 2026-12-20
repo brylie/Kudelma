@@ -465,7 +465,7 @@ fn panels_put_the_view_first_then_choices_then_knobs() {
     use loom_core::WidgetKind as K;
     let rank = |kind: &K| match kind {
         K::Shape { .. } | K::Scope | K::Meter => Some(0),
-        K::Segmented { .. } | K::Select | K::Radio => Some(1),
+        K::Select => Some(1),
         K::Knob => Some(2),
         _ => None,
     };
@@ -508,12 +508,6 @@ fn every_named_choice_is_a_list_or_a_toggle() {
     let mut switches = SWITCHES.to_vec();
     for d in crate::registry().iter() {
         for w in d.panel.widgets {
-            assert!(
-                !matches!(w.kind, K::Radio | K::Segmented { .. }),
-                "{}: `{}` shows every choice at once",
-                d.id,
-                w.bind()
-            );
             let Some(param) = d.param_index(w.bind()).map(|index| &d.params[index]) else {
                 continue;
             };

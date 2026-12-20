@@ -284,15 +284,6 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
     let steps = spec
         .filter(|spec| spec.options.integer)
         .map_or(0, |spec| (spec.max - spec.min) as u32);
-    let choices = || {
-        spec.map_or_else(Vec::new, |spec| {
-            spec.options
-                .choices
-                .iter()
-                .map(|name| crate::param::shown_name(name))
-                .collect()
-        })
-    };
     match kind {
         WidgetKind::Knob => WidgetViewKind::Knob { steps },
         WidgetKind::Fader { vertical, .. } => WidgetViewKind::Fader { vertical, steps },
@@ -312,7 +303,6 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
             letter: None,
             name: NameSide::Above,
         },
-        WidgetKind::Radio => WidgetViewKind::Radio { options: choices() },
         WidgetKind::Select => WidgetViewKind::Select {
             app: None,
             options: spec.map_or_else(Vec::new, |spec| {
@@ -322,10 +312,6 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
                     .collect()
             }),
             name: NameSide::Above,
-        },
-        WidgetKind::Segmented { width } => WidgetViewKind::Segmented {
-            options: choices(),
-            width,
         },
         _ => WidgetViewKind::Knob { steps },
     }

@@ -186,8 +186,8 @@ pub enum CanvasEvent {
         part: ControlPart,
     },
     /// Set a control on a module's panel. `position` is the knob position
-    /// from 0 to 1, 0 or 1 for a toggle, or the option index for radio
-    /// buttons. A button reports [`CanvasEvent::ButtonPressed`] instead.
+    /// from 0 to 1, 0 or 1 for a toggle, or the option index for a
+    /// select. A button reports [`CanvasEvent::ButtonPressed`] instead.
     SetControl {
         /// Module ID.
         module: u32,
