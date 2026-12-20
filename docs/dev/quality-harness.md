@@ -95,8 +95,8 @@ What they cost, measured on 2026-12-19 with a load average between 100 and 200 o
 
 | Hook | Before | After |
 |---|---|---|
-| After an edit | none | about 0.7 s of CPU (1 to 2 s of wall time) for most crates; about 2 s of CPU for `loom-core`, the largest |
-| When the agent stops | none | about 7 s of CPU (19 s of wall time at a load of 156) on a branch with about 190 changed files; 0.5 s of CPU (2 s of wall time) when the tree has not changed since the last pass |
+| After an edit | none | about 0.5 s of CPU and 0.5 s of wall time, for `loom-core` too |
+| When the agent stops | none | about 7 s of CPU on a branch with about 190 changed files (6 s of wall time at a load of 5, 19 s at a load of 156); 0.3 s when the tree has not changed since the last pass |
 
 The hooks fail open: with no mise, an untrusted `mise.toml`, or a missing tool, they let the agent go on. The commit hook and CI check again.
 
