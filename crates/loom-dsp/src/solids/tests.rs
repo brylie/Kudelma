@@ -202,3 +202,22 @@ fn the_ring_time_is_the_one_heard() {
         );
     }
 }
+
+/// A full blow of the usual mallet wakes the marimba's third mode within
+/// 25 dB of its first on C4, where three recorded fortissimo notes start it
+/// 2 to 10 dB under, and that click is gone a fifth of a second later. A soft
+/// blow wakes less of it.
+#[test]
+fn a_full_blow_clicks_on_the_marimba() {
+    let settings = Settings::usual(Instrument::Marimba, 261.63);
+    let third = 261.63 * MARIMBA.partials[2].ratio_at(261.63);
+    // The third mode against the first, in decibels, over 20 ms from `from`.
+    let click = |speed: f32, from: usize| {
+        let sound = play(&mut Solid::new(RATE), &settings, Some(speed), true, from + 960);
+        level_at(RATE, &sound[from..], third) - level_at(RATE, &sound[from..], 261.63)
+    };
+    let (full, soft, later) = (click(1.0, 0), click(0.16, 0), click(1.0, 9600));
+    assert!((-25.0..0.0).contains(&full), "{full}");
+    assert!(soft < full - 5.0, "{soft} {full}");
+    assert!(later < full - 35.0, "{later} {full}");
+}
