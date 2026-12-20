@@ -248,6 +248,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         band_rings,
         // Positions of one engine, forgotten with it.
         held_positions: _,
+        wave_captures,
         meter_levels,
         clip_holds,
         count_resets,
@@ -305,6 +306,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(face_ranges.is_empty() && band_rings.is_empty());
     assert!(!run_driven && !one_module, "neither driven nor one module");
     assert!(meter_levels.is_empty());
+    assert!(wave_captures.is_empty());
     assert_eq!(clip_holds.resets((added.0, 0)), 0);
     assert!(count_resets.is_empty() && line_lasts.is_empty());
     assert!(traces.get(added.0, 0).is_none());

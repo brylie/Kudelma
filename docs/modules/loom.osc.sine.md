@@ -36,8 +36,9 @@ A sine wave at the pitch. A Phase module on the Phase input drives it with a cab
 
 ## Panel
 
-6 by 3 grid units.
+11 by 7 grid units.
 
+- Waveform face
 - Knob: **Tune** (`tune`)
 - Number: **Octave** (`octave`)
 

@@ -11,7 +11,7 @@ use loom_core::{
 };
 use loom_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF};
 use loom_modules::{
-    acoustic, clock, display, env, eq, filter, fx, gate, io, level, math, osc, phase, time, transport, ui,
+    acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, math, osc, phase, time, transport, ui,
 };
 
 /// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
@@ -216,7 +216,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
-    use loom_core::FaceKind::{Bar, Body, Chain, Contour, NumberLine, PhaseRing, ResponseCurve, Taps};
+    use loom_core::FaceKind::{Bar, Body, Chain, Contour, NumberLine, PhaseRing, ResponseCurve, Taps, Waveform};
     let built = [
         (env::ENVELOPE.id, Contour),
         (acoustic::BARS_AND_BELLS.id, Body),
@@ -257,6 +257,11 @@ fn the_built_faces_match_their_archetype() {
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
         (fx::delay::DELAY.id, Taps),
+        (lfo::LFO.id, Waveform),
+        (osc::SINE.id, Waveform),
+        (osc::SAW.id, Waveform),
+        (osc::TRIANGLE.id, Waveform),
+        (osc::PULSE.id, Waveform),
     ];
     let registry = loom_modules::registry();
     let mut found = Vec::new();

@@ -216,6 +216,9 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// The Chaotic Source keeps its own phase and leaves Sync unpatched: a slow
 /// LFO on its phase would crawl the system at a few hertz, which its DC
 /// blocker takes away, and a sync cable would restart it at each wrap.
+/// Sine, Saw, Triangle, and Pulse keep their own phase, so the pitch source
+/// plays them and their faces name the notes: a phase cable would leave
+/// them no pitch of their own (module-faces.md, The Waveform face).
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
     if descriptor.id == phys::BOUNCE.id {
         input.name != "drop"
@@ -225,6 +228,8 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         !matches!(input.name, "phase" | "reset")
     } else if descriptor.id == chaos::CHAOTIC_SOURCE.id {
         !matches!(input.name, "phase" | "sync")
+    } else if [osc::SINE.id, osc::SAW.id, osc::TRIANGLE.id, osc::PULSE.id].contains(&descriptor.id) {
+        input.name != "phase"
     } else if descriptor.id == TRANSPORT.id {
         input.name != "run"
     } else if descriptor.id == sample::READER.id {

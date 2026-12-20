@@ -36,8 +36,9 @@ A sawtooth wave at the pitch, with every harmonic that fits, so high notes stay 
 
 ## Panel
 
-6 by 3 grid units.
+11 by 7 grid units.
 
+- Waveform face
 - Knob: **Tune** (`tune`)
 - Number: **Octave** (`octave`)
 

@@ -14,10 +14,13 @@ pub(crate) const VOICE_READS: usize = 1000;
 /// The display a contour face reads from each voice: its `place`, when the
 /// module publishes it for each voice.
 pub(crate) fn voice_reads(face: &FaceSpec, d: &ModuleDescriptor) -> Option<usize> {
-    let FaceDraw::Contour(draw) = face.draws else {
-        return None;
+    let name = match face.draws {
+        FaceDraw::Contour(draw) => draw.place,
+        // A waveform face reads each voice's pitch, for its notes.
+        FaceDraw::Waveform(draw) => draw.notes?,
+        _ => return None,
     };
-    let index = d.display_index(draw.place)?;
+    let index = d.display_index(name)?;
     (d.displays[index].kind == loom_core::DisplayKind::Voices).then_some(index)
 }
 

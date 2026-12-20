@@ -22,6 +22,7 @@ pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
 pub(crate) mod taps;
+pub(crate) mod wave;
 pub(crate) use ring::BandRing;
 
 use loom_canvas::{
@@ -101,6 +102,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Contour(draw) => (loom_canvas::Archetype::Contour { band: draw.band }, 0),
         // Its words stand under the row (module-faces.md, The bar form).
         FaceDraw::Bar(_) => (loom_canvas::Archetype::Bar, 0),
+        // One row for the voices' notes, on a face that writes them
+        // (module-faces.md, The Waveform face).
+        FaceDraw::Waveform(draw) => (loom_canvas::Archetype::Waveform, u8::from(draw.notes.is_some())),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -383,6 +387,7 @@ pub(crate) fn value(
         FaceDraw::Body { .. } => return body::value(d, face, node),
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
+        FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -729,7 +734,11 @@ pub(crate) fn band_terms(
         | FaceDraw::PhaseRing { .. } => Some((node.params[along], BandAxis::Hz { sample_rate }, spec)),
         // A chain face has no handle, and a body's place is read at the
         // strike, so neither has a band.
-        FaceDraw::Chain { .. } | FaceDraw::Body { .. } | FaceDraw::Contour(_) | FaceDraw::Bar(_) => None,
+        FaceDraw::Chain { .. }
+        | FaceDraw::Body { .. }
+        | FaceDraw::Contour(_)
+        | FaceDraw::Bar(_)
+        | FaceDraw::Waveform(_) => None,
     }
 }
 
@@ -948,6 +957,10 @@ pub(crate) struct FaceReadings {
     /// The span each contour face's axis is held at during a drag, by
     /// (module, widget) (module-faces.md, The contour form).
     pub(crate) held_axes: std::collections::BTreeMap<(u32, usize), f32>,
+    /// Each waveform face's last whole captured cycle, as heights on its
+    /// axis, by (module, widget), while it captures (module-faces.md, The
+    /// Waveform face, Captured).
+    pub(crate) captures: std::collections::BTreeMap<(u32, usize), Vec<[f32; 2]>>,
     /// True while motion is reduced: a bar face then fills its beat whole
     /// (module-faces.md, The bar form).
     pub(crate) reduced: bool,
@@ -1062,6 +1075,7 @@ impl crate::App {
             tempo: None,
             ramped_from: None,
             held_axes: self.session.gestures.held_axes().clone(),
+            captures: self.session.wave_captures.clone(),
             reduced: self.motion_reduced(),
         }
     }
@@ -1161,7 +1175,11 @@ impl crate::App {
             .and_then(|node| node.descriptor.panel.widgets.get(widget))
             .and_then(|w| w.face_spec())
             .is_some_and(|face| match face.draws {
-                FaceDraw::PhaseRing { .. } | FaceDraw::Body { .. } | FaceDraw::Contour(_) | FaceDraw::Bar(_) => true,
+                FaceDraw::PhaseRing { .. }
+                | FaceDraw::Body { .. }
+                | FaceDraw::Contour(_)
+                | FaceDraw::Bar(_)
+                | FaceDraw::Waveform(_) => true,
                 FaceDraw::NumberLine { .. }
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
@@ -1407,6 +1425,11 @@ impl crate::App {
                 let (_, stages) = contour::live(id, widget, face, node, &self.face_readings(), None);
                 line.extend(contour::live_words(&stages));
                 return Some(line.join(" "));
+            }
+            FaceDraw::Waveform(_) => {
+                let readings = self.face_readings();
+                let notes = wave::notes(id, widget, face, d, &readings);
+                return Some(wave::value(d, face, node, &notes, None).line);
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());

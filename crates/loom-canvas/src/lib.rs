@@ -78,6 +78,7 @@ pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};
 pub use face::phase_ring::{RingLive, RingPicture};
 pub use face::taps::{Decade, EchoPicture, EchoStem};
+pub use face::wave::{WaveMark, WavePicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
     HandlePlace, HandleView, LEGEND_COLUMNS, LegendSlot, axis_hz, axis_position, log_position, number_line,

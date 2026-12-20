@@ -117,7 +117,8 @@ impl App {
                             | loom_core::FaceDraw::Chain { .. }
                             | loom_core::FaceDraw::Body { .. }
                             | loom_core::FaceDraw::Contour(_)
-                            | loom_core::FaceDraw::Bar(_) => false,
+                            | loom_core::FaceDraw::Bar(_)
+                            | loom_core::FaceDraw::Waveform(_) => false,
                         };
                         return face
                             .reads
@@ -141,6 +142,8 @@ impl App {
                                     // The transport moves through the bar
                                     // all the time.
                                     loom_core::FaceDraw::Bar(draw) => draw.place == *name,
+                                    // A waveform's phase runs all the time.
+                                    loom_core::FaceDraw::Waveform(draw) => draw.phase == Some(*name),
                                     _ => false,
                                 };
                                 let readout =

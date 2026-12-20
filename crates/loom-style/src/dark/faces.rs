@@ -134,6 +134,7 @@ pub(crate) const FACES: Faces = Faces {
         chain: [160.0, 85.25],
         body: [160.0, 85.25],
         contour: [160.0, 64.0],
+        waveform: [165.0, 60.0],
         bar: [120.0, 64.0],
     },
 };

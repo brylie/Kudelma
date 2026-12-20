@@ -2481,6 +2481,38 @@ impl ModuleDescriptor {
                     return Err("a bar face has no handles: the transport moves it".to_string());
                 }
             }
+            FaceDraw::Waveform(draw) => {
+                if let Some(phase) = draw.phase
+                    && !face.reads.contains(&phase)
+                {
+                    return Err(format!("a waveform face draws `{phase}`, so it must read it"));
+                }
+                if let Some(notes) = draw.notes
+                    && self
+                        .display_index(notes)
+                        .is_none_or(|i| self.displays[i].kind != DisplayKind::Voices)
+                {
+                    return Err(format!(
+                        "a waveform face writes `{notes}`, which must be a voices display"
+                    ));
+                }
+                if let Some(capture) = draw.capture
+                    && (self.input_index(capture.input).is_none()
+                        || self.output_index(capture.phase).is_none()
+                        || self.output_index(capture.out).is_none())
+                {
+                    return Err("a waveform face captures from ports the module has".to_string());
+                }
+                if draw.range[0] >= draw.range[1] {
+                    return Err("a waveform face's axis runs up".to_string());
+                }
+                if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
+                    return Err(format!(
+                        "handle on `{}`: a waveform's handle moves along one axis",
+                        handle.along
+                    ));
+                }
+            }
             FaceDraw::Contour(draw) => {
                 if !face.reads.contains(&draw.place) {
                     return Err(format!("a contour face draws `{}`, so it must read it", draw.place));

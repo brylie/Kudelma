@@ -25,7 +25,7 @@ A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, 
 |---|---|---|---|
 | **Out** (`out`) | modulation | bipolar | The wave, from -1 to 1. |
 | **Out +90°** (`out90`) | modulation | bipolar | The same wave a quarter cycle ahead. With Out on an XY scope, a sine draws a circle. |
-| **Out +180°** (`out180`) | modulation | bipolar | The same wave half a cycle ahead. For the sine, the triangle, and the square it is Out inverted. |
+| **Out +180°** (`out180`) | modulation | bipolar | Out half a cycle later. The same as Out inverted while Skew is 0, for the sine, the triangle, and the square. |
 | **Out +270°** (`out270`) | modulation | bipolar | The same wave three quarters of a cycle ahead. With Out, Out +90°, and Out +180° it gives four evenly spaced copies, for a four-voice chorus. |
 | **Phase** (`phase`) | phase | unipolar | The phase, from 0 to 1, that the wave is using. |
 
@@ -40,20 +40,21 @@ A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, 
 | **Amount** (`amount`) | -1 to 1 | 1 | How much of the wave the four wave outputs give. Below 0 turns it upside down; 0 leaves a flat line at Offset. |
 | **Offset** (`offset`) | -1 to 1 | 0 | Added to the four wave outputs after Amount. Amount 0.5 and Offset 0.5 give a wave from 0 to 1. Nothing is clipped. |
 | **Position** (`position`) | 0 to 1 | 0 | Which frame of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed. |
+| **Skew** (`skew`) | -1 to 1 (shown as -100% to 100%) | 0% | Where the peak falls in the cycle. 0 is even; below 0 the wave rises faster and falls slower, above 0 the reverse. A triangle becomes a ramp at the ends, and a square becomes a pulse of another width. At fast rates the ends are held back a little, so the steep side stays a slope. |
 
 ## Panel
 
 15 by 12 grid units.
 
-- Shape preview: **Wave** (`out`) (read-only)
-- Readout: **Read position** (`read_position`): The frame of the table read now, from 0 to 1, with modulation, on the Wavetable shape.
+- Waveform face, with handles on **Offset** (`offset`), **Amount** (`amount`), **Skew** (`skew`)
 - Select: **Sync** (`sync`)
 - Select: **Shape** (`shape`)
-- Knob: **Rate** (`rate`)
+- Number: **Rate** (`rate`)
 - Number: **Cycles** (`cycles`)
-- Knob: **Amount** (`amount`)
-- Knob: **Offset** (`offset`)
-- Knob: **Position** (`position`)
+- Number: **Amount** (`amount`)
+- Number: **Offset** (`offset`)
+- Number: **Skew** (`skew`)
+- Number: **Position** (`position`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

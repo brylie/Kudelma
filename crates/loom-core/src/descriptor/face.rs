@@ -38,6 +38,9 @@ pub enum FaceKind {
     /// The Event lanes archetype in its bar form: the beats of one bar as
     /// cells that fill as they play (module-faces.md, The bar form).
     Bar,
+    /// One cycle of the shape at the current settings, and a dot where
+    /// the cycle is now (module-faces.md, The Waveform face).
+    Waveform,
 }
 
 impl FaceKind {
@@ -53,6 +56,7 @@ impl FaceKind {
             Self::Body => "body",
             Self::Contour => "contour",
             Self::Bar => "bar",
+            Self::Waveform => "waveform",
         }
     }
 }
@@ -555,6 +559,64 @@ pub enum FaceDraw {
     /// The beats of one bar, grouped as the time signature counts them, and
     /// where the transport is in it (module-faces.md, The bar form).
     Bar(BarDraw),
+    /// One cycle of the module's output, its handles, and a dot at the
+    /// phase now (module-faces.md, The Waveform face).
+    Waveform(WaveformDraw),
+}
+
+/// What a waveform face needs from its module (module-faces.md, The
+/// Waveform face).
+#[derive(Debug, Clone, Copy)]
+pub struct WaveformDraw {
+    /// One cycle of the output, by the module's parameters: its value at a
+    /// place from 0 to 1 across the cycle, in time.
+    pub wave: fn(&[f32], f32) -> f32,
+    /// Where handle `n` stands, by the module's parameters: its place
+    /// across the cycle, from 0 to 1, and its height in the output's units.
+    pub handle: fn(&[f32], usize) -> [f32; 2],
+    /// The phase at the face's left edge, by the module's parameters: 0
+    /// for most shapes, and 0.5 for a ramp, which is drawn from its jump,
+    /// so one whole rise or fall spans the face. `wave` and `handle` are
+    /// in the face's places already; the dot and a captured cycle, which
+    /// come in phase, move by it (module-faces.md, The Waveform face).
+    pub start: fn(&[f32]) -> f32,
+    /// The axis's bottom and top, in the output's units: what the picture
+    /// means, so part of the face, not a token.
+    pub range: [f32; 2],
+    /// The display value of the phase now, from 0 to 1, which the dot
+    /// rides; `None` for a face with no dot, as an audio-rate oscillator's,
+    /// whose dot would blur.
+    pub phase: Option<&'static str>,
+    /// The voice display of the pitch each voice sounds, in pitch units
+    /// (ADR-0007), which the face writes as note names; `None` for none.
+    pub notes: Option<&'static str>,
+    /// Its own words at the corner of its picture, as the LFO names the
+    /// table its Wavetable shape reads; `None` for none, and an empty
+    /// string says nothing.
+    pub words: Option<super::PanelText>,
+    /// The parameters its spoken line says, in order, while each shows.
+    pub said: &'static [&'static str],
+    /// How the face takes the cycle from the engine when the parameters
+    /// cannot say it, as when a cable bends the phase; `None` draws from
+    /// the parameters always.
+    pub capture: Option<WaveCapture>,
+}
+
+/// Where a waveform face captures its cycle from: a pair probe on the
+/// module's own phase output and its wave output, cut where the phase
+/// wraps (module-faces.md, The Waveform face, Captured).
+#[derive(Debug, Clone, Copy)]
+pub struct WaveCapture {
+    /// The input whose cable means the cycle is captured.
+    pub input: &'static str,
+    /// The output of the phase the wave uses, from 0 to 1.
+    pub phase: &'static str,
+    /// The output the face draws.
+    pub out: &'static str,
+    /// True, by the module's parameters, when the face captures even with
+    /// no cable in `input`, as the LFO's Wavetable shape, whose table the
+    /// face cannot read.
+    pub always: fn(&[f32]) -> bool,
 }
 
 /// What a bar face needs from its module (module-faces.md, The bar form).
@@ -759,6 +821,12 @@ impl PartialEq for FaceDraw {
             ) => ag == bg && a == b && ar == br && at == bt && am == bm,
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,
+            (Self::Waveform(a), Self::Waveform(b)) => {
+                a.range == b.range
+                    && a.phase == b.phase
+                    && a.notes == b.notes
+                    && a.capture.map(|c| (c.input, c.phase, c.out)) == b.capture.map(|c| (c.input, c.phase, c.out))
+            }
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
@@ -770,7 +838,8 @@ impl PartialEq for FaceDraw {
                 | Self::Chain { .. }
                 | Self::Body { .. }
                 | Self::Contour(_)
-                | Self::Bar(_),
+                | Self::Bar(_)
+                | Self::Waveform(_),
                 _,
             ) => false,
         }
@@ -791,7 +860,8 @@ impl FaceSpec {
             | FaceDraw::Chain { .. }
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
-            | FaceDraw::Bar(_) => None,
+            | FaceDraw::Bar(_)
+            | FaceDraw::Waveform(_) => None,
         }
     }
 
@@ -807,7 +877,8 @@ impl FaceSpec {
             | FaceDraw::Chain { .. }
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
-            | FaceDraw::Bar(_) => &[],
+            | FaceDraw::Bar(_)
+            | FaceDraw::Waveform(_) => &[],
         }
     }
 

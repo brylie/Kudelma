@@ -152,6 +152,7 @@ mod undo;
 mod view;
 mod watcher;
 mod watching;
+mod wave_capture;
 mod whole_audio;
 mod window_now;
 mod xy;
@@ -1859,9 +1860,12 @@ impl App {
             .engine
             .live
             .sync_scopes(&mut self.session.controller, &scopes);
+        let waves = wave_capture::wave_sources(&self.session.controller, &self.visible_owners());
+        self.keep_wave_captures(&waves);
         let pairs: Vec<_> = scene::xy_outputs(&self.session.controller, &self.visible_owners())
             .into_iter()
             .map(|scope| scope.source)
+            .chain(waves.iter().map(|wave| wave.source))
             .collect();
         self.session
             .engine
@@ -1945,6 +1949,10 @@ impl App {
                     Some((self.session.engine.live.xy_probe(scope.source)?, scope.widget, settings))
                 }),
         );
+        let waves = wave_capture::wave_sources(&self.session.controller, &self.visible_owners())
+            .into_iter()
+            .filter_map(|wave| self.session.engine.live.xy_probe(wave.source))
+            .collect();
         let activity = self.session.engine.live.activity_probes().collect();
         self.session
             .carrying
@@ -1962,6 +1970,7 @@ impl App {
             histories,
             spectra,
             xy,
+            waves,
             peak_resets: self.peak_resets(),
             full_traces: self.session.seen.full_traces(),
             reduced_motion: self.motion_reduced(),
@@ -3274,6 +3283,7 @@ impl App {
                 self.take_histories(update.histories);
                 self.take_spectra(update.spectra);
                 self.take_xy(update.xy);
+                self.take_waves(update.waves);
                 self.take_peaks(update.peaks);
                 for (probe, carrying) in update.activity {
                     if let Some(output) = self.session.engine.live.output_of(probe) {

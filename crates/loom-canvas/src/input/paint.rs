@@ -584,6 +584,42 @@ impl CanvasModel<'_> {
                 // the middle of its title band, between the controls that
                 // stand at its ends (module-faces.md, The contour form,
                 // The dots).
+                // A waveform's notes, at its readout row's right, dim
+                // (module-faces.md, The Waveform face, The notes).
+                crate::face::FacePicture::Wave(picture) => {
+                    if !picture.notes.is_empty() {
+                        // The notes at the right of the row under the
+                        // picture. A face with no row, as the LFO's, writes
+                        // its words at its top left, clear of the Amount
+                        // handle at the top right; the Offset handle there
+                        // sits at mid height.
+                        let (row, align) = match layout.readouts {
+                            Some(row) => (row, Align::Right),
+                            None => {
+                                let plot = layout.plot;
+                                let row = loom_ui_core::Rect::new(
+                                    Point::new(plot.x, plot.y),
+                                    loom_ui_core::Size::new(plot.width, loom_style::tile::GRID),
+                                );
+                                (row, Align::Left)
+                            }
+                        };
+                        let x = if align == Align::Right {
+                            row.x + row.width
+                        } else {
+                            row.x
+                        };
+                        painter.text(&one_line(
+                            &picture.notes,
+                            label_px,
+                            row.width * zoom,
+                            align,
+                            to_screen(Point::new(x, row.center_y())),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                    }
+                }
                 crate::face::FacePicture::Contour(_) => {
                     let words = state
                         .faces

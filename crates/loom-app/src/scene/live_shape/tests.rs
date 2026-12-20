@@ -103,6 +103,16 @@ impl Preview {
             .expect("a shape preview")
     }
 
+    /// The dashed cycle a waveform face draws at the modulated values.
+    fn wave_live(&self) -> Vec<[f32; 2]> {
+        let (index, _) = self.node().descriptor.face().expect("a face");
+        let value = self.values.get(self.id.0, index).expect("a face value");
+        match value.face.as_ref().map(|face| &face.picture) {
+            Some(loom_canvas::FacePicture::Wave(picture)) => picture.live.clone(),
+            _ => panic!("not a waveform face"),
+        }
+    }
+
     /// What the preview shows.
     fn shown(&self) -> &WidgetValue {
         self.values.get(self.id.0, self.preview().0).unwrap()
@@ -168,10 +178,11 @@ fn a_live_position_maps_back_and_rounds() {
     assert_eq!(live[120], 0.5, "not moved");
 }
 
-/// A parameter the shape does not use draws no dashed line: LFO's Rate does
-/// not change its cycle, and its Shape does.
+/// A parameter the cycle does not use draws no dashed line: the LFO's Rate
+/// does not change its cycle, and its Amount does (module-faces.md,
+/// Waveform).
 #[test]
-fn a_parameter_the_shape_does_not_use_draws_no_line() {
+fn a_parameter_the_cycle_does_not_use_draws_no_line() {
     let mut p = Preview::of(&lfo::LFO);
     p.modulate(param!(lfo::LFO, "rate"), 0.5);
     p.play();
@@ -181,10 +192,10 @@ fn a_parameter_the_shape_does_not_use_draws_no_line() {
             .modulated(p.id, p.param(param!(lfo::LFO, "rate")))
             .is_some()
     );
-    assert!(p.shown().live_shape.is_empty());
-    p.modulate(param!(lfo::LFO, "shape"), 0.5);
+    assert!(p.wave_live().is_empty());
+    p.modulate(param!(lfo::LFO, "amount"), -0.5);
     p.play();
-    assert!(!p.shown().live_shape.is_empty());
+    assert!(!p.wave_live().is_empty());
 }
 
 /// Nothing is drawn before the engine has run, while every assignment is
@@ -805,6 +816,53 @@ fn with_reduced_motion_a_modulated_contour_steps_every_250_ms() {
         match face.map(|f| &f.picture) {
             Some(loom_canvas::FacePicture::Contour(picture)) => picture.live.clone(),
             _ => panic!("a contour face"),
+        }
+    };
+    let mut seen: Vec<u64> = Vec::new();
+    let mut last = live(&app);
+    for n in 0..60_u64 {
+        app.process(1_584);
+        let _ = app.send(crate::Message::LiveFrame);
+        lights(&mut app);
+        let now = live(&app);
+        if now != last {
+            seen.push(n * 33);
+            last = now;
+        }
+        app.clock.advance(Duration::from_millis(33));
+    }
+    assert!(seen.len() >= 4, "it still moves: {seen:?}");
+    for ms in &seen[1..] {
+        assert!(ms % 250 < 33, "it moves only at a boundary, at {ms} ms");
+    }
+}
+
+/// With reduced motion on, an LFO's dashed cycle, its Amount modulated by
+/// another LFO at 7 Hz, moves only at 250 ms boundaries, as a contour's does
+/// (module-faces.md, The Waveform face, Reduced motion). Not 8 Hz: every
+/// 250 ms would then read the same phase, and the line would hold still.
+#[test]
+fn with_reduced_motion_a_modulated_waveform_steps_every_250_ms() {
+    use crate::preferences::ReducedMotion;
+    use std::time::Duration;
+    let mut app = crate::tests::app();
+    app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
+    let c = &mut app.session.controller;
+    let shown = c.add_module(&lfo::LFO).unwrap();
+    let source = c.add_module(&lfo::LFO).unwrap();
+    c.set(source, param!(lfo::LFO, "rate"), 7.0).unwrap();
+    c.assign(source, output!(lfo::LFO, "out"), shown, param!(lfo::LFO, "amount"), 0.5)
+        .unwrap();
+    app.commit();
+    let _ = app.send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
+        ReducedMotion::On,
+    )));
+    let live = |app: &crate::App| -> Vec<[f32; 2]> {
+        let (index, _) = lfo::LFO.face().expect("a face");
+        let face = app.session.values.get(shown.0, index).and_then(|v| v.face.as_ref());
+        match face.map(|f| &f.picture) {
+            Some(loom_canvas::FacePicture::Wave(picture)) => picture.live.clone(),
+            _ => panic!("a waveform face"),
         }
     };
     let mut seen: Vec<u64> = Vec::new();

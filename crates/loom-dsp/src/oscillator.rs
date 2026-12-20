@@ -225,6 +225,88 @@ impl SlowWave {
         };
         value as f32
     }
+
+    /// Where this shape's cycle starts for a skew: the place where it begins
+    /// to rise from its lowest point. The half-way point after it is the
+    /// sine's and the triangle's peak, the square's falling edge, and a
+    /// ramp's zero crossing, so [`skew_phase`] moves that point.
+    #[inline]
+    #[must_use]
+    pub fn rise_start(self) -> f64 {
+        match self {
+            Self::Sine | Self::Triangle => 0.75,
+            Self::Square => 0.0,
+            Self::RampUp | Self::RampDown => 0.5,
+        }
+    }
+
+    /// The wave at phase `p` in 0 to 1, with its cycle bent so its half-way
+    /// point falls at `corner` ([`skew_phase`]). A corner of exactly 0.5
+    /// gives [`SlowWave::value`], bit for bit.
+    #[inline]
+    #[must_use]
+    pub fn skewed(self, p: f64, corner: f64) -> f32 {
+        self.value(skew_phase(p, self.rise_start(), corner))
+    }
+}
+
+/// The corner of a skew: where the half-way point of a cycle falls, from a
+/// skew of -1 to 1, held inside `limit` (0 to 1). 0 gives exactly 0.5; -1
+/// moves it to the cycle's start and 1 to its end. A `limit` below 1 keeps
+/// both parts of the cycle a slope. NaN counts as 0.
+///
+/// ```
+/// use loom_dsp::oscillator::skew_corner;
+///
+/// assert_eq!(skew_corner(0.0, 0.95), 0.5);
+/// assert_eq!(skew_corner(0.5, 0.95), 0.75);
+/// assert_eq!(skew_corner(1.0, 0.95), 0.975);
+/// ```
+#[inline]
+#[must_use]
+pub fn skew_corner(skew: f32, limit: f64) -> f64 {
+    let limit = if limit.is_nan() {
+        0.0
+    } else {
+        limit.clamp(0.0, SKEW_MOST)
+    };
+    let skew = if skew.is_nan() { 0.0 } else { f64::from(skew) };
+    0.5 + 0.5 * skew.clamp(-limit, limit)
+}
+
+/// The largest skew [`skew_corner`] gives, so the shorter part of a cycle
+/// never has zero length and the bend never divides by 0.
+const SKEW_MOST: f64 = 0.999_999;
+
+/// The phase `p` bent in two straight lines: in the cycle that starts at
+/// `start`, the place `corner` maps to the half-way point, so what comes
+/// before it in that cycle takes `corner` of the cycle and what comes after
+/// takes the rest ([`crate::phase::warp::skew_at_corner`]). `start` and the
+/// end of the cycle stay where they are. A corner of exactly 0.5 returns `p`
+/// unchanged. `p` is from 0 to 1 and the result is from 0 up to 1.
+///
+/// ```
+/// use loom_dsp::oscillator::skew_phase;
+///
+/// // A later corner: the first half of the cycle takes three quarters of it.
+/// assert_eq!(skew_phase(0.75, 0.0, 0.75), 0.5);
+/// // The start stays put.
+/// assert_eq!(skew_phase(0.25, 0.25, 0.9), 0.25);
+/// ```
+#[inline]
+#[must_use]
+pub fn skew_phase(p: f64, start: f64, corner: f64) -> f64 {
+    // Exactly 0.5 is the knob at 0: no sums, so the wave is today's bit for bit.
+    #[expect(
+        clippy::float_cmp,
+        reason = "the knob at 0 gives exactly 0.5, and only it skips the bend"
+    )]
+    if corner == 0.5 {
+        return p;
+    }
+    let fract = |x: f64| x - x.floor();
+    let bent = crate::phase::warp::skew_at_corner(fract(p - start), corner);
+    fract(bent + start)
 }
 
 #[cfg(test)]

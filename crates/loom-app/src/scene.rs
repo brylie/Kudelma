@@ -429,7 +429,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     | loom_core::FaceDraw::Chain { .. }
                     | loom_core::FaceDraw::Body { .. }
                     | loom_core::FaceDraw::Contour(_)
-                    | loom_core::FaceDraw::Bar(_) => "",
+                    | loom_core::FaceDraw::Bar(_)
+                    | loom_core::FaceDraw::Waveform(_) => "",
                 };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
@@ -1053,6 +1054,14 @@ fn update_live_shapes(
                 set_contour_live_shape(values, hierarchy, (id, index), live, true);
                 continue;
             }
+            if let Some(loom_core::FaceDraw::Waveform(draw)) = w.face_spec().map(|spec| spec.draws) {
+                let moved = params.iter().map(|&(_, param)| param);
+                let live = live_shape::live_params(controller, (id, node), moved, source)
+                    .map(|live| crate::faces::wave::live_points(draw, &node.params, &live))
+                    .unwrap_or_default();
+                set_contour_live_shape(values, hierarchy, (id, index), live, true);
+                continue;
+            }
             let WidgetKind::Shape { sample, .. } = w.kind else {
                 continue;
             };
@@ -1091,13 +1100,15 @@ fn set_contour_live_shape(
         return;
     };
     let mut next = value.clone();
-    let Some(loom_canvas::FacePicture::Contour(picture)) = next.face.as_mut().map(|f| &mut f.picture) else {
-        return;
+    let shown = match next.face.as_mut().map(|f| &mut f.picture) {
+        Some(loom_canvas::FacePicture::Contour(picture)) => &mut picture.live,
+        Some(loom_canvas::FacePicture::Wave(picture)) => &mut picture.live,
+        _ => return,
     };
-    if picture.live == live {
+    if *shown == live {
         return;
     }
-    picture.live = live;
+    *shown = live;
     let slot = hierarchy.slot_of_part(id).map(|slot| slot.0);
     for tile in slot.into_iter().chain([id.0]) {
         if as_live {
@@ -1363,6 +1374,46 @@ fn fill_contour(
     }
 }
 
+/// Sets a waveform face's picture, description, and its dot
+/// (module-faces.md, The Waveform face). The cycle is built again only
+/// when a setting or the notes change; the dot is a live value.
+fn fill_wave(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let mut notes = crate::faces::wave::notes(id, index, face, node.descriptor, readings);
+    if let loom_core::FaceDraw::Waveform(loom_core::WaveformDraw { words: Some(words), .. }) = face.draws
+        && notes.is_empty()
+    {
+        notes = panel_text(controller, (id, node), words, None);
+    }
+    let captured = readings.captures.get(&(id.0, index)).map(Vec::as_slice);
+    let face_value = crate::faces::wave::value(node.descriptor, face, node, &notes, captured);
+    let live = crate::faces::wave::live(id, index, face, node, readings, captured);
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    if captured.is_some() {
+        description.push(crate::faces::wave::FOLLOWING.to_string());
+    }
+    if crate::faces::voices(controller, id) > 1 && face_value.parts.len() < 3 && notes.is_empty() {
+        description.push(crate::faces::VOICE_ONE.to_string());
+    }
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_contour_live(tile, index, live);
+    }
+}
+
 /// Sets a bar face's picture, description, and where the transport is
 /// (module-faces.md, The bar form). The cells are built again only when
 /// the time signature changes; where the transport is, is a live value.
@@ -1548,7 +1599,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | loom_core::FaceDraw::Chain { .. }
                     | loom_core::FaceDraw::Body { .. }
                     | loom_core::FaceDraw::Contour(_)
-                    | loom_core::FaceDraw::Bar(_),
+                    | loom_core::FaceDraw::Bar(_)
+                    | loom_core::FaceDraw::Waveform(_),
                 )
                 | None => {
                     continue;
@@ -1786,6 +1838,17 @@ pub fn update_panel_values_dragging(
                     }
                     loom_core::FaceDraw::Bar(_) => {
                         fill_bar(values, hierarchy, (id, node, index, face), readings);
+                        continue;
+                    }
+                    loom_core::FaceDraw::Waveform(draw) => {
+                        fill_wave(values, controller, hierarchy, (id, node, index, face), readings);
+                        // The cycle at the modulated values, dashed over it.
+                        let moved = (0..node.params.len())
+                            .filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
+                        let live = live_shape::live_params(controller, (id, node), moved, source)
+                            .map(|live| crate::faces::wave::live_points(draw, &node.params, &live))
+                            .unwrap_or_default();
+                        set_contour_live_shape(values, hierarchy, (id, index), live, false);
                         continue;
                     }
                     loom_core::FaceDraw::Contour(draw) => {
