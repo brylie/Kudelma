@@ -13,8 +13,10 @@
 //! Control thread only. Nothing here runs on the audio thread, and nothing
 //! here opens a file.
 
-// edge: loom-patch works on the names a patch file saves (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
 
 use crate::hierarchy::{fold_ranges, is_span};
 use crate::level::LevelRef;

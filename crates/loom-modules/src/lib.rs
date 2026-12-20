@@ -8,6 +8,20 @@
 //! Add a new version instead.
 
 #![warn(missing_docs)]
+// The real-time bans (CONTRIBUTING, "Rules for audio code"). The audio
+// thread must not panic, print, or stop. A control-thread module or a
+// build-time check opts out with an `expect` attribute that gives a reason.
+// Tests may unwrap, panic, and print: `allow-*-in-tests` in clippy.toml.
+#![deny(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    clippy::dbg_macro,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::todo,
+    clippy::unimplemented
+)]
 
 use loom_core::{LoomError, ModuleDescriptor, Registry};
 use std::sync::Arc;
@@ -165,6 +179,10 @@ pub fn register_all(registry: &mut Registry) -> Result<(), LoomError> {
 }
 
 /// A registry with every built-in module.
+#[expect(
+    clippy::expect_used,
+    reason = "the built-in modules are fixed; every test that loads the registry checks them"
+)]
 pub fn registry() -> Arc<Registry> {
     let mut registry = Registry::new();
     register_all(&mut registry).expect("built-in modules are valid and unique");

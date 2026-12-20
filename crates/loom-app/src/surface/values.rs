@@ -8,7 +8,10 @@ use super::*;
 /// dragged), and the live value while an assignment is on, as
 /// `scene::update_panel_values` does for module controls. Live positions come
 /// from `source`.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "reads each source of a panel value; a struct would hold borrows only for this call"
+)]
 pub fn surface_values(
     values: &mut PanelValues,
     controller: &Controller,

@@ -54,8 +54,10 @@ impl Controller {
 
     /// Connects ports by name. An edge (ADR-0080): for names that come from
     /// outside the program. Code uses [`connect_ports`](Self::connect_ports).
-    // edge: the by-name API, for names read from a patch file (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the by-name API, for names read from a patch file (ADR-0080)"
+    )]
     pub fn connect_named(
         &mut self,
         from: ModuleId,
@@ -79,8 +81,10 @@ impl Controller {
     }
 
     /// Resolves an output port by name.
-    // edge: looks up a name the caller read from data (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: looks up a name the caller read from data (ADR-0080)"
+    )]
     pub fn output_ref(&self, module: ModuleId, name: &str) -> Result<OutputRef, LoomError> {
         let node = self.node(module)?;
         let port = node.output_index(name).ok_or_else(|| LoomError::NoSuchPort {
@@ -92,8 +96,10 @@ impl Controller {
     }
 
     /// Resolves an input port by name.
-    // edge: looks up a name the caller read from data (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: looks up a name the caller read from data (ADR-0080)"
+    )]
     pub fn input_ref(&self, module: ModuleId, name: &str) -> Result<InputRef, LoomError> {
         let node = self.node(module)?;
         let port = node.input_index(name).ok_or_else(|| LoomError::NoSuchPort {

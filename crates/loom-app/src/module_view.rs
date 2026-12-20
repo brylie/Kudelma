@@ -108,8 +108,10 @@ pub(crate) fn opening_at(opening: Option<Opening>, level: &ModulePath) -> Option
 
 /// Finds a module by its ID, with or without its version. The error says
 /// why a module cannot open.
-// edge: the module ID comes from the command line (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: the module ID comes from the command line (ADR-0080)"
+)]
 pub(crate) fn find(id: &str, test_modules: bool) -> Result<&'static ModuleDescriptor, String> {
     // Every module the app knows, also the test modules, so an ID that needs
     // a flag can say so.

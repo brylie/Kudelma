@@ -1,7 +1,13 @@
 //! Static module descriptions.
 
-// edge: checks and reads a descriptor's own panel and face data (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::panic,
+    reason = "a descriptor is checked when it builds or loads, before any audio runs; a bad one stops the build"
+)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks and reads a descriptor's own panel and face data (ADR-0080)"
+)]
 
 mod category;
 mod data;

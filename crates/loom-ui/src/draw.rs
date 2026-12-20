@@ -660,7 +660,10 @@ fn snap(value: f32, scale: f32) -> f32 {
 /// painter's own measure where it has one ([`Painter::field_geometry`]), in
 /// a layer cut to `shows`, with its text's start at the corner of
 /// `content`, slid left by its scroll.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a field's state, its areas, and the painter, each needed to draw it"
+)]
 fn paint_field(
     state: &FieldState,
     focused: bool,

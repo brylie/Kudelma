@@ -90,4 +90,4 @@ xcrun stapler validate LoomDSP.app
 
 ## In CI
 
-The release workflow does not sign yet (see the [releases spec](../design/releases.md#signing)). When it does, it runs the same `scripts/sign-macos.sh`: the workflow imports the `.p12` into a temporary keychain, runs `notarytool store-credentials` into the same keychain, and sets the three settings above. The certificate, its password, and the notary password then live only in GitHub secrets that Brylie sets, and signing stays off while those secrets do not exist.
+The release workflow runs the same `scripts/sign-macos.sh` when a release is published (see the [releases spec](../design/releases.md#signing)). It imports the `.p12` into a temporary keychain, runs `notarytool store-credentials` with an App Store Connect API key into the same keychain, and sets the three settings above. The certificate, its password, and the API key live only in GitHub secrets that Brylie sets in the `release` environment, and signing stays off while those secrets do not exist. The secrets and the commands that set them are in [Releasing](releasing.md#set-up-once-on-github).

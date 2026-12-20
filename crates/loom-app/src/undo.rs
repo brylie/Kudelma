@@ -11,8 +11,10 @@
 //! of them in one step, with no per-edit inverse to keep in step with the
 //! controller.
 
-// edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080)"
+)]
 
 use loom_canvas::CanvasEvent;
 use loom_core::{
@@ -931,7 +933,10 @@ pub(crate) fn apply_removals(
 /// swaps' fades carried over. With `deferred`, a module the step removes
 /// is put there instead of being removed, so a step refused after this can
 /// still be taken back; the caller syncs without it and removes it.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "an undo step writes to each part of the app state it names"
+)]
 pub(crate) fn apply_rest(
     step: &Step,
     forward: bool,

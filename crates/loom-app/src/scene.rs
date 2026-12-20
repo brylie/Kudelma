@@ -1,7 +1,9 @@
 //! Builds the canvas scene from the engine graph.
 
-// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
 
 use crate::clip::ClipHolds;
 use loom_canvas::{
@@ -1724,7 +1726,10 @@ pub fn update_tempo_faces(
 /// Live positions come from `source`. A readout's own text and a module's
 /// spoken line read their display values from `texts`, so the words a
 /// screen reader is given change only with the live generation.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "reads each source of a panel value; a struct would hold borrows only for this call"
+)]
 pub fn update_panel_values_dragging(
     values: &mut PanelValues,
     controller: &Controller,

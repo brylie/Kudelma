@@ -19,6 +19,7 @@ LoomDSP is in early alpha. See the [roadmap](product/roadmap.md) for the current
 | [How work becomes pull requests](dev/pull-requests.md) | Developers and agents | One pull request per feature, when to split, why to avoid stacks, and how to save CI runs |
 | [Review and process skills](dev/review-skills.md) | Developers and agents | The skills agents load to review a change or use a working tool, and when |
 | [Contributing](../CONTRIBUTING.md) | Developers | Build, test, hooks, CI, and pull requests |
+| [Releasing](dev/releasing.md) | Maintainer | Cut a release candidate, check it, promote it, pull a bad one, and set the signing secrets |
 | [Module help pages](modules/README.md) | Everyone | One page per built-in module: ports, parameters, ranges, and notes |
 | [Learn](learn/README.md) | Everyone | The theory behind LoomDSP: phase, cycles, triggers, and why things work the way they do |
 

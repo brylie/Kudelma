@@ -5,8 +5,10 @@
 //! This file says what the sheet holds: the cells, the patch and the pose of
 //! each, and where each one goes. It needs no GPU. [`draw`] draws them.
 
-// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
 
 use crate::module_view::{self, MODULE, sources};
 use crate::preferences::ReducedMotion;

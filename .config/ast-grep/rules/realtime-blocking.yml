@@ -1,0 +1,32 @@
+id: realtime-blocking
+language: rust
+severity: error
+message: The engine crates must not lock, wait, or do I/O (hard rule 1).
+note: |
+  Why: a lock, a sleep, or a file or console call can stop the audio thread,
+  and the user hears a click or a gap (CONTRIBUTING.md, Rules for audio code).
+  Fix: pass data between threads with a lock-free queue (`rtrb`) or an atomic,
+  as the engine does. Do I/O on the control thread or in the app, and hand the
+  result over. A `OnceLock` read with `get` is fine; it never waits.
+rule:
+  any:
+    - kind: type_identifier
+      regex: '^(Mutex|MutexGuard|RwLock|RwLockReadGuard|RwLockWriteGuard|Condvar|Barrier)$'
+    - kind: identifier
+      regex: '^(Mutex|RwLock|Condvar|Barrier|stdout|stderr|stdin)$'
+    - kind: scoped_identifier
+      regex: '^(std|core)::(fs|net|process|thread)\b'
+    - kind: scoped_use_list
+      regex: '^std::\{[^}]*\b(fs|net|process|thread)\b'
+files:
+  - crates/loom-core/src/**/*.rs
+  - crates/loom-dsp/src/**/*.rs
+  - crates/loom-midi/src/**/*.rs
+  - crates/loom-modules/src/**/*.rs
+  - crates/loom-rt/src/**/*.rs
+  - crates/loom-theory/src/**/*.rs
+# Tests may block: they run outside the audio thread.
+ignores:
+  - crates/**/tests.rs
+  - crates/**/*_tests.rs
+  - crates/**/tests/**

@@ -1,7 +1,9 @@
 //! Panels: the widgets on a module tile and the checks that keep them valid.
 
-// edge: checks and reads a descriptor's own panel and face data (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks and reads a descriptor's own panel and face data (ADR-0080)"
+)]
 
 use super::{
     DbSpan, DisplayKind, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, MAX_DISPLAYS, ModuleDescriptor,

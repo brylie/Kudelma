@@ -200,8 +200,10 @@ fn stereo_cables_through_an_unknown_module_stay_silent() {
         })
         .unwrap();
     let split = add(&mut parts, &SPLIT);
-    // edge: an unknown module has no descriptor, so its ports go by name (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: an unknown module has no descriptor, so its ports go by name (ADR-0080)"
+    )]
     let (unknown_in, unknown_out) = (
         parts.controller.input_ref(unknown, "in").unwrap(),
         parts.controller.output_ref(unknown, "out").unwrap(),

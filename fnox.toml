@@ -1,0 +1,28 @@
+# The names of the macOS signing secrets (ADR-0097, docs/dev/releasing.md).
+# fnox (https://fnox.jdx.dev) reads them and runs a command with them set.
+# No value is ever written in this file.
+
+# On the maintainer's Mac, values live in the login keychain, under the
+# service "loomdsp". `fnox set NAME --provider keychain` stores one.
+[providers.keychain]
+type = "keychain"
+service = "loomdsp"
+
+# Local signing: `mise run package-macos-signed`. Both are names, not keys:
+# the certificate's private key and the notary key stay in the keychain,
+# where scripts/sign-macos.sh asks for them by these names.
+[secrets]
+LOOM_SIGN_IDENTITY = { provider = "keychain", value = "LOOM_SIGN_IDENTITY", description = "Certificate name: Developer ID Application: Name (TEAMID)" }
+LOOM_NOTARY_PROFILE = { provider = "keychain", value = "LOOM_NOTARY_PROFILE", description = "notarytool keychain profile, made with xcrun notarytool store-credentials" }
+
+# CI signing. These are GitHub secrets in the "release" environment, which
+# only v* tags can use. The release workflow reads them from its environment;
+# they are listed here so one file names every signing secret. A test checks
+# that the workflow uses exactly these names.
+[profiles.ci.secrets]
+MACOS_CERTIFICATE_P12_BASE64 = { description = "Developer ID Application certificate and key, as a .p12 file, in base64" }
+MACOS_CERTIFICATE_PASSWORD = { description = "Password of the .p12 file" }
+APPLE_TEAM_ID = { description = "Ten-character Apple team ID" }
+APPLE_NOTARY_KEY_ID = { description = "App Store Connect API key ID, for notarisation" }
+APPLE_NOTARY_ISSUER_ID = { description = "App Store Connect API issuer ID" }
+APPLE_NOTARY_KEY_P8_BASE64 = { description = "App Store Connect API key, the .p8 file, in base64" }

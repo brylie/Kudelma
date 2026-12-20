@@ -77,8 +77,10 @@ impl Wave for PlayedWave {
 }
 
 /// Every registered module with a `sync` input, with the shape it plays.
-// edge: finds every module with the shared `sync` input by name (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: finds every module with the shared `sync` input by name (ADR-0080)"
+)]
 fn sync_modules() -> Vec<(&'static ModuleDescriptor, Played)> {
     let modules: Vec<_> = loom_modules::registry()
         .iter()
@@ -108,24 +110,29 @@ fn sync_modules() -> Vec<(&'static ModuleDescriptor, Played)> {
 }
 
 /// The input `name` of `descriptor`.
-// edge: the modules come from the registry, so their keys are looked up by name.
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: the modules come from the registry, so their keys are looked up by name (ADR-0080)"
+)]
 fn key(descriptor: &'static ModuleDescriptor, name: &str) -> InputKey {
     descriptor.input_key(name)
 }
 
 /// The `out` output of `descriptor`.
-// edge: the modules come from the registry, so their keys are looked up by name.
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: the modules come from the registry, so their keys are looked up by name (ADR-0080)"
+)]
 fn out(descriptor: &'static ModuleDescriptor) -> OutputKey {
     descriptor.output_key("out")
 }
 
 /// A harness for `descriptor` at `hz` for `seconds`, the Pulse at [`WIDTH`]
 /// and the Additive with no drift.
-// edge: the Pulse's width and the Additive's drift are looked up by name for a
-// module from the registry.
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: the Pulse's width and the Additive's drift are looked up by name for a module from the registry (ADR-0080)"
+)]
 fn harness(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harness {
     let mut harness = Harness::new(descriptor)
         .seconds(seconds)

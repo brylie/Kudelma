@@ -70,6 +70,10 @@ pub struct InputReader {
 ///
 /// Panics if the buffer size is zero, overflows, or the channel count is
 /// outside the supported range.
+#[expect(
+    clippy::expect_used,
+    reason = "control thread: the ring is made once, before audio starts; the doc lists the panic"
+)]
 pub fn input_ring(buffer_frames: usize, channels: usize) -> (InputWriter, InputReader) {
     assert!(buffer_frames > 0 && (1..=MAX_INPUT_CHANNELS).contains(&channels));
     let capacity = buffer_frames.checked_mul(4).expect("input ring size fits");
@@ -159,7 +163,12 @@ impl InputReader {
             self.overruns += 1;
         }
         for frame in output {
-            *frame = self.rx.pop().expect("available frames checked above");
+            // `available` frames were checked above, so the pop finds one. A
+            // test fails if it does not; a release build plays silence
+            // instead of panicking on the audio thread.
+            let popped = self.rx.pop();
+            debug_assert!(popped.is_ok(), "available frames checked above");
+            *frame = popped.unwrap_or([0.0; MAX_INPUT_CHANNELS]);
         }
         true
     }

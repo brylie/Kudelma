@@ -13,8 +13,10 @@ use loom_core::shared_names::SEED;
 /// in the check too. If this ever fails, change the key of one of the two
 /// modules it names.
 #[test]
-// edge: reads each module's `seed`, a name many share (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads each module's `seed`, a name many share (ADR-0080)"
+)]
 fn no_two_streams_start_alike_at_default_seeds() {
     let mut words: Vec<(u32, String)> = Vec::new();
     for streams in STREAMS {
@@ -46,8 +48,10 @@ fn no_two_streams_start_alike_at_default_seeds() {
 /// through declared streams, and is in [`STREAMS`], so the check above
 /// covers it.
 #[test]
-// edge: finds every module with a `seed`, a name many share (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: finds every module with a `seed`, a name many share (ADR-0080)"
+)]
 fn every_seeded_module_declares_its_streams() {
     let missing: Vec<&str> = crate::ALL
         .iter()

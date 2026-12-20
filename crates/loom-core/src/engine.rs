@@ -1327,7 +1327,12 @@ impl Engine {
             if self.midi.len() == self.midi.capacity() {
                 break;
             }
-            let mut event = self.midi_in.pop().expect("the event was in the ingress snapshot");
+            // The snapshot counted this event, so the pop finds it. A test
+            // fails if it does not; a release build stops reading instead of
+            // panicking on the audio thread.
+            let popped = self.midi_in.pop();
+            debug_assert!(popped.is_ok(), "the event was in the ingress snapshot");
+            let Ok(mut event) = popped else { break };
             self.midi_position = crate::midi::releases::next_position(self.midi_position);
             if !self.input_notes.follow(&event) {
                 continue;

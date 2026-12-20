@@ -67,4 +67,4 @@ Never rebase or force-push `main`. Rebasing your own pull request branch and pus
 
 ## Breaking changes
 
-Each pull request lists its own breaking changes (see [project stage](../../AGENTS.md#project-stage-early-alpha)): what it changes, such as module IDs, port or parameter names, the patch format, or the Rust API, and the patches, tests, and reference renders it updates.
+Each pull request lists its own breaking changes (see [project stage](../../AGENTS.md#project-stage-before-10)): what it changes, such as module IDs, port or parameter names, the patch format, or the Rust API, and the patches, tests, and reference renders it updates.

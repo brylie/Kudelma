@@ -9,8 +9,10 @@
 //! Euclidean Rhythm's step in Clock mode with no cable in its phase input,
 //! and Phase Trigger's lamp, from their display values.
 
-// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
 
 use super::number_line::{said, said_phase};
 use loom_canvas::{FaceValue, HandlePlace, RingLive, RingPicture, phase_ring};

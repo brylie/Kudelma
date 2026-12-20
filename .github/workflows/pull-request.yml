@@ -1,0 +1,79 @@
+name: Pull request
+
+# The pull request's title and size (docs/dev/quality-harness.md). Main is
+# squash-only, so the title becomes the commit on main: it must follow
+# Conventional Commits, and its type sets the label that groups the release
+# notes (.github/release.yml). This runs apart from CI because it must run
+# again when the title or the labels change, which needs no build.
+#
+# The main branch ruleset requires the "Title and size" check.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled, ready_for_review]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  title-and-size:
+    name: Title and size
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Labels on a pull request are written through the issues API.
+      issues: write
+      pull-requests: write
+    env:
+      # Nothing here builds Rust, so mise skips the toolchain.
+      MISE_DISABLE_TOOLS: rust
+      # The pull request's own text is untrusted: it reaches the scripts only
+      # as environment variables, never inside a command line.
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_BODY: ${{ github.event.pull_request.body }}
+      PR_BASE: ${{ github.event.pull_request.base.ref }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # The merge commit and its first parent, the base branch.
+          fetch-depth: 2
+      - uses: jdx/mise-action@v5
+      # The labels as they are now, not as the event saw them, since this
+      # job may have just changed them.
+      - name: Read the labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo 'PR_LABELS<<LABELS_END'
+            gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name'
+            echo 'LABELS_END'
+          } >> "$GITHUB_ENV"
+      - name: Title and size
+        env:
+          LOOM_HARNESS_BASE: HEAD^1
+        run: sh scripts/harness.sh pr
+      - name: Label from the title
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sh scripts/harness.sh labels | while read -r change label; do
+            case "$change" in
+            add)
+              gh label create "$label" --repo "$GITHUB_REPOSITORY" --color ededed \
+                --description "Release notes group (from the pull request title)" 2> /dev/null || true
+              gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "$label"
+              ;;
+            remove)
+              gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "$label"
+              ;;
+            esac
+          done

@@ -21,8 +21,10 @@
 //!
 //! Control thread only. Nothing here opens a file.
 
-// edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080)"
+)]
 
 use crate::LoadWarning;
 use crate::flatten::Added;

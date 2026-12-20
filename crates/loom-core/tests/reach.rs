@@ -166,8 +166,10 @@ fn run(parts: &mut EngineParts, buffers: usize) -> Vec<f32> {
 
 /// A placeholder passes no signal, even with named ports and a live input.
 #[test]
-// edge: cables to and from a module the registry does not know (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: cables to and from a module the registry does not know (ADR-0080)"
+)]
 fn unknown_module_outputs_silence_at_each_block_size() {
     for frames in [1, 77, 512] {
         let mut parts = engine();

@@ -110,8 +110,10 @@ fn an_offset_reads_ahead() {
 /// descriptor whose `phase_mod` is not input 2 (ADR-0071). The modules call it at
 /// compile time; this runs the same checks at run time.
 #[test]
-// edge: checks each oscillator against the own-phase shared names (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks each oscillator against the own-phase shared names (ADR-0080)"
+)]
 fn of_finds_pitch_phase_and_pm_in_order() {
     use super::OwnPhasePorts;
     use crate::osc::{PULSE, SAW, SINE, TRIANGLE};

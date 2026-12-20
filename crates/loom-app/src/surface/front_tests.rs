@@ -40,8 +40,10 @@ fn shown(app: &App, name: &str) -> loom_canvas::WidgetValue {
 }
 
 /// The value of `param` of module `id` now.
-// edge: reads a parameter by name on whichever module a test gives it (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads a parameter by name on whichever module a test gives it (ADR-0080)"
+)]
 fn value(app: &App, id: u32, param: &str) -> f32 {
     let node = app.session.controller.graph().node(ModuleId(id)).expect("the module");
     node.params[node.parameter_index(param).expect("the parameter")]

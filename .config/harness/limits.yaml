@@ -1,0 +1,84 @@
+# Levels for the quality harness policies in policy/ (docs/dev/quality-harness.md).
+# Brylie tunes these by hand. Agents never edit this file.
+limits:
+  # Size and complexity (policy/sizes.rego). Each measure has three levels:
+  #
+  # - warn: an edited file over it gets a warning, after each edit and when
+  #   the agent stops. It never fails. The agent refactors that file as part
+  #   of its change if the change allows, and says so in its pull request
+  #   when it does not.
+  # - fail: new code stays at or under it. A file over it today is listed in
+  #   size-baseline.json and may only get better.
+  # - target: where both levels are heading.
+  #
+  # The schedule. Every few weeks, run `mise run ratchet-report`:
+  #
+  # 1. When 90% of the files are under `warn`, lower `warn` one step towards
+  #    `target`. A step is about 10% of the gap.
+  # 2. When `warn` has moved twice, lower `fail` one step after it, never
+  #    below `warn`. Then record the baseline again
+  #    (`sh scripts/harness.sh init sizes --force`), because a function's
+  #    excess is measured from `fail`.
+  # 3. Stop when both reach `target`.
+  sizes:
+    # Lines in a file, tests included.
+    file_lines: {warn: 1000, fail: 1500, target: 500}
+    # Lines in one function, from `fn` to its closing brace.
+    fn_lines: {warn: 80, fail: 150, target: 50}
+    # Indent levels below a function's `fn` line: nested blocks.
+    fn_depth: {warn: 6, fail: 8, target: 4}
+    # Left out: code a program writes. A file whose first lines say
+    # "Generated" or "@generated" is left out too.
+    exclude:
+      - crates/loom-dsp/src/shaper/match_table/rows.rs
+
+  # Pull request size (policy/footprint.rego). Code lines are lines added
+  # plus lines deleted, and files are files changed, both without the paths
+  # below. From 298 merged pull requests (2026-11-20 to 12-19, smaller-prs
+  # session): lines p50 1,055, p75 2,305, p95 8,267; files p50 18, p75 41,
+  # p95 131. A pull request's CI cost is nearly fixed, so the levels push
+  # towards one pull request per feature, not towards tiny ones: warn near
+  # p75, fail near p95. A 0 turns a level off. The `override` label lets a
+  # mechanical change, such as a rename, pass the fail level.
+  footprint:
+    warn: 2500
+    warn_files: 50
+    fail: 8000
+    fail_files: 150
+    override: large-ok
+    exclude:
+      - "**.md"
+      - Cargo.lock
+      - crates/loom-app/gallery/**
+      - crates/loom-modules/tests/reference/**
+      - .config/harness/*-baseline.json
+      - crates/loom-dsp/src/shaper/match_table/rows.rs
+
+  # Pull request titles (policy/title.rego): Conventional Commits 1.0.0.
+  # `labels` maps a type to the label CI gives the pull request, which
+  # .github/release.yml groups the release notes by. A type with no label
+  # lands under "Other changes".
+  title:
+    types: [feat, fix, docs, refactor, perf, test, build, ci, chore, revert]
+    labels:
+      feat: feat
+      fix: fix
+      perf: perf
+      docs: docs
+    breaking_label: breaking
+
+  # Files that hold the rules (policy/protected.rego). Agents cannot edit
+  # them (`permissions.deny` in .claude/settings.json), and CI flags any pull
+  # request that changes one, so a person sees it.
+  protected:
+    - clippy.toml
+    - crates/*/clippy.toml
+    - deny.toml
+    - prek.toml
+    - .claude/settings.json
+    - .github/workflows/**
+    - .config/harness/**
+    - policy/**
+    - scripts/claude/hook-check.sh
+    - scripts/collect/**
+    - scripts/harness.sh

@@ -222,7 +222,7 @@ See ADR-0008.
 | ID | Requirement | Priority | Phase | Rationale |
 |---|---|---|---|---|
 | FR-FILE-01 | Patches save as RON (Rusty Object Notation), a human-readable text format. | Must | M0 | Keeps Rust enums and structs exact through Serde. Works with git. |
-| FR-FILE-02 | The format has a version number. Older patches load in newer versions through migrations. | Must | M0 | Users must not lose work after upgrades. Applies from the first release. During the early alpha the format stays at version 1 and old patches may stop loading. |
+| FR-FILE-02 | The format has a version number. Older patches load in newer versions through migrations. | Must | M0 | Users must not lose work after upgrades. Applies in full from 1.0.0 (ADR-0097). In the 0.x beta releases, a migration is written where it is cheap; otherwise the release notes say how to move a patch by hand, or which release still opens it. Until the first release the format stays at version 1 and old patches may stop loading. |
 | FR-FILE-03 | The format is documented. | Should | M4 | Enables third-party tools. |
 | FR-FILE-04 | Patches reference modules by stable ID and version, not by display name. | Must | M0 | Renaming a module must not break patches. A display name can change at any time. During the early alpha the ID itself may also change, and then old patches may stop loading. |
 | FR-FILE-05 | Loading a patch with an unknown module shows a placeholder and keeps the data. | Should | M1 | Graceful handling of missing modules from newer versions. |
