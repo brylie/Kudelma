@@ -46,3 +46,4 @@ __pycache__/
 /site/public/images/
 /site/public/library/
 /site/public/player/*.wasm
+/site/public/examples/

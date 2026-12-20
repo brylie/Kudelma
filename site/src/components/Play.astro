@@ -14,17 +14,23 @@ const { stem, name } = Astro.props;
     <svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M4.5 2.5v11l9-5.5z" /><path class="stop" d="M3.5 3.5h9v9h-9z" /></svg>
     <span class="label">Play</span><span class="unseen">: {name}</span>
   </button>
-  <!-- Always in the page, as in Clip.astro. -->
+  <!-- Keep the status in the page so screen readers hear any failure. -->
   <p class="problem hint" role="status"></p>
+  <a hidden class="download" href={`${import.meta.env.BASE_URL}library/patches/${stem}.ron`} download>Download {name}</a>
 </div>
 
 <script>
+  import { scopeDisplay } from "../lib/scope";
   import { fadeOut, open, output } from "../lib/live";
 
   for (const live of document.querySelectorAll<HTMLElement>(".live")) {
     const button = live.querySelector("button")!;
     const label = button.querySelector(".label")!;
     const problem = live.querySelector(".problem")!;
+    const download = live.querySelector<HTMLAnchorElement>(".download")!;
+    const canvas = live.closest(".sleeve, .audition")?.querySelector("canvas");
+    const display = canvas ? scopeDisplay(canvas) : null;
+
     /** Ends the sound that plays or loads now, if any. */
     let end: (() => void) | null = null;
 
@@ -36,14 +42,18 @@ const { stem, name } = Astro.props;
       document.dispatchEvent(new CustomEvent("loom:sound"));
       if (on) return;
       problem.textContent = "";
+      download.hidden = true;
       const attempt = new AbortController();
-      const audio = output();
+      let audio: AudioContext;
       let level: GainNode | null = null;
       end = () => {
         end = null;
         attempt.abort();
+        display?.(null);
+        button.removeAttribute("aria-busy");
         live.classList.remove("playing");
         label.textContent = "Play";
+        if (!audio) return;
         if (level) fadeOut(audio, level, () => void audio.close());
         else void audio.close();
       };
@@ -52,15 +62,26 @@ const { stem, name } = Astro.props;
         if (attempt.signal.aborted) return;
         console.error(`LoomDSP: ${reason}`);
         stop();
-        problem.textContent = "This patch did not play in this browser. You can download it and open it in LoomDSP.";
+        problem.textContent = "Live playback failed. You can open this patch in LoomDSP.";
+        download.hidden = false;
       };
       live.classList.add("playing");
       label.textContent = "Loading";
+      button.setAttribute("aria-busy", "true");
       try {
+        audio = output();
         void audio.resume();
         const made = await open(audio, live.dataset.stem!, [], attempt.signal, () => {}, fail);
+        if (attempt.signal.aborted) return;
         level = made.level;
-        level.connect(audio.destination);
+        if (display) {
+          const scope = new AnalyserNode(audio, { fftSize: 2048 });
+          level.connect(scope).connect(audio.destination);
+          display(scope);
+        } else {
+          level.connect(audio.destination);
+        }
+        button.removeAttribute("aria-busy");
         label.textContent = "Stop";
       } catch (error) {
         fail(String(error));

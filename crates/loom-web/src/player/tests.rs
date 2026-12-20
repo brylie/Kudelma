@@ -135,3 +135,36 @@ fn every_featured_patch_plays_itself() {
     }
     assert!(featured >= 18, "only {featured} featured patches");
 }
+
+/// Only the guide host plays the missing input. The identical patch stays
+/// silent when opened as a library patch. No hardware is involved.
+#[test]
+fn guide_examples_supply_their_own_input() {
+    for guide in [
+        include_str!("../../../../docs/modules/loom.io.midi-note.md"),
+        include_str!("../../../../docs/modules/loom.io.key-state.md"),
+        include_str!("../../../../docs/modules/loom.io.audio-in.md"),
+        include_str!("../../../../docs/modules/loom.control.keyboard.md"),
+        include_str!("../../../../docs/modules/loom.logic.memory.md"),
+    ] {
+        let patch = loom_core::example_in(guide).unwrap().unwrap();
+        let name = guide.lines().next().unwrap();
+        let mut library = Player::open(patch, RATE).unwrap();
+        assert_eq!(peak(&mut library, 20), 0.0, "{name}");
+        let mut example = Player::prepare(patch, RATE, true).unwrap();
+        assert!(peak(&mut example, 250) > 0.01, "{name}");
+    }
+}
+
+/// The panel and the live example show choice names and the same unit of time.
+#[test]
+fn all_pass_reads_choices_and_milliseconds() {
+    let patch = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.filter.all-pass@1")])"#;
+    let mut player = Player::open(patch, RATE).unwrap();
+    let quality = player.control(1, "quality").unwrap();
+    let time = player.control(1, "time").unwrap();
+    assert_eq!(player.value_text(time).as_deref(), Some("10.0 ms"));
+    assert_eq!(player.value_text(quality).as_deref(), Some("Standard"));
+    player.turn(quality, 1.0);
+    assert_eq!(player.value_text(quality).as_deref(), Some("High"));
+}

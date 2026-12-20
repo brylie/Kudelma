@@ -2,7 +2,7 @@
 // public/library before Astro runs (docs/design/patch-library.md, The
 // published site). The pages show what the files say and add no wording of
 // their own: a credit's sentence comes from the detail file.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** The folder `loom library build -o` wrote: public/library in this project. */
@@ -36,23 +36,6 @@ export function index() {
 /** One patch's detail file. */
 export function detail(stem) {
   return read(`details/${stem}.json`);
-}
-
-/**
- * A module of a patch, from its "id@version": its name and its help page in
- * the repository, both read from docs/modules, which `loom modules
- * --markdown` writes from the descriptor. A module with no page shows its
- * ID and links nowhere.
- */
-export function moduleOf(kind) {
-  const id = kind.split("@")[0];
-  const page = `docs/modules/${id}.md`;
-  const path = join(process.cwd(), "..", page);
-  if (!existsSync(path)) {
-    return { id, name: id, url: null };
-  }
-  const title = readFileSync(path, "utf8").split("\n", 1)[0].replace(/^#\s*/, "").trim();
-  return { id, name: title || id, url: `https://github.com/brylie/LoomDSP/blob/main/${page}` };
 }
 
 /**
