@@ -317,6 +317,15 @@ description = "Measure the test suite for a test health review: CI per-test time
 # Informational only: no check or CI job runs it.
 run = "python3 .agents/skills/review-tests/scripts/measure_tests.py"
 
+[tasks.module-table]
+description = "Flatten the module help pages into one table for a module design audit: names, units, choices, ports, words, and patch use across every module"
+# The module audit skill (.agents/skills/review-modules) reads this report.
+# It reads docs/modules and the patches and builds nothing. Extra arguments
+# go to the script (`mise run module-table -- --loom PATH --full`); with
+# `--loom` it also checks that the pages are current and runs `loom check`
+# on every patch. Informational only: no check or CI job runs it.
+run = "python3 .agents/skills/review-modules/scripts/module_table.py"
+
 [tasks.help-pages]
 description = "Regenerate the module help pages in docs/modules from the descriptors"
 # A test (`committed_pages_are_current` in loom-cli) fails while they are

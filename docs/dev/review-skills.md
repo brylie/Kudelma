@@ -29,6 +29,8 @@ The vendored `rust-skills` is a third-party skill: the formatting, spelling, and
 
 ## Review skills
 
+The skills already in use are `practitioner-review`, `review-architecture`, `review-ci`, `review-dsp`, `review-modules` (a design audit of the module collection), `review-tests`, `speed-up-tests`, and `ux-review`. The table lists the review skills still to come, and review-dsp, the first of them.
+
 | Skill | Status | Triggers on |
 |---|---|---|
 | [DSP and real-time](#dsp-and-real-time) | Drafted | `crates/loom-dsp`, `crates/loom-rt`, module `process` code, the engine, patches that form a signal path |
