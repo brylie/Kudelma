@@ -51,6 +51,22 @@ mkdir -p "$stage"
 
 case "$os" in
 macos)
+    # dmgbuild (MIT) writes the window's layout into the image without
+    # scripting Finder, so it works on a CI machine with no screen. It runs
+    # at this exact version, through uvx or pipx, so nothing needs
+    # installing first.
+    dmgbuild_version=2.0.0
+    if command -v uvx >/dev/null 2>&1; then
+        dmgbuild="uvx --from dmgbuild==$dmgbuild_version dmgbuild"
+    elif command -v pipx >/dev/null 2>&1; then
+        dmgbuild="pipx run --spec dmgbuild==$dmgbuild_version dmgbuild"
+    else
+        # Checked first, so a missing tool stops the run before the app is
+        # sent to Apple for notarisation, not after.
+        echo "package-release.sh: the disk image needs uvx (from uv) or pipx to run dmgbuild." >&2
+        echo "package-release.sh: install one, for example with: brew install uv" >&2
+        exit 1
+    fi
     # The app bundle is the download, in a disk image. `loom` is left out:
     # a bare binary is not what a Mac user expects, and the app does
     # everything.
@@ -59,10 +75,6 @@ macos)
     LOOM_SKIP_BUILD=1 LOOM_TARGET="$triple" LOOM_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)" \
         LOOM_BUNDLE_ID=io.github.brylie.loomdsp \
         sh scripts/bundle-macos.sh >/dev/null
-    # The player drags only the app to Applications, so the licence goes
-    # inside it, before it is signed.
-    mkdir -p "$target/LoomDSP.app/Contents/Resources"
-    cp LICENSE "$target/LoomDSP.app/Contents/Resources/LICENSE"
     # Signs with a Developer ID and notarises when LOOM_SIGN_IDENTITY and
     # LOOM_NOTARY_PROFILE are set. Otherwise it says so and keeps the ad
     # hoc signature (docs/dev/macos-signing.md).
@@ -125,19 +137,6 @@ fi
 
 case "$os" in
 macos)
-    # dmgbuild (MIT) writes the window's layout into the image without
-    # scripting Finder, so it works on a CI machine with no screen. It runs
-    # at this exact version, through uvx or pipx, so nothing needs
-    # installing first.
-    dmgbuild_version=2.0.0
-    if command -v uvx >/dev/null 2>&1; then
-        dmgbuild="uvx --from dmgbuild==$dmgbuild_version dmgbuild"
-    elif command -v pipx >/dev/null 2>&1; then
-        dmgbuild="pipx run --spec dmgbuild==$dmgbuild_version dmgbuild"
-    else
-        echo "package-release.sh: the disk image needs uvx or pipx to run dmgbuild" >&2
-        exit 1
-    fi
     archive="dist/$name.dmg"
     rm -f "$archive"
     $dmgbuild -s packaging/macos/dmg-settings.py -D app="$stage/LoomDSP.app" \

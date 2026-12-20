@@ -150,7 +150,7 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 
 - Windows signing, and getting a Windows certificate (see Signing above).
 - Downloads for Intel Macs and Windows, until they can be checked by hand (ADR-0097).
-- Installers: a macOS disk image, a Windows MSI, a Linux AppImage.
+- Installers for Windows and Linux: a Windows MSI, a Linux AppImage.
 - Package managers (Homebrew, winget, Flathub).
 - Linux on ARM, and Windows on ARM.
 - Automatic updates inside the app.
@@ -159,5 +159,4 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 ## Open points
 
 - **Which Ubuntu runner is the oldest we support?** The leaning is the oldest hosted runner that still gets the ALSA and graphics packages the build needs. Decide when the workflow is first run.
-- **App icon.** The macOS bundle has no icon yet. An icon needs a design.
 - **Intel macOS.** If Intel downloads come back, they build on the `macos-15-intel` runner while it exists. Once GitHub retires it, the only path is cross-compiling on Apple Silicon, with no smoke test.

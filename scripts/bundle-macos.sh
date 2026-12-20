@@ -62,6 +62,10 @@ cp "$target/loom-app" "$app/Contents/MacOS/loom-app"
 # are drawn by hand (packaging/macos/source), because the master scaled
 # down below 64 pixels turns to mush.
 iconutil -c icns packaging/macos/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
+# The player drags only the app to Applications, so the licence goes inside
+# it. Everything in the bundle must be in place before it is signed below:
+# a file added afterwards breaks the signature.
+cp LICENSE "$app/Contents/Resources/LICENSE"
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

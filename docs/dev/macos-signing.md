@@ -43,7 +43,7 @@ You need the Apple Developer Program membership, as the Account Holder, because 
 
 ## Each signed build
 
-Build on a Mac with a network connection: signing asks Apple's time stamp server, and notarisation uploads the app.
+Build on a Mac with a network connection: signing asks Apple's time stamp server, and notarisation uploads the app. The disk image is made by dmgbuild, which the script runs through `uvx` (from [uv](https://github.com/astral-sh/uv)) or `pipx`. Install one first, for example with `brew install uv`; the script checks for it before it signs anything.
 
 ```sh
 export LOOM_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
