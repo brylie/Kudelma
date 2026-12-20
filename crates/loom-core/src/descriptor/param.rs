@@ -574,9 +574,9 @@ impl ParamSpec {
     /// A typed value as [`ParamSpec::parse_value_text`] reads it, but not
     /// rounded, and not clamped: for a caller that says what it moved.
     pub fn read_value_text(&self, text: &str) -> Result<f32, NotANumber> {
-        // In `value_text`'s order, so each kind reads what it writes; U+2212 is "-".
+        // The same order as `value_text`, so each kind reads what it writes.
         let bad = NotANumber;
-        let lower = text.trim().replace(',', ".").replace('\u{2212}', "-").to_lowercase();
+        let lower = text.trim().replace(',', ".").to_lowercase();
         if let Some(word) = self.options.zero_word
             && lower == word.to_lowercase()
         {
@@ -632,8 +632,8 @@ impl ParamSpec {
             None => (number, 1.0),
         };
         // In double precision, rounded once, so "375.1 ms" is the nearest
-        // value to 0.3751 s.
-        let value = digits.parse::<f64>().map_err(|_| bad)? * scale * unit_scale;
+        // value to 0.3751 s. Either minus sign reads as one.
+        let value = digits.replace('\u{2212}', "-").parse::<f64>().map_err(|_| bad)? * scale * unit_scale;
         let value = if self.options.share_of_range {
             (f64::from(self.min) + value / 100.0 * f64::from(self.max - self.min)) as f32
         } else if self.options.percent {

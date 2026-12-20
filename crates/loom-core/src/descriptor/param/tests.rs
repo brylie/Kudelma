@@ -1154,3 +1154,17 @@ fn the_fader_taper_puts_unity_at_three_quarters() {
         assert!((fader.normalize(value) - t).abs() < 1e-3, "{t}");
     }
 }
+
+/// A number reads with either minus sign, the hyphen a player types or the
+/// true minus sign (U+2212) the app shows, while a configured word that
+/// holds the minus sign still reads back as written.
+#[test]
+fn either_minus_sign_reads_and_a_word_with_one_reads_back() {
+    let spec = param("offset", -2.0, 2.0, 0.0, "");
+    assert_eq!(spec.read_value_text("-1.5"), Ok(-1.5));
+    assert_eq!(spec.read_value_text("\u{2212}1.5"), Ok(-1.5));
+    let floor = spec.reads_zero_as("\u{2212}\u{221e}");
+    assert_eq!(floor.value_text(0.0), "\u{2212}\u{221e}");
+    assert_eq!(floor.read_value_text(&floor.value_text(0.0)), Ok(0.0));
+    assert_eq!(floor.read_value_text("\u{2212}0.5"), Ok(-0.5));
+}
