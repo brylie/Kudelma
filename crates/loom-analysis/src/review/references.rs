@@ -67,6 +67,16 @@ pub fn vcsl_recordings() -> Vec<Recording> {
     serde_json::from_str(include_str!("vcsl.json")).expect("the bundled VCSL list is valid JSON")
 }
 
+/// Additional Iowa bowed-string references for the tour, not the fixed fit.
+///
+/// # Panics
+///
+/// Never: the bundled list is checked by tests.
+#[must_use]
+pub fn string_recordings() -> Vec<Recording> {
+    serde_json::from_str(include_str!("iowa-strings.json")).expect("the bundled string list is valid JSON")
+}
+
 /// The environment variable that names the shared folder.
 pub const VARIABLE: &str = "LOOM_REFERENCES";
 

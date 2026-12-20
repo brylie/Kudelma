@@ -163,6 +163,23 @@ mismatch. Do not silently substitute another take.
 lab fit --gesture -o "$scratch/study"
 ```
 
+### Coverage and gaps
+
+The dry tour covers all 37 solo and section choices. The reference cases are
+a smaller starting set. Iowa supplies violin, viola, cello, double bass
+and marimba. VCSL adds bars and bells, plucked strings, drums, shakers and
+scrapers. VCSL room, microphone and processing
+are not verified, so do not assume an anechoic recording.
+
+The added Iowa strings are loud isolated strokes, not labelled bow changes.
+They cannot verify a smooth turn. Compare the viola C4 on two strings, and
+the cello and bass at both pitches. Verify tuning and gesture by ear before
+interpreting metrics. The cello recordings appear sharper than their labels
+in a preliminary window. Do not silently pitch-correct them. No single player
+is an ensemble reference. Erhu, viola da gamba, guitar and true ensemble
+recordings remain gaps in this curated tour. Use the dry section examples
+and obtain separately verified, permissioned performances for those gaps.
+
 ### The shared folder of recordings
 
 Set the folder once, for example in `~/.zshrc` or `~/.bashrc`. The path
@@ -183,8 +200,8 @@ To collect VCSL, use the following command. The source archive is about 5 GB.
 It saves the ZIP under `vcsl/`, extracts only audio into `vcsl/audio/`,
 and records file and archive hashes in `vcsl/manifest.json`. To use an
 existing publisher ZIP, append `--archive /path/to/VCSL.zip`. Repeated
-runs verify extracted files. VCSL files can be compared as local WAVs with
-the review tool. They do not join the Iowa study automatically.
+runs verify extracted files. Selected VCSL files join the tour when present.
+They do not enter the fixed Iowa fit.
 
 ```sh
 python3 scripts/download_references.py vcsl
@@ -220,7 +237,8 @@ missing  Violin.arco.ff.sulA.E5.stereo.aif  (University of Iowa Electronic Music
 variable, and the tour reads no recording and says so in its header. A
 folder that is named and is not there stops the tour. A
 recording of the list that is a WAV file is read as one; the Iowa AIFF
-files have their own reader. The lists are the [Iowa manifest](../../crates/loom-analysis/src/review/iowa.json)
+files have their own reader. The lists are the [Iowa manifest](../../crates/loom-analysis/src/review/iowa.json),
+the [additional Iowa strings](../../crates/loom-analysis/src/review/iowa-strings.json),
 and the [curated VCSL manifest](../../crates/loom-analysis/src/review/vcsl.json).
 VCSL files retain their paths under `vcsl/audio`. Missing files are skipped
 in the tour and reported. A different hash stops the comparison.

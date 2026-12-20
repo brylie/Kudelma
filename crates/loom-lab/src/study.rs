@@ -479,6 +479,7 @@ pub fn shared(given: Option<PathBuf>) -> Result<PathBuf, Failure> {
 pub fn references(folder: &Path) -> Result<(), Failure> {
     let mut list = recordings();
     list.extend(library::vcsl_recordings());
+    list.extend(library::string_recordings());
     print!("{}", library::check(folder, &list)?);
     Ok(())
 }

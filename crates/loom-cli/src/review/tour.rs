@@ -791,6 +791,7 @@ pub fn run(report: &mut Report, against: Option<&Path>, library: &Path, recordin
     tour.settings()?;
     let mut references = references::recordings();
     references.extend(references::vcsl_recordings());
+    references.extend(references::string_recordings());
     tour.recordings(recordings, &references)?;
     tour.library(library)?;
     let index = std::mem::take(&mut tour.index);

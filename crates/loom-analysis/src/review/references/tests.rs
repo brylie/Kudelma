@@ -69,3 +69,22 @@ fn the_vcsl_catalogue_has_safe_unique_paths_and_known_hashes() {
     }
     assert!(recordings().iter().all(|item| !item.id.starts_with("vcsl-")));
 }
+
+/// Extra bowed strings do not alter the fixed fit or duplicate identifiers.
+#[test]
+fn additional_strings_are_safe_and_separate() {
+    use std::collections::HashSet;
+    let fixed = recordings();
+    let list = string_recordings();
+    assert_eq!(list.len(), 6);
+    let mut ids: HashSet<_> = fixed.iter().map(|item| item.id.as_str()).collect();
+    for item in &list {
+        assert!(ids.insert(&item.id));
+        assert!(matches!(item.voice.as_str(), "Viola" | "Cello" | "Double bass"));
+        assert_eq!(item.module, "bowed-string");
+        assert_eq!(item.split, "reference");
+        assert_eq!(Path::new(&item.file).components().count(), 1);
+        assert_eq!(item.sha256.len(), 64);
+        assert!(item.sha256.bytes().all(|b| b.is_ascii_hexdigit()));
+    }
+}

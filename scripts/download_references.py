@@ -67,10 +67,11 @@ def download(url, target, expected=None):
 
 
 def iowa(folder):
-    for item in json.loads(MANIFEST.read_text(encoding="utf-8")):
-        if Path(item["file"]).name != item["file"]:
-            raise ValueError("invalid filename in Iowa manifest")
-        download(item["source"], folder / item["file"], item["sha256"])
+    for manifest in (MANIFEST, MANIFEST.with_name("iowa-strings.json")):
+        for item in json.loads(manifest.read_text(encoding="utf-8")):
+            if Path(item["file"]).name != item["file"]:
+                raise ValueError("invalid filename in Iowa manifest")
+            download(item["source"], folder / item["file"], item["sha256"])
 
 
 def vcsl(folder, archive=None):

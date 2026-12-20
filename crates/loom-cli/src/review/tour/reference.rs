@@ -164,6 +164,8 @@ impl Tour<'_> {
         let seconds = if struck { 0.6 } else { held as f64 / 1000.0 };
         let caveat = if item.id.starts_with("vcsl-") {
             " VCSL: playback and measures use the left channel only. Room, microphone and processing are not verified for this take. Filename pitches are labels, not verified fundamentals. These are isolated takes, not evidence of connected strokes, natural room-free decay or matched playing effort."
+        } else if item.id.starts_with("iowa-string-") {
+            " Iowa: the left channel of one loud isolated stroke is compared. The original pitch is not corrected and may differ from the MIDI key. The cello takes appeared roughly 40–60 cents sharp in a preliminary 200–800 ms window, so verify their pitch before interpreting the comparison. Bow direction and connected changes are not labelled. A solo player is not an ensemble target."
         } else {
             ""
         };
