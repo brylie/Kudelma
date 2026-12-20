@@ -105,8 +105,9 @@ cp LICENSE "$stage/LICENSE"
 cat > "$stage/README.txt" <<TEXT
 LoomDSP $version
 
-A free, open-source modular synthesizer. This is an early alpha build.
-Patches made now may stop opening in later versions.
+A free, open-source modular synthesizer. This is a beta release, before
+1.0. We try to keep patches opening in later versions. When one cannot,
+the release notes say how to move it by hand.
 
 How to open it
 --------------
