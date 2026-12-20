@@ -63,8 +63,8 @@ case $target in
     *) extra="" ;;
 esac
 
-cd "$root/fuzz"
+# Through fuzz-env.sh, which builds with the nightly compiler, in fuzz/.
 # shellcheck disable=SC2086 # $extra holds several options.
-exec nice -n 15 cargo +nightly fuzz run -a "$target" "$corpus" -- \
+exec nice -n 15 "$root/scripts/fuzz-env.sh" cargo fuzz run -a "$target" "$corpus" -- \
     -fork="$jobs" -ignore_crashes=1 -ignore_timeouts=1 -ignore_ooms=1 \
     -timeout=10 -rss_limit_mb=2048 -max_total_time=$((minutes * 60)) $extra
