@@ -172,9 +172,9 @@ pub(crate) const CHROME: Chrome = Chrome {
         browser_input: 30.0,
         browser_description: 80.0,
         browser_menu: 140.0,
-        recent_width: 296.0,
+        recent_width: 280.0,
         tile_menu_width: 208.0,
-        menu_note: 48.0,
+        menu_note: 64.0,
         cable_menu_width: 270.0,
         cable_menu_height: 350.0,
         probe_menu_width: 140.0,
@@ -198,7 +198,7 @@ pub(crate) const CHROME: Chrome = Chrome {
     stats: Stats {
         padding_y: 4.0,
         padding_x: 10.0,
-        spacing: 24.0,
+        spacing: 16.0,
         audio_gap: 10.0,
     },
     dialog: Dialog {

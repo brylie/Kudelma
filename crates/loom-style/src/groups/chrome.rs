@@ -257,14 +257,13 @@ crate::group! {
         browser_description: Size,
         /// The module browser's row menu.
         browser_menu: Size,
-        /// The toolbar's menus, Open recent's submenu, and the Panel pane's
-        /// Arrange menu: wide enough that every Arrange reason, with a name of
-        /// 40 letters, takes two lines of its note on any machine's fonts.
+        /// The toolbar's menus and Open recent's submenu.
         recent_width: Size,
         /// A tile's menu.
         tile_menu_width: Size,
-        /// The room for the note at a menu's foot: two lines and their
-        /// padding.
+        /// The room for the note at a menu's foot: three lines and their
+        /// padding, so that every reason, with a name of 40 letters, fits
+        /// in it with any system font, also a wide one.
         menu_note: Size,
         /// The cable picker.
         cable_menu_width: Size,

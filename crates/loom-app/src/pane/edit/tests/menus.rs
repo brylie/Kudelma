@@ -229,8 +229,9 @@ fn the_note_is_about_the_row_under_the_pointer() {
     }
 }
 
-/// The room of the note holds two lines, and every reason takes two at most
-/// in the Arrange menu, also one that says a name of 40 letters.
+/// The room of the note holds three lines, and every reason fits in it in
+/// the Arrange menu, also one that says a name of 40 letters, with room to
+/// spare for a system font wider than this machine's.
 #[test]
 fn every_reason_fits_the_room_of_the_note() {
     use loom_patch::panel::arrange::Refusal;
