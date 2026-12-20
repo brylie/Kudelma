@@ -4,8 +4,10 @@
 # Data: limits.sizes (.config/harness/limits.yaml) and size_baseline
 # (.config/harness/size-baseline.json).
 #
-# - deny: a file is worse than its baseline, or, with no baseline entry, over
-#   a `fail` level. For functions the baseline holds a file's excess: the
+# - deny: a file the change touches is worse than its baseline, or, with no
+#   baseline entry, over a `fail` level. With a diff in the input, only the
+#   diff's files are judged: a file the change does not touch, grown on main,
+#   is a warning, so it never fails someone else's pull request. For functions the baseline holds a file's excess: the
 #   sum, over its functions, of how far each goes over `fail`. So a second
 #   long function in a file fails even when the file already has a longer one.
 # - warn: a file, or a function in it, is over a `warn` level. Never fails.
@@ -68,7 +70,8 @@ allowed_lines(path) := object.get(object.get(baseline, "file_lines", {}), path, 
 
 allowed_excess(measure, path) := object.get(object.get(baseline, measure, {}), path, 0)
 
-deny contains msg if {
+# Every counted file worse than its baseline, as path and message.
+worse contains [path, msg] if {
 	some path in counted
 	file := input.sizes.files[path]
 	file.lines > allowed_lines(path)
@@ -77,7 +80,7 @@ deny contains msg if {
 	])
 }
 
-deny contains msg if {
+worse contains [path, msg] if {
 	some path in counted
 	some measure, m in measures
 	file := input.sizes.files[path]
@@ -88,6 +91,16 @@ deny contains msg if {
 		path, measure, level, now, allowed_excess(measure, path), over(file, measure, level),
 		why[measure], fix[measure], never,
 	])
+}
+
+deny contains msg if {
+	some [path, msg] in worse
+	in_scope(path)
+}
+
+warn contains sprintf("%s This branch does not change the file, so it does not fail here; the pull request that grew it should have.", [msg]) if {
+	some [path, msg] in worse
+	not in_scope(path)
 }
 
 # Warnings are for the files a change touches: with a diff in the input,

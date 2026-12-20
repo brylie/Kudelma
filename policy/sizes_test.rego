@@ -76,6 +76,29 @@ test_warns_over_the_warn_level_only if {
 	count(warn_for({"crates/a/src/lib.rs": file(101, [fn("f", 21, 4)])})) == 3
 }
 
+# A file grown on main that this branch does not touch only warns.
+test_untouched_file_over_its_baseline_only_warns if {
+	baseline := object.union(empty, {"file_lines": {"crates/a/src/lib.rs": 300}})
+	change := {"sizes": {"files": {"crates/a/src/lib.rs": file(301, [])}}, "diff": {"files": [{"path": "crates/a/src/b.rs"}]}}
+	count(sizes.deny) == 0 with input as change
+		with data.limits.sizes as fixture_limits
+		with data.size_baseline as baseline
+	some msg in sizes.warn with input as change
+		with data.limits.sizes as fixture_limits
+		with data.size_baseline as baseline
+	contains(msg, "301 lines, more than 300")
+	contains(msg, "does not change the file")
+}
+
+# The same file fails when the branch changes it.
+test_touched_file_over_its_baseline_is_denied if {
+	baseline := object.union(empty, {"file_lines": {"crates/a/src/lib.rs": 300}})
+	change := {"sizes": {"files": {"crates/a/src/lib.rs": file(301, [])}}, "diff": {"files": [{"path": "crates/a/src/lib.rs"}]}}
+	count(sizes.deny) == 1 with input as change
+		with data.limits.sizes as fixture_limits
+		with data.size_baseline as baseline
+}
+
 test_warns_only_for_files_in_the_diff if {
 	files := {"crates/a/src/lib.rs": file(101, []), "crates/a/src/b.rs": file(101, [])}
 	result := sizes.warn with input as {"sizes": {"files": files}, "diff": {"files": [{"path": "crates/a/src/b.rs"}]}}

@@ -40,7 +40,7 @@ The levels live in one file, `.config/harness/limits.yaml`. Brylie sets them by 
 Each size measure has three levels:
 
 - **warn**: an edited file over it gets a warning after each edit and when the agent stops. It never fails. The agent refactors that file as part of its change if the change allows, and says so in its pull request if it does not. Split by responsibility, not into helpers that only move lines.
-- **fail**: new code stays at or under it. A file over it today is listed in `.config/harness/size-baseline.json` and may only get better.
+- **fail**: new code stays at or under it. A file over it today is listed in `.config/harness/size-baseline.json` and may only get better. Only the files a change touches are judged (the diff against the merge base): a file that main grew and the change does not touch is a warning, never a failure.
 - **target**: where both levels are heading.
 
 | Measure | warn | fail | target |
