@@ -152,3 +152,28 @@ fn a_recording_is_placed_against_the_range_of_the_voice() {
     assert_eq!(placed(None, &voice), "cannot be placed");
     assert_eq!(placed(Some(1.0), &[None]), "cannot be placed");
 }
+
+/// An unpitched VCSL gesture carries its room caveat without claiming a pitch.
+#[test]
+fn a_vcsl_scrape_has_no_pitch_and_names_its_limits() {
+    let temp = TempDir::new("cli-review-vcsl");
+    let shared = temp.path().join("shared");
+    std::fs::create_dir(&shared).unwrap();
+    let mut item = made_up(&shared);
+    item.id = "vcsl-guiro".into();
+    item.module = "shaker-and-scraper".into();
+    item.voice = "Güiro".into();
+    item.dynamic = "medium scrape".into();
+    let mut report = report(&temp);
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    tour.recordings(Some(&shared), &[item]).unwrap();
+    let case = &tour.report.cases[0];
+    assert!(case["hz"].is_null());
+    assert!(
+        case["note"]
+            .as_str()
+            .unwrap()
+            .contains("Room, microphone and processing")
+    );
+    assert!(case["note"].as_str().unwrap().contains("not verified fundamentals"));
+}

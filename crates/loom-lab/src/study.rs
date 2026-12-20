@@ -477,7 +477,9 @@ pub fn shared(given: Option<PathBuf>) -> Result<PathBuf, Failure> {
 
 /// `loom-lab references`: which of the listed recordings `folder` holds.
 pub fn references(folder: &Path) -> Result<(), Failure> {
-    print!("{}", library::check(folder, &recordings())?);
+    let mut list = recordings();
+    list.extend(library::vcsl_recordings());
+    print!("{}", library::check(folder, &list)?);
     Ok(())
 }
 

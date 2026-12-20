@@ -133,9 +133,11 @@ impl Tour<'_> {
         let (start, end) = bounds(&sound.left);
         let recorded = &sound.left[start..];
         let bar = item.module == BARS;
-        // A bar is struck and left. A bowed note is held for as long as the
-        // player of the recording held it.
-        let held = if bar {
+        let unpitched = matches!(item.module.as_str(), "drum" | "shaker-and-scraper");
+        let struck = bar || item.module == "plucked-string";
+        // A bar or pluck is struck and left. Other voices hold for the
+        // estimated active duration of the recording.
+        let held = if struck {
             190
         } else {
             ((end - start) * 1000 / RATE).clamp(100, LONGEST)
@@ -159,16 +161,21 @@ impl Tour<'_> {
                 tracks.push(Track::mono(format!("Voice at {velocity}"), note.to_vec(), meta));
             }
         }
-        let seconds = if bar { 0.6 } else { held as f64 / 1000.0 };
+        let seconds = if struck { 0.6 } else { held as f64 / 1000.0 };
+        let caveat = if item.id.starts_with("vcsl-") {
+            " VCSL: playback and measures use the left channel only. Room, microphone and processing are not verified for this take. Filename pitches are labels, not verified fundamentals. These are isolated takes, not evidence of connected strokes, natural room-free decay or matched playing effort."
+        } else {
+            ""
+        };
         self.report.case(&Case {
             title: format!("{} · {}", item.voice, item.id),
             group: "Against a recording".into(),
             tracks,
-            hz: Some(440.0 * 2.0_f64.powf((f64::from(item.key) - 69.0) / 12.0)),
+            hz: (!unpitched).then(|| 440.0 * 2.0_f64.powf((f64::from(item.key) - 69.0) / 12.0)),
             bar,
             matched: Some(seconds),
             note: format!(
-                "{} recorded {}. Credit: {}. Brightness of the body: recording {}, voice {} at velocity 20 and {} at 127, so the recording {}. Rise time: recording {}, voice {} to {}, so the recording {}. The tracks are matched in level, and level is not compared. Every velocity is in references.csv.",
+                "{} recorded {}. Credit: {}. Brightness of the body: recording {}, voice {} at velocity 20 and {} at 127, so the recording {}. Rise time: recording {}, voice {} to {}, so the recording {}. The tracks are matched in level, and level is not compared. Every velocity is in references.csv.{}",
                 item.file,
                 item.dynamic,
                 item.credit,
@@ -180,6 +187,7 @@ impl Tour<'_> {
                 told(rise[0], "ms"),
                 told(rise[rise.len() - 1], "ms"),
                 placed(reference.attack_ms, &rise),
+                caveat,
             ),
             ..Case::default()
         })?;

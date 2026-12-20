@@ -20,7 +20,7 @@ pub const MANIFEST: &str = include_str!("iowa.json");
 pub struct Recording {
     /// The family and the note, as one word.
     pub id: String,
-    /// The file's name, with no folder.
+    /// The file's path relative to the shared folder.
     pub file: String,
     /// The acoustic module that holds the instrument, as in its kind.
     pub module: String,
@@ -54,6 +54,17 @@ pub struct Recording {
 #[must_use]
 pub fn recordings() -> Vec<Recording> {
     serde_json::from_str(MANIFEST).expect("the bundled list of recordings is valid JSON")
+}
+
+/// Curated VCSL files that add voices and gestures to the listening tour.
+/// They do not enter the fixed Iowa violin and marimba fit.
+///
+/// # Panics
+///
+/// Never: the list is part of the build, and a test reads it.
+#[must_use]
+pub fn vcsl_recordings() -> Vec<Recording> {
+    serde_json::from_str(include_str!("vcsl.json")).expect("the bundled VCSL list is valid JSON")
 }
 
 /// The environment variable that names the shared folder.

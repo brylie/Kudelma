@@ -113,7 +113,7 @@ without one.
 | Ringing | Repeat the same bar, then test jumps of 7 and 12 semitones with Let ring On. | Compare one voice with the sum of two independent strikes. Compare the first alone against the pair minus the second alone at 720 to 920 ms. Retrigger state can change the second attack too. |
 | Dynamics | One note of each of the 37 choices at velocities 20, 40, 60, 80, 100 and 127, a second apart. Does a harder hand change the colour, or only the volume? | `dynamics.csv` has one row for each note: its peak, the level, brightness and noise share of its first 300 ms from the onset, and the brightness of its first 30 ms, where a harder blow shows first. Each note is measured on a render of its own, from rest. `in_sequence_change_db` is how much louder the same 300 ms are inside the take, where the note follows the softer ones: more than 3 dB from 0 either way, the voice carries something from one note to the next, and the case says so. The header of each case gives the change from the softest to the hardest. A level that does not rise, or a brightness that falls, is worth a look. |
 | Controls | **Jump**: one note at five settings of a control, in equal steps of its travel. Is the change spread over the travel, or all in one step? **Moved**: a violin note held while the wheel takes one control over its whole range, against the same note at rest. **Only at the start of a note**: any bowed voice whose held note does not follow the wheel. | `controls.csv` has one row for each setting of each continuous control that the module shows for each choice, and `control-changes.csv` one row for each control. `most_apart_db` is the largest difference of any setting from the lowest, against the sound itself: below −60 the control changes nothing on one note, and the flag is `no change`. A control that the module hides for an instrument, such as the snares of a tom, is not tested, so a `no change` is a control that is shown and does nothing. The flag is `jump` when the level changes by 3 dB or the brightness by a quarter octave, and one step holds three quarters of all the change. The `moved_` columns are the bowed voices' held note against the same note with the wheel at rest: the difference, the change of level and brightness at the end of the move, and the largest sample step while it moves against the largest of the note at rest, in decibels (empty when either has no step). The page's header counts the controls that change nothing. |
-| Against a recording | A recording of the shared folder, then its voice at velocities 40, 80 and 127: the same note, held as long, matched in level. | `references.csv` has the rise time, and the brightness and noise share of the attack and the body, of the recording and of the voice at all six velocities. Only measures that do not depend on level, and that are read before the shortest note ends, are there: a recording's level is not calibrated to ours. A recording is one player and one instrument, so it places one point. The fifteen listed recordings are all fortissimo, so they say nothing of how a real instrument changes from soft to loud. The note under each case says whether the recording lies inside the voice's own range. |
+| Against a recording | A recording of the shared folder, then its voice at velocities 40, 80 and 127, matched in level. Bars and plucks get a short gate. Other voices get a gate based on the recording duration. | `references.csv` has the rise time, and the brightness and noise share of the attack and the body, of the recording and of the voice at all six velocities. Only measures that do not depend on level, and that are read before the shortest note ends, are there: a recording's level is not calibrated to ours. A recording is one player and one instrument, so it places one point. The Iowa recordings are fortissimo. VCSL adds selected single takes and named articulations. Their effort, room and microphone are not matched to the model. The note under each case says whether the recording lies inside the voice's own range. |
 | Library | Start with a whole phrase of Pocket orchestra. Listen again after the dry choices. | Separate enjoyment of the arrangement from instrument identity. Check the mix in stereo. |
 
 The tour's `render` function plays timed MIDI through the real engine
@@ -219,11 +219,12 @@ missing  Violin.arco.ff.sulA.E5.stereo.aif  (University of Iowa Electronic Music
 `map`. With no folder and no variable, each lab command stops and names the
 variable, and the tour reads no recording and says so in its header. A
 folder that is named and is not there stops the tour. A
-recording of the list that is a WAV file is read as one; the fifteen AIFF
-files have their own reader. The list is the
-[Iowa manifest](../../crates/loom-analysis/src/review/iowa.json); a new recording
-joins it with its hash, credit, terms and address, after its terms are
-read.
+recording of the list that is a WAV file is read as one; the Iowa AIFF
+files have their own reader. The lists are the [Iowa manifest](../../crates/loom-analysis/src/review/iowa.json)
+and the [curated VCSL manifest](../../crates/loom-analysis/src/review/vcsl.json).
+VCSL files retain their paths under `vcsl/audio`. Missing files are skipped
+in the tour and reported. A different hash stops the comparison.
+The fixed `fit` and `map` retain their Iowa notes and splits. The fit checks the listed Iowa files and uses nine in its search.
 
 #### Credits
 
@@ -237,10 +238,26 @@ only measured.
 | [University of Iowa Musical Instrument Samples](https://theremin.music.uiowa.edu/mis.html), Electronic Music Studios, University of Iowa | The collection's own grant of free use in any project | Marimba, fortissimo, played by Andrew Thierauf: C4, E4, G4 and C5 with rubber mallets, C2, C3, C4, C5 and C6 with yarn mallets, and C4 with cord mallets. Violin, arco, fortissimo: E5, G5, A5 and C6 on the E string and E5 on the A string, played by Leonid Iogansen. |
 | [Versilian Community Sample Library](https://versilian-studios.com/vcsl/), Versilian Studios | CC0 | Marimba, struck soft, medium and loud: the files named F1, C2, G2, F3, C4, G4 and F5, which sound an octave higher. They set how the marimba's mallet follows the speed of a blow ([bars and bells](../design/bars-and-bells.md#the-marimba-against-recordings)). They are not in the Iowa list, and no lab command reads them. |
 
-Two more collections are agreed as sources, and none of their
-recordings is listed or measured yet:
+The tour reads and plays the left channel of each reference.
+
+The tour includes selected [VCSL](https://versilian-studios.com/vcsl/)
+(CC0) takes for kalimba, glockenspiel, hard and soft vibraphone mallets,
+harp, güiro, shaker, sleigh bells, tambourine, snare, tom, frame drum and
+bass drum. Treat each as one example. The takes may contain room sound,
+microphone colour, editing and processing. The recording environment is
+not verified as anechoic. Filename pitch labels need independent checking,
+and a short shake or scrape does not establish a sustained gesture. The
+tour's gate and MIDI key may not reproduce the player's touch or tuning.
+For drums and shakers the key is a trigger rather than a measured pitch.
+The kalimba, glockenspiel and vibraphone files have strongest peaks near
+twice the filename's nominal pitch. The model keys follow those peaks as
+provisional comparisons. A strong partial may not be the fundamental, so
+verify tuning by ear and measurement before drawing conclusions. The comparison
+is an aid to listening, not a realism score.
+
+Two more collections are agreed as sources but not listed here:
 [VSCO 2 Community Edition](https://versilian-studios.com/vsco-community/)
-(CC0) and the
+(CC0), and the
 [FreePats Spanish Classical Guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html)
 (CC0). The two Versilian collections share many recordings. A recording
 is listed once, under the collection it was fetched from, and never
