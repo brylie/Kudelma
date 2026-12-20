@@ -13,14 +13,16 @@ The targets are in `fuzz/fuzz_targets/`. Each one says what it checks at the top
 | `flac_read` | Any bytes, as a FLAC file | An error or blocks as the header states them. No panic, hang, or large allocation. |
 | `wav_read` | Any bytes, as a WAV file | The same as `flac_read`. |
 | `flac_round_trip` | Any samples, written in any pieces | The FLAC writer's stream reads back the same samples, bit for bit. |
-| `engine_graph` | A list of live edits: add and remove modules, plug and pull cables, set any parameter value, send raw MIDI, commit, and play blocks of any size | No panic. No allocation or free inside `Engine::process` (it runs under `assert_no_alloc`). Every output sample is finite and within -1 to 1, as [output safety](../design/output-safety.md) promises in every mode. |
+| `engine_graph` | A list of live edits: add and remove modules, plug and pull cables, plug any output into the Audio Out each session starts with, set any parameter value, send raw MIDI, commit, and play blocks of any size | No panic. No allocation or free inside `Engine::process` (it runs under `assert_no_alloc`). Every output sample is finite and within -1 to 1, as [output safety](../design/output-safety.md) promises in every mode. |
 | `engine_rules` | The same edits | What `engine_graph` checks, and also: no module makes NaN or infinity from finite inputs ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)), and the same edits played with each block cut into small pieces give the same output, bit for bit (hard rules 2 and 3). |
 
 Not fuzzed, and why:
 
 - **The host's audio loading** (`loom-host-desktop`, `audio_file`). It reads from a file path, and its decoding is private to the crate. The bytes go through the `loom-codecs` readers, which are fuzzed. Its own tests cover the limits it adds.
 - **`loom-analysis`.** It reads our own renders and the reference recordings, for the review tools. A patch or the app never reaches it.
-- **Preferences and the style.** The preferences file is the player's own, and the style is built into the program. Neither comes from someone else.
+- **Preferences, recent files, recovery notes, and the style.** The app writes the first three for the player alone, and the style is built into the program. None comes from someone else.
+- **A pasted group** (`loom-app`, `clipboard.rs`). Its text goes through `Patch::from_ron`, which `patch_loader` fuzzes. How the app then fits the group into the open patch is app code, which these targets do not build.
+- **The host's MIDI input** (`loom-host-desktop`, `MidiInputState::receive`). It drops SysEx and messages longer than 3 bytes, keeps the held notes with masked indexes, and hands the rest to `MidiEvent::from_bytes`, which `engine_graph` fuzzes with any 0 to 3 bytes.
 
 ## Run a target
 
@@ -32,7 +34,9 @@ mise run fuzz-deny                           # the licences of the fuzz targets'
 
 `mise run fuzz` installs cargo-fuzz and a nightly compiler the first time. The nightly compiler sits beside the default one and never replaces it. The task runs `scripts/fuzz.sh`, which:
 
+- builds with debug assertions (`cargo fuzz run -a`), so integer overflow panics and `assert_no_alloc` checks. Without `-a`, an allocation inside `Engine::process` goes unseen;
 - runs at low priority, with 2 processes, so other work on the machine keeps its cores;
+- lets the targets with no seed files (the engine, the FLAC round trip, Scala) use whole inputs from the start. libFuzzer otherwise grows its inputs slowly from a few bytes, and an engine session that short never makes a sound;
 - seeds a new corpus from the repository: the example patches, the FLAC test files, and three small WAV files;
 - keeps going after a crash, so one bug does not stop the search for the next;
 - gives the audio readers little memory, so a file that makes them allocate a lot fails.

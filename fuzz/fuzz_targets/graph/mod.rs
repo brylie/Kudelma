@@ -3,14 +3,20 @@
 //! any value, raw MIDI sent, and audio played between the edits in blocks
 //! of any size. The fuzz targets `engine_graph` and `engine_rules` share it.
 //!
+//! Each session starts with an Audio Out, and a step plugs any output into
+//! it, so most sessions are heard: without them, nearly every random graph
+//! was silent and the checks on the output saw nothing. A block of audio
+//! commits the edits before it first, as the app does after each edit.
+//!
 //! The steps come from the fuzzer's bytes through `arbitrary`, so a step
 //! list that breaks a rule can be printed (`cargo fuzz fmt`) and written
 //! again as a plain test.
 
 use arbitrary::Arbitrary;
 use loom_core::{
-    EngineConfig, EngineParts, InputRef, MidiEvent, ModuleDescriptor, ModuleId, OutputRef, OutputSafety, create_engine,
+    input, EngineConfig, EngineParts, InputRef, MidiEvent, ModuleDescriptor, ModuleId, OutputRef, OutputSafety, create_engine,
 };
+use loom_modules::io::AUDIO_OUT;
 use std::sync::Arc;
 
 /// Most steps in one input. More finds little more and runs slower.
@@ -39,6 +45,9 @@ pub enum Step {
     /// Plugs an output into an input. Each number is wrapped: module among
     /// those added, then port among the module's own.
     Connect { from: u8, output: u8, to: u8, input: u8 },
+    /// Plugs an output into the Audio Out the session starts with. Each
+    /// number is wrapped, as for `Connect`.
+    Hear { from: u8, output: u8 },
     /// Pulls the cable from an input.
     Disconnect { to: u8, input: u8 },
     /// Sets a parameter.
@@ -100,6 +109,8 @@ pub fn play(registry: &Arc<loom_core::Registry>, session: &Session, piece: usize
         ..
     } = create_engine(registry.clone(), config);
     let mut added: Vec<(ModuleId, &'static ModuleDescriptor)> = Vec::new();
+    let out = controller.add_module(&AUDIO_OUT).expect("room for the Audio Out");
+    let heard = controller.input(out, input!(AUDIO_OUT, "in")).expect("the Audio Out's input");
     let mut played = Played::default();
     let (mut left, mut right) = (vec![0.0f32; 1024], vec![0.0f32; 1024]);
     let mut frames_left = MOST_FRAMES;
@@ -133,6 +144,17 @@ pub fn play(registry: &Arc<loom_core::Registry>, session: &Session, piece: usize
                 };
                 let _ = controller.connect(from, to);
             }
+            Step::Hear { from, output } if !added.is_empty() => {
+                let (from, from_kind) = added[pick(from, added.len())];
+                if from_kind.outputs.is_empty() {
+                    continue;
+                }
+                let from = OutputRef {
+                    module: from,
+                    port: pick(output, from_kind.outputs.len()),
+                };
+                let _ = controller.connect(from, heard);
+            }
             Step::Disconnect { to, input } if !added.is_empty() => {
                 let (to, to_kind) = added[pick(to, added.len())];
                 if to_kind.inputs.is_empty() {
@@ -165,6 +187,7 @@ pub fn play(registry: &Arc<loom_core::Registry>, session: &Session, piece: usize
                 let _ = controller.commit();
             }
             Step::Play(frames) => {
+                let _ = controller.commit();
                 let frames = (usize::from(frames) % 1024 + 1).min(frames_left);
                 frames_left -= frames;
                 let mut start = 0;

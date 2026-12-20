@@ -23,6 +23,19 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # The fuzz targets have their own lockfile, which the main deny check
+  # never reads.
+  licences:
+    name: Fuzz licences
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - name: Licences, bans, and sources
+        run: mise run fuzz-deny
+
   fuzz:
     name: Fuzz ${{ matrix.target }}
     runs-on: ubuntu-latest
