@@ -59,7 +59,6 @@
       "Edit(/deny.toml)",
       "Edit(/prek.toml)",
       "Edit(/.claude/settings.json)",
-      "Edit(/.github/workflows/**)",
       "Edit(/.config/harness/**)",
       "Edit(/policy/**)",
       "Edit(/scripts/claude/hook-check.sh)",

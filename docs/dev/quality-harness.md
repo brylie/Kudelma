@@ -104,7 +104,7 @@ The hooks fail open: with no mise, an untrusted `mise.toml`, or a missing tool, 
 
 Some files hold the rules themselves. Agents cannot edit them: `permissions.deny` in `.claude/settings.json` blocks it. The `protected` policy flags any pull request that changes one, so a person sees it in CI.
 
-The list is in `limits.yaml`: every `clippy.toml`, `deny.toml`, `prek.toml`, `.claude/settings.json`, `.github/workflows/`, `.config/harness/`, `policy/`, the collectors, `scripts/harness.sh`, and the Claude Code adapter. The lint tables in `Cargo.toml` and each crate's `#![deny]` lines are flagged too, though agents may still edit `Cargo.toml`.
+The list is in `limits.yaml`: every `clippy.toml`, `deny.toml`, `prek.toml`, `.claude/settings.json`, `.github/workflows/`, `.config/harness/`, `policy/`, the collectors, `scripts/harness.sh`, and the Claude Code adapter. The lint tables in `Cargo.toml` and each crate's `#![deny]` lines are flagged too. Agents may still edit `Cargo.toml` and the CI workflows, which are flagged but not blocked: agents are often asked to change CI, for example to make it faster.
 
 Brylie changes protected files by hand.
 
