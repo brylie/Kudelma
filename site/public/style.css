@@ -3,8 +3,8 @@
   --bg: #f8f7f2;
   --fg: #1e201f;
   --muted: #545650;
-  --sage: #9dbea9;
-  --accent: #426a59;
+  --pine: #70b88c;
+  --accent: #135437;
   --accent-fg: #ffffff;
   --card: #ffffff;
   --line: #deded6;
@@ -15,7 +15,7 @@
     --bg: #15151a;
     --fg: #ecece6;
     --muted: #a3a3b0;
-    --accent: var(--sage);
+    --accent: var(--pine);
     --accent-fg: #15151a;
     --card: #1e1e25;
     --line: #34343e;
@@ -62,7 +62,7 @@ h3 { margin: 0 0 0.25rem; font-size: 1.1rem; }
 img { max-width: 100%; height: auto; border-radius: 0.5rem; border: 1px solid var(--line); }
 pre { overflow-x: auto; padding: 1rem; background: var(--code); border-radius: 0.5rem; }
 code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.95em; }
-footer { border-top: 1px solid var(--line); margin-top: 2rem; padding-top: 1rem; padding-bottom: 2rem; color: var(--muted); font-size: 0.95rem; }
+footer { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.75rem 2rem; border-top: 1px solid var(--line); margin-top: 2rem; padding-top: 1rem; padding-bottom: 2rem; color: var(--muted); font-size: 0.95rem; }
 footer p { margin: 0.25rem 0; }
 .hint { color: var(--muted); font-size: 0.95rem; }
 .tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
@@ -77,10 +77,6 @@ input[type="search"], select { padding: 0.4rem 0.6rem; border: 1px solid var(--l
 fieldset { border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.5rem 1rem; margin: 0; }
 fieldset label { margin-right: 1.25rem; }
 legend { font-weight: 600; padding: 0 0.25rem; }
-.patches { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); }
-.patches li { background: var(--card); border: 1px solid var(--line); border-radius: 0.5rem; padding: 1rem; }
-.patches h2 { font-size: 1.15rem; margin: 0; }
-.meta { margin: 0; color: var(--muted); font-size: 0.95rem; }
 /* The hash is one long word: let it break on a narrow screen. */
 .patch code { overflow-wrap: anywhere; }
 .patch h2 { font-size: 1.25rem; margin: 1.75rem 0 0.5rem; }
@@ -104,16 +100,7 @@ summary { cursor: pointer; }
 .sound .problem:empty { margin: 0; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* The library's list: each patch's picture, and the filters folded away. */
-/* The picture fills the top of its card, from edge to edge, with the map in
-   the middle. The box has the map's own background, so no edge shows. */
-.patches li { display: flex; flex-direction: column; overflow: hidden; }
-
-.patches img { display: block; width: calc(100% + 2rem); max-width: none; height: 11rem; margin: -1rem -1rem 1rem; object-fit: contain; background: #1c1e23; border: 0; border-radius: 0; }
-/* At the foot of the card, so the buttons in one row line up. */
-.patches .sound { margin-top: auto; padding-top: 0.75rem; }
-.patches .sound button, .actions .sound button { font-size: 1rem; }
-.actions .sound button { padding: 0.7rem 1.4rem; }
+.actions .sound button { font-size: 1rem; padding: 0.7rem 1.4rem; }
 .filters summary { font-weight: 600; width: fit-content; }
 .filters details[open] summary { margin-bottom: 0.75rem; }
 .filters fieldset { margin-top: 0.75rem; }
@@ -136,8 +123,12 @@ summary { cursor: pointer; }
 .section-title h2 { margin: 0; }
 .section-title a, .lessons a, .front .actions a { font-size: 1rem; font-weight: 600; }
 .gallery, .lessons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem 1.5rem; list-style: none; padding: 0; margin: 0; }
-.gallery h3, .lessons h3 { font-size: 1.4rem; margin: 1rem 0 0.25rem; }
+.gallery h2, .gallery h3, .lessons h3 { font-size: 1.4rem; margin: 1rem 0 0.25rem; }
 .gallery p, .lessons p { margin: 0; color: var(--muted); font-size: 1rem; }
+.gallery .tags { margin: 0.65rem 0; }
+.gallery .meta { font-size: 0.9rem; }
+#patches { margin-bottom: 2rem; }
+.cover .desktop { position: absolute; bottom: 1.25rem; left: 1.25rem; z-index: 2; color: #ecece6; font-size: 0.92rem; }
 .lessons p { margin-bottom: 1rem; }
 .front .actions { margin: 2.5rem 0 0; gap: 1.5rem; }
 .sleeve { position: relative; --cover-height: 15rem; }
@@ -158,7 +149,7 @@ summary { cursor: pointer; }
   width: calc(100% - 6rem);
   height: 2.45rem;
   z-index: 2;
-  color: var(--sage);
+  color: var(--pine);
   pointer-events: none;
 }
 .sleeve .live button {
@@ -175,7 +166,7 @@ summary { cursor: pointer; }
   font-size: 1.3rem;
   box-shadow: 0 2px 6px #0002;
 }
-.sleeve .playing button { background: var(--sage); }
+.sleeve .playing button { background: var(--pine); }
 .sleeve .live button[aria-busy] { border: 3px dotted #1c1e23; cursor: progress; }
 .sleeve .live button:hover { transform: scale(1.06); }
 .sleeve .live .label { position: absolute; clip-path: inset(50%); }
@@ -184,7 +175,7 @@ summary { cursor: pointer; }
 /* An instrument with a dark display in either theme. */
 .player {
   --fg: #faf8f3;
-  --accent: var(--sage);
+  --accent: var(--pine);
   --muted: #bebfbf;
   min-width: 0;
   color: var(--fg);
@@ -207,7 +198,7 @@ summary { cursor: pointer; }
   min-width: 7.5rem;
   gap: 0.72rem;
   border-radius: 2rem;
-  background: linear-gradient(#afcdb9, var(--sage));
+  background: linear-gradient(#91d0a6, var(--pine));
   color: #12251b;
   border: 0;
   box-shadow: inset 0 2px 2px #ffffff52, 0 2px 0 #527260, 0 3px 5px #0007;
@@ -221,7 +212,7 @@ summary { cursor: pointer; }
 .player canvas { left: 0; bottom: 0.52rem; width: 100%; height: 2.55rem; }
 .panel { display: grid; gap: 1rem 2rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .slider { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; font-size: 0.97rem; }
-.slider output { color: var(--sage); font: 0.84rem ui-monospace, monospace; }
+.slider output { color: var(--pine); font: 0.84rem ui-monospace, monospace; }
 .slider input {
   appearance: none;
   width: 100%;

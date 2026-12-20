@@ -178,7 +178,7 @@ The same folder always gives the same files: patches are sorted by file name, JS
 | `/library/patches/<stem>.ron` | Each patch file, unchanged. | `loom` |
 | `/library/pictures/<stem>.svg` | Each patch's picture. | `loom` |
 | `/library/<stem>/` | A page for each patch: its name, picture, description, tags, licence, the modules it uses, its credits, and a download link. A featured patch has a [Play button](web-player.md#in-the-library). | Astro |
-| `/library/` | A page listing every patch, with its picture, name, tags, and credits, and the same search and filters as the app's library browser. The filters are folded away, and their heading says how many are on. Featured patches come first, each with its Play button. | Astro |
+| `/library/` | A page listing every patch, with its picture, name, description, tags, licence and credits, and the same search and filters as the app's library browser. The filters are folded away, and their heading says how many are on. Featured patches come first, each with its Play button. | Astro |
 
 Module names on a patch page link to [module help](help-pages.md#help-on-the-website). The rest of the site is in the same Astro project, so the site has one build. The front page plays featured patches with the [web player](web-player.md). Their names and descriptions come from the detail files. The site's pages show credits with the sentence above.
 
@@ -211,7 +211,7 @@ Every size and colour here is a style token, in a group of its own, `picture`. T
 - **Modulation** is a dashed line from source to target, and modulation that is off is a dotted line, as on the [map](canvas-accessibility.md#8-the-map). *Why:* without it, a module that only modulates looks connected to nothing.
 - **Lines keep off the squares,** and off the names where they can. Where one point between the ends cannot clear everything, the line stays smooth and passes behind something. It passes behind a name first, and behind a square only in a very large patch. Names have an edge in the background colour, so they still read. *Why:* a line that goes in at one side of a square and comes out at the other looks connected to it, but a line with many turns is harder to follow than one that passes behind a name.
 - **The background** is the canvas's own dark colour, on a light page too. It reaches every edge, with no border and no round corners. *Why:* the signal colours are chosen for a dark canvas, and several are hard to see on white. With no border, a page can show the picture in a larger box of the same colour and no line shows where the picture ends.
-- **On the site,** the picture is in the middle of its box. In the list, the box fills the top of the card from edge to edge, and the whole picture is scaled to fit in it. The Play buttons are at the foot of the cards, so those in one row line up.
+- **On the site,** the picture is in the middle of its box. In the list, the box fills the top of the card from edge to edge, and the whole picture is scaled to fit in it. The list and front page use the same cards. Play sits at the lower left of the map and the live waveform appears beside it during playback. A patch without live playback shows “Desktop patch” in the same place. Both the name and the picture open the patch page.
 
 #### Layout
 

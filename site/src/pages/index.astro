@@ -1,8 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
-import Play from "../components/Play.astro";
+import PatchCard from "../components/PatchCard.astro";
 import Player from "../components/Player.astro";
-import Cover from "../components/Cover.astro";
 import { detail, index } from "../lib/library.js";
 import { modules } from "../lib/modules.js";
 import featured from "../lib/featured.json";
@@ -43,14 +42,7 @@ const gallery = featured.gallery.map((stem) => {
     <p class="hint">Each patch makes music as it runs. The first play loads the engine (about 1.3 MB).</p>
     <ul class="gallery">
       {gallery.map((patch) => (
-        <li>
-          <div class="sleeve">
-            <Cover stem={patch.stem} name={patch.name} />
-            <Play stem={patch.stem} name={patch.name} />
-          </div>
-          <h3><a href={`${base}library/${patch.stem}/`}>{patch.name} →</a></h3>
-          <p>{patch.description}</p>
-        </li>
+        <li><PatchCard patch={patch} heading="h3" /></li>
       ))}
     </ul>
   </section>

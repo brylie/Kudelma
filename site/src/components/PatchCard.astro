@@ -1,0 +1,24 @@
+---
+import Cover from "./Cover.astro";
+import Play from "./Play.astro";
+
+interface Props {
+  patch: {
+    stem: string;
+    name: string;
+    description: string;
+    featured: boolean;
+    self_playing: boolean;
+  };
+  heading: "h2" | "h3";
+}
+const { patch, heading: Heading } = Astro.props;
+const { stem, name, description } = patch;
+const playable = patch.featured && patch.self_playing;
+---
+<div class="sleeve">
+  <Cover stem={stem} name={name} playable={playable} />
+  {playable && <Play stem={stem} name={name} />}
+</div>
+<Heading><a href={`${import.meta.env.BASE_URL}library/${stem}/`}>{name} →</a></Heading>
+<p>{description}</p>

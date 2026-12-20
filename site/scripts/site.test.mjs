@@ -71,3 +71,19 @@ test("the front page pairs live players and waveforms with their library maps", 
     assert.ok(existsSync(`dist/library/patches/${stem}.ron`), stem);
   }
 });
+
+/** Only patches that play live get a scope and a Play button on their map. */
+test("the library shares the gallery cards and labels desktop patches", () => {
+  const library = page("library/");
+  const cards = library.split('<li data-name=').slice(1).map((part) => part.split("</li>")[0]);
+  assert.equal(cards.length, patches.length);
+  for (const { stem, featured, self_playing } of patches) {
+    const card = cards.find((html) => html.includes(`src="${base}library/pictures/${stem}.svg"`));
+    assert.ok(card?.includes('class="sleeve"'), stem);
+    assert.ok(card.includes(`href="${base}library/${stem}/"`), stem);
+    const live = featured && self_playing;
+    assert.equal(card.includes(`data-stem="${stem}"`), live, stem);
+    assert.equal(card.includes("<canvas "), live, stem);
+    assert.equal(card.includes("Desktop patch"), !live, stem);
+  }
+});
