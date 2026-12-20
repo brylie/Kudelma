@@ -776,7 +776,7 @@ fn a_press_on_a_handle_shows_no_ring() {
     assert!(overlay.shapes.iter().all(|s| s.border() != focus), "no ring");
 }
 
-/// A readout's number is in tabular figures, right-aligned in a box as wide
+/// A readout's number, every digit one width, is right-aligned in a box as wide
 /// as its widest value, so a value that changes from 800 Hz to 1200 Hz keeps
 /// its right edge, and the readout after it does not move (module-faces.md,
 /// rule 8).
@@ -824,7 +824,6 @@ fn a_readouts_number_keeps_its_place() {
     let low = painted("800 Hz");
     let high = painted("1200 Hz");
     let (a, b) = (find(&low, "800 Hz"), find(&high, "1200 Hz"));
-    assert!(a.style.tabular && b.style.tabular, "tabular figures");
     assert_eq!(a.align, loom_ui::paint::Align::Right);
     assert_eq!(a.anchor, b.anchor, "the number's right edge stays");
     assert_eq!(

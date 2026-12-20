@@ -134,9 +134,7 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
                         [
                             Painted::Text { text: a, run: label },
                             Painted::Text { text: b, run: number },
-                        ] if *a == spec.label && *b == words && label.align == Align::Left && number.style.tabular => {
-                            Some((*label, *number))
-                        }
+                        ] if *a == spec.label && *b == words && label.align == Align::Left => Some((*label, *number)),
                         _ => None,
                     });
                     let Some((label, number)) = pair else {

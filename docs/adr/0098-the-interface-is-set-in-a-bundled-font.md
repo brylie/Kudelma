@@ -30,6 +30,7 @@ Option 2: **the interface is set in Inter 4.1, bundled with LoomDSP.**
 - **The file is committed to the repository,** with its licence and its credit, not downloaded when the code builds (Brylie, 2026-12-20). *Why:* a download in a build script fails with no network, in sandboxed and packaged builds, and when a URL moves, and it would need a pinned checksum and a cache of its own. The file is 880 KB, under the repository's 1 MB limit for a file, and changes only when we choose another font. The credit is in `crates/loom-ui/fonts/inter/README.md` and in the main README.
 - **It goes first in `system-ui`,** the generic family the typesetter asks for. The system's own interface families stay after it, so a letter Inter lacks falls back to the system's fonts as before.
 - **The family is a style token,** `type_scale.family`, of a new kind, font family. A test in `loom-app` holds it equal to the family `loom-ui` bundles.
+- **All text uses tabular figures.** Inter's default digits are proportional, so the typesetter turns on `tnum` for every run, and a number that changes keeps its width wherever it shows (designer, 2026-12-20; module-faces.md, rule 8). Text styles have no switch for it.
 - **No monospace face is bundled.** Only code spans in help use one, and they keep the system's monospace. A screen whose layout depends on monospace widths would need one.
 - **No italic is bundled.** The UI sets no italic.
 

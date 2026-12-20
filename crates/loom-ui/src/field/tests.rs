@@ -31,7 +31,6 @@ const STYLE: TextStyle = TextStyle {
     size: 14.0,
     weight: Weight::Regular,
     line_height: 1.25,
-    tabular: false,
 };
 
 /// The colours fields are painted in.

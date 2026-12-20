@@ -5701,7 +5701,7 @@
       "menu_note": {
         "$type": "dimension",
         "$value": { "value": 64, "unit": "px" },
-        "$description": "The room for the note at a menu's foot: three lines and their padding, so that every reason, with a name of 40 letters, fits in it, measured in the bundled interface font.",
+        "$description": "The room for the note at a menu's foot: three lines and their padding, so that every reason, with a name of 40 letters, fits in it with any system font, also a wide one.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"

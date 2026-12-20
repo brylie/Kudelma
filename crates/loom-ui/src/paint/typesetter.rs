@@ -77,12 +77,12 @@ pub(crate) fn properties<B: Brush>(style: TextStyle) -> impl Iterator<Item = Sty
         ))),
         (style.weight != Weight::Regular)
             .then_some(StyleProperty::FontWeight(parley::FontWeight::new(style.weight.value()))),
-        // Tabular figures: every digit one width (OpenType `tnum`).
-        style
-            .tabular
-            .then_some(StyleProperty::FontFeatures(parley::FontFeatures::Source(
-                std::borrow::Cow::Borrowed("\"tnum\" 1"),
-            ))),
+        // Tabular figures, always: every digit is one width (OpenType
+        // `tnum`), so a number that changes keeps its place wherever it
+        // shows (ui-layer.md, section 8, rule 6; module-faces.md, rule 8).
+        Some(StyleProperty::FontFeatures(parley::FontFeatures::Source(
+            std::borrow::Cow::Borrowed("\"tnum\" 1"),
+        ))),
     ]
     .into_iter()
     .flatten()
@@ -153,7 +153,6 @@ struct StyleKey {
     size: u32,
     line_height: u32,
     weight: Weight,
-    tabular: bool,
     wrap: Option<u32>,
 }
 
@@ -199,7 +198,6 @@ impl StyleKey {
             size: style.size.to_bits(),
             line_height: style.line_height.to_bits(),
             weight: style.weight,
-            tabular: style.tabular,
             wrap: wrap.map(f32::to_bits),
         }
     }

@@ -1187,7 +1187,6 @@ impl CanvasModel<'_> {
             size: map.text_size * scale,
             line_height: p.type_scale.line_height,
             weight: loom_ui::paint::Weight::Regular,
-            tabular: false,
         };
         if scale >= 1.0 {
             for icon in map.icons.iter().filter(|icon| icon.square.intersects(visible)) {
@@ -1207,7 +1206,6 @@ impl CanvasModel<'_> {
                 size: hover.text,
                 line_height: p.type_scale.line_height,
                 weight: loom_ui::paint::Weight::Regular,
-                tabular: false,
             };
             let measured = painter.measure(&icon.title, style, None);
             let size = Size::new(

@@ -12,7 +12,6 @@ fn style(size: f32, weight: Weight) -> TextStyle {
         size,
         line_height: 1.3,
         weight,
-        tabular: false,
     }
 }
 
@@ -126,10 +125,10 @@ const WIDTHS: [f32; 8] = [
     41.15918,
     41.835938,
     43.20996,
-    92.08594,
+    92.11719,
     63.382813,
     75.140625,
-    90.66406,
+    88.85742,
 ];
 
 /// The one file gives three weights from its weight axis: each is wider
@@ -142,15 +141,26 @@ fn the_weight_axis_gives_each_weight() {
     assert!(widths[0] < widths[1] && widths[1] < widths[2], "{widths:?}");
 }
 
-/// With tabular figures on, every digit is one width in Inter.
+/// Every digit is one width in all text, with no style asking for it, so
+/// a number that changes keeps its width wherever it shows: a step row's
+/// bits, a value being dragged, Transport's beat, the status bar's counts
+/// (ui-layer.md, section 8, rule 6; module-faces.md, rule 8).
 #[test]
-fn every_digit_is_one_width_with_tabular_figures() {
+fn a_changing_number_keeps_its_width() {
     let mut typesetter = Typesetter::new();
-    let tabular = TextStyle {
-        tabular: true,
-        ..style(14.0, Weight::Regular)
-    };
-    let one = typesetter.measure("1111", tabular, None).width;
-    let eight = typesetter.measure("8888", tabular, None).width;
-    assert!((one - eight).abs() < 1.0 / 64.0, "{one} {eight}");
+    for weight in [Weight::Regular, Weight::Medium, Weight::Bold] {
+        let pairs = [
+            ("1000 0000", "1001 1111"),
+            ("beat 1 of 4", "beat 3 of 4"),
+            ("111.1 Hz", "888.8 Hz"),
+        ];
+        for (a, b) in pairs {
+            let a_width = typesetter.measure(a, style(14.0, weight), None).width;
+            let b_width = typesetter.measure(b, style(14.0, weight), None).width;
+            assert!(
+                (a_width - b_width).abs() < 1.0 / 64.0,
+                "{a:?} {a_width} and {b:?} {b_width} at {weight:?}"
+            );
+        }
+    }
 }

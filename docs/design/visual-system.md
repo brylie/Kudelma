@@ -248,7 +248,7 @@ Every control takes its size from this list, in logical pixels at 100% zoom. *Wh
 
 ### Type scale
 
-All text, in the app's widgets and on the canvas, is set in **Inter**, a font LoomDSP bundles, so it measures the same on every platform ([ADR-0098](../adr/0098-the-interface-is-set-in-a-bundled-font.md); [UI layer, section 8, rule 6](ui-layer.md#8-text-input-and-ime)). The family is the token `type_scale.family`, of kind font family. A theme may name another family only once `loom-ui` bundles it, and a test holds the token equal to the family `loom-ui` registers.
+All text, in the app's widgets and on the canvas, is set in **Inter**, a font LoomDSP bundles, so it measures the same on every platform ([ADR-0098](../adr/0098-the-interface-is-set-in-a-bundled-font.md); [UI layer, section 8, rule 6](ui-layer.md#8-text-input-and-ime)). Every digit is one width in all text (tabular figures), so a number that changes keeps its place. The family is the token `type_scale.family`, of kind font family. A theme may name another family only once `loom-ui` bundles it, and a test holds the token equal to the family `loom-ui` registers.
 
 The app's own widgets (toolbar, inspector, matrix, browser, help, dialogs, status bar) use five text sizes, in logical pixels, with nothing under 12 (Brylie, 2026-12-18, the app frame):
 

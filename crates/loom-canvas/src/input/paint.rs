@@ -19,7 +19,6 @@ fn plain(size: f32, line_height: f32) -> TextStyle {
         size,
         line_height,
         weight: Weight::Regular,
-        tabular: false,
     }
 }
 
@@ -42,18 +41,6 @@ fn one_line(text: &str, size: f32, width: f32, align: Align, anchor: Point, colo
 fn weighted(run: TextRun<'_>, weight: Weight) -> TextRun<'_> {
     TextRun {
         style: TextStyle { weight, ..run.style },
-        ..run
-    }
-}
-
-/// [`one_line`] in tabular figures, every digit one width, for a number
-/// that changes (module-faces.md, rule 8).
-fn tabular(run: TextRun<'_>) -> TextRun<'_> {
-    TextRun {
-        style: TextStyle {
-            tabular: true,
-            ..run.style
-        },
         ..run
     }
 }
@@ -138,7 +125,6 @@ impl CanvasModel<'_> {
                 size: scale.body,
                 weight: Weight::Regular,
                 line_height: scale.line_height,
-                tabular: false,
             },
             wrap: true,
             colour: self.style.chrome.quiet,
@@ -488,8 +474,8 @@ impl CanvasModel<'_> {
                 continue;
             }
             // A number line's tick labels under its rulers, and its notes,
-            // such as Divide's counts, in tabular figures, so a count that
-            // grows keeps its place (module-faces.md, rule 8).
+            // such as Divide's counts. Every digit is one width, so a count
+            // that grows keeps its place (module-faces.md, rule 8).
             // A ring has no text of its own but "voice 1", beside its
             // output's hand (One voice).
             match &value.picture {
@@ -523,7 +509,7 @@ impl CanvasModel<'_> {
                 // response curve's (module-faces.md, The body form).
                 crate::face::FacePicture::Body(_) => {
                     let corner = values.body_live(module.id, widget).map_or("", |live| &live.corner);
-                    painter.text(&tabular(one_line(
+                    painter.text(&one_line(
                         corner,
                         label_px,
                         inner.width * zoom,
@@ -531,7 +517,7 @@ impl CanvasModel<'_> {
                         to_screen(crate::face::body::corner(&layout)),
                         self.style.surfaces.text_dim,
                         clip,
-                    )));
+                    ));
                 }
                 crate::face::FacePicture::PhaseRing(picture) => {
                     let live = state
@@ -593,7 +579,7 @@ impl CanvasModel<'_> {
                         let height = crate::face::READOUT_ROW;
                         for (n, note) in notes.iter().enumerate() {
                             let y = row.y + (n as f32 + 0.5) * height;
-                            painter.text(&tabular(one_line(
+                            painter.text(&one_line(
                                 note,
                                 label_px,
                                 row.width * zoom,
@@ -601,7 +587,7 @@ impl CanvasModel<'_> {
                                 to_screen(Point::new(row.x, y)),
                                 colour,
                                 clip,
-                            )));
+                            ));
                         }
                     }
                     continue;
@@ -719,7 +705,6 @@ impl CanvasModel<'_> {
                 // the estimate that sizes the tile is not the font's own
                 // width, so by it a number can sit on its label (G8).
                 let style = plain(label_px, 1.2);
-                let figures = TextStyle { tabular: true, ..style };
                 let space = painter.measure(" ", style, None).width / zoom;
                 // The row each line starts on: a line too wide for its row
                 // takes the next as well, while the layout has one to spare
@@ -728,8 +713,8 @@ impl CanvasModel<'_> {
                 for (n, axes) in lines.iter().enumerate() {
                     let y = row.y + (at as f32 + 0.5) * height;
                     at += 1;
-                    // Each readout is its label, then its number in tabular
-                    // figures, right-aligned in a box as wide as its widest
+                    // Each readout is its label, then its number, every digit
+                    // one width, right-aligned in a box as wide as its widest
                     // value, so a number that changes keeps its place
                     // (module-faces.md, rule 8).
                     // A row too narrow first drops what follows each
@@ -758,7 +743,7 @@ impl CanvasModel<'_> {
                                     label,
                                     label_width: width(label, style),
                                     number,
-                                    box_width: width(widest, figures).max(width(number, figures)),
+                                    box_width: width(widest, style).max(width(number, style)),
                                 })
                             })
                             .collect()
@@ -789,7 +774,7 @@ impl CanvasModel<'_> {
                             colour,
                             clip,
                         ));
-                        painter.text(&tabular(one_line(
+                        painter.text(&one_line(
                             piece.number,
                             label_px,
                             row.width * zoom,
@@ -797,7 +782,7 @@ impl CanvasModel<'_> {
                             to_screen(Point::new(row.x, y + height)),
                             colour,
                             clip,
-                        )));
+                        ));
                         at += 1;
                         continue;
                     }
@@ -830,7 +815,7 @@ impl CanvasModel<'_> {
                             clip,
                         ));
                         x += piece.label_width + space + piece.box_width;
-                        painter.text(&tabular(one_line(
+                        painter.text(&one_line(
                             piece.number,
                             label_px,
                             piece.box_width * zoom,
@@ -838,7 +823,7 @@ impl CanvasModel<'_> {
                             to_screen(Point::new(x, y)),
                             colour,
                             clip,
-                        )));
+                        ));
                         x += gap;
                     }
                 }
