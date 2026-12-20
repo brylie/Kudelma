@@ -1,5 +1,10 @@
 use super::*;
 
+/// The bound of `the_unrounded_power_is_close_to_the_platform`, relative: about 9
+/// `f64` ulp. The full series measures about 2 ulp, and one through `h^11` about
+/// 39, so the bound leaves room for the platform's own last bit.
+const WORST_UNROUNDED: f64 = 2e-15;
+
 /// The three parts of `π/2` sum to it: their total, rounded, is the
 /// nearest `f64` to `π/2`, and the first two parts have at most 33
 /// significant bits, so `k` times either is exact.
@@ -54,25 +59,6 @@ fn the_identity_holds_for_large_angles() {
     }
 }
 
-/// The same bits on every machine: these were taken from this code's own
-/// output, and CI checks them on another platform.
-#[test]
-fn sin_cos_golden_bits() {
-    let cases: [(f64, u64, u64); 7] = [
-        (0.5, 0x3fde_aee8_744b_05f0, 0x3fec_1528_065b_7d50),
-        (1.0, 0x3fea_ed54_8f09_0cee, 0x3fe1_4a28_0fb5_068c),
-        (-2.5, 0xbfe3_26af_0dcf_cab0, 0xbfe9_a2f7_ef85_8b7d),
-        (3.0, 0x3fc2_1038_6db6_d55b, 0xbfef_ae04_be85_e5d2),
-        (10.0, 0xbfe1_689e_f5f3_4f53, 0xbfea_d9ac_890c_6b1f),
-        (100.25, 0xbfd1_bf00_980d_c35d, 0x3fee_bec7_2ba6_b0ec),
-        (-1_234.567_8, 0xbfb3_fa00_084e_e3dd, 0xbfef_e705_3dc3_1387),
-    ];
-    for (x, s, c) in cases {
-        let (got_s, got_c) = sin_cos(x);
-        assert_eq!((got_s.to_bits(), got_c.to_bits()), (s, c), "{x}");
-    }
-}
-
 /// A value that is not finite gives NaNs.
 #[test]
 fn non_finite_gives_nan() {
@@ -105,34 +91,61 @@ fn within_an_ulp_of_the_platform() {
     assert!(differ < 60_000, "{differ} of 6 million differ by an ulp");
 }
 
-/// Correctly rounded where it matters most, checked in `f64` against a
-/// doubled-precision reference: `2^x` for `x` with a short fraction is the
-/// `f32` nearest the exact value.
+/// Correctly rounded where it matters most: `2^x` for `x` with a fraction of a
+/// half or a quarter is the `f32` nearest the exact value. The reference is
+/// made from square roots in `f64`, which IEEE 754 fixes, so it is the same on
+/// every machine: `2^(1/2) = sqrt 2` and `2^(1/4) = sqrt(sqrt 2)`.
 #[test]
 fn correctly_rounded_on_halves_and_quarters() {
-    let sqrt2 = core::f64::consts::SQRT_2;
-    assert_eq!(exp2(0.5), sqrt2 as f32);
-    assert_eq!(exp2(-0.5), (sqrt2 / 2.0) as f32);
-    assert_eq!(exp2(10.5), (sqrt2 * 1024.0) as f32);
+    let half = 2f64.sqrt();
+    let quarter = half.sqrt();
+    assert_eq!(exp2(0.5), half as f32);
+    assert_eq!(exp2(-0.5), (half / 2.0) as f32);
+    assert_eq!(exp2(10.5), (half * 1024.0) as f32);
+    assert_eq!(exp2(0.25), quarter as f32);
+    assert_eq!(exp2(-0.25), (quarter / 2.0 * half) as f32);
+    assert_eq!(exp2(0.75), (quarter * half) as f32);
+    assert_eq!(exp2(-3.75), (quarter / 16.0) as f32);
+    assert_eq!(exp2(5.25), (quarter * 32.0) as f32);
 }
 
-/// The same bits on every machine: taken from this code's own output, and
-/// CI checks them on another platform.
+/// The same as `2^x` worked out in `f64` and rounded to `f32` once, on every
+/// point of a dense grid over the octaves a parameter mapping and a pitch use.
+/// Both are within far less than half an `f32` ulp of the true value, so they
+/// round to the same `f32` unless the true value lies almost on a rounding
+/// boundary, and no point of the grid does. A series cut to `h^8` or shorter
+/// fails here. The terms after that change the sum by less than this grid's
+/// roundings show, so `the_unrounded_power_is_close_to_the_platform` checks them.
 #[test]
-fn exp2_golden_bits() {
-    let cases: [(f32, u32); 8] = [
-        (0.1, 0x3f89_2fdf),
-        (0.3, 0x3f9d_9624),
-        (1.7, 0x404f_efc6),
-        (-2.25, 0x3e57_44fd),
-        (9.9, 0x446e_db3c),
-        (-13.37, 0x38c6_169d),
-        (0.123_456_7, 0x3f8b_6f8d),
-        (19.5, 0x4935_04f3),
-    ];
-    for (x, bits) in cases {
-        assert_eq!(exp2(x).to_bits(), bits, "{x}");
+fn equals_the_f64_power_rounded_once() {
+    let mut differ = Vec::new();
+    for i in -4_000_000..=4_000_000 {
+        let x = i as f32 * 7.629_394_5e-6;
+        if exp2(x) != f64::from(x).exp2() as f32 {
+            differ.push(x);
+        }
     }
+    assert!(
+        differ.is_empty(),
+        "{} differ, first {:?}",
+        differ.len(),
+        &differ[..differ.len().min(5)]
+    );
+}
+
+/// Before its one rounding, the power is within a few `f64` ulp of the
+/// platform's `f64` `exp2`, at every fraction of an octave. A series cut to
+/// `h^11` or shorter fails here, though rounding to `f32` hides it. The last
+/// term, `h^13`, adds under 2^-52, about an ulp, and stays within the bound.
+#[test]
+fn the_unrounded_power_is_close_to_the_platform() {
+    let mut worst: f64 = 0.0;
+    for i in -2_000_000..=2_000_000 {
+        let x = f64::from(i) * 1.3e-5;
+        let (ours, theirs) = (exp2_unrounded(x), x.exp2());
+        worst = worst.max(((ours - theirs) / theirs).abs());
+    }
+    assert!(worst < WORST_UNROUNDED, "worst {worst:e}");
 }
 
 /// Values that are not finite or out of range give what `f32::exp2` gives.
@@ -215,42 +228,6 @@ fn atan2_is_close_to_the_platform() {
     assert!(atan2(f64::NAN, 1.0).is_nan() && atan2(1.0, f64::INFINITY).is_nan());
 }
 
-/// The same bits on every machine: taken from this code's own output, and CI checks
-/// them on another platform.
-#[test]
-fn ln_and_atan2_golden_bits() {
-    let cases: [(f64, f64, u64, u64); 4] = [
-        (0.3, 0.7, 0xbff3_4378_fcbd_a720, 0x3fd9_e9bf_3d20_dc73),
-        (2.5, -1.1, 0x3fed_5240_f0e0_e077, 0x3fff_c3cd_4a29_1e0f),
-        (1234.5, 6.0, 0x401c_7943_6f81_8745, 0x3ff9_0e13_0277_5fd7),
-        (1e-5, 1.0, 0xc027_069e_2aa2_aa5b, 0x3ee4_f8b5_88e0_6854),
-    ];
-    for (x, along, log, angle) in cases {
-        let got = (ln(x).to_bits(), atan2(x, along).to_bits());
-        assert_eq!(got, (log, angle), "{x} {along}: {:#x} {:#x}", got.0, got.1);
-    }
-}
-
-/// Golden bits of `e^x` and `e^x - 1`, on both sides of where the second changes its way
-/// of working. CI checks them on another platform.
-#[test]
-fn exp_golden_bits() {
-    let cases: [(f32, u32, u32); 9] = [
-        (-20.5, 0x30ab_d1d8, 0xbf80_0000),
-        (-1.7, 0x3e3b_1163, 0xbf51_3ba7),
-        (-0.350_1, 0x3f34_61d2, 0xbe97_3c5c),
-        (-0.349_9, 0x3f34_6b0f, 0xbe97_29e3),
-        (1e-4, 0x3f80_0347, 0x38d1_b9c6),
-        (0.349_9, 0x3fb5_9f5b, 0x3ed6_7d6d),
-        (0.350_1, 0x3fb5_a8a8, 0x3ed6_a2a0),
-        (3.3, 0x41d8_e6af, 0x41d0_e6af),
-        (42.42, 0x5e12_f19f, 0x5e12_f19f),
-    ];
-    for (x, power, less) in cases {
-        assert_eq!((exp(x).to_bits(), exp_m1(x).to_bits()), (power, less), "{x}");
-    }
-}
-
 /// `e^x` past the range of `f32`, near 0, and for what is no number, as the platform has it.
 #[test]
 fn exp_edges() {
@@ -270,4 +247,83 @@ fn exp_edges() {
     // The largest and the smallest powers that `f32` holds. The second is subnormal.
     assert!(exp(88.72).is_finite());
     assert!(exp(-100.0) > 0.0 && exp(-100.0) < f32::MIN_POSITIVE);
+}
+
+/// `log2` of a power of 2 is its exponent exactly, over the whole range of
+/// `f64`, subnormal numbers included: `m` is then 1 and `ln m` is 0.
+#[test]
+fn log2_of_a_power_of_two_is_exact() {
+    for e in -1074..=1023 {
+        // Made from its bits: a normal power by its exponent, a subnormal one by
+        // one mantissa bit.
+        let x = if e >= -1022 {
+            f64::from_bits(((e + 1023) as u64) << 52)
+        } else {
+            f64::from_bits(1 << (e + 1074))
+        };
+        assert_eq!(log2(x), f64::from(e), "2^{e}");
+    }
+}
+
+/// Close to the platform's `log2` from tiny to huge and near 1. The platform's
+/// differs between machines in its last bit, so the bound is loose.
+#[test]
+fn log2_is_close_to_the_platform() {
+    for i in -60_000..=60_000 {
+        let x = (f64::from(i) * 0.011).exp();
+        let (ours, theirs) = (log2(x), x.log2());
+        assert!(
+            (ours - theirs).abs() <= 1e-15 * theirs.abs().max(1.0),
+            "{x}: {ours} {theirs}"
+        );
+    }
+}
+
+/// Near 1, where the logarithm is near 0, `log2` is within a few `f64` ulp of the
+/// platform's, relative to the result, on a dense grid with `|x - 1|` below 0.01.
+/// The bound is relative, so it holds where `log2_is_close_to_the_platform`'s
+/// absolute bound below 1 would let a small result be wrong in every bit. The
+/// series' last two terms, `ODD[10]` and `ODD[11]`, add about 2^-57 and 2^-62 at the
+/// edge of the reduced range, `|s|` of 0.172: under a sixth of an ulp of `ln m`
+/// there. A series with either left out passes every test, so no test guards them.
+#[test]
+fn log2_near_one_is_close_relative_to_its_size() {
+    let mut worst: f64 = 0.0;
+    for i in -1_000_000..=1_000_000 {
+        if i == 0 {
+            continue;
+        }
+        let x = 1.0 + f64::from(i) * 1e-8;
+        let (ours, theirs) = (log2(x), x.log2());
+        worst = worst.max(((ours - theirs) / theirs).abs());
+    }
+    assert!(worst < WORST_NEAR_ONE, "worst {worst:e}");
+}
+
+/// The relative bound of `log2_near_one_is_close_relative_to_its_size`: 4 `f64` ulp.
+const WORST_NEAR_ONE: f64 = 4.0 * f64::EPSILON;
+
+/// `log2` undoes `exp2_wide` on every `f32` tried: the logarithm is off by far less
+/// than half an `f32` ulp of the power, and an `f32` lies far from a rounding boundary,
+/// so `2^log2(x)` rounds back to `x`. Steps of a prime number of bits cover every
+/// exponent and many mantissas.
+#[test]
+fn log2_round_trips_through_exp2() {
+    let mut bits = 1u32;
+    while bits < f32::MAX.to_bits() {
+        let x = f32::from_bits(bits);
+        if x >= f32::MIN_POSITIVE {
+            assert_eq!(exp2_wide(log2(f64::from(x))), x, "{x:e}");
+        }
+        bits += 1_009;
+    }
+}
+
+/// What has no finite logarithm gives what the platform gives.
+#[test]
+fn log2_edges() {
+    assert_eq!(log2(1.0), 0.0);
+    assert_eq!(log2(0.0), f64::NEG_INFINITY);
+    assert_eq!(log2(f64::INFINITY), f64::INFINITY);
+    assert!(log2(-1.0).is_nan() && log2(f64::NAN).is_nan());
 }

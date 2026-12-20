@@ -180,6 +180,11 @@ jobs:
       - name: WebAssembly build (NFR-PORT-01)
         if: ${{ !cancelled() }}
         run: mise run wasm
+      # Hard rule 3: the exact functions and the mappings give the same bits
+      # under WebAssembly as here.
+      - name: Same bits under WebAssembly
+        if: ${{ !cancelled() }}
+        run: mise run same-bits
       - name: UI runtime without a toolkit
         if: ${{ !cancelled() }}
         run: mise run ui-no-toolkit

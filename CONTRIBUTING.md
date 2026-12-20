@@ -226,7 +226,7 @@ prek install    # installs the pre-commit, pre-push, and post-* hooks
 | Every commit and push (a few seconds) | Whitespace, line endings, TOML/YAML syntax, large files, private keys, `cargo fmt`, `mise run clippy`, `typos` on the changed files, ADR status lines, tests in their own files, every integration test file built, and no direct commits to `main` |
 | By hand (manual stage) | `mise run coverage` (every test, and the coverage minimum), `mise run doctest` (examples in the API docs, which coverage does not run), `mise run docs`, `mise run wasm`, `mise run deny` |
 
-The quick checks run again before push, because commits made by a rebase or a merge never ran the commit hooks. The slow checks (coverage, doc tests, docs, the WebAssembly build, and cargo-deny) do not run on push: CI checks every one of them on the pull request, and `mise run check-full` runs them all locally. Why: several agent sessions on one machine each ran the full check and then ran it again in the push hook, and parallel full checks starve the CPU.
+The quick checks run again before push, because commits made by a rebase or a merge never ran the commit hooks. The slow checks (coverage, doc tests, docs, the WebAssembly build, the same bits under WebAssembly, and cargo-deny) do not run on push: CI checks every one of them on the pull request, and `mise run check-full` runs them all locally. Why: several agent sessions on one machine each ran the full check and then ran it again in the push hook, and parallel full checks starve the CPU.
 
 The `post-commit`, `post-checkout`, `post-merge`, and `post-rewrite` hooks, and one hook before push, only record git events for the [development telemetry](docs/dev/devtel.md), in the background. They never fail. Each check runs through `scripts/devtel/run.sh`, which records how long it took and otherwise runs it unchanged.
 
@@ -257,6 +257,7 @@ CI tests on Linux only during the early alpha, to keep each run near 10 minutes.
 | Docs | API docs build without warnings | `mise run docs` |
 | MSRV | Still builds with Rust 1.100 | `mise run msrv` |
 | WebAssembly | Engine crates, the audio codecs, and the style definition build for `wasm32-unknown-unknown` | `mise run wasm` |
+| Same bits under WebAssembly | The golden bits of the exact functions, the decibel and pitch conversions, and the parameter mappings (the `same_bits` modules of the integration tests of `loom-dsp` and `loom-core`) pass when built for `wasm32-wasip1` and run by wasmtime. `mise run check` leaves it out, because a cold build for `wasm32-wasip1` in every worktree costs too much on a shared machine; `check-full` runs it | `mise run same-bits` |
 | Licences | Only permissive licences, no banned crates, only crates.io as a source | `mise run deny-policy` |
 | Security advisories | No dependency has a RustSec advisory. On a pull request, only when it changes `Cargo.toml`, `Cargo.lock`, or `deny.toml`; always on `main` and in the weekly run | `mise run deny-advisories` |
 | Spelling | Typos in code and docs | `mise run typos` |

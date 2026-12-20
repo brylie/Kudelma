@@ -455,6 +455,14 @@ fn fader_position(gain: f32, max: f32) -> f32 {
     1.0
 }
 
+/// How many octaves `top` lies above `bottom`, both above 0: `log2(top /
+/// bottom)` from the exact logarithm, so a mapped value is the same bits on every
+/// machine (modulation.md, Parameter mapping).
+#[inline]
+fn octaves(top: f32, bottom: f32) -> f64 {
+    loom_dsp::exact::log2(f64::from(top) / f64::from(bottom))
+}
+
 /// The gain at `position` on a fader's travel, by [`FADER_TAPER`], with
 /// `max` the gain at the top.
 fn fader_gain(position: f32, max: f32) -> f32 {
@@ -1493,7 +1501,7 @@ impl ParamSpec {
         }
         let position = match self.options.mapping {
             ParamMapping::Linear => (value - self.min) / (self.max - self.min),
-            ParamMapping::Logarithmic => (value / self.min).ln() / (self.max / self.min).ln(),
+            ParamMapping::Logarithmic => (octaves(value, self.min) / octaves(self.max, self.min)) as f32,
             // A gain of 0 reads as negative infinity, so it clamps to 0 below.
             ParamMapping::Decibels { floor } => match self.decibel_low(floor) {
                 Some(low) => (gain_to_db(value) - low) / (gain_to_db(self.max) - low),
@@ -1504,7 +1512,7 @@ impl ParamSpec {
                 // The clamp above made any value below the floor the
                 // minimum, which is the bottom.
                 Some(low) if value < low => 0.0,
-                Some(low) => (value / low).ln() / (self.max / low).ln(),
+                Some(low) => (octaves(value, low) / octaves(self.max, low)) as f32,
                 None => (value - self.min) / (self.max - self.min),
             },
         };
@@ -1534,13 +1542,13 @@ impl ParamSpec {
             },
             span: match self.options.mapping {
                 ParamMapping::Linear => f64::from(self.max - self.min),
-                ParamMapping::Logarithmic => (f64::from(self.max) / f64::from(self.min)).log2(),
+                ParamMapping::Logarithmic => octaves(self.max, self.min),
                 ParamMapping::Decibels { floor } => match self.decibel_low(floor) {
                     Some(low) => f64::from(gain_to_db(self.max) - low),
                     None => f64::from(self.max - self.min),
                 },
                 ParamMapping::Time { floor } => match self.time_low(floor) {
-                    Some(low) => (f64::from(self.max) / f64::from(low)).log2(),
+                    Some(low) => octaves(self.max, low),
                     None => f64::from(self.max - self.min),
                 },
                 ParamMapping::Fader => 0.0,
@@ -1591,7 +1599,7 @@ impl ParamMapper {
             // from going through octaves or dB and back.
             ParamMapping::Logarithmic if t == 0.0 => spec.min,
             ParamMapping::Logarithmic if t == 1.0 => spec.max,
-            ParamMapping::Logarithmic => spec.min * loom_dsp::exact::exp2((f64::from(t) * self.span) as f32),
+            ParamMapping::Logarithmic => spec.min * loom_dsp::exact::exp2_wide(f64::from(t) * self.span),
             ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 0.0 => spec.min,
             ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 1.0 => spec.max,
             ParamMapping::Decibels { .. } => match self.low {
@@ -1599,7 +1607,7 @@ impl ParamMapper {
                 None => spec.min + t * self.span as f32,
             },
             ParamMapping::Time { .. } => match self.low {
-                Some(low) => low * loom_dsp::exact::exp2((f64::from(t) * self.span) as f32),
+                Some(low) => low * loom_dsp::exact::exp2_wide(f64::from(t) * self.span),
                 None => spec.min + t * self.span as f32,
             },
             ParamMapping::Fader if t == 1.0 => spec.max,
