@@ -63,29 +63,52 @@ target_root=$(cd "$1" && pwd -P)
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 common=$(cd "$common" && pwd -P)
 
-# A registered worktree, a path still on disk, or a moved worktree whose
-# Cargo config still uses this target is treated as live.
+# A target is live while the Cargo config of its worktree, or of any
+# registered worktree (one that was moved), still names it. A worktree still
+# on disk whose config names another target, or none because mbx manages
+# it, leaves this one unused: it is an orphan, though its worktree is there.
+# A config that cannot be read, or a worktree list that cannot be had,
+# counts as live, so a doubt never deletes.
 is_live() {
     candidate=$1
     candidate_target=$2
-    if [ -e "$candidate" ] || [ -L "$candidate" ]; then
+    # Each target-dir the worktree's own config sets, in either file name
+    # and in either TOML form. A value this cannot read, or a relative one,
+    # prints an empty line, which counts as naming this target.
+    names_target() {
+        for config in "$1/.cargo/config" "$1/.cargo/config.toml"; do
+            if [ -e "$config" ] && [ ! -r "$config" ]; then
+                return 0
+            fi
+            [ -f "$config" ] || continue
+            if perl -ne '
+                next unless /^\s*(?:build\.)?target-dir\s*=\s*(.*?)\s*$/;
+                my $v = $1;
+                if ($v =~ /^"((?:[^"\\]|\\.)*)"\s*(?:#.*)?$/) {
+                    (my $s = $1) =~ s/\\(.)/$1/g;
+                    print $s =~ m{^(?:/|[A-Za-z]:[\\/])} ? "$s\n" : "\n";
+                } elsif ($v =~ /^\x27([^\x27]*)\x27\s*(?:#.*)?$/) {
+                    my $s = $1;
+                    print $s =~ m{^(?:/|[A-Za-z]:[\\/])} ? "$s\n" : "\n";
+                } else {
+                    print "\n";
+                }
+            ' "$config" | grep -Fxq -e "$candidate_target" -e ''; then
+                return 0
+            fi
+        done
+        return 1
+    }
+    if names_target "$candidate"; then
         return 0
     fi
     if ! registered=$(git worktree list --porcelain); then
         return 0
     fi
     [ -n "$registered" ] || return 0
-    escaped_target=$(printf '%s' "$candidate_target" | sed 's/\\/\\\\/g; s/"/\\"/g')
     printf '%s\n' "$registered" | awk '/^worktree / { sub(/^worktree /, ""); print }' | (
         while IFS= read -r path; do
-            if [ "$path" = "$candidate" ]; then
-                exit 0
-            fi
-            config="$path/.cargo/config.toml"
-            if [ -e "$config" ] && [ ! -r "$config" ]; then
-                exit 0
-            fi
-            if [ -f "$config" ] && grep -Fxq "target-dir = \"$escaped_target\"" "$config"; then
+            if names_target "$path"; then
                 exit 0
             fi
         done
@@ -262,9 +285,19 @@ find "$target_root" -mindepth 1 -maxdepth 1 -print | {
                         if [ -d "$doomed" ] && [ ! -L "$doomed" ]; then
                             rm -rf "$doomed"
                         fi
-                        mv "$entry" "$doomed"
-                        rm -rf "$doomed"
-                        printf 'pruned\t%s\n' "$entry"
+                        # Under Cargo's locks, so a build still running
+                        # there, started before its config changed, keeps
+                        # its target.
+                        status=0
+                        with_cargo_locks "$(cargo_locks "$entry")" mv "$entry" "$doomed" || status=$?
+                        if [ "$status" = 0 ]; then
+                            rm -rf "$doomed"
+                            printf 'pruned\t%s\n' "$entry"
+                        elif [ "$status" = 75 ]; then
+                            printf 'busy\t%s\n' "$entry"
+                        else
+                            failed=1
+                        fi
                     fi
                 elif [ "$mode" = list ]; then
                     printf 'would prune\t%s\n' "$entry"

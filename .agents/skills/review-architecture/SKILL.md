@@ -38,7 +38,7 @@ Use the narrowest scope that fits:
 Run the bundled script from the repository root:
 
 ```sh
-python3 .claude/skills/review-architecture/scripts/measure.py [PATH ...]
+python3 .agents/skills/review-architecture/scripts/measure.py [PATH ...]
 ```
 
 With no path it covers `crates/`. `mise run metrics` runs the same script over the workspace and writes `target/metrics.md`; CI runs that task in its weekly run and attaches the report to the run, so for a review of `main` the report may already exist. The script needs Python 3, and uses `rust-code-analysis-cli` for the function tables. That tool belongs to the `metrics` task alone, so `mise run metrics` installs it on first use (a compile of a few minutes, once) and the script finds it afterwards; without it, the report has no function tables and says how to get them. The script takes about ten seconds. It prints Markdown with:
@@ -168,4 +168,3 @@ Ask which findings to act on, and do only what the user chooses. In a run with n
 - Findings that would be fixed together are one issue with a checklist, and an umbrella with a per-file checklist is better than six issues for six file splits.
 - Bugs and rule breaks are P1 in the current milestone. Costs in quiet areas go to Later.
 - Each issue links the open issues it touches with "Relates to", and the snapshot's "Used by" line lists the issue numbers.
-- A small, self-contained item with an existing pattern to copy gets `good first issue`.

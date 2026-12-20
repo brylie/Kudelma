@@ -7,7 +7,7 @@ where to read, not findings: a large file with one concern is fine.
 
 Run from the repository root:
 
-    python3 .claude/skills/review-architecture/scripts/measure.py [PATH ...] [--json] [--since DAYS]
+    python3 .agents/skills/review-architecture/scripts/measure.py [PATH ...] [--json] [--since DAYS]
 
 Needs Python 3 and, for the function tables, `rust-code-analysis-cli`
 (`mise run metrics` installs it; the script also reaches it through

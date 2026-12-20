@@ -82,7 +82,7 @@ Get the file for your computer from the [latest release](https://github.com/bryl
 
 These early alpha builds are not signed yet, so macOS and Windows warn the first time. Each download has a `README.txt` with the steps:
 
-- **macOS:** right-click `LoomDSP.app`, choose **Open**, then **Open** again.
+- **macOS:** double-click `LoomDSP.app`. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside LoomDSP. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
 - **Windows:** double-click `loom-app.exe`. On the "Windows protected your PC" screen, choose **More info**, then **Run anyway**.
 - **Linux:** run `./loom-app` in a terminal.
 
@@ -140,14 +140,11 @@ cargo run --release -p loom-cli -- stress patch-library/patches/subtractive.ron 
 
 ## Get involved
 
-You do not need to write code to help.
+LoomDSP does not accept pull requests from outside the project. The maintainer and the AI agents they direct write the code and docs ([why](CONTRIBUTING.md), [AI policy](AI_POLICY.md)). You can still help a lot:
 
 - **Try it and tell us.** Patch something, then open an [issue](https://github.com/brylie/LoomDSP/issues) with what felt good and what got in the way.
-- **Share a patch** or tell us which modules you want next.
-- **Improve the docs and explainers.** If something confused you, it will confuse the next person too.
-- **Write a module.** LoomDSP is built in Rust, and most [`good first issue`](https://github.com/brylie/LoomDSP/labels/good%20first%20issue) tasks are new modules, each with a spec and a test harness that checks it for you.
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started. AI-assisted contributions are welcome under our [AI contribution policy](AI_POLICY.md). During October, issues labelled [`hacktoberfest`](https://github.com/brylie/LoomDSP/labels/hacktoberfest) count for Hacktoberfest.
+- **Report a bug**, or a doc or explainer that confused you. It will confuse the next person too.
+- **Share a patch** or tell us which modules you want next, in an issue or in [Discussions](https://github.com/brylie/LoomDSP/discussions).
 
 ## Documentation
 
@@ -212,4 +209,4 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
 
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
-This project follows the [all-contributors](https://github.com/all-contributors/all-contributors) specification. Contributions of any kind welcome!
+This project follows the [all-contributors](https://github.com/all-contributors/all-contributors) specification.

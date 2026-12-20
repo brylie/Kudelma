@@ -13,7 +13,10 @@ LoomDSP is in early alpha. See the [roadmap](product/roadmap.md) for the current
 | [Looking at one module](dev/module-view.md) | Developers | Open one module alone, or draw all its states in one picture |
 | [Compare acoustic instruments offline](dev/acoustic-review.md) | Developers and musicians | Play dry voices and mixes, compare local WAVs and measure a stroke |
 | [Commands](dev/commands.md) | Developers and agents | Every command for checks, tests, reference files, reports, and the app |
+| [macOS signing](dev/macos-signing.md) | Maintainers | Make the Developer ID certificate and notary profile once, then sign, notarise, and check a macOS build |
 | [Reading code](dev/reading-code.md) | Developers and agents | Find, outline, then read only the lines you need, with ast-grep |
+| [How work becomes pull requests](dev/pull-requests.md) | Developers and agents | One pull request per feature, when to split, why to avoid stacks, and how to save CI runs |
+| [Review and process skills](dev/review-skills.md) | Developers and agents | The skills agents load to review a change or use a working tool, and when |
 | [Contributing](../CONTRIBUTING.md) | Developers | Build, test, hooks, CI, and pull requests |
 | [Module help pages](modules/README.md) | Everyone | One page per built-in module: ports, parameters, ranges, and notes |
 | [Learn](learn/README.md) | Everyone | The theory behind LoomDSP: phase, cycles, triggers, and why things work the way they do |
@@ -90,6 +93,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Acoustic references for listening and measurement, 2026-12-19](research/2026-12-19-acoustic-reference-plan.md) | [Source inventory](research/2026-12-19-acoustic-reference-inventory.csv), permissions, gestures to record and ways to compare a model with a player |
 | [Measuring an instrument in motion, 2026-12-19](research/2026-12-19-measuring-instruments-in-motion.md) | What the review measures past the waveform, how each of the 37 voices answers six velocities, and what to measure next |
 | [Playing a path through timbres, 2026-12-19](research/2026-12-19-playing-a-path-through-timbres.md) | A proposal for turning a path between sounds into a playable gesture |
+| [First player test plan, 2026-12-19](research/2026-12-19-first-player-test-plan.md) | A small test with three musicians and one VoiceOver user: goals, tasks, scripts, consent, a recording sheet, and what blocks installing the test build on another Mac |
 
 ## Benchmarks
 

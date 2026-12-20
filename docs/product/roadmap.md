@@ -285,14 +285,12 @@ Scope if yes: browser app and open-from-URL (FR-APP-02, 05), WAM2 export (FR-WAM
 
 ## Project operations
 
-How we keep the work visible and open to contributors:
+How we keep the work visible:
 
 - **GitHub Project board** with one milestone per phase (M0 to M4, M2.5, and M3.5), plus a "Later" milestone for deferred work.
 - **Issues reference requirement IDs** (for example "Implements FR-MIDI-02"). This links code to the reason it exists.
 - **Labels:**
   - Type: `bug`, `feature`, `docs`, `research`, `adr`.
   - Area: `area:engine`, `area:ui`, `area:modules`, `area:midi`, `area:export`, `area:crates`.
-  - Contributor: `good first issue`, `help wanted`, `hacktoberfest`.
   - Priority: `must`, `should`, `could`, matching the requirement priority.
-- **Good first issues** come mostly from the module library (FR-LIB). Each module is small, self-contained, and testable with the SDK harness.
-- **Hacktoberfest:** opt the repository in with the `hacktoberfest` topic and label suitable issues each October.
+- **No outside pull requests.** The maintainer and the agents they direct do the work. Issues from anyone are welcome ([CONTRIBUTING.md](../../CONTRIBUTING.md)).

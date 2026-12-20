@@ -52,7 +52,8 @@ Writers append spans to the spool. They print nothing and never change the exit 
 | Check runner (`run.sh`) | Each check's `entry` in `prek.toml`, in the commit, push, and manual stages | Check name, command, exit code, duration, branch, commit, a hash of the working tree, whether it ran in a git hook or before a push, and whether it reused an earlier pass (`loom.devtel.reused`, with the reused run's time in `loom.devtel.reused_ms`) | About 150 ms per check: 90 ms for the tree hash, 45 ms for git, and the rest to start Python |
 | Git hooks (`devtel.py git`) | prek, in the `post-commit`, `post-checkout`, `post-merge`, `post-rewrite`, and `pre-push` stages | Commit size (files, insertions, deletions), parent count, whether Claude co-authored it, branch switches, rewrites, and the remote name and branch of a push | About 0.1 s to find the git process; the rest (about 0.4 s) runs in the background, so git does not wait |
 | Claude Code hook (`hook.sh`) | `SessionStart` in `.claude/settings.json` | The session's start, model, and source. Sets the trace context for the session and starts an import in the background | About 0.35 s, once per session |
-| Test runner (`scripts/test_run.py`) | The test runs of `mise run check`, `test`, and `coverage` ([test runs](test-runs.md)) | Service `tests`: the wait for the machine-wide test queue, and the run with its selection, crates, and exit code | Nothing measurable: two spans per test run |
+| Test runner (`scripts/test_run.py`) | The test runs of `mise run check`, `test`, and `coverage` ([test runs](test-runs.md)) | Service `tests`: the build of the test binaries, the wait for the machine-wide test queue, and the run with its selection, crates, and exit code | Nothing measurable: three spans per test run |
+| Compile store snapshot (`devtel.py`) | Each import | Service `builds`, one `mbx stats` span: mbx's totals since its store began (`mbx stats --json`): builds, hits, misses, compiles not looked up, bypasses, compiler time avoided, and the size of the store and of the targets it manages ([build performance](build-performance.md)). `LOOM_MBX` names the mbx program, or is `0` for none | About 0.5 s per import, in the background at session start |
 
 The Claude Code transcripts are the fourth source. They hold every tool call with its timing, the model, effort, and tokens of each response, the subagents, the pull requests a session opened, and Claude Code's own totals for cost and lines changed. The import reads them, so no hook per tool call is needed. GitHub Actions is the fifth ([CI runs](#ci-runs)).
 
@@ -131,6 +132,9 @@ DuckDB is only the storage. To query the archive with SQL yourself, open it read
 | `devtel_ci_steps` | Step of a CI job, test build, or test run | Where a job's time goes, and the number of tests |
 | `devtel_ci_tests` | Test of 10 seconds or more in a CI run | The slowest tests |
 | `devtel_loops` | Command run 3 or more times within 10 calls of one agent | Agents stuck in a loop |
+| `devtel_mbx_daily` | Day | Whether mbx makes builds faster: its hits, misses, compiles not looked up, bypasses, and compiler time avoided that day, beside the test builds, the test queue wait, and the test runs |
+
+`devtel_mbx_daily` counts each mbx number as the change from the snapshot before, since mbx gives totals. The first snapshot is the baseline, and a store that began again counts from zero. A compile is "not looked up" when mbx had no key for it yet, as on a cold build. It is stored all the same, so a later build can hit it. The `test build` span exists from 2026-12-20, so earlier days show no build time.
 
 ### Kinds of work
 

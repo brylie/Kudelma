@@ -96,12 +96,12 @@ These are first proposals. We revisit them with the feedback of the first player
 | Self-arranging set | A 30-minute set that arranges itself (loopers, groups, counters, scenes) runs live with zero dropouts |
 | Sharing | A patch saved on one machine, with its loops and samples, opens and plays the same on another machine and platform |
 | Access | A screen reader user builds the tutorial's subtractive synth and plays it, with no help from a sighted person |
-| Community | At least 3 modules contributed by non-core contributors. At least one published crate used by another project |
+| Community | At least one published crate used by another project |
 
 ## How we build it
 
 - **AI-assisted development.** Planning and implementation lean heavily on AI tools. Docs, ADRs, and clear requirement IDs help both people and AI agents work from the same context.
-- **Open backlog.** A public GitHub project with milestones per roadmap phase, and labels such as `good first issue`, `help wanted`, and `hacktoberfest` to welcome new contributors.
+- **Open backlog.** A public GitHub project with milestones per roadmap phase, so anyone can see what comes next and report issues against it. The project does not accept outside pull requests ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
 - **Small, usable phases.** Each phase ends with something people can try. This keeps momentum and reduces burnout risk.
 - **Specification first.** A feature is built from an agreed specification, and its theory goes in an explainer ([specs](../design/README.md#spec-first)).
 - **Shared building blocks.** The DSP algorithms, the music theory, the UI layer, and the codecs are kept free of the patch and the engine, so other focused audio tools can use them later (G6).

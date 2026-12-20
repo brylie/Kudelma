@@ -74,7 +74,7 @@ Use the [offline review guide](acoustic-review.md) for a tour of the instruments
 ```sh
 cargo run --release -p loom-cli -- review demo -o "$(mktemp -d)/demo"     # made-up tones to listen to and compare
 cargo run --release -p loom-cli -- review compare a.wav b.wav -o DIR      # two to six WAV files
-cargo run --release -p loom-cli -- review tour -o DIR                     # every acoustic instrument and library patch
+cargo run --release -p loom-cli -- review tour -o DIR                     # every acoustic instrument and library patch, each control, and each recording in LOOM_REFERENCES against its voice
 cargo run --release -p loom-lab -- drive -o DIR                           # one violin E5 through three body settings
 cargo run --release -p loom-lab -- fit --gesture -o DIR                   # the fixed study of the violin and the marimba against the listed recordings
 cargo run --release -p loom-lab -- map STUDY -o DIR                       # the sound map of a finished fit, read again
@@ -122,6 +122,8 @@ cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --fake-
 echo '{"cmd":"set","module":4,"param":"cutoff","value":800}' | nc -U loom.sock   # also snapshot, locate, screenshot, sample, note, key, type, press, hover, drag, undo, new, quit
 echo '{"cmd":"audio","device":"BlackHole"}' | nc -U loom.sock   # real devices only, not --fake-audio; also output_safety, midi; snapshot's "audio" says if the device calls back
 scripts/bundle-macos.sh                                              # LoomDSP.app, so macOS automation tools can drive the window
+scripts/package-release.sh macos arm64                               # the release zip in dist/; signs and notarises when LOOM_SIGN_IDENTITY and LOOM_NOTARY_PROFILE are set
+scripts/sign-macos.sh path/to/LoomDSP.app                            # Developer ID, hardened runtime, notarise, staple; steps in docs/dev/macos-signing.md
 cargo run --release -p loom-app -- --module loom.filter.multimode --fake-audio   # the app on one module, module 1; --drive runs test signals into it
 ```
 

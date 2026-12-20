@@ -1,16 +1,17 @@
 # Contributing to LoomDSP
 
-Thank you for helping. This guide explains how to build, test, and send changes.
+This guide explains how to build, test, and send changes. The maintainer and the AI agent sessions they direct use it every day.
+
+**LoomDSP does not accept pull requests from outside the project.** Since 2026-12-19, the maintainer and the agents they direct write all of its code and docs, while the design is still changing fast. Please do not open a pull request. Issues are still welcome: tell us about a bug, what felt good, what got in the way, or which modules you want next. Ideas and questions are welcome in [Discussions](https://github.com/brylie/LoomDSP/discussions). You are free to fork the project under its licence.
 
 ## Before you start
 
-- Look for an issue first. If none exists, open one and describe what you want to change.
+- Look for an issue first. If none exists, open one and describe the change.
 - Issues reference requirement IDs from [docs/product/requirements.md](docs/product/requirements.md), for example `FR-MIDI-02`. Mention the ID in your pull request too. This links code to the reason it exists.
 - New features start with a [specification](docs/design/README.md#spec-first): what the user sees, the rules, acceptance criteria, and what is out of scope. Agree on the spec, then build to it, and update it in the same pull request when the code teaches you something.
 - Big design changes need an [ADR](docs/adr/README.md) first. The ADR records the decision only, and it merges only once it is decided (Accepted, Deferred, Rejected, or Superseded), not while it is Proposed. Details that will change (ports, parameters, examples) go in a [design specification](docs/design/README.md), which you update with the code. See [kinds of documents](docs/README.md#kinds-of-documents).
-- AI-assisted contributions are welcome. Read the [AI contribution policy](AI_POLICY.md).
 
-Good starting points: issues labelled [`good first issue`](https://github.com/brylie/LoomDSP/labels/good%20first%20issue) or [`help wanted`](https://github.com/brylie/LoomDSP/labels/help%20wanted). New modules are often a good first contribution: they are small, self-contained, and easy to test. Pick an issue without `needs spec agreed`: the others still have open questions ([ready to build](docs/design/README.md#ready-to-build)). The current phase's work is in the [M3 milestone](https://github.com/brylie/LoomDSP/milestone/3), roughly in priority order.
+Pick an issue without `needs spec agreed`: the others still have open questions ([ready to build](docs/design/README.md#ready-to-build)). The current phase's work is in the [M3 milestone](https://github.com/brylie/LoomDSP/milestone/3), roughly in priority order.
 
 To understand the code first, read [docs/dev/architecture.md](docs/dev/architecture.md). To run the checks that need audio or MIDI hardware, see [docs/dev/test-devices.md](docs/dev/test-devices.md).
 
@@ -21,10 +22,9 @@ To understand the code first, read [docs/dev/architecture.md](docs/dev/architect
 | Type | `feature`, `bug`, `docs`, `research`, `adr`, `chore` |
 | Area | `area:engine`, `area:modules`, `area:ui`, `area:midi`, `area:crates`, `area:infra`, `area:export` |
 | Priority | `must`, `should`, `could` (same as the requirement priority) |
-| Newcomers | `good first issue`, `help wanted`, `hacktoberfest` |
 | Readiness | `needs spec agreed`: not ready to build yet (see [Ready to build](docs/design/README.md#ready-to-build)) |
 
-Comment on an issue before you start, so two people do not do the same work.
+Assign yourself to an issue before you start, so two sessions do not do the same work.
 
 ## Build and test
 
@@ -49,7 +49,9 @@ To let worktrees build at the same time, choose an existing directory on a drive
 scripts/setup-worktree-target.sh /path/to/target-root
 ```
 
-For an external drive, create the target root on that drive first and keep it mounted while Cargo runs. The command writes an ignored `.cargo/config.toml` that points to a unique, stable folder under the chosen root. It also marks that folder as managed by this repository. Cargo uses it for normal builds and `mise` tasks. Run `cargo clean` in a live worktree to remove its build output, then rerun the setup command to restore the marker before building again. Other worktrees continue using their existing Cargo settings until you run the command there.
+`mise install` also installs mr-boxington (mbx), and mise runs every Cargo command through it. mbx keeps one store of compiled work for the machine, so a worktree reuses what another worktree already built, the workspace's own crates included. Where nothing stops it, the setup command lets mbx manage the worktree's target too: the store and every target go in a folder named `mbx` beside the target root, under one budget, and a target that no build used for a day is emptied. The setup command keeps a target of the worktree's own, as below, when `LOOM_MBX=0` is set, on Windows, or when a Cargo config the worktree inherits sets `target-dir`; it then warns and names that config. [Build performance](docs/dev/build-performance.md) has the details and the numbers.
+
+For an external drive, create the target root on that drive first and keep it mounted while Cargo runs. Without mbx, the command writes an ignored `.cargo/config.toml` that points to a unique, stable folder under the chosen root. It also marks that folder as managed by this repository. Cargo uses it for normal builds and `mise` tasks. Run `cargo clean` in a live worktree to remove its build output, then rerun the setup command to restore the marker before building again. Other worktrees continue using their existing Cargo settings until you run the command there.
 
 The local config takes precedence over a shared global target directory. If your global Cargo config (`~/.cargo/config.toml`) sets `build.target-dir`, every worktree that never ran the script shares that one folder, so run the script before the first build. A worktree inside the main checkout's folder (such as `.claude/worktrees/`) that never ran the script reads the main checkout's `.cargo/config.toml`, because Cargo reads config from parent folders too, and so builds in the main checkout's target folder. There Cargo can take another tree's build as fresh, so a test binary runs without your new modules. `scripts/rustc-wrapper.sh` stops such a build and prints the commands that set the worktree up. Without a global setting, each worktree uses its own `target` folder. Keep the folder the script gives you, for incremental builds. Do not set `CARGO_TARGET_DIR` or pass `--target-dir` for individual commands: each new folder can use 5 GB or more.
 
@@ -59,10 +61,10 @@ Run `scripts/setup-worktree-target.sh /path/to/target-root --all` to configure a
 
 ```sh
 scripts/worktree-targets.sh /path/to/target-root          # list sizes and show what could be pruned
-scripts/worktree-targets.sh /path/to/target-root --prune  # delete marked targets of removed worktrees
+scripts/worktree-targets.sh /path/to/target-root --prune  # delete marked targets that no worktree uses
 ```
 
-The first command is a dry-run and changes nothing. The prune command checks the ownership marker and worktree status again before each deletion. It renames a target to `.deleting-<key>` before it removes it, so a prune cut off partway leaves a folder that says what it is: the dry run lists it as `would finish`, and the next prune removes the rest. It never deletes active, unmarked, or unrelated directories. Targets created before the marker was added are adopted when setup runs again in their live worktree. Old targets whose worktree is already gone show as `unknown`; review those paths manually before removing them. Do not assume a hash-shaped folder belongs to this tool.
+The first command is a dry-run and changes nothing. A target is in use while the Cargo config of its worktree, or of any registered worktree, still names it. A worktree that is still on disk but now builds elsewhere, for example because mbx took its target over, leaves its old target unused, so the prune removes it. The prune command checks the ownership marker and the configs again before each deletion, and keeps a target in which a build holds Cargo's lock (`busy`). It renames a target to `.deleting-<key>` before it removes it, so a prune cut off partway leaves a folder that says what it is: the dry run lists it as `would finish`, and the next prune removes the rest. It never deletes active, unmarked, or unrelated directories. Targets created before the marker was added are adopted when setup runs again in their live worktree. Old targets whose worktree is already gone show as `unknown`; review those paths manually before removing them. Do not assume a hash-shaped folder belongs to this tool.
 
 A live target also grows over time, for two reasons:
 
@@ -202,7 +204,7 @@ Why: during M3, nearly every module pull request conflicted with every other one
 
 ### Test speed and health
 
-nextest runs every test in a process of its own, so setup that runs once per process is paid once per test. CI cannot show every cost: its runners start with an empty temp folder, so a test that gets slower as a machine fills up looks fine there. `mise run test-health` measures the suite: CI's per-test times, coverage per crate and file from CI's report, sleeps, ignored tests, and how long agents wait on tests each week. Add `-- --probe` to time one test process per binary here, user against kernel time, with the shared temp folder and with an empty one. It prints the load beside each number, because times taken on a busy machine do not compare. The `review-tests` agent skill (`.claude/skills/review-tests`) turns the numbers into a dated research snapshot in `docs/research/`. Run it about once a month, and after a large change to the test setup. The `speed-up-tests` skill (`.claude/skills/speed-up-tests`) is the fixing half: it profiles a slow test, fixes the cause or splits it into parts that run side by side, shows with a mutant that it still fails, and measures before and after. The `review-ci` skill (`.claude/skills/review-ci`) looks at the CI jobs themselves: it times a run from push to the last job, finds the critical path, and lists what each job costs and what it catches that no other job does.
+nextest runs every test in a process of its own, so setup that runs once per process is paid once per test. CI cannot show every cost: its runners start with an empty temp folder, so a test that gets slower as a machine fills up looks fine there. `mise run test-health` measures the suite: CI's per-test times, coverage per crate and file from CI's report, sleeps, ignored tests, and how long agents wait on tests each week. Add `-- --probe` to time one test process per binary here, user against kernel time, with the shared temp folder and with an empty one. It prints the load beside each number, because times taken on a busy machine do not compare. The `review-tests` agent skill (`.agents/skills/review-tests`) turns the numbers into a dated research snapshot in `docs/research/`. Run it about once a month, and after a large change to the test setup. The `speed-up-tests` skill (`.agents/skills/speed-up-tests`) is the fixing half: it profiles a slow test, fixes the cause or splits it into parts that run side by side, shows with a mutant that it still fails, and measures before and after. The `review-ci` skill (`.agents/skills/review-ci`) looks at the CI jobs themselves: it times a run from push to the last job, finds the critical path, and lists what each job costs and what it catches that no other job does.
 
 Run the desktop app and the command-line tool:
 
@@ -260,7 +262,7 @@ CI tests on Linux only during the early alpha, to keep each run near 10 minutes.
 | Spelling | Typos in code and docs | `mise run typos` |
 | Portable crates | The portable crates use no files, processes, threads, or clocks (hard rule 6) | `mise run portable` |
 | Worktree target scripts | The tests of the scripts that prune and sweep worktree build output, with stand-ins for macOS tools | `mise run worktree-targets` |
-| ADR status | Every ADR has one allowed status that matches the index, and none is Proposed. Agent instruction files (`AGENTS.md`, `CLAUDE.md`, and the skills under `.claude/`) cite no superseded or missing ADR | `mise run adr-status` |
+| ADR status | Every ADR has one allowed status that matches the index, and none is Proposed. Agent instruction files (`AGENTS.md`, `CLAUDE.md`, and the skills under `.agents/` and `.claude/`) cite no superseded or missing ADR | `mise run adr-status` |
 | Sorted lists | Every keep-sorted block is sorted ([Lists Git can merge](#lists-git-can-merge)) | `mise run keep-sorted` |
 | Catalogue summary | The module catalogue's summary matches its category files | `mise run catalogue-summary` |
 | Test placement | Tests are in their own files, not inline in code modules, and every integration test file is built, in one binary per crate ([Where tests live](#where-tests-live)) | `mise run test-placement` |
@@ -428,14 +430,14 @@ Only permissively licensed dependencies are allowed (MIT, Apache-2.0, BSD, ISC, 
 
 ## Pull requests
 
-- Keep them focused: one feature or fix per pull request. A pull request costs about the same CI however small it is, so do not split one feature into many. Over 2,500 code lines or 50 files, the pull request job warns: check whether a part stands alone (a spec, a refactor, an unrelated fix) and can go first. Over 8,000 lines or 150 files it fails, unless the pull request has the `large-ok` label and the description says why the change is mechanical, such as a rename. Do not stack pull requests: base each on `main` ([quality harness](docs/dev/quality-harness.md#pull-request-title-and-size)).
+- One feature or fix per pull request, reviewed as it grows. Open it as ready once the check passes (see below); an early draft is only for a long feature that wants early comments. Split work only into parts that do not depend on each other, and avoid stacked pull requests ([how work becomes pull requests](docs/dev/pull-requests.md)). Over 2,500 code lines or 50 files, the pull request job warns: check whether a part stands alone (a spec, a refactor, an unrelated fix) and can go first. Over 8,000 lines or 150 files it fails, unless the pull request has the `large-ok` label and the description says why the change is mechanical, such as a rename ([quality harness](docs/dev/quality-harness.md#pull-request-title-and-size)).
 - **Title.** Main is squash-only, so the title becomes the one commit on `main`. Write it as a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) message: `type(scope): summary`, for example `fix(app): keep focus on the knob after undo`. Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`. The scope is optional: a crate or area, such as `dsp`, `core`, `modules`, `app`, `patch`, `ui`, or `harness`. Mark a breaking change with `!` after the type or scope (`feat(patch)!: ...`), or a `BREAKING CHANGE:` line in the description. During 0.x a break is allowed but must be marked. The "Title and size" check fails on any other title, and sets the label (`feat`, `fix`, `perf`, `docs`, `breaking`) that groups the release notes. Commits on the branch are squashed away, so their messages are free.
 - Include tests.
 - Add `///` doc comments to new structs, functions, and tests.
 - Before you ask for review, run `mise run check` once, from the start, on the exact tree you push. Do not also run `prek run --all-files` by hand: the check runs it. Then commit with `git add -A` (or `git commit -a`), so the hook sees the same tree and reuses the passes ([check reuse](docs/dev/check-reuse.md)). Never skip a hook with `--no-verify`; fix the cause instead.
-- Push the branch to a draft pull request and read CI there. CI is the coverage gate ([Coverage gate](#coverage-gate)), so the local check builds no coverage. Mark the pull request ready when CI is green.
+- When the check passes, push the branch and open the pull request as ready for review, so CodeRabbit reviews it while CI runs ([how work becomes pull requests](docs/dev/pull-requests.md)). CI is the coverage gate ([Coverage gate](#coverage-gate)), so the local check builds no coverage. Fix what CI or the review finds in the same pull request.
 - For a feature, link its specification and say which acceptance criteria the change meets. If the change differs from the spec, update the spec in the same pull request.
-- Explain what changed and why, in plain language.
+- Explain what changed and why, in plain language. List the breaking changes this pull request makes, if any.
 - If you changed a module descriptor's text, ports, or parameters, run `mise run help-pages` and commit the pages in `docs/modules/`. A test fails while they are out of date.
 - CI must pass.
 
@@ -445,4 +447,4 @@ Short, direct sentences. Plain words. Explain the reason behind a rule, not only
 
 ## Licence
 
-By contributing, you agree that your contribution is licensed under Apache-2.0.
+LoomDSP is licensed under Apache-2.0. Code and docs added to it are under the same licence.
