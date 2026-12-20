@@ -230,8 +230,13 @@ fn the_note_is_about_the_row_under_the_pointer() {
 }
 
 /// The room of the note holds three lines, and every reason fits in it in
-/// the Arrange menu, also one that says a name of 40 letters, with room to
-/// spare for a system font wider than this machine's.
+/// the Arrange menu, also one that says a name of 40 letters.
+///
+/// It measures with the fixed text measure the gallery uses, not the
+/// machine's fonts: it checks the note's room against the menu's width, and
+/// fixed metrics give the same numbers on macOS and on CI's Linux. How wide
+/// a system font sets the text is a known limit until the app bundles its
+/// own font.
 #[test]
 fn every_reason_fits_the_room_of_the_note() {
     use loom_patch::panel::arrange::Refusal;
@@ -249,16 +254,21 @@ fn every_reason_fits_the_room_of_the_note() {
         Refusal::SelectOne,
         Refusal::FrameInFrame,
     ];
-    let mut text = loom_ui::paint::Typesetter::new();
+    let mut text = loom_ui::paint::testing::Recorder::default();
     let mut ui = arranged();
     arrange(&mut ui);
     let list = ui.box_of(&arrange_list_id());
     let padding = crate::style::MENU_ROW_PADDING;
     let room = list.width - 2.0 * crate::style::scroll().ring - padding.left - padding.right;
     for reason in reasons {
-        let size = text.measure(&reason.to_string(), crate::style::BODY_TEXT, Some(room));
+        let size =
+            loom_ui::paint::TextMeasure::measure(&mut text, &reason.to_string(), crate::style::BODY_TEXT, Some(room));
         let needs = size.height + padding.top + padding.bottom;
-        assert!(needs <= crate::style::PANELS.menu_note, "{reason}: {needs}");
+        let given = crate::style::PANELS.menu_note;
+        assert!(
+            needs <= given,
+            "{reason}: needs {needs} px, the note gives {given}, at a line width of {room} px"
+        );
     }
 }
 

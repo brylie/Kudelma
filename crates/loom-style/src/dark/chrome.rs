@@ -198,7 +198,7 @@ pub(crate) const CHROME: Chrome = Chrome {
     stats: Stats {
         padding_y: 4.0,
         padding_x: 10.0,
-        spacing: 16.0,
+        spacing: 24.0,
         audio_gap: 10.0,
     },
     dialog: Dialog {

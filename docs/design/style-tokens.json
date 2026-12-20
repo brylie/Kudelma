@@ -5906,7 +5906,7 @@
       },
       "spacing": {
         "$type": "dimension",
-        "$value": { "value": 16, "unit": "px" },
+        "$value": { "value": 24, "unit": "px" },
         "$description": "Between its items.",
         "$extensions": {
           "org.loomdsp": {
