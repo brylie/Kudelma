@@ -2,6 +2,7 @@
 import Base from "../layouts/Base.astro";
 import Desktop from "../components/Desktop.astro";
 import PatchCard from "../components/PatchCard.astro";
+import Downloads from "../components/Downloads.astro";
 import Player from "../components/Player.astro";
 import { detail, index } from "../lib/library.js";
 import { modules } from "../lib/modules.js";
@@ -77,19 +78,5 @@ const gallery = featured.gallery.map((stem) => {
     </div>
   </section>
 
-  <section id="get">
-    <p class="eyebrow">Desktop · Alpha</p>
-    <h2>Get LoomDSP</h2>
-    <p class="lead">The first beta, 0.1.0, is coming. You can build from source today. LoomDSP is free, with no account or subscription.</p>
-    <p>Install <a href="https://rustup.rs">Rust</a> 1.100 or newer. On Linux, also install the ALSA development package (<code>libasound2-dev</code> on Debian and Ubuntu). The first build takes a few minutes.</p>
-<pre><code>git clone https://github.com/brylie/LoomDSP
-cd LoomDSP
-cargo run --release -p loom-app -- patch-library/patches/drifting-bed.ron</code></pre>
-    <p>Patch files may change before 1.0. Keep a copy of the version you use for a performance.</p>
-    <div class="actions">
-      <a href={`${repo}/releases`}>Check releases ↗</a>
-      <a href={`${docs}/product/roadmap.md`}>Roadmap ↗</a>
-      <a href={`${repo}/issues`}>Report an issue ↗</a>
-    </div>
-  </section>
+  <Downloads />
 </Base>
