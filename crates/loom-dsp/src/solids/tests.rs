@@ -22,10 +22,38 @@ fn top(sound: &[f32]) -> f32 {
 #[test]
 fn small_marimba_bars_are_not_tuned_to_the_top() {
     let second = &MARIMBA.partials[1];
-    assert_eq!(second.ratio_at(200.0), 3.92);
+    assert_eq!(second.ratio_at(200.0), 4.0);
     assert!((second.ratio_at(TOP) - 2.5).abs() < 1e-3);
     let middle = second.ratio_at(1200.0);
     assert!((2.6..3.9).contains(&middle), "{middle}");
+}
+
+/// A low marimba bar is tuned to 1 : 4 : 10, and its third mode has slid to
+/// where the recorded one is by C5: 8.1 to 8.6 times the note.
+#[test]
+fn low_marimba_bars_are_tuned_two_octaves_and_a_tenth_up() {
+    let third = &MARIMBA.partials[2];
+    assert_eq!(third.ratio_at(65.41), 10.0);
+    assert_eq!(third.ratio_at(261.63), 10.0);
+    let c5 = third.ratio_at(523.25);
+    assert!((7.9..8.7).contains(&c5), "{c5}");
+}
+
+/// A marimba bar rings as long as the recorded ones of the University of Iowa
+/// do: 5.0 to 5.4 s on C2, 3.0 to 3.3 s on C3, 1.5 to 1.6 s on C4, 1.0 s on
+/// C5, and 0.5 s on C6.
+#[test]
+fn a_low_marimba_bar_rings_for_seconds() {
+    let rings = |hz| Instrument::Marimba.rings_for(hz);
+    for (hz, least, most) in [
+        (65.41, 4.5, 5.5),
+        (130.81, 2.8, 3.4),
+        (261.63, 1.4, 1.9),
+        (523.25, 0.9, 1.1),
+        (1046.5, 0.45, 0.6),
+    ] {
+        assert!((least..most).contains(&rings(hz)), "{hz}: {}", rings(hz));
+    }
 }
 
 /// Every table fits the ring, and only those with pairs need the whole of it.
