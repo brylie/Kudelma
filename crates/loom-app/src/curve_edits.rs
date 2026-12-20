@@ -5,8 +5,10 @@
 //! pattern takes (`grid_edits.rs`), so a drag reaches the engine once a
 //! frame, a busy engine holds the step open, and Escape puts the curve back.
 
-// edge: reads names from a descriptor's own panel and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel and data specs (ADR-0080)"
+)]
 
 use crate::App;
 use crate::edits::GridCell;

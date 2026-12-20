@@ -26,7 +26,10 @@ fn save_replaces_the_file_and_leaves_no_temporary() {
         Err(PatchFileError::Io { .. })
     ));
     assert_eq!(load(&path).unwrap().metadata.name, "Saved");
-    #[allow(clippy::permissions_set_readonly_false)]
+    #[expect(
+        clippy::permissions_set_readonly_false,
+        reason = "makes the test's own file writable again, so it can be removed"
+    )]
     perms.set_readonly(false);
     std::fs::set_permissions(&path, perms).unwrap();
 }

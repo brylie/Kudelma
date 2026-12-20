@@ -4,7 +4,7 @@ Every command for working on LoomDSP, in one place. [AGENTS.md](../../AGENTS.md#
 
 ## Checks and tests
 
-`mise run check` is the check to run before you ask for a review ([test runs](test-runs.md), [check reuse](check-reuse.md)). [Fuzzing](fuzzing.md) says how to run the fuzz targets.
+`mise run check` is the check to run before you ask for a review ([test runs](test-runs.md), [check reuse](check-reuse.md)). It includes the [quality harness](quality-harness.md): size, suppression, pull request size, and layering policies, which also run in the agent hooks. [Fuzzing](fuzzing.md) says how to run the fuzz targets.
 
 ```sh
 mise run check                         # the local check: the quick checks through prek (the hooks then reuse their passes), the tests the change can reach (no coverage)
@@ -18,6 +18,8 @@ cargo fmt --all
 cargo deny check                       # licences and advisories
 typos                                  # spelling
 cargo bench -p loom-modules
+mise run policy                        # the quality harness policies on every file, as CI runs them
+mise run ratchet-report                # how many files are under each size warning level
 mise run fuzz patch_loader             # one fuzz target, 10 minutes, gently (docs/dev/fuzzing.md)
 ```
 

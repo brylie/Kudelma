@@ -2,8 +2,10 @@
 //! tiles, and a watcher that wakes the UI when MIDI control changes arrive.
 //! Spec: `docs/design/midi-learn.md`.
 
-// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
 
 use crate::watcher::Outlet;
 use loom_canvas::{ControlPart, LearnView};

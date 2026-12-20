@@ -273,9 +273,10 @@ impl Controller {
             let mut held = node.params.clone();
             held[index] = value;
             for dependent in 0..d.params.len() {
-                // edge: a choice named by the descriptor's own bounds
-                // (ADR-0080, ADR-0095).
-                #[allow(clippy::disallowed_methods)]
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "edge: a choice named by the descriptor's own bounds (ADR-0080, ADR-0095)"
+                )]
                 let follows = d.params[dependent]
                     .options
                     .bounds
@@ -426,8 +427,10 @@ impl Controller {
 
     /// Sets a parameter by name. An edge (ADR-0080): for names that come
     /// from outside the program. Code uses [`set`](Self::set).
-    // edge: the by-name API, for names read from a patch file (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the by-name API, for names read from a patch file (ADR-0080)"
+    )]
     pub fn set_param_named(&mut self, module: ModuleId, name: &str, value: f32) -> Result<f32, LoomError> {
         let index = self
             .node(module)?

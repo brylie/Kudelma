@@ -1,7 +1,9 @@
 //! A patch and the engine that plays it.
 
-// edge: the page names the parameters of a patch file (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: the page names the parameters of a patch file (ADR-0080)"
+)]
 
 use loom_core::{EngineConfig, EngineParts, ModuleId, ParamSpec};
 use loom_patch::{ModulePath, Patch};

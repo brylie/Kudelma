@@ -62,6 +62,14 @@ python = "3.13.11"
 # so it comes from the GitHub releases, at an exact version. A
 # command-line tool only (Apache-2.0).
 "github:google/keep-sorted" = "0.11.1"
+# Policies as code for the quality harness (docs/dev/quality-harness.md):
+# Conftest runs the Rego rules in policy/ over the JSON that the collectors
+# in scripts/collect/ write, and jq shapes that JSON. Command-line tools
+# only, never linked into the crates. OPA evaluates the same rules to write
+# a tightened baseline. Conftest and OPA are Apache-2.0, jq is MIT.
+"aqua:open-policy-agent/conftest" = "0.71.1"
+"aqua:open-policy-agent/opa" = "1.23.3"
+"aqua:jqlang/jq" = "1.8.1"
 
 [env]
 # Minimum line coverage, in percent. It must match the "Restrict code
@@ -267,7 +275,8 @@ run = "typos"
 [tasks.names]
 description = "Check that code names modules, ports, and parameters through their descriptors (ADR-0080)"
 # The ast-grep rules in .config/ast-grep/rules: no module ID string outside
-# the edges, and no string literal passed to a name lookup outside tests.
+# the edges, no string literal passed to a name lookup outside tests, and no
+# lock, sleep, or I/O in the engine crates (realtime-blocking).
 run = "ast-grep scan"
 
 [tasks.keep-sorted]
@@ -383,7 +392,7 @@ description = "The local check: the quick checks through prek (fmt, clippy, typo
 # up (LOOM_TEST_THREADS overrides it). `devtel-test` and `test-run-test` run here
 # only: they test local development tooling (docs/dev/devtel.md), and CI
 # never runs this task.
-depends = ["quick-checks", "portable", "devtel-test", "test-run-test"]
+depends = ["quick-checks", "portable", "policy", "devtel-test", "test-run-test"]
 run = "python3 scripts/test_run.py"
 
 [tasks.quick-checks]
@@ -410,7 +419,7 @@ run = "python3 scripts/devtel/devtel.py reuse-clear"
 description = "Run everything CI runs (all but msrv), coverage included"
 # coverage runs every test except doc tests, so `test` is not listed again;
 # `doctest` covers the rest.
-depends = ["fmt", "clippy", "names", "typos", "adr-status", "test-placement", "portable", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "same-bits", "coverage", "doctest"]
+depends = ["fmt", "clippy", "names", "typos", "adr-status", "test-placement", "portable", "policy", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "same-bits", "coverage", "doctest"]
 
 [tasks.devtel-report]
 description = "Print the development efficiency report: time by kind of work, re-runs, loops, models, commits"
@@ -451,3 +460,36 @@ run = "python3 -m unittest discover -s scripts/tests -v"
 [tasks.devtel-test]
 description = "Test the development telemetry scripts"
 run = "python3 -m unittest discover -s scripts/devtel/tests -v"
+
+[tasks.policy]
+description = "Run the quality harness on every file: suppressions, sizes, pull request size, crate layering, and protected files (docs/dev/quality-harness.md)"
+# Collectors write JSON and Conftest runs the Rego policies in policy/ over
+# it. Needs no build. policy-test first tests the harness itself.
+depends = ["policy-test"]
+run = "sh scripts/harness.sh ci"
+
+[tasks.policy-test]
+description = "Test the harness itself: the policies, the ast-grep rules, the collectors, and the Claude Code adapter"
+run = [
+    "sh scripts/harness.sh verify",
+    "ast-grep test --skip-snapshot-tests",
+    "sh scripts/test-collectors.sh",
+    "sh scripts/test-hook-check.sh",
+]
+
+[tasks.ratchet-tighten]
+description = "Lower the suppression and size baselines to today's numbers; never raises one (docs/dev/quality-harness.md)"
+run = "sh scripts/harness.sh tighten"
+
+[tasks.ratchet-report]
+description = "Say how many files are under each warning level, for the schedule in .config/harness/limits.yaml"
+run = "sh scripts/harness.sh report"
+
+[tasks.edit-check]
+description = "The agent's check after it edits one file: format it, scan it, and run the size and suppression policies on it, with no build"
+usage = 'arg "<file>" help="The file the agent edited"'
+run = 'sh scripts/harness.sh edit "${usage_file}"'
+
+[tasks.stop-check]
+description = "The agent's check when it stops: the quick checks that need no build, and every policy on the branch's changes"
+run = "sh scripts/harness.sh stop"

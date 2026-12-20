@@ -1,7 +1,9 @@
 //! Replaces a slot part and preserves the role values between swaps.
 
-// edge: loom-patch works on the names a patch file saves (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
 
 use super::*;
 
@@ -389,7 +391,10 @@ impl Hierarchy {
     /// Returns a slot, patch, or engine error. The slot and graph may have
     /// changed before the error. Use a candidate hierarchy and undo graph
     /// changes if the edit is refused, before committing.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each argument is a part of the swap the caller chose"
+    )]
     pub fn swap_to_subpatch_at(
         &mut self,
         controller: &mut Controller,

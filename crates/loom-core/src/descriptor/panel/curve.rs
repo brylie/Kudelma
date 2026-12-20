@@ -1,8 +1,10 @@
 //! The curve widget on a module's panel: its constructor and its checks
 //! (panel-widgets.md, Curve).
 
-// edge: checks and reads a descriptor's own panel and face data (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks and reads a descriptor's own panel and face data (ADR-0080)"
+)]
 
 use super::{Widget, WidgetKind};
 use crate::descriptor::{DataKind, DisplayKind, DisplayRange, ModuleDescriptor};

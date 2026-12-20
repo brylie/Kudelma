@@ -14,8 +14,10 @@
 //! are named, not numbered, because a sub-patch tile's ports are its
 //! definition's and a module's are its descriptor's.
 
-// edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080)"
+)]
 
 use loom_canvas::GRID;
 use loom_core::{
@@ -1162,7 +1164,6 @@ impl Group {
     /// taken away again, so a paste is whole or nothing, and the caller
     /// drops `hierarchy`, a candidate. The caller commits then too: the
     /// slots of the removed modules come back only with a commit.
-    #[allow(clippy::too_many_arguments)]
     pub fn add(
         &self,
         controller: &mut Controller,
@@ -1209,7 +1210,10 @@ impl Group {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the paste writes to each part of the app state it names, and to the lists the caller undoes"
+    )]
     fn add_into(
         &self,
         controller: &mut Controller,

@@ -385,7 +385,11 @@ def run_step(name, command):
     try:
         if recording:
             trace_id, parent_id, attributes = hook_context()
-        tree = tree_hash()
+        # LOOM_DEVTEL_TREE=0 skips the tree hash, and with it reuse: for a
+        # step so small that hashing the tree would cost more than the step,
+        # such as the agent's check after each edit (quality-harness.md).
+        if os.environ.get("LOOM_DEVTEL_TREE") != "0":
+            tree = tree_hash()
         attributes.update({
             "cicd.pipeline.task.name": name,
             "loom.devtel.step": name,

@@ -1,7 +1,5 @@
 //! Shared helpers for engine integration tests.
 
-#![allow(dead_code)]
-
 pub mod transport_readers;
 
 use loom_core::{
@@ -93,12 +91,10 @@ pub fn in_part<T>(modules: impl Iterator<Item = T>, part: usize) -> impl Iterato
 /// A check over every module as [`PARTS`] tests, `part_1` to `part_6`, in a
 /// module of the given name: `in_parts!(name, |part| check(part))` with
 /// the doc comment first. Each test runs the check on its [`in_part`].
-#[allow(unused_macros)]
 macro_rules! in_parts {
     ($(#[$doc:meta])* $name:ident, $check:expr) => {
         $(#[$doc])*
         mod $name {
-            #[allow(unused_imports)]
             use super::*;
 
             const _: () = assert!(crate::common::PARTS == 6, "in_parts! makes six tests");
@@ -147,7 +143,6 @@ macro_rules! in_parts {
         }
     };
 }
-#[allow(unused_imports)]
 pub(crate) use in_parts;
 
 /// The DSP modules in [`ALL`]. Unit delays and audio outputs are run by the
@@ -689,7 +684,6 @@ pub struct NoteOutputs {
 }
 
 /// The [`NoteOutputs`] of note source `$d`.
-#[allow(unused_macros)]
 macro_rules! note_outputs {
     ($d:path) => {
         $crate::common::NoteOutputs {
@@ -699,7 +693,6 @@ macro_rules! note_outputs {
         }
     };
 }
-#[allow(unused_imports)]
 pub(crate) use note_outputs;
 
 /// Every note the first `voices` output voices of a note source played,

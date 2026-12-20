@@ -285,9 +285,15 @@ impl Module for Pulse {
             let wave = |i| Shape::Pulse {
                 width: modulated.at_or(i, width.tick()).clamp(0.01, 0.99),
             };
-            let plain = |shape: &Shape, p| match *shape {
-                Shape::Pulse { width } => osc.tick(table, p, width),
-                _ => unreachable!("Pulse reads a pulse"),
+            // `wave` above makes only pulses. A test fails on any other
+            // shape; a release build plays silence instead of panicking on
+            // the audio thread.
+            let plain = |shape: &Shape, p| {
+                debug_assert!(matches!(shape, Shape::Pulse { .. }), "Pulse reads a pulse");
+                match *shape {
+                    Shape::Pulse { width } => osc.tick(table, p, width),
+                    _ => 0.0,
+                }
             };
             return self.sync.run(&phase_in, &mut self.phase, out, wave, plain);
         }

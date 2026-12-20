@@ -214,6 +214,10 @@ impl NoteFilter {
     }
 
     /// An input's fixed-value default.
+    #[expect(
+        clippy::panic,
+        reason = "the descriptor is fixed, so this panics on every call or on none, and every test that makes the module calls it, so a wrong one never reaches a patch"
+    )]
     const fn port_default(port: usize) -> f32 {
         match FILTER.inputs[port].default {
             PortDefault::Value(value) => value,

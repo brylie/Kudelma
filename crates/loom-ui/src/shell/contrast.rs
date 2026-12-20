@@ -59,7 +59,7 @@ impl ContrastState {
 }
 
 /// How this platform reads the setting.
-#[allow(dead_code, reason = "each platform builds the one variant it reads with")]
+#[expect(dead_code, reason = "each platform builds the one variant it reads with")]
 pub(crate) enum Platform {
     /// The read answers at once, on the loop's thread.
     Now(fn() -> Option<Contrast>),

@@ -1314,8 +1314,10 @@ impl Saving<'_> {
 
 /// The limits of the data slot `slot` of a module of this `kind`, when it is one for
 /// audio that this build knows.
-// edge: a saved kind and data slot name (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: a saved kind and data slot name (ADR-0080)"
+)]
 pub fn audio_limits(registry: &Registry, kind: &str, slot: &str) -> Option<&'static BufferSpec> {
     let known = registry.resolve(kind).ok()?;
     known.data.get(known.data_index(slot)?)?.buffer()
@@ -1329,8 +1331,7 @@ pub struct Tables(Vec<Builtin>);
 
 impl Tables {
     /// Notes a module of `kind`: Basic, when it has a wavetable slot.
-    // edge: a saved kind (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(clippy::disallowed_methods, reason = "edge: a saved kind (ADR-0080)")]
     pub fn of_kind(&mut self, registry: &Registry, kind: &str) {
         let Ok(known) = registry.resolve(kind) else { return };
         if known

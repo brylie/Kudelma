@@ -58,8 +58,10 @@ fn harness(descriptor: &'static ModuleDescriptor, reset_busy: bool) -> Harness {
 /// True for a module with a random generator, which re-derives it when it
 /// copies (rule 27). A seeded route (ADR-0036) and a seeded value of a voice
 /// (ADR-0045) copy it as it is, so they take the strict check.
-// edge: finds every module with a `seed` parameter, a name many share (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: finds every module with a `seed` parameter, a name many share (ADR-0080)"
+)]
 fn seeded(descriptor: &ModuleDescriptor) -> bool {
     descriptor.param_index(loom_core::shared_names::SEED).is_some() && !SEEDED_SIDES_TOGETHER.contains(&descriptor.id)
 }
@@ -87,8 +89,10 @@ fn seeded_modules_copy_repeatably() {
 
 /// Runs every option, retaining strict continuation for seeded routing
 /// modules. With `part`, only the modules of that part ([`in_part`]).
-// edge: finds every module with a `reset` input, a name many share (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: finds every module with a `reset` input, a name many share (ADR-0080)"
+)]
 fn check_busy_copies(part: Option<usize>, reset_busy: bool, repeatable: bool) {
     let walked: Box<dyn Iterator<Item = &'static ModuleDescriptor>> = match part {
         Some(part) => Box::new(in_part(walked_modules(), part)),

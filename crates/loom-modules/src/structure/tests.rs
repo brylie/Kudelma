@@ -102,8 +102,10 @@ fn the_fade_kind_names_the_core_mixer_id() {
 /// Every module rule 9 treats as a mixer is registered, so the core's list
 /// cannot name a module that does not exist.
 #[test]
-// edge: checks the core's list of structure module IDs against the registry (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks the core's list of structure module IDs against the registry (ADR-0080)"
+)]
 fn every_mixer_is_registered() {
     let registry = crate::registry();
     for id in loom_core::cable_fade::MIXERS
@@ -118,8 +120,10 @@ fn every_mixer_is_registered() {
 /// flattener use names a real one on its module, so a rename here cannot
 /// leave them apart (ADR-0080: these names are an edge).
 #[test]
-// edge: checks the core's and the flattener's structure names against the descriptors (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks the core's and the flattener's structure names against the descriptors (ADR-0080)"
+)]
 fn every_structure_name_is_on_its_module() {
     use loom_core::cable_fade::{
         ADDED_OUT, MEMBER_PARAM, SELECT_FADE_PARAM, SELECT_MEMBER_INPUT, SELECT_MEMBERS_PARAM, SPREAD_SUM_COPIES_PARAM,

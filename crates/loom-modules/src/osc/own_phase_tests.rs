@@ -98,8 +98,10 @@ fn phase_module(tune: f32, octave: f32, pitch: &[f32]) -> Vec<f32> {
 /// exactly as a Phase module with the same knobs in front of it would. So
 /// removing a Phase module that only fed one oscillator changes nothing.
 #[test]
-// edge: tunes each oscillator by the own-phase shared names (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: tunes each oscillator by the own-phase shared names (ADR-0080)"
+)]
 fn own_phase_matches_a_phase_module_in_front() {
     let pitch = gliding_pitch();
     let phase = phase_module(7.0, -1.0, &pitch);
@@ -128,8 +130,10 @@ fn unconnected_oscillator_plays_middle_c() {
 
 /// Rule 2: a phase cable decides the wave. Pitch, tune, and octave do nothing.
 #[test]
-// edge: tunes each oscillator by the own-phase shared names (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: tunes each oscillator by the own-phase shared names (ADR-0080)"
+)]
 fn phase_cable_ignores_pitch_and_knobs() {
     let phase: Vec<f32> = (0..FRAMES).map(|i| (i as f32 * 0.003) % 1.0).collect();
     for descriptor in OSCILLATORS {

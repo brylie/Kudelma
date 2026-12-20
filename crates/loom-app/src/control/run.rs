@@ -842,8 +842,10 @@ impl App {
         }
     }
 
-    // edge: a control script names the parameter (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: a control script names the parameter (ADR-0080)"
+    )]
     pub(super) fn set_command(
         &mut self,
         module: u32,
@@ -889,8 +891,10 @@ impl App {
 
     /// The message an inspector row sends in learn mode: it arms the
     /// parameter, or disarms it if it is armed.
-    // edge: a control script names the parameter (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: a control script names the parameter (ADR-0080)"
+    )]
     pub(super) fn arm_command(&self, target: &str) -> Result<Message, String> {
         if !self.session.learn.is_on() {
             return Err("MIDI learn is off; press `learn` first".to_string());
@@ -916,8 +920,10 @@ impl App {
     /// Checks a `midi_options` command and builds what it asks for. Fields
     /// left out keep their value, and options that do not pass are refused
     /// with the reason.
-    // edge: a control script names the parameter (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: a control script names the parameter (ADR-0080)"
+    )]
     pub(super) fn midi_options_command(
         &self,
         target: &str,

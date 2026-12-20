@@ -12,7 +12,7 @@ fn restarting_the_output_fade_never_allocates() {
     let mut left = [0.0; 128];
     let mut right = [0.0; 128];
     restart.request();
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
 }
 
 /// A slot swap and its finish are ordinary graph edits on the control
@@ -44,7 +44,7 @@ fn a_slot_swap_never_allocates() {
         Hierarchy::from_patch(&patch, parts.controller.graph(), ids, parts.controller.registry()).unwrap();
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     let layout = |_: u32| Layout::default();
     hierarchy
         .swap_to_module(
@@ -57,13 +57,13 @@ fn a_slot_swap_never_allocates() {
     hierarchy.sync(&mut parts.controller).unwrap();
     parts.controller.commit().unwrap();
     for _ in 0..4 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     hierarchy.finish_all_fades(&mut parts.controller);
     hierarchy.sync(&mut parts.controller).unwrap();
     parts.controller.commit().unwrap();
     for _ in 0..4 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     parts.controller.collect_garbage();
 }
@@ -97,7 +97,7 @@ fn remove_part_never_allocates() {
         Hierarchy::from_patch(&patch, parts.controller.graph(), ids, parts.controller.registry()).unwrap();
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     let layout = |_: u32| Layout::default();
     hierarchy
         .swap_to_empty(&mut parts.controller, &layout, loom_core::ModuleId(9))
@@ -105,13 +105,13 @@ fn remove_part_never_allocates() {
     hierarchy.sync(&mut parts.controller).unwrap();
     parts.controller.commit().unwrap();
     for _ in 0..4 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     hierarchy.finish_all_fades(&mut parts.controller);
     hierarchy.sync(&mut parts.controller).unwrap();
     parts.controller.commit().unwrap();
     for _ in 0..4 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     assert!(left.iter().any(|v| v.abs() > 0.01), "the noise passes through");
     parts.controller.collect_garbage();
@@ -175,14 +175,14 @@ fn a_select_change_never_allocates() {
     let member = ids.get(&ModulePath(vec![7, ADDED_STEP + MEMBER_STEP])).unwrap();
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     for value in [2.0, 3.0, 1.0, 2.0] {
         parts.controller.set_param(member, 0, value).unwrap();
-        assert_no_alloc(|| parts.engine.process(&mut left[..7], &mut right[..7]));
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left[..7], &mut right[..7]));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     assert!(parts.midi.send(loom_core::MidiEvent::control_change(0, 0, 21, 127)));
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     // Member modulated at audio rate: the fade reverses and waits per sample.
     parts
         .controller
@@ -197,7 +197,7 @@ fn a_select_change_never_allocates() {
         .unwrap();
     parts.controller.commit().unwrap();
     for _ in 0..8 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     parts.controller.collect_garbage();
 }
@@ -229,7 +229,7 @@ fn cable_fades_never_allocate() {
         let mut left = [0.0; 256];
         let mut right = [0.0; 256];
         for _ in 0..3 {
-            assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+            on_audio_thread(|| parts.engine.process(&mut left, &mut right));
         }
         parts.controller.collect_garbage();
     };
@@ -275,7 +275,7 @@ fn cable_fades_never_allocate() {
     // A swap during a fade, and two swaps before one block.
     edits[0](&mut parts.controller, modules, inputs);
     parts.controller.commit().unwrap();
-    assert_no_alloc(|| parts.engine.process(&mut left[..16], &mut right[..16]));
+    on_audio_thread(|| parts.engine.process(&mut left[..16], &mut right[..16]));
     edits[1](&mut parts.controller, modules, inputs);
     parts.controller.commit().unwrap();
     edits[2](&mut parts.controller, modules, inputs);
@@ -284,10 +284,10 @@ fn cable_fades_never_allocate() {
     // A panic during a fade ends every fade.
     edits[0](&mut parts.controller, modules, inputs);
     parts.controller.commit().unwrap();
-    assert_no_alloc(|| parts.engine.process(&mut left[..16], &mut right[..16]));
+    on_audio_thread(|| parts.engine.process(&mut left[..16], &mut right[..16]));
     parts.controller.panic();
     for _ in 0..200 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     parts.controller.collect_garbage();
     assert!(
@@ -334,7 +334,7 @@ fn assignment_changes_never_allocate() {
     let mut left = [0.0; 256];
     let mut right = [0.0; 256];
     for _ in 0..3 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     let burst = |c: &mut loom_core::Controller| {
         for step in 0..16 {
@@ -350,7 +350,7 @@ fn assignment_changes_never_allocate() {
     // During a blend: each burst lands 16 frames into the last one's blend.
     for _ in 0..4 {
         burst(&mut parts.controller);
-        assert_no_alloc(|| parts.engine.process(&mut left[..16], &mut right[..16]));
+        on_audio_thread(|| parts.engine.process(&mut left[..16], &mut right[..16]));
     }
     // During a swap's fade: a moved source fades, and the burst blends on
     // top of it.
@@ -358,9 +358,9 @@ fn assignment_changes_never_allocate() {
     let param = param!(filter::SVF, "cutoff").index();
     parts.controller.retarget_assignment(first, to, svf, param).unwrap();
     parts.controller.commit().unwrap();
-    assert_no_alloc(|| parts.engine.process(&mut left[..16], &mut right[..16]));
+    on_audio_thread(|| parts.engine.process(&mut left[..16], &mut right[..16]));
     burst(&mut parts.controller);
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     // A swap that brings back other settings, as undo does, in the same
     // batch as a burst.
     let mut assignment = *parts.controller.graph().assignment(second).unwrap();
@@ -370,7 +370,7 @@ fn assignment_changes_never_allocate() {
     burst(&mut parts.controller);
     parts.controller.commit().unwrap();
     for _ in 0..3 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     parts.controller.collect_garbage();
 }
@@ -406,7 +406,7 @@ fn phase_cable_changes_never_allocate() {
     let mut left = [0.0; 256];
     let mut right = [0.0; 256];
     for _ in 0..3 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     let edits: [(Option<loom_core::ModuleId>, InputRef); 5] = [
         (Some(first), shift_in),
@@ -428,10 +428,10 @@ fn phase_cable_changes_never_allocate() {
         }
         assert!(c.commit().unwrap().cable_fades > 0, "the Sine's readers fade");
         // The next edit lands during this one's fade.
-        assert_no_alloc(|| parts.engine.process(&mut left[..16], &mut right[..16]));
+        on_audio_thread(|| parts.engine.process(&mut left[..16], &mut right[..16]));
     }
     for _ in 0..3 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     parts.controller.collect_garbage();
 }
@@ -486,7 +486,7 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
         Hierarchy::from_patch(&patch, parts.controller.graph(), ids, parts.controller.registry()).unwrap();
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     let layout = |_: u32| Layout::default();
     let slot = hierarchy.id_at(&ModulePath::top(2), 9).unwrap();
     hierarchy
@@ -495,13 +495,13 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
     hierarchy.sync(&mut parts.controller).unwrap();
     parts.controller.commit().unwrap();
     for _ in 0..4 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     hierarchy.finish_all_fades(&mut parts.controller);
     hierarchy.sync(&mut parts.controller).unwrap();
     parts.controller.commit().unwrap();
     for _ in 0..2 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     // Out of the slot and back in, each fading in every copy from or to
     // its own thru signal (ADR-0046).
@@ -510,12 +510,12 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
     hierarchy.sync(&mut parts.controller).unwrap();
     parts.controller.commit().unwrap();
     for _ in 0..4 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     hierarchy.finish_all_fades(&mut parts.controller);
     hierarchy.sync(&mut parts.controller).unwrap();
     parts.controller.commit().unwrap();
-    assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     hierarchy
         .swap_to_module(&mut parts.controller, &layout, slot, &filter::SVF.kind())
         .unwrap();
@@ -523,13 +523,13 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
     hierarchy.sync(&mut parts.controller).unwrap();
     parts.controller.commit().unwrap();
     for _ in 0..4 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
     hierarchy.finish_all_fades(&mut parts.controller);
     hierarchy.sync(&mut parts.controller).unwrap();
     parts.controller.commit().unwrap();
     for _ in 0..2 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
 }
 
@@ -556,7 +556,7 @@ fn staged_graph_edits_never_allocate_on_the_audio_thread() {
         }
         for _ in 0..8 {
             let finished = parts.controller.commit().is_ok();
-            assert_no_alloc(|| parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]));
+            on_audio_thread(|| parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]));
             if finished {
                 break;
             }

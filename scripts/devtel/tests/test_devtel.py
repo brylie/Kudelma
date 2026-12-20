@@ -197,6 +197,16 @@ class WriterTests(StoreTestCase):
         with open(out, encoding="utf-8") as handle:
             self.assertEqual(devtel.parse_traceparent(handle.read()), ("a" * 32, span["spanId"]))
 
+    def test_run_skips_the_tree_hash_when_asked(self):
+        """LOOM_DEVTEL_TREE=0 records the span with no tree, for a cheap step."""
+        os.environ["LOOM_DEVTEL_TREE"] = "0"
+        try:
+            self.assertEqual(devtel.run_step("demo", ["sh", "-c", "exit 0"]), 0)
+        finally:
+            del os.environ["LOOM_DEVTEL_TREE"]
+        (span,) = self.spool_spans("hooks")
+        self.assertFalse(attributes_of(span).get("loom.devtel.tree"))
+
     def test_run_reports_a_missing_command(self):
         """A command that cannot start fails like a shell would, with 127."""
         self.assertEqual(devtel.run_step("demo", ["devtel-no-such-command"]), 127)

@@ -1,7 +1,9 @@
 //! Rebuilds the editor hierarchy and its layout from a loaded patch.
 
-// edge: loom-patch works on the names a patch file saves (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
 
 use super::*;
 
