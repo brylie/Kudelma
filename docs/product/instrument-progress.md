@@ -65,10 +65,10 @@ One row stands for the single player and for the section.
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
-| Violin | Compared | Iowa, five takes, E5 to C6 | −0.2 to −1.2, and −0.3 to −1.5 | 2026-12-18: the section's legato "too flat". Harmonics "like MIDI". Tremolo like "grating wool". | Duller than every take. It reaches full level in 70 ms, where the takes need 50 to 240 ms. |
+| Violin | Refined | Iowa, five takes, E5 to C6 | +0.2 to −0.75, and +0.1 to −0.3, but for A5 at −1.1 | 2026-12-18: the section's legato "too flat". Harmonics "like MIDI". Tremolo like "grating wool". | The body's bridge hill and high cut follow the takes. A5 stays an octave duller, and the attack of the E string takes up to 0.75 duller: [why](../design/bowed-string.md#against-recordings). It reaches full level in 70 ms, where the takes need 50 to 240 ms. |
 | Viola | Compared | Iowa, C4 on two strings | 0.0 and 0.0 on the C string, −0.45 and −0.71 on the G string | 2026-12-17: "good" for a first pass | One string for each note is not chosen as a player chooses it |
-| Cello | Compared | Iowa, C3 and E3 | −0.26 and 0.0, +0.26 and −0.10 | 2026-12-18: legato "sounds nice" | E3 is 15 dB noisier in the attack than the take |
-| Double bass | Refined | Iowa, E1 and A1 | +0.47 and +0.61, +0.36 and +0.49 | | Brighter than both takes, and 12 to 19 dB noisier in the attack. #1292 mended its level in a phrase. |
+| Cello | Compared | Iowa, C3 and E3 | −0.25 and 0.0, +0.26 and −0.10 | 2026-12-18: legato "sounds nice" | E3 is 15 dB noisier in the attack than the take |
+| Double bass | Refined | Iowa, E1 and A1 | +0.07 and +0.19, −0.02 and +0.10 | | The body's top follows the two takes. 7 to 14 dB noisier in the attack. #1292 mended its level in a phrase. |
 | Erhu | Built | None | | | Names and techniques are checked with sources of the tradition |
 | Viola da gamba | Built | None | | | |
 
@@ -119,7 +119,7 @@ Brylie has not heard the shaken instruments since #1273.
 By distance among the built voices, on 2026-12-20:
 
 1. **Drums.** All four compared drums are 0.5 to 1.7 octaves off, the snare the most, and two more have no recording yet.
-2. **Violin.** Duller than all five takes by up to an octave and a half.
+2. **Violin.** One take of five, A5, is an octave duller in the body, and the attacks are up to 0.75 octaves duller. The other bodies are within a third of an octave.
 3. **Glockenspiel.** One take, 1.6 octaves duller in the attack, once its octave is sure.
 
 Ten voices are not compared at all. Comparing them is cheap, and comes before any of them is changed.
