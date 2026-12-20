@@ -1,4 +1,6 @@
 ---
+import { readFileSync } from "node:fs";
+import { imageMetadata } from "astro/assets/utils";
 import Base from "../../layouts/Base.astro";
 import Play from "../../components/Play.astro";
 import { pages, renderHelp } from "../../lib/modules.js";
@@ -11,15 +13,28 @@ export function getStaticPaths() {
 const { page } = Astro.props;
 const { html, headings } = await renderHelp(page.body);
 const base = import.meta.env.BASE_URL;
+const path = `images/modules/${page.id}.png`;
+const panel = page.family ? await imageMetadata(readFileSync(`public/${path}`), path) : null;
 ---
 <Base title={`${page.name} · LoomDSP modules`} description={page.description}>
   <article class="reference">
-    <p><a href={`${base}modules/`}>← Modules</a> / {page.family ?? "Slot roles"}</p>
-    <h1>{page.name}</h1>
-    <p class="lead">{page.description}</p>
-    <nav aria-label="On this page">
-      {headings.map(({ slug, text }) => <a href={`#${slug}`}>{text}</a>)}
-    </nav>
+    <div class:list={{ "module-intro": panel }}>
+      <div>
+        <p><a href={`${base}modules/`}>← Modules</a> / {page.family ?? "Slot roles"}</p>
+        <h1>{page.name}</h1>
+        <p class="lead">{page.description}</p>
+        <nav aria-label="On this page">
+          {headings.map(({ slug, text }) => <a href={`#${slug}`}>{text}</a>)}
+        </nav>
+      </div>
+      {panel && (
+        <a class="module-panel" href={base + path} target="_blank" rel="noopener">
+          <img src={base + path} alt={`${page.name} in LoomDSP with its default settings`}
+            width={panel.width} height={panel.height} style={`--aspect: ${panel.width / panel.height}`} />
+          <span>View full size ↗<span class="unseen"> (opens in a new tab)</span></span>
+        </a>
+      )}
+    </div>
     <div class="reference-body">
       <aside>
         {page.plays.length > 0 && (

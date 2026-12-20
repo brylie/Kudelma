@@ -123,11 +123,14 @@ Help is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal)](htt
 
 The [website](patch-library.md#the-published-site) makes a page at `/modules/<id>/` from each module and slot role in `docs/modules/`. The directory at `/modules/` groups modules by family and keeps roles separate. Search matches the name, ID, category, family and short description without regard to case. With no JavaScript the whole directory and help text are still there.
 
+Each module page shows its desktop panel at the default settings beside the introduction, or below it on a narrow screen. The picture opens at full size and works without JavaScript. The site build draws it with the desktop app's [single module view](../dev/module-view.md). The panel is a still image. The tables describe the controls in text and playback runs a whole patch. Slot roles have no panel.
+
 A patch links to the help for each module it uses. A module links back to the library patches whose detail files name it, ignoring the version. Featured self-playing patches come first and [play in the page](web-player.md#in-the-library). These are whole patches, so a visitor can hear even a control module in context. The help's own example stays in the text. An example can need a keyboard or a cable, so the page never treats a code block as a playable patch. Every module links to the desktop guide.
 
 ### Acceptance criteria
 
 - The site builds a page for every module and role. Links between help pages and to library patches stay on the site.
+- Every module guide links to its own full-size panel. A missing panel fails the site build. Slot roles show no panel.
 - Search narrows the directory, reports the count and can be cleared. A phone can read the tables without scrolling the whole page sideways.
 - Only a patch that names this module and has both play flags offers playback here. Playing another example stops the first. Help without a matching patch still leads to the desktop guide.
 

@@ -7,7 +7,7 @@ The site at <https://brylie.github.io/LoomDSP/> is built with [Astro](https://as
 - `src/components/Play.astro` plays a patch live. The patch download is available even if playback fails or JavaScript is off. Every gallery patch must have both play flags. Its Play button runs the engine until stopped.
 - `src/pages/library/` holds the library's list page and patch page. They read the files `loom library build` writes into `public/library/` (`src/lib/library.js`), and add no words about a patch of their own: a credit's sentence, the licence's summary, and the module names all come from the data or the help pages.
 - `src/pages/modules/` has the directory and help pages. `src/lib/modules.js` reads `docs/modules/` at build time, renders the Markdown with Astro's renderer, and finds examples by matching module IDs in patch details. Edit the descriptor or the notes in the help page to change what the site says.
-- Screenshots live in `docs/images/`. The build copies them into `public/images/`, so the repository keeps one copy.
+- The desktop walkthrough screenshots live in `docs/images/`. The build copies them into `public/images/`, so the repository keeps one copy.
 - GitHub Pages serves the site under `/LoomDSP/`, so links go through `import.meta.env.BASE_URL` (`astro.config.mjs`).
 - Keep the writing style of the rest of the project: short, plain sentences, no em dashes. Write for musicians and sound designers, not developers. Do not name other products' modules.
 
@@ -20,7 +20,9 @@ cargo run --release -p loom-cli -- library build patch-library/patches -o site/p
 mkdir -p site/public/images && cp docs/images/*.png site/public/images/   # git ignores these folders
 cargo build --profile web --target wasm32-unknown-unknown -p loom-web
 cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/
+cargo build --release -p loom-app
 cd site
+node scripts/panels.mjs ../target/release/loom-app
 npm ci
 npm run dev
 ```
@@ -34,6 +36,12 @@ Then open <http://localhost:4321/LoomDSP/>. `npm run build` writes the site to `
 A library patch with `self_playing` and `featured` in its metadata gets a Play button in the library and on every module page it belongs to ([the play flags](../docs/design/patch-library.md#the-play-flags)). Listen to it there, on a phone too, before you feature it.
 
 The front page uses the library's SVG patch maps. `src/lib/scope.ts` draws a waveform over each map from the live audio. The build needs no recorded clips or peak data. If you have an older local build, move any old `public/clips/` folder outside `public/` before building.
+
+## Module panels
+
+`scripts/panels.mjs` draws each module in [the desktop app](../docs/dev/module-view.md) with its default settings. It reads the tile size from `--dump-ui` and uses `--screenshot` to draw just that module. Slot roles have no panel. The PNG files go in `public/images/modules/`, which Git ignores. The Pages build uses Mesa on Linux to draw without a physical GPU.
+
+After changing a panel or theme, build the app again and rerun the script from `site/`. With no argument it uses `../target/debug/loom-app`.
 
 ## Screenshots of patches
 

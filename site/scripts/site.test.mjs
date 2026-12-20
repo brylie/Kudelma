@@ -105,3 +105,19 @@ test("the desktop walkthrough links to real controls and full-size views", () =>
     assert.ok(existsSync(`dist/${file}`), file);
   }
 });
+
+/** Module guides link to their own desktop panels. Slot roles have no panel to draw. */
+test("each module has a full-size panel and slot roles have none", () => {
+  for (const file of readdirSync("../docs/modules")) {
+    if (!file.startsWith("loom.") || !file.endsWith(".md")) continue;
+    const id = file.slice(0, -3);
+    const html = page(`modules/${id}/`);
+    if (id.startsWith("loom.role.")) {
+      assert.ok(!html.includes("images/modules/"), id);
+      continue;
+    }
+    const panel = `${base}images/modules/${id}.png`;
+    assert.ok(html.includes(`src="${panel}"`), id);
+    assert.ok(html.includes(`href="${panel}"`), id);
+  }
+});

@@ -3,8 +3,8 @@ name: Pages
 # Builds the website in site/ with Astro and publishes it to GitHub Pages
 # (site/README.md). First `loom library build` checks the patch library and
 # writes its data (docs/design/patch-library.md, The published site); then
-# Astro writes the pages from it. The screenshots come from docs/images/ so
-# the repository keeps one copy of each.
+# Astro writes the pages from it. The walkthrough uses docs/images/.
+# The app renders the individual module panels on each build.
 #
 # The paths below include the code that words the data: `library.rs`, and
 # `metadata.rs` for the credit sentence and the licence terms.
@@ -37,6 +37,10 @@ on:
       - "crates/loom-web/**"
       - "crates/loom-core/src/**"
       - "crates/loom-modules/src/**"
+      - "crates/loom-app/**"
+      - "crates/loom-canvas/**"
+      - "crates/loom-ui/**"
+      - "crates/loom-ui-core/**"
       - "crates/loom-patch/src/**"
       - "crates/loom-dsp/src/**"
       - "crates/loom-midi/src/**"
@@ -50,6 +54,7 @@ on:
   pull_request:
     paths:
       - "site/**"
+      - "docs/modules/**"
       - "patch-library/**"
       - "crates/loom-cli/src/library.rs"
       - "crates/loom-cli/src/picture.rs"
@@ -73,7 +78,7 @@ permissions:
 jobs:
   build:
     name: Build site
-    timeout-minutes: 20
+    timeout-minutes: 35
     runs-on: ubuntu-latest
     # configure-pages reads the Pages settings, which private repositories need.
     permissions:
@@ -84,15 +89,15 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5
-      # `loom` links the audio host, which needs ALSA's headers on Linux
+      # ALSA supplies the audio headers. Mesa draws the module panels on the CPU
       # (scripts/ci-apt-install.sh says why it caches and retries).
       - id: image
         run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: ~/.apt-archives
-          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev
-      - run: sh scripts/ci-apt-install.sh libasound2-dev
+          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev-mesa-vulkan-drivers
+      - run: sh scripts/ci-apt-install.sh libasound2-dev mesa-vulkan-drivers
       - uses: Swatinem/rust-cache@v2
       - name: Build the patch library's data
         # The commit's time, so the same commit always gives the same files.
@@ -108,6 +113,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: site/package-lock.json
+      - name: Draw module panels
+        run: |
+          cargo build --release -p loom-app
+          cd site
+          node scripts/panels.mjs ../target/release/loom-app
       - name: Build the web player
         run: |
           rustup target add wasm32-unknown-unknown
