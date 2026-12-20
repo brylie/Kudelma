@@ -148,4 +148,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0094](0094-a-plain-value-may-be-played-and-modulated.md) | A plain value may be played and modulated too | Accepted |
 | [0095](0095-a-port-range-may-follow-a-choice.md) | A port's range may follow a choice on its own module | Accepted |
 | [0096](0096-an-empty-step-shows-a-faint-dot.md) | An empty step shows a faint dot | Accepted |
+| [0098](0098-the-interface-is-set-in-a-bundled-font.md) | The interface is set in a bundled font | Accepted |
 <!-- adr-index end -->

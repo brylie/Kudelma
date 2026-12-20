@@ -63,6 +63,8 @@ fn walk(node: &serde_json::Value, name: &str, leaves: &mut usize) {
                 assert!(value["value"].is_number(), "{name}");
             }
             "number" | "fontWeight" => assert!(value.is_number(), "{name}"),
+            // The format allows one name or a list; ours is one name.
+            "fontFamily" => assert!(value.as_str().is_some_and(|f| !f.is_empty()), "{name}"),
             other => panic!("{name}: no such $type {other}"),
         }
         return;

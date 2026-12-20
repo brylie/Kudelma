@@ -32,6 +32,7 @@ use loom_ui_core::{Color, Point, Rect, Size};
 // it. Both are plain code, and their tests need no GPU device.
 #[cfg(feature = "gpu")]
 mod atlas;
+mod fonts;
 #[cfg(feature = "gpu")]
 mod gpu;
 mod icon;
@@ -51,6 +52,7 @@ pub(crate) use plan::scissor;
 #[cfg(feature = "gpu")]
 pub use plan::{Shape, Target, packed};
 
+pub use fonts::INTERFACE_FAMILY;
 pub use typesetter::Typesetter;
 pub(crate) use typesetter::{editing_contexts, monospace_fonts, properties, span_of};
 

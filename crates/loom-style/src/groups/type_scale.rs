@@ -1,8 +1,11 @@
-//! The app's text sizes (visual-system.md, Type scale).
+//! The app's text: its font family and sizes (visual-system.md, Type scale).
 
 crate::group! {
-    /// The type scale, in logical pixels.
+    /// The type scale: the font family, and the sizes in logical pixels.
     pub struct TypeScale {
+        /// The interface's font family: the one LoomDSP bundles, so text
+        /// measures the same on every platform (ADR-0098).
+        family: FontFamily,
         /// Table cells, row details, captions.
         small: Size,
         /// Running text, hover text, the status bar.

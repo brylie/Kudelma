@@ -75,6 +75,7 @@ const fn kind_word(kind: Kind) -> &'static str {
         Kind::Duration => "duration",
         Kind::Weight => "weight",
         Kind::Icon => "icon",
+        Kind::FontFamily => "font family",
     }
 }
 
@@ -87,6 +88,7 @@ const fn dtcg_type(kind: Kind) -> Option<&'static str> {
         Kind::Ratio | Kind::Angle => Some("number"),
         Kind::Weight => Some("fontWeight"),
         Kind::Duration => Some("duration"),
+        Kind::FontFamily => Some("fontFamily"),
         Kind::Icon => None,
     }
 }
@@ -299,6 +301,7 @@ pub fn json(style: &Style) -> String {
             (_, Value::Number(n)) => format!("{{ \"value\": {}, \"unit\": \"px\" }}", number(n)),
             (_, Value::Weight(weight)) => number(weight.value()),
             (_, Value::Icon(_)) => "null".to_string(),
+            (_, Value::FontFamily(name)) => string(name),
         };
         w.raw("$value", &value);
         let own = doc(&token.path).or_else(|| {

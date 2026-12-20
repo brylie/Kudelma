@@ -958,3 +958,11 @@ fn a_view_shows_one_primary_at_most() {
     assert!(primaries(&mut ui, loom_ui::Layer::Question) <= 1, "the question");
     assert_eq!(primaries(&mut ui, loom_ui::Layer::Panels), 1, "the window under it");
 }
+
+/// The style's font family token names the family `loom-ui` bundles and
+/// sets the interface in, so the exported tokens say which font the app
+/// draws with (ADR-0098).
+#[test]
+fn the_font_family_token_names_the_bundled_font() {
+    assert_eq!(loom_style::DARK.type_scale.family, loom_ui::paint::INTERFACE_FAMILY);
+}

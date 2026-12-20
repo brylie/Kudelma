@@ -1,6 +1,6 @@
-//! Tests for the typesetter. They use the machine's own fonts, so they check
-//! relations between sizes, never a number of pixels: the face differs
-//! from macOS to Windows to Linux (spec section 8, rule 6).
+//! Tests for the typesetter. They check relations between sizes; the exact
+//! widths of the bundled interface font are pinned in `fonts/tests.rs`
+//! (spec section 8, rule 6).
 
 use super::*;
 
@@ -14,16 +14,9 @@ fn style(size: f32) -> TextStyle {
     }
 }
 
-/// Canvas text, or `None` on a machine with no font to set text in, where
-/// these tests skip as the screenshot tests do without a GPU.
+/// Canvas text. The interface font is bundled, so every machine has it.
 fn text() -> Option<Typesetter> {
-    let mut text = Typesetter::new();
-    if text.measure("x", style(10.0), None).width > 0.0 {
-        Some(text)
-    } else {
-        eprintln!("skipped: no system font");
-        None
-    }
+    Some(Typesetter::new())
 }
 
 /// Longer text is wider, larger text is wider and taller, and a line is

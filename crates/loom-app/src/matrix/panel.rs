@@ -762,8 +762,8 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
             .align_y(Align::Center)
     };
     // Source and Target take the room left and may narrow below their
-    // label, which they cut: a long name, or a
-    // wider system font, never pushes Polarity or × past the column.
+    // label, which they cut: a long name, or a letter a wider fallback
+    // font sets, never pushes Polarity or × past the column.
     let narrowing = |element: Element| element.width(Length::FILL).min_width(0.0).clip();
     let mut target = narrowing(cell("Target", panel.targets.clone(), card.target)).key("target");
     if let Some(detail) = &card.target_detail {
