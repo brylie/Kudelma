@@ -61,6 +61,10 @@ on:
       - "crates/loom-patch/src/metadata.rs"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
+  # Wait for the upload and checksums. The publication event is too early.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
 
 # Do not cancel a deploy that is running. A pull request's build may be
 # replaced by a newer one.
@@ -76,6 +80,9 @@ jobs:
     name: Build site
     timeout-minutes: 20
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'release' && github.event.workflow_run.conclusion == 'success')
     # configure-pages reads the Pages settings, which private repositories need.
     permissions:
       contents: read
@@ -118,11 +125,24 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo build --profile web --target wasm32-unknown-unknown -p loom-web
           cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/
+      - name: Read published downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          # Only this step gets a token. The snapshot stays outside the public directory.
+          if gh api --paginate --slurp 'repos/brylie/LoomDSP/releases?per_page=100' |
+              jq 'add | map(select(.draft == false))' > "$RUNNER_TEMP/releases.json"; then
+            echo "LOOM_RELEASES_FILE=$RUNNER_TEMP/releases.json" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Could not list downloads. Linking to GitHub Releases."
+          fi
       - name: Build the pages
         working-directory: site
         run: |
           npm ci
           npm run build
+          node --test scripts/releases.test.mjs
       - if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
       - if: github.event_name != 'pull_request'

@@ -62,3 +62,19 @@ The README pictures and the social preview are made the same way:
 ## Deploy
 
 `.github/workflows/pages.yml` builds the site on every push to `main` that changes the site, the screenshots, the module help pages, or the patch library, and deploys it. A pull request that changes the site or the library builds it without deploying. One-time setup: in the GitHub repository, open Settings, Pages, and set Source to GitHub Actions.
+
+## Desktop downloads
+
+Pages reads [GitHub Releases](https://github.com/brylie/LoomDSP/releases) after the release workflow finishes uploading files. Astro builds the [download section](../docs/design/releases.md#downloads-on-the-website) from that snapshot. There is no request from a visitor's browser. The build works offline without a snapshot and links to the releases page.
+
+To preview the download buttons from `site/` after preparing the library and images, run:
+
+```sh
+export LOOM_RELEASES_FILE="$(mktemp)"
+gh api --paginate --slurp 'repos/brylie/LoomDSP/releases?per_page=100' | jq 'add | map(select(.draft == false))' > "$LOOM_RELEASES_FILE"
+npm run build
+node --test scripts/releases.test.mjs
+npm run preview
+```
+
+Keep the snapshot outside the site. Unset `LOOM_RELEASES_FILE` and rebuild to check the fallback.

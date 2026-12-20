@@ -3,6 +3,7 @@
 // every word about a patch comes from the library's own data (site/README.md).
 import Base from "../layouts/Base.astro";
 import Clip from "../components/Clip.astro";
+import Downloads from "../components/Downloads.astro";
 import Player from "../components/Player.astro";
 import { detail } from "../lib/library.js";
 import featured from "../lib/featured.json";
@@ -14,12 +15,12 @@ const gallery = featured.gallery.map((stem) => ({ stem, ...detail(stem) }));
 <Base
   front
   title="LoomDSP: a free modular synthesizer and sound lab"
-  description="LoomDSP is a free, open-source modular synthesizer and sound lab. Build living patches, play them live with MIDI, and share them. Early alpha."
+  description="LoomDSP is a free, open-source modular synthesizer and sound lab. Build living patches, play them live with MIDI, and share them."
   shareTitle="LoomDSP"
   shareDescription="Build music that plays itself. A free, open-source modular synthesizer and sound lab.">
     <section class="hero">
       <div class="wrap">
-        <p class="badge">Early alpha</p>
+        <a class="badge" href="#get">Get LoomDSP ↓</a>
         <h1>Build music that plays itself.</h1>
         <p class="lead">LoomDSP is a free modular synthesizer for your computer. Connect small modules, hear every change as you make it, and play the result live.</p>
         <div class="actions">
@@ -79,15 +80,7 @@ const gallery = featured.gallery.map((stem) => ({ stem, ...detail(stem) }));
       </figure>
     </section>
 
-    <section id="get" class="wrap">
-      <h2>Get LoomDSP</h2>
-      <p>LoomDSP is in early alpha, and there is no ready-made download yet. Today you build it from source, with three commands:</p>
-<pre><code>git clone https://github.com/brylie/LoomDSP
-cd LoomDSP
-cargo run --release -p loom-app -- patch-library/patches/drifting-bed.ron</code></pre>
-      <p>You need <a href="https://rustup.rs">Rust</a> 1.100 or newer. On Linux, also install the ALSA development package (<code>libasound2-dev</code> on Debian and Ubuntu). The first build takes a few minutes.</p>
-      <p>LoomDSP is not a finished instrument yet, and patches may stop loading between versions. To hear when there is a download, <a href="https://github.com/brylie/LoomDSP">watch the project on GitHub</a>.</p>
-    </section>
+    <Downloads />
 
     <section id="learn" class="wrap">
       <h2>Learn and get involved</h2>
