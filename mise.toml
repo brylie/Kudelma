@@ -239,6 +239,27 @@ run = "cargo deny check bans licenses sources"
 description = "Check the dependencies against the RustSec advisories"
 run = "cargo deny check advisories"
 
+# Fuzzing (docs/dev/fuzzing.md). cargo-fuzz (MIT OR Apache-2.0) is a tool of
+# these tasks only, so `mise install` and CI never build it. It needs a
+# nightly compiler, which rustup adds beside the default and never makes the
+# default.
+[tasks.fuzz]
+description = "Run one fuzz target, gently: nice, 2 processes (docs/dev/fuzzing.md)"
+usage = '''
+arg "<target>" help="patch_loader, scala_parse, flac_read, wav_read, flac_round_trip, engine_graph, or engine_rules"
+flag "--minutes <minutes>" default="10" help="How long to run"
+flag "--jobs <jobs>" default="2" help="How many processes"
+'''
+tools = { "cargo:cargo-fuzz" = "0.13.2" }
+run = [
+    "rustup toolchain install nightly --profile minimal --no-self-update",
+    "scripts/fuzz.sh ${usage_target} ${usage_minutes} ${usage_jobs}",
+]
+
+[tasks.fuzz-deny]
+description = "Check the licences of the fuzz targets' dependencies (ADR-0006)"
+run = "cargo deny --manifest-path fuzz/Cargo.toml check bans licenses sources"
+
 [tasks.typos]
 description = "Check spelling"
 run = "typos"
