@@ -187,17 +187,24 @@ fn item(item: &Item) -> Element {
         style::SMALL_TEXT
     };
     // A live item's text is its sample, and its words the live value
-    // table's.
+    // table's. An item with a short form shows it, and its words are its
+    // accessible text and its hover text, with any more it says after
+    // them.
     let text = if item.kind == Kind::Live {
         Element::live_text(item.text.clone(), set)
     } else {
-        Element::text(item.text.clone(), set)
+        Element::text(item.short.clone().unwrap_or_else(|| item.text.clone()), set)
     };
     // Quiet, as the whole bar is, until something is wrong.
     let text = text.colour(item.tone.map_or(crate::style::QUIET, tone_colour));
     let text = text.key(item.name).access(access);
-    let text = match &item.hover {
-        Some(hover) => text.hover_text(hover.clone()),
+    let hover = match (&item.short, &item.hover) {
+        (Some(_), Some(more)) => Some(format!("{}\n{more}", item.text)),
+        (Some(_), None) => Some(item.text.clone()),
+        (None, hover) => hover.clone(),
+    };
+    let text = match hover {
+        Some(hover) => text.hover_text(hover),
         None => text,
     };
     // At Warning or Alarm, its triangle before it, in its colour, with no
@@ -246,6 +253,9 @@ fn field(field: &Field, key: &str) -> Element {
             .width(Length::FILL)
             .min_width(0.0)
     };
+    // The kept error keeps its floor, so the latest message gives way
+    // first, down to nothing (visual-system.md, Status bar).
+    let least = if field.floor { style::STATS_KEPT_FLOOR } else { 0.0 };
     let text = Value::Text(field.words.clone().unwrap_or_else(|| field.shown.clone()));
     let (words, access) = match field.spoken.filter(|_| !field.shown.is_empty()) {
         // What the line says aloud is a status of its own, keyed by its
@@ -275,7 +285,15 @@ fn field(field: &Field, key: &str) -> Element {
                 .hover_text(hover),
         );
     }
-    let row = row(parts).key(key.to_string());
+    // The kept error takes its own width, down to its floor, and the
+    // status line grows from nothing into what is left, so the latest
+    // message is the one that gives way.
+    let row = row(parts).min_width(least).key(key.to_string());
+    let row = if key == "kept" {
+        row.width(Length::Shrink)
+    } else {
+        row.even()
+    };
     match access {
         // An empty status line has nothing to read or to point at.
         Some(access) if !field.shown.is_empty() => row.access(access).hover_text(field.hover.clone()),

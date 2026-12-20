@@ -104,6 +104,8 @@ pub const STATS_PADDING: loom_ui::Padding =
 pub const STATS_SPACING: f32 = DARK.chrome.stats.spacing;
 /// The room between the audio item's parts.
 pub const STATS_AUDIO_GAP: f32 = DARK.chrome.stats.audio_gap;
+/// The least width of the status bar's message that shows the kept error.
+pub const STATS_KEPT_FLOOR: f32 = DARK.chrome.stats.kept_floor;
 
 /// The least room between a dialog and the window's edge.
 pub const DIALOG_MARGIN: f32 = DARK.chrome.dialog.margin;

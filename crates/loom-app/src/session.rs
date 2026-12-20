@@ -102,6 +102,11 @@ pub(crate) struct PatchSession {
     /// input. When the cable goes, the Run toggle takes the state the input
     /// left (clock.md, Starting and stopping).
     pub(crate) run_driven: bool,
+    /// The patch shows one module on purpose: the module view's
+    /// (`--module`) or a module sheet's. Its canvas never says how to add a
+    /// module (`App::level_is_new`). A new patch is a new session, so it
+    /// starts false.
+    pub(crate) one_module: bool,
     pub(crate) scene: Scene,
     /// Icons view's map of the level on screen, while one is wanted
     /// (zoom-to-icons.md).
@@ -339,6 +344,7 @@ impl PatchSession {
             learn: learn::Learn::default(),
             matrix: matrix::State::default(),
             run_driven,
+            one_module: false,
             scene,
             pane: crate::pane::Pane::default(),
             larger: crate::larger::Larger::default(),

@@ -39,7 +39,8 @@ fn command() -> Modifiers {
     if LOGO.shortcut() { LOGO } else { CTRL }
 }
 
-fn module(id: u32, x: f32) -> ModuleView {
+/// A plain tile, `id`, at `x` on the top edge, for a canvas test.
+pub(crate) fn module(id: u32, x: f32) -> ModuleView {
     let port = || PortView {
         label: "p".into(),
         hover: crate::scene::HoverText::default(),
@@ -7071,54 +7072,4 @@ fn a_model_takes_the_fingerprint_of_the_style_it_is_given() {
     assert_eq!(key(&model), other.fingerprint());
     assert_ne!(key(&model), dark.fingerprint());
     assert_eq!(key(&model.style(dark)), dark.fingerprint());
-}
-
-/// An empty level paints the hint the app gives, centred, in body text in
-/// `chrome.quiet`; with none given, nothing. With a module on the level,
-/// the hint sits under it, never over it (visual-system.md, The empty
-/// patch).
-#[test]
-fn an_empty_level_paints_its_hint_until_it_has_a_module() {
-    use loom_ui::paint::testing::{Painted, Recorder};
-    let hint = "Press A, or choose Add module, to add one.";
-    let style = &loom_style::DARK;
-    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
-    let painted = |given: Option<&str>| {
-        let scene = Scene::new(Vec::new(), Vec::new());
-        let selection = BTreeSet::new();
-        let model = CanvasModel::new(&scene, &selection).style(style).empty_hint(given);
-        let mut recorder = Recorder::default();
-        CanvasInput::default().paint(&model, bounds, &mut recorder);
-        recorder
-            .painted
-            .into_iter()
-            .filter_map(|piece| match piece {
-                Painted::Text { text, run } if text == hint => Some(run),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-    };
-    let runs = painted(Some(hint));
-    assert_eq!(runs.len(), 1, "the hint once");
-    assert_eq!(runs[0].colour, style.chrome.quiet);
-    assert_eq!(runs[0].style.size, style.type_scale.body);
-    assert_eq!(runs[0].anchor, bounds.center());
-    assert!(painted(None).is_empty(), "no hint once the app gives none");
-    let scene = Scene::new(vec![module(1, 0.0)], Vec::new());
-    let selection = BTreeSet::new();
-    let model = CanvasModel::new(&scene, &selection).style(style).empty_hint(Some(hint));
-    let mut recorder = Recorder::default();
-    let state = CanvasInput::default();
-    state.paint(&model, bounds, &mut recorder);
-    let run = recorder
-        .painted
-        .iter()
-        .find_map(|piece| match piece {
-            Painted::Text { text, run } if text == hint => Some(*run),
-            _ => None,
-        })
-        .expect("the hint");
-    let tile = scene.bounds().expect("a tile");
-    let foot = state.camera.to_screen(Point::new(0.0, tile.y + tile.height)).y;
-    assert!(run.anchor.y > foot, "under the tile: {} against {foot}", run.anchor.y);
 }

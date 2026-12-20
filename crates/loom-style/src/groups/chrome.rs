@@ -170,6 +170,9 @@ crate::group! {
         spacing: Spacing,
         /// Between the audio item's parts.
         audio_gap: Spacing,
+        /// The least width of the message that shows the kept error: the
+        /// latest message gives way first, down to nothing.
+        kept_floor: Size,
     }
 }
 

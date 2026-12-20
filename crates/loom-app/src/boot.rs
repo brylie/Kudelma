@@ -371,6 +371,7 @@ impl App {
         };
         app.settle_session(first_midi, connect_midi, recording_stopped, fresh, repaired);
         app.opening = args.module_view.opening(&app.session.scene);
+        app.session.one_module = args.module_view.module.is_some();
         (app, buffer_note)
     }
 

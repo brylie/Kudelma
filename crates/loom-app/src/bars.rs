@@ -26,8 +26,13 @@ pub(crate) struct Item {
     pub name: &'static str,
     /// Its UI ID as text, for the container that wraps it in the window.
     pub id: &'static str,
-    /// The text shown.
+    /// Its words: the accessible text, the snapshot's, and its hover text
+    /// when the bar shows `short`.
     pub text: String,
+    /// What the bar shows in place of `text`, when that is a short form of
+    /// symbols and numbers: "↓12 ↑34" for the input's underruns and
+    /// overruns (visual-system.md, Status bar).
+    pub short: Option<String>,
     /// Its hover text, if it has one.
     pub hover: Option<String>,
     /// How loudly it is shown. `None` is the window's plain text colour.
@@ -55,6 +60,9 @@ pub(crate) struct Field {
     pub spoken: Option<u64>,
     /// What a screen reader hears, when it is not what is shown.
     pub words: Option<String>,
+    /// It shows the kept error, which keeps its floor of width
+    /// (`chrome.stats.kept_floor`) while the other message gives way.
+    pub floor: bool,
 }
 
 impl Item {
@@ -156,6 +164,7 @@ impl App {
             name,
             id,
             text,
+            short: None,
             hover: None,
             tone,
             kind,
@@ -201,6 +210,7 @@ impl App {
             if let Some((underruns, overruns)) = stats.input_alert {
                 items.push(Item {
                     announced: Some("input underruns or overruns"),
+                    short: Some(format!("↓{underruns} ↑{overruns}")),
                     ..item(
                         "input",
                         "stats/input",
@@ -217,6 +227,7 @@ impl App {
             if stats.output_silenced {
                 items.push(Item {
                     hover: Some(since_start(&engine.output_silenced)),
+                    short: Some("Bad samples silenced".to_string()),
                     ..item(
                         "silenced",
                         "stats/silenced",
@@ -253,6 +264,7 @@ impl App {
         let ports = self.rig.midi.ports.as_slice();
         items.push(Item {
             hover: (!ports.is_empty()).then(|| ports.iter().map(|port| port.name()).collect::<Vec<_>>().join("\n")),
+            short: ports.is_empty().then(|| "MIDI: none".to_string()),
             ..item(
                 "midi",
                 "stats/midi",
@@ -276,32 +288,7 @@ impl App {
                 Kind::Text,
             ));
         }
-        // The kept error and the status share the remaining width.
-        let kept = self.alerts.kept_field().map(|kept| Field {
-            shown: alerts::labelled(kept.severity, &kept.text),
-            hover: self.alerts.kept_hover(),
-            severity: kept.severity,
-            dismiss: kept.dismissible.then_some(kept.cause),
-            spoken: Some(kept.number),
-            words: None,
-        });
-        let shown = alerts::labelled(self.alerts.severity(), self.alerts.status());
-        let status = Field {
-            hover: if self.alerts.status_is_kept() {
-                self.alerts.kept_hover()
-            } else {
-                shown.clone()
-            },
-            shown,
-            severity: self.alerts.severity(),
-            spoken: self.alerts.spoken(),
-            words: self.alerts.spoken_words().map(str::to_string),
-            dismiss: self
-                .alerts
-                .top_kept()
-                .filter(|kept| kept.dismissible && self.alerts.kept_field().is_none())
-                .map(|kept| kept.cause),
-        };
+        let (kept, status) = self.message_fields();
         Model {
             dev: self.dev_tools.then(|| DevTools {
                 measuring: self.measuring,
@@ -316,6 +303,42 @@ impl App {
             kept,
             status,
         }
+    }
+
+    /// The bar's two messages, which share the width the items leave: the
+    /// kept error, when it has a field of its own, and the status line.
+    /// The one that shows the kept error keeps its floor (visual-system.md,
+    /// Room for the kept error).
+    fn message_fields(&self) -> (Option<Field>, Field) {
+        let kept = self.alerts.kept_field().map(|kept| Field {
+            shown: alerts::labelled(kept.severity, &kept.text),
+            hover: self.alerts.kept_hover(),
+            severity: kept.severity,
+            dismiss: kept.dismissible.then_some(kept.cause),
+            spoken: Some(kept.number),
+            words: None,
+            floor: true,
+        });
+        let shown = alerts::labelled(self.alerts.severity(), self.alerts.status());
+        let status = Field {
+            hover: if self.alerts.status_is_kept() {
+                self.alerts.kept_hover()
+            } else {
+                shown.clone()
+            },
+            shown,
+            severity: self.alerts.severity(),
+            spoken: self.alerts.spoken(),
+            words: self.alerts.spoken_words().map(str::to_string),
+            // With no field of its own, the kept error is the status line's.
+            floor: kept.is_none() && self.alerts.status_is_kept(),
+            dismiss: self
+                .alerts
+                .top_kept()
+                .filter(|kept| kept.dismissible && self.alerts.kept_field().is_none())
+                .map(|kept| kept.cause),
+        };
+        (kept, status)
     }
 }
 
