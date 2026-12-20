@@ -395,3 +395,29 @@ fn a_face_that_heard_nothing_is_empty() {
     let sent = traces.traces(&wants, true, true);
     assert!(sent.iter().all(|(_, trace)| trace.is_empty()), "{sent:?}");
 }
+
+/// A gate that is high and then goes missing for a while does not read as
+/// high across the gap: each missing column is a low point in the lane.
+#[test]
+fn a_gap_after_a_high_gate_reads_low() {
+    let mut traces = TimeTraces::default();
+    let frames = (TRACE_SECONDS * RATE) as u64;
+    // High for the first quarter, then no chunk until the last quarter.
+    for start in (0..frames).step_by(SCOPE_CHUNK) {
+        let quarter = start * 4 / frames;
+        if quarter == 1 || quarter == 2 {
+            continue;
+        }
+        traces.push(
+            &chunk(ProbeId(1), start, |_| if quarter == 0 { 1.0 } else { 0.0 }),
+            RATE,
+        );
+    }
+    let trace = one(&mut traces, want(vec![probe(1, LANE)], Some([-1.0, 1.0]), 40), true);
+    let lane = &path(&trace, LANE).points;
+    let middle = lane
+        .iter()
+        .find(|p| (p[0] - 0.5).abs() < 0.03)
+        .expect("a point mid-window");
+    assert_eq!(middle[1], 0.0, "the gap is low: {lane:?}");
+}

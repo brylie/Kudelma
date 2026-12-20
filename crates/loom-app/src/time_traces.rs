@@ -416,12 +416,15 @@ impl TimeTraces {
                 continue;
             }
             let points = match line.look {
+                // A missing column is low, so a gate never reads as high
+                // across a gap; a face that heard nothing has no lane.
                 PathLook::Lane(_) => columns
                     .iter()
                     .enumerate()
-                    .filter_map(|(i, c)| {
-                        let high = c.as_ref()?.high > loom_core::signal::GATE_HIGH;
-                        Some([i as f32 / n as f32, if high { 1.0 } else { 0.0 }])
+                    .filter(|_| heard_any)
+                    .map(|(i, c)| {
+                        let high = c.is_some_and(|c| c.high > loom_core::signal::GATE_HIGH);
+                        [i as f32 / n as f32, if high { 1.0 } else { 0.0 }]
                     })
                     .collect(),
                 _ => band(columns, &x, &y, pixel),
