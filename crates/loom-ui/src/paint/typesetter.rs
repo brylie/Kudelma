@@ -77,15 +77,33 @@ pub(crate) fn properties<B: Brush>(style: TextStyle) -> impl Iterator<Item = Sty
         ))),
         (style.weight != Weight::Regular)
             .then_some(StyleProperty::FontWeight(parley::FontWeight::new(style.weight.value()))),
-        // Tabular figures, always: every digit is one width (OpenType
-        // `tnum`), so a number that changes keeps its place wherever it
-        // shows (ui-layer.md, section 8, rule 6; module-faces.md, rule 8).
-        Some(StyleProperty::FontFeatures(parley::FontFeatures::Source(
-            std::borrow::Cow::Borrowed("\"tnum\" 1"),
-        ))),
     ]
     .into_iter()
     .flatten()
+}
+
+/// Tabular figures (OpenType `tnum`), which a layout sets on its digits
+/// only ([`digit_runs`]).
+fn tabular<B: Brush>() -> StyleProperty<'static, B> {
+    StyleProperty::FontFeatures(parley::FontFeatures::Source(std::borrow::Cow::Borrowed("\"tnum\" 1")))
+}
+
+/// The byte ranges of `text` that hold its runs of ASCII digits, where a
+/// layout sets tabular figures, so every digit is one width and a number
+/// that changes keeps its place (ui-layer.md, section 8, rule 6;
+/// module-faces.md, rule 8). Only the digits: the interface font's `tnum`
+/// also widens the hyphen, the space, and other punctuation, and a word
+/// such as "Pre-delay" keeps its own spacing.
+fn digit_runs(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
+    let mut bytes = text.bytes().enumerate().peekable();
+    std::iter::from_fn(move || {
+        let (start, _) = bytes.find(|(_, byte)| byte.is_ascii_digit())?;
+        let mut end = start + 1;
+        while let Some((at, _)) = bytes.next_if(|(_, byte)| byte.is_ascii_digit()) {
+            end = at + 1;
+        }
+        Some(start..end)
+    })
 }
 
 /// The brush of the span at `index`: its index plus 1, so that 0, Parley's
@@ -164,6 +182,7 @@ struct SpanKey {
     len: usize,
     weight: Weight,
     mono: bool,
+    proportional: bool,
 }
 
 /// A layout's key: its style, and its spans, empty for plain text, so a
@@ -185,6 +204,7 @@ impl LayoutKey {
                     len: span.len,
                     weight: span.weight,
                     mono: span.face == Face::Mono,
+                    proportional: span.proportional,
                 })
                 .collect(),
         }
@@ -389,6 +409,16 @@ impl Typesetter {
         let mut builder = self.layouts.ranged_builder(&mut self.fonts, text, 1.0, true);
         for property in properties(style) {
             builder.push_default(property);
+        }
+        let proportional: Vec<Range<usize>> = spans
+            .iter()
+            .zip(Span::ranges(spans, text.len()))
+            .filter_map(|(span, range)| span.proportional.then_some(range))
+            .collect();
+        for digits in digit_runs(text) {
+            if !proportional.iter().any(|range| range.contains(&digits.start)) {
+                builder.push(tabular(), digits);
+            }
         }
         for (index, (span, range)) in spans.iter().zip(Span::ranges(spans, text.len())).enumerate() {
             if range.is_empty() {

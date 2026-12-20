@@ -117,8 +117,10 @@ impl DisplayRange {
                     Some(rest) if !rest.contains(|c: char| matches!(c, '1'..='9')) => rest,
                     _ => number.as_str(),
                 };
+                // A negative number shows the true minus sign (U+2212).
+                let number = super::minus_signs(number);
                 if self.unit.is_empty() {
-                    number.to_string()
+                    number
                 } else {
                     format!("{number} {}", self.unit)
                 }

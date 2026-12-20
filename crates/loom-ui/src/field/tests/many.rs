@@ -783,7 +783,7 @@ fn a_text_area_is_painted_wrapped_at_its_width() {
         .painted
         .iter()
         .find_map(|piece| match piece {
-            Painted::Text { text, run } if text == long => Some(*run),
+            Painted::Text { text, run } | Painted::Spans { text, run, .. } if text == long => Some(*run),
             _ => None,
         })
         .expect("the area's text is painted");

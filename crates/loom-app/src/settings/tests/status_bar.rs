@@ -140,9 +140,11 @@ fn short_kept_error_shows_in_full(measure: &str, make: fn(App) -> Ui) {
     ui.app_mut().alerts.say(format!("latest {long}"));
     ui.redraw();
     let shown = ui.text(kept).map_or(0.0, |bounds| bounds.width);
+    // Boxes are laid out on whole pixels, edge by edge, so one width can
+    // round to one pixel less where its box starts at another fraction.
     assert!(
-        shown >= whole - 0.01,
-        "the kept error at {} in {measure}: {shown} px of {whole}",
+        shown >= whole - 1.0,
+        "the kept error at {} in {measure}: {shown:?} px of {whole:?}",
         min.width
     );
     let latest = ui.text(&format!("latest {long}")).map_or(0.0, |bounds| bounds.width);

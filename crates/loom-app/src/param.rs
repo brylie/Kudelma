@@ -273,19 +273,11 @@ pub(crate) fn shown_name(name: &str) -> String {
     with_minus_signs(name)
 }
 
-/// `text` with each hyphen before a digit, at the start or after a space,
-/// as the minus sign (U+2212), as a number in dB shows it. A hyphen inside
-/// a word, as in "Low-pass", stays.
+/// `text` with each hyphen before a digit as the minus sign
+/// ([`loom_core::minus_signs`]). A hyphen inside a word, as in "Low-pass",
+/// stays.
 pub(crate) fn with_minus_signs(text: &str) -> String {
-    let mut shown = String::with_capacity(text.len() + 2);
-    let mut previous = ' ';
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        let minus = c == '-' && previous == ' ' && chars.peek().is_some_and(char::is_ascii_digit);
-        shown.push(if minus { '\u{2212}' } else { c });
-        previous = c;
-    }
-    shown
+    loom_core::minus_signs(text)
 }
 
 /// The plain number `value` with `digits` decimals and the spec's unit,

@@ -78,7 +78,7 @@ Panels text "Panel item: Voice one (label)" style=TextStyle { size: 16.0, line_h
 Panels text "Text" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1180.0, y: 148.0, width: 240.0, height: 31.0 }, fill: #1e2025ff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Panels Begin(Rect { x: 1187.0, y: 155.0, width: 227.0, height: 18.0 })
-Panels text "Voice one" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels spans "Voice one" [Span { len: 9, weight: Regular, face: Interface, colour: None, underline: false, proportional: true }] style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
 Panels Begin(Rect { x: 1180.0, y: 148.0, width: 240.0, height: 31.0 })
 Panels End

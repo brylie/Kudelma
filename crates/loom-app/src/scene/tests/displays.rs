@@ -66,18 +66,21 @@ fn lights_and_meters_say_their_value() {
     assert_eq!(display_text(divide, &divide.panel.widgets[2], 0.4, None), "Fired: lit");
     assert_eq!(display_text(divide, &divide.panel.widgets[2], 0.0, None), "Fired: dark");
     let meter = &display::METER;
-    assert_eq!(display_text(meter, &meter.panel.widgets[0], 0.8, None), "Out: -12.0 dB");
+    assert_eq!(
+        display_text(meter, &meter.panel.widgets[0], 0.8, None),
+        "Out: \u{2212}12.0 dB"
+    );
     assert_eq!(
         display_text(meter, &meter.panel.widgets[0], 0.0, None),
-        "Out: below -60 dB"
+        "Out: below \u{2212}60 dB"
     );
     assert_eq!(
         display_text(meter, &meter.panel.widgets[0], 0.0, Some((0.8, 0.9))),
-        "Out: L below -60 dB, R -12.0 dB"
+        "Out: L below \u{2212}60 dB, R \u{2212}12.0 dB"
     );
     assert_eq!(
         display_text(meter, &meter.panel.widgets[0], 0.8, Some((0.0, 0.0))),
-        "Out: L -12.0 dB, R below -60 dB"
+        "Out: L \u{2212}12.0 dB, R below \u{2212}60 dB"
     );
     // A control has no value line here: its text is the parameter value.
     assert_eq!(display_text(divide, &divide.panel.widgets[0], 0.5, None), "");
@@ -126,7 +129,7 @@ fn a_meter_shows_a_display_value_from_its_zero() {
     assert_eq!(range.value(0.5), -18.0);
     assert_eq!(
         display_text(&DYNAMICS, &DYNAMICS.panel.widgets[index], -18.0, None),
-        "Reduction: -18.0 dB"
+        "Reduction: \u{2212}18.0 dB"
     );
 }
 
@@ -300,7 +303,7 @@ fn a_meters_number_is_the_one_its_text_says() {
     let reading = meter_reading(meter, out, 0.8, None).expect("one level is one number");
     assert!((reading.value - -12.0).abs() < 1e-4);
     assert_eq!((reading.min, reading.max), (-60.0, 0.0));
-    assert_eq!(display_text(meter, out, 0.8, None), "Out: -12.0 dB");
+    assert_eq!(display_text(meter, out, 0.8, None), "Out: \u{2212}12.0 dB");
     assert_eq!(meter_reading(meter, out, 0.0, None), None, "below the floor is words");
     assert_eq!(meter_reading(meter, out, 0.8, Some((0.8, 0.9))), None, "two levels");
 
@@ -320,17 +323,23 @@ fn a_meters_number_is_the_one_its_text_says() {
     let inside = meter_reading(dynamics, reduction, -12.04, None).unwrap();
     assert_eq!((inside.min, inside.max), (-36.0, 0.0));
     // The number is the one the text writes, digit for digit.
-    assert_eq!(display_text(dynamics, reduction, -12.04, None), "Reduction: -12.0 dB");
+    assert_eq!(
+        display_text(dynamics, reduction, -12.04, None),
+        "Reduction: \u{2212}12.0 dB"
+    );
     assert_eq!(inside.value, -12.0);
     assert_eq!(meter_reading(dynamics, reduction, 3.26, None).unwrap().value, 3.3);
     assert_eq!(meter_reading(dynamics, reduction, 3.26, None).unwrap().max, 3.3);
     let level = meter_reading(meter, out, 0.7993, None).unwrap();
     assert_eq!(
         display_text(meter, out, 0.7993, None),
-        format!("Out: {:.1} dB", level.value)
+        loom_core::minus_signs(&format!("Out: {:.1} dB", level.value))
     );
     assert_eq!(level.value, format!("{:.1}", level.value).parse::<f32>().unwrap());
-    assert_eq!(display_text(dynamics, reduction, -40.0, None), "Reduction: -40.0 dB");
+    assert_eq!(
+        display_text(dynamics, reduction, -40.0, None),
+        "Reduction: \u{2212}40.0 dB"
+    );
 
     // Nothing else has one.
     let divide = &logic::DIVIDE;

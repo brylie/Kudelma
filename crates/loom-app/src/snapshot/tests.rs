@@ -290,7 +290,7 @@ fn headless_snapshot_shows_right_only_stereo_activity() {
     let value = &meter_tile.widgets[0];
     assert_eq!(value.position, 0.0);
     assert!(value.right.unwrap().0 > 0.0);
-    assert!(value.text.starts_with("Out: L below -60 dB, R "));
+    assert!(value.text.starts_with("Out: L below \u{2212}60 dB, R "));
 
     app.session
         .controller
