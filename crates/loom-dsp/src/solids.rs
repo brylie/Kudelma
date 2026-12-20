@@ -276,9 +276,10 @@ struct Kind {
     /// How fast a mallet's touch gets shorter with pitch: with the pitch to
     /// minus this power, [`TOUCH_FALLS`] where no recording says otherwise.
     /// `None` is one mallet for every bar, as a recorded player used: its
-    /// touch is the same on each, but never longer than half a swing of the
-    /// note: the bar pushes the mallet off as it comes back. The half is our
-    /// own round number.
+    /// touch is the same on each, but in a full blow never longer than half
+    /// a swing of the note: the bar pushes the mallet off as it comes back.
+    /// The half is our own round number. A softer blow still touches
+    /// longer, by `stiffens`, as the recorded soft strokes do.
     falls: Option<f32>,
     /// How the touch follows the speed of the blow: with the speed to this
     /// power. [`HERTZ`] for a solid head, [`WOUND`] for a wound one.
