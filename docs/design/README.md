@@ -28,13 +28,13 @@ An issue is ready to build when all of these hold:
 4. **Open questions are listed,** or the issue says "None".
 5. **The issue links to rules and does not copy them.** It names the spec section, or the catalogue entry for a module that brings no new rules, and says what is in and out of this issue's scope.
 
-Until all five hold, the issue carries `needs spec agreed` and does not carry `good first issue` or `hacktoberfest`.
+Until all five hold, the issue carries `needs spec agreed`.
 
 When a spec section becomes Agreed, the same pull request updates every issue that links to it: cut any rules the issue still copies, and remove `needs spec agreed` only when all five checks hold.
 
 If an issue and its spec disagree, the spec wins. Say so in the pull request, and fix the issue.
 
-**Why:** an AI agent or a new contributor reads the issue first. A rule copied into an issue goes stale when the spec changes, and the reader builds the old rule. Newcomers are the least able to tell a stale issue from a ready one, so newcomer labels wait until the issue is ready.
+**Why:** an AI agent reads the issue first. A rule copied into an issue goes stale when the spec changes, and the reader builds the old rule. An agent new to the area is the least able to tell a stale issue from a ready one.
 
 ## Status
 

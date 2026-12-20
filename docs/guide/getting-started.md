@@ -135,4 +135,4 @@ Bundled examples open as untitled copies. **Save** asks where to write your copy
 
 - [Learn](../learn/README.md) explains the signals and techniques behind these patches.
 - [Module help](../modules/README.md) lists ports, parameters, and examples.
-- [Contributing](../../CONTRIBUTING.md) shows how to report a problem or add an example.
+- [Issues](https://github.com/brylie/LoomDSP/issues) is where to report a problem or ask for a module.

@@ -68,7 +68,7 @@ A change that breaks one of these often still builds. Each link gives the detail
 - Run `mise run check` once, from the start, on the exact tree you ask to have reviewed, in the background and with `nice`. It runs the quick checks and the tests the change can reach, and waits for the machine-wide test queue ([test runs](docs/dev/test-runs.md)). Do not also run `prek run --all-files` by hand.
 - The local check builds no coverage: CI is the coverage gate ([Coverage gate](CONTRIBUTING.md#coverage-gate)). Agents do not run `mise run coverage` or `mise run check-full`.
 - Commit with `git add -A` after the check, so the hooks reuse its passes ([check reuse](docs/dev/check-reuse.md)). Never bypass the hooks with `--no-verify`; fix the cause instead.
-- Push to a draft pull request, read CI there, and mark it ready when CI is green ([Pull requests](CONTRIBUTING.md#pull-requests)).
+- When the check passes, push and open the pull request as ready for review, so CodeRabbit reviews it while CI runs. One feature per pull request; avoid stacks ([how work becomes pull requests](docs/dev/pull-requests.md)).
 - In a new worktree, run `mise trust`, `mise install`, and `scripts/setup-worktree-target.sh` first ([Build and test](CONTRIBUTING.md#build-and-test)).
 
 ## Reading code
