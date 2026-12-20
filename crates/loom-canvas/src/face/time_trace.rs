@@ -94,8 +94,13 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
                     min_px,
                 ));
                 for [from, to] in lit_runs(&path.points) {
-                    let x0 = lane.x + from * lane.width;
-                    let x1 = (lane.x + to * lane.width).max(x0 + t.lane_min);
+                    // At least `lane_min` wide, grown leftward at the
+                    // lane's right end, so it never leaves the lane.
+                    let right = lane.x + lane.width;
+                    let x1 = (lane.x + to * lane.width)
+                        .max(lane.x + from * lane.width + t.lane_min)
+                        .min(right);
+                    let x0 = (lane.x + from * lane.width).min(x1 - t.lane_min).max(lane.x);
                     let rect = Rect::new(Point::new(x0, lane.y), Size::new(x1 - x0, lane.height));
                     fills.push(Shape::new(rect, 0.0, style.signal(signal), Color::TRANSPARENT, 0.0));
                 }

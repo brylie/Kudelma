@@ -402,7 +402,10 @@ impl TimeTraces {
         // before the app knows the plot's height.
         let pixel = want.drawn.map_or(0.0, |drawn| 2.0 / drawn.height.max(1) as f32);
         let mut paths = Vec::new();
-        if full && low < 0.0 && high > 0.0 {
+        // A face that has heard nothing sends no path at all, so it reads
+        // as silent, not as a gate held low.
+        let heard_any = heard.iter().any(|&h| h);
+        if full && heard_any && low < 0.0 && high > 0.0 {
             paths.push(TracePath {
                 points: vec![[0.0, y(0.0)], [1.0, y(0.0)]],
                 look: PathLook::Zero,
@@ -416,9 +419,9 @@ impl TimeTraces {
                 PathLook::Lane(_) => columns
                     .iter()
                     .enumerate()
-                    .map(|(i, c)| {
-                        let high = c.is_some_and(|c| c.high > loom_core::signal::GATE_HIGH);
-                        [i as f32 / n as f32, if high { 1.0 } else { 0.0 }]
+                    .filter_map(|(i, c)| {
+                        let high = c.as_ref()?.high > loom_core::signal::GATE_HIGH;
+                        Some([i as f32 / n as f32, if high { 1.0 } else { 0.0 }])
                     })
                     .collect(),
                 _ => band(columns, &x, &y, pixel),

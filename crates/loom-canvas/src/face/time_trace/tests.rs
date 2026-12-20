@@ -143,3 +143,21 @@ fn an_edge_close_to_its_threshold_draws_nothing() {
     assert!(near > 0, "the threshold still draws");
     assert!(near < edges(0.5), "the near edge draws no dashes");
 }
+
+/// A short pulse at the lane's right end grows leftward to its minimum
+/// width, so it stays inside the lane.
+#[test]
+fn a_short_pulse_at_the_end_stays_in_the_lane() {
+    let t = Trace {
+        paths: vec![TracePath {
+            points: vec![[0.0, 0.0], [0.9999, 1.0]],
+            look: PathLook::Lane(SignalRole::Gate),
+        }],
+        ..Default::default()
+    };
+    let (mut segments, mut fills) = (Vec::new(), Vec::new());
+    geometry(area(), &t, &DARK, &mut segments, &mut fills);
+    let [x, _, w, _] = fills[0].rect();
+    assert!((w - DARK.faces.trace.lane_min).abs() < 1e-3, "{w}");
+    assert!(x + w <= area().x + area().width + 1e-3, "{x} + {w}");
+}
