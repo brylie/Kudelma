@@ -75,7 +75,7 @@ fn rows_file(shaper: &[[f64; STEPS]], drive: &[[f64; STEPS]]) -> String {
          //! 12 and 38), from `match_table::build_row`.\n\
          //! Written by `LOOM_UPDATE_MATCH=1 cargo test -p loom-dsp match_table`;\n\
          //! do not edit it by hand.\n\
-         #![allow(clippy::approx_constant, reason = \"generated levels, not constants\")]\n\n\
+         \n\
          use super::STEPS;\n",
     );
     let mut table = |name: &str, rows: &[[f64; STEPS]], what: &dyn Fn(usize) -> String| {

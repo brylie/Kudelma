@@ -2251,7 +2251,10 @@ impl<A: App> Runtime<A> {
 
     /// Runs one step of the input route on `event` (`KEY_ROUTE`), and
     /// returns true when the step took it, so it goes no further.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one step of the key route reads the event and writes the turn's outputs"
+    )]
     fn key_step(
         &mut self,
         step: KeyStep,

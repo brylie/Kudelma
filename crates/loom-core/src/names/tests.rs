@@ -1,5 +1,7 @@
-// edge: these tests check the name lookups themselves (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: these tests check the name lookups themselves (ADR-0080)"
+)]
 
 use super::*;
 use crate::descriptor::fixtures::NAMED;

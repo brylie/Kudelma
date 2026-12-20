@@ -514,8 +514,10 @@ fn a_control_change_at_the_top_renders_as_the_top_of_the_range() {
 /// and 512: Save to library and Insert keep what plays (sub-patches.md,
 /// Library).
 #[test]
-// edge: sets a parameter by the name the sub-patch file exposes (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: sets a parameter by the name the sub-patch file exposes (ADR-0080)"
+)]
 fn a_sub_patch_saved_to_the_library_plays_the_same_inserted_again() {
     use loom_patch::{FlatIds, Hierarchy, Layout, ModulePath};
     let nested = load_patch(&patch_path("nested-subtractive.ron"));

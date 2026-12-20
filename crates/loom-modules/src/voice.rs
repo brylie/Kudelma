@@ -964,6 +964,10 @@ impl Assign {
     };
 
     /// An input's fixed-value default.
+    #[expect(
+        clippy::panic,
+        reason = "every caller is a constant, so a default that is not a fixed value stops the build"
+    )]
     const fn port_default(port: usize) -> f32 {
         match ASSIGN.inputs[port].default {
             PortDefault::Value(value) => value,

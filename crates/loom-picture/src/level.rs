@@ -155,8 +155,7 @@ impl Reader<'_> {
     }
 
     /// A sub-patch's, a port's, or a slot's tile.
-    // edge: reads a port tile's kind (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(clippy::disallowed_methods, reason = "edge: reads a port tile's kind (ADR-0080)")]
     fn structural(&self, id: ModuleId, tile: &Tile) -> LevelTile {
         let icon = match tile {
             Tile::Instance(_) => TileIcon::SubPatch,
@@ -185,8 +184,10 @@ impl Reader<'_> {
     }
 
     /// The tile an end of a cable is on, and its port's place there.
-    // edge: reads the port names a patch saves (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: reads the port names a patch saves (ADR-0080)"
+    )]
     fn port(&self, (lid, name): &(u32, String), input: bool) -> Option<(u32, usize)> {
         let id = self.hierarchy.id_at(&self.level, *lid)?;
         let index = if let Some(node) = self.graph.node(id) {
@@ -215,8 +216,10 @@ impl Reader<'_> {
     }
 
     /// The module output that a cable's source end stands for.
-    // edge: reads the port names a patch saves (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: reads the port names a patch saves (ADR-0080)"
+    )]
     fn source(&self, end: &(u32, String)) -> Option<OutputRef> {
         let (module, name) = self.behind.source(&self.level, end)?;
         Some(OutputRef {

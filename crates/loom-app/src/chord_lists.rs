@@ -7,8 +7,10 @@
 //! The words come from one table, [`crate::chord_words`], so a list, a
 //! cell's hover text, and a screen reader never name a chord two ways.
 
-// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
 
 use crate::App;
 use crate::chord_words::{self, Form, ROOT_NAMES};

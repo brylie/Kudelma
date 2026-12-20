@@ -2,7 +2,6 @@
 //! 12 and 38), from `match_table::build_row`.
 //! Written by `LOOM_UPDATE_MATCH=1 cargo test -p loom-dsp match_table`;
 //! do not edit it by hand.
-#![allow(clippy::approx_constant, reason = "generated levels, not constants")]
 
 use super::STEPS;
 

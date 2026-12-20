@@ -296,7 +296,10 @@ impl Bands {
     /// One frame of the bands for `x`: the sum of each band's band-pass
     /// times its damping, so each peaks at its level (rule 36). A band at
     /// or above `highest_hz` is silent and cleared (rule 37).
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "per-frame values on the audio path, passed by value so nothing is built per frame"
+    )]
     fn tick(
         &mut self,
         x: f32,
@@ -398,7 +401,10 @@ impl Bank {
     }
 
     /// One frame of the bands of `tuning`, before the level.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "per-frame values on the audio path, passed by value so nothing is built per frame"
+    )]
     fn run(
         &mut self,
         ctx: &ProcessContext<'_>,

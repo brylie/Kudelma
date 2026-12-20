@@ -248,7 +248,10 @@ macro_rules! input {
         // A named `const` item, not an inline `const { … }` block:
         // it is evaluated when the code is checked, so `cargo check`
         // and clippy stop at a wrong name too.
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the macro checks a literal name when it builds (ADR-0080)"
+        )]
         const KEY: $crate::InputKey = $descriptor.input_key($name);
         KEY
     }};
@@ -262,7 +265,10 @@ macro_rules! output {
         // A named `const` item, not an inline `const { … }` block:
         // it is evaluated when the code is checked, so `cargo check`
         // and clippy stop at a wrong name too.
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the macro checks a literal name when it builds (ADR-0080)"
+        )]
         const KEY: $crate::OutputKey = $descriptor.output_key($name);
         KEY
     }};
@@ -277,7 +283,10 @@ macro_rules! param {
         // A named `const` item, not an inline `const { … }` block:
         // it is evaluated when the code is checked, so `cargo check`
         // and clippy stop at a wrong name too.
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the macro checks a literal name when it builds (ADR-0080)"
+        )]
         const KEY: $crate::ParamKey = $descriptor.param_key($name);
         KEY
     }};
@@ -291,7 +300,10 @@ macro_rules! data {
         // A named `const` item, not an inline `const { … }` block:
         // it is evaluated when the code is checked, so `cargo check`
         // and clippy stop at a wrong name too.
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the macro checks a literal name when it builds (ADR-0080)"
+        )]
         const KEY: $crate::DataKey = $descriptor.data_key($name);
         KEY
     }};
@@ -305,7 +317,10 @@ macro_rules! display {
         // A named `const` item, not an inline `const { … }` block:
         // it is evaluated when the code is checked, so `cargo check`
         // and clippy stop at a wrong name too.
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the macro checks a literal name when it builds (ADR-0080)"
+        )]
         const KEY: $crate::DisplayKey = $descriptor.display_key($name);
         KEY
     }};
@@ -322,7 +337,10 @@ macro_rules! input_index {
         // A named `const` item, not an inline `const { … }` block:
         // it is evaluated when the code is checked, so `cargo check`
         // and clippy stop at a wrong name too.
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the macro checks a literal name when it builds (ADR-0080)"
+        )]
         const KEY: usize = $descriptor.input_key($name).index();
         KEY
     }};
@@ -336,7 +354,10 @@ macro_rules! output_index {
         // A named `const` item, not an inline `const { … }` block:
         // it is evaluated when the code is checked, so `cargo check`
         // and clippy stop at a wrong name too.
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the macro checks a literal name when it builds (ADR-0080)"
+        )]
         const KEY: usize = $descriptor.output_key($name).index();
         KEY
     }};
@@ -351,7 +372,10 @@ macro_rules! param_index {
         // A named `const` item, not an inline `const { … }` block:
         // it is evaluated when the code is checked, so `cargo check`
         // and clippy stop at a wrong name too.
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the macro checks a literal name when it builds (ADR-0080)"
+        )]
         const KEY: usize = $descriptor.param_key($name).index();
         KEY
     }};
@@ -365,7 +389,10 @@ macro_rules! data_index {
         // A named `const` item, not an inline `const { … }` block:
         // it is evaluated when the code is checked, so `cargo check`
         // and clippy stop at a wrong name too.
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the macro checks a literal name when it builds (ADR-0080)"
+        )]
         const KEY: usize = $descriptor.data_key($name).index();
         KEY
     }};
@@ -379,7 +406,10 @@ macro_rules! display_index {
         // A named `const` item, not an inline `const { … }` block:
         // it is evaluated when the code is checked, so `cargo check`
         // and clippy stop at a wrong name too.
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the macro checks a literal name when it builds (ADR-0080)"
+        )]
         const KEY: usize = $descriptor.display_key($name).index();
         KEY
     }};

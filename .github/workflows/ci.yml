@@ -18,8 +18,10 @@ on:
   workflow_dispatch:
 
 # A newer push to the same branch or PR cancels the older run.
+# The weekly scheduled run has its own group, so a merge to main never
+# cancels it and its metrics report is kept.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && '-schedule' || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -104,11 +106,26 @@ jobs:
       - name: Test selection
         if: ${{ !cancelled() }}
         run: python -m unittest discover -s scripts/tests -p test_test_run.py
+      # The release tag rules (ADR-0097), so a bad rule shows before a tag.
+      - name: Release tags
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -s scripts/tests -p test_release_version.py
       # Hard rule 6: the portable crates use no files, processes, threads,
       # or clocks.
       - name: Portable crates
         if: ${{ !cancelled() }}
         run: mise run portable
+      # The quality harness (docs/dev/quality-harness.md): collectors write
+      # JSON, and Conftest runs the Rego policies in policy/ over it, so no
+      # build. Suppressions and sizes may not grow past their baselines, and
+      # crates keep their layers. A change to a protected file or a raised
+      # baseline is a warning, shown on the pull request for a person to see.
+      # HEAD^1 is the base branch, as the checkout above fetches it.
+      - name: Quality harness
+        if: ${{ !cancelled() }}
+        env:
+          LOOM_HARNESS_BASE: HEAD^1
+        run: mise run policy
       # The scripts that prune and sweep worktree targets delete build
       # output, so their tests run here too, on Linux, with stand-ins for
       # macOS tools.

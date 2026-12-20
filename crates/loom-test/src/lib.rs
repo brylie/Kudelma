@@ -35,10 +35,12 @@
 #![warn(missing_docs)]
 
 pub mod lists;
+mod quiet;
 mod reference;
 mod signal;
 mod temp_dir;
 
+pub use quiet::{assert_no_blocking, can_check_blocking};
 pub use reference::{UPDATE_VAR, check_channels};
 pub use signal::Signal;
 pub use temp_dir::TempDir;
@@ -398,8 +400,10 @@ impl Harness {
     /// Output layout at a frame, or maximum capacity across a scripted render.
     fn output_layout(&self, frame: Option<usize>) -> testing::BundleLayout {
         let mut voices = 1;
-        // An edge (ADR-0080): the copy count, on any module that has one.
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "edge: the copy count, on any module that has one (ADR-0080)"
+        )]
         let count_param = self.descriptor.param_index(loom_core::shared_names::VOICES);
         if let Some(index) = count_param {
             let mut count = self.descriptor.params[index].default;

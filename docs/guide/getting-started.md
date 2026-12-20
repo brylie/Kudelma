@@ -10,11 +10,10 @@ LoomDSP is in early alpha. This guide covers the current source build. Check the
 
 ### Download (easiest)
 
-1. Open the [latest release](https://github.com/brylie/LoomDSP/releases/latest) and download the file for your computer: `macos-arm64` for Apple Silicon Macs, `macos-x86_64` for Intel Macs, `windows-x86_64` for Windows, or `linux-x86_64` for Linux.
+1. Open the [releases page](https://github.com/brylie/LoomDSP/releases) and download the file for your computer: `macos-arm64` for Apple Silicon Macs, or `linux-x86_64` for Linux. There is no download yet for Intel Macs or Windows; build LoomDSP from source there.
 2. Extract it: unzip it, or on Linux unpack the `.tar.gz` file with `tar -xzf`.
-3. Open LoomDSP. These early alpha builds are not signed yet, so your system warns the first time:
-   - **macOS:** double-click `LoomDSP.app`. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside LoomDSP. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
-   - **Windows:** double-click `loom-app.exe`. On the "Windows protected your PC" screen, choose **More info**, then **Run anyway**.
+3. Open LoomDSP. A signed macOS download asks once whether to open an app from the internet; choose **Open**. The release notes say whether a release is signed. Otherwise your system warns the first time:
+   - **macOS, unsigned:** double-click `LoomDSP.app`. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside LoomDSP. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
    - **Linux:** run `./loom-app` in a terminal. If it does not start, run `chmod +x loom-app` first.
 4. In the app, open `fm-feedback.ron` from the `patch-library/patches` folder in the download.
 

@@ -80,7 +80,7 @@ fn every_module_never_allocates() {
             let frames = [1, 32, 128, 129, 1024][i % 5];
 
             // Audio thread: no allocation allowed.
-            assert_no_alloc(|| {
+            on_audio_thread(|| {
                 parts.engine.process(&mut left[..frames], &mut right[..frames]);
             });
         }
@@ -131,7 +131,7 @@ fn a_gate_shaper_burst_never_allocates() {
     // before 0.65 s, so it would pass. Then the delay jumps to 2 s and stays
     // there, so no later gate starts before 1 s.
     for block in 0..(2.0 * SAMPLE_RATE) as usize / 512 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
         let high = parts.telemetry.meters().any(|reading| reading.peak > 0.0);
         let seconds = (block * 512) as f32 / SAMPLE_RATE;
         if (0.5..0.6).contains(&seconds) {
@@ -226,7 +226,7 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
         parts.controller.commit().unwrap();
 
         let frames = [1, 32, 77, 128, 1024][i % 5];
-        assert_no_alloc(|| {
+        on_audio_thread(|| {
             parts.engine.process(&mut left[..frames], &mut right[..frames]);
         });
     }
@@ -298,7 +298,7 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
         c.commit().unwrap();
 
         let frames = [1, 32, 77, 128, 1024][i % 5];
-        assert_no_alloc(|| {
+        on_audio_thread(|| {
             parts.engine.process(&mut left[..frames], &mut right[..frames]);
         });
     }
@@ -386,7 +386,7 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
         c.commit().unwrap();
 
         let frames = [1, 32, 77, 128, 1024][i % 5];
-        assert_no_alloc(|| {
+        on_audio_thread(|| {
             parts.engine.process(&mut left[..frames], &mut right[..frames]);
         });
     }
@@ -449,7 +449,7 @@ fn voice_assigner_never_allocates_at_eight_voices() {
             parts.midi.send(MidiEvent::note_off(7, 0, key.wrapping_sub(5)));
         }
         let frames = [1, 77, 128, 512][i % 4];
-        assert_no_alloc(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+        on_audio_thread(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
     }
 }
 
@@ -493,7 +493,7 @@ fn divide_counting_never_allocates() {
     for i in 0..40usize {
         parts.telemetry.meters().for_each(drop);
         let frames = [1, 77, 256][i % 3];
-        assert_no_alloc(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+        on_audio_thread(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
     }
     let reader = parts.controller.display_reader();
     let count = |module, index| {
@@ -537,7 +537,7 @@ fn module_data_never_allocates() {
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
     let mut run = |parts: &mut loom_core::EngineParts| {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     };
     run(&mut parts);
     for _ in 0..4 {
@@ -594,7 +594,7 @@ fn wavetable_levels_never_allocate() {
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
     let mut run = |parts: &mut loom_core::EngineParts| {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     };
     run(&mut parts);
     for frames in [1, 3, 2] {
@@ -642,7 +642,7 @@ fn the_wavetable_oscillator_never_allocates_through_a_swap() {
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
     let mut run = |parts: &mut loom_core::EngineParts| {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     };
     run(&mut parts);
     let tables = [
@@ -703,7 +703,7 @@ fn curves_and_patterns_never_allocate() {
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
     let mut run = |parts: &mut loom_core::EngineParts| {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     };
     run(&mut parts);
     let set = |parts: &mut loom_core::EngineParts, slot: loom_core::DataKey, value: SlotData| {
@@ -855,7 +855,7 @@ fn switching_scales_never_allocates() {
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];
     for _ in 0..64 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
         parts.controller.collect_garbage();
     }
     let index = data_index!(pitch::SCALE, "scales");
@@ -871,7 +871,7 @@ fn switching_scales_never_allocates() {
         .set_data(scale, index, loom_core::SlotData::Pattern(std::sync::Arc::new(pattern)))
         .unwrap();
     for _ in 0..64 {
-        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
         parts.controller.collect_garbage();
     }
 }
@@ -949,7 +949,7 @@ fn chord_changes_never_allocate() {
         }
         parts.controller.collect_garbage();
         let frames = [1, 77, 128, 512][i % 4];
-        assert_no_alloc(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+        on_audio_thread(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
     }
 }
 
@@ -1010,7 +1010,7 @@ fn sequencer_lanes_never_allocate() {
         }
         parts.controller.collect_garbage();
         let frames = [1, 77, 128, 512][i % 4];
-        assert_no_alloc(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+        on_audio_thread(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
     }
 }
 
@@ -1106,6 +1106,6 @@ fn note_sources_never_allocate_with_full_lists() {
         parts.telemetry.scope().for_each(drop);
         let frames = [1, 77, 128, 512][i % 4];
         // Audio thread: no allocation allowed.
-        assert_no_alloc(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+        on_audio_thread(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
     }
 }

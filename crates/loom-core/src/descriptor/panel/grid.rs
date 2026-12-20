@@ -1,8 +1,10 @@
 //! The step grid on a panel: its binding to a pattern slot, and the
 //! registry's checks of it (panel-widgets.md, Step grid).
 
-// edge: checks and reads a descriptor's own panel and face data (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks and reads a descriptor's own panel and face data (ADR-0080)"
+)]
 
 use super::{Widget, WidgetKind};
 use crate::descriptor::{DataKind, DisplayKind, LaneKind, ModuleDescriptor};

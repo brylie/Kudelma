@@ -25,6 +25,11 @@
 //! functions, stay in this file, because a child module cannot see its
 //! siblings' private items. Why: ADR-0034.
 
+#![expect(
+    clippy::expect_used,
+    reason = "control thread (ADR-0001): a broken invariant here is a bug to stop on, and no audio runs on this thread"
+)]
+
 use crate::compile::{CompileReport, FadeKey, Fades, Wiring, compile_with_fades};
 use crate::descriptor::{
     DisplayKey, InputKey, ModuleConfig, ModuleDescriptor, OutputKey, ParamKey, ParamRange, Polarity,
@@ -686,8 +691,10 @@ impl Controller {
 
     /// Resolves a named parameter on a graph module. An edge (ADR-0080);
     /// code uses [`param`](Self::param).
-    // edge: looks up a name the caller read from data (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: looks up a name the caller read from data (ADR-0080)"
+    )]
     pub fn param_index(&self, module: ModuleId, name: &str) -> Result<usize, LoomError> {
         let node = self.node(module)?;
         node.parameter_index(name).ok_or_else(|| LoomError::NoSuchParam {

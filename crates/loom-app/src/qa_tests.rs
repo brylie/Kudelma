@@ -1574,8 +1574,10 @@ const VOICE_TILE: u32 = 2;
 /// Swaps the Synth voice's Filter slot to the Ladder from the voice tile's
 /// menu, `Swap Filter to Ladder`, and checks the swap on the tape: no step
 /// larger than the fade allows, the cables kept, and the cutoff carried.
-// edge: reads the cutoff of each filter kind, a name both share (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads the cutoff of each filter kind, a name both share (ADR-0080)"
+)]
 fn swap_the_voice_filter(run: &mut Run) {
     use loom_core::ModuleNames as _;
     let definition_cables = |app: &App| {

@@ -396,7 +396,10 @@ impl CanvasModel<'_> {
     /// Paints a tile's faces' words (module-faces.md): the legend's
     /// names under the curve (H3); the readouts under that (G8); and, for a face
     /// under its minimum size, its spoken line as text, cut from the end.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a paint pass needs the module, its values, the view transform, and the painter"
+    )]
     fn paint_face_text(
         &self,
         state: &CanvasInput,
@@ -837,7 +840,10 @@ impl CanvasModel<'_> {
     /// label), and else "Simplified" on a face the frame budget stepped down
     /// (rule 5). A mark that lies over a trace has a backing of its area's
     /// own fill, so it keeps its contrast.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a paint pass needs the module, its values, the view transform, and the painter"
+    )]
     fn paint_corner_marks(
         &self,
         state: &CanvasInput,

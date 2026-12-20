@@ -440,8 +440,10 @@ fn a_sub_patch_written_as_a_file_opens_on_its_own_and_inserts_back_the_same() {
 /// value, a module, a move) and not with an exposed value, which belongs
 /// to the instance (sub-patches.md, Copies and editing).
 #[test]
-// edge: sets a parameter by the name the sub-patch file exposes (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: sets a parameter by the name the sub-patch file exposes (ADR-0080)"
+)]
 fn linked_fingerprints_change_with_an_edit_inside_but_not_with_an_exposed_value() {
     let (mut controller, mut hierarchy, inserted) = insert_voice(true);
     let layout = |_| Layout::default();

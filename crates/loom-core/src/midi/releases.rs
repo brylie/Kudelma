@@ -97,7 +97,12 @@ impl Releases {
             let input = (sources.rotate_right(cursor.source).trailing_zeros() + cursor.source) % 64;
             sources &= !(1 << input);
             cursor.source = (input + 1) % 64;
-            let keys = self.sources[input as usize].get().expect("prepared before publication");
+            // A source is prepared before its bit is published, so it is set.
+            // A test fails if it is not; a release build skips it instead of
+            // panicking on the audio thread.
+            let keys = self.sources[input as usize].get();
+            debug_assert!(keys.is_some(), "prepared before publication");
+            let Some(keys) = keys else { continue };
             let mut groups = keys.groups.swap(0, Ordering::AcqRel);
             let mut remaining = 0;
             while groups != 0 && room != 0 && budget != 0 {

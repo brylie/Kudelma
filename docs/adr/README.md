@@ -79,7 +79,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0024](0024-widgets-follow-the-kind-of-value.md) | Widgets follow the kind of value, and structured data has shared kinds | Accepted |
 | [0025](0025-one-design-language-and-derived-panels.md) | One design language, and panels derived from the declaration | Accepted |
 | [0026](0026-browser-demo-feasibility.md) | A browser demo waits for a spike; pre-rendered audio examples come first | Accepted |
-| [0027](0027-prebuilt-release-downloads.md) | Prebuilt release downloads from a tagged GitHub Actions build | Accepted |
+| [0027](0027-prebuilt-release-downloads.md) | Prebuilt release downloads from a tagged GitHub Actions build (platform list and unsigned builds superseded by ADR-0097) | Accepted |
 | [0028](0028-app-accessibility-waits-for-iced.md) | App accessibility waits for AccessKit support in Iced | Superseded by ADR-0041 |
 | [0029](0029-module-families-and-a-shared-palette.md) | Module families and a shared palette (family header colours superseded by ADR-0052) | Accepted |
 | [0030](0030-panels-hide-controls-a-mode-does-not-use.md) | Panels hide the controls a mode does not use | Accepted |
@@ -148,5 +148,6 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0094](0094-a-plain-value-may-be-played-and-modulated.md) | A plain value may be played and modulated too | Accepted |
 | [0095](0095-a-port-range-may-follow-a-choice.md) | A port's range may follow a choice on its own module | Accepted |
 | [0096](0096-an-empty-step-shows-a-faint-dot.md) | An empty step shows a faint dot | Accepted |
+| [0097](0097-versions-and-what-a-release-promises.md) | Versions, release candidates, and what a release promises | Accepted |
 | [0098](0098-the-interface-is-set-in-a-bundled-font.md) | The interface is set in a bundled font | Accepted |
 <!-- adr-index end -->

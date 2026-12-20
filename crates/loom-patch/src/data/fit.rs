@@ -1,8 +1,10 @@
 //! Cutting the data of a patch to the slots it is in, and what the player is
 //! told about it (`docs/design/module-data.md`, In the patch file).
 
-// edge: loom-patch works on the names a patch file saves (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
 
 use super::{DataPlace, PatchData, name};
 use crate::{Patch, PatchModule};

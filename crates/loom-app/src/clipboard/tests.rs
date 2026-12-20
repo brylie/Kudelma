@@ -405,8 +405,10 @@ fn copy_and_paste_unknown_module_keeps_unconnected_ports() {
 
 /// Copied links keep their named endpoints when unused ports precede them.
 #[test]
-// edge: an unknown module has no descriptor, so its ports and parameters go by name (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: an unknown module has no descriptor, so its ports and parameters go by name (ADR-0080)"
+)]
 fn copy_unknown_module_remaps_named_links() {
     let mut c = parts().controller;
     let unknown = ModuleId(71);

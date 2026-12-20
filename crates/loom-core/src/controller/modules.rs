@@ -138,7 +138,10 @@ impl Controller {
     /// [`LoomError::ModuleIdOutOfRange`] for an ID above [`ModuleId::MAX`],
     /// and with [`LoomError::DuplicateModuleId`] for one already in use.
     pub fn add_module_with_id(&mut self, id: ModuleId, descriptor: &'static ModuleDescriptor) -> Result<(), LoomError> {
-        #[allow(clippy::disallowed_methods)] // The ID comes from the descriptor, not from outside.
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "edge: the ID comes from the descriptor, not from outside (ADR-0080)"
+        )]
         let registered = self.registry.get(descriptor.id);
         if !registered.is_some_and(|registered| std::ptr::eq(registered, descriptor)) {
             return Err(LoomError::UnregisteredDescriptor(descriptor.id));
@@ -153,8 +156,10 @@ impl Controller {
     /// An edge (ADR-0080): for a kind that comes from outside the program,
     /// such as the control channel. Code names a module with
     /// [`add_module`](Self::add_module) and its descriptor.
-    // edge: the by-name API, for names read from a patch file (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the by-name API, for names read from a patch file (ADR-0080)"
+    )]
     pub fn add_module_by_kind(&mut self, kind: &str) -> Result<ModuleId, LoomError> {
         let descriptor = self.registry.resolve(kind)?;
         let id = ModuleId(self.next_id);
@@ -166,8 +171,10 @@ impl Controller {
     /// [`add_module_with_id`](Self::add_module_with_id) does by descriptor.
     ///
     /// An edge (ADR-0080): for a kind read from a patch file.
-    // edge: the by-name API, for names read from a patch file (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the by-name API, for names read from a patch file (ADR-0080)"
+    )]
     pub fn add_module_by_kind_with_id(&mut self, id: ModuleId, kind: &str) -> Result<(), LoomError> {
         let descriptor = self.registry.resolve(kind)?;
         self.add_descriptor(id, descriptor)
