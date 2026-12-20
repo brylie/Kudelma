@@ -188,7 +188,8 @@ fn item(item: &Item) -> Element {
     };
     // A live item's text is its sample, and its words the live value
     // table's. An item with a short form shows it, and its words are its
-    // accessible text and its hover text.
+    // accessible text and its hover text, with any more it says after
+    // them.
     let text = if item.kind == Kind::Live {
         Element::live_text(item.text.clone(), set)
     } else {
@@ -197,10 +198,11 @@ fn item(item: &Item) -> Element {
     // Quiet, as the whole bar is, until something is wrong.
     let text = text.colour(item.tone.map_or(crate::style::QUIET, tone_colour));
     let text = text.key(item.name).access(access);
-    let hover = item
-        .hover
-        .clone()
-        .or_else(|| item.short.as_ref().map(|_| item.text.clone()));
+    let hover = match (&item.short, &item.hover) {
+        (Some(_), Some(more)) => Some(format!("{}\n{more}", item.text)),
+        (Some(_), None) => Some(item.text.clone()),
+        (None, hover) => hover.clone(),
+    };
     let text = match hover {
         Some(hover) => text.hover_text(hover),
         None => text,

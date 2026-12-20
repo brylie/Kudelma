@@ -1018,6 +1018,38 @@ fn the_input_counts_show_as_symbols_with_the_words_aloud_and_on_hover() {
     );
 }
 
+/// Silenced output samples show as "Bad samples silenced", so the bar does
+/// not read as if the whole output were muted. The words "Output: bad
+/// samples silenced" are its accessible value and start its hover text,
+/// before the count (visual-system.md, Room for the kept error; navigator
+/// ruling #14).
+#[test]
+fn silenced_samples_show_short_with_the_words_aloud_and_first_on_hover() {
+    let (_dir, mut ui) = playing("stats-silenced-short");
+    ui.app_mut().alerts.set_output_warnings(true, false);
+    ui.redraw();
+    let words = "Output: bad samples silenced";
+    let shown = ui.text("Bad samples silenced").expect("the short form shows");
+    assert!(ui.text(words).is_none(), "the words do not show in the bar");
+    let tree = ui.a11y_tree();
+    let silenced = tree.node_by_id(&stats_id().with("silenced"));
+    assert!(
+        format!("{:?} {:?}", silenced.name(), silenced.value()).contains(words),
+        "a screen reader hears the words: {:?} {:?}",
+        silenced.name(),
+        silenced.value()
+    );
+    ui.move_to(shown.center());
+    ui.lay_out_panels();
+    let hover = ui.painted_texts(loom_ui::Layer::Overlays);
+    assert!(
+        hover
+            .iter()
+            .any(|(text, _)| text.starts_with(words) && text.contains("since the engine started")),
+        "the words, then the count, on hover: {hover:?}"
+    );
+}
+
 /// With no MIDI input, the bar shows "MIDI: none", and its accessible text
 /// and hover text say "MIDI: no inputs".
 #[test]

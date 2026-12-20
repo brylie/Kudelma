@@ -227,6 +227,7 @@ impl App {
             if stats.output_silenced {
                 items.push(Item {
                     hover: Some(since_start(&engine.output_silenced)),
+                    short: Some("Bad samples silenced".to_string()),
                     ..item(
                         "silenced",
                         "stats/silenced",
