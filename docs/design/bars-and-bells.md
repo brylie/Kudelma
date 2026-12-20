@@ -67,33 +67,42 @@ The body and the place it is hit. A line is the bar, the tube, the bowl, or the 
 
 ## Recipe
 
-Modal synthesis, a raised-cosine touch whose time follows Hertz's law of contact, the shapes of a free bar, and loudness evened with the K-weighting of ITU-R BS.1770. The ratios of the marimba's modes are from T. D. Rossing, J. Yoo, and A. Morrison, "Acoustics of percussion instruments: An update", *Acoust. Sci. & Tech.* 25(6), 2004, which was read.
+Modal synthesis, a raised-cosine touch whose time follows Hertz's law of contact (a steeper law for the marimba's wound mallets, [below](#the-marimba-against-recordings)), the shapes of a free bar, and loudness evened with the K-weighting of ITU-R BS.1770. The ratios of the marimba's modes are from T. D. Rossing, J. Yoo, and A. Morrison, "Acoustics of percussion instruments: An update", *Acoust. Sci. & Tech.* 25(6), 2004, which was read.
 
 The methods are older, and their first texts were not opened: J. M. Adrien, 1991, for modal synthesis, H. Hertz, 1882, for the contact, and P. M. Morse, 1948, for the bar. Our own tests check what rests on them. The [evidence](../research/2026-12-15-struck-bars-and-bells.md#sources) names the source of each instrument's numbers.
 
 ### The marimba against recordings
 
-The marimba's third mode and its usual mallet are set against six fortissimo notes of the [University of Iowa Musical Instrument Samples](https://theremin.music.uiowa.edu/mis.html), played by Andrew Thierauf. Each mode is read as a straight fall in decibels and followed back to the blow. The table gives where a mode starts, in decibels under the first mode, and how long the third rings as a share of the first.
+The marimba's third mode and its mallet are set against two open collections. Each mode is read as a straight fall in decibels and followed back to the blow, so a few milliseconds of doubt about the onset are a few decibels of doubt here.
 
-| Note and mallet | Second mode | Third mode | Third mode's ring |
-|---|---|---|---|
-| C4, yarn, recorded | 9 | 10 | 0.06 |
-| C4, cord, recorded | on a node | 7 | 0.06 |
-| C4, rubber, recorded | on a node | 2 | 0.05 |
-| E4, rubber, recorded | 18 | 7 | 0.05 |
-| G4, rubber, recorded | 12 | 17 | 0.06 |
-| C5, rubber, recorded | 15 | 19 | 0.06 |
-| C4, ours, usual mallet, full blow | 11 | 12 | 0.06 |
-| C4, ours, hardest mallet, full blow | 10 | 3 | 0.06 |
-| C5, ours, usual mallet, full blow | 12 | 8 | 0.06 |
+**Fortissimo notes** of the [University of Iowa Musical Instrument Samples](https://theremin.music.uiowa.edu/mis.html), played by Andrew Thierauf. The table gives where a mode starts against the first mode, in decibels, for the recording and for ours at a full blow of the usual mallet.
 
-Three choices follow, each a departure that the recordings ask for:
+| Note and mallet | Second mode, recorded | Second mode, ours | Third mode, recorded | Third mode, ours |
+|---|---|---|---|---|
+| C2, yarn | on a node | −9 | −9 | +7 |
+| C3, yarn | −14 | −9 | +2 | +2 |
+| C4, yarn | −12 | −11 | −13 | −12 |
+| C5, yarn | −29 | −19 | −37 | −25 |
+| C6, yarn | −31 | −28 | gone | −57 |
+| C4, cord | on a node | | −10 | |
+| C4, rubber | on a node | −9 with the hardest | −5 | +2 with the hardest |
+| E4, rubber | −18 | | −8 | |
+| G4, rubber | −12 | | −17 | |
+| C5, rubber | −15 | −11 with the hardest | −19 | −3 with the hardest |
+
+The recorded third mode rings 0.06 to 0.08 as long as the first on C4. Ours rings 0.06 as long.
+
+**Soft, medium, and loud strokes** of the marimba in the [Versilian Community Sample Library](https://versilian-studios.com/vcsl/) (CC0), on seven notes. Its files are named an octave under the pitch they sound. From loud to soft, about 28 dB of level, the second mode loses 8 to 30 dB against the first and the third loses 20 to 47 dB. Ours, over the 18 dB from a full blow to a sixth of its speed: 8 to 26 dB and 18 to 28 dB.
+
+Five choices follow. Each is a departure that the recordings ask for, and each holds for the marimba alone.
 
 - **The third mode is twice as loud as the first** for a blow that wakes all alike. *Why:* a higher mode sends more sound out for the same swing, and no shorter touch alone reaches the recorded click.
 - **The third mode rings 0.06 as long as the first,** where I. Bork's figure, as others quote it, is a tenth.
-- **The usual mallet is at 85% of the way from the softest to the hardest.** The softest and the hardest are as they were, so Hardness covers the same mallets.
+- **The usual mallet is at 67% of the way from the softest to the hardest,** and touches a bar for two thirds of a millisecond in a full blow.
+- **One mallet touches every bar for as long,** where the other instruments' mallets get shorter up the keyboard. *Why:* the recorded player used one pair of yarn mallets from C2 to C6, and the click fades up the keyboard as a touch of one length makes it fade. The touch is never longer than half a swing of the note, since the bar pushes the mallet off as it comes back. The half is our own round number. So from about C6 up, Hardness changes little.
+- **A softer blow touches longer than Hertz's law says:** the touch follows the speed to the power −0.375, where Hertz gives −0.2. *Why:* a wound head stiffens as a harder blow presses the winding flat. The number is our own fit to the soft and loud strokes above.
 
-One player, one instrument, and one loudness stand behind these numbers. Two things stay open. On G4 and C5 the recorded rubber mallet's third mode is 8 to 12 dB lower than ours. And the collection has no soft stroke, so how the click falls with a softer blow rests on Hertz's law alone: from a full blow to a sixth of its speed, ours falls 14 dB on C4.
+Two players and two instruments stand behind these numbers. Three things stay open. On C2 the recorded third mode is 16 dB lower than ours. The two lowest octaves ring two to three times longer than ours: 5.4 s on C2 and 3.0 s on C3, against 1.7 s. And the recordings put the second mode at 4.00 times the note, where ours is 3.92 from one measured bar.
 
 ## Acceptance criteria
 

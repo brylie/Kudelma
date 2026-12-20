@@ -273,6 +273,16 @@ struct Kind {
     damper: Option<f32>,
     /// The mallet it is usually played with, from 0, the softest, to 1.
     hardness: f32,
+    /// How fast a mallet's touch gets shorter with pitch: with the pitch to
+    /// minus this power, [`TOUCH_FALLS`] where no recording says otherwise.
+    /// `None` is one mallet for every bar, as a recorded player used: its
+    /// touch is the same on each, but never longer than half a swing of the
+    /// note: the bar pushes the mallet off as it comes back. The half is our
+    /// own round number.
+    falls: Option<f32>,
+    /// How the touch follows the speed of the blow: with the speed to this
+    /// power. [`HERTZ`] for a solid head, [`WOUND`] for a wound one.
+    stiffens: f32,
 }
 
 /// How fast a mallet's touch gets shorter with pitch. The bar itself hardly
@@ -282,7 +292,20 @@ const TOUCH_FALLS: f32 = 0.8;
 
 /// How the touch follows the speed of the blow, for a contact that stiffens as
 /// Hertz found for two round bodies: with the speed to this power.
+///
+/// A contact whose force grows as its squeeze to the power `p` lasts as the
+/// speed to the power `(1 - p) / (1 + p)`: the energy of the blow sets the
+/// deepest squeeze, and the time is that depth over the speed. Hertz's `p` is
+/// 3/2.
 const HERTZ: f32 = -0.2;
+
+/// The same for a head wound with yarn or cord, which stiffens faster than a
+/// solid one as a harder blow presses the winding flat. Our own fit: the
+/// marimba of the Versilian Community Sample Library, struck soft, medium,
+/// and loud, loses 20 to 30 dB of its second mode against its first from loud
+/// to soft, which a touch about three times longer gives. That is a `p` near
+/// 2.2.
+const WOUND: f32 = -0.375;
 
 /// The loudness every note is brought to at full strength, as an amplitude.
 const LOUD: f32 = 0.16;
@@ -312,20 +335,27 @@ const USUAL_PLACE: f32 = 0.42;
 // mallets' times are our own round numbers, set by measuring in the lab. Nobody
 // has judged them by ear yet.
 //
-// The marimba's third mode and its usual mallet are set against six fortissimo
-// notes of the University of Iowa Musical Instrument Samples: yarn, cord, and
-// rubber mallets on C4, and rubber on E4, G4, and C5. Each mode is read as a
-// straight fall in decibels and followed back to the blow, so a few
-// milliseconds of doubt about the onset are a few decibels of doubt here.
-// There the third mode starts 10, 7, and 2 dB under the first on C4, and
-// rings 0.06 as long, where Bork's tenth is the round figure. The second mode
-// of the yarn mallet starts 9 dB under the first. The mallets' times are as
-// they were. The usual mallet sits higher among them, and the third mode is
-// twice as loud as the first for a blow that wakes all alike: a higher mode
-// sends more sound out for the same swing. Two things are not settled. The
-// rubber mallet's third mode falls to 19 dB under the first by C5, and ours
-// does not. And no soft stroke is in that collection, so how the click falls
-// with a softer blow rests on Hertz alone.
+// The marimba's third mode and its mallet are set against recordings, each
+// mode read as a straight fall in decibels and followed back to the blow. A few
+// milliseconds of doubt about the onset are a few decibels of doubt there.
+//
+// Ten fortissimo notes of the University of Iowa Musical Instrument Samples:
+// yarn mallets on C2 to C6, rubber on C4, E4, G4, and C5, and cord on C4. On C4
+// the third mode starts 13, 10, and 5 dB under the first, and it rings 0.06 to
+// 0.08 as long, where Bork's tenth is the round figure. The yarn mallet's click
+// fades fast up the keyboard: 2 dB over the first mode on C3, 13 dB under on
+// C4, 37 dB under on C5, and gone on C6. So that player's mallet touches every
+// bar for about as long, and ours does too: the usual one for two thirds of a
+// millisecond in a full blow. The third mode is twice as loud as the first for
+// a blow that wakes all alike, as a higher mode sends more sound out for the
+// same swing.
+//
+// The marimba of the Versilian Community Sample Library, struck soft, medium,
+// and loud on seven notes, gives how the blow's speed changes the touch
+// ([`WOUND`]).
+//
+// Not settled: on C2 the recorded third mode is 16 dB lower than ours, and the
+// two lowest octaves ring two to three times longer than ours.
 
 const MARIMBA: Kind = Kind {
     partials: &[
@@ -340,7 +370,9 @@ const MARIMBA: Kind = Kind {
     touch: [0.003, 0.0003],
     tube: [2.0, 0.35],
     damper: None,
-    hardness: 0.85,
+    hardness: 0.67,
+    falls: None,
+    stiffens: WOUND,
 };
 
 const XYLOPHONE: Kind = Kind {
@@ -358,6 +390,8 @@ const XYLOPHONE: Kind = Kind {
     tube: [2.0, 0.4],
     damper: None,
     hardness: 0.6,
+    falls: Some(TOUCH_FALLS),
+    stiffens: HERTZ,
 };
 
 const VIBRAPHONE: Kind = Kind {
@@ -376,6 +410,8 @@ const VIBRAPHONE: Kind = Kind {
     tube: [2.0, 0.35],
     damper: Some(0.18),
     hardness: 0.45,
+    falls: Some(TOUCH_FALLS),
+    stiffens: HERTZ,
 };
 
 const GLOCKENSPIEL: Kind = Kind {
@@ -394,6 +430,8 @@ const GLOCKENSPIEL: Kind = Kind {
     tube: [1.0, 1.0],
     damper: None,
     hardness: 0.6,
+    falls: Some(TOUCH_FALLS),
+    stiffens: HERTZ,
 };
 
 /// The measured mean of 233 church tubes (W. A. Hibbert, "Tubular bells", 2022),
@@ -420,6 +458,8 @@ const TUBULAR_BELLS: Kind = Kind {
     tube: [1.0, 1.0],
     damper: Some(0.35),
     hardness: 0.5,
+    falls: Some(TOUCH_FALLS),
+    stiffens: HERTZ,
 };
 
 /// One measured bowl (A. Gołaś and R. Filipek, *Archives of Acoustics* 41(1),
@@ -438,6 +478,8 @@ const SINGING_BOWL: Kind = Kind {
     tube: [1.0, 1.0],
     damper: None,
     hardness: 0.35,
+    falls: Some(TOUCH_FALLS),
+    stiffens: HERTZ,
 };
 
 /// The second partial is the mean of five tines (D. Chapman, *Canadian
@@ -452,6 +494,8 @@ const KALIMBA: Kind = Kind {
     tube: [1.0, 1.0],
     damper: None,
     hardness: 0.5,
+    falls: Some(TOUCH_FALLS),
+    stiffens: HERTZ,
 };
 
 /// Steel plates like a glockenspiel's (C. Gough, "Musical Acoustics", *Springer
@@ -471,6 +515,8 @@ const CELESTA: Kind = Kind {
     tube: [1.0, 1.0],
     damper: Some(0.15),
     hardness: 0.45,
+    falls: Some(TOUCH_FALLS),
+    stiffens: HERTZ,
 };
 
 /// The free bar's roots for its first transverse modes (P. M. Morse,
@@ -604,7 +650,11 @@ impl Solid {
     /// seconds, for a full blow.
     fn touch(&self, hardness: f32) -> f32 {
         let [soft, hard] = self.instrument.kind().touch;
-        soft * (hard / soft).powf(hardness) * (self.hz / 440.0).powf(-TOUCH_FALLS)
+        let touch = soft * (hard / soft).powf(hardness);
+        match self.instrument.kind().falls {
+            Some(falls) => touch * (self.hz / 440.0).powf(-falls),
+            None => touch.min(0.5 / self.hz),
+        }
     }
 
     /// The mallet that `relative` asks for, where 0.5 is the usual one.
@@ -734,7 +784,8 @@ impl Solid {
             self.aim(0.5 * settings.place);
             let speed = velocity.max(0.01);
             let touch = self.touch(self.mallet_of(settings.hardness));
-            self.mallet.strike(touch * speed.powf(HERTZ), velocity, self.rate);
+            self.mallet
+                .strike(touch * speed.powf(self.instrument.kind().stiffens), velocity, self.rate);
         }
         // In every sample, so that a tube that opens makes no click.
         let softer = self.instrument.kind().tube[1];
