@@ -178,12 +178,18 @@ fn list(
 fn row(words: &str, on: bool, enabled: bool, looks: Looks) -> Element {
     let text = if enabled { looks.text } else { looks.quiet };
     let resting = StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: on.then_some(style::HIGHLIGHTED_ROW.fill),
         text: Some(text),
+        quiet: None,
     };
     let lit = StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: Some(style::HIGHLIGHTED_ROW.fill),
         text: Some(text),
+        quiet: None,
     };
     Element::text(words.to_string(), style::SMALL_TEXT)
         .colour(text)

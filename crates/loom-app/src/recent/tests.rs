@@ -160,20 +160,44 @@ fn the_command_line_is_listed_only_in_a_normal_run() {
     assert!(app.rig.recent.files()[0].is_absolute(), "{:?}", app.rig.recent.files());
 }
 
+/// Opens the list from the keyboard, with File focused: Enter opens the
+/// File menu on its first item, Down twice reaches Open recent, and Enter
+/// picks it.
+fn open_by_keys(ui: &mut Ui) {
+    ui.tap(Key::Enter, Modifiers::NONE);
+    ui.redraw();
+    let item = crate::toolbar::menu::menu_id(crate::toolbar::BarMenu::File).with("recent");
+    for _ in 0..2 {
+        ui.tap(Key::Down, Modifiers::NONE);
+        ui.redraw();
+    }
+    assert_eq!(ui.runtime().focused(), Some(&item), "on Open recent");
+    ui.tap(Key::Enter, Modifiers::NONE);
+    ui.redraw();
+    ui.redraw();
+}
+
 /// `path` written relative to `from`, by climbing to the root and back.
 fn pathdiff(path: &Path, from: &Path) -> PathBuf {
     let up = from.components().skip(1).map(|_| "..").collect::<PathBuf>();
     up.join(path.strip_prefix("/").unwrap_or(path))
 }
 
-/// The toolbar's button is disabled with an empty list. It opens a list with
-/// file names and folders. Escape closes it.
+/// File › Open recent is turned off with an empty list. It opens a list
+/// with file names and folders. Escape closes it.
 #[test]
 fn the_button_opens_a_list_of_names() {
     let dir = TempDir::new("recent-button");
     let files = patches(&dir.0, 1);
     let mut ui = Ui::with_app(app());
-    assert!(ui.text("Recent").is_some());
+    let model = ui.app().toolbar_model();
+    let recent = model
+        .buttons
+        .iter()
+        .find(|button| button.name == "recent")
+        .expect("Open recent");
+    assert_eq!(recent.place, crate::toolbar::Place::File);
+    assert!(!recent.enabled, "off with nothing to list");
     assert_eq!(ui.app().ui_snapshot().recent, None);
     ui.send(AppMessage::OpenRecent);
     assert_eq!(ui.app().ui_snapshot().recent, None, "nothing to list");
@@ -184,10 +208,10 @@ fn the_button_opens_a_list_of_names() {
     ui.redraw();
     let rows = ui.app().ui_snapshot().recent.unwrap();
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].name, "0.ron");
+    assert_eq!(rows[0].name, "0", "a patch's name, with no .ron");
     assert_eq!(rows[0].folder, dir.0.display().to_string());
     assert!(!rows[0].missing);
-    assert!(ui.text("0.ron").is_some());
+    assert!(ui.text("0").is_some());
 
     ui.tap(Key::Escape, Modifiers::NONE);
     assert_eq!(ui.app().ui_snapshot().recent, None);
@@ -209,8 +233,10 @@ fn choosing_a_row_asks_first() {
     assert_eq!(ui.app().session.document.file(), Some(files[0].as_path()));
 }
 
-/// A missing file is dimmed. Choosing it takes it off the list, with a status
-/// message and no question, however much is unsaved.
+/// A missing file is dimmed and says so in words: its folder line starts
+/// "Not found ·" and a screen reader hears ", not found" after its name.
+/// Choosing it takes it off the list, with a status message and no
+/// question, however much is unsaved.
 #[test]
 fn a_missing_file_is_dimmed_and_removed_when_chosen() {
     let dir = TempDir::new("recent-missing");
@@ -224,11 +250,17 @@ fn a_missing_file_is_dimmed_and_removed_when_chosen() {
     let rows = ui.app().ui_snapshot().recent.unwrap();
     assert!(rows[0].missing);
     assert!(!rows[1].missing);
+    ui.redraw();
+    let line = format!("Not found · {}", rows[0].folder);
+    assert!(ui.text(&line).is_some(), "{line} shows");
+    let tree = ui.a11y_tree();
+    let row = tree.node_by_id(&crate::menus::recent_row_id(&files[0]));
+    assert_eq!(row.name(), Some("0, not found"));
     ui.send(AppMessage::Recent(Message::Pick(0)));
     assert!(ui.app().overlays.question.is_none(), "nothing to ask about");
     assert_eq!(ui.app().rig.recent.files(), &files[1..]);
     assert!(
-        ui.app().alerts.status().contains("0.ron"),
+        ui.app().alerts.status().contains("\"0\" is no longer there"),
         "{}",
         ui.app().alerts.status()
     );
@@ -612,8 +644,9 @@ fn open_makes_no_library_folder_it_does_not_need() {
     assert!(!library.exists());
 }
 
-/// Opened from the keyboard (Enter on the focused Recent button), the list
-/// starts on its first item and shows each file's folder as a second line;
+/// Opened from the keyboard (Enter on File, Down to Open recent, Enter),
+/// the list starts on its first item and shows each file's folder as a
+/// second line;
 /// Tab closes it and moves on, as the WAI-ARIA menu pattern does
 /// (ui-layer.md, section 6, rule 8; plan 3.2, row 3b).
 #[test]
@@ -624,12 +657,11 @@ fn from_the_keyboard_the_list_starts_on_its_first_item_and_tab_leaves_it() {
     assert!(ui.app_mut().open_path(&files[0]));
     assert!(ui.app_mut().open_path(&files[1]));
     ui.redraw();
-    let button = crate::toolbar::toolbar_id().with("recent");
+    let button = crate::toolbar::toolbar_id().with("file");
     ui.a11y_action(&button, accesskit::Action::Focus);
     ui.redraw();
-    assert_eq!(ui.runtime().focused(), Some(&button), "the Recent button has the keys");
-    ui.tap(Key::Enter, Modifiers::NONE);
-    ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&button), "File has the keys");
+    open_by_keys(&mut ui);
     let rows = ui.app().ui_snapshot().recent.expect("the list is open");
     let first = crate::menus::recent_row_id(&rows[0].path);
     assert_eq!(ui.runtime().focused(), Some(&first), "it starts on its first item");
@@ -646,7 +678,7 @@ fn from_the_keyboard_the_list_starts_on_its_first_item_and_tab_leaves_it() {
     );
 }
 
-/// Tab and Shift+Tab from the list go where they go from the Recent button,
+/// Tab and Shift+Tab from the list go where they go from the File button,
 /// with a tile selected and with none: the toolbar is one stop, and the
 /// canvas, which holds the keys for a selected tile when nothing else does,
 /// takes none while the list closes (ui-layer.md, section 6, rules 3 and 8).
@@ -657,7 +689,7 @@ fn tab_from_the_list_goes_as_from_its_button() {
     let mut ui = Ui::with_app(app());
     assert!(ui.app_mut().open_path(&files[0]));
     let tile = ui.app().session.scene.reading_order().last().expect("a tile").id;
-    let button = crate::toolbar::toolbar_id().with("recent");
+    let button = crate::toolbar::toolbar_id().with("file");
     for selected in [vec![], vec![tile]] {
         for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
             let lands = [false, true].map(|menu| {
@@ -666,8 +698,7 @@ fn tab_from_the_list_goes_as_from_its_button() {
                 ui.a11y_action(&button, accesskit::Action::Focus);
                 ui.redraw();
                 if menu {
-                    ui.tap(Key::Enter, Modifiers::NONE);
-                    ui.redraw();
+                    open_by_keys(&mut ui);
                     assert!(ui.app().ui_snapshot().recent.is_some(), "the list is open");
                 }
                 ui.tap(Key::Tab, modifiers);
@@ -681,9 +712,10 @@ fn tab_from_the_list_goes_as_from_its_button() {
     }
 }
 
-/// In a window too short for the list, the menu is cut to the window and
-/// its rows scroll (ui-layer.md, section 5, rule 13): End focuses the last
-/// row and brings it inside the window, and the wheel scrolls the list.
+/// In a window too short for the list, the submenu is cut to the window
+/// and its rows scroll (ui-layer.md, section 5, rule 13): End focuses Clear
+/// recent, Up the last row, which comes inside the window, and the wheel
+/// scrolls the list.
 #[test]
 fn in_a_short_window_the_list_scrolls_to_its_focused_row() {
     let dir = TempDir::new("recent-short");
@@ -693,7 +725,7 @@ fn in_a_short_window_the_list_scrolls_to_its_focused_row() {
         assert!(ui.app_mut().open_path(file));
     }
     ui.resize(1000.0, 240.0);
-    ui.send(AppMessage::OpenRecent);
+    ui.send(AppMessage::Recent(Message::Open { by_keys: true }));
     ui.redraw();
     let rows = ui.app().ui_snapshot().recent.expect("the list is open");
     assert_eq!(rows.len(), MAX_FILES);
@@ -701,6 +733,13 @@ fn in_a_short_window_the_list_scrolls_to_its_focused_row() {
     let menu = ui.runtime().bounds(&crate::menus::recent_id()).expect("the menu");
     assert!(menu.y + menu.height <= 240.0, "the menu fits the window: {menu:?}");
     ui.tap(Key::End, Modifiers::NONE);
+    ui.redraw();
+    assert_eq!(
+        ui.runtime().focused(),
+        Some(&crate::menus::clear_recent_id()),
+        "End moved to Clear recent"
+    );
+    ui.tap(Key::Up, Modifiers::NONE);
     ui.redraw();
     let last = crate::menus::recent_row_id(&rows[MAX_FILES - 1].path);
     assert_eq!(ui.runtime().focused(), Some(&last), "End moved to the last row");
@@ -741,59 +780,57 @@ fn a_row_keeps_its_width_in_the_scroll() {
         .bounds(&crate::menus::recent_row_id(&rows[0].path))
         .expect("laid out");
     let menu = ui.runtime().bounds(&crate::menus::recent_id()).expect("the menu");
-    let inside = 4.0 + crate::style::MENU_BORDER;
+    let inside = crate::style::MENU_PADDING + crate::style::MENU_OUTLINE;
     assert_eq!(row.width, LIST_WIDTH - 2.0 * inside, "the row's width without a scroll");
     assert_eq!(row.x - menu.x, inside, "and its place");
 }
 
 /// The highlighted item, which is the focused one, has one look whichever
-/// way it got there: the weak fill, here from the keys (Brylie's decision,
-/// 2026-11-20; row 3b). The item below it has none.
+/// way it got there: a raised secondary button, here from the keys
+/// (visual-system.md, Menus). The item below it has none, and no row has
+/// an outline.
 #[test]
-fn the_highlighted_item_has_the_weak_fill() {
+fn the_highlighted_item_is_raised() {
     let dir = TempDir::new("recent-look");
     let files = patches(&dir.0, 2);
     let mut ui = Ui::with_app(app());
     assert!(ui.app_mut().open_path(&files[0]));
     assert!(ui.app_mut().open_path(&files[1]));
-    ui.send(AppMessage::OpenRecent);
-    ui.redraw();
-    ui.tap(Key::Down, Modifiers::NONE);
+    ui.send(AppMessage::Recent(Message::Open { by_keys: true }));
     ui.redraw();
     let rows = ui.app().ui_snapshot().recent.expect("the list is open");
     let id = |at: usize| crate::menus::recent_row_id(&rows[at].path);
     let first = ui.runtime().bounds(&id(0)).expect("laid out");
     let second = ui.runtime().bounds(&id(1)).expect("laid out");
     assert_eq!(ui.runtime().focused(), Some(&id(0)), "the keys highlighted the first");
-    let weak = crate::style::RAISED;
     let quads = ui.painted_quads(loom_ui::Layer::Overlays);
+    assert!(quads.iter().any(|quad| is_raised(quad, first)), "the first is raised");
     assert!(
-        quads.iter().any(|quad| quad.rect == first && quad.fill == weak),
-        "the first has the fill"
-    );
-    assert!(
-        !quads.iter().any(|quad| quad.rect == second && quad.fill == weak),
-        "the second has none"
+        !quads
+            .iter()
+            .any(|quad| quad.rect == second && (quad.fill.a > 0.0 || quad.border_width > 0.0)),
+        "the second shows no box"
     );
     assert!(
         quads.iter().any(|quad| is_ring_around(quad, first)),
         "the keys put the ring on top"
     );
-    let quiet = crate::style::QUIET;
-    for (row, name) in [(first, "first"), (second, "second")] {
-        assert!(
-            quads
-                .iter()
-                .any(|quad| quad.rect == row && quad.border == quiet && quad.border_width == crate::style::MENU_BORDER),
-            "the {name} has the 1 px quiet border, as every row does"
-        );
-    }
+    assert!(
+        !quads.iter().any(|quad| quad.rect == first && quad.border_width > 0.0),
+        "and no outline"
+    );
 }
 
-/// A row the pointer moves over has the same weak fill as one the keys
-/// reached, and no focus ring (section 6, rule 8).
+/// True when `quad` is the raised secondary button's body over `row`.
+fn is_raised(quad: &loom_ui::paint::Quad, row: loom_ui_core::Rect) -> bool {
+    let button = crate::style::Role::Secondary.looks().normal;
+    quad.rect == row && Some(quad.fill) == button.background && quad.relief.is_raised()
+}
+
+/// A row the pointer moves over is raised as one the keys reached, and
+/// has no focus ring (section 6, rule 8).
 #[test]
-fn a_hovered_item_has_the_weak_fill_and_no_ring() {
+fn a_hovered_item_is_raised_with_no_ring() {
     let dir = TempDir::new("recent-hover-look");
     let files = patches(&dir.0, 2);
     let mut ui = Ui::with_app(app());
@@ -807,11 +844,10 @@ fn a_hovered_item_has_the_weak_fill_and_no_ring() {
     ui.move_to(second.center());
     ui.redraw();
     assert_eq!(ui.runtime().focused(), Some(&id(1)), "the pointer focused the second");
-    let weak = crate::style::RAISED;
     let quads = ui.painted_quads(loom_ui::Layer::Overlays);
     assert!(
-        quads.iter().any(|quad| quad.rect == second && quad.fill == weak),
-        "the hovered row has the fill"
+        quads.iter().any(|quad| is_raised(quad, second)),
+        "the hovered row is raised"
     );
     assert!(
         !quads.iter().any(|quad| is_ring_around(quad, second)),
@@ -829,3 +865,5 @@ fn is_ring_around(quad: &loom_ui::paint::Quad, bounds: loom_ui_core::Rect) -> bo
         && quad.rect.x + quad.rect.width > bounds.x + bounds.width
         && quad.rect.y + quad.rect.height > bounds.y + bounds.height
 }
+
+mod submenu;

@@ -74,7 +74,18 @@
         "icons.unknown": ["M4.5 5.25C4.5 1 11.5 1 11.5 5.25C11.5 8 8 7.5 8 10.25", "M6.8 13.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0Z"],
         "icons.warning": ["M8 1.75L14.5 13.5H1.5ZM8 6v3.5M8 11.5v.25", ""],
         "icons.error": ["M8 1.75L14.5 13.5H1.5Z", "M8 1.75L14.5 13.5H1.5ZM7.25 6A.75.75 0 0 1 8.75 6V9.5A.75.75 0 0 1 7.25 9.5ZM7.25 11.5A.75.75 0 0 1 8.75 11.5V11.75A.75.75 0 0 1 7.25 11.75Z"],
-        "icons.drop_arrow": ["", "M16 0V16H0Z"]
+        "icons.drop_arrow": ["", "M16 0V16H0Z"],
+        "icons.undo": ["M5.6 4L2.8 6.8L5.6 9.6M3.2 6.8H9.6A3.6 3.6 0 0 1 9.6 14H7.2", ""],
+        "icons.redo": ["M10.4 4L13.2 6.8L10.4 9.6M12.8 6.8H6.4A3.6 3.6 0 0 0 6.4 14H8.8", ""],
+        "icons.add": ["M8 3.2V12.8M3.2 8H12.8", ""],
+        "icons.menu": ["M4 6L8 10L12 6", ""],
+        "icons.sidebar": ["M3.6 3.2H12.4A1.6 1.6 0 0 1 14 4.8V11.2A1.6 1.6 0 0 1 12.4 12.8H3.6A1.6 1.6 0 0 1 2 11.2V4.8A1.6 1.6 0 0 1 3.6 3.2ZM10 3.2V12.8", ""],
+        "icons.help": ["M8 1.5A6.5 6.5 0 1 1 8 14.5A6.5 6.5 0 1 1 8 1.5ZM6 6.3C6 3.8 10 3.8 10 6.3C10 7.9 8 7.6 8 9.3", "M7.3 11.3a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0Z"],
+        "icons.submenu": ["", "M5 2.5L12 8L5 13.5Z"],
+        "icons.expanded": ["", "M2.5 5H13.5L8 12Z"],
+        "icons.remove": ["M4 4L12 12M12 4L4 12", ""],
+        "icons.pin": ["M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", ""],
+        "icons.pinned": ["M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", "M6.5 1.75H9.5V6.5L12 9H4L6.5 6.5Z"]
       }
     }
   },
@@ -395,6 +406,19 @@
         }
       }
     },
+    "well_hovered": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1490, 0.1647, 0.1922], "alpha": 1.0000, "hex": "#262a31" },
+      "$description": "A well under the pointer that opens or takes text, a select or a field: one step lighter than [`well`](Self::well).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "surface",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 35.3, "vision": "deuteranopia" }
+        }
+      }
+    },
     "slot": {
       "$type": "color",
       "$value": { "colorSpace": "srgb", "components": [0.0824, 0.0902, 0.1059], "alpha": 1.0000, "hex": "#15171b" },
@@ -546,7 +570,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 6.21 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }, { "surface": "surfaces.knob_body", "floor": "mark 3:1", "contrast": 5.49 }],
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 6.21 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }, { "surface": "surfaces.knob_body", "floor": "mark 3:1", "contrast": 5.49 }, { "surface": "surfaces.well", "floor": "mark 3:1", "contrast": 6.21 }, { "surface": "surfaces.well_hovered", "floor": "mark 3:1", "contrast": 5.49 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
         }
       }
@@ -1876,7 +1900,7 @@
       "body_edge": {
         "$type": "dimension",
         "$value": { "value": 1.5, "unit": "px" },
-        "$description": "The edge of the body of a control a player operates (a number, a select, a toggle, a segment, a button, a radio, an XY pad): a mark, as the knob's ring is (visual-system.md, Which lines are marks).",
+        "$description": "The edge of the body of a control a player operates (a number, a select, a toggle, a button, an XY pad): a mark, as the knob's ring is (visual-system.md, Which lines are marks).",
         "$extensions": {
           "org.loomdsp": {
             "kind": "stroke",
@@ -1909,16 +1933,6 @@
         "$type": "dimension",
         "$value": { "value": 9, "unit": "px" },
         "$description": "A toggle's knob, its radius. Its centre sits at the centre of the track's rounded end.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "size"
-          }
-        }
-      },
-      "radio_dot": {
-        "$type": "dimension",
-        "$value": { "value": 5.75, "unit": "px" },
-        "$description": "A radio's dot, its radius.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -2527,36 +2541,6 @@
           }
         }
       },
-      "radio_inset": {
-        "$type": "dimension",
-        "$value": { "value": 9.75, "unit": "px" },
-        "$description": "A radio's dots, in from the cell's left edge.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
-          }
-        }
-      },
-      "segment_inset": {
-        "$type": "dimension",
-        "$value": { "value": 3.25, "unit": "px" },
-        "$description": "A segmented control's segments, in from each side of the cell.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
-          }
-        }
-      },
-      "segment_gap": {
-        "$type": "dimension",
-        "$value": { "value": 1.75, "unit": "px" },
-        "$description": "The room between two segments, and under them.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
-          }
-        }
-      },
       "focus_round": {
         "$description": "The focus ring's room around a toggle's track and a button's body, and its corner radius.",
         "gap": {
@@ -2603,31 +2587,8 @@
           }
         }
       },
-      "focus_segments": {
-        "$description": "The focus ring's room around a segmented control's segments, and its corner radius.",
-        "gap": {
-          "$type": "dimension",
-          "$value": { "value": 3, "unit": "px" },
-          "$description": "The room between the control and the ring.",
-          "$extensions": {
-            "org.loomdsp": {
-              "kind": "spacing"
-            }
-          }
-        },
-        "radius": {
-          "$type": "dimension",
-          "$value": { "value": 9, "unit": "px" },
-          "$description": "The ring's corner radius.",
-          "$extensions": {
-            "org.loomdsp": {
-              "kind": "radius"
-            }
-          }
-        }
-      },
       "focus_plain": {
-        "$description": "The focus ring's room around the radios or a display, and its corner radius, which a fader's, a range's, and an XY pad's ring share round what each draws.",
+        "$description": "The focus ring's room around a display, and its corner radius, which a fader's, a range's, and an XY pad's ring share round what each draws.",
         "gap": {
           "$type": "dimension",
           "$value": { "value": 1.75, "unit": "px" },
@@ -2663,16 +2624,6 @@
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },
         "$description": "The corner radius of a display's box: a scope, a level history, a readout, a shape preview.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "radius"
-          }
-        }
-      },
-      "segment_radius": {
-        "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
-        "$description": "The corner radius of a segmented control's segment.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "radius"
@@ -3103,17 +3054,6 @@
           }
         }
       },
-      "length_mark_width": {
-        "$type": "dimension",
-        "$value": { "value": 2, "unit": "px" },
-        "$description": "The width of a lane's length mark, in world units, on a tile and in the larger view: wide enough to keep 3:1 where its edges fall between two pixels, at the default zoom too (panel-widgets.md, Step grid, Length mark).",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "stroke",
-            "floor": { "name": "mark width", "at_least": 1.5 }
-          }
-        }
-      },
       "curve_now_width": {
         "$type": "dimension",
         "$value": { "value": 1.5, "unit": "px" },
@@ -3268,6 +3208,16 @@
           }
         }
       },
+      "cell_dot": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "How wide the round dot at the centre of an empty step is, in `surfaces.control_edge`, 3:1 or more on `surfaces.slot`: it marks the step as a place to press without an outline (panel-widgets.md, Step grid, Cells; ADR-0096).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "playing_width": {
         "$type": "dimension",
         "$value": { "value": 3.25, "unit": "px" },
@@ -3302,16 +3252,6 @@
         "$type": "dimension",
         "$value": { "value": 5, "unit": "px" },
         "$description": "The room between the marker and the top of its column.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "size"
-          }
-        }
-      },
-      "cell_thin_edge": {
-        "$type": "dimension",
-        "$value": { "value": 3, "unit": "px" },
-        "$description": "The width of the frame of a step past its lane's length on rows, a cell only two `cell_strip`s thin. It is wider than `body_edge` so that, at the default zoom, each edge is 3:1 on the tile wherever it falls between two screen pixels.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -3652,7 +3592,7 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "size",
-            "floor": { "name": "text size", "at_least": 11 }
+            "floor": { "name": "text size", "at_least": 12 }
           }
         }
       },
@@ -3663,7 +3603,7 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "size",
-            "floor": { "name": "text size", "at_least": 11 }
+            "floor": { "name": "text size", "at_least": 12 }
           }
         }
       },
@@ -3684,7 +3624,7 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "size",
-            "floor": { "name": "text size", "at_least": 11 }
+            "floor": { "name": "text size", "at_least": 12 }
           }
         }
       },
@@ -3695,7 +3635,7 @@
         "$extensions": {
           "org.loomdsp": {
             "kind": "size",
-            "floor": { "name": "text size", "at_least": 11 }
+            "floor": { "name": "text size", "at_least": 12 }
           }
         }
       },
@@ -4280,11 +4220,12 @@
       },
       "view_edge": {
         "$type": "dimension",
-        "$value": { "value": 1, "unit": "px" },
-        "$description": "The border of the box that shows the canvas's view.",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The frame of the box that shows the canvas's view: a mark, the one line the map keeps, since it marks what is seen.",
         "$extensions": {
           "org.loomdsp": {
-            "kind": "rule"
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       },
@@ -4363,7 +4304,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 12.66 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 8.85 }],
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 12.66 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 8.85 }, { "surface": "chrome.menu.fill", "floor": "text 4.5:1", "contrast": 9.75 }, { "surface": "surfaces.well", "floor": "text 4.5:1", "contrast": 13.30 }, { "surface": "surfaces.well_hovered", "floor": "text 4.5:1", "contrast": 11.76 }],
           "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
         }
       }
@@ -4376,7 +4317,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 7.12 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 4.98 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.23 }],
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 7.12 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 4.98 }, { "surface": "chrome.menu.fill", "floor": "text 4.5:1", "contrast": 5.48 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.23 }, { "surface": "surfaces.well", "floor": "text 4.5:1", "contrast": 7.48 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 7.65 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.0, "vision": "deuteranopia" }
         }
       }
@@ -4397,7 +4338,7 @@
     "raised": {
       "$type": "color",
       "$value": { "colorSpace": "srgb", "components": [0.2235, 0.2392, 0.2824], "alpha": 1.0000, "hex": "#393d48" },
-      "$description": "A raised fill: open tabs, cards, dialogs, hover text.",
+      "$description": "A raised fill: the Outline's current row, cards, dialogs, hover text.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "colour",
@@ -4554,6 +4495,234 @@
         }
       }
     },
+    "menu": {
+      "$description": "A menu's raised surface and its rows (visual-system.md, Menus).",
+      "fill": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2000, 0.2157, 0.2471], "alpha": 1.0000, "hex": "#33373f" },
+        "$description": "Its fill, the middle of its raised gradient: lighter at the top and darker at the foot by `shade`.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "surface",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 29.2, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "shade": {
+        "$type": "number",
+        "$value": 0.06,
+        "$description": "How far the fill lightens at its top and darkens at its foot, as a share of it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "light": {
+        "$type": "number",
+        "$value": 0.22,
+        "$description": "The opacity of the light line along its top edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "outline": {
+        "$type": "dimension",
+        "$value": { "value": 0, "unit": "px" },
+        "$description": "The width of its outline. 0 by default: its raised fill and its shadow part it from what is under it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "padding": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "Around its list of rows.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "separator": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.4078, 0.4314, 0.5020], "alpha": 0.6000, "hex": "#686e80" },
+        "$description": "The line between groups of items: the one line a menu keeps, by convention.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 5.8, "vision": "tritanopia" }
+          }
+        }
+      },
+      "separator_space": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "Above and below that line.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "open_delay": {
+        "$type": "duration",
+        "$value": { "value": 250, "unit": "ms" },
+        "$description": "How long the pointer rests on an item before its submenu opens (visual-system.md, Submenus): long enough that a pointer passing over opens nothing.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "duration"
+          }
+        }
+      },
+      "close_delay": {
+        "$type": "duration",
+        "$value": { "value": 300, "unit": "ms" },
+        "$description": "How long the pointer is away from an item and its submenu before the submenu closes: long enough that a slow hand never loses it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "duration"
+          }
+        }
+      },
+      "mark": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The room for an item's mark, a tick or a dot, before its label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "mark_gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between that mark and the label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The dot before a menu's chosen item of a set.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "sidebar": {
+      "$description": "The sidebar's room, tabs, and shadow (visual-system.md, The sidebar).",
+      "shadow": {
+        "$description": "The shadow along its left edge, cast over the canvas.",
+        "colour": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.0000, 0.0000, 0.0000], "alpha": 0.3490, "hex": "#000000" },
+          "$description": "Its colour.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "shade",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.warning", "delta_e": 50.0, "vision": "protanopia" }
+            }
+          }
+        },
+        "offset_x": {
+          "$type": "dimension",
+          "$value": { "value": -4, "unit": "px" },
+          "$description": "How far it falls right.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "offset_y": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far it falls down.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "blur": {
+          "$type": "dimension",
+          "$value": { "value": 16, "unit": "px" },
+          "$description": "Its blur.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "margin": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "The room round its content, as round a tile's.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "row_gap": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "Between one row and the next.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "section_above": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "Above a section's heading, such as Inputs, which needs no line.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "underline": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The height of the open tab's line under its name, and the width of the line at the left of the Outline's current row.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "row": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" },
+        "$description": "The least height of a row of the Outline or the jump list: the shared box height.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "focus": {
       "$description": "The focus ring, on the panels and on the canvas.",
       "width": {
@@ -4603,7 +4772,7 @@
       },
       "stats": {
         "$type": "dimension",
-        "$value": { "value": 24, "unit": "px" },
+        "$value": { "value": 28, "unit": "px" },
         "$description": "The stats bar.",
         "$extensions": {
           "org.loomdsp": {
@@ -4676,7 +4845,7 @@
       },
       "pane_min": {
         "$type": "dimension",
-        "$value": { "value": 200, "unit": "px" },
+        "$value": { "value": 240, "unit": "px" },
         "$description": "The least width of the Panel pane.",
         "$extensions": {
           "org.loomdsp": {
@@ -4772,7 +4941,7 @@
       },
       "button": {
         "$type": "dimension",
-        "$value": { "value": 2, "unit": "px" },
+        "$value": { "value": 6, "unit": "px" },
         "$description": "A filled button role.",
         "$extensions": {
           "org.loomdsp": {
@@ -4792,8 +4961,18 @@
       },
       "menu": {
         "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
+        "$value": { "value": 8, "unit": "px" },
         "$description": "A menu's box, and a floating panel's.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "dialog": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "A dialog's box: rounder than a menu, as the larger surface.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "radius"
@@ -4802,7 +4981,7 @@
       },
       "menu_item": {
         "$type": "dimension",
-        "$value": { "value": 3, "unit": "px" },
+        "$value": { "value": 6, "unit": "px" },
         "$description": "A menu item.",
         "$extensions": {
           "org.loomdsp": {
@@ -4820,30 +4999,10 @@
           }
         }
       },
-      "browser_field": {
-        "$type": "dimension",
-        "$value": { "value": 4, "unit": "px" },
-        "$description": "A browser's search or Author field.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "radius"
-          }
-        }
-      },
       "tag": {
         "$type": "dimension",
         "$value": { "value": 4, "unit": "px" },
         "$description": "A Your patches tag.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "radius"
-          }
-        }
-      },
-      "tab": {
-        "$type": "dimension",
-        "$value": { "value": 4, "unit": "px" },
-        "$description": "A right-column tab and an Outline row.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "radius"
@@ -4874,7 +5033,7 @@
     "rule": {
       "$type": "dimension",
       "$value": { "value": 1, "unit": "px" },
-      "$description": "The width of a rule between parts of the window, a menu's or a floating panel's border, a tab's and a tag's outline.",
+      "$description": "The width of a rule between parts of the window, a menu's or a floating panel's border, a tag's outline.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "rule"
@@ -4885,7 +5044,7 @@
       "$description": "A button's padding and the room between buttons.",
       "padding_y": {
         "$type": "dimension",
-        "$value": { "value": 5, "unit": "px" },
+        "$value": { "value": 6, "unit": "px" },
         "$description": "The room above and below its label.",
         "$extensions": {
           "org.loomdsp": {
@@ -4895,7 +5054,7 @@
       },
       "padding_x": {
         "$type": "dimension",
-        "$value": { "value": 10, "unit": "px" },
+        "$value": { "value": 12, "unit": "px" },
         "$description": "The room at the sides of its label.",
         "$extensions": {
           "org.loomdsp": {
@@ -4905,11 +5064,21 @@
       },
       "spacing": {
         "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
+        "$value": { "value": 8, "unit": "px" },
         "$description": "The room between buttons side by side: at least the focus ring's reach plus a margin, so a ring never covers a neighbour.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"
+          }
+        }
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" },
+        "$description": "A window button's least height: a touch target, as high as a module's buttons, with an icon's 20 px glyph and the padding round it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
           }
         }
       }
@@ -5010,70 +5179,6 @@
           "org.loomdsp": {
             "kind": "stroke",
             "floor": { "name": "mark width", "at_least": 1.5 }
-          }
-        }
-      }
-    },
-    "radio": {
-      "$description": "A radio's metrics.",
-      "size": {
-        "$type": "dimension",
-        "$value": { "value": 14, "unit": "px" },
-        "$description": "The round mark's size.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "size"
-          }
-        }
-      },
-      "gap": {
-        "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
-        "$description": "The room between the mark and its label.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
-          }
-        }
-      },
-      "ring": {
-        "$type": "dimension",
-        "$value": { "value": 1.5, "unit": "px" },
-        "$description": "The mark's ring: a mark.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "stroke",
-            "floor": { "name": "mark width", "at_least": 1.5 }
-          }
-        }
-      },
-      "dot": {
-        "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
-        "$description": "The dot inside a chosen radio's mark.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "size"
-          }
-        }
-      },
-      "spacing": {
-        "$type": "dimension",
-        "$value": { "value": 10, "unit": "px" },
-        "$description": "The room between the radios of a group: more than two focus rings, so no ring touches a neighbour's.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
-          }
-        }
-      },
-      "indent": {
-        "$type": "dimension",
-        "$value": { "value": 20, "unit": "px" },
-        "$description": "How far a part that belongs to a radio sits in from its mark, so it lines up with the radio's label: the mark and the gap.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
           }
         }
       }
@@ -5515,7 +5620,7 @@
       },
       "browser_width": {
         "$type": "dimension",
-        "$value": { "value": 340, "unit": "px" },
+        "$value": { "value": 480, "unit": "px" },
         "$description": "The module browser's box.",
         "$extensions": {
           "org.loomdsp": {
@@ -5576,7 +5681,7 @@
       "recent_width": {
         "$type": "dimension",
         "$value": { "value": 280, "unit": "px" },
-        "$description": "The Recent list.",
+        "$description": "The toolbar's menus and Open recent's submenu.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -5595,8 +5700,8 @@
       },
       "menu_note": {
         "$type": "dimension",
-        "$value": { "value": 44, "unit": "px" },
-        "$description": "The room for the note at a menu's foot: two lines and their padding.",
+        "$value": { "value": 64, "unit": "px" },
+        "$description": "The room for the note at a menu's foot: three lines and their padding, so that every reason, with a name of 40 letters, fits in it with any system font, also a wide one.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -5635,8 +5740,18 @@
       },
       "menu_item": {
         "$type": "dimension",
-        "$value": { "value": 26, "unit": "px" },
+        "$value": { "value": 32, "unit": "px" },
         "$description": "One item of the probe menu.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "recent_item": {
+        "$type": "dimension",
+        "$value": { "value": 48, "unit": "px" },
+        "$description": "One row of Open recent's submenu: a patch's name over its folder (visual-system.md, Submenus).",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -5666,7 +5781,37 @@
       "value_field": {
         "$type": "dimension",
         "$value": { "value": 84, "unit": "px" },
-        "$description": "The inspector's typed value field.",
+        "$description": "The inspector's value box, and the typed field in its place.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "value_throw": {
+        "$type": "dimension",
+        "$value": { "value": 200, "unit": "px" },
+        "$description": "The fewest pixels of drag up or down for a value box's whole travel, as on a tile's number (panel-widgets.md, Number).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "value_step_drag": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The fewest pixels of drag for one value of a whole-number value box, so a large range, such as a seed, never skips one.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "depth_bar": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The height of the bar under a value box that pictures its modulation: a card's depth, or the sum on a parameter's box, from the box's middle to the depth's sign and size.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -5702,33 +5847,13 @@
             "kind": "size"
           }
         }
-      },
-      "depth_text": {
-        "$type": "dimension",
-        "$value": { "value": 40, "unit": "px" },
-        "$description": "A modulation card's depth text in the inspector.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "size"
-          }
-        }
-      },
-      "matrix_depth_text": {
-        "$type": "dimension",
-        "$value": { "value": 52, "unit": "px" },
-        "$description": "A modulation card's depth text in the matrix.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "size"
-          }
-        }
       }
     },
     "toolbar": {
       "$description": "The toolbar's room.",
       "padding_y": {
         "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
+        "$value": { "value": 4, "unit": "px" },
         "$description": "Above and below its row.",
         "$extensions": {
           "org.loomdsp": {
@@ -5738,7 +5863,7 @@
       },
       "padding_x": {
         "$type": "dimension",
-        "$value": { "value": 10, "unit": "px" },
+        "$value": { "value": 16, "unit": "px" },
         "$description": "At its ends.",
         "$extensions": {
           "org.loomdsp": {
@@ -5748,7 +5873,7 @@
       },
       "group_gap": {
         "$type": "dimension",
-        "$value": { "value": 20, "unit": "px" },
+        "$value": { "value": 16, "unit": "px" },
         "$description": "Between its groups of buttons: wider than inside a group.",
         "$extensions": {
           "org.loomdsp": {
@@ -5781,7 +5906,7 @@
       },
       "spacing": {
         "$type": "dimension",
-        "$value": { "value": 16, "unit": "px" },
+        "$value": { "value": 24, "unit": "px" },
         "$description": "Between its items.",
         "$extensions": {
           "org.loomdsp": {
@@ -5812,10 +5937,10 @@
           }
         }
       },
-      "help_padding": {
+      "padding": {
         "$type": "dimension",
-        "$value": { "value": 20, "unit": "px" },
-        "$description": "Inside help's box.",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "Inside a dialog's box, on every side: the question, help, Your patches, Preferences, and the licence chooser.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"
@@ -5847,7 +5972,7 @@
   "buttons": {
     "$description": "The button roles.",
     "primary": {
-      "$description": "The one main action of a view, or a mode that is on.",
+      "$description": "The one main action of a view.",
       "normal": {
         "$description": "Neither hovered nor pressed, and turned on.",
         "fill": {
@@ -5873,6 +5998,36 @@
               "use": "text",
               "checked_on": [{ "surface": "buttons.primary.normal.fill", "floor": "text 4.5:1", "contrast": 8.31 }],
               "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.06,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -5904,6 +6059,36 @@
               "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
             }
           }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.06,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
         }
       },
       "pressed": {
@@ -5931,6 +6116,36 @@
               "use": "text",
               "checked_on": [{ "surface": "buttons.primary.pressed.fill", "floor": "text 4.5:1", "contrast": 6.31 }],
               "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -5962,6 +6177,275 @@
               "nearest_role": { "role": "roles.light_on", "delta_e": 11.8, "vision": "deuteranopia" }
             }
           }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      }
+    },
+    "lit": {
+      "$description": "A mode that is on: lit and pressed in, as a lit button on a hardware panel stays down.",
+      "normal": {
+        "$description": "Neither hovered nor pressed, and turned on.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6510, 0.1373], "alpha": 1.0000, "hex": "#f5a623" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.value", "delta_e": 0.0, "vision": "normal" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1647, 0.1020, 0.0000], "alpha": 1.0000, "hex": "#2a1a00" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.lit.normal.fill", "floor": "text 4.5:1", "contrast": 8.31 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "hovered": {
+        "$description": "The pointer is over it.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9686, 0.7059, 0.2667], "alpha": 1.0000, "hex": "#f7b444" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.value", "delta_e": 8.1, "vision": "deuteranopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1647, 0.1020, 0.0000], "alpha": 1.0000, "hex": "#2a1a00" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.lit.hovered.fill", "floor": "text 4.5:1", "contrast": 9.28 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "pressed": {
+        "$description": "A press on it is held.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.8627, 0.5529, 0.0392], "alpha": 1.0000, "hex": "#dc8d0a" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.value", "delta_e": 9.1, "vision": "tritanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1647, 0.1020, 0.0000], "alpha": 1.0000, "hex": "#2a1a00" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.lit.pressed.fill", "floor": "text 4.5:1", "contrast": 6.31 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "off": {
+        "$description": "Turned off.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.3608, 0.2902, 0.1804], "alpha": 1.0000, "hex": "#5c4a2e" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.warning", "delta_e": 14.7, "vision": "protanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.8039, 0.7412, 0.6196], "alpha": 1.0000, "hex": "#cdbd9e" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.light_on", "delta_e": 11.8, "vision": "deuteranopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
         }
       }
     },
@@ -5971,27 +6455,57 @@
         "$description": "Neither hovered nor pressed, and turned on.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.4980, 0.5098, 0.5529], "alpha": 1.0000, "hex": "#7f828d" },
+          "$value": { "colorSpace": "srgb", "components": [0.3373, 0.3608, 0.4118], "alpha": 1.0000, "hex": "#565c69" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.light_off", "delta_e": 2.1, "vision": "protanopia" }
+              "nearest_role": { "role": "roles.light_off", "delta_e": 13.3, "vision": "tritanopia" }
             }
           }
         },
         "text": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0549, 0.0627], "alpha": 1.0000, "hex": "#0e0e10" },
+          "$value": { "colorSpace": "srgb", "components": [0.9255, 0.9333, 0.9490], "alpha": 1.0000, "hex": "#eceef2" },
           "$description": "The colour of its label.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.secondary.normal.fill", "floor": "text 4.5:1", "contrast": 5.03 }],
-              "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+              "checked_on": [{ "surface": "buttons.secondary.normal.fill", "floor": "text 4.5:1", "contrast": 5.77 }],
+              "nearest_role": { "role": "roles.selection", "delta_e": 2.7, "vision": "tritanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.16,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6000,27 +6514,57 @@
         "$description": "The pointer is over it.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.5804, 0.5922, 0.6275], "alpha": 1.0000, "hex": "#9497a0" },
+          "$value": { "colorSpace": "srgb", "components": [0.3765, 0.4000, 0.4549], "alpha": 1.0000, "hex": "#606674" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.light_off", "delta_e": 10.2, "vision": "protanopia" }
+              "nearest_role": { "role": "roles.light_off", "delta_e": 9.1, "vision": "tritanopia" }
             }
           }
         },
         "text": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0549, 0.0627], "alpha": 1.0000, "hex": "#0e0e10" },
+          "$value": { "colorSpace": "srgb", "components": [1.0000, 1.0000, 1.0000], "alpha": 1.0000, "hex": "#ffffff" },
           "$description": "The colour of its label.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.secondary.hovered.fill", "floor": "text 4.5:1", "contrast": 6.61 }],
-              "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+              "checked_on": [{ "surface": "buttons.secondary.hovered.fill", "floor": "text 4.5:1", "contrast": 5.75 }],
+              "nearest_role": { "role": "roles.selection", "delta_e": 3.3, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.16,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6029,27 +6573,57 @@
         "$description": "A press on it is held.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.4235, 0.4353, 0.4784], "alpha": 1.0000, "hex": "#6c6f7a" },
+          "$value": { "colorSpace": "srgb", "components": [0.2275, 0.2471, 0.2863], "alpha": 1.0000, "hex": "#3a3f49" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.light_off", "delta_e": 5.3, "vision": "deuteranopia" }
+              "nearest_role": { "role": "roles.light_off", "delta_e": 25.7, "vision": "deuteranopia" }
             }
           }
         },
         "text": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.9490, 0.9529, 0.9647], "alpha": 1.0000, "hex": "#f2f3f6" },
+          "$value": { "colorSpace": "srgb", "components": [0.9255, 0.9333, 0.9490], "alpha": 1.0000, "hex": "#eceef2" },
           "$description": "The colour of its label.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.secondary.pressed.fill", "floor": "text 4.5:1", "contrast": 4.51 }],
-              "nearest_role": { "role": "roles.selection", "delta_e": 1.0, "vision": "deuteranopia" }
+              "checked_on": [{ "surface": "buttons.secondary.pressed.fill", "floor": "text 4.5:1", "contrast": 9.10 }],
+              "nearest_role": { "role": "roles.selection", "delta_e": 2.7, "vision": "tritanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6058,27 +6632,57 @@
         "$description": "Turned off.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.2431, 0.2549, 0.2941], "alpha": 1.0000, "hex": "#3e414b" },
+          "$value": { "colorSpace": "srgb", "components": [0.2000, 0.2118, 0.2431], "alpha": 1.0000, "hex": "#33363e" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "inactive",
               "checked_on": [],
-              "nearest_role": { "role": "roles.light_off", "delta_e": 24.6, "vision": "deuteranopia" }
+              "nearest_role": { "role": "roles.light_off", "delta_e": 29.6, "vision": "deuteranopia" }
             }
           }
         },
         "text": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.6824, 0.6941, 0.7333], "alpha": 1.0000, "hex": "#aeb1bb" },
+          "$value": { "colorSpace": "srgb", "components": [0.6588, 0.6902, 0.7490], "alpha": 1.0000, "hex": "#a8b0bf" },
           "$description": "The colour of its label.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "inactive",
               "checked_on": [],
-              "nearest_role": { "role": "roles.assignment", "delta_e": 16.5, "vision": "deuteranopia" }
+              "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6090,14 +6694,14 @@
         "$description": "Neither hovered nor pressed, and turned on.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.8784, 0.3098, 0.3098], "alpha": 1.0000, "hex": "#e04f4f" },
+          "$value": { "colorSpace": "srgb", "components": [0.9294, 0.5294, 0.5294], "alpha": 1.0000, "hex": "#ed8787" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.warning", "delta_e": 0.0, "vision": "normal" }
+              "nearest_role": { "role": "roles.pitch", "delta_e": 7.0, "vision": "tritanopia" }
             }
           }
         },
@@ -6109,8 +6713,38 @@
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.danger.normal.fill", "floor": "text 4.5:1", "contrast": 4.96 }],
+              "checked_on": [{ "surface": "buttons.danger.normal.fill", "floor": "text 4.5:1", "contrast": 7.73 }],
               "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.06,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6119,14 +6753,14 @@
         "$description": "The pointer is over it.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.9059, 0.4549, 0.4549], "alpha": 1.0000, "hex": "#e77474" },
+          "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6392, 0.6392], "alpha": 1.0000, "hex": "#f5a3a3" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.pitch", "delta_e": 5.5, "vision": "tritanopia" }
+              "nearest_role": { "role": "roles.value", "delta_e": 9.0, "vision": "tritanopia" }
             }
           }
         },
@@ -6138,8 +6772,38 @@
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.danger.hovered.fill", "floor": "text 4.5:1", "contrast": 6.56 }],
+              "checked_on": [{ "surface": "buttons.danger.hovered.fill", "floor": "text 4.5:1", "contrast": 9.78 }],
               "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0.06,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0.22,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6148,27 +6812,57 @@
         "$description": "A press on it is held.",
         "fill": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.8314, 0.1451, 0.1451], "alpha": 1.0000, "hex": "#d42525" },
+          "$value": { "colorSpace": "srgb", "components": [0.8510, 0.3922, 0.3922], "alpha": 1.0000, "hex": "#d96464" },
           "$description": "The fill inside the button. Clear when the state has none.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "fill",
               "checked_on": [],
-              "nearest_role": { "role": "roles.warning", "delta_e": 15.4, "vision": "deuteranopia" }
+              "nearest_role": { "role": "roles.warning", "delta_e": 7.6, "vision": "protanopia" }
             }
           }
         },
         "text": {
           "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.9490, 0.9529, 0.9647], "alpha": 1.0000, "hex": "#f2f3f6" },
+          "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0549, 0.0627], "alpha": 1.0000, "hex": "#0e0e10" },
           "$description": "The colour of its label.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "colour",
               "use": "text",
-              "checked_on": [{ "surface": "buttons.danger.pressed.fill", "floor": "text 4.5:1", "contrast": 4.63 }],
-              "nearest_role": { "role": "roles.selection", "delta_e": 1.0, "vision": "deuteranopia" }
+              "checked_on": [{ "surface": "buttons.danger.pressed.fill", "floor": "text 4.5:1", "contrast": 5.47 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6198,6 +6892,36 @@
               "use": "inactive",
               "checked_on": [],
               "nearest_role": { "role": "roles.gate", "delta_e": 16.7, "vision": "tritanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6232,6 +6956,36 @@
               "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
             }
           }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
         }
       },
       "hovered": {
@@ -6259,6 +7013,36 @@
               "use": "text",
               "checked_on": [{ "surface": "buttons.plain.hovered.fill", "floor": "text 4.5:1", "contrast": 7.94 }],
               "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6290,6 +7074,36 @@
               "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
             }
           }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
         }
       },
       "off": {
@@ -6317,6 +7131,36 @@
               "use": "inactive",
               "checked_on": [],
               "nearest_role": { "role": "roles.light_off", "delta_e": 8.2, "vision": "protanopia" }
+            }
+          }
+        },
+        "shade": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "A raised body's shading: how much lighter its fill is at its top and darker at its foot, as a share. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "light": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "The opacity of a raised body's light top edge. 0 when it is not raised.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "sink": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far a sunk body's inner shade reaches from its top. 0 when it is not sunk.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
             }
           }
         }
@@ -6447,67 +7291,67 @@
     "$description": "The app's text sizes.",
     "small": {
       "$type": "dimension",
-      "$value": { "value": 11, "unit": "px" },
+      "$value": { "value": 12, "unit": "px" },
       "$description": "Table cells, row details, captions.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },
     "body": {
       "$type": "dimension",
-      "$value": { "value": 12, "unit": "px" },
+      "$value": { "value": 14, "unit": "px" },
       "$description": "Running text, hover text, the status bar.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },
     "control": {
       "$type": "dimension",
-      "$value": { "value": 13, "unit": "px" },
+      "$value": { "value": 14, "unit": "px" },
       "$description": "Buttons, fields, pick lists, toggles, checkboxes.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },
     "heading": {
       "$type": "dimension",
-      "$value": { "value": 15, "unit": "px" },
+      "$value": { "value": 16, "unit": "px" },
       "$description": "Section headings, the patch name.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },
     "title": {
       "$type": "dimension",
-      "$value": { "value": 18, "unit": "px" },
+      "$value": { "value": 20, "unit": "px" },
       "$description": "Help and dialog titles.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },
     "switch": {
       "$type": "dimension",
       "$value": { "value": 14, "unit": "px" },
-      "$description": "The marker of a toggle, checkbox, or radio button.",
+      "$description": "The marker of a toggle or a checkbox.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size",
-          "floor": { "name": "text size", "at_least": 11 }
+          "floor": { "name": "text size", "at_least": 12 }
         }
       }
     },
@@ -7897,7 +8741,17 @@
     "row": {
       "$type": "dimension",
       "$value": { "value": 12, "unit": "px" },
-      "$description": "An icon on a row: the module browser, help, the triangles.",
+      "$description": "An icon on a row: the module browser, help, the triangles, and a menu button's chevron.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size"
+        }
+      }
+    },
+    "button": {
+      "$type": "dimension",
+      "$value": { "value": 20, "unit": "px" },
+      "$description": "An icon on a button of the window: a 20 px glyph in a 32 px button, as a module's icons are drawn.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "size"

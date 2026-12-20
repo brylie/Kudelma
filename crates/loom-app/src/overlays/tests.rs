@@ -3,7 +3,7 @@ use crate::{help, question};
 
 /// A panel for each kind, with no window behind it.
 fn recent() -> Overlay {
-    Overlay::RecentList(Vec::new())
+    Overlay::Menu(ContextMenu::Bar(crate::toolbar::BarMenu::File))
 }
 
 /// Opening a panel closes the one that was open: only one can be.
@@ -32,11 +32,11 @@ fn closing_another_panel_changes_nothing() {
     overlays.close_browser();
     overlays.close_patches();
     overlays.close_preferences();
-    overlays.close_tile_menu();
     overlays.close_probe_menu();
+    overlays.close_submenu();
 
-    assert_eq!(overlays.owner(), InputOwner::RecentList);
-    overlays.close_recent_list();
+    assert_eq!(overlays.owner(), InputOwner::TileMenu);
+    overlays.close_tile_menu();
     assert_eq!(overlays.owner(), InputOwner::Canvas);
 }
 

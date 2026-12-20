@@ -88,7 +88,7 @@ fn the_thumb_is_painted_after_its_clip_layer_ends() {
             width: 2.0,
             offset: 2.0,
         },
-        radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
+        dot: 6.0,
     };
     let host = Rect::new(Point::ORIGIN, Size::new(1000.0, 1000.0));
     layout.paint(

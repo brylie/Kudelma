@@ -6,6 +6,10 @@ Related issue / requirement IDs:
 
 Specification (for features): <!-- link to docs/design/..., and the acceptance criteria this meets -->
 
+## Breaking changes
+
+<!-- What this pull request breaks, for example module IDs, port or parameter names, the patch format, or the Rust API, and the patches, tests, and reference renders it updates. Write "None" if there are none. -->
+
 ## Checklist
 
 - [ ] Tests added or updated

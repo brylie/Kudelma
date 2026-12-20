@@ -29,10 +29,6 @@ pub enum Role {
     /// A spin button: a number stepped by one with − and + buttons, or the
     /// keys (the WAI-ARIA spinbutton pattern).
     SpinButton,
-    /// A group of radio buttons.
-    RadioGroup,
-    /// One radio button.
-    RadioButton,
     /// A select, which shows its chosen option.
     ComboBox,
     /// A text field.
@@ -54,6 +50,9 @@ pub enum Role {
     MenuItem,
     /// One item of a group in a menu, one of which is chosen.
     MenuItemRadio,
+    /// One item of a menu that is on or off by itself, such as a view
+    /// that is shown or hidden (the WAI-ARIA `menuitemcheckbox`).
+    MenuItemCheckBox,
     /// A list.
     List,
     /// One item of a list.
@@ -96,7 +95,7 @@ pub enum Role {
 impl Role {
     /// True for an item of a menu: a button in a list.
     pub(crate) fn is_menu_item(self) -> bool {
-        matches!(self, Self::MenuItem | Self::MenuItemRadio)
+        matches!(self, Self::MenuItem | Self::MenuItemRadio | Self::MenuItemCheckBox)
     }
 
     /// True for a role a user acts on, which must offer an action (rule 2).
@@ -108,11 +107,11 @@ impl Role {
                 | Self::CheckBox
                 | Self::Slider
                 | Self::SpinButton
-                | Self::RadioButton
                 | Self::ComboBox
                 | Self::TextInput
                 | Self::MenuItem
                 | Self::MenuItemRadio
+                | Self::MenuItemCheckBox
                 | Self::ListBoxOption
                 | Self::Tab
                 | Self::Link
@@ -128,8 +127,6 @@ impl Role {
             Self::CheckBox => KitRole::CheckBox,
             Self::Slider => KitRole::Slider,
             Self::SpinButton => KitRole::SpinButton,
-            Self::RadioGroup => KitRole::RadioGroup,
-            Self::RadioButton => KitRole::RadioButton,
             Self::ComboBox => KitRole::ComboBox,
             Self::TextInput => KitRole::TextInput,
             Self::Label => KitRole::Label,
@@ -140,6 +137,7 @@ impl Role {
             Self::Menu => KitRole::Menu,
             Self::MenuItem => KitRole::MenuItem,
             Self::MenuItemRadio => KitRole::MenuItemRadio,
+            Self::MenuItemCheckBox => KitRole::MenuItemCheckBox,
             Self::List => KitRole::List,
             Self::ListItem => KitRole::ListItem,
             Self::ListBox => KitRole::ListBox,
@@ -630,8 +628,8 @@ impl Access {
             // meter's two levels, says the text only (rule 21).
             (Role::Meter, None) => self.description.as_ref().is_some_and(|text| !text.trim().is_empty()),
             (Role::Slider | Role::SpinButton | Role::Meter, _) => false,
-            (Role::Switch | Role::CheckBox | Role::MenuItemRadio, Some(Value::On(_))) => true,
-            (Role::Switch | Role::CheckBox | Role::MenuItemRadio, _) => false,
+            (Role::Switch | Role::CheckBox | Role::MenuItemRadio | Role::MenuItemCheckBox, Some(Value::On(_))) => true,
+            (Role::Switch | Role::CheckBox | Role::MenuItemRadio | Role::MenuItemCheckBox, _) => false,
             (Role::Label | Role::Status, Some(Value::Text(text))) => !text.trim().is_empty(),
             (Role::Label | Role::Status, _) => false,
             _ => true,

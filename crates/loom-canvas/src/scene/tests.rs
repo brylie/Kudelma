@@ -1279,9 +1279,7 @@ pub(crate) fn takes_modulation(kind: &WidgetViewKind) -> bool {
             | WidgetViewKind::Range { .. }
             | WidgetViewKind::Number { .. }
             | WidgetViewKind::Toggle { .. }
-            | WidgetViewKind::Radio { .. }
             | WidgetViewKind::Select { .. }
-            | WidgetViewKind::Segmented { .. }
     )
 }
 

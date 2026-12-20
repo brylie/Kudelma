@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -784,6 +785,8 @@ def import_all(quiet=False):
 
 def import_locked(quiet):
     """The import itself, run while holding import.lock."""
+    if enabled():
+        record_mbx_stats()
     run_duckdb(read_sql("schema.sql"))
     claude = claude_files()
     transcripts = [path for path in claude if path.endswith(".jsonl")]
@@ -810,6 +813,71 @@ def import_locked(quiet):
             % (counts["claude"], counts["claude-meta"], counts["spool"], archive_path())
         )
     return 0
+
+
+# ---------------------------------------------------------------------------
+# The compile store (mbx)
+# ---------------------------------------------------------------------------
+
+# The compile counters `mbx stats --json` gives, totals since its store began.
+MBX_COUNTERS = ("hits", "misses", "unconsulted", "bypasses", "incremental")
+
+
+def mbx_program():
+    """The mbx program: LOOM_MBX names it, or is 0 for none; else PATH, then mise."""
+    named = os.environ.get("LOOM_MBX", "")
+    if named == "0":
+        return None
+    if named:
+        return named
+    found = shutil.which("mbx")
+    if found:
+        return found
+    try:
+        result = subprocess.run(["mise", "which", "mbx"], cwd=HERE, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    path = result.stdout.strip()
+    return path if result.returncode == 0 and path else None
+
+
+def mbx_attributes(report):
+    """Span attributes from a `mbx stats --json` report: its lifetime totals."""
+    savings = report.get("savings", {})
+    compilations = savings.get("compilations", {})
+    cache = report.get("cache", {})
+    attributes = {
+        "loom.mbx.since": int(compilations.get("since_unix_secs", 0)),
+        "loom.mbx.builds": int(savings.get("builds", 0)),
+        "loom.mbx.compiler_ms_avoided": int(savings.get("estimated_compiler_ns_avoided", 0)) // 1_000_000,
+        "loom.mbx.store_bytes": int(cache.get("bytes", 0)),
+        "loom.mbx.target_bytes": int(cache.get("managed_target_bytes", 0)),
+    }
+    for counter in MBX_COUNTERS:
+        attributes["loom.mbx." + counter] = int(compilations.get(counter, 0))
+    return attributes
+
+
+def record_mbx_stats():
+    """Record mbx's lifetime totals as one span, for devtel_mbx_daily.
+
+    Each import takes one snapshot, so the report can show the change per
+    day without a hook on every compile. Without mbx, or when it fails,
+    nothing is recorded.
+    """
+    try:
+        program = mbx_program()
+        if not program:
+            return
+        result = subprocess.run([program, "stats", "--json"], capture_output=True, text=True, timeout=60)
+        if result.returncode != 0:
+            return
+        attributes = mbx_attributes(json.loads(result.stdout))
+        now = time.time_ns()
+        emit("mbx", "builds", [span(new_trace_id(), new_span_id(), None, "mbx stats", now, now, attributes)])
+    except Exception as error:  # noqa: BLE001 - fail open, but say why
+        if os.environ.get("LOOM_DEVTEL_DEBUG"):
+            print("devtel: mbx stats: %s" % error, file=sys.stderr)
 
 
 # ---------------------------------------------------------------------------

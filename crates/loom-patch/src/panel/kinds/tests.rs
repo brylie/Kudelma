@@ -239,26 +239,18 @@ fn every_item_shows_as_its_own_widget() {
     }
 }
 
-/// Named choices show as a segmented control for two to four, as radio
-/// buttons for five, and as a select list for any number, whatever the
-/// module's own widget is, so a saved panel that names one of them keeps it.
+/// Named choices show as a select list for any number, never as a row of
+/// buttons (ui-layer.md, rule 9), whatever the module's own widget is.
 #[test]
-fn choices_show_as_the_widgets_their_number_allows() {
-    let offered = |facts: &ItemFacts| {
-        [PanelKind::Segmented, PanelKind::Radio, PanelKind::Select].map(|kind| facts.shown_as(kind).is_some())
-    };
+fn choices_show_as_a_select_list() {
     let mut facts = module(voice::MERGE.id, &ItemRef::param("mode"));
     assert_eq!(facts.choices, 5);
     assert_eq!(facts.own, WidgetKind::Select);
-    for (choices, expected) in [
-        (2, [true, false, true]),
-        (4, [true, false, true]),
-        (5, [false, true, true]),
-        (6, [false, false, true]),
-    ] {
+    for choices in [2, 4, 5, 6] {
         facts.choices = choices;
         facts.values = choices;
-        assert_eq!(offered(&facts), expected, "{choices} choices");
+        assert!(facts.shown_as(PanelKind::Select).is_some(), "{choices} choices");
+        assert!(facts.shown_as(PanelKind::Knob).is_none(), "{choices} choices");
     }
 }
 

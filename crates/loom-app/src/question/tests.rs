@@ -611,10 +611,7 @@ fn a_draft_is_in_the_file_the_questions_save_writes() {
     ui.send(AppMessage::Canvas(loom_canvas::CanvasEvent::Select(vec![module])));
     let _ = ui.redraw();
     let index = { param!(filter::SVF, "cutoff").index() };
-    let at = ui.value_field(module, index);
-    let _ = ui.move_to(at);
-    let _ = ui.press();
-    let _ = ui.release();
+    ui.open_value_field(module, index);
     let _ = ui.typewrite("1234");
     assert!(ui.app().session.value_draft.is_some());
     ui.send(AppMessage::File(FileAction::Close));
@@ -677,14 +674,14 @@ fn a_question_holds_presses_on_the_toolbar_and_the_canvas() {
         .expect("a tile outside the question");
     let selection = ui.app().ui_snapshot().selection;
 
-    let mut heard = ui.click_text("Open");
+    let mut heard = ui.click_text("File");
     heard.extend(ui.move_to(at));
     heard.extend(ui.press());
     heard.extend(ui.release());
     assert!(
         !heard
             .iter()
-            .any(|m| matches!(m, AppMessage::File(_) | AppMessage::Canvas(_))),
+            .any(|m| matches!(m, AppMessage::BarMenu(_) | AppMessage::Canvas(_))),
         "nothing below the question heard the presses: {heard:?}"
     );
     assert_eq!(ui.app().ui_snapshot().selection, selection);

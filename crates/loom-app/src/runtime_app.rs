@@ -27,6 +27,13 @@ impl loom_ui::App for App {
         // outside `update`; the runtime's own word is the context's.
         let message = match message {
             Message::FocusMoved(_) => Message::FocusMoved(cx.focused().map(crate::canvas::focus_stop)),
+            // Open recent from Enter or Space moves into its submenu, and
+            // from a click only opens it: the runtime knows which.
+            Message::OpenRecent => Message::Recent(crate::recent::Message::Open { by_keys: cx.by_key() }),
+            // So does File's Open recent item, which leaves File open.
+            Message::BarMenu(crate::toolbar::menu::Message::Pick(picked)) if matches!(*picked, Message::OpenRecent) => {
+                Message::Recent(crate::recent::Message::Open { by_keys: cx.by_key() })
+            }
             message => message,
         };
         let effects = App::update(self, message, cx).and(extra);
@@ -65,18 +72,21 @@ impl loom_ui::App for App {
     }
 
     /// The pointer came onto one of the runtime's elements that reports its
-    /// hover: a browser's row, which it highlights.
+    /// hover: a browser's row, which it highlights, or an item of File or
+    /// its submenu, for the submenu's delays.
     fn hovered(&self, id: &UiId) -> Option<Message> {
         self.browser_hovered(id)
             .or_else(|| self.patches_hovered(id))
             .or_else(|| self.inspector_hovered(id, true))
+            .or_else(|| self.submenu_hovered(id, true))
     }
 
     /// The pointer leaving an element it was told it came onto: an
     /// inspector row that takes a dragged output goes dark (section 5,
-    /// rule 11).
+    /// rule 11), and an item of File or its submenu.
     fn unhovered(&self, id: &UiId) -> Option<Message> {
         self.inspector_hovered(id, false)
+            .or_else(|| self.submenu_hovered(id, false))
     }
 
     /// The runtime's slider moving: the inspector's parameter and depth
@@ -84,6 +94,13 @@ impl loom_ui::App for App {
     fn slid(&self, id: &UiId, position: f32, phase: loom_ui::SlidePhase) -> Option<Message> {
         self.inspector_slid(id, position, phase)
             .or_else(|| self.matrix_slid(id, position, phase))
+    }
+
+    /// A value box asking to be typed in: an inspector row's, or a Matrix
+    /// card's depth.
+    fn typing(&self, id: &UiId, start: Option<&str>) -> Option<Message> {
+        self.inspector_typing(id, start)
+            .or_else(|| self.matrix_typing(id, start))
     }
 
     /// A drag from a drag source: an inspector row's label, which exposes
@@ -128,6 +145,7 @@ impl loom_ui::App for App {
             .or_else(|| self.preferences_chose(id, index))
             .or_else(|| self.inspector_chose(id, index))
             .or_else(|| self.matrix_chose(id, index))
+            .or_else(|| self.chooser_chose(id, index))
     }
 
     /// Where Tab goes from one of the runtime's stops (`chrome.rs`).

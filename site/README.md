@@ -50,7 +50,14 @@ Each patch in `featured.json` needs `docs/images/patch-<stem>.png`: real pixels 
 loom-app patch-library/patches/<stem>.ron --screenshot-window window.png --size 2000x1240 --scale 2 --frames 200000
 ```
 
-The first patch, at the top of the page, is 2880 by 1300 pixels. The others are 1200 by 750.
+The first patch, at the top of the page, is 2880 by 1300 pixels, cut from the canvas's top-left corner just under the toolbar (from x 16, y 96 in the 4000 by 2480 render). The others are 1200 by 750: cut 1800 by 1125 from the same corner and scale it to two thirds, so the text stays readable.
+
+The README pictures and the social preview are made the same way:
+
+- `docs/images/readme-subtractive.png` (2720 by 1320) is the whole window, with the inspector showing the filter:
+  `loom-app patch-library/patches/subtractive.ron --screenshot-window readme-subtractive.png --size 1700x825 --scale 1.6 --frames 200000 --sidebar --select 4`
+- `docs/images/readme-fm-feedback.png` (2400 by 840) is the canvas of `fm-feedback.ron`, from the command above, cut around its tiles with a small margin at the picture's aspect, and scaled to size.
+- `docs/images/social-preview.png` (1280 by 640) is `docs/images/social-preview.html` drawn at 1280 by 640 in any browser. It embeds `readme-subtractive.png`, so make it again after that one.
 
 ## Deploy
 

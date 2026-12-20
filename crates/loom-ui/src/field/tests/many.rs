@@ -284,34 +284,6 @@ fn a_long_text_wraps_into_one_run_per_line() {
     assert_eq!(bench.field.scroll(), 0.0, "a text area never scrolls sideways");
 }
 
-/// A field switching from one line to many at the same width begins
-/// wrapping immediately, and switching back stops wrapping.
-#[test]
-fn changing_line_count_reapplies_the_editor_width() {
-    let Some(mut bench) = area_in("alpha beta gamma delta epsilon zeta eta theta", 80.0) else {
-        return;
-    };
-    bench.field.take(
-        "alpha beta gamma delta epsilon zeta eta theta",
-        STYLE,
-        Lines::One,
-        80.0,
-        &mut bench.fonts,
-        &mut bench.layouts,
-    );
-    assert_eq!(bench.field.runs().len(), 1, "a single-line field does not wrap");
-
-    bench.field.take(
-        "alpha beta gamma delta epsilon zeta eta theta",
-        STYLE,
-        Lines::Many,
-        80.0,
-        &mut bench.fonts,
-        &mut bench.layouts,
-    );
-    assert!(bench.field.runs().len() > 1, "the text area wraps at the same width");
-}
-
 /// A run never crosses a hard break, and the selection's ends are named by
 /// the run they are on: the caret at the end is on the last run.
 #[test]
@@ -425,12 +397,10 @@ impl App for Notes {
                         .access(Access::new(Role::TextInput, "Authors, one per line").states(states)),
                 ];
                 match next {
-                    Some(After::Button) => parts.push(
-                        Element::text("Next", STYLE)
-                            .key("next")
-                            .focusable()
-                            .access(Access::new(Role::Button, "Next").action(crate::access::Action::Click)),
-                    ),
+                    Some(After::Button) => {
+                        let click = Access::new(Role::Button, "Next").action(crate::access::Action::Click);
+                        parts.push(Element::text("Next", STYLE).focusable().key("next").access(click));
+                    }
                     Some(After::Field) => parts.push(
                         Element::field("", STYLE, 0.0)
                             .key("next")
@@ -628,33 +598,6 @@ fn assert_caret_shows(harness: &Harness<Notes>) {
     );
 }
 
-/// Tab after an edit, before layout, keeps the newly focused stop visible
-/// instead of following the text area's stale caret request.
-#[test]
-fn tab_after_edit_drops_the_old_caret_reveal() {
-    let Some((mut harness, mut text)) = notes_with("a", true, Some(After::Button)) else {
-        return;
-    };
-    for _ in 0..6 {
-        harness.step(key_in(Key::Enter, Modifiers::NONE, None));
-        harness.step(key_in(Key::Character('b'), Modifiers::NONE, Some("b")));
-    }
-    harness.step(key_in(Key::Tab, Modifiers::NONE, None));
-    let next = UiId::panel("notes").with("pane").with("next");
-    assert_eq!(harness.runtime().focused(), Some(&next));
-    let scrolled = scrolled_by(&mut harness, &mut text);
-    assert!(scrolled > 0.0, "the focused stop has been scrolled into view");
-    let pane = harness
-        .runtime()
-        .bounds(&UiId::panel("notes").with("pane"))
-        .expect("pane");
-    let stop = harness.runtime().bounds(&next).expect("next stop");
-    assert!(
-        stop.y >= pane.y && stop.y + stop.height <= pane.y + pane.height,
-        "{stop:?} outside {pane:?}"
-    );
-}
-
 /// A press on another stop after the caret moved, before the layout that
 /// would show the caret, keeps that stop in view: a pointer moving the
 /// focus drops the old field's caret request, as Tab does. A caret move
@@ -665,10 +608,7 @@ fn a_press_after_a_caret_move_drops_the_old_caret_reveal() {
     let Some((mut harness, mut text)) = notes_with("a", true, Some(After::Field)) else {
         return;
     };
-    for _ in 0..6 {
-        harness.step(key_in(Key::Enter, Modifiers::NONE, None));
-        harness.step(key_in(Key::Character('b'), Modifiers::NONE, Some("b")));
-    }
+    add_lines_unshown(&mut harness);
     let _ = scrolled_by(&mut harness, &mut text);
     // The wheel brings the field below the area into view; the caret
     // stays in the area.
@@ -688,23 +628,15 @@ fn a_press_after_a_caret_move_drops_the_old_caret_reveal() {
     for _ in 0..6 {
         harness.step(key_in(Key::Up, Modifiers::NONE, None));
     }
-    let next = UiId::panel("notes").with("pane").with("next");
-    let at = harness.runtime().bounds(&next).expect("next stop");
+    let next = next_stop();
+    let at = harness.runtime().bounds(&next).expect("the field below");
     harness.step(DriverEvent::Input {
         event: Event::Pointer(loom_ui_core::PointerEvent::Pressed(loom_ui_core::PointerButton::Left)),
         pointer: Some(Point::new(at.x + 2.0, at.y + at.height / 2.0)),
     });
-    assert_eq!(harness.runtime().focused(), Some(&next));
+    assert_eq!(harness.runtime().focused(), Some(&next), "the press took the focus");
     let _ = scrolled_by(&mut harness, &mut text);
-    let pane = harness
-        .runtime()
-        .bounds(&UiId::panel("notes").with("pane"))
-        .expect("pane");
-    let stop = harness.runtime().bounds(&next).expect("next stop");
-    assert!(
-        stop.y >= pane.y && stop.y + stop.height <= pane.y + pane.height,
-        "{stop:?} outside {pane:?}"
-    );
+    assert_in_container(&harness, &next);
 }
 
 /// A text area turned off while its caret's request waits gives the focus
@@ -715,10 +647,7 @@ fn a_fallback_from_a_turned_off_area_drops_its_caret_reveal() {
     let Some((mut harness, mut text)) = notes_with("a", true, Some(After::Field)) else {
         return;
     };
-    for _ in 0..6 {
-        harness.step(key_in(Key::Enter, Modifiers::NONE, None));
-        harness.step(key_in(Key::Character('b'), Modifiers::NONE, Some("b")));
-    }
+    add_lines_unshown(&mut harness);
     let _ = scrolled_by(&mut harness, &mut text);
     let pane = harness
         .runtime()
@@ -737,7 +666,7 @@ fn a_fallback_from_a_turned_off_area_drops_its_caret_reveal() {
     }
     harness.send(Note::TurnOff);
     let after = scrolled_by(&mut harness, &mut text);
-    let next = UiId::panel("notes").with("pane").with("next");
+    let next = next_stop();
     assert_eq!(harness.runtime().focused(), Some(&next), "the fallback");
     assert_eq!(after, bottom, "no scroll back to the old caret");
 }
@@ -860,4 +789,79 @@ fn a_text_area_is_painted_wrapped_at_its_width() {
         .expect("the area's text is painted");
     assert!(run.wrap, "it wraps");
     assert!(run.bounds.width <= 160.0, "at the area's width: {:?}", run.bounds);
+}
+
+/// A field that goes from a text area to one line and back, at one width,
+/// wraps again: the editor's wrap width follows the kind of field, not
+/// only a change of width. One line keeps the whole text in one run.
+#[test]
+fn a_text_area_made_single_line_and_back_wraps_again() {
+    const WORDS: &str = "one two three four five six seven eight nine ten";
+    const WIDTH: f32 = 70.0;
+    let Some(mut bench) = area_in(WORDS, WIDTH) else {
+        return;
+    };
+    let wrapped = bench.field.runs().len();
+    assert!(wrapped > 1, "a text area wraps at {WIDTH} px");
+    let mut run_count = |lines| {
+        bench
+            .field
+            .take(WORDS, STYLE, lines, WIDTH, &mut bench.fonts, &mut bench.layouts);
+        bench.field.runs().len()
+    };
+    assert_eq!(run_count(Lines::One), 1, "one line never wraps");
+    assert_eq!(run_count(Lines::Many), wrapped, "back to a text area, as before");
+}
+
+/// Tab from a text area whose caret request still waits for a layout
+/// moves the focus to the button below, and that layout scrolls to the
+/// button: the request leaves with the focus, so the container does not
+/// go back to the old caret. Enter adds lines with no layout between, so
+/// the area grows past its 40 px container with the request waiting.
+#[test]
+fn tab_shows_the_next_stop_even_with_a_caret_request_waiting() {
+    let Some((mut harness, mut text)) = notes_with("first", true, Some(After::Button)) else {
+        return;
+    };
+    for _ in 0..6 {
+        harness.step(key_in(Key::Enter, Modifiers::NONE, None));
+    }
+    harness.step(key_in(Key::Tab, Modifiers::NONE, None));
+    assert_eq!(
+        harness.runtime().focused(),
+        Some(&next_stop()),
+        "Tab reached the button"
+    );
+    harness.lay_out(&mut text);
+    assert_in_container(&harness, &next_stop());
+}
+
+/// The stop after the notes' area, in its scroll container.
+fn next_stop() -> UiId {
+    UiId::panel("notes").with("pane").with("next")
+}
+
+/// Six more lines in the focused area, each with a letter, and no layout
+/// between: the area grows past its container while the caret's request
+/// waits.
+fn add_lines_unshown(harness: &mut Harness<Notes>) {
+    for _ in 0..6 {
+        harness.step(key_in(Key::Enter, Modifiers::NONE, None));
+        harness.step(key_in(Key::Character('x'), Modifiers::NONE, Some("x")));
+    }
+}
+
+/// Asserts that the element `id` lies wholly inside the notes' scroll
+/// container, so the container shows all of it.
+fn assert_in_container(harness: &Harness<Notes>, id: &UiId) {
+    let runtime = harness.runtime();
+    let container = runtime
+        .bounds(&UiId::panel("notes").with("pane"))
+        .expect("the container");
+    let shown = runtime.bounds(id).expect("the element");
+    let (top, bottom) = (container.y, container.y + container.height);
+    assert!(
+        top <= shown.y && shown.y + shown.height <= bottom,
+        "{shown:?} not inside {container:?}"
+    );
 }

@@ -193,7 +193,7 @@ impl DesignedPanel {
 }
 
 /// The look of a widget on a designed panel. The rest of a widget, such as
-/// the width of a segmented control, follows from its item.
+/// a number's symbol, follows from its item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PanelKind {
     /// A rotary knob.
@@ -206,12 +206,8 @@ pub enum PanelKind {
     Number,
     /// An on and off switch.
     Toggle,
-    /// Radio buttons.
-    Radio,
     /// A select list.
     Select,
-    /// A segmented control.
-    Segmented,
     /// A play button.
     Button,
     /// A light.
@@ -234,9 +230,7 @@ impl PanelKind {
         ("HorizontalFader", Self::HorizontalFader),
         ("Number", Self::Number),
         ("Toggle", Self::Toggle),
-        ("Radio", Self::Radio),
         ("Select", Self::Select),
-        ("Segmented", Self::Segmented),
         ("Button", Self::Button),
         ("Light", Self::Light),
         ("Readout", Self::Readout),

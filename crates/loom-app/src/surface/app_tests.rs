@@ -714,7 +714,9 @@ fn a_display_is_exposed_from_its_row() {
     assert_eq!(light(&ui), (true, Some("Exposed as Level".to_string())));
     let tree = ui.a11y_tree();
     let name = tree.node_by_id(&id).name().map(str::to_string);
-    assert_eq!(name.as_deref(), Some("Unexpose on Kit, exposed as Level"));
+    // The pin keeps its name, pressed in now (visual-system.md, Pins).
+    assert_eq!(name.as_deref(), Some("Show Level on Kit"));
+    assert_eq!(tree.node_by_id(&id).toggled(), Some(accesskit::Toggled::True));
     press(&mut ui, &id);
     assert_eq!(items(&ui), 4);
     assert_eq!(light(&ui), (false, None));
@@ -964,7 +966,7 @@ fn a_slots_display_says_why_it_cannot_be_exposed() {
         Some(reason),
         "the words its hover text shows"
     );
-    let name = format!("Expose on Kit. {reason}");
+    let name = format!("Show {} on Kit. {reason}", row.label);
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&id);
     assert_eq!(node.name(), Some(name.as_str()));

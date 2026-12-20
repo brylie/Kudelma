@@ -22,7 +22,7 @@ pub const ROLES_APART: f32 = 14.0;
 /// shape or a line, which [`PAIRS`] names.
 pub const CLOSE_PAIR: f32 = 1.5;
 /// The smallest text, in logical pixels at 100% zoom: the `small` token.
-pub const TEXT_SIZE: f32 = 11.0;
+pub const TEXT_SIZE: f32 = 12.0;
 /// The narrowest line that is a mark.
 pub const MARK_WIDTH: f32 = 1.5;
 /// The focus ring's width.
@@ -82,7 +82,7 @@ pub const FLOORS: [Floor; 11] = [
     Floor {
         name: "Text size",
         binds: "type_scale sizes; the canvas's text sizes (canvas.text)",
-        bound: "11 px at 100% zoom",
+        bound: "12 px at 100% zoom",
         reason: "The smallest size of the type scale (ADR-0053)",
         lands_with: 942,
     },

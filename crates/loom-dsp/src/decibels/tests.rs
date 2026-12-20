@@ -29,3 +29,26 @@ fn db_to_gain_is_close_to_powf_and_pinned() {
     assert_eq!(db_to_gain(20.0), 10.0);
     assert_eq!(db_to_gain(f32::NEG_INFINITY), 0.0);
 }
+
+/// `gain_to_db` is within one `f32` ulp of `20 log10(g)` worked out in `f64`,
+/// from -140 dB to +40 dB, and `power_to_db` of a squared gain is the same
+/// level. Powers of 2 give whole multiples of `20 log10(2)`.
+#[test]
+fn gain_to_db_is_close_to_log10_and_exact_on_powers_of_two() {
+    for i in -14_000..=4_000 {
+        let gain = db_to_gain(i as f32 * 0.01);
+        let ours = gain_to_db(gain);
+        let theirs = (20.0 * f64::from(gain).log10()) as f32;
+        let ulps = (ours.to_bits() as i64 - theirs.to_bits() as i64).abs();
+        assert!(ulps <= 1, "{gain}: {ours} against {theirs}");
+        let squared = f64::from(gain) * f64::from(gain);
+        assert!((f64::from(power_to_db(squared as f32)) - f64::from(ours)).abs() < 1e-4);
+    }
+    for octaves in -20..=20 {
+        let gain = 2f32.powi(octaves);
+        assert_eq!(gain_to_db(gain), (f64::from(octaves) * DB_PER_OCTAVE) as f32);
+    }
+    assert_eq!(gain_to_db(1.0), 0.0);
+    assert_eq!(power_to_db(0.0), f32::NEG_INFINITY);
+    assert!(gain_to_db(-1.0).is_nan());
+}

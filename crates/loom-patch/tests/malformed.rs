@@ -1,10 +1,10 @@
 //! Malformed patches give an error, never a panic or a hang (#44,
 //! NFR-REL-04, NFR-SEC-01).
 //!
-//! The fuzz target in `fuzz/` searches for such inputs, but it needs a
-//! nightly compiler, so CI does not run it. This test runs on stable, in
-//! every CI job. It loads three kinds of input the same way the fuzz
-//! target does:
+//! The `patch_loader` fuzz target in `fuzz/` searches for such inputs, but
+//! it needs a nightly compiler, so pull request CI does not run it
+//! (docs/dev/fuzzing.md). This test runs on stable, in every CI job. It
+//! loads three kinds of input the same way the fuzz target does:
 //!
 //! - every file in `tests/malformed/`: inputs the fuzzer or a person found
 //!   that once broke the loader, kept so the bug stays fixed;
@@ -12,8 +12,8 @@
 //! - seeded random changes of every example patch: cut, deleted, copied,
 //!   and replaced bytes, and swapped tokens.
 
-use loom_core::{EngineConfig, create_engine};
-use loom_patch::Patch;
+use loom_core::EngineConfig;
+use loom_patch::{Library, LibraryError, Metadata, Patch};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -24,28 +24,48 @@ const LIMIT: Duration = Duration::from_secs(5);
 /// Random changes made to each example patch.
 const MUTATIONS: usize = 400;
 
-/// Loads `text` as the fuzz target does: parse it, load it into an engine
-/// with every built-in module, and play a few buffers if it loads. Returns
-/// true when the patch loaded. Panics if it takes longer than [`LIMIT`] or
-/// the output is not finite.
+/// A library in which every path holds the same text, as in the fuzz
+/// target: a linked sub-patch can link to itself, or to a file that does
+/// not parse.
+struct Itself<'a>(&'a str);
+
+impl Library for Itself<'_> {
+    fn read(&self, _path: &str) -> Result<Patch, LibraryError> {
+        Patch::from_ron(self.0).map_err(|e| LibraryError::Unreadable(e.to_string()))
+    }
+}
+
+/// Loads `text` as the fuzz target does, along the path the app opens a
+/// file by: read its metadata, parse it, and prepare it with every
+/// built-in module and a library that serves `text` for every path. A
+/// patch that loads then plays a few buffers, saves, and reads again from
+/// what it saved. Returns true when the patch loaded. Panics if it takes
+/// longer than [`LIMIT`], or the output is not finite and within -1 to 1.
 fn load_and_play(text: &str, what: &str) -> bool {
     let started = Instant::now();
+    let _ = Metadata::from_ron(text);
     let loaded = match Patch::from_ron(text) {
-        Ok(patch) => {
-            let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
-            let loaded = patch.load_into(&mut parts.controller).is_ok();
-            if loaded {
+        Ok(patch) => match patch.prepare(loom_modules::registry(), EngineConfig::default(), Some(&Itself(text))) {
+            Ok(mut prepared) => {
                 let (mut left, mut right) = ([0.0f32; 256], [0.0f32; 256]);
                 for _ in 0..4 {
-                    parts.engine.process(&mut left, &mut right);
+                    prepared.parts.engine.process(&mut left, &mut right);
                 }
                 assert!(
-                    left.iter().chain(&right).all(|s| s.is_finite()),
-                    "{what}: the output is finite"
+                    left.iter().chain(&right).all(|s| s.is_finite() && s.abs() <= 1.0),
+                    "{what}: the output is finite and within -1 to 1"
                 );
+                let saved = prepared
+                    .patch
+                    .to_ron()
+                    .unwrap_or_else(|e| panic!("{what}: a patch that loads saves: {e}"));
+                if let Err(e) = Patch::from_ron(&saved) {
+                    panic!("{what}: a saved patch reads again: {e}");
+                }
+                true
             }
-            loaded
-        }
+            Err(_) => false,
+        },
         Err(_) => false,
     };
     assert!(started.elapsed() < LIMIT, "{what}: took {:?}", started.elapsed());
@@ -197,6 +217,7 @@ impl Random {
 /// pieces of the format.
 const TOKENS: &[&str] = &[
     "subpatch: Some(\"voice\"),",
+    "library: Some(\"linked.ron\"),",
     "\"loom.struct.subpatch@1\"",
     "\"loom.struct.input@1\"",
     "\"loom.struct.output@1\"",

@@ -127,8 +127,9 @@ For a full run it names the first file that caused it (`patch-library/patches/si
 
 ## Devtel
 
-When devtel is on ([devtel](devtel.md)), the script records two spans as children of the current trace (`TRACEPARENT`), with service `tests`:
+When devtel is on ([devtel](devtel.md)), the script records these spans as children of the current trace (`TRACEPARENT`), with service `tests`:
 
+- `test build`, the build of the test binaries before the queue (step 2), with the same attributes as `test run` and an error when the build failed. With the queue off there is no separate build, so there is no such span.
 - `test queue wait`, from the moment the build finished until the slot was taken, or until the run was cancelled while waiting. Attributes: `loom.test.wait_ms`, `loom.test.slots`, `loom.test.holder` (the worktree that held the slot when the wait began).
 - `test run`, from the slot until the end of the run. Attributes: `loom.test.selection` (`all`, `some`, or `none`), `loom.test.crates`, `loom.test.reason`, `loom.test.threads`, and `process.exit.code`.
 

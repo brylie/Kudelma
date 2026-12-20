@@ -183,6 +183,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("surfaces.canvas_dot", Use::Decoration, NONE),
     colour("surfaces.cap", Use::Fill, NONE),
     colour("surfaces.well", Use::Surface, NONE),
+    colour("surfaces.well_hovered", Use::Surface, NONE),
     colour("surfaces.slot", Use::Surface, NONE),
     colour("surfaces.control_body", Use::Fill, NONE),
     colour("surfaces.control_track", Use::Fill, NONE),
@@ -255,6 +256,9 @@ pub const COLOUR_USES: &[ColourUse] = &[
             ("surfaces.control_body", Floor::Mark),
             // An XY pad's corner ticks (panel-widgets.md, XY pad).
             ("surfaces.knob_body", Floor::Mark),
+            // A select's down mark, in its well at rest and hovered.
+            ("surfaces.well", Floor::Mark),
+            ("surfaces.well_hovered", Floor::Mark),
         ],
     ),
     colour("canvas.title_bar", Use::Decoration, NONE),
@@ -285,7 +289,14 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour(
         "chrome.text",
         Use::Text,
-        &[("chrome.panel_fill", Floor::Text), ("chrome.raised", Floor::Text)],
+        &[
+            ("chrome.panel_fill", Floor::Text),
+            ("chrome.raised", Floor::Text),
+            ("chrome.menu.fill", Floor::Text),
+            // A select's value and a field's text, in their sunk wells.
+            ("surfaces.well", Floor::Text),
+            ("surfaces.well_hovered", Floor::Text),
+        ],
     ),
     // Text on the window's panels and on a raised fill over them: a row
     // or a card the pointer is on, or a popup's selected item. A step
@@ -296,15 +307,18 @@ pub const COLOUR_USES: &[ColourUse] = &[
         &[
             ("chrome.panel_fill", Floor::Text),
             ("chrome.raised", Floor::Text),
+            ("chrome.menu.fill", Floor::Text),
             ("surfaces.tile", Floor::Mark),
+            // A field's hint, in its sunk well.
+            ("surfaces.well", Floor::Text),
+            // An empty patch's hint, on the canvas.
+            ("surfaces.canvas", Floor::Text),
         ],
     ),
     colour("chrome.accent", Use::Mark, &[("chrome.panel_fill", Floor::Mark)]),
     colour("chrome.raised", Use::Surface, NONE),
     // The rules between parts of the window sit on the panel and meet the
-    // canvas. A modulation card's border is this colour at the card's
-    // opacity (`Style::card_border`): a container's edge round a card
-    // already set apart by its fill, so decoration (rule 9).
+    // canvas.
     colour(
         "chrome.edge",
         Use::Mark,
@@ -325,6 +339,11 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("chrome.help_scrim", Use::Shade, NONE),
     colour("chrome.text_selection", Use::Fill, NONE),
     colour("chrome.menu_shadow.colour", Use::Shade, NONE),
+    colour("chrome.menu.fill", Use::Surface, NONE),
+    // A menu's groups are set apart by their order and, where they have
+    // one, a heading: the line only echoes it.
+    colour("chrome.menu.separator", Use::Decoration, NONE),
+    colour("chrome.sidebar.shadow.colour", Use::Shade, NONE),
     colour("buttons.primary.normal.fill", Use::Fill, NONE),
     colour(
         "buttons.primary.normal.text",
@@ -345,6 +364,26 @@ pub const COLOUR_USES: &[ColourUse] = &[
     ),
     colour("buttons.primary.off.fill", Use::Inactive, NONE),
     colour("buttons.primary.off.text", Use::Inactive, NONE),
+    colour("buttons.lit.normal.fill", Use::Fill, NONE),
+    colour(
+        "buttons.lit.normal.text",
+        Use::Text,
+        &[("buttons.lit.normal.fill", Floor::Text)],
+    ),
+    colour("buttons.lit.hovered.fill", Use::Fill, NONE),
+    colour(
+        "buttons.lit.hovered.text",
+        Use::Text,
+        &[("buttons.lit.hovered.fill", Floor::Text)],
+    ),
+    colour("buttons.lit.pressed.fill", Use::Fill, NONE),
+    colour(
+        "buttons.lit.pressed.text",
+        Use::Text,
+        &[("buttons.lit.pressed.fill", Floor::Text)],
+    ),
+    colour("buttons.lit.off.fill", Use::Inactive, NONE),
+    colour("buttons.lit.off.text", Use::Inactive, NONE),
     colour("buttons.secondary.normal.fill", Use::Fill, NONE),
     colour(
         "buttons.secondary.normal.text",

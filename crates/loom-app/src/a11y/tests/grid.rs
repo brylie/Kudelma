@@ -220,9 +220,9 @@ fn a_rest_is_spoken_with_its_lane_and_step() {
 
 /// A grid of one lane is one group, named by its caption, its lane's name:
 /// its description gives the lane's summary, then says Enter goes inside.
-/// A lane its length makes shorter still has a node for each step the grid
-/// draws: "of 12" counts the steps it plays, and a dimmed step past them
-/// says "past the length", is in no set, and still takes a Click.
+/// A lane its length makes shorter has a node for each step it plays, and
+/// none past them: "of 12" counts them, and step 13 names nothing
+/// (panel-widgets.md, Step grid, Cells).
 #[test]
 fn a_grid_of_one_lane_is_one_group_as_long_as_its_lane() {
     let mut ui = sequence(Pattern::empty());
@@ -248,37 +248,18 @@ fn a_grid_of_one_lane_is_one_group_as_long_as_its_lane() {
     );
     assert_eq!(scale.size_of_set(), Some(12), "the steps it plays");
     let cells = scale.children();
-    assert_eq!(cells.len(), 17, "a node for every drawn step, and the expand mark");
+    assert_eq!(cells.len(), 13, "a node for every step it plays, and the expand mark");
     assert_eq!(cells[11].name(), Some("Scale, step 12 of 12"));
     assert_eq!(cells[11].position_in_set(), Some(11));
-    assert_eq!(cells[12].name(), Some("Scale, step 13, past the length"));
-    assert_eq!(cells[12].position_in_set(), None, "a dimmed step is in no set");
     assert!(
-        cells[12]
-            .description()
-            .is_some_and(|said| said.ends_with(loom_canvas::PAST_LENGTH)),
-        "{:?}",
-        cells[12].description()
-    );
-    assert!(
-        cells[..16].iter().all(|cell| cell.role() == Role::Switch),
+        cells[..12].iter().all(|cell| cell.role() == Role::Switch),
         "its cells sit in the grid's group, with no lane group between"
     );
-    // A dimmed step is a cell like any other: a Click flips it, and it
-    // keeps its data for when the length grows again.
     let scale_cell = |step: u64| grid("scale").with("lane").with(0u64).with(step);
-    ui.a11y_action(&scale_cell(12), Action::Click);
-    let node = ui.app().session.controller.graph().node(ModuleId(1)).unwrap();
-    let slot = data_index!(test_modules::SEQUENCE, "scale");
-    let Some(SlotData::Pattern(pattern)) = node.data(slot) else {
-        panic!("the scale slot holds a pattern");
-    };
-    assert!(pattern.step(0, 12).on, "flipped on");
-    // A step past what the grid draws names nothing.
     let snapshot = ui.app().ui_snapshot();
     let ids = ui.app().a11y_widget_ids(&snapshot);
-    assert!(ids.find_piece(&scale_cell(15)).is_some());
-    assert!(ids.find_piece(&scale_cell(16)).is_none(), "no step past the drawn ones");
+    assert!(ids.find_piece(&scale_cell(11)).is_some());
+    assert!(ids.find_piece(&scale_cell(12)).is_none(), "no step past the length");
 }
 
 /// A screen reader's Click flips a gate and a both cell's gate, and is an

@@ -270,6 +270,7 @@ fn app_at(path: PathBuf) -> App {
         module_sheet: crate::module_sheet::Options::default(),
         dump_ui: false,
         select: Vec::new(),
+        sidebar: false,
         show_help: false,
         frames: None,
         hold_note: false,
@@ -427,17 +428,34 @@ impl Ui {
         self.runtime.waker()
     }
 
-    /// Presses Open on the toolbar. From `tests/`, where the fake dialogs are
-    /// off, the dialog it asks for has no answer, so the harness panics,
-    /// naming it. Save is not offered here: it would overwrite the example.
+    /// Picks File › Open with the pointer. From `tests/`, where the fake
+    /// dialogs are off, the dialog it asks for has no answer, so the harness
+    /// panics, naming it. Save is not offered here: it would overwrite the
+    /// example.
     pub fn press_open(&mut self) {
-        // By its UI ID: a sub-patch's inspector shows an Open of its own.
-        self.lay_out_panels();
-        let open = crate::toolbar::toolbar_id().with("open");
-        let at = self.runtime().bounds(&open).expect("the toolbar's Open");
-        let _ = self.move_to(Point::new(at.x + at.width / 2.0, at.y + at.height / 2.0));
-        let _ = self.press();
-        let _ = self.release();
+        self.choose(crate::toolbar::BarMenu::File, "open");
+    }
+
+    /// Picks the command `name` from the toolbar's menu `menu` with the
+    /// pointer: a click on the menu's button, then one on its item, each
+    /// drawn, as a player picks File › Open.
+    pub(crate) fn choose(&mut self, menu: crate::toolbar::BarMenu, name: &str) -> Vec<Message> {
+        let button = crate::toolbar::toolbar_id().with(menu.name());
+        let mut heard = self.click_at(&button);
+        let _ = self.redraw();
+        heard.extend(self.click_at(&crate::toolbar::menu::item_id(menu, name)));
+        let _ = self.redraw();
+        heard
+    }
+
+    /// A press and a release of the pointer on the middle of the element
+    /// `id`, as the window last laid it out.
+    pub(crate) fn click_at(&mut self, id: &loom_ui_core::UiId) -> Vec<Message> {
+        let at = self.box_of(id).center();
+        let mut heard = self.move_to(at);
+        heard.extend(self.press());
+        heard.extend(self.release());
+        heard
     }
 
     /// What the window shows, as `--dump-ui` prints it.
@@ -488,6 +506,10 @@ impl Ui {
         // The harness's own time, which moves only as the test does (#868).
         app.clock = crate::clock::Clock::stepped(Instant::now());
         app.message_log = Some(Vec::new());
+        // The app starts with the sidebar closed (`sidebar.rs`). Most tests
+        // work in it, so the harness opens it, as a player's Cmd+I does;
+        // `sidebar/tests.rs` checks the start without the harness.
+        app.sidebar_open = true;
         let wakes = Arc::new(AtomicUsize::new(0));
         let quiet = Arc::new(AtomicBool::new(false));
         let wake = {
@@ -1117,6 +1139,18 @@ impl Ui {
         messages
     }
 
+    /// Clicks the middle of the one shown part whose accessible name is
+    /// `name`, such as an icon button's, which shows no text to find.
+    pub(crate) fn click_named(&mut self, name: &str) -> Vec<Message> {
+        let id = self
+            .a11y_tree()
+            .node(name)
+            .ui_id()
+            .unwrap_or_else(|| panic!("`{name}` has no UI ID"))
+            .clone();
+        self.click_at(&id)
+    }
+
     /// Sends one message, and everything that comes of it, as the runtime
     /// runs it: [`Ui::deliver`], with no log.
     pub(crate) fn send(&mut self, message: Message) {
@@ -1151,10 +1185,7 @@ impl Ui {
     /// way: the typed text is the draft until Enter commits it, and the
     /// field keeps focus after, as it does for a module's own parameters.
     pub(crate) fn type_a_value(&mut self, module: u32, index: usize, text: &str) {
-        let at = self.value_field(module, index);
-        self.move_to(at);
-        self.press();
-        self.release();
+        self.open_value_field(module, index);
         self.typewrite(text);
         let draft = self.app().session.value_draft.as_ref().expect("a draft is typed");
         assert_eq!(draft.draft.text, text, "every key stays in the draft");
@@ -1163,7 +1194,25 @@ impl Ui {
         assert_eq!(
             self.app().focus,
             self.app().value_field_part(module, index),
-            "the field keeps focus"
+            "the value box keeps focus"
+        );
+    }
+
+    /// Clicks the inspector's value box for `module`'s parameter `index`
+    /// and waits out the double-click, so the field opens in its place,
+    /// focused, holding the value with all of it selected (panel-widgets.md,
+    /// Typing a value, Inspector).
+    pub(crate) fn open_value_field(&mut self, module: u32, index: usize) {
+        let at = self.value_field(module, index);
+        self.move_to(at);
+        self.press();
+        self.release();
+        let _ = self.wake_after(Duration::from_millis(500));
+        let _ = self.redraw();
+        assert_eq!(
+            self.runtime().focused_field(),
+            self.app().value_field_part(module, index).as_ref(),
+            "the value box opened its field"
         );
     }
 

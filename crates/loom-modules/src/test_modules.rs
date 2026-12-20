@@ -214,11 +214,11 @@ const GLIDE: usize = param_index!(PANEL, "glide");
 /// | `steps` | whole-number, 0 to 10 | knob |
 /// | `glide` | linear, smoothed over 50 ms | knob |
 /// | `on` | whole-number, 0 to 1 | toggle |
-/// | `choice` | whole-number, 0 to 2, named `a`, `b`, `c` | radio |
+/// | `choice` | whole-number, 0 to 2, named `a`, `b`, `c` | select list |
 /// | `gate` | whole-number, 0 to 1 | button |
 /// | `mode` | whole-number, 0 to 1 | none (the button's mode) |
 /// | `held` | whole-number, 0 to 1, transient | none (the button's hold) |
-/// | `joined` | whole-number, 0 to 2, named `x`, `y`, `z` | segmented control |
+/// | `joined` | whole-number, 0 to 2, named `x`, `y`, `z` | none (inspector only) |
 /// | `long` | whole-number, 0 to 15, named | select list that scrolls |
 /// | `voices` | whole-number, 1 to 16, not named | select list of numbers |
 /// | `tall` | logarithmic, 20 to 20 000 Hz | vertical fader |
@@ -297,7 +297,7 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(9, 0, "glide"),
             Widget::meter(15, 0, "uni"),
             Widget::toggle(0, 3, "on"),
-            Widget::radio(3, 3, "choice"),
+            Widget::select(3, 3, "choice"),
             Widget::light(9, 3, "lit"),
             Widget::button(9, 11, "gate", "held", "mode"),
             Widget::scope(0, 10, "bi"),
@@ -310,7 +310,6 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
             Widget::fader_horizontal(9, 14, "wide"),
             Widget::number(0, 17, "count"),
             Widget::number(5, 17, "tempo"),
-            Widget::segmented(0, 23, 9, "joined"),
             Widget::xy_pad(13, 18, "pad_x", "pad_y", "Position"),
             Widget::range(0, 20, "span_low", "span_high", "Span"),
             Widget::range_vertical(10, 17, "tall_low", "tall_high", "Tall"),

@@ -668,7 +668,7 @@ impl crate::App {
                     crate::patches::patches_id(),
                 )
             }),
-            InputOwner::TileMenu | InputOwner::ProbeMenu | InputOwner::RecentList => self
+            InputOwner::TileMenu | InputOwner::ProbeMenu => self
                 .runtime_menu()
                 .map(|menu| (accesskit::Role::Menu, menu.label, menu.id)),
             _ => None,
@@ -693,7 +693,7 @@ impl crate::App {
         if request.action != accesskit::Action::SetValue || !self.pointer_reaches_window() {
             return None;
         }
-        // A Depth slider of the runtime's matrix, in percent, as the slider
+        // A depth box of the runtime's matrix, in percent, as the box
         // reports it.
         if target.is_under(&crate::matrix::panel::matrix_id()) {
             if !self.matrix_owns() {
@@ -725,7 +725,10 @@ impl crate::App {
     ) -> Vec<crate::Message> {
         use crate::edits::ReaderEvent;
         let messages = crate::panel_actions::messages(item, request.action, request.data.as_ref());
-        let joins = item.groups && actions::joins_group(request.action);
+        // A value set as text is one undo step of its own, as a typed value
+        // committed with Enter is, even on a value box whose steps group.
+        let typed = matches!(request.data, Some(accesskit::ActionData::Value(_)));
+        let joins = item.groups && actions::joins_group(request.action) && !typed;
         if messages.is_empty() {
             if !joins {
                 self.reader_event(ReaderEvent::Close);

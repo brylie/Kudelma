@@ -41,10 +41,6 @@ pub enum HoverTarget {
     /// lane, and the step. Its text gives the lane, the step, and what the
     /// cell holds (panel-widgets.md, Step grid, Hover text).
     Cell(u32, usize, usize, usize),
-    /// The gap after a lane's last drawn cell, where its length mark is:
-    /// module ID, the grid's widget index, and the lane. Its text gives the
-    /// length (panel-widgets.md, Step grid, Length mark).
-    Mark(u32, usize, usize),
     /// A step grid's scrollbar thumb: module ID and the grid's widget
     /// index (panel-widgets.md, Step grid, Scrolling).
     Thumb(u32, usize),

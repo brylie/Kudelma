@@ -24,5 +24,5 @@ impl App {
 /// the press with the same words.
 pub(crate) const HOLD_DISABLED: &str = "Hold note is disabled: no audio is playing the engine";
 
-/// Recent's hover text while it is disabled.
-const RECENT_DISABLED: &str = "Recent is disabled: no patches opened or saved yet";
+/// Open recent's hover text while it is disabled.
+const RECENT_DISABLED: &str = "Open recent is disabled: no patches opened or saved yet";

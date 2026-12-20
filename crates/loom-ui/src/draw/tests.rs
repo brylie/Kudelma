@@ -31,7 +31,7 @@ pub(crate) const PANEL: PanelStyle = PanelStyle {
         radius: 2.0,
         stroke: 2.0,
     },
-    radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
+    dot: 6.0,
 };
 
 /// A red the tests set on boxes and text.
@@ -483,8 +483,11 @@ fn text_sits_on_the_rounded_content_edge() {
 fn looks() -> crate::element::Looks {
     use crate::element::StateLook;
     let state = |grey: f32| StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: Some(Color::rgb(grey, grey, grey)),
         text: Some(Color::rgb(grey, 0.0, 0.0)),
+        quiet: None,
     };
     crate::element::Looks {
         normal: state(0.1),
@@ -578,6 +581,28 @@ fn an_element_paints_the_look_of_its_state() {
         painted_state(button_with_looks(false), Some("other"), Some("other"), true),
         grey(0.1),
         "another element's hover and press leave it normal"
+    );
+}
+
+/// Quiet text takes the quiet colour of the state look around it, so a
+/// menu key reads on the row's highlight, and the panel style's quiet
+/// colour where the look sets none (visual-system.md, Menus).
+#[test]
+fn quiet_text_takes_its_states_quiet_colour() {
+    let lit = Color::rgb(0.9, 0.9, 0.0);
+    let mut looks = looks();
+    looks.hovered.quiet = Some(lit);
+    let row = || {
+        Element::row([Element::text("key", STYLE).quiet()])
+            .key("b")
+            .looks(looks)
+            .access(crate::access::Access::new(crate::access::Role::Button, "b").action(crate::access::Action::Click))
+    };
+    assert_eq!(painted_state(row(), Some("b"), None, true).1, lit, "hovered");
+    assert_eq!(
+        painted_state(row(), None, None, true).1,
+        PANEL.quiet,
+        "normal sets none"
     );
 }
 
@@ -852,19 +877,17 @@ fn painted_in(root: Element, style: &PanelStyle) -> Vec<Painted> {
     recorder.painted
 }
 
-/// A check box and a radio take every size from their host: the box's and
-/// the mark's size from the `MarkSize` they are built with, and the box's
-/// edge, its radius, the tick's stroke, the radio's ring, and its dot from
-/// the panel style, so the runtime holds no size of its own
-/// (visual-system.md, The literal rule).
+/// A check box takes every size from its host: the box's size from the
+/// `MarkSize` it is built with, and the box's edge, its radius, and the
+/// tick's stroke from the panel style, so the runtime holds no size of its
+/// own (visual-system.md, The literal rule).
 #[test]
-fn a_check_box_and_a_radio_take_their_hosts_sizes() {
+fn a_check_box_takes_its_hosts_sizes() {
     let mark = crate::MarkSize { size: 18.0, gap: 4.0 };
     let mut style = PANEL;
     style.check.border = 2.5;
     style.check.radius = 3.0;
     style.check.stroke = 3.5;
-    style.radio = crate::paint::RadioLook { ring: 2.25, dot: 8.0 };
     let off = painted_in(Element::checkbox("Follow", STYLE, false, mark).key("follow"), &style);
     let boxes = quads(&off);
     assert_eq!(boxes[0].rect.size(), Size::new(18.0, 18.0));
@@ -874,14 +897,6 @@ fn a_check_box_and_a_radio_take_their_hosts_sizes() {
         on.iter()
             .any(|piece| matches!(piece, Painted::Segment(s) if s.width == 3.5))
     );
-    let radio = painted_in(
-        Element::radio_group("Mode", [Element::radio("One", STYLE, true, mark).key("one")]).key("mode"),
-        &style,
-    );
-    let marks = quads(&radio);
-    assert_eq!(marks[0].rect.size(), Size::new(18.0, 18.0));
-    assert_eq!(marks[0].border_width, 2.25);
-    assert_eq!(marks[1].rect.size(), Size::new(8.0, 8.0), "the dot");
 }
 
 /// Section 5, rule 18: a select paints its box from its style, its label,
@@ -1060,4 +1075,258 @@ fn a_drawing_paints_its_boxes_from_its_corner() {
         .expect("the box is painted");
     assert_eq!(quad.rect, rect(22.0, 2.0, 8.0, 8.0), "placed from the drawing's corner");
     assert_eq!(quad.angle, 0.5, "turned as it says");
+}
+
+/// A menu mark shows only what is on, in the colour it is given: a dot
+/// for a chosen radio, a tick for a checked item, and nothing at all for
+/// one that is off, though it keeps its room.
+#[test]
+fn a_menu_mark_shows_only_what_is_on() {
+    let colour = Color::rgb(0.9, 0.9, 0.9);
+    let marks = |radio: bool, on: bool| painted(Element::menu_mark(radio, on, colour, 12.0), Point::new(0.0, 0.0));
+    let dot = marks(true, true);
+    assert!(
+        matches!(dot.as_slice(), [Painted::Quad(quad)] if quad.fill == colour && quad.rect.width == PANEL.dot),
+        "{dot:?}"
+    );
+    let tick = marks(false, true);
+    assert!(
+        tick.len() == 2
+            && tick
+                .iter()
+                .all(|paint| matches!(paint, Painted::Segment(line) if line.colour == colour)),
+        "{tick:?}"
+    );
+    assert!(marks(true, false).is_empty(), "an off radio draws nothing");
+    assert!(marks(false, false).is_empty(), "an off check draws nothing");
+    let room = lay_out(
+        Element::row([Element::menu_mark(false, false, colour, 12.0)]),
+        200.0,
+        100.0,
+    );
+    assert_eq!(room.records()[1].bounds.width, 12.0, "but keeps its room");
+}
+
+/// A line cut in the middle keeps as many letters as fit, from both ends,
+/// the end a letter longer where they cannot be even; it is whole when it
+/// fits, and "…" alone when nothing more does. Each letter here is 8 wide.
+#[test]
+fn a_line_is_cut_in_its_middle_to_fit() {
+    let mut recorder = Recorder::default();
+    let cut = |width: f32, recorder: &mut Recorder| crate::draw::cut_middle("abcdefghij", STYLE, width, recorder);
+    assert_eq!(cut(80.0, &mut recorder), "abcdefghij", "it fits whole");
+    assert_eq!(cut(40.0, &mut recorder), "ab…ij", "five letters' room: four kept");
+    assert_eq!(cut(48.0, &mut recorder), "ab…hij", "the end keeps the odd letter");
+    assert_eq!(cut(8.0, &mut recorder), "…", "the mark alone");
+    assert_eq!(cut(0.0, &mut recorder), "…", "and with no room");
+}
+
+/// A text cut in the middle never widens what holds it: in a window 200
+/// wide, a line 400 wide is cut to the window and painted that way.
+#[test]
+fn a_cut_line_never_widens_its_holder() {
+    let words = "a/very/long/folder/name/that/goes/on/and/on/x.ron";
+    let root = Element::column([Element::text(words, STYLE).cut_middle().key("path")]).width(Length::FILL);
+    let layout = lay_out(root, 200.0, 100.0);
+    assert!(layout.size().width <= 200.0, "{:?}", layout.size());
+    let mut recorder = Recorder::default();
+    layout.paint(
+        Point::new(0.0, 0.0),
+        rect(0.0, 0.0, 1000.0, 1000.0),
+        &mut recorder,
+        &PANEL,
+        None,
+        &mut crate::custom::NoCustoms,
+    );
+    let shown: Vec<_> = recorder
+        .painted
+        .iter()
+        .filter_map(|paint| match paint {
+            Painted::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert!(
+        shown[0].contains('…') && shown[0].ends_with("x.ron") && shown[0].starts_with("a/very"),
+        "{shown:?}"
+    );
+    assert!(shown[0].chars().count() as f32 * 8.0 <= 200.0, "{shown:?}");
+}
+
+/// The top of the first box and of the first text that `button` paints,
+/// with the press `pressed` (a key under the panel `p`) held over it.
+fn tops(button: Element, pressed: Option<&str>) -> (f32, f32) {
+    let layout = lay_out(button, 200.0, 100.0);
+    let fields = crate::field::Fields::default();
+    let pressed = pressed.map(crate::layout::tests::id);
+    let state = crate::draw::PaintState {
+        fields: &fields,
+        focus: None,
+        hovered: pressed.as_ref(),
+        pressed: pressed.as_ref(),
+        scale: 1.0,
+        live: &crate::live::LiveValues::default(),
+    };
+    let mut recorder = Recorder::default();
+    layout.paint(
+        Point::ORIGIN,
+        rect(0.0, 0.0, 1000.0, 1000.0),
+        &mut recorder,
+        &PANEL,
+        Some(&state),
+        &mut crate::custom::NoCustoms,
+    );
+    let quad = recorder.painted.iter().find_map(|painted| match painted {
+        Painted::Quad(quad) => Some(quad.rect.y),
+        _ => None,
+    });
+    let text = recorder.painted.iter().find_map(|painted| match painted {
+        Painted::Text { run, .. } => Some(run.anchor.y),
+        _ => None,
+    });
+    (quad.expect("a box"), text.expect("a text"))
+}
+
+/// A body pressed in carries its label down with it by its sink, so the
+/// label stays centred in the sunk body; the box itself does not move. A
+/// lit button, sunk in every state, has its label down at rest too
+/// (visual-system.md, Button roles).
+#[test]
+fn a_sunk_body_carries_its_label_down() {
+    let sink = 3.0;
+    let mut pressing = looks();
+    pressing.pressed.relief = crate::paint::Relief::sunk(sink);
+    let button = |looks| button_with_looks(false).looks(looks);
+    let (box_up, text_up) = tops(button(pressing), None);
+    let (box_down, text_down) = tops(button(pressing), Some("b"));
+    assert_eq!(box_down, box_up, "the box stays");
+    assert_eq!(text_down, text_up + sink, "the label drops by the sink");
+    let mut lit = pressing;
+    lit.normal.relief = crate::paint::Relief::sunk(sink);
+    let (_, text_lit) = tops(button(lit), None);
+    assert_eq!(text_lit, text_up + sink, "a lit label sits down at rest");
+}
+
+/// An icon button's icon drops with its body too, as the Sidebar button's
+/// does while it is pressed.
+#[test]
+fn a_sunk_body_carries_its_icon_down() {
+    let mut pressing = looks();
+    pressing.pressed.relief = crate::paint::Relief::sunk(3.0);
+    let icon_top = |pressed: Option<&str>| {
+        let button = Element::row([Element::icon(crate::icon::sample(), 16.0)])
+            .key("b")
+            .looks(pressing)
+            .access(crate::access::Access::new(crate::access::Role::Button, "b").action(crate::access::Action::Click));
+        let layout = lay_out(button, 200.0, 100.0);
+        let fields = crate::field::Fields::default();
+        let pressed = pressed.map(crate::layout::tests::id);
+        let state = crate::draw::PaintState {
+            fields: &fields,
+            focus: None,
+            hovered: pressed.as_ref(),
+            pressed: pressed.as_ref(),
+            scale: 1.0,
+            live: &crate::live::LiveValues::default(),
+        };
+        let mut recorder = Recorder::default();
+        layout.paint(
+            Point::ORIGIN,
+            rect(0.0, 0.0, 1000.0, 1000.0),
+            &mut recorder,
+            &PANEL,
+            Some(&state),
+            &mut crate::custom::NoCustoms,
+        );
+        recorder
+            .painted
+            .iter()
+            .find_map(|painted| match painted {
+                Painted::Icon(icon) => Some(icon.rect.y),
+                _ => None,
+            })
+            .expect("an icon")
+    };
+    assert_eq!(icon_top(Some("b")), icon_top(None) + 3.0);
+}
+
+/// A body that rests sunk, as a select's well does, keeps its label where
+/// it is in every state: only a sink below its rest drops the label, so
+/// the value in a select does not sit low (visual-system.md, Selects and
+/// fields).
+#[test]
+fn a_body_that_rests_sunk_keeps_its_label() {
+    let sink = 3.0;
+    let mut sunk = looks();
+    for state in [&mut sunk.normal, &mut sunk.hovered, &mut sunk.pressed, &mut sunk.off] {
+        state.relief = crate::paint::Relief::sunk(sink);
+    }
+    let resting = || {
+        button_with_looks(false)
+            .looks(sunk)
+            .relief(crate::paint::Relief::sunk(sink))
+    };
+    let (_, text_flat) = tops(button_with_looks(false), None);
+    let (_, text_rest) = tops(resting(), None);
+    let (_, text_held) = tops(resting(), Some("b"));
+    assert_eq!(text_rest, text_flat, "the label stays at rest");
+    assert_eq!(text_held, text_flat, "and while held");
+}
+
+/// A select with a hover fill draws its well in it under the pointer, and
+/// keeps its sunk relief and its resting fill otherwise.
+#[test]
+fn a_select_lightens_its_well_under_the_pointer() {
+    let mut style = crate::select::tests::SELECT;
+    let well = Color::rgb(0.1, 0.1, 0.1);
+    let lighter = Color::rgb(0.15, 0.15, 0.15);
+    style.background = well;
+    style.hovered = Some(lighter);
+    style.relief = crate::paint::Relief::sunk(3.0);
+    let select = || {
+        Element::select(crate::select::Select::new(
+            "Rate",
+            vec!["One".into(), "Two".into()],
+            Some(0),
+            style,
+        ))
+        .key("b")
+    };
+    let first_quad = |over: Option<&str>| {
+        let layout = lay_out(select(), 200.0, 100.0);
+        let fields = crate::field::Fields::default();
+        let over = over.map(crate::layout::tests::id);
+        let state = crate::draw::PaintState {
+            fields: &fields,
+            focus: None,
+            hovered: over.as_ref(),
+            pressed: None,
+            scale: 1.0,
+            live: &crate::live::LiveValues::default(),
+        };
+        let mut recorder = Recorder::default();
+        layout.paint(
+            Point::ORIGIN,
+            rect(0.0, 0.0, 1000.0, 1000.0),
+            &mut recorder,
+            &PANEL,
+            Some(&state),
+            &mut crate::custom::NoCustoms,
+        );
+        recorder
+            .painted
+            .iter()
+            .find_map(|painted| match painted {
+                Painted::Quad(quad) => Some(*quad),
+                _ => None,
+            })
+            .expect("the well")
+    };
+    let rest = first_quad(None);
+    assert_eq!(rest.fill, well);
+    assert_eq!(rest.relief, crate::paint::Relief::sunk(3.0));
+    let hovered = first_quad(Some("b"));
+    assert_eq!(hovered.fill, lighter);
+    assert_eq!(hovered.relief, crate::paint::Relief::sunk(3.0));
 }

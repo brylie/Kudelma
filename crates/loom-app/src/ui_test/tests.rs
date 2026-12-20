@@ -2616,10 +2616,7 @@ fn the_inspector_takes_typed_values() {
 fn focus_cutoff_field(ui: &mut Ui) -> (ModuleId, usize) {
     let id = select_new(ui, &test_modules::PANEL);
     let index = param!(test_modules::PANEL, "cutoff").index();
-    let at = ui.value_field(id.0, index);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
+    ui.open_value_field(id.0, index);
     assert!(ui.app().focus.is_some(), "the app knows the field has focus");
     (id, index)
 }
@@ -2738,10 +2735,7 @@ fn tab_from_a_value_field_commits_and_moves_on() {
     );
 
     // Back the other way, from the field again.
-    let at = ui.value_field(id.0, index);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
+    ui.open_value_field(id.0, index);
     ui.typewrite("500");
     ui.tap(tab, Modifiers::SHIFT);
     assert!(
@@ -2751,10 +2745,7 @@ fn tab_from_a_value_field_commits_and_moves_on() {
     assert_ne!(ui.app().focus, ui.app().value_field_part(id.0, index), "and moves back");
 
     // Text that is not a value: the last good one stays.
-    let at = ui.value_field(id.0, index);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
+    ui.open_value_field(id.0, index);
     ui.typewrite("abc");
     ui.tap(tab, Modifiers::NONE);
     assert!(
@@ -2784,12 +2775,15 @@ fn a_draft_ends_when_focus_moves_or_the_patch_changes() {
     assert!(ui.app().focus.is_some());
 
     let other = param!(test_modules::PANEL, "level").index();
-    let at = ui.value_field(id.0, other);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
-    assert!(
-        ui.app().session.value_draft.is_none(),
+    ui.open_value_field(id.0, other);
+    // The other box opens holding its own value, all selected.
+    let draft = ui.app().session.value_draft.as_ref().expect("the other row's draft");
+    assert_eq!(
+        (
+            draft.value().map(|(_, index)| index),
+            draft.draft.text.as_str() != "abc"
+        ),
+        (Some(other), true),
         "the bad text went with the focus"
     );
     assert!(ui.app().focus.is_some(), "the other field has focus now");
@@ -2961,10 +2955,7 @@ fn undo_right_after_a_click_into_a_field_leaves_the_patch() {
     let steps = ui.app().session.edits.history.len();
     assert!(steps > 0, "the patch has a step to undo");
 
-    let at = ui.value_field(id.0, index);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
+    ui.open_value_field(id.0, index);
     ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
 
     assert!(
@@ -3080,8 +3071,8 @@ fn a_capture_draws_enabled_buttons_as_enabled() {
     ui.lay_out_panels();
     let open = ui
         .runtime()
-        .bounds(&"toolbar/open".parse().unwrap())
-        .expect("the toolbar shows Open");
+        .bounds(&"toolbar/file".parse().unwrap())
+        .expect("the toolbar shows File");
     let undo = ui
         .runtime()
         .bounds(&"toolbar/undo".parse().unwrap())
@@ -3115,7 +3106,7 @@ fn a_capture_draws_enabled_buttons_as_enabled() {
     let off = rgb(crate::style::SECONDARY.off.fill);
     assert!(
         near(pixel(open), normal),
-        "Open: {:?} is the normal fill {normal:?}",
+        "File: {:?} is the normal fill {normal:?}",
         pixel(open)
     );
     assert!(
@@ -3206,11 +3197,14 @@ fn the_canvas_draws_under_the_overlays_over_it() {
         "{bare} of {all} canvas pixels show the canvas background"
     );
     // Inside the browser's top padding, clear of its border and its rows.
-    let theme = rgba8(crate::style::PANEL_FILL);
-    assert_eq!(
-        pixel_at(&image, browser.x + 20.0, browser.y + 3.0),
-        [theme[0], theme[1], theme[2]],
-        "the browser's fill is drawn over the canvas"
+    // The browser is a menu's raised surface (module-browser.md), so its
+    // fill takes the relief's light: a few levels above the menu fill, and
+    // far from the canvas's.
+    let fill = rgba8(crate::style::MENU_FILL);
+    let got = pixel_at(&image, browser.x + 20.0, browser.y + 3.0);
+    assert!(
+        got.iter().zip(&fill[..3]).all(|(got, want)| got.abs_diff(*want) <= 6),
+        "the browser's fill is drawn over the canvas: {got:?}, the menu fill {fill:?}"
     );
 }
 
@@ -3260,13 +3254,82 @@ fn a_capture_after_new_shows_the_new_canvas() {
         Point::new(tile.x - below, tile.y - below),
         loom_ui_core::Size::new(tile.width + 2.0 * below, tile.height + 2.0 * below),
     );
+    // Inside the open sidebar's shadow the canvas may be darker, never
+    // lighter: something drawn there still counts.
+    let strip = shadow_strip(&mut ui);
+    let background = canvas_background();
     for (x, y) in inside(ui.canvas().bounds) {
         let rgb = pixel_at(&after, x as f32, y as f32);
+        let at = Point::new(x as f32, y as f32);
+        let quiet = if strip.is_some_and(|strip| strip.contains(at)) {
+            shaded(rgb, background)
+        } else {
+            empty(rgb)
+        };
         assert!(
-            empty(rgb) || tile.contains(Point::new(x as f32, y as f32)),
+            quiet || tile.contains(at),
             "{rgb:?} at ({x}, {y}) is outside the new patch's one tile"
         );
     }
+}
+
+/// The strip at the canvas's right edge that the open sidebar's shadow
+/// darkens, exactly as wide as the shadow reaches (`SIDEBAR_SHADOW_REACH`,
+/// from its token); `None` while the sidebar is closed.
+fn shadow_strip(ui: &mut Ui) -> Option<Rect> {
+    if !ui.app().sidebar_open {
+        return None;
+    }
+    let canvas = ui.canvas().bounds;
+    let reach = crate::style::SIDEBAR_SHADOW_REACH;
+    Some(Rect::new(
+        Point::new(canvas.x + canvas.width - reach, canvas.y),
+        loom_ui_core::Size::new(reach, canvas.height),
+    ))
+}
+
+/// True for an empty canvas pixel under a shadow: no channel lighter than
+/// the background and its dots, `background` plus 24. The shadow only
+/// darkens, so anything drawn there is lighter and fails.
+fn shaded(rgb: [u8; 3], background: [u8; 3]) -> bool {
+    rgb.iter()
+        .zip(background)
+        .all(|(got, bg)| *got <= bg.saturating_add(24))
+}
+
+/// A tile whose edge lies under the open sidebar's shadow still shows
+/// there: the strip a capture test lets go dark is not a blind spot, so a
+/// tile drawn in it is still found (`a_capture_after_new_shows_the_new_canvas`).
+#[test]
+fn a_tile_under_the_sidebars_shadow_is_still_found() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.app_mut().sidebar_open = true;
+    let _ = ui.redraw();
+    let Some(_) = capture_window(&mut ui) else { return };
+    let strip = shadow_strip(&mut ui).expect("the sidebar is open");
+    // The first tile at 100%, its light edge down the middle of the strip:
+    // its body is within the threshold of the canvas, its edge is not.
+    let id = ui.app().session.controller.graph().nodes().next().expect("a tile").0;
+    let world = ui.app().session.scene.module(id.0).expect("on the canvas").bounds();
+    let canvas = ui.canvas().bounds;
+    let left = strip.x + strip.width / 2.0 - canvas.x - world.width;
+    let app = ui.app_mut();
+    let level = app.session.level.clone();
+    let origin = Point::new(world.x - left, world.y - 40.0);
+    app.session
+        .cameras
+        .insert(level, loom_canvas::Camera { origin, zoom: 1.0 });
+    app.session.level_key += 1;
+    let _ = ui.redraw();
+    let image = capture_window(&mut ui).expect("drawn before");
+    let background = canvas_background();
+    let rows = (canvas.y + 30.0) as u32..(canvas.y + 50.0 + world.height.min(200.0)) as u32;
+    let columns = strip.x.ceil() as u32..(strip.x + strip.width).floor() as u32;
+    let lit = rows
+        .flat_map(|y| columns.clone().map(move |x| (x, y)))
+        .filter(|&(x, y)| !shaded(pixel_at(&image, x as f32, y as f32), background))
+        .count();
+    assert!(lit > 100, "the tile's edge shows under the shadow: {lit} pixels");
 }
 
 /// `locate` follows a pan while the button is still down. It reads the
@@ -3457,10 +3520,7 @@ fn a_relative_example_name_copies_inside_its_folder() {
 fn menu_over_a_focused_value_field(ui: &mut Ui) {
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     ui.redraw();
-    let field = ui.value_field(4, 0);
-    ui.move_to(field);
-    ui.press();
-    ui.release();
+    ui.open_value_field(4, 0);
     ui.redraw();
     assert!(ui.text_field_focused(), "the field has the keys");
     let (from, _) = ui.app().session.controller.graph().cables().next().expect("a cable");

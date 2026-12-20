@@ -79,12 +79,13 @@ pub struct PanelStyle {
     /// How the focus ring looks, around the element the keyboard focused
     /// (ui-layer.md, section 6, rule 3).
     pub ring: crate::focus::RingStyle,
-    /// The colour of quiet text, such as a radio's note, that sets none of
+    /// The colour of quiet text, such as a select option's note, that sets none of
     /// its own. It needs a contrast of 4.5:1 or more against the panel
     /// (WCAG 2.2, SC 1.4.3).
     pub quiet: Color,
-    /// The colour of a radio's mark: its ring, and its dot when chosen. It
-    /// needs a contrast of 3:1 or more against the panel (SC 1.4.11).
+    /// The colour of a mark: a select's V and a chosen option's tick, and a
+    /// menu's dot. It needs a contrast of 3:1 or more against the panel
+    /// (SC 1.4.11).
     pub mark: Color,
     /// The colour of a slider's thumb and the filled part of its track
     /// (section 5, rule 16). It needs
@@ -94,17 +95,8 @@ pub struct PanelStyle {
     pub track: Color,
     /// How a check box looks (section 5, rule 17).
     pub check: CheckLook,
-    /// A radio mark's sizes; its colour is [`PanelStyle::mark`].
-    pub radio: RadioLook,
-}
-
-/// A radio mark's sizes, in logical pixels: its ring's width, and the dot
-/// inside a chosen one.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RadioLook {
-    /// The ring's width.
-    pub ring: f32,
-    /// The dot's size.
+    /// The size of the dot before a menu's chosen radio item, in logical
+    /// pixels.
     pub dot: f32,
 }
 
@@ -177,7 +169,7 @@ pub struct TextRun<'a> {
 }
 
 /// One rounded box to paint, in the host's logical pixels.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Quad {
     /// Where the box is.
     pub rect: Rect,
@@ -193,6 +185,76 @@ pub struct Quad {
     /// on screen. 0 for an upright box; a diamond is a square turned by a
     /// quarter of a half turn.
     pub angle: f32,
+    /// How the box stands from what is under it: flat, raised to be
+    /// pressed, or sunk to be read.
+    pub relief: Relief,
+}
+
+/// Written as the derived form, with the relief only when the box has one,
+/// so a recording of flat boxes reads as it did before boxes had relief.
+impl std::fmt::Debug for Quad {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut quad = f.debug_struct("Quad");
+        quad.field("rect", &self.rect)
+            .field("fill", &self.fill)
+            .field("border", &self.border)
+            .field("border_width", &self.border_width)
+            .field("radius", &self.radius)
+            .field("angle", &self.angle);
+        if self.relief != Relief::FLAT {
+            quad.field("relief", &self.relief);
+        }
+        quad.finish()
+    }
+}
+
+/// How a box stands from what is under it (visual-system.md, Surfaces,
+/// raised and sunk bodies). A raised body is lighter at its top and darker
+/// at its foot, with a light line along its top edge; a sunk one is shaded
+/// inside its top edge. The shape stage draws both, so neither costs a
+/// shader of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Relief {
+    /// How much lighter the fill is at its top and darker at its foot, as
+    /// a share of it. 0 for none.
+    pub shade: f32,
+    /// The opacity of the light line along its top edge. 0 for none.
+    pub light: f32,
+    /// How far a sunk body's inner shade reaches from its top, in logical
+    /// pixels. 0 for none.
+    pub sink: f32,
+}
+
+impl Relief {
+    /// Flat: neither raised nor sunk.
+    pub const FLAT: Self = Self {
+        shade: 0.0,
+        light: 0.0,
+        sink: 0.0,
+    };
+
+    /// A raised body, shaded by `shade` with a top line at `light`.
+    pub const fn raised(shade: f32, light: f32) -> Self {
+        Self {
+            shade,
+            light,
+            sink: 0.0,
+        }
+    }
+
+    /// True for a raised body: one shaded or with a light top edge.
+    pub fn is_raised(&self) -> bool {
+        self.shade > 0.0 || self.light > 0.0
+    }
+
+    /// A sunk body, shaded inside its top edge over `sink`.
+    pub const fn sunk(sink: f32) -> Self {
+        Self {
+            shade: 0.0,
+            light: 0.0,
+            sink,
+        }
+    }
 }
 
 impl Quad {
@@ -205,7 +267,15 @@ impl Quad {
             border_width: 0.0,
             radius,
             angle: 0.0,
+            relief: Relief::FLAT,
         }
+    }
+
+    /// The same box with `relief`.
+    #[must_use]
+    pub fn relief(mut self, relief: Relief) -> Self {
+        self.relief = relief;
+        self
     }
 
     /// The same box turned by `angle` radians about its centre.

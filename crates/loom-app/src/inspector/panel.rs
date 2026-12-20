@@ -18,6 +18,7 @@ use crate::App;
 use crate::matrix::Tab;
 use crate::pane::edit::inspect::{FieldRow, ItemRow, ItemRows, Row};
 use crate::patch_info::PatchRows;
+use crate::style::SunkField;
 use crate::style::{self, Role as ButtonRole};
 use loom_ui::access::{Access, Action, Role, States};
 use loom_ui::{Align, Element, Layer, Length, Select, SelectStyle, View};
@@ -74,7 +75,7 @@ impl App {
     /// the tree read, so the column is drawn, focused, and reported only
     /// while it shows.
     pub(crate) fn inspector_ours(&self) -> bool {
-        self.right_tab == Tab::Inspector && !self.session.outline.has_jump()
+        self.sidebar_open && self.right_tab == Tab::Inspector && !self.session.outline.has_jump()
     }
 
     /// Whether the inspector's panel owns the input: it is the runtime's,
@@ -95,7 +96,7 @@ impl App {
             text: crate::style::TEXT,
             quiet: crate::style::QUIET,
             rule: crate::style::EDGE,
-            chip: crate::style::DIALOG,
+            chip: crate::style::CHIP,
             field: crate::style::FIELD,
             danger: crate::style::ERROR_TEXT,
         };
@@ -103,21 +104,15 @@ impl App {
         small_select.text = style::SMALL_TEXT;
         small_select.padding_y = style::SPACE_HAIR;
         small_select.padding_x = style::SPACE_SMALL;
-        let mut quiet_select = small_select;
-        quiet_select.background = Color::TRANSPARENT;
-        quiet_select.border = Color::TRANSPARENT;
-        quiet_select.mark = crate::style::QUIET;
         let rows = rows::Looks {
             text: looks.text,
             quiet: looks.quiet,
             field: looks.field,
             select: crate::style::select(),
             small_select,
-            quiet_select,
             danger: crate::style::ERROR_TEXT,
             drop: crate::style::SELECTION,
             card_fill: crate::style::CARD_FILL,
-            card_border: crate::style::CARD_BORDER,
         };
         let dragging = self.session.gestures.assign_drag().is_some() && !self.session.learn.is_on();
         let model = self.inspector_model();
@@ -231,6 +226,10 @@ impl App {
     /// 2026-11-25; the WAI-ARIA toolbar pattern for the tags). The other
     /// variants it draws have none.
     pub(crate) fn inspector_stops(&self) -> Vec<UiId> {
+        // A closed sidebar has no stops (`sidebar.rs`).
+        if !self.sidebar_open {
+            return Vec::new();
+        }
         let Some(rows) = self.inspector_patch_rows() else {
             return Vec::new();
         };
@@ -344,6 +343,8 @@ fn build(panel: &Panel) -> Element {
             let shown = rows::Shown {
                 looks: panel.rows,
                 drop_row: panel.drop_row,
+                // Each list counts its own pin column.
+                pins: 0,
             };
             let (id, label, content) = match &panel.model {
                 Inspector::Module(m) => (m.id, m.name.clone(), rows::module(m, shown)),
@@ -406,7 +407,7 @@ fn panel_item(rows: &ItemRows, looks: Looks, list_look: SelectStyle) -> Element 
         let error = row.error.as_ref().or(lows.take().filter(|_| row.row == Row::High));
         if let Some(reason) = error {
             let key = format!("{}_error", row.row.key());
-            parts.push(rows::warning(reason, false, looks.danger).key(key));
+            parts.push(rows::warning(reason, looks.danger).key(key));
         }
     }
     Element::column(parts).spacing(style::SPACE_GAP).width(Length::FILL)
@@ -418,9 +419,7 @@ fn item_field(row: &FieldRow, looks: Looks) -> Element {
     if let Some(about) = row.error.as_ref().or(row.about.as_ref()) {
         access = access.description(about.clone());
     }
-    let mut border = (style::FIELD_BORDER, looks.field.border);
     if row.error.is_some() {
-        border = (style::INVALID_BORDER, looks.danger);
         access = access.states(States {
             invalid: true,
             ..States::default()
@@ -428,10 +427,12 @@ fn item_field(row: &FieldRow, looks: Looks) -> Element {
     }
     let mut field = Element::field(row.text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
         .padding(style::FIELD_PADDING)
-        .background(looks.field.fill)
-        .border(border.0, border.1)
-        .radius(looks.field.radius)
+        .sunk_field()
         .width(Length::FILL);
+    // Only text that is not a value draws an edge.
+    if row.error.is_some() {
+        field = field.border(style::INVALID_BORDER, looks.danger);
+    }
     if !row.hint.is_empty() {
         field = field.placeholder(row.hint.clone(), looks.quiet);
     }
@@ -443,7 +444,7 @@ fn item_field(row: &FieldRow, looks: Looks) -> Element {
 
 /// The room around the column's content, in logical pixels: on the right,
 /// the scrollbar's gutter takes most of it.
-const CONTENT_PADDING: f32 = style::SPACE_GROUP;
+const CONTENT_PADDING: f32 = style::SIDEBAR_MARGIN;
 
 /// `content` in the column's scroll container, keyed `key`, padded by
 /// [`CONTENT_PADDING`], and filling the slot. The container keeps its scrollbar's
@@ -470,14 +471,7 @@ fn scroll(content: Element, key: Option<loom_ui_core::IdKey>, label: &str) -> El
 /// Keyboard shortcuts.
 fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
     let quiet = |words: &'static str| Element::text(words, style::BODY_TEXT).colour(looks.quiet);
-    let field = |element: Element| {
-        element
-            .padding(style::FIELD_PADDING)
-            .background(looks.field.fill)
-            .border(style::FIELD_BORDER, looks.field.border)
-            .radius(looks.field.radius)
-            .width(Length::FILL)
-    };
+    let field = |element: Element| element.padding(style::FIELD_PADDING).sunk_field().width(Length::FILL);
     let mut parts = vec![
         Element::text(rows.name.clone(), style::HEADING_TEXT)
             .colour(looks.text)
@@ -521,7 +515,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
     }
     parts.push(tags_field.key("tags").takes_first(ESCAPE).access(tags_access));
     if let Some(note) = &rows.tag_note {
-        parts.push(rows::warning(note, false, looks.danger).key("tag_note"));
+        parts.push(rows::warning(note, looks.danger).key("tag_note"));
     }
     parts.push(quiet("Licence"));
     parts.push(
@@ -626,21 +620,22 @@ fn credit(row: &crate::patch_info::credits::Row, looks: Looks) -> Element {
     let mut parts = vec![Element::text(row.heading.clone(), style::CONTROL_TEXT).colour(looks.text)];
     for (field, (text, error)) in Field::ALL.into_iter().zip(row.fields.iter().zip(row.errors)) {
         let mut access = Access::new(Role::TextInput, field.label());
-        let mut border = (style::FIELD_BORDER, looks.field.border);
         if let Some(reason) = error {
             access = access.description(reason).states(States {
                 invalid: true,
                 ..States::default()
             });
-            border = (style::INVALID_BORDER, looks.danger);
+        }
+        let mut shown = Element::field(text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
+            .padding(style::FIELD_PADDING)
+            .sunk_field();
+        // Only text that is not a value draws an edge.
+        if error.is_some() {
+            shown = shown.border(style::INVALID_BORDER, looks.danger);
         }
         parts.push(Element::text(field.label(), style::BODY_TEXT).colour(looks.quiet));
         parts.push(
-            Element::field(text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
-                .padding(style::FIELD_PADDING)
-                .background(looks.field.fill)
-                .border(border.0, border.1)
-                .radius(looks.field.radius)
+            shown
                 .width(Length::FILL)
                 .key(field.key())
                 .takes_first(ESCAPE)
@@ -648,7 +643,7 @@ fn credit(row: &crate::patch_info::credits::Row, looks: Looks) -> Element {
         );
         if let Some(reason) = error {
             let key = format!("{}_error", field.key());
-            parts.push(rows::warning(reason, true, looks.danger).key(key));
+            parts.push(rows::warning(reason, looks.danger).key(key));
         }
     }
     if let Some(sentence) = &row.sentence {
@@ -665,7 +660,6 @@ fn credit(row: &crate::patch_info::credits::Row, looks: Looks) -> Element {
         .width(Length::FILL)
         .align_x(Align::Start)
         .background(style::CARD_FILL)
-        .border(style::RULE, style::CARD_BORDER)
         .radius(style::CARD_RADIUS)
         .key(row.key)
         .access(Access::new(Role::Group, row.spoken.clone()))

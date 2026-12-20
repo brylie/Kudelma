@@ -45,8 +45,6 @@ const RANGE_BAR_NEAR: f32 = 1.5;
 /// Where a script aims inside an XY pad for one value, in from the middle
 /// of that value's edge, and the side of the box it aims at.
 const AIM_INSET: f32 = 4.0;
-/// How far outside a segment a press still takes it: hit slop.
-const SEGMENT_SLOP: f32 = 0.5;
 
 /// The one number a widget's text says, with the range its drawing spans.
 /// It is made where the text is made, so the two cannot disagree.
@@ -63,8 +61,8 @@ pub struct Reading {
 /// The live value of one widget.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct WidgetValue {
-    /// Knob and fader: position from 0 to 1. Toggle and button: 0 or 1. Radio and
-    /// select: option index. Light: brightness from 0 to 1. Meter: RMS level from 0 to 1.
+    /// Knob and fader: position from 0 to 1. Toggle and button: 0 or 1.
+    /// Select: option index. Light: brightness from 0 to 1. Meter: RMS level from 0 to 1.
     pub position: f32,
     /// Meter: peak level from 0 to 1. Unused by other widgets.
     pub peak: f32,
@@ -322,7 +320,7 @@ pub enum ModulationMark {
         high: f32,
     },
     /// At least one enabled assignment, but no range to draw: a toggle or
-    /// radio button, or a knob whose arc has zero length. A filled dot.
+    /// select, or a knob whose arc has zero length. A filled dot.
     Dot,
     /// Every assignment is off. A hollow ring in the full modulation
     /// colour: it differs from the dot by shape, so it keeps the dot's
@@ -346,17 +344,6 @@ pub struct PanelValues {
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
     face_texts: HashMap<(u32, usize), String>,
-    /// The words of each step grid lane's length mark, keyed by (module,
-    /// widget, lane): the length, the value playing while it is modulated,
-    /// and the knob that sets it. A live value, as a face's words are, so a
-    /// modulated length rebuilds no grid (panel-widgets.md, Step grid,
-    /// Length mark). Each keeps the mark its words were built from, so a
-    /// tick that changes nothing builds no words.
-    grid_marks: HashMap<(u32, usize, usize), (crate::LengthMark, String)>,
-    /// How many times a length mark's words were built, for a test that
-    /// a tick with nothing new builds none.
-    #[cfg(test)]
-    mark_words_built: usize,
     /// Each module's spoken line, the words its own panel forms for a
     /// screen reader (canvas-accessibility.md, rule 19). It reads display
     /// values, so it is a live value.
@@ -423,9 +410,6 @@ impl PanelValues {
             values: HashMap::new(),
             bands: HashMap::new(),
             face_texts: HashMap::new(),
-            grid_marks: HashMap::new(),
-            #[cfg(test)]
-            mark_words_built: 0,
             spoken: HashMap::new(),
             line_live: HashMap::new(),
             ring_live: HashMap::new(),
@@ -514,41 +498,6 @@ impl PanelValues {
         }
     }
 
-    /// Sets or clears lane `lane`'s length mark on the grid at widget
-    /// `widget`, as a live value. The words are built only when the mark
-    /// changed, and the live generation moves only when the words did.
-    pub fn set_grid_mark(&mut self, module: u32, widget: usize, lane: usize, mark: Option<crate::LengthMark>) {
-        let key = (module, widget, lane);
-        let Some(mark) = mark else {
-            if self.grid_marks.remove(&key).is_some() {
-                self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-            }
-            return;
-        };
-        let old = self.grid_marks.get_mut(&key);
-        if old.as_ref().is_some_and(|(kept, _)| *kept == mark) {
-            return;
-        }
-        let words = mark.words();
-        #[cfg(test)]
-        {
-            self.mark_words_built += 1;
-        }
-        match old {
-            // A mark that says the same, such as a value playing that is
-            // the length again, keeps its words and moves nothing.
-            Some((kept, old_words)) if *old_words == words => *kept = mark,
-            Some(entry) => {
-                *entry = (mark, words);
-                self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-            }
-            None => {
-                self.grid_marks.insert(key, (mark, words));
-                self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-            }
-        }
-    }
-
     /// Sets or clears the playing steps of the grid at widget `widget`, as
     /// a live mark: the overlay draws them, so only the marks and playing
     /// generations move, and only when they changed. No picture, control, or screen
@@ -597,14 +546,6 @@ impl PanelValues {
     /// any.
     pub fn grid_playing(&self, module: u32, widget: usize) -> Option<&GridPlaying> {
         self.grid_playing.get(&(module, widget))
-    }
-
-    /// The words of lane `lane`'s length mark on the grid at widget
-    /// `widget`, if the app gave them.
-    pub fn grid_mark(&self, module: u32, widget: usize, lane: usize) -> Option<&str> {
-        self.grid_marks
-            .get(&(module, widget, lane))
-            .map(|(_, words)| words.as_str())
     }
 
     /// Sets a module's spoken line, as a live value: the live generation
@@ -812,7 +753,7 @@ pub(crate) struct ControlGeometry {
     pub key: crate::gpu::BuildKey,
     /// Knob rings, drawn first.
     pub arcs: Vec<ArcShape>,
-    /// Knob bodies and pointers, toggles, radio buttons, and lights.
+    /// Knob bodies and pointers, toggles, and lights.
     pub shapes: Vec<Shape>,
     /// Result preview curves, drawn over the shapes with the trace
     /// pipeline, and a face's curves.
@@ -1194,41 +1135,6 @@ impl ControlGeometry {
                             0.0,
                         ));
                     }
-                    WidgetViewKind::Radio { options } => {
-                        let chosen = position.round() as usize;
-                        for i in 0..options.len() {
-                            let centre = radio_centre(rect, i, style);
-                            let fill = if i == chosen {
-                                style.roles.value
-                            } else {
-                                style.surfaces.tile
-                            };
-                            shapes.push(circle(
-                                centre,
-                                style.canvas.controls.radio_dot,
-                                fill,
-                                style.surfaces.control_edge,
-                                style.canvas.controls.body_edge,
-                            ));
-                        }
-                    }
-                    WidgetViewKind::Segmented { options, .. } => {
-                        let chosen = position.round() as usize;
-                        for i in 0..options.len() {
-                            let fill = if i == chosen {
-                                style.roles.value
-                            } else {
-                                style.surfaces.control_body
-                            };
-                            shapes.push(Shape::new(
-                                segment_rect(rect, i, options.len(), style),
-                                style.canvas.controls.segment_radius,
-                                fill,
-                                style.surfaces.control_edge,
-                                style.canvas.controls.body_edge,
-                            ));
-                        }
-                    }
                     WidgetViewKind::Number {
                         symbol: Some(symbol), ..
                     } => {
@@ -1270,14 +1176,15 @@ impl ControlGeometry {
                     WidgetViewKind::Select { .. } => {
                         let side = widget.kind.name_side();
                         let box_rect = control_box(rect, side, style);
-                        // On a face's well a list stands raised, to touch,
-                        // as the well is sunk, to read (module-faces.md,
-                        // The contour form, The title band).
+                        // A select is a sunk box one step deeper than what it
+                        // sits on: a well on the tile, and a slot on a
+                        // face's well, which is the well's colour
+                        // (visual-system.md, Selects; designer, 2026-12-19).
+                        let radius = style.canvas.controls.box_radius;
                         if side == NameSide::OnFace {
-                            let radius = style.canvas.controls.box_radius;
-                            shapes.extend(raised(box_rect, radius, style.surfaces.cap, style));
+                            shapes.push(slot(box_rect, radius, style));
                         } else {
-                            shapes.push(sunk(box_rect, style.canvas.controls.box_radius, style));
+                            shapes.push(sunk(box_rect, radius, style));
                         }
                         // A read-only list opens nothing, so it draws no
                         // down mark (panel-widgets.md, App list).
@@ -2161,28 +2068,10 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         WidgetViewKind::Toggle { name, .. } => (toggle_track(rect, *name, style).expand(round.gap), round.radius),
         WidgetViewKind::Number { .. } => (number_area(kind, rect, style), boxed.radius),
         WidgetViewKind::Select { .. } => (control_box(rect, kind.name_side(), style).expand(boxed.gap), boxed.radius),
-        // The segments, below the caption row.
-        WidgetViewKind::Segmented { options, .. } => {
-            let first = segment_rect(rect, 0, options.len(), style);
-            let last = segment_rect(rect, options.len().saturating_sub(1), options.len(), style);
-            (
-                first.union(last).expand(controls.focus_segments.gap),
-                controls.focus_segments.radius,
-            )
-        }
         WidgetViewKind::Button => (button_body(rect, style).expand(round.gap), round.radius),
         // Round the whole keyboard; the focused key has its own ring and
         // bar inside (panel-widgets.md, Keys).
         WidgetViewKind::Keys => (rect.expand(plain.gap), plain.radius),
-        // The options, below the caption row.
-        WidgetViewKind::Radio { .. } => (
-            Rect::new(
-                Point::new(rect.x, rect.y + GRID),
-                Size::new(rect.width, rect.height - GRID),
-            )
-            .expand(plain.gap),
-            plain.radius,
-        ),
         // Displays and notes never take focus.
         WidgetViewKind::Light { .. }
         | WidgetViewKind::Ring { .. }
@@ -3042,69 +2931,6 @@ pub(crate) fn toggle_track(rect: Rect, name: NameSide, style: &Style) -> Rect {
     )
 }
 
-/// Centre of radio option `i`: two grid rows each, below the label row,
-/// so each option is a 24 px target at 100% zoom.
-pub(crate) fn radio_centre(rect: Rect, i: usize, style: &Style) -> Point {
-    Point::new(
-        rect.x + style.canvas.controls.radio_inset,
-        rect.y + GRID * (2.0 * i as f32 + 2.0),
-    )
-}
-
-/// The radio option under a world point, if any.
-/// Segment `index` of a segmented control with `count` segments: equal
-/// shares of the bottom row, with a 1-unit gap between them.
-pub(crate) fn segment_rect(rect: Rect, index: usize, count: usize, style: &Style) -> Rect {
-    let (inset, gap) = (style.canvas.controls.segment_inset, style.canvas.controls.segment_gap);
-    let count = count.max(1) as f32;
-    let width = (rect.width - 2.0 * inset) / count;
-    Rect::new(
-        Point::new(rect.x + inset + width * index as f32, rect.y + GRID),
-        Size::new(width - gap, GRID - gap),
-    )
-}
-
-/// Where option `index` of a radio or a segmented control is drawn: the
-/// option's row, or its segment. `None` for any other widget, and for an
-/// index past the last option. A screen reader's cursor goes here.
-pub fn option_bounds(kind: &WidgetViewKind, rect: Rect, index: usize, style: &Style) -> Option<Rect> {
-    match kind {
-        WidgetViewKind::Radio { options } if index < options.len() => Some(Rect::new(
-            Point::new(rect.x, rect.y + GRID * (2.0 * index as f32 + 1.0)),
-            Size::new(rect.width, 2.0 * GRID),
-        )),
-        WidgetViewKind::Segmented { options, .. } if index < options.len() => {
-            Some(segment_rect(rect, index, options.len(), style))
-        }
-        _ => None,
-    }
-}
-
-/// The centre of segment `index`, for tests and scripts that click it.
-pub fn segment_centre(rect: Rect, index: usize, count: usize, style: &Style) -> Point {
-    segment_rect(rect, index, count, style).center()
-}
-
-/// The segment of a segmented control under a world point, if any.
-/// Where a press takes segment `index` of a segmented control in `rect`:
-/// its whole column, the caption row included, so it is a 24 px target at
-/// 100% zoom though the segment drawn is shorter (visual-system.md, Module
-/// anatomy, Pointer targets).
-pub fn segment_target(rect: Rect, index: usize, count: usize, style: &Style) -> Rect {
-    let segment = segment_rect(rect, index, count, style).expand(SEGMENT_SLOP);
-    Rect::new(Point::new(segment.x, rect.y), Size::new(segment.width, rect.height))
-}
-
-pub(crate) fn segment_at(rect: Rect, count: usize, point: Point, style: &Style) -> Option<usize> {
-    (0..count).find(|&i| segment_target(rect, i, count, style).contains(point))
-}
-
-pub(crate) fn radio_option(rect: Rect, options: usize, point: Point) -> Option<usize> {
-    let rows = (point.y - rect.y) / GRID - 1.0;
-    let row = (rows / 2.0).floor() as isize;
-    (rows >= 0.0 && row >= 0 && (row as usize) < options).then_some(row as usize)
-}
-
 /// A raised body, which a hand moves or presses, and the shadow under it
 /// (visual-system.md, Shared measures).
 pub(crate) fn raised(rect: Rect, radius: f32, fill: Color, style: &Style) -> [Shape; 2] {
@@ -3365,9 +3191,7 @@ pub fn arrow_step(
         }
         WidgetViewKind::Toggle { .. } => Some((if up { 1.0 } else { 0.0 }, second)),
         // A choice's position is the index of its option.
-        WidgetViewKind::Radio { options }
-        | WidgetViewKind::Select { options, .. }
-        | WidgetViewKind::Segmented { options, .. } => {
+        WidgetViewKind::Select { options, .. } => {
             let last = options.len().saturating_sub(1) as f32;
             Some(((main.round() + sign).clamp(0.0, last), second))
         }

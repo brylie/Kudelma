@@ -97,8 +97,9 @@ pub(crate) fn shapes(
     let mut columns: Vec<(usize, Vec<usize>)> = Vec::new();
     let lanes = playing.steps.iter().enumerate().take(view.lanes.len());
     for (lane, step) in lanes {
-        // A step past the length plays nothing, so it has no mark.
-        let played = data.played(lane);
+        // A step past the drawn ones, where a modulated length plays, has
+        // no cell, so it has no mark.
+        let played = data.drawn(lane);
         match step.and_then(|step| place_of(step, played, place.first, across)) {
             Some(Place::Shown(step)) => {
                 if !playing.column && view.layout == crate::GridLayout::Rows {
@@ -229,6 +230,6 @@ impl CanvasModel<'_> {
             .values
             .and_then(|values| values.grid_playing(module, widget))
             .map(|playing| &playing.steps);
-        steps.is_some_and(|steps| steps.get(lane) == Some(&Some(step))) && step < data.played(lane)
+        steps.is_some_and(|steps| steps.get(lane) == Some(&Some(step))) && step < data.drawn(lane)
     }
 }

@@ -272,7 +272,7 @@ impl<'a> A11yNode<'a> {
         self.raw().clips_children()
     }
 
-    /// Its checked state, for a radio option, a toggle, or a check box.
+    /// Its checked state, for a toggle, a check box, or a menu's item.
     pub fn toggled(&self) -> Option<accesskit::Toggled> {
         self.raw().toggled()
     }

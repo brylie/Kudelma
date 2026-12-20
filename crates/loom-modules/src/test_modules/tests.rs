@@ -28,7 +28,6 @@ fn the_panel_has_every_widget_kind() {
     assert!(!knob(param!(PANEL, "level")).options.integer);
     assert!(knob(param!(PANEL, "steps")).options.integer);
     assert!(kinds.contains(&WidgetKind::Toggle));
-    assert!(kinds.contains(&WidgetKind::Radio));
     assert!(kinds.contains(&WidgetKind::Button {
         mode: "mode",
         hold: "held"

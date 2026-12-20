@@ -17,8 +17,6 @@ use loom_ui_core::Point;
 pub(crate) enum Overlay {
     /// The module browser.
     Browser(browser::Browser),
-    /// The rows of the Recent list. Read when it opens.
-    RecentList(Vec<recent::Row>),
     /// Your patches.
     Patches(patches::PatchBrowser),
     /// The Preferences window.
@@ -49,6 +47,8 @@ pub(crate) enum ContextMenu {
     Probe(probe_menu::ProbeMenu),
     /// The Panel pane's More, or the menu of one of its meters.
     Pane(crate::pane::menu::PaneMenu),
+    /// A menu of the toolbar: File or View.
+    Bar(crate::toolbar::BarMenu),
 }
 
 /// The open panel, and what can open over it.
@@ -58,6 +58,11 @@ pub(crate) struct Overlays {
     /// While a menu is open, the item its keys are on (`menus.rs`). A menu
     /// opens with none, and opening any panel clears it.
     menu_highlight: Option<usize>,
+    /// File's Open recent submenu, while it is open beside File.
+    submenu: Option<recent::Submenu>,
+    /// Where the pointer is among File's items and the submenu's, and
+    /// since when, for the submenu's delays. Opening any panel clears it.
+    hover: Option<(recent::Hover, std::time::Instant)>,
     /// The licence chooser, while it is open.
     pub chooser: Option<licence_chooser::Chooser>,
     /// The text field that had the focus when the chooser opened, given
@@ -89,11 +94,10 @@ impl Overlays {
                 Some(Overlay::Patches(_)) => InputOwner::Patches,
                 Some(Overlay::Preferences(_)) => InputOwner::Preferences,
                 Some(Overlay::Browser(_)) => InputOwner::Browser,
-                Some(Overlay::RecentList(_)) => InputOwner::RecentList,
                 Some(Overlay::Menu(ContextMenu::Probe(_))) => InputOwner::ProbeMenu,
-                Some(Overlay::Menu(ContextMenu::Tile { .. } | ContextMenu::Cable { .. } | ContextMenu::Pane(_))) => {
-                    InputOwner::TileMenu
-                }
+                Some(Overlay::Menu(
+                    ContextMenu::Tile { .. } | ContextMenu::Cable { .. } | ContextMenu::Pane(_) | ContextMenu::Bar(_),
+                )) => InputOwner::TileMenu,
                 None => InputOwner::Canvas,
             }
         }
@@ -114,12 +118,14 @@ impl Overlays {
     pub fn open(&mut self, panel: Overlay) {
         self.panel = Some(panel);
         self.menu_highlight = None;
+        self.submenu = None;
+        self.hover = None;
     }
 
-    /// True while a menu is open: the tile menu, the probe menu, or the
-    /// Recent list.
+    /// True while a menu is open: the tile menu, the probe menu, or a
+    /// toolbar menu with its submenu.
     pub fn menu_open(&self) -> bool {
-        matches!(self.panel, Some(Overlay::Menu(_) | Overlay::RecentList(_)))
+        matches!(self.panel, Some(Overlay::Menu(_)))
     }
 
     /// The open menu's highlighted item, if a key has moved there.
@@ -169,26 +175,76 @@ impl Overlays {
         }
     }
 
-    /// The rows of the Recent list, if it is open.
+    /// The rows of Open recent's submenu, if it is open.
     pub fn recent_rows(&self) -> Option<&Vec<recent::Row>> {
-        match &self.panel {
-            Some(Overlay::RecentList(rows)) => Some(rows),
-            _ => None,
+        self.submenu().map(|submenu| &submenu.rows)
+    }
+
+    /// Open recent's submenu, while it is open beside File.
+    pub fn submenu(&self) -> Option<&recent::Submenu> {
+        self.submenu
+            .as_ref()
+            .filter(|_| self.bar_menu() == Some(crate::toolbar::BarMenu::File))
+    }
+
+    /// Open recent's submenu, to move its highlight.
+    pub fn submenu_mut(&mut self) -> Option<&mut recent::Submenu> {
+        let file = self.bar_menu() == Some(crate::toolbar::BarMenu::File);
+        self.submenu.as_mut().filter(|_| file)
+    }
+
+    /// Opens Open recent's submenu with `rows` beside File, which must be
+    /// open. One open already keeps its rows and its highlight, and only
+    /// notes when the keys reach it (rules 4 and 6).
+    pub fn open_submenu(&mut self, rows: Vec<recent::Row>, by_keys: bool) {
+        if self.bar_menu() != Some(crate::toolbar::BarMenu::File) {
+            return;
+        }
+        match &mut self.submenu {
+            Some(open) => open.by_keys |= by_keys,
+            None => {
+                self.submenu = Some(recent::Submenu {
+                    rows,
+                    highlight: None,
+                    by_keys,
+                });
+            }
         }
     }
 
-    /// Closes the Recent list and hands back its rows.
+    /// Opens File with Open recent's submenu showing `rows`, as a test's
+    /// open menu.
+    #[cfg(test)]
+    pub fn open_file_with_recent(&mut self, rows: Vec<recent::Row>) {
+        self.open(Overlay::Menu(ContextMenu::Bar(crate::toolbar::BarMenu::File)));
+        self.open_submenu(rows, false);
+    }
+
+    /// Closes Open recent's submenu, leaving File open.
+    pub fn close_submenu(&mut self) {
+        self.submenu = None;
+    }
+
+    /// Closes File and its submenu, and hands back the submenu's rows.
     pub fn take_recent_rows(&mut self) -> Option<Vec<recent::Row>> {
-        self.recent_rows()?;
-        match self.panel.take() {
-            Some(Overlay::RecentList(rows)) => Some(rows),
-            _ => None,
-        }
+        let rows = self.submenu().is_some().then(|| self.submenu.take()).flatten()?.rows;
+        self.close_tile_menu();
+        Some(rows)
     }
 
-    /// Closes the Recent list, if it is open.
-    pub fn close_recent_list(&mut self) {
-        self.take_recent_rows();
+    /// Where the pointer is among File's items and the submenu's, and
+    /// since when, while File is open.
+    pub fn hover(&self) -> Option<(recent::Hover, std::time::Instant)> {
+        self.hover
+            .filter(|_| self.bar_menu() == Some(crate::toolbar::BarMenu::File))
+    }
+
+    /// Notes that the pointer is at `hover` among File's items and the
+    /// submenu's from `now`, unless it was there already.
+    pub fn set_hover(&mut self, hover: recent::Hover, now: std::time::Instant) {
+        if self.hover.is_none_or(|(was, _)| was != hover) {
+            self.hover = Some((hover, now));
+        }
     }
 
     /// Your patches, if it is open.
@@ -290,11 +346,25 @@ impl Overlays {
         }
     }
 
-    /// Closes the tile menu, the cable picker, or a menu of the Panel pane,
-    /// whichever is open.
+    /// The toolbar's menu that is open, if one is.
+    pub fn bar_menu(&self) -> Option<crate::toolbar::BarMenu> {
+        match self.panel {
+            Some(Overlay::Menu(ContextMenu::Bar(menu))) => Some(menu),
+            _ => None,
+        }
+    }
+
+    /// Closes the tile menu, the cable picker, a menu of the Panel pane, or
+    /// a menu of the toolbar, whichever is open.
     pub fn close_tile_menu(&mut self) {
-        if self.tile_menu().is_some() || self.cable_menu().is_some() || self.pane_menu().is_some() {
+        if self.tile_menu().is_some()
+            || self.cable_menu().is_some()
+            || self.pane_menu().is_some()
+            || self.bar_menu().is_some()
+        {
             self.panel = None;
+            self.submenu = None;
+            self.hover = None;
         }
     }
 

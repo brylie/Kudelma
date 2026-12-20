@@ -1,16 +1,17 @@
 # Contributing to LoomDSP
 
-Thank you for helping. This guide explains how to build, test, and send changes.
+This guide explains how to build, test, and send changes. The maintainer and the AI agent sessions they direct use it every day.
+
+**LoomDSP does not accept pull requests from outside the project.** Since 2026-12-19, the maintainer and the agents they direct write all of its code and docs, while the design is still changing fast. Please do not open a pull request. Issues are still welcome: tell us about a bug, what felt good, what got in the way, or which modules you want next. Ideas and questions are welcome in [Discussions](https://github.com/brylie/LoomDSP/discussions). You are free to fork the project under its licence.
 
 ## Before you start
 
-- Look for an issue first. If none exists, open one and describe what you want to change.
+- Look for an issue first. If none exists, open one and describe the change.
 - Issues reference requirement IDs from [docs/product/requirements.md](docs/product/requirements.md), for example `FR-MIDI-02`. Mention the ID in your pull request too. This links code to the reason it exists.
 - New features start with a [specification](docs/design/README.md#spec-first): what the user sees, the rules, acceptance criteria, and what is out of scope. Agree on the spec, then build to it, and update it in the same pull request when the code teaches you something.
 - Big design changes need an [ADR](docs/adr/README.md) first. The ADR records the decision only, and it merges only once it is decided (Accepted, Deferred, Rejected, or Superseded), not while it is Proposed. Details that will change (ports, parameters, examples) go in a [design specification](docs/design/README.md), which you update with the code. See [kinds of documents](docs/README.md#kinds-of-documents).
-- AI-assisted contributions are welcome. Read the [AI contribution policy](AI_POLICY.md).
 
-Good starting points: issues labelled [`good first issue`](https://github.com/brylie/LoomDSP/labels/good%20first%20issue) or [`help wanted`](https://github.com/brylie/LoomDSP/labels/help%20wanted). New modules are often a good first contribution: they are small, self-contained, and easy to test. Pick an issue without `needs spec agreed`: the others still have open questions ([ready to build](docs/design/README.md#ready-to-build)). The current phase's work is in the [M3 milestone](https://github.com/brylie/LoomDSP/milestone/3), roughly in priority order.
+Pick an issue without `needs spec agreed`: the others still have open questions ([ready to build](docs/design/README.md#ready-to-build)). The current phase's work is in the [M3 milestone](https://github.com/brylie/LoomDSP/milestone/3), roughly in priority order.
 
 To understand the code first, read [docs/dev/architecture.md](docs/dev/architecture.md). To run the checks that need audio or MIDI hardware, see [docs/dev/test-devices.md](docs/dev/test-devices.md).
 
@@ -21,10 +22,9 @@ To understand the code first, read [docs/dev/architecture.md](docs/dev/architect
 | Type | `feature`, `bug`, `docs`, `research`, `adr`, `chore` |
 | Area | `area:engine`, `area:modules`, `area:ui`, `area:midi`, `area:crates`, `area:infra`, `area:export` |
 | Priority | `must`, `should`, `could` (same as the requirement priority) |
-| Newcomers | `good first issue`, `help wanted`, `hacktoberfest` |
 | Readiness | `needs spec agreed`: not ready to build yet (see [Ready to build](docs/design/README.md#ready-to-build)) |
 
-Comment on an issue before you start, so two people do not do the same work.
+Assign yourself to an issue before you start, so two sessions do not do the same work.
 
 ## Build and test
 
@@ -226,7 +226,7 @@ prek install    # installs the pre-commit, pre-push, and post-* hooks
 | Every commit and push (a few seconds) | Whitespace, line endings, TOML/YAML syntax, large files, private keys, `cargo fmt`, `mise run clippy`, `typos` on the changed files, ADR status lines, tests in their own files, every integration test file built, and no direct commits to `main` |
 | By hand (manual stage) | `mise run coverage` (every test, and the coverage minimum), `mise run doctest` (examples in the API docs, which coverage does not run), `mise run docs`, `mise run wasm`, `mise run deny` |
 
-The quick checks run again before push, because commits made by a rebase or a merge never ran the commit hooks. The slow checks (coverage, doc tests, docs, the WebAssembly build, and cargo-deny) do not run on push: CI checks every one of them on the pull request, and `mise run check-full` runs them all locally. Why: several agent sessions on one machine each ran the full check and then ran it again in the push hook, and parallel full checks starve the CPU.
+The quick checks run again before push, because commits made by a rebase or a merge never ran the commit hooks. The slow checks (coverage, doc tests, docs, the WebAssembly build, the same bits under WebAssembly, and cargo-deny) do not run on push: CI checks every one of them on the pull request, and `mise run check-full` runs them all locally. Why: several agent sessions on one machine each ran the full check and then ran it again in the push hook, and parallel full checks starve the CPU.
 
 The `post-commit`, `post-checkout`, `post-merge`, and `post-rewrite` hooks, and one hook before push, only record git events for the [development telemetry](docs/dev/devtel.md), in the background. They never fail. Each check runs through `scripts/devtel/run.sh`, which records how long it took and otherwise runs it unchanged.
 
@@ -257,6 +257,7 @@ CI tests on Linux only during the early alpha, to keep each run near 10 minutes.
 | Docs | API docs build without warnings | `mise run docs` |
 | MSRV | Still builds with Rust 1.100 | `mise run msrv` |
 | WebAssembly | Engine crates, the audio codecs, and the style definition build for `wasm32-unknown-unknown` | `mise run wasm` |
+| Same bits under WebAssembly | The golden bits of the exact functions, the decibel and pitch conversions, and the parameter mappings (the `same_bits` modules of the integration tests of `loom-dsp` and `loom-core`) pass when built for `wasm32-wasip1` and run by wasmtime. `mise run check` leaves it out, because a cold build for `wasm32-wasip1` in every worktree costs too much on a shared machine; `check-full` runs it | `mise run same-bits` |
 | Licences | Only permissive licences, no banned crates, only crates.io as a source | `mise run deny-policy` |
 | Security advisories | No dependency has a RustSec advisory. On a pull request, only when it changes `Cargo.toml`, `Cargo.lock`, or `deny.toml`; always on `main` and in the weekly run | `mise run deny-advisories` |
 | Spelling | Typos in code and docs | `mise run typos` |
@@ -302,18 +303,7 @@ Dependabot opens weekly pull requests for dependency updates.
 
 ### Fuzzing
 
-`fuzz/` holds [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) targets. `patch_loader` (#44) reads random input as a patch, loads it into an engine with every built-in module, and plays a few buffers. Any input must give an error or a working engine, never a panic or a hang. `scala_parse` reads random bytes as a Scala `.scl` file: every file must give an error or a tuning that holds 1 to 64 notes, never a panic. cargo-fuzz needs a nightly compiler, so `fuzz/` is its own workspace, CI does not run it, and the engine crates still build on stable and for WebAssembly.
-
-```sh
-rustup toolchain install nightly --profile minimal
-cargo install cargo-fuzz
-cd fuzz
-mkdir -p corpus/patch_loader && cp ../patch-library/patches/*.ron corpus/patch_loader/
-cargo +nightly fuzz run patch_loader -- -max_total_time=300 -dict=patch.dict
-cargo +nightly fuzz run scala_parse -- -max_total_time=120
-```
-
-Run `patch_loader` after a change to the patch format, the loader, or the controller, and `scala_parse` after a change to `loom-theory`'s `scala` reader. When it finds an input that breaks the loader, fix the cause, then copy the input from `fuzz/artifacts/` into `crates/loom-patch/tests/malformed/` with a comment that says what it found. `crates/loom-patch/tests/malformed.rs` loads every file there, plus edge cases and seeded random changes of the example patches, on stable in every CI job.
+`fuzz/` holds the fuzz targets: patches, audio files, tunings, and the engine with live edits. They need a nightly compiler, so `fuzz/` is a workspace of its own and pull request CI does not run them. Run one with `mise run fuzz <target>` after a change to what it reads. [Fuzzing](docs/dev/fuzzing.md) lists the targets and says how to turn a crash into a test.
 
 ## Rules for audio code
 
@@ -430,13 +420,13 @@ Only permissively licensed dependencies are allowed (MIT, Apache-2.0, BSD, ISC, 
 
 ## Pull requests
 
-- Keep them focused: one change per pull request.
+- One feature or fix per pull request, reviewed as it grows. Open it as ready once the check passes (see below); an early draft is only for a long feature that wants early comments. Split work only into parts that do not depend on each other, and avoid stacked pull requests ([how work becomes pull requests](docs/dev/pull-requests.md)).
 - Include tests.
 - Add `///` doc comments to new structs, functions, and tests.
 - Before you ask for review, run `mise run check` once, from the start, on the exact tree you push. Do not also run `prek run --all-files` by hand: the check runs it. Then commit with `git add -A` (or `git commit -a`), so the hook sees the same tree and reuses the passes ([check reuse](docs/dev/check-reuse.md)). Never skip a hook with `--no-verify`; fix the cause instead.
-- Push the branch to a draft pull request and read CI there. CI is the coverage gate ([Coverage gate](#coverage-gate)), so the local check builds no coverage. Mark the pull request ready when CI is green.
+- When the check passes, push the branch and open the pull request as ready for review, so CodeRabbit reviews it while CI runs ([how work becomes pull requests](docs/dev/pull-requests.md)). CI is the coverage gate ([Coverage gate](#coverage-gate)), so the local check builds no coverage. Fix what CI or the review finds in the same pull request.
 - For a feature, link its specification and say which acceptance criteria the change meets. If the change differs from the spec, update the spec in the same pull request.
-- Explain what changed and why, in plain language.
+- Explain what changed and why, in plain language. List the breaking changes this pull request makes, if any.
 - If you changed a module descriptor's text, ports, or parameters, run `mise run help-pages` and commit the pages in `docs/modules/`. A test fails while they are out of date.
 - CI must pass.
 
@@ -446,4 +436,4 @@ Short, direct sentences. Plain words. Explain the reason behind a rule, not only
 
 ## Licence
 
-By contributing, you agree that your contribution is licensed under Apache-2.0.
+LoomDSP is licensed under Apache-2.0. Code and docs added to it are under the same licence.

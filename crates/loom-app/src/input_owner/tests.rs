@@ -11,14 +11,13 @@ use loom_ui_core::Key;
 use loom_ui_core::{Modifiers, Point, Rect, Size};
 
 /// Every overlay, and the canvas with none.
-pub(crate) const OWNERS: [InputOwner; 11] = [
+pub(crate) const OWNERS: [InputOwner; 10] = [
     InputOwner::Question,
     InputOwner::Help,
     InputOwner::Chooser,
     InputOwner::Patches,
     InputOwner::Preferences,
     InputOwner::Browser,
-    InputOwner::RecentList,
     InputOwner::ProbeMenu,
     InputOwner::TileMenu,
     InputOwner::Larger,
@@ -53,10 +52,6 @@ pub(crate) fn open_overlay(ui: &mut Ui, owner: InputOwner) {
         }
         InputOwner::Preferences => ui.send(Message::Preferences(settings::Message::Open)),
         InputOwner::Browser => ui.send(Message::OpenBrowser),
-        InputOwner::RecentList => ui
-            .app_mut()
-            .overlays
-            .open(crate::overlays::Overlay::RecentList(Vec::new())),
         InputOwner::ProbeMenu => {
             let (from, _) = ui.app().session.controller.graph().cables().next().expect("a cable");
             let output = PortRef {

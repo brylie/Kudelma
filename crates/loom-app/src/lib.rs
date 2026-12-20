@@ -126,6 +126,7 @@ mod services;
 mod session;
 mod settings;
 mod shortcut;
+mod sidebar;
 mod slots;
 mod snapshot;
 mod spectrum;
@@ -237,6 +238,11 @@ struct Args {
     /// inspector shows it. Repeat to select several.
     #[arg(long, value_name = "MODULE", requires = "inspect")]
     select: Vec<u32>,
+    /// With --dump-ui or --screenshot-window: open the sidebar, so the
+    /// window shows the inspector. The app starts with it closed
+    /// (visual-system.md, The sidebar).
+    #[arg(long, requires = "inspect")]
+    sidebar: bool,
     /// With --dump-ui or --screenshot-window, open help for the selected tile.
     #[arg(long, requires_all = ["inspect", "select"])]
     show_help: bool,
@@ -426,8 +432,11 @@ enum Message {
     /// holds the row (panels.md, Expose by drag, From the inspector). The
     /// pointer is `None` outside the window.
     RowDrag(Option<inspector::ExposureRow>, loom_ui::DragPhase, Option<Point>),
-    /// The toolbar's Panel button: opens the Panel pane, or closes it.
+    /// View › Panel: opens the Panel pane, or closes it.
     TogglePane,
+    /// The Sidebar button, View › Sidebar, and Cmd+I or Ctrl+I: opens the
+    /// sidebar, or closes it.
+    ToggleSidebar,
     /// Tab, or Shift+Tab (`back`), goes into the Panel pane.
     EnterPane {
         back: bool,
@@ -740,8 +749,10 @@ enum Message {
     },
     /// An answer or a key for the open question (`docs/design/files.md`).
     Question(question::Message),
-    /// The toolbar's **Recent** button.
+    /// File › Open recent.
     OpenRecent,
+    /// A message for the toolbar's File and View menus.
+    BarMenu(toolbar::menu::Message),
     /// A message for the open recent list.
     Recent(recent::Message),
     /// A file was dropped on the window. The window sends one per file.
@@ -843,7 +854,11 @@ impl Message {
                 use inspector::Message as M;
                 let field = match message {
                     M::ValueText { .. }
+                    | M::ValueOpen { .. }
                     | M::ValueSubmit { .. }
+                    | M::DepthOpen { .. }
+                    | M::DepthText { .. }
+                    | M::DepthSubmit { .. }
                     | M::UnknownLabelDraft { .. }
                     | M::UnknownLabelApply { .. }
                     | M::TextDraft { .. }
@@ -1087,6 +1102,7 @@ impl Message {
             | Self::WindowUnfocused
             | Self::PressedOutside { .. }
             | Self::TogglePane
+            | Self::ToggleSidebar
             | Self::EnterPane { .. }
             | Self::LeavePane
             | Self::PaneMenu(_)
@@ -1109,6 +1125,7 @@ impl Message {
             | Self::PatchInfo(_)
             | Self::Licence(_)
             | Self::OpenRecent
+            | Self::BarMenu(_)
             | Self::Recent(_)
             | Self::DismissError(_) => false,
             // A refused read says so even under a question, since a read
@@ -1174,6 +1191,9 @@ struct App {
     pub(crate) pressed_outside: canvas::PressedOutside,
     /// True while the Panel pane is open. It outlives the patch.
     pub(crate) pane_open: bool,
+    /// True while the sidebar, the right column, is open
+    /// (`sidebar.rs`). It outlives the patch.
+    pub(crate) sidebar_open: bool,
     /// The kind of input that last moved the focus or the selection: true
     /// for a key the canvas took, Tab onto a tile, or a screen reader's
     /// Focus or Click, and false after any pointer press in the window. A
@@ -1625,11 +1645,6 @@ impl App {
             &self.session.lights,
         );
         self.follow_larger_list();
-        crate::data_widgets::fill_marks(
-            &mut self.session.values,
-            &self.session.controller,
-            &self.session.hierarchy,
-        );
         self.session.data_widgets.fill_pickers(
             &mut self.session.values,
             &self.session.controller,
@@ -2508,9 +2523,7 @@ impl App {
                 if menus::is_menu_key(&event)
                     && matches!(
                         self.input_owner(),
-                        input_owner::InputOwner::RecentList
-                            | input_owner::InputOwner::ProbeMenu
-                            | input_owner::InputOwner::TileMenu
+                        input_owner::InputOwner::ProbeMenu | input_owner::InputOwner::TileMenu
                     ) =>
             {
                 self.menu_key(&event)
@@ -3121,7 +3134,11 @@ impl App {
             Message::PatchInfo(message) => self.patch_info_message(message),
             Message::Licence(message) => self.licence_message(message),
             Message::Patches(_) | Message::Question(_) | Message::IconMap { .. } => {}
-            Message::OpenRecent => self.open_recent_list(),
+            // From the runtime this comes as `recent::Message::Open`, which
+            // knows the key from the pointer (`runtime_app.rs`); from a
+            // script or a test it opens as the pointer would.
+            Message::OpenRecent => self.recent_message(crate::recent::Message::Open { by_keys: false }),
+            Message::BarMenu(message) => self.bar_menu_message(message),
             Message::Recent(message) => self.recent_message(message),
             Message::FileDropped(path) => self.file_dropped(path),
             Message::DropsDone => self.drops_done(),
@@ -3147,6 +3164,7 @@ impl App {
             Message::LargerLane(lane) => self.pick_larger_lane(lane),
             Message::RowDrag(row, phase, at) => self.row_drag(row, phase, at),
             Message::TogglePane => self.toggle_pane(),
+            Message::ToggleSidebar => self.toggle_sidebar(),
             Message::EnterPane { back } => {
                 self.enter_pane(back);
             }
@@ -3340,6 +3358,10 @@ impl App {
                     // Shift with the comma key types `?`, which is the help
                     // key (ui-layer.md, section 6, rule 13).
                     (_, Some(',')) if !modifiers.shift => self.toggle_preferences(),
+                    // Cmd+I or Ctrl+I opens or closes the sidebar: a
+                    // letter, so no fn key is needed (visual-system.md,
+                    // The sidebar).
+                    (_, Some('i')) if !modifiers.shift => self.toggle_sidebar(),
                     // Ctrl+G makes a sub-patch; with Shift it dissolves one.
                     (_, Some('g')) if modifiers.shift => {
                         self.pending_shortcut = Some(shortcut::Shortcut::DissolveSubpatch)
@@ -3429,13 +3451,14 @@ Drag tiles to move them. Shift-click or drag a box to select several. Cmd/Ctrl+A
 Delete or Backspace removes the selection.\n\
 Drag a knob up or down; Shift for fine steps; double-click resets it.\n\
 Tab and Shift-Tab select modules in reading order. Enter focuses the selected module's first control.\n\
-With a control focused, Tab moves between controls and arrow keys change values. Enter or a digit starts typing a value on a knob, fader, or number. Space or Enter opens a list, and acts on a toggle, radio, or button.\n\
+With a control focused, Tab moves between controls and arrow keys change values. Enter or a digit starts typing a value on a knob, fader, or number. Space or Enter opens a list, and acts on a toggle or button.\n\
 Escape clears control focus, then the selection. With a module selected and no control focused, arrow keys move it.\n\
 While a patch or a library item is being checked, Escape cancels the check. An open menu, a field, or a selection takes Escape first.\n\
 Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom.\n\
 F1, or Cmd/Ctrl+/, opens help for the selected module, or this page.\n\
 Shift+F10, the menu key, or Alt+Enter (Option+Return) opens the selected module's menu.\n\
-Ctrl+Tab and Ctrl+Shift+Tab, or F6 and Shift+F6, move between the canvas, the Panel pane (while it is open), the right column, and the toolbar.\n\
+Ctrl+Tab and Ctrl+Shift+Tab, or F6 and Shift+F6, move between the canvas, the Panel pane (while it is open), the sidebar (while it is open), and the toolbar.\n\
+Cmd/Ctrl+I opens or closes the sidebar.\n\
 M cycles the patch map. O opens the Outline. The bracket keys follow a cable, and Cmd/Ctrl+[ goes back.\n\
 Right-click an output or a cable to add a scope or a meter fed by it.\n\
 Click a modulation badge to pin its lines; click again or press Escape to hide them.\n\

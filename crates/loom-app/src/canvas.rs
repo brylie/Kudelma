@@ -893,7 +893,8 @@ impl App {
             .into_iter()
             .find(|crumb| crumb.current)
             .map(|crumb| crumb.text);
-        view.panel_with(canvas_id(), Layer::Panels, level, |level| {
+        let empty = self.level_is_new();
+        view.panel_with(canvas_id(), Layer::Panels, (level, empty), |(level, empty)| {
             // A focus stop that Tab passes over: Tab reaches the canvas as
             // the window's home, and a press, a screen reader's Focus, or a
             // focus effect focuses it (ui-layer.md, section 6, rule 2).
@@ -901,7 +902,7 @@ impl App {
                 .width(loom_ui::Length::FILL)
                 .height(loom_ui::Length::FILL)
                 .focus_target()
-                .access(canvas_access(level.as_deref()))
+                .access(canvas_access(level.as_deref(), *empty))
         });
     }
 
@@ -984,6 +985,21 @@ impl App {
             .typed_request(typed_key, typed)
             .list_request(list_key, list)
             .learn(self.session.learn.shown())
+            .empty_hint(self.level_is_new().then_some(access::EMPTY_HINT))
+    }
+
+    /// True while the level shown holds nothing the player added: no
+    /// modules, or only the patch's Transport, which every patch has, and
+    /// an audio output. Its hint goes with the first module
+    /// (visual-system.md, The empty patch).
+    pub(crate) fn level_is_new(&self) -> bool {
+        let graph = self.session.controller.graph();
+        let given = [loom_modules::transport::TRANSPORT.id, loom_modules::io::AUDIO_OUT.id];
+        self.session.scene.modules().iter().all(|module| {
+            graph
+                .node(loom_core::ModuleId(module.id))
+                .is_some_and(|node| given.contains(&node.descriptor.id))
+        })
     }
 
     /// The open edit group as `view` is shown it: the one view that has the

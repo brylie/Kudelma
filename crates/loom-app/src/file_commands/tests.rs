@@ -41,8 +41,10 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         source: 0,
     });
     app.session.value_draft = Some(controls::ValueDraft {
-        module: added.0,
-        index: 0,
+        of: controls::Drafted::Value {
+            module: added.0,
+            index: 0,
+        },
         draft: loom_canvas::TypedDraft::new("1".to_string(), |_| Ok(())),
     });
     app.focus = Some(crate::patch_info::tags_part());
@@ -113,6 +115,9 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         pressed_outside: _,
         // The window's: the Panel pane stays open (`pane/tests.rs`).
         pane_open: _,
+        // The window's: the sidebar stays as the player left it
+        // (`sidebar/tests.rs`).
+        sidebar_open: _,
         // How the last input moved focus: the window's, not the patch's.
         focus_by_key: _,
         focus_left_by_key: _,

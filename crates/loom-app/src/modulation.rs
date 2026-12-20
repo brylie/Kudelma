@@ -21,7 +21,7 @@ pub(crate) enum Message {
         module: u32,
         index: usize,
     },
-    /// An assignment's depth slider moved.
+    /// An assignment's depth was dragged.
     Depth { id: AssignmentId, depth: f32 },
     /// An assignment's polarity was picked.
     Polarity { id: AssignmentId, choice: PolarityChoice },
@@ -263,11 +263,15 @@ fn percent_tenths(share: f32) -> f32 {
 /// A depth as a signed percentage to a tenth: "+25%", "+25.3%", "-10%",
 /// "0%".
 pub fn depth_text(depth: f32) -> String {
+    // A true minus (U+2212), the width of the plus, so "+20%" and "−20%"
+    // line up, and the sign matches the range line's (designer,
+    // 2026-12-19). The parser takes either sign, since people type the
+    // hyphen.
     let text = percent_text(depth);
     if percent_tenths(depth) > 0.0 {
         format!("+{text}")
     } else {
-        text
+        text.replacen('-', "\u{2212}", 1)
     }
 }
 

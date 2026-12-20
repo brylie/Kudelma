@@ -157,11 +157,6 @@ impl Style {
         )
     }
 
-    /// A modulation card's border: the edge at `chrome.card_alpha`.
-    pub const fn card_border(&self) -> Color {
-        with_alpha(self.chrome.edge, self.chrome.card_alpha)
-    }
-
     /// The veil over a control that is out of use, such as one in an empty
     /// slot: the tile at `canvas.veil`.
     pub const fn veil(&self) -> Color {

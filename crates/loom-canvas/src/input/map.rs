@@ -268,12 +268,23 @@ impl CanvasModel<'_> {
             return;
         };
         painter.begin_layer(project.area);
+        // A sunk well with no outline: its tone sets it apart, and the
+        // outline comes back only with increased contrast, as a tile's does
+        // (canvas-accessibility.md, The map).
+        let edge = |width: f32| {
+            if self.style.canvas.tile.outline > 0.0 {
+                width
+            } else {
+                0.0
+            }
+        };
         painter.quad(Quad {
+            relief: loom_ui::paint::Relief::sunk(self.style.canvas.controls.well_shade),
             angle: 0.0,
             rect: project.area,
             fill: self.style.surfaces.face_well,
             border: self.style.surfaces.control_track,
-            border_width: self.style.canvas.map.border,
+            border_width: edge(self.style.canvas.map.border),
             radius: self.style.canvas.map.radius,
         });
         let mut cache = state.map_artwork.borrow_mut();
@@ -314,10 +325,12 @@ impl CanvasModel<'_> {
         }
         let view = project.rect(state.camera.visible(canvas.size()));
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: view,
+            // The one line the map keeps, since it marks what is seen.
             fill: Color::TRANSPARENT,
-            border: self.style.surfaces.text,
+            border: self.style.chrome.text,
             border_width: self.style.canvas.map.view_edge,
             radius: 0.0,
         });
@@ -349,14 +362,19 @@ impl CanvasModel<'_> {
         for tile in self.scene.modules() {
             let rect = project.rect(tile.bounds());
             let tokens = &self.style.canvas.map;
-            // The tile colour with its edge, as on the canvas: no family
+            // A filled shape in the tile colour, as on the canvas: no family
             // has a colour (visual-system.md, What stays of the family
-            // colours).
+            // colours), and no outline but with increased contrast.
             boxes.push(Quad {
+                relief: Default::default(),
                 rect,
                 fill: self.style.surfaces.tile,
                 border: self.style.surfaces.tile_edge,
-                border_width: tokens.tile_edge,
+                border_width: if self.style.canvas.tile.outline > 0.0 {
+                    tokens.tile_edge
+                } else {
+                    0.0
+                },
                 radius: tokens.tile_radius,
                 angle: 0.0,
             });

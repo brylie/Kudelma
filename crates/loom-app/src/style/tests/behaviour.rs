@@ -246,11 +246,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/loom-canvas/src/controls.rs",
-        "SEGMENT_SLOP",
-        "how far outside a segment a press takes it: hit slop",
-    ),
-    behaviour(
-        "crates/loom-canvas/src/controls.rs",
         "ARROW_SHARE",
         "an arrow key's step: a gesture",
     ),
@@ -308,6 +303,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/loom-ui/src/slider/sliding.rs",
         "FINE_DRAG",
         "how much finer a fine drag is: a gesture",
+    ),
+    behaviour(
+        "crates/loom-ui/src/slider/sliding.rs",
+        "STILL_SLOP",
+        "how far a still click may wander before it is a drag: hit slop",
+    ),
+    behaviour(
+        "crates/loom-ui/src/number_box.rs",
+        "WHOLE_PAGE",
+        "how many values a whole-number box's page key steps: a gesture",
     ),
     behaviour(
         "crates/loom-ui/src/slider/sliding.rs",

@@ -652,3 +652,53 @@ fn a_heavy_bow_still_speaks() {
         assert!(speaks.is_some_and(|at| at < 15), "{instrument:?}: {speaks:?}");
     }
 }
+
+/// A stroke never starts into the end of the bow. Six notes of rising speed on
+/// the double bass, each as loud over its first 300 ms as the same note from
+/// rest. The harder strokes use more bow than the ones before them, so the bow
+/// comes back to its start, and a stroke that went the other way from there
+/// would turn at once: measured, the third and the fifth note were 7.6 and
+/// 8.2 dB quieter. Now the third to the sixth are within 0.9 dB. The second is
+/// 4 dB louder, since the string still rings from the first and the bow goes
+/// on the same way, so the test allows more above than below.
+#[test]
+fn a_stroke_does_not_start_into_the_end_of_the_bow() {
+    let hz = 65.41;
+    let settings = |speed: f32| Settings {
+        speed,
+        ..Settings::usual(Instrument::DoubleBass)
+    };
+    let speeds = [0.03, 0.06, 0.09, 0.13, 0.16, 0.2];
+    let window = (0.3 * RATE) as usize;
+    let mut bowed = Bowed::new(RATE, 1);
+    for (note, speed) in speeds.into_iter().enumerate() {
+        let settings = settings(speed);
+        let alone = size(&played(&mut Bowed::new(RATE, 1), &settings, hz, window));
+        let start = size(&played(&mut bowed, &settings, hz, window));
+        let carried = 20.0 * (start / alone).log10();
+        assert!(
+            (-3.0..5.0).contains(&carried),
+            "note {}: {carried} dB from the note alone",
+            note + 1
+        );
+        more(&mut bowed, &settings, held(hz), window);
+        more(
+            &mut bowed,
+            &settings,
+            Play { hz, ..Play::default() },
+            (0.4 * RATE) as usize,
+        );
+    }
+}
+
+/// A new stroke still goes the other way where the bow has room: two notes in
+/// the middle of the bow turn it, and a Legato note does not.
+#[test]
+fn a_new_stroke_turns_a_bow_that_has_room() {
+    let settings = Settings::usual(Instrument::Viola);
+    let mut bowed = Bowed::new(RATE, 1);
+    played(&mut bowed, &settings, 220.0, 48_000);
+    assert!(bowed.used() > 0.2 && bowed.goes_on());
+    played(&mut bowed, &settings, 220.0, 4_800);
+    assert!(!bowed.goes_on(), "the second stroke goes back");
+}

@@ -155,8 +155,9 @@ crate::group! {
         tile_edge: Rule,
         /// The mark on a module in a feedback loop, on a side.
         loop_mark: Size,
-        /// The border of the box that shows the canvas's view.
-        view_edge: Rule,
+        /// The frame of the box that shows the canvas's view: a mark, the
+        /// one line the map keeps, since it marks what is seen.
+        view_edge: Stroke,
         /// A line between two modules.
         line: Size,
         /// A line that carries stereo.
@@ -351,7 +352,7 @@ crate::group! {
         /// shape preview): it only separates.
         edge: Rule,
         /// The edge of the body of a control a player operates (a number,
-        /// a select, a toggle, a segment, a button, a radio, an XY pad):
+        /// a select, a toggle, a button, an XY pad):
         /// a mark, as the knob's ring is (visual-system.md, Which lines
         /// are marks).
         body_edge: Stroke,
@@ -363,8 +364,6 @@ crate::group! {
         /// A toggle's knob, its radius. Its centre sits at the centre of
         /// the track's rounded end.
         toggle_knob: Size,
-        /// A radio's dot, its radius.
-        radio_dot: Size,
         /// A vertical fader's or range's handle: across the track and
         /// along it.
         upright_handle: [Size; 2],
@@ -465,22 +464,13 @@ crate::group! {
         /// A toggle's track: wide and high. Its knob is centred on half its
         /// height.
         toggle_track: [Size; 2],
-        /// A radio's dots, in from the cell's left edge.
-        radio_inset: Spacing,
-        /// A segmented control's segments, in from each side of the cell.
-        segment_inset: Spacing,
-        /// The room between two segments, and under them.
-        segment_gap: Spacing,
         /// The focus ring's room around a toggle's track and a button's
         /// body, and its corner radius.
         focus_round: (FocusShape),
         /// The focus ring's room around a number's or a select's box, and
         /// its corner radius.
         focus_box: (FocusShape),
-        /// The focus ring's room around a segmented control's segments, and
-        /// its corner radius.
-        focus_segments: (FocusShape),
-        /// The focus ring's room around the radios or a display, and its
+        /// The focus ring's room around a display, and its
         /// corner radius, which a fader's, a range's, and an XY pad's ring
         /// share round what each draws.
         focus_plain: (FocusShape),
@@ -489,8 +479,6 @@ crate::group! {
         /// The corner radius of a display's box: a scope, a level history, a
         /// readout, a shape preview.
         display_radius: Radius,
-        /// The corner radius of a segmented control's segment.
-        segment_radius: Radius,
         /// The corner radius of a number's and a select's box.
         box_radius: Radius,
         /// The corner radius of a toggle's track.
@@ -586,11 +574,6 @@ crate::group! {
         /// Between two blocks of a step grid in the larger view
         /// (panel-widgets.md, Step grid, In the larger view).
         block_gap: Spacing,
-        /// The width of a lane's length mark, in world units, on a tile and
-        /// in the larger view: wide enough to keep 3:1 where its edges fall
-        /// between two pixels, at the default zoom too (panel-widgets.md,
-        /// Step grid, Length mark).
-        length_mark_width: Stroke,
         /// The width of a curve's live position line, in world units, in
         /// `faces.now` (panel-widgets.md, Curve, Live position).
         curve_now_width: Stroke,
@@ -632,6 +615,11 @@ crate::group! {
         cell_tick: Colour,
         /// The side of that tick, a square.
         cell_tick_side: Size,
+        /// How wide the round dot at the centre of an empty step is, in
+        /// `surfaces.control_edge`, 3:1 or more on `surfaces.slot`: it marks
+        /// the step as a place to press without an outline
+        /// (panel-widgets.md, Step grid, Cells; ADR-0096).
+        cell_dot: Size,
         /// The width on screen of the playing step's outline, in
         /// `roles.light_on`, with a band of tile colour an `edge` wide
         /// inside it: wider than the focus ring and with round corners, so
@@ -645,11 +633,6 @@ crate::group! {
         playing_marker_height: Size,
         /// The room between the marker and the top of its column.
         playing_marker_gap: Size,
-        /// The width of the frame of a step past its lane's length on
-        /// rows, a cell only two `cell_strip`s thin. It is wider than
-        /// `body_edge` so that, at the default zoom, each edge is 3:1 on the
-        /// tile wherever it falls between two screen pixels.
-        cell_thin_edge: Size,
         /// The pointer that marks step 1 in the middle of a ring grid: its
         /// width and its depth (panel-widgets.md, Step grid, Layouts).
         ring_pointer: [Size; 2],

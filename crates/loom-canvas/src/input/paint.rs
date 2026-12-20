@@ -94,6 +94,7 @@ impl CanvasInput {
         if model.paint_icons(self, bounds, painter) {
             return;
         }
+        model.paint_empty_hint(self, bounds, painter);
         model.paint_tile_text(self, values, bounds, painter);
         model.paint_bars(self, bounds, painter);
         model.paint_map(self, bounds, painter);
@@ -107,6 +108,44 @@ impl CanvasInput {
 }
 
 impl CanvasModel<'_> {
+    /// Paints the empty level's hint while the app gives one
+    /// (visual-system.md, The empty patch): centred on the canvas, or, when
+    /// the level holds a module (a new patch's Transport), centred under
+    /// the modules, a section's room below them, so it never covers one.
+    fn paint_empty_hint(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn TextPainter) {
+        let Some(hint) = self.empty_hint else {
+            return;
+        };
+        let scale = &self.style.type_scale;
+        let under = self.scene.bounds().map(|modules| {
+            let foot = state
+                .camera
+                .to_screen(Point::new(modules.center().x, modules.y + modules.height));
+            Point::new(bounds.x + foot.x, bounds.y + foot.y + self.style.chrome.space.section)
+        });
+        let (anchor, vertical) =
+            match under.filter(|at| at.y + scale.body * scale.line_height <= bounds.y + bounds.height) {
+                Some(at) => (at, Vertical::Top),
+                None => (bounds.center(), Vertical::Center),
+            };
+        painter.text(&TextRun {
+            text: hint,
+            anchor,
+            bounds: bounds.size(),
+            align: Align::Center,
+            vertical,
+            style: TextStyle {
+                size: scale.body,
+                weight: Weight::Regular,
+                line_height: scale.line_height,
+                tabular: false,
+            },
+            wrap: true,
+            colour: self.style.chrome.quiet,
+            clip: bounds,
+        });
+    }
+
     /// What the grid `widget` on `module` asks for while it is a grid with
     /// chord lists whose one lane draws no entry: "Pick a root for step N",
     /// N its selected cell's, and where it says it, the empty row under its
@@ -353,15 +392,7 @@ impl CanvasModel<'_> {
                         continue;
                     };
                     let cell = view.cell_rect(place, lane, step);
-                    // Past the length the name stands on the tile, above the
-                    // cell's strip.
-                    let (centre, colour) = if data.past_length(lane, step) {
-                        let inner = cell.expand(-self.style.canvas.controls.cell_inset);
-                        let above = crate::data_view::above_thin_chord(inner, self.style);
-                        (above, self.style.surfaces.text)
-                    } else {
-                        (cell.center(), self.style.surfaces.tile)
-                    };
+                    let (centre, colour) = (cell.center(), self.style.surfaces.tile);
                     painter.text(&one_line(
                         text,
                         label_px,
@@ -1054,16 +1085,6 @@ impl CanvasModel<'_> {
                         }
                         return;
                     }
-                    // The chosen segment is filled with the value colour,
-                    // so its name is dark (visual-system.md, contrast).
-                    TextKind::Option(widget, option)
-                        if matches!(
-                            module.panel.widgets.get(widget).map(|w| &w.kind),
-                            Some(WidgetViewKind::Segmented { .. })
-                        ) && self.position(module.id, widget).round() as usize == option =>
-                    {
-                        (label_px, self.style.surfaces.canvas, Weight::Regular)
-                    }
                     // A two-state button that is on is filled with the value
                     // colour, so its letter is dark as well (WCAG 2.2,
                     // SC 1.4.3).
@@ -1332,6 +1353,7 @@ impl CanvasModel<'_> {
         painter.begin_layer(bounds);
         {
             painter.quad(Quad {
+                relief: Default::default(),
                 angle: 0.0,
                 rect: area,
                 fill: self.style.surfaces.control_body,
@@ -1346,6 +1368,7 @@ impl CanvasModel<'_> {
                     // The fill alone is too close to the list's own to
                     // see, so an edge marks the row (SC 1.4.11).
                     painter.quad(Quad {
+                        relief: Default::default(),
                         angle: 0.0,
                         rect: Rect::new(
                             Point::new(at.x + 2.0, at.y + SELECT_ROW_PX * row + 1.0),
@@ -1445,6 +1468,7 @@ impl CanvasModel<'_> {
                 (self.style.roles.value, look.border)
             };
             painter.quad(Quad {
+                relief: Default::default(),
                 angle: 0.0,
                 rect: area,
                 fill: self.style.surfaces.control_body,
@@ -1479,6 +1503,7 @@ impl CanvasModel<'_> {
             if let (Some(reason), Some(reason_width)) = (error, reason_width) {
                 let place = typed_reason_bounds(area, reason_width + 2.0 * FIELD_PADDING_PX, bounds);
                 painter.quad(Quad {
+                    relief: Default::default(),
                     angle: 0.0,
                     rect: place,
                     fill: self.style.surfaces.control_body,
@@ -1522,7 +1547,6 @@ impl CanvasModel<'_> {
             | HoverTarget::Grip(_)
             | HoverTarget::Lane(..)
             | HoverTarget::Cell(..)
-            | HoverTarget::Mark(..)
             | HoverTarget::Thumb(..) => None,
         };
         let inner = crate::hover::text_width(bounds.width, self.style);
@@ -1645,6 +1669,7 @@ impl CanvasModel<'_> {
         });
         painter.begin_layer(bounds);
         painter.quad(Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(at, size),
             fill: self.style.surfaces.tile,

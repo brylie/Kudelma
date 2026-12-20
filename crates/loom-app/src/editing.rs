@@ -77,7 +77,7 @@ impl App {
     pub(crate) fn tab_fields(&self) -> Vec<UiId> {
         if self.input_owner() == crate::input_owner::InputOwner::Patches {
             crate::patches::text_fields().to_vec()
-        } else if self.no_overlay() && self.right_tab == RightTab::Inspector {
+        } else if self.no_overlay() && self.sidebar_open && self.right_tab == RightTab::Inspector {
             // The runtime's column walks its own stops (`inspector/panel.rs`).
             if self.inspector_ours() {
                 Vec::new()

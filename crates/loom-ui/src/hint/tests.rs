@@ -181,6 +181,8 @@ struct Hints {
     removed: bool,
     /// A question shows.
     question: bool,
+    /// Button a is a menu item.
+    menu: bool,
 }
 
 /// A button keyed `key`, 40 wide, with `hover` text if any.
@@ -222,8 +224,8 @@ impl App for Hints {
         view.panel_with(
             UiId::panel("bar"),
             Layer::Panels,
-            (self.shifted, self.removed),
-            |(shifted, removed)| {
+            (self.shifted, self.removed, self.menu),
+            |(shifted, removed, menu)| {
                 let gap = if *shifted { 100.0 } else { 0.0 };
                 Element::column([
                     Element::space(Length::Shrink, Length::FILL),
@@ -231,6 +233,8 @@ impl App for Hints {
                         Element::space(Length::Fixed(gap), Length::Fixed(1.0)).min_width(gap),
                         if *removed {
                             Element::space(Length::Fixed(40.0), Length::Shrink)
+                        } else if *menu {
+                            button("a", Some("First")).access(Access::new(Role::MenuItem, "a").action(Action::Click))
                         } else {
                             button("a", Some("First"))
                         },
@@ -274,6 +278,12 @@ impl App for Hints {
 
 /// The app in a 300 by 200 window, laid out.
 fn harness() -> Harness<Hints> {
+    harness_with(false)
+}
+
+/// The app in a 300 by 200 window, laid out, with button a a menu item
+/// when `menu` is set.
+fn harness_with(menu: bool) -> Harness<Hints> {
     let window = WindowState::new(Size::new(300.0, 200.0));
     let app = Hints {
         heard: Vec::new(),
@@ -281,6 +291,7 @@ fn harness() -> Harness<Hints> {
         shifted: false,
         removed: false,
         question: false,
+        menu,
     };
     let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
@@ -417,6 +428,18 @@ fn escape_hides_hover_text() {
     assert_eq!(showing(&harness).as_deref(), Some("bar/b"));
     step(&mut harness, at(20.0, ROW, PointerEvent::Moved));
     assert_eq!(showing(&harness).as_deref(), Some("bar/a"), "a shows again");
+}
+
+/// On a menu item, Escape leaves its hover text to the menu, which closes
+/// with it: the key is not taken to hide the text, whether the pointer or
+/// the focus shows it (section 5, rule 11).
+#[test]
+fn escape_leaves_a_menu_items_text_to_the_menu() {
+    let mut harness = harness_with(true);
+    step(&mut harness, at(20.0, ROW, PointerEvent::Moved));
+    assert_eq!(showing(&harness).as_deref(), Some("bar/a"));
+    step(&mut harness, key(Key::Escape, false));
+    assert_eq!(showing(&harness).as_deref(), Some("bar/a"), "the pointer's text stays");
 }
 
 /// A hover round trip between layouts ends Escape suppression.

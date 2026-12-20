@@ -34,7 +34,7 @@ Eurorack modules do this with a range switch (for example an offset generator wi
 | -10 to 10 | -10 | 10 |
 | 0 to 10 | 0 | 10 |
 
-- The knob, the inspector slider, keyboard steps (1% and 0.1% of the range), and double-click reset all work inside the selected range. A full knob turn covers the selected range, so -0.1 to 0.1 is 100 times finer than -10 to 10.
+- The knob, the inspector's value box, keyboard steps (1% and 0.1% of the range), and double-click reset all work inside the selected range. A full knob turn covers the selected range, so -0.1 to 0.1 is 100 times finer than -10 to 10.
 - Each module instance keeps its own choice. Two Scale modules can have different ranges.
 - The choice is saved in the patch file, next to the parameter values:
 
@@ -87,7 +87,7 @@ The text that shows a linear parameter's value has enough decimals that one 1% s
 - [x] Constant `value` offers the seven ranges in the table from -0.1 to 0.1, and Scale `factor` and `offset` all eight, each with the default range from Open points (-1 to 1).
 - [x] `normalize` and `denormalize` with a selected range map its bounds to positions 0 and 1, and clamp out-of-range values and NaN as they do today.
 - [x] Selecting a smaller range clamps the value into it. Selecting a wider range leaves the value unchanged.
-- [x] The tile knob and the inspector slider span the selected range. Keyboard steps are 1% and 0.1% of it.
+- [x] The tile knob and the inspector's value box span the selected range. Keyboard steps are 1% and 0.1% of it.
 - [x] A patch saves and reloads the selected ranges.
 - [x] Every example patch loads with the same values as before. A value outside the default range (for example a gain of 5) loads with the smallest range that holds it.
 - [x] A saved range that does not hold the saved value (gain 5 with -0.1 to 0.1) loads with the value unchanged, the smallest range that holds it (-5 to 5), and a report. The report is a note that `loom` prints and the app shows in its status bar.

@@ -4,11 +4,11 @@ use crate::TypeScale;
 
 /// The dark theme's text sizes.
 pub(crate) const TYPE_SCALE: TypeScale = TypeScale {
-    small: 11.0,
-    body: 12.0,
-    control: 13.0,
-    heading: 15.0,
-    title: 18.0,
+    small: 12.0,
+    body: 14.0,
+    control: 14.0,
+    heading: 16.0,
+    title: 20.0,
     switch: 14.0,
     line_height: 1.3,
 };

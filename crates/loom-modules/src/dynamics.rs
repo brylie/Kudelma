@@ -439,7 +439,7 @@ impl Module for Dynamics {
             let makeup = if makeup_db == 0.0 {
                 1.0
             } else {
-                10.0f32.powf(makeup_db / 20.0)
+                loom_dsp::decibels::db_to_gain(makeup_db)
             };
             let (wet_left, wet_right) = (left * gain * makeup, right * gain * makeup);
 

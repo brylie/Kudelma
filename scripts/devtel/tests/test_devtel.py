@@ -38,6 +38,8 @@ class StoreTestCase(unittest.TestCase):
                 "LOOM_DEVTEL": "1",
                 "LOOM_DEVTEL_NO_FORK": "1",
                 "LOOM_CHECK_REUSE": "0",
+                # No snapshot of this machine's mbx store at each import.
+                "LOOM_MBX": "0",
             },
         )
         self.env.start()
@@ -238,6 +240,56 @@ def iso(seconds):
     return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(seconds)) + ".000Z"
 
 
+MBX_REPORT = {
+    "version": 1,
+    "savings": {
+        "builds": 7,
+        "estimated_compiler_ns_avoided": 12_318_280_043,
+        "compilations": {"since_unix_secs": 1797714341, "hits": 4, "misses": 1, "unconsulted": 622,
+                         "bypasses": 67, "incremental": 12},
+    },
+    "cache": {"objects": 3864, "bytes": 1524973455, "managed_targets": 0, "managed_target_bytes": 0},
+}
+
+
+def fake_mbx(folder, report, code=0):
+    """A stand-in mbx program that prints a `mbx stats --json` report."""
+    path = os.path.join(folder, "mbx")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write("#!/bin/sh\ncat <<'JSON'\n%s\nJSON\nexit %d\n" % (json.dumps(report), code))
+    os.chmod(path, 0o755)
+    return path
+
+
+class MbxTests(StoreTestCase):
+    """The snapshot of mbx's lifetime totals that each import records."""
+
+    def test_a_snapshot_records_the_lifetime_totals(self):
+        """One span in the mbx spool holds the counters, compiler time in ms."""
+        os.environ["LOOM_MBX"] = fake_mbx(self.dir, MBX_REPORT)
+        devtel.record_mbx_stats()
+        spans = self.spool_spans("mbx")
+        self.assertEqual(len(spans), 1)
+        self.assertEqual(spans[0]["name"], "mbx stats")
+        attributes = attributes_of(spans[0])
+        self.assertEqual(attributes["loom.mbx.hits"], "4")
+        self.assertEqual(attributes["loom.mbx.misses"], "1")
+        self.assertEqual(attributes["loom.mbx.unconsulted"], "622")
+        self.assertEqual(attributes["loom.mbx.bypasses"], "67")
+        self.assertEqual(attributes["loom.mbx.builds"], "7")
+        self.assertEqual(attributes["loom.mbx.compiler_ms_avoided"], "12318")
+        self.assertEqual(attributes["loom.mbx.since"], "1797714341")
+
+    def test_no_mbx_or_a_failed_one_records_nothing(self):
+        """LOOM_MBX=0, a failing mbx, or a missing one leave no span."""
+        devtel.record_mbx_stats()
+        os.environ["LOOM_MBX"] = fake_mbx(self.dir, MBX_REPORT, code=1)
+        devtel.record_mbx_stats()
+        os.environ["LOOM_MBX"] = os.path.join(self.dir, "missing")
+        devtel.record_mbx_stats()
+        self.assertEqual(self.spool_spans("mbx"), [])
+
+
 @unittest.skipUnless(shutil.which("mise"), "the archive tests run DuckDB through mise")
 class ArchiveTests(StoreTestCase):
     """The import into DuckDB and the views, on a small made-up history."""
@@ -288,6 +340,44 @@ class ArchiveTests(StoreTestCase):
     def query(self, sql):
         """Run SQL against the archive and return the rows."""
         return json.loads(devtel.run_duckdb(sql, json_output=True) or "[]")
+
+    def test_mbx_daily_counts_the_change_between_snapshots(self):
+        """The first snapshot is the baseline, and a new store counts from zero."""
+        hour = 3600 * 10**9
+        start = time.time_ns() - 72 * hour
+
+        def snapshot(at, since, hits, misses, unconsulted, builds):
+            attributes = {"loom.mbx.since": since, "loom.mbx.hits": hits, "loom.mbx.misses": misses,
+                          "loom.mbx.unconsulted": unconsulted, "loom.mbx.bypasses": 0,
+                          "loom.mbx.builds": builds, "loom.mbx.compiler_ms_avoided": hits * 60000}
+            devtel.emit("mbx", "builds", [devtel.span(devtel.new_trace_id(), devtel.new_span_id(), None,
+                                                      "mbx stats", at, at, attributes)])
+
+        snapshot(start, 1, 10, 2, 100, 3)
+        snapshot(start + 24 * hour, 1, 15, 3, 120, 5)
+        snapshot(start + 25 * hour, 1, 18, 3, 121, 6)
+        snapshot(start + 48 * hour, 2, 4, 0, 6, 1)
+        devtel.emit("tests", "tests", [devtel.span(devtel.new_trace_id(), devtel.new_span_id(), None,
+                                                   "test build", start, start + 90 * 10**9, {})])
+        os.environ["LOOM_MBX"] = fake_mbx(self.dir, MBX_REPORT)
+        self.assertEqual(devtel.import_all(quiet=True), 0)
+        # The import took one snapshot of its own, from the stand-in mbx.
+        imported = self.query("select count(*) as n from spool_spans where name = 'mbx stats'")[0]["n"]
+        self.assertEqual(imported, 5)
+        totals = self.query(
+            "select sum(hits)::integer as hits, sum(misses)::integer as misses, sum(not_looked_up)::integer as unconsulted, "
+            "sum(builds)::integer as builds, sum(compiler_min_avoided)::integer as minutes, "
+            "sum(test_builds)::integer as test_builds, max(build_median_s)::integer as build_s "
+            "from devtel_mbx_daily where day < current_date"
+        )[0]
+        # 10 to 15 to 18 is 8 hits; the new store adds its 4.
+        self.assertEqual(totals["hits"], 12)
+        self.assertEqual(totals["misses"], 1)
+        self.assertEqual(totals["unconsulted"], 21 + 6)
+        self.assertEqual(totals["builds"], 3 + 1)
+        self.assertEqual(totals["minutes"], 12)
+        self.assertEqual(totals["test_builds"], 1)
+        self.assertEqual(totals["build_s"], 90)
 
     def test_import_is_idempotent_and_outlives_its_sources(self):
         """Importing twice adds nothing, and deleted transcripts keep their rows."""

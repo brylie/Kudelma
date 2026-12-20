@@ -43,7 +43,7 @@ fn each_way_in_asks_last() {
     };
     let recent = |ui: &mut Ui, path: &Path| {
         ui.app_mut().rig.recent.remember(path).unwrap();
-        ui.app_mut().open_recent_list();
+        ui.app_mut().open_recent(false);
         ui.send(AppMessage::Recent(recent::Message::Pick(0)));
     };
     let drop = |ui: &mut Ui, path: &Path| {
