@@ -781,11 +781,11 @@ pub fn port_label_at(scene: &crate::scene::Scene, style: &Style, point: Point) -
 }
 
 /// The shorter forms of `number`, each with fewer decimals, from one
-/// decimal less down to none, that keep at least two significant figures,
+/// decimal less down to none, that keep at least `least` significant figures,
 /// or that are the whole number of a value of 1 or more: "50.0" gives "50",
 /// "1.00" gives "1.0" and "1", "−6.0" gives "−6", and "0.05" gives none, so
 /// no number reads as another ("0" for 0.05). A sign stays as it is.
-fn fewer_decimals(number: &str) -> impl Iterator<Item = String> + '_ {
+fn fewer_decimals(number: &str, least: usize) -> impl Iterator<Item = String> + '_ {
     let digits = number.trim_start_matches(['+', '-', '\u{2212}']);
     let sign = &number[..number.len() - digits.len()];
     let value: Option<f64> = digits.parse().ok();
@@ -798,7 +798,7 @@ fn fewer_decimals(number: &str) -> impl Iterator<Item = String> + '_ {
             .filter(char::is_ascii_digit)
             .count();
         let whole = decimals == 0 && value? >= 1.0;
-        (figures >= 2 || whole).then(|| format!("{sign}{shorter}"))
+        (figures >= least || whole).then(|| format!("{sign}{shorter}"))
     })
 }
 
@@ -806,7 +806,8 @@ fn fewer_decimals(number: &str) -> impl Iterator<Item = String> + '_ {
 /// (panel-widgets.md, Number, Size): whole, with the space before its unit
 /// ("50.0 ms"); with fewer decimals and the space, down to two significant
 /// figures ("50 ms"); closed up ("0.05Hz"), then closed up with fewer
-/// decimals ("10ms"); a frequency in kHz keeping only its "k" ("1.0k", as a
+/// decimals ("10ms"), a time down to one figure that is not 0 ("0.5ms");
+/// a frequency in kHz keeping only its "k" ("1.0k", as a
 /// player may type it); and last the number alone. A number a player can
 /// read beats a unit cut to "…", and a "k" is never lost, since 1.0 would
 /// then read as 1 Hz. The accessible value keeps the unit whole.
@@ -817,11 +818,16 @@ pub fn short_value(text: &str, width: f32, size: f32) -> Cow<'_, str> {
     }
     match text.split_once(' ') {
         Some((number, unit)) if number.ends_with(|c: char| c.is_ascii_digit()) && !unit.contains(' ') => {
-            let spaced = fewer_decimals(number).map(|number| format!("{number} {unit}"));
+            let spaced = fewer_decimals(number, 2).map(|number| format!("{number} {unit}"));
             let closed = std::iter::once(number.to_string())
-                .chain(fewer_decimals(number))
+                .chain(fewer_decimals(number, 2))
                 .map(|number| format!("{number}{unit}"));
-            if let Some(short) = spaced.chain(closed).find(|text| fits(text)) {
+            // A time never loses its "ms": as a last resort it keeps one
+            // figure that is not 0, "0.5ms" (`no_number_loses_its_scale`).
+            let time = fewer_decimals(number, 1)
+                .filter(|_| unit == "ms")
+                .map(|number| format!("{number}{unit}"));
+            if let Some(short) = spaced.chain(closed).chain(time).find(|text| fits(text)) {
                 short.into()
             } else if unit == "kHz" {
                 format!("{number}k").into()

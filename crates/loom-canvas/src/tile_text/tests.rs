@@ -558,6 +558,7 @@ fn a_short_value_keeps_its_scale() {
         "10ms",
         "a time keeps its unit before its decimals"
     );
+    assert_eq!(short("0.53 ms", "0.5ms"), "0.5ms", "and keeps it to one figure");
     assert_eq!(short("Dark 100%", "Dark 100"), "Dark 100");
     assert_eq!(short("2 to 1", "2"), "2 to 1", "words are not a unit");
 }

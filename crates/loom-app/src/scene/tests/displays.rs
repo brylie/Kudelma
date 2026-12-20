@@ -333,10 +333,13 @@ fn a_meters_number_is_the_one_its_text_says() {
     let level = meter_reading(meter, out, 0.7993, None).unwrap();
     assert_eq!(
         display_text(meter, out, 0.7993, None),
-        format!("Out: {:.1} dB", level.value)
+        loom_core::minus_signs(&format!("Out: {:.1} dB", level.value))
     );
     assert_eq!(level.value, format!("{:.1}", level.value).parse::<f32>().unwrap());
-    assert_eq!(display_text(dynamics, reduction, -40.0, None), "Reduction: -40.0 dB");
+    assert_eq!(
+        display_text(dynamics, reduction, -40.0, None),
+        "Reduction: \u{2212}40.0 dB"
+    );
 
     // Nothing else has one.
     let divide = &logic::DIVIDE;
