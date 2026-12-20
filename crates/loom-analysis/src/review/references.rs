@@ -32,7 +32,7 @@ pub struct Recording {
     pub dynamic: String,
     /// The SHA-256 hash the file must have.
     pub sha256: String,
-    /// `development`, `reserve`, or `alternate string`.
+    /// `development`, `reserve`, `alternate string`, or `other mallet`.
     pub split: String,
     /// Who made it.
     pub credit: String,

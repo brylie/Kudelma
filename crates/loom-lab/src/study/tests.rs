@@ -8,13 +8,13 @@ fn bar(hardness: f64, ring: f64) -> Controls {
     [("hardness", hardness), ("ring", ring)]
 }
 
-/// The list names nine different recordings by file name alone, each with a
+/// The list names eleven different recordings by file name alone, each with a
 /// full hash, a source that ends in that name, and a known role.
 #[test]
-fn the_list_names_nine_local_recordings() {
+fn the_list_names_eleven_local_recordings() {
     let files = recordings();
     let hashes: std::collections::BTreeSet<&str> = files.iter().map(|r| r.sha256.as_str()).collect();
-    assert_eq!(hashes.len(), 9);
+    assert_eq!(hashes.len(), 11);
     for item in &files {
         assert!(item.sha256.len() == 64 && item.sha256.chars().all(|c| matches!(c, 'a'..='f' | '0'..='9')));
         assert_eq!(
@@ -22,7 +22,7 @@ fn the_list_names_nine_local_recordings() {
             Some(item.file.as_str())
         );
         assert!(item.source.ends_with(&format!("/{}", item.file)));
-        assert!(["development", "reserve", "alternate string"].contains(&item.split.as_str()));
+        assert!(["development", "reserve", "alternate string", "other mallet"].contains(&item.split.as_str()));
         assert!(!item.credit.is_empty() && item.terms.starts_with("https://"));
     }
     for family in ["marimba", "violin"] {

@@ -71,6 +71,30 @@ Modal synthesis, a raised-cosine touch whose time follows Hertz's law of contact
 
 The methods are older, and their first texts were not opened: J. M. Adrien, 1991, for modal synthesis, H. Hertz, 1882, for the contact, and P. M. Morse, 1948, for the bar. Our own tests check what rests on them. The [evidence](../research/2026-12-15-struck-bars-and-bells.md#sources) names the source of each instrument's numbers.
 
+### The marimba against recordings
+
+The marimba's third mode and its usual mallet are set against six fortissimo notes of the [University of Iowa Musical Instrument Samples](https://theremin.music.uiowa.edu/mis.html), played by Andrew Thierauf. Each mode is read as a straight fall in decibels and followed back to the blow. The table gives where a mode starts, in decibels under the first mode, and how long the third rings as a share of the first.
+
+| Note and mallet | Second mode | Third mode | Third mode's ring |
+|---|---|---|---|
+| C4, yarn, recorded | 9 | 10 | 0.06 |
+| C4, cord, recorded | on a node | 7 | 0.06 |
+| C4, rubber, recorded | on a node | 2 | 0.05 |
+| E4, rubber, recorded | 18 | 7 | 0.05 |
+| G4, rubber, recorded | 12 | 17 | 0.06 |
+| C5, rubber, recorded | 15 | 19 | 0.06 |
+| C4, ours, usual mallet, full blow | 11 | 12 | 0.06 |
+| C4, ours, hardest mallet, full blow | 10 | 3 | 0.06 |
+| C5, ours, usual mallet, full blow | 12 | 8 | 0.06 |
+
+Three choices follow, each a departure that the recordings ask for:
+
+- **The third mode is twice as loud as the first** for a blow that wakes all alike. *Why:* a higher mode sends more sound out for the same swing, and no shorter touch alone reaches the recorded click.
+- **The third mode rings 0.06 as long as the first,** where I. Bork's figure, as others quote it, is a tenth.
+- **The usual mallet is at 85% of the way from the softest to the hardest.** The softest and the hardest are as they were, so Hardness covers the same mallets.
+
+One player, one instrument, and one loudness stand behind these numbers. Two things stay open. On G4 and C5 the recorded rubber mallet's third mode is 8 to 12 dB lower than ours. And the collection has no soft stroke, so how the click falls with a softer blow rests on Hertz's law alone: from a full blow to a sixth of its speed, ours falls 14 dB on C4.
+
 ## Acceptance criteria
 
 - [x] Each instrument meets the [limits](physical-instruments.md#limits). Measured by `loom-lab report`, which plays the same code; the numbers are in the [evidence](../research/2026-12-15-struck-bars-and-bells.md).
