@@ -44,7 +44,7 @@ fn zero_and_the_odd_values() {
     assert_eq!(text(-0.0), "0 ms");
     assert_eq!(text(f32::NAN), "--");
     assert_eq!(text(f32::INFINITY), "--");
-    assert_eq!(text(-0.375), "-375 ms");
+    assert_eq!(text(-0.375), "\u{2212}375 ms");
 }
 
 /// A linear time's span adds the decimals that make one 1% step change the

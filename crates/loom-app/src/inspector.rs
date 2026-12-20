@@ -499,7 +499,7 @@ pub struct PortRow {
     pub label: &'static str,
     /// Port description and nominal range, shown in hover text.
     pub description: String,
-    /// Signal kind and nominal range, such as "audio, -1 to 1", shown on
+    /// Signal kind and nominal range, such as "audio, −1 to 1", shown on
     /// the port's line.
     pub details: String,
     /// Where it connects, in the canvas hover's words: "From Saw Out.",
@@ -1804,7 +1804,7 @@ impl App {
                 .map(|(port, p)| (false, port, p))
                 .chain(d.outputs.iter().enumerate().map(|(port, p)| (true, port, p)))
                 .map(|(output, port, p)| {
-                    let (min, max) = p.range_at(d, &node.params);
+                    let [min, max] = <[f32; 2]>::from(p.range_at(d, &node.params)).map(loom_core::shown_number);
                     let module = ModuleId(id);
                     let source = if output {
                         Some(loom_core::OutputRef { module, port })

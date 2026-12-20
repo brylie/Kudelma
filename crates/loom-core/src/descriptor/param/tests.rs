@@ -897,7 +897,7 @@ fn a_descriptor_can_ask_for_a_percent() {
 
 /// A percent is the value times 100, not the place in the range, so a
 /// share whose range does not start at 0 reads its own value: a swing of
-/// 0.55 of 0.5 to 0.8 reads "55%", a feedback of -0.95 reads "-95%", and
+/// 0.55 of 0.5 to 0.8 reads "55%", a feedback of -0.95 reads "−95%", and
 /// typing "55%" sets 0.55.
 #[test]
 fn a_percent_reads_the_value_times_100() {
@@ -905,10 +905,10 @@ fn a_percent_reads_the_value_times_100() {
     assert_eq!(swing.value_text(0.55), "55%");
     assert_eq!(swing.parse_value_text("55%").unwrap(), 0.55);
     let feedback = param("feedback", -0.95, 0.95, 0.5, "").percent();
-    assert_eq!(feedback.value_text(-0.95), "-95%");
+    assert_eq!(feedback.value_text(-0.95), "\u{2212}95%");
     assert_eq!(feedback.value_text(0.0), "0%");
     assert_eq!(feedback.parse_value_text("-95").unwrap(), -0.95);
-    assert_eq!(feedback.range_text(), "-0.95 to 0.95 (shown as -95% to 95%)");
+    assert_eq!(feedback.range_text(), "-0.95 to 0.95 (shown as \u{2212}95% to 95%)");
 }
 
 /// A percent descriptor exposed on a panel stays a percent of its value,
@@ -1062,7 +1062,7 @@ const CHANNEL: ParamSpec = param("channel", 0.0, 16.0, 0.0, "").integer().reads_
 fn a_note_value_reads_and_is_typed_as_a_name() {
     assert_eq!(KEY.value_text(0.0), "C4");
     assert_eq!(KEY.value_text(4.0), "E4");
-    assert_eq!(KEY.value_text(-60.0), "C-1");
+    assert_eq!(KEY.value_text(-60.0), "C\u{2212}1");
     assert_eq!(KEY.value_text(67.0), "G9");
     assert_eq!(KEY.parse_value_text("E4"), Ok(4.0));
     assert_eq!(KEY.parse_value_text("c#3"), Ok(-11.0));
@@ -1071,7 +1071,7 @@ fn a_note_value_reads_and_is_typed_as_a_name() {
     assert_eq!(KEY.parse_value_text("7"), Ok(7.0));
     assert!(KEY.parse_value_text("H4").is_err());
     assert!(
-        KEY.range_text().starts_with("-60 to 67 (shown as C-1 to G9)"),
+        KEY.range_text().starts_with("-60 to 67 (shown as C\u{2212}1 to G9)"),
         "{}",
         KEY.range_text()
     );

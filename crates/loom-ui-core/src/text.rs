@@ -78,6 +78,10 @@ pub struct Span {
     pub colour: Option<Color>,
     /// A line under its letters, in their colour, as a link has.
     pub underline: bool,
+    /// Set its digits in the font's proportional figures, not the tabular
+    /// ones all other text uses: a text field's text, whose editor sets
+    /// every letter so (ui-layer.md, section 8, rule 6).
+    pub proportional: bool,
 }
 
 impl Span {

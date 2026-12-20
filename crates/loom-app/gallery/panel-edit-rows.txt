@@ -80,7 +80,7 @@ Panels text "Caption" style=TextStyle { size: 14.0, line_height: 1.3, weight: Re
 Panels Quad(Quad { rect: Rect { x: 1180.0, y: 148.0, width: 240.0, height: 31.0 }, fill: #1e2025ff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Panels Begin(Rect { x: 1187.0, y: 155.0, width: 227.0, height: 18.0 })
 Panels text "Cutoff" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels text "" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels spans "" [Span { len: 0, weight: Regular, face: Interface, colour: None, underline: false, proportional: true }] style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
 Panels Begin(Rect { x: 1180.0, y: 148.0, width: 240.0, height: 31.0 })
 Panels End
@@ -92,14 +92,14 @@ Panels Segment(Segment { from: Point { x: 1406.0, y: 226.0 }, to: Point { x: 140
 Panels text "Low" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1180.0, y: 268.0, width: 240.0, height: 34.0 }, fill: #1e2025ff, border: #eb6b6bff, border_width: 3.0, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Panels Begin(Rect { x: 1188.0, y: 276.0, width: 224.0, height: 18.0 })
-Panels text "3 kHz" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels spans "3 kHz" [Span { len: 5, weight: Regular, face: Interface, colour: None, underline: false, proportional: true }] style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
 Panels Begin(Rect { x: 1180.0, y: 268.0, width: 240.0, height: 34.0 })
 Panels End
 Panels text "High" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1180.0, y: 332.0, width: 240.0, height: 34.0 }, fill: #1e2025ff, border: #eb6b6bff, border_width: 3.0, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Panels Begin(Rect { x: 1188.0, y: 340.0, width: 224.0, height: 18.0 })
-Panels text "2.0 kHz" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels spans "2.0 kHz" [Span { len: 7, weight: Regular, face: Interface, colour: None, underline: false, proportional: true }] style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
 Panels Begin(Rect { x: 1180.0, y: 332.0, width: 240.0, height: 34.0 })
 Panels End
@@ -113,7 +113,7 @@ Panels Segment(Segment { from: Point { x: 1406.0, y: 434.0 }, to: Point { x: 140
 Panels text "Name" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1180.0, y: 477.0, width: 240.0, height: 31.0 }, fill: #1e2025ff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Panels Begin(Rect { x: 1187.0, y: 483.0, width: 227.0, height: 18.0 })
-Panels text "Cutoff" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels spans "Cutoff" [Span { len: 6, weight: Regular, face: Interface, colour: None, underline: false, proportional: true }] style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
 Panels Begin(Rect { x: 1180.0, y: 477.0, width: 240.0, height: 31.0 })
 Panels End

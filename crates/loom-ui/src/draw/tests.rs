@@ -724,7 +724,7 @@ fn an_empty_field_shows_its_placeholder() {
     let texts: Vec<(&str, Color)> = painted
         .iter()
         .filter_map(|piece| match piece {
-            Painted::Text { text, run } => Some((text.as_str(), run.colour)),
+            Painted::Text { text, run } | Painted::Spans { text, run, .. } => Some((text.as_str(), run.colour)),
             _ => None,
         })
         .collect();
