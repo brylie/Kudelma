@@ -59,8 +59,10 @@ fn stacked_thru(copies: u32, part: bool, fed: bool) -> String {
 }
 
 /// What feeds the input `port` of `module`, as an end.
-// edge: reads an input by name on whichever module a test gives it (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads an input by name on whichever module a test gives it (ADR-0080)"
+)]
 fn fed_by(controller: &Controller, module: ModuleId, port: &str) -> Option<End> {
     let graph = controller.graph();
     let input = loom_core::InputRef {

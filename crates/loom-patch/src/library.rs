@@ -18,8 +18,10 @@
 //! through the [`Library`] trait: the desktop app reads its library folder,
 //! a test passes a map, and the command line passes [`NoLibrary`].
 
-// edge: loom-patch works on the names a patch file saves (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
 
 use crate::flatten::port_name;
 use crate::{

@@ -2,7 +2,7 @@
 //! is allocated, so it is a binary of its own.
 
 #[path = "support/build.rs"]
-#[allow(dead_code, reason = "the other tests use the rest of it")]
+#[expect(dead_code, reason = "the other tests use the rest of it")]
 mod build;
 
 use build::{Frame, Stream, comments, constant, verbatim};

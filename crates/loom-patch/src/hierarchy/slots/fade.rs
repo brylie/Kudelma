@@ -1,7 +1,9 @@
 //! Builds and retires the transient wiring for slot crossfades.
 
-// edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080)"
+)]
 
 use super::*;
 use loom_core::cable_fade::SWAP_FADE_LAW_PARAM;

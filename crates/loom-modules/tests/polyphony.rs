@@ -1,5 +1,11 @@
 //! Bundle compilation and structural edits before the MIDI source exists.
 
+#[expect(
+    dead_code,
+    unused_macros,
+    unused_imports,
+    reason = "this test binary uses only some of the shared helpers"
+)]
 mod common;
 
 use loom_core::{

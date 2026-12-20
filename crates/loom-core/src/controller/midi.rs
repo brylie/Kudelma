@@ -137,8 +137,10 @@ impl Controller {
     /// Maps a hardware control to a parameter by name, with the default
     /// options. An edge (ADR-0080); code uses
     /// [`map_midi_param`](Self::map_midi_param).
-    // edge: the by-name API, for names read from a patch file (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the by-name API, for names read from a patch file (ADR-0080)"
+    )]
     pub fn map_midi_named(
         &mut self,
         control: MidiControl,
@@ -149,8 +151,10 @@ impl Controller {
     }
 
     /// Maps a hardware control to a parameter by name.
-    // edge: the by-name API, for names read from a patch file (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the by-name API, for names read from a patch file (ADR-0080)"
+    )]
     pub fn map_midi_named_with(
         &mut self,
         control: MidiControl,

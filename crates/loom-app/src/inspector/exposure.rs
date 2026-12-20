@@ -3,8 +3,10 @@
 //! buttons as the inspector's rows, so both say the same words and are off
 //! for the same reason.
 
-// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
 
 use super::{ExposureRow, Message, surface_names};
 use crate::App;

@@ -260,6 +260,10 @@ impl Variation {
 
     /// The fixed value an unpatched input reads (ADR-0043), so the held
     /// pitch and velocity start from the descriptor and not a literal.
+    #[expect(
+        clippy::panic,
+        reason = "the descriptor is fixed, so this panics on every call or on none, and every test that makes the module calls it, so a wrong one never reaches a patch"
+    )]
     const fn port_default(port: usize) -> f32 {
         match VARIATION.inputs[port].default {
             PortDefault::Value(value) => value,

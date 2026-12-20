@@ -23,3 +23,9 @@ disallowed-methods = [
     { path = "std::env::var", reason = "output must not depend on the environment" },
     { path = "std::env::var_os", reason = "output must not depend on the environment" },
 ]
+
+# Tests may unwrap and panic: a failed test should stop. Set here, not as an
+# `allow` in the code, so each exception is one reviewed line.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

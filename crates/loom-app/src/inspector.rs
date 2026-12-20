@@ -3,8 +3,10 @@
 //! 4d), and [`crate::App::ui_snapshot`] reads the same model, so a test of
 //! the snapshot checks what the user sees.
 
-// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
 
 use crate::modulation::{self, PolarityChoice};
 use crate::{App, param};

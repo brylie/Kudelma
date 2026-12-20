@@ -1,7 +1,9 @@
 //! Preserves links and mappings when a slot changes its part.
 
-// edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080)"
+)]
 
 use super::*;
 
@@ -69,7 +71,7 @@ impl Hierarchy {
     /// the role (returning their labels), and adds one swap fade per role
     /// output both parts have. Returns the fades' ids, the labels, and the
     /// fades as `(role output, flat id)`.
-    #[allow(clippy::type_complexity)]
+    #[expect(clippy::type_complexity, reason = "three results the one caller takes apart at once")]
     pub(in crate::hierarchy::slots) fn move_links_to_new_part(
         &mut self,
         controller: &mut Controller,

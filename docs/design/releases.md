@@ -48,7 +48,7 @@ Intel Macs and Windows get no download: the project has no Windows certificate, 
 `README.txt` is short and plain. It says how to open the app on that system (see "First launch") and links to the [getting-started guide](../guide/getting-started.md).
 The packaged `patch-library/patches` folder holds the [library patches](patch-library.md) until the app's patch library browser can download them. It has a `.loomdsp-bundled-library` marker. It lets the app recognize a library patch opened from the download folder when macOS runs a translocated copy of the app.
 
-The release notes are the changelog. The maintainer writes them in the GitHub interface: GitHub generates the list from the titles of the pull requests merged since a previous tag, with dependency bumps last (`.github/release.yml`), and the maintainer adds **Breaking changes**. The workflow then adds a **Downloads** section at the end (see Workflow, step 9). `scripts/release_version.py` names the previous tag to pick:
+The release notes are the changelog. The maintainer writes them in the GitHub interface: GitHub generates the list from the titles of the pull requests merged since a previous tag, grouped by the type in each Conventional Commits title (`.github/release.yml`), and the maintainer adds to **Breaking changes** how to move each patch. The workflow then adds a **Downloads** section at the end (see Workflow, step 9). `scripts/release_version.py` names the previous tag to pick:
 
 - A pre-release starts after the newest earlier release tag of any kind, so rc.2 lists what changed since rc.1.
 - A full release starts after the newest earlier full release, so 0.2.0 lists everything since 0.1.0.

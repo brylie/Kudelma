@@ -12,7 +12,7 @@
     clippy::todo,
     clippy::unimplemented
 )]
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+// Tests may unwrap and panic: `allow-*-in-tests` in this crate's clippy.toml.
 
 pub mod additive;
 pub mod automaton;

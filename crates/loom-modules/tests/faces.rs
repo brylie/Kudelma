@@ -284,8 +284,10 @@ fn the_built_faces_match_their_archetype() {
 /// knob twin shows exactly when the parameter is used, so the face has
 /// handles only for the parameters its mode uses (module-faces.md, Modes).
 #[test]
-// edge: reads names from each descriptor's own panel and face data (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from each descriptor's own panel and face data (ADR-0080)"
+)]
 fn a_handles_axis_hides_with_its_twin_under_every_mode() {
     for d in loom_modules::registry().iter() {
         let Some((_, face)) = d.face() else { continue };

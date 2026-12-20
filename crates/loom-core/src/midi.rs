@@ -89,6 +89,10 @@ impl MidiEvent {
     }
 
     /// Wraps an encoded channel message in an engine event.
+    #[expect(
+        clippy::expect_used,
+        reason = "every caller passes a channel message, which always encodes; a test covers each kind"
+    )]
     fn channel(frame: u32, message: MidiMessage) -> Self {
         let (data, len) = loom_midi::encode_channel(message).expect("a channel message");
         Self {

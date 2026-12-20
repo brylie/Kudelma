@@ -218,8 +218,10 @@ fn a_range_widgets_parameters_load_with_one_control_range() {
 }
 
 #[test]
-// edge: checks each value an example patch file names (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks each value an example patch file names (ADR-0080)"
+)]
 fn example_patches_keep_their_values() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     for entry in std::fs::read_dir(dir).unwrap() {
@@ -745,8 +747,10 @@ fn an_empty_label_loads_as_no_label() {
 /// channel refuses the old key too (ADR-0076; port-and-parameter-text.md,
 /// Levels and saved values).
 #[test]
-// edge: sets an old parameter name on purpose (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: sets an old parameter name on purpose (ADR-0080)"
+)]
 fn an_old_key_or_an_old_version_does_not_load_as_the_new_one() {
     // rename-keys: old on purpose. The patches below keep the old keys.
     let load = |text: &str| {

@@ -1826,8 +1826,10 @@ fn session_keeps_saved_tile_dimensions() {
 
 /// Unknown tiles remain read-only and survive delete followed by undo.
 #[test]
-// edge: cables to a module the registry does not know (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: cables to a module the registry does not know (ADR-0080)"
+)]
 fn unknown_module_rejects_new_connections_and_undo_restores_it() {
     let mut app = app();
     let phase = app.session.controller.add_module(&phase::PHASE).unwrap();
@@ -2830,8 +2832,10 @@ fn a_release_clears_the_hold_after_a_mode_change() {
 /// (undo.md, What is not undoable). A button sends a press and a
 /// release, with no gesture around them.
 #[test]
-// edge: reads the parameter the panel's own widget binds (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads the parameter the panel's own widget binds (ADR-0080)"
+)]
 fn a_momentary_hold_makes_no_step_and_a_toggle_press_does() {
     let mut app = app();
     let id = app.session.controller.add_module(&ui::BUTTON).unwrap();

@@ -411,8 +411,10 @@ fn two_linked_instances_have_separate_definitions() {
 /// value keeps the link; Unlink on the tile menu is a step of its own
 /// (sub-patches.md, Copies and editing).
 #[test]
-// edge: reads the parameter the sub-patch file exposes (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads the parameter the sub-patch file exposes (ADR-0080)"
+)]
 fn editing_inside_a_linked_instance_unlinks_it_and_leaves_the_other() {
     let dir = library();
     let mut ui = Ui::with_app(app_with(HOST, &dir.0));
@@ -1142,8 +1144,10 @@ fn save_to_library_asks_before_replacing_a_file_named_without_its_extension() {
 /// exposed changes the stored copy, so it unlinks the tile as an edit
 /// would; one on an exposed value keeps the link (Notes from building).
 #[test]
-// edge: reads the parameter the sub-patch file exposes (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads the parameter the sub-patch file exposes (ADR-0080)"
+)]
 fn a_midi_control_moving_an_unexposed_inner_value_unlinks_the_tile() {
     let dir = library();
     let mut ui = Ui::with_app(app_with(HOST, &dir.0));

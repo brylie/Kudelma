@@ -11,8 +11,10 @@
 //!
 //! Control thread only. Nothing here runs on the audio thread.
 
-// edge: loom-patch works on the names a patch file saves (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
 
 use crate::level::LevelRef;
 use crate::{LoadWarning, Patch, PatchData, PatchError, PatchModule, RangeReason};

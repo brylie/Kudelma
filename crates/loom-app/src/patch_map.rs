@@ -129,8 +129,10 @@ fn heard_modules(graph: &Graph) -> BTreeSet<ModuleId> {
 
 impl PatchMap {
     /// Builds the shared structure for the level and orders its units.
-    // edge: reads the port names a patch saves (ADR-0080).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: reads the port names a patch saves (ADR-0080)"
+    )]
     pub(crate) fn new(controller: &Controller, hierarchy: &Hierarchy, level: &ModulePath, scene: &Scene) -> Self {
         let graph = controller.graph();
         let report = controller.last_report();

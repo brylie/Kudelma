@@ -6,8 +6,10 @@
 //! them on the face's fixed logarithmic axis and names the axis's ends and
 //! decades. It runs on the control thread when the face's key changes.
 
-// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
 
 use super::value_words;
 use loom_canvas::{Decade, EchoPicture, EchoStem, End, FacePicture, FaceValue, HandlePlace, log_position};

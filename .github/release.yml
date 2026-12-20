@@ -1,11 +1,20 @@
-# Sorts the release notes that GitHub generates from merged pull request
-# titles (.github/workflows/release.yml, ADR-0097). Dependency bumps go last,
-# under their own heading, so the changes a player notices come first.
+# Groups GitHub's generated release notes. The pull request job
+# (.github/workflows/pull-request.yml) labels each pull request from the
+# type in its Conventional Commits title; Dependabot adds `dependencies`.
+# A pull request in two groups shows in the first.
 changelog:
   categories:
-    - title: Changes
-      labels: ["*"]
-      exclude:
-        labels: [dependencies]
+    - title: Breaking changes
+      labels: [breaking]
+    - title: New features
+      labels: [feat]
+    - title: Fixes
+      labels: [fix]
+    - title: Performance
+      labels: [perf]
+    - title: Documentation
+      labels: [docs]
     - title: Dependencies
       labels: [dependencies]
+    - title: Other changes
+      labels: ["*"]

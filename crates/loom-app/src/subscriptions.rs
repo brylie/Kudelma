@@ -3,8 +3,10 @@
 //! screen the telemetry watches. The watcher threads are in `watching.rs`,
 //! and the timers and frames are deadlines (`timers.rs`).
 
-// edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
 
 use crate::{App, FileAction, Message, lights};
 use loom_core::{ModuleId, display};

@@ -409,7 +409,10 @@ impl<'a> PortIo<'a> {
     /// The bundle table must be empty or contain every input followed by every
     /// output. Each port's channel table has width.voices * width.sides entries,
     /// in voice-then-side order.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one raw pointer table per kind of port; a struct would only rename them at the one call site"
+    )]
     pub(crate) unsafe fn new(
         inputs: &'a [*const f32],
         outputs: &'a [*mut f32],
@@ -751,6 +754,10 @@ impl<'a> PortIo<'a> {
     /// `Stereo`. This is a programming error that tests catch, not a runtime
     /// condition.
     #[inline]
+    #[expect(
+        clippy::expect_used,
+        reason = "a module that splits a port it never declared stereo is a bug its first test catches, like the assert above"
+    )]
     pub fn split_outputs<const M: usize, const S: usize>(
         &mut self,
         mono: [usize; M],
@@ -867,6 +874,11 @@ impl Param<'_> {
 }
 
 /// Helpers for testing a module in isolation, without an engine.
+#[expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test helpers, never called by the engine: a broken call is a bug in the test"
+)]
 pub mod testing {
     use super::*;
 
@@ -984,7 +996,6 @@ pub mod testing {
 
     /// Runs bundle-aware IO in isolation. All buffers have `ctx`'s frame count.
     /// This helper allocates its pointer tables before calling the module.
-    #[allow(clippy::too_many_arguments)]
     pub fn run_bundles(
         module: &mut dyn Module,
         ctx: &ProcessContext<'_>,
@@ -1009,7 +1020,10 @@ pub mod testing {
 
     /// Like `run_bundles`, with each input's normal supplied for padded voices.
     /// Makes a new [`Runner`] for the one call.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a test helper that mirrors the engine's buffers one to one"
+    )]
     pub fn run_bundles_with_normals(
         module: &mut dyn Module,
         ctx: &ProcessContext<'_>,
@@ -1133,7 +1147,10 @@ pub mod testing {
 
         /// [`run_bundles_with_normals`] through this runner's tables. While
         /// the layouts stay the same, the bundle table is rewritten in place.
-        #[allow(clippy::too_many_arguments)]
+        #[expect(
+            clippy::too_many_arguments,
+            reason = "a test helper that mirrors the engine's buffers one to one"
+        )]
         pub fn run_bundles_with_normals(
             &mut self,
             module: &mut dyn Module,
@@ -1243,7 +1260,10 @@ pub mod testing {
     }
 
     /// Like [`run_with_transport`], with the channel supplied to the module.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a test helper that mirrors the engine's buffers one to one"
+    )]
     pub fn run_with_transport_and_channel(
         module: &mut dyn Module,
         sample_rate: f32,

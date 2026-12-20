@@ -69,10 +69,16 @@ fn can_copy(descriptor: &ModuleDescriptor) -> bool {
 }
 
 /// Computes output widths from this module's current input and copy widths.
+#[expect(
+    clippy::expect_used,
+    reason = "control thread (ADR-0001): a broken invariant here is a bug to stop on, and no audio runs on this thread"
+)]
 fn outputs(graph: &Graph, widths: &Widths, id: ModuleId) -> Vec<Width> {
     let node = graph.node(id).expect("queued modules exist");
-    // An edge (ADR-0080): the copy count, on any module that has one.
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the copy count, on any module that has one (ADR-0080)"
+    )]
     let declared = node
         .descriptor
         .param_index(crate::shared_names::VOICES)

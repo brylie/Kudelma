@@ -54,8 +54,10 @@ fn no_light_sits_above_a_knob() {
 /// a task for another widget differ: tempo, mixer levels and pans, a crossfade, the
 /// point of an XY pad, and two ends of a range (panel-widgets.md, Which modules use which widget).
 #[test]
-// edge: reads names from each descriptor's own panel and face data (ADR-0080).
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from each descriptor's own panel and face data (ADR-0080)"
+)]
 fn continuous_panel_controls_are_knobs_or_numbers() {
     use loom_modules::{mix, note, rand, transport, ui};
     let tasks = [

@@ -116,8 +116,8 @@ GitHub has no "yank". To pull a release that is broken or unsafe:
 The release notes are the changelog. There is no `CHANGELOG.md`.
 
 - GitHub writes the list from the titles of the pull requests merged since the previous tag. `main` is squash-only, so each pull request is one commit with its title. A good title says what changed for a player.
-- `.github/release.yml` puts dependency bumps under their own heading, after the changes. Dependabot sets the `dependencies` label on its pull requests, so this needs no labels by hand.
-- The maintainer adds **Breaking changes** by hand, from the pull request descriptions. During 0.x, each break says how to move a patch by hand, or which release still opens it.
+- `.github/release.yml` groups the list by the type in each Conventional Commits title: breaking changes, new features, fixes, performance, documentation, dependencies, then the rest. The pull request workflow sets those labels from the title, and Dependabot sets `dependencies`, so this needs no labels by hand.
+- Under **Breaking changes**, the maintainer adds what each break means for a player, from the pull request descriptions. During 0.x, each break says how to move a patch by hand, or which release still opens it.
 - The workflow adds the **Downloads** section at the end. A re-run replaces it, and keeps everything above it.
 - A tool that writes more descriptive notes from the same pull requests may come later (ADR-0097).
 
