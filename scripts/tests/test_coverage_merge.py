@@ -9,7 +9,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, SCRIPTS)
-sys.path.insert(0, os.path.join(os.path.dirname(SCRIPTS), ".claude", "skills", "review-tests", "scripts"))
+sys.path.insert(0, os.path.join(os.path.dirname(SCRIPTS), ".agents", "skills", "review-tests", "scripts"))
 import coverage_merge
 import measure_tests
 

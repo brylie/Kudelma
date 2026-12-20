@@ -38,7 +38,7 @@ $ARGUMENTS
 ### 1. Time the run
 
 ```sh
-python3 .claude/skills/review-ci/scripts/ci_times.py [RUN_ID]
+python3 .agents/skills/review-ci/scripts/ci_times.py [RUN_ID]
 ```
 
 It prints the run's wall time (created to the end of its last job), the runner minutes, every job slowest first with its long steps, and the setup minutes summed over all jobs. Run it on two or three recent runs, of main and of pull requests: one run can have a cold cache or a slow apt mirror. The apt step took between 16 s and 3.2 min in the same week.
@@ -57,7 +57,7 @@ For each job, write one row:
 |---|---|
 | Minutes | `ci_times.py` |
 | What it catches that no other job does | Read its steps and the tasks they run in `mise.toml`. If another job runs the same check (same tests, another OS; same build, another flag), say so |
-| Who reads its output | Artifacts and summaries: search `.claude/skills`, `docs`, and `CONTRIBUTING.md` for the artifact's name. No reader and no test means waste |
+| Who reads its output | Artifacts and summaries: search `.agents/skills`, `docs`, and `CONTRIBUTING.md` for the artifact's name. No reader and no test means waste |
 | Setup paid | Checkout, mise, apt, cache restore and save. A job whose checks take less time than its setup should share a job |
 | Cache | rust-cache's "Cache hit" or "full match: false" lines in the log. A job with its own key per matrix entry starts cold more often; a shared key (`shared-key`) with one writer (`save-if`) helps |
 | Runner | An OS the project does not need yet during the alpha |

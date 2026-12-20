@@ -14,6 +14,7 @@ LoomDSP is in early alpha. See the [roadmap](product/roadmap.md) for the current
 | [Compare acoustic instruments offline](dev/acoustic-review.md) | Developers and musicians | Play dry voices and mixes, compare local WAVs and measure a stroke |
 | [Commands](dev/commands.md) | Developers and agents | Every command for checks, tests, reference files, reports, and the app |
 | [Reading code](dev/reading-code.md) | Developers and agents | Find, outline, then read only the lines you need, with ast-grep |
+| [Review and process skills](dev/review-skills.md) | Developers and agents | The skills agents load to review a change or use a working tool, and when |
 | [Contributing](../CONTRIBUTING.md) | Developers | Build, test, hooks, CI, and pull requests |
 | [Module help pages](modules/README.md) | Everyone | One page per built-in module: ports, parameters, ranges, and notes |
 | [Learn](learn/README.md) | Everyone | The theory behind LoomDSP: phase, cycles, triggers, and why things work the way they do |

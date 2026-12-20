@@ -73,7 +73,7 @@ Use the [offline review guide](acoustic-review.md) for a tour of the instruments
 ```sh
 cargo run --release -p loom-cli -- review demo -o "$(mktemp -d)/demo"     # made-up tones to listen to and compare
 cargo run --release -p loom-cli -- review compare a.wav b.wav -o DIR      # two to six WAV files
-cargo run --release -p loom-cli -- review tour -o DIR                     # every acoustic instrument and library patch
+cargo run --release -p loom-cli -- review tour -o DIR                     # every acoustic instrument and library patch, each control, and each recording in LOOM_REFERENCES against its voice
 cargo run --release -p loom-lab -- drive -o DIR                           # one violin E5 through three body settings
 cargo run --release -p loom-lab -- fit --gesture -o DIR                   # the fixed study of the violin and the marimba against the listed recordings
 cargo run --release -p loom-lab -- map STUDY -o DIR                       # the sound map of a finished fit, read again

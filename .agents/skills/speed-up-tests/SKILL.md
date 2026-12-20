@@ -36,7 +36,7 @@ $ARGUMENTS
 
 ```sh
 nice -n 10 mise exec -- cargo nextest run --workspace --no-run
-python3 .claude/skills/speed-up-tests/scripts/time_tests.py before tests.txt before.tsv
+python3 .agents/skills/speed-up-tests/scripts/time_tests.py before tests.txt before.tsv
 ```
 
 Keep `before.tsv` in the scratchpad and a copy in the session's notes folder.
@@ -73,7 +73,7 @@ For each shortened or reworked test, make a scratch mutant in the code under tes
 ### 6. Measure again and ship
 
 ```sh
-python3 .claude/skills/speed-up-tests/scripts/time_tests.py after before.tsv after.tsv
+python3 .agents/skills/speed-up-tests/scripts/time_tests.py after before.tsv after.tsv
 ```
 
 Then run `mise run check` in the background with `nice`, save the log and its exit code, commit with `git add -A`, and open a draft PR. The PR body has:

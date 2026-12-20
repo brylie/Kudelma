@@ -7,7 +7,7 @@ mod tour;
 
 use super::Result;
 use loom_analysis::review::notebook::{Report, fresh_folder};
-use loom_analysis::review::{local, sound_map};
+use loom_analysis::review::{local, references, sound_map};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
@@ -51,6 +51,11 @@ enum Action {
         /// The folder of library patches.
         #[arg(long, value_name = "DIR", default_value = "patch-library/patches")]
         library: PathBuf,
+        /// The shared folder of reference recordings, to measure each one
+        /// against its voice. Without it, `LOOM_REFERENCES` names the
+        /// folder, and with neither the tour reads no recording.
+        #[arg(long, value_name = "DIR")]
+        references: Option<PathBuf>,
         #[command(flatten)]
         out: Out,
     },
@@ -98,7 +103,15 @@ pub fn run(options: &Options) -> Result<ExitCode> {
         }
         Action::Compare { set: Some(set), .. } => local::set(&mut report, set)?,
         Action::Compare { files, hz, .. } => local::files(&mut report, files, *hz)?,
-        Action::Tour { against, library, .. } => tour::run(&mut report, against.as_deref(), library)?,
+        Action::Tour {
+            against,
+            library,
+            references,
+            ..
+        } => {
+            let shared = references::folder(references.as_deref(), std::env::var_os(references::VARIABLE)).ok();
+            tour::run(&mut report, against.as_deref(), library, shared.as_deref())?;
+        }
     }
     println!("{}", report.finish()?.display());
     Ok(ExitCode::SUCCESS)
