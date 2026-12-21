@@ -43,6 +43,10 @@ pub enum FaceKind {
     /// The Event lanes archetype in its bar form: the beats of one bar as
     /// cells that fill as they play (module-faces.md, The bar form).
     Bar,
+    /// The Transfer curve archetype in its level form: the input level
+    /// across, the output level up, and a dot where the input lands
+    /// (module-faces.md, The level form).
+    Transfer,
     /// One cycle of the shape at the current settings, and a dot where
     /// the cycle is now (module-faces.md, The Waveform face).
     Waveform,
@@ -64,6 +68,7 @@ impl FaceKind {
             Self::Body => "body",
             Self::Contour => "contour",
             Self::Bar => "bar",
+            Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
         }
@@ -375,6 +380,10 @@ pub struct Tail {
     pub from: f32,
     /// Where it reaches -60 dB.
     pub to: f32,
+    /// The share of it, from its start, drawn bright, from 0 to 1: after
+    /// it the line fades to the dim colour by its end, as a module's
+    /// damping makes the high frequencies die first. 1 for none.
+    pub bright: f32,
 }
 
 /// The picture a phase ring draws, by what the module reads and makes
@@ -525,6 +534,15 @@ pub enum FaceDraw {
         /// Where each choice of a choice handle sits, for a face whose
         /// handle twins a choice, as the Delay's Note does.
         choice_place: Option<ChoicePlace>,
+        /// The face's title band, in grid units from its top, where its
+        /// mode stands, as on the Reverb; 0 for none (module-faces.md, The
+        /// title band).
+        band: u8,
+        /// The display value of where a bright edge runs down the tail,
+        /// from 0 at its start to 1 at its end, and 0 at rest, as the
+        /// Reverb's runs while sound comes in (reverb.md, The running
+        /// edge); `None` for a face with no edge.
+        edge: Option<&'static str>,
     },
     /// A chain of learned notes and the moves between them, read from the
     /// module's read-out (module-faces.md, The chain form; telemetry.md,
@@ -568,12 +586,47 @@ pub enum FaceDraw {
     /// The beats of one bar, grouped as the time signature counts them, and
     /// where the transport is in it (module-faces.md, The bar form).
     Bar(BarDraw),
+    /// The input level across and the output level up, with a dot where
+    /// the input lands (module-faces.md, The level form).
+    Transfer(TransferDraw),
     /// The last seconds of the module's signals, scrolling to the left
     /// (module-faces.md, The time trace). Its lines come from scope probes.
     TimeTrace(TraceDraw),
     /// One cycle of the module's output, its handles, and a dot at the
     /// phase now (module-faces.md, The Waveform face).
     Waveform(WaveformDraw),
+}
+
+/// What a level-form transfer face needs from its module (module-faces.md,
+/// The level form).
+#[derive(Debug, Clone, Copy)]
+pub struct TransferDraw {
+    /// The output level in dB for an input level in dB, by the module's
+    /// parameters: its static curve, make-up included. NaN for none.
+    pub curve: fn(&[f32], f32) -> f32,
+    /// Where each handle stands, `[input dB, output dB]`, by the module's
+    /// parameters and the handle's index in [`FaceSpec::handles`].
+    pub places: fn(&[f32], usize) -> [f32; 2],
+    /// Both axes' ends in dB, low then high: what the picture means, so
+    /// part of the face, not a token.
+    pub range_db: [f32; 2],
+    /// The display value of the level the input reads now, in dB: where
+    /// the dot stands across.
+    pub level: &'static str,
+    /// The display value of the gain the module takes off now, in dB, 0 or
+    /// less: with the level and the make-up, where the dot stands up, so
+    /// the dot shows what the module does, attack and release included.
+    pub reduction: &'static str,
+    /// The make-up the curve includes, in dB, by the module's parameters.
+    pub makeup: fn(&[f32]) -> f32,
+    /// True, by the module's parameters, when the curve is the gain the
+    /// module applies against the level it reads, not the level that
+    /// leaves: a ducker's, whose level comes from its sidechain, and whose
+    /// output level depends on another signal (module-faces.md, The level
+    /// form, Gain against the key).
+    pub gain: fn(&[f32]) -> bool,
+    /// The face's title band, in grid units from its top; 0 for none.
+    pub band: u8,
 }
 
 /// What a waveform face needs from its module (module-faces.md, The
@@ -802,6 +855,8 @@ impl PartialEq for FaceDraw {
                     beats: ab,
                     signed: sa,
                     choice_place: ac,
+                    band: an,
+                    edge: ae,
                     ..
                 },
                 Self::Taps {
@@ -809,9 +864,11 @@ impl PartialEq for FaceDraw {
                     beats: bb,
                     signed: sb,
                     choice_place: bc,
+                    band: bn,
+                    edge: be,
                     ..
                 },
-            ) => a == b && ab == bb && sa == sb && ac.is_some() == bc.is_some(),
+            ) => a == b && ab == bb && sa == sb && ac.is_some() == bc.is_some() && an == bn && ae == be,
             (Self::Chain { words: a, .. }, Self::Chain { words: b, .. }) => a == b,
             (
                 Self::Body {
@@ -833,6 +890,9 @@ impl PartialEq for FaceDraw {
             ) => ag == bg && a == b && ar == br && at == bt && am == bm,
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,
+            (Self::Transfer(a), Self::Transfer(b)) => {
+                a.range_db == b.range_db && a.level == b.level && a.reduction == b.reduction && a.band == b.band
+            }
             (Self::Waveform(a), Self::Waveform(b)) => {
                 a.range == b.range
                     && a.phase == b.phase
@@ -852,6 +912,7 @@ impl PartialEq for FaceDraw {
                 | Self::Body { .. }
                 | Self::Contour(_)
                 | Self::Bar(_)
+                | Self::Transfer(_)
                 | Self::Waveform(_)
                 | Self::TimeTrace(_),
                 _,
@@ -861,6 +922,28 @@ impl PartialEq for FaceDraw {
 }
 
 impl Eq for FaceDraw {}
+
+impl FaceDraw {
+    /// The face's title band, in grid units from its top: the only place a
+    /// control may stand on a face, and its plot starts below it. 0 for a
+    /// face with none (module-faces.md, The title band).
+    pub const fn band(&self) -> u8 {
+        match self {
+            Self::Contour(draw) => draw.band,
+            Self::Taps { band, .. } => *band,
+            Self::Transfer(draw) => draw.band,
+            Self::ResponseCurve { .. }
+            | Self::Measured { .. }
+            | Self::NumberLine { .. }
+            | Self::PhaseRing { .. }
+            | Self::Chain { .. }
+            | Self::Body { .. }
+            | Self::Bar(_)
+            | Self::Waveform(_)
+            | Self::TimeTrace(_) => 0,
+        }
+    }
+}
 
 impl FaceSpec {
     /// The output a measured face draws, read from its probe.
@@ -875,6 +958,7 @@ impl FaceSpec {
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
+            | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_) => None,
         }
@@ -908,6 +992,7 @@ impl FaceSpec {
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
+            | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_) => &[],
         }

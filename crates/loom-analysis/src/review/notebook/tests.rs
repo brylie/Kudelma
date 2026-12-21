@@ -2,6 +2,44 @@
 
 use super::*;
 
+/// Read both clocks and an unmatched case back from a saved comparison.
+/// A formula stays text and a cut leaves the later readings blank.
+#[test]
+fn the_curves_keep_their_own_duration_and_the_shared_clock() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut run = report(dir.path());
+    let mut case = Case {
+        title: "Test, two levels".into(),
+        matched: Some(0.1),
+        tracks: vec![
+            Track::mono("=test", vec![0.5; RATE / 4], json!({})),
+            Track::mono("Second", vec![0.25; RATE / 8], json!({})),
+            Track::mono("Third", vec![0.125; RATE / 6], json!({})),
+        ],
+        ..Case::default()
+    };
+    run.case(&case).unwrap();
+    case.matched = None;
+    run.case(&case).unwrap();
+    let page = std::fs::read_to_string(run.finish().unwrap()).unwrap();
+    let saved: Value = serde_json::from_slice(&std::fs::read(dir.path().join("report.json")).unwrap()).unwrap();
+    let first = &saved["cases"][0]["curves"];
+    assert_eq!(first["pairs"].as_array().unwrap().len(), 3);
+    assert_eq!(first["tracks"][0]["short_dbfs"].as_array().unwrap().len(), 50);
+    assert_eq!(first["pairs"][0]["delta"]["raw_db"][0], 6.02);
+    assert!(saved["cases"][1].get("curves").is_none());
+    assert!(page.contains("shape_db"));
+    let csv = std::fs::read_to_string(dir.path().join("curves.csv")).unwrap();
+    let rows: Vec<_> = csv.lines().collect();
+    assert_eq!(rows.len(), 1 + 50 + 50 + 33);
+    assert_eq!(rows[1], "\"Test, two levels\",'=test,Second,0,-6.021,-12.041,,,,");
+    assert_eq!(
+        rows[7],
+        "\"Test, two levels\",'=test,Second,30,-6.021,-12.041,-6.021,-12.041,6.02,0.0"
+    );
+    assert_eq!(rows[40], "\"Test, two levels\",'=test,Second,195,-6.021,,-6.021,,,");
+}
+
 /// One second of a rising ramp from 0 to 1.
 fn ramp() -> Vec<f64> {
     (0..RATE).map(|i| i as f64 / RATE as f64).collect()
@@ -284,4 +322,93 @@ fn an_empty_or_broken_case_is_refused() {
             })
             .is_err()
     );
+}
+
+/// A quieter copy changes the signed raw reading. Its shape and colour
+/// agree until the copy ends. An out-of-range band stays empty.
+#[test]
+fn band_curves_keep_both_clocks_and_the_sign_of_a_gain_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut run = report(dir.path());
+    let signal = |gain: f64, len, rate| {
+        Track::mono(
+            "String",
+            (0..len)
+                .map(|i| gain * (std::f64::consts::TAU * 1600. * i as f64 / RATE as f64).sin())
+                .collect(),
+            json!({"read":{"sample_rate":rate}}),
+        )
+    };
+    let case = Case {
+        title: "One".into(),
+        matched: Some(0.1),
+        hz: Some(400.),
+        origin: Some(0),
+        tracks: vec![signal(0.5, RATE / 4, 48000), signal(0.25, RATE / 8, 8000)],
+        ..Case::default()
+    };
+    run.case(&case).unwrap();
+    let page = std::fs::read_to_string(run.finish().unwrap()).unwrap();
+    assert!(page.contains("id=\"bandmotion\""));
+    let bands = &run.cases[0]["curves"]["bands"];
+    assert_eq!(bands[0][0]["width_ms"], 80.);
+    assert_eq!(bands[0][2]["width_ms"], 20.);
+    assert_eq!(bands[0][5]["width_ms"], 10.);
+    assert_eq!(bands[0][9]["multiples"]["first"], 1);
+    assert_eq!(bands[1][6]["points"], json!([]));
+    let csv = std::fs::read_to_string(dir.path().join("band-curves.csv")).unwrap();
+    let data: Vec<_> = csv
+        .lines()
+        .skip(1)
+        .map(|row| row.split(',').collect::<Vec<_>>())
+        .filter(|row| row[3] == "fixed" && row[4].parse::<f64>().unwrap() == 1250.)
+        .collect();
+    assert_eq!(data.len(), 97);
+    assert_eq!(&data[1][6..9], &["2.5", "7.5", "12.5"]);
+    for i in [11, 14, 17] {
+        let expected = if i == 11 { 6.0206 } else { 0. };
+        assert!((data[1][i].parse::<f64>().unwrap() - expected).abs() < 0.003);
+    }
+    assert!(!data[47][9].is_empty());
+    assert_eq!(data[47][10], "");
+    assert_eq!(data[47][11], "");
+    assert_eq!(data[47][17], "");
+}
+
+/// Opposite changes in one band do not cancel in the time series.
+/// The fundamental stays steady while the upper band changes strength.
+#[test]
+fn a_changing_overtone_reverses_the_signed_difference() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut run = report(dir.path());
+    let track = |reverse| {
+        Track::mono(
+            "Wind",
+            (0..RATE / 2)
+                .map(|i| {
+                    let phase = std::f64::consts::TAU * 400. * i as f64 / RATE as f64;
+                    let gain = if (i < RATE / 4) ^ reverse { 0.2 } else { 0.05 };
+                    0.4 * phase.sin() + gain * (4. * phase).sin()
+                })
+                .collect(),
+            json!({}),
+        )
+    };
+    let case = Case {
+        title: "Opposite".into(),
+        matched: Some(0.2),
+        origin: Some(0),
+        tracks: vec![track(false), track(true)],
+        ..Case::default()
+    };
+    run.case(&case).unwrap();
+    let bands = &run.cases[0]["curves"]["bands"];
+    let difference = |i: usize, j: usize| {
+        let get = |t: usize| bands[t][i]["points"][j][0].as_f64().unwrap();
+        get(0) - get(1)
+    };
+    assert!(difference(5, 30) > 11.9);
+    assert!(difference(5, 150) < -11.9);
+    assert!(difference(3, 30).abs() < 0.1);
+    assert!(difference(3, 65).abs() < 0.1);
 }

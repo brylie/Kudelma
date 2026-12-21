@@ -420,7 +420,11 @@ fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
 #[test]
 fn every_face_ring_lies_inside_the_face() {
     use crate::face::Archetype;
-    for archetype in [Archetype::ResponseCurve, Archetype::Taps(false), Archetype::Taps(true)] {
+    for archetype in [
+        Archetype::ResponseCurve,
+        Archetype::Taps { signed: false, band: 0 },
+        Archetype::Taps { signed: true, band: 0 },
+    ] {
         rings_inside(archetype);
     }
 }
@@ -1663,85 +1667,6 @@ fn a_handle_gets_the_expose_tip_and_the_face_does_not() {
     );
 }
 
-/// A level handle on knob 1, its axis labelled as the Delay's Feedback.
-fn level_handle() -> HandleView {
-    let mut level = HandleView {
-        upright: true,
-        ..handle(1, None)
-    };
-    level.axes[0].label = "Feedback".into();
-    level
-}
-
-/// Presses at `at`, moves to `to`, and returns the knob positions the move
-/// set; then releases.
-fn drag_from(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, to: Point) -> Vec<(usize, f32)> {
-    let now = Instant::now();
-    drive(canvas, state, &Event::Pointer(PointerEvent::Moved), at, now);
-    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
-    drive(canvas, state, &press, at, now);
-    let events = drive(canvas, state, &Event::Pointer(PointerEvent::Moved), to, now);
-    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
-    drive(canvas, state, &release, to, now);
-    set(&events)
-}
-
-/// A level handle moves up and down only: a drag up by 100 px, half its
-/// twin's 200 px throw, raises the value by half its range, and a drag
-/// sideways changes nothing (module-faces.md, The taps face, The handles:
-/// the Feedback handle moves up and down).
-#[test]
-fn a_level_handle_moves_up_and_down_only() {
-    let scene = Scene::new(vec![face_module(vec![level_handle()])], Vec::new());
-    let selected = BTreeSet::from([1]);
-    let values = values(&[MIDDLE]);
-    let canvas = CanvasModel::new(&scene, &selected).values(&values);
-    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
-    let mut state = CanvasInput::default();
-    let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
-    let up = drag_from(&canvas, &mut state, at, Point::new(at.x, at.y - 100.0));
-    assert_eq!(up.len(), 1, "{up:?}");
-    assert_eq!(up[0].0, 1);
-    assert!((up[0].1 - 1.0).abs() < 1e-6, "half the throw is half the range: {up:?}");
-    let mut state = CanvasInput::default();
-    let sideways = drag_from(&canvas, &mut state, at, Point::new(at.x + 60.0, at.y));
-    assert!(sideways.is_empty(), "{sideways:?}");
-}
-
-/// Where two handles' targets overlap, a press takes the handle whose
-/// centre is nearest, and a tie goes to the later one in the face's order
-/// (module-faces.md, Handles that overlap).
-#[test]
-fn handles_that_meet_take_the_nearest_centre_and_the_later_on_a_tie() {
-    let scene = Scene::new(vec![face_module(vec![handle(1, None), level_handle()])], Vec::new());
-    let selected = BTreeSet::from([1]);
-    let module = scene.module(1).unwrap();
-    let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
-    let first = MIDDLE;
-    let second = HandlePlace {
-        x: 0.5 + 8.0 / layout.plot.width,
-        ..MIDDLE
-    };
-    let values = values(&[first, second]);
-    let canvas = CanvasModel::new(&scene, &selected).values(&values);
-    let state = CanvasInput::default();
-    let (a, b) = (layout.handle_centre(first), layout.handle_centre(second));
-    assert!(a.distance(b) < 24.0, "the targets overlap");
-    let hit = |at: Point| match canvas.hit(&state, at) {
-        Hit::Handle { handle, .. } => Some(handle),
-        _ => None,
-    };
-    assert_eq!(hit(Point::new(a.x - 2.0, a.y)), Some(0), "nearer the first");
-    assert_eq!(hit(Point::new(b.x + 2.0, b.y)), Some(1), "nearer the second");
-    assert_eq!(
-        hit(Point::new((a.x + b.x) * 0.5, a.y)),
-        Some(1),
-        "a tie goes to the later"
-    );
-    // Inside the first's target only, on the far side from the second.
-    assert_eq!(hit(Point::new(a.x - 10.0, a.y)), Some(0));
-}
-
 /// A hovered handle's hover text names it by its parameter, "Feedback", as
 /// its knob's does, and the
 /// overlay draws it again on top of the others (module-faces.md, Handles
@@ -1930,7 +1855,7 @@ fn a_taps_face_paints_two_readout_rows_each_whole() {
     };
     let mut module = face_module(vec![labelled(1, "Time"), labelled(3, "Feedback")]);
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::Taps(false);
+        face.archetype = crate::face::Archetype::Taps { signed: false, band: 0 };
         (face.width, face.height) = (8, 6);
         for (handle, widest) in face.handles.iter_mut().zip(["8.00 s", "100%"]) {
             handle.axes[0].widest = widest.into();
@@ -1994,7 +1919,7 @@ fn a_taps_readout_too_wide_for_its_row_wraps_after_its_label() {
     };
     let mut module = face_module(vec![labelled(1, "Note length"), labelled(3, "Feedback")]);
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::Taps(false);
+        face.archetype = crate::face::Archetype::Taps { signed: false, band: 0 };
         (face.width, face.height) = (8, 7);
         for (handle, widest) in face.handles.iter_mut().zip(["2 bars dotted, held", "100%"]) {
             handle.axes[0].widest = widest.into();
@@ -2068,7 +1993,7 @@ fn a_taps_face_with_two_shown_handles_shows_its_readouts_at_rest() {
     }
     module.panel.width = 24;
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::Taps(true);
+        face.archetype = crate::face::Archetype::Taps { signed: true, band: 0 };
         face.width = 24;
     }
     let layout = match &module.panel.widgets[0].kind {
@@ -2179,3 +2104,5 @@ fn a_handles_hover_text_says_its_readout() {
     twice.set(1, 0, face);
     assert_eq!(said(&twice).as_deref(), Some("10 ms"), "the twin's text");
 }
+
+mod level_handles;

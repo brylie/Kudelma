@@ -24,6 +24,7 @@ pub(crate) mod phase_ring;
 mod ring;
 pub(crate) mod taps;
 pub(crate) mod time_trace;
+pub(crate) mod transfer;
 pub(crate) mod wave;
 pub(crate) use band::{BandSources, band, band_sentence, band_terms, modulated_hz};
 pub(crate) use ring::BandRing;
@@ -87,7 +88,10 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             loom_canvas::Archetype::PhaseRing(matches!(form, loom_core::RingForm::Two { .. })),
             0,
         ),
-        FaceDraw::Taps { signed, .. } => (loom_canvas::Archetype::Taps(signed), readout_rows(d, face, width)),
+        FaceDraw::Taps { signed, band, .. } => (
+            loom_canvas::Archetype::Taps { signed, band },
+            readout_rows(d, face, width),
+        ),
         // One row: the readout sentence (module-faces.md, The chain form).
         FaceDraw::Chain { .. } => (loom_canvas::Archetype::Chain, 1),
         // One row: where it is struck, on a body that shows a handle for it now
@@ -105,6 +109,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Contour(draw) => (loom_canvas::Archetype::Contour { band: draw.band }, 0),
         // Its words stand under the row (module-faces.md, The bar form).
         FaceDraw::Bar(_) => (loom_canvas::Archetype::Bar, 0),
+        // No readouts: the knobs under it show every value (module-faces.md,
+        // The level form).
+        FaceDraw::Transfer(draw) => (loom_canvas::Archetype::Transfer { band: draw.band }, 0),
         // One row for the voices' notes, on a face that writes them
         // (module-faces.md, The Waveform face).
         FaceDraw::Waveform(draw) => (loom_canvas::Archetype::Waveform, u8::from(draw.notes.is_some())),
@@ -393,6 +400,7 @@ pub(crate) fn value(
         FaceDraw::Body { .. } => return body::value(d, face, node),
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
+        FaceDraw::Transfer(_) => return transfer::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
@@ -475,6 +483,7 @@ pub(crate) fn value(
         picture: loom_canvas::FacePicture::Response,
         choices: Vec::new(),
         handle_meanings: Vec::new(),
+        falls: Vec::new(),
         ticks: peak_ticks(face, params, sample_rate),
     }
 }
@@ -613,6 +622,13 @@ pub(crate) fn is_patched(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, outp
     graph.cables().any(|(from, _)| from.module == id && from.port == port)
 }
 
+/// True when a cable reaches `d`'s input named `input` on module `id`.
+pub(crate) fn is_fed(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, input: &str) -> bool {
+    let Some(port) = d.inputs.iter().position(|p| p.name == input) else {
+        return false;
+    };
+    graph.cables().any(|(_, to)| to.module == id && to.port == port)
+}
 /// A parameter's value in a face's one fixed format for its unit (rule 8;
 /// navigator, 2026-12-02): a frequency as [`hz_words`], a level in dB as
 /// its knob shows it, a time in the one format for seconds, and any other
@@ -961,8 +977,9 @@ impl crate::App {
         })
     }
 
-    /// True for a phase ring, a body, a contour, or a bar at `widget` of module
-    /// `id`: the faces whose moving parts come from display values.
+    /// True for a phase ring, a body, a contour, a bar, a transfer face, a
+    /// waveform, or a taps face with a running edge at `widget` of module `id`: the
+    /// faces whose moving parts come from display values.
     fn reads_displays(&self, id: u32, widget: usize) -> bool {
         self.session
             .controller
@@ -975,11 +992,12 @@ impl crate::App {
                 | FaceDraw::Body { .. }
                 | FaceDraw::Contour(_)
                 | FaceDraw::Bar(_)
+                | FaceDraw::Transfer(_)
                 | FaceDraw::Waveform(_) => true,
+                FaceDraw::Taps { edge, .. } => edge.is_some(),
                 FaceDraw::NumberLine { .. }
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
-                | FaceDraw::Taps { .. }
                 | FaceDraw::Chain { .. }
                 | FaceDraw::TimeTrace(_) => false,
             })
@@ -1260,6 +1278,18 @@ impl crate::App {
                 let live = bar::live(id, widget, face, node, &self.face_readings());
                 let beats = loom_modules::transport::settings_of(&node.params).1.numerator as usize;
                 line.push(bar::live_words(&live, beats));
+                return Some(line.join(" "));
+            }
+            FaceDraw::Transfer(_) => {
+                line.push(transfer::live_words(
+                    face,
+                    transfer::now(id, widget, face, &self.face_readings()),
+                ));
+                // The level the dot shows comes from the sidechain while
+                // one is patched, which is why it does not follow the input.
+                if is_fed(graph, id, d, transfer::SIDECHAIN) {
+                    line.push(transfer::SIDECHAIN_WORDS.to_string());
+                }
                 return Some(line.join(" "));
             }
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}

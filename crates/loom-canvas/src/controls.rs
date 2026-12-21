@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(crate) mod dashes;
+mod face_live;
 mod meter;
 mod range_cell;
 mod xy;
@@ -369,6 +370,12 @@ pub struct PanelValues {
     /// Where each contour face's voice is now (module-faces.md, The contour
     /// form).
     contour_live: HashMap<(u32, usize), crate::ContourLive>,
+    /// Where each taps face's running edge is now (module-faces.md, The
+    /// running edge).
+    taps_live: HashMap<(u32, usize), crate::TapsLive>,
+    /// Where each transfer face's input lands now (module-faces.md, The
+    /// level form).
+    transfer_live: HashMap<(u32, usize), crate::TransferLive>,
     bar_live: HashMap<(u32, usize), crate::BarLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
@@ -424,6 +431,8 @@ impl PanelValues {
             ring_live: HashMap::new(),
             body_live: HashMap::new(),
             contour_live: HashMap::new(),
+            taps_live: HashMap::new(),
+            transfer_live: HashMap::new(),
             bar_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
@@ -566,104 +575,6 @@ impl PanelValues {
             self.spoken.insert(module, line);
             self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         }
-    }
-
-    /// Sets what a number line shows live. Gives whether it changed, so the
-    /// caller asks for a frame only then. No generation moves: the overlay
-    /// and the paint list read it on every frame.
-    pub fn set_line_live(&mut self, module: u32, widget: usize, live: crate::number_line::LineLive) -> bool {
-        if self.line_live.get(&(module, widget)) == Some(&live) {
-            return false;
-        }
-        self.line_live.insert((module, widget), live);
-        self.marks += 1;
-        true
-    }
-
-    /// Sets what a phase ring shows live, and its handles' places, which
-    /// follow its phases (Phase Shift's arc ends at the input's hand plus
-    /// the offset). Gives whether anything changed. No generation moves:
-    /// the overlay draws a ring's live marks and its handle on every frame.
-    pub fn set_ring_live(
-        &mut self,
-        module: u32,
-        widget: usize,
-        live: crate::phase_ring::RingLive,
-        handles: Vec<crate::HandlePlace>,
-    ) -> bool {
-        let mut changed = false;
-        if let Some(face) = self.values.get_mut(&(module, widget)).and_then(|v| v.face.as_mut())
-            && face.handles != handles
-        {
-            face.handles = handles;
-            changed = true;
-        }
-        if self.ring_live.get(&(module, widget)) != Some(&live) {
-            self.ring_live.insert((module, widget), live);
-            changed = true;
-        }
-        if changed {
-            self.marks += 1;
-        }
-        changed
-    }
-
-    /// Sets how far a body face's body swings. Gives whether it changed. No
-    /// generation moves: the overlay draws the swing on every frame.
-    pub fn set_body_live(&mut self, module: u32, widget: usize, live: crate::BodyLive) -> bool {
-        if self.body_live.get(&(module, widget)) == Some(&live) {
-            return false;
-        }
-        self.body_live.insert((module, widget), live);
-        self.marks += 1;
-        true
-    }
-
-    /// Sets where a contour face's voice is. Gives whether it changed. No
-    /// generation moves: the overlay draws the dot on every frame.
-    pub fn set_contour_live(&mut self, module: u32, widget: usize, live: crate::ContourLive) -> bool {
-        if self.contour_live.get(&(module, widget)) == Some(&live) {
-            return false;
-        }
-        self.contour_live.insert((module, widget), live);
-        self.marks += 1;
-        true
-    }
-
-    /// Sets where a bar face's transport is. Gives whether it changed. No
-    /// generation moves: the overlay draws the fill on every frame.
-    pub fn set_bar_live(&mut self, module: u32, widget: usize, live: crate::BarLive) -> bool {
-        if self.bar_live.get(&(module, widget)) == Some(&live) {
-            return false;
-        }
-        self.bar_live.insert((module, widget), live);
-        self.marks += 1;
-        true
-    }
-
-    /// Where a bar face's transport is, if it has read anything.
-    pub fn bar_live(&self, module: u32, widget: usize) -> Option<&crate::BarLive> {
-        self.bar_live.get(&(module, widget))
-    }
-
-    /// Where a contour face's voice is, if it has read anything.
-    pub fn contour_live(&self, module: u32, widget: usize) -> Option<&crate::ContourLive> {
-        self.contour_live.get(&(module, widget))
-    }
-
-    /// How far a body face's body swings, if it has read anything.
-    pub fn body_live(&self, module: u32, widget: usize) -> Option<&crate::BodyLive> {
-        self.body_live.get(&(module, widget))
-    }
-
-    /// What a phase ring shows live, if it has read anything.
-    pub fn ring_live(&self, module: u32, widget: usize) -> Option<&crate::phase_ring::RingLive> {
-        self.ring_live.get(&(module, widget))
-    }
-
-    /// What a number line shows live, if it has read anything.
-    pub fn line_live(&self, module: u32, widget: usize) -> Option<&crate::number_line::LineLive> {
-        self.line_live.get(&(module, widget))
     }
 
     /// A face's description, if set.

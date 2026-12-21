@@ -42,9 +42,9 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 
 ## Panel
 
-19 by 15 grid units.
+20 by 16 grid units.
 
-- Shape preview: **Tail** (`out`) (read-only)
+- Taps face, with handles on **Decay** (`decay`), **Pre-delay** (`pre_delay`)
 - Select: **Mode** (`mode`)
 - Select: **Interval** (`interval`)
 - Knob: **Size** (`size`)
@@ -62,6 +62,8 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 ## When to use it
 
 The Reverb places a sound in a space. Its first reflections tell the ear how large the space is, and its tail of many echoes, too close together to hear one by one, tells how long the space rings. The [design](../design/reverb.md) has every rule, and [Echoes and reverberation](../learn/echoes-and-reverberation.md) explains the ideas.
+
+The face draws the space on a time line: the gap Pre-delay leaves, the first reflections as stems, and the tail falling to silence a decay later. Drag the end of the tail to set Decay and the end of the gap to set Pre-delay. More Damping dims the end of the tail. While sound comes in, a white dot runs down the tail at the pace the sound dies away. The face shows the left side; the right side's reflections differ a little.
 
 - **Mode.** Each mode is a different space, with its own line lengths, reflections, and character. Choosing a mode never moves a knob, so you can compare two modes with the same settings. While the tail rings, a new mode's lengths glide in over about half a second, so the tail bends a little in pitch, and its early reflections, and Cloud's all-passes in its lines, fade across in 50 ms. Changing to or from Spring fades the network and the spring across in 50 ms too, and the one coming in starts empty, so an old tail never comes back. Changing to Shimmer fades its moved tail in, and changing away fades it out, in 50 ms.
 - **Room.** A small space with clear early reflections close behind the sound. Try this: play short drum hits or plucks. Set Decay to 0.6 s and Mix to 0.3, and the sound moves into a room around you.

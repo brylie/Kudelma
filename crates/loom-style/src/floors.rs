@@ -52,6 +52,8 @@ pub const FACE_TAPS_READOUTS: (f32, f32) = (120.0, 64.0);
 /// A chain face's smallest size with its readout, width and height
 /// (module-faces.md, The chain form).
 pub const FACE_CHAIN: (f32, f32) = (120.0, 64.0);
+/// The least plot height under a face's title band.
+pub const FACE_BAND_PLOT: f32 = 32.0;
 /// The circle jack, across its outside edge.
 pub const JACK_CIRCLE: f32 = 12.0;
 /// The diamond jack, tip to tip.
@@ -497,6 +499,7 @@ fn path_floor(path: &str) -> Option<(&'static str, f32)> {
         "faces.min.taps_readouts.1" => ("face size", FACE_TAPS_READOUTS.1),
         "faces.min.chain.0" => ("face size", FACE_CHAIN.0),
         "faces.min.chain.1" => ("face size", FACE_CHAIN.1),
+        "faces.min.band_plot" => ("face size", FACE_BAND_PLOT),
         _ => return None,
     })
 }

@@ -1731,7 +1731,7 @@ impl ModuleDescriptor {
     }
 
     /// True when `widget`, not itself a face, stands wholly inside a
-    /// contour face's title band, on the face's well. It draws on one
+    /// face's title band, on the face's well. It draws on one
     /// line there: a select list raised with no caption, a switch with its
     /// name to its left (module-faces.md, The contour form, The title band).
     pub fn in_title_band(&self, widget: &Widget) -> bool {
@@ -1741,12 +1741,12 @@ impl ModuleDescriptor {
         let (w, h) = self.widget_size(widget);
         let (x, y, w, h) = (u16::from(widget.x), u16::from(widget.y), u16::from(w), u16::from(h));
         self.panel.widgets.iter().any(|face| {
-            let Some(FaceDraw::Contour(draw)) = face.face_spec().map(|spec| spec.draws) else {
+            let Some(band) = face.face_spec().map(|spec| spec.draws.band()).filter(|&band| band > 0) else {
                 return false;
             };
             let (size_w, _) = self.widget_size(face);
             let (fx, fy) = (u16::from(face.x), u16::from(face.y));
-            x >= fx && x + w <= fx + u16::from(size_w) && y >= fy && y + h <= fy + u16::from(draw.band)
+            x >= fx && x + w <= fx + u16::from(size_w) && y >= fy && y + h <= fy + u16::from(band)
         })
     }
 
@@ -2326,15 +2326,15 @@ impl ModuleDescriptor {
             for other in &panel.widgets[..i] {
                 let (ox, oy, ow, oh) = panel.half_span(other, self.widget_size(other));
                 let apart = x >= ox + ow || ox >= x + w || y >= oy + oh || oy >= y + h;
-                // A control may stand in a contour face's title band, and
+                // A control may stand in a face's title band, and
                 // nowhere else on a face (module-faces.md, The contour form).
                 let banded = |face: &Widget, (x, y, w, h): (u16, u16, u16, u16)| {
-                    let Some(FaceDraw::Contour(draw)) = face.face_spec().map(|spec| spec.draws) else {
+                    let Some(band) = face.face_spec().map(|spec| spec.draws.band()).filter(|&band| band > 0) else {
                         return false;
                     };
                     let (size_w, _) = self.widget_size(face);
                     let (fx, fy) = (panel.half_column(face), u16::from(face.y));
-                    x >= fx && x + w <= fx + 2 * u16::from(size_w) && y >= fy && y + h <= fy + u16::from(draw.band)
+                    x >= fx && x + w <= fx + 2 * u16::from(size_w) && y >= fy && y + h <= fy + u16::from(band)
                 };
                 let in_band = banded(other, (x, y, w, h)) && widget.face_spec().is_none()
                     || banded(widget, (ox, oy, ow, oh)) && other.face_spec().is_none();
@@ -2481,12 +2481,9 @@ impl ModuleDescriptor {
         }
         let face_widget = &widgets[index];
         let bottom = u16::from(face_widget.y) + u16::from(self.widget_size(face_widget).1);
-        // A contour's title band holds its own controls (module-faces.md,
+        // A face's title band holds its own controls (module-faces.md,
         // The contour form); the overlap check keeps them inside it.
-        let band = match face.draws {
-            FaceDraw::Contour(draw) => u16::from(face_widget.y) + u16::from(draw.band),
-            _ => u16::from(face_widget.y),
-        };
+        let band = u16::from(face_widget.y) + u16::from(face.draws.band());
         let in_band = |w: &Widget| u16::from(w.y) >= u16::from(face_widget.y) && u16::from(w.y) < band;
         if let Some(above) = widgets
             .iter()

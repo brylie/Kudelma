@@ -264,6 +264,10 @@ pub(crate) enum Newest<'a> {
     Contour(&'a crate::ContourLive),
     /// Where a bar face's transport is, drawn in the overlay.
     Bar(&'a crate::BarLive),
+    /// Where a taps face's running edge is, drawn in the overlay.
+    Taps(&'a crate::TapsLive),
+    /// Where a transfer face's input lands, drawn in the overlay.
+    Transfer(&'a crate::TransferLive),
 }
 
 /// A moving face's picture as drawn: what a [`Newest`] was when a tick let
@@ -282,6 +286,10 @@ pub(crate) enum Picture {
     Contour(crate::ContourLive),
     /// Where a bar face's transport is.
     Bar(crate::BarLive),
+    /// Where a taps face's running edge is.
+    Taps(crate::TapsLive),
+    /// Where a transfer face's input lands.
+    Transfer(crate::TransferLive),
 }
 
 /// About how many shapes a ring's live marks build: two arcs of 48 pieces
@@ -302,6 +310,8 @@ impl Newest<'_> {
             Self::Body(body) => Picture::Body(body.clone()),
             Self::Contour(contour) => Picture::Contour(*contour),
             Self::Bar(bar) => Picture::Bar(*bar),
+            Self::Taps(taps) => Picture::Taps(*taps),
+            Self::Transfer(transfer) => Picture::Transfer(*transfer),
         }
     }
 
@@ -314,6 +324,8 @@ impl Newest<'_> {
             (Self::Body(a), Picture::Body(b)) => a == b,
             (Self::Contour(a), Picture::Contour(b)) => a == b,
             (Self::Bar(a), Picture::Bar(b)) => a == b,
+            (Self::Taps(a), Picture::Taps(b)) => a == b,
+            (Self::Transfer(a), Picture::Transfer(b)) => a == b,
             _ => false,
         }
     }
@@ -327,7 +339,7 @@ impl Newest<'_> {
             Self::Ring(_) => RING_UNITS,
             Self::Body(_) => BODY_UNITS,
             // One dot.
-            Self::Contour(_) => 1,
+            Self::Contour(_) | Self::Taps(_) | Self::Transfer(_) => 1,
             // The cells played, the fill, and its edge: a bar has at most
             // 32 beats.
             Self::Bar(_) => 34,
@@ -408,6 +420,24 @@ impl MovingFaces {
     pub fn bar(&self, face: (u32, usize)) -> Option<&crate::BarLive> {
         match self.drawn.get(&face) {
             Some((Picture::Bar(bar), _)) => Some(bar),
+            _ => None,
+        }
+    }
+
+    /// Where `face`'s taps face draws its running edge, when the budget
+    /// holds it.
+    pub fn taps(&self, face: (u32, usize)) -> Option<&crate::TapsLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Taps(taps), _)) => Some(taps),
+            _ => None,
+        }
+    }
+
+    /// Where `face`'s transfer face draws its input, when the budget holds
+    /// it.
+    pub fn transfer(&self, face: (u32, usize)) -> Option<&crate::TransferLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Transfer(transfer), _)) => Some(transfer),
             _ => None,
         }
     }

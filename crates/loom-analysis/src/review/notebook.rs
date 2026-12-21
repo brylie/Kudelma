@@ -3,6 +3,9 @@
 //! it. Nothing is fetched from a network, and the previews never leave the
 //! folder.
 
+mod band_curves;
+mod comparison;
+
 use super::read::{Sound, digest_bytes};
 use super::signals::{
     RATE, Spectra, bounds, db, largest, level, motion, playback_gains, round_to, sample_at, thumbnail, windows,
@@ -209,6 +212,15 @@ pub struct Track {
 }
 
 impl Track {
+    /// Nyquist belongs to the original recording, before rate conversion.
+    fn source_rate(&self) -> f64 {
+        self.meta
+            .get("sample_rate")
+            .or_else(|| self.meta.pointer("/read/sample_rate"))
+            .and_then(Value::as_f64)
+            .unwrap_or(RATE as f64)
+    }
+
     /// A track of one channel.
     pub fn mono(label: impl Into<String>, x: Vec<f64>, meta: Value) -> Self {
         Self {
@@ -435,12 +447,7 @@ impl Report {
             let (attack, body) = windows(y, case.bar);
             item.insert("attack".into(), json!(thumbnail(&self.spectra, attack)));
             item.insert("body".into(), json!(thumbnail(&self.spectra, body)));
-            let rate = track
-                .meta
-                .get("sample_rate")
-                .or_else(|| track.meta.pointer("/read/sample_rate"))
-                .and_then(Value::as_f64)
-                .unwrap_or(RATE as f64);
+            let rate = track.source_rate();
             item.insert(
                 "envelope".into(),
                 serde_json::to_value(envelope::with_pitch(&self.spectra, y, rate, case.hz))?,
@@ -514,7 +521,7 @@ impl Report {
         for ((track, &at), &gain) in case.tracks.iter().zip(&times).zip(&gains) {
             data.push(self.track(case, track, at, gain, matched.map(|_| start))?);
         }
-        self.cases.push(json!({
+        let mut measured = json!({
             "title": case.title,
             "group": case.group,
             "note": case.note,
@@ -524,11 +531,15 @@ impl Report {
             "cues": listening_cues(case, matched.is_some(), &times, start),
             "tracks": data,
             "bar": case.bar,
-        }));
+        });
+        if matched.is_some() && channels.len() > 1 {
+            measured["curves"] = comparison::levels(case, &times);
+        }
+        self.cases.push(measured);
         Ok(())
     }
 
-    /// Writes `report.json`, `tracks.csv`, `bands.csv` and `listen.html`,
+    /// Writes `report.json`, `tracks.csv`, `bands.csv`, `curves.csv`, `band-curves.csv` and `listen.html`,
     /// and gives the page's path.
     ///
     /// # Errors
@@ -542,6 +553,8 @@ impl Report {
         save(&self.out.join("report.json"), &data)?;
         csv_rows(&self.out.join("tracks.csv"), &self.rows)?;
         csv_rows(&self.out.join("bands.csv"), &band_rows(&self.cases))?;
+        comparison::write(&self.out.join("curves.csv"), &self.cases)?;
+        band_curves::write(&self.out.join("band-curves.csv"), &self.cases)?;
         let link = if self.out.join("map.html").is_file() {
             "<a href=\"map.html\">Explore all settings on the sound map</a>"
         } else {

@@ -256,6 +256,9 @@ pub struct Dynamics {
     above: bool,
     /// Frames left before `above` can fall.
     hold: u32,
+    /// The level in dB the detector read on the last sample, after the
+    /// key ceiling where it applies: where a transfer face's dot stands.
+    level_db: f32,
 }
 
 impl Dynamics {
@@ -269,6 +272,7 @@ impl Dynamics {
             applied_db: 0.0,
             above: false,
             hold: 0,
+            level_db: FLOOR_DB,
         }
     }
 
@@ -280,6 +284,7 @@ impl Dynamics {
         self.applied_db = 0.0;
         self.above = false;
         self.hold = 0;
+        self.level_db = FLOOR_DB;
     }
 
     /// The smoothed gain in dB that the next sample releases from, at most 0.
@@ -293,6 +298,13 @@ impl Dynamics {
     #[inline]
     pub fn applied_db(&self) -> f32 {
         self.applied_db
+    }
+
+    /// The level in dB the detector read on the last sample, from the floor
+    /// of -120 dB, after the key ceiling where the mode has one.
+    #[inline]
+    pub fn level_db(&self) -> f32 {
+        self.level_db
     }
 
     /// The level in dB for one sample of the detector's signal.
@@ -352,6 +364,7 @@ impl Dynamics {
         // Limit acts on the real key, so its ceiling holds on every sample.
         let limit = curve.mode == Mode::Limit;
         let level_db = if limit { level_db } else { level_db.min(MOST_KEY_DB) };
+        self.level_db = level_db;
         let target = match curve.mode {
             Mode::Gate => {
                 self.update_above(level_db - curve.threshold_db, hold_frames);

@@ -259,3 +259,32 @@ fn a_full_blow_clicks_on_the_marimba() {
     let high = mode(1046.5, 2, 1.0, 0);
     assert!(high < full - 20.0, "{high} {full}");
 }
+
+/// Shorter steel bars bring the upper bending modes closer together.
+#[test]
+fn the_ratios_follow_the_length_of_a_steel_bar() {
+    let bar = &GLOCKENSPIEL.partials[1];
+    assert!((bar.ratio_at(784.0) - 3.04).abs() < 0.01);
+    assert!((bar.ratio_at(4186.0) - 2.67).abs() < 0.01);
+    assert!((2.67..3.04).contains(&bar.ratio_at(2093.0)));
+}
+
+/// In VCSL Glockenspiel C5 the upper tones of a hard blow die away
+/// sooner than the first one. A soft blow wakes them less.
+#[test]
+fn the_bright_strike_gives_way_to_the_note() {
+    let hz = 1046.5;
+    let settings = Settings::usual(Instrument::Glockenspiel, hz);
+    let modes = GLOCKENSPIEL.partials;
+    let balance = |velocity, start| {
+        let sound = play(&mut Solid::new(RATE), &settings, Some(velocity), true, start + 3840);
+        let level = |mode: usize| level_at(RATE, &sound[start..], hz * modes[mode].ratio_at(hz));
+        level(2) - level(0)
+    };
+    let loud = balance(1.0, 0);
+    let soft = balance(0.315, 0);
+    let later = balance(1.0, 19_200);
+    assert!(loud > -4.0, "{loud}");
+    assert!(soft < loud - 2.0, "{soft} against {loud}");
+    assert!(later < loud - 10.0, "{later} against {loud}");
+}

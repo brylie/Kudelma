@@ -11,7 +11,7 @@ fn params(set: &[(usize, f32)]) -> Vec<f32> {
 
 /// The curve's output level in dB at the right edge, a 0 dB input.
 fn top_right_db(values: &[f32]) -> f32 {
-    curve_preview(values, 1.0) * 60.0 - 60.0
+    face::transfer_curve(values, 0.0).min(0.0)
 }
 
 /// The curve includes Auto make-up (spec, rule 20): at the defaults it meets
@@ -44,9 +44,9 @@ fn the_curve_shows_the_cap() {
 fn the_curve_has_no_makeup_outside_compress() {
     for mode in 1..5 {
         for step in 0..=20 {
-            let x = step as f32 / 20.0;
-            let manual = curve_preview(&params(&[(Dynamics::MODE, mode as f32)]), x);
-            let auto = curve_preview(&params(&[(Dynamics::MODE, mode as f32), (Dynamics::MAKEUP, 1.0)]), x);
+            let x = -60.0 + 3.0 * step as f32;
+            let manual = face::transfer_curve(&params(&[(Dynamics::MODE, mode as f32)]), x);
+            let auto = face::transfer_curve(&params(&[(Dynamics::MODE, mode as f32), (Dynamics::MAKEUP, 1.0)]), x);
             assert_eq!(manual, auto, "mode {mode} at {x}");
         }
     }

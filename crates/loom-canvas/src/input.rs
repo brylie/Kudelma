@@ -819,35 +819,13 @@ impl<'a> CanvasModel<'a> {
                         .and_then(|newest| newest.get(module.id, widget))
                         .map(crate::budget::Newest::Trace)
                 } else {
-                    match value.map(|v| &v.picture) {
-                        Some(crate::face::FacePicture::NumberLine(_)) => self
-                            .values
-                            .and_then(|v| v.line_live(module.id, widget))
-                            .map(crate::budget::Newest::Line),
-                        Some(crate::face::FacePicture::PhaseRing(_)) => self
-                            .values
-                            .and_then(|v| v.ring_live(module.id, widget))
-                            .map(crate::budget::Newest::Ring),
-                        Some(crate::face::FacePicture::Body(_)) => self
-                            .values
-                            .and_then(|v| v.body_live(module.id, widget))
-                            .map(crate::budget::Newest::Body),
-                        Some(crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_)) => self
-                            .values
-                            .and_then(|v| v.contour_live(module.id, widget))
-                            .map(crate::budget::Newest::Contour),
-                        Some(crate::face::FacePicture::Bar(_)) => self
-                            .values
-                            .and_then(|v| v.bar_live(module.id, widget))
-                            .map(crate::budget::Newest::Bar),
-                        Some(
-                            crate::face::FacePicture::Response
-                            | crate::face::FacePicture::TimeTrace
-                            | crate::face::FacePicture::Taps(_)
-                            | crate::face::FacePicture::Chain(_),
-                        )
-                        | None => continue,
-                    }
+                    // A face with no live marks, as a response curve, takes
+                    // no part.
+                    let marks = value.and_then(|v| self.values?.newest_marks(&v.picture, module.id, widget));
+                    let Some(marks) = marks else {
+                        continue;
+                    };
+                    marks
                 };
                 faces.push(crate::budget::MovingFace {
                     face: (module.id, widget),
@@ -1629,6 +1607,9 @@ enum Interaction {
         /// Each axis's twin, the piece of it the axis moves, and its
         /// position now.
         axes: HandleAxes,
+        /// True for a falling level handle, whose value rises as the
+        /// pointer moves down (module-faces.md, The level form).
+        falls: bool,
         /// For a handle on a choice: where the pointer is along the axis,
         /// and the choices' places (module-faces.md, A choice as a
         /// handle's twin).

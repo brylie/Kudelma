@@ -4,12 +4,12 @@ Where each acoustic instrument stands: built or not, compared with a recording o
 
 - **Kind:** living record. The [instrument catalogue](instrument-catalogue.md) holds the plan and the order. This page holds the state.
 - **Source coverage:** the dated [acoustic instrument audit](../research/2026-12-20-acoustic-instrument-coverage.md) maps collection groups and current selectors. A named source match is not a progress state.
-- **Last measured:** 2026-12-20, with the [acoustic review tour](../dev/acoustic-review.md#play-a-build) after #1313 and the drum refit. Each distance below is the voice at velocity 127 against one take.
+- **Last measured:** 2026-12-21, with the [acoustic review tour](../dev/acoustic-review.md#play-a-build). Each distance below is the voice at velocity 127 against one take.
 - **Why it exists:** so that work goes to the family that is missing or furthest from its recordings, and no family is polished while another waits.
 
 ## How to read it
 
-**Compared with** names the open recordings a voice is measured against. The University of Iowa Musical Instrument Samples are single fortissimo notes. The Versilian Community Sample Library (VCSL, CC0) adds single takes of more instruments. No recording is kept in the repository.
+**Compared with** names the open recordings a voice is measured against. The University of Iowa Musical Instrument Samples include single notes and scales at several strengths. The Versilian Community Sample Library (VCSL, CC0) adds single takes of more instruments. No recording is kept in the repository.
 
 **Distance** is the voice at full strength against its recording: how much brighter (+) or duller (−) it is, in octaves, in the attack and then in the body of the note. Half an octave is a difference that a listener hears at once. A recording is one player, one instrument, and one room, so one take places one point and proves little. A voice that is measured more closely has its own table in its family's specification, and that is said in the row.
 
@@ -29,6 +29,8 @@ Where each acoustic instrument stands: built or not, compared with a recording o
 
 - For a bowed string or a pluck, [check the pitch of the take](../dev/acoustic-review.md#compare-at-the-recorded-pitch). Use the matched note to judge tone. Keep the distance here on the named key so the table stays comparable.
 - When the distance misses a change in the strike or ring, [follow the bands through the note](../dev/acoustic-review.md#follow-a-frequency-band-through-a-note). Compare the same times after onset and the same parts of the note. For a pitched note, also check which multiples of its pitch change.
+- To check a swell, a wobble or a sudden stop, [follow the difference through a note](../dev/acoustic-review.md#follow-the-difference-through-a-note). Put the model first. A positive difference means it is louder at that time. In the shape view each track uses its own peak.
+- When one part of the sound fades too soon, [read the difference in each band](../dev/acoustic-review.md#read-the-signed-change-in-each-band). Check the share as well as the level to separate a change of tone from a change of volume.
 - Change a row in the pull request that changes the voice, and name that pull request in the row.
 - Run the tour after a family changes, and copy its distances here with the date above.
 - Quote Brylie's words. Do not sum them up as "good".
@@ -43,7 +45,7 @@ Specification: [bars and bells](../design/bars-and-bells.md).
 | Marimba | Accepted | Iowa, ten takes, three mallets, C2 to C6. VCSL, seven notes at three strengths. | [Its own tables](../design/bars-and-bells.md#the-marimba-against-recordings). From C4 up: −0.23 to +0.02, and 0.0. Below, with yarn: C3 is −1.49 in the attack, and C2 is −1.24 in the body. | 2026-12-20: "Wow! Much more clean and realistic! loving it". Later rounds: "They sound alright", and a yes to the low bars. | The click on C2, the fourth mode, and a second instrument that rings twice as long. #1300, #1304, #1308. |
 | Xylophone | Compared | VCSL, C6, medium mallets, a soft and a loud take | Soft: +0.13 and −0.01. Loud: −0.43 and −0.02. | 2026-12-18: "all good", with the other bars | The loud take's attack is brighter than ours at full strength. Iowa also has a xylophone, which is not fetched. |
 | Vibraphone | Compared | VCSL, A4, a hard and a soft mallet | −0.06 and 0.0, +0.01 and 0.0 | 2026-12-18: "a little like a lo-fi ringtone, still a good start" | Motor and pedal are not compared |
-| Glockenspiel | Compared | VCSL, one take, C6 | −1.62, −0.17 | | The attack is far duller than the take. The octave is sure: the take measures 1054 Hz with nothing an octave under it, though its file is named C5. |
+| Glockenspiel | Accepted | VCSL, G5, C6, C7 and C8 | +0.56, +0.13 | 2026-12-21: "Glockenspiel is ready." | The C5 file measures 1054 Hz, a C6. The four takes sound an octave above their names. #1324. |
 | Celesta | Built | None | | | VCSL and Iowa have none |
 | Tubular bells | Compared | VCSL, C4, a soft and a loud take | Soft: −1.03 and −0.82. Loud: −1.54 and −1.11. | | Far duller than both takes in the attack. The tour lets our note go after 190 ms while the take rings on, and what that does to the body measure was not measured. |
 | Singing bowl | Built | None | | | VCSL and Iowa have none |
@@ -53,9 +55,9 @@ Specification: [bars and bells](../design/bars-and-bells.md).
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
-| Nylon guitar | Built | None | | 2026-12-18: "kind of nailed", and "a little metallic" | Six Iowa classical guitar recordings are at hand. Iowa names the instrument and leaves the strings unspecified. |
+| Nylon guitar | Accepted | University of Iowa, six classical guitar recordings, E2 to B4 | | 2026-12-21: "Guitar and harp are much better :-)" | Softer plucks have less finger rub. Iowa names the Raimundo 118. The strings fitted for the session are unknown. #1326 |
 | Steel guitar | Built | None | | | VCSL and Iowa have none |
-| Harp | Compared | VCSL, D4, one take | −0.12, −0.22 | 2026-12-18: "really good" | |
+| Harp | Accepted | VCSL, D4 in the tour, B1 to B6 at two strengths for the fit | −0.12, −0.24 | 2026-12-21: "Guitar and harp are much better :-)" | #1326 |
 | Lute | Built | None | | | VCSL and Iowa have none. A harpsichord's lute stop is not a lute. |
 | Koto | Built | None | | | VCSL and Iowa have no koto, and no other instrument stands in for it. Names and techniques are checked with sources of the tradition. |
 | Kora | Built | None | | | The same, for the kora |
@@ -124,7 +126,7 @@ Brylie has not heard the shaken instruments since #1273.
 Priorities among the built voices on 2026-12-20
 
 1. **Drums.** Check where individual high tones ring through the strike on frame drum, timpani and hand drum. The frame drum and timpani are up to 0.8 octaves off. Check the snare's late high end separately from the room.
-2. **Glockenspiel and tubular bells.** Both are far duller than their takes in the attack: the glockenspiel by 1.6 octaves, and the tubular bells by 1.0 to 1.5.
+2. **Tubular bells.** The attack is 1.0 to 1.5 octaves duller than the takes.
 3. **Violin.** One take of five, A5, is an octave duller in the body, and the attacks are up to 0.75 octaves duller. The other bodies are within a third of an octave (#1312).
 
-The nylon guitar awaits comparison with Iowa. Nine voices have no recording at hand. They are celesta, singing bowl, steel guitar, lute, koto, kora, erhu, viola da gamba and maracas.
+Nine voices have no recording at hand. They are celesta, singing bowl, steel guitar, lute, koto, kora, erhu, viola da gamba and maracas.

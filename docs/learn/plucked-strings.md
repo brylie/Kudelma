@@ -38,6 +38,19 @@ A string swings up and down, and also from side to side. The body takes more fro
 
 A bare string moves little air. It shakes a body, and the body's own short ring colours every note. It seems that the body must come after the string. But both answer in proportion to what drives them, so the order does not matter: string then body gives the same as body then string. If the body comes first, its answer is part of the pluck. Then only the string's loop is left to run, which costs far less. This is called commuted synthesis. A bow does not work that way ([How a bow sticks and slips](how-a-bow-sticks-and-slips.md)).
 
+## The first sound and the tail
+
+Listen to a nylon guitar or a harp from the instant the finger lets go.
+The bright part of a note can fall away while the string still rings.
+The module gives the first movement of the board and the quieter tail
+different rates of decay. Two short bands of noise stand for the sound
+of the finger against the string. The same stroke repeats exactly.
+
+Try a normal pluck, then turn Body down and play it again. Body at zero
+leaves the bare string. When the control is up, the board colours the
+wave that leaves the string. This extra sound stays outside the delay
+loop, so it cannot change the string's tuning as the note fades.
+
 ## Further reading
 
 - J. Woodhouse, "On the synthesis of guitar plucks", *Acta Acustica* 90, 2004, on what a string loses and how a body answers.

@@ -6,7 +6,26 @@ use loom_dsp::fft::{Complex, Fft};
 use std::f64::consts::TAU;
 
 /// Band powers at one instant.
-type Frame = [f64; BANDS + LAST.len()];
+pub(super) type Frame = [f64; TOTAL + 1];
+
+/// Window power including DC and the parts outside the named bands.
+pub(super) const TOTAL: usize = BANDS + LAST.len();
+
+/// The three time resolutions used in the review, in ms.
+pub(super) const WIDTHS: [usize; 3] = [80, WIDTH, 10];
+
+/// Reserve a longer window for a narrow band. Aim for four bins
+/// at 10 ms and three at 20 ms, using the unpadded bin width.
+pub(super) fn width_for(band: &Band) -> usize {
+    let hz = band.high_hz - band.low_hz;
+    if hz >= 400. {
+        10
+    } else if hz >= 150. {
+        WIDTH
+    } else {
+        80
+    }
+}
 
 /// Window width in milliseconds for the whole note. The step is 5 ms.
 const WIDTH: usize = 20;
@@ -16,7 +35,7 @@ const STEP: usize = WIDTH / 4;
 
 /// Powers through a window of `width` ms. Reuse the transform and its
 /// storage. A time is always the centre of a complete window.
-fn frames(y: &[f64], width: usize, bands: &[Band], nyquist: f64) -> Vec<Frame> {
+pub(super) fn frames(y: &[f64], width: usize, bands: &[Band], nyquist: f64) -> Vec<Frame> {
     let len = width * MS;
     let points = len.next_power_of_two();
     let fft = Fft::new(points);
@@ -33,8 +52,12 @@ fn frames(y: &[f64], width: usize, bands: &[Band], nyquist: f64) -> Vec<Frame> {
                 *z = Complex::new(x * w, 0.);
             }
             work[len..].fill(Complex::default());
+            let total = work[..len].iter().map(|z| z.re * z.re).sum::<f64>() * (gain * points as f64 / 2.);
             fft.forward(&mut work);
             std::array::from_fn(|i| {
+                if i == TOTAL {
+                    return total;
+                }
                 if i >= bands.len() || bands[i].high_hz > nyquist {
                     return 0.;
                 }
@@ -151,23 +174,13 @@ fn parts(trace: &[Frame]) -> Vec<(Part, usize, usize)> {
 /// enough to follow the blow and wide enough to resolve that band.
 pub(super) fn measure(y: &[f64], reference: f64, nyquist: f64, bands: &mut [Band]) -> Vec<(Part, usize, usize)> {
     let mut found = Vec::new();
-    for width in [80, WIDTH, 10] {
+    for width in WIDTHS {
         let trace = frames(y, width, bands, nyquist);
         if width == WIDTH {
             found = parts(&trace);
         }
         for (i, band) in bands.iter_mut().enumerate() {
-            // Use 10 ms for four or more bins, 20 ms for three or more
-            // in that time. The narrowest bands get the 80 ms window.
-            let hz = band.high_hz - band.low_hz;
-            let wanted = if hz >= 400. {
-                10
-            } else if hz >= 150. {
-                WIDTH
-            } else {
-                80
-            };
-            if width == wanted {
+            if width_for(band) == width {
                 times(&trace, i, band, width, reference * FLOOR);
             }
         }

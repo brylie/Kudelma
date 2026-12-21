@@ -370,11 +370,20 @@ fn the_eq_curve_stays_finite_at_a_low_sample_rate() {
     }
 }
 
-/// The Dynamics curve agrees with the sound, in every mode: both use one function.
+/// The Dynamics' transfer face agrees with the sound, in every mode: both
+/// use one function. Duck's face draws the gain, not the level that
+/// leaves, so its gain is compared.
 #[test]
 fn the_dynamics_curve_agrees_with_the_sound() {
-    let loom_core::WidgetKind::Shape { sample, .. } = DYNAMICS.panel.widgets[0].kind else {
-        panic!("the first widget is the curve");
+    let Some((
+        _,
+        loom_core::FaceSpec {
+            draws: loom_core::FaceDraw::Transfer(draw),
+            ..
+        },
+    )) = DYNAMICS.face()
+    else {
+        panic!("Dynamics draws a transfer face");
     };
     for (mode, level) in [(0.0f32, -6.0f32), (1.0, -3.0), (2.0, -30.0), (3.0, -30.0), (4.0, -3.0)] {
         // A slow release holds a compressor at the sine's peak. Expand, Gate,
@@ -400,8 +409,11 @@ fn the_dynamics_curve_agrees_with_the_sound() {
             harness = harness.param(key, *value);
         }
         let render = harness.render();
-        let measured = level + db(peak(render.output(output!(DYNAMICS, "factor")), 4_800));
-        let drawn = sample(&values, (level + 60.0) / 60.0, RATE) * 60.0 - 60.0;
+        // Duck's curve is the gain it applies; every other mode's is the
+        // level that leaves.
+        let gain = db(peak(render.output(output!(DYNAMICS, "factor")), 4_800));
+        let measured = if (draw.gain)(&values) { gain } else { level + gain };
+        let drawn = (draw.curve)(&values, level);
         assert!(
             (measured - drawn).abs() < 0.1,
             "mode {mode}: heard {measured}, drawn {drawn}"
