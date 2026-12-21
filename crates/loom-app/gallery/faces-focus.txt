@@ -128,9 +128,9 @@ Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight:
 Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Low-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "800 Hz" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "800 Hz" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "0.20" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "0.20" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Add" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "A" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "B" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false

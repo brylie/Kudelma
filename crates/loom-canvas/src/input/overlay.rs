@@ -597,13 +597,10 @@ impl CanvasModel<'_> {
             // and ringed in the text colour, the ring twice as wide while it
             // is grabbed (visual-system.md, Marks on controls, the picked
             // part's row).
-            if let (WidgetViewKind::Range { vertical, .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
+            if let (WidgetViewKind::Range { .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
                 let at = |part| self.part_position(m.id, widget, part);
-                let part = match inside.part {
-                    0 => range_handle(rect, *vertical, at(ControlPart::Main), self.style),
-                    2 => range_handle(rect, *vertical, at(ControlPart::Second), self.style),
-                    _ => range_track(rect, *vertical, self.style),
-                };
+                let ends = [at(ControlPart::Main), at(ControlPart::Second)];
+                let part = range_part(&view.kind, rect, inside.part, ends, self.style);
                 let width = p.canvas.part_focus_ring_width * px * if inside.grab.is_some() { 2.0 } else { 1.0 };
                 let radius = part.width.min(part.height) * 0.5;
                 overlay
@@ -691,7 +688,8 @@ impl CanvasModel<'_> {
                         }
                         (WidgetViewKind::Range { vertical, .. }, Some(part)) => {
                             let at = self.part_position(module, widget, part);
-                            range_handle(rect, *vertical, at, self.style).expand(gap)
+                            range_handle(range_cell(&view.kind, rect, self.style), *vertical, at, self.style)
+                                .expand(gap)
                         }
                         _ => focus_ring(&view.kind, rect, self.style).0,
                     };

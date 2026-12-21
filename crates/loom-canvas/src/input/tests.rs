@@ -4,6 +4,8 @@ use super::*;
 use crate::WidgetValue;
 use crate::scene::{CableView, ModuleView, PanelView, PortShape, PortView, WidgetView};
 
+mod range_below;
+
 /// Shift alone.
 const SHIFT: Modifiers = Modifiers {
     shift: true,
@@ -4241,6 +4243,7 @@ fn hover_text_follows_the_part_under_the_pointer() {
         widgets: vec![widget(
             WidgetViewKind::Range {
                 vertical: false,
+                name: crate::scene::NameSide::Above,
                 parts: parts(),
             },
             0,
@@ -4298,6 +4301,7 @@ fn hiding_a_range_ends_the_inside() {
         let mut range = widget(
             WidgetViewKind::Range {
                 vertical: false,
+                name: crate::scene::NameSide::Above,
                 parts: Box::default(),
             },
             0,
@@ -6832,6 +6836,7 @@ fn a_press_with_the_shortcut_key_moves_the_keys_as_a_plain_press_does() {
             widget(
                 WidgetViewKind::Range {
                     vertical: false,
+                    name: crate::scene::NameSide::Above,
                     parts: Box::default(),
                 },
                 0,

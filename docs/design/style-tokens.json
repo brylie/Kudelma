@@ -1687,7 +1687,7 @@
       },
       "symbol_top": {
         "$type": "dimension",
-        "$value": { "value": 10, "unit": "px" },
+        "$value": { "value": 13, "unit": "px" },
         "$description": "The room above a symbol in its cell.",
         "$extensions": {
           "org.loomdsp": {
@@ -1708,7 +1708,7 @@
       },
       "symbol_value": {
         "$type": "dimension",
-        "$value": { "value": 44, "unit": "px" },
+        "$value": { "value": 45, "unit": "px" },
         "$description": "From the top of a symbol's cell to the middle of its value.",
         "$extensions": {
           "org.loomdsp": {

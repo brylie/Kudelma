@@ -215,6 +215,8 @@ pub enum WidgetViewKind {
     Range {
         /// True for a vertical track, false for a horizontal one.
         vertical: bool,
+        /// Where its caption is: under a horizontal track in a row of dials.
+        name: NameSide,
         /// The text of `low`, then of `high`.
         parts: Box<[PartText; 2]>,
     },
@@ -353,6 +355,7 @@ impl WidgetViewKind {
             Self::Toggle { name, .. }
             | Self::Number { name, .. }
             | Self::Select { name, .. }
+            | Self::Range { name, .. }
             | Self::Light { name } => *name,
             _ => NameSide::Above,
         }
@@ -365,6 +368,7 @@ impl WidgetViewKind {
         if let Self::Toggle { name, .. }
         | Self::Number { name, .. }
         | Self::Select { name, .. }
+        | Self::Range { name, .. }
         | Self::Light { name } = &mut self
         {
             *name = side;
@@ -672,6 +676,8 @@ pub struct PanelView {
     /// The outputs in bands, one for each row of the panel, or `None` for a
     /// plain column (panels.md, Beside the ports).
     pub bands: Option<BandsView>,
+    /// The rows whose widgets stand half a grid unit right (panels.md).
+    pub half_right: Vec<u8>,
 }
 
 /// What an output in a band is, drawn in place of its name.
@@ -970,7 +976,7 @@ impl ModuleView {
         if let WidgetViewKind::Grid(grid) = &widget.kind
             && let Some(size) = grid.larger_size()
         {
-            let at = self.panel_rect(widget.x, widget.y, w, h).position();
+            let at = self.panel_rect(widget.x, widget.y, w, h).position() + self.half_shift(widget);
             return Some(Rect::new(at, size));
         }
         let push = self.display_push(widget);
@@ -999,33 +1005,11 @@ impl ModuleView {
         };
         Some(Rect::new(
             Point::new(
-                origin.x + f32::from(widget.x) * GRID + push.x,
+                origin.x + f32::from(widget.x) * GRID + push.x + self.half_shift(widget).x,
                 origin.y + f32::from(widget.y) * GRID + push.y,
             ),
             Size::new(f32::from(w) * GRID + extra.width, f32::from(h) * GRID + extra.height),
         ))
-    }
-
-    /// The world bounds of the rectangle at (`x`, `y`) of the panel, in grid
-    /// units.
-    fn panel_rect(&self, x: u8, y: u8, width: u8, height: u8) -> Rect {
-        let origin = self.panel_origin();
-        Rect::new(
-            Point::new(origin.x + f32::from(x) * GRID, origin.y + f32::from(y) * GRID),
-            Size::new(f32::from(width) * GRID, f32::from(height) * GRID),
-        )
-    }
-
-    /// The world bounds of the panel's frame `index`: the border of a group.
-    pub fn frame_bounds(&self, index: usize) -> Option<Rect> {
-        let frame = self.panel.frames.get(index)?;
-        Some(self.panel_rect(frame.x, frame.y, frame.width, frame.height))
-    }
-
-    /// The world bounds of the panel's label `index`: the room of its text.
-    pub fn label_bounds(&self, index: usize) -> Option<Rect> {
-        let label = self.panel.labels.get(index)?;
-        Some(self.panel_rect(label.x, label.y, label.width, 1))
     }
 
     /// The far edges of the shown trace displays, in grid units as declared:
@@ -1983,5 +1967,6 @@ pub fn snap(point: Point) -> Point {
     Point::new((point.x / GRID).round() * GRID, (point.y / GRID).round() * GRID)
 }
 
+mod placement;
 #[cfg(test)]
 pub(crate) mod tests;

@@ -25,6 +25,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod live_positions;
 mod live_shape;
+mod port_view;
+use port_view::{output_indexes, port_view};
 
 pub(crate) use live_positions::{HeldPositions, LiveSource};
 
@@ -196,25 +198,6 @@ pub fn family_word(icon: &str) -> Option<&'static str> {
         .map(loom_core::Family::label)
 }
 
-fn port_view(spec: &PortSpec, d: &ModuleDescriptor, params: &[f32], width: loom_core::Width) -> PortView {
-    // A range that follows a choice reads the held choice's span (ADR-0095).
-    let (min, max) = spec.range_at(d, params);
-    let mut hover = HoverText::new(
-        spec.label,
-        &format!("{} Usually {min} to {max}.", spec.description),
-        spec.name,
-    );
-    append_width(&mut hover, width);
-    PortView {
-        label: spec.label.to_string(),
-        hover,
-        signal: signal_role(spec.signal),
-        shape: signal_shape(spec.signal),
-        badge: 0,
-        follows_transport: None,
-    }
-}
-
 /// Adds the same width hint to direct and sub-patch output ports.
 fn append_width(hover: &mut HoverText, width: loom_core::Width) {
     if let Some(label) = width_label(width) {
@@ -270,18 +253,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             let kind = match w.kind {
                 WidgetKind::XyPad { y, corners } => WidgetViewKind::XyPad {
                     parts: Box::new([part_text(d, w.bind()), part_text(d, y)]),
-                    corners: corners.map(|names| {
-                        // The registry checked each names an output.
-                        names.map(|name| {
-                            d.outputs
-                                .iter()
-                                .position(|port| port.name == name)
-                                .unwrap_or(usize::MAX)
-                        })
-                    }),
+                    corners: corners.map(|names| output_indexes(d, names)),
                 },
                 WidgetKind::Range { high, vertical } => WidgetViewKind::Range {
                     vertical,
+                    name: NameSide::Above,
                     parts: Box::new([part_text(d, w.bind()), part_text(d, high)]),
                 },
                 WidgetKind::Meter => WidgetViewKind::Meter {
@@ -531,6 +507,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         widgets,
         labels,
         beside_ports: d.panel.beside_ports,
+        half_right: d.panel.half_right.to_vec(),
         bands: d.panel.bands.map(|bands| BandsView {
             symbols: bands
                 .symbols

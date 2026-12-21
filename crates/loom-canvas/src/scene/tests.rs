@@ -1214,8 +1214,7 @@ fn a_designed_panel_does_not_grow() {
             widgets: 1..1,
         }],
         designed: true,
-        beside_ports: false,
-        bands: None,
+        ..PanelView::default()
     };
     let initial = m.bounds();
     m.size = Some((60, 60));
