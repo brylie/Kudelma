@@ -487,7 +487,7 @@ impl Half {
         if self.step != 0.0 {
             self.delay += self.step;
             // A slow movement needs new weights only once it has gone as far as
-            // four of its fastest steps. A vibrato moves the delay slowly all the
+            // four times the fastest step that still counts as slow. A vibrato moves the delay slowly all the
             // time, and the weights cost the most of a sample.
             if self.step.abs() > SLOW || (self.delay - self.pointed).abs() >= STALE {
                 self.point();
@@ -927,7 +927,8 @@ impl State {
                 self.late = late_at(&self.loss, centre);
             }
             // While the hand rocks, the loss delays every swing as it does the
-            // note: the pitch differs by a fifth of a cent at most, at 12 cents.
+            // note. On E6 the pitch differs by a fifth of a cent at most at 12
+            // cents, and by a cent and a half, 3% of the swing, at 50.
             let late = if swung == 1.0 {
                 late_at(&self.loss, hz)
             } else {

@@ -40,7 +40,7 @@ The dataset also has the bridge admittance of the three violins. Above about 1 k
 A small feedback delay network after the body's tone filter: four delay lines of 5 to 9 ms, mixed by a Hadamard matrix, each with a one-pole loss filter so the decay time falls with frequency (Stautner and Puckette 1982; Jot and Chaigne 1991). It gives the many overlapping resonances that a violin body has above about 1 kHz, as a statistical response rather than a list of modes (Cremer 1981; Woodhouse 2004; Weinreich 1997). Only the part above 400 Hz passes through it, so the low body modes keep the shape the tone filter gives them. Its size follows the instrument, and the erhu, whose skin has no such response, has none.
 
 - Cost: 0.24% to 0.28% of real time for one violin voice; 64 voices 13.2% to 15.5%. Memory per voice 17 KB to 28 KB at 48 kHz. A player in a section costs about 17% more (before step 2's savings).
-- Loudness: the table that evens the notes uses the network's exact answer at each partial, averaged over a semitone. The softest and loudest violin notes are 4.0 dB apart, against 1.6 dB before; a real body also makes some notes stronger than others.
+- Loudness: the table that evens the notes uses the network's exact answer at each partial, averaged over a semitone. The softest and loudest violin notes are 4.0 dB apart after step 1 (3.6 dB after step 2), against 1.6 dB before; a real body also makes some notes stronger than others.
 - Tried and dropped: reading the delays between samples, so the resonances sit at the same frequencies at every rate. It cost 1.2 points of the 64-voice budget and did not change the 96 kHz check, where the violin's top note sits on the steep side of a dip.
 - Result: see the table above.
 - Tried and dropped: 16 narrow peaking sections fitted to the CNSM admittance. They moved the partials by only 0.3 to 0.6 dB, at a similar cost.
@@ -51,7 +51,7 @@ A violinist's hand is never still. So the solo voice has a vibrato of its own, w
 
 The CNSM players swing wider, 28 cents in their pieces. We keep 12 cents, as the section does, so a held note is not a show of vibrato. Whether to raise it is a listening call.
 
-- Cost: at first 32% more for 64 voices, as the moving delays redid their reading weights and loss filter. Now the loss filter and its delay stay while the hand rocks round the same note, the weights are worked out again only once the delay has moved by four of its slowest steps, and the hand uses short polynomial curves. 64 voices cost 15.8% with the hand and 14.8% without. A player in a section costs 2 to 5% more than one voice.
+- Cost: at first 32% more for 64 voices, as the moving delays redid their reading weights and loss filter. Now the loss filter and its delay stay while the hand rocks round the same note, the weights are worked out again only once the delay has moved by 0.008 samples: four times the fastest movement in each sample that still counts as slow, and the hand uses short polynomial curves. 64 voices cost 15.8% with the hand and 14.8% without. A player in a section costs 2 to 5% more than one voice.
 - Result: see the table above. A still hand gives the same sound as step 1 within one step of 16-bit audio.
 
 ### 3. Friction that heats
