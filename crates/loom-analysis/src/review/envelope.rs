@@ -7,6 +7,7 @@
 //! for the offline review (2026). See docs/dev/acoustic-review.md.
 
 mod timing;
+pub(crate) mod traces;
 
 use super::signals::{POINTS, RATE, Spectra, bin_hz, db, median, round_to};
 use serde::Serialize;
