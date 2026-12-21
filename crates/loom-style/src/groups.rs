@@ -25,7 +25,7 @@ pub use chrome::{
 };
 pub use faces::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceLegend, FaceLine,
-    FaceMinimums, FaceRing, FaceTaps, FaceWell, Faces,
+    FaceMinimums, FaceRing, FaceTaps, FaceTrace, FaceWell, Faces,
 };
 pub use icons::Icons;
 pub use picture::Picture;

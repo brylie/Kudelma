@@ -2456,10 +2456,8 @@ impl ModuleDescriptor {
         {
             return Err(format!("mode `{mode}`: needs a parameter with choice names"));
         }
-        for read in face.reads {
-            if self.display_index(read).is_none() {
-                return Err(format!("reads `{read}`: no such display value"));
-            }
+        if let Some(read) = face.reads.iter().find(|read| self.display_index(read).is_none()) {
+            return Err(format!("reads `{read}`: no such display value"));
         }
         match face.draws {
             FaceDraw::Bar(draw) => {
@@ -2481,6 +2479,7 @@ impl ModuleDescriptor {
                     return Err("a bar face has no handles: the transport moves it".to_string());
                 }
             }
+            FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::Contour(draw) => {
                 if !face.reads.contains(&draw.place) {
                     return Err(format!("a contour face draws `{}`, so it must read it", draw.place));

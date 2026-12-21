@@ -169,6 +169,19 @@ impl Style {
         with_alpha(self.roles.phase, self.faces.line.zone_alpha)
     }
 
+    /// A time trace's zone, such as a window or a hold zone: the
+    /// Modulation tint at `faces.line.zone_alpha` (module-faces.md, The
+    /// time trace).
+    pub const fn trace_zone(&self) -> Color {
+        with_alpha(self.roles.modulation_text, self.faces.line.zone_alpha)
+    }
+
+    /// The span a time trace's output can reach: the Modulation tint at
+    /// `faces.trace.span_alpha`, fainter than a zone.
+    pub const fn trace_span(&self) -> Color {
+        with_alpha(self.roles.modulation_text, self.faces.trace.span_alpha)
+    }
+
     /// A face's band: the modulation assignment colour at
     /// `faces.band_alpha` (module-faces.md, The band; G11).
     pub const fn face_band(&self) -> Color {
@@ -251,6 +264,21 @@ impl Style {
     /// A level history's columns: light off mixed toward light on.
     pub fn trace_dim(&self) -> Color {
         mix(self.roles.light_off, self.roles.light_on, self.canvas.trace_dim_mix)
+    }
+
+    /// A time trace's input line, what goes in: its signal's colour mixed
+    /// toward the face's well by its role's share, the lowest that keeps
+    /// 3:1 (module-faces.md, The time trace).
+    pub fn trace_faint(&self, role: SignalRole) -> Color {
+        let t = &self.faces.trace;
+        let share = match role {
+            SignalRole::Audio => t.faint_audio,
+            SignalRole::Modulation => t.faint_modulation,
+            SignalRole::Pitch => t.faint_pitch,
+            SignalRole::Gate => t.faint_gate,
+            SignalRole::Phase => t.faint_phase,
+        };
+        mix(self.surfaces.face_well, self.signal(role), share)
     }
 
     /// An XY scope's line fading with its `age`, from the canvas (0) to its

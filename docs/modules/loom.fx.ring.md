@@ -34,8 +34,9 @@ Multiplies the input by a second signal, from tremolo to metallic ring tones.
 
 ## Panel
 
-7 by 3 grid units.
+11 by 8 grid units.
 
+- Time trace face
 - Knob: **Frequency** (`frequency`)
 - Knob: **Mix** (`mix`)
 

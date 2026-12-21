@@ -38,8 +38,9 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 
 ## Panel
 
-12 by 6 grid units.
+12 by 12 grid units.
 
+- Time trace face
 - Select: **Mode** (`mode`)
 - Select: **Distribution** (`distribution`)
 - Range: **Low** (`low`) to **High** (`high`)

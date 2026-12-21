@@ -8502,6 +8502,188 @@
         }
       }
     },
+    "trace": {
+      "$description": "A time trace's lines, lane, and dashed marks (module-faces.md, The time trace).",
+      "faint_audio": {
+        "$type": "number",
+        "$value": 0.5,
+        "$description": "How much of an Audio input's colour its line keeps over the well: the lowest share that still gives 3:1.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "faint_modulation": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "The same for a Modulation input.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "faint_pitch": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "The same for a Pitch input.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "faint_gate": {
+        "$type": "number",
+        "$value": 0.45,
+        "$description": "The same for a Gate input.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "faint_phase": {
+        "$type": "number",
+        "$value": 0.85,
+        "$description": "The same for a Phase input.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "input": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "An input's line width: thinner than an output's (`faces.curve.width`), so the two differ by width as well as strength (SC 1.4.1).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "lane": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The height of the lane under the plot, where a gate is lit.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "lane_gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between the plot and the lane.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "lane_min": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The narrowest lit run in the lane, so a pulse one sample long still shows.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "threshold_dash": {
+        "$description": "A threshold's dash and the space after it (G24).",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "A threshold's dash and the space after it (G24).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "A threshold's dash and the space after it (G24).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "threshold_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A threshold's width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "edge_dash": {
+        "$description": "A band edge's dash and the space after it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "A band edge's dash and the space after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "A band edge's dash and the space after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "edge_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "A band edge's width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "edge_clear": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The least room between a band edge and the threshold it follows: an edge nearer draws no dashes, and its band shows it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "span_alpha": {
+        "$type": "number",
+        "$value": 0.1,
+        "$description": "How strongly the span an output can reach is filled: fainter than a zone (`faces.line.zone_alpha`).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -8713,6 +8895,52 @@
           "$type": "dimension",
           "$value": { "value": 64, "unit": "px" },
           "$description": "A bar face: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "time_trace": {
+        "$description": "A time trace: width and height. The age row must fit, so it is a little larger than a response curve.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 165, "unit": "px" },
+          "$description": "A time trace: width and height. The age row must fit, so it is a little larger than a response curve.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 75, "unit": "px" },
+          "$description": "A time trace: width and height. The age row must fit, so it is a little larger than a response curve.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "time_trace_lane": {
+        "$description": "A time trace with a lane under its plot: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 165, "unit": "px" },
+          "$description": "A time trace with a lane under its plot: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 90, "unit": "px" },
+          "$description": "A time trace with a lane under its plot: width and height.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "size"
