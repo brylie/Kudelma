@@ -265,7 +265,7 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far a click may wander before it is a drag: hit slop",
     ),
     behaviour(
-        "crates/loom-canvas/src/input/paint.rs",
+        "crates/loom-canvas/src/input/paint/badges.rs",
         "BADGE_REACH",
         "how far past its tile a badge can reach, so an off-screen tile is skipped: a rendering detail",
     ),

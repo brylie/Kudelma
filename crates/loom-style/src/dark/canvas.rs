@@ -148,7 +148,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         symbol: [36.0, 18.0],
         symbol_top: 13.0,
         symbol_line: 2.0,
-        symbol_value: 45.0,
+        symbol_value: 44.0,
         symbol_inset: 3.0,
         symbol_clear: 1.0,
         well_shade: 3.0,

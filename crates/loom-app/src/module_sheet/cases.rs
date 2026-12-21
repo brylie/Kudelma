@@ -246,6 +246,9 @@ const LFO: &[Case] = &[
     ),
     Case::of("Flat at 0.25", &[("amount", Number(0.0)), ("offset", Number(0.25))]),
     Case::of("Past 1", &[("amount", Number(1.0)), ("offset", Number(0.5))]),
+    // The 4-unit boxes keep their units (designer, 2026-12-21).
+    Case::of("Rate 0.95 Hz focused", &[("rate", Number(0.95))]).control("rate"),
+    Case::of("Skew +100% focused", &[("skew", Number(1.0))]).control("skew"),
 ];
 
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
