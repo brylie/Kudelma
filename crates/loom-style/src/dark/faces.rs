@@ -151,6 +151,7 @@ pub(crate) const FACES: Faces = Faces {
         chain: [160.0, 85.25],
         body: [160.0, 85.25],
         contour: [160.0, 64.0],
+        waveform: [165.0, 60.0],
         bar: [120.0, 64.0],
         time_trace: [165.0, 75.0],
         time_trace_lane: [165.0, 90.0],

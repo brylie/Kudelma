@@ -105,7 +105,8 @@ fn each_bass_drum_gets_its_own_stroke() {
         ("vcsl-bass-drum-concert", "Ring at 3", r#""ring":3.0"#),
     ] {
         item.id = id.into();
-        tour.against_recording(temp.path(), &item, &mut Vec::new()).unwrap();
+        tour.against_recording(temp.path(), &item, &mut Vec::new(), &mut super::tuning::Table::new())
+            .unwrap();
         let case = tour.report.cases.last().unwrap();
         assert!(case["note"].as_str().unwrap().contains(setting));
         let tracks = case["tracks"].as_array().unwrap();

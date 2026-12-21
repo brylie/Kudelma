@@ -195,3 +195,122 @@ fn a_backward_phase_is_band_limited_with_the_step_size() {
     assert!((backward.tick(0.25) - triangle(0.25, step)).abs() < 1e-5);
     assert_ne!(triangle(0.25, step), triangle(0.25, -step));
 }
+
+/// Every slow wave, for the skew tests.
+const SLOW_WAVES: [SlowWave; 5] = [
+    SlowWave::Sine,
+    SlowWave::Triangle,
+    SlowWave::RampUp,
+    SlowWave::RampDown,
+    SlowWave::Square,
+];
+
+/// A skew of 0 gives every shape exactly as it was, bit for bit, so patches
+/// saved before Skew play the same.
+#[test]
+fn no_skew_changes_nothing() {
+    let corner = skew_corner(0.0, 0.95);
+    assert_eq!(corner.to_bits(), 0.5_f64.to_bits());
+    for wave in SLOW_WAVES {
+        for i in 0..1000 {
+            let p = f64::from(i) / 1000.0;
+            assert_eq!(
+                wave.skewed(p, corner).to_bits(),
+                wave.value(p).to_bits(),
+                "{wave:?} at {p}"
+            );
+        }
+    }
+}
+
+/// The phase of the peak of a sine or triangle, found by search.
+fn peak_place(wave: SlowWave, corner: f64) -> f64 {
+    let n = 10_000;
+    let at = |i: u32| f64::from(i) / f64::from(n);
+    (0..n)
+        .max_by(|a, b| wave.skewed(at(*a), corner).total_cmp(&wave.skewed(at(*b), corner)))
+        .map_or(0.0, at)
+}
+
+/// A negative skew makes a sine and a triangle rise faster and fall slower,
+/// a positive one the reverse. The trough stays at phase 0.75.
+#[test]
+fn skew_moves_the_peak() {
+    for wave in [SlowWave::Sine, SlowWave::Triangle] {
+        let (early, middle, late) = (
+            peak_place(wave, skew_corner(-0.5, 0.95)),
+            peak_place(wave, 0.5),
+            peak_place(wave, skew_corner(0.5, 0.95)),
+        );
+        assert!((middle - 0.25).abs() < 1e-3, "{wave:?} {middle}");
+        assert!(early < middle && middle < late, "{wave:?} {early} {middle} {late}");
+        // The rise from the trough takes a quarter of the cycle at -50%.
+        assert!((early - (0.75 + 0.25 - 1.0)).abs() < 1e-3, "{wave:?} {early}");
+        for corner in [0.1, 0.5, 0.9] {
+            assert!(
+                (wave.skewed(0.75, corner) + 1.0).abs() < 1e-6,
+                "{wave:?} trough at {corner}"
+            );
+        }
+    }
+}
+
+/// At full skew a triangle is a ramp: it rises over the whole cycle at +100%
+/// and falls over it at -100%, from the trough.
+#[test]
+fn a_fully_skewed_triangle_is_a_ramp() {
+    let (up, down) = (skew_corner(1.0, 1.0), skew_corner(-1.0, 1.0));
+    let mut last_up = f32::NEG_INFINITY;
+    let mut last_down = f32::INFINITY;
+    // Across the cycle from the trough, leaving out the steep edge at its end.
+    for i in 0..990 {
+        let p = (0.75 + f64::from(i) / 1000.0).fract();
+        let (rising, falling) = (SlowWave::Triangle.skewed(p, up), SlowWave::Triangle.skewed(p, down));
+        assert!(rising >= last_up, "rises at {p}");
+        // The fall starts after the steep rise at the trough.
+        assert!(i < 2 || falling <= last_down, "falls at {p}");
+        (last_up, last_down) = (rising, falling);
+    }
+    // A straight ramp: half way through, half way up.
+    assert!(SlowWave::Triangle.skewed(0.25, up).abs() < 1e-5);
+}
+
+/// A skewed square is a pulse of another width: high for the corner's share
+/// of the cycle.
+#[test]
+fn a_skewed_square_is_a_pulse() {
+    let corner = skew_corner(0.5, 0.95);
+    assert_eq!(SlowWave::Square.skewed(0.74, corner), 1.0);
+    assert_eq!(SlowWave::Square.skewed(0.76, corner), -1.0);
+    let corner = skew_corner(-0.5, 0.95);
+    assert_eq!(SlowWave::Square.skewed(0.24, corner), 1.0);
+    assert_eq!(SlowWave::Square.skewed(0.26, corner), -1.0);
+}
+
+/// The limit holds the corner inside the cycle, so the shorter part keeps a
+/// length, and NaN counts as no skew.
+#[test]
+fn the_limit_holds_the_corner() {
+    assert_eq!(skew_corner(1.0, 0.95), 0.975);
+    assert!((skew_corner(-1.0, 0.95) - 0.025).abs() < 1e-12);
+    assert_eq!(skew_corner(-3.0, 0.5), 0.25);
+    assert_eq!(skew_corner(f32::NAN, 0.95), 0.5);
+    assert!(skew_corner(1.0, 2.0) < 1.0);
+    assert!(skew_corner(-1.0, 2.0) > 0.0);
+}
+
+/// A skewed phase stays inside the cycle and keeps the shape continuous
+/// where the cycle wraps.
+#[test]
+fn a_skewed_phase_stays_in_the_cycle() {
+    for start in [0.0, 0.5, 0.75] {
+        for corner in [0.025, 0.3, 0.7, 0.975] {
+            for i in 0..=1000 {
+                let p = f64::from(i) / 1000.0;
+                let bent = skew_phase(p.min(1.0 - 1e-12), start, corner);
+                assert!((0.0..1.0).contains(&bent), "{start} {corner} {p} -> {bent}");
+            }
+            assert!((skew_phase(start, start, corner) - start).abs() < 1e-12);
+        }
+    }
+}

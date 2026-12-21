@@ -6,14 +6,17 @@
 //! The `table` slot holds built-in tables only, until each audio file can
 //! state its rights (module-data.md, Built-in tables only).
 
+use crate::symbols::{SYMBOL_AMOUNT, SYMBOL_OFFSET, SYMBOL_POSITION, SYMBOL_RATE, SYMBOL_SKEW};
 use loom_core::signal::{EdgeDetector, pitch};
 use loom_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
     ProcessContext, SignalType, Widget, data_index, input_index, param_index,
 };
-use loom_core::{Builtin, FillsRole, PanelRead, roles};
-use loom_dsp::oscillator::SlowWave;
+use loom_core::{
+    Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, PanelRead, WaveCapture, WaveformDraw, roles,
+};
+use loom_dsp::oscillator::{SlowWave, skew_corner, skew_phase};
 use loom_dsp::phase::Phasor;
 use loom_dsp::wavetable::reader::Reader;
 use loom_rt::Smoothed;
@@ -38,22 +41,33 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         AMOUNT_PARAM,
         OFFSET_PARAM,
         POSITION_PARAM,
+        SKEW_PARAM,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Lfo::new(config))),
     panel: Panel::new(15, 12, WIDGETS),
-    displays: &[DisplaySpec {
-        name: "read_position",
-        label: "Read position",
-        description: "The frame of the table read now, from 0 to 1, with modulation, on the Wavetable shape.",
-        kind: DisplayKind::Level,
-        range: DisplayRange {
-            min: 0.0,
-            max: 1.0,
-            unit: "",
-            format: loom_core::DisplayFormat::Number { decimals: 2 },
+    displays: &[
+        DisplaySpec {
+            name: "read_position",
+            label: "Read position",
+            description: "The frame of the table read now, from 0 to 1, with modulation, on the Wavetable shape.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: 1.0,
+                unit: "",
+                format: loom_core::DisplayFormat::Number { decimals: 2 },
+            },
+            text: None,
         },
-        text: None,
-    }],
+        DisplaySpec {
+            name: "phase_now",
+            label: "Phase now",
+            description: "Where the wave is in its cycle now, from 0 to 1: the dot on the face.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+    ],
     data: &[DataSlotSpec {
         name: "table",
         label: "Table",
@@ -121,7 +135,7 @@ const OUTPUTS: &[PortSpec] = &[
         name: "out180",
         label: "Out +180°",
         signal: SignalType::Modulation,
-        description: "The same wave half a cycle ahead. For the sine, the triangle, and the square it is Out inverted.",
+        description: "Out half a cycle later. The same as Out inverted while Skew is 0, for the sine, the triangle, and the square.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -233,6 +247,39 @@ const OFFSET_PARAM: ParamSpec = ParamSpec {
 .signed()
 .smooth(0.005);
 
+/// `skew`: where the wave's peak falls in its cycle.
+const SKEW_PARAM: ParamSpec = ParamSpec {
+    name: "skew",
+    label: "Skew",
+    description: "Where the peak falls in the cycle. 0 is even; below 0 the wave rises faster and falls slower, above 0 the reverse. \
+                  A triangle becomes a ramp at the ends, and a square becomes a pulse of another width. \
+                  At fast rates the ends are held back a little, so the steep side stays a slope.",
+    min: -1.0,
+    max: 1.0,
+    default: 0.0,
+    unit: "",
+    options: ParamOptions::DEFAULT,
+}
+.percent()
+.signed()
+.smooth(0.005);
+
+/// The shortest time the shorter part of a skewed cycle lasts, in seconds:
+/// its length at a skew of 95% at the top rate, 50 Hz. A shorter edge would
+/// click (p1-modules.md, LFO, Skew).
+const SKEW_EDGE: f64 = 0.0005;
+
+/// The largest skew while a phase drives the LFO, which knows no rate then:
+/// the limit at the top rate.
+const SKEW_DRIVEN: f64 = 0.95;
+
+/// The largest skew at a free rate in Hz, so the shorter part of the cycle
+/// lasts at least [`SKEW_EDGE`]: 95% at 50 Hz, 99.9% at 1 Hz.
+fn skew_limit(rate: f64) -> f64 {
+    let rate = if rate.is_finite() { rate.abs() } else { 0.0 };
+    (1.0 - 2.0 * SKEW_EDGE * rate).max(0.0)
+}
+
 /// The shape of the LFO that reads its table.
 const WAVETABLE_SHAPE: u32 = 5;
 
@@ -250,37 +297,120 @@ const POSITION_PARAM: ParamSpec = ParamSpec {
 .smooth(0.005)
 .shown_when("shape", &[WAVETABLE_SHAPE]);
 
-/// The panel. The Wave preview shows on shapes 0 to 4. On the Wavetable
-/// shape, which it cannot draw, a readout of the same size names the table
-/// and the frames Position mixes, so the tile keeps its size; the frames view
-/// (#288) takes that place later. Position shows on the Wavetable shape only.
+/// The panel: the waveform face across the top, the Sync and Shape
+/// selects under it, then one row of value boxes: Rate (or Cycles in
+/// Synced), Amount, Offset, Skew, and Position on the Wavetable shape only
+/// (module-faces.md, The Waveform face).
 const WIDGETS: &[Widget] = &[
-    Widget::shape(0, 0, 15, "out", "Wave", |params, x, _| lfo_preview(params, x)).shown_when("shape", &[0, 1, 2, 3, 4]),
-    Widget::readout_text(0, 0, 15, "read_position", table_text)
-        .shown_when("shape", &[WAVETABLE_SHAPE])
-        .high(6),
+    Widget::face(0, 0, 15, 6, &LFO_FACE),
     Widget::select(0, 6, "sync").wide(7),
     Widget::select(8, 6, "shape").wide(7),
     // One of these shows, by the sync mode (ADR-0030).
-    Widget::knob(0, 9, "rate"),
-    Widget::number(0, 9, "cycles").wide(3),
-    Widget::knob(4, 9, "amount"),
-    Widget::knob(8, 9, "offset"),
-    Widget::knob(12, 9, "position"),
+    Widget::symbol(0, 9, "rate", SYMBOL_RATE),
+    Widget::symbol(0, 9, "cycles", SYMBOL_RATE),
+    Widget::symbol(3, 9, "amount", SYMBOL_AMOUNT),
+    Widget::symbol(6, 9, "offset", SYMBOL_OFFSET),
+    Widget::symbol(9, 9, "skew", SYMBOL_SKEW),
+    Widget::symbol(12, 9, "position", SYMBOL_POSITION),
 ];
 
-/// One cycle of the wave the outputs give, with Amount and Offset, for the
-/// read-only tile preview. The box holds −1 to 1, so a part past ±1 is drawn
-/// at its edge.
-fn lfo_preview(params: &[f32], x: f32) -> f32 {
-    let at = |index: usize| params.get(index).copied().unwrap_or(LFO.params[index].default);
-    let shape = at(Lfo::SHAPE).round() as u8;
-    let wave = Lfo::wave(shape, f64::from(loom_dsp::phase::wrap(x)));
-    ((at(Lfo::AMOUNT) * wave + at(Lfo::OFFSET) + 1.0) * 0.5).clamp(0.0, 1.0)
+/// The LFO's face: one cycle of what Out sends, in its real range, with
+/// handles for Offset, Amount, and Skew, and a dot at the phase now
+/// (module-faces.md, The Waveform face).
+static LFO_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Waveform,
+    handles: &[Handle::level("offset"), Handle::level("amount"), Handle::along("skew")],
+    reads: &["phase_now"],
+    mode: Some("shape"),
+    draws: FaceDraw::Waveform(WaveformDraw {
+        wave: lfo_cycle,
+        handle: lfo_handle,
+        start: lfo_start,
+        range: [-1.0, 1.0],
+        phase: Some("phase_now"),
+        notes: None,
+        words: Some(table_text),
+        said: &["rate", "cycles", "amount", "offset", "skew"],
+        capture: Some(WaveCapture {
+            input: "phase",
+            phase: "phase",
+            out: "out",
+            always: reads_table,
+        }),
+    }),
+};
+
+/// The parameter `index` at `params`, or its default.
+fn param_at(params: &[f32], index: usize) -> f32 {
+    params.get(index).copied().unwrap_or(LFO.params[index].default)
 }
 
-/// The readout in the preview's place on the Wavetable shape: the table, and
-/// the two frames Position mixes, by name for Basic and by number for the
+/// The corner of the skew the face draws at `params`, as the engine bends
+/// it with no cable: by the rate in Free mode, at 95% in Synced mode.
+fn face_corner(params: &[f32]) -> f64 {
+    let at = |index| param_at(params, index);
+    let limit = if at(Lfo::SYNC) >= 0.5 {
+        SKEW_DRIVEN
+    } else {
+        skew_limit(f64::from(at(Lfo::RATE)))
+    };
+    skew_corner(at(Lfo::SKEW), limit)
+}
+
+/// The shape at `params`, from 0 to 5.
+fn shape_at(params: &[f32]) -> u8 {
+    param_at(params, Lfo::SHAPE).round().clamp(0.0, WAVETABLE_SHAPE as f32) as u8
+}
+
+/// The phase at the face's left edge: 0.5 for the ramps, drawn from their
+/// jump, so one whole rise or fall spans the face and Skew's handle starts
+/// in its middle; 0 for the other shapes.
+fn lfo_start(params: &[f32]) -> f32 {
+    if matches!(shape_at(params), 2 | 3) { 0.5 } else { 0.0 }
+}
+
+/// What Out sends at `t`, from 0 to 1 across the face, at `params`, with
+/// Amount, Offset, and Skew, from the phase [`lfo_start`]. The Wavetable
+/// shape is NaN, which draws no line, until its first cycle is captured:
+/// the face cannot read a table, and a flat line would say it sends 0.
+fn lfo_cycle(params: &[f32], t: f32) -> f32 {
+    let shape = shape_at(params);
+    let (amount, offset) = (param_at(params, Lfo::AMOUNT), param_at(params, Lfo::OFFSET));
+    if u32::from(shape) == WAVETABLE_SHAPE {
+        return f32::NAN;
+    }
+    let p = (f64::from(t.clamp(0.0, 1.0 - 1e-6)) + f64::from(lfo_start(params))).fract();
+    amount * Lfo::wave(shape, p, face_corner(params)) + offset
+}
+
+/// Where the face's handle `n` stands at `params`: Offset on the centre line
+/// at the left, Amount on the top line at the right, and Skew on the bent
+/// cycle's half-way point: the peak of a sine or triangle, the falling edge
+/// of a square, a ramp's zero crossing.
+fn lfo_handle(params: &[f32], n: usize) -> [f32; 2] {
+    let (amount, offset) = (param_at(params, Lfo::AMOUNT), param_at(params, Lfo::OFFSET));
+    match n {
+        0 => [0.0, offset],
+        1 => [1.0, offset + amount],
+        _ => {
+            let shape = shape_at(params);
+            let start = if u32::from(shape) == WAVETABLE_SHAPE {
+                0.0
+            } else {
+                Lfo::slow(shape).rise_start()
+            };
+            let x = (start + face_corner(params) - f64::from(lfo_start(params))).rem_euclid(1.0) as f32;
+            let y = match shape {
+                0 | 1 | 4 => offset + amount,
+                _ => offset,
+            };
+            [x, y]
+        }
+    }
+}
+
+/// The words on the face on the Wavetable shape: the table, and the two
+/// frames Position mixes, by name for Basic and by number for the
 /// others: `Basic · triangle → ramp`, `Harmonics · 24 → 25`. On a frame it
 /// names that one alone.
 fn table_text(read: &PanelRead<'_>) -> String {
@@ -288,7 +418,12 @@ fn table_text(read: &PanelRead<'_>) -> String {
         Some(loom_core::SlotData::Builtin(table)) => *table,
         _ => Builtin::Basic,
     };
-    let at = read.displays.first().copied().unwrap_or(0.0).clamp(0.0, 1.0);
+    if !reads_table(read.params) {
+        return String::new();
+    }
+    // The set position: the face's words change on an edit, not as
+    // modulation moves the frame.
+    let at = param_at(read.params, Lfo::POSITION).clamp(0.0, 1.0);
     let last = table.frames() - 1;
     let place = f64::from(at) * last as f64;
     let (from, to) = (place.floor() as usize, (place.ceil() as usize).min(last));
@@ -303,8 +438,13 @@ fn table_text(read: &PanelRead<'_>) -> String {
     }
 }
 
+/// True on the Wavetable shape, whose cycle the face always captures.
+fn reads_table(params: &[f32]) -> bool {
+    u32::from(shape_at(params)) == WAVETABLE_SHAPE
+}
+
 #[cfg(test)]
-mod preview_tests;
+mod face_tests;
 
 #[derive(Clone)]
 struct Lfo {
@@ -322,6 +462,8 @@ struct Lfo {
     amount: Smoothed,
     /// Added to the four wave outputs after `amount`.
     offset: Smoothed,
+    /// Where the peak falls, from -1 to 1.
+    skew: Smoothed,
     /// The free-running phase. While the LFO follows a phase, it holds the
     /// last phase used, so free running goes on from there (ADR-0066).
     phasor: Phasor,
@@ -340,6 +482,9 @@ struct Lfo {
     /// `read_position` display value. It is apart from the `position` knob's
     /// name, so a panel finds each by its own name.
     read: f32,
+    /// The phase used last, from 0 to 1: the `phase_now` display value, the
+    /// face's dot.
+    now: f32,
 }
 
 impl Lfo {
@@ -351,6 +496,7 @@ impl Lfo {
     const OFFSET: usize = param_index!(LFO, "offset");
     const PHASE_IN: usize = input_index!(LFO, "phase");
     const POSITION: usize = param_index!(LFO, "position");
+    const SKEW: usize = param_index!(LFO, "skew");
     const TABLE: usize = data_index!(LFO, "table");
     /// Where each output reads the wave, ahead of the phase: `out`, `out90`,
     /// `out180`, and `out270`.
@@ -373,12 +519,14 @@ impl Lfo {
             rate_hz: rate.default,
             amount: Self::smoothed(Self::AMOUNT, config),
             offset: Self::smoothed(Self::OFFSET, config),
+            skew: Self::smoothed(Self::SKEW, config),
             phasor: Phasor::new(),
             reset: EdgeDetector::new(),
             readers: std::array::from_fn(|_| Reader::new(config.sample_rate)),
             position: Smoothed::new(position.default, config.sample_rate, position.options.smooth_seconds),
             reading: false,
             read: position.default,
+            now: 0.0,
         }
     }
 
@@ -388,17 +536,23 @@ impl Lfo {
         Smoothed::new(spec.default, config.sample_rate, spec.options.smooth_seconds)
     }
 
-    /// The wave at phase `p` in `[0, 1)`.
+    /// The slow wave of shape `shape`, 0 to 4.
     #[inline]
-    fn wave(shape: u8, p: f64) -> f32 {
-        let wave = match shape {
+    fn slow(shape: u8) -> SlowWave {
+        match shape {
             0 => SlowWave::Sine,
             1 => SlowWave::Triangle,
             2 => SlowWave::RampUp,
             3 => SlowWave::RampDown,
             _ => SlowWave::Square,
-        };
-        wave.value(p)
+        }
+    }
+
+    /// The wave at phase `p` in `[0, 1)`, bent so its half-way point falls
+    /// at `corner` ([`skew_corner`]).
+    #[inline]
+    fn wave(shape: u8, p: f64, corner: f64) -> f32 {
+        Self::slow(shape).skewed(p, corner)
     }
 }
 
@@ -415,7 +569,7 @@ impl Module for Lfo {
             io.param(Self::CYCLES),
             io.param(Self::SHAPE),
         );
-        let (amount_mod, offset_mod) = (io.param(Self::AMOUNT), io.param(Self::OFFSET));
+        let (amount_mod, offset_mod, skew_mod) = (io.param(Self::AMOUNT), io.param(Self::OFFSET), io.param(Self::SKEW));
         // A cable in `phase` drives the LFO in either mode (ADR-0066). A
         // voice past a narrower cable counts as unplugged.
         let cabled = !io.uses_default(Self::PHASE_IN);
@@ -440,7 +594,10 @@ impl Module for Lfo {
             let rate = f64::from(rate_mod.at_or(i, base));
             let amount = amount_mod.at_or(i, self.amount.tick());
             let offset = offset_mod.at_or(i, self.offset.tick());
-            let p = if synced || cabled {
+            let skew = skew_mod.at_or(i, self.skew.tick());
+            let driven = synced || cabled;
+            let corner = skew_corner(skew, if driven { SKEW_DRIVEN } else { skew_limit(rate) });
+            let p = if driven {
                 // `cycles` waves per input cycle. A whole number keeps the
                 // wave continuous where the input wraps.
                 let x = f64::from(phase_in[i]) * cycles;
@@ -484,19 +641,21 @@ impl Module for Lfo {
                     at += 1;
                     // A slot whose levels are not built yet plays nothing.
                     table.as_ref().map_or(0.0, |table| {
-                        reader.tick(table, (ahead - ahead.floor()) as f32, position)
+                        let ahead = skew_phase(ahead - ahead.floor(), 0.0, corner);
+                        reader.tick(table, ahead as f32, position)
                     })
                 })
             } else {
                 Self::OFFSETS.map(|quarter| {
                     let ahead = p + quarter;
-                    Self::wave(shape, ahead - ahead.floor())
+                    Self::wave(shape, ahead - ahead.floor(), corner)
                 })
             };
             // Nothing is clamped: a cable carries any value (ADR-0007).
             let [at0, at90, at180, at270] = waves.map(|wave| amount * wave + offset);
             (out[i], out90[i], out180[i], out270[i]) = (at0, at90, at180, at270);
             phase_out[i] = p as f32;
+            self.now = p as f32;
         }
     }
 
@@ -511,6 +670,7 @@ impl Module for Lfo {
             Self::SHAPE => self.shape = value as u8,
             Self::AMOUNT => self.amount.set_target(value),
             Self::OFFSET => self.offset.set_target(value),
+            Self::SKEW => self.skew.set_target(value),
             Self::POSITION => self.position.set_target(value),
             _ => {}
         }
@@ -523,6 +683,7 @@ impl Module for Lfo {
             Self::RATE => self.rate.gliding().map(pitch::to_hz),
             Self::AMOUNT => self.amount.gliding(),
             Self::OFFSET => self.offset.gliding(),
+            Self::SKEW => self.skew.gliding(),
             Self::POSITION => self.position.gliding(),
             _ => None,
         }
@@ -535,15 +696,19 @@ impl Module for Lfo {
         self.rate.reset(target);
         self.amount.reset(self.amount.target());
         self.offset.reset(self.offset.target());
+        self.skew.reset(self.skew.target());
         self.position.reset(self.position.target());
         self.readers.iter_mut().for_each(Reader::reset);
         self.reading = false;
         self.read = self.position.target().clamp(0.0, 1.0);
+        self.now = 0.0;
     }
 
-    /// The position read now, from 0 to 1, with modulation.
+    /// The position read now, from 0 to 1, with modulation, and the phase
+    /// used last.
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.read;
+        values[1] = self.now;
     }
 }
 
@@ -556,6 +721,8 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &LFO,
 ];
 
+#[cfg(test)]
+mod skew_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

@@ -169,6 +169,19 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
         ],
         Number { symbol: None },
     ),
+    // The LFO's settings sit in one row of value boxes under its wave,
+    // which shows what they do; Offset, Amount and Skew also drag as
+    // handles on the wave (module-faces.md, Waveform).
+    (
+        &[
+            param!(lfo::LFO, "rate"),
+            param!(lfo::LFO, "amount"),
+            param!(lfo::LFO, "offset"),
+            param!(lfo::LFO, "skew"),
+            param!(lfo::LFO, "position"),
+        ],
+        Number { symbol: None },
+    ),
     // A lane's length steps by one while it plays, and Formant's peak
     // count one at a time (panel-widgets.md, Number).
     (
@@ -703,6 +716,12 @@ fn each_symbol_is_the_one_its_parameter_names() {
         (env::FUNCTION_GENERATOR.id, "rise", SYMBOL_RISE),
         (env::FUNCTION_GENERATOR.id, "fall", SYMBOL_FALL),
         (env::FUNCTION_GENERATOR.id, "curve", SYMBOL_CURVE),
+        (crate::lfo::LFO.id, "rate", SYMBOL_RATE),
+        (crate::lfo::LFO.id, "cycles", SYMBOL_RATE),
+        (crate::lfo::LFO.id, "amount", SYMBOL_AMOUNT),
+        (crate::lfo::LFO.id, "offset", SYMBOL_OFFSET),
+        (crate::lfo::LFO.id, "skew", SYMBOL_SKEW),
+        (crate::lfo::LFO.id, "position", SYMBOL_POSITION),
     ];
     let mut found = Vec::new();
     for d in crate::ALL {

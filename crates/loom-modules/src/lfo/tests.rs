@@ -13,7 +13,7 @@ fn lfo(params: [f32; 4], phase_in: &[f32], block: usize) -> [Vec<f32>; 3] {
 }
 
 /// An LFO with the given parameters, as the `Controller` starts one.
-fn made(params: [f32; 4], block: usize) -> Box<dyn Module> {
+pub(super) fn made(params: [f32; 4], block: usize) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = LFO.role else {
         unreachable!()
     };
@@ -39,7 +39,13 @@ fn play(m: &mut dyn Module, phase_in: &[f32], cabled: bool, block: usize) -> [Ve
 /// Runs `m` over `phase_in` and `reset_in`, with or without a cable in
 /// `phase`, in blocks of `block` frames. Returns every output: `out`,
 /// `out90`, `out180`, `out270`, and `phase`.
-fn play_all(m: &mut dyn Module, phase_in: &[f32], reset_in: &[f32], cabled: bool, block: usize) -> [Vec<f32>; 5] {
+pub(super) fn play_all(
+    m: &mut dyn Module,
+    phase_in: &[f32],
+    reset_in: &[f32],
+    cabled: bool,
+    block: usize,
+) -> [Vec<f32>; 5] {
     let frames = phase_in.len();
     let mut outs: [Vec<f32>; 5] = std::array::from_fn(|_| vec![0.0; frames]);
     for start in (0..frames).step_by(block) {
@@ -307,7 +313,7 @@ fn the_defaults_give_the_wave() {
     for (output, offset) in outs[..4].iter().zip(Lfo::OFFSETS) {
         for (value, phase) in output.iter().zip(&outs[4]) {
             let ahead = f64::from(*phase) + offset;
-            let wave = Lfo::wave(0, ahead - ahead.floor());
+            let wave = Lfo::wave(0, ahead - ahead.floor(), 0.5);
             assert!((value - wave).abs() < 1e-6, "{value} {wave}");
         }
     }

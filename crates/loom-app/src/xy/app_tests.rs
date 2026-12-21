@@ -8,6 +8,8 @@ use loom_modules::display;
 fn with_xy() -> (Ui, u32) {
     let mut ui = Ui::open("sine.ron");
     let xy = ui.app_mut().session.controller.add_module(&display::XY).unwrap().0;
+    // Beside the Amplifier, inside the window, where a press reaches it.
+    ui.app_mut().session.positions.insert(xy, (960.0, 240.0));
     ui.app_mut().commit();
     ui.redraw();
     let _ = ui
