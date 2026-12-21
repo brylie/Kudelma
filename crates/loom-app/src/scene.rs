@@ -713,6 +713,14 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
     for w in panel.widgets.iter_mut().filter(|w| !w.hidden) {
         w.y -= lines_before(&closed, w.y);
     }
+    // A row moved half a unit right moves up with its widgets, and goes
+    // with them when they all hide (panels.md, Half a unit).
+    panel.half_right = panel
+        .half_right
+        .iter()
+        .filter(|row| !closed.contains(row))
+        .map(|&row| row - lines_before(&closed, row))
+        .collect();
     panel.height -= lines_before(&closed, panel.height);
 }
 
