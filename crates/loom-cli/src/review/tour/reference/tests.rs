@@ -90,6 +90,37 @@ fn a_recording_is_measured_against_its_voice() {
     assert!(tour.index.is_empty() && tour.report.cases.len() == 1);
 }
 
+/// Both bass drums keep their own settings across the ladder. A third
+/// recording of the same drum still gets the usual one.
+#[test]
+fn each_bass_drum_gets_its_own_stroke() {
+    let temp = TempDir::new("cli-review-bass-drums");
+    let mut report = report(&temp);
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    let mut item = written(temp.path(), "bass.wav", 40.0, 0.45, |t| (-5.0 * t).exp());
+    item.module = "drum".into();
+    item.voice = "Bass drum".into();
+    for (id, setting, control) in [
+        ("vcsl-bass-drum", "Damp at 50%", r#""damp":0.5"#),
+        ("vcsl-bass-drum-concert", "Ring at 3", r#""ring":3.0"#),
+    ] {
+        item.id = id.into();
+        tour.against_recording(temp.path(), &item, &mut Vec::new()).unwrap();
+        let case = tour.report.cases.last().unwrap();
+        assert!(case["note"].as_str().unwrap().contains(setting));
+        let tracks = case["tracks"].as_array().unwrap();
+        assert_eq!(tracks.len(), HEARD.len() + 1);
+        for track in &tracks[1..] {
+            let patch = track["source"]["patch"].as_str().unwrap();
+            assert!(patch.contains(control), "{patch}");
+            assert!(!patch.contains(r#"1,"pitch""#));
+        }
+    }
+    let (other, note) = stroke("other");
+    assert_eq!(other.params, Play::default().params);
+    assert!(note.is_empty());
+}
+
 /// A bowed recording is answered with a note held as long as its own, and
 /// the note under the case gives the voice's softest velocity first.
 #[test]

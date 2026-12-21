@@ -123,7 +123,7 @@ pub const HAND_DRUM_ENTRY: Entry = entry!(
     "Modal synthesis of a skin (P. M. Morse, 1948) with measured modes: K. Sørensen, University of Illinois, 2009; the shell's tone from T. D. Rossing, Acoust. Sci. & Tech. 22(3), 2001"
 );
 
-/// The seed of the wires' noise in the lab.
+/// The seed for the snare wires or the upper ring of the bass drum.
 const SEED: u32 = 88_172_645;
 
 /// One drum, played by the lab.
