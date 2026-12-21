@@ -149,6 +149,7 @@ pub static PHASER: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .percent()
         .smooth(GLIDE_SECONDS),
         ParamSpec {

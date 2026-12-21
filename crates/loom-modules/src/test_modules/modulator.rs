@@ -44,7 +44,8 @@ pub static MODULATOR: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE),
+        .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
+        .signed(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Modulator::new(config.sample_rate))),
     panel: Panel::new(6, 4, &[Widget::knob(0, 0, "rate"), Widget::knob(3, 0, "level")]),

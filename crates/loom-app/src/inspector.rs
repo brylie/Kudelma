@@ -1243,8 +1243,8 @@ impl App {
         };
         let span = format!(
             "{} to {}",
-            crate::param::format(&spec, swept.min),
-            crate::param::format(&spec, swept.max)
+            crate::param::range_end(&spec, swept.min),
+            crate::param::range_end(&spec, swept.max)
         );
         Some(match mode {
             MidiMode::Relative(_) => format!("Each step is a share of {span}, the range exposed on {name}."),

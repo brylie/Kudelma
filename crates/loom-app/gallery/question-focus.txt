@@ -148,7 +148,7 @@ Canvas.text text "Sync" style=TextStyle { size: 11.5, line_height: 1.2, weight: 
 Canvas.text text "Out" style=TextStyle { size: 11.5, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "Tune" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Octave" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "0" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "+0" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 canvas.camera -526.0869 -346.43475 0.8214286
 canvas.background #1c1e23ff
 canvas.scene.shapes 0 12 360 320 #00000059 #00000000 12 0 1 0 28 0 0 0

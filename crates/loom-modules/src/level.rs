@@ -192,6 +192,7 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
         unit: "dB",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .smooth(0.005)],
     role: ModuleRole::Dsp(|config| {
         Box::new(ConstantLevel {
@@ -292,6 +293,7 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
         .smooth(0.005),
         ParamSpec {
@@ -304,6 +306,7 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
         .smooth(0.005),
     ],
@@ -453,6 +456,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .smooth(0.005)
         .ranges(SCALE_RANGES, DEFAULT_RANGE),
         ParamSpec {
@@ -465,6 +469,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .smooth(0.005)
         .ranges(SCALE_RANGES, DEFAULT_RANGE),
     ],
@@ -575,6 +580,7 @@ const fn range_end(name: &'static str, label: &'static str, description: &'stati
         options: ParamOptions::DEFAULT,
     }
     .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
+    .signed()
     .smooth(0.005)
 }
 

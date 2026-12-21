@@ -169,6 +169,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .smooth(0.005)
         .ranges(WIDE_RANGES, DEFAULT_RANGE),
         ParamSpec {
@@ -181,6 +182,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .smooth(0.005)
         .ranges(WIDE_RANGES, DEFAULT_RANGE),
         ParamSpec {

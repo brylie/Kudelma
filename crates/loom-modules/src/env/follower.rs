@@ -152,7 +152,8 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
             default: -30.0,
             unit: "dB",
             options: ParamOptions::DEFAULT,
-        },
+        }
+.signed(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(EnvelopeFollower::new(config))),
     panel: Panel::new(21, 6, &[

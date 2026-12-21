@@ -474,6 +474,7 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
         unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .smooth(0.005)
     .ranges(WIDE_RANGES, DEFAULT_RANGE)],
     role: ModuleRole::Dsp(|config: &ModuleConfig| {
@@ -713,6 +714,7 @@ pub static PITCH_CONSTANT: ModuleDescriptor = ModuleDescriptor {
         unit: "st",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .arc_from_minimum()
     .smooth(0.005)],
     role: ModuleRole::Dsp(|config| {
