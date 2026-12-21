@@ -728,8 +728,8 @@ fn the_matrix_headings_are_read_before_their_rows() {
 
 /// No value of a built-in number is cut, none reads at another scale for
 /// want of room, a time keeping its "ms" and a frequency its "k", and none
-/// drops its unit, but an octave's "−10 oct" at its range's end
-/// (panel-widgets.md, Number, Size).
+/// drops its unit, but an octave's "−10 oct" and "+10 oct" at its range's
+/// ends (panel-widgets.md, Number, Size).
 #[test]
 fn no_number_loses_its_scale() {
     let style = &loom_style::DARK;
@@ -758,11 +758,12 @@ fn no_number_loses_its_scale() {
                     // A unit dropped for want of room is the last step:
                     // none of these does (designer, 2026-12-21).
                     let bare = |t: &str| t.trim_start_matches(['+', '\u{2212}']).parse::<f64>().is_ok();
-                    // An octave at its range's end, "−10 oct", may show
-                    // "−10": the box's place says "lowest", and the hover
-                    // and the inspector give the unit (designer,
-                    // 2026-12-21). No other value may.
-                    let allowed = spec.name == "octave" && text == "\u{2212}10 oct";
+                    // An octave at its range's ends, "−10 oct" and "+10
+                    // oct", may show "−10" and "+10": the box's place says
+                    // "lowest" or "highest", and the hover and the inspector
+                    // give the unit (designer, 2026-12-21). No other value
+                    // may.
+                    let allowed = spec.name == "octave" && (text == "\u{2212}10 oct" || text == "+10 oct");
                     let unit_kept = allowed || bare(&text) || !bare(&shown);
                     if !scaled || !unit_kept || loom_canvas::text_width(&shown, item.size) > item.width {
                         wrong.insert(format!("{} {}: {text} shows as {shown}", d.id, spec.name));

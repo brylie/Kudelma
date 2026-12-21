@@ -537,6 +537,18 @@ const VALUE_STAND_IN: &str = "00000";
 
 /// Where a widget's live text goes, if it has any: the anchor, the alignment,
 /// and the room.
+/// The width a line of letters from `top` to `bottom` has inside `inner`, a
+/// rounded rectangle with corners of `radius`: less where the line reaches
+/// into a corner's curve.
+fn room_in_ring(inner: Rect, radius: f32, (top, bottom): (f32, f32)) -> f32 {
+    let into = |depth: f32| {
+        let depth = depth.clamp(0.0, radius);
+        radius - (radius * radius - depth * depth).sqrt()
+    };
+    let corner = into(inner.y + radius - top).max(into(bottom - (inner.y + inner.height - radius)));
+    inner.width - 2.0 * corner
+}
+
 fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<(Point, Align, f32)> {
     match kind {
         // Room before the text, and after it for the mark.
@@ -563,9 +575,18 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
         WidgetViewKind::Number { symbol: Some(_), .. } => {
             // Inside the focus ring's stroke, which runs inside the cell,
             // and clear of it by a little (designer, 2026-12-21).
-            let controls = &style.canvas.controls;
-            let side = controls.symbol_inset + style.chrome.focus.width + controls.symbol_clear;
-            Some((symbol_value_centre(rect, style), Align::Center, rect.width - 2.0 * side))
+            let clear = style.chrome.focus.width + style.canvas.controls.symbol_clear;
+            let at = symbol_value_centre(rect, style);
+            let (ring, radius) = crate::controls::focus_ring(kind, rect, style);
+            let letters = (
+                at.y - loom_style::text::ABOVE_MIDDLE * LABEL_SIZE,
+                at.y + loom_style::text::DIGITS_BELOW_MIDDLE * LABEL_SIZE,
+            );
+            // Clear of the stroke's straight sides by a little, and off its
+            // curve where the line reaches into a corner.
+            let stroke = style.chrome.focus.width;
+            let room = room_in_ring(ring.expand(-stroke), (radius - stroke).max(0.0), letters);
+            Some((at, Align::Center, room.min(ring.width - 2.0 * clear)))
         }
         WidgetViewKind::Number { .. } => {
             let controls = &style.canvas.controls;

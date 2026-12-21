@@ -9,6 +9,10 @@ mod widths;
 /// text, rounded outward.
 pub const ABOVE_MIDDLE: f32 = 0.33;
 
+/// How far digits and capitals reach below the middle of the line, as a
+/// share of the text size. Measured from drawn text, rounded outward.
+pub const DIGITS_BELOW_MIDDLE: f32 = 0.42;
+
 /// A label cut to fit `width` world units at `size`, with "…" when it is
 /// too long. Used for port labels and panel captions.
 ///
