@@ -142,12 +142,11 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
                         cut.push(format!("{what}: {shown:?}"));
                         continue;
                     };
-                    assert_eq!(number.align, Align::Right, "{what}");
-                    let number_start = number.anchor.x - (painter.width)(&words, number.style);
+                    assert_eq!(number.align, Align::Left, "{what}");
                     all.push(Readout {
                         label_end: label.anchor.x + (painter.width)(spec.label, label.style),
-                        number_start,
-                        number_end: number.anchor.x,
+                        number_start: number.anchor.x,
+                        number_end: number.anchor.x + (painter.width)(&words, number.style),
                         space: (painter.width)(" ", label.style),
                         row_end: (row_end - camera.origin.x) * zoom,
                         what,
@@ -159,9 +158,9 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
     (all, cut)
 }
 
-/// With the text the window draws, at every zoom, a number starts at least
-/// one space after its label, at its smallest, its largest, and its first
-/// value (module-faces.md, G8). The gaps only: how wide a word is differs
+/// With the text the window draws, at every zoom, a number starts one space
+/// after its label, beside it, at its smallest, its largest, and its first
+/// value (module-faces.md, G8 and rule 8). The gaps only: how wide a word is differs
 /// from one system to the next, so a readout may be cut here, and one that
 /// is cut is not checked.
 #[test]
@@ -173,7 +172,7 @@ fn a_readouts_number_starts_a_space_after_its_label() {
         for readout in whole {
             let gap = readout.number_start - readout.label_end;
             assert!(
-                gap >= readout.space - 0.01,
+                (gap - readout.space).abs() < 0.01,
                 "{}: a gap of {gap}, and a space is {}",
                 readout.what,
                 readout.space

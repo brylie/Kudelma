@@ -435,22 +435,6 @@ fn knob_steps() {
     assert_eq!(knob_step(1.0, true, false, 0), 1.0);
 }
 
-/// A meter's bar is light on below -12 dB, its middle zone's own colour
-/// up to -3 dB, and the warning red above. The middle zone is a level, not
-/// an edit, so it reads `canvas.meter_mid`, which a restyle can set apart
-/// from the editable value's orange (visual-system.md, Status messages).
-#[test]
-fn meter_colours_follow_the_decibel_zones() {
-    let style = loom_style::DARK;
-    assert_eq!(meter_colour(level_of_db(-30.0), &style), style.roles.light_on);
-    assert_eq!(meter_colour(level_of_db(-6.0), &style), style.canvas.meter_mid);
-    assert_eq!(meter_colour(level_of_db(-1.0), &style), style.roles.warning);
-    let mut apart = style.clone();
-    apart.canvas.meter_mid = style.roles.light_on;
-    assert_eq!(meter_colour(level_of_db(-6.0), &apart), style.roles.light_on);
-    assert_eq!(apart.roles.value, style.roles.value, "the value's orange stays");
-}
-
 #[test]
 fn the_peak_line_is_never_below_the_bar() {
     let meter = Scene::new(
@@ -683,38 +667,6 @@ fn a_preview_line_takes_its_outputs_signal_colour() {
     for line in &geometry.lines {
         assert_eq!(line.colour(), packed(style.roles.modulation));
     }
-}
-
-/// A meter on a display value that runs from zero draws its bar in an
-/// ordinary meter bar's colour, so a meter has one look whatever its
-/// family (visual-system.md, What stays of the family colours).
-#[test]
-fn a_meter_from_zero_takes_the_meter_colour() {
-    let style = loom_style::DARK;
-    let scene = scene_with(vec![(
-        WidgetViewKind::Meter {
-            zero: 0.5,
-            clips: false,
-            strip: false,
-        },
-        3,
-    )]);
-    let mut values = PanelValues::new();
-    values.set(
-        1,
-        0,
-        WidgetValue {
-            position: 0.9,
-            ..WidgetValue::default()
-        },
-    );
-    let geometry = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
-    let bar = geometry
-        .shapes
-        .iter()
-        .find(|shape| shape.fill() != packed(style.surfaces.slot))
-        .expect("the bar from zero");
-    assert_eq!(bar.fill(), packed(meter_colour(0.9, &style)));
 }
 
 /// A fader's drag is along its track. Up raises a vertical one and right raises
@@ -1115,6 +1067,7 @@ fn an_arrow_step_on_a_control_with_two_values() {
 
     let range = WidgetViewKind::Range {
         vertical: false,
+        name: crate::scene::NameSide::Above,
         parts: two_parts(),
     };
     let (low, high) = arrow_step(&range, ControlPart::Main, 0.395, 0.4, true, false).unwrap();
@@ -1212,6 +1165,7 @@ fn each_handle_s_place_reads() {
         (
             WidgetViewKind::Range {
                 vertical: false,
+                name: crate::scene::NameSide::Above,
                 parts: two_parts(),
             },
             3,
@@ -2021,3 +1975,5 @@ fn a_select_is_one_step_deeper_than_what_it_sits_on() {
     );
     assert_ne!(fill_of(NameSide::OnFace), packed(style.surfaces.cap));
 }
+
+mod shared_layout;

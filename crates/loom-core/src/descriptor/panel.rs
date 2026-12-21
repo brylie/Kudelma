@@ -14,6 +14,8 @@ mod closing;
 mod curve;
 mod face_draws;
 mod grid;
+mod half;
+mod twins;
 pub use closing::{PanelSpan, closed_lines};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
 pub use grid::{
@@ -53,6 +55,9 @@ pub struct Panel {
     /// The outputs in bands, one for each row of the panel, or `None` for a
     /// plain column. Set with [`Panel::banded`].
     pub bands: Option<OutputBands>,
+    /// The rows whose widgets stand half a grid unit right of their column,
+    /// so a row can centre. Set with [`Panel::half_right`].
+    pub half_right: &'static [u8],
 }
 
 /// What an output in a band is, as a symbol in place of its name
@@ -128,6 +133,7 @@ impl Panel {
             labels: &[],
             beside_ports: false,
             bands: None,
+            half_right: &[],
         }
     }
 
@@ -170,6 +176,7 @@ impl PartialEq for Panel {
             && self.spoken.is_some() == other.spoken.is_some()
             && self.beside_ports == other.beside_ports
             && self.bands == other.bands
+            && self.half_right == other.half_right
     }
 }
 
@@ -2310,16 +2317,14 @@ impl ModuleDescriptor {
                     ));
                 }
             }
-            let (w, h) = self.widget_size(widget);
-            if u16::from(widget.x) + u16::from(w) > u16::from(panel.width)
-                || u16::from(widget.y) + u16::from(h) > u16::from(panel.height)
-            {
+            // Columns in half units, so a row half a unit right is placed
+            // exactly (panels.md, Half a unit).
+            let (x, y, w, h) = panel.half_span(widget, self.widget_size(widget));
+            if x + w > 2 * u16::from(panel.width) || y + h > u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
             for other in &panel.widgets[..i] {
-                let (ow, oh) = self.widget_size(other);
-                let (x, y, w, h) = (u16::from(widget.x), u16::from(widget.y), u16::from(w), u16::from(h));
-                let (ox, oy, ow, oh) = (u16::from(other.x), u16::from(other.y), u16::from(ow), u16::from(oh));
+                let (ox, oy, ow, oh) = panel.half_span(other, self.widget_size(other));
                 let apart = x >= ox + ow || ox >= x + w || y >= oy + oh || oy >= y + h;
                 // A control may stand in a contour face's title band, and
                 // nowhere else on a face (module-faces.md, The contour form).
@@ -2328,8 +2333,8 @@ impl ModuleDescriptor {
                         return false;
                     };
                     let (size_w, _) = self.widget_size(face);
-                    let (fx, fy) = (u16::from(face.x), u16::from(face.y));
-                    x >= fx && x + w <= fx + u16::from(size_w) && y >= fy && y + h <= fy + u16::from(draw.band)
+                    let (fx, fy) = (panel.half_column(face), u16::from(face.y));
+                    x >= fx && x + w <= fx + 2 * u16::from(size_w) && y >= fy && y + h <= fy + u16::from(draw.band)
                 };
                 let in_band = banded(other, (x, y, w, h)) && widget.face_spec().is_none()
                     || banded(widget, (ox, oy, ow, oh)) && other.face_spec().is_none();
@@ -2353,9 +2358,9 @@ impl ModuleDescriptor {
                 return Err(name("outside the panel"));
             }
             for widget in panel.widgets {
-                let (ww, wh) = self.widget_size(widget);
-                let (wx, wy) = (u16::from(widget.x), u16::from(widget.y));
-                let apart = x >= wx + u16::from(ww) || wx >= x + w || y >= wy + u16::from(wh) || wy > y;
+                let (wx, wy, ww, wh) = panel.half_span(widget, self.widget_size(widget));
+                let (x, w) = (2 * x, 2 * w);
+                let apart = x >= wx + ww || wx >= x + w || y >= wy + wh || wy > y;
                 if !apart {
                     return Err(name(&format!("overlaps `{}`", widget.bind)));
                 }
@@ -2505,30 +2510,6 @@ impl ModuleDescriptor {
             WidgetKind::Range { high, .. } if high == name => self.param_index(w.bind),
             _ => None,
         })
-    }
-}
-
-impl Widget {
-    /// True for a widget that is a knob twin of `param`: a knob, fader,
-    /// number, or select bound to it, or one piece of a range
-    /// (module-faces.md, rule 1).
-    pub fn is_twin_of(&self, param: &str) -> bool {
-        match self.kind {
-            // A select twins a handle on a choice, which only a face that
-            // places each choice may have (module-faces.md, A choice as a
-            // handle's twin).
-            WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number { .. } | WidgetKind::Select => {
-                self.bind == param
-            }
-            WidgetKind::Range { .. } => self.binds(param),
-            _ => false,
-        }
-    }
-
-    /// True when `param` is a range's second piece, its high value, which
-    /// a handle on it moves as that piece.
-    pub fn is_second_piece(&self, param: &str) -> bool {
-        matches!(self.kind, WidgetKind::Range { high, .. } if high == param)
     }
 }
 

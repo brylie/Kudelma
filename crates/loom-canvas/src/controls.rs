@@ -8,13 +8,18 @@ use crate::gpu::Arc as ArcShape;
 use crate::input::ControlPart;
 use crate::scene::{GRID, NameSide, SHAPE_ROWS, Scene, SymbolLines, WidgetView, WidgetViewKind};
 use crate::trace::Segment;
-use loom_style::{MeterZone, Style};
+use loom_style::Style;
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(crate) mod dashes;
+mod meter;
+mod range_cell;
+
+pub(crate) use meter::meter_fill;
+pub(crate) use range_cell::{range_cell, range_part};
 
 /// Where a press grabs a knob's range arc instead of the knob, from its
 /// centre: from just outside its ring to a little past the arc. The sizes
@@ -1045,7 +1050,7 @@ impl ControlGeometry {
                         ));
                     }
                     WidgetViewKind::Range { vertical, .. } => {
-                        let vertical = *vertical;
+                        let (vertical, rect) = (*vertical, range_cell(&widget.kind, rect, style));
                         let value = values.get(module.id, index);
                         let second = value.and_then(|v| v.second.as_ref());
                         let low = position.clamp(0.0, 1.0);
@@ -1269,9 +1274,9 @@ impl ControlGeometry {
                                 Point::new(track.x, track.y + track.height * (1.0 - high)),
                                 Size::new(track.width, track.height * (high - low)),
                             );
-                            // An ordinary meter bar's colour, so a meter
-                            // has one look whatever its family.
-                            let colour = meter_colour(high, style);
+                            // A value from zero is never a level, so it
+                            // takes the neutral fill with no zones.
+                            let colour = meter_fill(high, false, style);
                             shapes.push(Shape::new(
                                 bar,
                                 style.canvas.controls.meter_radius,
@@ -1342,12 +1347,12 @@ impl ControlGeometry {
                                     Point::new(track.x, track.y + track.height - height),
                                     Size::new(track.width, height),
                                 );
-                                // A strip's output meter shows level in the
-                                // audio colour; orange is never a level.
+                                // A strip's meter is in the audio colour; one
+                                // with a clip light is on an output, a level.
                                 let colour = if *strip {
                                     style.slot_meter()
                                 } else {
-                                    meter_colour(rms, style)
+                                    meter_fill(rms, *clips, style)
                                 };
                                 shapes.push(Shape::new(
                                     bar,
@@ -1916,24 +1921,6 @@ pub(crate) fn meter_hold_centre(rect: Rect) -> Point {
 /// The height of the row that holds a meter's clip light.
 pub(crate) const CLIP_ROW: f32 = GRID;
 
-/// Meter level, from 0 to 1, for a decibel value (-60 dB to 0 dB).
-fn level_of_db(db: f32) -> f32 {
-    (db + 60.0) / 60.0
-}
-
-/// Green below -12 dB, amber up to -3 dB, red above (panels.md, Meter
-/// widget).
-pub(crate) fn meter_colour(level: f32, style: &Style) -> Color {
-    let zone = if level < level_of_db(-12.0) {
-        MeterZone::Low
-    } else if level < level_of_db(-3.0) {
-        MeterZone::Middle
-    } else {
-        MeterZone::High
-    };
-    style.meter(zone)
-}
-
 /// A metering fader's slot: sunk, with the level after the fader rising
 /// from the bottom in the audio colour and a peak hold line in the text
 /// colour; dark, with no level, while the strip is not heard
@@ -2063,7 +2050,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         // the cell, which is wider. Over the square there is no bar, only
         // the focus ring's own gap, so it is clear of what is above.
         WidgetViewKind::XyPad { .. } => (xy_focus_ring(rect, 1.0, style), plain.radius),
-        WidgetViewKind::Range { vertical, .. } => (fader_drawn(rect, *vertical, style), plain.radius),
+        WidgetViewKind::Range { vertical, .. } => (fader_drawn(range_cell(kind, rect, style), *vertical, style), plain.radius),
         WidgetViewKind::Toggle { letter: Some(_), name } => (letter_button(rect, *name, style).expand(boxed.gap), boxed.radius),
         WidgetViewKind::Toggle { name, .. } => (toggle_track(rect, *name, style).expand(round.gap), round.radius),
         WidgetViewKind::Number { .. } => (number_area(kind, rect, style), boxed.radius),
@@ -2542,7 +2529,9 @@ impl RangeGrab {
 /// `None` for any other widget.
 pub fn part_bounds(kind: &WidgetViewKind, rect: Rect, position: f32, part: ControlPart, style: &Style) -> Option<Rect> {
     match kind {
-        WidgetViewKind::Range { vertical, .. } => Some(range_handle(rect, *vertical, position, style)),
+        WidgetViewKind::Range { vertical, .. } => {
+            Some(range_handle(range_cell(kind, rect, style), *vertical, position, style))
+        }
         WidgetViewKind::XyPad { .. } => {
             let area = xy_area(rect, style);
             let at = if part == ControlPart::Second {
@@ -2748,9 +2737,11 @@ fn symbol_well(module: &crate::scene::ModuleView, index: usize) -> Option<Rect> 
         well = well.union(module.widget_bounds(next)?);
         end = widgets[next].x + widgets[next].size().0;
     }
+    // Inset at the top as at the sides, so a row of symbols under a face
+    // stands apart from it, as every other box does (panel-widgets.md, Number).
     Some(Rect::new(
-        Point::new(well.x + style_side(), well.y),
-        Size::new(well.width - 2.0 * style_side(), well.height),
+        Point::new(well.x + style_side(), well.y + style_side()),
+        Size::new(well.width - 2.0 * style_side(), well.height - style_side()),
     ))
 }
 
