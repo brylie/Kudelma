@@ -131,6 +131,41 @@ fn drum() {
         .check(reference!("drum"));
 }
 
+/// Reference render for `loom.acoustic.drum`'s kick drum: struck hard, then
+/// softer, so the beater and the damped skin show at two strengths.
+#[test]
+fn drum_kick() {
+    Harness::new(&acoustic::DRUM)
+        .seconds(0.25)
+        .input(
+            input!(acoustic::DRUM, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame % 6000 < 2400))),
+        )
+        .input(
+            input!(acoustic::DRUM, "velocity"),
+            Signal::from_fn(|frame| if frame < 6000 { 1.0 } else { 0.4 }),
+        )
+        .param(param!(acoustic::DRUM, "instrument"), 6.0)
+        .check(reference!("drum_kick"));
+}
+
+/// Reference render for `loom.acoustic.cymbal`: a closed hi-hat struck, then
+/// struck open, and the foot closes it with a chick while it rings.
+#[test]
+fn cymbal() {
+    Harness::new(&acoustic::CYMBAL)
+        .seconds(0.25)
+        .input(
+            input!(acoustic::CYMBAL, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame % 6000 < 1200))),
+        )
+        .input(
+            input!(acoustic::CYMBAL, "pedal"),
+            Signal::from_fn(|frame| if (5000..10_000).contains(&frame) { 0.0 } else { 1.0 }),
+        )
+        .check(reference!("cymbal"));
+}
+
 /// The bass drum rings freely, then the hand lands and stays for a second stroke.
 #[test]
 fn drum_bass() {

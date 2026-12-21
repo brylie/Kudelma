@@ -81,7 +81,8 @@ fn an_unpatched_drum_plays_its_own_note() {
     };
     let (gate, none) = (held(2400, frames), vec![0.0; frames]);
     for (index, drum) in Instrument::ALL.into_iter().enumerate() {
-        let with = [(Drum::INSTRUMENT, index as f32)];
+        // A player's hand would move the stroke off the bare skin's.
+        let with = [(Drum::INSTRUMENT, index as f32), (Drum::VARIATION, 0.0)];
         let mut own = make(&with);
         let mut tuned = Skin::new(playing::RATE, word(1, 0));
         let settings = Settings::usual(drum, drum.usual_hz());
@@ -91,7 +92,7 @@ fn an_unpatched_drum_plays_its_own_note() {
         let got = alone(&mut *own, &gate);
         let off = got.iter().zip(&wanted).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
         assert!(off < 1e-5, "{drum:?}: {off}");
-        own.set_param(Drum::INSTRUMENT, ((index + 1) % 6) as f32);
+        own.set_param(Drum::INSTRUMENT, ((index + 1) % Instrument::ALL.len()) as f32);
         let rings = alone(&mut *own, &none);
         let off = rings
             .iter()
@@ -166,6 +167,9 @@ fn the_snare_rings_like_an_ordinary_stroke_after_huge_inputs() {
 }
 
 /// A very soft stroke leaves the wires still, and a hard one throws them.
+/// Wires at rest still damp the skin a little, so the test hears only what
+/// they add in the highs: the second difference takes away the skin's low
+/// tones.
 #[test]
 fn a_soft_stroke_does_not_rattle() {
     let rattle = |velocity| {
@@ -174,10 +178,11 @@ fn a_soft_stroke_does_not_rattle() {
         let sound = hit(&mut *with, 185.0, velocity, 4800);
         let without = hit(&mut *make(&set(0.0)), 185.0, velocity, 4800);
         let wires: Vec<f32> = sound.iter().zip(without).map(|(a, b)| a - b).collect();
-        size(&wires)
+        let highs: Vec<f32> = wires.windows(3).map(|w| w[0] - 2.0 * w[1] + w[2]).collect();
+        size(&highs)
     };
     assert!(rattle(0.03) < 1e-5, "{}", rattle(0.03));
-    assert!(rattle(1.0) > 0.01, "{}", rattle(1.0));
+    assert!(rattle(1.0) > 1e-3, "{}", rattle(1.0));
 }
 
 /// The controls that wait for a stroke change nothing on a skin that rings
@@ -332,17 +337,15 @@ fn each_voice_has_its_own_noise() {
     assert_ne!(voice(1), voice(2));
 }
 
-/// Both drums with noise show Seed. Only a snare has wire controls.
+/// Every drum shows Seed, as it picks how the strokes vary. Only a snare has
+/// wire controls.
 #[test]
 fn each_drum_shows_its_own_controls() {
     let mut values: Vec<_> = DRUM.params.iter().map(|param| param.default).collect();
     for (index, drum) in Instrument::ALL.into_iter().enumerate() {
         values[Drum::INSTRUMENT] = index as f32;
         let wires = drum.has_snares();
-        assert_eq!(
-            DRUM.is_shown(Drum::SEED, &values),
-            wires || drum == Instrument::BassDrum
-        );
+        assert!(DRUM.is_shown(Drum::SEED, &values));
         assert_eq!(DRUM.is_shown(Drum::SNARES, &values), wires);
         assert_eq!(DRUM.is_shown(Drum::SNARE_TENSION, &values), wires);
     }
@@ -398,4 +401,26 @@ fn a_reset_forgets_the_note() {
     let mut new = make(&[]);
     assert_eq!(read(&*drum), read(&*new));
     assert_eq!(hit(&mut *drum, 90.0, 1.0, 4800), hit(&mut *new, 90.0, 1.0, 4800));
+}
+
+/// At Variation 0 two strokes with the same velocity are the same. Above 0
+/// they differ, and the same seed repeats the difference (drum.md, rule 11).
+#[test]
+fn variation_is_a_repeatable_hand() {
+    let two = |variation: f32| {
+        let mut drum = make(&[
+            (Drum::INSTRUMENT, SNARE as f32),
+            (Drum::VARIATION, variation),
+            (Drum::SNARES, 0.0),
+        ]);
+        let first = hit(&mut *drum, 185.0, 0.8, 9600);
+        let _ = rest(&mut *drum, 185.0, 48_000);
+        (first, hit(&mut *drum, 185.0, 0.8, 9600))
+    };
+    let (a, b) = two(0.0);
+    let close = a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 1e-4);
+    assert!(close, "at 0 the second stroke differs");
+    let (a, b) = two(1.0);
+    assert_ne!(a, b);
+    assert_eq!((a, b), two(1.0));
 }

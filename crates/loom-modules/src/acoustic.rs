@@ -5,7 +5,9 @@
 mod bars;
 mod bowed;
 mod bowing;
+mod cymbal;
 mod drum;
+mod hand;
 #[cfg(test)]
 mod playing;
 mod plucked;
@@ -16,6 +18,9 @@ pub use bars::BARS_AND_BELLS;
 #[cfg(test)]
 pub(crate) use bowed::BOWED_STREAMS;
 pub use bowed::BOWED_STRING;
+pub use cymbal::CYMBAL;
+#[cfg(test)]
+pub(crate) use cymbal::CYMBAL_STREAMS;
 pub use drum::DRUM;
 #[cfg(test)]
 pub(crate) use drum::DRUM_STREAMS;
@@ -35,6 +40,7 @@ use crate::time::MappedKnob;
 pub(crate) const MODULES: &[&ModuleDescriptor] = &[
     &BARS_AND_BELLS,
     &BOWED_STRING,
+    &CYMBAL,
     &DRUM,
     &PLUCKED_STRING,
     &SHAKER_AND_SCRAPER,

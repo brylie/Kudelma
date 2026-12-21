@@ -199,6 +199,45 @@ impl<const N: usize> Ring<N> {
     }
 }
 
+impl<const N: usize> Ring<N> {
+    /// The next sample, as [`tick`](Self::tick), for a ring of many modes. It
+    /// adds the modes in sixteen running sums, so the processor can add them side
+    /// by side. A single sum must wait for each add before the next, and with
+    /// hundreds of modes that wait is most of the cost. The order of the adds
+    /// differs from [`tick`](Self::tick), so the last bits of the sound can too.
+    #[inline]
+    pub fn tick_wide(&mut self, push: f32, keep: f32) -> f32 {
+        const LANES: usize = 16;
+        let mut sums = [0.0; LANES];
+        let whole = N / LANES * LANES;
+        let (re, _) = self.re.as_chunks_mut::<LANES>();
+        let (im, _) = self.im.as_chunks_mut::<LANES>();
+        let (cos, _) = self.cos.as_chunks::<LANES>();
+        let (sin, _) = self.sin.as_chunks::<LANES>();
+        let (takes, _) = self.takes.as_chunks::<LANES>();
+        let (gain, _) = self.gain.as_chunks::<LANES>();
+        for c in 0..whole / LANES {
+            let (re, im) = (&mut re[c], &mut im[c]);
+            let (cos, sin, takes, gain) = (&cos[c], &sin[c], &takes[c], &gain[c]);
+            for j in 0..LANES {
+                let (r, i) = (re[j], im[j]);
+                let next = sin[j] * r + cos[j] * i;
+                re[j] = (cos[j] * r - sin[j] * i + takes[j] * push) * keep;
+                im[j] = next * keep;
+                sums[j] += next * gain[j];
+            }
+        }
+        for k in whole..N {
+            let re = self.cos[k] * self.re[k] - self.sin[k] * self.im[k] + self.takes[k] * push;
+            let im = self.sin[k] * self.re[k] + self.cos[k] * self.im[k];
+            self.re[k] = re * keep;
+            self.im[k] = im * keep;
+            sums[0] += im * self.gain[k];
+        }
+        sums.iter().sum()
+    }
+}
+
 /// How much of a mode at `hz` a push of `seconds` wakes, from 0 to 1: the
 /// spectrum of the push of [`Mallet`].
 #[inline]

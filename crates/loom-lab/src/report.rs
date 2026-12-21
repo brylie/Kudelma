@@ -128,15 +128,20 @@ pub fn tuning(index: usize, hz: f32) -> Tuning {
     let (sound, limited) = one_note(index, hz, 1.0, RATE);
     let (soft, _) = one_note(index, hz, SOFT, RATE);
     let rate = f64::from(RATE);
+    // The pitch is read with a blurring part taken off, if the entry names one.
+    let pitched = |velocity: f32, sound: &[f32]| match entry.tuned {
+        Tuned::Muted(_, part) => off(entry, &muted_note(index, hz, velocity, part, RATE), rate, hz),
+        _ => off(entry, sound, rate, hz),
+    };
     Tuning {
         hz,
-        cents: off(entry, &sound, rate, hz),
+        cents: pitched(1.0, &sound),
         onset: tone::onset_seconds(&sound, rate),
         peak: peak(&sound),
         limited,
         loudness: Some(tone::loudest(&sound, rate)),
         soft_loudness: Some(tone::loudest(&soft, rate)),
-        soft_cents: off(entry, &soft, rate, hz),
+        soft_cents: pitched(SOFT, &soft),
     }
 }
 
@@ -144,9 +149,25 @@ pub fn tuning(index: usize, hz: f32) -> Tuning {
 /// to come down to its pitch.
 fn seconds_of(entry: &Entry) -> f64 {
     match entry.tuned {
-        Tuned::Falls(after) => NOTE_SECONDS.max(f64::from(after) + PARTIAL_SECONDS),
+        Tuned::Falls(after) | Tuned::Muted(after, _) => NOTE_SECONDS.max(f64::from(after) + PARTIAL_SECONDS),
         _ => NOTE_SECONDS,
     }
+}
+
+/// One note of instrument `index` at its default settings, with the control
+/// named `part` at 0.
+fn muted_note(index: usize, hz: f32, velocity: f32, part: &str, rate: f32) -> Vec<f32> {
+    let seconds = seconds_of(&catalogue()[index]);
+    let mut scene = Scene::of_one_note(index, hz, seconds, seconds);
+    scene.notes[0].velocity = velocity;
+    if let Some(k) = catalogue()[index]
+        .controls
+        .iter()
+        .position(|control| control.id == part)
+    {
+        scene.controls[k] = 0.0;
+    }
+    Player::of_scene(scene, rate).play(seconds)
 }
 
 /// One note of instrument `index` at its default settings, and how many of its
@@ -176,7 +197,7 @@ fn pitch_of(entry: &Entry, sound: &[f32], rate: f64, hz: f32, span: f64) -> Opti
             let window = &sound[part(from)..part(from + PARTIAL_SECONDS)];
             tone::partial_near(window, rate, wanted * ratio, 100.0).map(|found| found / ratio)
         }
-        Tuned::Falls(after) => {
+        Tuned::Falls(after) | Tuned::Muted(after, _) => {
             let from = f64::from(after);
             let window = &sound[part(from)..part(from + PARTIAL_SECONDS)];
             tone::partial_near(window, rate, wanted, 100.0)
@@ -205,7 +226,10 @@ pub fn at_rate(index: usize, rate: f32) -> AtRate {
         let (first, _) = one_note(index, hz, 1.0, RATE);
         let (other, _) = one_note(index, hz, 1.0, rate);
         if !entry.pitches.is_empty() {
-            let found = off(entry, &other, f64::from(rate), hz);
+            let found = match entry.tuned {
+                Tuned::Muted(_, part) => off(entry, &muted_note(index, hz, 1.0, part, rate), f64::from(rate), hz),
+                _ => off(entry, &other, f64::from(rate), hz),
+            };
             out.cents = match (out.cents, found) {
                 (Some(most), Some(found)) if f64::abs(most) >= found.abs() => Some(most),
                 (most, found) => found.or(most),

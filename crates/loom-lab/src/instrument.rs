@@ -1,6 +1,6 @@
 //! What the lab can play: one small interface, and the list of instruments.
 
-use crate::{bowed, modal, shaken, sketch, skins, solids};
+use crate::{bowed, cymbals, modal, shaken, sketch, skins, solids};
 use serde::Serialize;
 
 /// How a control's value moves along its slider.
@@ -148,6 +148,11 @@ pub enum Tuned {
     /// and a hard blow makes it start sharp. The pitch is read this many
     /// seconds after the blow, when it has come down.
     Falls(f32),
+    /// As [`Falls`](Self::Falls), with the named control at 0 while the pitch
+    /// is read. A part that blurs the pitch is taken off, as a snare drum's
+    /// wires, which damp its skin until its tone has no single pitch
+    /// (drum.md, acceptance criteria).
+    Muted(f32, &'static str),
 }
 
 /// One copy of an instrument: plain DSP code that plays one note.
@@ -194,7 +199,7 @@ pub struct Entry {
 /// Every instrument, in the order of the page's list.
 #[must_use]
 pub fn catalogue() -> &'static [Entry] {
-    const ALL: [Entry; 39] = [
+    const ALL: [Entry; 41] = [
         bowed::VIOLIN_ENTRY,
         bowed::VIOLA_ENTRY,
         bowed::CELLO_ENTRY,
@@ -228,6 +233,8 @@ pub fn catalogue() -> &'static [Entry] {
         skins::SNARE_DRUM_ENTRY,
         skins::FRAME_DRUM_ENTRY,
         skins::HAND_DRUM_ENTRY,
+        skins::KICK_DRUM_ENTRY,
+        cymbals::HI_HAT_ENTRY,
         shaken::MARACAS_ENTRY,
         shaken::SHAKER_ENTRY,
         shaken::TAMBOURINE_ENTRY,
