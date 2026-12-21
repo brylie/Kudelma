@@ -150,7 +150,7 @@ pub fn peak(power: &[f64], hz: f64, width: f64) -> Result<(f64, f64), Fault> {
 
 /// The value a share `q` of the way through `values` in order, with a
 /// straight line between two neighbours.
-fn percentile(values: &[f64], q: f64) -> f64 {
+pub(super) fn percentile(values: &[f64], q: f64) -> f64 {
     let mut sorted = values.to_vec();
     sorted.sort_by(f64::total_cmp);
     let at = q * (sorted.len() - 1) as f64;

@@ -208,6 +208,7 @@ without one.
 | Dynamics | One note of each of the 37 choices at velocities 20, 40, 60, 80, 100 and 127, a second apart. Does a harder hand change the colour, or only the volume? | `dynamics.csv` has one row for each note: its peak, the level, brightness and noise share of its first 300 ms from the onset, and the brightness of its first 30 ms, where a harder blow shows first. Each note is measured on a render of its own, from rest. `in_sequence_change_db` is how much louder the same 300 ms are inside the take, where the note follows the softer ones: more than 3 dB from 0 either way, the voice carries something from one note to the next, and the case says so. The header of each case gives the change from the softest to the hardest. A level that does not rise, or a brightness that falls, is worth a look. |
 | Controls | **Jump**: one note at five settings of a control, in equal steps of its travel. Is the change spread over the travel, or all in one step? **Moved**: a violin note held while the wheel takes one control over its whole range, against the same note at rest. **Only at the start of a note**: any bowed voice whose held note does not follow the wheel. | `controls.csv` has one row for each setting of each continuous control that the module shows for each choice, and `control-changes.csv` one row for each control. `most_apart_db` is the largest difference of any setting from the lowest, against the sound itself: below −60 the control changes nothing on one note, and the flag is `no change`. A control that the module hides for an instrument, such as the snares of a tom, is not tested, so a `no change` is a control that is shown and does nothing. The flag is `jump` when the level changes by 3 dB or the brightness by a quarter octave, and one step holds three quarters of all the change. The `moved_` columns are the bowed voices' held note against the same note with the wheel at rest: the difference, the change of level and brightness at the end of the move, and the largest sample step while it moves against the largest of the note at rest, in decibels (empty when either has no step). The page's header counts the controls that change nothing. |
 | Against a recording | A recording of the shared folder, then its voice at velocities 40, 80 and 127, matched in level. Bars and plucks get a short gate. Other voices get a gate based on the recording duration. | `references.csv` has the rise time, and the brightness and noise share of the attack and the body, of the recording and of the voice at all six velocities. Only measures that do not depend on level, and that are read before the shortest note ends, are there: a recording's level is not calibrated to ours. A recording is one player and one instrument, so it places one point. The Iowa recordings are fortissimo. VCSL adds selected single takes and named articulations. Their effort, room and microphone are not matched to the model. The note under each case says whether the recording lies inside the voice's own range. |
+| At the recorded pitch | The same recording against a [string played at its measured pitch](#compare-at-the-recorded-pitch). | `pitch.csv` keeps the measured pitches, the bend and the remaining difference in cents. |
 | Library | Start with a whole phrase of Pocket orchestra. Listen again after the dry choices. | Separate enjoyment of the arrangement from instrument identity. Check the mix in stereo. |
 
 The tour's `render` function plays timed MIDI through the real engine
@@ -219,6 +220,71 @@ subtraction tests, and the control tests, which compare the engine's own
 numbers. Safety Off still has the engine's final clip. The
 library uses the stereo render of `loom render`. Inspect the unscaled `audio/` files
 and `tour.json` for the event history. Browser cue boundaries are approximate.
+
+## Compare at the recorded pitch
+
+A recording labelled C3 need not be at the frequency a keyboard plays for
+C3. A change of pitch can sound like a change of tone. For an isolated
+bowed string or pluck, try **At the recorded pitch** first. Then listen to
+**Against a recording** to hear how far the normal key is from the take.
+The recording is the same in both. The second performance of the model
+uses the pitch wheel. No bend is needed within one cent.
+
+The review estimates the note of each sound separately. It only uses
+the catalogue key after that. `pitch.csv` has the evidence for the
+recording, the normal key at each of the three listening velocities and
+every extra render. Look at these columns together.
+
+- `windows` counts slices of the note. `agreed` counts those where the
+  spacing of the harmonics and the repeating wave give the same answer
+  to within 12 cents. `spacing_hz` and `period_hz` are the medians on
+  those slices. `spread_cents` covers the middle 80% of the spacings.
+- `pitch_hz` is the median spacing when at least three slices agree,
+  at least half the slices agree, and the spread is under 60 cents.
+  Otherwise it stays blank. Check the note by hand. A missing first
+  harmonic is fine if the others give the spacing. A single sine is
+  insufficient for both checks.
+- `from_key_cents` and `from_recording_cents` are positive when sharp.
+  If either pitch is a semitone or more from the key, check the take
+  and octave. The review does not try to repair a wrong label.
+- `bend` is the signed MIDI wheel value, with 8,192 steps for two
+  semitones. It accounts for any drift of the original voice as well
+  as the tuning of the player. `matched` marks the sounds used in the
+  second comparison. A voice that misses the measured note by more
+  than five cents stays out. The original measurements in
+  `references.csv` always use the normal key.
+
+The review does not infer a string pitch for bars, bells, drums or
+shakes. On a bar, check which mode carries the note. A loud high mode
+can be far from a whole multiple of it.
+
+### How the pitch is found
+
+On a copy, cut rumble below 29 Hz and trim both ends at 28 dB below
+the strongest 5 ms, using the same rule as the [onset](#follow-a-frequency-band-through-a-note).
+Use up to seven 250 ms windows through the sound, at least a third of a
+window apart. Search 28 to 1,800 Hz in two ways.
+
+1. Find up to 32 strong peaks below 12 kHz through a Hann window.
+   Each of the loudest twelve could be any of the first 24 harmonics.
+   For each candidate spacing, count how closely the peaks fit whole
+   multiples. Let each multiple vote once. Give the loudest, closest
+   peaks the most weight. Refine the spacing from the peaks it explains.
+   Require at least two multiples and reject a close rival at an octave,
+   a fifth or three times the pitch. The idea of fitting partials to
+   multiples follows [Maher and Beauchamp (1994)](https://cmp.ischool.illinois.edu/beaucham/papers/JASA.04.94.pdf).
+   The weights and thresholds are our own choices for the review.
+2. In the middle 100 ms, find the period by the lab's normalised
+   autocorrelation (Rabiner, 1977). This search keeps the full 48 kHz
+   sample rate. At 880 Hz a cycle lasts about 54.55 samples. The nearest
+   whole sample fits two cycles much better than it fits one. If the time
+   reading is an octave below the spacing to within 12 cents, insert a
+   point halfway between each pair by cubic interpolation (Catmull and
+   Rom, 1974). Search the whole range again at 96 kHz. The two readings
+   still have to agree.
+
+These are checks on isolated notes. They cannot separate a chord,
+prove which string the player used, or recover the player's gesture.
 
 ## Inspect one bow stroke
 
@@ -267,9 +333,8 @@ are not verified, so do not assume an anechoic recording.
 
 The added Iowa strings are loud isolated strokes, not labelled bow changes.
 They cannot verify a smooth turn. Compare the viola C4 on two strings, and
-the cello and bass at both pitches. Verify tuning and gesture by ear before
-interpreting metrics. The cello recordings appear sharper than their labels
-in a preliminary window. Do not silently pitch-correct them. No single player
+the cello and bass at both pitches. [Check the tuning](#compare-at-the-recorded-pitch)
+and listen to the gesture before interpreting the numbers. No single player
 is an ensemble reference. Erhu, viola da gamba, guitar and true ensemble
 recordings remain gaps in this curated tour, with the other voices that
 [have no recording](#credits). Use the dry section examples
