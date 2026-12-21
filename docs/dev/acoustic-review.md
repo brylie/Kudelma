@@ -415,6 +415,9 @@ only measured.
 |---|---|---|
 | [University of Iowa Musical Instrument Samples](https://theremin.music.uiowa.edu/mis.html), Electronic Music Studios, University of Iowa | The collection's own grant of free use in any project | Marimba, fortissimo, played by Andrew Thierauf: C4, E4, G4 and C5 with rubber mallets, C2, C3, C4, C5 and C6 with yarn mallets, and C4 with cord mallets. Violin, arco, fortissimo: E5, G5, A5 and C6 on the E string and E5 on the A string, played by Leonid Iogansen. |
 | [Versilian Community Sample Library](https://versilian-studios.com/vcsl/), Versilian Studios | CC0 | Marimba, struck soft, medium and loud: the files named F1, C2, G2, F3, C4, G4 and F5, which sound an octave higher. They set how the marimba's mallet follows the speed of a blow ([bars and bells](../design/bars-and-bells.md#the-marimba-against-recordings)). They are not in the Iowa list, and no lab command reads them. |
+| [CNSM violin dataset](https://doi.org/10.5281/zenodo.18696785), Hugo Pauget Ballesteros | CC BY 4.0 | The bridge admittance of three violins: how fast the body's resonances above 1 kHz die. It sets the decay of the bowed body's small resonances ([bowed string](../design/bowed-string.md)). |
+| [Impact hammer measurements of cello bridges](https://doi.org/10.5281/zenodo.20797149), Montserrat Pàmies-Vilà and Alexander Mayer | CC BY 4.0 | Nothing yet. Kept to measure the cello's bridge later. |
+| [Violinists in augmented reality](https://doi.org/10.5281/zenodo.8147435), Adriaan Campo, Aleksandra Michałko, Bavo Van Kerrebroeck and Marc Leman | CC BY 4.0 | Nothing yet. Only the labelled motion capture, the analysed data and the scores are kept, to measure how fast the bow moves through strokes and bow changes. |
 
 The tour reads and plays the left channel of each reference.
 
