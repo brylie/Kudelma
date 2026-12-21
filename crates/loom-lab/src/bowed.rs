@@ -193,6 +193,8 @@ fn told(which: Which, controls: &[f32; OWN]) -> (Settings, f32) {
         body: share(body),
         mute: share(mute),
         hair: share(hair),
+        // The lab measures still notes, so the hand stays still.
+        vibrato: 0.0,
     };
     (settings, share(arm))
 }

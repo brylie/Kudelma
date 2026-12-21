@@ -363,7 +363,9 @@ fn loss(seconds: f32, rate: f32, size: f32) -> (f32, f32) {
         }
     };
     let keep = g1 * (1.0 - 2.0 * pole * c1 + pole * pole).sqrt() / (1.0 - pole);
-    (keep.min(0.999), pole)
+    // Where no pole fits both times, the lowest frequencies would ring for
+    // seconds. Nothing dies slower than half as long again as near 1 kHz.
+    (keep.min(kept(1.5 * t1)), pole)
 }
 
 /// What a loop with `keep` and `pole` keeps at `hz`.

@@ -432,7 +432,7 @@ fn a_strike_lets_the_string_arrive() {
     let mut bowed = Bowed::new(RATE, 1);
     let mut look = |place: f32, samples: u32| {
         let Bowed { state, lines } = &mut bowed;
-        state.look(220.0, 0.2, 0.5, place, [true, true]);
+        state.look([220.0, 1.0], 0.2, 0.5, place, [true, true]);
         for _ in 0..samples {
             state.nut.read(&lines[0]);
             state.bridge.read(&lines[1]);

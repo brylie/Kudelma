@@ -25,8 +25,9 @@ We measured how much the strong partials of a held note move, on four Iowa violi
 | Iowa takes | 1.2 to 2.9 dB | 2.8 to 4.4 dB | 3 to 7 cents |
 | Our voice before | 0.43 dB | 1.31 dB | (12 cents of vibrato added) |
 | Our voice after step 1 | 1.52 dB | 2.99 dB | (same) |
+| Our voice after step 2, its own hand at 12 cents | 1.62 dB | 3.04 dB | 6.7 cents |
 
-Our voice is the median of 12 notes from A4 to E6, with 12 cents of vibrato. The movement inside a note comes from pitch moving across a dense, uneven body response (Mathews and Kohut 1973; Gough 2005). Without vibrato, a dense body alone keeps a steady note still.
+Our voice is the median of 12 notes from A4 to E6, with 12 cents of vibrato: added by the test before step 2, and from the voice's own hand after it. The movement inside a note comes from pitch moving across a dense, uneven body response (Mathews and Kohut 1973; Gough 2005). Without vibrato, a dense body alone keeps a steady note still.
 
 The CNSM violin dataset (Pauget Ballesteros, Zenodo, CC BY 4.0) has scales and short pieces played on three violins. In 140 held notes of 40 scales, the strong partials move by 0.53 to 1.09 dB (quartiles), stand 3.1 to 4.8 dB from a smooth line, and the pitch spreads by only 1.3 to 4.3 cents: these players kept their vibrato out of the scales. In 116 held notes of the pieces, the vibrato runs at 5.4 to 6.1 Hz (median 5.8) and swings 25 to 36 cents either side (median 28).
 
@@ -38,21 +39,31 @@ The dataset also has the bridge admittance of the three violins. Above about 1 k
 
 A small feedback delay network after the body's tone filter: four delay lines of 5 to 9 ms, mixed by a Hadamard matrix, each with a one-pole loss filter so the decay time falls with frequency (Stautner and Puckette 1982; Jot and Chaigne 1991). It gives the many overlapping resonances that a violin body has above about 1 kHz, as a statistical response rather than a list of modes (Cremer 1981; Woodhouse 2004; Weinreich 1997). Only the part above 400 Hz passes through it, so the low body modes keep the shape the tone filter gives them. Its size follows the instrument, and the erhu, whose skin has no such response, has none.
 
-- Cost: 0.24% to 0.28% of real time for one violin voice; 64 voices 13.2% to 15.5%. Memory per voice 17 KB to 28 KB at 48 kHz. A player in a section costs about 17% more.
+- Cost: 0.24% to 0.28% of real time for one violin voice; 64 voices 13.2% to 15.5%. Memory per voice 17 KB to 28 KB at 48 kHz. A player in a section costs about 17% more (before step 2's savings).
 - Loudness: the table that evens the notes uses the network's exact answer at each partial, averaged over a semitone. The softest and loudest violin notes are 4.0 dB apart, against 1.6 dB before; a real body also makes some notes stronger than others.
 - Tried and dropped: reading the delays between samples, so the resonances sit at the same frequencies at every rate. It cost 1.2 points of the 64-voice budget and did not change the 96 kHz check, where the violin's top note sits on the steep side of a dip.
 - Result: see the table above.
 - Tried and dropped: 16 narrow peaking sections fitted to the CNSM admittance. They moved the partials by only 0.3 to 0.6 dB, at a similar cost.
 
-### 2. Friction that heats
+### 2. A hand that rocks
+
+A violinist's hand is never still. So the solo voice has a vibrato of its own, with no cable patched: about 5.8 times a second (the median of the CNSM pieces), 12 cents either side by default, which matches the section's players and sits inside the 0.2 to 0.35 semitone swings that Meyer (1992) measured. It waits 80 ms for the finger to land, then grows in over 250 ms: our own numbers. Its pace, width and centre drift slowly by a seeded chance, every 0.45 s, so no two notes rock alike (Gough 2005). A new Vibrato control sets its width from 0 to 50 cents; at 0 the voice is as before. Harmonics have none, as a player keeps the light finger still.
+
+The CNSM players swing wider, 28 cents in their pieces. We keep 12 cents, as the section does, so a held note is not a show of vibrato. Whether to raise it is a listening call.
+
+- Cost: at first 32% more for 64 voices, as the moving delays redid their reading weights and loss filter. Now the loss filter and its delay stay while the hand rocks round the same note, the weights are worked out again only once the delay has moved by four of its slowest steps, and the hand uses short polynomial curves. 64 voices cost 15.8% with the hand and 14.8% without. A player in a section costs 2 to 5% more than one voice.
+- Result: see the table above. A still hand gives the same sound as step 1 within one step of 16-bit audio.
+
+### 3. Friction that heats
 
 Replace the fixed friction curve with one that follows the temperature of a thin rosin layer, which heats while the bow slides and cools while it sticks (Smith and Woodhouse 2000; Woodhouse 2003). It changes the start of a note and the noise in it, which is where the friction model matters most (Mansour, Woodhouse and Scavone 2016). Cost: one state and a few multiplies per sample. Build next.
 
-### 3. Later candidates
+### 4. Later candidates
 
 - Two polarisations of the string, with a bridge that couples them. About twice the string cost.
 - A finger with two contact points, for harmonics and finger noise.
-- A player with a natural pitch life, and bow gestures from measured strokes (Demoucron 2008; the Ghent motion capture set).
+- Bow gestures from measured strokes (Demoucron 2008), and bow speed through strokes and bow changes from the Ghent motion capture set. Not tried yet.
+- A bow that presses on two strings at once and shares its force between them, for double stops and string crossings.
 
 ## Not adopted
 
@@ -67,6 +78,7 @@ Replace the fixed friction curve with one that follows the temperature of a thin
 - Jot, J.-M. and Chaigne, A. (1991). Digital delay networks for designing artificial reverberators. AES 90th Convention.
 - Mansour, H., Woodhouse, J. and Scavone, G. (2016). Enhanced wave-based modelling of musical strings. Part 2: bowed strings. *Acta Acustica united with Acustica* 102.
 - Mathews, M. V. and Kohut, J. (1973). Electronic simulation of violin resonances. *JASA* 53.
+- Meyer, J. (1992). Zur Klangwirkung des Streicher-Vibratos. *Acustica* 76.
 - Smith, J. H. and Woodhouse, J. (2000). The tribology of rosin. *Journal of the Mechanics and Physics of Solids* 48.
 - Stautner, J. and Puckette, M. (1982). Designing multi-channel reverberators. *Computer Music Journal* 6(1).
 - Weinreich, G. (1997). Directional tone color. *JASA* 101.
@@ -75,6 +87,7 @@ Replace the fixed friction curve with one that follows the temperature of a thin
 
 ## Data
 
-- CNSM violin dataset, doi 10.5281/zenodo.18696785, CC BY 4.0: bridge admittances and scale recordings. Used for the decay times.
+- CNSM violin dataset, doi 10.5281/zenodo.18696785, CC BY 4.0: bridge admittances, scales and short pieces. Used for the decay times, the movement of held notes, and the pace and width of the vibrato.
 - Cello bridge measurements (Pàmies-Vilà and Mayer), doi 10.5281/zenodo.20797149, CC BY 4.0. Not used yet.
 - University of Iowa Electronic Music Studios violin takes: the movement targets.
+- Violinists' motion capture (Campo, Michałko, Van Kerrebroeck and Leman), Zenodo, CC BY 4.0: only the labelled motion, the analysed data and the scores. Not used yet.

@@ -183,6 +183,12 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: acoustic::STRING_SECTION.id,
         inputs: Inputs::Default,
+        settings: &[(param!(acoustic::STRING_SECTION, "technique"), 2.0)],
+        reason: BOWED_RINGS,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Default,
         settings: &[(param!(acoustic::STRING_SECTION, "technique"), 3.0)],
         reason: BOWED_RINGS,
     },
