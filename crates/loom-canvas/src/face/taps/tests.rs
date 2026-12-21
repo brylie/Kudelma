@@ -556,6 +556,26 @@ fn with_tail() -> EchoPicture {
     }
 }
 
+/// A handle at the tail's start, the Reverb's Pre-delay, is drawn under
+/// the taps and the tail, so the early reflections show over its body; a
+/// handle anywhere else, as Decay's at the tail's end, stays over them
+/// (reverb.md, The Taps face for the Reverb).
+#[test]
+fn the_tail_start_handle_lies_under_the_taps() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let place = |x: f32, y: f32| HandlePlace { x, y, shown: true };
+    let (shapes, _, over) = drawn(&layout, &with_tail(), &[place(0.3, 1.0)], &[], true);
+    let (plain, _, plain_over) = drawn(&layout, &with_tail(), &[], &[], true);
+    assert!(
+        shapes.len() > plain.len(),
+        "the handle is among the shapes under the lines"
+    );
+    assert_eq!(over.len(), plain_over.len(), "nothing more over the lines");
+    let (shapes, _, over) = drawn(&layout, &with_tail(), &[place(0.9, 0.0)], &[], true);
+    assert_eq!(shapes.len(), plain.len());
+    assert!(over.len() > plain_over.len(), "Decay's handle stays on top");
+}
+
 /// The tail is part of the still picture: one line piece per pair of
 /// points, the first in the audio colour and the last faded toward the dim
 /// token, as Damping dims the tail (reverb.md, The taps face).
