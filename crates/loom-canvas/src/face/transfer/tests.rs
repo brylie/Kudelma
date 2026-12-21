@@ -165,3 +165,23 @@ fn an_axis_name_takes_the_room_under_the_plot() {
     let names = super::labels(&narrow, &picture);
     assert_eq!(names.len(), 2, "no room for the name: {names:?}");
 }
+
+/// The ends' labels stand under the plot clear of a handle on its floor:
+/// their text's top is at least half a handle and `faces.handle.apart`
+/// below the plot's bottom (module designer, 2026-12-21).
+#[test]
+fn the_ends_clear_a_handle_on_the_floor() {
+    let layout = layout();
+    let picture = TransferPicture {
+        ends: ["\u{2212}60 dB".to_string(), "0 dB".to_string()],
+        ..TransferPicture::default()
+    };
+    let size = crate::tile_text::LABEL_SIZE;
+    let text_top = labels(&layout, &picture)[0].1.y - size * crate::face::LINE_HEIGHT * 0.5;
+    let handle_bottom = layout.plot.y + layout.plot.height + crate::face::HANDLE_SIZE * 0.5;
+    assert!(
+        text_top - handle_bottom >= DARK.faces.handle.apart - 1e-3,
+        "{text_top} {handle_bottom}"
+    );
+    assert!(text_top + size * crate::face::LINE_HEIGHT <= layout.area.y + layout.area.height + 1e-3);
+}

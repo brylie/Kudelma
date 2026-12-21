@@ -450,10 +450,14 @@ impl FaceLayout {
             ..Self::sized(rect, face.legend_rows(), readout_rows, face.archetype.min_size())
         };
         // A taps face and a transfer face keep a row under the plot for
-        // their axis's labels.
-        if taps || matches!(face.archetype, Archetype::Transfer { .. }) {
-            layout.plot.height = (layout.plot.height - taps::LABEL_BAND).max(0.0);
-        }
+        // their axis's labels; a transfer face's clears a handle on its
+        // floor too.
+        let band = match face.archetype {
+            Archetype::Taps { .. } => taps::LABEL_BAND,
+            Archetype::Transfer { .. } => transfer::LABEL_BAND,
+            _ => 0.0,
+        };
+        layout.plot.height = (layout.plot.height - band).max(0.0);
         // A plot starts under its face's title band, so no handle sits
         // under the mode or Loop (module-faces.md, The title band).
         // A handle at full level clears the band's controls, which are as

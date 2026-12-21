@@ -102,6 +102,13 @@ pub(crate) fn marks(layout: &FaceLayout, live: &TransferLive, style: &Style) -> 
     )]
 }
 
+/// The row under a transfer plot for its axis's labels: half a handle,
+/// since a handle on the floor hangs half below it, the gap two handles
+/// keep, `faces.handle.apart` (4 px), then a line of `SMALL` text. So a
+/// label never meets a handle at -60 dB (module-faces.md, The level form).
+pub const LABEL_BAND: f32 =
+    super::HANDLE_SIZE * 0.5 + DARK.faces.handle.apart + crate::tile_text::LABEL_SIZE * super::LINE_HEIGHT;
+
 /// The labels round the plot's foot, each with its text, its anchor in
 /// world units, and its side: the axis's two ends under its corners, and
 /// what the axis reads under its middle where the picture names it. With
@@ -115,7 +122,7 @@ pub fn labels<'a>(layout: &FaceLayout, picture: &'a TransferPicture) -> Vec<(&'a
     let tick = DARK.faces.line.tick;
     let plot = layout.plot;
     let (left, right, bottom) = (plot.x, plot.x + plot.width, plot.y + plot.height);
-    let under = bottom + tick + size * super::LINE_HEIGHT * 0.5;
+    let under = bottom + LABEL_BAND - size * super::LINE_HEIGHT * 0.5;
     let width = |text: &str| crate::scene::text_width(text, size);
     let [low, high] = [picture.ends[0].as_str(), picture.ends[1].as_str()];
     let across = picture.across.as_str();
