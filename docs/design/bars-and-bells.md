@@ -121,6 +121,22 @@ The upper modes ring as a share of the first, so they ring longer on the low bar
 
 Two players and two instruments stand behind these numbers, and the two instruments differ: the Versilian marimba rings two to three times longer than the Iowa one on every note, 5.7 s on G3 and 2.2 s on C5. Ours follows the Iowa one, and Ring reaches the other. Two things stay open. On C2 the third mode starts 16 dB lower in the one Iowa take than ours. The low loud notes of the Versilian marimba start it level with the first mode or up to 9 dB over, as ours do, so ours stays. And the recorded fourth mode is near 19 times the note on the low bars, where ours is at 16.27.
 
+### The strike on the glockenspiel
+
+The glockenspiel has a bright first sound and a longer note. A short contact excites the upper bending modes of the steel bar. Those modes die away much faster than the first one. A softer blow stays in contact longer and leaves less of the high sound. See C. Gough, [Musical Acoustics](https://www.math.ucdavis.edu/~saito/data/auditory/gough_musical-acoustics.pdf), 2007, figures 15.121 and 15.122.
+
+The ratios of the upper modes vary with bar length. The mallet also wakes
+four short tones and a band of noise around the sounding C6. They follow
+the damper. A change of note cuts them off with the rest of the sound.
+Separating tones from filtered noise follows X. Serra and J. O. Smith,
+"Spectral modeling synthesis", *Computer Music Journal* 14(4), 1990.
+
+The mallet, the strengths of the modes, their ratios and how fast they
+die away are our own fit to [VCSL](https://versilian-studios.com/vcsl/)
+1.2.2-RC (CC0), measured in 2026. The glockenspiel files named G4, C5,
+C6 and C7 play an octave higher. The fit uses the first 80 ms, then the
+ring from 180 to 550 ms and later. The recording can include room sound.
+
 ## Acceptance criteria
 
 - [x] Each instrument meets the [limits](physical-instruments.md#limits). Measured by `loom-lab report`, which plays the same code; the numbers are in the [evidence](../research/2026-12-15-struck-bars-and-bells.md).

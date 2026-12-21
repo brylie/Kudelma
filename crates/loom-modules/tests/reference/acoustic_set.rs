@@ -26,6 +26,27 @@ fn bars_and_bells() {
         .check(reference!("bars_and_bells"));
 }
 
+/// Strike C6 twice on the glockenspiel. The second blow is light.
+#[test]
+fn bars_and_bells_glockenspiel() {
+    Harness::new(&acoustic::BARS_AND_BELLS)
+        .seconds(0.5)
+        .input(
+            input!(acoustic::BARS_AND_BELLS, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame % 12000 < 480))),
+        )
+        .input(
+            input!(acoustic::BARS_AND_BELLS, "pitch"),
+            Signal::from_fn(|_| loom_core::signal::pitch::from_midi_note(84.0)),
+        )
+        .input(
+            input!(acoustic::BARS_AND_BELLS, "velocity"),
+            Signal::from_fn(|frame| if frame < 12000 { 1.0 } else { 0.4 }),
+        )
+        .param(param!(acoustic::BARS_AND_BELLS, "instrument"), 3.0)
+        .check(reference!("bars_and_bells_glockenspiel"));
+}
+
 /// Reference render for `loom.acoustic.plucked-string`: a koto plucked, bent up
 /// while it rings as a hand presses the string, and plucked again softer, with
 /// Let ring off.

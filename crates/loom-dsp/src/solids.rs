@@ -16,10 +16,14 @@
 //!   takes its energy sooner.
 //! - A vibraphone's motor opens and shuts the tubes. Here that is a
 //!   [`resonator`](Settings::resonator) that moves.
+//! - On the glockenspiel the mallet wakes a group of short upper tones
+//!   near C6. See [`contact`] and the measurements in the specification.
 
+mod contact;
 use crate::modal::beam;
 use crate::ring::{LN_1000, Mallet, Ring, heard, wakes};
 use crate::share::{Parting, both, through};
+use contact::Contact;
 
 /// Which solid rings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -192,22 +196,26 @@ struct Partial {
     level: f32,
     /// How long it rings as a share of the first.
     ring: f32,
-    /// On small bars the maker cannot keep the tuning. From this pitch of the
-    /// note, in hertz, the ratio slides to the second number at [`TOP`].
-    slides: Option<(f32, f32)>,
+    /// Two note frequencies and the ratio at the higher one. Shorter
+    /// bars have different ratios of their upper modes.
+    slides: Option<(f32, f32, f32)>,
     /// Whether it is two modes that beat.
     pair: bool,
 }
 
-/// Where a partial that [slides](Partial::slides) arrives, in hertz: C7, the
-/// marimba's top note.
+/// The marimba's top note, C7 in hertz.
 const TOP: f32 = 2093.0;
 
 impl Partial {
-    /// This partial, sliding to `ratio` from the note at `hz` up.
+    /// A marimba partial that reaches `ratio` at the highest bar.
     const fn slides(self, hz: f32, ratio: f32) -> Self {
+        self.between(hz, TOP, ratio)
+    }
+
+    /// The ratio changes between two notes, in even steps on a log scale.
+    const fn between(self, low: f32, high: f32, ratio: f32) -> Self {
         Self {
-            slides: Some((hz, ratio)),
+            slides: Some((low, high, ratio)),
             ..self
         }
     }
@@ -219,10 +227,10 @@ impl Partial {
 
     /// Its ratio on the bar that plays `hz`.
     fn ratio_at(&self, hz: f32) -> f32 {
-        let Some((from, to)) = self.slides else {
+        let Some((from, high, to)) = self.slides else {
             return self.ratio;
         };
-        let way = ((hz / from).ln() / (TOP / from).ln()).clamp(0.0, 1.0);
+        let way = ((hz / from).ln() / (high / from).ln()).clamp(0.0, 1.0);
         self.ratio * (to / self.ratio).powf(way)
     }
 }
@@ -430,24 +438,26 @@ const VIBRAPHONE: Kind = Kind {
     stiffens: HERTZ,
 };
 
+/// Bending modes of a steel bar (C. Gough, "Musical Acoustics", 2007,
+/// figs. 15.121 and 15.122). Ratios, levels, losses and mallet are our own
+/// fit to VCSL Glockenspiel, files G4, C5, C6 and C7 (CC0, 2026).
+/// Each file sounds an octave above its name.
 const GLOCKENSPIEL: Kind = Kind {
-    // Flat steel bars: the ratios of a bar of even thickness (P. M. Morse,
-    // *Vibration and Sound*, 1948). No measured decay was found.
     partials: &[
         p(1.0, 1.0, 1.0),
-        p(2.76, 0.5, 0.5),
-        p(5.4, 0.4, 0.3),
-        p(8.93, 0.3, 0.2),
-        p(13.34, 0.2, 0.12),
+        p(3.04, 2.25, 0.155).between(784.0, 4186.0, 2.67),
+        p(5.69, 3.85, 0.108).between(784.0, 2093.0, 5.28),
+        p(9.28, 3.65, 0.076).between(1046.5, 2093.0, 8.56),
+        p(13.76, 1.7, 0.055),
     ],
-    loss: [0.8, 0.0, 8.0e-8],
+    loss: [0.69, 0.0, 1.8e-7],
     start: Start::Bar,
-    touch: [0.0012, 0.00028],
+    touch: [0.0009, 0.0001],
     tube: [1.0, 1.0],
     damper: None,
-    hardness: 0.6,
-    falls: Some(TOUCH_FALLS),
-    stiffens: HERTZ,
+    hardness: 0.96,
+    falls: None,
+    stiffens: -1.25,
 };
 
 /// The measured mean of 233 church tubes (W. A. Hibbert, "Tubular bells", 2022),
@@ -593,6 +603,7 @@ pub struct Solid {
     instrument: Instrument,
     rate: f32,
     ring: Ring<MODES>,
+    contact: Contact,
     mallet: Mallet,
     hz: f32,
     /// The pitch, ring, tube, and beats the modes are tuned to.
@@ -619,6 +630,7 @@ impl Solid {
             instrument: Instrument::Marimba,
             rate,
             ring: Ring::new(rate),
+            contact: Contact::new(rate),
             mallet: Mallet::new(),
             hz: 440.0,
             made: None,
@@ -657,6 +669,7 @@ impl Solid {
     fn become_one(&mut self, instrument: Instrument) {
         self.instrument = instrument;
         self.ring = Ring::new(self.rate);
+        self.contact = Contact::new(self.rate);
         self.made = None;
         let seconds = instrument.kind().damper.unwrap_or(HAND);
         self.let_go = (-LN_1000 / (seconds * self.rate)).exp();
@@ -697,6 +710,19 @@ impl Solid {
         hz < 0.45 * self.rate.min(44_100.0)
     }
 
+    /// Relative level of one mode. Higher steel bars radiate more of
+    /// the second mode. Our own fit to VCSL Glockenspiel (2026).
+    fn level(&self, k: usize, partial: &Partial) -> f32 {
+        let scale = match self.instrument {
+            Instrument::Glockenspiel if k == 1 => {
+                (self.hz / 1046.5).clamp(1.0, 2.0).powi(2) * (2093.0 / self.hz).clamp(0.5, 1.0).powi(2)
+            }
+            Instrument::Glockenspiel if k == 2 => (1046.5 / self.hz).clamp(1.0, 1.4).powi(3),
+            _ => 1.0,
+        };
+        partial.level * scale
+    }
+
     /// What brings this note to [`LOUD`]: from the level as the ear adds it up
     /// over a fifth of a second, struck at the usual place with the usual
     /// mallet.
@@ -709,7 +735,7 @@ impl Solid {
             if !self.plays(hz) {
                 continue;
             }
-            let taken = partial.level * self.takes(k, USUAL_PLACE).abs();
+            let taken = self.level(k, partial) * self.takes(k, USUAL_PLACE).abs();
             let height = taken * wakes(hz, touch);
             let falls = 2.0 * LN_1000 / (decay * partial.ring);
             let time = (1.0 - (-falls * LOUDNESS_SECONDS).exp()) / (falls * LOUDNESS_SECONDS);
@@ -737,7 +763,7 @@ impl Solid {
         let mut mode = 0;
         for (k, partial) in kind.partials.iter().enumerate() {
             let hz = self.hz * partial.ratio_at(self.hz);
-            let (mut seconds, mut gain) = (decay * ring * partial.ring, partial.level * even);
+            let (mut seconds, mut gain) = (decay * ring * partial.ring, self.level(k, partial) * even);
             if k == 0 {
                 seconds *= self.instrument.longer_at(tube);
             }
@@ -789,6 +815,7 @@ impl Solid {
             self.wait = LOOK;
             self.tune(settings.ring, tube, settings.beats);
             self.ring.rest();
+            self.contact.rest();
             self.held = if settings.damp > 0.0 {
                 (-LN_1000 / (pressed_for(settings.damp) * self.rate)).exp()
             } else {
@@ -800,8 +827,29 @@ impl Solid {
             self.aim(0.5 * settings.place);
             let speed = velocity.max(0.01);
             let touch = self.touch(self.mallet_of(settings.hardness));
-            self.mallet
-                .strike(touch * speed.powf(self.instrument.kind().stiffens), velocity, self.rate);
+            let seconds = touch * speed.powf(self.instrument.kind().stiffens);
+            let seconds = if self.instrument == Instrument::Glockenspiel {
+                // The steel bar comes back to the mallet in about half a
+                // swing. The softer the blow, the longer the contact.
+                // Our own fit to VCSL Glockenspiel (2026).
+                seconds.min(touch.max((0.6 - 0.2 * speed) / self.hz))
+            } else {
+                seconds
+            };
+            self.mallet.strike(seconds, velocity, self.rate);
+            if self.instrument == Instrument::Glockenspiel {
+                let share = contact::focus(self.hz);
+                // The short contact takes over the fourth mode around C6.
+                // Two tones almost on top of one another beat too fast.
+                let left = 1.0 - share;
+                let soft = (1.0 - speed / 0.63).max(0.0).powi(2) * share;
+                self.ring
+                    .take(2, self.takes(2, 0.5 * settings.place) * (1.0 + soft * 6.2));
+                self.ring
+                    .take(1, self.takes(1, 0.5 * settings.place) * (1.0 - soft * 1.35).max(0.48));
+                self.ring.take(3, self.takes(3, 0.5 * settings.place) * left);
+                self.contact.strike(settings, velocity, self.first, self.rate);
+            }
         }
         // In every sample, so that a tube that opens makes no click.
         let softer = self.instrument.kind().tube[1];
@@ -813,7 +861,12 @@ impl Solid {
         } else {
             self.ring.tick_first::<FEW>(push, keep * free)
         };
-        self.parting.tick(rings)
+        let sound = if self.instrument == Instrument::Glockenspiel {
+            rings + self.contact.tick(keep * free)
+        } else {
+            rings
+        };
+        self.parting.tick(sound)
     }
 
     /// Takes the instrument and the note of a strike. A solid keeps both until
@@ -830,6 +883,7 @@ impl Solid {
             self.become_one(settings.instrument);
         } else {
             self.ring.stop();
+            self.contact.stop();
         }
     }
 }
