@@ -383,11 +383,7 @@ impl PatchSession {
             engine: EngineLink {
                 stream: stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
                 monitor: monitor::Monitor::new(telemetry, sample_rate, generation),
-                live: {
-                    let mut live = Live::showing_activity();
-                    live.set_activity(rig.store.saved().show_activity);
-                    live
-                },
+                live: Live::with_activity(rig.store.saved().show_activity),
                 midi,
                 holding: false,
                 control_seen: None,

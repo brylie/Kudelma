@@ -2,6 +2,7 @@
 //! spoken line, and the band (module-faces.md).
 
 use super::*;
+use band::{BandAxis, span_words};
 use loom_core::{Controller, EngineConfig, input, output, param, param_index};
 
 /// The frequency axis at 48 kHz.

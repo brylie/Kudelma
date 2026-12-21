@@ -94,6 +94,14 @@ impl Live {
         }
     }
 
+    /// Probes with activity on or off, as the player's saved setting says.
+    pub fn with_activity(on: bool) -> Self {
+        Self {
+            activity: on,
+            ..Self::default()
+        }
+    }
+
     /// Turns metering of every connected output on or off. Call
     /// [`Live::sync`] and commit after.
     pub fn set_activity(&mut self, on: bool) {
