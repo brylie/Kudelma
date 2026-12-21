@@ -162,7 +162,183 @@ function envelopes() {
     showBand();
 }
 
+// Select a pair without recomputing measurements in the player. The
+// report keeps each pair once, in track order. Reverse every sign together.
+function levelPair() {
+    const data=item.curves;
+    const a=Number(byId("first").value), b=Number(byId("second").value);
+    const pair=data?.pairs.find(p=>p.first===Math.min(a,b) && p.second===Math.max(a,b));
+    if (!pair) return;
+    const d=pair.delta;
+    const names=["Whole","Earlier","Later"];
+    const regions=d.stretches.map((s,i)=>[names[i],s]);
+    if(d.near_peak) regions.push(["Near peak",d.near_peak]);
+    if(d.fade) regions.push(["Fade",d.fade]);
+    return {data, a, b, x:data.tracks[a], y:data.tracks[b], d, regions, sign:a<b?1:-1};
+}
+
+// Each row can have its own label, including the signed difference.
+function readings(id, columns, rows) {
+    const grid=node("table"), head=grid.createTHead().insertRow();
+    for (const name of ["Track", ...columns]) head.append(node("th",name));
+    const body=grid.createTBody();
+    for (const [label, ...cells] of rows) {
+        const row=body.insertRow();
+        row.append(label);
+        for (const value of cells) row.insertCell().textContent=value ?? "–";
+    }
+    byId(id).replaceChildren(grid);
+}
+
+function showCurves() {
+    const p=levelPair();
+    byId("curves").hidden=!p;
+    if (!p) return;
+    const {a,b,x,y,d,sign,data}=p;
+    const name=i=>track("span",i,item.tracks[i].label);
+    byId("which").replaceChildren(name(a)," minus ",name(b),". Above zero, the first is louder. Change the pair with Compare.");
+    const label=i=>track("th",i,item.tracks[i].label);
+    const times=c=>[c.peak_ms,...c.fall_ms];
+    readings("falls",["Peak",...data.fall_db.map(n=>"−"+n+" dB")],[
+        [label(a),...times(x)], [label(b),...times(y)],
+        [node("th","Difference"),...times(d).map(n=>n==null?null:sign*n)]]);
+    const region=byId("region");
+    region.replaceChildren(...p.regions.map(([title,s],k)=>new Option(
+        title+" · "+s.from_ms+"–"+s.to_ms+" ms",String(k))));
+    region.disabled=!p.regions.length;
+    const slider=byId("moment");
+    slider.min="0";
+    slider.max=String(Math.max(0,Math.max(x.short_dbfs.length,y.short_dbfs.length)-1));
+    slider.value=String(Math.min(Number(slider.max),Math.round(100/data.step_ms)));
+    region.onchange=()=>{
+        const s=p.regions[region.selectedIndex]?.[1];
+        if (!s) {
+            byId("rhythm").textContent="No continuous overlap to measure.";
+        } else {
+            const row=(n,m)=>[n,fmt(m.span_db),fmt(m.ripple_db),...Array.from({length:3},(_,k)=>{
+                const w=m.waves[k];
+                return w ? fmt(w.hz)+" Hz · "+fmt(w.depth_db)+" dB · "+fmt(w.cycles)+" cycles · "+fmt(w.percent)+"%" : null;
+            })];
+            readings("rhythm",["Span dB","Ripple dB","Strongest wave","Second","Third"],[
+                row(label(a),sign>0?s.first:s.second),row(label(b),sign>0?s.second:s.first),
+                row(node("th","Difference"),s.difference)]);
+        }
+        drawCurves(p);
+    };
+    slider.oninput=byId("alignment").onchange=byId("span").onchange=byId("trend").onchange=()=>drawCurves(p);
+    region.onchange();
+}
+
+// Only presentation happens here. Both panels use the same time and
+// leave a gap where either the measurement or a full window is absent.
+function drawCurves(p) {
+    const {a,b,x,y,d,sign,data}=p;
+    const c=byId("curvetrace"), g=c.getContext("2d");
+    const cursor=byId("moment");
+    const step=data.step_ms, offset=data.centre_ms/step;
+    const last=Math.max(0,Math.max(x.short_dbfs.length,y.short_dbfs.length)-1);
+    const section=p.regions[byId("region").selectedIndex]?.[1];
+    let lo=0, hi=last;
+    const span=byId("span").value;
+    const view=span==="region"?section:span==="late"?d.stretches[2]:span==="overlap"?d.stretches[0]:null;
+    if (span==="start") hi=Math.min(last,250/step);
+    if (view) {lo=view.from_ms/step; hi=view.to_ms/step;}
+    const k=Math.max(lo,Math.min(hi,Number(cursor.value)));
+    cursor.min=String(lo); cursor.max=String(hi); cursor.value=String(k);
+    if (span==="zoom") {lo=Math.max(0,k-250/step); hi=Math.min(last,k+250/step);}
+    hi=Math.max(lo+1,hi);
+    const raw=byId("alignment").value==="raw", unit=raw?" dBFS":" dB";
+    const delta=raw?d.raw_db:d.shape_db;
+    const get=(t,i)=>{
+        const value=t.smooth_dbfs[i-offset];
+        return value==null?null:value-(raw?0:(t.peak_dbfs??0));
+    };
+    const gap=i=>delta[i-offset]==null?null:sign*delta[i-offset];
+    const format=v=>v==null?"–":fmt(v)+unit;
+    byId("readout").textContent=k*step+" ms · "+format(get(x,k))+" / "+format(get(y,k))+
+        " · Difference "+fmt(gap(k))+" dB · 5 ms RMS "+fmt(x.short_dbfs[k])+" / "+fmt(y.short_dbfs[k])+" dBFS";
+    cursor.setAttribute("aria-valuetext",byId("readout").textContent);
+    const left=96, width=c.width-left-36;
+    const time=i=>left+width*(i-lo)/(hi-lo);
+    c.onclick=e=>{
+        const display=c.getBoundingClientRect();
+        const fraction=((e.clientX-display.left)*c.width/display.width-left)/width;
+        cursor.value=String(Math.round(lo+Math.min(1,Math.max(0,fraction))*(hi-lo)));
+        drawCurves(p);
+    };
+    g.clearRect(0,0,c.width,c.height);
+    g.font="19px system-ui";
+    let high=-Infinity, low=Infinity, diff=1;
+    for (let i=lo; i<=hi; i++) {
+        for (const n of [get(x,i),get(y,i)]) if (n!=null && n> -139.99) {
+            high=Math.max(high,n); low=Math.min(low,n);
+        }
+        diff=Math.max(diff,Math.abs(gap(i)??0));
+    }
+    if (!Number.isFinite(high)) {high=0; low=-60;}
+    high=Math.ceil(high)+1;
+    low=Math.max(high-64,Math.min(high-6,Math.floor(low)-1));
+    diff=Math.ceil(diff*2)/2;
+    const axis=(top,height,max,min,caption)=>{
+        g.fillStyle="#223a35";
+        g.textAlign="left";
+        g.fillText(caption,left,top-13);
+        const yy=v=>top+height*(max-v)/(max-min);
+        g.textAlign="right";
+        for(let j=0;j<=4;j++) {
+            const v=max+(min-max)*j/4;
+            g.fillStyle="#455850";
+            g.fillText(String(+v.toFixed(2)),left-13,yy(v)+6);
+            g.fillStyle=v===0?"#879b97":"#dce4e1";
+            g.fillRect(left,yy(v),width,1);
+        }
+        return yy;
+    };
+    const level=axis(40,203,high,low,raw?"RMS · dBFS":"Level from each peak · dB");
+    const error=axis(298,185,diff,-diff,"First minus second · dB");
+    g.fillStyle="#435852";
+    for(let j=0;j<=4;j++) {
+        const i=lo+(hi-lo)*j/4;
+        g.textAlign=j===0?"left":j===4?"right":"center";
+        g.fillText(String(Math.round(i*step))+" ms",time(i),522);
+    }
+    const plot=(top,height,fn,scale,colour,dash,weight)=>{
+        g.save();
+        g.beginPath(); g.rect(left,top,width,height); g.clip();
+        g.lineWidth=weight; g.strokeStyle=colour; g.setLineDash(dash); g.beginPath();
+        let start=true;
+        for(let i=lo;i<=hi;i++) {
+            const v=fn(i);
+            if(!Number.isFinite(v)) {start=true; continue;}
+            if(start) g.moveTo(time(i),scale(v)); else g.lineTo(time(i),scale(v));
+            start=false;
+        }
+        g.stroke(); g.restore();
+    };
+    plot(40,203,i=>get(x,i),level,palette[a],[],3.5);
+    plot(40,203,i=>get(y,i),level,palette[b],[9,4],3);
+    plot(298,185,gap,error,"#513a95",[],3);
+    if(byId("trend").checked && section) {
+        const bend=(m,base)=>i=>{
+            const t=2*(i*step-section.from_ms)/(section.to_ms-section.from_ms)-1;
+            const [p,q,r]=m.trend_db;
+            return Math.abs(t)>1?null:p+q*t+r*t*t-base;
+        };
+        for(const [t,i,m] of [[x,a,sign>0?section.first:section.second],[y,b,sign>0?section.second:section.first]]) {
+            plot(40,203,bend(m,raw?0:t.peak_dbfs),level,palette[i],[2,5],2.5);
+        }
+        const change=bend(section.difference,0);
+        const gain=raw?x.peak_dbfs-y.peak_dbfs:0;
+        plot(298,185,i=>{
+            const value=change(i);
+            return value==null?null:sign*value+gain;
+        },error,"#513a95",[2,5],2.5);
+    }
+    if (k>=lo && k<=hi) {g.fillStyle="#52685d"; g.fillRect(time(k),40,1.5,443);}
+}
+
 function showCharts() {
+    showCurves();
     envelopes();
     byId("movement").hidden = !item.hz;
     if (item.hz) {
@@ -304,6 +480,7 @@ byId("build").textContent=[run.command,version(run.revision),run.against && "pre
 for (const name of new Set(cases.map(c=>c.group))) byId("group").add(new Option(name,name));
 byId("group").onchange=group;
 byId("pick").onchange=select;
+byId("first").onchange=byId("second").onchange=showCurves;
 for(const [id,delta] of [["prev",-1],["next",1]]) byId(id).onclick=()=>{
     const pick=byId("pick");
     pick.selectedIndex=(pick.selectedIndex+delta+pick.length)%pick.length;

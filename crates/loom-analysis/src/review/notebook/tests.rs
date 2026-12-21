@@ -2,6 +2,44 @@
 
 use super::*;
 
+/// Read both clocks and an unmatched case back from a saved comparison.
+/// A formula stays text and a cut leaves the later readings blank.
+#[test]
+fn the_curves_keep_their_own_duration_and_the_shared_clock() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut run = report(dir.path());
+    let mut case = Case {
+        title: "Test, two levels".into(),
+        matched: Some(0.1),
+        tracks: vec![
+            Track::mono("=test", vec![0.5; RATE / 4], json!({})),
+            Track::mono("Second", vec![0.25; RATE / 8], json!({})),
+            Track::mono("Third", vec![0.125; RATE / 6], json!({})),
+        ],
+        ..Case::default()
+    };
+    run.case(&case).unwrap();
+    case.matched = None;
+    run.case(&case).unwrap();
+    let page = std::fs::read_to_string(run.finish().unwrap()).unwrap();
+    let saved: Value = serde_json::from_slice(&std::fs::read(dir.path().join("report.json")).unwrap()).unwrap();
+    let first = &saved["cases"][0]["curves"];
+    assert_eq!(first["pairs"].as_array().unwrap().len(), 3);
+    assert_eq!(first["tracks"][0]["short_dbfs"].as_array().unwrap().len(), 50);
+    assert_eq!(first["pairs"][0]["delta"]["raw_db"][0], 6.02);
+    assert!(saved["cases"][1].get("curves").is_none());
+    assert!(page.contains("shape_db"));
+    let csv = std::fs::read_to_string(dir.path().join("curves.csv")).unwrap();
+    let rows: Vec<_> = csv.lines().collect();
+    assert_eq!(rows.len(), 1 + 50 + 50 + 33);
+    assert_eq!(rows[1], "\"Test, two levels\",'=test,Second,0,-6.021,-12.041,,,,");
+    assert_eq!(
+        rows[7],
+        "\"Test, two levels\",'=test,Second,30,-6.021,-12.041,-6.021,-12.041,6.02,0.0"
+    );
+    assert_eq!(rows[40], "\"Test, two levels\",'=test,Second,195,-6.021,,-6.021,,,");
+}
+
 /// One second of a rising ramp from 0 to 1.
 fn ramp() -> Vec<f64> {
     (0..RATE).map(|i| i as f64 / RATE as f64).collect()

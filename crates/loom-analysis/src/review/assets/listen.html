@@ -30,6 +30,12 @@ th:first-child{text-align:left;overflow-wrap:anywhere}
 .bar{margin-top:4px;height:7px;background:#e8ebe8}
 .bar div{height:100%;background:var(--ink)}
 canvas{width:100%;display:block}
+#curves{margin:0 0 1.5rem}
+#curvetrace{cursor:crosshair;margin:.75rem auto}
+#moment{vertical-align:middle;width:min(78%,50rem);accent-color:#216151}
+#readout{display:block;font-variant-numeric:tabular-nums;margin:.45rem 0}
+#which span{display:inline-block;padding:0 .6rem}
+#rhythm td{white-space:nowrap}
 summary{cursor:pointer;font-weight:bold}
 #envelopes{margin:1rem 0}
 #envelopes summary{font-size:1.2rem}
@@ -70,6 +76,35 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem}
 <small id="gain"></small>
 </main>
 <aside id="charts">
+<section id="curves" hidden>
+<h2>How the levels move</h2>
+<p id="which"></p>
+<label>View <select id="alignment">
+<option value="shape">Shape from each peak</option>
+<option value="raw">Original levels in dBFS</option>
+</select></label>
+<label>Time <select id="span">
+<option value="all">Whole note</option>
+<option value="start">First 250 ms</option>
+<option value="overlap">Shared sound</option>
+<option value="late">Later half</option>
+<option value="region">Selected stretch</option>
+<option value="zoom">500 ms around the cursor</option>
+</select></label>
+<label><input type="checkbox" id="trend" checked> Slow bend</label>
+<canvas id="curvetrace" width="1200" height="542" role="img" aria-label="Levels and difference in dB over time. Use the reading slider for values."></canvas>
+<label>Read <input id="moment" type="range" min="0" step="1" value="0"></label>
+<output id="readout" for="moment"></output>
+<small>Click a point or step through with the arrow keys. RMS over 60 ms follows the body. The separate 5 ms reading starts at the cursor. A gap means a window is incomplete or a track is more than 48 dB down. The levels are before playback gain.</small>
+<h3>When each sound falls</h3>
+<div id="falls" class="scroll"></div>
+<small>Times in ms from onset. A positive difference means the first is later. A dash means the recording does not stay below the level for 50 ms at the end.</small>
+<h3>Swells and ripples</h3>
+<label>Stretch <select id="region"></select></label>
+<div id="rhythm" class="scroll"></div>
+<small>Near peak keeps both levels within 10 dB of their peaks. The fade starts after both last falls through that level. Choose Selected stretch to see that part alone.</small>
+<small>The span covers the middle 80% of levels. Ripple is the RMS difference from the slow bend. A rate needs at least 2½ cycles. Depth measures the peak of that wave. Each percentage is its own fit to the ripple. A rate in the difference can also come from a timing shift.</small>
+</section>
 <section id="movement">
 <h2>How much the tone changes</h2>
 <p>10th to 90th percentile span in dB. Eleven 80 ms windows step by 40 ms from 120 to 600 ms after onset. H2 to H6 are relative to the fundamental. Larger spans mean more variation. A dash means insufficient evidence.</p>

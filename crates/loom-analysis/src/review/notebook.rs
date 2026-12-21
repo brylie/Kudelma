@@ -3,6 +3,8 @@
 //! it. Nothing is fetched from a network, and the previews never leave the
 //! folder.
 
+mod comparison;
+
 use super::read::{Sound, digest_bytes};
 use super::signals::{
     RATE, Spectra, bounds, db, largest, level, motion, playback_gains, round_to, sample_at, thumbnail, windows,
@@ -514,7 +516,7 @@ impl Report {
         for ((track, &at), &gain) in case.tracks.iter().zip(&times).zip(&gains) {
             data.push(self.track(case, track, at, gain, matched.map(|_| start))?);
         }
-        self.cases.push(json!({
+        let mut measured = json!({
             "title": case.title,
             "group": case.group,
             "note": case.note,
@@ -524,11 +526,15 @@ impl Report {
             "cues": listening_cues(case, matched.is_some(), &times, start),
             "tracks": data,
             "bar": case.bar,
-        }));
+        });
+        if matched.is_some() && channels.len() > 1 {
+            measured["curves"] = comparison::levels(&channels, &times);
+        }
+        self.cases.push(measured);
         Ok(())
     }
 
-    /// Writes `report.json`, `tracks.csv`, `bands.csv` and `listen.html`,
+    /// Writes `report.json`, `tracks.csv`, `bands.csv`, `curves.csv` and `listen.html`,
     /// and gives the page's path.
     ///
     /// # Errors
@@ -542,6 +548,7 @@ impl Report {
         save(&self.out.join("report.json"), &data)?;
         csv_rows(&self.out.join("tracks.csv"), &self.rows)?;
         csv_rows(&self.out.join("bands.csv"), &band_rows(&self.cases))?;
+        comparison::write(&self.out.join("curves.csv"), &self.cases)?;
         let link = if self.out.join("map.html").is_file() {
             "<a href=\"map.html\">Explore all settings on the sound map</a>"
         } else {
