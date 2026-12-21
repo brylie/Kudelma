@@ -99,7 +99,7 @@ The [drum specification](../design/drum.md#strikes-against-recordings) names the
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
 | Maracas | Refined | None. VCSL and Iowa have none. | | 2026-12-18: "sort of sound like maracas", then like "an egg shaker": wanted bigger, with more mass | #1273 |
-| Shaker | Refined | VCSL, a large shaker, one stroke | +0.27, +0.49 | 2026-12-18: "sound basically like toys, like they're miniaturized in plastic" | Which instrument Shaker is, is Brylie's to say. #1273. |
+| Shaker | Accepted | VCSL, large shaker, down and up strokes | +0.02, +0.17 | 2026-12-21: "Shaker is good now." | A few grains lead the main rush. The stroke back spreads further. #1323. |
 | Tambourine | Refined | VCSL, a shake | +0.29, +0.32 | 2026-12-18: "closer", and still "a small child's toy" | The recorded shake takes 33 ms to rise, ours 1 ms. #1273. |
 | Sleigh bells | Refined | VCSL, a shake | −0.25, −0.18 | 2026-12-18: "like a Christmas decoration" | #1273 |
 | Güiro | Compared | VCSL, a medium scrape | +0.09, +0.08 | 2026-12-17: "really interesting". 2026-12-18: "still good". | The recorded scrape is longer than ours |
