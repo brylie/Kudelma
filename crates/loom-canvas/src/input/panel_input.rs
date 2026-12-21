@@ -170,7 +170,8 @@ impl CanvasModel<'_> {
         let rect = self.scene.module(module).and_then(|m| m.widget_bounds(widget));
         match (self.widget_kind(module, widget), rect) {
             (Some(WidgetViewKind::XyPad { .. }), Some(rect)) => xy_nearest_edge(xy_area(rect, self.style), world),
-            (Some(WidgetViewKind::Range { vertical, .. }), Some(rect)) => {
+            (Some(kind @ WidgetViewKind::Range { vertical, .. }), Some(rect)) => {
+                let rect = range_cell(kind, rect, self.style);
                 let (low, high) = (
                     self.part_position(module, widget, ControlPart::Main),
                     self.part_position(module, widget, ControlPart::Second),
@@ -187,8 +188,8 @@ impl CanvasModel<'_> {
     pub(super) fn reset_part(&self, module: u32, widget: usize, world: Point) -> Option<ControlPart> {
         match self.widget_kind(module, widget) {
             Some(WidgetViewKind::XyPad { .. }) => Some(ControlPart::Both),
-            Some(WidgetViewKind::Range { vertical, .. }) => {
-                let rect = self.scene.module(module)?.widget_bounds(widget)?;
+            Some(kind @ WidgetViewKind::Range { vertical, .. }) => {
+                let rect = range_cell(kind, self.scene.module(module)?.widget_bounds(widget)?, self.style);
                 let low = self.part_position(module, widget, ControlPart::Main);
                 let high = self.part_position(module, widget, ControlPart::Second);
                 RangeGrab::at(rect, *vertical, low, high, world, self.style).map(RangeGrab::reset)
@@ -320,8 +321,8 @@ impl CanvasModel<'_> {
             (Some(WidgetViewKind::Fader { vertical, .. }), Some(rect)) => {
                 ValueDrag::fader(rect, *vertical, zoom, self.style)
             }
-            (Some(WidgetViewKind::Range { vertical, .. }), Some(rect)) => {
-                ValueDrag::range(rect, *vertical, zoom, self.style)
+            (Some(kind @ WidgetViewKind::Range { vertical, .. }), Some(rect)) => {
+                ValueDrag::range(range_cell(kind, rect, self.style), *vertical, zoom, self.style)
             }
             (Some(WidgetViewKind::Number { steps, .. }), _) => ValueDrag::number(*steps),
             _ => ValueDrag::KNOB,
@@ -347,7 +348,9 @@ impl CanvasModel<'_> {
                 crate::controls::on_fader_bar(rect, *vertical, world, self.style).then_some(ControlPart::Main)
             }
             WidgetViewKind::XyPad { .. } => xy_bar_at(xy_area(rect, self.style), world, self.style),
-            WidgetViewKind::Range { vertical, .. } => range_bar_at(rect, *vertical, world, self.style),
+            kind @ WidgetViewKind::Range { vertical, .. } => {
+                range_bar_at(range_cell(kind, rect, self.style), *vertical, world, self.style)
+            }
             _ => None,
         }?;
         let mark = self.values?.part_mark(module, widget, part);

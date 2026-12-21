@@ -238,8 +238,7 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
         labels,
         frames,
         designed: true,
-        beside_ports: false,
-        bands: None,
+        ..PanelView::default()
     }
 }
 

@@ -470,6 +470,7 @@ fn a_control_without_its_focus_ring_keeps_its_learn_dashes() {
 fn the_picked_part_is_blue_with_a_ring() {
     let range = widget(WidgetViewKind::Range {
         vertical: false,
+        name: crate::scene::NameSide::Above,
         parts: Box::default(),
     });
     let scene = Scene::new(vec![tile(1, 0.0, PortShape::Circle, vec![range])], Vec::new());

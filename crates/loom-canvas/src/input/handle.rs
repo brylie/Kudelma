@@ -1293,12 +1293,12 @@ impl CanvasModel<'_> {
                 }
                 let position = self.position(module, widget);
                 let click = match self.widget_kind(module, widget) {
-                    Some(WidgetViewKind::Range { vertical, .. }) => {
+                    Some(kind @ WidgetViewKind::Range { vertical, .. }) => {
                         let vertical = *vertical;
                         let bounds = self.scene.module(module).and_then(|m| m.widget_bounds(widget));
+                        let bounds = bounds.map(|rect| range_cell(kind, rect, self.style));
                         let high = self.part_position(module, widget, ControlPart::Second);
-                        let grab =
-                            bounds.and_then(|rect| RangeGrab::at(rect, vertical, position, high, world, self.style));
+                        let grab = bounds.and_then(|r| RangeGrab::at(r, vertical, position, high, world, self.style));
                         if let (Some(grab), Some(rect)) = (grab, bounds) {
                             let drag = ValueDrag::range(rect, vertical, state.camera.zoom, self.style);
                             self.begin(

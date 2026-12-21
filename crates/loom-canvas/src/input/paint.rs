@@ -660,10 +660,11 @@ impl CanvasModel<'_> {
                 for (n, axes) in lines.iter().enumerate() {
                     let y = row.y + (at as f32 + 0.5) * height;
                     at += 1;
-                    // Each readout is its label, then its number, every digit
-                    // one width, right-aligned in a box as wide as its widest
-                    // value, so a number that changes keeps its place, at least
-                    // `space.section` from the next label (module-faces.md, rule 8).
+                    // Each readout is its label, then its number one space
+                    // after it, every digit one width, in a box as wide as
+                    // its widest value, so a number that changes keeps its
+                    // start and the readout after it keeps its place
+                    // (module-faces.md, rule 8).
                     // A row too narrow first drops what follows each
                     // value's first comma, as "1/8 dotted, 375 ms" gives
                     // "1/8 dotted", but keeps the warning that a time is
@@ -761,17 +762,17 @@ impl CanvasModel<'_> {
                             colour,
                             clip,
                         ));
-                        x += piece.label_width + space + piece.box_width;
+                        x += piece.label_width + space;
                         painter.text(&one_line(
                             piece.number,
                             label_px,
                             piece.box_width * zoom,
-                            Align::Right,
+                            Align::Left,
                             to_screen(Point::new(x, y)),
                             colour,
                             clip,
                         ));
-                        x += gap;
+                        x += piece.box_width + gap;
                     }
                 }
             }

@@ -229,6 +229,13 @@ impl Style {
         }
     }
 
+    /// A meter's one fill for a value that is not a level, such as gain
+    /// reduction: dim text, with no zones, since red means a fault
+    /// (panel-widgets.md, Meter on a display value).
+    pub const fn meter_neutral(&self) -> Color {
+        self.surfaces.text_dim
+    }
+
     /// A turned-off assignment's colour: the assignment colour at
     /// `canvas.assignment_off_alpha` of its alpha.
     pub fn assignment_off(&self) -> Color {
