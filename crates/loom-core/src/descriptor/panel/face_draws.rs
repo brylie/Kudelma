@@ -12,6 +12,8 @@ impl ModuleDescriptor {
         match face.draws {
             FaceDraw::Transfer(_) => self.check_transfer_draw(face)?,
             FaceDraw::Bar(_) => self.check_bar_draw(face)?,
+            FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
+            FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
             FaceDraw::Contour(_) => self.check_contour_draw(face)?,
             FaceDraw::Body {
                 glow,
@@ -228,6 +230,47 @@ impl ModuleDescriptor {
         if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
             return Err(format!(
                 "handle on `{}`: a transfer face's handles have one axis",
+                handle.along
+            ));
+        }
+        Ok(())
+    }
+
+    /// A waveform face reads its phase, writes a voices display, captures
+    /// from ports the module has, has an axis that runs up, and moves each
+    /// handle along one axis (module-faces.md, The Waveform face).
+    fn check_waveform_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::Waveform(draw) = face.draws else {
+            return Ok(());
+        };
+        if let Some(phase) = draw.phase
+            && !face.reads.contains(&phase)
+        {
+            return Err(format!("a waveform face draws `{phase}`, so it must read it"));
+        }
+        if let Some(notes) = draw.notes
+            && self
+                .display_index(notes)
+                .is_none_or(|i| self.displays[i].kind != DisplayKind::Voices)
+        {
+            return Err(format!(
+                "a waveform face writes `{notes}`, which must be a voices display"
+            ));
+        }
+        if let Some(capture) = draw.capture
+            && (self.input_index(capture.input).is_none()
+                || self.output_index(capture.phase).is_none()
+                || self.output_index(capture.out).is_none())
+        {
+            return Err("a waveform face captures from ports the module has".to_string());
+        }
+        let [low, high] = draw.range;
+        if !(low.is_finite() && high.is_finite() && low < high) {
+            return Err("a waveform face's axis is finite and runs up".to_string());
+        }
+        if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
+            return Err(format!(
+                "handle on `{}`: a waveform's handle moves along one axis",
                 handle.along
             ));
         }

@@ -55,8 +55,36 @@ const MAX_DIGITS: usize = 6;
 /// A negative number shows the minus sign (U+2212), never a hyphen, so
 /// beside a digit of one width it does not stand apart and read as a dash
 /// ([`with_minus_signs`]).
+///
+/// A signed parameter shows its sign at 0 and above too, "+0.00"
+/// ([`with_sign`]).
 pub fn format(spec: &ParamSpec, value: f32) -> String {
-    with_minus_signs(&format_text(spec, value))
+    with_sign(spec, with_minus_signs(&format_text(spec, value)))
+}
+
+/// `text` with a plus before it when the parameter is signed and the text
+/// starts with a digit, so a bipolar value reads "+0.50" and "+0.00" beside
+/// "−0.50" (module-faces.md, rule 8; `ParamSpec::signed`). Text that starts
+/// with a sign or a word keeps it, and a value that cannot be negative
+/// never shows a plus. A share of a narrower range on a front panel, "10%",
+/// is a place from 0% to 100% and takes no sign. `ParamSpec::read_value_text`
+/// reads the plus back.
+pub(crate) fn with_sign(spec: &ParamSpec, text: String) -> String {
+    let signed = spec.options.signed && !spec.options.share_of_range;
+    if signed && text.starts_with(|c: char| c.is_ascii_digit()) {
+        format!("+{text}")
+    } else {
+        text
+    }
+}
+
+/// A range's end as [`format()`] shows it, but with no plus: a range in
+/// words reads "−1.00 to 1.00", since a range does not move and "+1" at its
+/// end reads oddly (designer, 2026-12-21; panel-widgets.md, Number).
+pub fn range_end(spec: &ParamSpec, value: f32) -> String {
+    let mut unsigned = *spec;
+    unsigned.options.signed = false;
+    format(&unsigned, value)
 }
 
 /// [`format()`] before its hyphens become minus signs.
@@ -104,8 +132,8 @@ fn format_text(spec: &ParamSpec, value: f32) -> String {
 
 /// The decimals a value shows on a tile: those of its parameter's larger
 /// bound, and at least enough that one 1% step of the span changes the
-/// text, so every value of one parameter reads alike: Remap's "0.00"
-/// beside "1.00" on -1 to 1 (control-ranges.md, The rule). A whole number,
+/// text, so every value of one parameter reads alike: Remap's "+0.00"
+/// beside "+1.00" on -1 to 1 (control-ranges.md, The rule). A whole number,
 /// a span under [`FINE_SPAN`], and a bad span keep [`digits`]. The typed
 /// field keeps every digit ([`format_exact`]).
 fn shown_digits(spec: &ParamSpec, value: f32) -> usize {
@@ -219,7 +247,7 @@ fn hz_rounded(hz: f32) -> f32 {
 /// A negative number shows the minus sign, as [`format()`] does, and
 /// `ParamSpec::read_value_text` reads it back.
 pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
-    with_minus_signs(&exact_text(spec, value))
+    with_sign(spec, with_minus_signs(&exact_text(spec, value)))
 }
 
 /// [`format_exact`] before its hyphens become minus signs.
@@ -273,19 +301,11 @@ pub(crate) fn shown_name(name: &str) -> String {
     with_minus_signs(name)
 }
 
-/// `text` with each hyphen before a digit, at the start or after a space,
-/// as the minus sign (U+2212), as a number in dB shows it. A hyphen inside
-/// a word, as in "Low-pass", stays.
+/// `text` with each hyphen before a digit as the minus sign
+/// ([`loom_core::minus_signs`]). A hyphen inside a word, as in "Low-pass",
+/// stays.
 pub(crate) fn with_minus_signs(text: &str) -> String {
-    let mut shown = String::with_capacity(text.len() + 2);
-    let mut previous = ' ';
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        let minus = c == '-' && previous == ' ' && chars.peek().is_some_and(char::is_ascii_digit);
-        shown.push(if minus { '\u{2212}' } else { c });
-        previous = c;
-    }
-    shown
+    loom_core::minus_signs(text)
 }
 
 /// The plain number `value` with `digits` decimals and the spec's unit,

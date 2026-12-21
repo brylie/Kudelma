@@ -115,6 +115,74 @@ An instrument has as many controls as it needs, at least one, and is measured at
 
 *Why 3 dB for random hits:* another rate draws other random numbers, so two runs at one rate differ by a decibel or two as well.
 
+### Attack and ring in the offline review
+
+Two strokes can have the same brightness when one holds a few high tones
+and the other spreads its energy across many. In a level-matched case the
+[offline review](../dev/acoustic-review.md) shows how the energy in each
+frequency band changes after the sound starts. It also shows the frequency
+of the strongest peak and how far it stands above the middle of the band.
+
+The level in each band is relative to the whole sound over the first
+80 ms of that track, before playback gain. Two percentages answer
+different questions. The share of the whole sound in the same window
+shows whether a band fades faster than the rest of the note. The share
+of frequency bins that would carry the same energy if equally strong
+shows whether the energy is concentrated in a few tones.
+
+The review uses two time scales.
+
+- Fixed windows from the onset show when the high end comes in and how
+  long it lasts. The first windows are short enough to follow the blow.
+  Later ones are long enough to show separate tones. Each band also has
+  its own time to peak and to fall by 10 and 20 dB.
+- The review estimates where the attack settles into the body and where
+  the last sustained fall leaves a quiet tail. It compares band levels in
+  these parts even when they come at different times in each track. It
+  keeps the actual times beside them. A held note can have no tail and a
+  click can have no steady body.
+
+A reading stays blank when there is too little sound, time or frequency
+resolution to support it. A quiet end can include the room. These are
+measurements of the recording or model, with no score or claim that the
+separate sources can be recovered.
+
+For a case with a named pitch, a second set of bands follows multiples
+of that pitch. It keeps the fundamental and the second multiple separate,
+then groups the third and fourth together, the fifth to eighth and so on.
+Each group includes all the sound in its range. A resonance there need
+not be a harmonic. The same fixed bands locate the attack, body and tail
+with or without a named pitch.
+
+The page lets the listener hear the start, body and tail separately when
+all the tracks reach that part. A case with its own listening cues keeps
+them. The tables are available as text, in `report.json` and in `bands.csv`.
+Unmatched performances keep their timing and their existing plots.
+
+### Check the note in a recording
+
+A label names a key. The recording can be sharp, flat or on a different
+note. For an isolated bowed or plucked string, the review estimates the
+note of the recording and each voice it plays for listening. The pitch
+search has no key as input. The spacing of the harmonics and the time
+between repeats must agree in several parts of the sound. If the time
+check counts two cycles as one, it repeats the search at twice the
+sample rate. A lone peak, a short noise or two different notes do not
+give a reliable pitch.
+
+The tour keeps the comparison on the named key and its original measures.
+It lists the two pitch readings, how often they agree and the distance
+from the key in `pitch.csv`. A number without enough support stays blank.
+The tour leaves drums, shakes and the unevenly spaced tones of struck bars
+and bells out of this check.
+
+When both readings are reliable and near the named key, the tour also
+plays the string at the pitch of the recording. It sends a pitch bend to
+the model and measures the result. Only a performance within five cents
+of the measured note enters that listening comparison. The table keeps
+misses too. The review never changes the recording or the tuning of the
+instrument in a player's patch.
+
 ## Rules
 
 1. **The lab runs the real algorithm crates,** never a copy. *Why:* a sound tuned in the lab must be the sound in the app.
@@ -139,6 +207,10 @@ An instrument has as many controls as it needs, at least one, and is measured at
 
 - [x] Given a MIDI keyboard, when keys are played, then chords sound, each note follows its velocity, and the pitch wheel, the pedal, and the modulation wheel act at once.
 - [x] Given a scene or a recording, when the command measures it, then it writes a picture of the whole sound, a table, and a JSON file, and the page saves the same files for what was played.
+- [x] An isolated tone and a band of noise at the same level show different peak heights. Changing playback level leaves the numbers alone. An incomplete window gives no measurement.
+- [x] A delayed high tone over a lower note has its own time to peak. Known decays, short strokes, held notes and repeated attacks give the expected readings or gaps.
+- [x] With a known pitch, the first two multiples keep their own levels when the pitch changes. Adding the pitch leaves the fixed readings and the times of the parts alone.
+- [x] A string with a missing fundamental still gives the right note. A doubtful reading gives no pitch match. A note played to match a recording keeps the original comparison intact.
 
 Checked by hand on 2026-12-15, in a browser: the rebuild (1.7 s), the same samples from page and command (3e-6 at most, over all nine instruments), the recording beside the instrument, the keyboard alone, and MIDI messages made by a script. A real MIDI keyboard is still to be tried. Tests check the rest.
 

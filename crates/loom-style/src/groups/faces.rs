@@ -62,6 +62,9 @@ crate::group! {
         contour: (FaceContour),
         /// A bar face's beat cells (module-faces.md, The bar form).
         bar: (FaceBar),
+        /// A time trace's lines, lane, and dashed marks (module-faces.md,
+        /// The time trace).
+        trace: (FaceTrace),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -375,6 +378,51 @@ crate::group! {
 }
 
 crate::group! {
+    /// A time trace's lines, lane, and dashed marks (module-faces.md, The
+    /// time trace). An output takes its signal's colour; an input is that
+    /// colour mixed toward the well by its role's share. Thresholds, edges,
+    /// zones and spans are in the Modulation tint (`roles.modulation_text`).
+    pub struct FaceTrace {
+        /// How much of an Audio input's colour its line keeps over the
+        /// well: the lowest share that still gives 3:1.
+        faint_audio: Ratio,
+        /// The same for a Modulation input.
+        faint_modulation: Ratio,
+        /// The same for a Pitch input.
+        faint_pitch: Ratio,
+        /// The same for a Gate input.
+        faint_gate: Ratio,
+        /// The same for a Phase input.
+        faint_phase: Ratio,
+        /// An input's line width: thinner than an output's
+        /// (`faces.curve.width`), so the two differ by width as well as
+        /// strength (SC 1.4.1).
+        input: Stroke,
+        /// The height of the lane under the plot, where a gate is lit.
+        lane: Size,
+        /// The room between the plot and the lane.
+        lane_gap: Spacing,
+        /// The narrowest lit run in the lane, so a pulse one sample long
+        /// still shows.
+        lane_min: Size,
+        /// A threshold's dash and the space after it (G24).
+        threshold_dash: [Size; 2],
+        /// A threshold's width.
+        threshold_width: Stroke,
+        /// A band edge's dash and the space after it.
+        edge_dash: [Size; 2],
+        /// A band edge's width.
+        edge_width: Stroke,
+        /// The least room between a band edge and the threshold it
+        /// follows: an edge nearer draws no dashes, and its band shows it.
+        edge_clear: Spacing,
+        /// How strongly the span an output can reach is filled: fainter
+        /// than a zone (`faces.line.zone_alpha`).
+        span_alpha: Ratio,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -401,7 +449,16 @@ crate::group! {
         /// a flat strip with its handles stacked says nothing
         /// (module-faces.md, The title band).
         band_plot: Size,
+        /// A waveform face: width and height. As small as an oscillator's
+        /// picture, 11 grid units across its tile and 4 high: a plot and
+        /// a row for its voices' notes.
+        waveform: [Size; 2],
         /// A bar face: width and height.
         bar: [Size; 2],
+        /// A time trace: width and height. The age row must fit, so it is a
+        /// little larger than a response curve.
+        time_trace: [Size; 2],
+        /// A time trace with a lane under its plot: width and height.
+        time_trace_lane: [Size; 2],
     }
 }

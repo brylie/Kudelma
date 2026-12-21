@@ -108,7 +108,7 @@ pub static VOICES: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .shapes_graph(),
-        param("value", -1.0, 1.0, 0.01, ""),
+        param("value", -1.0, 1.0, 0.01, "").signed(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(VoiceSource { value: 0.01 })),
     panel: Panel::new(5, 6, &[Widget::number(0, 0, "voices"), Widget::knob(0, 3, "value")]),
@@ -269,8 +269,12 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
         param("copies", 1.0, 16.0, 1.0, "voices").integer(),
         param("pad_x", 0.0, 1.0, 0.5, ""),
         param("pad_y", 20.0, 20_000.0, 1_000.0, "Hz").logarithmic(),
-        param("span_low", -10.0, 10.0, 0.0, "").ranges(math::WIDE_RANGES, math::DEFAULT_RANGE),
-        param("span_high", -10.0, 10.0, 1.0, "").ranges(math::WIDE_RANGES, math::DEFAULT_RANGE),
+        param("span_low", -10.0, 10.0, 0.0, "")
+            .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
+            .signed(),
+        param("span_high", -10.0, 10.0, 1.0, "")
+            .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
+            .signed(),
         param("tall_low", 0.0, 1.0, 0.25, ""),
         param("tall_high", 0.0, 1.0, 0.75, ""),
         param("tall", 20.0, 20_000.0, 1_000.0, "Hz").logarithmic(),
@@ -387,9 +391,9 @@ pub static READOUT: ModuleDescriptor = ModuleDescriptor {
     outputs: &[],
     params: &[
         param("count", 0.0, 100.0, 7.0, "").integer(),
-        param("pitch", -1.0, 1.0, 0.09, ""),
+        param("pitch", -1.0, 1.0, 0.09, "").signed(),
         param("input", 0.0, 2.0, 1.0, "").integer(),
-        param("cents", -50.0, 50.0, 12.5, "cents"),
+        param("cents", -50.0, 50.0, 12.5, "cents").signed(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(TestReadout { values: [0.0; 4] })),
     panel: Panel::new(

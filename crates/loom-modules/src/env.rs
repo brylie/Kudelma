@@ -118,7 +118,8 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+.signed(),
         // Linear, so 0 is on the knob, with a range switch, so short times
         // get the knob's travel (envelope.md, Parameters).
         ParamSpec {

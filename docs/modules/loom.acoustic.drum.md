@@ -33,11 +33,11 @@ A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, fram
 | **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | What strikes next, from felt to wood, or from the palm to the fingers. 50% is the drum's usual one. |
 | **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 50% | Where the next stroke lands: 0% at the rim, and 100% in the middle of the skin. 50% is the drum's usual place. |
 | **Pitch drop** (`pitch_drop`) | 0 to 3 | 1 | How far a hard stroke falls to its note: 0 is not at all, 1 is as far as the real drum, and 2 is twice as far. |
-| **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long it rings: 1 is as the real drum does, and 2 is twice as long. |
-| **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A hand on the skin, which stops it sooner. |
+| **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long the main tone rings. At 2 it lasts twice as long. Try 3 for a long concert bass drum. |
+| **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A hand on the skin. Halfway up muffles a bass drum. Fully up stops the ring. |
 | **Snares** (`snares`) | 0 to 1 (shown as 0% to 100%) | 60% | How loud the wires under the skin are. |
 | **Snare tension** (`snare_tension`) | 0 to 1 (shown as 0% to 100%) | 40% | How tight the wires are. Tighter ones need a harder stroke, and stop sooner. |
-| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the noise of the wires. The same seed gives the same noise. |
+| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the sound of the snare wires or the upper ring of the bass drum. The same seed repeats it. |
 
 ## Panel
 
@@ -72,19 +72,20 @@ The face shows the skin from above, at a slant. The dot is the place where it is
 - **A falling tom:** turn **Pitch drop** up, and play hard. A soft stroke hardly falls.
 - **A pedal:** the skin follows **Pitch** while it rings, so a slow slew slides a timpani from one note to the next.
 - **A bass stroke and a slap:** on the hand drum, a low **Hardness** in the middle is the first, and a high one near the rim is the second.
-- **A muffled drum:** turn **Damp** up, or assign an envelope to it.
+- For a short bass drum, set **Damp** to 50%. The hand weakens the lowest tone, so the thump stands out.
+- For a long concert bass drum, turn **Damp** down to zero and **Ring** up to 3. Raise Damp while the drum rings to cut the tail short.
 - **Ghost notes:** a very soft stroke on the snare drum leaves the wires still. **Snare tension** sets how hard a stroke must be.
 - **A roll:** strokes that come fast build up a little and stay bounded.
 
 **Instrument**, **Hardness**, and **Position** act at the next stroke. The other controls, and **Pitch**, act on a skin that already rings. The end of the gate does nothing.
 
-**Snares**, **Snare tension**, and **Seed** show for the snare drum alone, as no other drum has wires. The wires are noise, so a snare sounds a little different at another sample rate, by up to 2.3 dB in an octave.
+**Snares** and **Snare tension** show for the snare drum alone. **Seed** shows for both the snare and the bass drum. Change it for a different rattle of the wires or a different shimmer above the bass note. The same seed repeats the pattern at the same sample rate.
 
 "Rings", on the face, is the time of the skin with **Ring** and **Damp** counted in.
 
 ## Where the numbers come from
 
-The modes of each drum are from published measurements of one real drum. How long each rings is measured for the timpani, the bass drum, and the snare drum, and for the tom in part. No measured ring was found for the frame drum and the hand drum, so those times are our own numbers. The hand drum joins a measured goblet drum's skin to the deep tone of another drum's shell, so it is named after neither.
+The low tones come from measurements of real drums. The blows, the wires and the high tones of the tom, snare and bass drum are [our own fit to recordings](../design/drum.md#strikes-against-recordings). The hand drum joins a measured goblet drum's skin to the deep tone of another drum's shell, so it is named after neither.
 
 ## Example patch
 

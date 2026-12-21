@@ -419,21 +419,13 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // A face says how to use what only the pointer can do there,
                 // and its keyboard twin: Divide's double-click
                 // (module-faces.md, Divide near zero).
-                let how = match face.draws {
+                let resets = matches!(
+                    face.draws,
                     loom_core::FaceDraw::NumberLine {
                         form: loom_core::LineForm::Quotient { .. },
-                    } => crate::faces::RESET_COUNTS_HOW,
-                    loom_core::FaceDraw::NumberLine { .. }
-                    | loom_core::FaceDraw::PhaseRing { .. }
-                    | loom_core::FaceDraw::ResponseCurve { .. }
-                    | loom_core::FaceDraw::Measured { .. }
-                    | loom_core::FaceDraw::Taps { .. }
-                    | loom_core::FaceDraw::Chain { .. }
-                    | loom_core::FaceDraw::Body { .. }
-                    | loom_core::FaceDraw::Contour(_)
-                    | loom_core::FaceDraw::Bar(_)
-                    | loom_core::FaceDraw::Transfer(_) => "",
-                };
+                    }
+                );
+                let how = if resets { crate::faces::RESET_COUNTS_HOW } else { "" };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
                 // A scope of the module's state has no output to take its
@@ -1061,6 +1053,14 @@ fn update_live_shapes(
                 set_contour_live_shape(values, hierarchy, (id, index), live, true);
                 continue;
             }
+            if let Some(loom_core::FaceDraw::Waveform(draw)) = w.face_spec().map(|spec| spec.draws) {
+                let moved = params.iter().map(|&(_, param)| param);
+                let live = live_shape::live_params(controller, (id, node), moved, source)
+                    .map(|live| crate::faces::wave::live_points(draw, &node.params, &live))
+                    .unwrap_or_default();
+                set_contour_live_shape(values, hierarchy, (id, index), live, true);
+                continue;
+            }
             let WidgetKind::Shape { sample, .. } = w.kind else {
                 continue;
             };
@@ -1100,10 +1100,12 @@ fn set_contour_live_shape(
         return;
     };
     let mut next = value.clone();
-    // A contour's and a transfer face's modulated curve, dashed over it.
+    // A contour's, a transfer face's, and a waveform's modulated curve,
+    // dashed over it.
     let shown = match next.face.as_mut().map(|f| &mut f.picture) {
         Some(loom_canvas::FacePicture::Contour(picture)) => &mut picture.live,
         Some(loom_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
+        Some(loom_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1237,7 +1239,9 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | loom_core::FaceDraw::Body { .. }
                     | loom_core::FaceDraw::Contour(_)
                     | loom_core::FaceDraw::Bar(_)
-                    | loom_core::FaceDraw::Transfer(_),
+                    | loom_core::FaceDraw::Transfer(_)
+                    | loom_core::FaceDraw::Waveform(_)
+                    | loom_core::FaceDraw::TimeTrace(_),
                 )
                 | None => {
                     continue;
@@ -1715,7 +1719,7 @@ fn driven_run(controller: &Controller, id: ModuleId, w: &loom_core::Widget) -> O
 /// The one number a meter's text says, with the range the meter draws, or
 /// `None` for any other widget and for a meter whose text names no single
 /// number: a stereo meter says two, and a level under the meter's floor is
-/// "below -60 dB". [`display_text`] writes its number from this, so the
+/// "below −60 dB". [`display_text`] writes its number from this, so the
 /// text and the number a screen reader is given come from one place.
 fn meter_reading(
     d: &ModuleDescriptor,
@@ -1890,7 +1894,7 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
     }
     if let Some(display) = d.meter_display(w) {
         let value = reading.map_or(position, |reading| reading.value);
-        return format!("{}: {value:.1} {}", display.label, display.range.unit)
+        return crate::param::with_minus_signs(&format!("{}: {value:.1} {}", display.label, display.range.unit))
             .trim_end()
             .to_string();
     }
@@ -1902,14 +1906,14 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
             .map_or(w.bind(), |p| p.label);
         let level = |position| {
             if position > 0.0 {
-                format!("{:.1} dB", crate::live::position_db(position))
+                crate::param::with_minus_signs(&format!("{:.1} dB", crate::live::position_db(position)))
             } else {
-                "below -60 dB".to_string()
+                "below \u{2212}60 dB".to_string()
             }
         };
         return match (right, reading) {
             (Some((rms, _)), _) => format!("{label}: L {}, R {}", level(position), level(rms)),
-            (None, Some(reading)) => format!("{label}: {:.1} dB", reading.value),
+            (None, Some(reading)) => crate::param::with_minus_signs(&format!("{label}: {:.1} dB", reading.value)),
             (None, None) => format!("{label}: {}", level(position)),
         };
     }

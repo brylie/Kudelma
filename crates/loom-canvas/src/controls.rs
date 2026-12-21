@@ -14,7 +14,7 @@ use loom_ui_core::{Color, Point, Rect, Size};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-mod dashes;
+pub(crate) mod dashes;
 mod face_live;
 
 /// Where a press grabs a knob's range arc instead of the knob, from its

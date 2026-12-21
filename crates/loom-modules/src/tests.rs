@@ -8,6 +8,7 @@ use loom_core::{DisplayKey, ModuleDescriptor, OutputKey, ParamKey, param};
 mod mappings;
 mod panels;
 mod shared_names;
+mod signed;
 mod streams;
 
 /// Every built-in module follows the text rules (port-and-parameter-text.md,
@@ -325,6 +326,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "show",
     "side",
     "size",
+    "skew",
     "solo",
     "span",
     "step",

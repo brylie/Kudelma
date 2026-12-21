@@ -1159,7 +1159,7 @@ fn a_screen_reader_reads_a_surfaces_displays() {
     let kit = at(ui.app(), &[1]);
     for (name, says) in [
         ("Level", "Level: 0.70"),
-        ("Meter", "Out: -2.5 dB"),
+        ("Meter", "Out: \u{2212}2.5 dB"),
         ("Wave", "Lowest -1.00, highest 1.00"),
         ("Fired", "Fired: lit"),
     ] {

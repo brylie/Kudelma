@@ -32,8 +32,9 @@ Takes the input's value on a trigger and holds it. With noise on the input, it m
 
 ## Panel
 
-6 by 3 grid units.
+11 by 9 grid units.
 
+- Time trace face
 - Select: **Mode** (`mode`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

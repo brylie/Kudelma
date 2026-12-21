@@ -530,6 +530,7 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .smooth(0.005)
         .ranges(SPREAD_RANGES, SPREAD_DEFAULT_RANGE),
         ParamSpec {

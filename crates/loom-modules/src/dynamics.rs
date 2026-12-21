@@ -85,6 +85,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
             unit: "dB",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .smooth(0.005),
         ParamSpec {
             name: "ratio",

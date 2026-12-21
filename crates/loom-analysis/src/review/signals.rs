@@ -11,7 +11,7 @@ pub const RATE: usize = 48_000;
 
 /// The points in one spectrum. A window is padded with zeros to this length,
 /// so a peak is placed to 0.73 Hz.
-const POINTS: usize = 65_536;
+pub(super) const POINTS: usize = 65_536;
 
 /// The distance between two bins of a spectrum, in hertz.
 const BIN_HZ: f64 = RATE as f64 / POINTS as f64;
@@ -150,7 +150,7 @@ pub fn peak(power: &[f64], hz: f64, width: f64) -> Result<(f64, f64), Fault> {
 
 /// The value a share `q` of the way through `values` in order, with a
 /// straight line between two neighbours.
-fn percentile(values: &[f64], q: f64) -> f64 {
+pub(super) fn percentile(values: &[f64], q: f64) -> f64 {
     let mut sorted = values.to_vec();
     sorted.sort_by(f64::total_cmp);
     let at = q * (sorted.len() - 1) as f64;
@@ -160,7 +160,7 @@ fn percentile(values: &[f64], q: f64) -> f64 {
 }
 
 /// The middle value of `values`, or `None` for none.
-fn median(mut values: Vec<f64>) -> Option<f64> {
+pub(super) fn median(mut values: Vec<f64>) -> Option<f64> {
     values.sort_by(f64::total_cmp);
     let n = values.len();
     match n {

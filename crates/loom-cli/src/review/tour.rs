@@ -152,6 +152,9 @@ pub struct Play {
     pub mode: &'static str,
     /// The output safety stage is off, so the engine's own numbers are read.
     pub off: bool,
+    /// Pitch wheel position before the first note, for comparisons
+    /// with a recording. The centre is zero.
+    pub bend: i16,
 }
 
 impl Default for Play {
@@ -162,6 +165,7 @@ impl Default for Play {
             wheel: Vec::new(),
             mode: "Legato",
             off: false,
+            bend: 0,
         }
     }
 }
@@ -232,20 +236,23 @@ fn schedule(events: &[Event]) -> Result<Vec<(usize, MidiEvent)>> {
 
 /// Plays the patch at `path` for `ms` milliseconds at 48 kHz, with no audio
 /// device and no clock, and gives the left output.
-fn render(path: &Path, ms: usize, off: bool, events: &[Event]) -> Result<Vec<f64>> {
+fn render(path: &Path, ms: usize, play: &Play, events: &[Event]) -> Result<Vec<f64>> {
     // The dry tests ask for the safety a player hears through a device, so
     // a voice is judged as it is played. This is the opt-in that rule 13 of
     // the output safety spec allows an offline render. Passes that measure
     // the raw output give `off`.
     let config = EngineConfig {
-        output_safety: if off {
+        output_safety: if play.off {
             OutputSafety::Off
         } else {
             OutputSafety::LowLatency
         },
         ..EngineConfig::with_sample_rate(RATE as f32)
     };
-    let events = schedule(events)?;
+    let mut events = schedule(events)?;
+    if play.bend != 0 {
+        events.insert(0, (0, MidiEvent::pitch_bend(0, 0, play.bend)));
+    }
     let registry = loom_modules::registry();
     let opening = ReadPatch::file(path, None)?
         .look_now()
@@ -333,12 +340,16 @@ impl<'a> Tour<'a> {
         let text = patch(family, name, play);
         let file = self.report.out.join("voice.ron");
         std::fs::write(&file, &text)?;
-        let x = render(&file, ms, play.off, events)?;
+        let x = render(&file, ms, play, events)?;
         if x.iter().any(|v| !v.is_finite()) {
             return Err(format!("invalid output from {name}").into());
         }
         let safety = if play.off { "off" } else { "default" };
-        Ok((x, json!({ "events": events, "patch": text, "safety": safety })))
+        let mut meta = json!({ "events": events, "patch": text, "safety": safety });
+        if play.bend != 0 {
+            meta["initial_pitch_bend"] = json!(play.bend);
+        }
+        Ok((x, meta))
     }
 
     /// Adds a line to the page's heading that says what this run left out

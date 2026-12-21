@@ -112,15 +112,19 @@ fn position_and_the_table_show_on_the_wavetable_shape_only() {
     }
 }
 
-/// The readout names the table and the two frames Position mixes: by name
-/// for Basic, by number for the others, and one frame alone on a frame. A
-/// slot at its default reads Basic.
+/// The face's words name the table and the two frames Position mixes: by
+/// name for Basic, by number for the others, and one frame alone on a
+/// frame. A slot at its default reads Basic. Off the Wavetable shape they
+/// say nothing.
 #[test]
-fn the_readout_names_the_table_and_its_frames() {
+fn the_words_name_the_table_and_its_frames() {
     let text = |data: &[SlotData], at: f32| {
+        let mut params: Vec<f32> = LFO.params.iter().map(|p| p.default).collect();
+        params[Lfo::SHAPE] = 5.0;
+        params[Lfo::POSITION] = at;
         table_text(&loom_core::PanelRead {
-            displays: &[at],
-            params: &[],
+            displays: &[],
+            params: &params,
             tempo: 120.0,
             quarters_per_bar: 4.0,
             inputs_cabled: 0,

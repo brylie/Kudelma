@@ -237,6 +237,43 @@ pub(super) fn fill_bar(
     }
 }
 
+/// Sets a waveform face's picture, description, and its dot
+/// (module-faces.md, The Waveform face). The cycle is built again only
+/// when a setting or the notes change; the dot is a live value.
+pub(super) fn fill_wave(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let notes = crate::faces::wave::words(controller, (id, node, index, face), readings);
+    let captured = readings.captures.get(&(id.0, index)).map(Vec::as_slice);
+    let face_value = crate::faces::wave::value(node.descriptor, face, node, &notes, captured);
+    let live = crate::faces::wave::live(id, index, face, node, readings, captured);
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    // A cycle the LFO captures on its own, on the Wavetable shape, follows
+    // no input.
+    if captured.is_some() && crate::wave_capture::phase_cabled(controller, (id, node.descriptor)) {
+        description.push(crate::faces::wave::FOLLOWING.to_string());
+    }
+    if crate::faces::voices(controller, id) > 1 && face_value.parts.len() < 3 && notes.is_empty() {
+        description.push(crate::faces::VOICE_ONE.to_string());
+    }
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_contour_live(tile, index, live);
+    }
+}
+
 /// Sets a transfer face's picture, its words, and where its input lands:
 /// the picture is the static curve, and the dot and the words' last
 /// sentence are live values (module-faces.md, The level form).
@@ -370,12 +407,12 @@ pub(super) fn fill_ring(
     }
 }
 
-/// Draws a contour's or a transfer face's curve at its modulated values,
-/// dashed over the still one, from the parameters an enabled assignment
-/// moves now: `points` turns the live parameters into the curve's points.
-/// No modulation leaves no dashed curve. `as_live` sets it as a live value,
-/// as a frame's refresh does (module-faces.md, The contour form, The level
-/// form).
+/// Sets the dashed curve of face `index` of module `id`, a contour's, a
+/// transfer face's, or a waveform's: its shape as it moves now: `points`
+/// turns the live parameters into the curve's points. No modulation leaves
+/// no dashed curve. `as_live` sets it as a live value, as a frame's refresh
+/// does (module-faces.md, The contour form, The level form, The Waveform
+/// face).
 pub(super) fn dashed_curve(
     values: &mut PanelValues,
     hierarchy: &Hierarchy,
@@ -412,10 +449,10 @@ pub(super) fn set_running_edge(
 }
 
 /// Fills face `index` of module `id`, whatever its kind: the kinds with a
-/// fill of their own take it, a contour or a transfer face with its dashed
-/// modulated curve, and every other face the general fill from its stored
-/// reading, then a running edge where it has one (module-faces.md, A face
-/// as a panel widget).
+/// fill of their own take it, a contour, a transfer face, or a waveform
+/// with its dashed modulated curve, and every other face the general fill
+/// from its stored reading, then a running edge where it has one
+/// (module-faces.md, A face as a panel widget).
 pub(super) fn fill_any_face(
     values: &mut PanelValues,
     (controller, hierarchy): (&Controller, &Hierarchy),
@@ -452,6 +489,13 @@ pub(super) fn fill_any_face(
             dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, true);
             return;
         }
+        loom_core::FaceDraw::Waveform(draw) => {
+            fill_wave(values, controller, hierarchy, (id, node, index, face), readings);
+            let modulated = |live: &[f32]| crate::faces::wave::live_points(draw, &node.params, live);
+            let modulation = (controller, reaches, &mut *source);
+            dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, false);
+            return;
+        }
         loom_core::FaceDraw::Contour(draw) => {
             fill_contour(values, controller, hierarchy, (id, node, index, face), readings);
             let modulated = |live: &[f32]| crate::faces::contour::live_points(draw, &node.params, live);
@@ -461,7 +505,8 @@ pub(super) fn fill_any_face(
         }
         loom_core::FaceDraw::ResponseCurve { .. }
         | loom_core::FaceDraw::Measured { .. }
-        | loom_core::FaceDraw::Taps { .. } => {}
+        | loom_core::FaceDraw::Taps { .. }
+        | loom_core::FaceDraw::TimeTrace(_) => {}
     }
     let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
     let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));

@@ -9,6 +9,7 @@
 
 use crate::scene::{Scene, WidgetViewKind};
 use bytemuck::{Pod, Zeroable};
+use loom_style::SignalRole;
 use loom_ui::paint::{Shape, packed};
 use loom_ui_core::{Color, Point, Rect, Size};
 use std::collections::HashMap;
@@ -54,6 +55,59 @@ pub struct Trace {
     /// An XY scope that draws each point as a dot, not a line through them
     /// (panel-widgets.md, XY scope, Dots).
     pub dots: bool,
+    /// A time trace's lines, lane, and marks, each with its look
+    /// (module-faces.md, The time trace). Empty on every other display.
+    pub paths: Vec<TracePath>,
+    /// What each of a time trace's lines reads now, in its face's order,
+    /// for its spoken line. Empty on every other display.
+    pub now: Vec<LineNow>,
+}
+
+/// What one line of a time trace reads now, for the face's spoken line
+/// (module-faces.md, The time trace).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct LineNow {
+    /// Its newest value; `None` before it has one.
+    pub value: Option<f32>,
+    /// The largest size it reached in the window; `None` while the window
+    /// is empty.
+    pub peak: Option<f32>,
+    /// How many times it rose over the gate threshold in the window.
+    pub rises: u32,
+}
+
+/// One path of a time trace: points as in [`Trace::points`], and how it is
+/// drawn. A lane's points are one per column, `[x, 1]` where its gate is
+/// high and `[x, 0]` where it is low. A zone's or a span's points come in
+/// pairs, each pair two opposite corners of a rectangle it fills.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TracePath {
+    /// Its points, left to right.
+    pub points: Vec<[f32; 2]>,
+    /// How it is drawn.
+    pub look: PathLook,
+}
+
+/// How a path of a time trace is drawn (module-faces.md, The time trace).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PathLook {
+    /// What goes in: its signal's colour, faint and thin.
+    Faint(SignalRole),
+    /// What comes out: its signal's colour, at a curve's width.
+    Bright(SignalRole),
+    /// A gate lit in the lane under the plot, in its signal's colour.
+    Lane(SignalRole),
+    /// What the input is measured against, or a range's end: dashed in the
+    /// Modulation tint (G24).
+    Threshold,
+    /// A band's edge: a thinner, shorter dash in the tint.
+    Edge,
+    /// A window or a hold zone, filled in the tint.
+    Zone,
+    /// The span the output can reach, filled more faintly than a zone.
+    Span,
+    /// The zero line, in the face's grid colour.
+    Zero,
 }
 
 impl Trace {
@@ -73,7 +127,13 @@ impl Trace {
     /// The units its picture builds, for the frame budget: a segment for
     /// each of its points and of its lighter line's (`budget.rs`).
     pub fn units(&self) -> u32 {
-        u32::try_from(self.points.len() + self.second.len()).unwrap_or(u32::MAX)
+        let paths: usize = self.paths.iter().map(|path| path.points.len()).sum();
+        u32::try_from(self.points.len() + self.second.len() + paths).unwrap_or(u32::MAX)
+    }
+
+    /// True when it has nothing to draw: no points and no paths.
+    pub fn is_empty(&self) -> bool {
+        self.points.is_empty() && self.paths.iter().all(|path| path.points.is_empty())
     }
 }
 
@@ -289,6 +349,18 @@ pub(crate) fn drawn_trace<'a>(
         .or_else(|| traces.get(module, widget))
 }
 
+/// The cross an invalid trace draws in place of its line, in the text
+/// colour, its arms a fixed share of the area's shorter side.
+fn invalid_cross(area: Rect, style: &loom_style::Style) -> impl Iterator<Item = Segment> + '_ {
+    let centre = area.center();
+    let arm = 0.12 * area.width.min(area.height);
+    [arm, -arm].into_iter().map(move |dy| {
+        let from = Point::new(centre.x - arm, centre.y - dy);
+        let to = Point::new(centre.x + arm, centre.y + dy);
+        Segment::new(from, to, style.surfaces.text, area, style)
+    })
+}
+
 impl TraceGeometry {
     /// Builds the traces, each tile's at its step in `steps`. At Full,
     /// each is a line through its points. At Reduced, each is a flat line
@@ -339,13 +411,7 @@ impl TraceGeometry {
                     })
                 };
                 if trace.invalid {
-                    let centre = area.center();
-                    let arm = 0.12 * area.width.min(area.height);
-                    for dy in [arm, -arm] {
-                        let from = Point::new(centre.x - arm, centre.y - dy);
-                        let to = Point::new(centre.x + arm, centre.y + dy);
-                        segments.push(Segment::new(from, to, style.surfaces.text, area, style));
-                    }
+                    segments.extend(invalid_cross(area, style));
                 } else if widget.kind == WidgetViewKind::LevelHistory {
                     // One flat column per point, because a capsule has a
                     // round top. The columns meet, so they read as one shape.
@@ -399,6 +465,10 @@ impl TraceGeometry {
                         let colour = style.trace_fade(signal, age);
                         Segment::new(at(pair[0]), at(pair[1]), colour, area, style)
                     }));
+                } else if let WidgetViewKind::Face(face) = &widget.kind
+                    && matches!(face.archetype, crate::face::Archetype::TimeTrace { .. })
+                {
+                    crate::face::time_trace::geometry(area, trace, style, &mut segments, &mut fills);
                 } else if widget.kind == WidgetViewKind::Spectrum || matches!(widget.kind, WidgetViewKind::Face(_)) {
                     // A face draws its own octave grid with its well.
                     let grid = widget.kind == WidgetViewKind::Spectrum;

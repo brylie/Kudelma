@@ -7,7 +7,7 @@ use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, Widget, param_index,
+    PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, TraceDraw, TraceLine, Widget, param_index,
 };
 
 /// The grid columns a number line face takes: the tile's own minimum, so
@@ -168,12 +168,32 @@ pub static MUL: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(Mul)),
-    // Its ports only, until its time trace face is built (p1-modules.md,
-    // Arithmetic).
-    panel: Panel::EMPTY,
+    // The time trace fills the tile: it has no parameters, and the face
+    // shows B shaping A, which its ports cannot (module-faces.md, The time
+    // trace).
+    panel: Panel::new(11, 5, &[Widget::face(0, 0, 11, 5, &MUL_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],
+};
+
+/// Multiply's time trace: A faint, B dashed on the same scale, and their
+/// product bright, each an envelope band at audio rate, so the shape B
+/// cuts into A shows over time (module-faces.md, The time trace).
+static MUL_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::TimeTrace,
+    handles: &[],
+    reads: &[],
+    mode: None,
+    draws: FaceDraw::TimeTrace(TraceDraw {
+        lines: &[
+            TraceLine::input("a"),
+            TraceLine::threshold("b"),
+            TraceLine::output("out"),
+        ],
+        range: None,
+        marks: loom_core::no_marks,
+    }),
 };
 
 /// Stateless: each output sample depends only on the inputs at that sample.
@@ -454,6 +474,7 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
         unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .smooth(0.005)
     .ranges(WIDE_RANGES, DEFAULT_RANGE)],
     role: ModuleRole::Dsp(|config: &ModuleConfig| {
@@ -693,6 +714,7 @@ pub static PITCH_CONSTANT: ModuleDescriptor = ModuleDescriptor {
         unit: "st",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .arc_from_minimum()
     .smooth(0.005)],
     role: ModuleRole::Dsp(|config| {

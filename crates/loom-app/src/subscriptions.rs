@@ -102,12 +102,10 @@ impl App {
                 let d = node.descriptor;
                 let widgets = d.panel.widgets.iter().enumerate();
                 let lights = widgets.flat_map(move |(index, w)| {
-                    // A face reads each display value it shows, under its
-                    // own widget and the read's index (module-faces.md, A
-                    // face as a panel widget). A value changes by any
-                    // amount, so it is compared as a readout is, exactly,
-                    // at most every 100 ms. A response curve's read and a
-                    // taps face's are their bands (The band).
+                    // A face reads each display value it shows, under its own widget and the
+                    // read's index (module-faces.md, A face as a panel widget). A value changes
+                    // by any amount, so it is compared as a readout is, exactly, at most every
+                    // 100 ms. A response curve's read and a taps face's are their bands (The band).
                     if let Some(face) = w.face_spec() {
                         let band = match face.draws {
                             loom_core::FaceDraw::ResponseCurve { .. } | loom_core::FaceDraw::Taps { .. } => true,
@@ -118,7 +116,9 @@ impl App {
                             | loom_core::FaceDraw::Body { .. }
                             | loom_core::FaceDraw::Contour(_)
                             | loom_core::FaceDraw::Bar(_)
-                            | loom_core::FaceDraw::Transfer(_) => false,
+                            | loom_core::FaceDraw::Transfer(_)
+                            | loom_core::FaceDraw::Waveform(_)
+                            | loom_core::FaceDraw::TimeTrace(_) => false,
                         };
                         return face
                             .reads
@@ -520,7 +520,8 @@ pub(crate) fn window_message(event: &loom_ui::WindowEvent) -> Option<Message> {
 /// light's brightness is, by steps, which reduced motion holds for 250 ms:
 /// a body's swing, its wires, and the hand; a contour's voice; the bar's
 /// place, as the transport moves through it; a taps face's running edge;
-/// and a transfer face's level and reduction, which its dot follows.
+/// a transfer face's level and reduction, which its dot follows; and a
+/// waveform's phase.
 fn swings(draws: loom_core::FaceDraw, name: &str) -> bool {
     match draws {
         loom_core::FaceDraw::Body {
@@ -530,6 +531,7 @@ fn swings(draws: loom_core::FaceDraw, name: &str) -> bool {
         loom_core::FaceDraw::Bar(draw) => draw.place == name,
         loom_core::FaceDraw::Taps { edge, .. } => edge == Some(name),
         loom_core::FaceDraw::Transfer(draw) => draw.level == name || draw.reduction == name,
+        loom_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),
         _ => false,
     }
 }

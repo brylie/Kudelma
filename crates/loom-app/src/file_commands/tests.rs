@@ -12,20 +12,9 @@ use loom_ui_core::{Key, Modifiers};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// New and Open keep what outlives a patch and start the rest again. The
-/// pattern names every field with no `..`, so a new field does not compile
-/// until someone decides which it is.
-#[test]
-fn replacing_the_patch_keeps_or_resets_every_field() {
-    let mut args = app_args();
-    args.bench.measure = true;
-    args.bench.bench_seconds = Some(30.0);
-    let mut app = App::new(args);
-    let report = format!("{:?}", app.reporter);
-    let added = app.session.controller.add_module(&osc::SINE).unwrap();
-    app.commit();
-
-    // What goes with the patch.
+/// Sets every field that goes with the patch to something a new patch
+/// would not have, for `replacing_the_patch_keeps_or_resets_every_field`.
+fn fill_what_goes_with_the_patch(app: &mut App, added: loom_core::ModuleId) {
     app.session.retry_commit = Some(crate::session::CommitRetry { before: 0, edit: true });
     app.session.grid.unsent = Some(crate::grid_edits::Unsent {
         refused: Some((0, Instant::now())),
@@ -51,6 +40,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     app.session.lights.insert((added.0, 0, 0), 1.0);
     app.session.run_driven = true;
     app.session.meter_levels.insert(ProbeId(99), live::Level::default());
+    app.session.wave_captures.insert((added.0, 0), vec![[0.0, 0.5]]);
     app.session.clip_holds.reset((added.0, 0));
     app.session.traces.set(added.0, 0, loom_canvas::Trace::default());
     app.session.carrying.insert(OutputRef { module: added, port: 0 });
@@ -74,6 +64,23 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     app.session.linked_before = Some(std::collections::BTreeMap::new());
     // Overlays close, all but the Preferences window.
     app.overlays.help = Some(help::Help::shortcuts());
+}
+
+/// New and Open keep what outlives a patch and start the rest again. The
+/// pattern names every field with no `..`, so a new field does not compile
+/// until someone decides which it is.
+#[test]
+fn replacing_the_patch_keeps_or_resets_every_field() {
+    let mut args = app_args();
+    args.bench.measure = true;
+    args.bench.bench_seconds = Some(30.0);
+    let mut app = App::new(args);
+    let report = format!("{:?}", app.reporter);
+    let added = app.session.controller.add_module(&osc::SINE).unwrap();
+    app.commit();
+
+    // What goes with the patch.
+    fill_what_goes_with_the_patch(&mut app, added);
 
     // What outlives it.
     app.animating = true;
@@ -248,14 +255,15 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         band_rings,
         // Positions of one engine, forgotten with it.
         held_positions: _,
+        wave_captures,
         meter_levels,
         clip_holds,
         count_resets,
         line_lasts,
-        // A step boundary, as for the live dots.
+        // Step boundaries, as for the live dots and the time traces' words.
         line_step: _,
-        // The taps faces' tempo, set again from the new patch's Transport
-        // on its first refresh.
+        trace_words: _,
+        // The taps faces' tempo, set again from the new patch's Transport on its first refresh.
         face_tempo: _,
         // The rings' held steps, rebuilt from the readings.
         ring_steps: _,
@@ -305,6 +313,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(face_ranges.is_empty() && band_rings.is_empty());
     assert!(!run_driven && !one_module, "neither driven nor one module");
     assert!(meter_levels.is_empty());
+    assert!(wave_captures.is_empty());
     assert_eq!(clip_holds.resets((added.0, 0)), 0);
     assert!(count_resets.is_empty() && line_lasts.is_empty());
     assert!(traces.get(added.0, 0).is_none());

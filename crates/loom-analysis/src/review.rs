@@ -21,6 +21,8 @@
 //!   Window Function", *Proc. IEEE ISCAS*, 1974).
 //! - **A file's identity** is its SHA-256 hash (FIPS 180-2, 2002).
 
+pub mod envelope;
+pub mod intonation;
 pub mod local;
 pub mod notebook;
 pub mod read;

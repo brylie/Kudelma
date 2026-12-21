@@ -118,7 +118,8 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::bar::marks(layout, picture, live, self.style));
                 }
             }
-            (crate::face::FacePicture::Contour(_), Some(values)) => {
+            // A waveform's dot is a contour's one dot, drawn the same way.
+            (crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_), Some(values)) => {
                 if let Some(live) = state
                     .faces
                     .contour((module, widget))
@@ -145,7 +146,12 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::transfer::marks(layout, live, self.style));
                 }
             }
-            (crate::face::FacePicture::Response | crate::face::FacePicture::Chain(_), _)
+            (
+                crate::face::FacePicture::Response
+                | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::Chain(_),
+                _,
+            )
             | (
                 crate::face::FacePicture::NumberLine(_)
                 | crate::face::FacePicture::PhaseRing(_)
@@ -153,7 +159,8 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Contour(_)
                 | crate::face::FacePicture::Bar(_)
                 | crate::face::FacePicture::Taps(_)
-                | crate::face::FacePicture::Transfer(_),
+                | crate::face::FacePicture::Transfer(_)
+                | crate::face::FacePicture::Wave(_),
                 None,
             ) => {}
         }
@@ -179,7 +186,8 @@ impl CanvasModel<'_> {
             }
             let full = step == Detail::Full;
             for widget in 0..module.panel.widgets.len() {
-                let Some((_, layout, value)) = self.face_parts(module.id, widget) else {
+                let Some((_, layout, value)) = self.face_parts(module.id, widget).filter(|(_, layout, _)| layout.fits)
+                else {
                     continue;
                 };
                 if !layout.fits {

@@ -72,6 +72,20 @@ The README pictures and the social preview come from the app:
 - `docs/images/readme-fm-feedback.png` (2400 by 840) is the canvas of `fm-feedback.ron`, from the command above, cut around its tiles with a small margin at the picture's aspect, and scaled to size.
 - `docs/images/social-preview.png` (1280 by 640) is `docs/images/social-preview.html` drawn at 1280 by 640 in any browser. It embeds `readme-subtractive.png`, so make it again after that one.
 
+### Patch pictures
+
+The `docs/images/patch-*.png` pictures show part of a library patch's canvas, after the engine has run for a while. `site/scripts/patch-picture.sh` draws one (it needs `bc`, and `sips` from macOS for the crop). The framing rule: the picture is 1200 by 750 (2880 by 1300 for Drifting Bed), its top-left corner sits about 50 to 60 world units above and left of the patch's first tile, and the zoom keeps the text readable. The picture shows the top-left corner of the patch, not the whole patch. Run these from the repository root with `loom-app` on your path. Keep the zoom above about 0.5: below it the canvas draws tiles without their controls. That is why some pictures use a smaller scale and a larger zoom.
+
+```sh
+site/scripts/patch-picture.sh patch-library/patches/polymeter.ron docs/images/patch-polymeter.png 800 500 1.5 0.569 653 -343
+site/scripts/patch-picture.sh patch-library/patches/markov-strings.ron docs/images/patch-markov-strings.png 800 500 1.5 0.647 574 211
+site/scripts/patch-picture.sh patch-library/patches/pendulum-bells.ron docs/images/patch-pendulum-bells.png 800 500 1.5 0.558 536 397
+site/scripts/patch-picture.sh patch-library/patches/mandelbrot-kit.ron docs/images/patch-mandelbrot-kit.png 800 500 1.5 0.554 670 394
+site/scripts/patch-picture.sh patch-library/patches/lorenz-pad.ron docs/images/patch-lorenz-pad.png 1000 625 1.2 0.59625 778 296
+site/scripts/patch-picture.sh patch-library/patches/listening-voices.ron docs/images/patch-listening-voices.png 1000 625 1.2 0.5958 779 464
+site/scripts/patch-picture.sh patch-library/patches/drifting-bed.ron docs/images/patch-drifting-bed.png 1920 867 1.5 0.714 1284 546
+```
+
 ## Deploy
 
 `.github/workflows/pages.yml` builds the site on every push to `main` that changes the site, the screenshots, the module help pages, or the patch library, and deploys it. A pull request that changes the site or the library builds it without deploying. One-time setup: in the GitHub repository, open Settings, Pages, and set Source to GitHub Actions.

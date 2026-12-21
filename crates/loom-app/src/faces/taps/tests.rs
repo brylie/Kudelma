@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::faces::tests::{TEMPO, one};
-use crate::faces::{BandAxis, BandSources};
+use crate::faces::{BandSources, band::BandAxis};
 use loom_core::{input, output, param, param_index};
 use loom_modules::fx::delay::DELAY;
 use loom_modules::{fx, lfo, math, time, transport};

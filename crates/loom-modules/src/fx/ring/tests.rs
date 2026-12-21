@@ -126,15 +126,15 @@ fn mix_reads_in_its_words() {
     assert!(RING.params.iter().all(|spec| spec.check_choices().is_ok()));
 }
 
-/// The panel is the spec's table: 7 by 3, Mix at (0, 0) and Frequency at
-/// (4, 0), each 3 by 3.
+/// The panel is the spec's table: 11 by 8, the time trace 11 by 5 at the
+/// top, Frequency at (2, 5) and Mix at (6, 5), each 3 by 3.
 #[test]
 fn the_panel_matches_its_table() {
     let places: Vec<(&str, u8, u8)> = RING.panel.widgets.iter().map(|w| (w.bind(), w.x, w.y)).collect();
-    assert_eq!(places, [("frequency", 0, 0), ("mix", 4, 0)]);
-    assert_eq!((RING.panel.width, RING.panel.height), (7, 3));
+    assert_eq!(places, [("", 0, 0), ("frequency", 2, 5), ("mix", 6, 5)]);
+    assert_eq!((RING.panel.width, RING.panel.height), (11, 8));
     let sizes: Vec<(u8, u8)> = RING.panel.widgets.iter().map(|w| RING.widget_size(w)).collect();
-    assert_eq!(sizes, [(3, 3), (3, 3)]);
+    assert_eq!(sizes, [(11, 5), (3, 3), (3, 3)]);
 }
 
 /// With sines at 300 Hz in and 1 kHz on `modulator`: Mix 1 gives 700 Hz and

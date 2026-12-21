@@ -28,6 +28,12 @@ Multiplies two signals, for ring modulation or to shape one signal by another. F
 
 None.
 
+## Panel
+
+11 by 5 grid units.
+
+- Time trace face
+
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
 ## When to use it

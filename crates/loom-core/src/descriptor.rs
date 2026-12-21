@@ -32,10 +32,12 @@ pub use data::{
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
     BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis, ContourDraw,
-    ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, ResponsePeaks,
-    RingForm, Ruler, RulerUnit, Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TransferDraw,
+    ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, MAX_TRACE_LINES, Magnitude,
+    MarkLook, ResponsePeaks, RingForm, Ruler, RulerUnit, Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture,
+    TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange,
+    TransferDraw, WaveCapture, WaveformDraw, no_marks,
 };
-pub use format::{decibel_text, note_text, number_text, percent_points, percent_text};
+pub use format::{decibel_text, minus_signs, note_text, number_text, percent_points, percent_text, shown_number};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{

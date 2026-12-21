@@ -2457,10 +2457,8 @@ impl ModuleDescriptor {
         {
             return Err(format!("mode `{mode}`: needs a parameter with choice names"));
         }
-        for read in face.reads {
-            if self.display_index(read).is_none() {
-                return Err(format!("reads `{read}`: no such display value"));
-            }
+        if let Some(read) = face.reads.iter().find(|read| self.display_index(read).is_none()) {
+            return Err(format!("reads `{read}`: no such display value"));
         }
         self.check_face_draws(face)?;
         if face.kind == FaceKind::ResponseCurve {

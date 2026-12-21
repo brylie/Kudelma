@@ -394,7 +394,7 @@ impl CanvasModel<'_> {
             let silent = self
                 .traces
                 .and_then(|traces| crate::trace::drawn_trace(module.id, widget, traces, &state.faces, self.newest))
-                .is_none_or(|trace| trace.points.is_empty());
+                .is_none_or(|trace| trace.is_empty());
             if face.measured && layout.fits && silent {
                 painter.text(&one_line(
                     crate::face::NO_SIGNAL,
@@ -585,6 +585,9 @@ impl CanvasModel<'_> {
                 // the middle of its title band, between the controls that
                 // stand at its ends (module-faces.md, The contour form,
                 // The dots).
+                crate::face::FacePicture::Wave(picture) => {
+                    self.paint_wave_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Contour(_) => {
                     let words = state
                         .faces
@@ -606,35 +609,14 @@ impl CanvasModel<'_> {
                 // A bar face's words under its row: the bar at the left,
                 // the beat at the right (module-faces.md, The bar form).
                 crate::face::FacePicture::Bar(picture) => {
-                    let live = state
-                        .faces
-                        .bar((module.id, widget))
-                        .or_else(|| values.bar_live(module.id, widget));
-                    if let Some(live) = live {
-                        let [(bar, left), (beat, right)] = crate::face::bar::words(&layout, picture, live, self.style);
-                        let room = layout.plot.width * 0.5 * zoom;
-                        painter.text(&one_line(
-                            &bar,
-                            label_px,
-                            room,
-                            Align::Left,
-                            to_screen(left),
-                            self.style.surfaces.text,
-                            clip,
-                        ));
-                        painter.text(&one_line(
-                            &beat,
-                            // At the badge's size, as the label's is quantised.
-                            (crate::tile_text::BADGE_SIZE * zoom * 2.0).round() / 2.0,
-                            room,
-                            Align::Right,
-                            to_screen(right),
-                            self.style.surfaces.text_dim,
-                            clip,
-                        ));
+                    let live = state.faces.bar((module.id, widget));
+                    if let Some(live) = live.or_else(|| values.bar_live(module.id, widget)) {
+                        self.paint_bar_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                     }
                 }
-                crate::face::FacePicture::Response | crate::face::FacePicture::Transfer(_) => {}
+                crate::face::FacePicture::Response
+                | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::Transfer(_) => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).
@@ -987,19 +969,10 @@ impl CanvasModel<'_> {
                     // readout's words for no value yet are dim.
                     TextKind::Value(widget) => {
                         let shown = self.box_text(values, module, widget);
-                        // Symbols stand in a row, so each value's unit closes
-                        // up the same way, "0ms" beside "200ms".
-                        let symbol = matches!(
-                            module.panel.widgets[widget].kind,
-                            WidgetViewKind::Number { symbol: Some(_), .. }
-                        );
+                        // The one format for each unit, "50.0 ms", under a
+                        // symbol too (module-faces.md, rule 8).
                         let short = crate::tile_text::short_value(shown, item.width, item.size);
-                        let closed = if symbol {
-                            crate::tile_text::closed_unit(&short)
-                        } else {
-                            short.as_ref().into()
-                        };
-                        let shown = crate::scene::fit_label(&closed, item.width, item.size);
+                        let shown = crate::scene::fit_label(&short, item.width, item.size);
                         let empty = values.get(module.id, widget).is_some_and(|value| value.empty);
                         painter.text(&one_line(
                             &shown,
@@ -1663,6 +1636,7 @@ fn short_readout(number: &str) -> String {
 }
 
 mod empty_hint;
+mod face_words;
 
 #[cfg(test)]
 mod tests;

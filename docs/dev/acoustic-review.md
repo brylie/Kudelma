@@ -75,6 +75,100 @@ from the demo.
 ]
 ```
 
+## Follow a frequency band through a note
+
+Open **Attack, body and tail by frequency band** in a matched comparison.
+Play the start, middle or late part, then choose a band. The cue buttons
+use the same times on every track. They appear only when all tracks reach
+the end of the interval. A case with its own cues keeps them. A browser
+can play a little past a cue. All the measurements use exact frame counts
+before playback gain, in Rust, on the left channel.
+
+Try 1250 to 2500 Hz on a drum. Look at 35 to 85 ms after the strike.
+Choose **Level** to follow the rise and fall of a band. Choose
+**Share of this window** to compare its share of the sound when the
+two attacks differ in strength. A quiet tail can have a large share in
+one band. Check its level as well.
+
+Choose **Spread in band** to see how widely the energy is shared
+among frequencies. A small value can mean a few strong ringing tones.
+Compare the same window and band on each track. Choose
+**Peak above median** to see whether a single tone stands out. Two strikes
+can be equally bright while one has a few clear tones in that band and
+the other has a broad hiss. Change to **Strongest frequency** to follow a
+peak across windows. The strongest bin can belong to a different tone
+each time. The display does not track the identity of a partial.
+
+For a pitched comparison, the last entries follow the note. For example,
+the band marked **3–4 × note** on a 200 Hz string runs from 500 to 900 Hz.
+This keeps the third and fourth multiples together when the note changes.
+The boundaries lie halfway between consecutive multiples. The review
+groups 1, 2, 3 to 4, 5 to 8, and so on up to 128. It uses only complete
+groups below 20 kHz. These levels include every sound in the band.
+For instance a bell can ring between multiples.
+
+The gap is the ratio of the highest to the median power across frequency
+bins **in one window**, in dB. It tops out at 140 dB. A longer window
+separates more tones. Compare the gap between tracks at the same time.
+The positions on the page are equally spaced so the short first windows
+are easy to read. The window edges are 0, 12, 35, 85, 150, 310, 550,
+1000, 1800 and 3000 ms from onset.
+
+### What the numbers mean
+
+- Each band level is in dB relative to the mean power of the first 80 ms
+  of the whole sound. This gives every window of a track the same zero.
+  A silent or incomplete reference gives no table for that track. A slow
+  attack can give positive levels later.
+- The window share is the percentage of that window's power in the band.
+  The denominator includes the full spectrum, even outside the bands.
+  A pitch group can overlap a fixed band. Do not add the two.
+- The spread is an effective number of bins as a percentage of all the
+  bins in that band. Divide the power in each bin by the band power.
+  Square those fractions, sum them and take the reciprocal. This is
+  [Hill's number of order two, 1973](https://ricottalab.com/wp-content/uploads/2015/10/hill-1973.pdf),
+  applied here to power. Four equal bins out of a hundred give 4%.
+  A narrow peak can cover several bins. This does not count the physical
+  modes of the instrument. Spread needs the same resolution as a peak.
+- Each complete interval uses a symmetric Hann window and a 65,536 point
+  Fourier transform. The sum of one side of the power spectrum is doubled
+  and divided by the transform length and the sum of the squared weights.
+  The bands are octaves down from 20 kHz to 78.125 Hz, then 20 to 78.125 Hz.
+  A band must fit below half the original sample rate and reach −80 dB.
+  It needs 1.5 times the reciprocal of the window duration in Hz for level
+  and eight times for a peak. Zero padding cannot improve that resolution.
+  See [Harris, 1978](https://www.scp.byu.edu/docs/pdf/Harris1978windows.pdf).
+- The first three seconds also pass through moving Hann windows, stepped
+  by a quarter of their width. They last 80 ms below 156.25 Hz, 20 ms up
+  to 625 Hz and 10 ms above. The peak time is the centre of the loudest
+  window. The two falls count from there to the first drop by 10 or 20 dB
+  that stays within 3 dB of that target or lower for at least 50 ms.
+  An incomplete fall stays blank. This gives high tones their own times,
+  a distinction made by [Grey, 1977](https://sites.music.columbia.edu/cmc/courses/g6610/fall2019/week3/Grey_1977_Multidimensional_perceptual_scaling_of_musical_timbres.pdf).
+- For groups of multiples the timing window follows the width of the
+  band. At least 400 Hz gets 10 ms, 150 to under 400 Hz gets 20 ms, and
+  narrower bands get 80 ms. Only fixed bands locate the parts of a note.
+- A second table follows each note's own timing. In 20 ms windows, look
+  for the first rise to 90% of the highest amplitude in the first 300 ms.
+  The body starts when the sound then stays within 18 dB of that peak
+  for 30 ms and at most 18% of the power changes bands in each 10 ms.
+  For this test pool the bands below 312.5 Hz. The search ends at 500 ms.
+  The tail starts 18 dB below the strongest window, after the last return
+  to within 12 dB. The level must be within 60 dB of the peak then and
+  20 ms later, with at least 100 ms left to check for another stroke.
+  The body and tail readings cover their first 250 ms at most.
+  These timing choices and thresholds are our own for this review (2026).
+
+Use the fixed windows to check the timing estimates. A long bow, a second
+hit, a room or a recording cut short can all change them. They cannot say
+how much of a tail came from the room. Keep dry and room trials separate.
+The estimates place no limits on a voice. `report.json` holds the windows
+under each matched track's `envelope`. `bands.csv` has one row per window
+and band, with empty cells for missing readings. The band timing columns
+repeat for each window of that band. For a group of multiples, the final
+columns give the note in Hz and the first and last multiple. Keep both
+files with the private run.
+
 ## Play a build
 
 Allow several hundred MB per tour. A tour takes about a minute once
@@ -114,6 +208,7 @@ without one.
 | Dynamics | One note of each of the 37 choices at velocities 20, 40, 60, 80, 100 and 127, a second apart. Does a harder hand change the colour, or only the volume? | `dynamics.csv` has one row for each note: its peak, the level, brightness and noise share of its first 300 ms from the onset, and the brightness of its first 30 ms, where a harder blow shows first. Each note is measured on a render of its own, from rest. `in_sequence_change_db` is how much louder the same 300 ms are inside the take, where the note follows the softer ones: more than 3 dB from 0 either way, the voice carries something from one note to the next, and the case says so. The header of each case gives the change from the softest to the hardest. A level that does not rise, or a brightness that falls, is worth a look. |
 | Controls | **Jump**: one note at five settings of a control, in equal steps of its travel. Is the change spread over the travel, or all in one step? **Moved**: a violin note held while the wheel takes one control over its whole range, against the same note at rest. **Only at the start of a note**: any bowed voice whose held note does not follow the wheel. | `controls.csv` has one row for each setting of each continuous control that the module shows for each choice, and `control-changes.csv` one row for each control. `most_apart_db` is the largest difference of any setting from the lowest, against the sound itself: below −60 the control changes nothing on one note, and the flag is `no change`. A control that the module hides for an instrument, such as the snares of a tom, is not tested, so a `no change` is a control that is shown and does nothing. The flag is `jump` when the level changes by 3 dB or the brightness by a quarter octave, and one step holds three quarters of all the change. The `moved_` columns are the bowed voices' held note against the same note with the wheel at rest: the difference, the change of level and brightness at the end of the move, and the largest sample step while it moves against the largest of the note at rest, in decibels (empty when either has no step). The page's header counts the controls that change nothing. |
 | Against a recording | A recording of the shared folder, then its voice at velocities 40, 80 and 127, matched in level. Bars and plucks get a short gate. Other voices get a gate based on the recording duration. | `references.csv` has the rise time, and the brightness and noise share of the attack and the body, of the recording and of the voice at all six velocities. Only measures that do not depend on level, and that are read before the shortest note ends, are there: a recording's level is not calibrated to ours. A recording is one player and one instrument, so it places one point. The Iowa recordings are fortissimo. VCSL adds selected single takes and named articulations. Their effort, room and microphone are not matched to the model. The note under each case says whether the recording lies inside the voice's own range. |
+| At the recorded pitch | The same recording against a [string played at its measured pitch](#compare-at-the-recorded-pitch). | `pitch.csv` keeps the measured pitches, the bend and the remaining difference in cents. |
 | Library | Start with a whole phrase of Pocket orchestra. Listen again after the dry choices. | Separate enjoyment of the arrangement from instrument identity. Check the mix in stereo. |
 
 The tour's `render` function plays timed MIDI through the real engine
@@ -125,6 +220,71 @@ subtraction tests, and the control tests, which compare the engine's own
 numbers. Safety Off still has the engine's final clip. The
 library uses the stereo render of `loom render`. Inspect the unscaled `audio/` files
 and `tour.json` for the event history. Browser cue boundaries are approximate.
+
+## Compare at the recorded pitch
+
+A recording labelled C3 need not be at the frequency a keyboard plays for
+C3. A change of pitch can sound like a change of tone. For an isolated
+bowed string or pluck, try **At the recorded pitch** first. Then listen to
+**Against a recording** to hear how far the normal key is from the take.
+The recording is the same in both. The second performance of the model
+uses the pitch wheel. No bend is needed within one cent.
+
+The review estimates the note of each sound separately. It only uses
+the catalogue key after that. `pitch.csv` has the evidence for the
+recording, the normal key at each of the three listening velocities and
+every extra render. Look at these columns together.
+
+- `windows` counts slices of the note. `agreed` counts those where the
+  spacing of the harmonics and the repeating wave give the same answer
+  to within 12 cents. `spacing_hz` and `period_hz` are the medians on
+  those slices. `spread_cents` covers the middle 80% of the spacings.
+- `pitch_hz` is the median spacing when at least three slices agree,
+  at least half the slices agree, and the spread is under 60 cents.
+  Otherwise it stays blank. Check the note by hand. A missing first
+  harmonic is fine if the others give the spacing. A single sine is
+  insufficient for both checks.
+- `from_key_cents` and `from_recording_cents` are positive when sharp.
+  If either pitch is a semitone or more from the key, check the take
+  and octave. The review does not try to repair a wrong label.
+- `bend` is the signed MIDI wheel value, with 8,192 steps for two
+  semitones. It accounts for any drift of the original voice as well
+  as the tuning of the player. `matched` marks the sounds used in the
+  second comparison. A voice that misses the measured note by more
+  than five cents stays out. The original measurements in
+  `references.csv` always use the normal key.
+
+The review does not infer a string pitch for bars, bells, drums or
+shakes. On a bar, check which mode carries the note. A loud high mode
+can be far from a whole multiple of it.
+
+### How the pitch is found
+
+On a copy, cut rumble below 29 Hz and trim both ends at 28 dB below
+the strongest 5 ms, using the same rule as the [onset](#follow-a-frequency-band-through-a-note).
+Use up to seven 250 ms windows through the sound, at least a third of a
+window apart. Search 28 to 1,800 Hz in two ways.
+
+1. Find up to 32 strong peaks below 12 kHz through a Hann window.
+   Each of the loudest twelve could be any of the first 24 harmonics.
+   For each candidate spacing, count how closely the peaks fit whole
+   multiples. Let each multiple vote once. Give the loudest, closest
+   peaks the most weight. Refine the spacing from the peaks it explains.
+   Require at least two multiples and reject a close rival at an octave,
+   a fifth or three times the pitch. The idea of fitting partials to
+   multiples follows [Maher and Beauchamp (1994)](https://cmp.ischool.illinois.edu/beaucham/papers/JASA.04.94.pdf).
+   The weights and thresholds are our own choices for the review.
+2. In the middle 100 ms, find the period by the lab's normalised
+   autocorrelation (Rabiner, 1977). This search keeps the full 48 kHz
+   sample rate. At 880 Hz a cycle lasts about 54.55 samples. The nearest
+   whole sample fits two cycles much better than it fits one. If the time
+   reading is an octave below the spacing to within 12 cents, insert a
+   point halfway between each pair by cubic interpolation (Catmull and
+   Rom, 1974). Search the whole range again at 96 kHz. The two readings
+   still have to agree.
+
+These are checks on isolated notes. They cannot separate a chord,
+prove which string the player used, or recover the player's gesture.
 
 ## Inspect one bow stroke
 
@@ -173,9 +333,8 @@ are not verified, so do not assume an anechoic recording.
 
 The added Iowa strings are loud isolated strokes, not labelled bow changes.
 They cannot verify a smooth turn. Compare the viola C4 on two strings, and
-the cello and bass at both pitches. Verify tuning and gesture by ear before
-interpreting metrics. The cello recordings appear sharper than their labels
-in a preliminary window. Do not silently pitch-correct them. No single player
+the cello and bass at both pitches. [Check the tuning](#compare-at-the-recorded-pitch)
+and listen to the gesture before interpreting the numbers. No single player
 is an ensemble reference. Erhu, viola da gamba, guitar and true ensemble
 recordings remain gaps in this curated tour, with the other voices that
 [have no recording](#credits). Use the dry section examples
@@ -259,11 +418,12 @@ only measured.
 
 The tour reads and plays the left channel of each reference.
 
-The tour includes 21 selected [VCSL](https://versilian-studios.com/vcsl/)
-(CC0) takes: kalimba, glockenspiel, hard and soft vibraphone mallets,
-harp, güiro, shaker, sleigh bells, tambourine, snare, tom, frame drum and
-bass drum, one take each, and a soft and a loud take of xylophone, tubular
-bells and timpani. The hand drum has a soft and a loud take of a real
+The tour includes 22 selected [VCSL](https://versilian-studios.com/vcsl/)
+(CC0) takes. Kalimba, glockenspiel, hard and soft vibraphone mallets,
+harp, güiro, shaker, sleigh bells, tambourine, snare, tom and frame drum
+have one take each. Bass drum has a damped and an open stroke.
+Xylophone, tubular bells and timpani have a soft and a loud take each.
+The hand drum has a soft and a loud take of a real
 drum near its note, a high bongo. Treat each as one example. The takes
 may contain room sound, microphone colour, editing and processing. The
 recording environment is not verified as anechoic. A short shake or scrape
@@ -307,12 +467,18 @@ is compared on a like note:
 | Timpani | 172 Hz | Drum 4 of the first set | 169 Hz |
 | Hand drum | 313 Hz | High bongo, open stroke | 300 Hz |
 
+The two bass drums differ in how the skin rings. Bass Drum 1 has a short
+thump near 85 Hz. The tour sets Damp to 50% to bring out the thump near
+84 Hz. Bass Drum 2 has a long low ring. The tour sets Ring to 3 with
+Damp at zero. The normal bass drum has Ring at 1. The tour shows the
+settings under each comparison and saves them in the patch for each track.
+
 The hand drum is a mix of two measured drums and no one real drum
 ([drum](../design/drum.md)), so no take is its own instrument. The bongo
 is the nearest in note. VCSL's darbuka is nearer to its skin, but its low
 stroke measures 144 Hz, more than an octave under the voice, and the
-tour's reader does not read the form of its files. It is not listed. The tom, snare, frame drum and bass drum takes were not
-chosen by note.
+tour's reader does not read the form of its files. It is not listed. The
+tom, snare, frame drum and bass drum takes were not chosen by note.
 
 Ten voices have no recording in the tour. VCSL holds no take of them,
 and the Iowa list of instruments and its pages for guitar, bells,

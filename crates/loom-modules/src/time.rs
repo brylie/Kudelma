@@ -151,6 +151,7 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .percent()
         .smooth(0.005),
         quality(

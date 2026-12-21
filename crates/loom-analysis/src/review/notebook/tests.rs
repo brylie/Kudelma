@@ -12,6 +12,78 @@ fn report(out: &Path) -> Report {
     Report::new(out.to_path_buf(), "tour", json!({ "commit": "test" }))
 }
 
+/// Read a matched comparison back from the files. A case keeps its own
+/// cues, or offers only the intervals that every track can reach.
+#[test]
+fn timing_and_bands_reach_the_private_player_and_table() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut report = report(folder.path());
+    let track = |duration, gain| {
+        Track::mono(
+            "Strike",
+            (0..duration)
+                .map(|i| gain * (std::f64::consts::TAU * 1600. * i as f64 / RATE as f64).sin())
+                .collect(),
+            json!({"read":{"sample_rate":16000,"sha256":"the-input"}}),
+        )
+    };
+    let mut case = Case {
+        title: "Test".into(),
+        matched: Some(0.1),
+        origin: Some(0),
+        tracks: vec![track(RATE, 0.5), track(RATE / 4, 0.25)],
+        ..Case::default()
+    };
+    report.case(&case).unwrap();
+    case.cues = vec![("Own".into(), 0.1, 0.2)];
+    report.case(&case).unwrap();
+    case.matched = None;
+    case.cues.clear();
+    report.case(&case).unwrap();
+    let page = std::fs::read_to_string(report.finish().unwrap()).unwrap();
+    let csv = std::fs::read_to_string(folder.path().join("bands.csv")).unwrap();
+    assert!(page.contains("id=\"envelopes\""));
+    let data: Value = serde_json::from_slice(&std::fs::read(folder.path().join("report.json")).unwrap()).unwrap();
+    let cases = &data["cases"];
+    assert_eq!(cases[0]["cues"].as_array().unwrap().len(), 1);
+    assert_eq!(cases[0]["cues"][0][1], 0.14);
+    assert_eq!(cases[0]["cues"][0][2], 0.245);
+    assert_eq!(cases[1]["cues"][0][0], "Own");
+    assert_eq!(cases[2]["cues"], json!([]));
+    assert!(cases[2]["tracks"][0].get("envelope").is_none());
+    let readings = &cases[0]["tracks"][0]["envelope"]["windows"][2]["readings"];
+    assert_eq!(readings[5]["level_db"].as_f64(), Some(0.));
+    assert_eq!(readings[7], Value::Null);
+    assert!(csv.contains("Test,Strike,the-input,fixed,35,85,1250"));
+    assert_eq!(csv.lines().count(), band_rows(&report.cases).len());
+}
+
+/// The rows for a known note name the multiples and keep the original
+/// source rate. An out-of-range group has no peak or level.
+#[test]
+fn the_band_table_keeps_the_pitch_and_the_source_rate() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut report = report(folder.path());
+    let case = Case {
+        title: "Test".into(),
+        matched: Some(0.1),
+        origin: Some(0),
+        tracks: vec![Track::mono("Note", ramp(), json!({"sample_rate":8_000}))],
+        hz: Some(500.),
+        ..Case::default()
+    };
+    report.case(&case).unwrap();
+    let rows = band_rows(&report.cases);
+    let missing = rows
+        .iter()
+        .find(|row| row.ends_with(&[json!(500.), json!(5), json!(8)]))
+        .unwrap();
+    assert_eq!(missing[6], 2250.);
+    assert_eq!(missing[7], 4250.);
+    assert!(missing[8].is_null());
+    assert!(missing[12].is_null());
+}
+
 /// Base64 follows the standard's own examples, with padding.
 #[test]
 fn base64_follows_the_standard() {

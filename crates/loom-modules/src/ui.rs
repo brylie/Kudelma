@@ -156,6 +156,7 @@ pub static MACRO: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .bounds_per("range", MACRO_SPANS)
         .smooth(0.005),
         ParamSpec {

@@ -463,6 +463,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
         Use::Mark,
         &[("surfaces.slot", Floor::Mark), ("surfaces.face_well", Floor::Mark)],
     ),
+    // A threshold the time trace dashes is a mark read against the well.
     colour(
         "icons.colour",
         Use::Mark,

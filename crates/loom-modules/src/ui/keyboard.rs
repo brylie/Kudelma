@@ -58,6 +58,7 @@ pub static KEYBOARD: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .integer(),
         ParamSpec {
             name: "velocity",
