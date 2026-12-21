@@ -138,12 +138,10 @@ impl CanvasModel<'_> {
                                 .extend(crate::face::bar::marks(&layout, picture, live, self.style));
                         }
                     }
-                    (crate::face::FacePicture::Contour(_), Some(values)) => {
-                        if let Some(live) = state
-                            .faces
-                            .contour((module.id, widget))
-                            .or_else(|| values.contour_live(module.id, widget))
-                        {
+                    // A waveform's dot is a contour's one dot, drawn the same way.
+                    (crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_), Some(values)) => {
+                        let live = state.faces.contour((module.id, widget));
+                        if let Some(live) = live.or_else(|| values.contour_live(module.id, widget)) {
                             overlay
                                 .shapes
                                 .extend(crate::face::contour::marks(&layout, live, self.style));
@@ -161,7 +159,8 @@ impl CanvasModel<'_> {
                         | crate::face::FacePicture::PhaseRing(_)
                         | crate::face::FacePicture::Body(_)
                         | crate::face::FacePicture::Contour(_)
-                        | crate::face::FacePicture::Bar(_),
+                        | crate::face::FacePicture::Bar(_)
+                        | crate::face::FacePicture::Wave(_),
                         None,
                     ) => {}
                 }

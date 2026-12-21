@@ -116,6 +116,7 @@ impl App {
                             | loom_core::FaceDraw::Body { .. }
                             | loom_core::FaceDraw::Contour(_)
                             | loom_core::FaceDraw::Bar(_)
+                            | loom_core::FaceDraw::Waveform(_)
                             | loom_core::FaceDraw::TimeTrace(_) => false,
                         };
                         return face
@@ -127,21 +128,7 @@ impl App {
                                 // A trigger, as Phase Trigger's lamp reads,
                                 // fades and holds as a trigger light does.
                                 let spec = &d.displays[display];
-                                // A body's swing, its wires, and the hand move
-                                // all the time, and so does a contour's voice,
-                                // so they are read as a light's brightness is,
-                                // by steps, which reduced motion holds for
-                                // 250 ms.
-                                let swings = match face.draws {
-                                    loom_core::FaceDraw::Body {
-                                        swing, rattle, moves, ..
-                                    } => swing == *name || rattle == Some(*name) || moves == Some(*name),
-                                    loom_core::FaceDraw::Contour(draw) => draw.place == *name,
-                                    // The transport moves through the bar
-                                    // all the time.
-                                    loom_core::FaceDraw::Bar(draw) => draw.place == *name,
-                                    _ => false,
-                                };
+                                let swings = swings(face.draws, name);
                                 let readout =
                                     (spec.kind != loom_core::DisplayKind::Trigger && !swings).then_some(spec.range);
                                 // A contour's place runs past 1, so it is
@@ -535,3 +522,19 @@ pub(crate) fn window_message(event: &loom_ui::WindowEvent) -> Option<Message> {
 
 #[cfg(test)]
 mod tests;
+
+/// True for a face's read that moves all the time, so it is read as a
+/// light's brightness is, by steps, which reduced motion holds for 250 ms:
+/// a body's swing, its wires, and the hand; a contour's voice; the bar's
+/// place, as the transport moves through it; and a waveform's phase.
+fn swings(draws: loom_core::FaceDraw, name: &str) -> bool {
+    match draws {
+        loom_core::FaceDraw::Body {
+            swing, rattle, moves, ..
+        } => swing == name || rattle == Some(name) || moves == Some(name),
+        loom_core::FaceDraw::Contour(draw) => draw.place == name,
+        loom_core::FaceDraw::Bar(draw) => draw.place == name,
+        loom_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),
+        _ => false,
+    }
+}

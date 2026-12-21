@@ -444,6 +444,10 @@ crate::group! {
         body: [Size; 2],
         /// A contour face: width and height.
         contour: [Size; 2],
+        /// A waveform face: width and height. As small as an oscillator's
+        /// picture, 11 grid units across its tile and 4 high: a plot and
+        /// a row for its voices' notes.
+        waveform: [Size; 2],
         /// A bar face: width and height.
         bar: [Size; 2],
         /// A time trace: width and height. The age row must fit, so it is a

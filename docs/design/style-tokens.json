@@ -8879,6 +8879,29 @@
           }
         }
       },
+      "waveform": {
+        "$description": "A waveform face: width and height. As small as an oscillator's picture, 11 grid units across its tile and 4 high: a plot and a row for its voices' notes.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 165, "unit": "px" },
+          "$description": "A waveform face: width and height. As small as an oscillator's picture, 11 grid units across its tile and 4 high: a plot and a row for its voices' notes.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 60, "unit": "px" },
+          "$description": "A waveform face: width and height. As small as an oscillator's picture, 11 grid units across its tile and 4 high: a plot and a row for its voices' notes.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
       "bar": {
         "$description": "A bar face: width and height.",
         "0": {

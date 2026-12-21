@@ -832,7 +832,7 @@ impl<'a> CanvasModel<'a> {
                             .values
                             .and_then(|v| v.body_live(module.id, widget))
                             .map(crate::budget::Newest::Body),
-                        Some(crate::face::FacePicture::Contour(_)) => self
+                        Some(crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_)) => self
                             .values
                             .and_then(|v| v.contour_live(module.id, widget))
                             .map(crate::budget::Newest::Contour),

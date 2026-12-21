@@ -74,3 +74,30 @@ fn lfo_synced() {
         ])
         .check(reference!("lfo_synced"));
 }
+
+/// Reference render for `loom.mod.lfo`: Skew. A free triangle at 40 Hz with
+/// Skew 60%, so it rises slower and falls faster, and a synced square with
+/// Skew −50%, a pulse high for a quarter of each wave.
+#[test]
+fn lfo_skew() {
+    Harness::new(&lfo::LFO)
+        .seconds(0.05)
+        .param(param!(lfo::LFO, "rate"), 40.0)
+        .param(param!(lfo::LFO, "shape"), 1.0)
+        .param(param!(lfo::LFO, "skew"), 0.6)
+        .reference_outputs(&[
+            output!(lfo::LFO, "out"),
+            output!(lfo::LFO, "out90"),
+            output!(lfo::LFO, "phase"),
+        ])
+        .check(reference!("lfo_skew"));
+    Harness::new(&lfo::LFO)
+        .seconds(0.05)
+        .input(input!(lfo::LFO, "phase"), Signal::phase(50.0))
+        .param(param!(lfo::LFO, "sync"), 1.0)
+        .param(param!(lfo::LFO, "cycles"), 2.0)
+        .param(param!(lfo::LFO, "shape"), 4.0)
+        .param(param!(lfo::LFO, "skew"), -0.5)
+        .reference_outputs(&[output!(lfo::LFO, "out"), output!(lfo::LFO, "out180")])
+        .check(reference!("lfo_skew_synced"));
+}

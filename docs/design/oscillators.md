@@ -35,7 +35,7 @@ Sine, Saw, Pulse, and Triangle all have these ports and knobs. So does Wavetable
 | `tune` | -48 to 48 semitones | 0 | Shifts the pitch. Fractions of a semitone fine-tune it. |
 | `octave` | -10 to 10 octaves | 0 | Shifts the pitch in whole octaves. |
 
-Pulse also keeps its `width` knob. Its panel shows Tune, Octave, and Width, in that order. The others show Tune and Octave.
+Pulse also keeps its `width` knob. Sine, Saw, Triangle, and Pulse have a [Waveform face](module-faces.md#the-waveform-face) across the tile, 11 × 4 grid units: one still cycle of the wave and, under it, the notes the voices play now, "C4, E4, G4". Under the face the panel shows Tune and Octave, centred, and Pulse Tune, Octave, and Width, in that order; Pulse's width is also a handle on the face's falling edge. Each voice publishes its pitch with the knobs counted, as the `note` display value, not a number while a Phase cable drives the wave. A display value keeps the module scheduled, so an unplugged oscillator still shows its note ([module faces](module-faces.md#the-waveform-face)).
 
 | What is connected | The wave follows |
 |---|---|

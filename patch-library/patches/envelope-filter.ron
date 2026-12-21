@@ -67,7 +67,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((-320.0, 0.0))),
         PatchModule(id: 2, kind: "loom.osc.saw@1", position: Some((100.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "decay": 0.4, "sustain": 0.3, "release": 0.2}, position: Some((100.0, 300.0))),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "decay": 0.4, "sustain": 0.3, "release": 0.2}, position: Some((100.0, 360.0))),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", position: Some((400.0, 0.0))),
         PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("envelope filter"), position: Some((700.0, 0.0))),
         PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Level"), position: Some((1020.0, 0.0))),

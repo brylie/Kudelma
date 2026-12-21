@@ -19,6 +19,7 @@ use crate::history::LevelHistory;
 use crate::live::{Level, Levels, ScopeTrace, Slope, Trigger};
 use crate::spectrum::SpectrumAnalyser;
 use crate::watcher::{Outlet, Watched};
+use crate::wave_capture::{CycleCutter, same_cycle};
 use crate::xy::XyTrace;
 use loom_core::{MeterReading, PairChunk, ProbeId, ScopeChunk, Telemetry};
 use std::collections::{HashMap, HashSet};
@@ -62,6 +63,9 @@ pub struct WatchList {
     pub spectra: HashMap<ProbeId, TraceWant<SpectrumWant>>,
     /// Paired probes whose XY scope is drawn, with how each draws.
     pub xy: HashMap<ProbeId, TraceWant<XyWant>>,
+    /// Paired probes whose cycle a waveform face captures: the module's
+    /// own phase across, its output up (`wave_capture.rs`).
+    pub waves: HashSet<ProbeId>,
     /// Time trace faces on screen, by module and widget, with the probes
     /// each reads (module-faces.md, The time trace).
     pub time_traces: HashMap<(u32, usize), crate::time_traces::TimeTraceWant>,
@@ -175,6 +179,8 @@ pub struct Update {
     pub spectra: Vec<(ProbeId, loom_canvas::Trace)>,
     /// XY traces that changed: a still or silent one sends none.
     pub xy: Vec<(ProbeId, loom_canvas::Trace)>,
+    /// Captured cycles that changed, a value per column.
+    pub waves: Vec<(ProbeId, Vec<f32>)>,
     /// Time trace faces whose picture changed, by module and widget: a
     /// still or silent one sends none.
     pub time_traces: Vec<((u32, usize), loom_canvas::Trace)>,
@@ -192,6 +198,7 @@ impl Update {
             && self.histories.is_empty()
             && self.spectra.is_empty()
             && self.xy.is_empty()
+            && self.waves.is_empty()
             && self.time_traces.is_empty()
             && self.peaks.is_empty()
             && self.activity.is_empty()
@@ -227,6 +234,8 @@ pub struct Watcher {
     peaks: Peaks,
     xy: HashMap<ProbeId, XyTrace>,
     shown_xy: HashMap<ProbeId, loom_canvas::Trace>,
+    waves: HashMap<ProbeId, CycleCutter>,
+    shown_waves: HashMap<ProbeId, Vec<f32>>,
     time_traces: crate::time_traces::TimeTraces,
     activity: HashMap<ProbeId, Activity>,
     shown_activity: HashMap<ProbeId, bool>,
@@ -314,6 +323,7 @@ impl Watcher {
             histories,
             spectra,
             xy: Vec::new(),
+            waves: Vec::new(),
             time_traces,
             peaks: self.peaks.news(),
             activity,
@@ -331,11 +341,19 @@ impl Watcher {
     ) -> Vec<(ProbeId, loom_canvas::Trace)> {
         self.xy.retain(|probe, _| watch.xy.contains_key(probe));
         self.shown_xy.retain(|probe, _| watch.xy.contains_key(probe));
+        self.waves.retain(|probe, _| watch.waves.contains(probe));
+        self.shown_waves.retain(|probe, _| watch.waves.contains(probe));
         for chunk in chunks {
             if let Some(want) = watch.xy.get(&chunk.probe) {
                 let trace = self.xy.entry(chunk.probe).or_insert_with(|| XyTrace::new(sample_rate));
                 trace.set_window(want.settings.frames);
                 trace.push(&chunk);
+            }
+            if watch.waves.contains(&chunk.probe) {
+                let cutter = self.waves.entry(chunk.probe).or_default();
+                for [phase, value] in chunk.pairs() {
+                    cutter.push(phase, value);
+                }
             }
         }
         watch
@@ -499,6 +517,28 @@ impl Watcher {
             .iter()
             .map(|&probe| (probe, self.activity.get(&probe).is_some_and(|a| a.carrying)))
             .collect();
+        update.waves = watch
+            .waves
+            .iter()
+            .filter_map(|probe| Some((*probe, self.waves.get(probe)?.latest()?.to_vec())))
+            .collect();
+    }
+
+    /// The captured cycles that changed since the last one sent, one for
+    /// each waveform face's probe that has finished a cycle. A cycle is
+    /// compared with the last one `sent` recorded, so one that reduced
+    /// motion held back, or a full channel dropped, goes out with a later
+    /// update, and one already shown is not sent again.
+    pub fn take_waves(&mut self, watch: &WatchList) -> Vec<(ProbeId, Vec<f32>)> {
+        watch
+            .waves
+            .iter()
+            .filter_map(|probe| {
+                let cycle = self.waves.get(probe)?.latest()?.to_vec();
+                let shown = self.shown_waves.get(probe);
+                (!shown.is_some_and(|last| same_cycle(last, &cycle))).then_some((*probe, cycle))
+            })
+            .collect()
     }
 
     /// While motion is reduced, keeps `update`'s traces back until a second
@@ -511,6 +551,7 @@ impl Watcher {
             && update.histories.is_empty()
             && update.spectra.is_empty()
             && update.xy.is_empty()
+            && update.waves.is_empty()
             && update.time_traces.is_empty());
         if !watch.reduced_motion || !traced {
             return;
@@ -520,6 +561,7 @@ impl Watcher {
             update.histories.clear();
             update.spectra.clear();
             update.xy.clear();
+            update.waves.clear();
             update.time_traces.clear();
         } else {
             self.pending_snapshot = Some(now + crate::motion::SNAPSHOT);
@@ -546,6 +588,9 @@ impl Watcher {
         self.peaks.sent(&update.peaks);
         for (probe, trace) in &update.xy {
             self.shown_xy.insert(*probe, trace.clone());
+        }
+        for (probe, cycle) in &update.waves {
+            self.shown_waves.insert(*probe, cycle.clone());
         }
         for (probe, carrying) in &update.activity {
             self.shown_activity.insert(*probe, *carrying);
@@ -932,6 +977,7 @@ pub fn run(monitor: &Monitor, tx: Outlet<Update>) {
             Instant::now(),
         );
         update.xy = watcher.take_pairs(&watch, telemetry.pairs(), monitor.sample_rate);
+        update.waves = watcher.take_waves(&watch);
         watcher.hold_snapshots(&watch, &mut update, Instant::now());
         if !update.is_empty() {
             match tx.try_send(update.clone()) {

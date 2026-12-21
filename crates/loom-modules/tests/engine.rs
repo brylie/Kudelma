@@ -863,15 +863,15 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
 
 /// MIDI Note runs with no cable, because its gate light shows what it
 /// holds. So it follows every key while unplugged, and a cable added later
-/// finds no stuck gate (FR-GRAPH-09). An oscillator with no cable is
-/// skipped.
+/// finds no stuck gate (FR-GRAPH-09). A noise source with no cable shows
+/// nothing, so it is skipped.
 #[test]
-fn midi_note_runs_unconnected_and_an_oscillator_does_not() {
+fn midi_note_runs_unconnected_and_a_noise_source_does_not() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let note = parts.controller.add_module(&midi::NOTE_IN).unwrap();
-    let sine = parts.controller.add_module(&osc::SINE).unwrap();
+    let noise = parts.controller.add_module(&osc::NOISE).unwrap();
     let report = parts.controller.commit().unwrap();
-    assert_eq!(report.skipped.iter().copied().collect::<Vec<_>>(), vec![sine]);
+    assert_eq!(report.skipped.iter().copied().collect::<Vec<_>>(), vec![noise]);
 
     let gate = display_index(&parts, note, display!(midi::NOTE_IN, "gate"));
     let held = Note {

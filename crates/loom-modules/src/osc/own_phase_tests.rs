@@ -292,3 +292,49 @@ fn reset_starts_the_own_phase_again() {
         assert_eq!(first, second, "{}", descriptor.id);
     }
 }
+
+/// Each oscillator publishes the pitch it plays as its `note` display, with
+/// Tune and Octave counted, and no note while a cable drives its phase
+/// (oscillators.md; module-faces.md, The Waveform face).
+#[test]
+fn the_note_display_is_the_pitch_played_and_none_when_cabled() {
+    let octaves = [
+        (&SINE, param!(SINE, "octave")),
+        (&SAW, param!(SAW, "octave")),
+        (&PULSE, param!(PULSE, "octave")),
+        (&TRIANGLE, param!(TRIANGLE, "octave")),
+    ];
+    for (d, octave) in octaves {
+        let pitch = vec![4.0 / 120.0; 256];
+        let mut module = create(d, &[(octave, 1.0)]);
+        let (mut out, zeros) = (vec![0.0; 256], vec![0.0; 256]);
+        run(
+            module.as_mut(),
+            RATE,
+            &[&pitch, &zeros, &zeros, &zeros],
+            &[true, false, false],
+            &mut [&mut out],
+            &[],
+        );
+        let mut values = [0.0; 1];
+        module.displays(&mut values);
+        assert!(
+            (values[0] - (0.1 + 4.0 / 120.0)).abs() < 1e-4,
+            "{}: E5 is {}",
+            d.id,
+            values[0]
+        );
+        assert_eq!(loom_core::note_text(values[0]), "E5", "{}", d.id);
+        let phase: Vec<f32> = (0..256).map(|i| (i as f32 / 64.0).fract()).collect();
+        run(
+            module.as_mut(),
+            RATE,
+            &[&pitch, &phase, &zeros, &zeros],
+            &[true, true, false],
+            &mut [&mut out],
+            &[],
+        );
+        module.displays(&mut values);
+        assert!(values[0].is_nan(), "{}: a cabled phase plays no note of its own", d.id);
+    }
+}
