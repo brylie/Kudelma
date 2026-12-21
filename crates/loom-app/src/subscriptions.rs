@@ -102,12 +102,10 @@ impl App {
                 let d = node.descriptor;
                 let widgets = d.panel.widgets.iter().enumerate();
                 let lights = widgets.flat_map(move |(index, w)| {
-                    // A face reads each display value it shows, under its
-                    // own widget and the read's index (module-faces.md, A
-                    // face as a panel widget). A value changes by any
-                    // amount, so it is compared as a readout is, exactly,
-                    // at most every 100 ms. A response curve's read and a
-                    // taps face's are their bands (The band).
+                    // A face reads each display value it shows, under its own widget and the
+                    // read's index (module-faces.md, A face as a panel widget). A value changes
+                    // by any amount, so it is compared as a readout is, exactly, at most every
+                    // 100 ms. A response curve's read and a taps face's are their bands (The band).
                     if let Some(face) = w.face_spec() {
                         let band = match face.draws {
                             loom_core::FaceDraw::ResponseCurve { .. } | loom_core::FaceDraw::Taps { .. } => true,
@@ -118,7 +116,8 @@ impl App {
                             | loom_core::FaceDraw::Body { .. }
                             | loom_core::FaceDraw::Contour(_)
                             | loom_core::FaceDraw::Bar(_)
-                            | loom_core::FaceDraw::Waveform(_) => false,
+                            | loom_core::FaceDraw::Waveform(_)
+                            | loom_core::FaceDraw::TimeTrace(_) => false,
                         };
                         return face
                             .reads

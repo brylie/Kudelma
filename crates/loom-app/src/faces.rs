@@ -22,6 +22,7 @@ pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
 pub(crate) mod taps;
+pub(crate) mod time_trace;
 pub(crate) mod wave;
 pub(crate) use ring::BandRing;
 
@@ -105,6 +106,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row for the voices' notes, on a face that writes them
         // (module-faces.md, The Waveform face).
         FaceDraw::Waveform(draw) => (loom_canvas::Archetype::Waveform, u8::from(draw.notes.is_some())),
+        // No readouts: the knobs under it show every value
+        // (module-faces.md, The time trace).
+        FaceDraw::TimeTrace(d) => (loom_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -118,7 +122,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         readout_rows,
         readout_widths,
         legend: legend(d, face),
-        measured: face.measured_output().is_some(),
+        measured: face.is_measured(),
         name: name(d, face, values),
     }
 }
@@ -388,6 +392,7 @@ pub(crate) fn value(
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
+        FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -738,7 +743,8 @@ pub(crate) fn band_terms(
         | FaceDraw::Body { .. }
         | FaceDraw::Contour(_)
         | FaceDraw::Bar(_)
-        | FaceDraw::Waveform(_) => None,
+        | FaceDraw::Waveform(_)
+        | FaceDraw::TimeTrace(_) => None,
     }
 }
 
@@ -824,9 +830,10 @@ pub(crate) fn span_words(low: &str, high: &str) -> String {
 /// number with two decimals and its unit.
 /// So every face says a value of one unit the same way, whatever the knob's
 /// range. A negative number shows the minus sign, as the knob does
-/// ([`crate::param::with_minus_signs`]).
+/// ([`crate::param::with_minus_signs`]), and a signed value shows its
+/// plus at 0 and above, as the knob does ([`crate::param::with_sign`]).
 pub(crate) fn value_words(spec: &loom_core::ParamSpec, value: f32) -> String {
-    crate::param::with_minus_signs(&words_of(spec, value))
+    crate::param::with_sign(spec, crate::param::with_minus_signs(&words_of(spec, value)))
 }
 
 /// [`value_words`] before its hyphens become minus signs.
@@ -1184,7 +1191,8 @@ impl crate::App {
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Taps { .. }
-                | FaceDraw::Chain { .. } => false,
+                | FaceDraw::Chain { .. }
+                | FaceDraw::TimeTrace(_) => false,
             })
     }
 
@@ -1313,14 +1321,35 @@ impl crate::App {
             .is_some_and(|face| face.measured)
     }
 
-    /// A measured face's words, from its spectrum trace now.
+    /// A measured face's words, from its trace now: a time trace's lines'
+    /// readings, or a spectrum's peak.
     pub(crate) fn measured_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
+        let d = node.descriptor;
+        if let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) {
+            let mut words = time_trace::lines_words(d, draw.lines);
+            words.extend(self.time_trace_live_words(module, widget, node));
+            return words;
+        }
         let peak = self.face_trace(module, widget).and_then(|trace| trace.peak);
         spectrum_words(
             peak,
             is_on(node, param!(display::SPECTRUM, "tilt")),
             is_on(node, param!(display::SPECTRUM, "peak_hold")),
         )
+    }
+
+    /// A time trace's live words, from its trace now: each line's value or
+    /// peak and each lane's state (module-faces.md, The time trace).
+    pub(crate) fn time_trace_live_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
+        let d = node.descriptor;
+        let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) else {
+            return Vec::new();
+        };
+        let now = self
+            .face_trace(module, widget)
+            .map(|trace| trace.now.as_slice())
+            .unwrap_or_default();
+        time_trace::live_words(d, draw.lines, now)
     }
 
     /// A measured face's description: its words from the spectrum now,
@@ -1406,6 +1435,13 @@ impl crate::App {
             }
             FaceDraw::Measured { .. } => {
                 line.extend(self.measured_words(module, widget, node));
+                return Some(line.join(" "));
+            }
+            FaceDraw::TimeTrace(_) => {
+                line.extend(self.time_trace_live_words(module, widget, node));
+                if voices(controller, id) > 1 {
+                    line.push(VOICE_ONE.to_string());
+                }
                 return Some(line.join(" "));
             }
             FaceDraw::Chain { .. } => {

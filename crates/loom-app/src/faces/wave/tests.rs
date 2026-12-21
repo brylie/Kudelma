@@ -129,7 +129,7 @@ fn the_lfo_handles_stand_on_offset_amount_and_skew() {
     };
     assert_eq!(picture.marks, [WaveMark::Level, WaveMark::Level, WaveMark::Sideways]);
     assert_eq!(picture.top, Some(amount.y));
-    assert!(value.line.contains("skew 50%"), "{}", value.line);
+    assert!(value.line.contains("skew +50%"), "{}", value.line);
 }
 
 /// The LFO's dot rides the drawn cycle at the phase it reads, and there is
@@ -170,7 +170,7 @@ fn the_lines_say_the_settings_then_the_notes() {
     let (_, lfo) = face(&LFO);
     assert_eq!(
         value(&LFO, lfo, &node(&LFO, &[]), "", None).line,
-        "LFO waveform, Sine shape. Rate 1.00 Hz, amount 1.00, offset 0.00, skew 0%."
+        "LFO waveform, Sine shape. Rate 1.00 Hz, amount +1.00, offset +0.00, skew +0%."
     );
     let (_, sine) = face(&SINE);
     assert_eq!(

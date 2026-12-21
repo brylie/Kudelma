@@ -78,7 +78,92 @@ function plot(key, caption) {
     byId("plots").append(panel);
 }
 
+// One column per measured interval. Missing windows break the line.
+// All measurements and window boundaries come from the Rust report.
+function bandPlot(values, labels, key, band) {
+    const canvas = node("canvas");
+    canvas.width = 1420;
+    canvas.height = 330;
+    canvas.setAttribute("role","img");
+    canvas.setAttribute("aria-label", "Selected band over time. Values in the following table.");
+    const g = canvas.getContext("2d");
+    const [low, high] = key === "level_db" ? [-80,20] :
+        key.endsWith("_percent") ? [0,100] :
+        key === "above_median_db" ? [0,140] : [band.low_hz,band.high_hz];
+    const x = k => 115 + (k+0.5)*1290/labels.length;
+    const y = v => 260-230*(v-low)/(high-low);
+    g.font = "22px system-ui";
+    g.fillStyle = "#42514c";
+    g.textAlign="right";
+    for (let k=0; k<=4; k++) {
+        const v=low+(high-low)*k/4;
+        g.fillText(String(Math.round(v)), 100, y(v)+7);
+        g.fillRect(115,y(v),1290,1);
+    }
+    g.textAlign="center";
+    labels.forEach((s,k)=>g.fillText(s,x(k),306));
+    values.forEach((row,i)=>{
+        g.fillStyle=g.strokeStyle=palette[i];
+        g.lineWidth=4;
+        g.setLineDash(i ? [6*i,5] : []);
+        g.beginPath();
+        row.forEach((v,k)=>{
+            if (!Number.isFinite(v)) return;
+            const px=x(k), py=y(Math.max(low,Math.min(v,high)));
+            if (Number.isFinite(row[k-1])) g.lineTo(px,py);
+            else g.moveTo(px,py);
+            g.fillRect(px-5,py-5,10,10);
+        });
+        g.stroke();
+    });
+    byId("bandPlot").replaceChildren(canvas);
+}
+
+function showBand() {
+    const tracks = item.tracks.map(t=>t.envelope);
+    const index = byId("band").selectedIndex;
+    const key = byId("measure").value;
+    const bands = tracks.map(e=>e?.bands[index]);
+    const windows = tracks.map(e=>e?.windows.filter(w=>w.part==="fixed") || []);
+    const longest = windows.reduce((a,b)=>a.length>b.length ? a:b);
+    const labels = longest.map(w=>w.from_ms+"–"+w.to_ms);
+    const values = windows.map(row=>labels.map((_,k)=>row[k]?.readings[index]?.[key]));
+    byId("bandNote").textContent = "Columns show intervals in ms. Each has the same width on the page. " +
+        (key==="level_db" ? "The chart spans −80 to +20 dB." :
+        key==="share_percent" ? "This band's share of all power in the same window. Check Level to see how loud that window is." :
+        key==="spread_percent" ? "The effective share of bins carrying the power in this band. A few strong tones give a small share. Compare tracks in the same interval." :
+        "Each peak is the strongest bin. A large gap above the median can indicate an isolated tone. Compare tracks in the same interval. Longer windows resolve more peaks.");
+    bandPlot(values, labels, key, bands.find(Boolean));
+    table("bandTable",labels,values);
+    table("bandTimes",["Window ms","Peak ms","Fall 10 dB · ms","Fall 20 dB · ms"],
+        bands.map(b=>[b?.width_ms,b?.peak_ms,b?.fall_10_ms,b?.fall_20_ms]));
+    table("parts",["Attack dB","Body starts ms","Body dB","Tail starts ms","Tail dB"],
+        tracks.map(e=>{
+            const part = name => e?.windows.find(w=>w.part===name);
+            const level = name => part(name)?.readings[index]?.level_db;
+            return [level("attack"),part("body")?.from_ms,level("body"),part("tail")?.from_ms,level("tail")];
+        }));
+}
+
+function envelopes() {
+    const e = item.tracks.find(t=>t.envelope)?.envelope;
+    byId("envelopes").hidden=!e;
+    if (!e) return;
+    const select=byId("band");
+    const previous=select.selectedIndex;
+    select.replaceChildren(...e.bands.map(b=>{
+        const m=b.multiples;
+        if (!m) return new Option(b.low_hz+"–"+b.high_hz+" Hz");
+        const range=m.first===m.last ? m.first : m.first+"–"+m.last;
+        return new Option(range+" × note ("+b.low_hz.toFixed(1)+"–"+b.high_hz.toFixed(1)+" Hz)");
+    }));
+    select.selectedIndex=previous<0 || previous>=e.bands.length ? 5 : previous;
+    select.onchange=byId("measure").onchange=showBand;
+    showBand();
+}
+
 function showCharts() {
+    envelopes();
     byId("movement").hidden = !item.hz;
     if (item.hz) {
         const max = table("motion",["Level","H2","H3","H4","H5","H6"],

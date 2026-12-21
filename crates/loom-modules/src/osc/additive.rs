@@ -67,7 +67,8 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .signed(),
         ParamSpec {
             name: "stretch",
             label: "Stretch",

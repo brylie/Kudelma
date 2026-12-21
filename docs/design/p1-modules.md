@@ -70,7 +70,7 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 | Inputs | `a` (default 0), `b` (default 0) |
 | Output | `gate` |
 | Parameters | `mode`: 0 Above (default), 1 Below, 2 Equal, 3 Window, 4 Rises, 5 Falls. `hysteresis`: 0 to 1, default 0. `width`: 0 to 10, default 0.1, with control ranges 0 to 0.1, 0 to 1 (the default), and 0 to 10, shown in Window only |
-| Panel | A select list for `mode`, a knob for `hysteresis`, and a knob for `width` |
+| Panel | Its [time trace](module-faces.md#the-time-trace) across the top, then a select list for `mode`, a knob for `hysteresis`, and a knob for `width` |
 
 | Mode | `gate` |
 |---|---|
@@ -143,7 +143,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - `a` with no cable reads 0, so each module is useful with one cable: Multiply with only `a` passes it, and Add with only `a` passes it.
 - A result of finite inputs that overflows holds at the largest finite value (rule 7). Divide's guard near zero keeps infinity off the cable: a guard, not a scale.
 - **`a` and `b` run per channel** ([stereo](stereo.md), rule 4). A stereo cable into either input keeps its two sides: Add sums two stereo mixes side by side, and Subtract removes one part of a mix from the same side. *Why:* these modules carry audio as often as control, and a downmix would fold a mix to mono with no sign on the tile.
-- **Panels are small.** Add and Subtract show their [number line](module-faces.md#the-number-line) only, Divide its number line with its two counts, and Multiply its ports only, until its time trace face is built.
+- **Panels are small.** Add and Subtract show their [number line](module-faces.md#the-number-line) only, Divide its number line with its two counts, and Multiply its [time trace](module-faces.md#the-time-trace), A faint, B dashed on the same scale, and the product bright.
 
 ## Mixing and shaping (MT-MIX-01, MT-MIX-02, MT-LEVEL-02, MT-LEVEL-03, MT-LEVEL-05)
 
@@ -256,7 +256,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Inputs | `in` (default 0), `trigger` (default 0) |
 | Output | `out` |
 | Parameter | `mode`: 0 Sample (default), 1 Track |
-| Panel | A select list |
+| Panel | Its [time trace](module-faces.md#the-time-trace) across the top, and a select list for `mode` centred under it |
 
 - **The mode is a setting,** not chosen by what is patched. *Why:* `is_connected` reports cables only, and a module that picks its behaviour from the cables would change when a cable is removed, which is hard to see.
 - **Sample:** on a rising edge of `trigger`, `out` takes the value of `in` on the same frame, then holds. **Track:** while `trigger` is high, `out` follows `in`; when it goes low, `out` holds.

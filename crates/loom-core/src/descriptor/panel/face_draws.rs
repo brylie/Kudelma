@@ -11,6 +11,7 @@ impl ModuleDescriptor {
     pub(super) fn check_face_draws(&self, face: &FaceSpec) -> Result<(), String> {
         match face.draws {
             FaceDraw::Bar(_) => self.check_bar_draw(face)?,
+            FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
             FaceDraw::Contour(_) => self.check_contour_draw(face)?,
             FaceDraw::Body {

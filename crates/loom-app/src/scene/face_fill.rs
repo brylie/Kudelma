@@ -182,6 +182,7 @@ pub(super) fn fill_any_face(
         }
         loom_core::FaceDraw::ResponseCurve { .. }
         | loom_core::FaceDraw::Measured { .. }
+        | loom_core::FaceDraw::TimeTrace(_)
         | loom_core::FaceDraw::Taps { .. } => {}
     }
     let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);

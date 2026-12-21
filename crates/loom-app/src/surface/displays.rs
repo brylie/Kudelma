@@ -157,7 +157,7 @@ pub(super) fn front_limit_of(hierarchy: &Hierarchy, tile: ModuleId, name: &str, 
     let (min, max) = hierarchy.exposed_target(surface, item)?.range?;
     let cuts = min > spec.min || max < spec.max;
     cuts.then(|| {
-        let text = |value| crate::param::format(spec, value);
+        let text = |value| crate::param::range_end(spec, value);
         format!("{} to {}", text(min), text(max))
     })
 }

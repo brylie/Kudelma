@@ -5,7 +5,12 @@
 //! face as a panel widget.
 
 mod contour;
+mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
+pub use trace::{
+    MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
+    TraceRange, no_marks,
+};
 
 /// Which of the face archetypes a face is. The others join as they are
 /// built.
@@ -41,6 +46,9 @@ pub enum FaceKind {
     /// One cycle of the shape at the current settings, and a dot where
     /// the cycle is now (module-faces.md, The Waveform face).
     Waveform,
+    /// The last seconds of what goes in and what comes out: inputs faint,
+    /// outputs bright, thresholds dashed (module-faces.md, The time trace).
+    TimeTrace,
 }
 
 impl FaceKind {
@@ -57,6 +65,7 @@ impl FaceKind {
             Self::Contour => "contour",
             Self::Bar => "bar",
             Self::Waveform => "waveform",
+            Self::TimeTrace => "time trace",
         }
     }
 }
@@ -559,6 +568,9 @@ pub enum FaceDraw {
     /// The beats of one bar, grouped as the time signature counts them, and
     /// where the transport is in it (module-faces.md, The bar form).
     Bar(BarDraw),
+    /// The last seconds of the module's signals, scrolling to the left
+    /// (module-faces.md, The time trace). Its lines come from scope probes.
+    TimeTrace(TraceDraw),
     /// One cycle of the module's output, its handles, and a dot at the
     /// phase now (module-faces.md, The Waveform face).
     Waveform(WaveformDraw),
@@ -827,6 +839,7 @@ impl PartialEq for FaceDraw {
                     && a.notes == b.notes
                     && a.capture.map(|c| (c.input, c.phase, c.out)) == b.capture.map(|c| (c.input, c.phase, c.out))
             }
+            (Self::TimeTrace(a), Self::TimeTrace(b)) => a == b,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
@@ -839,7 +852,8 @@ impl PartialEq for FaceDraw {
                 | Self::Body { .. }
                 | Self::Contour(_)
                 | Self::Bar(_)
-                | Self::Waveform(_),
+                | Self::Waveform(_)
+                | Self::TimeTrace(_),
                 _,
             ) => false,
         }
@@ -861,8 +875,24 @@ impl FaceSpec {
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
-            | FaceDraw::Waveform(_) => None,
+            | FaceDraw::Waveform(_)
+            | FaceDraw::TimeTrace(_) => None,
         }
+    }
+
+    /// What a time trace face draws, if it is one.
+    pub const fn time_trace(&self) -> Option<TraceDraw> {
+        match self.draws {
+            FaceDraw::TimeTrace(draw) => Some(draw),
+            _ => None,
+        }
+    }
+
+    /// True for a face that draws what it measures from probes, in the
+    /// trace buffer: a measured response or a time trace. It moves on the
+    /// frame budget and shows a snapshot under reduced motion.
+    pub const fn is_measured(&self) -> bool {
+        matches!(self.draws, FaceDraw::Measured { .. } | FaceDraw::TimeTrace(_))
     }
 
     /// The outputs whose response a computed curve draws; none for a
@@ -878,7 +908,8 @@ impl FaceSpec {
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
-            | FaceDraw::Waveform(_) => &[],
+            | FaceDraw::Waveform(_)
+            | FaceDraw::TimeTrace(_) => &[],
         }
     }
 

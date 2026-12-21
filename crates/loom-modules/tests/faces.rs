@@ -11,7 +11,8 @@ use loom_core::{
 };
 use loom_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF};
 use loom_modules::{
-    acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, math, osc, phase, time, transport, ui,
+    acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, logic, math, osc, phase, rand, time,
+    transport, ui,
 };
 
 /// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
@@ -211,12 +212,15 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Phase, Phase Mirror, Reset, Reverse, Scale, Shift, and Trigger, Clock,
 /// Clock to Phase, Phase Split, Span Phase, Transport, and Euclidean Rhythm; and the taps face on the
 /// Delay Line, the All-Pass, and the Delay (The taps face); and the body form
-/// on Bars and Bells, Drum, Plucked String, and Shaker and Scraper. Spectrum's face draws its
+/// on Bars and Bells, Drum, Plucked String, and Shaker and Scraper; and the
+/// time trace on Compare, Slew, Random, and Sample and Hold. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
-    use loom_core::FaceKind::{Bar, Body, Chain, Contour, NumberLine, PhaseRing, ResponseCurve, Taps, Waveform};
+    use loom_core::FaceKind::{
+        Bar, Body, Chain, Contour, NumberLine, PhaseRing, ResponseCurve, Taps, TimeTrace, Waveform,
+    };
     let built = [
         (env::ENVELOPE.id, Contour),
         (acoustic::BARS_AND_BELLS.id, Body),
@@ -262,6 +266,12 @@ fn the_built_faces_match_their_archetype() {
         (osc::SAW.id, Waveform),
         (osc::TRIANGLE.id, Waveform),
         (osc::PULSE.id, Waveform),
+        (logic::COMPARE.id, TimeTrace),
+        (level::SLEW.id, TimeTrace),
+        (rand::RANDOM.id, TimeTrace),
+        (rand::SAMPLE_HOLD.id, TimeTrace),
+        (fx::ring::RING.id, TimeTrace),
+        (math::MUL.id, TimeTrace),
     ];
     let registry = loom_modules::registry();
     let mut found = Vec::new();

@@ -66,6 +66,9 @@ pub struct WatchList {
     /// Paired probes whose cycle a waveform face captures: the module's
     /// own phase across, its output up (`wave_capture.rs`).
     pub waves: HashSet<ProbeId>,
+    /// Time trace faces on screen, by module and widget, with the probes
+    /// each reads (module-faces.md, The time trace).
+    pub time_traces: HashMap<(u32, usize), crate::time_traces::TimeTraceWant>,
     /// Each meter on screen, by module and widget, with the probe on its
     /// output and its own count of the UI's resets of its clip light and
     /// peak hold, so the thread reports that meter's peaks again from there.
@@ -178,6 +181,9 @@ pub struct Update {
     pub xy: Vec<(ProbeId, loom_canvas::Trace)>,
     /// Captured cycles that changed, a value per column.
     pub waves: Vec<(ProbeId, Vec<f32>)>,
+    /// Time trace faces whose picture changed, by module and widget: a
+    /// still or silent one sends none.
+    pub time_traces: Vec<((u32, usize), loom_canvas::Trace)>,
     /// Raw peaks that could change a clip light or a peak hold, by meter.
     pub peaks: Vec<(MeterWidget, PeakNews)>,
     /// Activity probes whose state changed: true for carrying.
@@ -193,6 +199,7 @@ impl Update {
             && self.spectra.is_empty()
             && self.xy.is_empty()
             && self.waves.is_empty()
+            && self.time_traces.is_empty()
             && self.peaks.is_empty()
             && self.activity.is_empty()
     }
@@ -229,6 +236,7 @@ pub struct Watcher {
     shown_xy: HashMap<ProbeId, loom_canvas::Trace>,
     waves: HashMap<ProbeId, CycleCutter>,
     shown_waves: HashMap<ProbeId, Vec<f32>>,
+    time_traces: crate::time_traces::TimeTraces,
     activity: HashMap<ProbeId, Activity>,
     shown_activity: HashMap<ProbeId, bool>,
     last_activity_read: Option<Instant>,
@@ -268,7 +276,11 @@ impl Watcher {
         self.shown_traces.retain(|probe, _| watch.scopes.contains_key(probe));
         self.spectra.retain(|probe, _| watch.spectra.contains_key(probe));
         self.shown_spectra.retain(|probe, _| watch.spectra.contains_key(probe));
+        self.time_traces.retain(&watch.time_traces);
         for chunk in chunks {
+            if crate::time_traces::TimeTraces::reads(&watch.time_traces, chunk.probe) {
+                self.time_traces.push(&chunk, sample_rate);
+            }
             if watch.scopes.contains_key(&chunk.probe) {
                 self.scopes
                     .entry(chunk.probe)
@@ -304,6 +316,7 @@ impl Watcher {
         }
         let histories = self.take_histories(watch, readings, sample_rate);
         let activity = self.take_activity(watch, readings, now);
+        let time_traces = self.time_traces.traces(&watch.time_traces, watch.full_traces, false);
         Update {
             levels,
             traces,
@@ -311,6 +324,7 @@ impl Watcher {
             spectra,
             xy: Vec::new(),
             waves: Vec::new(),
+            time_traces,
             peaks: self.peaks.news(),
             activity,
         }
@@ -497,6 +511,7 @@ impl Watcher {
                 )
             })
             .collect();
+        update.time_traces = self.time_traces.traces(&watch.time_traces, watch.full_traces, true);
         update.activity = watch
             .activity
             .iter()
@@ -536,7 +551,8 @@ impl Watcher {
             && update.histories.is_empty()
             && update.spectra.is_empty()
             && update.xy.is_empty()
-            && update.waves.is_empty());
+            && update.waves.is_empty()
+            && update.time_traces.is_empty());
         if !watch.reduced_motion || !traced {
             return;
         }
@@ -546,6 +562,7 @@ impl Watcher {
             update.spectra.clear();
             update.xy.clear();
             update.waves.clear();
+            update.time_traces.clear();
         } else {
             self.pending_snapshot = Some(now + crate::motion::SNAPSHOT);
         }
@@ -578,6 +595,7 @@ impl Watcher {
         for (probe, carrying) in &update.activity {
             self.shown_activity.insert(*probe, *carrying);
         }
+        self.time_traces.sent(&update.time_traces);
     }
 }
 
@@ -941,7 +959,11 @@ pub fn run(monitor: &Monitor, tx: Outlet<Update>) {
         }
         let (watch, version) = monitor.watch.get();
         seen = Some(version);
-        interval = if watch.scopes.is_empty() && watch.spectra.is_empty() && watch.xy.is_empty() {
+        interval = if watch.scopes.is_empty()
+            && watch.spectra.is_empty()
+            && watch.xy.is_empty()
+            && watch.time_traces.is_empty()
+        {
             INTERVAL
         } else {
             SCOPE_INTERVAL

@@ -1,33 +1,12 @@
 //! Takes what the telemetry thread sends: scope traces, level histories,
-//! XY traces, spectra, captured cycles, peaks, and which outputs carry a
-//! signal (telemetry.md).
+//! XY traces, spectra, and peaks (telemetry.md). `telemetry.rs` takes one
+//! whole update in turn.
 
-use crate::{App, clip, monitor, scene, surface};
+use crate::{App, clip, scene, surface};
 use loom_core::ProbeId;
 use std::collections::BTreeSet;
 
 impl App {
-    /// Takes one update from the telemetry thread. Returns its meter levels,
-    /// if it has any, for the app to handle as a meters message.
-    pub(crate) fn take_telemetry(&mut self, update: monitor::Update) -> Option<Vec<(ProbeId, crate::live::Level)>> {
-        self.take_traces(update.traces);
-        self.take_histories(update.histories);
-        self.take_spectra(update.spectra);
-        self.take_xy(update.xy);
-        self.take_waves(update.waves);
-        self.take_peaks(update.peaks);
-        for (probe, carrying) in update.activity {
-            if let Some(output) = self.session.engine.live.output_of(probe) {
-                if carrying {
-                    self.session.carrying.insert(output);
-                } else {
-                    self.session.carrying.remove(&output);
-                }
-            }
-        }
-        (!update.levels.is_empty()).then_some(update.levels)
-    }
-
     /// Gives each new trace from the telemetry thread to the widgets that show
     /// its probe. `shown` is each widget with its probe, if it has one.
     /// A moving face's picture goes to the faces' own store, which the
@@ -74,7 +53,7 @@ impl App {
     }
 
     /// Takes new scope traces from the telemetry thread.
-    fn take_traces(&mut self, traces: Vec<(ProbeId, loom_canvas::Trace)>) {
+    pub(crate) fn take_traces(&mut self, traces: Vec<(ProbeId, loom_canvas::Trace)>) {
         if traces.is_empty() {
             return;
         }
@@ -145,7 +124,7 @@ impl App {
     }
 
     /// Takes new level histories from the telemetry thread.
-    fn take_histories(&mut self, histories: Vec<(ProbeId, loom_canvas::Trace)>) {
+    pub(crate) fn take_histories(&mut self, histories: Vec<(ProbeId, loom_canvas::Trace)>) {
         if histories.is_empty() {
             return;
         }
@@ -157,7 +136,7 @@ impl App {
     }
 
     /// Takes new XY traces from the telemetry thread.
-    fn take_xy(&mut self, traces: Vec<(ProbeId, loom_canvas::Trace)>) {
+    pub(crate) fn take_xy(&mut self, traces: Vec<(ProbeId, loom_canvas::Trace)>) {
         if traces.is_empty() {
             return;
         }
@@ -170,7 +149,7 @@ impl App {
 
     /// Takes new spectra from the telemetry thread. A scope on the same probe
     /// keeps its trace.
-    fn take_spectra(&mut self, spectra: Vec<(ProbeId, loom_canvas::Trace)>) {
+    pub(crate) fn take_spectra(&mut self, spectra: Vec<(ProbeId, loom_canvas::Trace)>) {
         if spectra.is_empty() {
             return;
         }

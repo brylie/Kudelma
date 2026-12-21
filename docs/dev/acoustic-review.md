@@ -75,6 +75,100 @@ from the demo.
 ]
 ```
 
+## Follow a frequency band through a note
+
+Open **Attack, body and tail by frequency band** in a matched comparison.
+Play the start, middle or late part, then choose a band. The cue buttons
+use the same times on every track. They appear only when all tracks reach
+the end of the interval. A case with its own cues keeps them. A browser
+can play a little past a cue. All the measurements use exact frame counts
+before playback gain, in Rust, on the left channel.
+
+Try 1250 to 2500 Hz on a drum. Look at 35 to 85 ms after the strike.
+Choose **Level** to follow the rise and fall of a band. Choose
+**Share of this window** to compare its share of the sound when the
+two attacks differ in strength. A quiet tail can have a large share in
+one band. Check its level as well.
+
+Choose **Spread in band** to see how widely the energy is shared
+among frequencies. A small value can mean a few strong ringing tones.
+Compare the same window and band on each track. Choose
+**Peak above median** to see whether a single tone stands out. Two strikes
+can be equally bright while one has a few clear tones in that band and
+the other has a broad hiss. Change to **Strongest frequency** to follow a
+peak across windows. The strongest bin can belong to a different tone
+each time. The display does not track the identity of a partial.
+
+For a pitched comparison, the last entries follow the note. For example,
+the band marked **3–4 × note** on a 200 Hz string runs from 500 to 900 Hz.
+This keeps the third and fourth multiples together when the note changes.
+The boundaries lie halfway between consecutive multiples. The review
+groups 1, 2, 3 to 4, 5 to 8, and so on up to 128. It uses only complete
+groups below 20 kHz. These levels include every sound in the band.
+For instance a bell can ring between multiples.
+
+The gap is the ratio of the highest to the median power across frequency
+bins **in one window**, in dB. It tops out at 140 dB. A longer window
+separates more tones. Compare the gap between tracks at the same time.
+The positions on the page are equally spaced so the short first windows
+are easy to read. The window edges are 0, 12, 35, 85, 150, 310, 550,
+1000, 1800 and 3000 ms from onset.
+
+### What the numbers mean
+
+- Each band level is in dB relative to the mean power of the first 80 ms
+  of the whole sound. This gives every window of a track the same zero.
+  A silent or incomplete reference gives no table for that track. A slow
+  attack can give positive levels later.
+- The window share is the percentage of that window's power in the band.
+  The denominator includes the full spectrum, even outside the bands.
+  A pitch group can overlap a fixed band. Do not add the two.
+- The spread is an effective number of bins as a percentage of all the
+  bins in that band. Divide the power in each bin by the band power.
+  Square those fractions, sum them and take the reciprocal. This is
+  [Hill's number of order two, 1973](https://ricottalab.com/wp-content/uploads/2015/10/hill-1973.pdf),
+  applied here to power. Four equal bins out of a hundred give 4%.
+  A narrow peak can cover several bins. This does not count the physical
+  modes of the instrument. Spread needs the same resolution as a peak.
+- Each complete interval uses a symmetric Hann window and a 65,536 point
+  Fourier transform. The sum of one side of the power spectrum is doubled
+  and divided by the transform length and the sum of the squared weights.
+  The bands are octaves down from 20 kHz to 78.125 Hz, then 20 to 78.125 Hz.
+  A band must fit below half the original sample rate and reach −80 dB.
+  It needs 1.5 times the reciprocal of the window duration in Hz for level
+  and eight times for a peak. Zero padding cannot improve that resolution.
+  See [Harris, 1978](https://www.scp.byu.edu/docs/pdf/Harris1978windows.pdf).
+- The first three seconds also pass through moving Hann windows, stepped
+  by a quarter of their width. They last 80 ms below 156.25 Hz, 20 ms up
+  to 625 Hz and 10 ms above. The peak time is the centre of the loudest
+  window. The two falls count from there to the first drop by 10 or 20 dB
+  that stays within 3 dB of that target or lower for at least 50 ms.
+  An incomplete fall stays blank. This gives high tones their own times,
+  a distinction made by [Grey, 1977](https://sites.music.columbia.edu/cmc/courses/g6610/fall2019/week3/Grey_1977_Multidimensional_perceptual_scaling_of_musical_timbres.pdf).
+- For groups of multiples the timing window follows the width of the
+  band. At least 400 Hz gets 10 ms, 150 to under 400 Hz gets 20 ms, and
+  narrower bands get 80 ms. Only fixed bands locate the parts of a note.
+- A second table follows each note's own timing. In 20 ms windows, look
+  for the first rise to 90% of the highest amplitude in the first 300 ms.
+  The body starts when the sound then stays within 18 dB of that peak
+  for 30 ms and at most 18% of the power changes bands in each 10 ms.
+  For this test pool the bands below 312.5 Hz. The search ends at 500 ms.
+  The tail starts 18 dB below the strongest window, after the last return
+  to within 12 dB. The level must be within 60 dB of the peak then and
+  20 ms later, with at least 100 ms left to check for another stroke.
+  The body and tail readings cover their first 250 ms at most.
+  These timing choices and thresholds are our own for this review (2026).
+
+Use the fixed windows to check the timing estimates. A long bow, a second
+hit, a room or a recording cut short can all change them. They cannot say
+how much of a tail came from the room. Keep dry and room trials separate.
+The estimates place no limits on a voice. `report.json` holds the windows
+under each matched track's `envelope`. `bands.csv` has one row per window
+and band, with empty cells for missing readings. The band timing columns
+repeat for each window of that band. For a group of multiples, the final
+columns give the note in Hz and the first and last multiple. Keep both
+files with the private run.
+
 ## Play a build
 
 Allow several hundred MB per tour. A tour takes about a minute once

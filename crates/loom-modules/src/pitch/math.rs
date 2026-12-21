@@ -88,21 +88,24 @@ pub static MATH: ModuleDescriptor = ModuleDescriptor {
             "Moves the pitch along the scale by this many notes.",
             (-24.0, 24.0, 0.0),
             "",
-        ),
+        )
+        .signed(),
         whole(
             "octave",
             "Octave",
             "Moves the pitch by whole octaves.",
             (-4.0, 4.0, 0.0),
             "oct",
-        ),
+        )
+        .signed(),
         whole(
             "semitones",
             "Semitones",
             "Moves the pitch by semitones.",
             (-12.0, 12.0, 0.0),
             "st",
-        ),
+        )
+        .signed(),
         whole(
             "ratio_top",
             "Ratio top",

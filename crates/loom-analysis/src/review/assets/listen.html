@@ -31,6 +31,10 @@ th:first-child{text-align:left;overflow-wrap:anywhere}
 .bar div{height:100%;background:var(--ink)}
 canvas{width:100%;display:block}
 summary{cursor:pointer;font-weight:bold}
+#envelopes{margin:1rem 0}
+#envelopes summary{font-size:1.2rem}
+#envelopes canvas{max-width:900px;margin:1rem auto}
+#envelopes h3{margin-top:1.25rem}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem}
 @media(max-width:600px){body{padding:.75rem}main,aside{padding:.8rem}td,th{padding:.25rem}}
 </style>
@@ -77,5 +81,28 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem}
 <div id="levels" class="scroll"></div>
 <h3>Texture from the onset</h3>
 <div id="texture" class="scroll"></div>
+<details id="envelopes" hidden>
+<summary>Attack, body and tail by frequency band</summary>
+<p>Choose a band to follow a blow or a ringing tone. Levels use the whole sound over its first 80 ms as zero. A dash means too little sound, time or frequency resolution. The room can contribute to the tail.</p>
+<p>For a known pitch, the last bands follow multiples of the note. They include nearby noise and ringing tones.</p>
+<label>Band <select id="band"></select></label>
+<label>Measure <select id="measure">
+<option value="level_db">Level · dB</option>
+<option value="share_percent">Share of this window · %</option>
+<option value="spread_percent">Spread in band · %</option>
+<option value="above_median_db">Peak above median · dB</option>
+<option value="peak_hz">Strongest frequency · Hz</option>
+</select></label>
+<h3>Same time from onset</h3>
+<small id="bandNote"></small>
+<div id="bandPlot"></div>
+<div id="bandTable" class="scroll"></div>
+<h3>Timing in this band</h3>
+<small>Peak is the centre of the loudest moving window. Falls start from that peak. Timing is less certain for low tones, which need a wider window.</small>
+<div id="bandTimes" class="scroll"></div>
+<h3>Where each sound settles and fades</h3>
+<small>These estimates follow the whole sound. Each level in the selected band covers the attack or the first 250 ms at most of the body or tail. A held note may have no tail. A short strike may have no clear body.</small>
+<div id="parts" class="scroll"></div>
+</details>
 <details><summary>Inputs and measurements</summary><pre id="details"></pre></details>
 </aside>

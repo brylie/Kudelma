@@ -152,7 +152,8 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+.signed(),
         ParamSpec {
             name: "after",
             label: "After",

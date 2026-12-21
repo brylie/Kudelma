@@ -15,6 +15,7 @@ pub(super) const TEMPO: loom_core::Tempo = loom_core::Tempo {
 
 mod drag;
 mod readouts;
+mod snapshot_age;
 
 /// A controller with one module of `id`, and its module ID.
 pub(super) fn one(id: &'static loom_core::ModuleDescriptor) -> (Controller, ModuleId) {
@@ -496,13 +497,14 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
 /// Every built-in face's area at 100% zoom is at least its kind's minimum
 /// size, a number line's under its row of notes, and a taps face on its
 /// own panel at least the size that shows its readouts, and a chain face
-/// at least its own minimum (module-faces.md,
+/// at least its own minimum, and a time trace at least its own, taller
+/// with a lane (module-faces.md,
 /// The registry checks it: the size check lives here, beside the style
 /// definition; The taps face, open point 14).
 #[test]
 fn every_built_in_face_is_at_least_its_minimum_size() {
     let grid = loom_style::DARK.canvas.tile.grid;
-    let mut faces = [0; 9];
+    let mut faces = [0; 10];
     for d in loom_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -535,6 +537,10 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             loom_core::FaceKind::Contour => (loom_style::DARK.faces.min.contour, 6),
             loom_core::FaceKind::Bar => (loom_style::DARK.faces.min.bar, 7),
             loom_core::FaceKind::Waveform => (loom_style::DARK.faces.min.waveform, 8),
+            loom_core::FaceKind::TimeTrace if face.time_trace().is_some_and(|t| t.has_lane()) => {
+                (loom_style::DARK.faces.min.time_trace_lane, 9)
+            }
+            loom_core::FaceKind::TimeTrace => (loom_style::DARK.faces.min.time_trace, 9),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -562,6 +568,10 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[6], 1, "the Envelope");
     assert_eq!(faces[7], 1, "the Transport");
     assert_eq!(faces[8], 5, "the LFO, Sine, Saw, Triangle, and Pulse");
+    assert_eq!(
+        faces[9], 6,
+        "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"
+    );
     // Both faces are 5 rows, so the Delay Line's readouts fit under its
     // plot, and the All-Pass, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,
@@ -1388,86 +1398,6 @@ fn every_display_keeps_its_picture_over_its_age() {
         }
     }
     assert!(seen >= 5, "{seen}");
-}
-
-/// With reduced motion on, the scope, the level history, the XY Scope, the
-/// Spectrum widget, and Spectrum's face each show "1 s ago"; a display's
-/// description holds the age and why after its values, and a face's before
-/// its closing sentence; Off takes them away at once (module-faces.md,
-/// Reduced motion, The age label says why).
-#[test]
-fn with_reduced_motion_each_snapshot_says_its_age_and_why() {
-    use crate::preferences::ReducedMotion;
-    use loom_canvas::{CanvasEvent, Trace};
-    let mut ui = Ui::open("subtractive.ron");
-    let mut add =
-        |kind: &'static loom_core::ModuleDescriptor| ui.app_mut().session.controller.add_module(kind).unwrap();
-    let scope = add(&display::SCOPE);
-    let meter = add(&display::METER);
-    let xy = add(&display::XY);
-    let spectrum = add(&display::SPECTRUM);
-    // The level history shows in the meter's second view.
-    ui.app_mut()
-        .session
-        .controller
-        .set(meter, param!(display::METER, "view"), 1.0)
-        .unwrap();
-    ui.app_mut().commit();
-    let shown = vec![scope.0, meter.0, xy.0, spectrum.0];
-    ui.send(crate::Message::Canvas(CanvasEvent::VisibleDisplays(shown.clone())));
-    let ages = |ui: &Ui| -> Vec<(u32, String)> {
-        ui.app()
-            .ui_snapshot()
-            .tiles
-            .iter()
-            .filter(|tile| shown.contains(&tile.id))
-            .flat_map(|tile| {
-                tile.widgets
-                    .iter()
-                    .filter_map(|w| w.age.clone().map(|age| (tile.id, age)))
-            })
-            .collect()
-    };
-    assert!(ages(&ui).is_empty(), "full motion: no label");
-    let choose = |ui: &mut Ui, choice| {
-        ui.send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
-            choice,
-        )));
-    };
-    choose(&mut ui, ReducedMotion::On);
-    let labelled: std::collections::BTreeSet<u32> = ages(&ui).into_iter().map(|(id, _)| id).collect();
-    assert_eq!(
-        labelled,
-        shown.iter().copied().collect(),
-        "each of the four, and the face"
-    );
-    assert!(ages(&ui).iter().all(|(_, age)| age == Trace::SNAPSHOT_AGE));
-
-    let face = ui.app().session.values.face_text(spectrum.0, 0).unwrap().to_string();
-    let why = format!("{}. {}", Trace::SNAPSHOT_AGE, Trace::REDUCED_MOTION);
-    assert!(face.ends_with(&format!("{why} {PRESS_S}")), "{face}");
-    let tree = ui.a11y_tree();
-    for display in [scope, meter, xy] {
-        let mut nodes = Vec::new();
-        all(tree.node_by_id(&tile_id(display.0)), &mut nodes);
-        assert!(
-            nodes
-                .iter()
-                .any(|node| node.description().is_some_and(|words| words.ends_with(&why))),
-            "module {} says its age and why after its values",
-            display.0
-        );
-    }
-    let face_words = tree
-        .node_by_id(&tile_id(spectrum.0).with("face"))
-        .description()
-        .unwrap_or_default();
-    assert!(face_words.ends_with(&format!("{why} {PRESS_S}")), "{face_words}");
-
-    choose(&mut ui, ReducedMotion::Off);
-    assert!(ages(&ui).is_empty(), "Off applies at once");
-    let face = ui.app().session.values.face_text(spectrum.0, 0).unwrap().to_string();
-    assert!(!face.contains(Trace::REDUCED_MOTION), "{face}");
 }
 
 /// A face is a group in the tree with or without handles, as Spectrum's

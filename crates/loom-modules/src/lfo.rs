@@ -230,6 +230,7 @@ const AMOUNT_PARAM: ParamSpec = ParamSpec {
     unit: "",
     options: ParamOptions::DEFAULT,
 }
+.signed()
 .smooth(0.005);
 
 /// `offset`: added after Amount.
@@ -243,6 +244,7 @@ const OFFSET_PARAM: ParamSpec = ParamSpec {
     unit: "",
     options: ParamOptions::DEFAULT,
 }
+.signed()
 .smooth(0.005);
 
 /// `skew`: where the wave's peak falls in its cycle.
@@ -259,6 +261,7 @@ const SKEW_PARAM: ParamSpec = ParamSpec {
     options: ParamOptions::DEFAULT,
 }
 .percent()
+.signed()
 .smooth(0.005);
 
 /// The shortest time the shorter part of a skewed cycle lasts, in seconds:
