@@ -741,3 +741,23 @@ fn each_symbol_is_the_one_its_parameter_names() {
     wanted.sort_by_key(key);
     assert_eq!(found, wanted);
 }
+
+/// A row that stands half a unit right never closes up: no widget on the
+/// panel can hide. The app closes up a panel in whole units, so a hidden
+/// widget could leave a half-unit row overlapping its neighbour (panels.md,
+/// Half a unit).
+#[test]
+fn a_half_unit_row_is_on_a_panel_that_never_closes_up() {
+    for d in crate::registry().iter() {
+        if d.panel.half_right.is_empty() {
+            continue;
+        }
+        for w in d.panel.widgets {
+            let hides = w.shown_when.is_some()
+                || d.params
+                    .iter()
+                    .any(|p| p.options.shown_when.is_some() && w.binds(p.name));
+            assert!(!hides, "{}: a widget can hide on a panel with a half-unit row", d.id);
+        }
+    }
+}
