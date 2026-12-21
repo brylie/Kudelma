@@ -83,7 +83,7 @@ const fn picture_panel(face: &'static FaceSpec) -> [Widget; 3] {
     [
         Widget::face(0, 0, 11, 4, face),
         Widget::knob(2, 4, "tune"),
-        Widget::number(5, 4, "octave").wide(3),
+        Widget::number(5, 4, "octave").wide(4),
     ]
 }
 
@@ -95,11 +95,12 @@ pub(super) static SAW_WIDGETS: [Widget; 3] = picture_panel(&SAW_FACE);
 pub(super) static TRIANGLE_WIDGETS: [Widget; 3] = picture_panel(&TRIANGLE_FACE);
 
 /// The Pulse's panel: its face as the others', above Tune, Octave and
-/// Width, centred.
+/// Width. The row is 10 units on an 11-unit panel, so it stands half a unit
+/// right to centre (osc.rs sets `half_right`).
 pub(super) static PULSE_WIDGETS: [Widget; 4] = [
     Widget::face(0, 0, 11, 4, &PULSE_FACE),
-    Widget::knob(1, 4, "tune"),
-    Widget::number(4, 4, "octave").wide(3),
+    Widget::knob(0, 4, "tune"),
+    Widget::number(3, 4, "octave").wide(4),
     Widget::knob(7, 4, "width"),
 ];
 

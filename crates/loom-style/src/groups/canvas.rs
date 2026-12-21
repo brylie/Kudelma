@@ -123,6 +123,9 @@ crate::group! {
         /// The room between the inner edge of a port row's focus ring and
         /// its label's start (visual-system.md, Jacks).
         label_inset: Spacing,
+        /// How far a port's label that does not fit may run on into its
+        /// column's gap, toward the focus ring's inner edge.
+        label_overrun: Spacing,
         /// The assignment count badge above an output.
         badge: (Badge),
         /// A cable's width at 100% zoom, and the least it is drawn on
@@ -320,6 +323,9 @@ crate::group! {
         symbol_value: Spacing,
         /// How far a symbol's focus ring stands inside its cell.
         symbol_inset: Spacing,
+        /// The least clear space between a symbol's value and the inner
+        /// edge of its focus ring's stroke, so no letter seems cut by it.
+        symbol_clear: Spacing,
         /// How far a sunk body's inner shade reaches from its top edge.
         well_shade: Size,
         /// The live value's dot.

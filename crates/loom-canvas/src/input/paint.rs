@@ -948,7 +948,15 @@ impl CanvasModel<'_> {
             let active = active
                 .filter(|(id, _)| *id == module.id)
                 .and_then(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())));
+            // A focused value is drawn last, on its plate over the
+            // captions beside it (designer, 2026-12-21).
+            let mut plated: Option<(Rect, String, Point, Align, f32)> = None;
+            let plate_area = self.plate_area(module, active);
+            let forms = self.strip_forms(values, module);
             tile_text::for_each(module, self.style, |item| {
+                if value_forms::under_plate(&item, plate_area) {
+                    return;
+                }
                 let (size, colour, weight) = match item.kind {
                     // A panel alone has no header.
                     TextKind::Title | TextKind::Badge if self.is_panel() => return,
@@ -970,7 +978,10 @@ impl CanvasModel<'_> {
                         let shown = self.box_text(values, module, widget);
                         // The one format for each unit, "50.0 ms", under a
                         // symbol too (module-faces.md, rule 8).
-                        let short = crate::tile_text::short_value(shown, item.width, item.size);
+                        let short = forms.get(&widget).map_or_else(
+                            || crate::tile_text::short_value(shown, item.width, item.size),
+                            |form| form.as_str().into(),
+                        );
                         let shown = crate::scene::fit_label(&short, item.width, item.size);
                         let empty = values.get(module.id, widget).is_some_and(|value| value.empty);
                         painter.text(&one_line(
@@ -1132,6 +1143,15 @@ impl CanvasModel<'_> {
                     _ => (label_px, self.style.surfaces.text_dim, Weight::Regular),
                 };
                 let substitute = item.caption_replacement(module, self.style, active, self.learn);
+                if let (Some(text), TextKind::Caption(index)) = (&substitute, item.kind)
+                    && module.panel.widgets[index].value_replaces_caption()
+                    && crate::input::learned_label(self.learn, module.id, item.kind).is_none()
+                {
+                    let plate = item.value_plate(module, self.style, text);
+                    let anchor = item.replacement_anchor(module, self.style, text);
+                    plated = Some((plate, text.to_string(), anchor, item.align, size));
+                    return;
+                }
                 // A lit button's body is pressed in, so its label moves down
                 // with it and stays centred in the box drawn.
                 let pressed = match item.kind {
@@ -1184,6 +1204,22 @@ impl CanvasModel<'_> {
                     weight,
                 ));
             });
+            if let Some((plate, text, anchor, align, size)) = plated {
+                painter.quad(Quad::filled(
+                    Rect::new(to_screen(plate.position()), plate.size() * zoom),
+                    self.style.surfaces.tile,
+                    0.0,
+                ));
+                painter.text(&one_line(
+                    &text,
+                    size,
+                    plate.width * zoom,
+                    align,
+                    to_screen(anchor),
+                    self.style.surfaces.text,
+                    clip,
+                ));
+            }
             if step != Detail::HeaderAndJacks {
                 self.paint_chord_prompt(module, zoom, label_px, clip, &to_screen, painter);
             }
@@ -1199,44 +1235,7 @@ impl CanvasModel<'_> {
             }
         }
 
-        // Badge numbers usually sit outside their tile, so they are checked
-        // against their own bounds, not the tile's, and clip to the canvas.
-        // They show exactly when their tile's port labels do (#249): with
-        // its own threshold, a badge could show as an empty pill beside
-        // labels. Zoomed out further, the pill alone shows.
-        for module in self.scene.modules() {
-            if steps.of(module.id) == Detail::HeaderAndJacks {
-                continue;
-            }
-            // A badge reaches past its tile's right edge by at most this
-            // much: the gap after the port and a pill with several digits.
-            // A culling margin, on the behaviour list.
-            const BADGE_REACH: f32 = 60.0;
-            if !module.bounds().expand(BADGE_REACH).intersects(visible) {
-                continue;
-            }
-            for (index, port) in module.outputs.iter().enumerate() {
-                if let Some(rect) = self
-                    .scene
-                    .badge_bounds(module.id, index)
-                    .filter(|r| r.intersects(visible))
-                {
-                    let label = port.badge.to_string();
-                    painter.text(&weighted(
-                        one_line(
-                            &label,
-                            badge_px,
-                            rect.width * zoom,
-                            Align::Center,
-                            to_screen(rect.center()),
-                            self.style.surfaces.canvas,
-                            bounds,
-                        ),
-                        text.badge_weight,
-                    ));
-                }
-            }
-        }
+        self.paint_badge_numbers(&steps, visible, (badge_px, zoom, bounds), &to_screen, painter);
     }
 
     /// The text in a widget's box: a select list's choice, or the value text.
@@ -1634,8 +1633,10 @@ fn short_readout(number: &str) -> String {
     }
 }
 
+mod badges;
 mod empty_hint;
 mod face_words;
+mod value_forms;
 
 #[cfg(test)]
 mod tests;

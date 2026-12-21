@@ -125,7 +125,7 @@ pub static STRING_SECTION: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(5, 12, "difference"),
             // Its value has a long unit, so it stands inside the row.
             Widget::knob(9, 12, "vibrato"),
-            Widget::number(18, 12, "seed").wide(4),
+            Widget::number(17, 12, "seed").wide(5),
         ],
     ),
     displays: &DISPLAYS,

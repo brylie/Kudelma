@@ -44,7 +44,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         SKEW_PARAM,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Lfo::new(config))),
-    panel: Panel::new(15, 12, WIDGETS),
+    panel: Panel::new(17, 12, WIDGETS),
     displays: &[
         DisplaySpec {
             name: "read_position",
@@ -302,16 +302,18 @@ const POSITION_PARAM: ParamSpec = ParamSpec {
 /// Synced), Amount, Offset, Skew, and Position on the Wavetable shape only
 /// (module-faces.md, The Waveform face).
 const WIDGETS: &[Widget] = &[
-    Widget::face(0, 0, 15, 6, &LFO_FACE),
-    Widget::select(0, 6, "sync").wide(7),
-    Widget::select(8, 6, "shape").wide(7),
-    // One of these shows, by the sync mode (ADR-0030).
-    Widget::symbol(0, 9, "rate", SYMBOL_RATE),
-    Widget::symbol(0, 9, "cycles", SYMBOL_RATE),
-    Widget::symbol(3, 9, "amount", SYMBOL_AMOUNT),
-    Widget::symbol(6, 9, "offset", SYMBOL_OFFSET),
-    Widget::symbol(9, 9, "skew", SYMBOL_SKEW),
-    Widget::symbol(12, 9, "position", SYMBOL_POSITION),
+    Widget::face(0, 0, 17, 6, &LFO_FACE),
+    Widget::select(0, 6, "sync").wide(8),
+    Widget::select(9, 6, "shape").wide(8),
+    // One of these shows, by the sync mode (ADR-0030). Rate and Skew are 4
+    // units wide, so "0.95 Hz" and "+100%" keep their units (designer,
+    // 2026-12-21).
+    Widget::symbol(0, 9, "rate", SYMBOL_RATE).wide(4),
+    Widget::symbol(0, 9, "cycles", SYMBOL_RATE).wide(4),
+    Widget::symbol(4, 9, "amount", SYMBOL_AMOUNT),
+    Widget::symbol(7, 9, "offset", SYMBOL_OFFSET),
+    Widget::symbol(10, 9, "skew", SYMBOL_SKEW).wide(4),
+    Widget::symbol(14, 9, "position", SYMBOL_POSITION),
 ];
 
 /// The LFO's face: one cycle of what Out sends, in its real range, with

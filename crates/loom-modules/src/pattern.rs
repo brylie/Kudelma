@@ -190,7 +190,7 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
             Widget::light(13, 3, "escape"),
             Widget::knob(2, 6, "zoom"),
             Widget::knob(6, 6, "rate"),
-            Widget::number(10, 6, "limit").wide(3),
+            Widget::number(10, 6, "limit").wide(4),
         ],
     ),
     displays: &[

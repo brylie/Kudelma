@@ -254,7 +254,7 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(11, 7, &face::PULSE_WIDGETS),
+    panel: Panel::new(11, 7, &face::PULSE_WIDGETS).half_right(&[4]),
     displays: face::NOTE_DISPLAYS,
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],

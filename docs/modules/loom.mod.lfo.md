@@ -44,7 +44,7 @@ A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, 
 
 ## Panel
 
-15 by 12 grid units.
+17 by 12 grid units.
 
 - Waveform face, with handles on **Offset** (`offset`), **Amount** (`amount`), **Skew** (`skew`)
 - Select: **Sync** (`sync`)

@@ -42,6 +42,10 @@ pub(super) struct Case {
     pub(super) assigned: Option<&'static str>,
     /// The face handle with the keys, named by a parameter it moves.
     pub(super) focus: Option<&'static str>,
+    /// The panel control with the keys, named by its parameter.
+    pub(super) control: Option<&'static str>,
+    /// The parameter armed for MIDI learn, with learn mode on.
+    pub(super) armed: Option<&'static str>,
     /// The face handle under the pointer, named the same way, with its
     /// hover text.
     pub(super) hover: Option<&'static str>,
@@ -69,6 +73,8 @@ impl Case {
             tempo: None,
             assigned: None,
             focus: None,
+            control: None,
+            armed: None,
             hover: None,
             held: None,
             zoom: None,
@@ -131,12 +137,26 @@ impl Case {
         self.focus = Some(param);
         self
     }
+
+    /// The case with the keys on the panel control of `param`.
+    const fn control(mut self, param: &'static str) -> Self {
+        self.control = Some(param);
+        self
+    }
+
+    /// The case with learn mode on and `param` armed.
+    const fn armed(mut self, param: &'static str) -> Self {
+        self.armed = Some(param);
+        self
+    }
 }
 
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
 use loom_core::ModuleDescriptor;
-use loom_modules::{acoustic, display, dynamics, env, eq, filter, fx, gate, lfo, mix, route, seq, time, transport};
+use loom_modules::{
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, mix, note, route, seq, time, transport,
+};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -226,6 +246,9 @@ const LFO: &[Case] = &[
     ),
     Case::of("Flat at 0.25", &[("amount", Number(0.0)), ("offset", Number(0.25))]),
     Case::of("Past 1", &[("amount", Number(1.0)), ("offset", Number(0.5))]),
+    // The 4-unit boxes keep their units (designer, 2026-12-21).
+    Case::of("Rate 0.95 Hz focused", &[("rate", Number(0.95))]).control("rate"),
+    Case::of("Skew +100% focused", &[("skew", Number(1.0))]).control("skew"),
 ];
 
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
@@ -343,8 +366,11 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 22] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 25] = [
     (&env::ENVELOPE, ENVELOPE),
+    (&clock::CLOCK, NOTE_LENGTH),
+    (&note::HOLD, HOLD),
+    (&distort::drive::DRIVE, DRIVE),
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
     (&acoustic::BOWED_STRING, BOWED_STRING),
@@ -535,7 +561,42 @@ const ENVELOPE: &[Case] = &[
     )
     .hovered("decay"),
     Case::of("Playing", &[]).driven(),
+    Case::of(
+        "Attack 100 ms, armed for MIDI learn and focused",
+        &[("attack", Number(0.1))],
+    )
+    .armed("attack")
+    .control("attack"),
 ];
+
+/// A note length's cases: a dotted length focused, which shows its short
+/// form "4 bars D" where the full name does not fit (panel-widgets.md,
+/// Number, Size).
+const NOTE_LENGTH: &[Case] = &[
+    Case::of("Note focused on 4 bars dotted", &[("note", Choice("4 bars dotted"))]).control("note"),
+    Case::of("Note focused on 4 bars triplet", &[("note", Choice("4 bars triplet"))]).control("note"),
+];
+
+/// Note Hold's cases: [`NOTE_LENGTH`]'s, with lengths set in notes, as its
+/// note knob shows only then.
+const HOLD: &[Case] = &[
+    Case::of(
+        "Note focused on 4 bars dotted",
+        &[("length_mode", Choice("Notes")), ("note", Choice("4 bars dotted"))],
+    )
+    .control("note"),
+    Case::of(
+        "Note focused on 4 bars triplet",
+        &[("length_mode", Choice("Notes")), ("note", Choice("4 bars triplet"))],
+    )
+    .control("note"),
+];
+
+/// Drive's cases: a knob armed for MIDI learn, to set beside a symbol cell
+/// armed on Envelope's sheet.
+const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
+    .armed("tone")
+    .control("tone")];
 
 /// The cases of this module, in sheet order.
 pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {

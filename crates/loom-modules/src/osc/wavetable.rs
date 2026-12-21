@@ -61,10 +61,10 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
             read: 0.0,
         })
     }),
-    panel: Panel::new(9, 3, &[
+    panel: Panel::new(10, 3, &[
             Widget::knob(0, 0, "tune"),
-            Widget::number(3, 0, "octave").wide(3),
-            Widget::knob(6, 0, "position"),
+            Widget::number(3, 0, "octave").wide(4),
+            Widget::knob(7, 0, "position"),
         ]),
     displays: &[DisplaySpec {
         name: "position",

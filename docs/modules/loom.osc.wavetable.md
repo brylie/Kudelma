@@ -36,7 +36,7 @@ Plays a wavetable from its list at the pitch, clean on high notes, with Position
 
 ## Panel
 
-9 by 3 grid units.
+10 by 3 grid units.
 
 - Knob: **Tune** (`tune`)
 - Number: **Octave** (`octave`)

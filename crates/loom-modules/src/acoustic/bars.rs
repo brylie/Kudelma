@@ -216,10 +216,10 @@ pub static BARS_AND_BELLS: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Bars::new(config))),
-    panel: Panel::new(16, 12, &[
-            Widget::face(0, 0, 16, 6, &FACE),
+    panel: Panel::new(17, 12, &[
+            Widget::face(0, 0, 17, 6, &FACE),
             Widget::select(0, 6, "instrument").wide(7),
-            Widget::toggle(13, 6, "let_ring"),
+            Widget::toggle(14, 6, "let_ring"),
             Widget::knob(0, 9, "hardness"),
             Widget::knob(4, 9, "position"),
             Widget::knob(4, 9, "beats"),

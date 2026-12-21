@@ -654,7 +654,7 @@ pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(ChaoticSource::new(config))),
     panel: Panel::new(
-        9,
+        10,
         12,
         &[
             // The system's own state, before the band limit and the DC
@@ -664,15 +664,15 @@ pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
                 .dots()
                 .captioned("")
                 .shown_when("system", &[0, 1])
-                .wide(9),
+                .wide(10),
             Widget::xy_state(0, 0)
                 .captioned("")
                 .shown_when("system", &[2, 3])
-                .wide(9),
-            Widget::select(0, 6, "system").wide(9),
+                .wide(10),
+            Widget::select(0, 6, "system").wide(10),
             Widget::knob(0, 9, "tune"),
-            Widget::number(3, 9, "octave").wide(3),
-            Widget::knob(6, 9, "chaos"),
+            Widget::number(3, 9, "octave").wide(4),
+            Widget::knob(7, 9, "chaos"),
         ],
     ),
     displays: &[],
