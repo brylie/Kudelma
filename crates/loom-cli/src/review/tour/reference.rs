@@ -6,6 +6,8 @@
 //! playing one instrument, so it places one point, and the voice is shown
 //! at every velocity of the ladder around it.
 
+mod tuning;
+
 use super::super::super::Result;
 use super::{BARS, Event, LADDER, Play, Tour};
 use loom_analysis::review::Fault;
@@ -51,6 +53,17 @@ fn row(item: &Recording, source: &str, velocity: Option<u16>, texture: &Texture)
     Ok(row)
 }
 
+/// What listeners need to know about this collection and the way it was recorded.
+fn recording_note(id: &str) -> &'static str {
+    if id.starts_with("vcsl-") {
+        " VCSL: playback and measures use the left channel only. Room, microphone and processing are not verified for this take. A filename's pitch is a label: where the measured pitch differs, the entry gives it. For a drum the key is a trigger, and the drum plays its own note. These are isolated takes, not evidence of connected strokes, natural room-free decay or matched playing effort."
+    } else if id.starts_with("iowa-string-") {
+        " Iowa: the left channel of one loud isolated stroke is compared. The original pitch is not corrected and may differ from the MIDI key. Bow direction and connected changes are not labelled. A solo player is not an ensemble target."
+    } else {
+        ""
+    }
+}
+
 /// A number of the note under a case, or a word when it was not measured.
 fn told(value: Option<f64>, unit: &str) -> String {
     value.map_or_else(|| "not measured".to_owned(), |v| format!("{v:.0} {unit}"))
@@ -72,6 +85,23 @@ fn placed(recording: Option<f64>, voice: &[Option<f64>]) -> &'static str {
     } else {
         "lies inside the range of the voice"
     }
+}
+
+/// Match the way the recorded drum is held. The tour's ordinary bass
+/// drum and every other comparison keep the usual settings.
+fn stroke(id: &str) -> (Play, &'static str) {
+    let (params, note) = match id {
+        "vcsl-bass-drum" => (json!({ "damp": 0.5 }), " The voice has Damp at 50% and Ring at 1."),
+        "vcsl-bass-drum-concert" => (json!({ "ring": 3.0 }), " The voice has Damp at zero and Ring at 3."),
+        _ => return (Play::default(), ""),
+    };
+    (
+        Play {
+            params,
+            ..Play::default()
+        },
+        note,
+    )
 }
 
 impl Tour<'_> {
@@ -96,6 +126,7 @@ impl Tour<'_> {
         let mut header = vec!["recording", "instrument", "key", "source", "velocity", "dynamic"];
         header.extend(MEASURES);
         let mut table: Vec<Vec<Value>> = vec![header.into_iter().map(|name| json!(name)).collect()];
+        let mut pitch = tuning::Table::new();
         let (mut used, mut missing) = (Vec::new(), Vec::new());
         for (item, state) in list.iter().zip(found) {
             match state {
@@ -108,7 +139,7 @@ impl Tour<'_> {
                 }
                 State::Missing => missing.push(item.file.clone()),
                 State::Ready => {
-                    self.against_recording(folder, item, &mut table)?;
+                    self.against_recording(folder, item, &mut table, &mut pitch)?;
                     used.push(item.file.clone());
                 }
             }
@@ -120,12 +151,19 @@ impl Tour<'_> {
             .info
             .insert("references".into(), json!({ "used": used, "missing": missing }));
         csv_rows(&self.report.out.join("references.csv"), &table)?;
+        pitch.save(&self.report.out)?;
         Ok(())
     }
 
     /// One recording and its voice: the rows of the table, and a case with
     /// the recording and three velocities of the voice, matched in level.
-    fn against_recording(&mut self, folder: &Path, item: &Recording, table: &mut Vec<Vec<Value>>) -> Result<()> {
+    fn against_recording(
+        &mut self,
+        folder: &Path,
+        item: &Recording,
+        table: &mut Vec<Vec<Value>>,
+        pitch: &mut tuning::Table,
+    ) -> Result<()> {
         // The listed AIFF files have their own reader. Any other recording
         // is a WAV file.
         let aiff = Path::new(&item.file).extension().is_some_and(|e| e == "aif");
@@ -148,10 +186,11 @@ impl Tour<'_> {
         let mut meta = serde_json::to_value(item)?;
         meta["read"] = serde_json::to_value(source)?;
         let mut tracks = vec![Track::mono("Recording", recorded.to_vec(), meta)];
+        let (play, setting) = stroke(&item.id);
         let (mut bright, mut rise) = (Vec::new(), Vec::new());
         for velocity in LADDER {
             let events: Vec<Event> = vec![vec![100, u16::from(item.key), velocity, u16::try_from(held)?]];
-            let (x, meta) = self.play(&item.module, &item.voice, &events, ms, &Play::default())?;
+            let (x, meta) = self.play(&item.module, &item.voice, &events, ms, &play)?;
             let note = &x[bounds(&x).0..];
             let measured = texture(&self.report.spectra, note);
             table.push(row(item, "voice", Some(velocity), &measured)?);
@@ -162,14 +201,7 @@ impl Tour<'_> {
             }
         }
         let seconds = if struck { 0.6 } else { held as f64 / 1000.0 };
-        let caveat = if item.id.starts_with("vcsl-") {
-            " VCSL: playback and measures use the left channel only. Room, microphone and processing are not verified for this take. A filename's pitch is a label: where the measured pitch differs, the entry gives it. For a drum the key is a trigger, and the drum plays its own note. These are isolated takes, not evidence of connected strokes, natural room-free decay or matched playing effort."
-        } else if item.id.starts_with("iowa-string-") {
-            " Iowa: the left channel of one loud isolated stroke is compared. The original pitch is not corrected and may differ from the MIDI key. The cello takes appeared roughly 40–60 cents sharp in a preliminary 200–800 ms window, so verify their pitch before interpreting the comparison. Bow direction and connected changes are not labelled. A solo player is not an ensemble target."
-        } else {
-            ""
-        };
-        self.report.case(&Case {
+        let mut case = Case {
             title: format!("{} · {}", item.voice, item.id),
             group: "Against a recording".into(),
             tracks,
@@ -177,7 +209,7 @@ impl Tour<'_> {
             bar,
             matched: Some(seconds),
             note: format!(
-                "{} recorded {}. Credit: {}. Brightness of the body: recording {}, voice {} at velocity 20 and {} at 127, so the recording {}. Rise time: recording {}, voice {} to {}, so the recording {}. The tracks are matched in level, and level is not compared. Every velocity is in references.csv.{}",
+                "{} recorded {}.{setting} Credit: {}. Brightness of the body: recording {}, voice {} at velocity 20 and {} at 127, so the recording {}. Rise time: recording {}, voice {} to {}, so the recording {}. The tracks are matched in level, and level is not compared. Every velocity is in references.csv.{}",
                 item.file,
                 item.dynamic,
                 item.credit,
@@ -189,10 +221,15 @@ impl Tour<'_> {
                 told(rise[0], "ms"),
                 told(rise[rise.len() - 1], "ms"),
                 placed(reference.attack_ms, &rise),
-                caveat,
+                recording_note(&item.id),
             ),
             ..Case::default()
-        })?;
+        };
+        let matched = pitch.compare(self, item, &mut case, u16::try_from(held)?, ms)?;
+        self.report.case(&case)?;
+        if let Some(other) = matched {
+            self.report.case(&other)?;
+        }
         Ok(())
     }
 }

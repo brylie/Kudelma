@@ -23,8 +23,12 @@ use loom_style::SignalRole;
 use loom_ui_core::Point;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod face_fill;
 mod live_positions;
 mod live_shape;
+mod port_view;
+use face_fill::fill_any_face;
+use port_view::{output_indexes, port_view};
 
 pub(crate) use live_positions::{HeldPositions, LiveSource};
 
@@ -196,25 +200,6 @@ pub fn family_word(icon: &str) -> Option<&'static str> {
         .map(loom_core::Family::label)
 }
 
-fn port_view(spec: &PortSpec, d: &ModuleDescriptor, params: &[f32], width: loom_core::Width) -> PortView {
-    // A range that follows a choice reads the held choice's span (ADR-0095).
-    let (min, max) = spec.range_at(d, params);
-    let mut hover = HoverText::new(
-        spec.label,
-        &format!("{} Usually {min} to {max}.", spec.description),
-        spec.name,
-    );
-    append_width(&mut hover, width);
-    PortView {
-        label: spec.label.to_string(),
-        hover,
-        signal: signal_role(spec.signal),
-        shape: signal_shape(spec.signal),
-        badge: 0,
-        follows_transport: None,
-    }
-}
-
 /// Adds the same width hint to direct and sub-patch output ports.
 fn append_width(hover: &mut HoverText, width: loom_core::Width) {
     if let Some(label) = width_label(width) {
@@ -270,18 +255,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             let kind = match w.kind {
                 WidgetKind::XyPad { y, corners } => WidgetViewKind::XyPad {
                     parts: Box::new([part_text(d, w.bind()), part_text(d, y)]),
-                    corners: corners.map(|names| {
-                        // The registry checked each names an output.
-                        names.map(|name| {
-                            d.outputs
-                                .iter()
-                                .position(|port| port.name == name)
-                                .unwrap_or(usize::MAX)
-                        })
-                    }),
+                    corners: corners.map(|names| output_indexes(d, names)),
                 },
                 WidgetKind::Range { high, vertical } => WidgetViewKind::Range {
                     vertical,
+                    name: NameSide::Above,
                     parts: Box::new([part_text(d, w.bind()), part_text(d, high)]),
                 },
                 WidgetKind::Meter => WidgetViewKind::Meter {
@@ -417,20 +395,13 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // A face says how to use what only the pointer can do there,
                 // and its keyboard twin: Divide's double-click
                 // (module-faces.md, Divide near zero).
-                let how = match face.draws {
+                let resets = matches!(
+                    face.draws,
                     loom_core::FaceDraw::NumberLine {
                         form: loom_core::LineForm::Quotient { .. },
-                    } => crate::faces::RESET_COUNTS_HOW,
-                    loom_core::FaceDraw::NumberLine { .. }
-                    | loom_core::FaceDraw::PhaseRing { .. }
-                    | loom_core::FaceDraw::ResponseCurve { .. }
-                    | loom_core::FaceDraw::Measured { .. }
-                    | loom_core::FaceDraw::Taps { .. }
-                    | loom_core::FaceDraw::Chain { .. }
-                    | loom_core::FaceDraw::Body { .. }
-                    | loom_core::FaceDraw::Contour(_)
-                    | loom_core::FaceDraw::Bar(_) => "",
-                };
+                    }
+                );
+                let how = if resets { crate::faces::RESET_COUNTS_HOW } else { "" };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
                 // A scope of the module's state has no output to take its
@@ -531,6 +502,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         widgets,
         labels,
         beside_ports: d.panel.beside_ports,
+        half_right: d.panel.half_right.to_vec(),
         bands: d.panel.bands.map(|bands| BandsView {
             symbols: bands
                 .symbols
@@ -743,6 +715,14 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
     for w in panel.widgets.iter_mut().filter(|w| !w.hidden) {
         w.y -= lines_before(&closed, w.y);
     }
+    // A row moved half a unit right moves up with its widgets, and goes
+    // with them when they all hide (panels.md, Half a unit).
+    panel.half_right = panel
+        .half_right
+        .iter()
+        .filter(|row| !closed.contains(row))
+        .map(|&row| row - lines_before(&closed, row))
+        .collect();
     panel.height -= lines_before(&closed, panel.height);
 }
 
@@ -1053,6 +1033,14 @@ fn update_live_shapes(
                 set_contour_live_shape(values, hierarchy, (id, index), live, true);
                 continue;
             }
+            if let Some(loom_core::FaceDraw::Waveform(draw)) = w.face_spec().map(|spec| spec.draws) {
+                let moved = params.iter().map(|&(_, param)| param);
+                let live = live_shape::live_params(controller, (id, node), moved, source)
+                    .map(|live| crate::faces::wave::live_points(draw, &node.params, &live))
+                    .unwrap_or_default();
+                set_contour_live_shape(values, hierarchy, (id, index), live, true);
+                continue;
+            }
             let WidgetKind::Shape { sample, .. } = w.kind else {
                 continue;
             };
@@ -1091,13 +1079,15 @@ fn set_contour_live_shape(
         return;
     };
     let mut next = value.clone();
-    let Some(loom_canvas::FacePicture::Contour(picture)) = next.face.as_mut().map(|f| &mut f.picture) else {
-        return;
+    let shown = match next.face.as_mut().map(|f| &mut f.picture) {
+        Some(loom_canvas::FacePicture::Contour(picture)) => &mut picture.live,
+        Some(loom_canvas::FacePicture::Wave(picture)) => &mut picture.live,
+        _ => return,
     };
-    if picture.live == live {
+    if *shown == live {
         return;
     }
-    picture.live = live;
+    *shown = live;
     let slot = hierarchy.slot_of_part(id).map(|slot| slot.0);
     for tile in slot.into_iter().chain([id.0]) {
         if as_live {
@@ -1327,73 +1317,6 @@ fn fill_body(
     }
 }
 
-/// Sets one contour face's picture, description, and live dot: the
-/// picture under the axis a drag holds, the dot where voice 1 is, and the
-/// stage it is in, which the description says while the voice plays
-/// (module-faces.md, The contour form).
-fn fill_contour(
-    values: &mut PanelValues,
-    controller: &Controller,
-    hierarchy: &Hierarchy,
-    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
-    readings: &crate::faces::FaceReadings,
-) {
-    let held = readings.held_axes.get(&(id.0, index)).copied();
-    // A few hundred points: cheap to lay out again, and the panel values
-    // keep the picture when its key has not changed.
-    let face_value = crate::faces::contour::value(node.descriptor, face, node, held);
-    let (live, stages) = crate::faces::contour::live(id, index, face, node, readings, held);
-    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    description.extend(crate::faces::contour::live_words(&stages));
-    // Only a face that shows voice 1 alone says so.
-    if !live.every_voice && crate::faces::voices(controller, id) > 1 {
-        description.push(crate::faces::VOICE_ONE.to_string());
-    }
-    description.push(crate::faces::PRESS_S.to_string());
-    let text = description.join(" ");
-    let value = WidgetValue {
-        face: Some(face_value),
-        ..WidgetValue::default()
-    };
-    let slot = hierarchy.slot_of_part(id);
-    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
-        values.set_face_text(tile, index, text.clone());
-        values.set(tile, index, value.clone());
-        values.set_contour_live(tile, index, live);
-    }
-}
-
-/// Sets a bar face's picture, description, and where the transport is
-/// (module-faces.md, The bar form). The cells are built again only when
-/// the time signature changes; where the transport is, is a live value.
-fn fill_bar(
-    values: &mut PanelValues,
-    hierarchy: &Hierarchy,
-    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
-    readings: &crate::faces::FaceReadings,
-) {
-    let face_value = crate::faces::bar::value(node.descriptor, face, node);
-    let live = crate::faces::bar::live(id, index, face, node, readings);
-    let beats = match &face_value.picture {
-        loom_canvas::FacePicture::Bar(picture) => picture.beats(),
-        _ => 0,
-    };
-    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    description.push(crate::faces::bar::live_words(&live, beats));
-    description.push(crate::faces::PRESS_S.to_string());
-    let text = description.join(" ");
-    let value = WidgetValue {
-        face: Some(face_value),
-        ..WidgetValue::default()
-    };
-    let slot = hierarchy.slot_of_part(id);
-    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
-        values.set_face_text(tile, index, text.clone());
-        values.set(tile, index, value.clone());
-        values.set_bar_live(tile, index, live);
-    }
-}
-
 /// Sets one number line's picture, description, and live marks: its
 /// picture again only when its parameters or chosen ranges changed; each
 /// input it draws from the probe on the output its cable comes from, or
@@ -1548,7 +1471,9 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | loom_core::FaceDraw::Chain { .. }
                     | loom_core::FaceDraw::Body { .. }
                     | loom_core::FaceDraw::Contour(_)
-                    | loom_core::FaceDraw::Bar(_),
+                    | loom_core::FaceDraw::Bar(_)
+                    | loom_core::FaceDraw::Waveform(_)
+                    | loom_core::FaceDraw::TimeTrace(_),
                 )
                 | None => {
                     continue;
@@ -1767,52 +1692,14 @@ pub fn update_panel_values_dragging(
             // or, for a face that reads none, the modulated parameter
             // (module-faces.md, The band). The band is a live value.
             if let WidgetKind::Face { face, .. } = w.kind {
-                match face.draws {
-                    loom_core::FaceDraw::NumberLine { form } => {
-                        fill_line(values, controller, hierarchy, (id, node, index, face), &form, readings);
-                        continue;
-                    }
-                    loom_core::FaceDraw::PhaseRing { form } => {
-                        fill_ring(values, controller, hierarchy, (id, node, index, face), &form, readings);
-                        continue;
-                    }
-                    loom_core::FaceDraw::Chain { .. } => {
-                        fill_chain(values, controller, hierarchy, (id, node, index, face));
-                        continue;
-                    }
-                    loom_core::FaceDraw::Body { .. } => {
-                        fill_body(values, controller, hierarchy, (id, node, index, face), readings);
-                        continue;
-                    }
-                    loom_core::FaceDraw::Bar(_) => {
-                        fill_bar(values, hierarchy, (id, node, index, face), readings);
-                        continue;
-                    }
-                    loom_core::FaceDraw::Contour(draw) => {
-                        fill_contour(values, controller, hierarchy, (id, node, index, face), readings);
-                        // The shape at the modulated values, dashed over it.
-                        let moved = (0..node.params.len())
-                            .filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
-                        let live = live_shape::live_params(controller, (id, node), moved, source)
-                            .map(|live| crate::faces::contour::live_points(draw, &node.params, &live))
-                            .unwrap_or_default();
-                        set_contour_live_shape(values, hierarchy, (id, index), live, false);
-                        continue;
-                    }
-                    loom_core::FaceDraw::ResponseCurve { .. }
-                    | loom_core::FaceDraw::Measured { .. }
-                    | loom_core::FaceDraw::Taps { .. } => {}
-                }
-                let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
-                let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
-                let face = (id, node, index, face);
-                fill_face(
+                let modulation = (&reaches, &mut *source);
+                fill_any_face(
                     values,
-                    controller,
-                    hierarchy,
-                    face,
-                    (reading, tempo, readings.ramped_from),
-                    reduced,
+                    (controller, hierarchy),
+                    shown,
+                    (id, node, index, face),
+                    (reduced, readings),
+                    modulation,
                 );
                 continue;
             }

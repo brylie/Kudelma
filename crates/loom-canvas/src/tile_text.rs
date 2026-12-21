@@ -8,7 +8,9 @@
 //! Positions are anchors, as the text painter reads them: centred text is
 //! centred on its anchor, and right-aligned text ends at it.
 
-use crate::controls::{control_box, fader_drawn, knob_drawn, letter_button, readout_box, symbol_value_centre};
+use crate::controls::{
+    control_box, fader_drawn, knob_drawn, letter_button, range_cell, readout_box, symbol_value_centre,
+};
 use crate::scene::{GRID, HEADER, ModuleView, NameSide, PortRef, WidgetViewKind, fit_label, text_width};
 use loom_style::{DARK, Style};
 use loom_ui::paint::Align;
@@ -727,7 +729,9 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             }
             WidgetViewKind::Fader { vertical, .. } => fader_drawn(rect, *vertical, style),
             WidgetViewKind::XyPad { .. } => fader_drawn(rect, true, style),
-            WidgetViewKind::Range { vertical, .. } => fader_drawn(rect, *vertical, style),
+            WidgetViewKind::Range { vertical, .. } => {
+                fader_drawn(range_cell(&widget.kind, rect, style), *vertical, style)
+            }
             // The box, in the row below the caption.
             WidgetViewKind::Number { symbol: Some(_), .. } => rect,
             WidgetViewKind::Select { .. } | WidgetViewKind::Number { .. } => {
@@ -833,6 +837,7 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         | WidgetViewKind::Light { .. }
         | WidgetViewKind::Number { .. }
         | WidgetViewKind::Select { .. }
+        | WidgetViewKind::Range { vertical: false, .. }
             if kind.name_side() == NameSide::Below =>
         {
             rect.y + style.canvas.knob.caption

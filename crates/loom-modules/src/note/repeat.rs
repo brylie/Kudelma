@@ -122,7 +122,8 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
             -7.0,
             7.0,
             0.0,
-        ),
+        )
+        .signed(),
         ParamSpec {
             name: "gate_length",
             label: "Gate length",

@@ -16,8 +16,8 @@
 
 use crate::camera::Camera;
 use crate::controls::{
-    ArmedInFocus, PanelValues, RangeGrab, ValueDrag, armed_in_focus, arrow_step, focus_ring, range_bar_at,
-    range_handle, range_nearest, range_track, xy_area, xy_bar_at, xy_edge_ring, xy_nearest_edge, xy_position, xy_throw,
+    ArmedInFocus, PanelValues, RangeGrab, ValueDrag, armed_in_focus, arrow_step, focus_ring, range_bar_at, range_cell,
+    range_handle, range_nearest, range_part, xy_area, xy_bar_at, xy_edge_ring, xy_nearest_edge, xy_position, xy_throw,
 };
 use crate::draft::{DraftSubmit, TypedDraft};
 use crate::gpu::{Cable, Overlay};
@@ -832,7 +832,7 @@ impl<'a> CanvasModel<'a> {
                             .values
                             .and_then(|v| v.body_live(module.id, widget))
                             .map(crate::budget::Newest::Body),
-                        Some(crate::face::FacePicture::Contour(_)) => self
+                        Some(crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_)) => self
                             .values
                             .and_then(|v| v.contour_live(module.id, widget))
                             .map(crate::budget::Newest::Contour),
@@ -842,12 +842,11 @@ impl<'a> CanvasModel<'a> {
                             .map(crate::budget::Newest::Bar),
                         Some(
                             crate::face::FacePicture::Response
+                            | crate::face::FacePicture::TimeTrace
                             | crate::face::FacePicture::Taps(_)
                             | crate::face::FacePicture::Chain(_),
                         )
-                        | None => {
-                            continue;
-                        }
+                        | None => continue,
                     }
                 };
                 faces.push(crate::budget::MovingFace {

@@ -12,7 +12,10 @@ use super::{
 
 mod closing;
 mod curve;
+mod face_draws;
 mod grid;
+mod half;
+mod twins;
 pub use closing::{PanelSpan, closed_lines};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
 pub use grid::{
@@ -52,6 +55,9 @@ pub struct Panel {
     /// The outputs in bands, one for each row of the panel, or `None` for a
     /// plain column. Set with [`Panel::banded`].
     pub bands: Option<OutputBands>,
+    /// The rows whose widgets stand half a grid unit right of their column,
+    /// so a row can centre. Set with [`Panel::half_right`].
+    pub half_right: &'static [u8],
 }
 
 /// What an output in a band is, as a symbol in place of its name
@@ -127,6 +133,7 @@ impl Panel {
             labels: &[],
             beside_ports: false,
             bands: None,
+            half_right: &[],
         }
     }
 
@@ -169,6 +176,7 @@ impl PartialEq for Panel {
             && self.spoken.is_some() == other.spoken.is_some()
             && self.beside_ports == other.beside_ports
             && self.bands == other.bands
+            && self.half_right == other.half_right
     }
 }
 
@@ -2309,16 +2317,14 @@ impl ModuleDescriptor {
                     ));
                 }
             }
-            let (w, h) = self.widget_size(widget);
-            if u16::from(widget.x) + u16::from(w) > u16::from(panel.width)
-                || u16::from(widget.y) + u16::from(h) > u16::from(panel.height)
-            {
+            // Columns in half units, so a row half a unit right is placed
+            // exactly (panels.md, Half a unit).
+            let (x, y, w, h) = panel.half_span(widget, self.widget_size(widget));
+            if x + w > 2 * u16::from(panel.width) || y + h > u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
             for other in &panel.widgets[..i] {
-                let (ow, oh) = self.widget_size(other);
-                let (x, y, w, h) = (u16::from(widget.x), u16::from(widget.y), u16::from(w), u16::from(h));
-                let (ox, oy, ow, oh) = (u16::from(other.x), u16::from(other.y), u16::from(ow), u16::from(oh));
+                let (ox, oy, ow, oh) = panel.half_span(other, self.widget_size(other));
                 let apart = x >= ox + ow || ox >= x + w || y >= oy + oh || oy >= y + h;
                 // A control may stand in a contour face's title band, and
                 // nowhere else on a face (module-faces.md, The contour form).
@@ -2327,8 +2333,8 @@ impl ModuleDescriptor {
                         return false;
                     };
                     let (size_w, _) = self.widget_size(face);
-                    let (fx, fy) = (u16::from(face.x), u16::from(face.y));
-                    x >= fx && x + w <= fx + u16::from(size_w) && y >= fy && y + h <= fy + u16::from(draw.band)
+                    let (fx, fy) = (panel.half_column(face), u16::from(face.y));
+                    x >= fx && x + w <= fx + 2 * u16::from(size_w) && y >= fy && y + h <= fy + u16::from(draw.band)
                 };
                 let in_band = banded(other, (x, y, w, h)) && widget.face_spec().is_none()
                     || banded(widget, (ox, oy, ow, oh)) && other.face_spec().is_none();
@@ -2352,9 +2358,9 @@ impl ModuleDescriptor {
                 return Err(name("outside the panel"));
             }
             for widget in panel.widgets {
-                let (ww, wh) = self.widget_size(widget);
-                let (wx, wy) = (u16::from(widget.x), u16::from(widget.y));
-                let apart = x >= wx + u16::from(ww) || wx >= x + w || y >= wy + u16::from(wh) || wy > y;
+                let (wx, wy, ww, wh) = panel.half_span(widget, self.widget_size(widget));
+                let (x, w) = (2 * x, 2 * w);
+                let apart = x >= wx + ww || wx >= x + w || y >= wy + wh || wy > y;
                 if !apart {
                     return Err(name(&format!("overlaps `{}`", widget.bind)));
                 }
@@ -2456,177 +2462,10 @@ impl ModuleDescriptor {
         {
             return Err(format!("mode `{mode}`: needs a parameter with choice names"));
         }
-        for read in face.reads {
-            if self.display_index(read).is_none() {
-                return Err(format!("reads `{read}`: no such display value"));
-            }
+        if let Some(read) = face.reads.iter().find(|read| self.display_index(read).is_none()) {
+            return Err(format!("reads `{read}`: no such display value"));
         }
-        match face.draws {
-            FaceDraw::Bar(draw) => {
-                for name in [draw.place, draw.running] {
-                    if !face.reads.contains(&name) {
-                        return Err(format!("a bar face draws `{name}`, so it must read it"));
-                    }
-                }
-                if let Some(beat) = draw.beat
-                    && self
-                        .display_index(beat)
-                        .is_none_or(|i| self.displays[i].kind != DisplayKind::Trigger)
-                {
-                    return Err(format!(
-                        "a bar face stands for `{beat}`, which must be a trigger display"
-                    ));
-                }
-                if !face.handles.is_empty() {
-                    return Err("a bar face has no handles: the transport moves it".to_string());
-                }
-            }
-            FaceDraw::Contour(draw) => {
-                if !face.reads.contains(&draw.place) {
-                    return Err(format!("a contour face draws `{}`, so it must read it", draw.place));
-                }
-                if let Some(level) = draw.level
-                    && self
-                        .display_index(level)
-                        .is_none_or(|i| self.displays[i].kind != DisplayKind::Level)
-                {
-                    return Err(format!(
-                        "a contour face stands for `{level}`, which must be a level display"
-                    ));
-                }
-                if draw.parts.len() != face.handles.len() {
-                    return Err("a contour face names one stage for each handle".to_string());
-                }
-                for (handle, &part) in face.handles.iter().zip(draw.parts) {
-                    // The sustain moves its level up and down; every other
-                    // corner moves its time along the axis.
-                    let sustain = part == crate::descriptor::ContourPart::Sustain;
-                    let seconds = self
-                        .param_index(handle.along)
-                        .is_some_and(|i| self.params[i].unit == "s");
-                    if handle.across.is_some() || handle.level != sustain || !(sustain || seconds) {
-                        return Err(format!(
-                            "handle on `{}`: a contour's sustain moves its level, and each other corner its time in seconds",
-                            handle.along
-                        ));
-                    }
-                }
-            }
-            FaceDraw::Body {
-                glow,
-                swing,
-                rings,
-                rattle,
-                moves,
-                ..
-            } => {
-                for name in [Some(swing), Some(rings), rattle, moves].into_iter().flatten() {
-                    if !face.reads.contains(&name) {
-                        return Err(format!("a body face draws `{name}`, so it must read it"));
-                    }
-                }
-                if let Some(glow) = glow
-                    && self.param_index(glow).is_none()
-                {
-                    return Err(format!("the body glows with `{glow}`: no such parameter"));
-                }
-                if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some() || h.level) {
-                    return Err("a body face has one handle at most, along the body".to_string());
-                }
-            }
-            FaceDraw::Chain { words, .. } => {
-                if words == 0 || words > crate::MAX_READOUT {
-                    return Err(format!(
-                        "a chain face reads 1 to {} words, not {words}",
-                        crate::MAX_READOUT
-                    ));
-                }
-                if !face.handles.is_empty() {
-                    return Err("a chain face has no handles: its table is learned".to_string());
-                }
-            }
-            FaceDraw::ResponseCurve { responses, .. } => {
-                if responses.is_empty() {
-                    return Err("a response curve names at least one response".to_string());
-                }
-                if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
-                    return Err(format!("response `{missing}`: no such output"));
-                }
-            }
-            FaceDraw::Measured { output } => {
-                if !self.outputs.iter().any(|p| p.name == output) {
-                    return Err(format!("measures `{output}`: no such output"));
-                }
-            }
-            FaceDraw::NumberLine { form } => {
-                if let Some(missing) = form
-                    .inputs()
-                    .into_iter()
-                    .find(|i| !self.inputs.iter().any(|p| p.name == *i))
-                {
-                    return Err(format!("draws input `{missing}`: no such input"));
-                }
-                if !self.outputs.iter().any(|p| p.name == form.output()) {
-                    return Err(format!("draws output `{}`: no such output", form.output()));
-                }
-                if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
-                    return Err(format!(
-                        "handle on `{}`: a number line's handles have one axis",
-                        handle.along
-                    ));
-                }
-            }
-            FaceDraw::Taps { axis, choice_place, .. } => {
-                if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
-                    return Err(format!("time axis {axis:?}: needs two positive ends, low then high"));
-                }
-                if !face.reads.contains(&crate::shared_names::taps::TIME_NOW) {
-                    return Err("a taps face reads `time_now`, the time its band runs to".to_string());
-                }
-                for handle in face.handles {
-                    let spec = self.param_index(handle.along).map(|i| &self.params[i]);
-                    let in_seconds = spec.is_some_and(|s| s.unit == "s");
-                    let choice = spec.is_some_and(|s| !s.options.choices.is_empty());
-                    if handle.across.is_some() {
-                        return Err(format!(
-                            "handle on `{}`: a taps face's handles have one axis",
-                            handle.along
-                        ));
-                    }
-                    if !(handle.level || in_seconds || choice) {
-                        return Err(format!(
-                            "handle on `{}`: a taps face's handle runs along a time in seconds, a placed choice, or a level",
-                            handle.along
-                        ));
-                    }
-                }
-                if choice_place.is_some()
-                    && !face.handles.iter().any(|h| {
-                        self.param_index(h.along)
-                            .is_some_and(|i| !self.params[i].options.choices.is_empty())
-                    })
-                {
-                    return Err("places choices, but no handle is on a choice".to_string());
-                }
-            }
-            FaceDraw::PhaseRing { form } => {
-                if let Some(input) = form.input().filter(|i| !self.inputs.iter().any(|p| p.name == *i)) {
-                    return Err(format!("ring on input `{input}`: no such input"));
-                }
-                if let Some(output) = form.output().filter(|o| !self.outputs.iter().any(|p| p.name == *o)) {
-                    return Err(format!("ring on output `{output}`: no such output"));
-                }
-                if let Some(gate) = form.running().filter(|g| !self.outputs.iter().any(|p| p.name == *g)) {
-                    return Err(format!("ring that runs with `{gate}`: no such output"));
-                }
-                if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
-                    return Err(format!(
-                        "handle on `{}`: a phase ring's handles have one axis",
-                        handle.along
-                    ));
-                }
-            }
-        }
+        self.check_face_draws(face)?;
         if face.kind == FaceKind::ResponseCurve {
             for handle in face.handles {
                 let hz = self
@@ -2671,30 +2510,6 @@ impl ModuleDescriptor {
             WidgetKind::Range { high, .. } if high == name => self.param_index(w.bind),
             _ => None,
         })
-    }
-}
-
-impl Widget {
-    /// True for a widget that is a knob twin of `param`: a knob, fader,
-    /// number, or select bound to it, or one piece of a range
-    /// (module-faces.md, rule 1).
-    pub fn is_twin_of(&self, param: &str) -> bool {
-        match self.kind {
-            // A select twins a handle on a choice, which only a face that
-            // places each choice may have (module-faces.md, A choice as a
-            // handle's twin).
-            WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number { .. } | WidgetKind::Select => {
-                self.bind == param
-            }
-            WidgetKind::Range { .. } => self.binds(param),
-            _ => false,
-        }
-    }
-
-    /// True when `param` is a range's second piece, its high value, which
-    /// a handle on it moves as that piece.
-    pub fn is_second_piece(&self, param: &str) -> bool {
-        matches!(self.kind, WidgetKind::Range { high, .. } if high == param)
     }
 }
 

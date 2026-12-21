@@ -14,7 +14,7 @@
 
 use loom_core::signal::{WrapDetector, pitch};
 use loom_core::{
-    Channels, ModuleDescriptor, Param, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, SignalType, Widget,
+    Channels, ModuleDescriptor, Param, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, SignalType,
 };
 use loom_dsp::hard_sync::{Synced, Wave, edge_fraction};
 use loom_dsp::phase::{Phasor, wrap};
@@ -45,7 +45,8 @@ pub(crate) const TUNE_PARAM: ParamSpec = ParamSpec {
     default: 0.0,
     unit: "st",
     options: ParamOptions::DEFAULT,
-};
+}
+.signed();
 
 /// The `octave` parameter of Phase.
 pub(crate) const OCTAVE_PARAM: ParamSpec = ParamSpec {
@@ -58,6 +59,7 @@ pub(crate) const OCTAVE_PARAM: ParamSpec = ParamSpec {
     unit: "oct",
     options: ParamOptions::DEFAULT,
 }
+.signed()
 .integer();
 
 /// The `pitch` input of a module with an own phase. It must be input 0.
@@ -123,9 +125,6 @@ pub(crate) const OWN_OCTAVE: ParamSpec = ParamSpec {
     ..OCTAVE_PARAM
 };
 
-/// The panel knobs for the tuning, left to right, on the top row.
-pub(crate) const TUNING_KNOBS: [Widget; 2] = [Widget::knob(0, 0, "tune"), Widget::number(3, 0, "octave").wide(4)];
-
 /// A phase that runs at a pitch, shifted by a tune in semitones and an
 /// octave. Phase runs one, and so does every module with an own phase
 /// while its phase input has no cable (oscillators.md, rule 1). Sharing it
@@ -142,6 +141,9 @@ pub(crate) struct PitchedPhase {
     /// frame moves the phase after it is read, so this is the step of the
     /// frame before, which differs while the pitch moves.
     moved: f64,
+    /// True while a phase cable replaced this phase in the last frame read,
+    /// so it played no pitch of its own.
+    cabled: bool,
 }
 
 impl PitchedPhase {
@@ -153,7 +155,20 @@ impl PitchedPhase {
             tune: 0.0,
             octave: 0.0,
             moved: 0.0,
+            cabled: false,
         }
+    }
+
+    /// The pitch this phase played at in its last frame, in pitch units,
+    /// with the knobs counted: what a face shows as the voice's note. Not a
+    /// number before the first frame and while a phase cable drives the
+    /// wave, as no pitch of its own plays then.
+    pub(crate) fn pitch(&self) -> f32 {
+        if self.cabled || self.moved <= 0.0 {
+            return f32::NAN;
+        }
+        let hz = (self.moved * f64::from(self.sample_rate)) as f32;
+        pitch::from_hz(hz)
     }
 
     /// The phase for frame `i`, then one step on at `pitch` plus the knobs.
@@ -163,6 +178,7 @@ impl PitchedPhase {
     pub(crate) fn tick(&mut self, i: usize, pitch_in: f32, tune: Param<'_>, octave: Param<'_>) -> f32 {
         let step = self.step(i, pitch_in, tune, octave);
         self.moved = step;
+        self.cabled = false;
         self.phasor.tick(step)
     }
 
@@ -195,6 +211,7 @@ impl PitchedPhase {
         let phase = self.phasor.phase();
         self.phasor.advance(step);
         self.moved = step;
+        self.cabled = false;
         phase
     }
 
@@ -212,6 +229,7 @@ impl PitchedPhase {
     pub(crate) fn reset(&mut self) {
         self.phasor.reset();
         self.moved = 0.0;
+        self.cabled = false;
     }
 }
 
@@ -371,6 +389,7 @@ impl PhaseIn<'_> {
         let phase = if self.own {
             own.tick(i, self.pitch[i], self.tune, self.octave)
         } else {
+            own.cabled = true;
             self.cable[i]
         };
         if !self.still {

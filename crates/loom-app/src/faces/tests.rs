@@ -2,6 +2,7 @@
 //! spoken line, and the band (module-faces.md).
 
 use super::*;
+use band::{BandAxis, span_words};
 use loom_core::{Controller, EngineConfig, input, output, param, param_index};
 
 /// The frequency axis at 48 kHz.
@@ -13,7 +14,9 @@ pub(super) const TEMPO: loom_core::Tempo = loom_core::Tempo {
     quarters_per_bar: 4.0,
 };
 
+mod drag;
 mod readouts;
+mod snapshot_age;
 
 /// A controller with one module of `id`, and its module ID.
 pub(super) fn one(id: &'static loom_core::ModuleDescriptor) -> (Controller, ModuleId) {
@@ -495,13 +498,14 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
 /// Every built-in face's area at 100% zoom is at least its kind's minimum
 /// size, a number line's under its row of notes, and a taps face on its
 /// own panel at least the size that shows its readouts, and a chain face
-/// at least its own minimum (module-faces.md,
+/// at least its own minimum, and a time trace at least its own, taller
+/// with a lane (module-faces.md,
 /// The registry checks it: the size check lives here, beside the style
 /// definition; The taps face, open point 14).
 #[test]
 fn every_built_in_face_is_at_least_its_minimum_size() {
     let grid = loom_style::DARK.canvas.tile.grid;
-    let mut faces = [0; 8];
+    let mut faces = [0; 10];
     for d in loom_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -533,6 +537,11 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             loom_core::FaceKind::Body => (loom_style::DARK.faces.min.body, 5),
             loom_core::FaceKind::Contour => (loom_style::DARK.faces.min.contour, 6),
             loom_core::FaceKind::Bar => (loom_style::DARK.faces.min.bar, 7),
+            loom_core::FaceKind::Waveform => (loom_style::DARK.faces.min.waveform, 8),
+            loom_core::FaceKind::TimeTrace if face.time_trace().is_some_and(|t| t.has_lane()) => {
+                (loom_style::DARK.faces.min.time_trace_lane, 9)
+            }
+            loom_core::FaceKind::TimeTrace => (loom_style::DARK.faces.min.time_trace, 9),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -559,6 +568,11 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[6], 1, "the Envelope");
     assert_eq!(faces[7], 1, "the Transport");
+    assert_eq!(faces[8], 5, "the LFO, Sine, Saw, Triangle, and Pulse");
+    assert_eq!(
+        faces[9], 6,
+        "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"
+    );
     // Both faces are 5 rows, so the Delay Line's readouts fit under its
     // plot, and the All-Pass, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,
@@ -1387,86 +1401,6 @@ fn every_display_keeps_its_picture_over_its_age() {
     assert!(seen >= 5, "{seen}");
 }
 
-/// With reduced motion on, the scope, the level history, the XY Scope, the
-/// Spectrum widget, and Spectrum's face each show "1 s ago"; a display's
-/// description holds the age and why after its values, and a face's before
-/// its closing sentence; Off takes them away at once (module-faces.md,
-/// Reduced motion, The age label says why).
-#[test]
-fn with_reduced_motion_each_snapshot_says_its_age_and_why() {
-    use crate::preferences::ReducedMotion;
-    use loom_canvas::{CanvasEvent, Trace};
-    let mut ui = Ui::open("subtractive.ron");
-    let mut add =
-        |kind: &'static loom_core::ModuleDescriptor| ui.app_mut().session.controller.add_module(kind).unwrap();
-    let scope = add(&display::SCOPE);
-    let meter = add(&display::METER);
-    let xy = add(&display::XY);
-    let spectrum = add(&display::SPECTRUM);
-    // The level history shows in the meter's second view.
-    ui.app_mut()
-        .session
-        .controller
-        .set(meter, param!(display::METER, "view"), 1.0)
-        .unwrap();
-    ui.app_mut().commit();
-    let shown = vec![scope.0, meter.0, xy.0, spectrum.0];
-    ui.send(crate::Message::Canvas(CanvasEvent::VisibleDisplays(shown.clone())));
-    let ages = |ui: &Ui| -> Vec<(u32, String)> {
-        ui.app()
-            .ui_snapshot()
-            .tiles
-            .iter()
-            .filter(|tile| shown.contains(&tile.id))
-            .flat_map(|tile| {
-                tile.widgets
-                    .iter()
-                    .filter_map(|w| w.age.clone().map(|age| (tile.id, age)))
-            })
-            .collect()
-    };
-    assert!(ages(&ui).is_empty(), "full motion: no label");
-    let choose = |ui: &mut Ui, choice| {
-        ui.send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
-            choice,
-        )));
-    };
-    choose(&mut ui, ReducedMotion::On);
-    let labelled: std::collections::BTreeSet<u32> = ages(&ui).into_iter().map(|(id, _)| id).collect();
-    assert_eq!(
-        labelled,
-        shown.iter().copied().collect(),
-        "each of the four, and the face"
-    );
-    assert!(ages(&ui).iter().all(|(_, age)| age == Trace::SNAPSHOT_AGE));
-
-    let face = ui.app().session.values.face_text(spectrum.0, 0).unwrap().to_string();
-    let why = format!("{}. {}", Trace::SNAPSHOT_AGE, Trace::REDUCED_MOTION);
-    assert!(face.ends_with(&format!("{why} {PRESS_S}")), "{face}");
-    let tree = ui.a11y_tree();
-    for display in [scope, meter, xy] {
-        let mut nodes = Vec::new();
-        all(tree.node_by_id(&tile_id(display.0)), &mut nodes);
-        assert!(
-            nodes
-                .iter()
-                .any(|node| node.description().is_some_and(|words| words.ends_with(&why))),
-            "module {} says its age and why after its values",
-            display.0
-        );
-    }
-    let face_words = tree
-        .node_by_id(&tile_id(spectrum.0).with("face"))
-        .description()
-        .unwrap_or_default();
-    assert!(face_words.ends_with(&format!("{why} {PRESS_S}")), "{face_words}");
-
-    choose(&mut ui, ReducedMotion::Off);
-    assert!(ages(&ui).is_empty(), "Off applies at once");
-    let face = ui.app().session.values.face_text(spectrum.0, 0).unwrap().to_string();
-    assert!(!face.contains(Trace::REDUCED_MOTION), "{face}");
-}
-
 /// A face is a group in the tree with or without handles, as Spectrum's
 /// has none, and each handle axis is a slider whose step is its knob
 /// twin's (module-faces.md, Its accessibility nodes).
@@ -1674,84 +1608,6 @@ pub(super) fn on_screen(ui: &mut Ui, world: loom_ui_core::Point) -> loom_ui_core
     let view = ui.canvas();
     let at = view.camera.to_screen(world);
     loom_ui_core::Point::new(view.bounds.x + at.x, view.bounds.y + at.y)
-}
-
-/// The example patch at 100%, the Full step, where a face's handle takes a
-/// press, with the pointer over SVF's face.
-fn svf_at_full() -> Ui {
-    let mut ui = Ui::open("subtractive.ron");
-    let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == SVF_TILE).expect("the SVF tile");
-    let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).expect("the face");
-    let bounds = face.bounds.expect("the face's bounds");
-    let centre = on_screen(
-        &mut ui,
-        loom_ui_core::Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0),
-    );
-    ui.move_to(centre);
-    ui.step(&[crate::ui_test::key_press(
-        Key::Character('0'),
-        Modifiers::platform_shortcut(),
-        Some("0"),
-        false,
-    )]);
-    // The shortcut key comes up, as it does on a keyboard: a drag with it
-    // held would expose the handle's parameters (panels.md, Expose by drag).
-    ui.hold(Modifiers::NONE);
-    assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
-    ui
-}
-
-/// The SVF tile's face handle, as its target's centre, and its tile's place.
-fn svf_handle(ui: &mut Ui) -> (loom_ui_core::Point, (f32, f32)) {
-    let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == SVF_TILE).expect("the SVF tile");
-    let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).expect("the face");
-    let target = face.handles[0];
-    let centre = loom_ui_core::Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
-    let place = ui.app().session.positions[&SVF_TILE];
-    (on_screen(ui, centre), place)
-}
-
-/// A drag on SVF's handle moves its twins, the cutoff and the resonance, by
-/// their mappings, and not the tile (module-faces.md, How a handle moves;
-/// headless `Ui` test on SVF).
-#[test]
-fn a_drag_on_svfs_handle_moves_its_twins_and_not_the_tile() {
-    let mut ui = svf_at_full();
-    let svf = ModuleId(SVF_TILE);
-    let param = |ui: &Ui, name: &str| {
-        let node = ui.app().session.controller.graph().node(svf).unwrap();
-        node.params[node.descriptor.param_index(name).unwrap()]
-    };
-    let (cutoff, resonance) = (param(&ui, "cutoff"), param(&ui, "resonance"));
-    let (handle, place) = svf_handle(&mut ui);
-    ui.drag(handle, loom_ui_core::Point::new(handle.x + 40.0, handle.y - 30.0), 8);
-    assert!(param(&ui, "cutoff") > cutoff, "right raises the cutoff");
-    assert!(param(&ui, "resonance") > resonance, "up raises the resonance");
-    assert_eq!(ui.app().session.positions[&SVF_TILE], place, "the tile stays");
-}
-
-/// A drag on SVF's face away from its handle moves the tile and no
-/// parameter (module-faces.md, A face as a focus stop).
-#[test]
-fn a_drag_on_svfs_face_away_from_the_handle_moves_the_tile() {
-    let mut ui = svf_at_full();
-    let svf = ModuleId(SVF_TILE);
-    let before = ui.app().session.controller.graph().node(svf).unwrap().params.clone();
-    let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == SVF_TILE).unwrap();
-    let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).unwrap();
-    let bounds = face.bounds.expect("the face's bounds");
-    // The face's left edge, inside, at its middle: far from the handle.
-    let world = loom_ui_core::Point::new(bounds.x + 12.0, bounds.y + bounds.height / 2.0);
-    let (handle, place) = svf_handle(&mut ui);
-    let from = on_screen(&mut ui, world);
-    assert!((from.x - handle.x).abs() > 40.0, "away from the handle");
-    ui.drag(from, loom_ui_core::Point::new(from.x + 60.0, from.y + 20.0), 8);
-    assert_ne!(ui.app().session.positions[&SVF_TILE], place, "the tile moved");
-    let after = &ui.app().session.controller.graph().node(svf).unwrap().params;
-    assert_eq!(&before, after, "no parameter moved");
 }
 
 /// The band's sentence says a unit both ends share once, after the second,

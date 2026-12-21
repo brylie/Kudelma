@@ -108,7 +108,7 @@ fn deleting_a_module_takes_its_items_off_the_front_panel() {
     assert!(app.delete_modules(&[2]));
     assert_eq!(names(&app), ["Detune"]);
     assert_eq!(value(&app, 4, "factor"), 0.0003);
-    assert_eq!(shown(&app, "Detune").text, "0.00");
+    assert_eq!(shown(&app, "Detune").text, "+0.00");
 }
 
 /// A value outside only the front panel's range stays as it is: the control
@@ -324,7 +324,7 @@ fn a_share_of_a_narrow_range_reads_as_a_percent() {
         panic!("a module's inspector");
     };
     let row = rows.params.iter().find(|row| row.label == "Factor").expect("factor");
-    assert_eq!(row.value, "0.003", "the inner row keeps its number");
+    assert_eq!(row.value, "+0.003", "the inner row keeps its number");
     for range in ["", ", range: Some((-0.003, 0.003))"] {
         let app = app_of(&patch(1000.0, &item(range)));
         assert!(!shown(&app, "Detune").text.contains('%'), "{range}");

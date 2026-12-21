@@ -441,3 +441,18 @@ fn a_row_without_its_knobs_names_its_boxes_above() {
     assert_eq!(side(3.0), loom_canvas::NameSide::Below, "a snare drum shows its knobs");
     assert_eq!(side(1.0), loom_canvas::NameSide::Above, "a tom hides them");
 }
+
+/// A horizontal range in a row of dials names itself below, level with
+/// their names: Random's Range beside Walk and Glide. A range in a row with
+/// no dial keeps its name above, as Note Filter's (panels.md, rule 3;
+/// panel-widgets.md, Range).
+#[test]
+fn a_range_in_a_row_of_dials_names_itself_below() {
+    let side = |d: &ModuleDescriptor, label: &str| {
+        let panel = panel_view(d);
+        let range = panel.widgets.iter().find(|w| w.label == label).expect(label);
+        range.kind.name_side()
+    };
+    assert_eq!(side(&loom_modules::rand::RANDOM, "Range"), loom_canvas::NameSide::Below);
+    assert_eq!(side(&loom_modules::note::FILTER, "Notes"), loom_canvas::NameSide::Above);
+}

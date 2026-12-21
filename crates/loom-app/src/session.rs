@@ -150,6 +150,9 @@ pub(crate) struct PatchSession {
     /// The live positions taken at the last 250 ms boundary, while motion is
     /// reduced (module-faces.md, Reduced motion). Empty in full motion.
     pub(crate) held_positions: scene::HeldPositions,
+    /// The cycle each capturing waveform face last received, as it draws
+    /// it, by (module, widget) (`wave_capture.rs`).
+    pub(crate) wave_captures: BTreeMap<(u32, usize), Vec<[f32; 2]>>,
     /// Latest level of each meter probe.
     pub(crate) meter_levels: std::collections::HashMap<ProbeId, crate::live::Level>,
     /// Each meter's clip light and peak hold. By widget, not by probe, because
@@ -167,6 +170,8 @@ pub(crate) struct PatchSession {
     pub(crate) line_lasts: BTreeMap<loom_core::OutputRef, f32>,
     /// The 250 ms boundaries those steps fall on.
     pub(crate) line_step: crate::motion::Gate,
+    /// The 250 ms boundaries the time traces' live words are said on.
+    pub(crate) trace_words: crate::motion::Gate,
     /// The tempo the taps faces draw at, which a live change moves at most
     /// every 100 ms (module-faces.md, The taps face, Drawing).
     pub(crate) face_tempo: crate::faces::FaceTempo,
@@ -360,11 +365,13 @@ impl PatchSession {
             face_ranges: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
             held_positions: scene::HeldPositions::default(),
+            wave_captures: BTreeMap::new(),
             meter_levels: std::collections::HashMap::new(),
             clip_holds: clip::ClipHolds::default(),
             count_resets: BTreeMap::new(),
             line_lasts: BTreeMap::new(),
             line_step: crate::motion::Gate::default(),
+            trace_words: crate::motion::Gate::default(),
             face_tempo: crate::faces::FaceTempo::default(),
             ring_steps: crate::faces::phase_ring::RingSteps::default(),
             traces: loom_canvas::ScopeTraces::new(),
@@ -376,11 +383,7 @@ impl PatchSession {
             engine: EngineLink {
                 stream: stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
                 monitor: monitor::Monitor::new(telemetry, sample_rate, generation),
-                live: {
-                    let mut live = Live::showing_activity();
-                    live.set_activity(rig.store.saved().show_activity);
-                    live
-                },
+                live: Live::with_activity(rig.store.saved().show_activity),
                 midi,
                 holding: false,
                 control_seen: None,

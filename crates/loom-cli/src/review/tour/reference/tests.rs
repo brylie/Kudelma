@@ -90,6 +90,38 @@ fn a_recording_is_measured_against_its_voice() {
     assert!(tour.index.is_empty() && tour.report.cases.len() == 1);
 }
 
+/// Both bass drums keep their own settings across the ladder. A third
+/// recording of the same drum still gets the usual one.
+#[test]
+fn each_bass_drum_gets_its_own_stroke() {
+    let temp = TempDir::new("cli-review-bass-drums");
+    let mut report = report(&temp);
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    let mut item = written(temp.path(), "bass.wav", 40.0, 0.45, |t| (-5.0 * t).exp());
+    item.module = "drum".into();
+    item.voice = "Bass drum".into();
+    for (id, setting, control) in [
+        ("vcsl-bass-drum", "Damp at 50%", r#""damp":0.5"#),
+        ("vcsl-bass-drum-concert", "Ring at 3", r#""ring":3.0"#),
+    ] {
+        item.id = id.into();
+        tour.against_recording(temp.path(), &item, &mut Vec::new(), &mut super::tuning::Table::new())
+            .unwrap();
+        let case = tour.report.cases.last().unwrap();
+        assert!(case["note"].as_str().unwrap().contains(setting));
+        let tracks = case["tracks"].as_array().unwrap();
+        assert_eq!(tracks.len(), HEARD.len() + 1);
+        for track in &tracks[1..] {
+            let patch = track["source"]["patch"].as_str().unwrap();
+            assert!(patch.contains(control), "{patch}");
+            assert!(!patch.contains(r#"1,"pitch""#));
+        }
+    }
+    let (other, note) = stroke("other");
+    assert_eq!(other.params, Play::default().params);
+    assert!(note.is_empty());
+}
+
 /// A bowed recording is answered with a note held as long as its own, and
 /// the note under the case gives the voice's softest velocity first.
 #[test]
@@ -111,6 +143,79 @@ fn a_bowed_voice_holds_as_long_as_the_recording() {
     assert!(format!("{soft:.0}") != format!("{hard:.0}"));
     let note = case["note"].as_str().unwrap();
     assert!(note.contains(&format!("voice {soft:.0} Hz at velocity 20 and {hard:.0} Hz at 127")));
+}
+
+/// A two-partial note 40 cents sharp. The normal case still uses the
+/// original key. A second case must contain an independently measured
+/// performance of the same recording, gate and MIDI note.
+#[test]
+fn a_pitch_match_is_a_measured_second_performance() {
+    let temp = TempDir::new("cli-review-bend");
+    let shared = temp.path().join("shared");
+    std::fs::create_dir(&shared).unwrap();
+    let hz = 440.0 * 2.0_f64.powf(40.0 / 1200.0);
+    let mut item = written(&shared, "sharp.wav", hz, 0.6, |t| {
+        0.56 + 0.34 * (std::f64::consts::TAU * hz * t).cos()
+    });
+    (item.module, item.voice, item.key) = ("bowed-string".into(), "Violin".into(), 69);
+    let mut report = report(&temp);
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    tour.recordings(Some(&shared), &[item]).unwrap();
+    let table = std::fs::read_to_string(tour.report.out.join("pitch.csv")).unwrap();
+    assert_eq!(tour.report.cases.len(), 2, "{table}");
+    let normal = &tour.report.cases[0];
+    let other = &tour.report.cases[1];
+    assert_eq!(normal["group"], "Against a recording");
+    assert_eq!(other["group"], "At the recorded pitch");
+    assert_ne!(normal["title"], other["title"]);
+    assert_eq!(normal["tracks"][0]["source"], other["tracks"][0]["source"]);
+    assert_eq!(normal["tracks"].as_array().unwrap().len(), 4);
+    assert!(normal["tracks"][1]["source"].get("initial_pitch_bend").is_none());
+    let tracks = other["tracks"].as_array().unwrap();
+    assert!(tracks.len() >= 2);
+    for track in &tracks[1..] {
+        let source = &track["source"];
+        let result = source["intonation"]["spacing_hz"].as_f64().unwrap();
+        assert!(loom_analysis::tone::cents(result, hz).abs() <= 5.0, "{table}");
+        assert!(source["initial_pitch_bend"].as_i64().unwrap() > 0);
+        assert_eq!(source["events"][0][1], 69);
+        assert_eq!(source["events"][0][3], normal["tracks"][1]["source"]["events"][0][3]);
+    }
+    for source in ["recording", "key", "bend"] {
+        assert!(table.lines().skip(1).any(|line| line.split(',').nth(3) == Some(source)));
+    }
+    let original = std::fs::read_to_string(tour.report.out.join("references.csv")).unwrap();
+    assert_eq!(original.lines().count(), 8);
+}
+
+/// A clear note an octave below its label still has a useful pitch.
+/// A reference with a lone spectral line has no dependable spacing.
+/// Neither gives a plausible pair for listening at a corrected pitch.
+#[test]
+fn an_octave_error_and_a_lone_peak_stay_in_the_original_group() {
+    let temp = TempDir::new("cli-review-mislabelled");
+    let shared = temp.path().join("shared");
+    std::fs::create_dir(&shared).unwrap();
+    let mut low = written(&shared, "octave.wav", 220.0, 0.6, |t| {
+        0.56 + 0.34 * (std::f64::consts::TAU * 220.0 * t).cos()
+    });
+    let mut bare = written(&shared, "bare.wav", 440.0, 0.6, |_| 0.7);
+    for item in [&mut low, &mut bare] {
+        item.id = item.file.clone();
+        (item.module, item.voice, item.key) = ("bowed-string".into(), "Viola".into(), 69);
+    }
+    let mut report = report(&temp);
+    let mut tour = Tour::new(&mut report, None).unwrap();
+    tour.recordings(Some(&shared), &[low, bare]).unwrap();
+    let cases = &tour.report.cases;
+    assert_eq!(cases.len(), 2);
+    assert!(cases.iter().all(|c| c["group"] == "Against a recording"));
+    let first = &cases[0]["tracks"][0]["source"]["intonation"];
+    assert!((first["spacing_hz"].as_f64().unwrap() - 220.0).abs() < 0.1);
+    assert!(cases[1]["tracks"][0]["source"]["intonation"]["spacing_hz"].is_null());
+    let table = std::fs::read_to_string(tour.report.out.join("pitch.csv")).unwrap();
+    assert_eq!(table.lines().count(), 9);
+    assert!(table.lines().skip(1).all(|line| !line.contains(",bend,")));
 }
 
 /// A folder that is named and is not there stops the tour: it is not read

@@ -79,12 +79,10 @@ impl CanvasModel<'_> {
             }
             let full = step == Detail::Full;
             for widget in 0..module.panel.widgets.len() {
-                let Some((_, layout, value)) = self.face_parts(module.id, widget) else {
+                let Some((_, layout, value)) = self.face_parts(module.id, widget).filter(|(_, layout, _)| layout.fits)
+                else {
                     continue;
                 };
-                if !layout.fits {
-                    continue;
-                }
                 // A number line's dots and arrows: at the Reduced step,
                 // only the output's dot (rule 7).
                 // What the frame budget let it draw, or with nothing held,
@@ -140,12 +138,10 @@ impl CanvasModel<'_> {
                                 .extend(crate::face::bar::marks(&layout, picture, live, self.style));
                         }
                     }
-                    (crate::face::FacePicture::Contour(_), Some(values)) => {
-                        if let Some(live) = state
-                            .faces
-                            .contour((module.id, widget))
-                            .or_else(|| values.contour_live(module.id, widget))
-                        {
+                    // A waveform's dot is a contour's one dot, drawn the same way.
+                    (crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_), Some(values)) => {
+                        let live = state.faces.contour((module.id, widget));
+                        if let Some(live) = live.or_else(|| values.contour_live(module.id, widget)) {
                             overlay
                                 .shapes
                                 .extend(crate::face::contour::marks(&layout, live, self.style));
@@ -153,6 +149,7 @@ impl CanvasModel<'_> {
                     }
                     (
                         crate::face::FacePicture::Response
+                        | crate::face::FacePicture::TimeTrace
                         | crate::face::FacePicture::Taps(_)
                         | crate::face::FacePicture::Chain(_),
                         _,
@@ -162,7 +159,8 @@ impl CanvasModel<'_> {
                         | crate::face::FacePicture::PhaseRing(_)
                         | crate::face::FacePicture::Body(_)
                         | crate::face::FacePicture::Contour(_)
-                        | crate::face::FacePicture::Bar(_),
+                        | crate::face::FacePicture::Bar(_)
+                        | crate::face::FacePicture::Wave(_),
                         None,
                     ) => {}
                 }
@@ -597,13 +595,10 @@ impl CanvasModel<'_> {
             // and ringed in the text colour, the ring twice as wide while it
             // is grabbed (visual-system.md, Marks on controls, the picked
             // part's row).
-            if let (WidgetViewKind::Range { vertical, .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
+            if let (WidgetViewKind::Range { .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
                 let at = |part| self.part_position(m.id, widget, part);
-                let part = match inside.part {
-                    0 => range_handle(rect, *vertical, at(ControlPart::Main), self.style),
-                    2 => range_handle(rect, *vertical, at(ControlPart::Second), self.style),
-                    _ => range_track(rect, *vertical, self.style),
-                };
+                let ends = [at(ControlPart::Main), at(ControlPart::Second)];
+                let part = range_part(&view.kind, rect, inside.part, ends, self.style);
                 let width = p.canvas.part_focus_ring_width * px * if inside.grab.is_some() { 2.0 } else { 1.0 };
                 let radius = part.width.min(part.height) * 0.5;
                 overlay
@@ -691,7 +686,8 @@ impl CanvasModel<'_> {
                         }
                         (WidgetViewKind::Range { vertical, .. }, Some(part)) => {
                             let at = self.part_position(module, widget, part);
-                            range_handle(rect, *vertical, at, self.style).expand(gap)
+                            range_handle(range_cell(&view.kind, rect, self.style), *vertical, at, self.style)
+                                .expand(gap)
                         }
                         _ => focus_ring(&view.kind, rect, self.style).0,
                     };

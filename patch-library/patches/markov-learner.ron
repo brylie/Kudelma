@@ -89,7 +89,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("changing melody"), position: Some((0.0, 0.0))),
         PatchModule(id: 7, kind: "loom.seq.markov@1", params: {"learn": "On"}, position: Some((460.0, 0.0))),
         PatchModule(id: 2, kind: "loom.osc.sine@1", position: Some((860.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.2}, position: Some((860.0, 300.0))),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.2}, position: Some((860.0, 360.0))),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((1160.0, 0.0))),
         PatchModule(id: 5, kind: "loom.io.audio-out@1", position: Some((1460.0, 0.0))),
         PatchModule(id: 6, kind: "loom.clock.transport@1", position: Some((0.0, 620.0))),

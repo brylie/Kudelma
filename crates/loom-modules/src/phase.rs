@@ -718,6 +718,7 @@ pub static SHIFT: ModuleDescriptor = ModuleDescriptor {
         unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .smooth(0.005)],
     role: ModuleRole::Dsp(|config| {
         Box::new(PhaseShift {

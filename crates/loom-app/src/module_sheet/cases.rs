@@ -464,8 +464,13 @@ const STRING_SECTION: &[Case] = &[
     .driven(),
 ];
 
-/// The skin struck at its rim and in its middle, and the one with wires.
+/// The skin struck at its rim and in its middle, the wires and a muffled bass drum.
 const DRUM: &[Case] = &[
+    Case::of(
+        "Muffled bass drum",
+        &[("instrument", Choice("Bass drum")), ("damp", Number(0.5))],
+    )
+    .driven(),
     Case::of(
         "Struck: snare drum, ringing long",
         &[("instrument", Choice("Snare drum")), ("ring", Number(3.0))],

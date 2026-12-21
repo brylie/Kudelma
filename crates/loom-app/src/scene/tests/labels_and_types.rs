@@ -166,9 +166,8 @@ fn tiles_show_labels_not_names() {
 fn choice_widgets_show_the_parameter_choice_names() {
     let lfo = &lfo::LFO;
     let view = panel_view(lfo);
-    // The Wave preview and the table readout share the well, so the sync
-    // list is the third widget.
-    let WidgetViewKind::Select { options, .. } = &view.widgets[2].kind else {
+    // The face comes first, so the sync list is the second widget.
+    let WidgetViewKind::Select { options, .. } = &view.widgets[1].kind else {
         panic!("the sync mode is a select list");
     };
     let shape = &lfo.params[param_index!(lfo::LFO, "sync")];

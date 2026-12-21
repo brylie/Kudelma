@@ -394,7 +394,7 @@ impl CanvasModel<'_> {
             let silent = self
                 .traces
                 .and_then(|traces| crate::trace::drawn_trace(module.id, widget, traces, &state.faces, self.newest))
-                .is_none_or(|trace| trace.points.is_empty());
+                .is_none_or(|trace| trace.is_empty());
             if face.measured && layout.fits && silent {
                 painter.text(&one_line(
                     crate::face::NO_SIGNAL,
@@ -584,6 +584,9 @@ impl CanvasModel<'_> {
                 // the middle of its title band, between the controls that
                 // stand at its ends (module-faces.md, The contour form,
                 // The dots).
+                crate::face::FacePicture::Wave(picture) => {
+                    self.paint_wave_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Contour(_) => {
                     let words = state
                         .faces
@@ -605,35 +608,12 @@ impl CanvasModel<'_> {
                 // A bar face's words under its row: the bar at the left,
                 // the beat at the right (module-faces.md, The bar form).
                 crate::face::FacePicture::Bar(picture) => {
-                    let live = state
-                        .faces
-                        .bar((module.id, widget))
-                        .or_else(|| values.bar_live(module.id, widget));
-                    if let Some(live) = live {
-                        let [(bar, left), (beat, right)] = crate::face::bar::words(&layout, picture, live, self.style);
-                        let room = layout.plot.width * 0.5 * zoom;
-                        painter.text(&one_line(
-                            &bar,
-                            label_px,
-                            room,
-                            Align::Left,
-                            to_screen(left),
-                            self.style.surfaces.text,
-                            clip,
-                        ));
-                        painter.text(&one_line(
-                            &beat,
-                            // At the badge's size, as the label's is quantised.
-                            (crate::tile_text::BADGE_SIZE * zoom * 2.0).round() / 2.0,
-                            room,
-                            Align::Right,
-                            to_screen(right),
-                            self.style.surfaces.text_dim,
-                            clip,
-                        ));
+                    let live = state.faces.bar((module.id, widget));
+                    if let Some(live) = live.or_else(|| values.bar_live(module.id, widget)) {
+                        self.paint_bar_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                     }
                 }
-                crate::face::FacePicture::Response => {}
+                crate::face::FacePicture::Response | crate::face::FacePicture::TimeTrace => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).
@@ -679,9 +659,10 @@ impl CanvasModel<'_> {
                 for (n, axes) in lines.iter().enumerate() {
                     let y = row.y + (at as f32 + 0.5) * height;
                     at += 1;
-                    // Each readout is its label, then its number, every digit
-                    // one width, right-aligned in a box as wide as its widest
-                    // value, so a number that changes keeps its place
+                    // Each readout is its label, then its number one space
+                    // after it, every digit one width, in a box as wide as
+                    // its widest value, so a number that changes keeps its
+                    // start and the readout after it keeps its place
                     // (module-faces.md, rule 8).
                     // A row too narrow first drops what follows each
                     // value's first comma, as "1/8 dotted, 375 ms" gives
@@ -780,17 +761,17 @@ impl CanvasModel<'_> {
                             colour,
                             clip,
                         ));
-                        x += piece.label_width + space + piece.box_width;
+                        x += piece.label_width + space;
                         painter.text(&one_line(
                             piece.number,
                             label_px,
                             piece.box_width * zoom,
-                            Align::Right,
+                            Align::Left,
                             to_screen(Point::new(x, y)),
                             colour,
                             clip,
                         ));
-                        x += gap;
+                        x += piece.box_width + gap;
                     }
                 }
             }
@@ -1732,6 +1713,7 @@ fn short_readout(number: &str) -> String {
 }
 
 mod empty_hint;
+mod face_words;
 
 #[cfg(test)]
 mod tests;

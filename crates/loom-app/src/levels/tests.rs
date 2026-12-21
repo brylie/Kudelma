@@ -1500,8 +1500,8 @@ fn the_range_note_names_the_span_midi_sweeps() {
     let fine = spec.in_range(loom_core::ParamRange::new(-0.1, 0.1));
     let note = format!(
         "Low and High are a share of {} to {}, the range exposed on Amp.",
-        crate::param::format(&fine, -0.1),
-        crate::param::format(&fine, 0.1)
+        crate::param::range_end(&fine, -0.1),
+        crate::param::range_end(&fine, 0.1)
     );
     let inner = inspector_text(&mut app, inner.0);
     assert!(inner.contains(&note), "{note} in {inner}");

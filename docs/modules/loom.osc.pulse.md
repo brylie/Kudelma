@@ -37,8 +37,9 @@ A pulse wave at the pitch, with a set width and every harmonic that fits, so hig
 
 ## Panel
 
-10 by 3 grid units.
+11 by 7 grid units.
 
+- Waveform face, with handles on **Width** (`width`)
 - Knob: **Tune** (`tune`)
 - Number: **Octave** (`octave`)
 - Knob: **Width** (`width`)

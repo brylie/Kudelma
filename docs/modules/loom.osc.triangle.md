@@ -36,8 +36,9 @@ A triangle wave at the pitch, with few harmonics and smoothed corners for clean 
 
 ## Panel
 
-7 by 3 grid units.
+11 by 7 grid units.
 
+- Waveform face
 - Knob: **Tune** (`tune`)
 - Number: **Octave** (`octave`)
 

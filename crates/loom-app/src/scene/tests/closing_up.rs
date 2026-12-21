@@ -102,6 +102,47 @@ fn hiding_a_whole_row_shortens_the_panel() {
     assert_eq!((panel.widgets[3].x, panel.widgets[3].y), (0, 3), "D moved up");
 }
 
+/// A row moved half a unit right keeps its shift when the rows above it
+/// close up, and a row that moves up onto its old number does not gain it.
+#[test]
+fn a_half_unit_row_moves_up_with_its_widgets() {
+    let knob = |x, y, label: &str| WidgetView {
+        kind: WidgetViewKind::Knob { steps: 0 },
+        x,
+        y,
+        label: label.into(),
+        hover: HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+        unused: None,
+        given_size: None,
+        takes_modulation: true,
+        level: false,
+        joined: None,
+    };
+    let mut panel = PanelView {
+        width: 6,
+        height: 9,
+        widgets: vec![knob(0, 0, "A"), knob(0, 3, "B"), knob(0, 6, "C")],
+        half_right: vec![3],
+        ..PanelView::default()
+    };
+    close_up(&mut panel, &[true, false, false]);
+    assert_eq!((panel.widgets[1].y, panel.widgets[2].y), (0, 3), "B and C moved up");
+    assert_eq!(panel.half_right, [0], "B keeps its half unit, and C does not gain one");
+    // A half-unit row whose widgets all hide goes with them.
+    let mut panel = PanelView {
+        width: 6,
+        height: 6,
+        widgets: vec![knob(0, 0, "A"), knob(0, 3, "B")],
+        half_right: vec![3],
+        ..PanelView::default()
+    };
+    close_up(&mut panel, &[false, true]);
+    assert!(panel.half_right.is_empty());
+}
+
 /// A row that loses a widget keeps the spacing it had between its widgets,
 /// so a long caption keeps the room beside it; touching widgets stay
 /// touching.

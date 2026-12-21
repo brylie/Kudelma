@@ -20,6 +20,8 @@ pub mod contour;
 pub mod number_line;
 pub mod phase_ring;
 pub mod taps;
+pub mod time_trace;
+pub mod wave;
 
 use crate::trace::Segment;
 use loom_style::{DARK, Style};
@@ -88,6 +90,16 @@ pub enum Archetype {
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
     Bar,
+    /// One cycle of a wave at its settings (module-faces.md, The Waveform
+    /// face).
+    Waveform,
+    /// The last seconds of a module's signals, scrolling to the left
+    /// (module-faces.md, The time trace).
+    TimeTrace {
+        /// True when a gate is lit in a lane under the plot, which makes
+        /// the face taller at its smallest.
+        lane: bool,
+    },
 }
 
 impl Archetype {
@@ -104,6 +116,9 @@ impl Archetype {
             Self::Body => DARK.faces.min.body,
             Self::Contour { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
+            Self::Waveform => DARK.faces.min.waveform,
+            Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
+            Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
         }
     }
 }
@@ -272,6 +287,12 @@ pub enum FacePicture {
     Contour(contour::ContourPicture),
     /// A bar face's cells, grouped as the time signature counts them.
     Bar(bar::BarPicture),
+    /// A waveform face's 0 line, guide, handle marks, and notes; its cycle
+    /// is the face's one curve.
+    Wave(wave::WavePicture),
+    /// A time trace: its lines, lane, and marks are all in its trace, drawn
+    /// in the trace buffer, so the still picture is the well alone.
+    TimeTrace,
 }
 
 /// One response curve.
@@ -417,11 +438,13 @@ impl FaceLayout {
             Archetype::ResponseCurve => Self::curve(rect, 0),
             Archetype::NumberLine
             | Archetype::Bar
+            | Archetype::TimeTrace { .. }
             | Archetype::PhaseRing(_)
             | Archetype::Taps(_)
             | Archetype::Chain
             | Archetype::Body
-            | Archetype::Contour { .. } => Self::new(rect, face),
+            | Archetype::Contour { .. }
+            | Archetype::Waveform => Self::new(rect, face),
         }
     }
 
@@ -496,8 +519,10 @@ impl FaceLayout {
         match self.archetype {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
             Archetype::Taps(_) => taps::handle_centre(self, place),
+            Archetype::Waveform => wave::handle_centre(self, place),
             Archetype::ResponseCurve
             | Archetype::Bar
+            | Archetype::TimeTrace { .. }
             | Archetype::NumberLine
             | Archetype::Chain
             | Archetype::Body
@@ -747,11 +772,23 @@ pub(crate) fn build(
             bar::build(layout, picture, style, shapes);
             return;
         }
+        FacePicture::TimeTrace => return,
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
             if full {
                 over.extend(handle_marks(layout, value, style));
             }
+            return;
+        }
+        FacePicture::Wave(picture) => {
+            wave::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
             return;
         }
         FacePicture::Contour(picture) => {
@@ -895,6 +932,9 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     if let FacePicture::Contour(picture) = &value.picture {
         return contour::handle_discs(layout, value, picture, style);
     }
+    if let FacePicture::Wave(picture) = &value.picture {
+        return wave::handle_marks(layout, value, picture, style);
+    }
     let mut shapes = Vec::new();
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form).
@@ -931,13 +971,18 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         FacePicture::Contour(picture) => contour::handle_mark(layout, value, picture, handle, style)
             .into_iter()
             .collect(),
+        FacePicture::Wave(picture) => wave::handle_mark(layout, value, picture, handle, style)
+            .into_iter()
+            .collect(),
         FacePicture::Response | FacePicture::Body(_) => {
             vec![handle_disc(layout.handle_rect(*place), style)]
         }
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
-        FacePicture::NumberLine(_) | FacePicture::PhaseRing(_) | FacePicture::Chain(_) | FacePicture::Bar(_) => {
-            Vec::new()
-        }
+        FacePicture::NumberLine(_)
+        | FacePicture::PhaseRing(_)
+        | FacePicture::Chain(_)
+        | FacePicture::Bar(_)
+        | FacePicture::TimeTrace => Vec::new(),
     }
 }
 
@@ -1083,6 +1128,7 @@ pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve
     // A contour's line keeps its own signal colour when it thickens.
     let audio = match &value.picture {
         FacePicture::Contour(picture) => style.signal(picture.signal),
+        FacePicture::Wave(picture) => style.signal(picture.signal),
         _ => style.signal(loom_style::SignalRole::Audio),
     };
     // A contour's line past the plot's edge is cut there, as its picture

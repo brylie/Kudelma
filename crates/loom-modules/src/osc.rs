@@ -11,7 +11,6 @@
 
 use crate::own_phase::{
     self, HardSync, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, SYNC_PORT,
-    TUNING_KNOBS,
 };
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
@@ -29,6 +28,9 @@ use std::sync::OnceLock;
 // each audio file can state its rights (module-data.md, Built-in tables only).
 mod wavetable;
 pub use wavetable::WAVETABLE;
+
+// The still Waveform faces of Sine, Saw, Triangle, and Pulse.
+mod face;
 
 /// The saw every Saw and Pulse reads. The first call builds it, which
 /// allocates and can wait for another thread, so only a module's constructor
@@ -64,8 +66,8 @@ pub static SINE: ModuleDescriptor = ModuleDescriptor {
             sync: HardSync::new(),
         })
     }),
-    panel: Panel::new(7, 3, &TUNING_KNOBS),
-    displays: &[],
+    panel: Panel::new(11, 7, &face::SINE_WIDGETS),
+    displays: face::NOTE_DISPLAYS,
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -108,6 +110,11 @@ impl Module for Sine {
         Self::PORTS.set_param(&mut self.phase, index, value);
     }
 
+    /// Each voice's note, for the face (oscillators.md, Face).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.phase.pitch();
+    }
+
     fn reset(&mut self) {
         self.phase.reset();
         self.sync.reset();
@@ -141,8 +148,8 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
             sync: HardSync::new(),
         })
     }),
-    panel: Panel::new(7, 3, &TUNING_KNOBS),
-    displays: &[],
+    panel: Panel::new(11, 7, &face::SAW_WIDGETS),
+    displays: face::NOTE_DISPLAYS,
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -187,6 +194,11 @@ impl Module for Saw {
 
     fn set_param(&mut self, index: usize, value: f32) {
         Self::PORTS.set_param(&mut self.phase, index, value);
+    }
+
+    /// Each voice's note, for the face (oscillators.md, Face).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.phase.pitch();
     }
 
     fn reset(&mut self) {
@@ -242,16 +254,8 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(
-        10,
-        3,
-        &[
-            Widget::knob(0, 0, "tune"),
-            Widget::number(3, 0, "octave").wide(4),
-            Widget::knob(7, 0, "width"),
-        ],
-    ),
-    displays: &[],
+    panel: Panel::new(11, 7, &face::PULSE_WIDGETS).half_right(&[4]),
+    displays: face::NOTE_DISPLAYS,
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -318,6 +322,11 @@ impl Module for Pulse {
         }
     }
 
+    /// Each voice's note, for the face (oscillators.md, Face).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.phase.pitch();
+    }
+
     fn reset(&mut self) {
         let target = self.width.target();
         self.width.reset(target);
@@ -353,8 +362,8 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
             sync: HardSync::new(),
         })
     }),
-    panel: Panel::new(7, 3, &TUNING_KNOBS),
-    displays: &[],
+    panel: Panel::new(11, 7, &face::TRIANGLE_WIDGETS),
+    displays: face::NOTE_DISPLAYS,
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -394,6 +403,11 @@ impl Module for Triangle {
 
     fn set_param(&mut self, index: usize, value: f32) {
         Self::PORTS.set_param(&mut self.phase, index, value);
+    }
+
+    /// Each voice's note, for the face (oscillators.md, Face).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.phase.pitch();
     }
 
     fn reset(&mut self) {

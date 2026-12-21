@@ -47,6 +47,7 @@ const fn gain(name: &'static str, label: &'static str, description: &'static str
         unit: "dB",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .smooth(0.005)
 }
 

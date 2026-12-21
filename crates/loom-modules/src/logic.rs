@@ -9,6 +9,7 @@ use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
     ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
 };
+use loom_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceFrom, TraceLine, TraceMark};
 
 mod bits;
 mod counter;
@@ -287,18 +288,73 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
         .shown_when("mode", &[Compare::WINDOW_MODE as u32]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Compare::new())),
-    panel: Panel::new(13, 3, &[
-            Widget::select(0, 0, "mode"),
+    panel: Panel::new(13, 9, &[
+            // The time trace across the tile, the controls under it
+            // (module-faces.md, The time trace).
+            Widget::face(0, 0, 13, 6, &COMPARE_FACE),
+            Widget::select(0, 6, "mode"),
 
             // A 4-column cell for each knob, so the Hysteresis and Width
             // captions keep apart (D3a look review, finding 8).
-            Widget::knob(6, 0, "hysteresis").wide(4),
-            Widget::knob(10, 0, "width"),
+            Widget::knob(6, 6, "hysteresis").wide(4),
+            Widget::knob(10, 6, "width"),
         ]),
     displays: &[],
     data: &[],
     roles: &[],
 };
+
+/// Compare's time trace: A bright, as the signal it is about, B dashed as
+/// the threshold A is measured against, the gate lit in the lane under them, and the bands its mode
+/// tests filled round B (module-faces.md, The time trace).
+static COMPARE_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::TimeTrace,
+    handles: &[],
+    reads: &[],
+    mode: Some("mode"),
+    draws: FaceDraw::TimeTrace(TraceDraw {
+        lines: &[
+            TraceLine::subject("a"),
+            TraceLine::threshold("b"),
+            TraceLine::lane(TraceFrom::Output("gate")),
+        ],
+        range: None,
+        marks: compare_marks,
+    }),
+};
+
+/// Compare's marks, each following B (line 1). Window draws its band, B
+/// plus and minus Width, filled with dashed edges. Hysteresis draws the hold
+/// zone where a test that is high stays high, with no edge: under B for
+/// Above and Rises, over it for Below and Falls, and past the band on both
+/// sides for Equal and Window. Equal's own band is far too narrow to draw
+/// (p1-modules.md, Compare).
+fn compare_marks(params: &[f32]) -> Vec<TraceMark> {
+    let mode = params[Compare::MODE].round() as u8;
+    let h = params[Compare::HYSTERESIS].max(0.0);
+    let width = params[Compare::WIDTH].max(0.0);
+    let mut marks = Vec::new();
+    match mode {
+        Compare::WINDOW_MODE => {
+            marks.extend([
+                TraceMark::zone(1, -width, width),
+                TraceMark::edge(1, width),
+                TraceMark::edge(1, -width),
+            ]);
+            if h > 0.0 {
+                marks.extend([
+                    TraceMark::zone(1, width, width + h),
+                    TraceMark::zone(1, -width - h, -width),
+                ]);
+            }
+        }
+        Compare::ABOVE_MODE | Compare::RISES_MODE if h > 0.0 => marks.push(TraceMark::zone(1, -h, 0.0)),
+        Compare::BELOW_MODE | Compare::LAST_MODE if h > 0.0 => marks.push(TraceMark::zone(1, 0.0, h)),
+        Compare::EQUAL_MODE if h > 0.0 => marks.push(TraceMark::zone(1, -h, h)),
+        _ => {}
+    }
+    marks
+}
 
 /// State for `loom.logic.compare`: the settings, and the four tests, each
 /// with its own hysteresis, kept on every frame in every mode, so a mode
