@@ -281,86 +281,18 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         };
         let natural = text_width(label, LABEL_SIZE);
         let own = natural.min(span.width) * 0.5;
-        // How far the caption may reach on each side: past what other
-        // widgets draw, into the width a neighbour's text leaves unused, up
-        // to `TEXT_GAP` short of that text, of the port labels, and of the
-        // tile's edge (designer, 2026-12-21).
-        let (mut left, mut right) = (inner_left, inner_right);
-        // Whether a neighbour's caption that fits sets each limit.
-        let (mut left_caption, mut right_caption) = (false, false);
         // A caption that fits its span keeps its place, however near the
         // text beside it: the panel's grid sets that gap.
         let fits_span = natural <= span.width + 0.01;
-        for o in panel
-            .iter()
-            .filter(|o| o.owner != index && overlaps_line(o.bounds, line))
-            .filter(|o| !(fits_span && o.text))
-        {
-            let (b, text) = (o.bounds, o.text);
-            // A caption that fits keeps its place, so a longer one grows to
-            // `TEXT_GAP` short of it. Two that grow share the gap between
-            // them.
-            let split = |edge: f32, near: f32| if o.grows { (edge + near) * 0.5 } else { edge };
-            let (near_left, near_right) = if text {
-                (centre - own, centre + own)
-            } else {
-                (centre, centre)
-            };
-            let clear = if text { TEXT_GAP } else { GAP };
-            if b.x + b.width <= near_left + 0.01 {
-                let limit = split(b.x + b.width + clear, near_left);
-                if limit > left {
-                    (left, left_caption) = (limit, text && !o.grows);
-                }
-            } else if b.x >= near_right - 0.01 {
-                let limit = split(b.x - clear, near_right);
-                if limit < right {
-                    (right, right_caption) = (limit, text && !o.grows);
-                }
-            } else {
-                (left, right) = (left.max(centre - own), right.min(centre + own));
-            }
-        }
-        for b in port_boxes.iter().filter(|b| overlaps_line(**b, line)) {
-            if b.center_x() < centre {
-                if b.x + b.width + TEXT_GAP > left {
-                    (left, left_caption) = (b.x + b.width + TEXT_GAP, false);
-                }
-            } else if b.x - TEXT_GAP < right {
-                (right, right_caption) = (b.x - TEXT_GAP, false);
-            }
-        }
-        // Centred when it fits. Otherwise moved the least it needs toward
-        // the free side, as long as it stays over its widget. Otherwise cut.
-        let half = (centre - left).min(right - centre);
-        let (anchor, width) = if natural * 0.5 <= half + 0.01 {
-            (centre, span.width.max(2.0 * half).max(natural))
-        } else {
-            let moved = if centre - left < right - centre {
-                left + natural * 0.5
-            } else {
-                right - natural * 0.5
-            };
-            // Between captions it may also even its two gaps, moving up to
-            // `EVEN_SHIFT` off centre, with no gap under `TEXT_GAP_FLOOR`
-            // (designer, 2026-12-21).
-            let ease = TEXT_GAP - TEXT_GAP_FLOOR;
-            let (low, high) = (
-                left - if left_caption { ease } else { 0.0 },
-                right + if right_caption { ease } else { 0.0 },
-            );
-            let even = centre + ((low + high) * 0.5 - centre).clamp(-EVEN_SHIFT, EVEN_SHIFT);
-            if natural <= right - left && (span.x..=span.x + span.width).contains(&moved) {
-                (moved, natural)
-            } else if (left_caption || right_caption)
-                && even - natural * 0.5 >= low - 0.01
-                && even + natural * 0.5 <= high + 0.01
-            {
-                (even, natural)
-            } else {
-                (centre, span.width.max(2.0 * half))
-            }
-        };
+        let room = caption_room::room(
+            &panel,
+            &port_boxes,
+            (index, line),
+            (centre, own),
+            fits_span,
+            (inner_left, inner_right),
+        );
+        let (anchor, width) = caption_room::place(natural, span, centre, &room);
         f(TextItem {
             kind: TextKind::Caption(index),
             content: fit_label(label, width, LABEL_SIZE),
@@ -1031,6 +963,8 @@ fn shortened(text: &str, width: f32, size: f32, closed: bool) -> Cow<'_, str> {
         _ => text.strip_suffix('%').unwrap_or(text).into(),
     }
 }
+
+mod caption_room;
 
 #[cfg(test)]
 mod tests;

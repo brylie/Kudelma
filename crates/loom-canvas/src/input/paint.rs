@@ -950,54 +950,11 @@ impl CanvasModel<'_> {
             // A focused value is drawn last, on its plate over the
             // captions beside it (designer, 2026-12-21).
             let mut plated: Option<(Rect, String, Point, Align, f32)> = None;
-            // A caption the plate meets is hidden whole while it is up, so
-            // no word shows cut at the plate's edge.
-            let mut plate_area = None;
-            // A row of like values shares one form (`strip_values`).
-            let mut boxes = Vec::new();
+            let plate_area = self.plate_area(module, active);
+            let forms = self.strip_forms(values, module);
             tile_text::for_each(module, self.style, |item| {
-                if let TextKind::Value(widget) = item.kind {
-                    boxes.push((
-                        widget,
-                        item.bounds().y,
-                        self.box_text(values, module, widget).to_string(),
-                        item.width,
-                        item.size,
-                    ));
-                }
-            });
-            let strip: Vec<(f32, &str, f32, f32)> = boxes
-                .iter()
-                .map(|(_, line, text, width, size)| (*line, text.as_str(), *width, *size))
-                .collect();
-            let forms: HashMap<usize, String> = boxes
-                .iter()
-                .map(|(widget, ..)| *widget)
-                .zip(crate::tile_text::strip_values(&strip))
-                .collect();
-            tile_text::for_each(module, self.style, |item| {
-                if let (Some(text), TextKind::Caption(index)) = (
-                    item.caption_replacement(module, self.style, active, self.learn),
-                    item.kind,
-                ) && module.panel.widgets[index].value_replaces_caption()
-                    && crate::input::learned_label(self.learn, module.id, item.kind).is_none()
-                {
-                    plate_area = Some((index, item.value_plate(module, self.style, &text)));
-                }
-            });
-            tile_text::for_each(module, self.style, |item| {
-                if let (Some((owner, plate)), TextKind::Caption(index)) = (plate_area, item.kind)
-                    && index != owner
-                {
-                    let half = crate::scene::text_width(&item.content, item.size) * 0.5;
-                    let line = item.bounds();
-                    let drawn = Rect::new(
-                        Point::new(item.anchor.x - half, line.y),
-                        Size::new(2.0 * half, line.height),
-                    );
-                    if drawn.intersects(plate) {
-                        return;
-                    }
+                if value_forms::under_plate(&item, plate_area) {
+                    return;
                 }
                 let (size, colour, weight) = match item.kind {
                     // A panel alone has no header.
@@ -1277,44 +1234,7 @@ impl CanvasModel<'_> {
             }
         }
 
-        // Badge numbers usually sit outside their tile, so they are checked
-        // against their own bounds, not the tile's, and clip to the canvas.
-        // They show exactly when their tile's port labels do (#249): with
-        // its own threshold, a badge could show as an empty pill beside
-        // labels. Zoomed out further, the pill alone shows.
-        for module in self.scene.modules() {
-            if steps.of(module.id) == Detail::HeaderAndJacks {
-                continue;
-            }
-            // A badge reaches past its tile's right edge by at most this
-            // much: the gap after the port and a pill with several digits.
-            // A culling margin, on the behaviour list.
-            const BADGE_REACH: f32 = 60.0;
-            if !module.bounds().expand(BADGE_REACH).intersects(visible) {
-                continue;
-            }
-            for (index, port) in module.outputs.iter().enumerate() {
-                if let Some(rect) = self
-                    .scene
-                    .badge_bounds(module.id, index)
-                    .filter(|r| r.intersects(visible))
-                {
-                    let label = port.badge.to_string();
-                    painter.text(&weighted(
-                        one_line(
-                            &label,
-                            badge_px,
-                            rect.width * zoom,
-                            Align::Center,
-                            to_screen(rect.center()),
-                            self.style.surfaces.canvas,
-                            bounds,
-                        ),
-                        text.badge_weight,
-                    ));
-                }
-            }
-        }
+        self.paint_badge_numbers(&steps, visible, (badge_px, zoom, bounds), &to_screen, painter);
     }
 
     /// The text in a widget's box: a select list's choice, or the value text.
@@ -1712,8 +1632,10 @@ fn short_readout(number: &str) -> String {
     }
 }
 
+mod badges;
 mod empty_hint;
 mod face_words;
+mod value_forms;
 
 #[cfg(test)]
 mod tests;
