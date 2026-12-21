@@ -39,7 +39,7 @@ A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or 
 
 ## Panel
 
-15 by 6 grid units.
+16 by 6 grid units.
 
 - Select: **Body** (`body`)
 - Number: **Modes** (`modes`)

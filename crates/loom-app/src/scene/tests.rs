@@ -1,7 +1,7 @@
 use super::*;
 
 mod lists;
-use lists::{ROWS_OFF_CENTRE, VALUES_CUT};
+use lists::ROWS_OFF_CENTRE;
 
 mod closing_up;
 mod displays;
@@ -103,7 +103,7 @@ fn default_and_eight_voices(d: &loom_core::ModuleDescriptor) -> Vec<Vec<f32>> {
 /// with letters such as p, and below it without, as a share of the text
 /// size. Measured from drawn text on macOS ("Equal power" at 400%), rounded
 /// outward.
-const LETTERS: (f32, f32, f32) = (0.33, 0.57, 0.42);
+const LETTERS: (f32, f32, f32) = (loom_style::text::ABOVE_MIDDLE, 0.57, 0.42);
 
 /// True when the band a ring draws, `width` inward from a rounded rectangle,
 /// meets `letters`, read at points a quarter of a unit apart.
@@ -149,12 +149,10 @@ fn default_and_every_mode(d: &loom_core::ModuleDescriptor) -> Vec<Vec<f32>> {
     all
 }
 
-/// One caption of a tile: its widget and where its line stands.
+/// One caption of a tile: the widget it names.
 struct Caption {
     /// The widget it names.
     widget: usize,
-    /// Its line.
-    line: loom_ui_core::Rect,
 }
 
 /// Every caption of a tile.
@@ -162,10 +160,7 @@ fn captions_of(tile: &ModuleView) -> Vec<Caption> {
     let mut captions = Vec::new();
     loom_canvas::for_each_tile_text(tile, &loom_style::DARK, |item| {
         if let loom_canvas::TextKind::Caption(widget) = item.kind {
-            captions.push(Caption {
-                widget,
-                line: item.bounds(),
-            });
+            captions.push(Caption { widget });
         }
     });
     captions
@@ -178,16 +173,20 @@ fn check_values(
     tile: &ModuleView,
     index: usize,
     spec: &loom_core::ParamSpec,
-    captions: &[Caption],
     cut: &mut std::collections::BTreeSet<(&'static str, &'static str)>,
 ) -> usize {
     let style = &loom_style::DARK;
     let mut whole = 0;
+    let mut ports = Vec::new();
+    loom_canvas::for_each_tile_text(tile, style, |item| {
+        if matches!(item.kind, loom_canvas::TextKind::Port(_)) {
+            ports.push((item.bounds(), ()));
+        }
+    });
     loom_canvas::for_each_tile_text(tile, style, |item| {
         if item.kind != loom_canvas::TextKind::Caption(index) {
             return;
         }
-        let own = item.bounds();
         for step in 0..=200u8 {
             let value = spec.clamp(spec.denormalize(f32::from(step) / 200.0));
             let ranged = spec
@@ -196,7 +195,8 @@ fn check_values(
             let text = crate::param::format(&ranged, value);
             // A unit that does not fit is left out; a digit never is.
             let text = item.fit_value(tile, style, &text);
-            if text.ends_with('…') {
+            // A cut keeps the digits, "Da… 100", so look for the mark.
+            if text.contains('…') {
                 cut.insert((d.id, spec.name));
                 continue;
             }
@@ -204,14 +204,52 @@ fn check_values(
             let half = loom_canvas::text_width(&text, item.size) * 0.5;
             assert!(x - half >= 2.5 && x + half <= tile.width() - 2.5, "{}: {text}", d.id);
             assert!((x - item.anchor.x).abs() <= 4.0, "{}: {text} moves far", d.id);
-            let beside =
-                |c: &&Caption| c.widget != index && c.line.y < own.y + own.height && own.y < c.line.y + c.line.height;
-            for other in captions.iter().filter(beside) {
+            // Its plate may cover the captions beside it, but stays inside
+            // the tile and meets no port label and no other control's focus
+            // ring (designer, 2026-12-21).
+            let plate = item.value_plate(tile, style, &text);
+            let inside = tile.bounds().expand(-style.canvas.tile.edge);
+            assert!(
+                plate.x >= inside.x && plate.x + plate.width <= inside.x + inside.width,
+                "{} {}: {text}'s plate {plate:?} leaves the tile",
+                d.id,
+                spec.name
+            );
+            for (port, _) in ports.iter() {
                 assert!(
-                    x + half <= other.line.x || other.line.x + other.line.width <= x - half,
-                    "{} {}: {text} meets a caption",
+                    !plate.intersects(*port),
+                    "{} {}: {text}'s plate covers a port label",
                     d.id,
                     spec.name
+                );
+            }
+            for (other, widget) in tile.panel.widgets.iter().enumerate() {
+                if other == index || widget.hidden || !widget.is_control() {
+                    continue;
+                }
+                let Some(cell) = tile.widget_bounds(other) else {
+                    continue;
+                };
+                // The plate's room past the text, that is: the text itself
+                // keeps at least its own cell, as before the plate.
+                let (ring, _) = loom_canvas::focus_ring(&widget.kind, cell, style);
+                let pads = [
+                    loom_ui_core::Rect {
+                        width: x - half - plate.x,
+                        ..plate
+                    },
+                    loom_ui_core::Rect {
+                        x: x + half,
+                        width: plate.x + plate.width - x - half,
+                        ..plate
+                    },
+                ];
+                assert!(
+                    pads.iter().all(|pad| pad.width <= 0.01 || !pad.intersects(ring)),
+                    "{} {}: {text}'s plate meets {}'s focus ring",
+                    d.id,
+                    spec.name,
+                    widget.label
                 );
             }
             whole += 1;

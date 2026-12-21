@@ -910,6 +910,29 @@ impl Sheet {
             };
             let focus = handle(case.focus)?;
             let hover = handle(case.hover)?;
+            let control = match case.control {
+                Some(name) => Some(
+                    self.module
+                        .panel
+                        .widgets
+                        .iter()
+                        .position(|w| w.params().any(|p| p == name))
+                        .ok_or_else(|| format!("{}: case \"{}\": no control of {name}", self.module.id, case.label))?,
+                ),
+                None => None,
+            };
+            if let Some(name) = case.armed {
+                let index = self
+                    .module
+                    .params
+                    .iter()
+                    .position(|spec| spec.name == name)
+                    .ok_or_else(|| format!("{}: case \"{}\": no parameter {name}", self.module.id, case.label))?;
+                let app = &mut self.patches[patch];
+                app.session.learn.start();
+                app.session.learn.arm((MODULE, index), None);
+                app.refresh_learn();
+            }
             // As on the focused cells: a face of one handle has no inside.
             let inside = |widget: usize| {
                 self.module.panel.widgets[widget]
@@ -917,8 +940,8 @@ impl Sheet {
                     .is_some_and(|face| face.handles.len() > 1)
             };
             let cell = Cell::new(case.label, patch).posed(Pose {
-                selected: focus.is_some(),
-                widget: focus.map(|(widget, _)| widget),
+                selected: focus.is_some() || control.is_some(),
+                widget: focus.map(|(widget, _)| widget).or(control),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
                 ..Pose::default()

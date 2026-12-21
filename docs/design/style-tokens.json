@@ -1597,7 +1597,7 @@
         },
         "1": {
           "$type": "dimension",
-          "$value": { "value": 36, "unit": "px" },
+          "$value": { "value": 27, "unit": "px" },
           "$description": "The room in a select list before its text, and the room its text leaves to the box's far edge for the mark.",
           "$extensions": {
             "org.loomdsp": {
@@ -1720,6 +1720,16 @@
         "$type": "dimension",
         "$value": { "value": 3, "unit": "px" },
         "$description": "How far a symbol's focus ring stands inside its cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "symbol_clear": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The least clear space between a symbol's value and the inner edge of its focus ring's stroke, so no letter seems cut by it.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"
@@ -3848,6 +3858,16 @@
       "$type": "dimension",
       "$value": { "value": 2, "unit": "px" },
       "$description": "The room between the inner edge of a port row's focus ring and its label's start (visual-system.md, Jacks).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
+    "label_overrun": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$description": "How far a port's label that does not fit may run on into its column's gap, toward the focus ring's inner edge.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "spacing"

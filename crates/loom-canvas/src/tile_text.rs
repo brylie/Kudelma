@@ -191,7 +191,14 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             let at = module.input_position(index);
             (at.x + start, at.y, Align::Left)
         };
-        let width = module.label_width(output, index);
+        // A label that does not fit may run a little into the column's
+        // gap before it is cut (designer, 2026-12-21).
+        let room = module.label_width(output, index);
+        let width = if text_width(&port.label, LABEL_SIZE) > room {
+            room + style.canvas.label_overrun
+        } else {
+            room
+        };
         let item = TextItem {
             kind: TextKind::Port(PortRef {
                 module: module.id,
@@ -212,7 +219,8 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         f(item);
     }
 
-    let (inner_left, inner_right) = (tile.x + pad, tile.x + tile.width - pad);
+    // A caption keeps the clear gap from the tile's edge, as from other text.
+    let (inner_left, inner_right) = (tile.x + TEXT_GAP, tile.x + tile.width - TEXT_GAP);
     for (index, widget) in module.panel.widgets.iter().enumerate() {
         let Some(rect) = module.widget_bounds(index) else {
             continue;
@@ -272,41 +280,52 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         let natural = text_width(label, LABEL_SIZE);
         let own = natural.min(span.width) * 0.5;
         // How far the caption may reach on each side: past what other
-        // widgets draw, halfway into a gap it shares with other text (less
-        // half of `GAP`, so two captions never run together), and up to the
-        // port labels and the port markers' inset.
+        // widgets draw, into the width a neighbour's text leaves unused, up
+        // to `TEXT_GAP` short of that text, of the port labels, and of the
+        // tile's edge (designer, 2026-12-21).
         let (mut left, mut right) = (inner_left, inner_right);
+        // Whether a neighbour's caption that fits sets each limit.
+        let (mut left_caption, mut right_caption) = (false, false);
+        // A caption that fits its span keeps its place, however near the
+        // text beside it: the panel's grid sets that gap.
+        let fits_span = natural <= span.width + 0.01;
         for o in panel
             .iter()
             .filter(|o| o.owner != index && overlaps_line(o.bounds, line))
+            .filter(|o| !(fits_span && o.text))
         {
             let (b, text) = (o.bounds, o.text);
+            // A caption that fits keeps its place, so a longer one grows to
+            // `TEXT_GAP` short of it. Two that grow share the gap between
+            // them.
+            let split = |edge: f32, near: f32| if o.grows { (edge + near) * 0.5 } else { edge };
             let (near_left, near_right) = if text {
                 (centre - own, centre + own)
             } else {
                 (centre, centre)
             };
+            let clear = if text { TEXT_GAP } else { GAP };
             if b.x + b.width <= near_left + 0.01 {
-                left = left.max(if text {
-                    (b.x + b.width + near_left + GAP) * 0.5
-                } else {
-                    b.x + b.width + GAP
-                });
+                let limit = split(b.x + b.width + clear, near_left);
+                if limit > left {
+                    (left, left_caption) = (limit, text && !o.grows);
+                }
             } else if b.x >= near_right - 0.01 {
-                right = right.min(if text {
-                    (b.x + near_right - GAP) * 0.5
-                } else {
-                    b.x - GAP
-                });
+                let limit = split(b.x - clear, near_right);
+                if limit < right {
+                    (right, right_caption) = (limit, text && !o.grows);
+                }
             } else {
                 (left, right) = (left.max(centre - own), right.min(centre + own));
             }
         }
         for b in port_boxes.iter().filter(|b| overlaps_line(**b, line)) {
             if b.center_x() < centre {
-                left = left.max(b.x + b.width + GAP);
-            } else {
-                right = right.min(b.x - GAP);
+                if b.x + b.width + TEXT_GAP > left {
+                    (left, left_caption) = (b.x + b.width + TEXT_GAP, false);
+                }
+            } else if b.x - TEXT_GAP < right {
+                (right, right_caption) = (b.x - TEXT_GAP, false);
             }
         }
         // Centred when it fits. Otherwise moved the least it needs toward
@@ -320,8 +339,22 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             } else {
                 right - natural * 0.5
             };
+            // Between captions it may also even its two gaps, moving up to
+            // `EVEN_SHIFT` off centre, with no gap under `TEXT_GAP_FLOOR`
+            // (designer, 2026-12-21).
+            let ease = TEXT_GAP - TEXT_GAP_FLOOR;
+            let (low, high) = (
+                left - if left_caption { ease } else { 0.0 },
+                right + if right_caption { ease } else { 0.0 },
+            );
+            let even = centre + ((low + high) * 0.5 - centre).clamp(-EVEN_SHIFT, EVEN_SHIFT);
             if natural <= right - left && (span.x..=span.x + span.width).contains(&moved) {
                 (moved, natural)
+            } else if (left_caption || right_caption)
+                && even - natural * 0.5 >= low - 0.01
+                && even + natural * 0.5 <= high + 0.01
+            {
+                (even, natural)
             } else {
                 (centre, span.width.max(2.0 * half))
             }
@@ -457,33 +490,112 @@ impl TextItem<'_> {
         Point::new(self.anchor.x.clamp(least, most), self.anchor.y)
     }
 
-    /// Fits a value to its caption's space, and at least to its control's own
-    /// cell: a caption moved off its control's centre has only its own width.
-    /// The final positions of other labels may differ from their panel cells,
-    /// so use the drawn bounds.
+    /// Fits a value to the room it has while its control has the focus or
+    /// is dragged. It is drawn on a plate that covers its neighbours'
+    /// captions for that moment, so only the tile's edge, port labels, and
+    /// other controls' bodies on its line limit it, each kept `TEXT_GAP`
+    /// clear of its text (designer, 2026-12-21).
     pub fn fit_value(&self, module: &ModuleView, style: &Style, text: &str) -> Cow<'static, str> {
-        let caption = self.bounds();
+        let (left, right) = self.value_limits(module, style);
+        let reach = (self.anchor.x - left).min(right - self.anchor.x);
         let cell = match self.kind {
             TextKind::Caption(index) => module.widget_bounds(index).map_or(0.0, |cell| cell.width),
             _ => 0.0,
         };
-        let mut width = self.width.max(cell);
-        for_each(module, style, |other| {
-            if other.kind == self.kind {
-                return;
-            }
-            let bounds = other.bounds();
-            if caption.y < bounds.y + bounds.height && bounds.y < caption.y + caption.height {
-                let gap = if bounds.center_x() < self.anchor.x {
-                    self.anchor.x - bounds.x - bounds.width
+        let width = (2.0 * (reach - TEXT_GAP)).max(self.width.max(cell));
+        Cow::Owned(keep_words(&short_value(text, width, self.size), width, self.size))
+    }
+
+    /// How far left and right a focused value's plate may reach.
+    fn value_limits(&self, module: &ModuleView, style: &Style) -> (f32, f32) {
+        let line = self.bounds();
+        let own = match self.kind {
+            TextKind::Caption(index) => index,
+            _ => NO_WIDGET,
+        };
+        // The plate stays inside the tile's edge.
+        let tile = module.bounds().expand(-style.canvas.tile.edge);
+        let (mut left, mut right) = (tile.x, tile.x + tile.width);
+        // Anything that reaches into the plate's band, which is the line
+        // less `TOUCH` above and below, as a caption counts it.
+        let mut limit = |b: Rect| {
+            if overlaps_line(b, line) {
+                // Something across its middle leaves it the text alone.
+                if b.x < self.anchor.x && self.anchor.x < b.x + b.width {
+                    (left, right) = (left.max(self.anchor.x), right.min(self.anchor.x));
+                } else if b.center_x() < self.anchor.x {
+                    left = left.max(b.x + b.width + GAP);
                 } else {
-                    bounds.x - self.anchor.x
-                };
-                width = width.min((2.0 * (gap - 1.0)).max(caption.width));
+                    right = right.min(b.x - GAP);
+                }
+            }
+        };
+        for o in panel_boxes(module, style).iter().filter(|o| !o.text && o.owner != own) {
+            limit(o.bounds);
+        }
+        for_each(module, style, |other| {
+            if matches!(other.kind, TextKind::Port(_)) {
+                limit(other.bounds());
             }
         });
-        Cow::Owned(fit_label(&short_value(text, width, self.size), width, self.size).into_owned())
+        // Nor another control's focus ring.
+        for (index, widget) in module.panel.widgets.iter().enumerate() {
+            if index == own || widget.hidden || !widget.is_control() {
+                continue;
+            }
+            if let Some(cell) = module.widget_bounds(index) {
+                limit(crate::controls::focus_ring(&widget.kind, cell, style).0);
+            }
+        }
+        (left, right)
     }
+
+    /// The plate a focused value is drawn on, in the tile's colour, over
+    /// the captions beside it: its text's width and `TEXT_GAP` past it on
+    /// each side, less where that would meet what it must not cover, and
+    /// the height of its line.
+    pub fn value_plate(&self, module: &ModuleView, style: &Style, text: &str) -> Rect {
+        let anchor = self.replacement_anchor(module, style, text);
+        let own = text_width(text, self.size) * 0.5;
+        let (left, right) = self.value_limits(module, style);
+        let start = (anchor.x - own - TEXT_GAP).max(left).min(anchor.x - own);
+        let end = (anchor.x + own + TEXT_GAP).min(right).max(anchor.x + own);
+        let line = self.bounds();
+        Rect::new(
+            Point::new(start, line.y + TOUCH),
+            Size::new(end - start, line.height - 2.0 * TOUCH),
+        )
+    }
+}
+
+/// `text` cut to `width` at a word's end, never inside a word or a number:
+/// the words after the last number go first, marked "…" ("4 bars…"), then
+/// the words before it, which leaves the number with its unit ("100%"), so
+/// no value reads as another (designer, 2026-12-21).
+pub(crate) fn keep_words(text: &str, width: f32, size: f32) -> String {
+    let fits = |text: &str| text_width(text, size) <= width;
+    if fits(text) {
+        return text.to_owned();
+    }
+    let words: Vec<&str> = text.split(' ').collect();
+    let last_number = words.iter().rposition(|w| w.contains(|c: char| c.is_ascii_digit()));
+    let keep = last_number.map_or(1, |at| at + 1);
+    for end in (keep..words.len()).rev() {
+        let shorter = format!("{}\u{2026}", words[..end].join(" "));
+        if fits(&shorter) {
+            return shorter;
+        }
+    }
+    if let Some(at) = last_number {
+        for start in 1..=at {
+            let shorter = words[start..=at].join(" ");
+            if fits(&shorter) {
+                return shorter;
+            }
+        }
+    }
+    // Nothing whole fits: the last resort, as for any label.
+    fit_label(text, width, size).into_owned()
 }
 
 /// What the bar for a [`TextKind::Value`] measures, at the Reduced step.
@@ -515,9 +627,10 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
             ))
         }
         WidgetViewKind::Number { symbol: Some(_), .. } => {
-            // Clear of the focus ring, which runs inside the cell.
+            // Inside the focus ring's stroke, which runs inside the cell,
+            // and clear of it by a little (designer, 2026-12-21).
             let controls = &style.canvas.controls;
-            let side = controls.symbol_inset + controls.focus_box.gap + controls.body_edge;
+            let side = controls.symbol_inset + style.chrome.focus.width + controls.symbol_clear;
             Some((symbol_value_centre(rect, style), Align::Center, rect.width - 2.0 * side))
         }
         WidgetViewKind::Number { .. } => {
@@ -552,9 +665,12 @@ struct PanelBox {
     /// Its box in world units.
     bounds: Rect,
     /// True for text: a caption, at the width it has
-    /// before any label grows. Other text shares the gap between them;
-    /// drawn parts keep [`GAP`] clear.
+    /// before any label grows. Drawn parts keep [`GAP`] clear, and text
+    /// [`TEXT_GAP`].
     text: bool,
+    /// True for a caption wider than its span, which grows too: two such
+    /// captions share the gap between them.
+    grows: bool,
 }
 
 /// The text a designed panel places itself: its labels, and the titles of
@@ -592,6 +708,7 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             owner: NO_WIDGET,
             bounds: item.bounds(),
             text: true,
+            grows: false,
         })
         .collect();
     for (owner, widget) in module.panel.widgets.iter().enumerate() {
@@ -623,21 +740,23 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             owner,
             bounds: drawn,
             text: false,
+            grows: false,
         });
         let span = caption_span(module, owner, widget, rect);
         let caption = if unnamed(widget, rect) {
             0.0
         } else {
-            text_width(&widget.label, LABEL_SIZE).min(span.width)
+            text_width(&widget.label, LABEL_SIZE)
         };
         boxes.push(PanelBox {
             owner,
             bounds: line_box(
-                span.center_x() - caption * 0.5,
-                caption,
+                span.center_x() - caption.min(span.width) * 0.5,
+                caption.min(span.width),
                 caption_y(&widget.kind, rect, style),
             ),
             text: true,
+            grows: caption > span.width + 0.01,
         });
     }
     boxes
@@ -645,6 +764,18 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
 
 /// Space kept between a label that grew and what is beside it.
 pub(crate) const GAP: f32 = DARK.chrome.space.small;
+
+/// The least clear space between a caption or a focused value and the text
+/// beside it, or the tile's edge: about half an em (designer, 2026-12-21).
+pub(crate) const TEXT_GAP: f32 = DARK.chrome.space.gap;
+
+/// The least gap a long caption between captions may keep, where 6 px on
+/// both sides does not fit: 5 px, which reads the same (designer,
+/// 2026-12-21).
+const TEXT_GAP_FLOOR: f32 = DARK.chrome.space.gap - DARK.chrome.space.hair;
+
+/// How far off centre a long caption may move to even its two gaps.
+const EVEN_SHIFT: f32 = DARK.chrome.space.tight;
 
 /// True for a widget that draws no name: a shape, whose picture fills its
 /// cell, and a box in a cell that holds the box alone.
@@ -797,7 +928,8 @@ fn fewer_decimals(number: &str, least: usize) -> impl Iterator<Item = String> + 
             .chars()
             .filter(char::is_ascii_digit)
             .count();
-        let whole = decimals == 0 && value? >= 1.0;
+        // A zero has no figures to lose, so it may be whole too.
+        let whole = decimals == 0 && (value? >= 1.0 || value? == 0.0);
         (figures >= least || whole).then(|| format!("{sign}{shorter}"))
     })
 }
@@ -808,17 +940,61 @@ fn fewer_decimals(number: &str, least: usize) -> impl Iterator<Item = String> + 
 /// figures ("50 ms"); closed up ("0.05Hz"), then closed up with fewer
 /// decimals ("10ms"), a time down to one figure that is not 0 ("0.5ms");
 /// a frequency in kHz keeping only its "k" ("1.0k", as a
-/// player may type it); and last the number alone. A number a player can
+/// player may type it); and last the number alone. A dotted or a triplet
+/// note length becomes "4 bars D" or "4 bars T". A number a player can
 /// read beats a unit cut to "…", and a "k" is never lost, since 1.0 would
 /// then read as 1 Hz. The accessible value keeps the unit whole.
 pub fn short_value(text: &str, width: f32, size: f32) -> Cow<'_, str> {
+    shortened(text, width, size, false)
+}
+
+/// Whether `text` must close up to fit `width`: its number and unit are
+/// drawn with no space between them.
+fn closes_up(text: &str, width: f32, size: f32) -> bool {
+    match text.split_once(' ') {
+        Some((number, unit)) if number.ends_with(|c: char| c.is_ascii_digit()) && !unit.contains(' ') => {
+            !short_value(text, width, size).contains(' ')
+        }
+        _ => false,
+    }
+}
+
+/// The values of a row of like values, each as short as it must be for its
+/// width, where values with the same unit on one line share the closed-up
+/// form if any of them needs it: "0ms" beside "200ms", never "0 ms"
+/// (designer, 2026-12-21). Only the closed-up form is shared; a value that
+/// must shorten further does so alone. Each entry is the line's top, the
+/// text, its width, and its size.
+pub fn strip_values(values: &[(f32, &str, f32, f32)]) -> Vec<String> {
+    let unit = |text: &str| text.split_once(' ').map(|(_, unit)| unit.to_string());
+    values
+        .iter()
+        .map(|&(line, text, width, size)| {
+            let closed = unit(text).is_some_and(|own| {
+                values.iter().any(|&(other_line, other, other_width, other_size)| {
+                    (other_line - line).abs() < 0.5
+                        && unit(other).as_ref() == Some(&own)
+                        && closes_up(other, other_width, other_size)
+                })
+            });
+            shortened(text, width, size, closed).into_owned()
+        })
+        .collect()
+}
+
+/// [`short_value`], from the closed-up forms on when `closed`.
+fn shortened(text: &str, width: f32, size: f32, closed: bool) -> Cow<'_, str> {
     let fits = |text: &str| text_width(text, size) <= width;
-    if fits(text) {
+    if fits(text) && !closed {
         return text.into();
     }
     match text.split_once(' ') {
         Some((number, unit)) if number.ends_with(|c: char| c.is_ascii_digit()) && !unit.contains(' ') => {
-            let spaced = fewer_decimals(number, 2).map(|number| format!("{number} {unit}"));
+            let spaced = std::iter::once(text.to_string()).filter(|_| !closed).chain(
+                fewer_decimals(number, 2)
+                    .filter(|_| !closed)
+                    .map(|number| format!("{number} {unit}")),
+            );
             let closed = std::iter::once(number.to_string())
                 .chain(fewer_decimals(number, 2))
                 .map(|number| format!("{number}{unit}"));
@@ -835,6 +1011,17 @@ pub fn short_value(text: &str, width: f32, size: f32) -> Cow<'_, str> {
                 number.into()
             }
         }
+        // A number with no unit takes fewer decimals by the same floor,
+        // "−10.0", before a digit is cut.
+        _ if fits(text) => text.into(),
+        None if text.parse::<f64>().is_ok() || text.starts_with('\u{2212}') => fewer_decimals(text, 2)
+            .find(|short| fits(short))
+            .map_or(text.into(), Cow::Owned),
+        // A dotted or a triplet note length takes the short form musicians
+        // know from tempo-synced controls, "4 bars D" and "4 bars T", as its
+        // last word sets the value and must stay (designer, 2026-12-21).
+        _ if text.ends_with(" dotted") => format!("{} D", &text[..text.len() - " dotted".len()]).into(),
+        _ if text.ends_with(" triplet") => format!("{} T", &text[..text.len() - " triplet".len()]).into(),
         // "Dark 100" reads as well as "Dark 100%".
         _ => text.strip_suffix('%').unwrap_or(text).into(),
     }

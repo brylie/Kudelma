@@ -17,3 +17,14 @@ fn width_follows_the_size_and_the_letters() {
     assert!(text_width("MMM", 11.0) > text_width("iii", 11.0));
     assert_eq!(text_width("", 11.0), 0.0);
 }
+
+/// The width table holds each measured character once, sorted, so a lookup
+/// finds it, and a character the font lacks counts as wide as the size.
+#[test]
+fn the_width_table_holds_each_measured_character_in_order() {
+    let table: Vec<char> = widths::WIDTHS.iter().map(|&(c, _)| c).collect();
+    let mut measured: Vec<char> = MEASURED.chars().collect();
+    measured.sort_unstable();
+    assert_eq!(table, measured);
+    assert_eq!(glyph_width('か'), 1.0, "a fallback glyph");
+}

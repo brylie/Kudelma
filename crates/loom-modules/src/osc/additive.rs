@@ -108,7 +108,7 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
         6,
         &[
             Widget::knob(0, 0, "tune"),
-            Widget::number(3, 0, "octave").wide(3),
+            Widget::number(3, 0, "octave").wide(4),
             Widget::number(9, 0, "partials").wide(3),
             Widget::knob(0, 3, "slope"),
             Widget::knob(3, 3, "balance"),

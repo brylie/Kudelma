@@ -1435,7 +1435,8 @@ fn a_value_cut_on_the_tile_is_whole_for_a_screen_reader() {
 /// field shows it exactly (rule 5; control-ranges.md, Showing the value).
 #[test]
 fn a_level_is_spoken_as_its_tile_shows_it() {
-    let (mut ui, module, widget, gain) = ui_with_control(&eq::EQ, "Low gain");
+    // The first of the three "Gain" captions is the low band's.
+    let (mut ui, module, widget, gain) = ui_with_control(&eq::EQ, "Gain");
     let set = request(Action::SetValue, gain, Some(ActionData::NumericValue(-0.938)));
     let now = ui.now();
     act_at(&mut ui, set, now);

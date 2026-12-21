@@ -2117,7 +2117,17 @@ pub fn armed_in_focus(kind: &WidgetViewKind, rect: Rect, style: &Style, px: f32)
     match kind {
         WidgetViewKind::Select { .. } | WidgetViewKind::Number { .. } => {
             let width = style.canvas.learn_armed_width * px;
-            let bar = |x: f32| Rect::new(Point::new(x, inner.y), Size::new(width, inner.height));
+            // In a symbol's cell the bars run down the symbol and end a
+            // little above its value's digits, so the value stays whole
+            // while it changes (designer, 2026-12-21).
+            let height = if matches!(kind, WidgetViewKind::Number { symbol: Some(_), .. }) {
+                let digits =
+                    symbol_value_centre(rect, style).y - loom_style::text::ABOVE_MIDDLE * crate::tile_text::LABEL_SIZE;
+                digits - style.canvas.controls.symbol_clear * px - inner.y
+            } else {
+                inner.height
+            };
+            let bar = |x: f32| Rect::new(Point::new(x, inner.y), Size::new(width, height));
             ArmedInFocus::Ends([bar(inner.x), bar(inner.x + inner.width - width)])
         }
         _ => ArmedInFocus::Ring(inner, (radius - focus).max(0.0)),

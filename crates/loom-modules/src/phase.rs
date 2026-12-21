@@ -80,7 +80,7 @@ pub static PHASE: ModuleDescriptor = ModuleDescriptor {
         7,
         &[
             Widget::face(0, 0, 11, 4, &PHASE_FACE),
-            Widget::number(2, 4, "octave").wide(3),
+            Widget::number(1, 4, "octave").wide(4),
             Widget::knob(6, 4, "tune"),
         ],
     ),

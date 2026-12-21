@@ -40,7 +40,7 @@ Struck bars, bells, bowls, and tines, calculated as you play: marimba, vibraphon
 
 ## Panel
 
-16 by 12 grid units.
+17 by 12 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)

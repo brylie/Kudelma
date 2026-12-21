@@ -36,7 +36,7 @@ A triangle wave at the pitch, with few harmonics and smoothed corners for clean 
 
 ## Panel
 
-6 by 3 grid units.
+7 by 3 grid units.
 
 - Knob: **Tune** (`tune`)
 - Number: **Octave** (`octave`)

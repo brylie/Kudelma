@@ -64,7 +64,7 @@ pub static SINE: ModuleDescriptor = ModuleDescriptor {
             sync: HardSync::new(),
         })
     }),
-    panel: Panel::new(6, 3, &TUNING_KNOBS),
+    panel: Panel::new(7, 3, &TUNING_KNOBS),
     displays: &[],
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
@@ -141,7 +141,7 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
             sync: HardSync::new(),
         })
     }),
-    panel: Panel::new(6, 3, &TUNING_KNOBS),
+    panel: Panel::new(7, 3, &TUNING_KNOBS),
     displays: &[],
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
@@ -243,12 +243,12 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
         })
     }),
     panel: Panel::new(
-        9,
+        10,
         3,
         &[
             Widget::knob(0, 0, "tune"),
-            Widget::number(3, 0, "octave").wide(3),
-            Widget::knob(6, 0, "width"),
+            Widget::number(3, 0, "octave").wide(4),
+            Widget::knob(7, 0, "width"),
         ],
     ),
     displays: &[],
@@ -353,7 +353,7 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
             sync: HardSync::new(),
         })
     }),
-    panel: Panel::new(6, 3, &TUNING_KNOBS),
+    panel: Panel::new(7, 3, &TUNING_KNOBS),
     displays: &[],
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],

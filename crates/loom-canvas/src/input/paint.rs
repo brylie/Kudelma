@@ -966,7 +966,58 @@ impl CanvasModel<'_> {
             let active = active
                 .filter(|(id, _)| *id == module.id)
                 .and_then(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())));
+            // A focused value is drawn last, on its plate over the
+            // captions beside it (designer, 2026-12-21).
+            let mut plated: Option<(Rect, String, Point, Align, f32)> = None;
+            // A caption the plate meets is hidden whole while it is up, so
+            // no word shows cut at the plate's edge.
+            let mut plate_area = None;
+            // A row of like values shares one form (`strip_values`).
+            let mut boxes = Vec::new();
             tile_text::for_each(module, self.style, |item| {
+                if let TextKind::Value(widget) = item.kind {
+                    boxes.push((
+                        widget,
+                        item.bounds().y,
+                        self.box_text(values, module, widget).to_string(),
+                        item.width,
+                        item.size,
+                    ));
+                }
+            });
+            let strip: Vec<(f32, &str, f32, f32)> = boxes
+                .iter()
+                .map(|(_, line, text, width, size)| (*line, text.as_str(), *width, *size))
+                .collect();
+            let forms: HashMap<usize, String> = boxes
+                .iter()
+                .map(|(widget, ..)| *widget)
+                .zip(crate::tile_text::strip_values(&strip))
+                .collect();
+            tile_text::for_each(module, self.style, |item| {
+                if let (Some(text), TextKind::Caption(index)) = (
+                    item.caption_replacement(module, self.style, active, self.learn),
+                    item.kind,
+                ) && module.panel.widgets[index].value_replaces_caption()
+                    && crate::input::learned_label(self.learn, module.id, item.kind).is_none()
+                {
+                    plate_area = Some((index, item.value_plate(module, self.style, &text)));
+                }
+            });
+            tile_text::for_each(module, self.style, |item| {
+                if let (Some((owner, plate)), TextKind::Caption(index)) = (plate_area, item.kind)
+                    && index != owner
+                {
+                    let half = crate::scene::text_width(&item.content, item.size) * 0.5;
+                    let line = item.bounds();
+                    let drawn = Rect::new(
+                        Point::new(item.anchor.x - half, line.y),
+                        Size::new(2.0 * half, line.height),
+                    );
+                    if drawn.intersects(plate) {
+                        return;
+                    }
+                }
                 let (size, colour, weight) = match item.kind {
                     // A panel alone has no header.
                     TextKind::Title | TextKind::Badge if self.is_panel() => return,
@@ -988,7 +1039,10 @@ impl CanvasModel<'_> {
                         let shown = self.box_text(values, module, widget);
                         // The one format for each unit, "50.0 ms", under a
                         // symbol too (module-faces.md, rule 8).
-                        let short = crate::tile_text::short_value(shown, item.width, item.size);
+                        let short = forms.get(&widget).map_or_else(
+                            || crate::tile_text::short_value(shown, item.width, item.size),
+                            |form| form.as_str().into(),
+                        );
                         let shown = crate::scene::fit_label(&short, item.width, item.size);
                         let empty = values.get(module.id, widget).is_some_and(|value| value.empty);
                         painter.text(&one_line(
@@ -1150,6 +1204,15 @@ impl CanvasModel<'_> {
                     _ => (label_px, self.style.surfaces.text_dim, Weight::Regular),
                 };
                 let substitute = item.caption_replacement(module, self.style, active, self.learn);
+                if let (Some(text), TextKind::Caption(index)) = (&substitute, item.kind)
+                    && module.panel.widgets[index].value_replaces_caption()
+                    && crate::input::learned_label(self.learn, module.id, item.kind).is_none()
+                {
+                    let plate = item.value_plate(module, self.style, text);
+                    let anchor = item.replacement_anchor(module, self.style, text);
+                    plated = Some((plate, text.to_string(), anchor, item.align, size));
+                    return;
+                }
                 // A lit button's body is pressed in, so its label moves down
                 // with it and stays centred in the box drawn.
                 let pressed = match item.kind {
@@ -1202,6 +1265,22 @@ impl CanvasModel<'_> {
                     weight,
                 ));
             });
+            if let Some((plate, text, anchor, align, size)) = plated {
+                painter.quad(Quad::filled(
+                    Rect::new(to_screen(plate.position()), plate.size() * zoom),
+                    self.style.surfaces.tile,
+                    0.0,
+                ));
+                painter.text(&one_line(
+                    &text,
+                    size,
+                    plate.width * zoom,
+                    align,
+                    to_screen(anchor),
+                    self.style.surfaces.text,
+                    clip,
+                ));
+            }
             if step != Detail::HeaderAndJacks {
                 self.paint_chord_prompt(module, zoom, label_px, clip, &to_screen, painter);
             }
