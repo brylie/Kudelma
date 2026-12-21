@@ -20,6 +20,7 @@ pub mod contour;
 pub mod number_line;
 pub mod phase_ring;
 pub mod taps;
+pub mod time_trace;
 
 use crate::trace::Segment;
 use loom_style::{DARK, Style};
@@ -88,6 +89,13 @@ pub enum Archetype {
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
     Bar,
+    /// The last seconds of a module's signals, scrolling to the left
+    /// (module-faces.md, The time trace).
+    TimeTrace {
+        /// True when a gate is lit in a lane under the plot, which makes
+        /// the face taller at its smallest.
+        lane: bool,
+    },
 }
 
 impl Archetype {
@@ -104,6 +112,8 @@ impl Archetype {
             Self::Body => DARK.faces.min.body,
             Self::Contour { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
+            Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
+            Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
         }
     }
 }
@@ -272,6 +282,9 @@ pub enum FacePicture {
     Contour(contour::ContourPicture),
     /// A bar face's cells, grouped as the time signature counts them.
     Bar(bar::BarPicture),
+    /// A time trace: its lines, lane, and marks are all in its trace, drawn
+    /// in the trace buffer, so the still picture is the well alone.
+    TimeTrace,
 }
 
 /// One response curve.
@@ -417,6 +430,7 @@ impl FaceLayout {
             Archetype::ResponseCurve => Self::curve(rect, 0),
             Archetype::NumberLine
             | Archetype::Bar
+            | Archetype::TimeTrace { .. }
             | Archetype::PhaseRing(_)
             | Archetype::Taps(_)
             | Archetype::Chain
@@ -498,6 +512,7 @@ impl FaceLayout {
             Archetype::Taps(_) => taps::handle_centre(self, place),
             Archetype::ResponseCurve
             | Archetype::Bar
+            | Archetype::TimeTrace { .. }
             | Archetype::NumberLine
             | Archetype::Chain
             | Archetype::Body
@@ -747,6 +762,7 @@ pub(crate) fn build(
             bar::build(layout, picture, style, shapes);
             return;
         }
+        FacePicture::TimeTrace => return,
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
             if full {
@@ -935,9 +951,11 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
             vec![handle_disc(layout.handle_rect(*place), style)]
         }
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
-        FacePicture::NumberLine(_) | FacePicture::PhaseRing(_) | FacePicture::Chain(_) | FacePicture::Bar(_) => {
-            Vec::new()
-        }
+        FacePicture::NumberLine(_)
+        | FacePicture::PhaseRing(_)
+        | FacePicture::Chain(_)
+        | FacePicture::Bar(_)
+        | FacePicture::TimeTrace => Vec::new(),
     }
 }
 

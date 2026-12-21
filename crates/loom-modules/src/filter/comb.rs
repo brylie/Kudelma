@@ -108,6 +108,7 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .percent()
         .smooth(GLIDE_SECONDS)
         .shown_when("form", PEAKS),

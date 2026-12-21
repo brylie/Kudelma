@@ -79,12 +79,10 @@ impl CanvasModel<'_> {
             }
             let full = step == Detail::Full;
             for widget in 0..module.panel.widgets.len() {
-                let Some((_, layout, value)) = self.face_parts(module.id, widget) else {
+                let Some((_, layout, value)) = self.face_parts(module.id, widget).filter(|(_, layout, _)| layout.fits)
+                else {
                     continue;
                 };
-                if !layout.fits {
-                    continue;
-                }
                 // A number line's dots and arrows: at the Reduced step,
                 // only the output's dot (rule 7).
                 // What the frame budget let it draw, or with nothing held,
@@ -153,6 +151,7 @@ impl CanvasModel<'_> {
                     }
                     (
                         crate::face::FacePicture::Response
+                        | crate::face::FacePicture::TimeTrace
                         | crate::face::FacePicture::Taps(_)
                         | crate::face::FacePicture::Chain(_),
                         _,

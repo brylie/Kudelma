@@ -205,7 +205,8 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
                 4.0,
                 0.0,
             )
-        },
+        }
+        .signed(),
         whole(
             "inversion",
             // Not "Inversion": the step's own list has that name, and this

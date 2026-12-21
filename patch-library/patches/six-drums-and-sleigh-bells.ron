@@ -32,7 +32,7 @@ Patch(
                 Steps(on: [2, 3, 11, 12], values: [0, 0, 0.6, 0.75, 0, 0, 0, 0, 0, 0, 0, 0.6, 0.85]),
                 Steps(on: [0, 7], values: [1, 0, 0, 0, 0, 0, 0, 0.6]),
             ]),
-        }, position: Some((440.0, 300.0))),
+        }, position: Some((440.0, 380.0))),
         PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Hands and bells"), params: {"division": 1.0, "type2": "Gate", "type3": "Gate", "steps1": 14.0, "steps2": 10.0, "steps3": 4.0, "steps4": 14.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 3, 6, 7, 9, 12], values: [0.9, 0, 0, 0.6, 0, 0, 0.7, 0.5, 0, 0.8, 0, 0, 0.6]),
@@ -40,7 +40,7 @@ Patch(
                 Steps(on: [0, 1, 2, 3], values: [0.7, 0.25, 0.4, 0.3]),
                 Steps(on: [0, 4, 8, 12], values: [0.6, 0, 0, 0, 0.35, 0, 0, 0, 0.5, 0, 0, 0, 0.35]),
             ]),
-        }, position: Some((440.0, 880.0))),
+        }, position: Some((440.0, 920.0))),
         PatchModule(id: 5, kind: "loom.mod.random@1", label: Some("Where the stick lands"), params: {"mode": "Walk", "low": -1.0, "high": 1.0, "walk_size": 0.25}, position: Some((440.0, 0.0))),
         PatchModule(id: 6, kind: "loom.acoustic.drum@1", label: Some("Bass drum"), params: {"instrument": "Bass drum"}, position: Some((1440.0, 460.0))),
         PatchModule(id: 7, kind: "loom.acoustic.drum@1", label: Some("Snare drum"), params: {"instrument": "Snare drum"}, position: Some((1440.0, 920.0))),

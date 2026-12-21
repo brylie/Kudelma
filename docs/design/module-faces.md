@@ -10,7 +10,8 @@ What a module tile shows between its ports and its controls, so a player can see
   - The phase ring is **Implemented** with #947, on Phase, Phase Reset, Phase Reverse, Phase Scale, Phase Shift, Phase Trigger, Clock, and Euclidean Rhythm, and with [#116](https://github.com/brylie/LoomDSP/issues/116) on Clock to Phase and with [#576](https://github.com/brylie/LoomDSP/issues/576) on Phase Mirror, with its beat step under reduced motion and its marks in the frame budget ([The phase ring as built](#the-phase-ring-as-built)).
   - The Event lanes archetype's **bar form** is **Agreed** and built for the Transport, which drew a phase ring before (Brylie's decision, 2026-12-18; [The bar form](#the-bar-form)).
   - The taps face is **Implemented** with [#951](https://github.com/brylie/LoomDSP/issues/951) on the Delay, the Delay Line, and the All-Pass, and **Agreed** for the Reverb ([The taps face](#the-taps-face)). Its Tape form for the Delay is **Agreed** (Brylie, 2026-12-12; [The Tape form](#the-tape-form)).
-  - Not built yet: the other eight archetypes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
+  - The time trace is **Implemented** with #951 on Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply, with no handles yet ([The time trace](#the-time-trace)).
+  - Not built yet: the other seven archetypes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
   - **Implemented with #946 and #947**, as Agreed at the M2.5 plan sign-off (2026-11-30): [A face on a tile](#a-face-on-a-tile), [A face as a panel widget](#a-face-as-a-panel-widget), the new wording of rule 1, [Modes](#modes), [The response curve's handle](#the-response-curves-handle), [Spectrum's face](#spectrums-face), [The band](#the-band), [Reading a face's whole state](#reading-a-faces-whole-state), [Reduced motion](#reduced-motion), [Divide near zero](#divide-near-zero), [Which phase ring is which](#which-phase-ring-is-which), [Handles on the number line and the phase ring](#handles-on-the-number-line-and-the-phase-ring), [One voice](#one-voice), steps 5 and 6 of [Choosing a face for a new module](#choosing-a-face-for-a-new-module), rule 8, the new wording of rules 2, 3, and 7 and of the Continuous redraw policy, and the acceptance criteria marked M2.5. The technical design beside them is Agreed at the same sign-off: the face's data, where its live values come from, its lookups, its frequency axis, and its nodes in [A face as a panel widget](#a-face-as-a-panel-widget), the face as a stop, the handle as a target, their rings, the hidden handle, and the WAI-ARIA departures in [A face as a focus stop](#a-face-as-a-focus-stop), how S is built and checked by ear, how a phase ring steps under reduced motion, how Divide's counts are kept, and open point 13. The Curve module's docked editor is not in M2.5. Questions still open are under [Open points](#open-points).
 - **Decision behind it:** [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md) (module anatomy and face archetypes), with [ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md) (a face handle steps as its knob twin), building on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md) and [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Colours: [ADR-0052](../adr/0052-signal-colour-and-shape.md).
 - **Use case and requirements:** FR-CANVAS-10, FR-CANVAS-11, FR-CANVAS-14 (faces), FR-PANEL-09, NFR-UX-01, NFR-UX-03, NFR-UX-06 (a face's spoken line), NFR-UX-08 (floors), NFR-UX-09 (reduced motion), NFR-PERF-04.
@@ -93,6 +94,7 @@ These steps are part of the [checklist for a new module](visual-system.md#checkl
   | Phase ring | 64 px across with one ring; 96 px with two |
   | Taps | 160 × 75 px; 160 × 86 px with its readouts |
   | Contour | 160 × 64 px |
+  | Time trace | 165 × 75 px; 165 × 90 px with a lane |
 
 - **Given less room than its minimum,** a face shows its spoken line as text in its area instead of its picture. *Why:* a picture too small to read still costs drawing, and the words say the same. The text:
   - wraps inside the face's area, and is never smaller than `SMALL` at 100% zoom;
@@ -110,8 +112,9 @@ Which built modules use each of the faces M2.5 builds:
 | Phase ring | Phase, Phase Mirror, Phase Reset, Phase Reverse, Phase Scale, Phase Shift, Phase Split, Phase Trigger, Span Phase, Clock, Clock to Phase, Euclidean Rhythm |
 | Taps | Delay, Delay Line, All-Pass |
 | Event lanes, the bar form | Transport |
+| Time trace | Compare, Slew, Sample and Hold, Random, Ring Modulator, Multiply |
 
-That is 34 of the built modules. All-Pass sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
+That is 40 of the built modules. All-Pass sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
 
 ### A face as a focus stop
 
@@ -793,6 +796,52 @@ A form of the Event lanes archetype: it draws the beats of one bar as events in 
 - **Screen reader.** An image named "Transport bar. Bar 12, beat 3 of 4." Stopped: "Transport bar. Stopped at bar 12, beat 3 of 4." Its live part changes at most every 250 ms, never through a live region, and a reader hears it on focus or with S, as every face.
 - **Exposure.** The face stands for the Transport's `beat` display (`BarDraw::beat`), so the exposure picker still offers it, and a surface draws it as a light ([sub-patches](sub-patches.md#exposing)).
 
+### The time trace
+
+**Status:** Implemented with [#951](https://github.com/brylie/LoomDSP/issues/951) on Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply (the module designer's answers, 2026-12-20; the navigator's ruling, 2026-12-20). Code: `FaceDraw::TimeTrace` and `TraceDraw` in `loom-core`, `loom-canvas/src/face/time_trace.rs`, `loom-app/src/time_traces.rs` and `loom-app/src/faces/time_trace.rs`.
+
+A time trace draws the last 2 seconds of a module's signals, newest at the right, across the face's whole width. It answers "what does this do to a signal over time?", which a value now cannot.
+
+- **One rule for every trace.** A trace is the signal over time; a gate is a lane under it. Compare's gate, and the trigger of Sample and Hold and of Random, all draw in the lane, so a player learns once that a lit bar under the trace is a gate.
+- **The lines.** A module names its lines from its own ports (`TraceLine`), at most 6 with its marks.
+  - What comes out is its signal's colour at `faces.curve.width` (2.75 px).
+  - What a module is about when what comes out is only a gate in the lane, as Compare's A, is drawn as what comes out is.
+  - What goes in is thinner, `faces.trace.input` (1.5 px), and mixed toward the well by the lowest share of its role's colour that keeps 3:1: Audio 0.50, Modulation 0.60, Pitch 0.60, Gate 0.45, Phase 0.85. *Why width as well as strength:* Modulation at 0.60 is only about 2:1 from full, so strength alone would fail SC 1.4.1.
+  - A threshold the input is measured against, as Compare's B, or what cuts it, as Multiply's B, is dashed in the Modulation tint (`roles.modulation_text`), 2 px, 8 on and 4 off (G24). An input is never a handle.
+  - A line's colour is the signal type of the port it shows, as on its jack, never the cable's source's (ADR-0007).
+- **Where a line comes from.** An output reads its scope probe. An input reads the probe of the output its cable comes from. An unpatched input draws its normal as a flat line when the normal is a value (ADR-0043), over the moments the face's probes have, so every line starts at once; one normalled to the transport or to the module's own phase draws no line.
+- **The history.** The telemetry thread keeps, for each probe a face reads, the lowest and highest sample of each of 480 columns over the 2 seconds, and how many times the signal rose over the gate threshold in each. Each column is a fixed run of engine frames, so the columns of every probe line up. A face takes one column a pixel across, from 32 to 480. A column the line only moves across, its span no more than the move from its neighbours' middles plus a pixel, draws its middle, so a slope or a slow wave is one smooth line. A column that spans more, an audio band or a step, draws its low and its high. A slow signal draws as its line; an audio one as the band it fills. A frame clock that starts again starts the history again.
+- **The lane.** A bar `faces.trace.lane` (12 px) high, `faces.trace.lane_gap` (4 px) under the plot, on a 1 px base line in `faces.grid`, lit in its signal's colour while the gate is over the gate threshold. A lit run is at least `faces.trace.lane_min` (2 px) wide, so a pulse one sample long still shows; at the lane's right end it grows leftward, so it stays in the lane. An unpatched trigger draws an empty lane: its normal is 0, so it never fires.
+- **The range.** A range never moves continuously, so a threshold does not drift because the range moved.
+  - A module may fix it from its parameters (`TraceDraw::range`). Random fixes it from Low to High, whichever is lower, plus a tenth of the span at each end.
+  - Otherwise it is symmetric, from the steps ±1, ±2, ±5, ±10, and so on. It grows to the step that holds what is drawn at once, and shrinks one step only when the whole window fits inside 80% of the step below. It never goes below ±1. A mark that follows a line counts from that line, so Compare's window stays in view.
+  - The zero line is 1 px in `faces.grid` wherever zero is in view.
+- **Marks.** A module's parameters make its marks (`TraceMark`), each flat or following a line. A level is dashed as a threshold is. A band's edge is dashed thinner, 1.5 px, 4 on and 3 off. An edge nearer its threshold than `faces.trace.edge_clear` (4 px) draws no dashes, so the two do not read as hatching, and its band shows it. A zone is filled in the tint at `faces.line.zone_alpha` (0.18), with no edge. A span is filled at `faces.trace.span_alpha` (0.10).
+- **The faces.**
+
+  | Module | Lines | Marks | Panel |
+  |---|---|---|---|
+  | Compare | A bright, B as the threshold, Gate in the lane | Window: the band B ± Width filled with dashed edges. Hysteresis above 0: the hold zone, from B − H to B in Above and Rises, from B to B + H in Below and Falls, ± H round B in Equal, and H past each edge in Window (p1-modules.md, Compare) | 13 × 9: face 13 × 6, Mode, Hysteresis, Width under it |
+  | Slew | In, Out | None | 11 × 8: face 11 × 5, Rise and Fall under it |
+  | Sample and Hold | In, Out, Trigger in the lane | None | 11 × 9: face 11 × 6, Mode centred under it |
+  | Random | Out, Trigger in the lane | The span from Low to High, each end dashed | 12 × 12: face 12 × 6, Mode and Distribution, then Range, Walk size, and Glide |
+  | Ring Modulator | In, Out | None | 11 × 8: face 11 × 5, Frequency and Mix under it |
+  | Multiply | A, B dashed, Out | None | 11 × 5: the face alone, as it has no parameters |
+
+  Ring Modulator and Multiply draw the envelope band: at audio rate over 2 s, the face shows the level over time, a VCA's envelope, tremolo, or gating. The fine waveform is a Scope's job. Ring Modulator's own sine is left out: at this scale it is one more solid band, and its frequency is in the knob.
+- **No handles yet.** Every value keeps its control on the tile. The archetype row's Drag cell is the plan, not built. With no handle, nothing on a time trace is orange (rule 4).
+- **Silence.** A face that has heard no sample from any probe it reads draws no path, not even its lane, its zero line, or a fixed mark such as Random's span, and shows the no-signal text, as Spectrum's face does. A gate that is heard and held low draws its empty lane.
+- **Drawing.** The whole picture is the face's trace, built on the telemetry thread and drawn in the trace buffer, so a scrolling trace builds no tile again. From bottom to top: the span and zones, the zero line, the lane, the inputs, the edges, the outputs, and the thresholds last, so a dashed B shows over an output's band. A moving trace waits for the frame budget's tick, as Spectrum's face does.
+- **Reduced motion.** Each trace is a still snapshot each second, with "1 s ago" in its age row under the picture, as every snapshot. The lane is part of the picture.
+- **Reduced zoom (the Reduced step).** Only the module's own outputs are drawn, whatever their look: Compare keeps its gate lane. Inputs, marks, and the zero line drop.
+- **Screen reader.** The name is the module, "time trace", and the mode where there is one (rule 2). The description says what the plot shows, as "A and B over the last 2 seconds. Gate under them.", then the live values:
+  - each line on the plot says its newest value, or for audio its peak in the window, as "A 0.50, B minus 0.25." or "In peak 0.85, Out peak 0.34.";
+  - each lane says whether its gate is high and how many times it rose in the window, two rises in one column counted as two: "Gate high, rose 3 times in the last 2 seconds.", or "did not rise";
+  - a module with more than one voice adds "voice 1" to the line S reads ([One voice](#one-voice)).
+
+  The live values change at most every 250 ms, never through a live region; S reads the whole line.
+- **Not built yet.** The "+1" and "−1" labels at the plot's ends and the "voice 1" label on the plot; the white dot at the output's newest value; Slew's longer window, from 2, 5, and 20 s by its longest time; and the other modules of the archetype row. Bit Reducer's still picture on a fixed tone is a departure from the row, proposed and not agreed.
+
 ### One voice
 
 **Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947)).
@@ -917,6 +966,17 @@ The taps face's Tape form (Agreed, not built yet):
 - [ ] With reduced motion the tape is a still snapshot each second with its age label, the heads hold still with no wobble, and a glide steps every 250 ms (headless test).
 - [ ] The four new sizes are tokens in the `faces` group and in the token export; no colour is added to `uses.rs` (style tests).
 
+The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed):
+
+- [x] Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply name the time trace, and the table of built modules matches it; the registry refuses a time trace with no lines or too many, a line that names no port, no output drawn bright or in the lane, a threshold from an output, or a handle (`the_built_faces_match_their_archetype`, and the registry's check of every built-in).
+- [x] Each line's columns hold the lowest and highest sample, a slow signal draws as its line and an audio one as its band, the lines of two probes stay in step, a history not yet full starts empty, and a clock that starts again starts the history again (`a_steady_value_is_a_flat_line`, `an_audio_signal_fills_its_band`, `the_lines_of_two_probes_stay_in_step`, `a_normal_is_flat_and_the_past_starts_empty`, `a_clock_that_starts_again_starts_the_history_again`).
+- [x] A gate lights its lane where it is high, and a pulse one sample long still shows (`a_gate_lights_its_lane_where_it_is_high`, `a_short_pulse_still_shows`).
+- [x] The range takes the 1, 2, 5 steps, never below ±1, grows at once and shrinks one step only within 80% of the step below, and counts a mark from its line; Random's range is fixed (`a_fitted_plot_takes_the_smallest_step_that_holds_it`, `a_quiet_signal_stays_at_plus_and_minus_one`, `the_range_grows_at_once_and_shrinks_slowly`, `a_window_round_its_line_stays_in_view`).
+- [x] Marks draw flat or follow their line, zones and spans fill, and the zero line shows where zero is in view; every look draws in its colour, the output on top (`marks_are_flat_or_follow_their_line`, `a_span_fills_from_end_to_end`, `the_zero_line_is_drawn_where_zero_is_in_view`, `every_look_draws_in_its_colour`).
+- [x] Every role's input line keeps 3:1 on the well (`every_trace_input_line_keeps_three_to_one`).
+- [x] At the Reduced step only the module's own outputs go (`reduced_sends_the_outputs_only`).
+- [x] The words name the plot's lines and the lane, then each line's value or peak, and each lane's state and rises (`compare_names_its_inputs_and_its_gate`, `compare_says_its_values_and_its_gate`, `no_rise_says_it_did_not_rise`, `with_reduced_motion_a_time_trace_says_its_age_and_why`, `audio_says_its_peak_and_an_empty_line_says_nothing`, `each_line_reports_what_it_reads_now`).
+
 ## Decisions made for this spec
 
 | Decision | Choice | Where |
@@ -928,6 +988,7 @@ The taps face's Tape form (Agreed, not built yet):
 | The key that reads a whole face (designer, 2026-11-29) | S on a focused face | Reading a face's whole state |
 | Where reduced motion is set (designer, 2026-11-29) | It follows the system, with Follow system, On, and Off in Preferences; motion only | Reduced motion |
 | Divide near zero (designer, 2026-11-29) | A line at zero and two counts; a face never draws a zone the module does not have | Divide near zero |
+| The time trace's first build (designer and navigator, 2026-12-20) | 2 s on every face; a gate is a lane under the trace; a fixed or stepped range; B dashed in the Modulation tint; hysteresis as a one-sided hold zone; no handles; live words in this build; labels, the now dot, and Slew's longer window later | The time trace |
 | Rings without a phase input (designer, 2026-11-29) | One ring; with an input, the input outside and the output inside | Which phase ring is which |
 | A face's display values and scheduling (navigator, 2026-11-30; open point 13) | They keep the module scheduled, as a light's display values do today; narrowing the rule is not M2.5 | Open point 13 |
 | Reduced motion at a Linux start (navigator, 2026-11-30) | Follow system reports Reading for at most 500 ms, while the first portal read is on its way, and treats it as motion reduced | Reduced motion; [preferences](preferences.md#reduced-motion) |
@@ -984,7 +1045,7 @@ The taps face's Tape form (Agreed, not built yet):
 
 ## Out of scope
 
-- The other eight archetypes' renderers, until each has its section here. [#951](https://github.com/brylie/LoomDSP/issues/951) builds them one archetype at a time, in M3, the taps face first and the transfer curve last (Brylie, 2026-12-06). The transfer curve's voice dots are a list from its first build. The pitch number line, for the Pitch Quantiser and Scale and Tuning, comes in a number-line pull request of its own.
+- The other seven archetypes' renderers, until each has its section here. [#951](https://github.com/brylie/LoomDSP/issues/951) builds them one archetype at a time, in M3, the taps face first and the transfer curve last (Brylie, 2026-12-06). The transfer curve's voice dots are a list from its first build. The pitch number line, for the Pitch Quantiser and Scale and Tuning, comes in a number-line pull request of its own.
 - Faces on front panels (FR-PANEL-01): they follow once tiles have them.
 - The cue bus and listening to a port, shown on the design canvas's patch view.
 - Values for each voice on a face ([#950](https://github.com/brylie/LoomDSP/issues/950)); until then, [One voice](#one-voice).

@@ -842,12 +842,11 @@ impl<'a> CanvasModel<'a> {
                             .map(crate::budget::Newest::Bar),
                         Some(
                             crate::face::FacePicture::Response
+                            | crate::face::FacePicture::TimeTrace
                             | crate::face::FacePicture::Taps(_)
                             | crate::face::FacePicture::Chain(_),
                         )
-                        | None => {
-                            continue;
-                        }
+                        | None => continue,
                     }
                 };
                 faces.push(crate::budget::MovingFace {

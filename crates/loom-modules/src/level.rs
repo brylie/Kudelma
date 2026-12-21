@@ -192,6 +192,7 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
         unit: "dB",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .smooth(0.005)],
     role: ModuleRole::Dsp(|config| {
         Box::new(ConstantLevel {
@@ -292,6 +293,7 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
         .smooth(0.005),
         ParamSpec {
@@ -304,6 +306,7 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
         .smooth(0.005),
     ],
@@ -453,6 +456,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .smooth(0.005)
         .ranges(SCALE_RANGES, DEFAULT_RANGE),
         ParamSpec {
@@ -465,6 +469,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .smooth(0.005)
         .ranges(SCALE_RANGES, DEFAULT_RANGE),
     ],
@@ -575,6 +580,7 @@ const fn range_end(name: &'static str, label: &'static str, description: &'stati
         options: ParamOptions::DEFAULT,
     }
     .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
+    .signed()
     .smooth(0.005)
 }
 
@@ -824,17 +830,34 @@ pub static SLEW: ModuleDescriptor = ModuleDescriptor {
             slew: loom_dsp::slew::Slew::new(config.sample_rate),
         })
     }),
+    // The time trace across the tile, the two times centred under it
+    // (module-faces.md, The time trace).
     panel: Panel::new(
+        11,
         8,
-        3,
         &[
-            Widget::symbol(0, 0, "rise", crate::symbols::SYMBOL_RISE).wide(4),
-            Widget::symbol(4, 0, "fall", crate::symbols::SYMBOL_FALL).wide(4),
+            Widget::face(0, 0, 11, 5, &SLEW_FACE),
+            Widget::symbol(1, 5, "rise", crate::symbols::SYMBOL_RISE).wide(4),
+            Widget::symbol(6, 5, "fall", crate::symbols::SYMBOL_FALL).wide(4),
         ],
     ),
     displays: &[],
     data: &[],
     roles: &[],
+};
+
+/// Slew's time trace: the input faint, and the output bright, a step
+/// softened into a ramp (module-faces.md, The time trace).
+static SLEW_FACE: FaceSpec = FaceSpec {
+    kind: loom_core::FaceKind::TimeTrace,
+    handles: &[],
+    reads: &[],
+    mode: None,
+    draws: loom_core::FaceDraw::TimeTrace(loom_core::TraceDraw {
+        lines: &[loom_core::TraceLine::input("in"), loom_core::TraceLine::output("out")],
+        range: None,
+        marks: loom_core::no_marks,
+    }),
 };
 
 /// State for `loom.level.slew`: the rise and fall times, and the limiter.

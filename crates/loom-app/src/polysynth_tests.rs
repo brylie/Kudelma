@@ -105,9 +105,9 @@ fn a_screen_reader_finds_the_voice_controls_on_the_polysynth() {
     assert_eq!(amount.range(), Some((-0.01, 0.01)));
     assert_eq!(amount.number(), Some(0.0003));
     assert_eq!(amount.numeric_step(), Some(0.0002));
-    assert_eq!(shown_text(&ui, SPREAD, param!(voice::SPREAD, "amount")), "0.0003");
+    assert_eq!(shown_text(&ui, SPREAD, param!(voice::SPREAD, "amount")), "+0.0003");
     let limit = "The front panel limits it to 0.0000 to 0.0030";
-    assert_eq!(amount.description(), Some(format!("0.0003. {limit}").as_str()));
+    assert_eq!(amount.description(), Some(format!("+0.0003. {limit}").as_str()));
     assert!(amount.offers(Action::Increment));
     assert_eq!(options(&mut ui, SPREAD, "Mode"), ["Even", "Series", "Random"]);
     assert_eq!(
@@ -119,7 +119,7 @@ fn a_screen_reader_finds_the_voice_controls_on_the_polysynth() {
     let tree = ui.a11y_tree();
     let inspector = tree.node_by_id(&row(SPREAD, Kind::Param, "amount")).node("Amount");
     assert_eq!(inspector.role(), Role::Slider);
-    assert_eq!(inspector.description(), Some("0.0003"));
+    assert_eq!(inspector.description(), Some("+0.0003"));
     assert_eq!(inspector.number(), Some(0.0003));
     assert_eq!(inspector.numeric_step(), Some(0.00002));
     assert_eq!(inspector.range(), Some((-0.01, 0.01)));

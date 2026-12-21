@@ -131,6 +131,40 @@ fn a_hard_stroke_falls_to_its_note() {
     assert!(early(1.0, 0.0)[0].abs() < 5.0);
 }
 
+/// A huge positive gate makes a real stroke. When the pitch overflows
+/// in hertz the drum keeps its last note. Compare every sample, including
+/// the part of the ring after the recovery check's settling time.
+#[test]
+fn the_snare_rings_like_an_ordinary_stroke_after_huge_inputs() {
+    use loom_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_SETTLE, EXTREME_START};
+
+    let end = EXTREME_START + EXTREME_FRAMES;
+    let input = |rest, first, second| {
+        let mut cable = vec![rest; EXTREME_RENDER];
+        cable[EXTREME_START..EXTREME_FLIP].fill(first);
+        cable[EXTREME_FLIP..end].fill(second);
+        cable
+    };
+    let stroke = |pitch: &[f32], gate: &[f32], velocity: &[f32]| {
+        let mut drum = make(&[(Drum::INSTRUMENT, SNARE as f32)]);
+        play(&mut *drum, 512, &[pitch, gate, velocity], 1)
+    };
+    let high = f32::MAX;
+    let note = input(0.0, 0.0, 0.0);
+    let loud = input(1.0, 1.0, 1.0);
+    let ordinary = stroke(&note, &input(0.0, 1.0, 1.0), &loud);
+    assert!(size(&ordinary[end + EXTREME_SETTLE..]) > 0.0);
+    let all = |a, b| {
+        let pair = input(0.0, a, b);
+        stroke(&pair, &pair, &input(1.0, a, b))
+    };
+    assert_eq!(all(high, high), ordinary);
+    assert!(all(-high, -high).iter().all(|&x| x == 0.0));
+    // Both falling pitches reach the lowest note the drum plays.
+    let bent = stroke(&input(0.0, 0.0, -1.0), &input(0.0, 1.0, 0.0), &loud);
+    assert_eq!(all(high, -high), bent);
+}
+
 /// A very soft stroke leaves the wires still, and a hard one throws them.
 #[test]
 fn a_soft_stroke_does_not_rattle() {
@@ -296,6 +330,52 @@ fn each_voice_has_its_own_noise() {
     let voice = |voice| play_as(voice, &mut *make(&[(Drum::INSTRUMENT, SNARE as f32)]), &inputs, 1);
     assert_eq!(voice(1), voice(1));
     assert_ne!(voice(1), voice(2));
+}
+
+/// Both drums with noise show Seed. Only a snare has wire controls.
+#[test]
+fn each_drum_shows_its_own_controls() {
+    let mut values: Vec<_> = DRUM.params.iter().map(|param| param.default).collect();
+    for (index, drum) in Instrument::ALL.into_iter().enumerate() {
+        values[Drum::INSTRUMENT] = index as f32;
+        let wires = drum.has_snares();
+        assert_eq!(
+            DRUM.is_shown(Drum::SEED, &values),
+            wires || drum == Instrument::BassDrum
+        );
+        assert_eq!(DRUM.is_shown(Drum::SNARES, &values), wires);
+        assert_eq!(DRUM.is_shown(Drum::SNARE_TENSION, &values), wires);
+    }
+}
+
+/// Seed picks a different upper ring on the bass drum. Reset repeats it.
+#[test]
+fn the_bass_drum_repeats_its_seed() {
+    let with = |seed| make(&[(Drum::INSTRUMENT, BASS as f32), (Drum::SEED, seed)]);
+    let mut drum = with(1.0);
+    let first = hit(&mut *drum, 40.0, 1.0, 4800);
+    assert_ne!(first, hit(&mut *with(2.0), 40.0, 1.0, 4800));
+    drum.reset();
+    assert_eq!(first, hit(&mut *drum, 40.0, 1.0, 4800));
+}
+
+/// A bass drum roll keeps the noise and the modes together across an edit.
+/// A hand can stop that same stroke after the swap.
+#[test]
+fn the_bass_drum_keeps_its_tail_across_an_edit() {
+    let params = [(Drum::INSTRUMENT, BASS as f32), (Drum::RING, 3.0)];
+    let mut first = make(&params);
+    for strength in [1.0, 0.4, 0.8] {
+        let _ = hit(&mut *first, 40.0, strength, 3600);
+    }
+    let mut second = make(&params);
+    assert!(second.copy_state_from(&*first));
+    assert_eq!(rest(&mut *first, 40.0, 4800), rest(&mut *second, 40.0, 4800));
+    second.set_param(Drum::DAMP, 1.0);
+    let open = rest(&mut *first, 40.0, 12_000);
+    let stopped = rest(&mut *second, 40.0, 12_000);
+    assert!(size(&stopped[9600..]) < 0.01 * size(&open[9600..]));
+    assert!(read(&*second)[1] < 0.05);
 }
 
 /// The ring time that the face tells counts the hand on the skin.

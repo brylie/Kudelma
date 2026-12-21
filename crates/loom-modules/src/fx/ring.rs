@@ -12,6 +12,7 @@ use loom_core::{
     ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
     roles,
 };
+use loom_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceLine};
 use loom_dsp::blend::{Law, MemberFade};
 use loom_dsp::oscillator::sine;
 use loom_dsp::phase::Phasor;
@@ -97,10 +98,38 @@ pub static RING: ModuleDescriptor = ModuleDescriptor {
         .sets_unplugged("modulator", &["plays its own sine"], "replaces the own sine", &[]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Ring::new(config))),
-    panel: Panel::new(7, 3, &[Widget::knob(0, 0, "frequency"), Widget::knob(4, 0, "mix")]).spoken(spoken_line),
+    // The time trace across the tile, the two knobs centred under it
+    // (module-faces.md, The time trace).
+    panel: Panel::new(
+        11,
+        8,
+        &[
+            Widget::face(0, 0, 11, 5, &RING_FACE),
+            Widget::knob(2, 5, "frequency"),
+            Widget::knob(6, 5, "mix"),
+        ],
+    )
+    .spoken(spoken_line),
     displays: &[],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
+};
+
+/// Ring Modulator's time trace: the input faint and the output bright. At
+/// audio rate over two seconds each is the band it fills, so the face shows
+/// the level over time: what Mix and the modulator do to it. Its own sine
+/// is left out, as at this scale it is one more solid band; its frequency
+/// is in the knob (module-faces.md, The time trace).
+static RING_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::TimeTrace,
+    handles: &[],
+    reads: &[],
+    mode: None,
+    draws: FaceDraw::TimeTrace(TraceDraw {
+        lines: &[TraceLine::input("in"), TraceLine::output("out")],
+        range: None,
+        marks: loom_core::no_marks,
+    }),
 };
 
 /// A frequency as the spoken line says it, in the knob's steps with no

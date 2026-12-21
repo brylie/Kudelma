@@ -32,8 +32,9 @@ Limits how fast a signal can rise and fall. Times are per 1.0 of change: the sam
 
 ## Panel
 
-8 by 3 grid units.
+11 by 8 grid units.
 
+- Time trace face
 - Number: **Rise** (`rise`)
 - Number: **Fall** (`fall`)
 

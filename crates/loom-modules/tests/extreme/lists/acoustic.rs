@@ -105,6 +105,12 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: acoustic::DRUM.id,
         inputs: Inputs::Default,
+        settings: &[(param!(acoustic::DRUM, "instrument"), 3.0)],
+        reason: STROKE_RINGS,
+    },
+    AllInputException {
+        module: acoustic::DRUM.id,
+        inputs: Inputs::Default,
         settings: &[(param!(acoustic::DRUM, "instrument"), 4.0)],
         reason: STROKE_RINGS,
     },
@@ -112,12 +118,6 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         module: acoustic::DRUM.id,
         inputs: Inputs::Default,
         settings: &[(param!(acoustic::DRUM, "instrument"), 5.0)],
-        reason: STROKE_RINGS,
-    },
-    AllInputException {
-        module: acoustic::DRUM.id,
-        inputs: Inputs::Busy,
-        settings: &[(param!(acoustic::DRUM, "instrument"), 2.0)],
         reason: STROKE_RINGS,
     },
     AllInputException {

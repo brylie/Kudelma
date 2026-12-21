@@ -187,7 +187,7 @@ Patch(
         // the drone's filter to its own height.
         PatchModule(id: 7, kind: "loom.field.voronoi@1", params: {"seeds": 6.0, "drift": 0.08, "seed": 3.0}, position: Some((0.0, 600.0))),
         PatchModule(id: 8, kind: "loom.level.slew@1", label: Some("Smooth"), params: {"rise": 2.0, "fall": 2.0}, position: Some((440.0, 600.0))),
-        PatchModule(id: 9, kind: "loom.level.slew@1", label: Some("Smooth cell"), params: {"rise": 3.0, "fall": 3.0}, position: Some((440.0, 800.0))),
+        PatchModule(id: 9, kind: "loom.level.slew@1", label: Some("Smooth cell"), params: {"rise": 3.0, "fall": 3.0}, position: Some((440.0, 880.0))),
         PatchModule(id: 10, kind: "loom.level.factor-offset@1", label: Some("Cutoff span"), params: {"factor": 0.25}, position: Some((820.0, 800.0))),
         PatchModule(id: 11, kind: "loom.mix.mixer@1", params: {"level1": 0.4, "level2": 0.6}, position: Some((1440.0, 0.0))),
         PatchModule(id: 12, kind: "loom.fx.reverb@2", params: {"decay": 6.0, "mix": 0.35}, position: Some((1780.0, 0.0))),

@@ -105,7 +105,8 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
             default: -0.5,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .signed(),
         ParamSpec {
             name: "centre_y",
             label: "Centre Y",
@@ -115,7 +116,8 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .signed(),
         ParamSpec {
             name: "zoom",
             label: "Zoom",
@@ -138,6 +140,7 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .shown_when("set", &[OWN_C]),
         ParamSpec {
             name: "julia_y",
@@ -149,6 +152,7 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .shown_when("set", &[OWN_C]),
         ParamSpec {
             name: "limit",

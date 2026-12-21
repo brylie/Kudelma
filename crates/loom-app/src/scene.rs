@@ -393,20 +393,13 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // A face says how to use what only the pointer can do there,
                 // and its keyboard twin: Divide's double-click
                 // (module-faces.md, Divide near zero).
-                let how = match face.draws {
+                let resets = matches!(
+                    face.draws,
                     loom_core::FaceDraw::NumberLine {
                         form: loom_core::LineForm::Quotient { .. },
-                    } => crate::faces::RESET_COUNTS_HOW,
-                    loom_core::FaceDraw::NumberLine { .. }
-                    | loom_core::FaceDraw::PhaseRing { .. }
-                    | loom_core::FaceDraw::ResponseCurve { .. }
-                    | loom_core::FaceDraw::Measured { .. }
-                    | loom_core::FaceDraw::Taps { .. }
-                    | loom_core::FaceDraw::Chain { .. }
-                    | loom_core::FaceDraw::Body { .. }
-                    | loom_core::FaceDraw::Contour(_)
-                    | loom_core::FaceDraw::Bar(_) => "",
-                };
+                    }
+                );
+                let how = if resets { crate::faces::RESET_COUNTS_HOW } else { "" };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
                 // A scope of the module's state has no output to take its
@@ -1525,7 +1518,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | loom_core::FaceDraw::Chain { .. }
                     | loom_core::FaceDraw::Body { .. }
                     | loom_core::FaceDraw::Contour(_)
-                    | loom_core::FaceDraw::Bar(_),
+                    | loom_core::FaceDraw::Bar(_)
+                    | loom_core::FaceDraw::TimeTrace(_),
                 )
                 | None => {
                     continue;
@@ -1778,6 +1772,7 @@ pub fn update_panel_values_dragging(
                     }
                     loom_core::FaceDraw::ResponseCurve { .. }
                     | loom_core::FaceDraw::Measured { .. }
+                    | loom_core::FaceDraw::TimeTrace(_)
                     | loom_core::FaceDraw::Taps { .. } => {}
                 }
                 let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);

@@ -241,3 +241,78 @@ fn the_ring_time_is_the_one_heard() {
         );
     }
 }
+
+/// One drawn mode follows the tuning cable but does not bend with the skin.
+#[test]
+fn a_cluster_does_not_slide_with_the_blow() {
+    for drum in [Instrument::Tom, Instrument::BassDrum, Instrument::SnareDrum] {
+        let hear = |k, drop, pitch| {
+            let mut voice = Skin::new(RATE, 7);
+            voice.become_one(drum);
+            voice.look(drum.usual_hz(), 0.0, 1.0, 0.0);
+            voice.ring.hit(k, 1.0);
+            voice.pull = 1.0;
+            voice.look(pitch, drop, 1.0, 0.0);
+            voice.ring.tick(0.0, 1.0)
+        };
+        let first = drum.kind().modes.len();
+        let hz = drum.usual_hz();
+        assert_ne!(hear(0, 0.0, hz), hear(0, 1.0, hz));
+        assert_eq!(hear(first, 0.0, hz), hear(first, 1.0, hz));
+        assert_ne!(hear(first, 1.0, hz), hear(first, 1.0, 2.0 * hz));
+    }
+}
+
+/// The bass drum's upper ring repeats, including with neighbouring seed words.
+/// The modes below it take the same blow in each case.
+#[test]
+fn the_bass_drum_has_repeatable_upper_modes() {
+    let hit = |seed| {
+        let mut voice = Skin::new(RATE, seed);
+        let settings = Settings::usual(Instrument::BassDrum, 40.0);
+        let sound = play(&mut voice, &settings, Some(1.0), 9600);
+        (sound, voice.ring)
+    };
+    let (a, low) = hit(6);
+    let (b, other) = hit(7);
+    assert_eq!(low, other);
+    assert_ne!(a, b);
+    assert_eq!(a, hit(6).0);
+}
+
+/// Even when a pitch cable jumps across the whole range while the stick is
+/// touching, a push at a high note must not burst out when the pitch falls.
+#[test]
+fn retuning_during_contact_keeps_the_stroke_in_range() {
+    let pitches = [
+        8.0,
+        40.0,
+        99.0,
+        200.0,
+        950.0,
+        1800.0,
+        2500.0,
+        4000.0,
+        8000.0,
+        16_000.0,
+        19_999.0,
+        20_000.0,
+    ];
+    for drum in Instrument::ALL {
+        let mut voice = Skin::new(RATE, 4567);
+        for i in 0..96_000 {
+            let hz = pitches[(i / LOOK as usize * 7) % pitches.len()];
+            let settings = Settings {
+                hardness: (i % 4) as f32 / 3.0,
+                place: (i / 4 % 4) as f32 / 3.0,
+                damp: (i / 16 % 3) as f32 * 0.25,
+                ring: 3.0,
+                snares: 1.0,
+                tension: 0.0,
+                ..Settings::usual(drum, hz)
+            };
+            let x = voice.tick(&settings, (i % 233 == 0).then_some(1.0));
+            assert!(x.abs() < 1.0, "{drum:?} at {hz} Hz, sample {i}: {x}");
+        }
+    }
+}

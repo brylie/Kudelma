@@ -97,6 +97,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .smooth(GLIDE_SECONDS),
         ParamSpec {
             name: "harmonic",

@@ -169,3 +169,13 @@ fn the_ghost_on_the_tile_is_its_fill_over_the_tile() {
         assert!((got - want).abs() < 1e-6, "{got} against {want}");
     }
 }
+
+/// Every role's time trace input line keeps 3:1 on the face's well, at the
+/// lowest share the theme gives it (module-faces.md, The time trace).
+#[test]
+fn every_trace_input_line_keeps_three_to_one() {
+    for role in SignalRole::ALL {
+        let ratio = contrast_ratio(DARK.trace_faint(role), DARK.surfaces.face_well);
+        assert!(ratio >= 3.0, "{role:?} input line: {ratio:.2}:1");
+    }
+}

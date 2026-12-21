@@ -14,7 +14,7 @@ use loom_ui_core::{Color, Point, Rect, Size};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-mod dashes;
+pub(crate) mod dashes;
 mod meter;
 mod range_cell;
 

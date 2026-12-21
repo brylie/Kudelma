@@ -6,19 +6,23 @@
 //!   pitches, so the low ones are measured ones where a measurement was found.
 //! - **The place** of the stroke sets how much each mode takes, by the shape the
 //!   skin bends in: `J_m(j r)` from the middle to the rim.
-//! - **Above the measured modes** a skin has hundreds, too close to tell apart.
-//!   A few, drawn unevenly, stand for them.
-//! - **A hard stroke stretches the skin,** so it starts sharp and falls. Every
-//!   mode moves by the same share (H. Fletcher and I. G. Bassett, *JASA* 64,
-//!   1978), so one number bends them all.
+//! - **A hard stroke stretches the skin,** so it starts sharp and falls. Its
+//!   low modes move together (H. Fletcher and I. G. Bassett, *JASA* 64,
+//!   1978, fig. 1). Each has its own level and decay (tables II and III).
+//! - **Above those modes** a few unevenly spaced tones stand for many. Where
+//!   they represent a whole cluster they stay put during the fall. The bass
+//!   drum also has four bands of fading noise (tones plus filtered noise,
+//!   X. Serra and J. O. Smith, *Computer Music Journal* 14(4), 1990).
 //! - **Snares** are wires that lie on the lower skin. They rattle only when the
 //!   skin moves far enough to throw them off, and they land a little late.
 
+mod noise;
+
+use self::noise::{Rattle, Wash};
 use crate::filter::flushed;
 use crate::modal::bessel;
-use crate::noise::next_white;
 use crate::ring::{LN_1000, Mallet, Ring, heard, wakes};
-use crate::share::{Parting, at_rate, both, per_sample, through};
+use crate::share::{Parting, both, through};
 use core::f32::consts::PI;
 
 /// Which skin is struck.
@@ -164,7 +168,9 @@ impl Settings {
     #[must_use]
     pub fn rings(&self) -> f32 {
         let rings = self.instrument.rings_for(self.hz) * self.ring;
-        if self.damp > 0.0 {
+        if self.instrument == Instrument::BassDrum {
+            rings / (1.0 + rings * bass_loss(self.damp))
+        } else if self.damp > 0.0 {
             both(rings, pressed_for(self.damp))
         } else {
             rings
@@ -183,6 +189,10 @@ struct Mode {
     rim: f32,
     /// How long it rings, in seconds, on the drum that was measured.
     ring: f32,
+    /// Relative amplitude. A negative mode starts in the other direction.
+    level: f32,
+    /// How much of the next push it takes under a hand, relative to a free skin.
+    muffled: f32,
 }
 
 /// The zeros of the Bessel functions, for `across` lines through the middle and
@@ -204,6 +214,22 @@ const fn m(across: usize, circle: usize, ratio: f32, ring: f32) -> Mode {
         across: across as u32,
         rim: ZEROS[across][circle - 1],
         ring,
+        level: 1.0,
+        muffled: 1.0,
+    }
+}
+
+/// `mode`, sounding `level` times as strongly as the others.
+const fn strong(mode: Mode, level: f32) -> Mode {
+    Mode { level, ..mode }
+}
+
+/// One bass mode, with the amplitudes of an open and a muffled blow.
+const fn bass(mode: Mode, open: f32, held: f32) -> Mode {
+    Mode {
+        level: open,
+        muffled: held / open,
+        ..mode
     }
 }
 
@@ -233,10 +259,26 @@ struct Kind {
     falls: [f32; 2],
     /// How long the softest and the hardest stroke push, in seconds.
     touch: [f32; 2],
+    /// How the push follows the speed of the blow: with the speed to this
+    /// power. [`HERTZ`] where no recording says otherwise.
+    stiffens: f32,
+    /// A fit to the upper clusters, where the recording gives one.
+    drawn: Option<Clusters>,
     /// The stick it is usually played with, and where, from the rim at 0 to the
     /// middle at 1.
     usual: [f32; 2],
     wires: Option<Wires>,
+}
+
+/// The levels and decays of the few tones that stand for many.
+#[derive(Debug)]
+struct Clusters {
+    /// Combined amplitude before the mallet and the slope colour the blow.
+    level: f32,
+    /// Power of the frequency ratio to the last low mode, for amplitude.
+    tilt: f32,
+    /// Power of 1 kHz divided by the frequency, for decay time.
+    fall: f32,
 }
 
 // Where a number below names no source, it is our own round number, set
@@ -271,6 +313,8 @@ const TIMPANI: Kind = Kind {
     falls: [0.006, 0.08],
     touch: [0.007, 0.0008],
     usual: [0.4, 0.25],
+    stiffens: HERTZ,
+    drawn: None,
     wires: None,
 };
 
@@ -278,10 +322,13 @@ const TIMPANI: Kind = Kind {
 /// to 20 dB a second (J. Gärder, *Physical Modeling of Percussion Instruments*,
 /// MSc, Chalmers, 2005). The fall is that of a 12-inch one struck very hard, 350
 /// cents in about 0.15 s (Dahl, 1997). The higher ratios are an ideal skin's.
+/// The short 1.75 mode, mallet and clusters are our own fit to VCSL Tom 1,
+/// high drum, stick, v2 to v4, rr1 (CC0, 2026).
 const TOM: Kind = Kind {
     modes: &[
         m(0, 1, 1.0, 1.6),
         m(1, 1, 1.52, 1.0),
+        strong(m(0, 1, 1.75, 0.12), 3.0),
         m(2, 1, 2.14, 0.6),
         m(0, 2, 2.24, 0.5),
         m(3, 1, 2.65, 0.45),
@@ -292,66 +339,89 @@ const TOM: Kind = Kind {
         m(3, 2, 4.06, 0.25),
     ],
     hz: 116.0,
-    top: 6000.0,
-    high_ring: 0.07,
+    top: 19_000.0,
+    high_ring: 0.12,
     falls: [0.22, 0.075],
-    touch: [0.006, 0.0005],
-    usual: [0.5, 0.75],
+    touch: [0.006, 0.0001],
+    usual: [0.95, 0.75],
+    stiffens: -0.5,
+    drawn: Some(Clusters {
+        level: 4.0,
+        tilt: -0.7,
+        fall: 0.3,
+    }),
     wires: None,
 };
 
-/// A concert bass drum, 90 cm across: its pitches, rings, and fall (Fletcher and
-/// Bassett, 1978, table II and figure 1). Which mode each one is was not
-/// measured for all. The pairs at (0,1) and (1,1) are as Dahl's review tells
-/// them, and the rest are in an ideal skin's order.
+/// Pitches and fall from Fletcher and Bassett (1978, table II and figure 1).
+/// The weights, short modes, rings and mallet are our own fit to VCSL Bass
+/// Drum 2 (ff, mf1, mp1) and Bass Drum 1 (v7, v5, v3, rr1), CC0, 2026.
+/// Ring at 3 gives the concert tail. At 1 it makes room for the next note.
 const BASS_DRUM: Kind = Kind {
     modes: &[
-        m(0, 1, 1.0, 15.0),
-        m(1, 1, 1.55, 8.6),
-        m(1, 1, 2.1, 0.94),
-        m(2, 1, 2.4, 2.5),
-        m(0, 1, 2.75, 2.6),
-        m(0, 2, 3.28, 1.6),
-        m(3, 1, 4.1, 2.1),
-        m(1, 2, 4.6, 1.8),
-        m(4, 1, 5.25, 3.5),
-        m(2, 2, 6.0, 2.0),
+        bass(m(0, 1, 1.0, 4.0), 1.0, 0.12),
+        bass(m(1, 1, 1.55, 2.9), 0.8, 1.0),
+        bass(m(1, 1, 2.1, 2.8), 0.8, 1.3),
+        // The short opposing mode delays the peak of the muffled thump.
+        bass(m(0, 1, 2.1, 0.25), 0.15, 6.5),
+        bass(m(0, 1, 2.1, 0.075), -0.15, -6.5),
+        m(2, 1, 2.4, 1.3),
+        bass(m(0, 1, 2.75, 1.5), 0.27, 0.30),
+        bass(m(0, 1, 3.0, 0.15), -4.2, -0.45),
+        strong(m(0, 2, 3.28, 0.5), 0.4),
+        strong(m(1, 1, 4.1, 1.4), 0.55),
+        strong(m(1, 2, 4.6, 0.6), 0.3),
+        strong(m(2, 1, 5.25, 1.2), 1.6),
+        strong(m(2, 2, 6.0, 0.7), 0.5),
     ],
     hz: 40.0,
     top: 4000.0,
-    high_ring: 0.35,
+    high_ring: 0.2,
     falls: [0.09, 0.37],
-    touch: [0.012, 0.0012],
-    usual: [0.4, 0.8],
+    touch: [0.012, 0.00015],
+    usual: [0.88, 0.8],
+    stiffens: -0.8,
+    drawn: Some(Clusters {
+        level: 1.2,
+        tilt: -0.6,
+        fall: 0.6,
+    }),
     wires: None,
 };
 
 /// Both skins together at 183, 275, 330, 344, 405, 451, and 595 Hz (T. D.
-/// Rossing, *Physics Today*, March 1992). The rings are one upper skin's (E.
-/// Skrodzka and others, *Archives of Acoustics* 31(3), 2006). The fall is of a
-/// loose single skin, 37 cents (A. Wagner, *Analysis of Drumbeats*, KTH, 2006).
+/// Rossing, *Physics Today*, March 1992). The fall is of a loose single skin,
+/// 37 cents (A. Wagner, *Analysis of Drumbeats*, KTH, 2006). Rings, mallet,
+/// clusters and wires are our own fit to VCSL Snare Drum, Modern 1, HitSN
+/// v3, v6 and v9 and HitNS v2 and v6, rr1 (CC0, 2026).
 const SNARE_DRUM: Kind = Kind {
     modes: &[
-        m(0, 1, 1.0, 0.16),
-        m(1, 1, 1.5, 0.31),
-        m(0, 1, 1.8, 0.16),
-        m(1, 1, 1.88, 0.28),
-        m(2, 1, 2.21, 0.23),
-        m(0, 2, 2.46, 0.17),
-        m(0, 2, 3.25, 0.15),
-        m(3, 1, 3.6, 0.2),
-        m(1, 2, 4.1, 0.14),
-        m(4, 1, 4.6, 0.12),
+        strong(m(0, 1, 1.0, 0.6), 0.85),
+        m(1, 1, 1.5, 0.65),
+        strong(m(0, 1, 1.8, 0.4), 0.50),
+        strong(m(1, 1, 1.88, 0.65), 1.4),
+        strong(m(2, 1, 2.21, 0.27), 2.8),
+        strong(m(0, 2, 2.46, 0.24), -1.65),
+        strong(m(0, 2, 3.25, 0.25), 1.3),
+        m(3, 1, 3.6, 0.5),
+        m(1, 2, 4.1, 0.35),
+        m(4, 1, 4.6, 0.3),
     ],
     hz: 183.0,
-    top: 9000.0,
-    high_ring: 0.05,
+    top: 16_000.0,
+    high_ring: 0.1,
     falls: [0.022, 0.02],
-    touch: [0.004, 0.0003],
-    usual: [0.6, 0.8],
+    touch: [0.004, 0.0001],
+    usual: [0.89, 0.8],
+    stiffens: -0.5,
+    drawn: Some(Clusters {
+        level: 2.0,
+        tilt: -0.8,
+        fall: 0.3,
+    }),
     wires: Some(Wires {
-        level: 10.0,
-        from: 0.06,
+        level: 6.0,
+        from: 0.035,
     }),
 };
 
@@ -377,6 +447,8 @@ const FRAME_DRUM: Kind = Kind {
     falls: [0.03, 0.05],
     touch: [0.005, 0.0004],
     usual: [0.45, 0.45],
+    stiffens: HERTZ,
+    drawn: None,
     wires: None,
 };
 
@@ -405,6 +477,8 @@ const HAND_DRUM: Kind = Kind {
     falls: [0.02, 0.04],
     touch: [0.007, 0.0005],
     usual: [0.5, 0.4],
+    stiffens: HERTZ,
+    drawn: None,
     wires: None,
 };
 
@@ -422,6 +496,13 @@ fn from_middle(place: f32) -> f32 {
 
 /// How many modes a drum has, the drawn ones included.
 const MODES: usize = 32;
+
+/// Extra loss in 60 dB steps per second. The bass needs a light touch on
+/// the low half of the knob. Our own fit to VCSL Bass Drum 1 (v3, v5, v7,
+/// rr1, 2026) puts the muffled blow at half and keeps the 30 ms stop at full.
+fn bass_loss(damp: f32) -> f32 {
+    damp.powi(8) / 0.03
+}
 
 /// How long a hand that lies on the skin by `damp`, from 0 to 1, takes to stop it, in
 /// seconds for 60 dB.
@@ -482,10 +563,6 @@ fn moves(mode: &Mode, r: f32) -> f32 {
     bessel(mode.across, f64::from(mode.rim * r)) as f32
 }
 
-/// The loudness of the drawn modes together compared with the rest, for a blow that
-/// wakes every mode alike.
-const HIGH_LEVEL: f32 = 0.9;
-
 /// How high a mode at `hz` goes while a push of `seconds` is on it, compared with a
 /// push in no time at all. Under a long push the skin follows the stick, and
 /// that is higher than what rings on after it.
@@ -536,8 +613,13 @@ pub struct Skin {
     /// How much sharper the modes are now.
     sharp: f32,
     held: f32,
+    /// The hand in place for the next blow.
+    damp: f32,
     wait: u32,
+    /// One stream per voice. Only one drum can sound at a time.
+    seed: u32,
     rattle: Rattle,
+    wash: Wash,
     /// What is left of another drum that a stroke cut off.
     parting: Parting,
     /// The highest sample since the last look, and how far it swings.
@@ -548,11 +630,11 @@ pub struct Skin {
 
 impl Skin {
     /// A drum at rest, at a sample rate above 0. `seed`, which is not 0, picks
-    /// the noise of the wires.
+    /// the noise of the wires and the bass drum.
     #[inline]
     #[must_use]
     pub fn new(rate: f32, seed: u32) -> Self {
-        debug_assert!(rate > 0.0);
+        debug_assert!(rate > 0.0 && seed != 0);
         let mut skin = Self {
             instrument: Instrument::Tom,
             rate,
@@ -567,8 +649,11 @@ impl Skin {
             eases: 0.0,
             sharp: 1.0,
             held: 1.0,
+            damp: 0.0,
             wait: 0,
-            rattle: Rattle::new(rate, seed),
+            seed,
+            rattle: Rattle::new(rate),
+            wash: Wash::new(),
             parting: Parting::new(rate),
             highest: 0.0,
             swing: 0.0,
@@ -584,12 +669,12 @@ impl Skin {
         *self = Self::new(self.rate, seed);
     }
 
-    /// Starts the noise of the wires again from `seed`, which is not 0. The
-    /// skin rings on.
+    /// Starts the drum's noise again from `seed`, which is not 0. The skin
+    /// rings on.
     #[inline]
     pub fn reseed(&mut self, seed: u32) {
         debug_assert!(seed != 0);
-        self.rattle.seed = seed;
+        self.seed = seed;
     }
 
     /// How far it swings now, near 1 for a hard stroke.
@@ -624,6 +709,7 @@ impl Skin {
         self.sharp = 1.0;
         self.eases = (-(LOOK as f32) / (instrument.kind().falls[1] * self.rate)).exp();
         self.rattle.rest();
+        self.wash = Wash::new();
     }
 
     /// How long a stick pushes, in seconds, for a full blow.
@@ -654,7 +740,7 @@ impl Skin {
                 Heard {
                     hz: self.hz * mode.ratio,
                     seconds: mode.ring * smaller,
-                    level: 1.0,
+                    level: mode.level,
                 }
             } else {
                 // Even steps in pitch, each moved by a share of a step that
@@ -662,13 +748,17 @@ impl Skin {
                 let i = (k - measured) as f32;
                 let way = (i + 0.5 + 0.8 * ((i * 0.618_034).fract() - 0.5)) / many;
                 let hz = last * 1.08 * (kind.top / last).powf(way);
+                let (level, fall) = match &kind.drawn {
+                    Some(fit) => (fit.level / many.sqrt() * (hz / last).powf(fit.tilt), fit.fall),
+                    None => (0.9 / many.sqrt(), 0.7),
+                };
                 Heard {
                     hz,
-                    seconds: kind.high_ring * smaller * (1000.0 / hz).powf(0.7),
-                    level: HIGH_LEVEL / many.sqrt(),
+                    seconds: kind.high_ring * smaller * (1000.0 / hz).powf(fall),
+                    level,
                 }
             };
-            if self.modes[k].hz > 19_000.0 {
+            if self.modes[k].hz > 19_000.0 || (k >= measured && last >= kind.top) {
                 self.modes[k].level = 0.0;
             }
         }
@@ -676,8 +766,11 @@ impl Skin {
         let touch = self.touch(kind.usual[0]);
         let r = from_middle(kind.usual[1]);
         let [loud, most] = self.wakes(touch, r);
-        let even = (LOUD / loud).min(MOST / most);
-        self.even = even;
+        self.even = if loud > 0.0 {
+            (LOUD / loud).min(MOST / most)
+        } else {
+            0.0
+        };
         self.usual = loud;
     }
 
@@ -686,7 +779,7 @@ impl Skin {
     fn wakes(&self, touch: f32, r: f32) -> [f32; 2] {
         let (mut loud, mut reach) = (0.0, Reach::default());
         for (k, mode) in self.modes.iter().enumerate() {
-            let height = mode.level * self.takes(k, r).abs();
+            let height = (mode.level * self.takes(k, r)).abs();
             let rings = height * wakes(mode.hz, touch);
             let falls = 2.0 * LN_1000 / mode.seconds;
             let time = (1.0 - (-falls * LOUDNESS_SECONDS).exp()) / (falls * LOUDNESS_SECONDS);
@@ -701,21 +794,48 @@ impl Skin {
     /// that is evened out, so a control changes the sound more than the level.
     fn evens(&self, touch: f32, r: f32) -> f32 {
         let [loud, most] = self.wakes(touch, r);
+        if loud == 0.0 {
+            return 0.0;
+        }
         let mut rings = Reach::default();
         (0..MODES).for_each(|k| rings.add(self.ring.height(k)));
         // A skin that is stretched already moves less for the next blow.
         let room = (MOST_TOGETHER - rings.height()).clamp(0.1, MOST);
-        (self.even * (self.usual / loud).powf(EVENED)).min(room / most)
+        // A soft mallet can miss every mode high above the playing range.
+        // Do not store a huge push that a falling Pitch cable could release.
+        let ceiling = (self.instrument.kind().hz / self.hz).clamp(LOUD, MOST);
+        (self.even * (self.usual / loud).powf(EVENED))
+            .min(room / most)
+            .min(ceiling)
     }
 
     /// Strikes the skin.
     fn strike(&mut self, hardness: f32, place: f32, velocity: f32) {
         let r = from_middle(place);
-        (0..MODES).for_each(|k| self.ring.take(k, self.takes(k, r)));
         let touch = self.touch(hardness);
         let strength = velocity * self.evens(touch, r);
-        self.mallet
-            .strike(touch * velocity.max(0.01).powf(HERTZ), strength, self.rate);
+        let kind = self.instrument.kind();
+        let touch = touch * velocity.max(0.01).powf(kind.stiffens);
+        self.mallet.strike(touch, strength, self.rate);
+        let muffled = (2.0 * self.damp).min(1.0);
+        let bright = velocity.sqrt();
+        for k in 0..MODES {
+            let mut share = self.takes(k, r);
+            if self.instrument == Instrument::BassDrum {
+                // Change only what the incoming blow excites. Changing a gain
+                // after the resonator would also move the previous stroke.
+                if let Some(mode) = kind.modes.get(k) {
+                    share *= 1.0 + muffled * (mode.muffled - 1.0);
+                }
+                if self.modes[k].hz > 2.2 * self.hz {
+                    share *= bright;
+                }
+            }
+            self.ring.take(k, share);
+        }
+        if self.instrument == Instrument::BassDrum {
+            self.wash.strike(touch, r, bright, muffled);
+        }
         self.pull = (self.pull + velocity * velocity).min(MOST_PULL);
     }
 
@@ -736,18 +856,37 @@ impl Skin {
             (1.0 + drop * full * self.pull).sqrt()
         };
         let wanted = Some([hz, ring]);
-        if moved || self.made != wanted || self.sharp != sharp {
+        let retune = moved || self.made != wanted;
+        if retune || self.sharp != sharp {
             self.made = wanted;
             self.sharp = sharp;
+            let kind = self.instrument.kind();
             for (k, mode) in self.modes.iter().enumerate() {
-                self.ring.set(k, mode.hz * sharp, mode.seconds * ring, mode.level);
+                // A cluster stands in for many close modes. A single sliding
+                // line would stand out. It still follows the tuning cable.
+                let cluster = kind.drawn.is_some() && k >= kind.modes.len();
+                if retune || !cluster {
+                    let hz = if cluster { mode.hz } else { mode.hz * sharp };
+                    if mode.level == 0.0 {
+                        self.ring.silence(k);
+                    } else {
+                        self.ring.set(k, hz, mode.seconds * ring, mode.level);
+                    }
+                }
+            }
+            if retune && self.instrument == Instrument::BassDrum {
+                let larger = self.hz / kind.hz;
+                self.wash.tune(self.rate, larger, (ring / larger).sqrt());
             }
         }
         self.ring.rest();
-        self.held = if damp > 0.0 {
-            (-LN_1000 / (pressed_for(damp) * self.rate)).exp()
-        } else {
+        self.damp = damp;
+        self.held = if damp == 0.0 {
             1.0
+        } else if self.instrument == Instrument::BassDrum {
+            (-LN_1000 * bass_loss(damp) / self.rate).exp()
+        } else {
+            (-LN_1000 / (pressed_for(damp) * self.rate)).exp()
         };
     }
 }
@@ -761,6 +900,8 @@ impl Skin {
     #[inline]
     pub fn tick(&mut self, settings: &Settings, strike: Option<f32>) -> f32 {
         debug_assert!(settings.hz > 0.0 && settings.ring > 0.0);
+        debug_assert!((0.0..=1.0).contains(&settings.damp));
+        debug_assert!(strike.is_none_or(|v| (0.0..=1.0).contains(&v)));
         let Settings {
             hz, drop, ring, damp, ..
         } = *settings;
@@ -786,82 +927,13 @@ impl Skin {
         let mut skin = self.ring.tick(push, keep * self.held);
         self.highest = self.highest.max(skin.abs());
         if let Some(wires) = &self.instrument.kind().wires {
-            skin += self.rattle.tick(skin, wires, [settings.snares, settings.tension, damp]);
+            skin += self
+                .rattle
+                .tick(skin, wires, [settings.snares, settings.tension, damp], &mut self.seed);
+        } else if self.instrument == Instrument::BassDrum {
+            skin += self.wash.tick(push, keep * self.held, &mut self.seed);
         }
         self.parting.tick(skin)
-    }
-}
-
-/// Snares that rattle on a skin: noise that follows how far the skin throws
-/// them.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Rattle {
-    seed: u32,
-    /// The throw, followed twice, so the wires land late.
-    thrown: f32,
-    landing: f32,
-    rises: f32,
-    sinks: f32,
-    /// Two filters on each side keep the noise between 1 and 5 kHz or so: the
-    /// wires are too light to make much sound below that.
-    low: [f32; 2],
-    high: [f32; 2],
-    low_share: f32,
-    high_share: f32,
-    /// White noise has its strength spread up to half the sample rate, so it
-    /// gets taller with the rate to be as strong in each octave.
-    size: f32,
-}
-
-impl Rattle {
-    /// Wires at rest.
-    fn new(rate: f32, seed: u32) -> Self {
-        debug_assert!(seed != 0);
-        Self {
-            seed,
-            thrown: 0.0,
-            landing: 0.0,
-            rises: per_sample(0.002, rate),
-            sinks: per_sample(0.02, rate),
-            low: [0.0; 2],
-            high: [0.0; 2],
-            low_share: at_rate(0.15, rate),
-            high_share: at_rate(0.5, rate),
-            size: (rate / 48_000.0).sqrt(),
-        }
-    }
-
-    /// Stills the wires. Their noise goes on from where it is.
-    fn rest(&mut self) {
-        self.thrown = 0.0;
-        self.landing = 0.0;
-    }
-
-    /// What the wires add while the skin is at `skin`.
-    #[inline]
-    fn tick(&mut self, skin: f32, wires: &Wires, [snares, tension, damp]: [f32; 3]) -> f32 {
-        // Tighter wires need more to leave the skin, and come back sooner. A
-        // hand that holds the drum stops them too.
-        let from = wires.from * (0.3 + 1.7 * tension) * 0.5;
-        let over = (skin.abs() - from).max(0.0);
-        let share = if over > self.thrown {
-            self.rises
-        } else {
-            self.sinks * (0.5 + 1.2 * tension) * (1.0 + 4.0 * damp)
-        };
-        self.thrown = flushed(self.thrown + share * (over - self.thrown));
-        self.landing = flushed(self.landing + self.rises * (self.thrown - self.landing));
-        if self.landing < 1e-6 {
-            // Too little to hear, and never so small that it slows the processor.
-            return 0.0;
-        }
-        let hiss = next_white(&mut self.seed) * self.size;
-        self.high[0] += self.high_share * (hiss - self.high[0]);
-        self.high[1] += self.high_share * (self.high[0] - self.high[1]);
-        self.low[0] += self.low_share * (self.high[1] - self.low[0]);
-        let cut = self.high[1] - self.low[0];
-        self.low[1] += self.low_share * (cut - self.low[1]);
-        (cut - self.low[1]) * self.landing * wires.level * snares
     }
 }
 

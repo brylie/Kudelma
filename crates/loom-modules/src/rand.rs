@@ -6,6 +6,7 @@ use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
+use loom_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceFrom, TraceLine, TraceMark};
 use loom_dsp::random::Rng;
 use loom_rt::Smoothed;
 
@@ -168,6 +169,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .smooth(0.005)
         .ranges(WIDE_RANGES, DEFAULT_RANGE),
         ParamSpec {
@@ -180,6 +182,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
         .smooth(0.005)
         .ranges(WIDE_RANGES, DEFAULT_RANGE),
         ParamSpec {
@@ -222,15 +225,18 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the sequence of values. The same seed gives the same values."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Random::new(config))),
+    // The time trace across the tile, the controls under it
+    // (module-faces.md, The time trace).
     panel: Panel::new(
         12,
-        6,
+        12,
         &[
-            Widget::select(0, 0, "mode"),
-            Widget::select(6, 0, "distribution"),
-            Widget::range(0, 3, "low", "high", "Range"),
-            Widget::knob(6, 3, "walk_size").captioned("Walk"),
-            Widget::knob(9, 3, "glide"),
+            Widget::face(0, 0, 12, 6, &RANDOM_FACE),
+            Widget::select(0, 6, "mode"),
+            Widget::select(6, 6, "distribution"),
+            Widget::range(0, 9, "low", "high", "Range"),
+            Widget::knob(6, 9, "walk_size").captioned("Walk"),
+            Widget::knob(9, 9, "glide"),
         ],
     ),
     displays: &[],
@@ -676,6 +682,62 @@ impl Module for Chance {
     }
 }
 
+/// Random's time trace: its values bright inside its range, which is
+/// faintly filled with its two ends dashed, with Glide as slopes, and each trigger lit in the lane under
+/// them (module-faces.md, The time trace).
+static RANDOM_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::TimeTrace,
+    handles: &[],
+    reads: &[],
+    mode: Some("mode"),
+    draws: FaceDraw::TimeTrace(TraceDraw {
+        lines: &[TraceLine::output("out"), TraceLine::lane(TraceFrom::Input("trigger"))],
+        range: Some(random_range),
+        marks: random_marks,
+    }),
+};
+
+/// Random's range, low end first, whichever of Low and High is lower.
+fn random_ends(params: &[f32]) -> [f32; 2] {
+    let (low, high) = (params[Random::LOW], params[Random::HIGH]);
+    [low.min(high), low.max(high)]
+}
+
+/// Random's plot: its range, fixed, as its output never leaves it, with a
+/// tenth of it spare at each end so the dashed ends stand clear of the
+/// well's edge; a range of no width gets half a unit each side.
+fn random_range(params: &[f32]) -> [f32; 2] {
+    let [low, high] = random_ends(params);
+    let spare = if high > low { (high - low) / 10.0 } else { 0.5 };
+    [low - spare, high + spare]
+}
+
+/// Random's range: the span between its ends faintly filled, and each end
+/// dashed.
+fn random_marks(params: &[f32]) -> Vec<TraceMark> {
+    let [low, high] = random_ends(params);
+    vec![TraceMark::span(low, high), TraceMark::at(low), TraceMark::at(high)]
+}
+
+/// Sample and Hold's time trace: the input faint, the held stairs bright,
+/// and each trigger lit in the lane under them (module-faces.md, The time
+/// trace).
+static SAMPLE_HOLD_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::TimeTrace,
+    handles: &[],
+    reads: &[],
+    mode: Some("mode"),
+    draws: FaceDraw::TimeTrace(TraceDraw {
+        lines: &[
+            TraceLine::input("in"),
+            TraceLine::output("out"),
+            TraceLine::lane(TraceFrom::Input("trigger")),
+        ],
+        range: None,
+        marks: loom_core::no_marks,
+    }),
+};
+
 /// `loom.mod.sample-hold` (MT-RAND-02): takes a value and holds it.
 pub static SAMPLE_HOLD: ModuleDescriptor = ModuleDescriptor {
     id: "loom.mod.sample-hold",
@@ -732,7 +794,16 @@ pub static SAMPLE_HOLD: ModuleDescriptor = ModuleDescriptor {
             held: 0.0,
         })
     }),
-    panel: Panel::new(6, 3, &[Widget::select(0, 0, "mode")]),
+    // The time trace across the tile, the mode centred under it
+    // (module-faces.md, The time trace).
+    panel: Panel::new(
+        11,
+        9,
+        &[
+            Widget::face(0, 0, 11, 6, &SAMPLE_HOLD_FACE),
+            Widget::select(2, 6, "mode").wide(7),
+        ],
+    ),
     displays: &[],
     data: &[],
     roles: &[],

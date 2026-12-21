@@ -1092,10 +1092,10 @@ fn the_inspector_draws_pick_lists_and_range_selectors() {
     let crate::inspector::Inspector::Module(rows) = ui.app().inspector_model() else {
         panic!("a module row");
     };
-    assert_eq!(rows.params[0].value, "0.100", "clamped into -0.1 to 0.1");
+    assert_eq!(rows.params[0].value, "+0.100", "clamped into -0.1 to 0.1");
     assert_eq!(
         rows.params[0].field.as_ref().map(|field| field.text.as_str()),
-        Some("0.100"),
+        Some("+0.100"),
         "the field shows the value"
     );
 }
