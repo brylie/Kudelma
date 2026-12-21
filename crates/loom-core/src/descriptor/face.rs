@@ -619,6 +619,12 @@ pub struct TransferDraw {
     pub reduction: &'static str,
     /// The make-up the curve includes, in dB, by the module's parameters.
     pub makeup: fn(&[f32]) -> f32,
+    /// True, by the module's parameters, when the curve is the gain the
+    /// module applies against the level it reads, not the level that
+    /// leaves: a ducker's, whose level comes from its sidechain, and whose
+    /// output level depends on another signal (module-faces.md, The level
+    /// form, Gain against the key).
+    pub gain: fn(&[f32]) -> bool,
     /// The face's title band, in grid units from its top; 0 for none.
     pub band: u8,
 }

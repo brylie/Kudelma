@@ -17,7 +17,13 @@ use loom_core::{FaceDraw, FaceSpec, ModuleDescriptor, Node, PanelRead, TapsPictu
 
 /// The decades a taps axis may tick, in seconds, with their labels
 /// (module-faces.md, Decade ticks).
-const DECADES: [(f32, &str); 4] = [(0.001, "1 ms"), (0.01, "10 ms"), (0.1, "100 ms"), (1.0, "1 s")];
+const DECADES: [(f32, &str); 5] = [
+    (0.001, "1 ms"),
+    (0.01, "10 ms"),
+    (0.1, "100 ms"),
+    (1.0, "1 s"),
+    (10.0, "10 s"),
+];
 
 /// The least step along the axis, as a share of its length, between two
 /// stems the face keeps (see [`thinned`]).
@@ -26,6 +32,34 @@ const THIN: f32 = 0.001;
 /// The points a tail is drawn with: enough for a smooth fall at every
 /// size the face takes.
 const TAIL_POINTS: usize = 48;
+
+/// The tail at the values the module plays, `live`, to draw dashed over
+/// the tail at the knobs', `set`; empty for a face with no tail, or where
+/// the two are too close to tell apart, under a thousandth of the face.
+/// A taps face with a tail marks modulation so, as a contour and a
+/// transfer face do, and has no band (reverb.md, The taps face).
+pub(crate) fn live_points(
+    face: &FaceSpec,
+    (set, live): (&[f32], &[f32]),
+    (tempo, sample_rate): (Tempo, f32),
+) -> Vec<[f32; 2]> {
+    let FaceDraw::Taps { stems, axis, .. } = face.draws else {
+        return Vec::new();
+    };
+    let tail = |params: &[f32]| {
+        stems(params, tempo, f64::from(sample_rate))
+            .tail
+            .map(|t| tail_picture(t, axis).points)
+    };
+    let (Some(solid), Some(moved)) = (tail(set), tail(live)) else {
+        return Vec::new();
+    };
+    let same = solid
+        .iter()
+        .zip(&moved)
+        .all(|(p, q)| (p[0] - q[0]).abs() < 1e-3 && (p[1] - q[1]).abs() < 1e-3);
+    if same { Vec::new() } else { moved }
+}
 
 /// A tail on the axis: points evenly spaced in time from its start to its
 /// end, each at its place along the axis and its height, falling evenly
@@ -136,6 +170,7 @@ pub(crate) fn value(
         // heights in dB, and says so (reverb.md, The taps face).
         floor: picture.tail.map(|_| "\u{2212}60 dB".to_string()),
         tail: picture.tail.map(|tail| tail_picture(tail, axis)),
+        live: Vec::new(),
     };
     let handles = face
         .handles

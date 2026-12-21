@@ -861,6 +861,7 @@ fn no_part_of_a_taps_face_is_white() {
             first_echo: 0,
             tail: None,
             floor: None,
+            live: Vec::new(),
         };
         let place = |x: f32, y: f32| HandlePlace { x, y, shown: true };
         let value = FaceValue {

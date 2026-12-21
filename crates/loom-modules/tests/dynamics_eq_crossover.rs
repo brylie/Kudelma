@@ -371,7 +371,8 @@ fn the_eq_curve_stays_finite_at_a_low_sample_rate() {
 }
 
 /// The Dynamics' transfer face agrees with the sound, in every mode: both
-/// use one function.
+/// use one function. Duck's face draws the gain, not the level that
+/// leaves, so its gain is compared.
 #[test]
 fn the_dynamics_curve_agrees_with_the_sound() {
     let Some((
@@ -408,7 +409,10 @@ fn the_dynamics_curve_agrees_with_the_sound() {
             harness = harness.param(key, *value);
         }
         let render = harness.render();
-        let measured = level + db(peak(render.output(output!(DYNAMICS, "factor")), 4_800));
+        // Duck's curve is the gain it applies; every other mode's is the
+        // level that leaves.
+        let gain = db(peak(render.output(output!(DYNAMICS, "factor")), 4_800));
+        let measured = if (draw.gain)(&values) { gain } else { level + gain };
         let drawn = (draw.curve)(&values, level);
         assert!(
             (measured - drawn).abs() < 0.1,

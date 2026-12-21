@@ -18,6 +18,7 @@ pub(crate) const FACES: Faces = Faces {
         size: 13.25,
         target: 32.0,
         bar: [20.0, 10.0],
+        apart: 5.25,
     },
     focus_inset: 2.0,
     band_clear: 4.0,
@@ -81,7 +82,7 @@ pub(crate) const FACES: Faces = Faces {
     },
     taps: FaceTaps {
         stem_width: 2.75,
-        label_room: 37.25,
+        label_room: 16.0,
         stem_gap: 4.0,
         beat_gap: 5.25,
         beat_tick: 2.75,

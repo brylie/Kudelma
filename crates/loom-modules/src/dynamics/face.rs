@@ -36,10 +36,20 @@ pub(super) fn makeup_db(params: &[f32]) -> f32 {
     }
 }
 
+/// True in Duck, whose curve is the gain against the level it reads, most
+/// often from the sidechain: the level that leaves depends on the input,
+/// so a curve of it against the key would be no curve (module designer,
+/// 2026-12-21).
+pub(super) fn draws_gain(params: &[f32]) -> bool {
+    mode_of(params[Dynamics::MODE]) == Mode::Duck
+}
+
 /// The output level in dB for an input level in dB: the static curve, with
-/// the make-up it includes. The same functions as the audio.
+/// the make-up it includes, or in Duck the gain it applies at that level.
+/// The same functions as the audio.
 pub(super) fn transfer_curve(params: &[f32], level_db: f32) -> f32 {
-    level_db + curve_of(params).gain_db(level_db) + makeup_db(params)
+    let gain = curve_of(params).gain_db(level_db) + makeup_db(params);
+    if draws_gain(params) { gain } else { level_db + gain }
 }
 
 /// Where each handle stands, `[input dB, output dB]`: Threshold on the
@@ -50,8 +60,13 @@ pub(super) fn transfer_curve(params: &[f32], level_db: f32) -> f32 {
 /// 17), so a handle there would not move (module designer, 2026-12-20).
 /// Where Expand's Range floor flattens the curve, the handle sits on the
 /// floor. In the other modes Ratio is hidden, and stands on the threshold.
+/// In Duck, Threshold stands at the top of the drop, where the gain starts
+/// to fall.
 pub(super) fn handle_places(params: &[f32], handle: usize) -> [f32; 2] {
     let threshold = params[Dynamics::THRESHOLD];
+    if draws_gain(params) {
+        return [threshold, 0.0];
+    }
     let at = match (handle, mode_of(params[Dynamics::MODE])) {
         (0, _) => threshold,
         (_, Mode::Compress) => (threshold + RANGE_DB[1]) * 0.5,
@@ -76,7 +91,8 @@ pub(super) static DYNAMICS_FACE: FaceSpec = FaceSpec {
         level: LEVEL,
         reduction: REDUCTION,
         makeup: makeup_db,
-        band: 2,
+        gain: draws_gain,
+        band: 0,
     }),
 };
 

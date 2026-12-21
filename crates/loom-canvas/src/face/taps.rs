@@ -57,6 +57,10 @@ pub struct EchoPicture {
     /// dB, as the Reverb's: drawn small and dim at the plot's bottom left,
     /// the one sign that its heights are not linear as the Delay's are.
     pub floor: Option<String>,
+    /// The tail at the values the module plays now, while a parameter is
+    /// modulated: its points, as [`EchoTail::points`], drawn dashed over
+    /// the solid tail. Empty draws none (reverb.md, The taps face).
+    pub live: Vec<[f32; 2]>,
 }
 
 /// A tail on a taps face: its line from full level to -60 dB, and how far
@@ -128,6 +132,16 @@ fn tail_colour(style: &Style, bright: f32, along: f32) -> Color {
     between(style.signal(SignalRole::Audio), style.surfaces.text_dim, fade)
 }
 
+/// A tail's point at `x` across and `level` from 0 to 1, placed on the
+/// face: full level stands where a handle at full level does, one handle
+/// radius under the plot's top, so the Pre-delay handle sits on the tail's
+/// first point (reverb.md, The taps face).
+fn tail_at(layout: &FaceLayout, x: f32, level: f32) -> Point {
+    let top = handle_centre(layout, HandlePlace { x, y: 1.0, shown: true }).y;
+    let axis = axis_y(layout);
+    Point::new(layout.at(x, 0.0).x, axis - (axis - top) * level.clamp(0.0, 1.0))
+}
+
 /// The point on `tail` at `share` of its length, by its points' order,
 /// placed on the face.
 fn tail_point(layout: &FaceLayout, tail: &EchoTail, share: f32) -> Option<Point> {
@@ -138,18 +152,14 @@ fn tail_point(layout: &FaceLayout, tail: &EchoTail, share: f32) -> Option<Point>
     let t = at - i as f32;
     let x = a[0] + (b[0] - a[0]) * t;
     let y = a[1] + (b[1] - a[1]) * t;
-    Some(layout.at(x, height(layout, y)))
+    Some(tail_at(layout, x, y))
 }
 
 /// The tail placed on the face, with each point's drawn length from the
 /// start, in px: the time axis is a log scale, so a share of the tail's
 /// time is not a share of what the player sees.
 fn tail_path(layout: &FaceLayout, tail: &EchoTail) -> (Vec<Point>, Vec<f32>) {
-    let points: Vec<Point> = tail
-        .points
-        .iter()
-        .map(|p| layout.at(p[0], height(layout, p[1])))
-        .collect();
+    let points: Vec<Point> = tail.points.iter().map(|p| tail_at(layout, p[0], p[1])).collect();
     let mut lengths = Vec::with_capacity(points.len());
     let mut total = 0.0;
     for (i, point) in points.iter().enumerate() {
@@ -181,6 +191,20 @@ fn tail_lines(layout: &FaceLayout, tail: &EchoTail, style: &Style, out: &mut sup
             min_px,
         ));
     }
+}
+
+/// The tail at the modulated values, `points`, dashed in the assignment
+/// colour over the solid tail, as a contour's modulated curve is
+/// (reverb.md, The taps face).
+fn live_tail(layout: &FaceLayout, points: &[[f32; 2]], style: &Style, out: &mut super::Picture<'_>) {
+    let points: Vec<Point> = points.iter().map(|p| tail_at(layout, p[0], p[1])).collect();
+    let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
+    let min_px = style.canvas.trace.min_px;
+    out.lines.extend(
+        crate::controls::live_dashes(&points, style)
+            .into_iter()
+            .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)),
+    );
 }
 
 /// The point at `px` of drawn length from the tail's start.
@@ -457,6 +481,9 @@ pub(crate) fn build(
     // The tail is the main mark, so it shows at the Reduced step too.
     if let Some(tail) = &picture.tail {
         tail_lines(layout, tail, style, out);
+    }
+    if full {
+        live_tail(layout, &picture.live, style, out);
     }
     for (index, place) in handles.iter().enumerate().filter(|(_, place)| full && place.shown) {
         if picture.hollow == Some(index) {

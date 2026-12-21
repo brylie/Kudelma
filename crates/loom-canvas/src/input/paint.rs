@@ -560,10 +560,10 @@ impl CanvasModel<'_> {
                     continue;
                 }
                 // A taps face's end and decade labels under its axis, then
-                // its readouts, as a response curve's (module-faces.md, The
-                // taps face).
-                crate::face::FacePicture::Taps(picture) => {
-                    for (text, anchor, side) in crate::face::taps::labels(&layout, picture) {
+                // its readouts, as a response curve's, and a transfer face's
+                // ends (module-faces.md, The taps face, The level form).
+                crate::face::FacePicture::Taps(_) | crate::face::FacePicture::Transfer(_) => {
+                    for (text, anchor, side) in crate::face::axis_labels(&layout, &value.picture) {
                         let align = match side {
                             crate::face::taps::Side::Start => Align::Left,
                             crate::face::taps::Side::Centre => Align::Center,
@@ -614,9 +614,7 @@ impl CanvasModel<'_> {
                         self.paint_bar_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                     }
                 }
-                crate::face::FacePicture::Response
-                | crate::face::FacePicture::TimeTrace
-                | crate::face::FacePicture::Transfer(_) => {}
+                crate::face::FacePicture::Response | crate::face::FacePicture::TimeTrace => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).

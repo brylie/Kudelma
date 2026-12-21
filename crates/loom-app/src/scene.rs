@@ -1036,29 +1036,18 @@ fn update_live_shapes(
             continue;
         }
         for (index, w) in node.descriptor.panel.widgets.iter().enumerate() {
-            if let Some(loom_core::FaceDraw::Contour(draw)) = w.face_spec().map(|spec| spec.draws) {
+            // A contour's, a transfer face's, a waveform's, and a taps
+            // face's tail at the modulated values, dashed over the still
+            // curve. It moves while audio plays: a live value.
+            // With nothing modulated, the curve at the knobs' values is the
+            // still one, so the dashed curve goes.
+            if let Some(face) = w.face_spec() {
                 let moved = params.iter().map(|&(_, param)| param);
-                let live = live_shape::live_params(controller, (id, node), moved, source)
-                    .map(|live| crate::faces::contour::live_points(draw, &node.params, &live))
-                    .unwrap_or_default();
-                // It moves while audio plays: a live value.
-                set_contour_live_shape(values, hierarchy, (id, index), live, true);
-                continue;
-            }
-            if let Some(loom_core::FaceDraw::Transfer(draw)) = w.face_spec().map(|spec| spec.draws) {
-                let moved = params.iter().map(|&(_, param)| param);
-                let live = live_shape::live_params(controller, (id, node), moved, source)
-                    .map(|live| crate::faces::transfer::live_points(draw, &node.params, &live))
-                    .unwrap_or_default();
-                set_contour_live_shape(values, hierarchy, (id, index), live, true);
-                continue;
-            }
-            if let Some(loom_core::FaceDraw::Waveform(draw)) = w.face_spec().map(|spec| spec.draws) {
-                let moved = params.iter().map(|&(_, param)| param);
-                let live = live_shape::live_params(controller, (id, node), moved, source)
-                    .map(|live| crate::faces::wave::live_points(draw, &node.params, &live))
-                    .unwrap_or_default();
-                set_contour_live_shape(values, hierarchy, (id, index), live, true);
+                let live = live_shape::live_params(controller, (id, node), moved, source);
+                let live = live.as_deref().unwrap_or(&node.params);
+                if let Some(points) = face_fill::modulated(face, node, controller, live) {
+                    set_contour_live_shape(values, hierarchy, (id, index), points, true);
+                }
                 continue;
             }
             let WidgetKind::Shape { sample, .. } = w.kind else {
@@ -1106,6 +1095,7 @@ fn set_contour_live_shape(
         Some(loom_canvas::FacePicture::Contour(picture)) => &mut picture.live,
         Some(loom_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
         Some(loom_canvas::FacePicture::Wave(picture)) => &mut picture.live,
+        Some(loom_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {

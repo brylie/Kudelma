@@ -407,6 +407,28 @@ pub(super) fn fill_ring(
     }
 }
 
+/// The modulated curve of a face drawn with a dashed one, at the live
+/// parameters `live`: a contour's, a transfer face's, a waveform's, and a
+/// taps face's tail. `None` for every other face.
+pub(super) fn modulated(
+    face: &loom_core::FaceSpec,
+    node: &Node,
+    controller: &Controller,
+    live: &[f32],
+) -> Option<Vec<[f32; 2]>> {
+    let set = &node.params;
+    Some(match face.draws {
+        loom_core::FaceDraw::Contour(draw) => crate::faces::contour::live_points(draw, set, live),
+        loom_core::FaceDraw::Transfer(draw) => crate::faces::transfer::live_points(draw, set, live),
+        loom_core::FaceDraw::Waveform(draw) => crate::faces::wave::live_points(draw, set, live),
+        loom_core::FaceDraw::Taps { .. } => {
+            let rate = controller.config().sample_rate;
+            crate::faces::taps::live_points(face, (set, live), (tempo_now(controller), rate))
+        }
+        _ => return None,
+    })
+}
+
 /// Sets the dashed curve of face `index` of module `id`, a contour's, a
 /// transfer face's, or a waveform's: its shape as it moves now: `points`
 /// turns the live parameters into the curve's points. No modulation leaves
@@ -451,8 +473,8 @@ pub(super) fn set_running_edge(
 /// Fills face `index` of module `id`, whatever its kind: the kinds with a
 /// fill of their own take it, a contour, a transfer face, or a waveform
 /// with its dashed modulated curve, and every other face the general fill
-/// from its stored reading, then a running edge where it has one
-/// (module-faces.md, A face as a panel widget).
+/// from its stored reading, then a running edge and a taps face's dashed
+/// tail where it has them (module-faces.md, A face as a panel widget).
 pub(super) fn fill_any_face(
     values: &mut PanelValues,
     (controller, hierarchy): (&Controller, &Hierarchy),
@@ -510,6 +532,7 @@ pub(super) fn fill_any_face(
     }
     let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
     let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
+    let spec = face;
     let face = (id, node, index, face);
     fill_face(
         values,
@@ -520,4 +543,16 @@ pub(super) fn fill_any_face(
         reduced,
     );
     set_running_edge(values, hierarchy, face, readings);
+    // A taps face's tail at the modulated values, dashed over it.
+    if matches!(spec.draws, loom_core::FaceDraw::Taps { .. }) {
+        let modulated = |live: &[f32]| modulated(spec, node, controller, live).unwrap_or_default();
+        dashed_curve(
+            values,
+            hierarchy,
+            (id, node, index),
+            (controller, reaches, source),
+            modulated,
+            false,
+        );
+    }
 }

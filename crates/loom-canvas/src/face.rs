@@ -430,7 +430,8 @@ pub fn rows_for(widths: &[f32], room: f32) -> u8 {
 
 impl FaceLayout {
     /// The layout of a face in `rect`, at the Full step. A taps face keeps
-    /// a row under its axis for the ticks' labels, and leaves its readouts
+    /// a row under its axis for the ticks' labels, as a transfer face does
+    /// for its ends' labels, and a taps face leaves its readouts
     /// out under the size that holds them, where its words keep their
     /// values: each row past the first needs one row's height more
     /// (module-faces.md, The taps face, Readouts).
@@ -448,7 +449,9 @@ impl FaceLayout {
             archetype: face.archetype,
             ..Self::sized(rect, face.legend_rows(), readout_rows, face.archetype.min_size())
         };
-        if taps {
+        // A taps face and a transfer face keep a row under the plot for
+        // their axis's labels.
+        if taps || matches!(face.archetype, Archetype::Transfer { .. }) {
             layout.plot.height = (layout.plot.height - taps::LABEL_BAND).max(0.0);
         }
         // A plot starts under its face's title band, so no handle sits
@@ -1000,6 +1003,17 @@ pub(crate) fn shown_slots<'a>(
         .iter()
         .enumerate()
         .filter(|(_, slot)| value.curves.iter().any(|curve| curve.output == slot.output))
+}
+
+/// The labels a face writes under its plot, each with its text, anchor, and
+/// side: a taps face's ends and decades, and a transfer face's ends and
+/// what its axis reads. None on other faces.
+pub(crate) fn axis_labels<'a>(layout: &FaceLayout, picture: &'a FacePicture) -> Vec<(&'a str, Point, taps::Side)> {
+    match picture {
+        FacePicture::Taps(picture) => taps::labels(layout, picture),
+        FacePicture::Transfer(picture) => transfer::labels(layout, picture),
+        _ => Vec::new(),
+    }
 }
 
 /// Each shown handle over its cutoff line: the top of a face's picture, so

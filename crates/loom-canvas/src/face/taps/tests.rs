@@ -666,6 +666,21 @@ fn a_banded_face_too_short_for_its_plot_shows_text() {
     println!("least banded taps height at 160 wide: {least}");
 }
 
+/// A taps face with no band, the Reverb's since its Mode moved under it,
+/// draws its picture at 160 by 80, its smallest size with readouts left
+/// out, where the band once left too short a plot (module-faces.md, The
+/// band; module designer, 2026-12-21).
+#[test]
+fn a_face_without_a_band_draws_its_picture_at_160_by_80() {
+    let view = FaceView {
+        readout_rows: 1,
+        ..view()
+    };
+    let layout = FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(160.0, 80.0)), &view);
+    assert!(layout.fits, "{layout:?}");
+    assert!(layout.plot.height > 0.0);
+}
+
 /// A face whose heights are in dB says so with its floor's label, at the
 /// plot's bottom left, just above the axis; a face without one draws none.
 #[test]

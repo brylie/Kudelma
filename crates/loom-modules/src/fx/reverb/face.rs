@@ -109,7 +109,7 @@ pub(super) static REVERB_FACE: FaceSpec = FaceSpec {
         beats: false,
         signed: false,
         choice_place: None,
-        band: 2,
+        band: 0,
         edge: Some(EDGE),
     },
 };

@@ -200,11 +200,11 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
     // the times, mix, and output (dynamics-eq-crossover.md, Dynamics). The
     // Tab order is the mode, the face, the meter, then the rest.
     panel: Panel::new(18, 17, &[
-            Widget::select(0, 0, "mode").wide(7).high(2),
             Widget::face(0, 0, 14, 8, &face::DYNAMICS_FACE),
             Widget::meter(14, 0, "reduction").wide(4).high(8),
-            Widget::select(2, 8, "detect").wide(6),
-            Widget::select(9, 8, "make_up").wide(7),
+            Widget::select(0, 8, "mode").wide(6),
+            Widget::select(6, 8, "detect").wide(6),
+            Widget::select(12, 8, "make_up").wide(6),
             Widget::knob(3, 11, "threshold").captioned("Thresh"),
             Widget::knob(6, 11, "ratio"),
             Widget::knob(9, 11, "knee"),

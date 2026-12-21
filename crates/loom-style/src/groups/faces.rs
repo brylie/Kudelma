@@ -98,6 +98,11 @@ crate::group! {
         /// short bar, wide then high, so its shape says which way it goes
         /// where a round handle moves in time.
         bar: [Size; 2],
+        /// The least gap, edge to edge, between two handles on one curve
+        /// that the face can move apart, as a transfer face's Threshold
+        /// and Ratio: 4 px, so each can be taken hold of (module-faces.md,
+        /// The level form).
+        apart: Size,
     }
 }
 

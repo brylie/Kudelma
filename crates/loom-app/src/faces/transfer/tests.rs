@@ -105,3 +105,65 @@ fn a_patched_sidechain_is_said() {
     app.commit();
     assert!(line(&app).ends_with(SIDECHAIN_WORDS), "{}", line(&app));
 }
+
+/// In Compress the face draws the level that leaves, with the 1:1 line,
+/// and its ends under the plot, and names no axis.
+#[test]
+fn a_level_curve_has_the_diagonal_and_its_ends() {
+    let value = value(&DYNAMICS, face(), &node(&[("mode", 0.0)]));
+    let FacePicture::Transfer(picture) = &value.picture else {
+        panic!("a transfer picture");
+    };
+    assert!(picture.unity);
+    assert_eq!(picture.ends, ["\u{2212}60 dB".to_string(), "0 dB".to_string()]);
+    assert!(picture.across.is_empty());
+}
+
+/// In Duck the face draws the gain against the sidechain's level: 0 dB at
+/// the top up to the threshold, then a drop by Range; no 1:1 line, the
+/// axis named "Sidechain", the words say so, and the dot stands at the
+/// gain taken off now (module-faces.md, Gain against the key).
+#[test]
+fn duck_draws_the_gain_against_the_sidechain() {
+    let node = node(&[("mode", 4.0), ("threshold", -30.0), ("range", 18.0), ("make_up", 0.0)]);
+    let face = face();
+    let value = value(&DYNAMICS, face, &node);
+    let FacePicture::Transfer(picture) = &value.picture else {
+        panic!("a transfer picture");
+    };
+    assert!(!picture.unity);
+    assert_eq!(picture.across, "Sidechain");
+    let points = &value.curves[0].points;
+    let FaceDraw::Transfer(draw) = face.draws else {
+        panic!("a transfer face");
+    };
+    assert!(
+        (points[0][1] - 1.0).abs() < 1e-6,
+        "no gain taken off below the threshold"
+    );
+    let last = points[CURVE_POINTS - 1][1];
+    assert!(
+        (last - place(-18.0, draw.range_db)).abs() < 1e-6,
+        "Range off above it: {last}"
+    );
+    assert!(value.line.contains(GAIN_WORDS) || value.parts.iter().any(|p| p == GAIN_WORDS));
+    let [_, y] = live(face, &node, Some([-12.0, -18.0])).dot.expect("a dot");
+    assert!((y - place(-18.0, draw.range_db)).abs() < 1e-6);
+}
+
+/// Where the Ratio point would stand closer to the knee point than a
+/// handle's side and the gap, as at a threshold near 0 dB, the face moves
+/// it along the curve until they are that far apart, both inside the plot.
+#[test]
+fn the_handles_keep_apart() {
+    let node = node(&[("mode", 0.0), ("threshold", -2.0), ("make_up", 0.0)]);
+    let room = handle_room(&DYNAMICS, face(), &node.params);
+    assert!(room > 0.0);
+    let value = value(&DYNAMICS, face(), &node);
+    let [knee, slope] = [value.handles[0], value.handles[1]];
+    let apart = (knee.x - slope.x).hypot(knee.y - slope.y);
+    assert!(apart >= room - 1e-3, "{apart} < {room}");
+    for h in [knee, slope] {
+        assert!((0.0..=1.0).contains(&h.x) && (0.0..=1.0).contains(&h.y), "{h:?}");
+    }
+}
