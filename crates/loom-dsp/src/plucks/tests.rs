@@ -425,6 +425,28 @@ fn the_board_keeps_its_gain_on_a_pitch_bend() {
     }
 }
 
+/// At half strength the harp keeps half the contact sound. The guitar
+/// leaves less. Isolate that sound by keeping the bridge still.
+#[test]
+fn a_soft_guitar_pluck_has_less_finger_rub() {
+    for instrument in [Instrument::NylonGuitar, Instrument::Harp] {
+        let share = if instrument == Instrument::Harp { 0.5 } else { 0.44 };
+        for hz in [98.0, 196.0, 330.0] {
+            let s = Settings::usual(instrument, hz);
+            let mut soft = Arrival::new(&s, hz, RATE, 0.5);
+            let mut hard = Arrival::new(&s, hz, RATE, 1.0);
+            let mut peak = 0.0_f32;
+            let mut error = 0.0_f32;
+            for _ in 0..4_800 {
+                let full = hard.tick(0.0, 0.0, 0.0);
+                peak = peak.max(full.abs());
+                error = error.max((soft.tick(0.0, 0.0, 0.0) - share * full).abs());
+            }
+            assert!(peak > 0.0 && error < 0.0001 * peak, "{instrument:?} at {hz} Hz");
+        }
+    }
+}
+
 /// With the string still, only the touch remains. The same hand repeats
 /// exactly. A finger that stops it takes the high sound at once.
 #[test]

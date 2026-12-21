@@ -177,8 +177,11 @@ impl Rub {
         let high = ((hz - 133.) / 190.).clamp(0., 1.);
         let first = if guitar { 0.0028 + 0.0062 * high } else { 0.0025 };
         let second = if guitar { 0.00039 + 0.00079 * high } else { 0.00056 };
-        let level = first * v * mix * (rate / 7200.).sqrt();
-        let level2 = second * v * mix * (rate / 3560.).sqrt();
+        // A lighter pull also makes less of a scrape per unit of force.
+        // Our fit to the three strengths of the Iowa G string (2026).
+        let rub = if guitar { 1. - 0.24 * (1. - v) } else { 1. };
+        let level = first * v * rub * mix * (rate / 7200.).sqrt();
+        let level2 = second * v * rub * mix * (rate / 3560.).sqrt();
         let length = s.ring.sqrt() / (1. + s.damp * s.damp * 4.);
         Self {
             cf: [7200., 3560.].map(|f| {

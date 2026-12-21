@@ -4,7 +4,7 @@ Where each acoustic instrument stands: built or not, compared with a recording o
 
 - **Kind:** living record. The [instrument catalogue](instrument-catalogue.md) holds the plan and the order. This page holds the state.
 - **Source coverage:** the dated [acoustic instrument audit](../research/2026-12-20-acoustic-instrument-coverage.md) maps collection groups and current selectors. A named source match is not a progress state.
-- **Last measured:** 2026-12-21, with the [acoustic review tour](../dev/acoustic-review.md#play-a-build) after the nylon guitar and harp changes. Each distance below is the voice at velocity 127 against one take.
+- **Last measured:** 2026-12-21, with the [acoustic review tour](../dev/acoustic-review.md#play-a-build). Each distance below is the voice at velocity 127 against one take.
 - **Why it exists:** so that work goes to the family that is missing or furthest from its recordings, and no family is polished while another waits.
 
 ## How to read it
@@ -53,9 +53,9 @@ Specification: [bars and bells](../design/bars-and-bells.md).
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
-| Nylon guitar | Accepted | University of Iowa, six classical guitar recordings, E2 to B4 | | 2026-12-21: "Guitar and harp are much better :-)" | Iowa names the Raimundo 118. The strings fitted for the session are unknown. |
+| Nylon guitar | Accepted | University of Iowa, six classical guitar recordings, E2 to B4 | | 2026-12-21: "Guitar and harp are much better :-)" | Softer plucks have less finger rub. Iowa names the Raimundo 118. The strings fitted for the session are unknown. #1326 |
 | Steel guitar | Built | None | | | VCSL and Iowa have none |
-| Harp | Accepted | VCSL, D4 in the tour, B1 to B6 at two strengths for the fit | −0.12, −0.24 | 2026-12-21: "Guitar and harp are much better :-)" | |
+| Harp | Accepted | VCSL, D4 in the tour, B1 to B6 at two strengths for the fit | −0.12, −0.24 | 2026-12-21: "Guitar and harp are much better :-)" | #1326 |
 | Lute | Built | None | | | VCSL and Iowa have none. A harpsichord's lute stop is not a lute. |
 | Koto | Built | None | | | VCSL and Iowa have no koto, and no other instrument stands in for it. Names and techniques are checked with sources of the tradition. |
 | Kora | Built | None | | | The same, for the kora |
