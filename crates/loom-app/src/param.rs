@@ -132,8 +132,8 @@ fn format_text(spec: &ParamSpec, value: f32) -> String {
 
 /// The decimals a value shows on a tile: those of its parameter's larger
 /// bound, and at least enough that one 1% step of the span changes the
-/// text, so every value of one parameter reads alike: Remap's "0.00"
-/// beside "1.00" on -1 to 1 (control-ranges.md, The rule). A whole number,
+/// text, so every value of one parameter reads alike: Remap's "+0.00"
+/// beside "+1.00" on -1 to 1 (control-ranges.md, The rule). A whole number,
 /// a span under [`FINE_SPAN`], and a bad span keep [`digits`]. The typed
 /// field keeps every digit ([`format_exact`]).
 fn shown_digits(spec: &ParamSpec, value: f32) -> usize {

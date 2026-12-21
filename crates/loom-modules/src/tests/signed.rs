@@ -24,12 +24,13 @@ fn can_be_negative(param: &loom_core::ParamSpec) -> bool {
 
 /// Every parameter that can be negative and reads as a number is marked
 /// signed, so 0 reads "+0.00", or is listed in [`UNSIGNED_BIPOLAR`] with a reason. A
-/// parameter that cannot be negative is never signed. Names every miss at
+/// parameter that cannot be negative is never signed. The test modules
+/// are checked too, as a shipped module would be. Names every miss at
 /// once, so one run gives the whole list.
 #[test]
 fn bipolar_parameters_show_their_sign() {
     let mut missing = Vec::new();
-    for descriptor in crate::ALL {
+    for descriptor in crate::ALL.iter().chain(crate::test_modules::ALL) {
         for param in descriptor.params {
             let exempt = UNSIGNED_BIPOLAR
                 .iter()

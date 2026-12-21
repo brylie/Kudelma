@@ -547,3 +547,33 @@ fn a_signed_level_has_one_sign() {
     assert_eq!(format(&trim, 3.0), "+3.0 dB");
     assert_eq!(format(&trim, -3.0), "\u{2212}3.0 dB");
 }
+
+/// Every signed parameter of every built-in module, on its own range and
+/// on each control range it offers, shows a sign at its ends and at 0, and
+/// the field's text types back to the very value (module-faces.md, rule 8).
+#[test]
+fn every_signed_value_types_back() {
+    for descriptor in loom_modules::ALL {
+        for param in descriptor.params.iter().filter(|param| param.options.signed) {
+            let ranges = param.options.ranges.iter().map(|&range| param.in_range(range));
+            for spec in std::iter::once(*param).chain(ranges) {
+                for value in [spec.min, 0.0, spec.max].into_iter().filter(|&v| spec.clamp(v) == v) {
+                    let id = format!("{}.{} on {} to {}", descriptor.id, param.name, spec.min, spec.max);
+                    let shown = format(&spec, value);
+                    assert!(!shown.starts_with(|c: char| c.is_ascii_digit()), "{id}: {shown:?}");
+                    let exact = format_exact(&spec, value);
+                    assert_eq!(spec.read_value_text(&exact), Ok(value), "{id}: {exact:?}");
+                }
+            }
+        }
+    }
+}
+
+/// A signed parameter keeps its plus on a control range that does not run
+/// below 0, such as Scale's factor on 0 to 1: the parameter is bipolar, so
+/// its text reads alike on every range it offers.
+#[test]
+fn a_signed_value_keeps_its_plus_on_a_unipolar_range() {
+    let factor = scale_factor().in_range(loom_core::ParamRange::new(0.0, 1.0));
+    assert_eq!(format(&factor, 0.5), "+0.50");
+}
