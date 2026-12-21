@@ -17,6 +17,15 @@ impl ModuleView {
         Vector::new(half, 0.0)
     }
 
+    /// The first and past-the-last columns `widget` covers, in half grid
+    /// units, its half-unit shift counted, so widgets on rows the panel moves
+    /// compare with widgets on rows it does not.
+    pub(super) fn half_columns(&self, widget: &WidgetView) -> (u16, u16) {
+        let shift = u16::from(self.panel.half_right.contains(&widget.y));
+        let start = 2 * u16::from(widget.x) + shift;
+        (start, start + 2 * u16::from(widget.size().0))
+    }
+
     /// The world bounds of the rectangle at (`x`, `y`) of the panel, in grid
     /// units.
     pub(super) fn panel_rect(&self, x: u8, y: u8, width: u8, height: u8) -> Rect {

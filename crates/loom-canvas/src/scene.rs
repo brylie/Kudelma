@@ -1061,20 +1061,22 @@ impl ModuleView {
     /// panel's edge (`docs/design/panels.md`, Resizable tiles).
     fn meter_growth(&self, meter: &WidgetView) -> Size {
         let extra = self.size() - self.minimum_size();
-        let (width, height) = meter.size();
-        let (right, bottom) = (meter.x + width, meter.y + height);
+        let bottom = meter.y + meter.size().1;
+        // Columns in half units, so a row the panel moves half a unit right
+        // is compared where it is drawn (panels.md, Half a unit).
+        let (left, right) = self.half_columns(meter);
         let others = || {
             self.panel
                 .widgets
                 .iter()
                 .filter(|other| !other.hidden || other.x < self.panel.width)
-                .map(|other| (other, other.size()))
+                .map(|other| (other, self.half_columns(other), other.size().1))
         };
-        let below = others().any(|(o, (w, _))| o.y >= bottom && o.x < right && o.x + w > meter.x);
-        let beside = others().any(|(o, (_, h))| o.x >= right && o.y < bottom && o.y + h > meter.y);
+        let below = others().any(|(o, (x, end), _)| o.y >= bottom && x < right && end > left);
+        let beside = others().any(|(o, (x, _), h)| x >= right && o.y < bottom && o.y + h > meter.y);
         // Growing both ways would reach a widget past the corner. A meter's
         // bar is tall, so it keeps its height and gives up the width.
-        let past_corner = !below && others().any(|(o, _)| o.x >= right && o.y >= bottom);
+        let past_corner = !below && others().any(|(o, (x, _), _)| x >= right && o.y >= bottom);
         Size::new(
             if beside || past_corner { 0.0 } else { extra.width },
             if below { 0.0 } else { extra.height },

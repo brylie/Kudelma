@@ -1371,3 +1371,5 @@ fn no_widget_meets_the_output_column() {
         })
     );
 }
+
+mod half_growth;
