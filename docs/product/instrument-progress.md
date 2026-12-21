@@ -4,7 +4,7 @@ Where each acoustic instrument stands: built or not, compared with a recording o
 
 - **Kind:** living record. The [instrument catalogue](instrument-catalogue.md) holds the plan and the order. This page holds the state.
 - **Source coverage:** the dated [acoustic instrument audit](../research/2026-12-20-acoustic-instrument-coverage.md) maps collection groups and current selectors. A named source match is not a progress state.
-- **Last measured:** 2026-12-20, with the [acoustic review tour](../dev/acoustic-review.md#play-a-build) after #1313 and the drum refit. Each distance below is the voice at velocity 127 against one take.
+- **Last measured:** 2026-12-21, with the [acoustic review tour](../dev/acoustic-review.md#play-a-build). Each distance below is the voice at velocity 127 against one take.
 - **Why it exists:** so that work goes to the family that is missing or furthest from its recordings, and no family is polished while another waits.
 
 ## How to read it
@@ -97,7 +97,7 @@ The [drum specification](../design/drum.md#strikes-against-recordings) names the
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
 | Maracas | Refined | None. VCSL and Iowa have none. | | 2026-12-18: "sort of sound like maracas", then like "an egg shaker": wanted bigger, with more mass | #1273 |
-| Shaker | Accepted | VCSL, large shaker, down and up strokes | | 2026-12-21: "Shaker is good now." | A few grains lead the main rush. The stroke back spreads further. |
+| Shaker | Accepted | VCSL, large shaker, down and up strokes | +0.02, +0.17 | 2026-12-21: "Shaker is good now." | A few grains lead the main rush. The stroke back spreads further. #1323. |
 | Tambourine | Refined | VCSL, a shake | +0.29, +0.32 | 2026-12-18: "closer", and still "a small child's toy" | The recorded shake takes 33 ms to rise, ours 1 ms. #1273. |
 | Sleigh bells | Refined | VCSL, a shake | −0.25, −0.18 | 2026-12-18: "like a Christmas decoration" | #1273 |
 | Güiro | Compared | VCSL, a medium scrape | +0.09, +0.08 | 2026-12-17: "really interesting". 2026-12-18: "still good". | The recorded scrape is longer than ours |
