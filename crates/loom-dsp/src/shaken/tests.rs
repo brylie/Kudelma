@@ -429,3 +429,35 @@ fn a_strong_stroke_meets_the_palm() {
     assert!(light < 0.08, "{light}");
     assert!(hard > 0.2, "{hard}");
 }
+
+/// Give one stroke a known amount of motion. At three flight times
+/// after the first group starts to arrive, the fraction still aloft is
+/// exp(−3) × (1 + 3 + 9/2). Landing all the grains spends the original
+/// amount once, including the few that met the wall straight away.
+#[test]
+fn the_throw_spends_one_stroke() {
+    for rate in [8_000.0, 44_100.0, 48_000.0, 96_000.0] {
+        for (back, duration, lead) in [(false, 0.019, 0.65), (true, 0.0365, 0.58)] {
+            let mut beads = Beads::new(&SHAKER, rate);
+            let mut flight = Flight::new(rate);
+            flight.start(rate, 1.0, back, &mut beads);
+            let left = beads.thrown;
+            let mut total = f64::from(beads.energy);
+            let check = ((3.0 + lead) * duration * rate).round() as usize;
+            for i in 0..2 * rate as usize {
+                if i == check {
+                    let actual = beads.thrown / left;
+                    assert!(
+                        (actual - 8.5 * (-3.0_f32).exp()).abs() < 0.003,
+                        "{rate} Hz, {back}, {actual}"
+                    );
+                }
+                let landing = flight.land(0.0, &mut beads);
+                assert!(landing >= 0.0);
+                total += f64::from(landing);
+            }
+            assert_eq!(beads.thrown, 0.0);
+            assert!((total - 1.0).abs() < 1e-4, "{rate} Hz, {back}, {total}");
+        }
+    }
+}

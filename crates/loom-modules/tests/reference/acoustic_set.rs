@@ -181,6 +181,24 @@ fn shaker_and_scraper() {
         .check(reference!("shaker_and_scraper"));
 }
 
+/// The same shaker makes a strong stroke, a lighter return and a soft stroke.
+#[test]
+fn shaker_and_scraper_shaker() {
+    Harness::new(&acoustic::SHAKER_AND_SCRAPER)
+        .seconds(0.7)
+        .input(
+            input!(acoustic::SHAKER_AND_SCRAPER, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame % 16800 < 6000))),
+        )
+        .input(
+            input!(acoustic::SHAKER_AND_SCRAPER, "velocity"),
+            Signal::from_fn(|frame| if frame < 16800 { 1.0 } else { 0.4 }),
+        )
+        .param(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 1.0)
+        .param(param!(acoustic::SHAKER_AND_SCRAPER, "seed"), 42.0)
+        .check(reference!("shaker_and_scraper_shaker"));
+}
+
 /// A güiro scraped by a gate that ends before the notches do, and then by the hand
 /// alone.
 #[test]

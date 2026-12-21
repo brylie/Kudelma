@@ -61,7 +61,7 @@ There is no Pitch, as none of these plays a note.
    - **Maracas:** 40 peas in a gourd with a gap of 45 mm. They have no tones of their own. Each wakes the short tones of the one shell, at a place of its own.
    - **Tambourine:** 8 pairs of jingles, loose on pins with a gap of 6 mm. Each pair has 16 tones of its own, in the ratios of a thin round plate, and no two pairs are in tune.
    - **Sleigh bells:** 12 bells on a strap, each with six tones of its own and a pellet inside. The strap bends, so each bell follows the hand late by its own time, from 4 to 34 ms, and one stroke is many bounces spread over a moment.
-   - **Shaker** is fine grains in a metal tube. Its grains share one energy and are not followed one by one.
+   - **Shaker** is fine grains in a metal tube. A few grains land at once. The rest arrive over the stroke. A stronger throw is quicker. The stroke back spreads further. Motion still follows the turning hand.
 9. **A stroke lands on the beat.** Loose parts need a moment to cross their gaps, and a player starts early by that much. So a stroke of the gate is a hand that stopped a moment ago: every part is where it would then be, and the first that sounds lands at once. A part that the stroke is too soft to lift stays on its wall, and a part that only hops and falls back too slowly to sound is not the first. So a softer stroke is softer and never louder, down to silence, and it is as much on the beat. *Why:* a part needs 17 to 67 ms to cross its gap at a full stroke, and longer at a soft one, so a stroke that starts at the gate sounds late by that much. This is our own rule.
 10. **No hand is faster than a hard stroke and a half,** and none changes its speed sooner than a stroke that stops in 2 ms. Parts that the hand holds on the far wall are thrown back from it, and a part that bounces again while it rings gives its tones no more than its hardest bounce would. *Why:* a Motion that jumps would land every part in one sample, and the sum would reach the limit of a sample.
 
@@ -74,6 +74,19 @@ The words at the top right are how long the beads take to settle, "Settles 140 m
 ## Recipe
 
 Loose parts that fly and bounce, random hits that share one energy, and a stick that each notch knocks once.
+
+On Shaker, measure time *x* from the start of the main rush of grains,
+in units of the throw time. The share still in flight is
+exp(−*x*) (1 + *x* + *x*²/2). Each sample transfers part of what is left
+to the wall. The rate per unit time is *x*² / (2 + 2*x* + *x*²).
+This is our own choice of a smooth arrival curve. The first few grains
+reach the wall before this rush. Two high-pass filters in series give
+the low push of the whole mass less weight than the short high tones.
+
+The times, levels, mode frequencies, filter settings and changes with force
+are our own fit to the large shaker in VCSL 1.2.2-RC (2026). We use
+`LShaker_Shake1D_rr2_Mid.wav` for the throw and
+`LShaker_Shake1U_rr1_Mid.wav` for the stroke back.
 
 The loose parts are a ball that bounces on a moving table, with a second wall: P. J. Holmes, "The dynamics of repeated impacts with a sinusoidally vibrating table", *Journal of Sound and Vibration* 84(2), 1982, known from summaries and not opened. Grains in a shaken box cross and land in the same way: A. Sack and others, "Energy dissipation in driven granular matter in the absence of gravity", *Physical Review Letters* 111, 2013, read. Each bounce wakes modes: K. van den Doel and D. K. Pai, "The sounds of physical shapes", *Presence* 7(4), 1998. The tones of a jingle are those of a thin round plate with a free edge: A. W. Leissa, *Vibration of Plates*, 1969. Where the tones lie and how long they ring follows our own measurements of recordings that are free to use, which the research notes name. No recording is in the project.
 
