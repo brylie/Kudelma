@@ -12,9 +12,10 @@ use crate::controls::{
     control_box, fader_drawn, knob_drawn, letter_button, range_cell, readout_box, symbol_value_centre,
 };
 use crate::scene::{GRID, HEADER, ModuleView, NameSide, PortRef, WidgetViewKind, fit_label, text_width};
+use loom_style::text::{fit_label_in, text_width_in};
 use loom_style::{DARK, Style};
 use loom_ui::paint::Align;
-use loom_ui_core::{Point, Rect, Size};
+use loom_ui_core::{Point, Rect, Size, Weight};
 use std::borrow::Cow;
 
 /// Title size in world units: `CONTROL` at 100% zoom.
@@ -26,6 +27,10 @@ pub const LABEL_SIZE: f32 = DARK.canvas.text.label;
 pub const READOUT_SIZE: f32 = DARK.canvas.text.readout;
 /// A header badge's size in world units: `SMALL` at 100% zoom.
 pub const BADGE_SIZE: f32 = DARK.canvas.text.badge;
+/// The weight port labels are drawn in, which their widths are measured in.
+pub const LABEL_WEIGHT: Weight = DARK.canvas.text.label_weight;
+/// The weight a header badge is drawn in, which its width is measured in.
+pub const BADGE_WEIGHT: Weight = DARK.canvas.text.badge_weight;
 /// The header badge a module that runs as more than one voice shows.
 pub const POLY: &str = "POLY";
 
@@ -82,14 +87,26 @@ pub struct TextItem<'a> {
 impl TextItem<'_> {
     /// The estimated box of the text, in world units.
     pub fn bounds(&self) -> Rect {
-        let width = text_width(&self.content, self.size).min(self.width);
+        self.bounds_of(&self.content, self.anchor)
+    }
+
+    /// The box `text` takes when drawn in this item's place, size, room and
+    /// alignment, at `anchor`: [`Self::bounds`] for a text that stands in
+    /// for this one, such as a learned label.
+    pub fn bounds_of(&self, text: &str, anchor: Point) -> Rect {
+        let weight = match self.kind {
+            TextKind::Port(_) => LABEL_WEIGHT,
+            TextKind::Badge => BADGE_WEIGHT,
+            _ => Weight::Regular,
+        };
+        let width = text_width_in(text, self.size, weight).min(self.width);
         let x = match self.align {
-            Align::Left => self.anchor.x,
-            Align::Center => self.anchor.x - width * 0.5,
-            Align::Right => self.anchor.x - width,
+            Align::Left => anchor.x,
+            Align::Center => anchor.x - width * 0.5,
+            Align::Right => anchor.x - width,
         };
         let height = self.size * 1.2;
-        Rect::new(Point::new(x, self.anchor.y - height * 0.5), Size::new(width, height))
+        Rect::new(Point::new(x, anchor.y - height * 0.5), Size::new(width, height))
     }
 
     /// The faint bar that stands in for the text when it is too small to
@@ -130,7 +147,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
     // The name follows the header's icon, when the tile has one.
     let before = header_icon(module, style).map_or(0.0, |icon| icon.width + style.canvas.header_icon_gap);
     let room = module.width() - 2.0 * pad - before;
-    let badge = text_width(POLY, BADGE_SIZE);
+    let badge = text_width_in(POLY, BADGE_SIZE, BADGE_WEIGHT);
     let poly = module.is_poly() && text_width(&module.title, TITLE_SIZE) + pad + badge <= room;
     let width = if poly { room - pad - badge } else { room };
     f(TextItem {
@@ -196,7 +213,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         // A label that does not fit may run a little into the column's
         // gap before it is cut (designer, 2026-12-21).
         let room = module.label_width(output, index);
-        let width = if text_width(&port.label, LABEL_SIZE) > room {
+        let width = if text_width_in(&port.label, LABEL_SIZE, LABEL_WEIGHT) > room {
             room + style.canvas.label_overrun
         } else {
             room
@@ -207,7 +224,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                 output,
                 index,
             }),
-            content: fit_label(&port.label, width, LABEL_SIZE),
+            content: fit_label_in(&port.label, width, LABEL_SIZE, LABEL_WEIGHT),
             anchor: Point::new(x, y),
             align,
             size: LABEL_SIZE,

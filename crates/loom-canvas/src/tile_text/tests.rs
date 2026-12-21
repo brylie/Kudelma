@@ -643,3 +643,27 @@ fn a_value_under_a_symbol_keeps_the_space_before_its_unit() {
 
 mod number_fit;
 mod widths;
+
+/// A text's box follows its alignment and, for a text that stands in for
+/// it, that text and anchor: a right-aligned caption ends at its anchor,
+/// so a focused value's plate hides it only where the plate meets its
+/// letters (panels.md, Labels use empty space before they are cut).
+#[test]
+fn a_caption_box_follows_its_alignment_and_its_stand_in() {
+    let item = TextItem {
+        kind: TextKind::Caption(0),
+        content: Cow::Borrowed("Sync"),
+        anchor: Point::new(100.0, 50.0),
+        align: Align::Right,
+        size: LABEL_SIZE,
+        width: 200.0,
+    };
+    let own = item.bounds();
+    assert!((own.x + own.width - 100.0).abs() < 1e-4, "{own:?} ends at its anchor");
+    let learned = item.bounds_of("Learned name", Point::new(60.0, 50.0));
+    assert!((learned.x + learned.width - 60.0).abs() < 1e-4, "{learned:?}");
+    assert!(
+        (learned.width - text_width("Learned name", LABEL_SIZE)).abs() < 1e-4,
+        "{learned:?} is the stand-in's width"
+    );
+}
