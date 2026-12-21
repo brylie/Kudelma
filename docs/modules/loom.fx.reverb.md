@@ -42,7 +42,7 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 
 ## Panel
 
-19 by 14 grid units.
+20 by 14 grid units.
 
 - Select: **Mode** (`mode`)
 - Taps face, with handles on **Decay** (`decay`), **Pre-delay** (`pre_delay`)
