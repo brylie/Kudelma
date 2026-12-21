@@ -14,6 +14,9 @@
 //!   seconds, not as a chance for each sample, so the same hits come at any
 //!   sample rate. Cook shapes a burst of noise for the hits. Here each hit is one
 //!   push on the modes, and thousands of them make the noise.
+//!   For Shaker a few grains lead the rush. The arrival curve, mode
+//!   settings and filter are our own fit to VCSL 1.2.2-RC, LShaker
+//!   Shake1D rr2 and Shake1U rr1 (2026).
 //! - **Scraped.** A stick runs over notches, and each knocks it once, as any
 //!   bump does that a thing slides over (K. van den Doel and others, *Proc.
 //!   SIGGRAPH*, 2001). So the ticks come as fast as the stick moves.
@@ -22,6 +25,7 @@
 //!   one stroke. Its end is the lighter one back on a shaken instrument, and
 //!   stops the stick of the güiro.
 
+use crate::filter::svf;
 use crate::noise::next_white;
 use crate::ring::{LN_1000, Mallet, Ring};
 use crate::share::{Parting, per_sample, through};
@@ -208,22 +212,84 @@ const MARACAS: Kind = Kind {
     loose: Some(&loose::PEAS),
 };
 
-/// A metal tube with steel shot. Most of its sound is above 6 kHz.
+/// A cloud of shot arriving at the end of the tube. The count of
+/// individual grains is large. Keep the energy of the group in flight.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Flight {
+    age: f32,
+    step: f32,
+    hand: f32,
+    high: [svf::Svf; 2],
+    corner: svf::Coefficients,
+}
+
+impl Flight {
+    /// An empty throw. The high pass stands for the weak low modes
+    /// of the steel wall. Our own fit to VCSL LShaker Shake1D rr2.
+    fn new(rate: f32) -> Self {
+        Self {
+            age: 0.,
+            step: 0.,
+            hand: 0.,
+            high: [svf::Svf::new(); 2],
+            corner: svf::Coefficients::new(1930f32.min(rate * 0.28), 1.38, rate),
+        }
+    }
+
+    /// The first grains arrive on the beat. A stronger throw puts
+    /// more of them there. The way back gives a wider spread.
+    fn start(&mut self, rate: f32, velocity: f32, back: bool, beads: &mut Beads) {
+        let t = if back { 0.0365 } else { 0.019 + 0.013 * (1. - velocity) };
+        self.step = 1. / (rate * t);
+        self.age = if back { -0.58 } else { -0.65 };
+        let first = velocity * (0.0045 + 0.031 * velocity * velocity);
+        beads.thrown = (beads.thrown + velocity - first).min(1.0);
+        beads.energy += first;
+    }
+
+    /// For an elapsed time x in flight units, the part left is
+    /// exp(−x) (1+x+x²/2). Its rate of loss as a share of what is
+    /// left is x²/(2+2x+x²). No loop over grains is needed.
+    #[inline]
+    fn land(&mut self, hand: f32, beads: &mut Beads) -> f32 {
+        self.hand += hand;
+        let given = beads.throw * self.hand;
+        self.hand = settled(self.hand - given);
+        let x = self.age.max(0.);
+        self.age = (self.age + self.step).min(32.);
+        let share = self.step * x * x / (2. + 2. * x + x * x);
+        let hit = beads.thrown * share;
+        beads.thrown = settled(beads.thrown - hit);
+        hit + given
+    }
+
+    /// Let the bright modes of the tube radiate most strongly.
+    #[inline]
+    fn tick(&mut self, wave: f32) -> f32 {
+        let first = self.high[0].tick(wave, self.corner).high;
+        let out = self.high[1].tick(first, self.corner).high;
+        self.high[0].flush();
+        self.high[1].flush();
+        out
+    }
+}
+
+/// A metal tube with steel shot. Most of its sound is above 3 kHz.
 const SHAKER: Kind = Kind {
     modes: &[
-        (6400.0, 0.004, 0.8),
-        (9200.0, 0.003, 1.0),
-        (12_500.0, 0.002, 0.8),
-        (3900.0, 0.003, 0.15),
+        (4270.0, 0.0032, 1.0),
+        (5920.0, 0.0032, 1.17),
+        (8600.0, 0.0024, 0.89),
+        (11_400.0, 0.0014, 0.52),
     ],
     one_each: false,
     hits: [1500.0, 20_000.0],
     beads: 0.6,
-    settle: 0.16,
+    settle: 0.235,
     throw: 0.02,
     thump: 0.0,
     back: 0.6,
-    level: 0.13,
+    level: 0.102,
     loose: None,
 };
 
@@ -404,6 +470,7 @@ pub struct Shaken {
     gate: bool,
     velocity: f32,
     beads: Beads,
+    flight: Flight,
     loose: Loose,
     stick: Stick,
     /// What strikes the skin of the tambourine.
@@ -526,6 +593,7 @@ impl Shaken {
             gate: false,
             velocity: 0.0,
             beads: Beads::new(instrument.kind(), rate),
+            flight: Flight::new(rate),
             loose: Loose::new(instrument.kind().loose.unwrap_or(&loose::JINGLES), rate),
             stick: Stick::new(rate),
             thump: Mallet::new(),
@@ -578,6 +646,7 @@ impl Shaken {
         self.tuned = None;
         self.wait = 0;
         self.beads = Beads::new(instrument.kind(), self.rate);
+        self.flight = Flight::new(self.rate);
         if let Some(rattle) = instrument.kind().loose {
             self.loose = Loose::new(rattle, self.rate);
         }
@@ -653,6 +722,11 @@ impl Shaken {
         } else {
             self.ring.tick_first::<FEW>(0.0, 1.0)
         };
+        let sound = if self.instrument == Instrument::Shaker {
+            self.flight.tick(sound)
+        } else {
+            sound
+        };
         self.parting.tick(sound + loose)
     }
 
@@ -664,19 +738,33 @@ impl Shaken {
         let kind = self.instrument.kind();
         if let Some(velocity) = play.strike {
             self.velocity = velocity;
-            self.beads.thrown += velocity;
+            if self.instrument == Instrument::Shaker {
+                self.flight.start(self.rate, velocity, false, &mut self.beads);
+            } else {
+                self.beads.thrown += velocity;
+            }
             self.wait = 0;
             if kind.thump > 0.0 {
                 self.thump.strike(TOUCH, kind.thump * velocity.powi(SMACKS), self.rate);
             }
         } else if self.gate && !play.gate {
-            self.beads.thrown += kind.back * self.velocity;
+            if self.instrument == Instrument::Shaker {
+                self.flight
+                    .start(self.rate, kind.back * self.velocity, true, &mut self.beads);
+            } else {
+                self.beads.thrown += kind.back * self.velocity;
+            }
         }
         let (_, shaken) = self.hand.tick(play.hand);
         let beads = &mut self.beads;
-        beads.thrown += shaken.abs() / FULL_SHAKE;
-        let gives = beads.throw * beads.thrown;
-        beads.thrown = settled(beads.thrown - gives);
+        let gives = if self.instrument == Instrument::Shaker {
+            self.flight.land(shaken.abs() / FULL_SHAKE, beads)
+        } else {
+            beads.thrown += shaken.abs() / FULL_SHAKE;
+            let gives = beads.throw * beads.thrown;
+            beads.thrown = settled(beads.thrown - gives);
+            gives
+        };
         beads.energy += gives;
         beads.energy -= beads.energy * LN_1000 / (kind.settle * settings.settling * self.rate);
         beads.energy = settled(beads.energy.min(MOST_ENERGY));
@@ -697,7 +785,7 @@ impl Shaken {
                 beads.often = hits(settings.beads);
                 beads.even = evens(hits(kind.beads), beads.often, settings.ring);
             }
-            beads.next -= (1.0 + LANDS * (beads.thrown.min(1.0) - beads.energy).max(0.0)) / self.rate;
+            beads.next -= (1.0 + LANDS * (beads.thrown.min(1.0) - beads.energy).max(0.0) * 0.27) / self.rate;
             // Several hits can fall in one sample, but never without end.
             for _ in 0..MOST_HITS {
                 if self.beads.next > 0.0 {
