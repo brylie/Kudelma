@@ -920,11 +920,15 @@ fn closes_up(text: &str, width: f32, size: f32) -> bool {
 /// The values of a row of like values, each as short as it must be for its
 /// width, where values with the same unit on one line share the closed-up
 /// form if any of them needs it: "0ms" beside "200ms", never "0 ms"
-/// (designer, 2026-12-21). Only the closed-up form is shared; a value that
+/// (designer, 2026-12-21). Hz and kHz count as one unit, so a row of
+/// frequencies reads "120Hz 1kHz", never "120Hz 1 kHz". Only the closed-up form is shared; a value that
 /// must shorten further does so alone. Each entry is the line's top, the
 /// text, its width, and its size.
 pub fn strip_values(values: &[(f32, &str, f32, f32)]) -> Vec<String> {
-    let unit = |text: &str| text.split_once(' ').map(|(_, unit)| unit.to_string());
+    let unit = |text: &str| {
+        text.split_once(' ')
+            .map(|(_, unit)| if unit == "kHz" { "Hz" } else { unit }.to_string())
+    };
     values
         .iter()
         .map(|&(line, text, width, size)| {

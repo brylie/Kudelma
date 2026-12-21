@@ -156,3 +156,17 @@ fn a_row_of_like_values_shares_its_form() {
         ["0ms", "10ms", "200ms", "0.70", "1.0 Hz", "5 ms"]
     );
 }
+
+/// Hz and kHz are one unit in a row: when one frequency closes up, all do,
+/// as on the EQ's band strip (designer, 2026-12-21).
+#[test]
+fn a_row_of_frequencies_shares_its_form_across_hz_and_khz() {
+    let room = text_width("120 Hz", LABEL_SIZE) - 1.0;
+    let row = [
+        (10.0, "40 Hz", room, LABEL_SIZE),
+        (10.0, "120 Hz", room, LABEL_SIZE),
+        (10.0, "1 kHz", room, LABEL_SIZE),
+        (10.0, "8 kHz", room, LABEL_SIZE),
+    ];
+    assert_eq!(crate::tile_text::strip_values(&row), ["40Hz", "120Hz", "1kHz", "8kHz"]);
+}
