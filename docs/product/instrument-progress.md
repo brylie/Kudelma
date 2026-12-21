@@ -9,7 +9,7 @@ Where each acoustic instrument stands: built or not, compared with a recording o
 
 ## How to read it
 
-**Compared with** names the open recordings a voice is measured against. The University of Iowa Musical Instrument Samples are single fortissimo notes. The Versilian Community Sample Library (VCSL, CC0) adds single takes of more instruments. No recording is kept in the repository.
+**Compared with** names the open recordings a voice is measured against. The University of Iowa Musical Instrument Samples include single notes and scales at several strengths. The Versilian Community Sample Library (VCSL, CC0) adds single takes of more instruments. No recording is kept in the repository.
 
 **Distance** is the voice at full strength against its recording: how much brighter (+) or duller (−) it is, in octaves, in the attack and then in the body of the note. Half an octave is a difference that a listener hears at once. A recording is one player, one instrument, and one room, so one take places one point and proves little. A voice that is measured more closely has its own table in its family's specification, and that is said in the row.
 
@@ -55,9 +55,9 @@ Specification: [bars and bells](../design/bars-and-bells.md).
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
-| Nylon guitar | Built | None | | 2026-12-18: "kind of nailed", and "a little metallic" | Six Iowa classical guitar recordings are at hand. Iowa names the instrument and leaves the strings unspecified. |
+| Nylon guitar | Accepted | University of Iowa, six classical guitar recordings, E2 to B4 | | 2026-12-21: "Guitar and harp are much better :-)" | Softer plucks have less finger rub. Iowa names the Raimundo 118. The strings fitted for the session are unknown. #1326 |
 | Steel guitar | Built | None | | | VCSL and Iowa have none |
-| Harp | Compared | VCSL, D4, one take | −0.12, −0.22 | 2026-12-18: "really good" | |
+| Harp | Accepted | VCSL, D4 in the tour, B1 to B6 at two strengths for the fit | −0.12, −0.24 | 2026-12-21: "Guitar and harp are much better :-)" | #1326 |
 | Lute | Built | None | | | VCSL and Iowa have none. A harpsichord's lute stop is not a lute. |
 | Koto | Built | None | | | VCSL and Iowa have no koto, and no other instrument stands in for it. Names and techniques are checked with sources of the tradition. |
 | Kora | Built | None | | | The same, for the kora |
@@ -129,4 +129,4 @@ Priorities among the built voices on 2026-12-20
 2. **Tubular bells.** The attack is 1.0 to 1.5 octaves duller than the takes.
 3. **Violin.** One take of five, A5, is an octave duller in the body, and the attacks are up to 0.75 octaves duller. The other bodies are within a third of an octave (#1312).
 
-The nylon guitar awaits comparison with Iowa. Nine voices have no recording at hand. They are celesta, singing bowl, steel guitar, lute, koto, kora, erhu, viola da gamba and maracas.
+Nine voices have no recording at hand. They are celesta, singing bowl, steel guitar, lute, koto, kora, erhu, viola da gamba and maracas.

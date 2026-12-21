@@ -6,6 +6,48 @@ use crate::testing::{level_at, subnormals};
 
 const RATE: f32 = 48_000.0;
 
+/// When the last push is past, skipping still modes gives the same samples.
+/// The next push can wake all modes again, even after the mean reaches zero.
+#[test]
+fn the_whole_board_returns_for_the_next_pluck() {
+    let mut body = Body::new(Instrument::Harp, RATE);
+    for k in 0..BODY {
+        let decay = match k {
+            0..=3 => 0.06,
+            4..=7 => 0.03,
+            _ => 0.01,
+        };
+        body.ring.set(k, 100.0 * (k + 1) as f32, decay, 0.5);
+    }
+    for _ in 0..2 {
+        body.stop();
+        assert_eq!(body.live, BODY);
+        let mut whole = body;
+        let mut seen = [false; 3];
+        for i in 0..24_000 {
+            let push = if i == 0 || i == 96 { 1.0 } else { 0.0 };
+            if i % LOOK == 0 {
+                body.rest(i > 96);
+                whole.ring.rest();
+                match body.live {
+                    0 => seen[0] = true,
+                    1..=4 => seen[1] = true,
+                    5..=8 => seen[2] = true,
+                    _ => {}
+                }
+            }
+            let actual = if body.quiet {
+                0.0_f32
+            } else {
+                body.tick(push, USUAL_BODY)
+            };
+            assert_eq!(actual.to_bits(), whole.tick(push, USUAL_BODY).to_bits());
+        }
+        assert_eq!(seen, [true; 3]);
+        assert!(body.quiet);
+    }
+}
+
 /// `string` for `count` samples after a pluck that may land on the first.
 fn play(string: &mut Plucked, settings: &Settings, pluck: Option<f32>, free: bool, count: usize) -> Vec<f32> {
     (0..count)
@@ -341,6 +383,112 @@ fn a_note_has_no_steady_part() {
                     mean.abs() < 0.01 * level,
                     "{instrument:?} {technique:?} at {hz} Hz: mean {mean}, level {level}"
                 );
+            }
+        }
+    }
+}
+
+/// A sustained pure string separates the loss through the bridge from
+/// the losses around the string loop. Its note falls quickly at first
+/// and still sounds after the first motion has gone.
+#[test]
+fn the_bridge_loses_the_first_motion_sooner() {
+    for instrument in [Instrument::NylonGuitar, Instrument::Harp] {
+        let hz = 220.0;
+        let settings = Settings::usual(instrument, hz);
+        let mut board = Arrival::new(&settings, hz, RATE, 1.0);
+        let wave: Vec<_> = (0..72_000)
+            .map(|i| board.tick((TAU * hz * i as f32 / RATE).sin(), 0.0, 0.0))
+            .collect();
+        let db = |at| level_at(RATE, &wave[at..at + 4_800], hz);
+        let (early, late, last) = (db(1_440), db(38_400), db(62_400));
+        assert!(early - late > 3.0, "{instrument:?} lost only {} dB", early - late);
+        assert!(
+            last > -35.0 && (late - last).abs() < 1.0,
+            "{instrument:?} {late} to {last}"
+        );
+    }
+}
+
+/// A change of note moves the filters. Returning to the original note
+/// before playing gives exactly the same response, with no gain drift.
+#[test]
+fn the_board_keeps_its_gain_on_a_pitch_bend() {
+    for instrument in [Instrument::NylonGuitar, Instrument::Harp] {
+        let s = Settings::usual(instrument, 330.0);
+        let start = Arrival::new(&s, s.hz, RATE, 0.86);
+        let mut board = start;
+        for hz in [165.0, 440.0, 4_186.0, 77.0, s.hz] {
+            board.tune(hz, s.ring, RATE);
+        }
+        assert_eq!(board, start);
+    }
+}
+
+/// At half strength the harp keeps half the contact sound. The guitar
+/// leaves less. Isolate that sound by keeping the bridge still.
+#[test]
+fn a_soft_guitar_pluck_has_less_finger_rub() {
+    for instrument in [Instrument::NylonGuitar, Instrument::Harp] {
+        let share = if instrument == Instrument::Harp { 0.5 } else { 0.44 };
+        for hz in [98.0, 196.0, 330.0] {
+            let s = Settings::usual(instrument, hz);
+            let mut soft = Arrival::new(&s, hz, RATE, 0.5);
+            let mut hard = Arrival::new(&s, hz, RATE, 1.0);
+            let mut peak = 0.0_f32;
+            let mut error = 0.0_f32;
+            for _ in 0..4_800 {
+                let full = hard.tick(0.0, 0.0, 0.0);
+                peak = peak.max(full.abs());
+                error = error.max((soft.tick(0.0, 0.0, 0.0) - share * full).abs());
+            }
+            assert!(peak > 0.0 && error < 0.0001 * peak, "{instrument:?} at {hz} Hz");
+        }
+    }
+}
+
+/// With the string still, only the touch remains. The same hand repeats
+/// exactly. A finger that stops it takes the high sound at once.
+#[test]
+fn the_touch_is_short_and_repeatable() {
+    for instrument in [Instrument::NylonGuitar, Instrument::Harp] {
+        let s = Settings::usual(instrument, 330.0);
+        let strike = || Arrival::new(&s, s.hz, RATE, 1.0);
+        let (mut a, mut b) = (strike(), strike());
+        let mut top = 0.0_f32;
+        for _ in 0..4_800 {
+            let sound = a.tick(0.0, 0.0, 0.0);
+            assert_eq!(sound, b.tick(0.0, 0.0, 0.0));
+            top = top.max(sound.abs());
+        }
+        assert!(top > 0.0001);
+        assert_eq!(a.tick(0.0, 0.0, 1.0), 0.0);
+        for _ in 0..96_000 {
+            assert_eq!(a.tick(0.0, 0.0, 0.0), 0.0);
+            b.tick(0.0, 0.0, 0.0);
+        }
+        assert_eq!(b.tick(0.0, 0.0, 0.0), 0.0);
+    }
+}
+
+/// The extra response belongs to an ordinary pluck on these two boxes.
+/// A bare string, a harmonic and a snap all bypass it.
+#[test]
+fn only_a_normal_pluck_uses_the_extra_response() {
+    for instrument in Instrument::ALL {
+        let mut s = Settings::usual(instrument, 330.0);
+        for technique in [Technique::Normal, Technique::Harmonic, Technique::Snap] {
+            s.technique = technique;
+            for body in [0.0, USUAL_BODY] {
+                s.body = body;
+                let active = matches!(instrument, Instrument::NylonGuitar | Instrument::Harp)
+                    && technique == Technique::Normal
+                    && body > 0.0;
+                let mut board = Arrival::new(&s, s.hz, RATE, 0.75);
+                assert_eq!(board != Arrival::default(), active);
+                if !active {
+                    assert_eq!(board.tick(-0.2, 0.75, 0.1), -0.2);
+                }
             }
         }
     }

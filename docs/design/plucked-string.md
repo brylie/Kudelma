@@ -61,8 +61,39 @@ A digital waveguide string, losses fitted to J. Woodhouse's equation, and the bo
 
 The first texts on the string (K. Karplus and A. Strong, and D. A. Jaffe and J. O. Smith, 1983) and on commuted synthesis (J. O. Smith, 1993) were not opened. Smith's online book describes both, and our tests check the string's pitch, stretch, and decay against the theory.
 
+### The first wave and what carries on
+
+For a normal pluck on the nylon guitar and harp the first wave also
+sets the soundboard moving. The shortest motion of the body takes a few
+milliseconds to build. A second part fades more slowly. The low tone and
+the overtones lose different amounts as the board takes energy from the
+string. A small part of the sound is the finger rubbing across the
+string. Two bands of seeded noise fade at different rates as contact
+ends. The finger that lands on the string stops this sound too.
+On the nylon guitar the rub is softer in proportion to the string at
+lower velocities. Both bands gain the same fraction of their strength
+as the player pulls harder. The harp keeps a constant proportion.
+
+The body and the finger act with the force, place and hardness of the
+pluck. Their settings are taken at release. The resonances that belong
+to the string follow bends. A resonance of the wooden box stays fixed.
+Body at zero keeps the bare string. Harmonic and Snap keep their own
+excitation. One voice still plays one string. A second ringing string
+needs another voice.
+
+The times, frequencies, levels and variation with register and force are
+our own fits in 2026. For the guitar we use Brian Penkrot's recordings
+of a Raimundo 118 in the University of Iowa collection. They include
+the G string from G3 to B3 at three strengths, the open B string and
+the two E strings at medium strength. The collection gives the model of
+the guitar. It does not specify which strings were fitted. For harp we
+use the VCSL 1.2.2-RC concert harp from B1 to B6 at two strengths.
+
 ## Acceptance criteria
 
+- [x] On nylon guitar and harp the board loses its first motion sooner than the rest (`the_bridge_loses_the_first_motion_sooner`). A pitch bend leaves the gain unchanged on return (`the_board_keeps_its_gain_on_a_pitch_bend`).
+- [x] The finger sound repeats and stops as the hand lands (`the_touch_is_short_and_repeatable`). The extra response is silent on a bare string, a harmonic, a snap and every other instrument (`only_a_normal_pluck_uses_the_extra_response`).
+- [x] A soft pluck has less finger sound in proportion to the pull on the nylon guitar. A harp keeps the same share (`a_soft_guitar_pluck_has_less_finger_rub`).
 - [x] Each instrument meets the [limits](physical-instruments.md#limits). Measured by `loom-lab report`, which plays the same code; the numbers are in the [evidence](../research/2026-12-15-plucked-strings.md).
 - [x] A keyboard alone plays it, and velocity changes loudness and brightness (`velocity_is_loudness_and_brightness`).
 - [x] An LFO on any control that acts at once makes no click. A jump, which is faster, makes none (`a_jump_makes_no_click`).
