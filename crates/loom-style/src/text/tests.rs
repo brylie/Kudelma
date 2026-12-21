@@ -26,5 +26,9 @@ fn the_width_table_holds_each_measured_character_in_order() {
     let mut measured: Vec<char> = MEASURED.chars().collect();
     measured.sort_unstable();
     assert_eq!(table, measured);
-    assert_eq!(glyph_width('か'), 1.0, "a fallback glyph");
+    assert_eq!(
+        glyph_width('か', loom_ui_core::Weight::Regular),
+        1.0,
+        "a fallback glyph"
+    );
 }

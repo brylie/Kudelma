@@ -1,7 +1,7 @@
 //! The width table that fits tile text, checked against the bundled
 //! interface font, and written from it.
 
-use loom_style::text::{MEASURED, text_width};
+use loom_style::text::{MEASURED, RUN_SLACK, text_width_in};
 use loom_ui::paint::Typesetter;
 use loom_ui_core::{TextStyle, Weight};
 
@@ -11,13 +11,18 @@ const SIZE: f32 = 100.0;
 /// The environment variable that writes the table from the font.
 const UPDATE: &str = "LOOM_UPDATE_WIDTHS";
 
+/// The weights the table measures, in its columns' order: values and
+/// captions are drawn in Regular, port labels and badges in Medium, and a
+/// light's or meter's label in Bold.
+const WEIGHTS: [Weight; 3] = [Weight::Regular, Weight::Medium, Weight::Bold];
+
 /// The width of `text` as the interface font draws it in tile text, at
-/// [`SIZE`]: regular weight, with tabular figures on its digits.
-fn drawn(typesetter: &mut Typesetter, text: &str) -> f32 {
+/// [`SIZE`] and `weight`, with tabular figures on its digits.
+fn drawn_in(typesetter: &mut Typesetter, text: &str, weight: Weight) -> f32 {
     let style = TextStyle {
         size: SIZE,
         line_height: 1.0,
-        weight: Weight::Regular,
+        weight,
     };
     typesetter.measure(text, style, None).width
 }
@@ -30,8 +35,9 @@ fn table_source(typesetter: &mut Typesetter) -> String {
     let rows: String = chars
         .iter()
         .map(|&c| {
-            let share = (drawn(typesetter, &c.to_string()) / SIZE * 1000.0).ceil() / 1000.0;
-            format!("    ({c:?}, {share:?}),\n")
+            let [regular, medium, bold] =
+                WEIGHTS.map(|weight| (drawn_in(typesetter, &c.to_string(), weight) / SIZE * 1000.0).ceil() / 1000.0);
+            format!("    ({c:?}, [{regular:?}, {medium:?}, {bold:?}]),\n")
         })
         .collect();
     format!(
@@ -40,8 +46,9 @@ fn table_source(typesetter: &mut Typesetter) -> String {
          //! `LOOM_UPDATE_WIDTHS=1 cargo test -p loom-canvas the_width_table_matches_the_font`,\n\
          //! which measures the bundled font: do not edit it by hand.\n\
          \n\
-         /// Each character and its advance, rounded up to a thousandth.\n\
-         pub(super) const WIDTHS: &[(char, f32)] = &[\n{rows}];\n"
+         /// Each character and its advance in Regular, Medium and Bold, rounded\n\
+         /// up to a thousandth.\n\
+         pub(super) const WIDTHS: &[(char, [f32; 3])] = &[\n{rows}];\n"
     )
 }
 
@@ -62,8 +69,9 @@ fn the_width_table_matches_the_font() {
     );
 }
 
-/// Whole texts, kerned as the font draws them, are never wider than the
-/// table says, so the sum of advances is a safe width.
+/// Whole texts, kerned as the font draws them in each weight, are never
+/// wider than the table says for that weight, beyond [`RUN_SLACK`]: the sum
+/// of advances is a safe width.
 #[test]
 fn a_text_is_never_drawn_wider_than_its_table_width() {
     let mut typesetter = Typesetter::new();
@@ -76,9 +84,17 @@ fn a_text_is_never_drawn_wider_than_its_table_width() {
         "AVAVA",
         "To Ty Wa",
         "10159",
+        "Input",
+        "WWW",
+        "illjj!!",
     ] {
-        let table = text_width(text, SIZE);
-        let font = drawn(&mut typesetter, text);
-        assert!(font <= table + 0.01, "{text}: drawn {font}, table {table}");
+        for weight in WEIGHTS {
+            let table = text_width_in(text, SIZE, weight);
+            let font = drawn_in(&mut typesetter, text, weight);
+            assert!(
+                font <= table + RUN_SLACK * SIZE,
+                "{text} in {weight:?}: drawn {font}, table {table}"
+            );
+        }
     }
 }

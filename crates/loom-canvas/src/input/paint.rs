@@ -954,7 +954,7 @@ impl CanvasModel<'_> {
             let plate_area = self.plate_area(module, active);
             let forms = self.strip_forms(values, module);
             tile_text::for_each(module, self.style, |item| {
-                if value_forms::under_plate(&item, plate_area) {
+                if self.under_plate(&item, module, active, plate_area) {
                     return;
                 }
                 let (size, colour, weight) = match item.kind {

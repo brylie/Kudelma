@@ -759,14 +759,23 @@ fn no_number_loses_its_scale() {
                         && !(text.ends_with("kHz") && !shown.contains('k'));
                     // A unit dropped for want of room is the last step:
                     // none of these does (designer, 2026-12-21).
-                    let bare = |t: &str| t.trim_start_matches(['+', '\u{2212}']).parse::<f64>().is_ok();
                     // An octave at its range's ends, "−10 oct" and "+10
                     // oct", may show "−10" and "+10": the box's place says
                     // "lowest" or "highest", and the hover and the inspector
                     // give the unit (designer, 2026-12-21). No other value
                     // may.
                     let allowed = spec.name == "octave" && (text == "\u{2212}10 oct" || text == "+10 oct");
-                    let unit_kept = allowed || bare(&text) || !bare(&shown);
+                    // A value that is not a bare number never shows as one
+                    // ("+100%" as "+100"), and a cut value is never kept:
+                    // "+6…" has lost its unit though it is not a bare
+                    // number. A value with a spaced unit shows it, or "k"
+                    // for "kHz".
+                    let bare = |t: &str| t.trim_start_matches(['+', '\u{2212}']).parse::<f64>().is_ok();
+                    let unit = text.split_once(' ').map(|(_, unit)| unit);
+                    let unit_kept = allowed
+                        || (bare(&text) || !bare(&shown))
+                            && !shown.contains('\u{2026}')
+                            && unit.is_none_or(|unit| shown.ends_with(unit) || unit == "kHz" && shown.ends_with('k'));
                     if !scaled || !unit_kept || loom_canvas::text_width(&shown, item.size) > item.width {
                         wrong.insert(format!("{} {}: {text} shows as {shown}", d.id, spec.name));
                     }

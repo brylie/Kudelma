@@ -6,7 +6,7 @@ use super::CanvasModel;
 use crate::controls::PanelValues;
 use crate::scene::ModuleView;
 use crate::tile_text::{self, TextKind};
-use loom_ui_core::{Point, Rect, Size};
+use loom_ui_core::Rect;
 use std::collections::HashMap;
 
 impl CanvasModel<'_> {
@@ -47,23 +47,29 @@ impl CanvasModel<'_> {
         });
         area
     }
-}
 
-/// Whether `item` is a caption the plate meets, other than its owner's: it
-/// is hidden whole while the plate is up, so no word shows cut at the
-/// plate's edge.
-pub(super) fn under_plate(item: &tile_text::TextItem<'_>, area: Option<(usize, Rect)>) -> bool {
-    let (Some((owner, plate)), TextKind::Caption(index)) = (area, item.kind) else {
-        return false;
-    };
-    if index == owner {
-        return false;
+    /// Whether `item` is a caption the plate meets, other than its owner's:
+    /// it is hidden whole while the plate is up, so no word shows cut at
+    /// the plate's edge. The caption is tested where it is drawn: with its
+    /// alignment, and as the learned label or value that stands in for it,
+    /// at that text's anchor.
+    pub(super) fn under_plate(
+        &self,
+        item: &tile_text::TextItem<'_>,
+        module: &ModuleView,
+        active: Option<(usize, &str)>,
+        area: Option<(usize, Rect)>,
+    ) -> bool {
+        let (Some((owner, plate)), TextKind::Caption(index)) = (area, item.kind) else {
+            return false;
+        };
+        if index == owner {
+            return false;
+        }
+        let drawn = match item.caption_replacement(module, self.style, active, self.learn) {
+            Some(text) => item.bounds_of(&text, item.replacement_anchor(module, self.style, &text)),
+            None => item.bounds(),
+        };
+        drawn.intersects(plate)
     }
-    let half = crate::scene::text_width(&item.content, item.size) * 0.5;
-    let line = item.bounds();
-    let drawn = Rect::new(
-        Point::new(item.anchor.x - half, line.y),
-        Size::new(2.0 * half, line.height),
-    );
-    drawn.intersects(plate)
 }
