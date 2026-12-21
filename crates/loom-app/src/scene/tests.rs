@@ -345,9 +345,15 @@ fn bounds_before_637(tile: &ModuleView, index: usize) -> Option<loom_ui_core::Re
             .any(|i| widget.x >= widgets[i].x + widgets[i].size().0);
     let pushed = lowest.is_some_and(|d| widget.y >= widgets[d].y + widgets[d].size().1);
     let origin = tile.panel_origin();
+    // A row half a unit right stands there under either rule (panels.md, Half a unit).
+    let half = if tile.panel.half_right.contains(&widget.y) {
+        GRID * 0.5
+    } else {
+        0.0
+    };
     Some(Rect::new(
         Point::new(
-            origin.x + f32::from(widget.x) * GRID + if moved { extra.width } else { 0.0 },
+            origin.x + f32::from(widget.x) * GRID + half + if moved { extra.width } else { 0.0 },
             origin.y + f32::from(widget.y) * GRID + if pushed { extra.height } else { 0.0 },
         ),
         Size::new(f32::from(w) * GRID + grow.width, f32::from(h) * GRID + grow.height),
