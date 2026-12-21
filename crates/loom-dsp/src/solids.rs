@@ -17,7 +17,7 @@
 //! - A vibraphone's motor opens and shuts the tubes. Here that is a
 //!   [`resonator`](Settings::resonator) that moves.
 //! - On the glockenspiel the mallet wakes a group of short upper tones
-//!   near C6. See [`contact`] and the measurements in the specification.
+//!   near C6. See the contact measurements in the Bars and Bells specification.
 
 mod contact;
 use crate::modal::beam;
