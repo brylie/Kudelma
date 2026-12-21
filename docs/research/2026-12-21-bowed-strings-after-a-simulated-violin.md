@@ -43,6 +43,7 @@ A small feedback delay network after the body's tone filter: four delay lines of
 - Loudness: the table that evens the notes uses the network's exact answer at each partial, averaged over a semitone. The softest and loudest violin notes are 4.0 dB apart after step 1 (3.6 dB after step 2), against 1.6 dB before; a real body also makes some notes stronger than others.
 - Tried and dropped: reading the delays between samples, so the resonances sit at the same frequencies at every rate. It cost 1.2 points of the 64-voice budget and did not change the 96 kHz check, where the violin's top note sits on the steep side of a dip.
 - Result: see the table above.
+- Dips: where the plain sound and the network meet out of step, a partial is held down. At the usual Body about 3% of frequencies above 400 Hz are 15 dB down or more, and the viola's D5 fundamental is 24 dB down. Real violins do this too: 2% of the CNSM held notes above 400 Hz have a fundamental 15 dB or more below harmonics 2 to 4, the deepest 21 dB. A smaller share of the network would remove the dips, but at a share of 0.4 the partials stand only 1.8 dB from a smooth line, below the Iowa takes.
 - Tried and dropped: 16 narrow peaking sections fitted to the CNSM admittance. They moved the partials by only 0.3 to 0.6 dB, at a similar cost.
 
 ### 2. A hand that rocks

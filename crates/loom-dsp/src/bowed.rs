@@ -468,6 +468,10 @@ impl Half {
     fn arrive(&mut self, longest: f32) {
         if (self.to - self.delay).abs() < THERE {
             self.step = 0.0;
+            // A delay that stopped between two of its slow updates reads exactly.
+            if self.pointed != self.delay {
+                self.point();
+            }
         } else {
             self.aim(self.to, longest, false);
         }
@@ -476,8 +480,14 @@ impl Half {
     /// Works out the weights of the six samples around the delay.
     #[inline]
     fn point(&mut self) {
-        self.whole = self.delay as usize;
-        self.weights = weights(self.delay - self.whole as f32);
+        self.point_at(self.delay);
+    }
+
+    /// Works out the weights for a delay of `at` samples, at the delay now.
+    #[inline]
+    fn point_at(&mut self, at: f32) {
+        self.whole = at as usize;
+        self.weights = weights(at - self.whole as f32);
         self.pointed = self.delay;
     }
 
@@ -487,10 +497,15 @@ impl Half {
         if self.step != 0.0 {
             self.delay += self.step;
             // A slow movement needs new weights only once it has gone as far as
-            // four times the fastest step that still counts as slow. A vibrato moves the delay slowly all the
-            // time, and the weights cost the most of a sample.
-            if self.step.abs() > SLOW || (self.delay - self.pointed).abs() >= STALE {
+            // four times the fastest step that still counts as slow. A vibrato
+            // moves the delay slowly all the time, and the weights cost the most
+            // of a sample. They are for halfway to the next update, so the delay
+            // read is off by as much ahead as behind, and the pitch by nothing on
+            // average.
+            if self.step.abs() > SLOW {
                 self.point();
+            } else if (self.delay - self.pointed).abs() >= STALE {
+                self.point_at(self.delay + 0.5 * STALE.copysign(self.step));
             }
         }
         let mask = line.len() - 1;
