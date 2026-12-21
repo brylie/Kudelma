@@ -5,8 +5,10 @@
 //! face as a panel widget.
 
 mod contour;
+mod lamps;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
+pub use lamps::LampsDraw;
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -43,6 +45,10 @@ pub enum FaceKind {
     /// The Event lanes archetype in its bar form: the beats of one bar as
     /// cells that fill as they play (module-faces.md, The bar form).
     Bar,
+    /// The Event lanes archetype in its lamp column: a lamp beside each
+    /// port of a routed group, lit for the one in use (module-faces.md,
+    /// The lamp column).
+    Lamps,
     /// The Transfer curve archetype in its level form: the input level
     /// across, the output level up, and a dot where the input lands
     /// (module-faces.md, The level form).
@@ -68,6 +74,7 @@ impl FaceKind {
             Self::Body => "body",
             Self::Contour => "contour",
             Self::Bar => "bar",
+            Self::Lamps => "lamp column",
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
@@ -586,6 +593,9 @@ pub enum FaceDraw {
     /// The beats of one bar, grouped as the time signature counts them, and
     /// where the transport is in it (module-faces.md, The bar form).
     Bar(BarDraw),
+    /// A lamp beside each port of a routed group, lit for the one in use
+    /// (module-faces.md, The lamp column).
+    Lamps(LampsDraw),
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer(TransferDraw),
@@ -890,6 +900,7 @@ impl PartialEq for FaceDraw {
             ) => ag == bg && a == b && ar == br && at == bt && am == bm,
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,
+            (Self::Lamps(a), Self::Lamps(b)) => a == b,
             (Self::Transfer(a), Self::Transfer(b)) => {
                 a.range_db == b.range_db && a.level == b.level && a.reduction == b.reduction && a.band == b.band
             }
@@ -912,6 +923,7 @@ impl PartialEq for FaceDraw {
                 | Self::Body { .. }
                 | Self::Contour(_)
                 | Self::Bar(_)
+                | Self::Lamps(_)
                 | Self::Transfer(_)
                 | Self::Waveform(_)
                 | Self::TimeTrace(_),
@@ -939,6 +951,7 @@ impl FaceDraw {
             | Self::Chain { .. }
             | Self::Body { .. }
             | Self::Bar(_)
+            | Self::Lamps(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_) => 0,
         }
@@ -958,6 +971,7 @@ impl FaceSpec {
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
+            | FaceDraw::Lamps(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_) => None,
@@ -992,6 +1006,7 @@ impl FaceSpec {
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
+            | FaceDraw::Lamps(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_) => &[],

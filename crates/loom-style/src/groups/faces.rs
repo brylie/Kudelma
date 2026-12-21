@@ -62,6 +62,8 @@ crate::group! {
         contour: (FaceContour),
         /// A bar face's beat cells (module-faces.md, The bar form).
         bar: (FaceBar),
+        /// A lamp column's cells (module-faces.md, The lamp column).
+        lamp: (FaceLamp),
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
         /// The time trace).
         trace: (FaceTrace),
@@ -353,6 +355,16 @@ crate::group! {
         /// The ring in the well's colour round the dot, which keeps it clear
         /// of the line and a handle under it.
         dot_edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// A lamp column's cells (module-faces.md, The lamp column). A lit cell
+    /// is `roles.light_on` and an unlit one `surfaces.slot`: lamps take the
+    /// light colours, never white.
+    pub struct FaceLamp {
+        /// A cell's side: a square beside its jack.
+        cell: Size,
     }
 }
 

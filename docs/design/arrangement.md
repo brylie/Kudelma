@@ -69,7 +69,7 @@ Acceptance criteria:
 | Inputs | `phase` (default bar phase), `enable` (gate, default high) |
 | Outputs | `gate1` to `gate8` (gates) |
 | Parameters | `steps`, 2 to 8, default 4 |
-| Panel | Number `steps`, readout of the step |
+| Panel | Number `steps`, and the lamp column beside the gates ([module faces](module-faces.md#the-lamp-column)) |
 
 - **The step** is floor(phase × steps), from 0, with the phase wrapped to 0 to 1 first. Step 0 is `gate1`. The product is in `f64`, so a phase just below a step does not round up to it.
 - **Exactly one gate is high** while `enable` is high, and none while it is low. `enable` defaults to 1 on the port, so an unpatched Step Select is enabled. *Why on the port:* unpatched means normalled (ADR-0043).
@@ -78,7 +78,8 @@ Acceptance criteria:
 - **A bad phase** (NaN or infinity) holds the last step. A held step past the end, after `steps` is turned down, is the last step. *Why:* the gate that is high must always be one of the steps.
 - **Eight gates, and longer selections chain.** Sixteen steps are two Step Selects on a phase at twice the speed, enabled in turn by a third. *Why not more:* eight gates are a tall tile already, and chaining is the arrangement's own idea.
 - **After Phase Reverse,** a count can read one step low. A count is the smallest phase on its step, and reversing puts it on the top edge of the step below.
-- **The readout** counts steps from 1, and shows 0 while not enabled. *Why a readout:* it shows the exact step, as on the [Counter](#counter-details). The Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) replaces it.
+- **The lamp column** shows the step: a cell beside each gate up to `steps`, lit for the gate that is high, and none lit while not enabled ([module faces](module-faces.md#the-lamp-column)). The gates draw no names; each keeps its name as hover text. The `step` display, counted from 1 and 0 while not enabled, feeds it. It replaced the step readout. *Why:* the lit cell stands by the gate it names, so a player needs no number to find it.
+- **Spoken:** "Step Select. 4 steps. Gate 3 high." While not enabled: "Step Select. 4 steps. Off: Enable is low."
 - **No latency.** A gate changes on the frame the phase does.
 
 Acceptance criteria:

@@ -151,6 +151,7 @@ pub use descriptor::Handle;
 pub use descriptor::InputKey;
 pub use descriptor::KEYS_IN_WIDGET;
 pub use descriptor::LabelSpec;
+pub use descriptor::LampsDraw;
 pub use descriptor::LaneKind;
 pub use descriptor::LineForm;
 pub use descriptor::LineValue;

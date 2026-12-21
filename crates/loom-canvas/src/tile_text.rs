@@ -195,8 +195,8 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         .chain(module.outputs.iter().enumerate().map(|(i, p)| (true, i, p)));
     let mut port_boxes = Vec::new();
     for (output, index, port) in ports {
-        // A symbol stands in its place.
-        if output && module.port_symbol(index).is_some() {
+        // A symbol or a lamp stands in its place.
+        if (output && module.port_symbol(index).is_some()) || module.has_lamp(output, index) {
             continue;
         }
         // A label starts inside its row's focus ring, and runs inward to

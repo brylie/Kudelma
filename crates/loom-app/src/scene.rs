@@ -1214,6 +1214,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | loom_core::FaceDraw::Body { .. }
                     | loom_core::FaceDraw::Contour(_)
                     | loom_core::FaceDraw::Bar(_)
+                    | loom_core::FaceDraw::Lamps(_)
                     | loom_core::FaceDraw::Transfer(_)
                     | loom_core::FaceDraw::Waveform(_)
                     | loom_core::FaceDraw::TimeTrace(_),

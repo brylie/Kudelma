@@ -116,6 +116,7 @@ impl App {
                             | loom_core::FaceDraw::Body { .. }
                             | loom_core::FaceDraw::Contour(_)
                             | loom_core::FaceDraw::Bar(_)
+                            | loom_core::FaceDraw::Lamps(_)
                             | loom_core::FaceDraw::Transfer(_)
                             | loom_core::FaceDraw::Waveform(_)
                             | loom_core::FaceDraw::TimeTrace(_) => false,
@@ -234,11 +235,14 @@ impl App {
                     .and_then(|node| node.descriptor.panel.widgets.get(light.1))
                     .is_some_and(|w| {
                         // A contour's place and its voices step as a
-                        // playing step does (module-faces.md, One voice).
+                        // playing step does (module-faces.md, One voice),
+                        // and so does a lamp column's lit port.
                         let contour = w.face_spec().is_some_and(|face| {
                             matches!(
                                 face.draws,
-                                loom_core::FaceDraw::Contour(_) | loom_core::FaceDraw::Bar(_)
+                                loom_core::FaceDraw::Contour(_)
+                                    | loom_core::FaceDraw::Bar(_)
+                                    | loom_core::FaceDraw::Lamps(_)
                             )
                         });
                         contour

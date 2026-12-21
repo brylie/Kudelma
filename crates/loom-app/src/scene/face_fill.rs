@@ -237,6 +237,37 @@ pub(super) fn fill_bar(
     }
 }
 
+/// Sets a lamp column's picture, description, and how lit each cell is
+/// (module-faces.md, The lamp column). The cells are built again only when
+/// the count changes; which is lit is a live value.
+pub(super) fn fill_lamps(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let face_value = crate::faces::lamps::value(node.descriptor, face, node);
+    let live = crate::faces::lamps::live(id, index, face, node, readings);
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    description.push(crate::faces::lamps::live_words(node.descriptor, face, &live));
+    if crate::faces::voices(controller, id) > 1 {
+        description.push(crate::faces::VOICE_ONE.to_string());
+    }
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_lamps_live(tile, index, live);
+    }
+}
+
 /// Sets a waveform face's picture, description, and its dot
 /// (module-faces.md, The Waveform face). The cycle is built again only
 /// when a setting or the notes change; the dot is a live value.
@@ -502,6 +533,10 @@ pub(super) fn fill_any_face(
         }
         loom_core::FaceDraw::Bar(_) => {
             fill_bar(values, hierarchy, (id, node, index, face), readings);
+            return;
+        }
+        loom_core::FaceDraw::Lamps(_) => {
+            fill_lamps(values, controller, hierarchy, (id, node, index, face), readings);
             return;
         }
         loom_core::FaceDraw::Transfer(draw) => {

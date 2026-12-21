@@ -85,6 +85,22 @@ impl PanelValues {
         self.bar_live.get(&(module, widget))
     }
 
+    /// Sets how lit a lamp column's cells are. Gives whether it changed.
+    /// No generation moves: the overlay draws the fills on every frame.
+    pub fn set_lamps_live(&mut self, module: u32, widget: usize, live: crate::LampsLive) -> bool {
+        if self.lamps_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.lamps_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// How lit a lamp column's cells are, if it has read anything.
+    pub fn lamps_live(&self, module: u32, widget: usize) -> Option<&crate::LampsLive> {
+        self.lamps_live.get(&(module, widget))
+    }
+
     /// Sets where a taps face's running edge is. Gives whether it changed.
     /// No generation moves: the overlay draws the edge on every frame.
     pub fn set_taps_live(&mut self, module: u32, widget: usize, live: crate::TapsLive) -> bool {
@@ -157,6 +173,7 @@ impl PanelValues {
             FacePicture::Body(_) => self.body_live.get(&key).map(Newest::Body),
             FacePicture::Contour(_) | FacePicture::Wave(_) => self.contour_live.get(&key).map(Newest::Contour),
             FacePicture::Bar(_) => self.bar_live.get(&key).map(Newest::Bar),
+            FacePicture::Lamps(_) => self.lamps_live.get(&key).map(Newest::Lamps),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Response | FacePicture::TimeTrace | FacePicture::Chain(_) => return None,

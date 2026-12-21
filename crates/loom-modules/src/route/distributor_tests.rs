@@ -132,3 +132,34 @@ fn a_large_finite_input_stays_finite_during_a_fade() {
     );
     assert!(outs.iter().flatten().all(|v| v.is_finite()));
 }
+
+/// The face's displays: `picked` names the output in use, and with no fade
+/// running `from` is 0 and `mix` is 1 (module-faces.md, The lamp column).
+#[test]
+fn the_displays_name_the_output_picked() {
+    let mut m = distributor(&[]);
+    let frames = 64;
+    let input = vec![1.0; frames];
+    let zero = vec![0.0; frames];
+    process(m.as_mut(), &input, &edges(frames, &[0, 10]), &zero, &zero);
+    let mut values = [0.0; loom_core::MAX_DISPLAYS];
+    m.displays(&mut values);
+    assert_eq!(&values[..3], &[2.0, 0.0, 1.0]);
+}
+
+/// During a 1 s fade, `from` names the output the fade leaves and `mix`
+/// is how far it has gone, so the face lights both cells in part.
+#[test]
+fn the_displays_follow_a_fade() {
+    let mut m = distributor(&[(Distributor::FADE, 1.0)]);
+    let frames = 24_000 + 2;
+    let input = vec![1.0; frames];
+    let zero = vec![0.0; frames];
+    // A clock waits on output 1 after a start, then the second moves on
+    // to output 2, half a second before the render ends.
+    process(m.as_mut(), &input, &edges(frames, &[0, 2]), &zero, &zero);
+    let mut values = [0.0; loom_core::MAX_DISPLAYS];
+    m.displays(&mut values);
+    assert_eq!(&values[..2], &[2.0, 1.0]);
+    assert!((values[2] - 0.5).abs() < 0.01, "mix {}", values[2]);
+}

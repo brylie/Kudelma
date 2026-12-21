@@ -24,12 +24,12 @@ Divides a phase into equal steps, with one gate for each. Exactly one gate is hi
 |---|---|---|---|
 | **Gate 1** (`gate1`) | gate | unipolar | High while the phase is on step 1. |
 | **Gate 2** (`gate2`) | gate | unipolar | High while the phase is on step 2. |
-| **Gate 3** (`gate3`) | gate | unipolar | High while the phase is on step 3. Low when there are fewer steps. |
-| **Gate 4** (`gate4`) | gate | unipolar | High while the phase is on step 4. Low when there are fewer steps. |
-| **Gate 5** (`gate5`) | gate | unipolar | High while the phase is on step 5. Low when there are fewer steps. |
-| **Gate 6** (`gate6`) | gate | unipolar | High while the phase is on step 6. Low when there are fewer steps. |
-| **Gate 7** (`gate7`) | gate | unipolar | High while the phase is on step 7. Low when there are fewer steps. |
-| **Gate 8** (`gate8`) | gate | unipolar | High while the phase is on step 8. Low when there are fewer steps. |
+| **Gate 3** (`gate3`) | gate | unipolar | High while the phase is on step 3. In use while Steps is 3 or more; low otherwise. |
+| **Gate 4** (`gate4`) | gate | unipolar | High while the phase is on step 4. In use while Steps is 4 or more; low otherwise. |
+| **Gate 5** (`gate5`) | gate | unipolar | High while the phase is on step 5. In use while Steps is 5 or more; low otherwise. |
+| **Gate 6** (`gate6`) | gate | unipolar | High while the phase is on step 6. In use while Steps is 6 or more; low otherwise. |
+| **Gate 7** (`gate7`) | gate | unipolar | High while the phase is on step 7. In use while Steps is 7 or more; low otherwise. |
+| **Gate 8** (`gate8`) | gate | unipolar | High while the phase is on step 8. In use while Steps is 8 or more; low otherwise. |
 
 ## Parameters
 
@@ -39,10 +39,10 @@ Divides a phase into equal steps, with one gate for each. Exactly one gate is hi
 
 ## Panel
 
-6 by 3 grid units.
+3 by 3 grid units.
 
+- Lamp column face
 - Number: **Steps** (`steps`)
-- Readout: **Step** (`step`): The step that is high, counted from 1; 0 while not enabled.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

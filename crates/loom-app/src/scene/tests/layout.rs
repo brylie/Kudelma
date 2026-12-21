@@ -664,6 +664,17 @@ fn every_pointer_target_is_at_least_24_px() {
             let rows_end = top + rows as f32 * loom_canvas::ROW;
             let column = m.position.x + m.width() - m.output_column();
             for i in 0..m.panel.widgets.len() {
+                // A lamp column stands on its ports' rows, beside their
+                // jacks (module-faces.md, The lamp column).
+                let lamps = matches!(
+                    &m.panel.widgets[i].kind,
+                    loom_canvas::WidgetViewKind::Face(face)
+                        if matches!(face.archetype, loom_canvas::Archetype::Lamps { .. })
+                );
+                if let Some(rect) = m.widget_bounds(i).filter(|_| lamps) {
+                    assert!(rect.y >= top, "{}: the lamp column under the header", m.title);
+                    continue;
+                }
                 if let Some(rect) = m.widget_bounds(i) {
                     assert!(rect.y >= rows_end, "{}: widget {i} above the port rows", m.title);
                     if m.panel.beside_ports {
