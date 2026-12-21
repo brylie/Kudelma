@@ -301,10 +301,11 @@ fn assignment_range(
     let reach = modulation::reach(graph, assign)?;
     let (low, high) = modulation::range_positions(&spec, base, &[reach]);
     let text = |position| crate::param::format(&spec, spec.denormalize(position));
+    let end = |position| crate::param::range_end(&spec, spec.denormalize(position));
     Some(if low == high {
         text(low)
     } else {
-        format!("{} to {}", text(low), text(high))
+        format!("{} to {}", end(low), end(high))
     })
 }
 

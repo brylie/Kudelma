@@ -149,13 +149,18 @@ fn a_fine_range_shows_four_decimals() {
     assert_eq!(format(&finer, 0.0004), "0.0004");
 }
 
-/// Scale's factor on its finest range shows a depth of 0.002 as itself
+/// Scale's factor on its finest range shows a depth of 0.002 as itself,
+/// with its sign
 /// (control-ranges.md, Showing the value; ADR-0072).
 #[test]
 fn scales_fine_range_shows_a_small_depth() {
     let factor = scale_factor();
     assert_eq!(factor.options.ranges[0], FINE, "the finest range comes first");
-    assert_eq!(format(&factor.in_range(FINE), 0.002), "0.0020");
+    assert_eq!(
+        format(&factor.in_range(FINE), 0.002),
+        "+0.0020",
+        "signed, as a bipolar value"
+    );
 }
 
 /// Scale's factor, which offers every control range from -0.01 to 0.01 up
@@ -483,4 +488,62 @@ fn a_negative_value_uses_the_minus_sign() {
     assert_eq!(curve.read_value_text(&shown), Ok(-1.0));
     let position = curve.normalize(-1.0);
     assert_eq!(SliderNumber::parameter(&curve, position, None).value, -1.0);
+}
+
+/// A bipolar value shows its sign at every value, so 0 reads "+0.00"
+/// beside "+0.50" and "−0.50" and a crossing of zero never hides
+/// (module-faces.md, rule 8). A value just below 0 rounds to "+0.00",
+/// never "−0.00". The field shows the plus too and types back.
+#[test]
+fn a_bipolar_value_shows_its_sign() {
+    let offset = param("offset", -1.0, 1.0, 0.0, "").signed();
+    assert_eq!(format(&offset, 0.5), "+0.50");
+    assert_eq!(format(&offset, 0.0), "+0.00");
+    assert_eq!(format(&offset, -0.0001), "+0.00");
+    assert_eq!(format(&offset, -0.5), "\u{2212}0.50");
+    for value in [-1.0, -0.25, 0.0, 0.25, 1.0] {
+        let exact = format_exact(&offset, value);
+        assert!(!exact.starts_with(|c: char| c.is_ascii_digit()), "{exact:?}");
+        assert_eq!(offset.read_value_text(&exact), Ok(value), "{exact:?}");
+    }
+    let semitones = param("shift", -24.0, 24.0, 0.0, "st").integer().signed();
+    assert_eq!(format(&semitones, 0.0), "+0 st");
+    assert_eq!(format(&semitones, 7.0), "+7 st");
+    assert_eq!(format(&semitones, -7.0), "\u{2212}7 st");
+    assert_eq!(semitones.read_value_text("+7 st"), Ok(7.0));
+}
+
+/// A bipolar share reads as a signed percent, "+40%", "+0%", "−40%", and
+/// types back.
+#[test]
+fn a_bipolar_percent_shows_its_sign() {
+    let amount = param("amount", -1.0, 1.0, 0.0, "").percent().signed();
+    assert_eq!(format(&amount, 0.4), "+40%");
+    assert_eq!(format(&amount, 0.0), "+0%");
+    assert_eq!(format(&amount, -0.4), "\u{2212}40%");
+    for value in [-0.4, 0.0, 0.4] {
+        let exact = format_exact(&amount, value);
+        assert_eq!(amount.read_value_text(&exact), Ok(value), "{exact:?}");
+    }
+}
+
+/// A value that cannot be negative never shows a plus: "0.50", "0.00".
+#[test]
+fn a_unipolar_value_shows_no_plus() {
+    let depth = param("depth", 0.0, 1.0, 0.0, "");
+    assert_eq!(format(&depth, 0.5), "0.50");
+    assert_eq!(format(&depth, 0.0), "0.00");
+    assert_eq!(format_exact(&depth, 0.5), "0.500");
+    let share = param("share", 0.0, 1.0, 0.0, "").percent();
+    assert_eq!(format(&share, 0.0), "0%");
+    assert_eq!(format(&share, 0.4), "40%");
+}
+
+/// A signed level keeps its one sign, never "++": "+0.0 dB", "+3.0 dB".
+#[test]
+fn a_signed_level_has_one_sign() {
+    let trim = param("trim", -24.0, 24.0, 0.0, "dB").signed();
+    assert_eq!(format(&trim, 0.0), "+0.0 dB");
+    assert_eq!(format(&trim, 3.0), "+3.0 dB");
+    assert_eq!(format(&trim, -3.0), "\u{2212}3.0 dB");
 }

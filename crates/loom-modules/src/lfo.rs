@@ -216,6 +216,7 @@ const AMOUNT_PARAM: ParamSpec = ParamSpec {
     unit: "",
     options: ParamOptions::DEFAULT,
 }
+.signed()
 .smooth(0.005);
 
 /// `offset`: added after Amount.
@@ -229,6 +230,7 @@ const OFFSET_PARAM: ParamSpec = ParamSpec {
     unit: "",
     options: ParamOptions::DEFAULT,
 }
+.signed()
 .smooth(0.005);
 
 /// The shape of the LFO that reads its table.

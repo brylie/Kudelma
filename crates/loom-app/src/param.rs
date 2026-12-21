@@ -55,8 +55,36 @@ const MAX_DIGITS: usize = 6;
 /// A negative number shows the minus sign (U+2212), never a hyphen, so
 /// beside a digit of one width it does not stand apart and read as a dash
 /// ([`with_minus_signs`]).
+///
+/// A signed parameter shows its sign at 0 and above too, "+0.00"
+/// ([`with_sign`]).
 pub fn format(spec: &ParamSpec, value: f32) -> String {
-    with_minus_signs(&format_text(spec, value))
+    with_sign(spec, with_minus_signs(&format_text(spec, value)))
+}
+
+/// `text` with a plus before it when the parameter is signed and the text
+/// starts with a digit, so a bipolar value reads "+0.50" and "+0.00" beside
+/// "−0.50" (module-faces.md, rule 8; `ParamSpec::signed`). Text that starts
+/// with a sign or a word keeps it, and a value that cannot be negative
+/// never shows a plus. A share of a narrower range on a front panel, "10%",
+/// is a place from 0% to 100% and takes no sign. `ParamSpec::read_value_text`
+/// reads the plus back.
+pub(crate) fn with_sign(spec: &ParamSpec, text: String) -> String {
+    let signed = spec.options.signed && !spec.options.share_of_range;
+    if signed && text.starts_with(|c: char| c.is_ascii_digit()) {
+        format!("+{text}")
+    } else {
+        text
+    }
+}
+
+/// A range's end as [`format()`] shows it, but with no plus: a range in
+/// words reads "−1.00 to 1.00", since a range does not move and "+1" at its
+/// end reads oddly (designer, 2026-12-21; panel-widgets.md, Number).
+pub fn range_end(spec: &ParamSpec, value: f32) -> String {
+    let mut unsigned = *spec;
+    unsigned.options.signed = false;
+    format(&unsigned, value)
 }
 
 /// [`format()`] before its hyphens become minus signs.
@@ -219,7 +247,7 @@ fn hz_rounded(hz: f32) -> f32 {
 /// A negative number shows the minus sign, as [`format()`] does, and
 /// `ParamSpec::read_value_text` reads it back.
 pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
-    with_minus_signs(&exact_text(spec, value))
+    with_sign(spec, with_minus_signs(&exact_text(spec, value)))
 }
 
 /// [`format_exact`] before its hyphens become minus signs.

@@ -1184,3 +1184,16 @@ fn each_kind_reads_either_minus_sign_after_its_words() {
     assert_eq!(shift.read_value_text("1 \u{2212}step"), Ok(1.0));
     assert_eq!(shift.read_value_text("\u{2212}2 steps"), Ok(-2.0));
 }
+
+/// A signed value needs a range that runs below 0, and no names, words,
+/// or note name, so a unipolar value never shows a plus.
+#[test]
+fn a_signed_value_runs_below_zero() {
+    assert_eq!(param("offset", -1.0, 1.0, 0.0, "").signed().check_choices(), Ok(()));
+    assert!(param("depth", 0.0, 1.0, 0.0, "").signed().check_choices().is_err());
+    assert!(KEY.signed().check_choices().is_err());
+    let named = param("mode", -1.0, 1.0, 0.0, "")
+        .integer()
+        .choices(&["Down", "Off", "Up"]);
+    assert!(named.signed().check_choices().is_err());
+}

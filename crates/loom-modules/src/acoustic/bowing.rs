@@ -150,6 +150,7 @@ pub(super) const PLAYER: [ParamSpec; CONTROLS] = [
         unit: "m/s",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .smooth(GLIDE),
     ParamSpec {
         name: "weight",

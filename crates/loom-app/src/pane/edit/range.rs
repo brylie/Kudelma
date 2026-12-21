@@ -3,7 +3,7 @@
 
 use super::inspect::Row;
 use crate::App;
-use crate::param::{format, format_exact};
+use crate::param::{format, format_exact, range_end};
 use loom_core::{LoomError, NotANumber, ParamRange, ParamSpec};
 use loom_patch::data::name::shown;
 use loom_patch::{ItemRange, RangeChange, RangeRefusal};
@@ -74,7 +74,7 @@ fn field_text(spec: &ParamSpec, value: f32) -> String {
 
 /// `low` to `high`, in words.
 fn span_text(spec: &ParamSpec, (low, high): (f32, f32)) -> String {
-    format!("{} to {}", format(spec, low), format(spec, high))
+    format!("{} to {}", range_end(spec, low), range_end(spec, high))
 }
 
 /// Why the texts of Low and High are not taken.

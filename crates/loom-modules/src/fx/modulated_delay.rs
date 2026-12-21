@@ -184,6 +184,7 @@ pub static MODULATED_DELAY: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .percent()
         .smooth(GLIDE_SECONDS)
         .shown_when("mode", FEEDS_BACK),

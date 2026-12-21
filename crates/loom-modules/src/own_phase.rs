@@ -45,7 +45,8 @@ pub(crate) const TUNE_PARAM: ParamSpec = ParamSpec {
     default: 0.0,
     unit: "st",
     options: ParamOptions::DEFAULT,
-};
+}
+.signed();
 
 /// The `octave` parameter of Phase.
 pub(crate) const OCTAVE_PARAM: ParamSpec = ParamSpec {
@@ -58,6 +59,7 @@ pub(crate) const OCTAVE_PARAM: ParamSpec = ParamSpec {
     unit: "oct",
     options: ParamOptions::DEFAULT,
 }
+.signed()
 .integer();
 
 /// The `pitch` input of a module with an own phase. It must be input 0.
