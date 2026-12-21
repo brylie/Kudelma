@@ -261,3 +261,56 @@ fn hardness_is_brightness() {
         }
     }
 }
+
+/// Motion, Gate and Velocity each have a finite playing range. After a
+/// very large input the grains still land. The whole stroke, including
+/// the return, must equal one played at the ends of those ranges.
+#[test]
+fn the_shaker_settles_like_an_ordinary_throw_after_huge_inputs() {
+    use loom_core::{TransportSettings, input, output, param};
+    use loom_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_SETTLE, EXTREME_START, Harness, Signal};
+
+    let end = EXTREME_START + EXTREME_FRAMES;
+    let input = |rest, first, second| {
+        Signal::from_fn(move |i| {
+            if (EXTREME_START..EXTREME_FLIP).contains(&i) {
+                first
+            } else if (EXTREME_FLIP..end).contains(&i) {
+                second
+            } else {
+                rest
+            }
+        })
+    };
+    let shaker = Instrument::ALL.iter().position(|&i| i == Instrument::Shaker).unwrap() as f32;
+    let stroke = |running, a: f32, b: f32, extreme| {
+        let positive = |v: f32| if extreme { v } else { v.max(0.0) };
+        Harness::new(&SHAKER_AND_SCRAPER)
+            .frames(EXTREME_RENDER)
+            .transport(TransportSettings {
+                running,
+                ..TransportSettings::default()
+            })
+            .param(param!(SHAKER_AND_SCRAPER, "instrument"), shaker)
+            .input(input!(SHAKER_AND_SCRAPER, "motion"), input(0.0, a, b))
+            .input(input!(SHAKER_AND_SCRAPER, "gate"), input(0.0, positive(a), positive(b)))
+            .input(
+                input!(SHAKER_AND_SCRAPER, "velocity"),
+                input(1.0, positive(a), positive(b)),
+            )
+            .render()
+    };
+    let out = output!(SHAKER_AND_SCRAPER, "out");
+    for running in [false, true] {
+        for (a, b) in [(1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
+            let large = stroke(running, a * f32::MAX, b * f32::MAX, true);
+            let ordinary = stroke(running, a, b, false);
+            let samples = ordinary.output(out);
+            assert_eq!(large.output(out), samples);
+            let later = &samples[end + EXTREME_SETTLE..];
+            // The stroke outlasts the recovery window, then comes to rest.
+            assert!(later.iter().any(|v| v.abs() > 0.001));
+            assert!(samples[EXTREME_RENDER - 480..].iter().all(|v| v.abs() < 0.001));
+        }
+    }
+}
