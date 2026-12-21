@@ -424,6 +424,7 @@ impl CanvasModel<'_> {
                     .cloned()
                     .chain(corner)
                     .collect();
+                let inner = layout.text_area(inner);
                 let lines = crate::face::fit_line(&parts, inner.width, inner.height, LABEL_SIZE);
                 for (row, line) in lines.iter().enumerate() {
                     let y = inner.y + (row as f32 + 0.5) * LABEL_SIZE * crate::face::LINE_HEIGHT;
@@ -559,10 +560,10 @@ impl CanvasModel<'_> {
                     continue;
                 }
                 // A taps face's end and decade labels under its axis, then
-                // its readouts, as a response curve's (module-faces.md, The
-                // taps face).
-                crate::face::FacePicture::Taps(picture) => {
-                    for (text, anchor, side) in crate::face::taps::labels(&layout, picture) {
+                // its readouts, as a response curve's, and a transfer face's
+                // ends (module-faces.md, The taps face, The level form).
+                crate::face::FacePicture::Taps(_) | crate::face::FacePicture::Transfer(_) => {
+                    for (text, anchor, side) in crate::face::axis_labels(&layout, &value.picture) {
                         let align = match side {
                             crate::face::taps::Side::Start => Align::Left,
                             crate::face::taps::Side::Centre => Align::Center,
@@ -695,7 +696,7 @@ impl CanvasModel<'_> {
                             })
                             .collect()
                     };
-                    let gap = space * 3.0;
+                    let gap = (space * 3.0).max(self.style.chrome.space.section);
                     let total_of = |pieces: &[Readout<'_>]| {
                         pieces
                             .iter()

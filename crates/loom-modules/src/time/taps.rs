@@ -88,6 +88,8 @@ pub(super) static LINE_FACE: FaceSpec = FaceSpec {
         beats: false,
         signed: false,
         choice_place: None,
+        band: 0,
+        edge: None,
     },
 };
 
@@ -181,6 +183,8 @@ pub(super) static PASS_FACE: FaceSpec = FaceSpec {
         beats: false,
         signed: true,
         choice_place: None,
+        band: 0,
+        edge: None,
     },
 };
 

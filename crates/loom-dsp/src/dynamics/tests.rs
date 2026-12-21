@@ -565,3 +565,19 @@ fn only_compress_makes_up_gain() {
         assert_eq!(curve.makeup_db(), 0.0, "{mode:?}");
     }
 }
+
+/// The detector's level is what it read on the last sample: -6 dB for a
+/// peak of one half, the floor before any sample and after a reset, and the
+/// key ceiling for a huge key outside Limit.
+#[test]
+fn the_level_is_the_last_sample_read() {
+    let coefficients = fast(curve(Mode::Compress), Detection::Peak);
+    let mut dynamics = Dynamics::new(48_000.0);
+    assert_eq!(dynamics.level_db(), FLOOR_DB);
+    dynamics.tick(0.5, coefficients);
+    assert!((dynamics.level_db() + 6.0206).abs() < 1e-3, "{}", dynamics.level_db());
+    dynamics.tick(1e6, coefficients);
+    assert_eq!(dynamics.level_db(), MOST_KEY_DB);
+    dynamics.reset();
+    assert_eq!(dynamics.level_db(), FLOOR_DB);
+}

@@ -21,6 +21,7 @@ pub mod number_line;
 pub mod phase_ring;
 pub mod taps;
 pub mod time_trace;
+pub mod transfer;
 pub mod wave;
 
 use crate::trace::Segment;
@@ -70,10 +71,15 @@ pub enum Archetype {
     NumberLine,
     /// A track ring, an arc, and a hand; two rings when it is true.
     PhaseRing(bool),
-    /// Stems on a logarithmic time axis (module-faces.md, The taps face);
-    /// its axis at the plot's middle when it is true, for stems that hang
-    /// below it.
-    Taps(bool),
+    /// Stems on a logarithmic time axis (module-faces.md, The taps face).
+    Taps {
+        /// True to put its axis at the plot's middle, for stems that hang
+        /// below it.
+        signed: bool,
+        /// The title band over the plot, in grid units, where the mode
+        /// stands: 0 for none.
+        band: u8,
+    },
     /// Learned notes on a line and the moves between them (module-faces.md,
     /// The chain form).
     Chain,
@@ -90,6 +96,13 @@ pub enum Archetype {
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
     Bar,
+    /// The input level across and the output level up, with a dot where
+    /// the input lands (module-faces.md, The level form).
+    Transfer {
+        /// The title band over the plot, in grid units, where the mode
+        /// stands.
+        band: u8,
+    },
     /// One cycle of a wave at its settings (module-faces.md, The Waveform
     /// face).
     Waveform,
@@ -111,14 +124,30 @@ impl Archetype {
             Self::NumberLine => DARK.faces.min.number_line,
             Self::PhaseRing(false) => [DARK.faces.min.phase_ring_one; 2],
             Self::PhaseRing(true) => [DARK.faces.min.phase_ring_two; 2],
-            Self::Taps(_) => DARK.faces.min.taps,
+            Self::Taps { .. } => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
             Self::Body => DARK.faces.min.body,
-            Self::Contour { .. } => DARK.faces.min.contour,
+            Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
             Self::Waveform => DARK.faces.min.waveform,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
+        }
+    }
+
+    /// Its title band over the plot, in grid units: 0 for a face with none
+    /// (module-faces.md, The title band).
+    pub const fn band(self) -> u8 {
+        match self {
+            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band } => band,
+            Self::ResponseCurve
+            | Self::NumberLine
+            | Self::PhaseRing(_)
+            | Self::Chain
+            | Self::Body
+            | Self::Bar
+            | Self::Waveform
+            | Self::TimeTrace { .. } => 0,
         }
     }
 }
@@ -256,6 +285,12 @@ pub struct FaceValue {
     /// whose value says it all, and for most faces (module-faces.md, The
     /// taps face, The handles).
     pub handle_meanings: Vec<&'static str>,
+    /// For each handle, in handle order, true when it goes down as its
+    /// parameter rises now, as the Dynamics' Ratio handle does with Manual
+    /// make-up: a drag that starts then turns its up and down over, so the
+    /// handle follows the pointer. Its keys stay its twin's. Empty for most
+    /// faces (module-faces.md, The level form).
+    pub falls: Vec<bool>,
     /// Places along a response curve's axis, from 0 at its start to 1 at
     /// its end, of a tick under the foot of the plot: one at each of
     /// Formant's peaks, so the count reads even where close peaks merge
@@ -287,6 +322,9 @@ pub enum FacePicture {
     Contour(contour::ContourPicture),
     /// A bar face's cells, grouped as the time signature counts them.
     Bar(bar::BarPicture),
+    /// A transfer face's modulated curve; its curve is the face's one
+    /// curve.
+    Transfer(transfer::TransferPicture),
     /// A waveform face's 0 line, guide, handle marks, and notes; its cycle
     /// is the face's one curve.
     Wave(wave::WavePicture),
@@ -369,8 +407,8 @@ impl FaceView {
 }
 
 /// How many rows readout lines `widths` px wide take in a row `room` px
-/// wide: one where they fit side by side with a gap of three spaces, and
-/// else one each, and two for a line wider than the row, which wraps
+/// wide: one where they fit side by side with a gap of three spaces, at
+/// least `space.section`, and else one each, and two for a line wider than the row, which wraps
 /// between its label and its value; none for no line. The one rule for a
 /// taps face's rows, which the app also sizes a face's own view by
 /// (module-faces.md, The taps face, Readouts).
@@ -378,7 +416,9 @@ pub fn rows_for(widths: &[f32], room: f32) -> u8 {
     if widths.is_empty() {
         return 0;
     }
-    let gap = crate::text_width("   ", DARK.canvas.text.label);
+    // As the painter spaces them: three spaces, and never under
+    // `space.section`, so a value never touches the next label.
+    let gap = crate::text_width("   ", DARK.canvas.text.label).max(DARK.chrome.space.section);
     let gaps = gap * widths.len().saturating_sub(1) as f32;
     if widths.iter().sum::<f32>() + gaps <= room {
         1
@@ -390,12 +430,13 @@ pub fn rows_for(widths: &[f32], room: f32) -> u8 {
 
 impl FaceLayout {
     /// The layout of a face in `rect`, at the Full step. A taps face keeps
-    /// a row under its axis for the ticks' labels, and leaves its readouts
+    /// a row under its axis for the ticks' labels, as a transfer face does
+    /// for its ends' labels, and a taps face leaves its readouts
     /// out under the size that holds them, where its words keep their
     /// values: each row past the first needs one row's height more
     /// (module-faces.md, The taps face, Readouts).
     pub fn new(rect: Rect, face: &FaceView) -> Self {
-        let taps = matches!(face.archetype, Archetype::Taps(_));
+        let taps = matches!(face.archetype, Archetype::Taps { .. });
         let [width, height] = DARK.faces.min.taps_readouts;
         let rows = face.readout_rows_in(rect.width - 2.0 * WELL_PADDING);
         let height = height + f32::from(rows.saturating_sub(1)) * READOUT_ROW;
@@ -408,24 +449,56 @@ impl FaceLayout {
             archetype: face.archetype,
             ..Self::sized(rect, face.legend_rows(), readout_rows, face.archetype.min_size())
         };
-        if taps {
-            layout.plot.height = (layout.plot.height - taps::LABEL_BAND).max(0.0);
-        }
-        // A contour's plot starts under its title band, so no handle sits
-        // under the mode or Loop (module-faces.md, The contour form).
+        // A taps face and a transfer face keep a row under the plot for
+        // their axis's labels; a transfer face's clears a handle on its
+        // floor too.
+        let band = match face.archetype {
+            Archetype::Taps { .. } => taps::LABEL_BAND,
+            Archetype::Transfer { .. } => transfer::LABEL_BAND,
+            _ => 0.0,
+        };
+        layout.plot.height = (layout.plot.height - band).max(0.0);
+        // A plot starts under its face's title band, so no handle sits
+        // under the mode or Loop (module-faces.md, The title band).
         // A handle at full level clears the band's controls, which are as
         // tall as a button and inset from the well's top by `space.row`,
         // by `band_clear`.
-        if let Archetype::Contour { band } = face.archetype
-            && band > 0
-        {
+        if face.archetype.band() > 0 {
             let controls_bottom = DARK.chrome.space.row + DARK.canvas.controls.button_height;
             let top = controls_bottom + DARK.faces.band_clear + DARK.faces.handle.size * 0.5;
             let inset = (top - HANDLE_MARGIN).max(0.0);
             layout.plot.y += inset;
             layout.plot.height = (layout.plot.height - inset).max(0.0);
+            // Too short a plot under the band shows the line as text.
+            if layout.plot.height < DARK.faces.min.band_plot {
+                layout.fits = false;
+            }
+        }
+        // A transfer plot is read by its slopes, so it is square: the same
+        // px per dB across and up, the 1:1 line at 45 degrees. The width
+        // left over goes to equal margins (module-faces.md, The level form).
+        if matches!(face.archetype, Archetype::Transfer { .. }) && layout.plot.width > layout.plot.height {
+            let spare = layout.plot.width - layout.plot.height;
+            layout.plot.x += spare * 0.5;
+            layout.plot.width = layout.plot.height;
         }
         layout
+    }
+
+    /// Where a face too small for its picture writes its spoken line:
+    /// `inner`, the area inside its padding, starting below its title
+    /// band's controls when it has a band, as they stay on the face
+    /// (module-faces.md, The title band).
+    pub(crate) fn text_area(&self, inner: Rect) -> Rect {
+        if self.archetype.band() == 0 {
+            return inner;
+        }
+        let below = DARK.chrome.space.row + DARK.canvas.controls.button_height + DARK.faces.band_clear;
+        let top = (self.area.y + below).max(inner.y);
+        Rect::new(
+            Point::new(inner.x, top),
+            Size::new(inner.width, (inner.y + inner.height - top).max(0.0)),
+        )
     }
 
     /// The layout of a face in `rect` at the Reduced step. A response curve
@@ -440,10 +513,11 @@ impl FaceLayout {
             | Archetype::Bar
             | Archetype::TimeTrace { .. }
             | Archetype::PhaseRing(_)
-            | Archetype::Taps(_)
+            | Archetype::Taps { .. }
             | Archetype::Chain
             | Archetype::Body
             | Archetype::Contour { .. }
+            | Archetype::Transfer { .. }
             | Archetype::Waveform => Self::new(rect, face),
         }
     }
@@ -518,7 +592,7 @@ impl FaceLayout {
     pub fn handle_centre(&self, place: HandlePlace) -> Point {
         match self.archetype {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
-            Archetype::Taps(_) => taps::handle_centre(self, place),
+            Archetype::Taps { .. } => taps::handle_centre(self, place),
             Archetype::Waveform => wave::handle_centre(self, place),
             Archetype::ResponseCurve
             | Archetype::Bar
@@ -526,7 +600,8 @@ impl FaceLayout {
             | Archetype::NumberLine
             | Archetype::Chain
             | Archetype::Body
-            | Archetype::Contour { .. } => self.at(place.x, place.y),
+            | Archetype::Contour { .. }
+            | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }
 
@@ -621,7 +696,7 @@ pub fn fit_line(parts: &[String], width: f32, height: f32, size: f32) -> Vec<Str
 /// `rows` is how many rows the layout gives them.
 pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows: u8) -> Vec<Vec<usize>> {
     let shown = |h: &usize| value.handles.get(*h).is_some_and(|place| place.shown);
-    let many = if matches!(face.archetype, Archetype::Taps(_)) {
+    let many = if matches!(face.archetype, Archetype::Taps { .. }) {
         (0..face.handles.len()).filter(shown).count() > 2
     } else {
         face.handles.len() > 2
@@ -633,7 +708,7 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows:
     };
     // Where each handle's axes start in the face's list of readouts. A
     // taps face lists the shown handles' readouts only.
-    let taps = matches!(face.archetype, Archetype::Taps(_));
+    let taps = matches!(face.archetype, Archetype::Taps { .. });
     let starts: Vec<usize> = face
         .handles
         .iter()
@@ -664,7 +739,7 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows:
 /// shows only, as [`readouts`] counts them, so a hidden Time never lends
 /// Note its widest value.
 pub fn axis<'a>(face: &'a FaceView, value: &FaceValue, index: usize) -> Option<&'a AxisView> {
-    let taps = matches!(face.archetype, Archetype::Taps(_));
+    let taps = matches!(face.archetype, Archetype::Taps { .. });
     face.handles
         .iter()
         .enumerate()
@@ -802,6 +877,17 @@ pub(crate) fn build(
             );
             return;
         }
+        FacePicture::Transfer(picture) => {
+            transfer::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
+            return;
+        }
         FacePicture::Taps(picture) => {
             taps::build(
                 layout,
@@ -923,6 +1009,17 @@ pub(crate) fn shown_slots<'a>(
         .filter(|(_, slot)| value.curves.iter().any(|curve| curve.output == slot.output))
 }
 
+/// The labels a face writes under its plot, each with its text, anchor, and
+/// side: a taps face's ends and decades, and a transfer face's ends and
+/// what its axis reads. None on other faces.
+pub(crate) fn axis_labels<'a>(layout: &FaceLayout, picture: &'a FacePicture) -> Vec<(&'a str, Point, taps::Side)> {
+    match picture {
+        FacePicture::Taps(picture) => taps::labels(layout, picture),
+        FacePicture::Transfer(picture) => transfer::labels(layout, picture),
+        _ => Vec::new(),
+    }
+}
+
 /// Each shown handle over its cutoff line: the top of a face's picture, so
 /// no curve runs over the part the player takes hold of (H3). The overlay
 /// draws them again over a thicker curve.
@@ -938,7 +1035,8 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     let mut shapes = Vec::new();
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form).
-    let lined = !matches!(value.picture, FacePicture::Contour(_));
+    // A transfer face's handles stand on its curve, which needs no line.
+    let lined = !matches!(value.picture, FacePicture::Contour(_) | FacePicture::Transfer(_));
     for place in value.handles.iter().filter(|place| place.shown) {
         if lined {
             cutoff_line(layout, *place, style, &mut shapes);
@@ -974,7 +1072,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         FacePicture::Wave(picture) => wave::handle_mark(layout, value, picture, handle, style)
             .into_iter()
             .collect(),
-        FacePicture::Response | FacePicture::Body(_) => {
+        FacePicture::Response | FacePicture::Body(_) | FacePicture::Transfer(_) => {
             vec![handle_disc(layout.handle_rect(*place), style)]
         }
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),

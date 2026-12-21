@@ -1,11 +1,11 @@
-//! The Reverb's words and its tail preview: the spoken line and the shape
-//! of the tail (reverb.md, Panel).
+//! The Reverb's words: the spoken line its taps face says (reverb.md, The
+//! Taps face for the Reverb).
 
-use super::{INTERVALS, MODES, MOST_PREDELAY, Reverb, SHIMMER};
+use super::{INTERVALS, MODES, Reverb, SHIMMER};
 use crate::fx::time_text::time_text;
 use loom_core::PanelRead;
 
-/// The tile's spoken line, until the face is built: "Reverb, Hall. Decay
+/// The face's spoken line: "Reverb, Hall. Decay
 /// 2.8 s, pre-delay 20.0 ms, size 70%." Times are said as the Delay's readout
 /// says them. Shimmer says its interval after its name, then its amount:
 /// "Reverb, Shimmer, octave up. Shimmer 30%. Decay 2.8 s, ..." (reverb.md,
@@ -24,22 +24,6 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
         MODES[mode as usize].to_string()
     };
     format!("Reverb, {name}. Decay {decay}, pre-delay {predelay}, size {size}%.")
-}
-
-/// The tail's level in dB over time, as a height from 0 to 0.9: nothing
-/// during the pre-delay, then a straight fall that reaches -60 dB, the
-/// bottom, at the decay. The view spans the pre-delay and the decay, and a
-/// fifth more, so the end of the fall shows.
-pub(super) fn tail_preview(params: &[f32], x: f32, _sample_rate: f32) -> f32 {
-    /// The height at 0 dB.
-    const TOP: f32 = 0.9;
-    let decay = params[Reverb::DECAY].clamp(0.1, 60.0);
-    let predelay = params[Reverb::PREDELAY].clamp(0.0, MOST_PREDELAY);
-    let seconds = x * (predelay + decay) * 1.2;
-    if seconds < predelay {
-        return 0.0;
-    }
-    (TOP * (1.0 - (seconds - predelay) / decay)).max(0.0)
 }
 
 #[cfg(test)]

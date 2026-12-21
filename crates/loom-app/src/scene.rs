@@ -27,7 +27,7 @@ mod face_fill;
 mod live_positions;
 mod live_shape;
 mod port_view;
-use face_fill::fill_any_face;
+use face_fill::{fill_any_face, fill_face};
 use port_view::{output_indexes, port_view};
 
 pub(crate) use live_positions::{HeldPositions, LiveSource};
@@ -726,14 +726,11 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
     panel.height -= lines_before(&closed, panel.height);
 }
 
-/// True for a contour face, and for a widget that stands in a contour
-/// face's title band.
+/// True for a face with a title band, and for a widget that stands in
+/// such a face's title band (module-faces.md, The title band).
 fn on_a_contour(widgets: &[WidgetView], w: &WidgetView) -> bool {
     let band = |face: &WidgetView| match &face.kind {
-        loom_canvas::WidgetViewKind::Face(view) => match view.archetype {
-            loom_canvas::Archetype::Contour { band } => Some(band),
-            _ => None,
-        },
+        loom_canvas::WidgetViewKind::Face(view) => Some(view.archetype.band()).filter(|band| *band > 0),
         _ => None,
     };
     band(w).is_some()
@@ -1024,21 +1021,18 @@ fn update_live_shapes(
             continue;
         }
         for (index, w) in node.descriptor.panel.widgets.iter().enumerate() {
-            if let Some(loom_core::FaceDraw::Contour(draw)) = w.face_spec().map(|spec| spec.draws) {
+            // A contour's, a transfer face's, a waveform's, and a taps
+            // face's tail at the modulated values, dashed over the still
+            // curve. It moves while audio plays: a live value.
+            // With nothing modulated, the curve at the knobs' values is the
+            // still one, so the dashed curve goes.
+            if let Some(face) = w.face_spec() {
                 let moved = params.iter().map(|&(_, param)| param);
-                let live = live_shape::live_params(controller, (id, node), moved, source)
-                    .map(|live| crate::faces::contour::live_points(draw, &node.params, &live))
-                    .unwrap_or_default();
-                // It moves while audio plays: a live value.
-                set_contour_live_shape(values, hierarchy, (id, index), live, true);
-                continue;
-            }
-            if let Some(loom_core::FaceDraw::Waveform(draw)) = w.face_spec().map(|spec| spec.draws) {
-                let moved = params.iter().map(|&(_, param)| param);
-                let live = live_shape::live_params(controller, (id, node), moved, source)
-                    .map(|live| crate::faces::wave::live_points(draw, &node.params, &live))
-                    .unwrap_or_default();
-                set_contour_live_shape(values, hierarchy, (id, index), live, true);
+                let live = live_shape::live_params(controller, (id, node), moved, source);
+                let live = live.as_deref().unwrap_or(&node.params);
+                if let Some(points) = face_fill::modulated(face, node, controller, live) {
+                    set_contour_live_shape(values, hierarchy, (id, index), points, true);
+                }
                 continue;
             }
             let WidgetKind::Shape { sample, .. } = w.kind else {
@@ -1065,8 +1059,9 @@ fn update_live_shapes(
     }
 }
 
-/// Puts `live`, the contour at the modulated values, into the contour face
-/// `index` of module `id`, and of the slot that holds it, when it changed.
+/// Puts `live`, the curve at the modulated values, into the contour or
+/// transfer face `index` of module `id`, and of the slot that holds it,
+/// when it changed.
 /// `as_live` sets it as a live value, which a frame's refresh does.
 fn set_contour_live_shape(
     values: &mut PanelValues,
@@ -1079,9 +1074,13 @@ fn set_contour_live_shape(
         return;
     };
     let mut next = value.clone();
+    // A contour's, a transfer face's, and a waveform's modulated curve,
+    // dashed over it.
     let shown = match next.face.as_mut().map(|f| &mut f.picture) {
         Some(loom_canvas::FacePicture::Contour(picture)) => &mut picture.live,
+        Some(loom_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
         Some(loom_canvas::FacePicture::Wave(picture)) => &mut picture.live,
+        Some(loom_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1155,263 +1154,6 @@ pub fn set_ghosts(
     }
 }
 
-/// Sets one face's picture, description, and bands. The picture is built
-/// again only when its parameters, patched outputs, or rate changed. Each
-/// band runs from the knob to what the module uses: `reading`, its display
-/// value, or for a face that reads none, the modulated parameter; with
-/// reduced motion, the last second's range from `reduced` (module-faces.md,
-/// The band). The description and the bands are live values (rule 2),
-/// and so is the picture when a tempo ramp from `ramped_from` alone moved
-/// it.
-fn fill_face(
-    values: &mut PanelValues,
-    controller: &Controller,
-    hierarchy: &Hierarchy,
-    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
-    (reading, tempo, ramped_from): (Option<f32>, loom_core::Tempo, Option<loom_core::Tempo>),
-    reduced: Option<&FaceRanges>,
-) {
-    let d = node.descriptor;
-    let sample_rate = controller.config().sample_rate;
-    let patched = |output: &str| crate::faces::is_patched(controller.graph(), id, d, output);
-    let key = crate::faces::face_key(d, face, node, sample_rate, tempo, &patched);
-    let kept = values.get(id.0, index).and_then(|v| v.face.as_ref());
-    // The ramp alone moved it when the kept picture is the one at the tempo
-    // before the ramp.
-    let ramped = ramped_from.is_some_and(|from| {
-        kept.is_some_and(|kept| {
-            kept.key != key && kept.key == crate::faces::face_key(d, face, node, sample_rate, from, &patched)
-        })
-    });
-    let face_value = match kept {
-        Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, sample_rate, tempo, &patched),
-    };
-    let slot = hierarchy.slot_of_part(id);
-    // Its description: the settings, what moves each frequency, and the
-    // closing sentence (module-faces.md, rule 2).
-    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    let mut bands = Vec::new();
-    for handle in face.handles {
-        let Some(along) = d.param_index(handle.along) else {
-            continue;
-        };
-        let used = match reduced.and_then(|ranges| ranges.get(&(id.0, index, along))) {
-            Some(range) => Some(*range),
-            None => if face.reads.is_empty() {
-                crate::faces::modulated_hz(controller, id, node, along)
-            } else {
-                reading
-            }
-            .map(|hz| [hz, hz]),
-        };
-        // A taps face's time moves with the shown time handle's parameter,
-        // Note's in Notes mode (module-faces.md, The band shows modulation).
-        let source = crate::faces::taps::band_source(d, face, &node.params, along);
-        let sources = crate::faces::BandSources::of(controller.graph(), id, node, source);
-        let Some((anchor, axis, spec)) = crate::faces::band_terms(face, node, along, sample_rate, tempo) else {
-            continue;
-        };
-        description.extend(crate::faces::band_sentence(sources, &spec, anchor, used, axis));
-        let band = crate::faces::band(sources, anchor, used, axis);
-        bands.push((handle.along, band));
-    }
-    // A measured face's words come with its spectrum, so they are set only
-    // before the first (module-faces.md, Spectrum's face).
-    let measured = face.measured_output().is_some();
-    if measured {
-        description.push("Silent.".to_string());
-    }
-    description.push(crate::faces::PRESS_S.to_string());
-    // The picture is steady; the words move with the readings, so they are
-    // a live value (module-faces.md, rule 2).
-    let value = WidgetValue {
-        face: Some(face_value),
-        ..WidgetValue::default()
-    };
-    let text = description.join(" ");
-    if !measured || values.face_text(id.0, index).is_none() {
-        if let Some(slot) = slot {
-            values.set_face_text(slot.0, index, text.clone());
-        }
-        values.set_face_text(id.0, index, text);
-    }
-    for (along, band) in bands {
-        if let Some(slot) = slot {
-            values.set_band(slot.0, index, along, band);
-        }
-        values.set_band(id.0, index, along, band);
-    }
-    // A picture a tempo ramp moved is a live value, as its words are, so
-    // a screen reader gets it at most every 250 ms; any other change is
-    // steady.
-    let set = if ramped {
-        PanelValues::set_live
-    } else {
-        PanelValues::set
-    };
-    if let Some(slot) = slot {
-        set(values, slot.0, index, value.clone());
-    }
-    set(values, id.0, index, value);
-}
-
-/// A chain face's picture and words from its module's read-out
-/// (module-faces.md, The chain form).
-fn fill_chain(
-    values: &mut PanelValues,
-    controller: &Controller,
-    hierarchy: &Hierarchy,
-    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
-) {
-    let state = crate::faces::chain::state_now(controller, id, face);
-    let voices = crate::faces::voices(controller, id);
-    let name = crate::faces::name(node.descriptor, face, &node.params);
-    let face_value = crate::faces::chain::value(name, crate::faces::chain::words(&state, voices));
-    let text = face_value.parts.iter().skip(1).cloned().collect::<Vec<_>>().join(" ");
-    let value = WidgetValue {
-        face: Some(face_value),
-        ..WidgetValue::default()
-    };
-    let slot = hierarchy.slot_of_part(id);
-    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
-        values.set_face_text(tile, index, text.clone());
-        values.set(tile, index, value.clone());
-    }
-}
-
-/// A body face's picture, and from its module's display values its words and its
-/// swing, which are live (module-faces.md, The body form).
-fn fill_body(
-    values: &mut PanelValues,
-    controller: &Controller,
-    hierarchy: &Hierarchy,
-    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
-    readings: &crate::faces::FaceReadings,
-) {
-    let now = crate::faces::body::now(id, index, node.descriptor, face, readings);
-    let face_value = crate::faces::body::value(node.descriptor, face, node);
-    let corner = crate::faces::body::corner(face, node, now);
-    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    description.extend(crate::faces::body::live_words(
-        &corner,
-        crate::faces::voices(controller, id),
-    ));
-    description.push(crate::faces::PRESS_S.to_string());
-    let text = description.join(" ");
-    let value = WidgetValue {
-        face: Some(face_value),
-        ..WidgetValue::default()
-    };
-    let live = loom_canvas::BodyLive {
-        swing: now.swing,
-        rattle: now.rattle,
-        moves: now.moves,
-        corner,
-    };
-    let slot = hierarchy.slot_of_part(id);
-    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
-        values.set_face_text(tile, index, text.clone());
-        values.set(tile, index, value.clone());
-        values.set_body_live(tile, index, live.clone());
-    }
-}
-
-/// Sets one number line's picture, description, and live marks: its
-/// picture again only when its parameters or chosen ranges changed; each
-/// input it draws from the probe on the output its cable comes from, or
-/// its fixed normal with no cable (ADR-0043); its output from its own
-/// probe; Divide's counts since its reset (module-faces.md, Where a face's
-/// live values come from). The marks and the words are live values.
-fn fill_line(
-    values: &mut PanelValues,
-    controller: &Controller,
-    hierarchy: &Hierarchy,
-    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
-    form: &loom_core::LineForm,
-    readings: &crate::faces::FaceReadings,
-) {
-    let d = node.descriptor;
-    let graph = controller.graph();
-    let sample_rate = controller.config().sample_rate;
-    let patched = |output: &str| crate::faces::is_patched(graph, id, d, output);
-    let key = crate::faces::value_key(d, node, sample_rate, &patched);
-    let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
-        Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, sample_rate, tempo_now(controller), &patched),
-    };
-    let now = crate::faces::number_line::inputs_now(controller, id, form, readings);
-    let words = crate::faces::number_line::live_words(d, form, node, &now);
-    let live = loom_canvas::LineLive {
-        marks: crate::faces::number_line::marks(d, form, node, &now),
-        notes: crate::faces::number_line::notes(form, &now),
-        words: words.clone(),
-    };
-    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    description.extend(words);
-    if crate::faces::voices(controller, id) > 1 {
-        description.push(crate::faces::VOICE_ONE.to_string());
-    }
-    description.push(crate::faces::PRESS_S.to_string());
-    let text = description.join(" ");
-    let value = WidgetValue {
-        face: Some(face_value),
-        ..WidgetValue::default()
-    };
-    let slot = hierarchy.slot_of_part(id);
-    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
-        values.set_face_text(tile, index, text.clone());
-        values.set_line_live(tile, index, live.clone());
-        values.set(tile, index, value.clone());
-    }
-}
-
-/// Sets one phase ring's picture, description, and live phases, as
-/// [`fill_line`] does for a number line (module-faces.md, Which phase ring
-/// is which).
-fn fill_ring(
-    values: &mut PanelValues,
-    controller: &Controller,
-    hierarchy: &Hierarchy,
-    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
-    form: &loom_core::RingForm,
-    readings: &crate::faces::FaceReadings,
-) {
-    let d = node.descriptor;
-    let graph = controller.graph();
-    let sample_rate = controller.config().sample_rate;
-    let patched = |output: &str| crate::faces::is_patched(graph, id, d, output);
-    let key = crate::faces::value_key(d, node, sample_rate, &patched);
-    let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
-        Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, sample_rate, tempo_now(controller), &patched),
-    };
-    let now = match readings.held_rings.get(&(id.0, index)) {
-        Some(held) => held.clone(),
-        None => crate::faces::phase_ring::inputs_now(controller, id, index, form, readings),
-    };
-    let (mut live, handles) = crate::faces::phase_ring::live(form, node, &now);
-    let words = crate::faces::phase_ring::live_words(form, node, &now);
-    live.words = words.clone();
-    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    description.extend(words);
-    if crate::faces::voices(controller, id) > 1 {
-        description.push(crate::faces::VOICE_ONE.to_string());
-    }
-    description.push(crate::faces::PRESS_S.to_string());
-    let text = description.join(" ");
-    let value = WidgetValue {
-        face: Some(face_value),
-        ..WidgetValue::default()
-    };
-    let slot = hierarchy.slot_of_part(id);
-    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
-        values.set_face_text(tile, index, text.clone());
-        values.set(tile, index, value.clone());
-        values.set_ring_live(tile, index, live.clone(), handles.clone());
-    }
-}
-
 /// Whether a phase ring of `visible` modules reads the transport's bar
 /// phase: an unpatched phase input whose normal it is, on a ring that reads
 /// its phase input, so not Euclidean Rhythm in Clock mode, which has no
@@ -1472,6 +1214,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | loom_core::FaceDraw::Body { .. }
                     | loom_core::FaceDraw::Contour(_)
                     | loom_core::FaceDraw::Bar(_)
+                    | loom_core::FaceDraw::Transfer(_)
                     | loom_core::FaceDraw::Waveform(_)
                     | loom_core::FaceDraw::TimeTrace(_),
                 )

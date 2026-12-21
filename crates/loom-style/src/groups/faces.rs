@@ -98,6 +98,11 @@ crate::group! {
         /// short bar, wide then high, so its shape says which way it goes
         /// where a round handle moves in time.
         bar: [Size; 2],
+        /// The least gap, edge to edge, between two handles on one curve
+        /// that the face can move apart, as a transfer face's Threshold
+        /// and Ratio: 4 px, so each can be taken hold of (module-faces.md,
+        /// The level form).
+        apart: Size,
     }
 }
 
@@ -444,6 +449,11 @@ crate::group! {
         body: [Size; 2],
         /// A contour face: width and height.
         contour: [Size; 2],
+        /// The least plot height under a title band: a face with a band
+        /// whose plot would be shorter shows its spoken line as text, since
+        /// a flat strip with its handles stacked says nothing
+        /// (module-faces.md, The title band).
+        band_plot: Size,
         /// A waveform face: width and height. As small as an oscillator's
         /// picture, 11 grid units across its tile and 4 high: a plot and
         /// a row for its voices' notes.

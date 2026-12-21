@@ -120,8 +120,13 @@ pub(crate) fn band_terms(
 ) -> Option<(f32, BandAxis, loom_core::ParamSpec)> {
     let spec = node.spec(along)?;
     match face.draws {
-        FaceDraw::Taps { time, axis, .. } => {
+        FaceDraw::Taps { time, axis, stems, .. } => {
             (taps::time_param(node.descriptor, face) == Some(along)).then_some(())?;
+            // A face with a tail marks modulation with its dashed tail, so
+            // it has no band (reverb.md, The taps face).
+            if stems(&node.params, tempo, f64::from(sample_rate)).tail.is_some() {
+                return None;
+            }
             let (seconds, _) = time(&node.params, tempo, f64::from(sample_rate));
             Some((seconds as f32, BandAxis::Seconds { ends: axis }, spec))
         }
@@ -130,11 +135,13 @@ pub(crate) fn band_terms(
         | FaceDraw::NumberLine { .. }
         | FaceDraw::PhaseRing { .. } => Some((node.params[along], BandAxis::Hz { sample_rate }, spec)),
         // A chain face has no handle, and a body's place is read at the
-        // strike, so neither has a band.
+        // strike, so neither has a band; a transfer face's handles stand
+        // on its curve.
         FaceDraw::Chain { .. }
         | FaceDraw::Body { .. }
         | FaceDraw::Contour(_)
         | FaceDraw::Bar(_)
+        | FaceDraw::Transfer(_)
         | FaceDraw::Waveform(_)
         | FaceDraw::TimeTrace(_) => None,
     }

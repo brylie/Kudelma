@@ -448,6 +448,22 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "THIN",
         "the least step between two stems a taps face keeps, a share of its axis: rendering",
     ),
+    // #951: the Reverb's tail, with reduced motion.
+    behaviour(
+        "crates/loom-canvas/src/face/taps.rs",
+        "GLOW_SHARE",
+        "the share of the Reverb's tail that glows in place of the running edge with reduced motion, a share of its drawn length: behaviour (reverb.md, The running edge)",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/face/taps.rs",
+        "FADE_SPAN",
+        "the share of the Reverb's drawn tail over which its colour turns dim past the bright share, so the damped part reads dim: behaviour (reverb.md, The taps face)",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/face/taps.rs",
+        "GLOW_STEP",
+        "how far apart the glow's dots stand, a share of their width, so they join into one segment: rendering",
+    ),
     // #281: a curve's line.
     behaviour(
         "crates/loom-app/src/data_widgets/curves.rs",

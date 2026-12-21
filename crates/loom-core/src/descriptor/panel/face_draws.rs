@@ -10,6 +10,7 @@ impl ModuleDescriptor {
     /// gives the first problem found.
     pub(super) fn check_face_draws(&self, face: &FaceSpec) -> Result<(), String> {
         match face.draws {
+            FaceDraw::Transfer(_) => self.check_transfer_draw(face)?,
             FaceDraw::Bar(_) => self.check_bar_draw(face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
@@ -78,39 +79,7 @@ impl ModuleDescriptor {
                     ));
                 }
             }
-            FaceDraw::Taps { axis, choice_place, .. } => {
-                if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
-                    return Err(format!("time axis {axis:?}: needs two positive ends, low then high"));
-                }
-                if !face.reads.contains(&crate::shared_names::taps::TIME_NOW) {
-                    return Err("a taps face reads `time_now`, the time its band runs to".to_string());
-                }
-                for handle in face.handles {
-                    let spec = self.param_index(handle.along).map(|i| &self.params[i]);
-                    let in_seconds = spec.is_some_and(|s| s.unit == "s");
-                    let choice = spec.is_some_and(|s| !s.options.choices.is_empty());
-                    if handle.across.is_some() {
-                        return Err(format!(
-                            "handle on `{}`: a taps face's handles have one axis",
-                            handle.along
-                        ));
-                    }
-                    if !(handle.level || in_seconds || choice) {
-                        return Err(format!(
-                            "handle on `{}`: a taps face's handle runs along a time in seconds, a placed choice, or a level",
-                            handle.along
-                        ));
-                    }
-                }
-                if choice_place.is_some()
-                    && !face.handles.iter().any(|h| {
-                        self.param_index(h.along)
-                            .is_some_and(|i| !self.params[i].options.choices.is_empty())
-                    })
-                {
-                    return Err("places choices, but no handle is on a choice".to_string());
-                }
-            }
+            FaceDraw::Taps { .. } => self.check_taps_draw(face)?,
             FaceDraw::PhaseRing { form } => {
                 if let Some(input) = form.input().filter(|i| !self.inputs.iter().any(|p| p.name == *i)) {
                     return Err(format!("ring on input `{input}`: no such input"));
@@ -128,6 +97,56 @@ impl ModuleDescriptor {
                     ));
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Checks a taps face: its time axis, the displays it reads, and its handles.
+    fn check_taps_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::Taps {
+            axis,
+            choice_place,
+            edge,
+            ..
+        } = face.draws
+        else {
+            return Ok(());
+        };
+        if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
+            return Err(format!("time axis {axis:?}: needs two positive ends, low then high"));
+        }
+        if let Some(edge) = edge
+            && !face.reads.contains(&edge)
+        {
+            return Err(format!("a taps face draws its edge from `{edge}`, so it must read it"));
+        }
+        if !face.reads.contains(&crate::shared_names::taps::TIME_NOW) {
+            return Err("a taps face reads `time_now`, the time its band runs to".to_string());
+        }
+        for handle in face.handles {
+            let spec = self.param_index(handle.along).map(|i| &self.params[i]);
+            let in_seconds = spec.is_some_and(|s| s.unit == "s");
+            let choice = spec.is_some_and(|s| !s.options.choices.is_empty());
+            if handle.across.is_some() {
+                return Err(format!(
+                    "handle on `{}`: a taps face's handles have one axis",
+                    handle.along
+                ));
+            }
+            if !(handle.level || in_seconds || choice) {
+                return Err(format!(
+                    "handle on `{}`: a taps face's handle runs along a time in seconds, a placed choice, or a level",
+                    handle.along
+                ));
+            }
+        }
+        if choice_place.is_some()
+            && !face.handles.iter().any(|h| {
+                self.param_index(h.along)
+                    .is_some_and(|i| !self.params[i].options.choices.is_empty())
+            })
+        {
+            return Err("places choices, but no handle is on a choice".to_string());
         }
         Ok(())
     }
@@ -190,6 +209,29 @@ impl ModuleDescriptor {
         }
         if !face.handles.is_empty() {
             return Err("a bar face has no handles: the transport moves it".to_string());
+        }
+        Ok(())
+    }
+
+    /// Checks a transfer face: its level axis, the displays it draws, and its one-axis handles.
+    fn check_transfer_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::Transfer(draw) = face.draws else {
+            return Ok(());
+        };
+        let [low, high] = draw.range_db;
+        if !(low.is_finite() && high.is_finite() && low < high) {
+            return Err(format!("level axis {:?}: needs two ends, low then high", draw.range_db));
+        }
+        for name in [draw.level, draw.reduction] {
+            if !face.reads.contains(&name) {
+                return Err(format!("a transfer face draws `{name}`, so it must read it"));
+            }
+        }
+        if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
+            return Err(format!(
+                "handle on `{}`: a transfer face's handles have one axis",
+                handle.along
+            ));
         }
         Ok(())
     }

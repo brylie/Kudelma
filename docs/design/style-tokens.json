@@ -7466,6 +7466,16 @@
             }
           }
         }
+      },
+      "apart": {
+        "$type": "dimension",
+        "$value": { "value": 5.25, "unit": "px" },
+        "$description": "The least gap, edge to edge, between two handles on one curve that the face can move apart, as a transfer face's Threshold and Ratio: 4 px, so each can be taken hold of (module-faces.md, The level form).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
       }
     },
     "focus_inset": {
@@ -8116,7 +8126,7 @@
       },
       "label_room": {
         "$type": "dimension",
-        "$value": { "value": 37.25, "unit": "px" },
+        "$value": { "value": 16, "unit": "px" },
         "$description": "The least room between a decade tick's label and every other label on the axis: layout.",
         "$extensions": {
           "org.loomdsp": {
@@ -8876,6 +8886,17 @@
             "org.loomdsp": {
               "kind": "size"
             }
+          }
+        }
+      },
+      "band_plot": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "The least plot height under a title band: a face with a band whose plot would be shorter shows its spoken line as text, since a flat strip with its handles stacked says nothing (module-faces.md, The title band).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "face size", "at_least": 32 }
           }
         }
       },

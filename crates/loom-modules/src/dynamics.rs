@@ -21,6 +21,9 @@ use loom_rt::Smoothed;
 /// effects, to make up a deep reduction (ADR-0076, rule 2).
 const DYNAMICS_OUTPUT_TOP: f32 = 15.848_932;
 
+/// The detector's floor: what the `level` display reads before any sound.
+const LEVEL_FLOOR_DB: f32 = -120.0;
+
 /// The modes that use the ratio and the knee: compress and expand.
 const SLOPED: &[u32] = &[0, 2];
 /// The modes with an attack and a choice of detection: all but limit.
@@ -192,35 +195,54 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
         .smooth(0.005),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Dynamics::new(config))),
-    panel: Panel::new(18, 15, &[
-            Widget::shape(0, 0, 14, "out", "Curve", |params, x, _| curve_preview(params, x)),
-            Widget::meter(14, 0, "reduction").wide(4),
-            Widget::select(0, 6, "mode"),
-            Widget::select(6, 6, "detect").wide(5),
-            Widget::select(11, 6, "make_up").wide(7),
-            Widget::knob(3, 9, "threshold").captioned("Thresh"),
-            Widget::knob(6, 9, "ratio"),
-            Widget::knob(9, 9, "knee"),
-            Widget::knob(12, 9, "range"),
-            Widget::knob(0, 12, "attack"),
-            Widget::knob(3, 12, "hold"),
-            Widget::knob(6, 12, "release"),
-            Widget::knob(12, 12, "mix"),
-            Widget::knob(15, 12, "output"),
+    // The transfer face, with the mode in its title band and the reduction
+    // meter beside it; then Detect and Make-up; then the curve's knobs and
+    // the times, mix, and output (dynamics-eq-crossover.md, Dynamics). The
+    // Tab order is the mode, the face, the meter, then the rest.
+    panel: Panel::new(18, 17, &[
+            Widget::face(0, 0, 14, 8, &face::DYNAMICS_FACE),
+            Widget::meter(14, 0, "reduction").wide(4).high(8),
+            Widget::select(0, 8, "mode").wide(6),
+            Widget::select(6, 8, "detect").wide(6),
+            Widget::select(12, 8, "make_up").wide(6),
+            Widget::knob(3, 11, "threshold").captioned("Thresh"),
+            Widget::knob(6, 11, "ratio"),
+            Widget::knob(9, 11, "knee"),
+            Widget::knob(12, 11, "range"),
+            Widget::knob(0, 14, "attack"),
+            Widget::knob(3, 14, "hold"),
+            Widget::knob(6, 14, "release"),
+            Widget::knob(12, 14, "mix"),
+            Widget::knob(15, 14, "output"),
         ]),
-    displays: &[DisplaySpec {
-        name: "reduction",
-        label: "Reduction",
-        description: "How far the gain has fallen.",
-        kind: DisplayKind::Level,
-        range: DisplayRange {
-            format: loom_core::DisplayFormat::Number { decimals: 1 },
-            min: -36.0,
-            max: 0.0,
-            unit: "dB",
+    displays: &[
+        DisplaySpec {
+            name: "reduction",
+            label: "Reduction",
+            description: "How far the gain has fallen.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                format: loom_core::DisplayFormat::Number { decimals: 1 },
+                min: -36.0,
+                max: 0.0,
+                unit: "dB",
+            },
+            text: None,
         },
-        text: None,
-    }],
+        DisplaySpec {
+            name: face::LEVEL,
+            label: "Input level",
+            description: "The loudest level the detector read in the last call, after the key ceiling: where the face's dot stands.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                format: loom_core::DisplayFormat::Number { decimals: 1 },
+                min: -120.0,
+                max: 24.0,
+                unit: "dB",
+            },
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
@@ -260,26 +282,6 @@ fn makeup_of(value: f32) -> Makeup {
     }
 }
 
-/// The curve on the panel: input level across and output level up, both from
-/// -60 to 0 dB. It calls the same functions as the audio, with the make-up
-/// gain in it when `make_up` asks for it.
-fn curve_preview(params: &[f32], x: f32) -> f32 {
-    let curve = Curve {
-        mode: mode_of(params[Dynamics::MODE]),
-        threshold_db: params[Dynamics::THRESHOLD],
-        ratio: params[Dynamics::RATIO],
-        knee_db: params[Dynamics::KNEE],
-        range_db: params[Dynamics::RANGE],
-    };
-    let makeup_db = if makeup_of(params[Dynamics::MAKEUP]) == Makeup::Auto {
-        curve.makeup_db()
-    } else {
-        0.0
-    };
-    let level_db = -60.0 + 60.0 * x.clamp(0.0, 1.0);
-    ((level_db + curve.gain_db(level_db) + makeup_db + 60.0) / 60.0).clamp(0.0, 1.0)
-}
-
 /// State for `loom.fx.dynamics`.
 #[derive(Clone)]
 struct Dynamics {
@@ -308,6 +310,8 @@ struct Dynamics {
     match_used: bool,
     /// The lowest gain in dB in the last call.
     reduction: f32,
+    /// The loudest detected level in dB in the last call.
+    level: f32,
 }
 
 impl Dynamics {
@@ -367,6 +371,7 @@ impl Dynamics {
             makeup: params[Self::MAKEUP].default,
             match_used: false,
             reduction: 0.0,
+            level: LEVEL_FLOOR_DB,
         }
     }
 }
@@ -399,6 +404,7 @@ impl Module for Dynamics {
         let frames = left_in.len();
         let ([gain_out], [[left_out, right_out]]) = io.split_outputs([Self::GAIN_OUT], [Self::OUT]);
         let mut reduction = 0.0f32;
+        let mut level = LEVEL_FLOOR_DB;
         for i in 0..frames {
             let settings = Settings {
                 curve: Curve {
@@ -428,6 +434,7 @@ impl Module for Dynamics {
             };
             let gain = self.algorithm.tick(key, coefficients);
             reduction = reduction.min(self.algorithm.applied_db());
+            level = level.max(self.algorithm.level_db());
             let choice = makeup_of(makeup.at_or(i, self.makeup));
             // Worked out on every frame from the same curve as the gain, so it
             // is the same at any block size.
@@ -467,6 +474,7 @@ impl Module for Dynamics {
             right_out[i] = blended(right, wet_right);
         }
         self.reduction = reduction;
+        self.level = level;
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -515,10 +523,12 @@ impl Module for Dynamics {
         self.makeup_db
             .reset(if choice == Makeup::Auto { curve.makeup_db() } else { 0.0 });
         self.reduction = 0.0;
+        self.level = LEVEL_FLOOR_DB;
     }
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.reduction;
+        values[1] = self.level;
     }
 }
 
@@ -530,6 +540,8 @@ impl Module for Dynamics {
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &DYNAMICS,
 ];
+
+mod face;
 
 #[cfg(test)]
 mod tests;
