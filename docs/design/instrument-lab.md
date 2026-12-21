@@ -159,6 +159,30 @@ all the tracks reach that part. A case with its own listening cues keeps
 them. The tables are available as text, in `report.json` and in `bands.csv`.
 Unmatched performances keep their timing and their existing plots.
 
+### Check the note in a recording
+
+A label names a key. The recording can be sharp, flat or on a different
+note. For an isolated bowed or plucked string, the review estimates the
+note of the recording and each voice it plays for listening. The pitch
+search has no key as input. The spacing of the harmonics and the time
+between repeats must agree in several parts of the sound. If the time
+check counts two cycles as one, it repeats the search at twice the
+sample rate. A lone peak, a short noise or two different notes do not
+give a reliable pitch.
+
+The tour keeps the comparison on the named key and its original measures.
+It lists the two pitch readings, how often they agree and the distance
+from the key in `pitch.csv`. A number without enough support stays blank.
+The tour leaves drums, shakes and the unevenly spaced tones of struck bars
+and bells out of this check.
+
+When both readings are reliable and near the named key, the tour also
+plays the string at the pitch of the recording. It sends a pitch bend to
+the model and measures the result. Only a performance within five cents
+of the measured note enters that listening comparison. The table keeps
+misses too. The review never changes the recording or the tuning of the
+instrument in a player's patch.
+
 ## Rules
 
 1. **The lab runs the real algorithm crates,** never a copy. *Why:* a sound tuned in the lab must be the sound in the app.
@@ -186,6 +210,7 @@ Unmatched performances keep their timing and their existing plots.
 - [x] An isolated tone and a band of noise at the same level show different peak heights. Changing playback level leaves the numbers alone. An incomplete window gives no measurement.
 - [x] A delayed high tone over a lower note has its own time to peak. Known decays, short strokes, held notes and repeated attacks give the expected readings or gaps.
 - [x] With a known pitch, the first two multiples keep their own levels when the pitch changes. Adding the pitch leaves the fixed readings and the times of the parts alone.
+- [x] A string with a missing fundamental still gives the right note. A doubtful reading gives no pitch match. A note played to match a recording keeps the original comparison intact.
 
 Checked by hand on 2026-12-15, in a browser: the rebuild (1.7 s), the same samples from page and command (3e-6 at most, over all nine instruments), the recording beside the instrument, the keyboard alone, and MIDI messages made by a script. A real MIDI keyboard is still to be tried. Tests check the rest.
 

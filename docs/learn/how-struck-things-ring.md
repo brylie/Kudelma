@@ -32,6 +32,12 @@ No bell is perfectly round. So a mode is really two, a little apart, and they dr
 
 A hard blow pulls a skin tighter for a moment, and a tighter skin is higher. As the swing dies, the pitch falls back. A soft stroke hardly stretches it. That is the **Pitch drop** control.
 
+## A hand on a bass drum
+
+Strike a bass drum and wait. Its low note can carry on for several seconds. The higher sounds die away at different speeds. Many of the upper modes lie so close together that it is hard to pick out a single tone. Four bands of noise can stand for that part of the sound. Each gets its energy from the strike and fades on its own.
+
+Try **Ring** at 3 for a long tail. While the drum rings, turn up **Damp**. A hand takes energy out of the skin. Lifting it again lets what is left ring on. Leave Damp halfway up for the next stroke. The lowest mode can barely move, so a shorter thump near twice its frequency stands out.
+
 ## Many small hits
 
 A maraca holds hundreds of seeds. Nobody needs to follow each one. Together they hold some energy, which the hand puts in and which dies away. Each hit comes at a random moment, and is as strong as the energy that is left. Each hit wakes the shell's few short modes. Many of them in a second make the rush that we hear.
@@ -45,3 +51,4 @@ The shared code is `ring::Ring`, where each mode is a point that turns round a c
 - T. D. Rossing, "Acoustics of percussion instruments: Recent progress", *Acoustical Science and Technology* 22(3), 2001.
 - T. D. Rossing, J. Yoo, and A. Morrison, "Acoustics of percussion instruments: An update", *Acoustical Science and Technology* 25(6), 2004.
 - H. Fletcher and I. G. Bassett, "Some experiments with the bass drum", *Journal of the Acoustical Society of America* 64(6), 1978.
+- X. Serra and J. O. Smith, [Spectral Modeling Synthesis](https://mtg.upf.edu/node/251), *Computer Music Journal* 14(4), 1990.

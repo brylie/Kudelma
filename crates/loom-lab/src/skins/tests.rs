@@ -99,6 +99,31 @@ fn snares_need_a_push() {
     assert!(size(&tight, 0.05, 0.1) < 0.5 * size(&hard, 0.05, 0.1));
 }
 
+/// A hand in place changes which part of the bass drum takes the blow. The
+/// muffled recording has a thump near 85 Hz and little of the 40 Hz note.
+#[test]
+fn muffling_the_bass_drum_changes_the_blow() {
+    let hit = |damp| played("bass-drum", 40.0, 1.0, 0.6, &[("drop", 0.0), ("damp", damp)]);
+    let free = hit(0.0);
+    let held = hit(50.0);
+    let balance = |x: &[f32]| level(&x[..4800], 84.0) - level(&x[..4800], 40.0);
+    assert!(balance(&held) > balance(&free) + 12.0);
+    assert!(size(&held, 0.5, 0.6) < 0.1 * size(&held, 0.0, 0.08));
+}
+
+/// The long concert tail belongs at the top of Ring. At the usual note a
+/// hard stroke loses at least 12 dB more in two seconds at the default.
+#[test]
+fn the_long_bass_drum_tail_is_a_choice() {
+    let tail = |controls: &[(&str, f32)]| {
+        let sound = played("bass-drum", 40.0, 1.0, 2.4, controls);
+        size(&sound, 2.0, 2.4) / size(&sound, 0.0, 0.08)
+    };
+    let usual = tail(&[]);
+    let long = tail(&[("ring", 3.0)]);
+    assert!(long > 4.0 * usual && long > 0.05, "{usual}, {long}");
+}
+
 /// A hand on the skin stops it.
 #[test]
 fn a_hand_stops_the_skin() {
