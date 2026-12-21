@@ -147,6 +147,16 @@ impl<const N: usize> Ring<N> {
         self.re[k] += push;
     }
 
+    /// Length of the smallest prefix containing every moving mode.
+    /// With no further push, the rest stay exactly at zero.
+    #[inline]
+    #[must_use]
+    pub(crate) fn active_len(&self) -> usize {
+        (0..N)
+            .rfind(|&k| self.re[k] != 0.0 || self.im[k] != 0.0)
+            .map_or(0, |k| k + 1)
+    }
+
     /// Whether no mode rings at all.
     #[inline]
     #[must_use]

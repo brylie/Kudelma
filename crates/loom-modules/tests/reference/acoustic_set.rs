@@ -50,6 +50,44 @@ fn plucked_string() {
         .check(reference!("plucked_string"));
 }
 
+/// A softer B3 stops a ringing G3 on the nylon guitar.
+#[test]
+fn plucked_string_nylon() {
+    Harness::new(&acoustic::PLUCKED_STRING)
+        .seconds(0.5)
+        .input(
+            input!(acoustic::PLUCKED_STRING, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame % 12000 < 480))),
+        )
+        .input(
+            input!(acoustic::PLUCKED_STRING, "pitch"),
+            Signal::from_fn(|frame| loom_core::signal::pitch::from_midi_note(if frame < 12000 { 55.0 } else { 59.0 })),
+        )
+        .input(
+            input!(acoustic::PLUCKED_STRING, "velocity"),
+            Signal::from_fn(|frame| if frame < 12000 { 1.0 } else { 0.4 }),
+        )
+        .check(reference!("plucked_string_nylon"));
+}
+
+/// A harp D4. Let the soundboard ring, then stop it with the gate.
+#[test]
+fn plucked_string_harp() {
+    Harness::new(&acoustic::PLUCKED_STRING)
+        .seconds(0.5)
+        .input(
+            input!(acoustic::PLUCKED_STRING, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame < 18000))),
+        )
+        .input(
+            input!(acoustic::PLUCKED_STRING, "pitch"),
+            Signal::from_fn(|_| loom_core::signal::pitch::from_midi_note(62.0)),
+        )
+        .param(param!(acoustic::PLUCKED_STRING, "instrument"), 2.0)
+        .param(param!(acoustic::PLUCKED_STRING, "let_ring"), 0.0)
+        .check(reference!("plucked_string_harp"));
+}
+
 /// Reference render for `loom.acoustic.drum`: a snare drum struck hard on its
 /// usual note, tuned up while it rings, and struck again softer.
 #[test]

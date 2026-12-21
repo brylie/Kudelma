@@ -17,17 +17,22 @@
 //! - **The body comes before the string.** String and body both answer in
 //!   proportion to what drives them, so their order may be changed. The pluck
 //!   goes through the body's answer first, and what comes out plucks the
-//!   string. The string's own wave is the sound, and nothing is worked out
-//!   after it. This is commuted synthesis (J. O. Smith, *ICMC*, 1993).
+//!   string. This is commuted synthesis (J. O. Smith, *ICMC*, 1993).
+//! - **The first sound and the tail.** On nylon guitar and harp the board
+//!   also colours the outgoing wave. A short finger sound and a fast and a
+//!   slow loss follow the pluck. Our own fit to the University of Iowa
+//!   guitar scales and VCSL Harp (2026). This part lies outside the loop.
 //! - **The body's answer** is a sum of ringing sines: the measured low ones,
 //!   then many that lie as a drawn lot, as a body's higher ones do (Woodhouse,
 //!   2004).
 
+mod arrival;
 use crate::filter::flushed;
 use crate::noise::next_white;
 use crate::ring::{LN_1000, Ring, heard};
 use crate::share::{per_sample, through};
 use crate::string::{FEWEST, Loop, Make, Wire};
+use arrival::Arrival;
 use core::f32::consts::{PI, TAU};
 use std::sync::OnceLock;
 
@@ -601,6 +606,10 @@ impl Voiced {
 /// The answer of a body, which the pluck goes through on its way to the string.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Body {
+    /// After the push, all moving modes lie before this index.
+    live: usize,
+    /// The push has ended and both the modes and the mean are at zero.
+    quiet: bool,
     ring: Ring<BODY>,
     still: Steady,
     rate: f32,
@@ -610,6 +619,8 @@ impl Body {
     /// The silent body of `instrument`.
     fn new(instrument: Instrument, rate: f32) -> Self {
         let mut new = Self {
+            live: BODY,
+            quiet: false,
             ring: Ring::new(rate),
             still: Steady::new(0.008, rate),
             rate,
@@ -631,13 +642,39 @@ impl Body {
     fn stop(&mut self) {
         self.ring.stop();
         self.still.mean = 0.0;
+        self.live = BODY;
+        self.quiet = false;
+    }
+
+    /// The string can go on long after the brief push from its body.
+    /// Only skip modes after the last sample of the finger's push.
+    fn rest(&mut self, done: bool) {
+        if !self.quiet {
+            self.ring.rest();
+            if done {
+                self.live = self.ring.active_len();
+                self.quiet = self.live == 0 && self.still.mean == 0.0;
+            }
+        }
     }
 
     /// The next sample of what plucks the string, with the finger's push.
     #[inline]
     fn tick(&mut self, push: f32, share: f32) -> f32 {
+        if push != 0.0 {
+            self.live = BODY;
+            self.quiet = false;
+        }
         let dry = self.still.tick(push) * (DRY + (1.0 - DRY) * (1.0 - share));
-        dry + share * self.ring.tick(push, 1.0)
+        // Keep the addition order. Groups of four let the compiler
+        // advance several modes together, even late in a note.
+        let wet = match self.live {
+            0 => 0.0,
+            1..=4 => self.ring.tick_first::<4>(push, 1.0),
+            5..=8 => self.ring.tick_first::<8>(push, 1.0),
+            _ => self.ring.tick(push, 1.0),
+        };
+        dry + share * wet
     }
 }
 
@@ -719,11 +756,16 @@ impl Pluck {
         start - edge(age - self.wide) - mean
     }
 
+    /// Has the finger finished both pushes, including a harmonic's second one?
+    #[inline]
+    fn done(&self) -> bool {
+        self.age > self.turn + 16.0 * self.slope + self.again.unwrap_or(0.0)
+    }
+
     /// The next sample of the push.
     #[inline]
     fn tick(&mut self) -> f32 {
-        let last = self.turn + 16.0 * self.slope + self.again.unwrap_or(0.0);
-        if self.age > last {
+        if self.done() {
             return 0.0;
         }
         let mut push = self.height(self.age);
@@ -753,6 +795,7 @@ const SWING_KEEPS: f32 = 0.97;
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plucked {
+    arrival: Arrival,
     instrument: Instrument,
     rate: f32,
     wires: [Wire; 2],
@@ -795,6 +838,7 @@ impl Plucked {
             loops: [Loop::default(); 2],
             body: Body::new(Instrument::NylonGuitar, rate),
             share: USUAL_BODY,
+            arrival: Arrival::default(),
             pluck: Pluck {
                 age: 1.0,
                 slope: 0.0,
@@ -827,6 +871,7 @@ impl Plucked {
         self.instrument = Instrument::NylonGuitar;
         self.body = Body::new(self.instrument, self.rate);
         self.share = USUAL_BODY;
+        self.arrival = Arrival::default();
         self.pluck = Pluck {
             age: 1.0,
             slope: 0.0,
@@ -862,6 +907,7 @@ impl Plucked {
         self.body = other.body;
         self.share = other.share;
         self.pluck = other.pluck;
+        self.arrival = other.arrival;
         self.landing = other.landing;
         self.touched = other.touched;
         self.made = other.made;
@@ -900,6 +946,9 @@ impl Plucked {
             return;
         }
         self.made = [hz, ring, damp];
+        if !new {
+            self.arrival.tune(hz, ring, self.rate)
+        }
         self.let_go.taken = 1.0 - (-LN_1000 / (STOPS * hz)).exp();
         let string = self.instrument.kind().string(hz);
         let [_, higher, longer] = ACROSS;
@@ -927,11 +976,19 @@ impl Plucked {
         // A string pulled further leaves the finger faster.
         let faster = self.velocity.max(0.05).powf(-0.35);
         let slope = kind.slope(if snap { 1.0 } else { settings.hardness }, hz) * faster;
+        let slope = if settings.instrument == Instrument::NylonGuitar && settings.technique == Technique::Normal {
+            slope
+                * (1.
+                    - (0.078 + 0.364 * ((hz - 220.) / 130.).clamp(0., 1.)) * settings.body.min(USUAL_BODY) / USUAL_BODY)
+        } else {
+            slope
+        };
         // A pull of one strength gives more of the low partials nearer the
         // middle. Half of that is evened out.
         let strong = |place: f32| (PI * place).sin();
         let pull = (strong(kind.usual[1]) / strong(settings.place)).sqrt().min(1.0);
         self.share = settings.body;
+        self.arrival = Arrival::new(settings, hz, self.rate, self.velocity);
         self.pluck = Pluck {
             age: 0.5,
             slope: slope.max(SHORTEST) * self.rate,
@@ -982,7 +1039,7 @@ impl Plucked {
                 if self.made[0] > 0.0 {
                     self.tune(hz, settings.ring, settings.damp, false);
                 }
-                self.body.ring.rest();
+                self.body.rest(self.pluck.done());
                 // A hard pluck's first wave is a few times its loudness.
                 self.swing = flushed((self.highest / (4.0 * LOUD)).max(self.swing * self.swing_keeps));
                 self.highest = 0.0;
@@ -996,10 +1053,15 @@ impl Plucked {
         }
         // A finger that lands stops what the last pluck still sends, too.
         let landed = if self.landing > 0 { keep } else { 1.0 };
-        let push = landed * self.body.tick(self.pluck.tick(), self.share);
+        let push = if self.body.quiet {
+            0.0
+        } else {
+            landed * self.body.tick(self.pluck.tick(), self.share)
+        };
         let [level, ..] = ACROSS;
         let [first, second] = &mut self.wires;
         let sound = first.tick(push, keep) + level * second.tick(push, keep);
+        let sound = self.arrival.tick(sound, push, self.let_go.now);
         self.highest = self.highest.max(sound.abs());
         sound
     }
