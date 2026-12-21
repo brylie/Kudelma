@@ -17,6 +17,7 @@ pub mod bar;
 pub mod body;
 pub mod chain;
 pub mod contour;
+pub mod lamps;
 pub mod number_line;
 pub mod phase_ring;
 pub mod taps;
@@ -96,6 +97,16 @@ pub enum Archetype {
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
     Bar,
+    /// A lamp beside each port of a routed group, lit for the one in use
+    /// (module-faces.md, The lamp column). Its area is its ports' rows.
+    Lamps {
+        /// True beside outputs, false beside inputs.
+        outputs: bool,
+        /// The first routed port on its side.
+        first: u8,
+        /// How many ports it routes: one row each.
+        rows: u8,
+    },
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer {
@@ -129,6 +140,7 @@ impl Archetype {
             Self::Body => DARK.faces.min.body,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
+            Self::Lamps { .. } => [DARK.faces.lamp.cell; 2],
             Self::Waveform => DARK.faces.min.waveform,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
@@ -146,6 +158,7 @@ impl Archetype {
             | Self::Chain
             | Self::Body
             | Self::Bar
+            | Self::Lamps { .. }
             | Self::Waveform
             | Self::TimeTrace { .. } => 0,
         }
@@ -322,6 +335,8 @@ pub enum FacePicture {
     Contour(contour::ContourPicture),
     /// A bar face's cells, grouped as the time signature counts them.
     Bar(bar::BarPicture),
+    /// A lamp column's cells, one for each port in use.
+    Lamps(lamps::LampPicture),
     /// A transfer face's modulated curve; its curve is the face's one
     /// curve.
     Transfer(transfer::TransferPicture),
@@ -511,6 +526,7 @@ impl FaceLayout {
             Archetype::ResponseCurve => Self::curve(rect, 0),
             Archetype::NumberLine
             | Archetype::Bar
+            | Archetype::Lamps { .. }
             | Archetype::TimeTrace { .. }
             | Archetype::PhaseRing(_)
             | Archetype::Taps { .. }
@@ -596,6 +612,7 @@ impl FaceLayout {
             Archetype::Waveform => wave::handle_centre(self, place),
             Archetype::ResponseCurve
             | Archetype::Bar
+            | Archetype::Lamps { .. }
             | Archetype::TimeTrace { .. }
             | Archetype::NumberLine
             | Archetype::Chain
@@ -810,23 +827,7 @@ pub(crate) fn build(
     picture: &mut Picture<'_>,
 ) {
     let Picture { shapes, lines, over } = picture;
-    let rect = layout.area;
-    // The face is as wide as the tile, and its well stands inside the tile's
-    // edge, so the edge shows along the face too.
-    let inset = style.faces.well.inset;
-    shapes.push(
-        Shape::new(
-            Rect::new(
-                Point::new(rect.x + inset, rect.y),
-                Size::new((rect.width - 2.0 * inset).max(0.0), rect.height),
-            ),
-            style.faces.well.radius,
-            style.surfaces.face_well,
-            Color::TRANSPARENT,
-            0.0,
-        )
-        .sunk(style.canvas.controls.well_shade),
-    );
+    shapes.extend(well(layout, face, style));
     let Some(value) = value.filter(|_| layout.fits) else {
         return;
     };
@@ -845,6 +846,10 @@ pub(crate) fn build(
         }
         FacePicture::Bar(picture) => {
             bar::build(layout, picture, style, shapes);
+            return;
+        }
+        FacePicture::Lamps(picture) => {
+            lamps::build(layout, picture, style, shapes);
             return;
         }
         FacePicture::TimeTrace => return,
@@ -942,6 +947,29 @@ pub(crate) fn build(
     if full {
         over.extend(handle_marks(layout, value, style));
     }
+}
+
+/// The sunk well behind a face. The face is as wide as the tile, and its
+/// well stands inside the tile's edge, so the edge shows along the face
+/// too. A lamp column's cells stand beside their jacks on the tile itself,
+/// so it has no well (module-faces.md, The lamp column).
+fn well(layout: &FaceLayout, face: &FaceView, style: &Style) -> Option<Shape> {
+    if matches!(face.archetype, Archetype::Lamps { .. }) {
+        return None;
+    }
+    let rect = layout.area;
+    let inset = style.faces.well.inset;
+    let shape = Shape::new(
+        Rect::new(
+            Point::new(rect.x + inset, rect.y),
+            Size::new((rect.width - 2.0 * inset).max(0.0), rect.height),
+        ),
+        style.faces.well.radius,
+        style.surfaces.face_well,
+        Color::TRANSPARENT,
+        0.0,
+    );
+    Some(shape.sunk(style.canvas.controls.well_shade))
 }
 
 /// A tick at each place in `ticks`, hanging just under the foot of the plot,
@@ -1080,6 +1108,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::PhaseRing(_)
         | FacePicture::Chain(_)
         | FacePicture::Bar(_)
+        | FacePicture::Lamps(_)
         | FacePicture::TimeTrace => Vec::new(),
     }
 }

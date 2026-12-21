@@ -614,7 +614,9 @@ impl CanvasModel<'_> {
                         self.paint_bar_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                     }
                 }
-                crate::face::FacePicture::Response | crate::face::FacePicture::TimeTrace => {}
+                crate::face::FacePicture::Response
+                | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::Lamps(_) => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).

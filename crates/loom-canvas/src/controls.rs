@@ -377,6 +377,9 @@ pub struct PanelValues {
     /// level form).
     transfer_live: HashMap<(u32, usize), crate::TransferLive>,
     bar_live: HashMap<(u32, usize), crate::BarLive>,
+    /// How lit each lamp column's cells are now (module-faces.md, The lamp
+    /// column).
+    lamps_live: HashMap<(u32, usize), crate::LampsLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
@@ -434,6 +437,7 @@ impl PanelValues {
             taps_live: HashMap::new(),
             transfer_live: HashMap::new(),
             bar_live: HashMap::new(),
+            lamps_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
             marks: 0,

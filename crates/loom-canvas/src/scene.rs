@@ -969,6 +969,11 @@ impl ModuleView {
     /// A meter moved by an edge keeps its declared size in that direction.
     pub fn widget_bounds(&self, index: usize) -> Option<Rect> {
         let widget = self.panel.widgets.get(index).filter(|w| !w.hidden)?;
+        if let WidgetViewKind::Face(face) = &widget.kind
+            && matches!(face.archetype, crate::face::Archetype::Lamps { .. })
+        {
+            return self.lamp_bounds();
+        }
         let origin = self.panel_origin();
         let (w, h) = widget.size();
         // The larger view's grid has its exact size: the gaps between its

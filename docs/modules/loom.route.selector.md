@@ -17,12 +17,12 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 |---|---|---|---|
 | **In 1** (`in1`) | audio | 0 | A signal to pick. |
 | **In 2** (`in2`) | audio | 0 | A signal to pick. |
-| **In 3** (`in3`) | audio | 0 | A signal to pick. |
-| **In 4** (`in4`) | audio | 0 | A signal to pick. |
-| **In 5** (`in5`) | audio | 0 | A signal to pick. |
-| **In 6** (`in6`) | audio | 0 | A signal to pick. |
-| **In 7** (`in7`) | audio | 0 | A signal to pick. |
-| **In 8** (`in8`) | audio | 0 | A signal to pick. |
+| **In 3** (`in3`) | audio | 0 | A signal to pick. In use while Count is 3 or more. |
+| **In 4** (`in4`) | audio | 0 | A signal to pick. In use while Count is 4 or more. |
+| **In 5** (`in5`) | audio | 0 | A signal to pick. In use while Count is 5 or more. |
+| **In 6** (`in6`) | audio | 0 | A signal to pick. In use while Count is 6 or more. |
+| **In 7** (`in7`) | audio | 0 | A signal to pick. In use while Count is 7 or more. |
+| **In 8** (`in8`) | audio | 0 | A signal to pick. In use while Count is 8. |
 | **Clock** (`clock`) | gate | 0 | A rising edge moves to the next input, in Step mode, or picks one, in Random mode. |
 | **Select** (`select`) | modulation | 0 | In Select mode, picks the input. 0 is the first. With N inputs, 1 / N is the second, and so on. |
 | **Reset** (`reset`) | gate | 0 | A rising edge goes to input 1 and restarts the random picks from the seed. |
@@ -47,6 +47,7 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 
 12 by 3 grid units.
 
+- Lamp column face
 - Select: **Mode** (`mode`)
 - Number: **Count** (`count`)
 - Knob: **Fade** (`fade`)

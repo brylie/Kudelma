@@ -220,7 +220,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use loom_core::FaceKind::{
-        Bar, Body, Chain, Contour, NumberLine, PhaseRing, ResponseCurve, Taps, TimeTrace, Transfer, Waveform,
+        Bar, Body, Chain, Contour, Lamps, NumberLine, PhaseRing, ResponseCurve, Taps, TimeTrace, Transfer, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -259,6 +259,9 @@ fn the_built_faces_match_their_archetype() {
         (transport::TRANSPORT.id, Bar),
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
+        (logic::STEP_SELECT.id, Lamps),
+        (loom_modules::route::SELECTOR.id, Lamps),
+        (loom_modules::route::DISTRIBUTOR.id, Lamps),
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
         (fx::delay::DELAY.id, Taps),

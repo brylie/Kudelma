@@ -505,11 +505,20 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
 #[test]
 fn every_built_in_face_is_at_least_its_minimum_size() {
     let grid = loom_style::DARK.canvas.tile.grid;
-    let mut faces = [0; 11];
+    // A lamp cell fits the port row it stands on.
+    const { assert!(loom_style::DARK.faces.lamp.cell <= loom_canvas::ROW) };
+    let mut faces = [0; 12];
     for d in loom_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
         let (w, h) = d.widget_size(widget);
+        // A lamp column stands on its ports' rows, with no panel size: each
+        // cell fits its row, checked once above (module-faces.md, The lamp
+        // column).
+        if face.kind == loom_core::FaceKind::Lamps {
+            faces[11] += 1;
+            continue;
+        }
         let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
         let view = view(d, face, w, h, &values);
         let notes = f32::from(view.readout_rows) * loom_style::DARK.faces.readout_row
@@ -575,6 +584,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"
     );
     assert_eq!(faces[10], 1, "the Dynamics");
+    assert_eq!(faces[11], 3, "Step Select, the Selector, and the Distributor");
     // Both faces are 5 rows, so the Delay Line's readouts fit under its
     // plot, and the All-Pass, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,

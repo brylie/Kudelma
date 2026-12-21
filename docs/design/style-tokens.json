@@ -8532,6 +8532,19 @@
         }
       }
     },
+    "lamp": {
+      "$description": "A lamp column's cells (module-faces.md, The lamp column).",
+      "cell": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "A cell's side: a square beside its jack.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "trace": {
       "$description": "A time trace's lines, lane, and dashed marks (module-faces.md, The time trace).",
       "faint_audio": {
