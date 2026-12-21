@@ -28,7 +28,7 @@ pub const HI_HAT_ENTRY: Entry = Entry {
     id: "hi-hat",
     name: "Hi-hat",
     sketch: false,
-    source: "Modal synthesis of a plate with 256 modes (J. M. Adrien, 1991), with a wash of filtered noise between them (X. Serra and J. O. Smith, 1990); levels and rings fit to VCSL Hi-Hat Cymbal",
+    source: "Modal synthesis of a plate with 192 modes (J. M. Adrien, 1991), with a wash of filtered noise between them (X. Serra and J. O. Smith, 1990); levels and rings fit to VCSL Hi-Hat Cymbal",
     struck: true,
     pitches: &[],
     tuned: Tuned::Repeats,

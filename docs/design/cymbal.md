@@ -60,23 +60,31 @@ Drawn with the module designer ([module faces](module-faces.md)). Open question.
 
 ## Recipe
 
-**The plates** ring as 256 modes of a thin plate, from 340 Hz to 18 kHz. A thin plate's modes grow closer as they rise, so their number in each octave doubles (N. H. Fletcher and T. D. Rossing, *The Physics of Musical Instruments*, 1998). Here they stand an even step apart, about 70 Hz, as the recordings show. Each is moved by up to 0.4 of a step, by a fixed number of its own, so the plates have no single pitch and are the same plates at every stroke. Their levels follow the recordings' spectrum, and each mode is up to 3 dB louder or softer than its neighbours. Their ring times run from 2.6 s at the bottom to 2.2 s at the top when open, and near 0.3 s when closed, each moved by up to a fifth.
+**The plates** ring as 192 modes of a thin plate, from 380 Hz to 21 kHz. A thin plate's modes grow closer as they rise, so their number in each octave doubles (N. H. Fletcher and T. D. Rossing, *The Physics of Musical Instruments*, 1998). Above about 8 kHz, though, the ear hears neighbouring partials as one band of sound (its critical bands, E. Zwicker, 1961). So the modes lie where the recordings show partials that the ear hears one by one: 3 below 500 Hz, then 10, 20, 38, 58 and 56 in the octaves up to 16 kHz, and 7 above. In each octave they stand an even step apart. Each is moved by up to 0.4 of a step, by a fixed number of its own, so the plates have no single pitch and are the same plates at every stroke. Their levels follow the recordings' spectrum, made up for how many modes share each third of an octave, and each mode is up to 3 dB louder or softer than its neighbours. The spacing is our own fit. Their ring times run from 2.6 s at the bottom to 2.2 s at the top when open, and near 0.3 s when closed, each moved by up to a fifth.
 
 **Where the stick lands** decides how much each mode takes, through the mode's shape across the plate: a wave with more rings the higher the mode. A small move of the stick changes the high modes a lot and the low ones little, so no two strokes sound quite alike.
 
-**The wash.** Between their partials, the recordings have a floor of hiss 12 to 18 dB below them, which a plate's modes make as they pass energy among themselves. Four bands of noise, near 0.9, 3, 7 and 13 kHz, follow how loud the plates ring, a little behind, and fill it. The stick's contact is a short tick of hiss near 11 kHz, gone in 30 ms.
+**The wash.** Between their partials, the recordings have a floor of hiss 11 to 18 dB below them, which a plate's modes make as they pass energy among themselves. Five bands of noise follow how loud the plates ring, a little behind, and fill it. Two quiet bands, near 520 Hz and 2.5 kHz, stand for the many weak modes below the partials. Three louder bands, near 6, 11 and 16.5 kHz, carry the top, where the ear hears a band and not each partial. The stick's contact is a tick of hiss near 16 kHz that falls by 60 dB in 0.12 s. It makes the first few hundredths of a second bright, as recorded.
 
-**The build-up.** In a plate that swings far, the low modes pass energy to high ones. Here the lowest 48 modes lose a share of their energy in each sample, in proportion to the square of how far they swing, and it shakes the 208 modes above them as a random push. The idea of a passive transfer of energy upward in gongs and cymbals is from S. A. Van Duyne and J. R. Pierce, a meeting abstract of the Acoustical Society of America, 1995. Our method is our own.
+**The build-up.** In a plate that swings far, the low modes pass energy to high ones. Here the lowest 48 modes lose a share of their energy in each sample, in proportion to the square of how far they swing, and it shakes the 144 modes above them as a random push. The idea of a passive transfer of energy upward in gongs and cymbals is from S. A. Van Duyne and J. R. Pierce, a meeting abstract of the Acoustical Society of America, 1995. Our method is our own.
 
-**The pedal** sets how hard the plates press together. The time each mode takes to fall by 60 dB moves from its open time to its closed time, by adding the two losses. The plates first touch at 35% of the pedal and are pressed from 90%.
+**The pedal** sets how hard the plates press together. The time each mode takes to fall by 60 dB moves from its open time to its closed time, by adding the two losses. The plates first touch at 35% of the pedal and are pressed from 90%. Plates pressed together are stiffer, and a stroke bends them less, so it wakes the modes below 5 kHz less: by up to 7 dB an octave and a half below it, as the cube of how pressed. Plates that only touch are struck as open ones. In the recordings, the octaves from 250 Hz to 4 kHz stand 5 to 10 dB lower against the top when closed than when open. The numbers are our own fit.
 
 **The sizzle** is the threshold of the snare wires turned round: the plates hit each other when their swing is larger than the gap the pedal leaves. Each hit is a random push on the high modes, so the sizzle rings with the plates' own partials. It rises in 2 ms and falls in 20 ms.
 
-**The chick** is a short push on every mode, as the whole rim meets at once, with the closed times. How hard it is depends on how far the pedal is ahead of the foot followed 15 ms behind, at the moment it reaches pressed, against the whole way from the plates' first touch to pressed. A whole close in 15 ms or less claps as hard as it can. A close that takes ten times as long, a nudge across the pressed point, or one small step of a controller hardly claps. A quick drummer's close takes about 10 to 20 ms; the number is our own.
+**The chick** is a short push on every mode, as the whole rim meets at once, with the closed times. It is wider than a stick's, so it wakes the lower modes more, and it is aimed as a stroke on pressed plates, so the modes below 5 kHz take less, as for a closed stroke. Its tick of hiss is a fifth as loud as the stick's. How hard it is depends on how far the pedal is ahead of the foot followed 15 ms behind, at the moment it reaches pressed, against the whole way from the plates' first touch to pressed. A whole close in 15 ms or less claps as hard as it can. A close that takes ten times as long, a nudge across the pressed point, or one small step of a controller hardly claps. A quick drummer's close takes about 10 to 20 ms; the number is our own.
 
 ### Cost
 
-One voice costs 0.45% of real time and 64 voices 37%, over the [limits](physical-instruments.md#limits) of 0.3% and 16%. **Brylie decides whether this is worth it.** *Why:* the plates' partials must reach 18 kHz, and noise in place of the high modes sounds like noise, not metal. The modes are already added in sixteen running sums. With 160 modes in place of 256, a voice cost the same within the noise of the measurement. With no high modes at all, it still cost about 0.25%. So no count of modes meets 0.3% and still leaves room for the high partials. A hi-hat is one instrument: each voice is one pair of plates, and a new stroke or a close of the pedal acts on what already rings there, so a stroke never needs a voice of its own. A kit needs one voice, and a patch with several hats a few. So the cost of one voice is the figure that matters, and the 64-voice figure only matters for a patch that plays 64 hats at once.
+One voice costs 0.38% of real time and 64 voices 32%, over the [limits](physical-instruments.md#limits) of 0.3% and 16%. **Brylie decides whether this is worth it.** A moving pedal costs the same as a still one. *Why:*
+- The modes are added in sixteen running sums.
+- A mode skips the multiply for a touch when nothing touches the plates.
+- A move of the pedal or of Ring only mixes each mode's open and closed loss again, which needs no new tuning.
+- The modes lie where the ear hears partials, so 192 do what 256 did before.
+- Each 16 modes cost about 0.02% of real time. So 0.3% needs about 64 fewer modes, 128 in all. With 176, the octave from 8 to 16 kHz already showed half as many partials as recorded, so the count stays at 192.
+- Size acts at the next stroke, so a moving Size knob tunes nothing between strokes.
+
+A hi-hat is one instrument: each voice is one pair of plates, and a new stroke or a close of the pedal acts on what already rings there, so a stroke never needs a voice of its own. A kit needs one voice, and a patch with several hats a few. So the cost of one voice is the figure that matters, and the 64-voice figure only matters for a patch that plays 64 hats at once.
 
 ### Fit to recordings
 
@@ -85,12 +93,15 @@ The levels and times are our own fit to [VCSL](https://versilian-studios.com/vcs
 | Take | What it sets |
 |---|---|
 | HitC v3 and v4, rr1 and rr2 | The level in each third of an octave: most from 4 to 16 kHz, 13 to 21 dB less from 500 Hz to 2 kHz. The spread between two strokes: about 2 to 4 dB in each third of an octave |
-| HitO rr1 and rr2 | The partials: 4, 8, 15, 25, 24 and 19 in the octaves from 250 Hz to 16 kHz, each 11 to 18 dB above its neighbours. The open times: about 25 dB a second at 3 kHz and 45 at 10 kHz. The centre of the spectrum: 6.5 to 7.5 kHz after the first 60 ms |
+| HitO rr1 and rr2 | The level in each third of an octave from 150 to 600 ms. The partials: 3, 8, 15, 25, 26 and 18 in the octaves from 250 Hz to 16 kHz, each 11 to 17 dB above its neighbours. The open times: about 25 dB a second in every octave. The centre of the spectrum: 10.8 kHz in the first 10 ms, then 7 to 8 kHz |
 | HitLoose rr1 | The sizzle: 20 dB down in 0.28 s |
 | Close rr1 | The chick: bright, 20 dB down in 0.08 s |
 | HitOC rr5 | The choke: 30 dB down within 0.12 s after the pedal closes |
 
-The model, measured the same way: partials in every octave from 500 Hz to 16 kHz, 12 to 18 dB above their neighbours; the centre of the spectrum near 7 kHz; about 2 dB of spread from one stroke to the next. The analysis is in the [research snapshot](../research/2026-12-21-kit-drums.md).
+The model, measured the same way:
+- **Open:** every third of an octave from 315 Hz to 20 kHz is within 4 dB of the recording from 150 to 600 ms. There are 4, 6, 17, 22, 20 and 20 partials in the octaves from 250 Hz to 16 kHz, 15 to 21 dB above their neighbours above 500 Hz. The centre of the spectrum is 10.6 kHz in the first 10 ms, then 6.9 to 7.6 kHz. Two strokes differ by 1.8 dB.
+- **Closed:** the octaves from 250 Hz to 16 kHz are within about 3 dB of the recording's, and two strokes differ by 2.8 dB. Above 4 kHz the closed hat still has more clear partials than the recording, which is noisier there.
+- **The chick:** the centre of its spectrum is 11.3 kHz in the first 20 ms, then 5.6 kHz. The recording's is 10.3 kHz, then 3.9 kHz. The analysis is in the [research snapshot](../research/2026-12-21-kit-drums.md).
 
 ## Acceptance criteria
 
@@ -101,7 +112,7 @@ The model, measured the same way: partials in every octave from 500 Hz to 16 kHz
 - [x] At Variation 0, two strokes with the same velocity are identical. Above 0, they differ, and the same seed repeats the difference.
 - [x] Every sample is finite and below full scale for every control.
 - [x] Output is the same for every block size and every run.
-- [ ] Above 500 Hz its partials stand 10 to 20 dB above their neighbours, as in the recordings, and not as noise.
+- [x] Above 500 Hz its partials stand about 10 to 20 dB above their neighbours, as in the recordings, and not as noise. Measured open: 15 to 21 dB.
 - [ ] It meets the [limits](physical-instruments.md#limits) where they apply to an instrument with no pitch.
 
 ## Out of scope

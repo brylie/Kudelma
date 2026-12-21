@@ -133,3 +133,41 @@ fn only_a_quick_close_claps() {
         "held then slammed {held_then_slammed} against {slam}"
     );
 }
+
+/// Every cymbal's table of where the modes lie rises, starts at no mode and
+/// ends at every mode, and puts each mode inside it.
+#[test]
+fn the_modes_fill_their_table() {
+    for instrument in Instrument::ALL {
+        let kind = instrument.kind();
+        assert_eq!(kind.modes.first().map(|&(_, n)| n), Some(0.0));
+        assert_eq!(kind.modes.last().map(|&(_, n)| n), Some(MODES as f32));
+        assert!(kind.modes.windows(2).all(|w| w[1].0 > w[0].0 && w[1].1 > w[0].1));
+        let mut last = 0.0;
+        for k in 0..MODES {
+            let hz = kind.natural(k);
+            assert!(hz > last && hz <= kind.highest(), "mode {k} at {hz}");
+            last = hz;
+        }
+    }
+}
+
+/// The cheap damping a moving pedal uses gives each mode the turn that
+/// mixing the open and the closed loss gives, in its angle and its shrink.
+#[test]
+fn the_quick_damping_rings_as_long() {
+    let rate = 48_000.0;
+    let mut hat = Cymbal::new(rate, 1);
+    let settings = Settings::usual(Instrument::HiHat);
+    let _ = hat.tick(&settings, Some(0.5));
+    for (ring, press) in [(1.0, 0.0), (1.0, 1.0), (2.0, 0.3), (0.5, 0.7)] {
+        for k in [0, LOW - 1, LOW, MODES / 2, MODES - 1] {
+            let [open, closed] = hat.losses[k];
+            let seconds = LN_1000 / (rate * ((1.0 - press) * open / ring + press * closed));
+            let (cos, sin) = hat.damp(k, ring, press, 0.0);
+            let (want_cos, want_sin) = turn(hat.hz[k], seconds, rate).unwrap_or((0.0, 0.0));
+            assert!((cos - want_cos).abs() < 1e-6, "mode {k}: cos {cos} against {want_cos}");
+            assert!((sin - want_sin).abs() < 1e-6, "mode {k}: sin {sin} against {want_sin}");
+        }
+    }
+}

@@ -133,7 +133,10 @@ fn the_wide_tick_is_the_same_sound() {
     let mut wide = plain;
     for i in 0..4800 {
         let push = if i == 0 { 1.0 } else { 0.0 };
-        let (a, b) = (plain.tick(push, 0.9999), wide.tick_wide(push, 0.9999));
+        // Half the time the solid is untouched, which takes the wide tick's
+        // other way.
+        let keep = if i % 2 == 0 { 0.9999 } else { 1.0 };
+        let (a, b) = (plain.tick(push, keep), wide.tick_wide(push, keep));
         assert!((a - b).abs() <= 1e-5 * (1.0 + a.abs()), "sample {i}: {a} against {b}");
     }
 }

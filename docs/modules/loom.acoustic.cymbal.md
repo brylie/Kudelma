@@ -55,7 +55,7 @@ Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal
 
 Cable a rhythm into **Gate**, and the stick strikes. **Pedal** is the foot: 100% holds the plates closed, 0% lets them ring open, and in between they touch and sizzle. With no cable in **Pedal**, the Pedal knob is the foot. A cable in Pedal replaces the knob, and a gate there is a foot that is down while the gate is high.
 
-Nothing is recorded. The plates ring as hundreds of tones with no single pitch, and where the stick lands decides how much of each sounds. A hard stroke on open plates grows brighter after it lands, as the low tones pass their energy up.
+Nothing is recorded. The plates ring as about two hundred tones with no single pitch, and where the stick lands decides how much of each sounds. A hard stroke on open plates grows brighter after it lands, as the low tones pass their energy up.
 
 ## Playing techniques
 

@@ -207,6 +207,20 @@ impl<const N: usize> Ring<N> {
     /// differs from [`tick`](Self::tick), so the last bits of the sound can too.
     #[inline]
     pub fn tick_wide(&mut self, push: f32, keep: f32) -> f32 {
+        // Nothing touches the solid most of the time, and a mode that keeps
+        // all of its height needs no multiply for it. Times 1 changes no bit,
+        // so both ways give the same sound.
+        if keep == 1.0 {
+            self.wide::<false>(push, keep)
+        } else {
+            self.wide::<true>(push, keep)
+        }
+    }
+
+    /// [`tick_wide`](Self::tick_wide), with the multiply by `keep` left out
+    /// when `KEPT` is false.
+    #[inline]
+    fn wide<const KEPT: bool>(&mut self, push: f32, keep: f32) -> f32 {
         const LANES: usize = 16;
         let mut sums = [0.0; LANES];
         let whole = N / LANES * LANES;
@@ -222,19 +236,32 @@ impl<const N: usize> Ring<N> {
             for j in 0..LANES {
                 let (r, i) = (re[j], im[j]);
                 let next = sin[j] * r + cos[j] * i;
-                re[j] = (cos[j] * r - sin[j] * i + takes[j] * push) * keep;
-                im[j] = next * keep;
+                let turned = cos[j] * r - sin[j] * i + takes[j] * push;
+                (re[j], im[j]) = if KEPT {
+                    (turned * keep, next * keep)
+                } else {
+                    (turned, next)
+                };
                 sums[j] += next * gain[j];
             }
         }
         for k in whole..N {
             let re = self.cos[k] * self.re[k] - self.sin[k] * self.im[k] + self.takes[k] * push;
             let im = self.sin[k] * self.re[k] + self.cos[k] * self.im[k];
-            self.re[k] = re * keep;
-            self.im[k] = im * keep;
+            (self.re[k], self.im[k]) = if KEPT { (re * keep, im * keep) } else { (re, im) };
             sums[0] += im * self.gain[k];
         }
         sums.iter().sum()
+    }
+
+    /// Sets mode `k`'s turn in each sample, as [`turn`] gives it, and leaves
+    /// its pitch's gain and its motion as they are. A caller that changes only
+    /// how fast a mode dies can work the turn out more cheaply than
+    /// [`set`](Self::set) does.
+    #[inline]
+    pub fn set_turn(&mut self, k: usize, (cos, sin): (f32, f32)) {
+        self.cos[k] = cos;
+        self.sin[k] = sin;
     }
 }
 
