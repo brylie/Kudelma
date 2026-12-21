@@ -30,6 +30,7 @@ Where each acoustic instrument stands: built or not, compared with a recording o
 - For a bowed string or a pluck, [check the pitch of the take](../dev/acoustic-review.md#compare-at-the-recorded-pitch). Use the matched note to judge tone. Keep the distance here on the named key so the table stays comparable.
 - When the distance misses a change in the strike or ring, [follow the bands through the note](../dev/acoustic-review.md#follow-a-frequency-band-through-a-note). Compare the same times after onset and the same parts of the note. For a pitched note, also check which multiples of its pitch change.
 - To check a swell, a wobble or a sudden stop, [follow the difference through a note](../dev/acoustic-review.md#follow-the-difference-through-a-note). Put the model first. A positive difference means it is louder at that time. In the shape view each track uses its own peak.
+- When one part of the sound fades too soon, [read the difference in each band](../dev/acoustic-review.md#read-the-signed-change-in-each-band). Check the share as well as the level to separate a change of tone from a change of volume.
 - Change a row in the pull request that changes the voice, and name that pull request in the row.
 - Run the tour after a family changes, and copy its distances here with the date above.
 - Quote Brylie's words. Do not sum them up as "good".

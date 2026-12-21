@@ -194,6 +194,7 @@ function showCurves() {
     const p=levelPair();
     byId("curves").hidden=!p;
     if (!p) return;
+    chooseBand(p);
     const {a,b,x,y,d,sign,data}=p;
     const name=i=>track("span",i,item.tracks[i].label);
     byId("which").replaceChildren(name(a)," minus ",name(b),". Above zero, the first is louder. Change the pair with Compare.");
@@ -247,6 +248,7 @@ function drawCurves(p) {
     cursor.min=String(lo); cursor.max=String(hi); cursor.value=String(k);
     if (span==="zoom") {lo=Math.max(0,k-250/step); hi=Math.min(last,k+250/step);}
     hi=Math.max(lo+1,hi);
+    bandChart(p,lo*step,hi*step,k*step);
     const raw=byId("alignment").value==="raw", unit=raw?" dBFS":" dB";
     const delta=raw?d.raw_db:d.shape_db;
     const get=(t,i)=>{
@@ -335,6 +337,129 @@ function drawCurves(p) {
         },error,"#513a95",[2,5],2.5);
     }
     if (k>=lo && k<=hi) {g.fillStyle="#52685d"; g.fillRect(time(k),40,1.5,443);}
+}
+
+// Reading times use the clock of the selected frequency band. An
+// individual high-band step can fall between two whole-note readings.
+function bandName(b) {
+    const m=b.multiples;
+    if (!m) return [b.low_hz,b.high_hz].map(f=>Number(f.toFixed(2))).join("–")+" Hz";
+    return (m.first===m.last?m.first:m.first+"–"+m.last)+" × note";
+}
+
+function chooseBand(p) {
+    const rows=p.data.bands?.[p.a];
+    byId("bandchange").hidden=!rows?.length;
+    if (!rows?.length) return;
+    const select=byId("pathband"), previous=select.selectedIndex;
+    select.replaceChildren(...rows.map((b,i)=>new Option(bandName(b),String(i))));
+    select.selectedIndex=previous>=0 && previous<rows.length ? previous : 0;
+    byId("maplabels").replaceChildren(
+        track("span",p.a,item.tracks[p.a].label)," stronger above zero · ",
+        track("span",p.b,item.tracks[p.b].label)," stronger below zero.");
+}
+
+// Use the full window power for colour. Subtract the same whole-note
+// peak from every band of a track for shape, preserving relative levels.
+function bandChart(p,start,end,ms) {
+    if (byId("bandchange").hidden) return;
+    const {a,b,data,x,y}=p;
+    const first=data.bands[a],second=data.bands[b];
+    const select=byId("pathband"), index=select.selectedIndex;
+    const band=first[index],step=band.width_ms/4;
+    const cursor=byId("bandat"),units=byId("bandunits"),mode=units.value;
+    const n=Math.max(band.points.length,second[index].points.length);
+    const lo=Math.max(0,Math.ceil(start/step)-2),hi=Math.min(n-1,Math.floor(end/step)-2);
+    const k=Math.max(lo,Math.min(hi,Math.round(ms/step)-2));
+    cursor.min=String(lo);cursor.max=String(Math.max(lo,hi));
+    cursor.value=String(k);cursor.disabled=hi<lo;
+    const at=hi<lo?ms:(k+2)*step;
+    const read=(point,peak)=>{
+        if (!point) return null;
+        return mode==="share"?point[1]:mode==="level"?point[0]:point[0]-peak;
+    };
+    const pair=(i,j)=>[read(first[i].points[j],x.peak_dbfs),read(second[i].points[j],y.peak_dbfs)];
+    const difference=([v,w])=>v==null||w==null?null:v-w;
+    const now=pair(index,k),gap=difference(now);
+    const unit=mode==="level"?" dBFS":" dB";
+    const line=bandName(band)+" · "+step*4+" ms window · "+(hi<lo?"No complete window here":
+        at+" ms · "+fmt(now[0])+unit+" / "+fmt(now[1])+unit+" · Difference "+(gap>0?"+":"")+fmt(gap)+" dB");
+    byId("bandpoint").textContent=line;
+    cursor.setAttribute("aria-valuetext",line);
+
+    const c=byId("bandmotion"),g=c.getContext("2d");
+    const small=(c.clientWidth||850)<550;
+    const L=small?187:210,T=12,R=(c.width=small?810:1200)-35;
+    const h=small?40:32,N=first.length,D=T+h*N+25,H=c.height=D+245;
+    const X=t=>L+(R-L)*(t-start)/(end-start);
+    g.font=(small?"20":"19")+"px system-ui";g.textBaseline="middle";
+    g.textAlign="right";
+    for (let i=0;i<N;i++) {
+        const one=first[i],two=second[i],dt=one.width_ms/4;
+        const top=T+i*h;
+        g.fillStyle=i===index?"#143f33":"#55665d";
+        g.fillText(bandName(one),L-14,top+h/2);
+        g.fillStyle="#edf1ef";g.fillRect(L,top+1,R-L,h-2);
+        const limit=Math.min(Math.max(one.points.length,two.points.length),Math.floor(end/dt)-1);
+        for (let j=Math.max(0,Math.ceil(start/dt)-2);j<limit;j++) {
+            const values=pair(i,j),delta=difference(values);
+            if (values.every(v=>v==null)) continue;
+            const startX=X(Math.max(start,(j+1.5)*dt));
+            const width=X(Math.min(end,(j+2.5)*dt))-startX;
+            if (delta==null) {
+                const onlyFirst=values[0]!=null;
+                g.fillStyle=palette[onlyFirst?a:b];
+                g.fillRect(startX,top+h*(onlyFirst?0.16:0.71),width+.3,h*.13);
+            } else {
+                g.globalAlpha=Math.min(1,Math.abs(delta)/12);
+                g.fillStyle=palette[delta>=0?a:b];g.fillRect(startX,top+1,width+.25,h-2);
+                g.globalAlpha=1;
+            }
+        }
+        if (i===index) {
+            g.fillStyle="#223f34";g.fillRect(L,top,R-L,2);g.fillRect(L,top+h-2,R-L,2);
+        }
+    }
+
+    let low=Infinity,high=-Infinity;
+    for (let j=lo;j<=hi;j++) for (const v of pair(index,j)) {
+        if (v!=null) {low=Math.min(low,v);high=Math.max(high,v);}
+    }
+    if (!Number.isFinite(low)) {low=-60;high=0;}
+    const mid=(low+high)/2,span=Math.max(6,high-low+2);
+    const Y=v=>D+94+(mid-v)*184/span;
+    for (let i=-1;i<=1;i++) {
+        const v=mid+i*span/2;
+        g.fillStyle="#d6ded9";g.fillRect(L,Y(v),R-L,1);
+        g.fillStyle="#42594d";g.fillText(fmt(v)+unit,L-14,Y(v));
+    }
+    for (const [t,ink] of [[0,palette[a]],[1,palette[b]]]) {
+        let open=false;g.beginPath();g.strokeStyle=ink;g.lineWidth=2.6;
+        for (let j=lo;j<=hi;j++) {
+            const v=pair(index,j)[t];
+            if (v==null) {open=false;continue;}
+            const px=X((j+2)*step);
+            if (open) g.lineTo(px,Y(v)); else g.moveTo(px,Y(v));
+            open=true;
+        }
+        g.stroke();
+    }
+    g.fillStyle="#2e4038";g.fillRect(X(at),T,1.5,D+188-T);
+    for(let i=0;i<=4;i++) {
+        const time=start+i*(end-start)/4;
+        g.textAlign=i===0?"left":i===4?"right":"center";
+        g.fillText(Math.round(time)+" ms",X(time),H-22);
+    }
+    const show=t=>bandChart(p,start,end,t);
+    cursor.oninput=()=>show((Number(cursor.value)+2)*step);
+    units.onchange=select.onchange=()=>show(at);
+    c.onclick=e=>{
+        const box=c.getBoundingClientRect();
+        const i=Math.floor(((e.clientY-box.top)*H/box.height-T)/h);
+        if (i>=0 && i<N) select.selectedIndex=i;
+        const f=((e.clientX-box.left)*c.width/box.width-L)/(R-L);
+        show(f<0?at:start+Math.min(1,f)*(end-start));
+    };
 }
 
 function showCharts() {

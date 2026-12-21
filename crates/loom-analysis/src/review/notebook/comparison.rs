@@ -1,26 +1,34 @@
 //! Serialise matched levels once per track and differences once per pair.
 //! Keep the measurements on the onset clock, before the preview gain.
 
-use super::{Fault, cell};
+use super::{Case, Fault, cell};
 use crate::review::curves::{self, CENTRE_MS, STEP_MS};
+use crate::review::envelope::traces;
 use serde_json::{Value, json};
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
 /// Work on the same mono channel and the same onsets as the other plots.
-pub(super) fn levels(channels: &[&[f64]], times: &[usize]) -> Value {
-    let tracks: Vec<_> = channels
+pub(super) fn levels(case: &Case, times: &[usize]) -> Value {
+    let (tracks, bands): (Vec<_>, Vec<_>) = case
+        .tracks
         .iter()
         .zip(times)
-        .map(|(x, &at)| curves::measure(&x[at.min(x.len())..]))
-        .collect();
+        .map(|(track, &at)| {
+            let x = &track.sound.left;
+            let y = &x[at.min(x.len())..];
+            let curve = curves::measure(y);
+            let bands = traces::measure(y, track.source_rate(), case.hz, curve.peak_dbfs);
+            (curve, bands)
+        })
+        .unzip();
     let mut pairs = Vec::new();
     for (i, a) in tracks.iter().enumerate() {
         for (j, b) in tracks.iter().enumerate().skip(i + 1) {
             pairs.push(json!({"first":i,"second":j,"delta":curves::compare(a,b)}));
         }
     }
-    json!({"tracks":tracks,"pairs":pairs,"centre_ms":CENTRE_MS,"step_ms":STEP_MS,"fall_db":curves::FALL_DB})
+    json!({"tracks":tracks,"bands":bands,"pairs":pairs,"centre_ms":CENTRE_MS,"step_ms":STEP_MS,"fall_db":curves::FALL_DB})
 }
 
 /// Count the independent short windows even when only one track reaches

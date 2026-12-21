@@ -31,9 +31,9 @@ th:first-child{text-align:left;overflow-wrap:anywhere}
 .bar div{height:100%;background:var(--ink)}
 canvas{width:100%;display:block}
 #curves{margin:0 0 1.5rem}
-#curvetrace{cursor:crosshair;margin:.75rem auto}
-#moment{vertical-align:middle;width:min(78%,50rem);accent-color:#216151}
-#readout{display:block;font-variant-numeric:tabular-nums;margin:.45rem 0}
+#curvetrace,#bandmotion{cursor:crosshair;margin:.75rem auto}
+#moment,#bandat{vertical-align:middle;width:min(78%,50rem);accent-color:#216151}
+#readout,#bandpoint{display:block;font-variant-numeric:tabular-nums;margin:.45rem 0}
 #which span{display:inline-block;padding:0 .6rem}
 #rhythm td{white-space:nowrap}
 summary{cursor:pointer;font-weight:bold}
@@ -96,6 +96,20 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem}
 <label>Read <input id="moment" type="range" min="0" step="1" value="0"></label>
 <output id="readout" for="moment"></output>
 <small>Click a point or step through with the arrow keys. RMS over 60 ms follows the body. The separate 5 ms reading starts at the cursor. A gap means a window is incomplete or a track is more than 48 dB down. The levels are before playback gain.</small>
+<section id="bandchange" hidden>
+<h3>Which bands change</h3>
+<label>Band <select id="pathband"></select></label>
+<label>Reading <select id="bandunits">
+<option value="shape">Shape from the whole note’s peak</option>
+<option value="level">Original level in dBFS</option>
+<option value="share">Share of this window</option>
+</select></label>
+<p id="maplabels"></p>
+<canvas id="bandmotion" width="1200" height="760" role="img" aria-label="Signed differences for every band above the two curves for the selected band. Use Band and Read band to inspect each value."></canvas>
+<label>Read band <input id="bandat" type="range" min="0" step="1" value="0"></label>
+<output id="bandpoint" for="bandat"></output>
+<small>Click a row to see its two curves. Each row uses its own window. The time is the centre of that window. A thin stripe means only the track of that colour has a reading. The colour reaches its limit at 12 dB. The numbers keep the full difference. Change Time above to zoom. The file band-curves.csv keeps all the readings.</small>
+</section>
 <h3>When each sound falls</h3>
 <div id="falls" class="scroll"></div>
 <small>Times in ms from onset. A positive difference means the first is later. A dash means the recording does not stay below the level for 50 ms at the end.</small>

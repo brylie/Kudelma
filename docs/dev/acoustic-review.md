@@ -646,7 +646,7 @@ discusses a future creative interface.
   or fall taken out. The hits are for shaken and scraped sounds. A held
   note is one hit. Dashes mean unavailable. The same ten values are the
   last columns of `tracks.csv`.
-- Keep `report.json`, `tracks.csv`, `curves.csv`, the run directory and original inputs
+- Keep `report.json`, `tracks.csv`, `curves.csv`, `band-curves.csv`, the run directory and original inputs
   together. They identify the revision, local changes flag, analysis
   versions, hashes, levels and settings. A dirty flag cannot identify
   local edits. Use clean commits for comparisons. Every command requires
@@ -708,3 +708,32 @@ For a browser check, disconnect the network, open the demo and change
 pitch. Switch rapidly between A and B. Only one should play. Reveal the
 pair and check the spans. In the tour, loop a turn and seek to the viola
 cue. Confirm the music and the playhead advance at the same rate.
+
+### Read the signed change in each band
+
+Under **Which bands change**, pick a band or click its row. The two
+curves below it use the same colours as the tracks. The numbers use
+the first track minus the second. Changing their order reverses the sign.
+Choose **Original level** for a gain difference. **Shape** removes one
+gain per track. **Share** removes the gain of each individual window.
+It shows whether an upper band weakens more than the rest of the sound.
+
+For example, if the whole note is 6 dB lower at this instant and its
+upper band is 9 dB lower, the upper band has lost 3 dB of its share.
+Look at the level as well. A share can rise as both sounds die away.
+
+**Read band** steps through the centres of complete Hann windows. The
+10, 20 and 80 ms windows step by 2.5, 5 and 20 ms. The longer windows
+smooth fast changes. The plot spans both sounds and never stretches
+either one. A thin stripe records just one track above the floor.
+Silence, the end of a clip and a band beyond the original Nyquist
+frequency can all leave gaps. If a clip has no full 60 ms window it has
+no smooth peak for the floor.
+
+In `band-curves.csv`, read the time in `centre_ms` and check the window
+bounds. The three differences are `delta_db`, `shape_delta_db` and
+`share_delta_db`. The two levels sit beside each difference. A blank
+cell gives no evidence about the sign. The power calculation uses the
+same transform as [the band measurements](#what-the-numbers-mean) and
+the share uses the full power under the same squared window. The
+moving readings continue beyond the three seconds of the summary.

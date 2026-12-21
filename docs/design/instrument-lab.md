@@ -194,6 +194,37 @@ recording, playback or instrument.
 The plots can be read one step at a time from the keyboard. The same
 measurements are in `report.json`. The time series is in `curves.csv`.
 
+### Follow the difference in each frequency band
+
+The matched review keeps the level of each band at each complete
+moving window, from onset to the end of the track. The width and step
+are the same as for the peak and fade of that band. Time is the centre
+of the window. Narrow low bands take longer to measure than high bands.
+A wide window before a short attack can miss the attack.
+
+The first track minus the second gives the signed difference in dB.
+A positive difference means that the first track has more power in this
+band at that time. The review shows three comparisons.
+
+- Original levels include the recording gain.
+- Shape measures each band from the smooth peak of the whole track.
+  A weak upper band stays weak even if it is the loudest point of that band.
+- Colour compares the share of the sound in the band at that instant.
+  A change in level across all bands leaves this comparison unchanged.
+
+A band beyond the original sample rate's Nyquist frequency is absent.
+A reading more than 80 dB below the smooth peak of its track is absent
+too. The review leaves the difference blank unless both readings exist.
+It distinguishes a missing first reading from a missing second reading.
+A silent, missing or cut-off note never acquires an invented tail.
+
+The plot shows the fixed bands together and, where a note is given, the
+groups of multiples. The reader can follow a single row with the keyboard
+and read the two measurements and the difference. The tracks keep their
+own lengths. The review exports the readings in `band-curves.csv` with
+the start, centre and end time of each window. It keeps the original
+summary tables and hides the comparisons in a blind listen.
+
 ### Check the note in a recording
 
 A label names a key. The recording can be sharp, flat or on a different
@@ -234,6 +265,8 @@ instrument in a player's patch.
 
 - [x] Given the same note at two gains, the raw difference shows the gain and the shape difference stays zero.
 - [x] Given a note that swells at a known rate and a steady note, the review finds the rate in the first note and in the difference. It gives no rate for the steady note.
+- [x] Given one note at two gains, the signed band level changes by the gain in dB. The shape and colour agree.
+- [x] Given an overtone that starts above the other track and ends below it, the difference changes sign while the fundamental stays steady.
 - [x] Given a cut-off recording, the other curve continues alone. There is no invented fall or difference after the cut.
 - [x] A steady held sound and a repeating fade give a wave in the fade alone. A file cut during the held sound gives no fade.
 
