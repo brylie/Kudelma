@@ -446,13 +446,6 @@ pub(crate) fn build(
             style.surfaces.text_dim,
         ));
     }
-    // A handle at the tail's start lies under the taps that begin there,
-    // so they show over its body (module designer, 2026-12-21).
-    for (index, place) in handles.iter().enumerate().filter(|(_, place)| full && place.shown) {
-        if at_tail_start(picture, *place) {
-            shapes.extend(handle_mark(layout, picture, index, *place, style));
-        }
-    }
     let colour = |stem: &EchoStem| {
         if stem.faded {
             style.surfaces.text_dim
@@ -517,20 +510,8 @@ pub(crate) fn build(
                     }),
             );
         }
-        if !at_tail_start(picture, *place) {
-            out.over.extend(handle_mark(layout, picture, index, *place, style));
-        }
+        out.over.extend(handle_mark(layout, picture, index, *place, style));
     }
-}
-
-/// True when a handle at `place` stands where the tail starts, as the
-/// Reverb's Pre-delay does: it is drawn under the taps and the tail, so
-/// the early reflections that start at the end of the gap show over its
-/// body. The overlay still draws a hovered or focused handle again on top
-/// (reverb.md, The Taps face for the Reverb).
-fn at_tail_start(picture: &EchoPicture, place: HandlePlace) -> bool {
-    let start = picture.tail.as_ref().and_then(|tail| tail.points.first());
-    start.is_some_and(|start| (start[0] - place.x).abs() < 1e-4)
 }
 
 /// Handle `index`'s mark at `place`: the orange disc, or the hollow mark's
