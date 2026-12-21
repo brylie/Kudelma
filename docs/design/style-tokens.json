@@ -1708,7 +1708,7 @@
       },
       "symbol_value": {
         "$type": "dimension",
-        "$value": { "value": 45, "unit": "px" },
+        "$value": { "value": 44, "unit": "px" },
         "$description": "From the top of a symbol's cell to the middle of its value.",
         "$extensions": {
           "org.loomdsp": {
