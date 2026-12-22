@@ -349,8 +349,8 @@ impl Newest<'_> {
             // The cells played, the fill, and its edge: a bar has at most
             // 32 beats.
             Self::Bar(_) => 34,
-            // One fill for each cell lit: a column has at most eight.
-            Self::Lamps(_) => 8,
+            // One fill for each cell lit: a column has at most twelve.
+            Self::Lamps(_) => crate::MAX_LAMPS as u32,
         }
     }
 

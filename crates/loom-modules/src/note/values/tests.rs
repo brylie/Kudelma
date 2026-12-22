@@ -98,9 +98,10 @@ fn a_non_finite_pitch_lights_c() {
     assert_eq!(lit(names), [0]);
 }
 
-/// The readout and the spoken line name what is held.
+/// The `notes` display and the count readout read as text. The spoken
+/// line is the key column's (loom-app, faces/lamps tests).
 #[test]
-fn the_words_name_the_notes() {
+fn the_names_and_count_read_as_text() {
     assert_eq!(names_of(0.0, " "), "None");
     assert_eq!(names_of(f32::from(1_u16 | 1 << 11), " "), "C B");
     assert_eq!(
@@ -108,29 +109,21 @@ fn the_words_name_the_notes() {
         "C C# D D# E F F# G G# A A# B",
         "all 12, spelled with sharps as the app's note readouts are"
     );
-    let panel = |displays: &[f32], text: fn(&PanelRead<'_>) -> String| {
-        text(&PanelRead {
-            data: &[],
-            inputs_cabled: 0,
-            displays,
-            params: &[],
-            tempo: 120.0,
-            quarters_per_bar: 4.0,
-            link: None,
-        })
+    let read = PanelRead {
+        data: &[],
+        inputs_cabled: 0,
+        displays: &[4095.0, 12.0],
+        params: &[],
+        tempo: 120.0,
+        quarters_per_bar: 4.0,
+        link: None,
     };
-    let read = |displays: &[f32]| panel(displays, spoken_line);
-    assert_eq!(panel(&[4095.0, 12.0], count_text), "12", "the count readout");
-    assert_eq!(read(&[0.0, 0.0]), "Note values. No notes.");
-    assert_eq!(read(&[1.0, 1.0]), "Note values. 1 note: C.");
-    assert_eq!(
-        read(&[f32::from(1_u16 | 1 << 4 | 1 << 7), 3.0]),
-        "Note values. 3 notes: C, E, G."
-    );
-    assert_eq!(
-        read(&[4095.0, 12.0]),
-        "Note values. 12 notes: C, C#, D, D#, E, F, F#, G, G#, A, A#, B."
-    );
+    assert_eq!(count_text(&read), "12 notes", "the count readout");
+    let one = PanelRead {
+        displays: &[1.0, 1.0],
+        ..read
+    };
+    assert_eq!(count_text(&one), "1 note");
 }
 
 /// A stereo gate cable holds a voice while either side is high, so a gate
@@ -164,7 +157,7 @@ fn a_stereo_gate_holds_on_either_side() {
 #[test]
 fn a_non_finite_display_reads_as_nothing() {
     assert_eq!(names_of(f32::NAN, " "), "None");
-    let line = spoken_line(&PanelRead {
+    let read = PanelRead {
         data: &[],
         inputs_cabled: 0,
         displays: &[f32::NAN, f32::INFINITY],
@@ -172,8 +165,8 @@ fn a_non_finite_display_reads_as_nothing() {
         tempo: 120.0,
         quarters_per_bar: 4.0,
         link: None,
-    });
-    assert_eq!(line, "Note values. No notes.");
+    };
+    assert_eq!(count_text(&read), "No notes");
 }
 
 /// One mono gate under a three-voice pitch cable holds all three notes: a

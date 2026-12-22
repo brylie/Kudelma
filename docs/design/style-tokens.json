@@ -8545,6 +8545,58 @@
         }
       }
     },
+    "keys": {
+      "$description": "A key column's keys (module-faces.md, The lamp column, Keys).",
+      "natural": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.3961, 0.4078, 0.4314], "alpha": 1.0000, "hex": "#65686e" },
+        "$description": "A natural note's key: a mid grey, so a lit key differs from it by 3:1 in lightness, not by hue alone, and its light name text passes 4.5:1.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "faces.keys.sharp", "floor": "mark 3:1", "contrast": 3.21 }],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 8.6, "vision": "tritanopia" }
+          }
+        }
+      },
+      "sharp": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.0824, 0.0902, 0.1059], "alpha": 1.0000, "hex": "#15171b" },
+        "$description": "A sharp's key: the sunk slot.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.warning", "delta_e": 44.3, "vision": "protanopia" }
+          }
+        }
+      },
+      "text": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.0824, 0.0902, 0.1059], "alpha": 1.0000, "hex": "#15171b" },
+        "$description": "The name's text on a lit key: dark, against `roles.light_on`.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "text",
+            "checked_on": [{ "surface": "roles.light_on", "floor": "text 4.5:1", "contrast": 11.01 }],
+            "nearest_role": { "role": "roles.warning", "delta_e": 44.3, "vision": "protanopia" }
+          }
+        }
+      },
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "A key's width, so \"C#\" fits with its padding; its height is the lamp cell's.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "trace": {
       "$description": "A time trace's lines, lane, and dashed marks (module-faces.md, The time trace).",
       "faint_audio": {

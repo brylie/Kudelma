@@ -4,8 +4,9 @@
 
 use loom_core::signal::GateReader;
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    PanelRead, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LampCells, LampLit, LampWords,
+    LampsDraw, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget, input_index, output_index,
 };
 use loom_dsp::voice::MAX_VOICES;
 
@@ -24,6 +25,27 @@ const fn name_gate(name: &'static str, label: &'static str, description: &'stati
         channels: Channels::PerChannel,
     }
 }
+
+/// The key column beside the twelve name gates: a key for each note name,
+/// lit while a held note is on it (module-faces.md, The lamp column,
+/// Keys). Its place comes from the ports, so it declares no size on the
+/// panel. The gates start after `count`, the first output.
+static KEYS_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Lamps,
+    handles: &[],
+    reads: &["notes"],
+    mode: None,
+    draws: FaceDraw::Lamps(LampsDraw {
+        outputs: true,
+        first: 1,
+        cells: LampCells::Keys,
+        lit: LampLit::Mask("notes"),
+        fade: None,
+        noun: "notes",
+        words: LampWords::Notes,
+        off: None,
+    }),
+};
 
 /// `loom.mod.note-values`: the chord being held, as a count and one gate
 /// per note name.
@@ -79,26 +101,25 @@ pub static NOTE_VALUES: ModuleDescriptor = ModuleDescriptor {
     ],
     params: &[],
     role: ModuleRole::Dsp(|config| Box::new(NoteValues::new(config))),
-    // Both readouts are 12 wide, the size for a readout with its own text:
-    // all 12 names, "C C# D D# E F F# G G# A A# B", do not fit 6 units, and
-    // the count lines up under them.
+    // The key column names the notes held, beside their gates, so the
+    // panel keeps only the count (modulation-sources.md, Note values).
     panel: Panel::new(
-        12,
-        4,
+        6,
+        2,
         &[
-            Widget::readout_text(0, 0, 12, "notes", names_text).high(2),
-            Widget::readout_text(0, 2, 12, "count", count_text).high(2),
+            Widget::face(0, 0, 0, 0, &KEYS_FACE),
+            Widget::readout_text(0, 0, 6, "count", count_text).high(2),
         ],
     )
-    .beside_ports()
-    .spoken(spoken_line),
+    .beside_ports(),
     displays: &[
         DisplaySpec {
             name: "notes",
             label: "Notes",
             description: "The note names held now.",
             kind: DisplayKind::Level,
-            // The names as bits, C in bit 0, read as text by `names_text`.
+            // The names as bits, C in bit 0, read as text by `names_text`
+            // and lit as keys by the key column.
             range: DisplayRange {
                 min: 0.0,
                 max: 4095.0,
@@ -146,7 +167,7 @@ pub(crate) fn names_of(mask: f32, separator: &str) -> String {
     }
 }
 
-/// The `notes` readout's words, "C E G": spaces, so all 12 fit one line.
+/// The `notes` display's words, "C E G": spaces, so all 12 fit one line.
 fn names_text(read: &PanelRead<'_>) -> String {
     names_of(read.displays[NoteValues::NAMES_DISPLAY], " ")
 }
@@ -161,19 +182,14 @@ fn held_count(read: &PanelRead<'_>) -> u32 {
     }
 }
 
-/// The `count` readout's words: the number held.
+/// The `count` readout's words: how many notes are held, one a voice,
+/// as "3 notes", "1 note", or "No notes", so the number says what it
+/// counts.
 fn count_text(read: &PanelRead<'_>) -> String {
-    held_count(read).to_string()
-}
-
-/// "Note values. 3 notes: C, E, G." or "Note values. No notes."
-fn spoken_line(read: &PanelRead<'_>) -> String {
-    // Commas in speech, so a screen reader pauses between the names.
-    let names = names_of(read.displays[NoteValues::NAMES_DISPLAY], ", ");
     match held_count(read) {
-        0 => "Note values. No notes.".to_string(),
-        1 => format!("Note values. 1 note: {names}."),
-        n => format!("Note values. {n} notes: {names}."),
+        0 => "No notes".to_string(),
+        1 => "1 note".to_string(),
+        n => format!("{n} notes"),
     }
 }
 

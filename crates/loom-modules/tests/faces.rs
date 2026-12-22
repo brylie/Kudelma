@@ -265,6 +265,7 @@ fn the_built_faces_match_their_archetype() {
         (logic::STATE_MACHINE.id, Lamps),
         (logic::TO_BITS.id, Lamps),
         (logic::FROM_BITS.id, Lamps),
+        (loom_modules::note::NOTE_VALUES.id, Lamps),
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
         (fx::delay::DELAY.id, Taps),

@@ -507,6 +507,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     let grid = loom_style::DARK.canvas.tile.grid;
     // A lamp cell fits the port row it stands on.
     const { assert!(loom_style::DARK.faces.lamp.cell <= loom_canvas::ROW) };
+    // A key is wider than a cell, so the name "C#" fits inside it.
+    const { assert!(loom_style::DARK.faces.keys.width >= loom_style::DARK.faces.lamp.cell) };
     let mut faces = [0; 12];
     for d in loom_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
@@ -585,8 +587,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[10], 1, "the Dynamics");
     assert_eq!(
-        faces[11], 6,
-        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, and Bits to Number"
+        faces[11], 7,
+        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Note Values"
     );
     // Both faces are 5 rows, so the Delay Line's readouts fit under its
     // plot, and the All-Pass, the one signed face, has half the plot in each

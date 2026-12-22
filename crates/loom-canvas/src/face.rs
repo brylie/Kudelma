@@ -106,6 +106,9 @@ pub enum Archetype {
         first: u8,
         /// How many ports it routes: one row each.
         rows: u8,
+        /// True for a key column, whose cells are keys a key wide
+        /// (module-faces.md, The lamp column, Keys).
+        keys: bool,
     },
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
@@ -140,7 +143,8 @@ impl Archetype {
             Self::Body => DARK.faces.min.body,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
-            Self::Lamps { .. } => [DARK.faces.lamp.cell; 2],
+            Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
+            Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Waveform => DARK.faces.min.waveform,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,

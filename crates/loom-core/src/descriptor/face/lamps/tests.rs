@@ -31,7 +31,7 @@ static THREE: [ParamSpec; 1] = [param("count", 1.0, 3.0, 2.0, "").integer()];
 const DRAW: LampsDraw = LampsDraw {
     outputs: true,
     first: 0,
-    count: "count",
+    cells: LampCells::Count("count"),
     lit: LampLit::Port("picked"),
     fade: None,
     noun: "outputs",

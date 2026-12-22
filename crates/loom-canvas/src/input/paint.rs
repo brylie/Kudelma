@@ -614,9 +614,16 @@ impl CanvasModel<'_> {
                         self.paint_bar_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                     }
                 }
-                crate::face::FacePicture::Response
-                | crate::face::FacePicture::TimeTrace
-                | crate::face::FacePicture::Lamps(_) => {}
+                // A key column's note names, each inside its key
+                // (module-faces.md, The lamp column, Keys).
+                crate::face::FacePicture::Lamps(picture) => {
+                    let live = state
+                        .faces
+                        .lamps((module.id, widget))
+                        .or_else(|| values.lamps_live(module.id, widget));
+                    self.paint_key_names(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
+                crate::face::FacePicture::Response | crate::face::FacePicture::TimeTrace => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).

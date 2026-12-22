@@ -116,6 +116,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
                 outputs: draw.outputs,
                 first: u8::try_from(draw.first).unwrap_or(u8::MAX),
                 rows: u8::try_from(lamps::rows(d, &draw)).unwrap_or(u8::MAX),
+                keys: draw.cells == loom_core::LampCells::Keys,
             },
             0,
         ),
@@ -288,7 +289,13 @@ fn readout_widths(lines: &[String]) -> Vec<f32> {
 /// as "Ladder response curve, 24 dB slope" (module-faces.md, rule 2). Its
 /// values never enter it, so a value that moves never renames the node.
 pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> String {
-    let base = format!("{} {}", d.name, face.kind.words());
+    // A lamp column drawn as keys is a key column (module-faces.md, The
+    // lamp column, Keys).
+    let kind = match face.draws {
+        FaceDraw::Lamps(draw) if draw.cells == loom_core::LampCells::Keys => "key column",
+        _ => face.kind.words(),
+    };
+    let base = format!("{} {kind}", d.name);
     let mode = face.mode.and_then(|mode| {
         let index = d.param_index(mode)?;
         let spec = &d.params[index];

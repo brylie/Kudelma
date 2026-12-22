@@ -381,16 +381,19 @@ fn every_built_in_panel_lays_out_as_before_when_resized() {
             for index in 0..tile.panel.widgets.len() {
                 // A lamp column stands on its ports' rows, not on the panel
                 // grid, so the grid's rule does not place it: it stays a
-                // cell wide beside its ports (module-faces.md, The lamp
-                // column).
-                let lamps = matches!(
-                    &tile.panel.widgets[index].kind,
-                    loom_canvas::WidgetViewKind::Face(face)
-                        if matches!(face.archetype, loom_canvas::Archetype::Lamps { .. })
-                );
-                if lamps {
+                // cell wide, or a key wide, beside its ports
+                // (module-faces.md, The lamp column).
+                let lamps = match &tile.panel.widgets[index].kind {
+                    loom_canvas::WidgetViewKind::Face(face) => match face.archetype {
+                        loom_canvas::Archetype::Lamps { keys, .. } => Some(keys),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if let Some(keys) = lamps {
                     let rect = tile.widget_bounds(index).expect("a lamp column has bounds");
-                    assert_eq!(rect.width, loom_style::DARK.faces.lamp.cell, "{kind} at {size:?}");
+                    let width = loom_canvas::lamp_cell_width(keys, &loom_style::DARK);
+                    assert_eq!(rect.width, width, "{kind} at {size:?}");
                     continue;
                 }
                 assert_eq!(

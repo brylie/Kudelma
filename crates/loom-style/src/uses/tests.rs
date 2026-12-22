@@ -158,3 +158,28 @@ fn the_text_roles_agree_with_the_uses_table() {
         assert_eq!(surfaces, want, "{}: checked where it is drawn", text.token);
     }
 }
+
+/// A key column's floors that the table cannot say, since a colour has
+/// one entry: a lit key stands apart from an unlit natural, an unlit
+/// sharp, and the tile by 3:1, so lit and unlit differ in lightness, not
+/// by hue alone; and the light name on both unlit keys passes 4.5:1. A
+/// natural is under 3:1 against the tile on purpose: a key is found by its
+/// name and its jack's row (module-faces.md, The lamp column, Keys).
+#[test]
+fn keys_meet_their_floors() {
+    let keys = &DARK.faces.keys;
+    let lit = DARK.roles.light_on;
+    for (what, ground) in [
+        ("an unlit natural", keys.natural),
+        ("an unlit sharp", keys.sharp),
+        ("the tile", DARK.surfaces.tile),
+    ] {
+        let ratio = contrast_ratio(lit, ground);
+        assert!(ratio >= 3.0, "a lit key against {what}: {ratio}");
+    }
+    for (what, key) in [("natural", keys.natural), ("sharp", keys.sharp)] {
+        let ratio = contrast_ratio(DARK.surfaces.text, key);
+        assert!(ratio >= 4.5, "a name on a {what} key: {ratio}");
+    }
+    assert!(contrast_ratio(keys.natural, DARK.surfaces.tile) < 3.0);
+}
