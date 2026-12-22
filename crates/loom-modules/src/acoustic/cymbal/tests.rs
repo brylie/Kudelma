@@ -78,7 +78,8 @@ fn variation_repeats_with_its_seed() {
     assert!(spread(&moved) > spread(&still), "{moved:?} against {still:?}");
 }
 
-/// Output is the same for every block size.
+/// Output is the same for every block size, including sizes that do not
+/// divide the wash's drift points and the pedal's looks every 32 samples.
 #[test]
 fn block_size_does_not_matter() {
     let frames = 9000;
@@ -86,10 +87,12 @@ fn block_size_does_not_matter() {
     let velocity = vec![0.9; frames];
     let pedal: Vec<f32> = (0..frames).map(|i| if i < 4000 { 0.0 } else { 1.0 }).collect();
     let mut one = make(&CYMBAL, &[]);
-    let mut many = make(&CYMBAL, &[]);
     let a = play(one.as_mut(), 1, &[&gate, &velocity, &pedal], 1);
-    let b = play(many.as_mut(), 512, &[&gate, &velocity, &pedal], 1);
-    assert_eq!(a, b);
+    for size in [7, 33, 512] {
+        let mut many = make(&CYMBAL, &[]);
+        let b = play(many.as_mut(), size, &[&gate, &velocity, &pedal], 1);
+        assert_eq!(a, b, "block size {size}");
+    }
 }
 
 /// At Variation 0 the hand moves nothing.

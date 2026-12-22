@@ -5,19 +5,23 @@
 //!   M. Adrien, 1991). A thin plate's modes grow closer as they rise: their
 //!   number in each octave doubles (N. H. Fletcher and T. D. Rossing, *The
 //!   Physics of Musical Instruments*, 1998, on plates). Here 192 modes run
-//!   from a few hundred hertz to 21 kHz, with a fixed jitter of their own.
-//!   Each is only a little louder than its neighbours, so they blend into the
-//!   shimmer of metal rather than a chord. Above about 8 kHz the ear hears
-//!   neighbouring modes as one band of sound (its critical bands, E. Zwicker,
-//!   1961), so there fewer modes, a little louder, and the wash carry the
-//!   sound. The modes saved go between 1 and 8 kHz, where the ear hears each
-//!   partial of a recorded hi-hat. The spacing is our own fit.
+//!   from a few hundred hertz to 21 kHz. They stand at irregular gaps of the
+//!   plate's own, with many close pairs: a nearly round plate's modes come
+//!   in split pairs (R. Perrin, G. M. Swallowe, S. A. Zietlow and T. R.
+//!   Moore, *The normal modes of cymbals*, Proceedings of the Institute of
+//!   Acoustics 30(2), 2008). Their levels spread by a few dB, more below 4
+//!   kHz, so a few partials carry each band there. Above about 8 kHz the ear
+//!   hears neighbouring modes as one band of sound (its critical bands, E.
+//!   Zwicker, 1961), so there fewer modes and the wash carry the sound. The
+//!   spacing and the spread are our own fit.
 //! - **Where the stick lands** decides how much each mode takes, through the
 //!   shape of the mode across the plate: a high mode has many rings of
 //!   motion, so a small move of the stick changes it a lot. No two strokes
 //!   sound quite alike.
 //! - **The stick's contact** is a short tick of hiss at the top of the
-//!   spectrum, gone in a few hundredths of a second.
+//!   spectrum, gone in a few hundredths of a second. A soft stick stays on
+//!   longer, as the fifth root of its speed (Hertz's contact: K. L. Johnson,
+//!   *Contact Mechanics*, 1985), so it wakes the top modes less.
 //! - **The wash** is noise in a few bands that follows how loud the plates
 //!   ring. Above 5 kHz it fills between the partials, as the ear hears them
 //!   there. Lower, a quiet band stands for the many weak modes and the
@@ -32,8 +36,14 @@
 //! - **The pedal** sets the gap between the plates. Closed, the plates press
 //!   on each other and every mode dies fast. Half-way, they touch only when
 //!   they swing more than the gap, and each touch is a random push on the
-//!   high modes: the sizzle. Closing the pedal claps the plates together: the
-//!   chick. It also stops what rings.
+//!   high modes: the sizzle.
+//! - **Pressed plates hiss.** Their rims rub and shake the many modes above
+//!   those computed, so the wash grows on closed plates, as the cube of how
+//!   pressed they are, and leans brighter for a harder stroke. The wash is a
+//!   stand-in for those modes, chosen for cost: we do not compute them.
+//! - **Closing the pedal claps the plates together: the chick.** The rims
+//!   meet over a few milliseconds, so it is a hiss of contact that swells
+//!   and fades, with a soft knock of the modes. It also stops what rings.
 
 use crate::filter::{flushed, svf};
 use crate::noise::next_white;
@@ -190,6 +200,15 @@ const HI_HAT: Kind = Kind {
     rings_across: 25.0,
 };
 
+/// The salt of the plate's own gaps between modes, and how much they
+/// cluster: 1 gives random places, more gives more close pairs and wide
+/// gaps. In both recordings, the gaps between neighbouring partials spread
+/// by 1.1 to 1.6 times their mean; these give about 1.1. Our own pick: the
+/// salt picks one plate among many alike, whose partials carry each band as
+/// the recordings' do.
+const GAPS: u32 = 12;
+const GAPS_CLUSTER: f32 = 1.6;
+
 /// A number from 0 to 1 that belongs to mode `k` and `salt` alone: the plate's
 /// own irregularity, the same every time.
 fn own(k: usize, salt: u32) -> f32 {
@@ -213,11 +232,33 @@ impl Kind {
         self.modes.last().map_or(0.0, |&(hz, _)| hz)
     }
 
-    /// The pitch of mode `k`, in hertz: an even step between two points of
-    /// [`modes`](Self::modes), moved by up to 0.4 of a step by the plate's own
-    /// irregularity.
-    fn natural(&self, k: usize) -> f32 {
-        let x = k as f32 + 0.5 + 0.8 * (own(k, 1) - 0.5);
+    /// The pitch of every mode, in hertz, rising. The gaps between
+    /// neighbours are drawn from the plate's own irregularity, more spread
+    /// than random places would give: many modes nearly meet and others
+    /// stand far apart, rather than an even comb. A plate's modes come in
+    /// several families that interleave with no order, and a plate that is
+    /// nearly round splits each mode with a turned twin into two close ones.
+    /// They are then laid along [`modes`](Self::modes), so each octave holds
+    /// the table's number of modes.
+    fn naturals(&self) -> [f32; MODES] {
+        let mut gaps = [0.0; MODES];
+        let mut total = 0.0;
+        for (k, gap) in gaps.iter_mut().enumerate() {
+            *gap = 0.02 + (-(1.0 - 0.98 * own(k, GAPS)).ln()).powf(GAPS_CLUSTER);
+            total += *gap;
+        }
+        let mut hz = [0.0; MODES];
+        let mut below = 0.0;
+        for (k, gap) in gaps.iter().enumerate() {
+            hz[k] = self.along((below + 0.5 * gap) / total * MODES as f32);
+            below += gap;
+        }
+        hz
+    }
+
+    /// The pitch at `x` modes up the table of [`modes`](Self::modes), in
+    /// hertz: straight between its points.
+    fn along(&self, x: f32) -> f32 {
         for pair in self.modes.windows(2) {
             let [(a_hz, a_n), (b_hz, b_n)] = [pair[0], pair[1]];
             if x <= b_n {
@@ -262,6 +303,20 @@ fn takes(kind: &Kind, k: usize, hz: f32, place: f32) -> f32 {
     phase.cos() * (0.6 + 0.4 * (place * (1.0 - up) + (1.0 - place) * up))
 }
 
+/// How far, in dB, the plate's own irregularity spreads the modes' levels
+/// at `hz`: [`ROUGH_LOW`] below [`ROUGH_FROM`], falling to [`ROUGH_HIGH`] an
+/// octave above it.
+fn rough_db(hz: f32) -> f32 {
+    let up = (hz / ROUGH_FROM).log2().clamp(0.0, 1.0);
+    ROUGH_LOW + (ROUGH_HIGH - ROUGH_LOW) * up
+}
+
+/// A number of mode `k` alone, spread about 0 with a deviation near 1: the
+/// sum of three of its own numbers, near a bell curve.
+fn spread(k: usize) -> f32 {
+    (own(k, 4) + own(k, 5) + own(k, 6) - 1.5) * 2.0
+}
+
 /// The level in dB of a drawn spectrum at `hz`, straight between its points
 /// on a scale of octaves.
 fn drawn(points: &[(f32, f32)], hz: f32) -> f32 {
@@ -286,6 +341,22 @@ const LOUD: f32 = 0.16;
 
 /// Samples between two looks at the pedal and the swing.
 const LOOK: u32 = 32;
+
+/// The wash's slow drift. Many close modes in one band beat against each
+/// other, so the band's level drifts up and down as the plates ring; the model
+/// computes too few modes there to beat by themselves. Each band drifts on
+/// its own, as a random level that changes over [`DRIFT_TIME`] seconds, by
+/// [`DRIFT_DB`] (one standard spread, in dB) in each band of [`WASH`].
+/// Measured in both recorded hats, open, from 0.2 to 1.2 s: the top band's
+/// level strays 0.9 to 4.8 dB from its fall, and changes over 20 to 140 ms.
+/// Each depth is twice the spread the hats show above what the model already
+/// shows in that band. Twice, because the steady modes carry about half of
+/// each band, so the band strays about half as far as its wash; with it, the
+/// top band strays 3.0 to 3.5 dB. The time is the top band's middle. A new
+/// random level comes every [`LOOK`] samples, and the level glides between
+/// them.
+const DRIFT_TIME: f32 = 0.08;
+const DRIFT_DB: [f32; WASH] = [4.8, 0.0, 2.8, 2.0, 5.4];
 
 /// Where the plates start to touch, as a share of the pedal's travel. Below
 /// it, the gap is wider than any swing.
@@ -319,6 +390,40 @@ const SIZZLE_PUSH: f32 = 0.02;
 
 /// How hard the passed energy pushes the high modes, for each unit passed.
 const PASSED_PUSH: f32 = 1.0;
+
+/// How far, in dB, the plate's own irregularity spreads the levels of the
+/// modes below [`ROUGH_FROM`] hertz, and an octave above it. In both
+/// recordings, from 2 to 4 kHz the strongest partial stands 7 to 12 dB above
+/// the tenth strongest; higher up they are more even. A wider spread hides
+/// more partials under their neighbours, so fewer stand out, and a narrower
+/// one leaves the band too even: 4 dB keeps the strong partials in the
+/// recordings' range with the most partials. Our own fit.
+const ROUGH_LOW: f32 = 4.0;
+const ROUGH_HIGH: f32 = 2.0;
+const ROUGH_FROM: f32 = 4000.0;
+
+/// How much louder the wash grows on pressed plates, at a stroke of full
+/// strength, for each band of [`WASH`]: their contact hisses. It stands for
+/// the many modes above those computed, which the touching rims shake.
+/// Our own fit to both recordings: closed, they are a hiss with few clear
+/// partials.
+const PRESSED_HISS: f32 = 1.5;
+const PRESSED_HISS_BANDS: [f32; WASH] = [0.5, 0.5, 1.0, 0.6, 0.25];
+
+/// How the pressed hiss leans with the stroke's strength, for each band: a
+/// soft stroke hisses lower, a hard one higher, as in both recordings, where
+/// the closed ring is brighter for a harder stroke.
+const PRESSED_HISS_LEANS: [f32; WASH] = [0.6, 0.7, 1.0, 1.3, 1.5];
+
+/// The clap of the chick: the time constants of its contact's swell and
+/// fade, in seconds, how loud it hisses in each band of [`WASH`], and how hard its
+/// rims knock the modes. The rims meet over a few milliseconds, so the chick
+/// swells: in both recordings it takes 6 to 30 ms to rise. Our own fit.
+const CLAP_RISES: f32 = 0.006;
+const CLAP_FALLS: f32 = 0.02;
+const CLAP_HISS: f32 = 0.5;
+const CLAP_BANDS: [f32; WASH] = [0.4, 0.8, 1.2, 0.6, 0.25];
+const CLAP_KNOCK: f32 = 0.15;
 
 /// A tick of hiss through two band-pass filters.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -411,6 +516,23 @@ pub struct Cymbal {
     /// What the high modes take from the low ones in each sample, from the
     /// last look.
     passing: f32,
+    /// How much louder each band of the wash grows on fully pressed plates,
+    /// for the last stroke, and how much of it the pedal lets through.
+    hiss: [f32; WASH],
+    hissing: f32,
+    /// The chick's contact now, the level it swells toward, and their
+    /// shares of the way in each sample.
+    clap: f32,
+    clap_goal: f32,
+    clap_rises: f32,
+    clap_keeps: f32,
+    /// The wash's drift: each band's random level, its gain now, and its
+    /// change in each sample until the next look.
+    drift: [f32; WASH],
+    drift_gain: [f32; WASH],
+    drift_step: [f32; WASH],
+    drift_keeps: f32,
+    drift_seed: u32,
     wait: u32,
 }
 
@@ -448,6 +570,18 @@ impl Cymbal {
             sizzle_rises: per_sample(0.002, rate),
             sizzle_falls: per_sample(0.02, rate),
             passing: 0.0,
+            hiss: [0.0; WASH],
+            hissing: 0.0,
+            clap: 0.0,
+            clap_goal: 0.0,
+            clap_rises: per_sample(CLAP_RISES, rate),
+            clap_keeps: 1.0 - per_sample(CLAP_FALLS, rate),
+            drift: [0.0; WASH],
+            drift_gain: [1.0; WASH],
+            drift_step: [0.0; WASH],
+            drift_keeps: (-(LOOK as f32) / (DRIFT_TIME * rate)).exp(),
+            // Its own stream, so the hiss and the drift never share numbers.
+            drift_seed: seed.rotate_left(16) | 1,
             wait: 0,
         }
     }
@@ -494,8 +628,9 @@ impl Cymbal {
     /// and the usual stick wakes the high modes less, which is made up.
     fn level_of(kind: &Kind, k: usize, hz: f32) -> f32 {
         let db = drawn(kind.spectrum, hz);
-        // The plate's own irregularity: up to 3 dB either way.
-        let rough = 0.7 + 0.6 * own(k, 4);
+        // The plate's own irregularity: where the stick meets each mode's
+        // shape, so a few modes carry each band low down.
+        let rough = 10f32.powf(rough_db(hz) * spread(k) / 20.0);
         let woken = wakes(hz, kind.touch[0]).max(0.05);
         let crowd = kind.density(hz) * hz / (kind.density(kind.lowest()) * kind.lowest());
         rough * 10f32.powf(db / 20.0) / crowd.sqrt() / woken
@@ -511,8 +646,8 @@ impl Cymbal {
             self.made = Some(settings.tune);
             self.damped = None;
             let (lowest, highest) = (kind.lowest(), kind.highest());
-            for k in 0..MODES {
-                let natural = kind.natural(k);
+            let naturals = kind.naturals();
+            for (k, &natural) in naturals.iter().enumerate() {
                 let hz = settings.tune * natural;
                 let open = ring_time(kind.open, lowest, highest, natural, k);
                 let closed = ring_time(kind.closed, lowest, highest, natural, k);
@@ -539,6 +674,8 @@ impl Cymbal {
             self.even = self.evens();
         }
         let press = pressed(settings.pedal);
+        // Only plates nearly closed press hard enough to hiss.
+        self.hissing = press * press * press;
         let wanted = Some([settings.ring, press]);
         if self.damped != wanted {
             self.damped = wanted;
@@ -618,27 +755,49 @@ impl Cymbal {
     /// The stick lands with `velocity` from 0 to 1.
     fn strike(&mut self, place: f32, velocity: f32) {
         let kind = self.instrument.kind();
-        let touch = kind.touch[0] + (kind.touch[1] - kind.touch[0]) * place;
+        // A slower stick stays on longer, as the fifth root of its speed
+        // (Hertz's contact), so a soft stroke wakes the top modes less.
+        let touch = (kind.touch[0] + (kind.touch[1] - kind.touch[0]) * place) * velocity.max(0.05).powf(-0.2);
         let strength = velocity * self.even;
         self.mallet.strike(touch, strength, self.rate);
         let press = self.damped.map_or(1.0, |[_, press]| press);
         self.aim(place, press);
         // The tip's contact ticks, brighter for a hard stroke and on the top.
         self.contact.level += kind.contact[1] * LOUD * velocity * velocity.sqrt() * (1.0 - 0.6 * place);
+        let lean = 4.0 * velocity - 2.4;
+        for ((hiss, band), leans) in self.hiss.iter_mut().zip(PRESSED_HISS_BANDS).zip(PRESSED_HISS_LEANS) {
+            *hiss = PRESSED_HISS * (0.5 + velocity) * band * leans.powf(lean);
+        }
+    }
+
+    /// Draws each band's next random level of the drift, and the step that
+    /// glides its gain there over the next [`LOOK`] samples. Each band draws
+    /// its own number, so no two bands drift together. The level keeps
+    /// `drift_keeps` of itself at each look, and the rest is fresh: its spread
+    /// stays 1 and it changes over [`DRIFT_TIME`].
+    fn drift_on(&mut self) {
+        let fresh = (1.0 - self.drift_keeps * self.drift_keeps).sqrt() * 3f32.sqrt();
+        for i in 0..WASH {
+            let level = self.drift_keeps * self.drift[i] + fresh * next_white(&mut self.drift_seed);
+            self.drift[i] = level;
+            let goal = 10f32.powf(DRIFT_DB[i] * level / 20.0);
+            self.drift_step[i] = (goal - self.drift_gain[i]) / LOOK as f32;
+        }
     }
 
     /// The plates clap together as the pedal closes, `speed` from 0 to 1.
     fn chick(&mut self, speed: f32) {
         let kind = self.instrument.kind();
-        // The whole rim meets at once: a softer, wider push than a stick, so
-        // the low modes take more of it.
-        let touch = 2.0 * kind.touch[0];
-        let strength = 0.35 * speed * self.even;
+        // The whole rim meets: a soft, wide knock, so the low modes take
+        // more of it, and a hiss of contact that swells.
+        let touch = 4.0 * kind.touch[0];
+        let strength = CLAP_KNOCK * speed * self.even;
         self.mallet.strike(touch, strength, self.rate);
-        // The plates clap as they come to be pressed, so the stroke is aimed
+        // The plates clap as they come to be pressed, so the knock is aimed
         // as at pressed plates.
         self.aim(1.0, 1.0);
-        self.contact.level += 0.2 * kind.contact[1] * LOUD * speed;
+        // The rims meet over a few milliseconds, so their contact swells.
+        self.clap_goal += speed;
     }
 }
 
@@ -708,6 +867,7 @@ impl Cymbal {
             self.highest = 0.0;
             // The plates pass energy upward in proportion to how far they swing.
             self.passing = self.instrument.kind().passes * self.swing * self.swing / self.rate;
+            self.drift_on();
         }
         self.wait -= 1;
         let (push, keep) = self.mallet.tick();
@@ -738,10 +898,20 @@ impl Cymbal {
         // The wash follows the plates' loudness, a little behind.
         self.ringing = flushed(self.ringing + self.ringing_follows * (plates.abs() - self.ringing));
         let mut out = plates + self.contact.tick(keep, &mut self.seed);
-        if self.ringing > 1e-7 {
+        self.clap = flushed(self.clap + self.clap_rises * (self.clap_goal - self.clap));
+        self.clap_goal = flushed(self.clap_goal * self.clap_keeps);
+        for (gain, step) in self.drift_gain.iter_mut().zip(self.drift_step) {
+            *gain += step;
+        }
+        if self.ringing > 1e-7 || self.clap > 1e-7 {
             let level = self.ringing;
-            for band in &mut self.wash {
-                band.level = level;
+            let clap = self.clap * CLAP_HISS * LOUD;
+            for (((band, hiss), clapped), drift) in
+                self.wash.iter_mut().zip(self.hiss).zip(CLAP_BANDS).zip(self.drift_gain)
+            {
+                // The drift is the beating of ringing modes, so it moves the ring's
+                // part of the wash and not the hiss of pressed plates.
+                band.level = level * (drift + self.hissing * hiss) + clap * clapped;
                 out += band.tick(1.0, &mut self.seed);
             }
         }

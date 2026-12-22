@@ -144,8 +144,7 @@ fn the_modes_fill_their_table() {
         assert_eq!(kind.modes.last().map(|&(_, n)| n), Some(MODES as f32));
         assert!(kind.modes.windows(2).all(|w| w[1].0 > w[0].0 && w[1].1 > w[0].1));
         let mut last = 0.0;
-        for k in 0..MODES {
-            let hz = kind.natural(k);
+        for (k, hz) in kind.naturals().into_iter().enumerate() {
             assert!(hz > last && hz <= kind.highest(), "mode {k} at {hz}");
             last = hz;
         }
@@ -170,4 +169,107 @@ fn the_quick_damping_rings_as_long() {
             assert!((sin - want_sin).abs() < 1e-6, "mode {k}: sin {sin} against {want_sin}");
         }
     }
+}
+
+/// How bright a stretch of sound is: the level of its slope against its
+/// level, which grows with the share of high tones.
+fn brightness(samples: &[f32], from: f32, to: f32) -> f32 {
+    let part = &samples[(from * 48_000.0) as usize..(to * 48_000.0) as usize];
+    let slope: f32 = part.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum();
+    let power: f32 = part.iter().map(|x| x * x).sum();
+    (slope / (power + 1e-20)).sqrt()
+}
+
+/// On closed plates, a harder stroke rings brighter after it lands, not
+/// only in its first milliseconds, as in both recorded hats (cymbal.md,
+/// the pressed hiss).
+#[test]
+fn a_harder_stroke_rings_brighter_closed() {
+    let closed = Settings::usual(Instrument::HiHat);
+    let soft = brightness(&play(&closed, 0.3, 0.2), 0.02, 0.15);
+    let hard = brightness(&play(&closed, 1.0, 0.2), 0.02, 0.15);
+    assert!(hard > 1.1 * soft, "hard {hard} against soft {soft}");
+}
+
+/// The chick swells: the rims meet over a few milliseconds, so a slammed
+/// pedal with no stroke takes several milliseconds to reach its loudest, as
+/// both recorded hats do (cymbal.md, the chick).
+#[test]
+fn the_chick_swells() {
+    let rate = 48_000.0;
+    let mut hat = Cymbal::new(rate, 7);
+    let out: Vec<f32> = (0..(0.2 * rate) as usize)
+        .map(|i| {
+            let pedal = if i < (0.1 * rate) as usize { 0.0 } else { 1.0 };
+            hat.tick(
+                &Settings {
+                    pedal,
+                    ..Settings::usual(Instrument::HiHat)
+                },
+                None,
+            )
+        })
+        .collect();
+    // The level over each millisecond from the slam on.
+    let ms: Vec<f32> = out[(0.1 * rate) as usize..]
+        .chunks(48)
+        .map(|c| c.iter().map(|x| x * x).sum::<f32>())
+        .collect();
+    let loudest = ms
+        .iter()
+        .enumerate()
+        .fold((0, 0.0), |b, (i, &p)| if p > b.1 { (i, p) } else { b });
+    assert!(loudest.0 >= 4, "loudest {} ms after the slam", loudest.0);
+}
+
+/// The level of a band of `samples` around `hz`, over each 10 ms from 0.2 to
+/// 1.2 s, in dB, with its straight fall taken away.
+fn drift_of(samples: &[f32], hz: f32) -> Vec<f32> {
+    let mut band = svf::Svf::new();
+    // About a third of an octave wide.
+    let filter = svf::Coefficients::new(hz, 0.25, 48_000.0);
+    let passed: Vec<f32> = samples.iter().map(|&x| band.tick(x, filter).band).collect();
+    let levels: Vec<f32> = passed[9600..57_600]
+        .chunks(480)
+        .map(|c| 10.0 * (c.iter().map(|x| x * x).sum::<f32>() / 480.0 + 1e-20).log10())
+        .collect();
+    let n = levels.len() as f32;
+    let mean_t = (n - 1.0) / 2.0;
+    let mean = levels.iter().sum::<f32>() / n;
+    let slope = levels
+        .iter()
+        .enumerate()
+        .map(|(t, l)| (t as f32 - mean_t) * (l - mean))
+        .sum::<f32>()
+        / levels
+            .iter()
+            .enumerate()
+            .map(|(t, _)| (t as f32 - mean_t).powi(2))
+            .sum::<f32>();
+    levels
+        .iter()
+        .enumerate()
+        .map(|(t, l)| l - mean - slope * (t as f32 - mean_t))
+        .collect()
+}
+
+/// Open, the top of the wash drifts, and its bands drift on their own, not
+/// together, which would sound like a tremolo (cymbal.md, the wash's drift).
+#[test]
+fn the_wash_drifts_band_by_band() {
+    let open = play(
+        &Settings {
+            pedal: 0.0,
+            ..Settings::usual(Instrument::HiHat)
+        },
+        0.6,
+        1.3,
+    );
+    let top = drift_of(&open, 16_000.0);
+    let next = drift_of(&open, 11_000.0);
+    let spread = |d: &[f32]| (d.iter().map(|x| x * x).sum::<f32>() / d.len() as f32).sqrt();
+    assert!(spread(&top) > 1.5, "the top band strays {} dB", spread(&top));
+    let together =
+        top.iter().zip(&next).map(|(a, b)| a * b).sum::<f32>() / (spread(&top) * spread(&next) * top.len() as f32);
+    assert!(together.abs() < 0.6, "the bands drift together: {together}");
 }
