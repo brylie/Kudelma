@@ -257,6 +257,7 @@ fn the_built_faces_match_their_archetype() {
         (phase::SPAN.id, PhaseRing),
         (clock::CLOCK.id, PhaseRing),
         (transport::TRANSPORT.id, Bar),
+        (logic::COUNTER.id, Bar),
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
         (logic::STEP_SELECT.id, Lamps),

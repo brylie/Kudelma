@@ -116,6 +116,7 @@ Which built modules use each of the faces M2.5 builds:
 | Phase ring | Phase, Phase Mirror, Phase Reset, Phase Reverse, Phase Scale, Phase Shift, Phase Split, Phase Trigger, Span Phase, Clock, Clock to Phase, Euclidean Rhythm |
 | Taps | Delay, Delay Line, All-Pass |
 | Event lanes, the bar form | Transport |
+| Event lanes, the bar form in rows | Counter |
 | Event lanes, the lamp column | Step Select, Selector, Distributor, State Machine, Number to Bits, Bits to Number |
 | Time trace | Compare, Slew, Sample and Hold, Random, Ring Modulator, Multiply |
 
@@ -815,7 +816,7 @@ The Transfer curve archetype for a module that turns a level into a level, as a 
 
 ### The bar form
 
-**Status:** Agreed (Brylie's decision, 2026-12-18, with the module designer's brief; the module designer's answers, 2026-12-18). Built for the Transport, which drew one phase ring before. Code: `FaceDraw::Bar` in `loom-core`, `loom-canvas/src/face/bar.rs`, `loom-app/src/faces/bar.rs`.
+**Status:** Agreed (Brylie's decision, 2026-12-18, with the module designer's brief; the module designer's answers, 2026-12-18). Built for the Transport, which drew one phase ring before, and for the Counter, in rows ([Counting steps](#counting-steps); the module designer's answers, 2026-12-22). Code: `FaceDraw::Bar` in `loom-core`, `loom-canvas/src/face/bar.rs`, `loom-app/src/faces/bar.rs`.
 
 A form of the Event lanes archetype: it draws the beats of one bar as events in time. A player checks where the bar is, so the face counts it as a musician does.
 
@@ -828,7 +829,21 @@ A form of the Event lanes archetype: it draws the beats of one bar as events in 
 - **Reduced motion.** The fill does not move inside a beat: the beat now playing is filled whole in `faces.bar.now`, its white edge stands still at the cell's right end while the transport runs, and the row changes at the first 250 ms step after a beat starts. *Why the edge stays:* the past and now tones are only about 1.7:1 apart, so white, not that step, tells the beat now (module designer, 2026-12-19). So it steps once per beat, and at most four times a second when beats are faster than that.
 - **Reduced zoom (68%).** The words are dropped. The cells stay.
 - **Screen reader.** An image named "Transport bar. Bar 12, beat 3 of 4." Stopped: "Transport bar. Stopped at bar 12, beat 3 of 4." Its live part changes at most every 250 ms, never through a live region, and a reader hears it on focus or with S, as every face.
-- **Exposure.** The face stands for the Transport's `beat` display (`BarDraw::beat`), so the exposure picker still offers it, and a surface draws it as a light ([sub-patches](sub-patches.md#exposing)).
+- **Exposure.** The face stands for the Transport's `beat` display (`BarDraw::Transport`'s `beat`), so the exposure picker still offers it, and a surface draws it as a light ([sub-patches](sub-patches.md#exposing)).
+
+#### Counting steps
+
+The Counter draws its count as a bar of steps: the same cells, colours, and words, from a step display and a step count in place of the transport.
+
+- **The cells.** One cell for each of `steps`. Up to 16 steps, one row across the well, as the Transport's bar. From 17 to 64, rows of 16, as many as the count needs, the last row holding the rest. A group gap stands every 4 cells, at every count: four steps are a bar of four beats, and the gaps count them for the eye. The cells of each row stand in the same columns.
+- **A fixed height.** The rows share the height of one bar row, `faces.bar.cell`, with `faces.bar.gap` between rows, so the face and the tile keep their size at every count. At 4 rows a cell is (36 − 3 × 4) / 4 = 6 px high. Where the usual gaps would leave a cell narrower than the gap, the bar form's tight gaps apply.
+- **Colours.** The bar form's: the steps counted this cycle are `faces.bar.past`, the step now `faces.bar.now`, and steps to come `surfaces.slot`. A count has no movement inside a step, so the step now is filled whole, with the white edge, `faces.now`, at its right end, always. That is the bar form's reduced-motion look, used at every setting.
+- **The words.** "Step 3" at the left, in BODY and `surfaces.text`, and "of 16" at the right, in SMALL and `surfaces.text_dim`, as "Bar 12" and "beat 3 of 4" stand.
+- **Where it comes from.** The Counter's `step` display, counted from 1, and its `steps` parameter. A step past the set count, as when modulation raises Steps, shows on the last cell, and the words say the exact step: "Step 6" and "of 4". *Why:* the cells are the set count's still picture, but the words must tell the truth, and "of 4" with the knob's modulation mark says why the step is past it.
+- **Reduced motion.** The step now changes at most every 250 ms, always to the newest step.
+- **Screen reader.** An image named "Counter bar. 16 steps.", or "Counter bar. 1 step.", with its live part "Step 3.", at most every 250 ms, never through a live region.
+- **Wrap** keeps its light under the face. A lamp beside its jack waits for the lamps batch.
+- **Exposure.** The face stands for the `step` display (`BarDraw::Steps`'s `step`), so the exposure picker still offers it, and a surface draws it as a readout of the number, as the lamp column's step is ([sub-patches](sub-patches.md#exposing)).
 
 ### The lamp column
 

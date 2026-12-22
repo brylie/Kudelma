@@ -532,7 +532,7 @@ fn swings(draws: loom_core::FaceDraw, name: &str) -> bool {
             swing, rattle, moves, ..
         } => swing == name || rattle == Some(name) || moves == Some(name),
         loom_core::FaceDraw::Contour(draw) => draw.place == name,
-        loom_core::FaceDraw::Bar(draw) => draw.place == name,
+        loom_core::FaceDraw::Bar(draw) => draw.place() == Some(name),
         loom_core::FaceDraw::Taps { edge, .. } => edge == Some(name),
         loom_core::FaceDraw::Transfer(draw) => draw.level == name || draw.reduction == name,
         loom_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),

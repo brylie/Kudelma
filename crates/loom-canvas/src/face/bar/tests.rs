@@ -40,6 +40,7 @@ fn picture(beats: u32, unit: u32) -> BarPicture {
     };
     BarPicture {
         starts: (0..beats).map(starts).collect(),
+        ..BarPicture::default()
     }
 }
 
@@ -135,6 +136,7 @@ fn running_the_past_the_fill_and_the_edge() {
         fill: 0.5,
         running: true,
         whole: false,
+        step: 0,
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     let fills: Vec<[f32; 4]> = shapes.iter().map(|shape| shape.fill()).collect();
@@ -168,6 +170,7 @@ fn stopped_nothing_is_white() {
         fill: 0.4,
         running: false,
         whole: false,
+        step: 0,
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     assert_eq!(shapes.len(), 2, "one beat past and the fill");
@@ -189,6 +192,7 @@ fn reduced_motion_fills_the_beat_whole_with_the_edge_at_its_end() {
         fill: 0.1,
         running: true,
         whole: true,
+        step: 0,
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     assert_eq!(shapes.len(), 2);
@@ -214,6 +218,7 @@ fn a_beat_past_the_last_cell_stays_in_the_row() {
         fill: 2.0,
         running: true,
         whole: false,
+        step: 0,
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     for shape in &shapes {
@@ -240,4 +245,76 @@ fn the_words_say_the_bar_and_the_beat() {
     assert_eq!(left.x, layout.plot.x);
     assert_eq!(right.x, layout.plot.x + layout.plot.width);
     assert!(left.y > layout.plot.y + DARK.faces.bar.cell);
+}
+
+/// A count of 64 steps draws 4 rows of 16, the rows in the same columns,
+/// a group gap every 4 cells, each cell at least 6 px high and wider than
+/// its gap, all inside the one row's height (module-faces.md, Counting
+/// steps).
+#[test]
+fn sixty_four_steps_are_four_rows_of_sixteen_in_groups_of_four() {
+    let layout = layout();
+    let cells = cells(&layout, &BarPicture::steps(64), &DARK);
+    assert_eq!(cells.len(), 64);
+    let rows: Vec<f32> = cells.chunks(16).map(|row| row[0].y).collect();
+    assert_eq!(rows.len(), 4);
+    assert!(rows.windows(2).all(|pair| pair[1] > pair[0]), "{rows:?}");
+    for row in cells.chunks(16) {
+        for (cell, top) in row.iter().zip(&cells[..16]) {
+            assert!((cell.x - top.x).abs() < 1e-3 && (cell.width - top.width).abs() < 1e-3);
+        }
+        let gaps = gaps(row);
+        for (i, gap) in gaps.iter().enumerate() {
+            let group = (i + 1) % 4 == 0;
+            let want = if group {
+                DARK.faces.bar.group_gap
+            } else {
+                DARK.faces.bar.gap
+            };
+            assert!((gap - want).abs() < 1e-3, "gap {i}: {gap}");
+        }
+    }
+    for cell in &cells {
+        assert!(cell.height >= 6.0 - 1e-3, "{}", cell.height);
+        assert!(cell.width > DARK.faces.bar.gap, "{}", cell.width);
+    }
+    let bottom = cells[63].y + cells[63].height;
+    assert!(bottom <= layout.plot.y + DARK.faces.bar.cell + 1e-3, "{bottom}");
+}
+
+/// Up to 16 steps the count is one row at the bar's full cell height, and
+/// a count that fills part of a row leaves the rest of that row empty.
+#[test]
+fn a_count_of_sixteen_or_fewer_is_one_row() {
+    let layout = layout();
+    let one = cells(&layout, &BarPicture::steps(16), &DARK);
+    assert!(one.iter().all(|cell| (cell.y - one[0].y).abs() < 1e-3));
+    assert!((one[0].height - DARK.faces.bar.cell).abs() < 1e-3);
+    let twenty = cells(&layout, &BarPicture::steps(20), &DARK);
+    assert_eq!(twenty.len(), 20);
+    assert!(twenty[16].y > twenty[15].y);
+    assert!((twenty[16].x - twenty[0].x).abs() < 1e-3);
+}
+
+/// A count's words are "Step 3" and "of 16", and a step past the set
+/// count says its exact step, as "Step 6" and "of 4".
+#[test]
+fn a_counts_words_say_the_step_of_the_steps() {
+    let live = BarLive {
+        beat: 2,
+        whole: true,
+        running: true,
+        ..BarLive::default()
+    };
+    let [(left, _), (right, _)] = words(&layout(), &BarPicture::steps(16), &live, &DARK);
+    assert_eq!((left.as_str(), right.as_str()), ("Step 3", "of 16"));
+    // Modulation raises the count to 6 over a set 4: the last cell, and the
+    // exact step in the words.
+    let past = BarLive {
+        beat: 3,
+        step: 6,
+        ..live
+    };
+    let [(left, _), (right, _)] = words(&layout(), &BarPicture::steps(4), &past, &DARK);
+    assert_eq!((left.as_str(), right.as_str()), ("Step 6", "of 4"));
 }
