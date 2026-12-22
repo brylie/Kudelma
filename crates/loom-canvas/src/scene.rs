@@ -1765,15 +1765,15 @@ impl Scene {
                 }));
             // A port takes a press on its row, or near its jack outside the
             // tile, at every zoom (visual-system.md, Jacks).
+            let on_lamp = module.on_port_lamp(point); // A lamp beside a jack is the tile's.
             for (p, port) in ports {
-                let on_row =
-                    !covered && module.port_row(port.output, port.index).contains(point) && !module.on_port_lamp(point);
+                let on_row = !covered && module.port_row(port.output, port.index).contains(point) && !on_lamp;
                 let d = point - p;
                 let dist = d.x * d.x + d.y * d.y;
                 let views = if port.output { &module.outputs } else { &module.inputs };
                 let reach = views.get(port.index).map_or(0.0, |view| DARK.jack_reach(view.shape));
                 let on_jack = dist <= reach * reach;
-                let on_disc = near(p) && (!covered || !inside || on_jack);
+                let on_disc = near(p) && !on_lamp && (!covered || !inside || on_jack);
                 if (on_disc || on_row) && best.is_none_or(|(bd, _)| dist < bd) {
                     best = Some((dist, port));
                 }

@@ -174,13 +174,13 @@ pub(crate) fn port_lamp(area: Rect, brightness: f32, style: &Style) -> Vec<Shape
 }
 
 impl ModuleView {
-    /// The outputs with a lamp beside their jack.
     /// The width of the output column beside the panel, in grid units, or
     /// `None` for a panel under the ports; a lamp beside a jack widens it.
     pub(crate) fn beside_columns(&self) -> Option<u8> {
         crate::scene::beside_columns(self.panel.beside_ports, self.port_lamps().next().is_some())
     }
 
+    /// The outputs with a lamp beside their jack.
     fn port_lamps(&self) -> impl Iterator<Item = usize> + '_ {
         self.panel.widgets.iter().filter_map(|widget| match widget.kind {
             WidgetViewKind::Light { beside, .. } if !widget.hidden => beside,

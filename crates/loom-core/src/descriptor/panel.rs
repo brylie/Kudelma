@@ -2377,7 +2377,12 @@ impl ModuleDescriptor {
             if x + w > 2 * u16::from(panel.width) || y + h > u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
-            for other in &panel.widgets[..i] {
+            // A light beside a jack takes no room on the panel, so it
+            // overlaps nothing (module-faces.md, A lamp beside one jack).
+            for other in panel.widgets[..i]
+                .iter()
+                .filter(|other| widget.beside.is_none() && other.beside.is_none())
+            {
                 let (ox, oy, ow, oh) = panel.half_span(other, self.widget_size(other));
                 let apart = x >= ox + ow || ox >= x + w || y >= oy + oh || oy >= y + h;
                 // A control may stand in a face's title band, and
@@ -2411,7 +2416,7 @@ impl ModuleDescriptor {
             if x + w > u16::from(panel.width) || y >= u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
-            for widget in panel.widgets {
+            for widget in panel.widgets.iter().filter(|widget| widget.beside.is_none()) {
                 let (wx, wy, ww, wh) = panel.half_span(widget, self.widget_size(widget));
                 let (x, w) = (2 * x, 2 * w);
                 let apart = x >= wx + ww || wx >= x + w || y >= wy + wh || wy > y;

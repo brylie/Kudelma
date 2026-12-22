@@ -179,6 +179,17 @@ fn a_light_beside_an_output_passes_and_takes_no_room() {
     assert_eq!(module.widget_size(&WIDGETS[0]), (0, 0));
 }
 
+/// A light beside a jack takes no room, so it overlaps no widget on the
+/// panel, whatever its grid place says.
+#[test]
+fn a_light_beside_a_jack_overlaps_nothing() {
+    static WIDGETS: [Widget; 2] = [
+        Widget::knob(0, 0, "count"),
+        Widget::light(1, 1, "picked").beside("high"),
+    ];
+    assert_eq!(check_widgets(&WIDGETS), Ok(()));
+}
+
 /// Only a light stands beside a jack.
 #[test]
 fn only_a_light_stands_beside_a_jack() {
