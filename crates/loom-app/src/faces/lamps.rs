@@ -3,8 +3,8 @@
 //! (module-faces.md, The lamp column).
 
 use super::FaceReadings;
-use loom_canvas::{FacePicture, FaceValue, LampPicture, LampsLive, MAX_LAMPS};
-use loom_core::{FaceDraw, FaceSpec, LampLit, LampWords, LampsDraw, ModuleDescriptor, ModuleId, Node};
+use loom_canvas::{FacePicture, FaceValue, KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS};
+use loom_core::{FaceDraw, FaceSpec, LampCells, LampLit, LampWords, LampsDraw, ModuleDescriptor, ModuleId, Node};
 
 /// The lamp column's drawing, if `face` is one.
 fn draw_of(face: &FaceSpec) -> Option<LampsDraw> {
@@ -14,41 +14,45 @@ fn draw_of(face: &FaceSpec) -> Option<LampsDraw> {
     }
 }
 
-/// How many ports the column spans: its count parameter's top, at most
-/// [`MAX_LAMPS`].
+/// How many ports the column spans: its count parameter's top, or a key
+/// column's twelve, at most [`MAX_LAMPS`].
 pub(crate) fn rows(d: &ModuleDescriptor, draw: &LampsDraw) -> usize {
-    d.param_index(draw.count)
-        .map_or(0, |i| d.params[i].max as usize)
-        .min(MAX_LAMPS)
+    match draw.cells {
+        LampCells::Count(count) => d.param_index(count).map_or(0, |i| d.params[i].max as usize),
+        LampCells::Keys => LampCells::KEYS,
+    }
+    .min(MAX_LAMPS)
 }
 
 /// How many ports are in use now, by the count parameter, within the
-/// column.
+/// column: every key of a key column.
 fn in_use(d: &ModuleDescriptor, draw: &LampsDraw, params: &[f32]) -> usize {
-    let value = d
-        .param_index(draw.count)
-        .and_then(|i| params.get(i))
-        .copied()
-        .unwrap_or(0.0);
+    let Some(count) = draw.cells.count() else {
+        return rows(d, draw);
+    };
+    let value = d.param_index(count).and_then(|i| params.get(i)).copied().unwrap_or(0.0);
     // `max` first, so NaN gives 0.
     (value.round().max(0.0) as usize).min(rows(d, draw))
 }
 
 /// The still picture and its words: a cell for each port in use, and the
-/// face's name and count, as "Step Select lamp column. 4 steps."
+/// face's name and count, as "Step Select lamp column. 4 steps.", or for a
+/// key column, which has no count, its name alone.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let Some(draw) = draw_of(face) else {
         return FaceValue::default();
     };
+    let keys = draw.cells == LampCells::Keys;
     let picture = LampPicture {
         rows: rows(d, &draw),
         cells: in_use(d, &draw, &node.params),
+        keys,
     };
-    let parts = vec![
-        format!("{}.", super::name(d, face, &node.params)),
-        format!("{} {}.", picture.cells, draw.noun),
-    ];
+    let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
+    if !keys {
+        parts.push(format!("{} {}.", picture.cells, draw.noun));
+    }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
     picture.hash(&mut hasher);
@@ -137,15 +141,17 @@ fn port_name(d: &ModuleDescriptor, draw: &LampsDraw, index: usize) -> &'static s
 }
 
 /// The spoken line's live part: "Gate 3 high.", "Fading from In 1 to
-/// In 2.", "State 2.", "Code 5: bits 1 and 3 high.", or with none lit, the
-/// module's own words, as "Off: Enable is low." (module-faces.md, The lamp
-/// column).
+/// In 2.", "State 2.", "Code 5: bits 1 and 3 high.", "Held: C, E, G.",
+/// or with none lit, the module's own words, as "Off: Enable is low."
+/// (module-faces.md, The lamp column).
 pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive) -> String {
     let Some(draw) = draw_of(face) else {
         return String::new();
     };
-    if draw.words == LampWords::Code {
-        return code_words(live);
+    match draw.words {
+        LampWords::Code => return code_words(live),
+        LampWords::Notes => return note_words(live),
+        LampWords::Port(_) | LampWords::Numbered(_) => {}
     }
     let Some(now) = live.now else {
         return draw.off.unwrap_or("").to_string();
@@ -159,6 +165,20 @@ pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive
         (None, LampWords::Numbered(word)) => format!("{word} {}.", now + 1),
         (None, LampWords::Port(verb)) => format!("{} {verb}.", port_name(d, &draw, now)),
         (None, LampWords::Code) => code_words(live),
+        (None, LampWords::Notes) => note_words(live),
+    }
+}
+
+/// The lit keys' names, commas between them so a screen reader pauses:
+/// "Held: C, E, G.", or "Nothing held." No number: the module's Count
+/// readout says how many notes, one a voice, so C3 and C4 are 2 notes on
+/// one key.
+fn note_words(live: &LampsLive) -> String {
+    let names: Vec<&str> = live.lit().filter_map(|key| KEY_NAMES.get(key).copied()).collect();
+    if names.is_empty() {
+        "Nothing held.".to_string()
+    } else {
+        format!("Held: {}.", names.join(", "))
     }
 }
 

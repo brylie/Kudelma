@@ -25,6 +25,32 @@ impl LampLit {
     }
 }
 
+/// How many cells a lamp column has, and how they look.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LampCells {
+    /// Square cells, as many as the whole-number parameter named here,
+    /// which says how many ports are in use; a port past it has no slot.
+    /// The column spans the parameter's top.
+    Count(&'static str),
+    /// Twelve keys, one for each note name from C to B, white for a
+    /// natural and black for a sharp, each with its name inside. They are
+    /// always in use. Note Values (module-faces.md, The lamp column, Keys).
+    Keys,
+}
+
+impl LampCells {
+    /// The number of keys in a key column: the twelve note names.
+    pub const KEYS: usize = 12;
+
+    /// The count parameter, for square cells.
+    pub const fn count(self) -> Option<&'static str> {
+        match self {
+            Self::Count(name) => Some(name),
+            Self::Keys => None,
+        }
+    }
+}
+
 /// How a lamp column says what is lit, after its name and count.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LampWords {
@@ -36,6 +62,9 @@ pub enum LampWords {
     /// The mask as a code, and the cells lit: "Code 5: bits 1 and 3
     /// high.", or "Code 0: no bits high."
     Code,
+    /// The names of the notes lit, with no number: "Held: C, E, G.", or
+    /// "Nothing held."
+    Notes,
 }
 
 /// What a lamp column needs from its module: a cell beside each port of a
@@ -45,11 +74,10 @@ pub struct LampsDraw {
     /// True for a column beside outputs, false beside inputs.
     pub outputs: bool,
     /// The index of the first routed port on its side. The group is the
-    /// ports from here on, as many as the count parameter's top.
+    /// ports from here on, as many as the column's cells.
     pub first: usize,
-    /// The whole-number parameter that says how many ports are in use: a
-    /// port past it has no cell.
-    pub count: &'static str,
+    /// How many cells it has, and how they look.
+    pub cells: LampCells,
     /// Which cells are lit, from a display value.
     pub lit: LampLit,
     /// For a module that fades between its ports: the display value of the
@@ -93,21 +121,29 @@ impl ModuleDescriptor {
                 return Err(format!("a lamp column reads `{name}` as a level display"));
             }
         }
-        let Some(count) = self.param_index(draw.count).map(|i| &self.params[i]) else {
-            return Err(format!("a lamp column counts by `{}`: no such parameter", draw.count));
+        let cells = match draw.cells {
+            LampCells::Count(name) => {
+                let Some(count) = self.param_index(name).map(|i| &self.params[i]) else {
+                    return Err(format!("a lamp column counts by `{name}`: no such parameter"));
+                };
+                if !count.options.integer || count.min < 1.0 {
+                    return Err(format!("a lamp column counts by `{name}`, a whole number from 1"));
+                }
+                count.max as usize
+            }
+            LampCells::Keys => {
+                if !matches!(draw.lit, LampLit::Mask(_)) {
+                    return Err("a key column is lit by a mask: any number of notes is held".to_string());
+                }
+                LampCells::KEYS
+            }
         };
-        if !count.options.integer || count.min < 1.0 {
-            return Err(format!(
-                "a lamp column counts by `{}`, a whole number from 1",
-                draw.count
-            ));
-        }
         let side = if draw.outputs {
             self.outputs.len()
         } else {
             self.inputs.len()
         };
-        if draw.first + count.max as usize > side {
+        if draw.first + cells > side {
             return Err("a lamp column needs a port for each cell up to its count's top".to_string());
         }
         if matches!(draw.lit, LampLit::Mask(_)) && draw.fade.is_some() {

@@ -1,5 +1,6 @@
-//! The words some faces write over their pictures: a waveform's notes
-//! and a bar's place (module-faces.md, The Waveform face, The bar form).
+//! The words some faces write over their pictures: a waveform's notes,
+//! a bar's place, and a key column's names (module-faces.md, The Waveform
+//! face, The bar form, The lamp column).
 
 use super::{CanvasModel, one_line};
 use loom_ui::paint::{Align, TextPainter};
@@ -77,5 +78,31 @@ impl CanvasModel<'_> {
             self.style.surfaces.text_dim,
             clip,
         ));
+    }
+
+    /// A key column's note names, each centred in its key, light on an
+    /// unlit key and dark on a lit one (module-faces.md, The lamp column,
+    /// Keys).
+    pub(super) fn paint_key_names(
+        &self,
+        picture: &crate::face::lamps::LampPicture,
+        live: Option<&crate::face::lamps::LampsLive>,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = self.style.faces.keys.width * zoom;
+        for (name, middle, colour) in crate::face::lamps::key_names(layout, picture, live, self.style) {
+            painter.text(&one_line(
+                name,
+                label_px,
+                room,
+                Align::Center,
+                to_screen(middle),
+                colour,
+                clip,
+            ));
+        }
     }
 }

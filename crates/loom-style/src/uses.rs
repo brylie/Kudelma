@@ -463,6 +463,11 @@ pub const COLOUR_USES: &[ColourUse] = &[
         Use::Mark,
         &[("surfaces.slot", Floor::Mark), ("surfaces.face_well", Floor::Mark)],
     ),
+    // A key column (module-faces.md, The lamp column, Keys): a natural key
+    // stands apart from a sharp, the sunk slot, by 3:1, and a lit key's dark name passes
+    // 4.5:1. The rest of its floors are in `keys_meet_their_floors`.
+    colour("faces.keys.natural", Use::Mark, &[("surfaces.slot", Floor::Mark)]),
+    colour("faces.keys.text", Use::Text, &[("roles.light_on", Floor::Text)]),
     // A threshold the time trace dashes is a mark read against the well.
     colour(
         "icons.colour",

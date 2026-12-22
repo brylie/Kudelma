@@ -11,8 +11,18 @@ use loom_style::Style;
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
 
-/// The most cells a column has: a module routes at most eight ports.
-pub const MAX_LAMPS: usize = 8;
+/// The most cells a column has: a key column's twelve keys, one for each
+/// note name.
+pub const MAX_LAMPS: usize = 12;
+
+/// The note names of a key column's keys, from C at the top, spelled as
+/// the app's other note names are.
+pub const KEY_NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+/// True for a sharp's key, a black key, by its place from C.
+pub const fn is_sharp(index: usize) -> bool {
+    matches!(index % 12, 1 | 3 | 6 | 8 | 10)
+}
 
 /// The still picture: how many rows the column spans, and how many of them
 /// have a cell, since a port past the module's count has none.
@@ -22,6 +32,10 @@ pub struct LampPicture {
     pub rows: usize,
     /// The ports in use, from the first: each has a cell.
     pub cells: usize,
+    /// True for a key column: its cells are keys, white for a natural and
+    /// black for a sharp, each with its note name inside
+    /// (module-faces.md, The lamp column, Keys).
+    pub keys: bool,
 }
 
 /// How lit each cell is now, which the overlay draws. A copy, so the frame
@@ -44,8 +58,8 @@ impl LampsLive {
 }
 
 /// Each cell's place in `layout`'s area, top to bottom: a square
-/// `faces.lamp.cell` across, centred in its port's row, at most as large
-/// as the row.
+/// `faces.lamp.cell` across, or for a key `faces.keys.width` wide and a
+/// cell high, centred in its port's row, at most as large as the row.
 pub fn cells(layout: &FaceLayout, picture: &LampPicture, style: &Style) -> Vec<Rect> {
     places(layout, picture, picture.cells, style)
 }
@@ -55,16 +69,26 @@ fn places(layout: &FaceLayout, picture: &LampPicture, count: usize, style: &Styl
     let area = layout.area;
     let rows = picture.rows.max(1);
     let row = area.height / rows as f32;
-    let side = style.faces.lamp.cell.min(row).min(area.width).max(0.0);
+    let high = style.faces.lamp.cell.min(row).max(0.0);
+    let wide = cell_width(picture.keys, style).min(area.width).max(0.0);
     (0..count.min(picture.rows))
         .map(|i| {
             let middle = Point::new(area.x + area.width * 0.5, area.y + row * (i as f32 + 0.5));
             Rect::new(
-                Point::new(middle.x - side * 0.5, middle.y - side * 0.5),
-                Size::new(side, side),
+                Point::new(middle.x - wide * 0.5, middle.y - high * 0.5),
+                Size::new(wide, high),
             )
         })
         .collect()
+}
+
+/// A cell's width: a key's for a key column, else a square's side.
+pub fn cell_width(keys: bool, style: &Style) -> f32 {
+    if keys {
+        style.faces.keys.width
+    } else {
+        style.faces.lamp.cell
+    }
 }
 
 /// The corner radius of a cell: a slot's.
@@ -72,14 +96,46 @@ fn radius(style: &Style) -> f32 {
     style.canvas.controls.track_radius
 }
 
-/// The still picture: every cell in use as a sunk, unlit slot.
+/// The still picture: every cell in use as a sunk, unlit slot, or in a key
+/// column, a natural's key as a flat mid grey and a sharp's as the slot.
 pub(crate) fn build(layout: &FaceLayout, picture: &LampPicture, style: &Style, shapes: &mut Vec<Shape>) {
     let r = radius(style);
-    shapes.extend(
-        cells(layout, picture, style)
-            .into_iter()
-            .map(|cell| slot(cell, r, style)),
-    );
+    shapes.extend(cells(layout, picture, style).into_iter().enumerate().map(|(i, cell)| {
+        if picture.keys && !is_sharp(i) {
+            Shape::new(cell, r, style.faces.keys.natural, Color::TRANSPARENT, 0.0)
+        } else {
+            slot(cell, r, style)
+        }
+    }));
+}
+
+/// A key column's names, each with its place and colour: the name centred
+/// in its key, `surfaces.text` on an unlit key and `faces.keys.text` on a
+/// lit one, so the lit state has a cue besides its colour
+/// (module-faces.md, The lamp column, Keys). None for square cells.
+pub fn key_names(
+    layout: &FaceLayout,
+    picture: &LampPicture,
+    live: Option<&LampsLive>,
+    style: &Style,
+) -> Vec<(&'static str, Point, Color)> {
+    if !picture.keys {
+        return Vec::new();
+    }
+    cells(layout, picture, style)
+        .into_iter()
+        .zip(KEY_NAMES)
+        .enumerate()
+        .map(|(i, (cell, name))| {
+            let lit = live.is_some_and(|live| live.fills[i] >= 0.5);
+            let colour = if lit {
+                style.faces.keys.text
+            } else {
+                style.surfaces.text
+            };
+            (name, cell.center(), colour)
+        })
+        .collect()
 }
 
 /// The live marks: each lit cell filled in the light colour by how lit it
@@ -101,9 +157,20 @@ impl ModuleView {
     /// The tile's lamp column, if its face is one: which side it stands on,
     /// its first port, and how many ports it routes.
     pub fn lamp_column(&self) -> Option<(bool, usize, usize)> {
+        self.lamp_archetype()
+            .map(|(outputs, first, rows, _)| (outputs, first, rows))
+    }
+
+    /// The tile's lamp column, with whether its cells are keys.
+    fn lamp_archetype(&self) -> Option<(bool, usize, usize, bool)> {
         self.panel.widgets.iter().find_map(|widget| match &widget.kind {
             WidgetViewKind::Face(face) => match face.archetype {
-                Archetype::Lamps { outputs, first, rows } => Some((outputs, usize::from(first), usize::from(rows))),
+                Archetype::Lamps {
+                    outputs,
+                    first,
+                    rows,
+                    keys,
+                } => Some((outputs, usize::from(first), usize::from(rows), keys)),
                 _ => None,
             },
             _ => None,
@@ -117,13 +184,13 @@ impl ModuleView {
             .is_some_and(|(side, first, rows)| side == output && (first..first + rows).contains(&index))
     }
 
-    /// The lamp column's area: a cell wide, from the top of its first
-    /// port's row down through its last, standing where those ports'
-    /// labels start, so each cell is beside its jack.
+    /// The lamp column's area: a cell wide, or a key wide, from the top of
+    /// its first port's row down through its last, standing where those
+    /// ports' labels start, so each cell is beside its jack.
     pub(crate) fn lamp_bounds(&self) -> Option<Rect> {
-        let (output, first, rows) = self.lamp_column()?;
+        let (output, first, rows, keys) = self.lamp_archetype()?;
         let top = self.port_row(output, first);
-        let side = loom_style::DARK.faces.lamp.cell;
+        let side = cell_width(keys, &loom_style::DARK);
         let start = self.label_start(output, first);
         let x = if output {
             self.output_position(first).x - start - side
