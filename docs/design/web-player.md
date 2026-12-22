@@ -14,7 +14,7 @@ The website plays a patch with the real engine, so a visitor can try LoomDSP bef
 
 ## Behaviour
 
-The front page leads with a panel with a Start button, a picture of the sound, and a few sliders. The player and gallery show the same [patch map](patch-library.md#the-picture) as the library, with the waveform over its lower edge. The map stands alone until Play. The waveform follows the live signal only while the patch runs. No audio is recorded at build time. The controls and waveform use pine green (`#70B88C`) on dark surfaces and deep green (`#135437`) on light ones. The patch and its sliders are listed in `site/src/lib/featured.json`.
+The front page leads with a panel with a Start button, a picture of the sound, and a few sliders. The player and gallery show the same [patch map](patch-library.md#the-picture) as the library, with the waveform over its lower edge. The map stands alone until Play. The waveform follows the live signal only while the patch runs. No audio is recorded at build time. The controls and waveform use pine green (`#38AB6F`) on dark surfaces and deep green (`#135437`) on light ones. The patch and its sliders are listed in `site/src/lib/featured.json`.
 
 1. **Nothing loads until Start.** The page shows the size of the download beside the button. *Why:* a visitor on a phone pays for it.
 2. **The patch is the library's own file,** unchanged.
