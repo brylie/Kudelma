@@ -172,13 +172,14 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
         transition("state8_event4", "State 8, event 4", 0.0),
     ],
     role: ModuleRole::Dsp(|_| Box::new(StateMachine::new())),
+    // The lamps beside the gates show the state, so it has no readout.
     panel: Panel::new(
-        9,
+        6,
         3,
         &[
+            Widget::face(0, 0, 0, 0, &STATE_MACHINE_FACE),
             Widget::number(0, 0, "states").wide(3),
-            Widget::readout(3, 0, 3, "state"),
-            Widget::light(6, 0, "changed"),
+            Widget::light(3, 0, "changed"),
         ],
     )
     .beside_ports(),
@@ -207,6 +208,26 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
     ],
     data: &[],
     roles: &[],
+};
+
+/// State Machine's face: a lamp beside each gate, lit for the state it is
+/// in (module-faces.md, The lamp column). Its place comes from the gates,
+/// not from the panel grid, so it declares no size there.
+static STATE_MACHINE_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
+    kind: loom_core::FaceKind::Lamps,
+    handles: &[],
+    reads: &["state"],
+    mode: None,
+    draws: loom_core::FaceDraw::Lamps(loom_core::LampsDraw {
+        outputs: true,
+        first: 0,
+        count: "states",
+        lit: loom_core::LampLit::Port("state"),
+        fade: None,
+        noun: "states",
+        words: loom_core::LampWords::Numbered("State"),
+        off: None,
+    }),
 };
 
 /// State for `loom.logic.state-machine`.

@@ -50,7 +50,7 @@ pub fn shown_item(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<Item
             loom_core::FaceDraw::Bar(draw) => draw.beat().map(ItemRef::display),
             // A lamp column stands for the display of the port in use, as
             // Step Select's `step` (module-faces.md, The lamp column).
-            loom_core::FaceDraw::Lamps(draw) => Some(ItemRef::display(draw.lit)),
+            loom_core::FaceDraw::Lamps(draw) => Some(ItemRef::display(draw.lit.display())),
             _ => None,
         },
         // A ring draws its step out of its module's length parameter, which

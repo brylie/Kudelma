@@ -1,10 +1,10 @@
 //! What a lamp column draws and says, from its module's count parameter
-//! and the display values of the port in use and of a fade
+//! and the display values of the ports in use and of a fade
 //! (module-faces.md, The lamp column).
 
 use super::FaceReadings;
 use loom_canvas::{FacePicture, FaceValue, LampPicture, LampsLive, MAX_LAMPS};
-use loom_core::{FaceDraw, FaceSpec, LampsDraw, ModuleDescriptor, ModuleId, Node};
+use loom_core::{FaceDraw, FaceSpec, LampLit, LampWords, LampsDraw, ModuleDescriptor, ModuleId, Node};
 
 /// The lamp column's drawing, if `face` is one.
 fn draw_of(face: &FaceSpec) -> Option<LampsDraw> {
@@ -76,15 +76,25 @@ fn cell(port: f32, cells: usize) -> Option<usize> {
 
 /// What the column shows now: the port in use lit whole, or, during a
 /// fade, lit by how far the fade has gone and the port it fades from by
-/// the rest. With motion reduced the readings already step every 250 ms,
-/// and a cell holds as a readout does (lights.rs).
+/// the rest; or, lit by a mask, every cell whose bit is set. With motion
+/// reduced the readings already step every 250 ms, and a cell holds as a
+/// readout does (lights.rs).
 pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, readings: &FaceReadings) -> LampsLive {
     let mut live = LampsLive::default();
     let Some(draw) = draw_of(face) else {
         return live;
     };
     let cells = in_use(node.descriptor, &draw, &node.params);
-    let Some(lit) = read(id, widget, face, draw.lit, readings).and_then(|port| cell(port, cells)) else {
+    let port = match draw.lit {
+        LampLit::Port(name) => name,
+        LampLit::Mask(name) => {
+            if let Some(mask) = read(id, widget, face, name, readings) {
+                lit_by_mask(&mut live, mask, cells);
+            }
+            return live;
+        }
+    };
+    let Some(lit) = read(id, widget, face, port, readings).and_then(|port| cell(port, cells)) else {
         return live;
     };
     let fade = draw.fade.and_then(|(from, mix)| {
@@ -103,6 +113,20 @@ pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, re
     live
 }
 
+/// Lights each of the first `cells` cells whose bit is set in `mask`, bit
+/// k - 1 for cell k. A mask that is not a whole number from 0 lights none.
+fn lit_by_mask(live: &mut LampsLive, mask: f32, cells: usize) {
+    if mask < 0.0 || mask.fract() != 0.0 || mask > u32::MAX as f32 {
+        return;
+    }
+    let mask = mask as u32;
+    for (i, fill) in live.fills.iter_mut().enumerate().take(cells) {
+        if mask & (1 << i) != 0 {
+            *fill = 1.0;
+        }
+    }
+}
+
 /// The name of the port at cell `index`, as its label: "Gate 3".
 fn port_name(d: &ModuleDescriptor, draw: &LampsDraw, index: usize) -> &'static str {
     let ports = if draw.outputs { d.outputs } else { d.inputs };
@@ -110,22 +134,41 @@ fn port_name(d: &ModuleDescriptor, draw: &LampsDraw, index: usize) -> &'static s
 }
 
 /// The spoken line's live part: "Gate 3 high.", "Fading from In 1 to
-/// In 2.", or with none lit, the module's own words, as "Off: Enable is
-/// low." (module-faces.md, The lamp column).
+/// In 2.", "State 2.", "Code 5: bits 1 and 3 high.", or with none lit, the
+/// module's own words, as "Off: Enable is low." (module-faces.md, The lamp
+/// column).
 pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive) -> String {
     let Some(draw) = draw_of(face) else {
         return String::new();
     };
+    if draw.words == LampWords::Code {
+        return code_words(live);
+    }
     let Some(now) = live.now else {
         return draw.off.unwrap_or("").to_string();
     };
-    match live.lit().find(|&cell| cell != now) {
-        Some(from) => format!(
+    match (live.lit().find(|&cell| cell != now), draw.words) {
+        (Some(from), _) => format!(
             "Fading from {} to {}.",
             port_name(d, &draw, from),
             port_name(d, &draw, now)
         ),
-        None => format!("{} {}.", port_name(d, &draw, now), draw.verb),
+        (None, LampWords::Numbered(word)) => format!("{word} {}.", now + 1),
+        (None, LampWords::Port(verb)) => format!("{} {verb}.", port_name(d, &draw, now)),
+        (None, LampWords::Code) => code_words(live),
+    }
+}
+
+/// The lit cells as a code and a list: "Code 5: bits 1 and 3 high.",
+/// "Code 4: bit 3 high.", or "Code 0: no bits high."
+fn code_words(live: &LampsLive) -> String {
+    let lit: Vec<usize> = live.lit().collect();
+    let code: u32 = lit.iter().map(|&cell| 1 << cell).sum();
+    let numbers: Vec<String> = lit.iter().map(|cell| (cell + 1).to_string()).collect();
+    match numbers.as_slice() {
+        [] => format!("Code {code}: no bits high."),
+        [one] => format!("Code {code}: bit {one} high."),
+        [rest @ .., last] => format!("Code {code}: bits {} and {last} high.", rest.join(", ")),
     }
 }
 
