@@ -76,7 +76,7 @@ Drawn with the module designer ([module faces](module-faces.md)). Open question.
 
 ### Cost
 
-One voice costs 0.38% of real time and 64 voices 32%, over the [limits](physical-instruments.md#limits) of 0.3% and 16%. **Brylie decides whether this is worth it.** A moving pedal costs the same as a still one. *Why:*
+One voice costs 0.38% of real time and 64 voices 32%, over the [limits](physical-instruments.md#limits) of 0.3% and 16%. The hi-hat keeps 192 modes at this cost, as fewer modes lose the partials that make it sound like metal. A moving pedal costs the same as a still one. *Why:*
 - The modes are added in sixteen running sums.
 - A mode skips the multiply for a touch when nothing touches the plates.
 - A move of the pedal or of Ring only mixes each mode's open and closed loss again, which needs no new tuning.
