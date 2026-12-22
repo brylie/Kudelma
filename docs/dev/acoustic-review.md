@@ -169,6 +169,17 @@ repeat for each window of that band. For a group of multiples, the final
 columns give the note in Hz and the first and last multiple. Keep both
 files with the private run.
 
+### Compare with several real instruments
+
+Put the voice, the recording it aims at and up to four other real
+instruments of the same kind in one case of a `--set` file. Read the peak
+above the median, the spread, the falls and the first 35 ms, in that order.
+For a held note read its [motion and waver](#read-the-plots-and-check-a-run) as well.
+The [specification](../design/instrument-lab.md#compare-with-several-real-instruments)
+says how to read them and what they cannot show. The review gives no score.
+[Two tests of a scorecard](../research/2026-12-22-can-a-scorecard-judge-a-voice.md)
+failed, and the snapshot says why.
+
 ## Play a build
 
 Allow several hundred MB per tour. A tour takes about a minute once
