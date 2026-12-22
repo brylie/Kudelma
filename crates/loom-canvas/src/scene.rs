@@ -1110,7 +1110,9 @@ impl ModuleView {
         } else {
             0.0
         };
-        DARK.label_start(port.shape) + mark + self.port_lamp_shift(output)
+        self.lamp_label_start()
+            .filter(|_| output)
+            .unwrap_or(DARK.label_start(port.shape) + mark)
     }
 
     /// Room for a port's label, in world units: from its start to the

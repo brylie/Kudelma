@@ -188,16 +188,20 @@ impl ModuleView {
         })
     }
 
-    /// How much further in the output labels start when an output has a
-    /// lamp beside its jack: a cell and the gap after it. Every output label
-    /// on that side moves, so they keep one edge and read as a list
-    /// (module-faces.md, The lamp column, A lamp beside one jack).
-    pub(crate) fn port_lamp_shift(&self, output: bool) -> f32 {
-        if output && self.port_lamps().next().is_some() {
-            loom_style::DARK.port_lamp_room()
-        } else {
-            0.0
-        }
+    /// Where a lamp beside an output's jack starts, from the jack's centre:
+    /// where that port's label would start without it. `None` when no output
+    /// has one. A lamp column on the outputs stands on the same line.
+    pub(crate) fn lamp_line(&self) -> Option<f32> {
+        let port = self.outputs.get(self.port_lamps().next()?)?;
+        Some(loom_style::DARK.label_start(port.shape))
+    }
+
+    /// Where every output label starts when an output has a lamp beside its
+    /// jack: past the lamp's cell and the gap after it, the same for every
+    /// output, so the labels keep one edge and read as a list
+    /// (module-faces.md, A lamp beside one jack).
+    pub(crate) fn lamp_label_start(&self) -> Option<f32> {
+        Some(self.lamp_line()? + loom_style::DARK.port_lamp_room())
     }
 
     /// The place of the lamp beside output `index`'s jack, where the label
@@ -207,7 +211,7 @@ impl ModuleView {
     pub(crate) fn port_lamp_bounds(&self, index: usize) -> Rect {
         let row = self.port_row(true, index);
         let side = loom_style::DARK.faces.lamp.cell;
-        let start = self.label_start(true, index) - self.port_lamp_shift(true);
+        let start = self.lamp_line().unwrap_or_else(|| self.label_start(true, index));
         let centre = self.output_position(index).x - start - side * 0.5;
         let wide = side.max(crate::scene::TARGET);
         Rect::new(Point::new(centre - wide * 0.5, row.y), Size::new(wide, ROW))
@@ -270,7 +274,10 @@ impl ModuleView {
         let (output, first, rows, keys) = self.lamp_archetype()?;
         let top = self.port_row(output, first);
         let side = cell_width(keys, &loom_style::DARK);
-        let start = self.label_start(output, first) - self.port_lamp_shift(output);
+        let start = self
+            .lamp_line()
+            .filter(|_| output)
+            .unwrap_or_else(|| self.label_start(output, first));
         let x = if output {
             self.output_position(first).x - start - side
         } else {

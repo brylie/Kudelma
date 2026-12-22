@@ -541,12 +541,19 @@ fn a_lamp_stands_beside_its_jack_and_moves_the_labels_in() {
             "{}: the label starts past the lamp",
             module.id
         );
-        // Each label moves in from where its jack's shape starts it by the
-        // same room, the lamp's cell and the word gap.
-        let room = loom_style::DARK.port_lamp_room();
-        for (output, view) in tile.outputs.iter().enumerate() {
-            let moved = tile.label_start(true, output) - loom_style::DARK.label_start(view.shape);
-            assert_eq!(moved, room, "{} output {output}", module.id);
+        // Every output label starts on one edge, past the lamp's cell and
+        // the word gap, whatever its jack's shape.
+        let edge = |output| tile.output_position(output).x - tile.label_start(true, output);
+        // The label ends a word gap short of the lamp's cell.
+        let cell_left = lamp.x + (lamp.width - loom_style::DARK.faces.lamp.cell) * 0.5;
+        let gap = cell_left - edge(port);
+        assert!(
+            (gap - loom_style::DARK.chrome.space.gap).abs() < 0.01,
+            "{}: {gap}",
+            module.id
+        );
+        for output in 0..tile.outputs.len() {
+            assert_eq!(edge(output), edge(port), "{} output {output}", module.id);
         }
     }
 }
