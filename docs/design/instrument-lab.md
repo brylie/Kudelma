@@ -240,7 +240,7 @@ Four readings are worth following, in this order:
 | Peak above median | One tone stands clear of the rest of its band |
 | Spread in band | The band holds a few tones, or many |
 | Fall by 10 and 20 dB | A band rings longer or shorter than in the recordings |
-| Level in the first 35 ms | The blow is too weak, too strong or missing |
+| Band levels in the first 35 ms | A band of the blow is weak, strong or missing beside the whole sound of that track over its first 80 ms. It says nothing about how loud the track is. |
 
 Read the level of a band beside its peak above the median. A quiet, clean
 band in a dry voice stands clear more easily than the same band in a
