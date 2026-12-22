@@ -136,10 +136,10 @@ const STEP_SELECT_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
         outputs: true,
         first: 0,
         count: "steps",
-        lit: "step",
+        lit: loom_core::LampLit::Port("step"),
         fade: None,
         noun: "steps",
-        verb: "high",
+        words: loom_core::LampWords::Port("high"),
         off: Some("Off: Enable is low."),
     }),
 };
