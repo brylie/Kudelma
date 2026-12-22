@@ -24,8 +24,14 @@ pub(super) fn pointer_hint(learning: bool) -> &'static str {
 }
 
 /// The status line on the focused cell, by whether its level is grabbed.
-pub(super) fn keys_hint(grab: bool) -> &'static str {
-    if grab { GRAB_HINT } else { KEYS_HINT }
+/// In learn mode the keys arm nothing, so it says what the pointer's hint
+/// says: arm each crossing in the inspector.
+pub(super) fn keys_hint(grab: bool, learning: bool) -> &'static str {
+    match (learning, grab) {
+        (true, _) => LEARN_HINT,
+        (false, true) => GRAB_HINT,
+        (false, false) => KEYS_HINT,
+    }
 }
 
 impl CanvasModel<'_> {
@@ -132,8 +138,12 @@ impl CanvasModel<'_> {
                 state.focus.set_grid_cell(None);
                 false
             }
+            // A held Escape's repeats do nothing, so the press that let go
+            // of a grab does not leave the grid too.
             Key::Escape if !command => {
-                state.focus.set_grid_cell(None);
+                if !repeat {
+                    state.focus.set_grid_cell(None);
+                }
                 true
             }
             // Space mutes, once a press.
@@ -184,9 +194,14 @@ impl CanvasModel<'_> {
         out: &mut Reaction,
     ) -> bool {
         match *press.key {
+            // A held key's repeats are taken and do nothing, so holding
+            // Enter does not grab and let go at once, and holding Escape
+            // lets go without leaving the grid as well.
             Key::Enter | Key::Escape if !press.modifiers.shortcut() => {
-                self.end_edit_group(out, true);
-                state.focus.set_grid_cell(Some(GridFocus { grab: false, ..cell }));
+                if !press.repeat {
+                    self.end_edit_group(out, true);
+                    state.focus.set_grid_cell(Some(GridFocus { grab: false, ..cell }));
+                }
                 true
             }
             named @ (Key::Up | Key::Down | Key::Left | Key::Right) if !press.modifiers.shortcut() => {

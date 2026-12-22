@@ -39,8 +39,9 @@ impl CrossingSpec {
     }
 
     /// The crossing where row `row` meets column `column`, both from 0.
+    /// `None` when either is past the grid's end.
     pub fn cell(&self, row: usize, column: usize) -> Option<&Crossing> {
-        if column >= self.columns.len() {
+        if row >= self.rows.len() || column >= self.columns.len() {
             return None;
         }
         self.cells.get(row * self.columns.len() + column)

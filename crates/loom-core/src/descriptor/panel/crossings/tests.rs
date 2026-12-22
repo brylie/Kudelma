@@ -65,6 +65,8 @@ fn a_crossing_grid_of_levels_and_mutes_passes() {
         })
     );
     assert_eq!(GOOD.cell(0, 2), None);
+    assert_eq!(GOOD.cell(1, 0), None, "past the last row");
+    assert_eq!(GOOD.cell(usize::MAX, 0), None, "a row far past the end");
 }
 
 /// The registry refuses a cell missing its level or its mute, a level off

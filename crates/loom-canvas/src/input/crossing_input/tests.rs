@@ -303,3 +303,58 @@ fn a_modulation_line_ends_at_its_cell() {
     let cell = crate::crossings::cell_rect(grid, view, 1, style);
     assert_eq!(end, Point::new(cell.x, cell.center_y()));
 }
+
+/// A press held while another patch opens ends as a drag cut off: it holds
+/// no click for a double-click, and a move after it edits nothing in the
+/// new patch, whose modules may have the same IDs.
+#[test]
+fn a_new_patch_ends_a_held_crossing_press() {
+    let (scene, values, selected) = (scene(), values(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let now = Instant::now();
+    let mut state = CanvasInput {
+        framed_key: Some(0),
+        level_key: Some(0),
+        ..state()
+    };
+    let at = centre(&canvas, 0);
+    press(&canvas, &mut state, at, now);
+    let next = CanvasModel::new(&scene, &selected).values(&values).frame_key(1);
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut out = Reaction::default();
+    next.handle(&mut state, Some(&Event::Redraw), Some(at), bounds, now, &mut out);
+    assert!(edits(out.events).is_empty());
+    assert!(matches!(state.interaction, Interaction::Idle));
+    assert_eq!(state.last_click, None, "no click held");
+    let moved = drag(&next, &mut state, at + Vector::new(0.0, -100.0), now);
+    assert!(edits(moved).is_empty());
+}
+
+/// Another button let go during a press does not end it: the left
+/// button's own release still mutes.
+#[test]
+fn another_button_s_release_keeps_a_crossing_press() {
+    let (scene, values, selected) = (scene(), values(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = state();
+    let now = Instant::now();
+    let at = centre(&canvas, 0);
+    press(&canvas, &mut state, at, now);
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut out = Reaction::default();
+    let right = Event::Pointer(PointerEvent::Released(PointerButton::Right));
+    canvas.handle(&mut state, Some(&right), Some(at), bounds, now, &mut out);
+    assert!(edits(out.events).is_empty());
+    assert!(matches!(state.interaction, Interaction::Crossing(_)), "still held");
+    let events = edits(release(&canvas, &mut state, at, now));
+    assert!(
+        matches!(
+            events.as_slice(),
+            [CanvasEvent::SetControl {
+                part: ControlPart::Mute(0),
+                ..
+            }]
+        ),
+        "{events:?}"
+    );
+}

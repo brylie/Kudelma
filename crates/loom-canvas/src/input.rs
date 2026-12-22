@@ -1411,6 +1411,7 @@ impl<'a> CanvasModel<'a> {
                 },
             );
         }
+        state.forget_cut_crossing();
         if matches!(
             state.interaction,
             Interaction::Moving { .. }

@@ -283,3 +283,14 @@ impl CanvasModel<'_> {
 
 #[cfg(test)]
 pub(super) mod tests;
+
+impl CanvasInput {
+    /// A crossing press cut off is no click: it holds nothing for a
+    /// double-click, as `cancel_crossing` has it. Called before the press
+    /// ends without its release.
+    pub(super) fn forget_cut_crossing(&mut self) {
+        if matches!(self.interaction, Interaction::Crossing(_)) {
+            self.last_click = None;
+        }
+    }
+}

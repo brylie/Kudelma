@@ -14,13 +14,18 @@ fn tap(canvas: &CanvasModel<'_>, state: &mut CanvasInput, key: Key, modifiers: M
 /// Presses `key` with `modifiers` and returns the whole reaction, which
 /// says whether the canvas took the key.
 fn press(canvas: &CanvasModel<'_>, state: &mut CanvasInput, key: Key, modifiers: Modifiers) -> Reaction {
+    stroke(canvas, state, key, modifiers, false)
+}
+
+/// Presses `key`, as its key's repeat when `repeat` is true.
+fn stroke(canvas: &CanvasModel<'_>, state: &mut CanvasInput, key: Key, modifiers: Modifiers, repeat: bool) -> Reaction {
     let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
     let mut out = Reaction::default();
     let event = Event::Key(KeyEvent::Pressed {
         key,
         code: Code::Other,
         modifiers,
-        repeat: false,
+        repeat,
         text: None,
     });
     canvas.handle(state, Some(&event), None, bounds, Instant::now(), &mut out);
@@ -169,4 +174,41 @@ fn inside_the_grid_takes_plus_equals_and_g() {
         out.events.iter().any(|event| matches!(event, CanvasEvent::Camera(_))),
         "Cmd+= zooms"
     );
+}
+
+/// A held Enter grabs once and does not let go on its repeats; a held
+/// Escape lets go once and does not leave the grid on its repeats.
+#[test]
+fn a_held_enter_or_escape_acts_once_in_a_grab() {
+    let (scene, values, selected) = (scene(), values(), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = state();
+    state.focus.set(TILE, GRID_WIDGET, true);
+    tap(&canvas, &mut state, Key::Enter, NONE);
+    tap(&canvas, &mut state, Key::Enter, NONE);
+    assert_eq!(on(&state), Some((0, 0, true)));
+    let held = stroke(&canvas, &mut state, Key::Enter, NONE, true);
+    assert!(held.taken);
+    assert_eq!(on(&state), Some((0, 0, true)), "still grabbed");
+    tap(&canvas, &mut state, Key::Escape, NONE);
+    assert_eq!(on(&state), Some((0, 0, false)), "let go");
+    let held = stroke(&canvas, &mut state, Key::Escape, NONE, true);
+    assert!(held.taken);
+    assert_eq!(on(&state), Some((0, 0, false)), "still inside");
+}
+
+/// In learn mode the focused cell's status line says to arm each crossing
+/// in the inspector, as the pointer's does, since Space and Enter arm
+/// nothing there.
+#[test]
+fn learn_mode_s_keys_hint_points_to_the_inspector() {
+    let (scene, values, selected) = (scene(), values(), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = state();
+    state.focus.set(TILE, GRID_WIDGET, true);
+    tap(&canvas, &mut state, Key::Enter, NONE);
+    assert_eq!(canvas.focused_grid_hint(&state), Some(KEYS_HINT));
+    let learn = crate::LearnView::default();
+    let learning = CanvasModel::new(&scene, &selected).values(&values).learn(Some(&learn));
+    assert_eq!(learning.focused_grid_hint(&state), Some(LEARN_HINT));
 }

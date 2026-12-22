@@ -465,7 +465,7 @@ impl CanvasModel<'_> {
         let cell = state.focus.grid_cell()?;
         let (module, widget) = state.focus.control()?;
         if self.crossings_of(module, widget).is_some() {
-            return Some(super::crossing_keys::keys_hint(cell.grab));
+            return Some(super::crossing_keys::keys_hint(cell.grab, self.learn.is_some()));
         }
         if cell.grab {
             return Some(grab_hint(self.grid_shows(module, widget)));

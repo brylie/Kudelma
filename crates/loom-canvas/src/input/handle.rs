@@ -236,11 +236,13 @@ impl CanvasModel<'_> {
                 }
                 let new_level = state.level_key != Some(self.level_key);
                 if (new_frame || new_level) && bounds.width > 0.0 {
-                    // A grid's press held on a patch's canvas ends as a drag
-                    // cut off, so no edit reaches a module of the new patch
-                    // or level with the same ID. A panel's ends in
-                    // `leave_panel`.
-                    if !self.is_panel() && matches!(state.interaction, Interaction::Grid { .. }) {
+                    // A grid's or a crossing grid's press held on a patch's
+                    // canvas ends as a drag cut off, so no edit reaches a
+                    // module of the new patch or level with the same ID. A
+                    // panel's ends in `leave_panel`.
+                    if !self.is_panel()
+                        && matches!(state.interaction, Interaction::Grid { .. } | Interaction::Crossing(_))
+                    {
                         self.end_gestures(state, out);
                     }
                     self.leave_panel(state, new_frame, out);
@@ -850,6 +852,7 @@ impl CanvasModel<'_> {
                             | Interaction::Expose { .. }
                             | Interaction::Grid { .. }
                             | Interaction::GridBar(_)
+                            | Interaction::Crossing(_)
                     )
                 {
                     return;
