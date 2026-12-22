@@ -182,8 +182,8 @@ fn counter_face() -> (crate::App, ModuleId, usize) {
 
 /// The Counter's face reads its `step`, counted from 1, as a cell from 0,
 /// filled whole with its white edge, and says "Step 3."; a step past the
-/// count, as just after Steps is turned down, shows on the last cell
-/// (module-faces.md, Counting steps).
+/// set count, as when modulation raises Steps, shows on the last cell
+/// while the words say the exact step (module-faces.md, Counting steps).
 #[test]
 fn the_counter_shows_its_step() {
     let (mut app, id, widget) = counter_face();
@@ -203,7 +203,8 @@ fn the_counter_shows_its_step() {
     c.set(id, param!(loom_modules::logic::COUNTER, "steps"), 2.0).unwrap();
     let (live, words) = read(&app, 4.0);
     assert_eq!(live.beat, 1);
-    assert_eq!(words, "Step 2.");
+    assert_eq!(live.step, 4);
+    assert_eq!(words, "Step 4.");
 }
 
 /// The Counter's picture has a cell for each step, in rows of 16 from 17
@@ -225,4 +226,8 @@ fn the_counters_picture_follows_its_steps() {
         assert!(picture.steps);
         assert_eq!(value.line, format!("Counter bar. {steps} steps."));
     }
+    let c = &mut app.session.controller;
+    c.set(id, param!(loom_modules::logic::COUNTER, "steps"), 1.0).unwrap();
+    let node = app.session.controller.graph().node(id).unwrap();
+    assert_eq!(value(d, face, node).line, "Counter bar. 1 step.");
 }

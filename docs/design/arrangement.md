@@ -48,7 +48,7 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 - **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it, and the count is 0. With one step, the count stays 0 and `wrap` does not fire. It is the rule of [Clock Divide](clock.md#clock-divide-details), which fires on that trigger.
 - **Turning `steps` down below the count** shows the last step, and the next trigger wraps. Turning it up again goes on from the count.
 - **At N = 2, neither Phase Trigger nor Phase Scale sees the wrap,** because the phase jumps by exactly half a cycle and a wrap is a jump of more. At N = 1 the phase is always 0. Use `wrap` in both cases.
-- **The face** counts steps from 1, as a musician counts: the bar form in rows of 16, with "Step 3" and "of 16" under the cells ([module faces](module-faces.md#counting-steps)). It replaces the step readout. *Why the words stay:* they say the exact step, which a small drawing of up to 64 steps does not.
+- **The face** counts steps from 1, as a musician counts: the bar form in rows of 16, with "Step 3" and "of 16" under the cells ([module faces](module-faces.md#counting-steps)). *Why the words stay:* they say the exact step, which a small drawing of up to 64 steps does not.
 - **No latency.** The outputs change on the frame of the trigger.
 
 Acceptance criteria:

@@ -136,6 +136,7 @@ fn running_the_past_the_fill_and_the_edge() {
         fill: 0.5,
         running: true,
         whole: false,
+        step: 0,
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     let fills: Vec<[f32; 4]> = shapes.iter().map(|shape| shape.fill()).collect();
@@ -169,6 +170,7 @@ fn stopped_nothing_is_white() {
         fill: 0.4,
         running: false,
         whole: false,
+        step: 0,
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     assert_eq!(shapes.len(), 2, "one beat past and the fill");
@@ -190,6 +192,7 @@ fn reduced_motion_fills_the_beat_whole_with_the_edge_at_its_end() {
         fill: 0.1,
         running: true,
         whole: true,
+        step: 0,
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     assert_eq!(shapes.len(), 2);
@@ -215,6 +218,7 @@ fn a_beat_past_the_last_cell_stays_in_the_row() {
         fill: 2.0,
         running: true,
         whole: false,
+        step: 0,
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     for shape in &shapes {
@@ -292,7 +296,8 @@ fn a_count_of_sixteen_or_fewer_is_one_row() {
     assert!((twenty[16].x - twenty[0].x).abs() < 1e-3);
 }
 
-/// A count's words are "Step 3" and "of 16".
+/// A count's words are "Step 3" and "of 16", and a step past the set
+/// count says its exact step, as "Step 6" and "of 4".
 #[test]
 fn a_counts_words_say_the_step_of_the_steps() {
     let live = BarLive {
@@ -303,4 +308,13 @@ fn a_counts_words_say_the_step_of_the_steps() {
     };
     let [(left, _), (right, _)] = words(&layout(), &BarPicture::steps(16), &live, &DARK);
     assert_eq!((left.as_str(), right.as_str()), ("Step 3", "of 16"));
+    // Modulation raises the count to 6 over a set 4: the last cell, and the
+    // exact step in the words.
+    let past = BarLive {
+        beat: 3,
+        step: 6,
+        ..live
+    };
+    let [(left, _), (right, _)] = words(&layout(), &BarPicture::steps(4), &past, &DARK);
+    assert_eq!((left.as_str(), right.as_str()), ("Step 6", "of 4"));
 }

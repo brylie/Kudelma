@@ -69,6 +69,10 @@ pub struct BarLive {
     /// stands still at its right end, and the row moves only from beat to
     /// beat.
     pub whole: bool,
+    /// For a count, the exact step, from 1, which the words say: past the
+    /// count when modulation raises it, while `beat` stays on the last
+    /// cell. 0 for the transport.
+    pub step: usize,
 }
 
 /// Each cell's place in `layout`'s plot, left to right and then row by
@@ -187,7 +191,7 @@ pub fn words(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, style: &
     let beats = picture.beats().max(1);
     let beat = live.beat.min(beats - 1) + 1;
     let (left, right) = if picture.steps {
-        (format!("Step {beat}"), format!("of {beats}"))
+        (format!("Step {}", live.step.max(beat)), format!("of {beats}"))
     } else {
         (format!("Bar {}", live.bar), format!("beat {beat} of {beats}"))
     };

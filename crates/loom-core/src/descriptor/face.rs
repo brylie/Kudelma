@@ -736,6 +736,16 @@ impl BarDraw {
             Self::Steps { .. } => None,
         }
     }
+
+    /// The display the face stands for where it is exposed, if any: the
+    /// Transport's beat, drawn as a light, or a counter's step, drawn as a
+    /// readout (module-faces.md, The bar form and Counting steps).
+    pub const fn shown(&self) -> Option<&'static str> {
+        match self {
+            Self::Transport { beat, .. } => *beat,
+            Self::Steps { step, .. } => Some(step),
+        }
+    }
 }
 
 /// What a contour face needs from its module (module-faces.md, The contour

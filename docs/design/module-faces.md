@@ -839,10 +839,11 @@ The Counter draws its count as a bar of steps: the same cells, colours, and word
 - **A fixed height.** The rows share the height of one bar row, `faces.bar.cell`, with `faces.bar.gap` between rows, so the face and the tile keep their size at every count. At 4 rows a cell is (36 − 3 × 4) / 4 = 6 px high. Where the usual gaps would leave a cell narrower than the gap, the bar form's tight gaps apply.
 - **Colours.** The bar form's: the steps counted this cycle are `faces.bar.past`, the step now `faces.bar.now`, and steps to come `surfaces.slot`. A count has no movement inside a step, so the step now is filled whole, with the white edge, `faces.now`, at its right end, always. That is the bar form's reduced-motion look, used at every setting.
 - **The words.** "Step 3" at the left, in BODY and `surfaces.text`, and "of 16" at the right, in SMALL and `surfaces.text_dim`, as "Bar 12" and "beat 3 of 4" stand.
-- **Where it comes from.** The Counter's `step` display, counted from 1, and its `steps` parameter. A step past the count, as just after Steps is turned down, shows on the last cell.
+- **Where it comes from.** The Counter's `step` display, counted from 1, and its `steps` parameter. A step past the set count, as when modulation raises Steps, shows on the last cell, and the words say the exact step: "Step 6" and "of 4". *Why:* the cells are the set count's still picture, but the words must tell the truth, and "of 4" with the knob's modulation mark says why the step is past it.
 - **Reduced motion.** The step now changes at most every 250 ms, always to the newest step.
-- **Screen reader.** An image named "Counter bar. 16 steps." with its live part "Step 3.", at most every 250 ms, never through a live region.
+- **Screen reader.** An image named "Counter bar. 16 steps.", or "Counter bar. 1 step.", with its live part "Step 3.", at most every 250 ms, never through a live region.
 - **Wrap** keeps its light under the face. A lamp beside its jack waits for the lamps batch.
+- **Exposure.** The face stands for the `step` display (`BarDraw::Steps`'s `step`), so the exposure picker still offers it, and a surface draws it as a readout of the number, as the lamp column's step is ([sub-patches](sub-patches.md#exposing)).
 
 ### The lamp column
 

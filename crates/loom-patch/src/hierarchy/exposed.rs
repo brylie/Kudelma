@@ -42,12 +42,13 @@ pub fn shown_item(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<Item
         WidgetKind::Meter if descriptor.meter_display(widget).is_some() => Some(ItemRef::display(widget.bind())),
         WidgetKind::Meter | WidgetKind::Scope => Some(ItemRef::output(widget.bind())),
         // A contour face stands for its module's level display, which it
-        // shows as its dots, and a bar face for the Transport's beat, which
-        // it shows as its cells, so each can still be exposed
-        // (module-faces.md, The contour form, The level; The bar form).
+        // shows as its dots, and a bar face for the display its cells show:
+        // the Transport's beat, or a counter's step. So each can still be
+        // exposed (module-faces.md, The contour form, The level; The bar
+        // form; Counting steps).
         WidgetKind::Face { .. } => match widget.face_spec()?.draws {
             loom_core::FaceDraw::Contour(draw) => draw.level.map(ItemRef::display),
-            loom_core::FaceDraw::Bar(draw) => draw.beat().map(ItemRef::display),
+            loom_core::FaceDraw::Bar(draw) => draw.shown().map(ItemRef::display),
             // A lamp column stands for the display of the port in use, as
             // Step Select's `step` (module-faces.md, The lamp column).
             loom_core::FaceDraw::Lamps(draw) => Some(ItemRef::display(draw.lit.display())),

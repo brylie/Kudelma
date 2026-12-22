@@ -31,6 +31,26 @@ const DEEPEST: usize = 64;
 /// "1/8 dotted, 375 ms", as the Delay's Echo time readout had.
 const TEXT_READOUT_WIDTH: u8 = 12;
 
+/// The readout an exposed face draws for a place counted from 1: the
+/// size of a module's own number readout.
+const NUMBER_READOUT: WidgetKind = WidgetKind::Readout {
+    width: 3,
+    height: 3,
+    text: None,
+    empty: None,
+    status: None,
+    strip: false,
+};
+
+/// True when `widget` is a face that stands for a place counted from 1,
+/// a lamp column's or a counter's step, not for a level or a trigger.
+fn shows_a_number(widget: &loom_core::Widget) -> bool {
+    matches!(
+        widget.face_spec().map(|face| face.draws),
+        Some(loom_core::FaceDraw::Lamps(_) | loom_core::FaceDraw::Bar(loom_core::BarDraw::Steps { .. }))
+    )
+}
+
 /// What is known about an exposed item, whatever surface it is on.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ItemFacts {
@@ -93,9 +113,12 @@ impl ItemFacts {
                     .iter()
                     .find(|w| shown_item(descriptor, w).as_ref() == Some(item))
                 {
-                    // A face that stands for a level display draws it as
-                    // a light where it is exposed.
+                    // A face that stands for a level or a trigger draws it
+                    // as a light where it is exposed; one that stands for a
+                    // place counted from 1, a lamp column's or a counter's
+                    // step, as a readout of the number.
                     facts.own = match widget.kind {
+                        WidgetKind::Face { .. } if shows_a_number(widget) => NUMBER_READOUT,
                         WidgetKind::Face { .. } => WidgetKind::Light,
                         kind => kind,
                     };

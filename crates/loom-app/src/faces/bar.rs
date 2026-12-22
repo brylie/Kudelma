@@ -41,7 +41,11 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     let picture = match face.draws {
         FaceDraw::Bar(BarDraw::Steps { steps, .. }) => {
             let n = steps_of(node, steps);
-            parts.push(format!("{n} steps."));
+            parts.push(if n == 1 {
+                "1 step.".to_string()
+            } else {
+                format!("{n} steps.")
+            });
             BarPicture::steps(n)
         }
         _ => {
@@ -104,23 +108,26 @@ pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, re
         fill,
         running,
         whole: readings.reduced,
+        step: 0,
     }
 }
 
 /// Where a count is, for the overlay: the step now, counted from 1 in
-/// `step`, as a cell from 0, a step past the count on the last cell. A
+/// `step`, as a cell from 0, a step past the count on the last cell while
+/// the words keep the exact step. A
 /// count has no movement inside a step, so the step is filled whole with
 /// its white edge, at every motion setting (module-faces.md, Counting
 /// steps). Before any reading it stands on the first step.
 fn steps_live(step: Option<f32>, steps: usize) -> BarLive {
     // `max` first, so a reading under 1 gives the first step.
-    let step = step.map_or(1.0, |step| step.round().max(1.0));
+    let step = step.map_or(1.0, |step| step.round().max(1.0)) as usize;
     BarLive {
         bar: 1,
-        beat: (step as usize - 1).min(steps.max(1) - 1),
+        beat: (step - 1).min(steps.max(1) - 1),
         fill: 1.0,
         running: true,
         whole: true,
+        step,
     }
 }
 
@@ -130,7 +137,7 @@ fn steps_live(step: Option<f32>, steps: usize) -> BarLive {
 pub(crate) fn live_words(face: &FaceSpec, live: &BarLive, beats: usize) -> String {
     let beat = live.beat + 1;
     if matches!(face.draws, FaceDraw::Bar(BarDraw::Steps { .. })) {
-        return format!("Step {beat}.");
+        return format!("Step {}.", live.step.max(beat));
     }
     if live.running {
         format!("Bar {}, beat {beat} of {beats}.", live.bar)
