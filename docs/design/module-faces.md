@@ -1071,7 +1071,7 @@ A lamp beside one jack, with batch 7 of the module overhaul (Agreed):
 - [x] Its hover text is the light's own, with no caption, and its spoken value names the port: "Out: on", "Wrap: fired", "Wrap: off" (`meters_and_lights_show_labels_and_descriptions`, `lights_and_meters_say_their_value`).
 - [x] Its pointer target is at least 24 px each way and belongs to the tile, as a light's does, so the port's row does not take a press on it (`every_pointer_target_is_at_least_24_px`, `the_snapshot_names_what_the_pointer_is_on_and_does`).
 - [x] No built-in label is cut by the lamp at 100%; State Machine's output column grows by 2 grid units, and its Changed lamp stands in the same line as its gate lamp column (`no_built_in_tile_text_is_cut_or_overlaps`, `a_port_lamp_widens_the_output_column_by_whole_units`, `state_machines_lamps_stand_in_one_line`).
-- [ ] Checked by eye on the sheets: Memory, the Counter, and State Machine at normal size, lit and dark, with a long label cut short, and at Reduced zoom.
+- [x] Checked by eye on the sheets: Memory, the Counter, and State Machine at normal size, lit and dark, with a long label cut short, and at Reduced zoom (module designer, ready, 2026-12-22).
 
 The taps face, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed):
 
