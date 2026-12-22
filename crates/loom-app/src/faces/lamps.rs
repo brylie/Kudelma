@@ -68,7 +68,8 @@ fn read(id: ModuleId, widget: usize, face: &FaceSpec, name: &str, readings: &Fac
     value.is_finite().then_some(value)
 }
 
-/// A port counted from 1 as a cell's index, if it names one in use.
+/// A port counted from 1 as a cell's index, if it names one of the
+/// column's rows.
 fn cell(port: f32, cells: usize) -> Option<usize> {
     let port = port.round();
     (port >= 1.0 && port <= cells as f32).then(|| port as usize - 1)
@@ -78,13 +79,15 @@ fn cell(port: f32, cells: usize) -> Option<usize> {
 /// fade, lit by how far the fade has gone and the port it fades from by
 /// the rest; or, lit by a mask, every cell whose bit is set. With motion
 /// reduced the readings already step every 250 ms, and a cell holds as a
-/// readout does (lights.rs).
+/// readout does (lights.rs). A port past the set count lights too, as when
+/// modulation raises the count: the column reads every row, so it never
+/// hides a port in use (module-faces.md, Past the count).
 pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, readings: &FaceReadings) -> LampsLive {
     let mut live = LampsLive::default();
     let Some(draw) = draw_of(face) else {
         return live;
     };
-    let cells = in_use(node.descriptor, &draw, &node.params);
+    let cells = rows(node.descriptor, &draw);
     let port = match draw.lit {
         LampLit::Port(name) => name,
         LampLit::Mask(name) => {
@@ -113,7 +116,7 @@ pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, re
     live
 }
 
-/// Lights each of the first `cells` cells whose bit is set in `mask`, bit
+/// Lights each of the column's `cells` rows whose bit is set in `mask`, bit
 /// k - 1 for cell k. A mask that is not a whole number from 0 lights none.
 fn lit_by_mask(live: &mut LampsLive, mask: f32, cells: usize) {
     if mask < 0.0 || mask.fract() != 0.0 || mask > u32::MAX as f32 {
