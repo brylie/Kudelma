@@ -164,6 +164,9 @@ impl CanvasModel<'_> {
                 }
                 true
             }
+            // Taken while inside, as on a step grid, so they never reach
+            // the canvas.
+            Key::Character(c) if !command && matches!(c.to_ascii_lowercase(), '+' | '=' | 'g') => true,
             _ => false,
         }
     }
@@ -203,7 +206,10 @@ impl CanvasModel<'_> {
                 state.focus.set_grid_cell(None);
                 false
             }
-            _ => true,
+            // A shortcut passes, so undo and save still answer during a
+            // grab. A plain key is taken, so it never reaches the canvas:
+            // Delete never deletes the module.
+            _ => !press.modifiers.shortcut(),
         }
     }
 }

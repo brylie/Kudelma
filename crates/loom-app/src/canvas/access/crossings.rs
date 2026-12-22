@@ -125,7 +125,8 @@ impl CrossingNodes<'_> {
 
     /// The slider of crossing `cell`'s level: named for the crossing,
     /// valued in its level's units, and described in its knob's words,
-    /// then "Muted" while it is muted: "−6.0 dB. Muted".
+    /// then "Muted" while it is muted and "Modulated" while an assignment
+    /// moves it, as its hover text says: "−6.0 dB. Muted".
     fn level(&self, cell: usize) -> Access {
         let name = self.view.names.get(cell).cloned().unwrap_or_default();
         let state = self.detail.cells.cells.get(cell);
@@ -133,6 +134,9 @@ impl CrossingNodes<'_> {
         let mut words = state.map_or_else(String::new, |state| state.text.clone());
         if state.is_some_and(|state| state.muted) {
             words.push_str(". Muted");
+        }
+        if state.is_some_and(|state| state.modulated) {
+            words.push_str(". Modulated");
         }
         let mut access = Access::new(Role::Slider, name)
             .value(slider_value(self.kind, self.detail.level.as_ref(), position))

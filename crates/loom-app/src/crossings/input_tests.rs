@@ -336,4 +336,12 @@ fn a_modulated_cell_is_marked() {
     assert_eq!(marked.iter().filter(|&&on| on).count(), 1, "and no other");
     let lines = ui.app().session.scene.modulations();
     assert_eq!(lines[0].cell, Some(index), "its line ends at the cell");
+    let tree = ui.a11y_tree();
+    let row = tree.node_by_id(&super::tests::grid_id(matrix).with("row").with(2u64));
+    let level = row.node("In 3 to out 2");
+    assert!(
+        level.description().is_some_and(|words| words.ends_with(". Modulated")),
+        "a screen reader hears it: {:?}",
+        level.description()
+    );
 }

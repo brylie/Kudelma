@@ -8,6 +8,12 @@ use std::collections::BTreeSet;
 
 /// Presses `key` with `modifiers` and returns what the canvas reported.
 fn tap(canvas: &CanvasModel<'_>, state: &mut CanvasInput, key: Key, modifiers: Modifiers) -> Vec<CanvasEvent> {
+    press(canvas, state, key, modifiers).events
+}
+
+/// Presses `key` with `modifiers` and returns the whole reaction, which
+/// says whether the canvas took the key.
+fn press(canvas: &CanvasModel<'_>, state: &mut CanvasInput, key: Key, modifiers: Modifiers) -> Reaction {
     let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
     let mut out = Reaction::default();
     let event = Event::Key(KeyEvent::Pressed {
@@ -18,7 +24,7 @@ fn tap(canvas: &CanvasModel<'_>, state: &mut CanvasInput, key: Key, modifiers: M
         text: None,
     });
     canvas.handle(state, Some(&event), None, bounds, Instant::now(), &mut out);
-    out.events
+    out
 }
 
 /// The cell the keyboard is on, as (row, column, grab).
@@ -116,4 +122,51 @@ fn enter_grabs_the_level_and_the_arrows_step_it() {
     assert_eq!(on(&state), Some((0, 0, false)));
     tap(&canvas, &mut state, Key::Right, NONE);
     assert_eq!(on(&state), Some((0, 1, false)));
+}
+
+/// During a grab a shortcut passes on, so Cmd/Ctrl+Z still undoes, while a
+/// plain key is taken: Delete never deletes the module.
+#[test]
+fn a_grab_lets_shortcuts_through_and_takes_plain_keys() {
+    let (scene, values, selected) = (scene(), values(), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = state();
+    state.focus.set(TILE, GRID_WIDGET, true);
+    tap(&canvas, &mut state, Key::Enter, NONE);
+    tap(&canvas, &mut state, Key::Enter, NONE);
+    assert_eq!(on(&state), Some((0, 0, true)));
+    let undo = press(&canvas, &mut state, Key::Character('z'), Modifiers::platform_shortcut());
+    assert!(!undo.taken, "Cmd/Ctrl+Z goes on to the app");
+    let delete = press(&canvas, &mut state, Key::Delete, NONE);
+    assert!(delete.taken);
+    assert!(
+        !delete
+            .events
+            .iter()
+            .any(|event| matches!(event, CanvasEvent::Delete(_))),
+        "{:?}",
+        delete.events
+    );
+    assert_eq!(on(&state), Some((0, 0, true)), "still grabbed");
+}
+
+/// Inside, the grid takes `+`, `=`, and G, as a step grid does, so they
+/// never reach the canvas. With a command key they go on.
+#[test]
+fn inside_the_grid_takes_plus_equals_and_g() {
+    let (scene, values, selected) = (scene(), values(), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = state();
+    state.focus.set(TILE, GRID_WIDGET, true);
+    tap(&canvas, &mut state, Key::Enter, NONE);
+    for c in ['+', '=', 'g', 'G'] {
+        let out = press(&canvas, &mut state, Key::Character(c), NONE);
+        assert!(out.taken, "{c}");
+        assert!(edits(out.events).is_empty(), "{c}");
+    }
+    let out = press(&canvas, &mut state, Key::Character('='), Modifiers::platform_shortcut());
+    assert!(
+        out.events.iter().any(|event| matches!(event, CanvasEvent::Camera(_))),
+        "Cmd+= zooms"
+    );
 }

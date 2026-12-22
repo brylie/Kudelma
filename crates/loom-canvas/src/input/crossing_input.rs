@@ -224,10 +224,6 @@ impl CanvasModel<'_> {
             .then(|| ((cell.lane, cell.step), view.cell_rect(origin, cell.lane, cell.step)))
     }
 
-    /// A crossing cell's hover text: its crossing's name, and its level as
-    /// its knob says it, then "Muted" while it is muted, and in learn mode
-    /// the controllers mapped to its level and its mute
-    /// (panel-widgets.md, Crossing grid, Hover text).
     /// Where a crossing's hover text goes, on screen, so it never covers
     /// a heading: below its cell, or above the whole grid for a cell of the
     /// last row. The rect, and true for below. `None` for any other
@@ -251,6 +247,11 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A crossing cell's hover text: its crossing's name, and its level as
+    /// its knob says it, then "Muted" while it is muted and "Modulated" while an
+    /// assignment moves it, and in learn mode
+    /// the controllers mapped to its level and its mute
+    /// (panel-widgets.md, Crossing grid, Hover text).
     pub(super) fn crossing_hover(
         &self,
         module: u32,
