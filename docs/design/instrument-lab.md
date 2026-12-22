@@ -225,6 +225,43 @@ own lengths. The review exports the readings in `band-curves.csv` with
 the start, centre and end time of each window. It keeps the original
 summary tables and hides the comparisons in a blind listen.
 
+### Compare with several real instruments
+
+One recording is one player, one instrument and one room. A voice can
+differ from it and still sound like the instrument. So the review can
+hold a voice beside several real instruments of its kind. A case takes up
+to six tracks, for instance the voice, the recording it aims at and
+others of the same kind.
+
+Four readings are worth following, in this order:
+
+| Reading | What it can show |
+|---|---|
+| Peak above median | One tone stands clear of the rest of its band |
+| Spread in band | The band holds a few tones, or many |
+| Fall by 10 and 20 dB | A band rings longer or shorter than in the recordings |
+| Level in the first 35 ms | The blow is too weak, too strong or missing |
+
+Read the level of a band beside its peak above the median. A quiet, clean
+band in a dry voice stands clear more easily than the same band in a
+recording with a room. After the attack, a band that is louder or falls
+more slowly in the recording may be the room.
+
+Say how many instruments a range rests on. Several takes of one
+instrument count as one. Fewer than three instruments give no range.
+
+The review gives no score, no verdict, no pass mark and no count of
+differences. *Why:* in [our tests](../research/2026-12-22-can-a-scorecard-judge-a-voice.md)
+one real drum differed from the others of its kind in more readings than
+the bass drum versions that were turned down by ear, and accepted voices
+kept large differences. The readings show where to look. The ear decides.
+
+These four readings do not show whether a held note moves or stands
+still. For that, read how the level and the second to sixth harmonics
+move, the waver, and the [level curves](#compare-the-motion-of-two-levels).
+None of the readings shows whether a voice sounds alive. Our tests also
+missed the faults heard in two shakers.
+
 ### Check the note in a recording
 
 A label names a key. The recording can be sharp, flat or on a different
