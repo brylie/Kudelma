@@ -116,7 +116,7 @@ The example patch, `fm-operator.ron`, is Chowning's brass-like tone (p. 532): a 
 
 ## Drum voice (MT-SRC-09)
 
-A built-in abstraction: one template for a kick, snare, hat, or other percussion. Each rising gate strikes it. It is our own derivation from first principles, built from modules LoomDSP has: a sine whose pitch falls fast after the hit for the body, a noise layer for the snap, a shaper, a filter, and an amplitude decay. The phase restart follows ADR-0012 (rule 3). The exciter, shaper, filter, and amplitude envelope are slots, so a player swaps a part to make another drum.
+A built-in abstraction: one template for a kick, snare, hat, or other percussion. It is the electronic template. For drums that sound like a real kit, use the [Drum](drum.md) module's Kick drum and Snare drum and the [Cymbal](cymbal.md) module's Hi-hat. Each rising gate strikes it. It is our own derivation from first principles, built from modules LoomDSP has: a sine whose pitch falls fast after the hit for the body, a noise layer for the snap, a shaper, a filter, and an amplitude decay. The phase restart follows ADR-0012 (rule 3). The exciter, shaper, filter, and amplitude envelope are slots, so a player swaps a part to make another drum.
 
 - **Ports:** inputs `pitch` (the note), `gate` (each rising edge strikes), and `velocity` (normal 1, as on the Synth voice); output `out`. These are the Voice role's names.
 - **Inside:**

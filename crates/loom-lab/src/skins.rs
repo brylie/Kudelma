@@ -39,6 +39,8 @@ const SNARE_DRUM_CONTROLS: [Control; 7] = {
         Control::new("tension", "How tight the snares are", "%", [0.0, 100.0], 40.0),
     ]
 };
+const BEATER: &str = "Beater (0 % is soft felt, 100 % is hard plastic)";
+const KICK_DRUM_CONTROLS: [Control; 5] = controls(BEATER, Drum::KickDrum);
 const HAND: &str = "Hand (0 % is the palm, 100 % is the fingers)";
 const FRAME_DRUM_CONTROLS: [Control; 5] = controls(HAND, Drum::FrameDrum);
 const HAND_DRUM_CONTROLS: [Control; 5] = controls(HAND, Drum::HandDrum);
@@ -47,6 +49,9 @@ const HAND_DRUM_CONTROLS: [Control; 5] = controls(HAND, Drum::HandDrum);
 /// seconds.
 macro_rules! entry {
     ($id:literal, $name:literal, $pitches:expr, $controls:ident, $kind:expr, $settled:literal, $source:literal) => {
+        entry!($id, $name, $pitches, $controls, $kind, Tuned::Falls($settled), $source)
+    };
+    ($id:literal, $name:literal, $pitches:expr, $controls:ident, $kind:expr, $tuned:expr, $source:literal) => {
         Entry {
             id: $id,
             name: $name,
@@ -54,7 +59,7 @@ macro_rules! entry {
             source: $source,
             struck: true,
             pitches: &$pitches,
-            tuned: Tuned::Falls($settled),
+            tuned: $tuned,
             controls: &$controls,
             make: |rate| Box::new(Played::new($kind, rate)),
         }
@@ -99,7 +104,7 @@ pub const SNARE_DRUM_ENTRY: Entry = entry!(
     [146.83, 185.0, 220.0, 261.63],
     SNARE_DRUM_CONTROLS,
     Drum::SnareDrum,
-    0.08,
+    Tuned::Muted(0.08, "snares"),
     "Modal synthesis of a skin (P. M. Morse, 1948) with measured modes: T. D. Rossing, Physics Today, March 1992; wires with a threshold, as T. D. Rossing describes them, 2000"
 );
 /// The frame drum's.
@@ -121,6 +126,17 @@ pub const HAND_DRUM_ENTRY: Entry = entry!(
     Drum::HandDrum,
     0.2,
     "Modal synthesis of a skin (P. M. Morse, 1948) with measured modes: K. Sørensen, University of Illinois, 2009; the shell's tone from T. D. Rossing, Acoust. Sci. & Tech. 22(3), 2001"
+);
+
+/// The kick drum's.
+pub const KICK_DRUM_ENTRY: Entry = entry!(
+    "kick-drum",
+    "Kick drum",
+    [49.0, 55.0, 61.74, 73.42],
+    KICK_DRUM_CONTROLS,
+    Drum::KickDrum,
+    0.3,
+    "Modal synthesis of a skin (P. M. Morse, 1948) with two skins and the air between them: T. D. Rossing, Physics Today, March 1992; levels and rings fit to the kick of Karoryfer Big Rusty Drums"
 );
 
 /// The seed for the snare wires or the upper ring of the bass drum.

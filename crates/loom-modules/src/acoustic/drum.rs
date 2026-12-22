@@ -10,6 +10,7 @@ use loom_core::{
 };
 use loom_dsp::skins::{Instrument, Settings, Skin};
 
+use super::hand::{Hand, Stroke};
 use super::{GLIDE, Knobs, STILL, bounded, note, strength};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
@@ -18,11 +19,15 @@ use crate::rand::{Streams, seed_from, seed_param};
 /// longer.
 const LONGEST: f32 = 120.0;
 
-/// The bass drum's place in the list. Its upper ring uses the seed.
+/// The bass drum's place in the list.
+#[cfg(test)]
 const BASS: u32 = 2;
 
 /// The snare drum's place in the list, whose wires have controls.
 const SNARE: u32 = 3;
+
+/// How much strokes vary unless set: a player's hand (drum.md, rule 11).
+const VARIATION: f32 = 0.5;
 
 /// The choice of Instrument in `value`.
 #[inline]
@@ -64,8 +69,8 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
     name: "Drum",
     category: "Acoustic",
     family: loom_core::Family::Sources,
-    description: "A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, frame drum, and hand \
-                  drum.",
+    description: "A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, frame drum, hand \
+                  drum, and the kick drum of a drum kit.",
     inputs: &[
         PortSpec {
             name: "pitch",
@@ -112,17 +117,17 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
             label: "Instrument",
             description: "Which drum plays. A new one plays from the next stroke, and moves no other control.",
             min: 0.0,
-            max: 5.0,
+            max: 6.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Timpani", "Tom", "Bass drum", "Snare drum", "Frame drum", "Hand drum"]),
+        .choices(&["Timpani", "Tom", "Bass drum", "Snare drum", "Frame drum", "Hand drum", "Kick drum"]),
         ParamSpec {
             name: "hardness",
             label: "Hardness",
-            description: "What strikes next, from felt to wood, or from the palm to the fingers. 50% is the drum's usual one.",
+            description: "What strikes next, from felt to wood, from the palm to the fingers, or on the kick drum from a felt to a plastic beater. 50% is the drum's usual one.",
             min: 0.0,
             max: 1.0,
             default: 0.5,
@@ -133,7 +138,7 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "position",
             label: "Position",
-            description: "Where the next stroke lands: 0% at the rim, and 100% in the middle of the skin. 50% is the drum's usual place.",
+            description: "Where the next stroke lands: 0% at the rim, and 100% in the middle of the skin. 50% is the drum's usual place. On the snare drum, the stick catches the hoop near 0%: a rimshot.",
             min: 0.0,
             max: 1.0,
             default: 0.5,
@@ -197,21 +202,32 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
         }.smooth(GLIDE)
         .percent()
         .shown_when("instrument", &[SNARE]),
-        seed_param("Picks the sound of the snare wires or the upper ring of the bass drum. The same seed repeats it.")
-            .shown_when("instrument", &[BASS, SNARE]),
+        ParamSpec {
+            name: "variation",
+            label: "Variation",
+            description: "How much one stroke differs from the next, as a player's do. 0% repeats every stroke exactly.",
+            min: 0.0,
+            max: 1.0,
+            default: VARIATION,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent(),
+        seed_param("Picks the sound of the snare wires, the upper ring of the bass drum, and how the strokes vary. The same seed repeats them."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Drum::new(config))),
-    panel: Panel::new(18, 12, &[
-            Widget::face(0, 0, 18, 6, &FACE),
+    panel: Panel::new(19, 12, &[
+            Widget::face(0, 0, 19, 6, &FACE),
             Widget::select(0, 6, "instrument").wide(7),
             Widget::knob(7, 6, "snares"),
             Widget::knob(10, 6, "snare_tension").captioned("Tension"),
             Widget::number(13, 6, "seed"),
             Widget::knob(1, 9, "hardness"),
-            Widget::knob(5, 9, "position"),
-            Widget::knob(8, 9, "pitch_drop").captioned("Drop"),
-            Widget::knob(11, 9, "ring"),
-            Widget::knob(14, 9, "damp"),
+            Widget::knob(4, 9, "position"),
+            Widget::knob(7, 9, "pitch_drop").captioned("Drop"),
+            Widget::knob(10, 9, "ring"),
+            Widget::knob(13, 9, "damp"),
+            Widget::knob(16, 9, "variation"),
         ]),
     displays: &[
         DisplaySpec {
@@ -248,22 +264,30 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// One lane per voice for the wires or the upper ring of the bass drum.
-pub(crate) const DRUM_STREAMS: Streams = Streams::of(&DRUM, 1);
+/// Two lanes per voice: the wires or the upper ring of the bass drum, and the
+/// player's hand.
+pub(crate) const DRUM_STREAMS: Streams = Streams::of(&DRUM, 2);
 
 /// The drum's seed word on the copy at `channel`. The algorithm needs a nonzero word.
 fn word(seed: u32, channel: usize) -> u32 {
     DRUM_STREAMS.word(seed, channel, 0).max(1)
 }
 
+/// The seed word of the player's hand on the copy at `channel`.
+fn hand_word(seed: u32, channel: usize) -> u32 {
+    DRUM_STREAMS.word(seed, channel, 1)
+}
+
 /// State for `loom.acoustic.drum`.
 struct Drum {
     skin: Skin,
+    hand: Hand,
     gate: EdgeDetector,
     /// The controls that wait for a stroke.
     instrument: f32,
     hardness: f32,
     position: f32,
+    variation: f32,
     /// The controls that act at once.
     knobs: Knobs<5>,
     /// The knob's seed, the seed in use, and the copy it was taken for.
@@ -289,6 +313,7 @@ impl Drum {
     const DAMP: usize = param_index!(DRUM, "damp");
     const SNARES: usize = param_index!(DRUM, "snares");
     const SNARE_TENSION: usize = param_index!(DRUM, "snare_tension");
+    const VARIATION: usize = param_index!(DRUM, "variation");
     const SEED: usize = param_index!(DRUM, "seed");
 
     /// The controls that act at once.
@@ -306,10 +331,12 @@ impl Drum {
         let seed = default(Self::SEED) as u32;
         Self {
             skin: Skin::new(config.sample_rate, word(seed, 0)),
+            hand: Hand::new(hand_word(seed, 0)),
             gate: EdgeDetector::new(),
             instrument: default(Self::INSTRUMENT),
             hardness: default(Self::HARDNESS),
             position: default(Self::POSITION),
+            variation: default(Self::VARIATION),
             knobs: Knobs::new(DRUM.params, Self::GLIDING, config.sample_rate),
             seed,
             active: seed,
@@ -324,6 +351,7 @@ impl Drum {
     fn reseed(&mut self, seed: u32) {
         self.active = seed;
         self.skin.reseed(word(seed, self.channel));
+        self.hand = Hand::new(hand_word(seed, self.channel));
     }
 }
 
@@ -335,10 +363,12 @@ impl Module for Drum {
             return false;
         };
         self.skin = other.skin;
+        self.hand = other.hand;
         self.gate = other.gate;
         self.instrument = other.instrument;
         self.hardness = other.hardness;
         self.position = other.position;
+        self.variation = other.variation;
         self.knobs = other.knobs;
         self.seed = other.seed;
         self.active = other.active;
@@ -350,7 +380,8 @@ impl Module for Drum {
     }
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        const INDICES: [usize; 8] = [
+        const INDICES: [usize; 9] = [
+            Drum::VARIATION,
             Drum::INSTRUMENT,
             Drum::HARDNESS,
             Drum::POSITION,
@@ -373,6 +404,7 @@ impl Module for Drum {
         for i in 0..out.len() {
             let [own_drop, own_ring, own_damp, own_snares, own_tension] = self.knobs.tick();
             let own = [
+                self.variation,
                 self.instrument,
                 self.hardness,
                 self.position,
@@ -382,8 +414,17 @@ impl Module for Drum {
                 own_snares,
                 own_tension,
             ];
-            let [instrument, hardness, position, drop, ring, damp, snares, tension] =
-                core::array::from_fn(|k| bounded(&DRUM.params[INDICES[k]], params[k].at_or(i, own[k])));
+            let [
+                variation,
+                instrument,
+                hardness,
+                position,
+                drop,
+                ring,
+                damp,
+                snares,
+                tension,
+            ] = core::array::from_fn(|k| bounded(&DRUM.params[INDICES[k]], params[k].at_or(i, own[k])));
             let next = seed.map_or(i, self.seed, seed_from);
             if next != self.active {
                 self.reseed(next);
@@ -393,7 +434,17 @@ impl Module for Drum {
                 self.pitch = pitch_in[i];
                 self.hz = note(self.pitch, self.hz);
             }
-            let stroke = self.gate.rising(gate[i]).then(|| strength(velocity[i]));
+            let (mut position, mut hardness) = (position, hardness);
+            let stroke = self.gate.rising(gate[i]).then(|| {
+                let aimed = Stroke {
+                    velocity: strength(velocity[i]),
+                    place: position,
+                    hardness,
+                };
+                let played = self.hand.stroke(variation, aimed);
+                (position, hardness) = (played.place, played.hardness);
+                played.velocity
+            });
             let instrument = instrument_of(instrument);
             let hz = if own_note {
                 // What rings keeps its note until the next stroke.
@@ -444,6 +495,7 @@ impl Module for Drum {
             Self::INSTRUMENT => self.instrument = value,
             Self::HARDNESS => self.hardness = value,
             Self::POSITION => self.position = value,
+            Self::VARIATION => self.variation = value,
             Self::SEED => {
                 self.seed = seed_from(value);
                 self.reseed(self.seed);
@@ -472,6 +524,7 @@ impl Module for Drum {
     /// (live patching spec, rule 7).
     fn reset(&mut self) {
         self.skin.reset(word(self.active, self.channel));
+        self.hand = Hand::new(hand_word(self.active, self.channel));
         self.gate.reset();
         self.pitch = 0.0;
         self.hz = note(0.0, 0.0);

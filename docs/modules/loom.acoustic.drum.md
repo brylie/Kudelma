@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, frame drum, and hand drum.
+A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, frame drum, hand drum, and the kick drum of a drum kit.
 
 | | |
 |---|---|
@@ -29,19 +29,20 @@ A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, fram
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Instrument** (`instrument`) | Timpani, Tom, Bass drum, Snare drum, Frame drum, or Hand drum | Tom | Which drum plays. A new one plays from the next stroke, and moves no other control. |
-| **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | What strikes next, from felt to wood, or from the palm to the fingers. 50% is the drum's usual one. |
-| **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 50% | Where the next stroke lands: 0% at the rim, and 100% in the middle of the skin. 50% is the drum's usual place. |
+| **Instrument** (`instrument`) | Timpani, Tom, Bass drum, Snare drum, Frame drum, Hand drum, or Kick drum | Tom | Which drum plays. A new one plays from the next stroke, and moves no other control. |
+| **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | What strikes next, from felt to wood, from the palm to the fingers, or on the kick drum from a felt to a plastic beater. 50% is the drum's usual one. |
+| **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 50% | Where the next stroke lands: 0% at the rim, and 100% in the middle of the skin. 50% is the drum's usual place. On the snare drum, the stick catches the hoop near 0%: a rimshot. |
 | **Pitch drop** (`pitch_drop`) | 0 to 3 | 1 | How far a hard stroke falls to its note: 0 is not at all, 1 is as far as the real drum, and 2 is twice as far. |
 | **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long the main tone rings. At 2 it lasts twice as long. Try 3 for a long concert bass drum. |
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A hand on the skin. Halfway up muffles a bass drum. Fully up stops the ring. |
 | **Snares** (`snares`) | 0 to 1 (shown as 0% to 100%) | 60% | How loud the wires under the skin are. |
 | **Snare tension** (`snare_tension`) | 0 to 1 (shown as 0% to 100%) | 40% | How tight the wires are. Tighter ones need a harder stroke, and stop sooner. |
-| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the sound of the snare wires or the upper ring of the bass drum. The same seed repeats it. |
+| **Variation** (`variation`) | 0 to 1 (shown as 0% to 100%) | 50% | How much one stroke differs from the next, as a player's do. 0% repeats every stroke exactly. |
+| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the sound of the snare wires, the upper ring of the bass drum, and how the strokes vary. The same seed repeats them. |
 
 ## Panel
 
-18 by 12 grid units.
+19 by 12 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
@@ -53,6 +54,7 @@ A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, fram
 - Knob: **Pitch drop** (`pitch_drop`)
 - Knob: **Ring** (`ring`)
 - Knob: **Damp** (`damp`)
+- Knob: **Variation** (`variation`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -76,6 +78,9 @@ The face shows the skin from above, at a slant. The dot is the place where it is
 - For a long concert bass drum, turn **Damp** down to zero and **Ring** up to 3. Raise Damp while the drum rings to cut the tail short.
 - **Ghost notes:** a very soft stroke on the snare drum leaves the wires still. **Snare tension** sets how hard a stroke must be.
 - **A roll:** strokes that come fast build up a little and stay bounded.
+- **A kit:** the **Kick drum** is the bass drum of a drum kit, with a felt or plastic beater. **Hardness** goes from a soft felt to a hard plastic click. With the snare drum and a [Cymbal](loom.acoustic.cymbal.md) hi-hat, it makes a kit.
+- **A rimshot:** on the snare drum, set **Position** below about 12%. The stick also hits the metal hoop, which rings out over the skin.
+- **A drummer's hand:** **Variation** moves the strength, place and touch of each stroke a little, as a player's do. Turn it to 0% for strokes that repeat exactly.
 
 **Instrument**, **Hardness**, and **Position** act at the next stroke. The other controls, and **Pitch**, act on a skin that already rings. The end of the gate does nothing.
 

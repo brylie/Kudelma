@@ -9,6 +9,7 @@
 //! An instrument that no algorithm crate holds yet is a sketch, in [`sketch`].
 
 pub mod bowed;
+pub mod cymbals;
 pub mod instrument;
 pub mod modal;
 pub mod page;
