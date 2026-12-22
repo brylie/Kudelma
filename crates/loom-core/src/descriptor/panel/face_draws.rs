@@ -4,6 +4,7 @@
 //! widget). `check_face` makes the checks every face shares.
 
 use super::*;
+use crate::BarDraw;
 
 impl ModuleDescriptor {
     /// Checks what `face`'s kind of drawing needs of this module, and
@@ -189,17 +190,22 @@ impl ModuleDescriptor {
         Ok(())
     }
 
-    /// Checks a bar face: the displays it reads.
+    /// Checks a bar face: the displays it reads, and for a count of steps,
+    /// its count parameter.
     fn check_bar_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Bar(draw) = face.draws else {
             return Ok(());
         };
-        for name in [draw.place, draw.running] {
+        let reads = match draw {
+            BarDraw::Transport { place, running, .. } => [place, running],
+            BarDraw::Steps { step, .. } => [step, step],
+        };
+        for name in reads {
             if !face.reads.contains(&name) {
                 return Err(format!("a bar face draws `{name}`, so it must read it"));
             }
         }
-        if let Some(beat) = draw.beat
+        if let Some(beat) = draw.beat()
             && self
                 .display_index(beat)
                 .is_none_or(|i| self.displays[i].kind != DisplayKind::Trigger)
@@ -207,6 +213,13 @@ impl ModuleDescriptor {
             return Err(format!(
                 "a bar face stands for `{beat}`, which must be a trigger display"
             ));
+        }
+        if let BarDraw::Steps { steps, .. } = draw
+            && self
+                .param_index(steps)
+                .is_none_or(|i| !self.params[i].options.integer || self.params[i].min < 1.0)
+        {
+            return Err(format!("a bar face counts by `{steps}`, a whole number from 1"));
         }
         if !face.handles.is_empty() {
             return Err("a bar face has no handles: the transport moves it".to_string());
@@ -278,3 +291,6 @@ impl ModuleDescriptor {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

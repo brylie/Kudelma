@@ -33,10 +33,10 @@ Moves one step on each trigger and starts again after the last, and after a rese
 
 ## Panel
 
-9 by 3 grid units.
+12 by 7 grid units.
 
+- Bar face
 - Number: **Steps** (`steps`)
-- Readout: **Step** (`step`): The step it is on, counted from 1.
 - Light: **Wrap** (`wrapped`): Flashes each time it starts again.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

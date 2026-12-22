@@ -231,7 +231,7 @@ const TRANSPORT_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
     handles: &[],
     reads: &["place", "running"],
     mode: None,
-    draws: loom_core::FaceDraw::Bar(loom_core::BarDraw {
+    draws: loom_core::FaceDraw::Bar(loom_core::BarDraw::Transport {
         place: "place",
         running: "running",
         beat: Some("beat"),

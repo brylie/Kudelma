@@ -222,7 +222,7 @@ pub(super) fn fill_bar(
         _ => 0,
     };
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    description.push(crate::faces::bar::live_words(&live, beats));
+    description.push(crate::faces::bar::live_words(face, &live, beats));
     description.push(crate::faces::PRESS_S.to_string());
     let text = description.join(" ");
     let value = WidgetValue {

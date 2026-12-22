@@ -72,13 +72,15 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Counter::new())),
+    // The face counts the steps, so the step has no readout; the number of
+    // steps and the wrap light stand under it.
     panel: Panel::new(
-        9,
-        3,
+        12,
+        7,
         &[
-            Widget::number(0, 0, "steps").wide(3),
-            Widget::readout(3, 0, 3, "step"),
-            Widget::light(6, 0, "wrapped"),
+            Widget::face(0, 0, 12, 4, &COUNTER_FACE),
+            Widget::number(3, 4, "steps").wide(3),
+            Widget::light(6, 4, "wrapped"),
         ],
     ),
     displays: &[
@@ -106,6 +108,19 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     ],
     data: &[],
     roles: &[],
+};
+
+/// Counter's face: its steps as a bar in rows of 16, the step now filled
+/// (module-faces.md, Counting steps).
+const COUNTER_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
+    kind: loom_core::FaceKind::Bar,
+    handles: &[],
+    reads: &["step"],
+    mode: None,
+    draws: loom_core::FaceDraw::Bar(loom_core::BarDraw::Steps {
+        step: "step",
+        steps: "steps",
+    }),
 };
 
 /// State for `loom.clock.counter`.
