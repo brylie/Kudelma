@@ -42,9 +42,9 @@ None.
 
 ## Panel
 
-12 by 4 grid units.
+6 by 2 grid units.
 
-- Readout: **Notes** (`notes`): The note names held now.
+- Lamp column face
 - Readout: **Count** (`count`): How many voices are held.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
