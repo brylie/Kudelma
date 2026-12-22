@@ -47,11 +47,16 @@ impl LampsLive {
 /// `faces.lamp.cell` across, centred in its port's row, at most as large
 /// as the row.
 pub fn cells(layout: &FaceLayout, picture: &LampPicture, style: &Style) -> Vec<Rect> {
+    places(layout, picture, picture.cells, style)
+}
+
+/// The places of the first `count` cells of the column, in use or not.
+fn places(layout: &FaceLayout, picture: &LampPicture, count: usize, style: &Style) -> Vec<Rect> {
     let area = layout.area;
     let rows = picture.rows.max(1);
     let row = area.height / rows as f32;
     let side = style.faces.lamp.cell.min(row).min(area.width).max(0.0);
-    (0..picture.cells.min(picture.rows))
+    (0..count.min(picture.rows))
         .map(|i| {
             let middle = Point::new(area.x + area.width * 0.5, area.y + row * (i as f32 + 0.5));
             Rect::new(
@@ -79,10 +84,12 @@ pub(crate) fn build(layout: &FaceLayout, picture: &LampPicture, style: &Style, s
 
 /// The live marks: each lit cell filled in the light colour by how lit it
 /// is, over its slot. No white and no outline: a lamp takes the light
-/// colours (module-faces.md, rule 4).
+/// colours (module-faces.md, rule 4). A port past the count that is lit,
+/// as when modulation raises the count, gets its lit cell in its row with
+/// no slot under it, so the column never hides a port in use.
 pub(crate) fn marks(layout: &FaceLayout, picture: &LampPicture, live: &LampsLive, style: &Style) -> Vec<Shape> {
     let r = radius(style);
-    cells(layout, picture, style)
+    places(layout, picture, picture.rows, style)
         .into_iter()
         .zip(live.fills)
         .filter(|(_, fill)| *fill > 0.0)

@@ -84,14 +84,19 @@ fn the_cells_follow_the_count_and_the_rows_do_not() {
     }
 }
 
-/// A read past the count, as just after Steps is turned down, lights
-/// nothing rather than a cell that is not drawn.
+/// A port past the set count lights, as when modulation raises Steps
+/// above the set 2 and the module routes gate 5, and the words name it:
+/// the column never hides a port in use (module-faces.md, Past the
+/// count). A read past every row still lights nothing.
 #[test]
-fn a_read_past_the_count_lights_nothing() {
+fn a_port_past_the_set_count_lights_and_is_named() {
     let (mut app, id, widget) = with_face(&STEP_SELECT);
     let c = &mut app.session.controller;
     c.set(id, param!(STEP_SELECT, "steps"), 2.0).unwrap();
-    let (live, _) = live_and_words(&app, id, widget, &[5.0]);
+    let (live, words) = live_and_words(&app, id, widget, &[5.0]);
+    assert_eq!(lit(&live), [4]);
+    assert_eq!(words, "Gate 5 high.");
+    let (live, _) = live_and_words(&app, id, widget, &[9.0]);
     assert!(lit(&live).is_empty());
 }
 
@@ -150,9 +155,10 @@ fn number_to_bits_lights_the_bits_of_its_code() {
 }
 
 /// With Bits at 3 the column draws 3 cells over all 8 rows, so the tile
-/// keeps its size, and a bit past the count lights nothing.
+/// keeps its size. A high bit past the count, as when modulation raises
+/// Bits, still lights its cell, and the words name it.
 #[test]
-fn bits_past_the_count_have_no_cell() {
+fn a_high_bit_past_the_count_still_lights() {
     let (mut app, id, widget) = with_face(&TO_BITS);
     let c = &mut app.session.controller;
     c.set(id, param!(TO_BITS, "bits"), 3.0).unwrap();
@@ -162,8 +168,9 @@ fn bits_past_the_count_have_no_cell() {
         panic!("a lamp picture");
     };
     assert_eq!((picture.cells, picture.rows), (3, 8));
-    let (live, _) = live_and_words(&app, id, widget, &[255.0]);
-    assert_eq!(lit(&live), [0, 1, 2]);
+    let (live, words) = live_and_words(&app, id, widget, &[40.0]);
+    assert_eq!(lit(&live), [3, 5]);
+    assert_eq!(words, "Code 40: bits 4 and 6 high.");
 }
 
 /// A mask that is not a whole number from 0 lights nothing, so a bad

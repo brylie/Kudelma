@@ -87,12 +87,20 @@ fn lit_cells_fill_in_the_light_colour() {
     assert_eq!(marks[1].fill(), packed(DARK.lamp_fill(0.75)));
 }
 
-/// A fill on a cell past the count draws nothing.
+/// A fill on a cell past the count, as when modulation raises the count,
+/// draws its lit cell in that port's row, with no slot under it.
 #[test]
-fn a_fill_past_the_count_draws_nothing() {
+fn a_fill_past_the_count_draws_its_cell_in_its_row() {
     let mut live = LampsLive::default();
     live.fills[6] = 1.0;
-    assert!(marks_of(&LampPicture { rows: 8, cells: 4 }, &live).is_empty());
+    let marks = marks_of(&LampPicture { rows: 8, cells: 4 }, &live);
+    let all = cells(&layout(8), &LampPicture { rows: 8, cells: 8 }, &DARK);
+    assert_eq!(marks.len(), 1);
+    let place = all[6];
+    assert_eq!(marks[0].rect(), [place.x, place.y, place.width, place.height]);
+    let mut slots = Vec::new();
+    build(&layout(8), &LampPicture { rows: 8, cells: 4 }, &DARK, &mut slots);
+    assert_eq!(slots.len(), 4);
 }
 
 /// The marks of `live` over an eight-row column.
