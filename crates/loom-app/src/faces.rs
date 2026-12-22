@@ -1288,8 +1288,7 @@ impl crate::App {
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());
-                let beats = loom_modules::transport::settings_of(&node.params).1.numerator as usize;
-                line.push(bar::live_words(&live, beats));
+                line.push(bar::live_words(face, &live, bar::beats(face, node)));
                 return Some(line.join(" "));
             }
             FaceDraw::Lamps(_) => {

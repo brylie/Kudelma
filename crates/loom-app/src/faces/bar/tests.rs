@@ -44,9 +44,9 @@ fn the_place_is_the_bar_the_beat_and_the_fill() {
     assert_eq!((live.bar, live.beat), (12, 2));
     assert!((live.fill - 0.4).abs() < 1e-3, "{}", live.fill);
     assert!(live.running && !live.whole);
-    assert_eq!(live_words(&live, 4), "Bar 12, beat 3 of 4.");
+    assert_eq!(live_words(face, &live, 4), "Bar 12, beat 3 of 4.");
     let stopped = BarLive { running: false, ..live };
-    assert_eq!(live_words(&stopped, 4), "Stopped at bar 12, beat 3 of 4.");
+    assert_eq!(live_words(face, &stopped, 4), "Stopped at bar 12, beat 3 of 4.");
     // Before any reading it stands at bar 1, beat 1, with nothing filled.
     let none = live_at_start(&app);
     assert_eq!((none.bar, none.beat, none.fill, none.running), (1, 0, 0.0, false));
@@ -74,7 +74,7 @@ fn a_shorter_signature_clamps_the_beat() {
     let live = live(id, widget, face, node, &readings(id, widget, 0.8, 1.0, true));
     assert_eq!(live.beat, 2);
     assert!(live.whole);
-    assert_eq!(live_words(&live, 3), "Bar 1, beat 3 of 3.");
+    assert_eq!(live_words(face, &live, 3), "Bar 1, beat 3 of 3.");
 }
 
 /// The picture has a cell for each beat, grouped as the transport counts
@@ -168,5 +168,61 @@ fn with_reduced_motion_the_bar_steps_once_per_beat() {
     for pair in beats.windows(2).skip(1) {
         let gap = pair[1] - pair[0];
         assert!((460..=540).contains(&gap), "a beat apart: {beats:?}");
+    }
+}
+
+/// A new Counter, and the index of its face widget.
+fn counter_face() -> (crate::App, ModuleId, usize) {
+    let mut app = crate::tests::app();
+    let d = &loom_modules::logic::COUNTER;
+    let id = app.session.controller.add_module(d).unwrap();
+    let widget = d.panel.widgets.iter().position(|w| w.face_spec().is_some()).unwrap();
+    (app, id, widget)
+}
+
+/// The Counter's face reads its `step`, counted from 1, as a cell from 0,
+/// filled whole with its white edge, and says "Step 3."; a step past the
+/// count, as just after Steps is turned down, shows on the last cell
+/// (module-faces.md, Counting steps).
+#[test]
+fn the_counter_shows_its_step() {
+    let (mut app, id, widget) = counter_face();
+    let read = |app: &crate::App, step: f32| {
+        let node = app.session.controller.graph().node(id).unwrap();
+        let face = node.descriptor.panel.widgets[widget].face_spec().unwrap();
+        let mut readings = FaceReadings::default();
+        readings.reads.insert((id.0, widget, 0), step);
+        let live = live(id, widget, face, node, &readings);
+        (live, live_words(face, &live, beats(face, node)))
+    };
+    let (live, words) = read(&app, 3.0);
+    assert_eq!(live.beat, 2);
+    assert!(live.whole && live.running && live.fill == 1.0);
+    assert_eq!(words, "Step 3.");
+    let c = &mut app.session.controller;
+    c.set(id, param!(loom_modules::logic::COUNTER, "steps"), 2.0).unwrap();
+    let (live, words) = read(&app, 4.0);
+    assert_eq!(live.beat, 1);
+    assert_eq!(words, "Step 2.");
+}
+
+/// The Counter's picture has a cell for each step, in rows of 16 from 17
+/// steps, and its still words name the count.
+#[test]
+fn the_counters_picture_follows_its_steps() {
+    let (mut app, id, _) = counter_face();
+    let d = &loom_modules::logic::COUNTER;
+    let face = d.face().unwrap().1;
+    for steps in [4.0, 16.0, 64.0] {
+        let c = &mut app.session.controller;
+        c.set(id, param!(loom_modules::logic::COUNTER, "steps"), steps).unwrap();
+        let node = app.session.controller.graph().node(id).unwrap();
+        let value = value(d, face, node);
+        let FacePicture::Bar(picture) = value.picture else {
+            panic!("a bar picture");
+        };
+        assert_eq!(picture.beats(), steps as usize);
+        assert!(picture.steps);
+        assert_eq!(value.line, format!("Counter bar. {steps} steps."));
     }
 }

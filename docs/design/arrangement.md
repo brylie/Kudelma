@@ -40,7 +40,7 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `phase` (phase), `wrap` (trigger) |
 | Parameters | `steps`, 1 to 64, default 4 |
-| Panel | Number `steps`, readout of the step, wrap light |
+| Panel | The bar face across the top ([module faces](module-faces.md#counting-steps)), then a number for `steps` and the wrap light under it |
 
 - **The phase,** with N for `steps`, is the smallest `f32` that is not below count ÷ N (`loom_dsp::phase::fraction`). *Why rounded up:* rounded to the nearest, a reader with N steps can be one step early. Rounded up, a reader with any number of steps from 1 to 64 is on the right step, and 1/2 is still exactly 1/2 ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
 - **The first trigger plays step 1.** The first trigger after the start or a reset stays on the first step, and the one after it moves. *Why:* it is the rule of every module a clock moves one step at a time ([clock](clock.md#clock-divide-details)): after a reset, the first clock plays the first step, so a clock on the beat plays step 1 on the downbeat. A patch whose triggers mean "this one is done", such as the ends of loops, makes its start the first clock too (rule 4).
@@ -48,7 +48,7 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 - **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it, and the count is 0. With one step, the count stays 0 and `wrap` does not fire. It is the rule of [Clock Divide](clock.md#clock-divide-details), which fires on that trigger.
 - **Turning `steps` down below the count** shows the last step, and the next trigger wraps. Turning it up again goes on from the count.
 - **At N = 2, neither Phase Trigger nor Phase Scale sees the wrap,** because the phase jumps by exactly half a cycle and a wrap is a jump of more. At N = 1 the phase is always 0. Use `wrap` in both cases.
-- **The readout** counts steps from 1. *Why a readout:* it shows the exact step, which a small drawing of up to 64 steps does not. The Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) replaces it.
+- **The face** counts steps from 1, as a musician counts: the bar form in rows of 16, with "Step 3" and "of 16" under the cells ([module faces](module-faces.md#counting-steps)). It replaces the step readout. *Why the words stay:* they say the exact step, which a small drawing of up to 64 steps does not.
 - **No latency.** The outputs change on the frame of the trigger.
 
 Acceptance criteria:

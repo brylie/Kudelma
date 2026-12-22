@@ -47,7 +47,7 @@ pub fn shown_item(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<Item
         // (module-faces.md, The contour form, The level; The bar form).
         WidgetKind::Face { .. } => match widget.face_spec()?.draws {
             loom_core::FaceDraw::Contour(draw) => draw.level.map(ItemRef::display),
-            loom_core::FaceDraw::Bar(draw) => draw.beat.map(ItemRef::display),
+            loom_core::FaceDraw::Bar(draw) => draw.beat().map(ItemRef::display),
             // A lamp column stands for the display of the port in use, as
             // Step Select's `step` (module-faces.md, The lamp column).
             loom_core::FaceDraw::Lamps(draw) => Some(ItemRef::display(draw.lit)),

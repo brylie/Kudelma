@@ -1427,7 +1427,7 @@ static BAR: FaceSpec = FaceSpec {
     handles: &[],
     reads: &["place", "running"],
     mode: None,
-    draws: FaceDraw::Bar(crate::descriptor::BarDraw {
+    draws: FaceDraw::Bar(crate::descriptor::BarDraw::Transport {
         place: "place",
         running: "running",
         beat: Some("beat"),
