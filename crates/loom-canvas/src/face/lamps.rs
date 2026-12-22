@@ -153,7 +153,73 @@ pub(crate) fn marks(layout: &FaceLayout, picture: &LampPicture, live: &LampsLive
         .collect()
 }
 
+/// A lamp beside one jack: its sunk slot, and over it its fill by
+/// `brightness`, in the light colour (module-faces.md, The lamp column, A
+/// lamp beside one jack). The slot is always drawn, so a dark lamp still
+/// shows that it is there. `area` is its row's part beside the jack.
+pub(crate) fn port_lamp(area: Rect, brightness: f32, style: &Style) -> Vec<Shape> {
+    let side = style.faces.lamp.cell.min(area.height).min(area.width).max(0.0);
+    let middle = area.center();
+    let cell = Rect::new(
+        Point::new(middle.x - side * 0.5, middle.y - side * 0.5),
+        Size::new(side, side),
+    );
+    let r = radius(style);
+    let mut shapes = vec![slot(cell, r, style)];
+    let b = brightness.clamp(0.0, 1.0);
+    if b > 0.0 {
+        shapes.push(Shape::new(cell, r, style.lamp_fill(b), Color::TRANSPARENT, 0.0));
+    }
+    shapes
+}
+
 impl ModuleView {
+    /// The outputs with a lamp beside their jack.
+    /// The width of the output column beside the panel, in grid units, or
+    /// `None` for a panel under the ports; a lamp beside a jack widens it.
+    pub(crate) fn beside_columns(&self) -> Option<u8> {
+        crate::scene::beside_columns(self.panel.beside_ports, self.port_lamps().next().is_some())
+    }
+
+    fn port_lamps(&self) -> impl Iterator<Item = usize> + '_ {
+        self.panel.widgets.iter().filter_map(|widget| match widget.kind {
+            WidgetViewKind::Light { beside, .. } if !widget.hidden => beside,
+            _ => None,
+        })
+    }
+
+    /// How much further in the output labels start when an output has a
+    /// lamp beside its jack: a cell and the gap after it. Every output label
+    /// on that side moves, so they keep one edge and read as a list
+    /// (module-faces.md, The lamp column, A lamp beside one jack).
+    pub(crate) fn port_lamp_shift(&self, output: bool) -> f32 {
+        if output && self.port_lamps().next().is_some() {
+            loom_style::DARK.port_lamp_room()
+        } else {
+            0.0
+        }
+    }
+
+    /// The place of the lamp beside output `index`'s jack, where the label
+    /// would start without the lamp: its row high, and a cell wide, or the
+    /// least pointer target if that is wider, centred on the cell (WCAG
+    /// 2.2, SC 2.5.8).
+    pub(crate) fn port_lamp_bounds(&self, index: usize) -> Rect {
+        let row = self.port_row(true, index);
+        let side = loom_style::DARK.faces.lamp.cell;
+        let start = self.label_start(true, index) - self.port_lamp_shift(true);
+        let centre = self.output_position(index).x - start - side * 0.5;
+        let wide = side.max(crate::scene::TARGET);
+        Rect::new(Point::new(centre - wide * 0.5, row.y), Size::new(wide, ROW))
+    }
+
+    /// True when `point` is on a lamp beside a jack. It belongs to the tile,
+    /// as a light does, so its port's row does not take the press there.
+    pub(crate) fn on_port_lamp(&self, point: Point) -> bool {
+        self.port_lamps()
+            .any(|index| self.port_lamp_bounds(index).contains(point))
+    }
+
     /// The tile's lamp column, if its face is one: which side it stands on,
     /// its first port, and how many ports it routes.
     pub fn lamp_column(&self) -> Option<(bool, usize, usize)> {
@@ -184,14 +250,27 @@ impl ModuleView {
             .is_some_and(|(side, first, rows)| side == output && (first..first + rows).contains(&index))
     }
 
+    /// The bounds of a widget that stands on port rows rather than on the
+    /// panel grid: a lamp column, or a lamp beside one jack. `None` for any
+    /// other widget, which the panel grid places.
+    pub(crate) fn lamp_widget_bounds(&self, kind: &WidgetViewKind) -> Option<Option<Rect>> {
+        match kind {
+            WidgetViewKind::Face(face) if matches!(face.archetype, Archetype::Lamps { .. }) => Some(self.lamp_bounds()),
+            WidgetViewKind::Light { beside: Some(port), .. } => Some(Some(self.port_lamp_bounds(*port))),
+            _ => None,
+        }
+    }
+
     /// The lamp column's area: a cell wide, or a key wide, from the top of
     /// its first port's row down through its last, standing where those
-    /// ports' labels start, so each cell is beside its jack.
+    /// ports' labels start, so each cell is beside its jack. A lamp beside
+    /// one jack on the same side stands in the same line, so the column
+    /// does not move in with the labels.
     pub(crate) fn lamp_bounds(&self) -> Option<Rect> {
         let (output, first, rows, keys) = self.lamp_archetype()?;
         let top = self.port_row(output, first);
         let side = cell_width(keys, &loom_style::DARK);
-        let start = self.label_start(output, first);
+        let start = self.label_start(output, first) - self.port_lamp_shift(output);
         let x = if output {
             self.output_position(first).x - start - side
         } else {

@@ -921,6 +921,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             WidgetKind::Light,
             WidgetViewKind::Light {
                 name: loom_canvas::NameSide::Above,
+                beside: None,
             },
         ),
         (

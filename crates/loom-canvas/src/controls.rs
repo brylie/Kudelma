@@ -1121,15 +1121,8 @@ impl ControlGeometry {
                             shapes.extend(triangle(centre, Pointing::Down, controls.arrow[0], style));
                         }
                     }
-                    WidgetViewKind::Light { name } => {
-                        let b = position.clamp(0.0, 1.0);
-                        shapes.push(circle(
-                            light_centre(rect, *name, style),
-                            style.canvas.controls.light,
-                            style.lamp_fill(b),
-                            style.light(b),
-                            style.canvas.controls.light_edge,
-                        ));
+                    WidgetViewKind::Light { name, beside } => {
+                        shapes.extend(light(rect, *name, beside.is_some(), position, style))
                     }
                     WidgetViewKind::Ring { steps } => {
                         shapes.extend(ring_shapes(rect, *steps, position, style, &mut arcs));
@@ -1650,6 +1643,23 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
             Some(circle(centre, dot, style.roles.assignment, Color::TRANSPARENT, 0.0))
         }
     }
+}
+
+/// A light at brightness `position`: a round light by its name, or a lamp
+/// cell when it stands `beside` a jack (module-faces.md, A lamp beside one
+/// jack).
+fn light(rect: Rect, name: NameSide, beside: bool, position: f32, style: &Style) -> Vec<Shape> {
+    if beside {
+        return crate::face::lamps::port_lamp(rect, position, style);
+    }
+    let b = position.clamp(0.0, 1.0);
+    vec![circle(
+        light_centre(rect, name, style),
+        style.canvas.controls.light,
+        style.lamp_fill(b),
+        style.light(b),
+        style.canvas.controls.light_edge,
+    )]
 }
 
 /// Where a number shows how far its modulation reaches: a thin line inside

@@ -335,7 +335,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     crate::surface::view_kind(kind, spec.as_ref())
                 }
                 // Light, and any kind this app does not draw yet.
-                _ => WidgetViewKind::Light { name: NameSide::Above },
+                _ => WidgetViewKind::Light {
+                    name: NameSide::Above,
+                    beside: w.beside.and_then(|port| d.output_index(port)),
+                },
             };
             let kind = match (kind, w.letter) {
                 (WidgetViewKind::Toggle { name, .. }, Some(letter)) => WidgetViewKind::Toggle {
@@ -383,8 +386,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 slot.map_or((caption, HoverText::default()), |s| {
                     (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
-            } else if let WidgetKind::Ring { .. } = w.kind {
-                // A ring draws no caption, as the row beside it names it;
+            } else if matches!(w.kind, WidgetKind::Ring { .. }) || w.beside.is_some() {
+                // A ring draws no caption, as the row beside it names it,
+                // nor does a lamp beside a jack, whose port's label names it;
                 // its caption names its node and titles its hover text
                 // (panel-widgets.md, Ring).
                 let display = d.displays.iter().find(|v| v.name == w.bind());
@@ -462,8 +466,12 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 exposed: false,
                 inert: false,
                 unused: None,
-                given_size: (w.width.is_some() || w.height.is_some() || w.letter.is_some() || w.level)
-                    .then(|| d.widget_size(w)),
+                given_size: (w.width.is_some()
+                    || w.height.is_some()
+                    || w.letter.is_some()
+                    || w.level
+                    || w.beside.is_some())
+                .then(|| d.widget_size(w)),
                 takes_modulation: d.widget_takes_modulation(w),
                 level: w.level,
                 joined: w.joined.map(str::to_string),
@@ -1896,6 +1904,17 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
     let Some(display) = d.displays.iter().find(|v| v.name == w.bind()) else {
         return String::new();
     };
+    // A lamp beside a jack says its port and whether that output is on now
+    // (module-faces.md, A lamp beside one jack).
+    if let Some(port) = w.beside.and_then(|port| d.outputs.iter().find(|p| p.name == port)) {
+        let word = match display.kind {
+            DisplayKind::Trigger if position > 0.0 => "fired",
+            DisplayKind::Trigger => "off",
+            _ if position >= 0.5 => "on",
+            _ => "off",
+        };
+        return format!("{}: {word}", port.label);
+    }
     match display.kind {
         // A value with names says its name (panels.md, Lights).
         DisplayKind::Level | DisplayKind::Voices

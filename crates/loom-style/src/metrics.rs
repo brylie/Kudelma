@@ -68,6 +68,13 @@ impl Style {
         self.canvas.detail.opening / self.canvas.text.label
     }
 
+    /// How far a lamp beside a jack moves that side's port labels in: its
+    /// cell, and the gap between a word and its neighbour, so a label does
+    /// not run into the lamp (module-faces.md, A lamp beside one jack).
+    pub fn port_lamp_room(&self) -> f32 {
+        self.faces.lamp.cell + self.chrome.space.gap
+    }
+
     /// How far along its row a port's label starts from the jack's centre
     /// (round G, G5): the port row's box starts past the activity ring
     /// and its gap, the focus ring takes its width inside the box, and the

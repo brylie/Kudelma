@@ -42,18 +42,31 @@ pub const PADDING: f32 = DARK.canvas.tile.padding;
 /// width is the larger of the panel and the two label columns, and at least
 /// [`MIN_COLUMNS`].
 pub fn tile_size(inputs: usize, outputs: usize, panel_width: u8, panel_height: u8) -> Size {
-    tile_size_of(inputs, outputs, (panel_width, panel_height), false)
+    tile_size_of(inputs, outputs, (panel_width, panel_height), None)
+}
+
+/// The width of the output column beside a panel, in grid units, or `None`
+/// for a panel under the ports. A lamp beside one of the column's jacks
+/// widens it by the fewest whole units that hold the lamp's cell and the
+/// word gap after it, so its labels keep their room (module-faces.md, A lamp
+/// beside one jack).
+pub fn beside_columns(beside_ports: bool, port_lamp: bool) -> Option<u8> {
+    let lamp = DARK.port_lamp_room() / GRID;
+    let lamp = if port_lamp { lamp.ceil() as u8 } else { 0 };
+    beside_ports.then_some(BESIDE_COLUMNS + lamp)
 }
 
 /// [`tile_size`] for a panel that may stand beside the ports: such a panel
-/// starts under the input rows, left of an output column [`LABEL_COLUMNS`]
-/// wide, and the tile is as tall as the taller of the output column and
-/// the inputs with the panel under them (panels.md, Beside the ports).
-pub fn tile_size_of(inputs: usize, outputs: usize, (width, height): (u8, u8), beside_ports: bool) -> Size {
-    let units = match (width, beside_ports) {
+/// starts under the input rows, left of an output column `beside` grid
+/// units wide (from [`beside_columns`]), and the tile is as tall as the
+/// taller of the output column and the inputs with the panel under them
+/// (panels.md, Beside the ports).
+pub fn tile_size_of(inputs: usize, outputs: usize, (width, height): (u8, u8), beside: Option<u8>) -> Size {
+    let beside_ports = beside.is_some();
+    let units = match (width, beside) {
         (0, _) => 0,
-        (width, true) => width.saturating_add(PANEL_MARGIN + BESIDE_COLUMNS),
-        (width, false) => width.saturating_add(PANEL_MARGIN),
+        (width, Some(column)) => width.saturating_add(PANEL_MARGIN + column),
+        (width, None) => width.saturating_add(PANEL_MARGIN),
     };
     let units = units.max(2 * LABEL_COLUMNS).max(MIN_COLUMNS);
     let height = (content_height(inputs, outputs, height, beside_ports) / GRID).ceil() * GRID;

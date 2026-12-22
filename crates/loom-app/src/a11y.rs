@@ -457,36 +457,7 @@ impl crate::App {
         let hierarchy = &self.session.hierarchy;
         let node = graph.node(ModuleId(crate::surface::part_tile(hierarchy, tile.id)));
         let widgets = (0..tile.widgets.len()).map(|index| {
-            // From the panel's description, not from how the widget is
-            // drawn, so the kind agrees with the names `locate` takes.
-            let control = crate::surface::is_control(graph, hierarchy, tile.id, index)
-                || crate::surface::is_inert(hierarchy, tile.id, index);
-            let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
-            let face = described.is_some_and(|w| w.face_spec().is_some());
-            let grid = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
-            let curve = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Curve { .. }));
-            let keys = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Keys { .. }));
-            let show = described.is_some_and(|w| w.shows_grid().is_some());
-            let chord = described.and_then(|w| w.picks_chord());
-            let kind = if let Some((_, field)) = chord {
-                tree::WidgetKey::Chord(field.word())
-            } else if face {
-                tree::WidgetKey::Face
-            } else if grid {
-                tree::WidgetKey::Grid
-            } else if curve {
-                tree::WidgetKey::Curve
-            } else if keys {
-                tree::WidgetKey::Keys
-            } else if show {
-                tree::WidgetKey::Show
-            } else if !control {
-                tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile.id, index))
-            } else if node.is_some() {
-                tree::WidgetKey::Param
-            } else {
-                tree::WidgetKey::Exposed
-            };
+            let kind = widget_key(graph, hierarchy, node, tile.id, index);
             (kind, crate::surface::widget_name(graph, hierarchy, tile.id, index))
         });
         ids.add_tile(tile.id, under, widgets);
@@ -526,6 +497,11 @@ impl crate::App {
                 // "Keyboard, C4 to B4" (panel-widgets.md, Keys).
                 let module = node.map_or("Keys", |node| node.descriptor.name);
                 format!("{module}, {}", keys.range_words())
+            } else if let loom_canvas::WidgetViewKind::Light { beside: Some(port), .. } = view.kind {
+                // A lamp beside a jack is named for its port (module-faces.md,
+                // A lamp beside one jack).
+                node.and_then(|node| node.descriptor.outputs.get(port))
+                    .map_or_else(String::new, |port| port.label.to_string())
             } else if matches!(
                 view.kind,
                 loom_canvas::WidgetViewKind::Grid(_) | loom_canvas::WidgetViewKind::Ring { .. }
@@ -1376,4 +1352,44 @@ struct Inside {
     cell: Option<(usize, usize)>,
     /// The part of a curve, and true for a point's height.
     curve: Option<(loom_canvas::CurvePart, bool)>,
+}
+
+/// What kind of widget panel widget `index` of tile `tile` is, for its
+/// accessibility node. From the panel's description, not from how the
+/// widget is drawn, so the kind agrees with the names `locate` takes.
+fn widget_key(
+    graph: &loom_core::Graph,
+    hierarchy: &loom_patch::Hierarchy,
+    node: Option<&loom_core::Node>,
+    tile: u32,
+    index: usize,
+) -> tree::WidgetKey {
+    let control =
+        crate::surface::is_control(graph, hierarchy, tile, index) || crate::surface::is_inert(hierarchy, tile, index);
+    let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
+    let face = described.is_some_and(|w| w.face_spec().is_some());
+    let grid = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
+    let curve = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Curve { .. }));
+    let keys = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Keys { .. }));
+    let show = described.is_some_and(|w| w.shows_grid().is_some());
+    let chord = described.and_then(|w| w.picks_chord());
+    if let Some((_, field)) = chord {
+        tree::WidgetKey::Chord(field.word())
+    } else if face {
+        tree::WidgetKey::Face
+    } else if grid {
+        tree::WidgetKey::Grid
+    } else if curve {
+        tree::WidgetKey::Curve
+    } else if keys {
+        tree::WidgetKey::Keys
+    } else if show {
+        tree::WidgetKey::Show
+    } else if !control {
+        tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile, index))
+    } else if node.is_some() {
+        tree::WidgetKey::Param
+    } else {
+        tree::WidgetKey::Exposed
+    }
 }

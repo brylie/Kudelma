@@ -390,6 +390,14 @@ fn every_built_in_panel_lays_out_as_before_when_resized() {
                     },
                     _ => None,
                 };
+                // A lamp beside a jack stands on its port's row, as wide as
+                // the least pointer target (module-faces.md, A lamp beside
+                // one jack).
+                if let loom_canvas::WidgetViewKind::Light { beside: Some(_), .. } = tile.panel.widgets[index].kind {
+                    let rect = tile.widget_bounds(index).expect("a lamp beside a jack has bounds");
+                    assert_eq!(rect.width, loom_canvas::TARGET, "{kind} at {size:?}");
+                    continue;
+                }
                 if let Some(keys) = lamps {
                     let rect = tile.widget_bounds(index).expect("a lamp column has bounds");
                     let width = loom_canvas::lamp_cell_width(keys, &loom_style::DARK);

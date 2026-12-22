@@ -79,8 +79,8 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
         7,
         &[
             Widget::face(0, 0, 12, 4, &COUNTER_FACE),
-            Widget::number(3, 4, "steps").wide(3),
-            Widget::light(6, 4, "wrapped"),
+            Widget::number(4, 4, "steps").wide(4),
+            Widget::light(0, 0, "wrapped").beside("wrap"),
         ],
     ),
     displays: &[
