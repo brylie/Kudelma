@@ -62,8 +62,8 @@ pub enum LampWords {
     /// The mask as a code, and the cells lit: "Code 5: bits 1 and 3
     /// high.", or "Code 0: no bits high."
     Code,
-    /// How many notes are lit, and their names: "3 notes: C, E, G.", or
-    /// "No notes."
+    /// The names of the notes lit, with no number: "Held: C, E, G.", or
+    /// "Nothing held."
     Notes,
 }
 

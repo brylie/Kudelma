@@ -373,15 +373,14 @@ crate::group! {
 crate::group! {
     /// A key column's keys (module-faces.md, The lamp column, Keys): a
     /// lamp cell drawn as a key, white for a natural note and black for a
-    /// sharp, with the note's name inside. A lit key is `roles.light_on`,
+    /// sharp, `surfaces.slot` as an unlit cell is, with the note's name
+    /// inside. A lit key is `roles.light_on`,
     /// as every lit cell is.
     pub struct FaceKeys {
         /// A natural note's key: a mid grey, so a lit key differs from it
         /// by 3:1 in lightness, not by hue alone, and its light name text
         /// passes 4.5:1.
         natural: Colour,
-        /// A sharp's key: the sunk slot.
-        sharp: Colour,
         /// The name's text on a lit key: dark, against `roles.light_on`.
         text: Colour,
         /// A key's width, so "C#" fits with its padding; its height is the

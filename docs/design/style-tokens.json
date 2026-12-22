@@ -8555,21 +8555,8 @@
           "org.loomdsp": {
             "kind": "colour",
             "use": "mark",
-            "checked_on": [{ "surface": "faces.keys.sharp", "floor": "mark 3:1", "contrast": 3.21 }],
+            "checked_on": [{ "surface": "surfaces.slot", "floor": "mark 3:1", "contrast": 3.21 }],
             "nearest_role": { "role": "roles.light_off", "delta_e": 8.6, "vision": "tritanopia" }
-          }
-        }
-      },
-      "sharp": {
-        "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.0824, 0.0902, 0.1059], "alpha": 1.0000, "hex": "#15171b" },
-        "$description": "A sharp's key: the sunk slot.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "colour",
-            "use": "decoration",
-            "checked_on": [],
-            "nearest_role": { "role": "roles.warning", "delta_e": 44.3, "vision": "protanopia" }
           }
         }
       },

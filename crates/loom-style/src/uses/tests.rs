@@ -171,13 +171,13 @@ fn keys_meet_their_floors() {
     let lit = DARK.roles.light_on;
     for (what, ground) in [
         ("an unlit natural", keys.natural),
-        ("an unlit sharp", keys.sharp),
+        ("an unlit sharp", DARK.surfaces.slot),
         ("the tile", DARK.surfaces.tile),
     ] {
         let ratio = contrast_ratio(lit, ground);
         assert!(ratio >= 3.0, "a lit key against {what}: {ratio}");
     }
-    for (what, key) in [("natural", keys.natural), ("sharp", keys.sharp)] {
+    for (what, key) in [("natural", keys.natural), ("sharp", DARK.surfaces.slot)] {
         let ratio = contrast_ratio(DARK.surfaces.text, key);
         assert!(ratio >= 4.5, "a name on a {what} key: {ratio}");
     }

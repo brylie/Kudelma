@@ -130,7 +130,6 @@ pub(crate) const FACES: Faces = Faces {
     // 3.4:1, it against the sharp 3.2:1, and light text on it 4.8:1.
     keys: FaceKeys {
         natural: hex(0x65686E),
-        sharp: hex(0x15171B),
         text: hex(0x15171B),
         width: 28.0,
     },

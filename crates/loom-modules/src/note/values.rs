@@ -29,7 +29,7 @@ const fn name_gate(name: &'static str, label: &'static str, description: &'stati
 /// The key column beside the twelve name gates: a key for each note name,
 /// lit while a held note is on it (module-faces.md, The lamp column,
 /// Keys). Its place comes from the ports, so it declares no size on the
-/// panel. The gates start after `count`, the first output.
+/// panel. The gates start at `c`, looked up by name.
 static KEYS_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lamps,
     handles: &[],
@@ -37,7 +37,7 @@ static KEYS_FACE: FaceSpec = FaceSpec {
     mode: None,
     draws: FaceDraw::Lamps(LampsDraw {
         outputs: true,
-        first: 1,
+        first: output_index!(NOTE_VALUES, "c"),
         cells: LampCells::Keys,
         lit: LampLit::Mask("notes"),
         fade: None,
