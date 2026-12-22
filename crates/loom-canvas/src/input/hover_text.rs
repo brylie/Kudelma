@@ -113,6 +113,14 @@ impl CanvasModel<'_> {
             // too.
             Some(Hit::Port(port)) => Some(HoverTarget::Port(port)),
             Some(Hit::Handle { module, widget, handle }) => Some(HoverTarget::Handle(module, widget, handle)),
+            // A crossing grid's cell has its crossing's text; between cells
+            // there is none.
+            Some(Hit::Widget { module, widget }) if self.crossings_of(module, widget).is_some() => {
+                let (view, rect) = self.crossings_of(module, widget)?;
+                let cell = crate::crossings::cell_at(rect, view, state.cursor?, self.style)?;
+                let (row, column) = view.place(cell);
+                Some(HoverTarget::Cell(module, widget, row, column))
+            }
             Some(Hit::Widget { module, widget }) if self.is_control(module, widget) => {
                 // Each edge of an XY pad has its parameter's hover text.
                 let second = state
@@ -303,7 +311,7 @@ impl CanvasModel<'_> {
     }
 
     /// The mapping of one value of a widget that binds two, in learn mode.
-    fn part_label(&self, module: u32, widget: usize, part: ControlPart) -> Option<&str> {
+    pub(super) fn part_label(&self, module: u32, widget: usize, part: ControlPart) -> Option<&str> {
         self.learn?.part_labels.get(&(module, widget, part)).map(String::as_str)
     }
 
@@ -462,45 +470,10 @@ impl CanvasModel<'_> {
                     grid.name_rect(origin, lane, block),
                 ))
             }
-            HoverTarget::Cell(id, widget, lane, step) => {
-                let (view, origin, data) = self.grid_parts(id, widget)?;
-                let hover = &self.scene.module(id)?.panel.widgets.get(widget)?.hover;
-                let lane_view = view.lanes.get(lane)?;
-                let cells = data.lanes.get(lane)?;
-                let cell = cells.get(step)?;
-                let value = super::cell_value_text(cell.value);
-                let gate = if cell.on { "on" } else { "off" };
-                // An attribute view says the attribute; the Value view says
-                // what the cell holds.
-                let holds = match (data.shows.words(lane_view.form, *cell), lane_view.form) {
-                    (Some(words), _) => words,
-                    (None, LaneForm::Gates) => gate.to_owned(),
-                    (None, LaneForm::Values) => value,
-                    (None, LaneForm::Both) => format!("{gate}, {value}"),
-                    (None, LaneForm::Chords) => data
-                        .chords
-                        .get(lane)
-                        .and_then(|chords| chords.get(step)?.clone())
-                        .unwrap_or_else(|| "no chord".to_owned()),
-                };
-                // A note says its name, and that it is the root.
-                let words = if let Some(notes) = &data.notes {
-                    let name = notes.names.get(step).map_or("", String::as_str);
-                    if notes.root == Some(step) {
-                        format!("{name}, {holds}, {}", crate::ROOT_WORD)
-                    } else {
-                        format!("{name}, {holds}")
-                    }
-                } else {
-                    format!("Step {} of {}, {holds}", data.number(step), data.drawn(lane))
-                };
-                Some((
-                    data.lane_name(&lane_view.label),
-                    hover,
-                    Some(Cow::from(words)),
-                    view.cell_rect(origin, lane, step),
-                ))
+            HoverTarget::Cell(id, widget, row, column) if self.crossings_of(id, widget).is_some() => {
+                self.crossing_hover(id, widget, row, column)
             }
+            HoverTarget::Cell(id, widget, lane, step) => self.cell_hover(id, widget, lane, step),
             HoverTarget::Grip(id) => {
                 let grip = crate::scene::grip_target(self.scene.module(id)?)?;
                 Some((crate::hover::GRIP_TEXT, &crate::hover::GRIP_HOVER, None, grip))
@@ -518,6 +491,54 @@ impl CanvasModel<'_> {
                 ))
             }
         }
+    }
+
+    /// A step grid cell's hover text: its lane's whole name, and what the
+    /// cell holds, as its step and the lane's length, or as its note.
+    fn cell_hover(
+        &self,
+        id: u32,
+        widget: usize,
+        lane: usize,
+        step: usize,
+    ) -> Option<(&str, &HoverText, Option<Cow<'_, str>>, Rect)> {
+        let (view, origin, data) = self.grid_parts(id, widget)?;
+        let hover = &self.scene.module(id)?.panel.widgets.get(widget)?.hover;
+        let lane_view = view.lanes.get(lane)?;
+        let cells = data.lanes.get(lane)?;
+        let cell = cells.get(step)?;
+        let value = super::cell_value_text(cell.value);
+        let gate = if cell.on { "on" } else { "off" };
+        // An attribute view says the attribute; the Value view says
+        // what the cell holds.
+        let holds = match (data.shows.words(lane_view.form, *cell), lane_view.form) {
+            (Some(words), _) => words,
+            (None, LaneForm::Gates) => gate.to_owned(),
+            (None, LaneForm::Values) => value,
+            (None, LaneForm::Both) => format!("{gate}, {value}"),
+            (None, LaneForm::Chords) => data
+                .chords
+                .get(lane)
+                .and_then(|chords| chords.get(step)?.clone())
+                .unwrap_or_else(|| "no chord".to_owned()),
+        };
+        // A note says its name, and that it is the root.
+        let words = if let Some(notes) = &data.notes {
+            let name = notes.names.get(step).map_or("", String::as_str);
+            if notes.root == Some(step) {
+                format!("{name}, {holds}, {}", crate::ROOT_WORD)
+            } else {
+                format!("{name}, {holds}")
+            }
+        } else {
+            format!("Step {} of {}, {holds}", data.number(step), data.drawn(lane))
+        };
+        Some((
+            data.lane_name(&lane_view.label),
+            hover,
+            Some(Cow::from(words)),
+            view.cell_rect(origin, lane, step),
+        ))
     }
 }
 

@@ -301,6 +301,14 @@ fn panel_nodes(
             );
             continue;
         }
+        if crossings::add(
+            nodes,
+            (widget_id, detail, widget.bounds),
+            (control, menu, typed),
+            (window, bounds),
+        ) {
+            continue;
+        }
         if let (WidgetViewKind::Grid(view), Some(cells)) = (&detail.kind, &detail.grid) {
             let focused = ids
                 .focus_cell
@@ -357,57 +365,10 @@ fn panel_nodes(
             // not there.
             let access = match piece {
                 Piece::Axis(n) => {
-                    let Some(axis) = crate::a11y::tree::face_axes(&detail.kind).get(n).copied() else {
+                    let Some(access) = axis::access(tile, ids, (widget, detail), n) else {
                         continue;
                     };
-                    let Some(twin) = tile.widgets.get(axis.twin).filter(|twin| !twin.hidden) else {
-                        continue;
-                    };
-                    let twin_detail = ids.detail(tile.id, axis.twin);
-                    let kind = twin_detail.map_or(&detail.kind, |d| &d.kind);
-                    let spec = twin_detail.and_then(|d| d.main.as_ref());
-                    let name = format!("{} handle", axis.label);
-                    // A handle on a choice is a slider over the choice
-                    // index, step 1, as its select steps (module-faces.md,
-                    // A choice as a handle's twin).
-                    let access = match choice_count(kind) {
-                        Some(count) => Access::new(Role::Slider, name)
-                            .value(Value::Number {
-                                value: f64::from(twin.position.round()),
-                                min: 0.0,
-                                max: count.saturating_sub(1) as f64,
-                                step: Some(1.0),
-                            })
-                            .action(Action::Increment)
-                            .action(Action::Decrement)
-                            .action(Action::SetValue),
-                        None => slider(name, kind, spec, twin.position),
-                    };
-                    // Its words are the face's readout with its label, as
-                    // its hover text's are, so a held time says where it
-                    // is held; a label two readouts share names neither,
-                    // and its twin's own text it is (module-faces.md, The
-                    // taps face, The handles).
-                    let mut named = widget.readouts.iter().filter(|(label, _)| *label == axis.label);
-                    let words = match (named.next(), named.next()) {
-                        (Some((_, words)), None) => words.as_str(),
-                        _ => twin.text.as_str(),
-                    };
-                    // A level handle adds what its height means: "40%, the
-                    // height of the second repeat".
-                    let meaning = crate::a11y::tree::face_handle_of_axis(&detail.kind, n)
-                        .and_then(|handle| widget.handle_meanings.get(handle))
-                        .map_or("", String::as_str);
-                    let words = match (words.is_empty(), meaning.is_empty()) {
-                        (_, true) => words.to_string(),
-                        (true, false) => meaning.to_string(),
-                        (false, false) => format!("{words}, {meaning}"),
-                    };
-                    if words.is_empty() {
-                        access
-                    } else {
-                        access.description(words)
-                    }
+                    access
                 }
                 _ => piece_access(widget, detail, piece),
             };
@@ -474,7 +435,7 @@ pub(crate) fn cell_readout(view: &GridView, cells: &GridCells, lane: usize, step
 }
 
 /// The open value field's node, named for what it sets: "Cutoff value".
-fn typed_access(name: &str, typed: &CanvasTyped) -> Access {
+pub(super) fn typed_access(name: &str, typed: &CanvasTyped) -> Access {
     Access::new(Role::TextInput, format!("{name} value"))
         .value(Value::Text(typed.text.clone()))
         .action(Action::SetTextSelection)
@@ -488,7 +449,7 @@ fn add<'a>(nodes: &'a mut CustomNodes, id: &UiId, access: Access, bounds: Rect) 
 }
 
 /// The path of the part `id` under the UI ID of its view.
-fn inside(id: &UiId) -> Vec<loom_ui_core::IdKey> {
+pub(super) fn inside(id: &UiId) -> Vec<loom_ui_core::IdKey> {
     let view = View::of(id).unwrap_or(View::Canvas);
     id.keys()[view.id().keys().len()..].to_vec()
 }
@@ -698,7 +659,8 @@ pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
         WidgetViewKind::Toggle { .. } => Role::Switch,
         WidgetViewKind::Button => Role::Button,
         WidgetViewKind::Select { .. } => Role::ComboBox,
-        WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } => Role::Group,
+        // A crossing grid groups its rows (panel-widgets.md, Crossing grid).
+        WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } | WidgetViewKind::Crossings(_) => Role::Group,
         WidgetViewKind::Keys => Role::Toolbar,
         _ => Role::Image,
     }
@@ -799,8 +761,10 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
                 .action(Action::Increment)
                 .action(Action::Decrement)
         }
-        // One slider per value, inside.
-        WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } => Access::new(role, detail.name.clone()),
+        // One slider per value, inside, or a crossing grid's rows.
+        WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } | WidgetViewKind::Crossings(_) => {
+            Access::new(role, detail.name.clone())
+        }
         WidgetViewKind::Meter { .. } => {
             // The number its text says, never the stored level: the tree
             // does not work the mapping out a second time. Text with no
@@ -944,6 +908,16 @@ const GRABBED: &str = "Grabbed.";
 /// shows, so the line keeps every word of it.
 pub(crate) fn grab_words(shows: GridAttribute) -> String {
     sentences(&[GRABBED.to_owned(), loom_canvas::grab_hint(shows).to_owned()])
+}
+
+/// [`grab_words`] for the cell `cell`: on a crossing grid, its level's
+/// grab line (panel-widgets.md, Crossing grid, Status line).
+pub(crate) fn cell_grab_words(cell: loom_canvas::FocusedCell) -> String {
+    if cell.crossing {
+        sentences(&[GRABBED.to_owned(), loom_canvas::CROSSING_GRAB_HINT.to_owned()])
+    } else {
+        grab_words(cell.shows)
+    }
 }
 
 /// The markers point `point` of `data` holds, as a screen reader says
@@ -1168,7 +1142,7 @@ pub(crate) fn grab_said(
     let (before, after) = (before?, after?);
     let same = (before.lane, before.step) == (after.lane, after.step);
     match (before.grab, after.grab) {
-        (false, true) => Some(grab_words(after.shows)),
+        (false, true) => Some(cell_grab_words(after)),
         (true, false) if same => Some(LET_GO_SAID.to_owned()),
         _ => None,
     }
@@ -1700,8 +1674,10 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         }
         // Built by `canvas_nodes` from the twin it moves, a grid's lanes,
         // cells, and scrollbar by `GridNodes`, a curve's sliders by
-        // `curve_nodes`, and a select's options by `add_list`.
+        // `curve_nodes`, a select's options by `add_list`, and a crossing
+        // grid's by `CrossingNodes`.
         Piece::Option(_)
+        | Piece::Crossing { .. }
         | Piece::Axis(_)
         | Piece::Lane(_)
         | Piece::Cell { .. }
@@ -1746,6 +1722,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         | Piece::Bar
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
+        | Piece::Crossing { .. }
         | Piece::Expand => None,
         Piece::Key(key) => Some(loom_canvas::key_rect(core, key, crate::canvas::canvas_style())),
         Piece::Main => part_bounds(
@@ -1773,6 +1750,9 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         height: found.height,
     })
 }
+
+mod axis;
+mod crossings;
 
 #[cfg(test)]
 mod tests;

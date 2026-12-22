@@ -38,8 +38,11 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
+mod crossing_input;
+mod crossing_keys;
 mod curve_input;
 mod curve_keys;
+mod drag_cancel;
 mod event;
 mod expose_hint;
 mod face_input;
@@ -64,6 +67,10 @@ mod spin_keys;
 mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
+pub use crossing_keys::{
+    GRAB_HINT as CROSSING_GRAB_HINT, KEYS_HINT as CROSSING_KEYS_HINT, LEARN_HINT as CROSSING_LEARN_HINT,
+    POINTER_HINT as CROSSING_HINT,
+};
 pub use curve_input::CurvePart;
 pub use curve_keys::{
     CURVE_BEND_STEP, CURVE_POINT_STEP, POINT_GRAB_HINT, POINT_KEYS_HINT, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
@@ -543,7 +550,10 @@ impl PointerDrag {
             | Interaction::Curve { module, widget, .. }
             | Interaction::Pad { module, widget, .. }
             | Interaction::Handle { module, widget, .. }
-            | Interaction::Range { module, widget, .. } => Self::Knob(*module, *widget),
+            | Interaction::Range { module, widget, .. }
+            | Interaction::Crossing(crossing_input::CrossingPress { module, widget, .. }) => {
+                Self::Knob(*module, *widget)
+            }
             Interaction::Holding { module, widget } | Interaction::Playing { module, widget, .. } => {
                 Self::Button(*module, *widget)
             }
@@ -1409,6 +1419,7 @@ impl<'a> CanvasModel<'a> {
                 | Interaction::Pad { .. }
                 | Interaction::Handle { .. }
                 | Interaction::Range { .. }
+                | Interaction::Crossing(_)
                 | Interaction::Wiring { .. }
                 | Interaction::Depth { .. }
         ) {
@@ -1576,6 +1587,9 @@ enum Interaction {
     /// A step grid's scrollbar is pressed: an arrow, the track, or the
     /// thumb (panel-widgets.md, Step grid, Scrolling).
     GridBar(grid_scroll::BarPress),
+    /// A crossing grid's cell is pressed: a click flips its mute, a drag
+    /// moves its level (panel-widgets.md, Crossing grid, Pointer).
+    Crossing(crossing_input::CrossingPress),
     /// A curve's point or segment is pressed: the curve's drag, from the
     /// press to the release (panel-widgets.md, Curve, Pointer).
     Curve {
@@ -1729,6 +1743,8 @@ impl Interaction {
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
             Self::Scrolling { .. } | Self::GridBar(_) => Cursor::Default,
             Self::Holding { .. } | Self::Playing { .. } => Cursor::Pointer,
+            // A cell's level goes up and down; a click is a press.
+            Self::Crossing(press) => [Cursor::Pointer, Cursor::ResizeVertical][usize::from(press.moved)],
             // A value's drag goes up and down, as a fader's; painting and
             // drawing follow the pointer across the cells.
             Self::Grid { drag, moved, .. } => match drag {
@@ -2115,11 +2131,14 @@ impl CanvasInput {
             .map_or(crate::GridAttribute::Value, |(module, widget)| {
                 model.grid_shows(module, widget)
             });
+        let crossing =
+            (self.focus.control()).is_some_and(|(module, widget)| model.crossings_of(module, widget).is_some());
         let cell = cell_after.map(|cell| FocusedCell {
             lane: cell.lane,
             step: cell.step,
             grab: cell.grab,
             shows,
+            crossing,
         });
         if after != before {
             out.emit(CanvasEvent::FocusChanged(after));

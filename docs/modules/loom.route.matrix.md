@@ -71,40 +71,9 @@ Connects four inputs to four outputs, with a level and a mute at each crossing. 
 
 ## Panel
 
-22 by 13 grid units.
+12 by 10 grid units.
 
-- Knob: **In 1 to out 1** (`in1_to_out1`)
-- Toggle: **Mute in 1 to out 1** (`mute_in1_to_out1`)
-- Knob: **In 1 to out 2** (`in1_to_out2`)
-- Toggle: **Mute in 1 to out 2** (`mute_in1_to_out2`)
-- Knob: **In 1 to out 3** (`in1_to_out3`)
-- Toggle: **Mute in 1 to out 3** (`mute_in1_to_out3`)
-- Knob: **In 1 to out 4** (`in1_to_out4`)
-- Toggle: **Mute in 1 to out 4** (`mute_in1_to_out4`)
-- Knob: **In 2 to out 1** (`in2_to_out1`)
-- Toggle: **Mute in 2 to out 1** (`mute_in2_to_out1`)
-- Knob: **In 2 to out 2** (`in2_to_out2`)
-- Toggle: **Mute in 2 to out 2** (`mute_in2_to_out2`)
-- Knob: **In 2 to out 3** (`in2_to_out3`)
-- Toggle: **Mute in 2 to out 3** (`mute_in2_to_out3`)
-- Knob: **In 2 to out 4** (`in2_to_out4`)
-- Toggle: **Mute in 2 to out 4** (`mute_in2_to_out4`)
-- Knob: **In 3 to out 1** (`in3_to_out1`)
-- Toggle: **Mute in 3 to out 1** (`mute_in3_to_out1`)
-- Knob: **In 3 to out 2** (`in3_to_out2`)
-- Toggle: **Mute in 3 to out 2** (`mute_in3_to_out2`)
-- Knob: **In 3 to out 3** (`in3_to_out3`)
-- Toggle: **Mute in 3 to out 3** (`mute_in3_to_out3`)
-- Knob: **In 3 to out 4** (`in3_to_out4`)
-- Toggle: **Mute in 3 to out 4** (`mute_in3_to_out4`)
-- Knob: **In 4 to out 1** (`in4_to_out1`)
-- Toggle: **Mute in 4 to out 1** (`mute_in4_to_out1`)
-- Knob: **In 4 to out 2** (`in4_to_out2`)
-- Toggle: **Mute in 4 to out 2** (`mute_in4_to_out2`)
-- Knob: **In 4 to out 3** (`in4_to_out3`)
-- Toggle: **Mute in 4 to out 3** (`mute_in4_to_out3`)
-- Knob: **In 4 to out 4** (`in4_to_out4`)
-- Toggle: **Mute in 4 to out 4** (`mute_in4_to_out4`)
+- Widget: `in1_to_out1`
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

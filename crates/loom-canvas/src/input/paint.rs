@@ -1235,16 +1235,30 @@ impl CanvasModel<'_> {
             // A face's words are part of its Full picture; at Reduced it
             // draws its main mark only (panel-widgets.md, rule 9).
             if step == Detail::Full {
-                self.paint_chord_text(module, zoom, label_px, clip, &to_screen, painter);
-                self.paint_flag_text(module, zoom, label_px, clip, &to_screen, painter);
-                self.paint_axis_text(module, zoom, label_px, clip, &to_screen, painter);
-                self.paint_step_numbers(module, zoom, label_px, clip, &to_screen, painter);
-                self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
-                self.paint_corner_marks(state, module, zoom, label_px, clip, &to_screen, painter);
+                self.paint_full_words(state, (module, values), (zoom, label_px, clip), &to_screen, painter);
             }
         }
 
         self.paint_badge_numbers(&steps, visible, (badge_px, zoom, bounds), &to_screen, painter);
+    }
+
+    /// Paints the words a tile shows at Full only: its chord lists, flags,
+    /// axes, step numbers, faces, corner marks, and crossing grids.
+    fn paint_full_words(
+        &self,
+        state: &CanvasInput,
+        (module, values): (&crate::scene::ModuleView, &PanelValues),
+        (zoom, label_px, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        self.paint_chord_text(module, zoom, label_px, clip, to_screen, painter);
+        self.paint_flag_text(module, zoom, label_px, clip, to_screen, painter);
+        self.paint_axis_text(module, zoom, label_px, clip, to_screen, painter);
+        self.paint_step_numbers(module, zoom, label_px, clip, to_screen, painter);
+        self.paint_face_text(state, module, values, zoom, label_px, clip, to_screen, painter);
+        self.paint_corner_marks(state, module, zoom, label_px, clip, to_screen, painter);
+        self.paint_crossing_words((module, values), (zoom, clip), to_screen, painter);
     }
 
     /// The text in a widget's box: a select list's choice, or the value text.
@@ -1595,7 +1609,11 @@ impl CanvasModel<'_> {
         );
 
         let anchor = super::hover_text::anchor_on_screen(state, world, bounds);
-        let at = crate::hover::place(size, anchor, bounds, self.style);
+        let at = match self.crossing_hover_place(state, target, bounds) {
+            Some((anchor, true)) => crate::hover::place_below(size, anchor, bounds, self.style),
+            Some((grid, false)) => crate::hover::place(size, grid, bounds, self.style),
+            None => crate::hover::place(size, anchor, bounds, self.style),
+        };
         // The pointer keeps the text by where it is drawn.
         state.hover_text.painted(crate::hover::Painted {
             target,
@@ -1643,6 +1661,7 @@ fn short_readout(number: &str) -> String {
 }
 
 mod badges;
+mod crossing_words;
 mod empty_hint;
 mod face_words;
 mod value_forms;

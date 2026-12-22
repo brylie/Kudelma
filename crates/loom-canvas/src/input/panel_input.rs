@@ -178,8 +178,23 @@ impl CanvasModel<'_> {
                 );
                 range_nearest(rect, *vertical, low, high, world, self.style)
             }
+            // On a crossing grid, the level of the cell under it
+            // (panel-widgets.md, Crossing grid).
+            (Some(WidgetViewKind::Crossings(view)), Some(rect)) => {
+                crate::crossings::cell_at(rect, view, world, self.style)
+                    .and_then(|cell| u16::try_from(cell).ok())
+                    .map_or(ControlPart::Main, ControlPart::Level)
+            }
             _ => ControlPart::Main,
         }
+    }
+
+    /// True when a cable dropped at `world` on `widget` would land on no
+    /// value: between the cells of a crossing grid, which takes a drop
+    /// only on a cell (panel-widgets.md, Crossing grid).
+    pub(super) fn drop_misses(&self, module: u32, widget: usize, world: Point) -> bool {
+        matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Crossings(_)))
+            && !matches!(self.drop_part(module, widget, world), ControlPart::Level(_))
     }
 
     /// What a double-click at `world` resets: both values of an XY pad, one or
@@ -537,6 +552,25 @@ impl CanvasModel<'_> {
     }
 
     /// Sets one value of a control.
+    /// The keys of a composite widget with an inside: a step grid, a
+    /// crossing grid, or a curve. Returns true when one took the key.
+    fn inside_keys(&self, state: &mut CanvasInput, press: KeyPress<'_>, now: Instant, out: &mut Reaction) -> bool {
+        let handled = self.grid_keys(state, press, now, out)
+            || self.crossing_keys(state, press, now, out)
+            || self.curve_keys(state, press, now, out);
+        // A key inside a crossing grid gives the hover text to the focused
+        // cell, until the pointer moves: one cell is described at a time
+        // (panel-widgets.md, Crossing grid, Hover text).
+        if handled
+            && state.focus.grid_cell().is_some()
+            && let Some((module, widget)) = state.focus.control()
+            && self.crossings_of(module, widget).is_some()
+        {
+            state.focus_first = true;
+        }
+        handled
+    }
+
     pub(super) fn set_part(&self, out: &mut Reaction, module: u32, widget: usize, part: ControlPart, position: f32) {
         self.emit(
             out,
@@ -669,7 +703,7 @@ impl CanvasModel<'_> {
             out.take();
             return true;
         }
-        if self.grid_keys(state, press, now, out) || self.curve_keys(state, press, now, out) {
+        if self.inside_keys(state, press, now, out) {
             out.redraw();
             out.take();
             return true;

@@ -106,6 +106,7 @@ fn a_grab_is_said_and_a_let_go_only_on_its_cell() {
             step,
             grab,
             shows: loom_canvas::GridAttribute::Value,
+            crossing: false,
         })
     };
     assert_eq!(

@@ -33,6 +33,7 @@ mod bands;
 mod budget;
 mod camera;
 mod controls;
+mod crossings;
 mod current_cells;
 mod curve_view;
 mod data_view;
@@ -60,6 +61,7 @@ pub use controls::{
     xy_area, xy_edge_point,
 };
 pub use controls::{arrow_share, arrow_step, part_bounds, range_bar_point, range_handle_target, range_piece_step};
+pub use crossings::{CrossingCell, CrossingsValue, CrossingsView, cell_at as crossing_at, cell_rect as crossing_rect};
 pub use current_cells::CurrentCells;
 pub use curve_view::{
     AXIS_UNITS, CurveData, CurveFlag, CurveLayout, CurveView, FlagPlace, FlagShape, QUARTER_WORDS, QUARTERS,
@@ -107,6 +109,7 @@ pub use input::{
     cell_field_value, cell_value, cell_value_text, detail, grab_hint, grid_value_step, outline_dashes, panel_grip,
     panel_room,
 };
+pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{

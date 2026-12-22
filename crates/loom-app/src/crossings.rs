@@ -1,0 +1,193 @@
+//! The crossing grid in the app (panel-widgets.md, Crossing grid): its
+//! view from the descriptor, and each crossing's level and mute as the
+//! cells draw them.
+
+use loom_canvas::{CrossingCell, CrossingsValue, CrossingsView};
+use loom_core::{CrossingSpec, ModuleDescriptor, Node, WidgetKind};
+
+/// The view of a crossing grid: its size, its headings from the ports'
+/// labels, and each crossing's name from its level's label.
+pub fn view(d: &ModuleDescriptor, spec: &CrossingSpec) -> CrossingsView {
+    let label = |ports: &[loom_core::PortSpec], name: &str| {
+        ports
+            .iter()
+            .find(|port| port.name == name)
+            .map_or_else(|| name.to_string(), |port| port.label.to_string())
+    };
+    CrossingsView {
+        size: spec.size(),
+        rows: spec.rows.iter().map(|name| label(d.inputs, name)).collect(),
+        columns: spec.columns.iter().map(|name| label(d.outputs, name)).collect(),
+        names: spec
+            .cells
+            .iter()
+            .map(|cell| bound(d, cell.level).map_or_else(|| cell.level.to_string(), |p| d.params[p].label.to_string()))
+            .collect(),
+    }
+}
+
+/// Each crossing's state, row by row, from the module's parameters: its
+/// set values, never a modulated one, so the numbers never flicker.
+/// `modulated` says whether an assignment that is on moves a parameter.
+pub fn value(
+    d: &ModuleDescriptor,
+    node: &Node,
+    spec: &CrossingSpec,
+    modulated: &dyn Fn(usize) -> bool,
+) -> CrossingsValue {
+    let cells = spec
+        .cells
+        .iter()
+        .map(|cell| {
+            let level = bound(d, cell.level);
+            let mute = bound(d, cell.mute);
+            let (Some(level), Some(mute)) = (level, mute) else {
+                return CrossingCell::default();
+            };
+            let spec = &d.params[level];
+            let gain = node.params[level];
+            CrossingCell {
+                position: crate::scene::control_position(WidgetKind::Knob, spec, gain),
+                number: whole_decibels(gain),
+                text: crate::param::format(spec, gain),
+                value: gain,
+                muted: node.params[mute] >= 0.5,
+                silent: gain <= 0.0,
+                modulated: modulated(level),
+            }
+        })
+        .collect();
+    CrossingsValue { cells }
+}
+
+/// A gain as whole dB with its sign and no unit: "+6", "0", "−13", with
+/// the true minus sign. Halves round away from 0, so −12.5 dB is "−13".
+pub fn whole_decibels(gain: f32) -> String {
+    let db = (20.0 * gain.log10()).round();
+    if db > 0.0 {
+        format!("+{db}")
+    } else if db < 0.0 {
+        format!("\u{2212}{}", -db)
+    } else {
+        "0".to_string()
+    }
+}
+
+/// An item of a crossing cell's menu that the app carries out itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuPick {
+    /// Mute the crossing, or unmute it when it is muted.
+    Mute,
+    /// Put its level and its mute back to their defaults.
+    Reset,
+}
+
+/// The label of a crossing cell's menu item that opens the typed field on
+/// its level.
+pub(crate) const SET_LEVEL: &str = "Set level…";
+
+impl crate::App {
+    /// The crossing grid `widget` of `module` draws, or `None` when it is
+    /// no crossing grid.
+    pub(crate) fn crossing_view(&self, module: u32, widget: usize) -> Option<&CrossingsView> {
+        match &self.session.scene.module(module)?.panel.widgets.get(widget)?.kind {
+            loom_canvas::WidgetViewKind::Crossings(view) => Some(view),
+            _ => None,
+        }
+    }
+
+    /// A crossing cell's own menu items, first on its menu: Set level…,
+    /// Mute or Unmute, and Reset to default (panel-widgets.md, Crossing
+    /// grid, Context menu). `None` when `widget` is no crossing grid.
+    pub(crate) fn crossing_menu_items(
+        &self,
+        module: u32,
+        widget: usize,
+        (row, column): (usize, usize),
+    ) -> Option<Vec<crate::menus::MenuItem>> {
+        let view = self.crossing_view(module, widget)?;
+        let cell = view.cell(row, column);
+        let mute = self.control_target(
+            module,
+            crate::surface::WidgetIndex(widget),
+            loom_canvas::ControlPart::Mute(u16::try_from(cell).ok()?),
+        )?;
+        let muted = self.session.controller.graph().node(mute.module)?.params[mute.index] >= 0.5;
+        let id = crate::menus::tile_id(module);
+        let item = |key: &str, label: &str, message| crate::menus::MenuItem {
+            id: id.clone().with(key.to_string()),
+            label: label.to_string(),
+            description: None,
+            key: None,
+            checked: None,
+            parted: false,
+            message: Some(message),
+        };
+        let pick = |item| crate::Message::CrossingMenu {
+            tile: module,
+            widget,
+            cell,
+            item,
+        };
+        Some(vec![
+            item(
+                "set_cell",
+                SET_LEVEL,
+                crate::Message::GridSetValue {
+                    tile: module,
+                    widget,
+                    lane: row,
+                    step: column,
+                },
+            ),
+            item("mute_cell", if muted { "Unmute" } else { "Mute" }, pick(MenuPick::Mute)),
+            item("reset_cell", crate::menus::RESET_CELL, pick(MenuPick::Reset)),
+        ])
+    }
+
+    /// Carries out a crossing cell's menu item, as one undo step of its
+    /// own, and closes the menu.
+    pub(crate) fn crossing_menu(&mut self, tile: u32, widget: usize, cell: usize, item: MenuPick) {
+        self.overlays.close_tile_menu();
+        self.close_slider_gesture();
+        let Ok(cell) = u16::try_from(cell) else {
+            return;
+        };
+        let part = loom_canvas::ControlPart::Mute(cell);
+        self.edit(|app| match item {
+            MenuPick::Mute => {
+                let Some(target) = app.control_target(tile, crate::surface::WidgetIndex(widget), part) else {
+                    return;
+                };
+                let Some(node) = app.session.controller.graph().node(target.module) else {
+                    return;
+                };
+                let muted = node.params[target.index] >= 0.5;
+                app.set_param(target.module.0, target.index, if muted { 0.0 } else { 1.0 });
+            }
+            MenuPick::Reset => app.reset_control(tile, widget, part),
+        });
+    }
+}
+
+#[cfg(test)]
+mod input_tests;
+#[cfg(test)]
+mod tests;
+
+/// The cell of crossing grid `widget` whose level or mute is parameter
+/// `name`. `None` when the widget is no crossing grid.
+pub fn cell_of(d: &ModuleDescriptor, widget: usize, name: &str) -> Option<usize> {
+    let WidgetKind::Crossings { spec } = d.panel.widgets.get(widget)?.kind else {
+        return None;
+    };
+    spec.cells
+        .iter()
+        .position(|cell| cell.level == name || cell.mute == name)
+}
+
+/// The index of the parameter a crossing binds by name, as a panel widget
+/// binds its parameter (scene.rs, `widget_kind`).
+fn bound(d: &ModuleDescriptor, name: &str) -> Option<usize> {
+    d.params.iter().position(|p| p.name == name)
+}

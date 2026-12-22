@@ -1,0 +1,138 @@
+//! Tests of the crossing grid's layout and shapes.
+
+use super::*;
+use loom_style::DARK;
+
+/// A 4 × 4 grid, as the Matrix has.
+fn matrix() -> CrossingsView {
+    let names = |word: &str| (1..=4).map(|n| format!("{word} {n}")).collect::<Vec<_>>();
+    CrossingsView {
+        size: (12, 10),
+        rows: names("In"),
+        columns: names("Out"),
+        names: (0..16).map(|n| format!("crossing {n}")).collect(),
+    }
+}
+
+/// The widget's area at the origin, from its size in grid units.
+fn area(view: &CrossingsView) -> Rect {
+    Rect::new(
+        Point::new(0.0, 0.0),
+        Size::new(f32::from(view.size.0) * GRID, f32::from(view.size.1) * GRID),
+    )
+}
+
+/// Every cell lies inside the widget, right of the row headings and under
+/// the column headings, and no two cells touch.
+#[test]
+fn the_cells_fit_beside_the_headings() {
+    let view = matrix();
+    let rect = area(&view);
+    let headings = Point::new(f32::from(HEADING_COLUMNS) * GRID, f32::from(HEADING_ROWS) * GRID);
+    for cell in 0..view.cells() {
+        let at = cell_rect(rect, &view, cell, &DARK);
+        assert!(at.x >= headings.x && at.y >= headings.y, "cell {cell} at {at:?}");
+        assert!(
+            at.x + at.width <= rect.width && at.y + at.height <= rect.height,
+            "cell {cell} at {at:?}"
+        );
+        assert_eq!(at.width, DARK.canvas.controls.crossing_cell);
+    }
+    let first = cell_rect(rect, &view, 0, &DARK);
+    let next = cell_rect(rect, &view, 1, &DARK);
+    assert_eq!(
+        next.x - first.x,
+        DARK.canvas.controls.crossing_cell + DARK.canvas.controls.crossing_gap
+    );
+}
+
+/// A press at a cell's centre finds that cell, and a press in the gap
+/// between two cells finds none.
+#[test]
+fn a_press_finds_the_cell_under_it() {
+    let view = matrix();
+    let rect = area(&view);
+    for cell in 0..view.cells() {
+        assert_eq!(
+            cell_at(rect, &view, cell_rect(rect, &view, cell, &DARK).center(), &DARK),
+            Some(cell)
+        );
+    }
+    let first = cell_rect(rect, &view, 0, &DARK);
+    let gap = Point::new(
+        first.x + first.width + DARK.canvas.controls.crossing_gap / 2.0,
+        first.center_y(),
+    );
+    assert_eq!(cell_at(rect, &view, gap, &DARK), None);
+}
+
+/// Rows count down and columns across, as the cells are stored.
+#[test]
+fn cells_are_stored_row_by_row() {
+    let view = matrix();
+    assert_eq!(view.place(6), (1, 2));
+    assert_eq!(view.cell(1, 2), 6);
+}
+
+/// The line stands over the strip at the mapping's floor and the inset
+/// under the cell's top at its top, so it never runs into the number or
+/// the cell's edge.
+#[test]
+fn the_line_stays_over_the_number_strip() {
+    let cell = Rect::new(Point::new(0.0, 0.0), Size::new(40.0, 40.0));
+    let half = DARK.canvas.controls.crossing_line / 2.0;
+    assert_eq!(line_y(cell, 0.0, &DARK) + half, strip(cell, &DARK).y);
+    assert_eq!(line_y(cell, 1.0, &DARK) - half, cell.y + inset(&DARK));
+    assert!(line_y(cell, 0.5, &DARK) < line_y(cell, 0.25, &DARK));
+}
+
+/// The widest number, "−100", fits the strip in the small type, with the
+/// inset kept on each side (panel-widgets.md, Crossing grid).
+#[test]
+fn the_widest_number_fits_its_strip() {
+    let room = DARK.canvas.controls.crossing_cell - 2.0 * inset(&DARK);
+    let width = crate::text_width("\u{2212}100", DARK.type_scale.small);
+    assert!(width <= room, "−100 is {width} px in {room} px");
+}
+
+/// A silent crossing is a slot and a dot; a muted one is darkened and its
+/// line is dashed, so muted and quiet differ by shape.
+#[test]
+fn silence_shows_a_dot_and_a_mute_dashes_the_line() {
+    let view = CrossingsView {
+        size: (6, 4),
+        rows: vec!["In".into()],
+        columns: vec!["Low".into(), "High".into()],
+        names: vec!["a".into(), "b".into()],
+    };
+    let cell = |muted, silent| CrossingCell {
+        position: 0.5,
+        number: "0".into(),
+        text: "0.0 dB".into(),
+        value: 1.0,
+        muted,
+        silent,
+        modulated: false,
+    };
+    let shown = |cells: Vec<CrossingCell>| {
+        let value = crate::WidgetValue {
+            crossings: Some(CrossingsValue { cells }),
+            ..crate::WidgetValue::default()
+        };
+        shapes(area(&view), &view, Some(&value), &DARK).len()
+    };
+    // Two slots and two dots.
+    assert_eq!(shown(vec![cell(false, true), cell(false, true)]), 4);
+    // A slot and a line, then a slot and a dot.
+    assert_eq!(shown(vec![cell(false, false), cell(false, true)]), 4);
+    // A muted cell: its slot, its darkening, and more than one dash.
+    assert!(shown(vec![cell(true, false), cell(false, true)]) > 5);
+    // A muted silent cell is darkened too, so its mute shows.
+    assert_eq!(shown(vec![cell(true, true), cell(false, true)]), 5);
+    // A modulated level adds its still bar in the assignment colour.
+    let modulated = CrossingCell {
+        modulated: true,
+        ..cell(false, false)
+    };
+    assert_eq!(shown(vec![modulated, cell(false, true)]), 5);
+}
