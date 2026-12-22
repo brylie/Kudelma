@@ -76,10 +76,10 @@ Moves between numbered states when an event rises, by a table of moves, with one
 
 ## Panel
 
-9 by 3 grid units.
+6 by 3 grid units.
 
+- Lamp column face
 - Number: **States** (`states`)
-- Readout: **State** (`state`): The state the machine is in, counted from 1.
 - Light: **Changed** (`changed`): Flashes when the machine moves to another state.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

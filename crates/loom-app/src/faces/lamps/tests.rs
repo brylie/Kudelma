@@ -1,6 +1,6 @@
 use super::*;
 use loom_core::param;
-use loom_modules::logic::STEP_SELECT;
+use loom_modules::logic::{FROM_BITS, STATE_MACHINE, STEP_SELECT, TO_BITS};
 use loom_modules::route::{DISTRIBUTOR, SELECTOR};
 
 /// A new app with `descriptor` added, the module's id, and the index of
@@ -129,6 +129,87 @@ fn the_still_words_name_the_mode_and_the_count() {
     let face = SELECTOR.face().unwrap().1;
     let value = value(&SELECTOR, face, node);
     assert_eq!(value.line, "Selector lamp column, Step mode. 4 inputs.");
+}
+
+/// Number to Bits at code 5 lights bits 1 and 3 only, and says the code
+/// and the bits (module-faces.md, The lamp column, Lit by a mask).
+#[test]
+fn number_to_bits_lights_the_bits_of_its_code() {
+    let (app, id, widget) = with_face(&TO_BITS);
+    let (live, words) = live_and_words(&app, id, widget, &[5.0]);
+    assert_eq!(lit(&live), [0, 2]);
+    assert_eq!(live.now, None);
+    assert_eq!(words, "Code 5: bits 1 and 3 high.");
+    let (live, words) = live_and_words(&app, id, widget, &[0.0]);
+    assert!(lit(&live).is_empty());
+    assert_eq!(words, "Code 0: no bits high.");
+    let (_, words) = live_and_words(&app, id, widget, &[4.0]);
+    assert_eq!(words, "Code 4: bit 3 high.");
+    let (_, words) = live_and_words(&app, id, widget, &[7.0]);
+    assert_eq!(words, "Code 7: bits 1, 2 and 3 high.");
+}
+
+/// With Bits at 3 the column draws 3 cells over all 8 rows, so the tile
+/// keeps its size, and a bit past the count lights nothing.
+#[test]
+fn bits_past_the_count_have_no_cell() {
+    let (mut app, id, widget) = with_face(&TO_BITS);
+    let c = &mut app.session.controller;
+    c.set(id, param!(TO_BITS, "bits"), 3.0).unwrap();
+    let node = app.session.controller.graph().node(id).unwrap();
+    let face = TO_BITS.face().unwrap().1;
+    let FacePicture::Lamps(picture) = value(&TO_BITS, face, node).picture else {
+        panic!("a lamp picture");
+    };
+    assert_eq!((picture.cells, picture.rows), (3, 8));
+    let (live, _) = live_and_words(&app, id, widget, &[255.0]);
+    assert_eq!(lit(&live), [0, 1, 2]);
+}
+
+/// A mask that is not a whole number from 0 lights nothing, so a bad
+/// reading never lights a wrong bit.
+#[test]
+fn a_bad_mask_lights_nothing() {
+    let (app, id, widget) = with_face(&FROM_BITS);
+    for bad in [-1.0, 2.5, f32::NAN] {
+        let (live, _) = live_and_words(&app, id, widget, &[bad]);
+        assert!(lit(&live).is_empty(), "{bad}");
+    }
+}
+
+/// Bits to Number's column stands beside its inputs and speaks as Number
+/// to Bits does, with its name and count first.
+#[test]
+fn bits_to_number_stands_beside_its_inputs() {
+    let (app, id, widget) = with_face(&FROM_BITS);
+    let face = FROM_BITS.face().unwrap().1;
+    let FaceDraw::Lamps(draw) = face.draws else {
+        panic!("a lamp column");
+    };
+    assert!(!draw.outputs);
+    let node = app.session.controller.graph().node(id).unwrap();
+    assert_eq!(
+        value(&FROM_BITS, face, node).line,
+        "Bits to Number lamp column. 8 bits."
+    );
+    let (_, words) = live_and_words(&app, id, widget, &[5.0]);
+    assert_eq!(words, "Code 5: bits 1 and 3 high.");
+}
+
+/// State Machine lights the cell of its state and says the state by its
+/// number.
+#[test]
+fn state_machine_lights_its_state() {
+    let (app, id, widget) = with_face(&STATE_MACHINE);
+    let node = app.session.controller.graph().node(id).unwrap();
+    let face = STATE_MACHINE.face().unwrap().1;
+    assert_eq!(
+        value(&STATE_MACHINE, face, node).line,
+        "State Machine lamp column. 4 states."
+    );
+    let (live, words) = live_and_words(&app, id, widget, &[2.0]);
+    assert_eq!(lit(&live), [1]);
+    assert_eq!(words, "State 2.");
 }
 
 /// Plays Step Select on the bar at 240 BPM in 4/4 with 8 steps, a step

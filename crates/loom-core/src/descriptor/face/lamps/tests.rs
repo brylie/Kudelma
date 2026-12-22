@@ -32,10 +32,10 @@ const DRAW: LampsDraw = LampsDraw {
     outputs: true,
     first: 0,
     count: "count",
-    lit: "picked",
+    lit: LampLit::Port("picked"),
     fade: None,
     noun: "outputs",
-    verb: "gets the input",
+    words: LampWords::Port("gets the input"),
     off: None,
 };
 
@@ -111,4 +111,45 @@ fn a_lamp_column_has_no_panel_size() {
     static FACE: FaceSpec = face(&["picked"], &[]);
     let error = check(&FACE, 2, &TWO).unwrap_err();
     assert!(error.contains("lamp column"), "{error}");
+}
+
+/// A mask is never blended, so a column lit by one with a fade is refused.
+#[test]
+fn a_lamp_column_lit_by_a_mask_has_no_fade() {
+    static FACE: FaceSpec = FaceSpec {
+        kind: FaceKind::Lamps,
+        handles: &[],
+        reads: &["picked"],
+        mode: None,
+        draws: FaceDraw::Lamps(LampsDraw {
+            lit: LampLit::Mask("picked"),
+            fade: Some(("picked", "picked")),
+            ..DRAW
+        }),
+    };
+    let module = ModuleDescriptor {
+        displays: &PICKED,
+        params: &TWO,
+        ..NAMED
+    };
+    let error = module.check_lamps_draw(&FACE).unwrap_err();
+    assert!(error.contains("never blended"), "{error}");
+}
+
+/// A column lit by a mask reads its mask display as any column reads its
+/// lit port.
+#[test]
+fn a_lamp_column_lit_by_a_mask_passes() {
+    static FACE: FaceSpec = FaceSpec {
+        kind: FaceKind::Lamps,
+        handles: &[],
+        reads: &["picked"],
+        mode: None,
+        draws: FaceDraw::Lamps(LampsDraw {
+            lit: LampLit::Mask("picked"),
+            words: LampWords::Code,
+            ..DRAW
+        }),
+    };
+    assert_eq!(check(&FACE, 0, &TWO), Ok(()));
 }

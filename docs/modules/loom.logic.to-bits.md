@@ -21,14 +21,14 @@ Turns a number from 0 to 1 into one gate per bit: the code is the number times 2
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Bit 1** (`bit1`) | gate | unipolar | One bit: bit 1 is the least significant. |
-| **Bit 2** (`bit2`) | gate | unipolar | One bit: bit 1 is the least significant. |
-| **Bit 3** (`bit3`) | gate | unipolar | One bit: bit 1 is the least significant. |
-| **Bit 4** (`bit4`) | gate | unipolar | One bit: bit 1 is the least significant. |
-| **Bit 5** (`bit5`) | gate | unipolar | One bit: bit 1 is the least significant. |
-| **Bit 6** (`bit6`) | gate | unipolar | One bit: bit 1 is the least significant. |
-| **Bit 7** (`bit7`) | gate | unipolar | One bit: bit 1 is the least significant. |
-| **Bit 8** (`bit8`) | gate | unipolar | One bit: bit 1 is the least significant. |
+| **Bit 1** (`bit1`) | gate | unipolar | One bit: bit 1 is the lowest. |
+| **Bit 2** (`bit2`) | gate | unipolar | One bit: bit 1 is the lowest. |
+| **Bit 3** (`bit3`) | gate | unipolar | One bit: bit 1 is the lowest. |
+| **Bit 4** (`bit4`) | gate | unipolar | One bit: bit 1 is the lowest. |
+| **Bit 5** (`bit5`) | gate | unipolar | One bit: bit 1 is the lowest. |
+| **Bit 6** (`bit6`) | gate | unipolar | One bit: bit 1 is the lowest. |
+| **Bit 7** (`bit7`) | gate | unipolar | One bit: bit 1 is the lowest. |
+| **Bit 8** (`bit8`) | gate | unipolar | One bit: bit 1 is the lowest. |
 
 ## Parameters
 
@@ -38,9 +38,11 @@ Turns a number from 0 to 1 into one gate per bit: the code is the number times 2
 
 ## Panel
 
-3 by 3 grid units.
+3 by 6 grid units.
 
+- Lamp column face
 - Number: **Bits** (`bits`)
+- Readout: **Code** (`code`): The code now, from 0 to 2 to the power of the bits, less 1: bit 1 adds 1, bit 2 adds 2, and so on.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

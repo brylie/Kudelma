@@ -1,11 +1,45 @@
 //! What a lamp column needs from its module (module-faces.md, The lamp
-//! column): which ports it stands beside, how many are in use, and which
-//! one is lit.
+//! column): which ports it stands beside, how many are in use, which are
+//! lit, and how it says so.
 
 use crate::descriptor::{DisplayKind, FaceDraw, FaceSpec, ModuleDescriptor};
 
+/// Which cells a lamp column lights, from one display value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LampLit {
+    /// One port at most: the display value of the port in use, counted
+    /// from 1, and 0 when none is. Step Select, the Selector.
+    Port(&'static str),
+    /// Any number of ports: a whole number whose bit k - 1 is set while
+    /// cell k is lit. A display keeps its exact bits, so a mask is never
+    /// blended. The Bits pair.
+    Mask(&'static str),
+}
+
+impl LampLit {
+    /// The display value it reads.
+    pub const fn display(self) -> &'static str {
+        match self {
+            Self::Port(name) | Self::Mask(name) => name,
+        }
+    }
+}
+
+/// How a lamp column says what is lit, after its name and count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LampWords {
+    /// The lit port's name and what it does: "Gate 3 high." for the verb
+    /// "high".
+    Port(&'static str),
+    /// A word and the lit cell's number: "State 2." for the word "State".
+    Numbered(&'static str),
+    /// The mask as a code, and the cells lit: "Code 5: bits 1 and 3
+    /// high.", or "Code 0: no bits high."
+    Code,
+}
+
 /// What a lamp column needs from its module: a cell beside each port of a
-/// routed group, lit for the one in use now.
+/// routed group, lit for the ones in use now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LampsDraw {
     /// True for a column beside outputs, false beside inputs.
@@ -16,9 +50,8 @@ pub struct LampsDraw {
     /// The whole-number parameter that says how many ports are in use: a
     /// port past it has no cell.
     pub count: &'static str,
-    /// The display value of the port in use, counted from 1, and 0 when
-    /// none is.
-    pub lit: &'static str,
+    /// Which cells are lit, from a display value.
+    pub lit: LampLit,
     /// For a module that fades between its ports: the display value of the
     /// port it fades from, counted from 1 and 0 when no fade runs, and the
     /// one of how far the fade has gone, from 0 to 1.
@@ -26,19 +59,19 @@ pub struct LampsDraw {
     /// What the ports in use are, after the count in the spoken line:
     /// "steps" in "Step Select, 4 steps."
     pub noun: &'static str,
-    /// What the lit port does, after its name: "high" in "Gate 3 high."
-    pub verb: &'static str,
+    /// How the spoken line says what is lit.
+    pub words: LampWords,
     /// The words while no port is lit, as "Off: Enable is low.", or `None`
-    /// for a module that always has one lit.
+    /// for a module that always has one lit, or whose words say it.
     pub off: Option<&'static str>,
 }
 
 impl LampsDraw {
-    /// Every display value it reads, in a fixed order: the lit port, then
+    /// Every display value it reads, in a fixed order: the lit ports, then
     /// the fade's two.
     pub fn reads(&self) -> impl Iterator<Item = &'static str> + use<> {
         let fade = self.fade.map(|(from, mix)| [from, mix]);
-        core::iter::once(self.lit).chain(fade.into_iter().flatten())
+        core::iter::once(self.lit.display()).chain(fade.into_iter().flatten())
     }
 }
 
@@ -76,6 +109,9 @@ impl ModuleDescriptor {
         };
         if draw.first + count.max as usize > side {
             return Err("a lamp column needs a port for each cell up to its count's top".to_string());
+        }
+        if matches!(draw.lit, LampLit::Mask(_)) && draw.fade.is_some() {
+            return Err("a lamp column lit by a mask has no fade: a mask is never blended".to_string());
         }
         if !face.handles.is_empty() {
             return Err("a lamp column has no handles: its inputs move it".to_string());

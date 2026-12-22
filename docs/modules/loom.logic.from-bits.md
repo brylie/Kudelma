@@ -15,14 +15,14 @@ Turns one gate per bit into a number from 0 to 1: the code of the high bits, div
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Bit 1** (`bit1`) | gate | 0 | One bit: bit 1 is the least significant. |
-| **Bit 2** (`bit2`) | gate | 0 | One bit: bit 1 is the least significant. |
-| **Bit 3** (`bit3`) | gate | 0 | One bit: bit 1 is the least significant. |
-| **Bit 4** (`bit4`) | gate | 0 | One bit: bit 1 is the least significant. |
-| **Bit 5** (`bit5`) | gate | 0 | One bit: bit 1 is the least significant. |
-| **Bit 6** (`bit6`) | gate | 0 | One bit: bit 1 is the least significant. |
-| **Bit 7** (`bit7`) | gate | 0 | One bit: bit 1 is the least significant. |
-| **Bit 8** (`bit8`) | gate | 0 | One bit: bit 1 is the least significant. |
+| **Bit 1** (`bit1`) | gate | 0 | One bit: bit 1 is the lowest. |
+| **Bit 2** (`bit2`) | gate | 0 | One bit: bit 1 is the lowest. |
+| **Bit 3** (`bit3`) | gate | 0 | One bit: bit 1 is the lowest. |
+| **Bit 4** (`bit4`) | gate | 0 | One bit: bit 1 is the lowest. |
+| **Bit 5** (`bit5`) | gate | 0 | One bit: bit 1 is the lowest. |
+| **Bit 6** (`bit6`) | gate | 0 | One bit: bit 1 is the lowest. |
+| **Bit 7** (`bit7`) | gate | 0 | One bit: bit 1 is the lowest. |
+| **Bit 8** (`bit8`) | gate | 0 | One bit: bit 1 is the lowest. |
 
 ## Outputs
 
@@ -38,9 +38,11 @@ Turns one gate per bit into a number from 0 to 1: the code of the high bits, div
 
 ## Panel
 
-3 by 3 grid units.
+3 by 6 grid units.
 
+- Lamp column face
 - Number: **Bits** (`bits`)
+- Readout: **Code** (`code`): The code now, from 0 to 2 to the power of the bits, less 1: bit 1 adds 1, bit 2 adds 2, and so on.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

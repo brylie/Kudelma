@@ -7,7 +7,8 @@ use super::ramp;
 use crate::rand::{Streams, seed_from};
 use loom_core::signal::EdgeDetector;
 use loom_core::{
-    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LampsDraw, Param,
+    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LampLit, LampWords, LampsDraw,
+    Param,
 };
 use loom_dsp::random::Rng;
 
@@ -65,10 +66,10 @@ pub(crate) const fn face(outputs: bool, first: usize, noun: &'static str, verb: 
             outputs,
             first,
             count: "count",
-            lit: "picked",
+            lit: LampLit::Port("picked"),
             fade: Some(("fading", "mix")),
             noun,
-            verb,
+            words: LampWords::Port(verb),
             off: None,
         }),
     }
