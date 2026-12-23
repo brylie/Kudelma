@@ -246,3 +246,22 @@ fn a_fade_draws_both_layouts_by_their_shares() {
         "a second layout of one line and 15 dots"
     );
 }
+
+/// A level whose assignments are all off shows the hollow ring and no bar
+/// (panel-widgets.md, rule 3).
+#[test]
+fn assignments_all_off_show_a_hollow_ring() {
+    let cell = Rect::new(Point::new(0.0, 0.0), Size::new(40.0, 40.0));
+    let off = CrossingCell {
+        assignments_off: true,
+        ..CrossingCell::default()
+    };
+    let shapes = crossing_shapes(cell, &off, 1.0, &DARK);
+    let rects: Vec<[f32; 4]> = shapes.iter().map(Shape::rect).collect();
+    let ring = off_ring(cell, 1.0, &DARK);
+    assert!(rects.contains(&ring.rect()), "the ring");
+    assert_eq!(ring.fill()[3], 0.0, "hollow");
+    assert!(ring.border_width() > 0.0);
+    let bar = modulation_bar(cell, &off, 1.0, &DARK)[0].rect();
+    assert!(!rects.contains(&bar), "no bar");
+}

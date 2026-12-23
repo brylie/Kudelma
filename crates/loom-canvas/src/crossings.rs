@@ -63,6 +63,9 @@ pub struct CrossingCell {
     pub silent: bool,
     /// True while an assignment that is on moves the level.
     pub modulated: bool,
+    /// True while the level has assignments and every one is off: a
+    /// hollow ring in place of the bar (panel-widgets.md, rule 3).
+    pub assignments_off: bool,
     /// The lowest and the highest places on the level's mapping that the
     /// assignments that are on reach, low first. `None` while they reach
     /// no range: the modulation bar then runs the whole level area.
@@ -247,6 +250,8 @@ fn crossing_shapes(cell: Rect, state: &CrossingCell, share: f32, style: &Style) 
     }
     if state.modulated {
         shapes.extend(modulation_bar(cell, state, share, style));
+    } else if state.assignments_off {
+        shapes.push(off_ring(cell, share, style));
     }
     shapes
 }
@@ -328,6 +333,25 @@ fn modulation_bar(cell: Rect, state: &CrossingCell, share: f32, style: &Style) -
         shapes.push(bar(left, y, controls.crossing_modulation_mark, thick));
     }
     shapes
+}
+
+/// The hollow ring of a level whose assignments are all off, as on every
+/// control (panel-widgets.md, rule 3): the modulation dot's size, in the
+/// cell's top left corner, where the bar starts.
+fn off_ring(cell: Rect, share: f32, style: &Style) -> Shape {
+    let controls = &style.canvas.controls;
+    let radius = controls.modulation_dot;
+    let inset = controls.crossing_modulation_inset;
+    Shape::new(
+        Rect::new(
+            Point::new(cell.x + inset, cell.y + inset),
+            Size::new(radius * 2.0, radius * 2.0),
+        ),
+        radius,
+        Color::TRANSPARENT,
+        faded(style.roles.assignment, share),
+        style.canvas.knob.ring,
+    )
 }
 
 /// A cell's level line: one bar across, or dashes (`crossing_dash`) in dim

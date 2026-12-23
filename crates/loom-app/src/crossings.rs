@@ -48,7 +48,12 @@ pub fn value(
             };
             let spec = &d.params[level];
             let gain = node.params[level];
-            let Modulation { modulated, reach, live } = modulation(level, gain);
+            let Modulation {
+                modulated,
+                assignments_off,
+                reach,
+                live,
+            } = modulation(level, gain);
             CrossingCell {
                 position: crate::scene::control_position(WidgetKind::Knob, spec, gain),
                 number: whole_decibels(gain),
@@ -57,6 +62,7 @@ pub fn value(
                 muted: node.params[mute] >= 0.5,
                 silent: gain <= 0.0,
                 modulated,
+                assignments_off,
                 reach,
                 live,
                 pass: None,
@@ -102,6 +108,8 @@ pub fn passes(
 pub struct Modulation {
     /// True while an assignment that is on moves the level.
     pub modulated: bool,
+    /// True while it has assignments and every one is off.
+    pub assignments_off: bool,
     /// The lowest and highest places the assignments reach, low first.
     pub reach: Option<(f32, f32)>,
     /// The live level's place on its mapping.

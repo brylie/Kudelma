@@ -1459,7 +1459,13 @@ pub fn update_panel_values_dragging(
                             _ => None,
                         };
                         let live = modulated.then(|| source.position(controller, id, p)).flatten();
-                        crate::crossings::Modulation { modulated, reach, live }
+                        let assignments_off = !all.is_empty() && !modulated;
+                        crate::crossings::Modulation {
+                            modulated,
+                            assignments_off,
+                            reach,
+                            live,
+                        }
                     })),
                     ..WidgetValue::default()
                 }
