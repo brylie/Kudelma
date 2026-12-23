@@ -31,8 +31,52 @@ use crate::places::Places;
 use accesskit::ActionRequest;
 use loom_core::ModuleId;
 
+/// The name of a crossing grid's group (panel-widgets.md, Crossing grid,
+/// Screen reader).
+pub(crate) const CROSSINGS: &str = "Crossings";
+
 pub(crate) mod actions;
 pub(crate) mod tree;
+
+/// The key a widget's ID is made under: its kind, from the panel's
+/// description, not from how the widget is drawn, so the kind agrees with
+/// the names `locate` takes. `node` is the module that draws `tile`.
+fn widget_key(
+    graph: &loom_core::Graph,
+    hierarchy: &loom_patch::Hierarchy,
+    node: Option<&loom_core::Node>,
+    tile: u32,
+    index: usize,
+) -> tree::WidgetKey {
+    let control =
+        crate::surface::is_control(graph, hierarchy, tile, index) || crate::surface::is_inert(hierarchy, tile, index);
+    let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
+    let face = described.is_some_and(|w| w.face_spec().is_some());
+    let grid = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
+    let curve = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Curve { .. }));
+    let keys = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Keys { .. }));
+    let show = described.is_some_and(|w| w.shows_grid().is_some());
+    let chord = described.and_then(|w| w.picks_chord());
+    if let Some((_, field)) = chord {
+        tree::WidgetKey::Chord(field.word())
+    } else if face {
+        tree::WidgetKey::Face
+    } else if grid {
+        tree::WidgetKey::Grid
+    } else if curve {
+        tree::WidgetKey::Curve
+    } else if keys {
+        tree::WidgetKey::Keys
+    } else if show {
+        tree::WidgetKey::Show
+    } else if !control {
+        tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile, index))
+    } else if node.is_some() {
+        tree::WidgetKey::Param
+    } else {
+        tree::WidgetKey::Exposed
+    }
+}
 
 #[cfg(test)]
 mod tests;
@@ -538,10 +582,12 @@ impl crate::App {
             // A surface's control keeps the name its user gave it. A module's
             // control with no caption is named by its parameter's label.
             let name = match main {
+                _ if matches!(view.kind, loom_canvas::WidgetViewKind::Crossings(_)) => CROSSINGS.to_string(),
                 Some((spec, _)) if node.is_some() && uncaptioned => spec.label.to_string(),
                 Some((spec, _)) if node.is_some() => whole_name(name, spec.label),
                 _ => name,
             };
+            let value = self.session.values.get(tile.id, index);
             ids.set_detail(
                 tile.id,
                 index,
@@ -551,7 +597,7 @@ impl crate::App {
                     values: [main, second].map(|part| part.and_then(|(_, value)| value)),
                     main: main.map(|(spec, _)| spec),
                     second: second.map(|(spec, _)| spec),
-                    reading: self.session.values.get(tile.id, index).and_then(|value| value.reading),
+                    reading: value.and_then(|value| value.reading),
                     limit: crate::surface::front_limit(
                         graph,
                         hierarchy,
@@ -569,11 +615,11 @@ impl crate::App {
                         self.session.data_widgets.cells_in(shown, tile.id, index)
                     }),
                     about,
-                    keys: self
-                        .session
-                        .values
-                        .get(tile.id, index)
-                        .and_then(|value| value.keys.clone()),
+                    keys: value.and_then(|value| value.keys.clone()),
+                    crossings: value.and_then(|value| value.crossings.clone()).map(|cells| {
+                        let level = of(loom_canvas::ControlPart::Level(0)).map(|(spec, _)| spec);
+                        tree::CrossingsDetail { cells, level }
+                    }),
                 },
             );
         }
@@ -1083,22 +1129,8 @@ impl crate::App {
         // a display it opens the same menu for that widget (panels.md,
         // Canvas context menu).
         if action == accesskit::Action::ShowContextMenu {
-            // On a step grid's cell, the menu has the cell's items first, as
-            // a right-click on it gives (panel-widgets.md, Step grid, Context
-            // menu). A chord cell offers no menu.
-            // On a curve point's slider, it has the point's items first.
-            let (module, widget, cell, point) = match tree::tile_of(id) {
-                Some(module) => (module, None, None, None),
-                None => match ids.find_piece(id) {
-                    Some((module, widget, tree::Piece::Whole)) => (module, Some(widget), None, None),
-                    Some((module, widget, tree::Piece::Cell { lane, step })) => {
-                        (module, Some(widget), Some((lane, step)), None)
-                    }
-                    Some((module, widget, tree::Piece::CurvePoint { point, .. })) => {
-                        (module, Some(widget), None, Some(point))
-                    }
-                    _ => return Vec::new(),
-                },
+            let Some((module, widget, cell, point)) = actions::menu_target(&ids, id) else {
+                return Vec::new();
             };
             // In the larger view it opens at the cell, or else at the corner
             // of the widget, whose tile has no frame there.

@@ -620,6 +620,7 @@ fn the_app_hears_the_focused_cell() {
             step,
             grab,
             shows: crate::GridAttribute::Value,
+            crossing: false,
         }))
     };
     assert_eq!(model(&mut state, Key::Enter), [cell(GATE, 0, false)]);

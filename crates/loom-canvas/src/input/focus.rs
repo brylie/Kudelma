@@ -405,6 +405,7 @@ impl CanvasModel<'_> {
         };
         if let FocusMode::Typing(field) = &focused.mode
             && let Some((lane, step)) = field.cell
+            && self.crossings_of(focused.module, focused.widget).is_none()
             && step >= self.grid_drawn(focused.module, focused.widget, lane)
         {
             focused.mode = FocusMode::Grid(GridFocus {
@@ -441,7 +442,10 @@ impl CanvasModel<'_> {
             }
             FocusMode::Popup(_) => widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Select { .. })),
             FocusMode::Typing(field) if field.cell.is_some() => {
-                selected && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Grid(_)))
+                selected
+                    && widget.is_some_and(|widget| {
+                        matches!(widget.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Crossings(_))
+                    })
             }
             FocusMode::Typing(_) => {
                 self.learn.is_none() && selected && widget.is_some_and(|widget| widget.number_steps().is_some())
@@ -453,8 +457,14 @@ impl CanvasModel<'_> {
             // in learn mode too: a lane made shorter moves it below.
             FocusMode::Grid(cell) => {
                 selected
-                    && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Grid(_)))
-                    && self.grid_drawn(focused.module, focused.widget, cell.lane) > 0
+                    && widget.is_some_and(|widget| match &widget.kind {
+                        WidgetViewKind::Grid(_) => self.grid_drawn(focused.module, focused.widget, cell.lane) > 0,
+                        // A crossing grid's cursor: its lane is the row.
+                        WidgetViewKind::Crossings(view) => {
+                            cell.lane < view.rows.len() && cell.step < view.columns.len()
+                        }
+                        _ => false,
+                    })
             }
             FocusMode::Keys(_) => widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Keys)),
             // A part stays selected while its curve shows on the selected
@@ -470,8 +480,11 @@ impl CanvasModel<'_> {
         }
         // A lane made shorter by an edit or an undo ends a grab on a cell it
         // no longer draws, and the keyboard moves to its last drawn cell
-        // (panel-widgets.md, Step grid, Keyboard).
-        if let FocusMode::Grid(cell) = &mut focused.mode {
+        // (panel-widgets.md, Step grid, Keyboard). A crossing grid's cells
+        // never shorten.
+        if let FocusMode::Grid(cell) = &mut focused.mode
+            && self.crossings_of(focused.module, focused.widget).is_none()
+        {
             let drawn = self.grid_drawn(focused.module, focused.widget, cell.lane);
             if cell.step >= drawn {
                 cell.step = drawn - 1;

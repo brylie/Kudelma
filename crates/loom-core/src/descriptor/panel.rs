@@ -11,12 +11,14 @@ use super::{
 };
 
 mod closing;
+mod crossings;
 mod curve;
 mod face_draws;
 mod grid;
 mod half;
 mod twins;
 pub use closing::{PanelSpan, closed_lines};
+pub use crossings::{Crossing, CrossingSpec};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
 pub use grid::{
     BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS,
@@ -347,14 +349,19 @@ impl Widget {
         {
             return false;
         }
+        if let Some(spec) = self.crossing_spec() {
+            return spec.params().any(|param| param == name);
+        }
         self.bind == name || self.second() == Some(name)
     }
 
-    /// The parameter names of a control: one, or two on an XY pad and a range.
+    /// The parameter names of a control: one, two on an XY pad and a range,
+    /// or every level and mute of a crossing grid.
     /// A button's `mode` and `hold` are left out, as in [`Widget::binds`].
     pub fn params(&self) -> impl Iterator<Item = &'static str> + use<> {
-        let first = self.is_control().then_some(self.bind);
-        first.into_iter().chain(self.second())
+        let crossings = self.crossing_spec().into_iter().flat_map(CrossingSpec::params);
+        let first = (self.is_control() && self.crossing_spec().is_none()).then_some(self.bind);
+        first.into_iter().chain(self.second()).chain(crossings)
     }
 
     /// The same widget with its own tile caption (principle 10).
@@ -1394,6 +1401,13 @@ pub enum WidgetKind {
         /// The lanes it shows and how many steps it draws across.
         spec: &'static GridSpec,
     },
+    /// A grid of crossings, each a level and a mute (panel-widgets.md,
+    /// Crossing grid). A control: its `bind` is the first crossing's level,
+    /// and [`Widget::params`] gives every level and mute.
+    Crossings {
+        /// Its rows, its columns, and their crossings.
+        spec: &'static CrossingSpec,
+    },
     /// The points of a curve data slot (panel-widgets.md, Curve). Not a
     /// control: the widget's `bind` is the slot, which
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
@@ -1460,7 +1474,7 @@ impl WidgetKind {
     /// True for a control that takes a dropped output as a modulation
     /// assignment (modulation.md, Making an assignment).
     pub const fn takes_modulation(&self) -> bool {
-        self.is_mapped() || matches!(self, Self::Toggle | Self::Select)
+        self.is_mapped() || matches!(self, Self::Toggle | Self::Select | Self::Crossings { .. })
     }
 
     /// True for a display that takes a resized tile's extra size
@@ -1492,6 +1506,7 @@ impl WidgetKind {
             Self::Shape { width, .. } => (width, 6),
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
+            Self::Crossings { spec } => spec.size(),
             Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 3),
             Self::Ring { .. } => (2, 2),
@@ -1609,6 +1624,7 @@ impl PartialEq for WidgetKind {
                 },
             ) => a == b && aw == bw && ah == bh,
             (Self::Grid { spec: a }, Self::Grid { spec: b }) => a == b,
+            (Self::Crossings { spec: a }, Self::Crossings { spec: b }) => a == b,
             (Self::Curve { spec: a }, Self::Curve { spec: b }) => a == b,
             (Self::GridShow, Self::GridShow) => true,
             (Self::Keys { octave: a }, Self::Keys { octave: b }) => a == b,
@@ -1636,6 +1652,7 @@ impl PartialEq for WidgetKind {
                 | Self::Button { .. }
                 | Self::Keys { .. }
                 | Self::Grid { .. }
+                | Self::Crossings { .. }
                 | Self::Curve { .. }
                 | Self::GridShow
                 | Self::ChordField { .. },
@@ -2114,6 +2131,7 @@ impl ModuleDescriptor {
                 // whole spec, so it is named by what it is.
                 WidgetKind::Face { face, .. } => format!("panel widget `face` ({}): {problem}", face.kind.words()),
                 WidgetKind::Grid { .. } => format!("panel widget `{}` (step grid): {problem}", widget.bind),
+                WidgetKind::Crossings { .. } => format!("panel widget `{}` (crossing grid): {problem}", widget.bind),
                 WidgetKind::Keys { .. } => format!("panel widget `{}` (keys): {problem}", widget.bind),
                 WidgetKind::Curve { .. } => format!("panel widget `{}` (curve): {problem}", widget.bind),
                 WidgetKind::GridShow => format!("panel widget `{}` (attribute picker): {problem}", widget.bind),
@@ -2173,6 +2191,9 @@ impl ModuleDescriptor {
                     if !gate(&self.params[hold_index]) {
                         return Err(name("hold must be a whole-number parameter from 0 to 1"));
                     }
+                }
+                if let WidgetKind::Crossings { spec } = widget.kind {
+                    self.check_crossings(spec).map_err(&name)?;
                 }
                 let param = &self.params[index];
                 let integer = param.options.integer;

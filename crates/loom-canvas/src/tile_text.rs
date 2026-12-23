@@ -837,6 +837,9 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         // A step grid of one lane has its lane's name as its caption, in its
         // last row; one of more lanes names them in a column and has none.
         WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => rect.y + rect.height - GRID * 0.5,
+        // A crossing grid has no caption: its headings name its rows and
+        // columns (panel-widgets.md, Crossing grid).
+        WidgetViewKind::Crossings(_) => rect.center_y(),
         // A note's text is its caption, in its one row. A face has no
         // caption: its words are its own (module-faces.md).
         WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) => rect.center_y(),

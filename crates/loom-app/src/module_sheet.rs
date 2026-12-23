@@ -803,14 +803,10 @@ impl Sheet {
             handle: pose.handle,
             cell: pose.cell,
             curve: pose.curve,
-            pointer: pose
-                .hover
-                .and_then(|widget| app.session.scene.module(MODULE)?.widget_bounds(widget))
-                .map(|bounds| bounds.center())
-                .or_else(|| {
-                    pose.hover_handle
-                        .and_then(|(widget, handle)| handle_point(app, widget, handle))
-                }),
+            pointer: pose.hover.and_then(|widget| hover_point(app, widget)).or_else(|| {
+                pose.hover_handle
+                    .and_then(|(widget, handle)| handle_point(app, widget, handle))
+            }),
             hover_text: pose.hover.is_some() || pose.hover_handle.is_some(),
             open: pose.open,
             ..Still::default()
@@ -1375,3 +1371,17 @@ fn place(header: Size, cells: &[Size], gap: f32) -> (Vec<Point>, Size) {
 
 #[cfg(test)]
 mod tests;
+
+/// Where the pointer rests to show widget `widget`'s hover text: its
+/// centre, or on a crossing grid the centre of its first cell, the one its
+/// name names.
+fn hover_point(app: &App, widget: usize) -> Option<loom_ui_core::Point> {
+    let tile = app.session.scene.module(MODULE)?;
+    let bounds = tile.widget_bounds(widget)?;
+    match &tile.panel.widgets.get(widget)?.kind {
+        loom_canvas::WidgetViewKind::Crossings(view) => {
+            Some(loom_canvas::crossing_rect(bounds, view, 0, crate::canvas::canvas_style()).center())
+        }
+        _ => Some(bounds.center()),
+    }
+}

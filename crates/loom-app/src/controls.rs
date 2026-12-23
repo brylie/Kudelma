@@ -435,8 +435,14 @@ impl App {
     }
 
     /// Why text typed on a canvas control is not a value, if it is not.
+    /// A crossing grid's field is checked with its first level: every level
+    /// of a grid is on the decibel mapping, and the commit reads the text
+    /// with its own level again.
     pub(crate) fn typed_check(&self, module: u32, widget: usize, text: &str) -> Result<(), String> {
-        let (_, typed) = self.typed_target(module, widget).ok_or("no such control")?;
+        let (_, typed) = self
+            .typed_target(module, widget)
+            .or_else(|| self.typed_part_target(module, widget, loom_canvas::ControlPart::Level(0)))
+            .ok_or("no such control")?;
         typed.parse_value_text(text).map(|_| ()).map_err(|why| why.to_string())
     }
 
@@ -447,11 +453,19 @@ impl App {
         module: u32,
         widget: usize,
     ) -> Option<(crate::surface::ControlTarget, loom_core::ParamSpec)> {
-        let target = self.control_target(
-            module,
-            crate::surface::WidgetIndex(widget),
-            loom_canvas::ControlPart::Main,
-        )?;
+        self.typed_part_target(module, widget, loom_canvas::ControlPart::Main)
+    }
+
+    /// What a value typed for one part of a canvas control sets, and the
+    /// spec its text is read with: a crossing's level, or `Main` for a
+    /// one-number control.
+    pub(crate) fn typed_part_target(
+        &self,
+        module: u32,
+        widget: usize,
+        part: loom_canvas::ControlPart,
+    ) -> Option<(crate::surface::ControlTarget, loom_core::ParamSpec)> {
+        let target = self.control_target(module, crate::surface::WidgetIndex(widget), part)?;
         let node = self.session.controller.graph().node(target.module)?;
         let full = node.descriptor.spec_at(target.index, &node.params)?;
         let typed = *typing_spec(&target.spec, &full);

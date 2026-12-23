@@ -317,6 +317,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     spec,
                     loom_core::ScaleTables::DEFAULT.tuning.count(),
                 ))),
+                WidgetKind::Crossings { spec } => WidgetViewKind::Crossings(Box::new(crate::crossings::view(d, spec))),
                 WidgetKind::Curve { spec } => {
                     WidgetViewKind::Curve(Box::new(crate::data_widgets::curve_view(spec, d.outputs)))
                 }
@@ -354,15 +355,16 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             } else {
                 NameSide::Above
             });
-            let (label, hover) = if w.is_control() {
+            let (label, hover) = if matches!(w.kind, WidgetKind::Keys { .. } | WidgetKind::Crossings { .. }) {
+                // No caption and no hover text of the whole: the name on the
+                // C key says where the keys are, and a crossing grid's
+                // headings and cells name its parts (panel-widgets.md).
+                ("", HoverText::default())
+            } else if w.is_control() {
                 let param = d.params.iter().find(|p| p.name == w.bind());
                 param.map_or((w.bind(), HoverText::default()), |p| {
                     (p.label, HoverText::new(p.label, p.description, p.name))
                 })
-            } else if matches!(w.kind, WidgetKind::Keys { .. }) {
-                // No caption and no hover text: the name on the C key says
-                // where the keys are (panel-widgets.md, Keys).
-                ("", HoverText::default())
             } else if let WidgetKind::Shape { label, .. } = w.kind {
                 let output = d.outputs.iter().find(|p| p.name == w.bind());
                 output.map_or((label, HoverText::default()), |p| {
@@ -1455,7 +1457,14 @@ pub fn update_panel_values_dragging(
                 );
                 continue;
             }
-            let value = if let WidgetKind::Shape { sample, .. } = w.kind {
+            let value = if let WidgetKind::Crossings { spec } = w.kind {
+                WidgetValue {
+                    crossings: Some(crate::crossings::value(d, node, spec, &|p| {
+                        reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled))
+                    })),
+                    ..WidgetValue::default()
+                }
+            } else if let WidgetKind::Shape { sample, .. } = w.kind {
                 let shape = live_shape::samples(sample, &node.params, sample_rate);
                 let moved = (0..node.params.len())
                     .filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
@@ -2815,11 +2824,13 @@ pub fn build_with_clock(
                 .slot(to)
                 .map_or(shown.target.1.clone(), |slot| slot.own_param(&shown.target.1));
             let widget = crate::surface::find_control(graph, hierarchy, to.0, &name);
+            let cell = widget.and_then(|w| crate::crossings::cell_of(graph.node(to)?.descriptor, w, &name));
             Some(ModulationView {
                 id: id.0,
                 from: (module, port),
                 to: to.0,
                 widget,
+                cell,
                 enabled: a.enabled,
             })
         })

@@ -72,18 +72,9 @@ impl Message {
     /// can be forgotten in one place and given in another.
     pub(crate) fn class(&self) -> Class {
         match self {
-            // Open recent's submenu opening, closing, and following the
-            // pointer, and Clear recent, change no patch; only a row chosen
-            // opens one.
-            Self::Recent(
-                crate::recent::Message::Open { .. }
-                | crate::recent::Message::Clear
-                | crate::recent::Message::Back
-                | crate::recent::Message::Close
-                | crate::recent::Message::Hovered(_)
-                | crate::recent::Message::OpenDue
-                | crate::recent::Message::CloseDue,
-            ) => QUIET,
+            // Open recent's submenu changes no patch; only a row chosen
+            // opens one, an edit below.
+            Self::Recent(message) if message.keeps_patch() => QUIET,
             // Timers (`timers.rs`). Each is a check on a clock. A poll for
             // a lost device or a pickup mark's check changes no patch, so
             // an app with no device still goes idle (#1097).
@@ -185,6 +176,7 @@ impl Message {
             | Self::ResetClip(_)
             | Self::GridReset { .. }
             | Self::GridSetValue { .. }
+            | Self::CrossingMenu { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::HelpExample
@@ -237,7 +229,7 @@ impl Message {
             | Self::Question(_)
             | Self::OpenRecent
             | Self::BarMenu(_)
-            | Self::Recent(crate::recent::Message::Pick(_))
+            | Self::Recent(_)
             | Self::FileDropped(_)
             | Self::ReadingDone
             | Self::Pasted { .. }

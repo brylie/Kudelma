@@ -328,6 +328,9 @@ pub enum WidgetViewKind {
     /// control. Its cells are drawn from [`crate::DataViews`], in a buffer
     /// of their own.
     Grid(Box<crate::GridView>),
+    /// A grid of crossings, each a level and a mute (panel-widgets.md,
+    /// Crossing grid): a control of many parameters, one focus stop.
+    Crossings(Box<crate::CrossingsView>),
     /// A curve on a curve slot (panel-widgets.md, Curve): not a control,
     /// but a focus stop. Its picture is drawn from [`crate::DataViews`], in
     /// the step grids' buffer.
@@ -548,6 +551,7 @@ impl WidgetView {
             WidgetViewKind::Note { width } => (*width, 1),
             WidgetViewKind::Face(face) => (face.width, face.height),
             WidgetViewKind::Grid(grid) => grid.size(),
+            WidgetViewKind::Crossings(view) => view.size,
             WidgetViewKind::Curve(curve) => curve.size,
         }
     }
@@ -1309,6 +1313,9 @@ pub struct ModulationView {
     /// The control on the target's panel bound to the parameter, if it has
     /// one. Without one, the line ends at the target's title.
     pub widget: Option<usize>,
+    /// The cell of a crossing grid whose level or mute the parameter is,
+    /// where the line ends instead of the grid's centre.
+    pub cell: Option<usize>,
     /// Whether the assignment currently affects its target.
     pub enabled: bool,
 }
@@ -1544,41 +1551,6 @@ impl Scene {
         self.generation = next_generation();
         self.overlay_generation = next_generation();
         self
-    }
-
-    /// Changes one assignment's line state without rebuilding tiles or cables.
-    pub fn set_modulation_enabled(&mut self, id: u32, enabled: bool) {
-        if let Some(view) = self.modulations.iter_mut().find(|m| m.id == id)
-            && view.enabled != enabled
-        {
-            view.enabled = enabled;
-            self.overlay_generation = next_generation();
-        }
-    }
-
-    /// All modulation assignments.
-    pub fn modulations(&self) -> &[ModulationView] {
-        &self.modulations
-    }
-
-    /// Where a modulation line ends: on its control, or at the target's
-    /// title when the parameter has no control on the panel. A knob's
-    /// centre is `style`'s.
-    pub fn modulation_end(&self, modulation: &ModulationView, style: &loom_style::Style) -> Option<Point> {
-        let module = self.module(modulation.to)?;
-        let control = modulation.widget.and_then(|w| {
-            let rect = module.widget_bounds(w)?;
-            Some(match module.panel.widgets[w].kind {
-                WidgetViewKind::Knob { .. } => crate::controls::knob_centre(rect, style),
-                _ => rect.center(),
-            })
-        });
-        Some(control.unwrap_or_else(|| {
-            Point::new(
-                module.position.x + module.width() * 0.5,
-                module.position.y + HEADER * 0.5,
-            )
-        }))
     }
 
     /// One module by ID.
@@ -1982,6 +1954,7 @@ pub fn snap(point: Point) -> Point {
     Point::new((point.x / GRID).round() * GRID, (point.y / GRID).round() * GRID)
 }
 
+mod modulations;
 mod placement;
 #[cfg(test)]
 pub(crate) mod tests;

@@ -89,9 +89,13 @@ fn continuous_panel_controls_are_knobs_or_numbers() {
             let param = &descriptor.params[descriptor.param_index(widget.bind()).unwrap()];
             if !param.options.integer && !task(descriptor, widget.bind()) {
                 assert!(
+                    // A crossing grid's cell holds a level, as a knob does
+                    // (panel-widgets.md, Crossing grid).
                     matches!(
                         widget.kind,
-                        loom_core::WidgetKind::Knob | loom_core::WidgetKind::Number { .. }
+                        loom_core::WidgetKind::Knob
+                            | loom_core::WidgetKind::Number { .. }
+                            | loom_core::WidgetKind::Crossings { .. }
                     ),
                     "{}.{} is {:?}",
                     descriptor.id,

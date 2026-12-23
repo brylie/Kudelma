@@ -20,5 +20,9 @@ export function listening({ id, name, body }) {
   const controls = [...panel.matchAll(widgets)]
     .sort((a, b) => Number(a[1] === "Number") - Number(b[1] === "Number"))
     .map(([, , name, param]) => ({ name, module: Number(target[1]), param }));
+  // A crossing grid lists each cell's level on a line of its own; the
+  // levels become sliders, and the mutes, like toggles, do not.
+  const levels = /^ {2}- Level: \*\*(.+?)\*\* \(`([\w.-]+)`\)/gm;
+  controls.push(...[...panel.matchAll(levels)].map(([, name, param]) => ({ name, module: Number(target[1]), param })));
   return { title, controls, note: notes.join(" ") };
 }

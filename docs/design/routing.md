@@ -66,7 +66,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `in1` to `in4` (audio, default 0, each side of a stereo cable on its own). `rotate` and `reset` (gate, default 0, downmixed) |
 | Outputs | `out1` to `out4` |
 | Parameters | For each crossing, `in<i>_to_out<o>`, "In *i* to out *o*": the Mixer's level, 0 to 2 on the decibel mapping, smoothed over 5 ms. The default is 1 where *i* = *o* and 0 elsewhere. `mute_in<i>_to_out<o>`, "Mute in *i* to out *o*": the Mixer's mute, Off (default) or On. `fade`: 0 to 1 s, default 0.005 s, on the time mapping, as the Distributor's |
-| Panel | A grid of four rows (inputs) by four columns (outputs). Each cell is the crossing's level knob with its mute toggle under it. Labels head the grid: "Out 1" to "Out 4" across the top, "In 1" to "In 4" down the left, beside each row's knobs ([Label](panel-widgets.md#label)), so a crossing reads without hovering. The knobs and mutes carry no captions of their own. `fade` is in the inspector only |
+| Panel | The [crossing grid](panel-widgets.md#crossing-grid): four rows (inputs) by four columns (outputs), each cell a crossing's level and mute, with "Out 1" to "Out 4" over the columns and "In 1" to "In 4" beside the rows. `fade` is in the inspector only |
 
 - **A crossing is a Mixer strip.** Output *o* is the sum over the inputs of `in_i × level × open`, where `open` fades from 1 to 0 over 5 ms when the crossing is muted. The levels and mutes behave as the Mixer's, rule for rule, and the module uses the Mixer's strips in code. *Why:* a player who knows the Mixer knows each column of the Matrix, and one strip cannot drift into two behaviours.
 - **A new Matrix passes each input straight to its own output.** In 1 reaches Out 1, and so on; every other crossing is at 0.
@@ -76,7 +76,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **After it is added, loaded, or reset,** the rotation is 0 with no fade, and the levels and mutes take their targets at once.
 - **Stereo.** `rotate` and `reset` downmix, so both sides of a stereo cable turn together. A new right side copies the rotation of the left side (ADR-0022).
 - **Set-ups.** Three example patches show the uses the catalogue names: a plain multiple (`matrix-multiple.ron`, one input to all four outputs), a mutable multiple (`matrix-mutable-multiple.ron`, the same with a mute at each output), and a rotating router (`matrix-rotating-router.ron`, four notes of a chord that move one output on each beat). They become module presets with [#667](https://github.com/brylie/LoomDSP/issues/667).
-- **Face:** none yet. A grid of crossings, which would show the routing as it turns, needs a new archetype, decided with [#951](https://github.com/brylie/LoomDSP/issues/951). Until then the tile is its knob grid.
+- **Face:** none. The crossing grid shows the routing, so the module has the control alone ([module faces](module-faces.md)). The bars of what passes now, the rotated layout, the `rotation`, `fading`, and `mix` displays, and the spoken line of open crossings are not built yet.
 
 ## Send and receive (MT-ROUTE-05)
 
