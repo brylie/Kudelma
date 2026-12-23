@@ -463,3 +463,71 @@ fn the_grid_watches_its_turn_as_a_playing_step() {
     assert_eq!(reads.len(), 3, "rotation, fading, and mix");
     assert!(reads.iter().all(|entry| entry.playing && entry.readout.is_some()));
 }
+
+/// The tile's spoken line names the open crossings by input and the output
+/// each feeds now, counts them past six, says when none passes, and says
+/// "Turned 1." while turned (panel-widgets.md, Crossing grid, Screen
+/// reader).
+#[test]
+fn the_spoken_line_names_the_open_crossings() {
+    let (mut ui, id) = with_matrix();
+    let loom_core::WidgetKind::Crossings { spec } = MATRIX.panel.widgets[GRID].kind else {
+        panic!("the Matrix's grid");
+    };
+    let line = |ui: &Ui, rotation: usize| {
+        let node = ui
+            .app()
+            .session
+            .controller
+            .graph()
+            .node(ModuleId(id))
+            .expect("the Matrix");
+        super::spoken_line(&MATRIX, node, spec, rotation)
+    };
+    assert_eq!(
+        line(&ui, 0),
+        "Matrix. In 1 to out 1, in 2 to out 2, in 3 to out 3, in 4 to out 4."
+    );
+    assert_eq!(
+        line(&ui, 1),
+        "Matrix. Turned 1. In 1 to out 2, in 2 to out 3, in 3 to out 4, in 4 to out 1."
+    );
+    let set = |ui: &mut Ui, key: ParamKey, value: f32| {
+        ui.app_mut()
+            .session
+            .controller
+            .set(ModuleId(id), key, value)
+            .expect("the Matrix");
+    };
+    for key in [
+        param!(MATRIX, "in1_to_out2"),
+        param!(MATRIX, "in1_to_out3"),
+        param!(MATRIX, "in2_to_out1"),
+        param!(MATRIX, "in3_to_out1"),
+        param!(MATRIX, "in4_to_out2"),
+    ] {
+        set(&mut ui, key, 0.5);
+    }
+    assert_eq!(line(&ui, 0), "Matrix. 9 open crossings.");
+    assert_eq!(line(&ui, 1), "Matrix. Turned 1. 9 open crossings.");
+    // A muted crossing and one set to 0 are not open.
+    for key in [
+        param!(MATRIX, "mute_in1_to_out1"),
+        param!(MATRIX, "mute_in2_to_out2"),
+        param!(MATRIX, "mute_in3_to_out3"),
+        param!(MATRIX, "mute_in4_to_out4"),
+    ] {
+        set(&mut ui, key, 1.0);
+    }
+    for key in [
+        param!(MATRIX, "in1_to_out2"),
+        param!(MATRIX, "in1_to_out3"),
+        param!(MATRIX, "in2_to_out1"),
+        param!(MATRIX, "in3_to_out1"),
+        param!(MATRIX, "in4_to_out2"),
+    ] {
+        set(&mut ui, key, 0.0);
+    }
+    assert_eq!(line(&ui, 0), "Matrix. Nothing passes.");
+    assert_eq!(line(&ui, 2), "Matrix. Turned 2. Nothing passes.");
+}

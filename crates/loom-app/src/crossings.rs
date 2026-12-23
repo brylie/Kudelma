@@ -103,6 +103,67 @@ pub fn passes(
         .collect()
 }
 
+/// The most open crossings the spoken line names one by one; past it, it
+/// counts them.
+const NAMED: usize = 6;
+
+/// A tile's spoken line for a crossing grid: its name, "Turned 1." while
+/// turned, then the crossings that pass, by input and then by the output
+/// each feeds now: "Matrix. Turned 1. In 1 to out 2, in 2 to out 3." Past
+/// six it counts them, "9 open crossings.", and with none it says "Nothing
+/// passes." Open means not muted and set above 0. It reads the settings
+/// and the rotation a fade reaches, never the sound (panel-widgets.md,
+/// Crossing grid, Screen reader).
+pub fn spoken_line(d: &ModuleDescriptor, node: &Node, spec: &CrossingSpec, rotation: usize) -> String {
+    fn label(ports: &[loom_core::PortSpec], name: &'static str) -> &'static str {
+        ports
+            .iter()
+            .find(|port| port.name == name)
+            .map_or(name, |port| port.label)
+    }
+    let across = spec.columns.len().max(1);
+    let mut open = Vec::new();
+    for (index, cell) in spec.cells.iter().enumerate() {
+        let (Some(level), Some(mute)) = (bound(d, cell.level), bound(d, cell.mute)) else {
+            continue;
+        };
+        if node.params[mute] >= 0.5 || node.params[level] <= 0.0 {
+            continue;
+        }
+        let (row, column) = (index / across, (index % across + rotation) % across);
+        open.push((row, column));
+    }
+    open.sort_unstable();
+    let mut line = format!("{}.", d.name);
+    if !rotation.is_multiple_of(across) {
+        line.push_str(&format!(" Turned {}.", rotation % across));
+    }
+    let lower = |word: &str| {
+        let mut letters = word.chars();
+        letters.next().map_or_else(String::new, |first| {
+            first.to_lowercase().chain(letters).collect::<String>()
+        })
+    };
+    let words = match open.len() {
+        0 => "Nothing passes.".to_string(),
+        n if n > NAMED => format!("{n} open crossings."),
+        _ => {
+            let named: Vec<String> = open
+                .iter()
+                .enumerate()
+                .map(|(n, &(row, column))| {
+                    let input = label(d.inputs, spec.rows[row]);
+                    let output = lower(label(d.outputs, spec.columns[column]));
+                    let input = if n == 0 { input.to_string() } else { lower(input) };
+                    format!("{input} to {output}")
+                })
+                .collect();
+            format!("{}.", named.join(", "))
+        }
+    };
+    format!("{line} {words}")
+}
+
 /// What a crossing's level shows of its modulation.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Modulation {
@@ -201,6 +262,9 @@ impl crate::App {
                         mix: read(2).unwrap_or(1.0),
                     }
                 });
+                self.session
+                    .values
+                    .set_spoken(tile, spoken_line(d, node, spec, turn.rotation));
                 updates.push((tile, index, passes(d, node, spec, &level), turn));
             }
         }
