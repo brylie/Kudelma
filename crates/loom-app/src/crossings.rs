@@ -304,6 +304,8 @@ impl crate::App {
 mod input_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod turn_tests;
 
 /// The cell of crossing grid `widget` whose level or mute is parameter
 /// `name`. `None` when the widget is no crossing grid.

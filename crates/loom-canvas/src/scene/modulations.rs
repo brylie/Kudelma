@@ -24,13 +24,19 @@ impl Scene {
     /// title when the parameter has no control on the panel. A knob's
     /// centre is `style`'s. On a crossing grid it ends at its cell's left
     /// edge, by the modulation bar (panel-widgets.md, Crossing grid).
-    pub fn modulation_end(&self, modulation: &ModulationView, style: &loom_style::Style) -> Option<Point> {
+    pub fn modulation_end(
+        &self,
+        modulation: &ModulationView,
+        values: Option<&crate::PanelValues>,
+        style: &loom_style::Style,
+    ) -> Option<Point> {
         let module = self.module(modulation.to)?;
         let control = modulation.widget.and_then(|w| {
             let rect = module.widget_bounds(w)?;
             Some(match &module.panel.widgets[w].kind {
                 WidgetViewKind::Crossings(view) if let Some(cell) = modulation.cell => {
-                    let at = crate::crossings::cell_rect(rect, view, cell, style);
+                    let rotation = crate::crossings::rotation(values.and_then(|values| values.get(modulation.to, w)));
+                    let at = crate::crossings::cell_rect(rect, view, cell, rotation, style);
                     Point::new(at.x, at.center_y())
                 }
                 WidgetViewKind::Knob { .. } => crate::controls::knob_centre(rect, style),

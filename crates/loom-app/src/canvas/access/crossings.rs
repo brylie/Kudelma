@@ -73,7 +73,9 @@ impl CrossingNodes<'_> {
             .map(|rect| Rect::new(Point::new(rect.x, rect.y), Size::new(rect.width, rect.height)));
         let place = |cell: usize| {
             grid.map_or(bounds, |grid| {
-                let rect = loom_canvas::crossing_rect(grid, self.view, cell, style);
+                // A node stands where its crossing is drawn now.
+                let rotation = self.detail.cells.turn.rotation;
+                let rect = loom_canvas::crossing_rect(grid, self.view, cell, rotation, style);
                 window(WorldRect {
                     x: rect.x,
                     y: rect.y,

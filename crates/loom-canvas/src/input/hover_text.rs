@@ -116,8 +116,8 @@ impl CanvasModel<'_> {
             // A crossing grid's cell has its crossing's text; between cells
             // there is none.
             Some(Hit::Widget { module, widget }) if self.crossings_of(module, widget).is_some() => {
-                let (view, rect) = self.crossings_of(module, widget)?;
-                let cell = crate::crossings::cell_at(rect, view, state.cursor?, self.style)?;
+                let (view, _) = self.crossings_of(module, widget)?;
+                let cell = self.crossing_under(module, widget, state.cursor?)?;
                 let (row, column) = view.place(cell);
                 Some(HoverTarget::Cell(module, widget, row, column))
             }

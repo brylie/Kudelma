@@ -30,7 +30,7 @@ fn the_cells_fit_beside_the_headings() {
     let rect = area(&view);
     let headings = Point::new(f32::from(HEADING_COLUMNS) * GRID, f32::from(HEADING_ROWS) * GRID);
     for cell in 0..view.cells() {
-        let at = cell_rect(rect, &view, cell, &DARK);
+        let at = place_rect(rect, &view, cell, &DARK);
         assert!(at.x >= headings.x && at.y >= headings.y, "cell {cell} at {at:?}");
         assert!(
             at.x + at.width <= rect.width && at.y + at.height <= rect.height,
@@ -38,8 +38,8 @@ fn the_cells_fit_beside_the_headings() {
         );
         assert_eq!(at.width, DARK.canvas.controls.crossing_cell);
     }
-    let first = cell_rect(rect, &view, 0, &DARK);
-    let next = cell_rect(rect, &view, 1, &DARK);
+    let first = place_rect(rect, &view, 0, &DARK);
+    let next = place_rect(rect, &view, 1, &DARK);
     assert_eq!(
         next.x - first.x,
         DARK.canvas.controls.crossing_cell + DARK.canvas.controls.crossing_gap
@@ -54,16 +54,16 @@ fn a_press_finds_the_cell_under_it() {
     let rect = area(&view);
     for cell in 0..view.cells() {
         assert_eq!(
-            cell_at(rect, &view, cell_rect(rect, &view, cell, &DARK).center(), &DARK),
+            cell_at(rect, &view, place_rect(rect, &view, cell, &DARK).center(), 0, &DARK),
             Some(cell)
         );
     }
-    let first = cell_rect(rect, &view, 0, &DARK);
+    let first = place_rect(rect, &view, 0, &DARK);
     let gap = Point::new(
         first.x + first.width + DARK.canvas.controls.crossing_gap / 2.0,
         first.center_y(),
     );
-    assert_eq!(cell_at(rect, &view, gap, &DARK), None);
+    assert_eq!(cell_at(rect, &view, gap, 0, &DARK), None);
 }
 
 /// Rows count down and columns across, as the cells are stored.

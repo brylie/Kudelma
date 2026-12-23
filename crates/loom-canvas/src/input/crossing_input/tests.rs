@@ -100,7 +100,7 @@ pub(in crate::input) fn state() -> CanvasInput {
 /// The centre of cell `cell`, on screen.
 pub(in crate::input) fn centre(canvas: &CanvasModel<'_>, cell: usize) -> Point {
     let (view, rect) = canvas.crossings_of(TILE, GRID_WIDGET).expect("the grid");
-    crate::crossings::cell_rect(rect, view, cell, canvas.style).center()
+    crate::crossings::cell_rect(rect, view, cell, 0, canvas.style).center()
 }
 
 /// Only the edits the grid sends, in order.
@@ -293,7 +293,9 @@ fn a_modulation_line_ends_at_its_cell() {
         enabled: true,
     }]);
     let style = &loom_style::DARK;
-    let end = scene.modulation_end(&scene.modulations()[0], style).expect("an end");
+    let end = scene
+        .modulation_end(&scene.modulations()[0], None, style)
+        .expect("an end");
     let grid = scene
         .module(TILE)
         .and_then(|m| m.widget_bounds(GRID_WIDGET))
@@ -301,7 +303,7 @@ fn a_modulation_line_ends_at_its_cell() {
     let WidgetViewKind::Crossings(view) = &scene.module(TILE).expect("tile").panel.widgets[GRID_WIDGET].kind else {
         panic!("a crossing grid");
     };
-    let cell = crate::crossings::cell_rect(grid, view, 1, style);
+    let cell = crate::crossings::cell_rect(grid, view, 1, 0, style);
     assert_eq!(end, Point::new(cell.x, cell.center_y()));
 }
 

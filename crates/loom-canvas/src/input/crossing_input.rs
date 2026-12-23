@@ -41,6 +41,29 @@ impl CanvasModel<'_> {
         Some((view, tile.widget_bounds(widget)?))
     }
 
+    /// The rotation the crossing grid `widget` of tile `module` draws at:
+    /// its pointer and keys go by the layout drawn (panel-widgets.md,
+    /// Crossing grid, Rotation).
+    pub(super) fn crossing_rotation(&self, module: u32, widget: usize) -> usize {
+        crate::crossings::rotation(self.values.and_then(|values| values.get(module, widget)))
+    }
+
+    /// Where crossing `crossing` of the grid `widget` of tile `module` is
+    /// drawn now.
+    pub(super) fn crossing_rect(&self, module: u32, widget: usize, crossing: usize) -> Option<Rect> {
+        let (view, rect) = self.crossings_of(module, widget)?;
+        let rotation = self.crossing_rotation(module, widget);
+        Some(crate::crossings::cell_rect(rect, view, crossing, rotation, self.style))
+    }
+
+    /// The crossing drawn under `world` on the grid `widget` of tile
+    /// `module`, if any.
+    pub(super) fn crossing_under(&self, module: u32, widget: usize, world: Point) -> Option<usize> {
+        let (view, rect) = self.crossings_of(module, widget)?;
+        let rotation = self.crossing_rotation(module, widget);
+        crate::crossings::cell_at(rect, view, world, rotation, self.style)
+    }
+
     /// The state of cell `cell` of the crossing grid `widget`, as drawn.
     pub(super) fn crossing_cell(&self, module: u32, widget: usize, cell: u16) -> Option<&crate::CrossingCell> {
         let value = self.values?.get(module, widget)?.crossings.as_ref()?;
@@ -61,8 +84,7 @@ impl CanvasModel<'_> {
         self.select_for_edit(module, out);
         state.focus.set(module, widget, false);
         let world = state.camera.to_world(screen);
-        let found = self.crossings_of(module, widget);
-        let Some(cell) = found.and_then(|(view, rect)| crate::crossings::cell_at(rect, view, world, self.style)) else {
+        let Some(cell) = self.crossing_under(module, widget, world) else {
             return;
         };
         let cell = u16::try_from(cell).unwrap_or(u16::MAX);
@@ -181,8 +203,7 @@ impl CanvasModel<'_> {
         if press.moved {
             return None;
         }
-        let (view, rect) = self.crossings_of(press.module, press.widget)?;
-        let cell = crate::crossings::cell_rect(rect, view, usize::from(press.cell), self.style);
+        let cell = self.crossing_rect(press.module, press.widget, usize::from(press.cell))?;
         let controls = &self.style.canvas.controls;
         let fill = Rect::new(cell.position(), Size::new(cell.width, controls.cell_strip));
         let radius = controls.cell_radius.min(controls.cell_strip * 0.5);
@@ -200,8 +221,8 @@ impl CanvasModel<'_> {
     /// The crossing cell under `world` on `widget`, as row and column, for
     /// its menu; `None` off a crossing grid's cells.
     pub(super) fn crossing_menu_cell(&self, module: u32, widget: usize, world: Point) -> Option<(usize, usize)> {
-        let (view, rect) = self.crossings_of(module, widget)?;
-        Some(view.place(crate::crossings::cell_at(rect, view, world, self.style)?))
+        let (view, _) = self.crossings_of(module, widget)?;
+        Some(view.place(self.crossing_under(module, widget, world)?))
     }
 
     /// The cell the keyboard is on inside a step grid or a crossing grid,
@@ -214,8 +235,8 @@ impl CanvasModel<'_> {
         (module, widget): (u32, usize),
     ) -> Option<((usize, usize), Rect)> {
         let cell = state.focus.grid_cell()?;
-        if let Some((view, rect)) = self.crossings_of(module, widget) {
-            let at = crate::crossings::cell_rect(rect, view, view.cell(cell.lane, cell.step), self.style);
+        if let Some((view, _)) = self.crossings_of(module, widget) {
+            let at = self.crossing_rect(module, widget, view.cell(cell.lane, cell.step))?;
             return Some(((cell.lane, cell.step), at));
         }
         let form = self.lane_form(module, widget, cell.lane)?;
@@ -240,7 +261,7 @@ impl CanvasModel<'_> {
         let (view, rect) = self.crossings_of(module, widget)?;
         let screen = |world: Rect| super::hover_text::anchor_on_screen(state, world, bounds);
         if row + 1 < view.rows.len() {
-            let cell = crate::crossings::cell_rect(rect, view, view.cell(row, column), self.style);
+            let cell = self.crossing_rect(module, widget, view.cell(row, column))?;
             Some((screen(cell), true))
         } else {
             Some((screen(rect), false))
@@ -276,7 +297,7 @@ impl CanvasModel<'_> {
                 words.push_str(&format!(", {name} {label}"));
             }
         }
-        let anchor = crate::crossings::cell_rect(rect, view, index, self.style);
+        let anchor = crate::crossings::cell_rect(rect, view, index, self.crossing_rotation(module, widget), self.style);
         Some((view.names.get(index)?.as_str(), hover, Some(words.into()), anchor))
     }
 }

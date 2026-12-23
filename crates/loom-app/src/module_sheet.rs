@@ -1380,7 +1380,7 @@ fn hover_point(app: &App, widget: usize) -> Option<loom_ui_core::Point> {
     let bounds = tile.widget_bounds(widget)?;
     match &tile.panel.widgets.get(widget)?.kind {
         loom_canvas::WidgetViewKind::Crossings(view) => {
-            Some(loom_canvas::crossing_rect(bounds, view, 0, crate::canvas::canvas_style()).center())
+            Some(loom_canvas::crossing_rect(bounds, view, 0, 0, crate::canvas::canvas_style()).center())
         }
         _ => Some(bounds.center()),
     }

@@ -124,12 +124,12 @@ impl CrossingsView {
     }
 }
 
-/// The area of cell `cell` of a grid drawn in `rect`: `crossing_cell`
-/// square, `crossing_gap` from the next, centred in the room right of the
-/// row headings and under the column headings.
-pub fn cell_rect(rect: Rect, view: &CrossingsView, cell: usize, style: &Style) -> Rect {
+/// The area of the place `place` of a grid drawn in `rect`, a cell index
+/// on screen: `crossing_cell` square, `crossing_gap` from the next, centred
+/// in the room right of the row headings and under the column headings.
+pub fn place_rect(rect: Rect, view: &CrossingsView, place: usize, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
-    let (row, column) = view.place(cell);
+    let (row, column) = view.place(place);
     let pitch = controls.crossing_cell + controls.crossing_gap;
     let room = Rect::new(
         Point::new(
@@ -150,9 +150,25 @@ pub fn cell_rect(rect: Rect, view: &CrossingsView, cell: usize, style: &Style) -
     )
 }
 
-/// The cell under `point`, if any: a press between cells hits none.
-pub fn cell_at(rect: Rect, view: &CrossingsView, point: Point, style: &Style) -> Option<usize> {
-    (0..view.cells()).find(|&cell| cell_rect(rect, view, cell, style).contains(point))
+/// The area where crossing `crossing` draws at rotation `rotation`
+/// (panel-widgets.md, Crossing grid, Rotation).
+pub fn cell_rect(rect: Rect, view: &CrossingsView, crossing: usize, rotation: usize, style: &Style) -> Rect {
+    place_rect(rect, view, view.turned(crossing, rotation), style)
+}
+
+/// The crossing drawn under `point` at rotation `rotation`, if any: a
+/// press between cells hits none.
+pub fn cell_at(rect: Rect, view: &CrossingsView, point: Point, rotation: usize, style: &Style) -> Option<usize> {
+    (0..view.cells()).find(|&crossing| cell_rect(rect, view, crossing, rotation, style).contains(point))
+}
+
+/// The rotation a grid's value draws its crossings at, and its pointer and
+/// keys go by: the one a fade reaches (panel-widgets.md, Crossing grid,
+/// Rotation). 0 with no value.
+pub fn rotation(value: Option<&crate::WidgetValue>) -> usize {
+    value
+        .and_then(|value| value.crossings.as_ref())
+        .map_or(0, |value| value.turn.rotation)
 }
 
 /// The strip along the foot of a cell that holds its number.
@@ -191,16 +207,16 @@ pub fn shapes(rect: Rect, view: &CrossingsView, value: Option<&crate::WidgetValu
     let controls = &style.canvas.controls;
     let value = value.and_then(|value| value.crossings.as_ref());
     let mut shapes: Vec<Shape> = (0..view.cells())
-        .map(|index| crate::controls::slot(cell_rect(rect, view, index, style), controls.cell_radius, style))
+        .map(|index| crate::controls::slot(place_rect(rect, view, index, style), controls.cell_radius, style))
         .collect();
     let Some(value) = value else {
         // No value yet: every cell is empty.
-        shapes.extend((0..view.cells()).map(|index| dot(cell_rect(rect, view, index, style), 1.0, style)));
+        shapes.extend((0..view.cells()).map(|index| dot(place_rect(rect, view, index, style), 1.0, style)));
         return shapes;
     };
     for (rotation, share) in value.turn.layouts() {
         for (crossing, state) in value.cells.iter().enumerate().take(view.cells()) {
-            let cell = cell_rect(rect, view, view.turned(crossing, rotation), style);
+            let cell = cell_rect(rect, view, crossing, rotation, style);
             shapes.extend(crossing_shapes(cell, state, share, style));
         }
     }
