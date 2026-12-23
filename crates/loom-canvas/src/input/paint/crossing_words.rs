@@ -12,6 +12,11 @@ use loom_ui_core::{Point, Rect};
 /// What a muted crossing's strip shows in place of its number.
 const MUTED: &str = "M";
 
+/// The mark of a turned grid: "↻ 1".
+pub(crate) fn turned_mark(rotation: usize) -> String {
+    format!("\u{21BB} {rotation}")
+}
+
 impl CanvasModel<'_> {
     /// Paints the words of each crossing grid on `module`: its headings
     /// and each cell's number, or "M" while muted, in the cell its rotation
@@ -67,6 +72,23 @@ impl CanvasModel<'_> {
             let Some(value) = values.get(module.id, index).and_then(|v| v.crossings.as_ref()) else {
                 continue;
             };
+            // A turned grid says so at the tile's top right, where a POLY
+            // badge would stand: "↻ 1" (panel-widgets.md, Crossing grid,
+            // Rotation).
+            if value.turn.rotation > 0 {
+                let pad = style.canvas.header_pad;
+                let tile = module.bounds();
+                let anchor = Point::new(tile.x + tile.width - pad, tile.y + crate::scene::HEADER * 0.5);
+                painter.text(&one_line(
+                    &turned_mark(value.turn.rotation),
+                    crate::tile_text::BADGE_SIZE * zoom,
+                    tile.width * 0.5 * zoom,
+                    Align::Right,
+                    to_screen(anchor),
+                    style.surfaces.text_dim,
+                    clip,
+                ));
+            }
             for (at, state) in value
                 .cells
                 .iter()
