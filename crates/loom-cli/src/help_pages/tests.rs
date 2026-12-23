@@ -1,6 +1,6 @@
 use super::*;
 use loom_core::PortDefault;
-use loom_modules::{filter, test_modules};
+use loom_modules::{filter, route, test_modules};
 use loom_test::TempDir;
 
 /// The committed folder of help pages.
@@ -366,4 +366,26 @@ fn a_curve_names_its_slot_and_axis_words() {
         widget(d, on("shape")),
         "Curve: the points of **Shape** (`shape`), read as phase and level"
     );
+}
+
+/// A crossing grid reads as its rows of inputs and its columns of outputs,
+/// then a line for each cell with its level and its mute.
+#[test]
+fn a_crossing_grid_names_its_rows_columns_and_cells() {
+    let d = &route::MATRIX;
+    let text = widget(d, &d.panel.widgets[0]);
+    let mut lines = text.lines();
+    assert_eq!(
+        lines.next(),
+        Some(
+            "Crossing grid: a row for each input (**In 1** (`in1`), **In 2** (`in2`), **In 3** (`in3`), \
+             **In 4** (`in4`)) and a column for each output (**Out 1** (`out1`), **Out 2** (`out2`), \
+             **Out 3** (`out3`), **Out 4** (`out4`)). Each cell is one crossing's level and mute:"
+        )
+    );
+    assert_eq!(
+        lines.next(),
+        Some("  - Level: **In 1 to out 1** (`in1_to_out1`), mute **Mute in 1 to out 1** (`mute_in1_to_out1`)")
+    );
+    assert_eq!(lines.count(), 15, "a line for each of the 16 cells");
 }

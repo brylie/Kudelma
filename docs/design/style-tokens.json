@@ -3228,6 +3228,109 @@
           }
         }
       },
+      "crossing_cell": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "The side of a crossing grid's cell, a square (panel-widgets.md, Crossing grid).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_gap": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The room between two cells of a crossing grid.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_line": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "How thick a crossing's level line is.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_strip": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "How high the strip along a crossing's foot is, which holds its level in whole dB or its \"M\".",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_inset": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "How far in from each side of a crossing's cell its level line starts and ends.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_dash": {
+        "$description": "A muted crossing's dashed line: the length of a dash, then of the room after it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "A muted crossing's dashed line: the length of a dash, then of the room after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "A muted crossing's dashed line: the length of a dash, then of the room after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "crossing_modulation": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the bar in `roles.assignment` up the left edge of a crossing's level area while its level is modulated.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_modulation_inset": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "How far that bar stands in from the cell's left edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_heading_inset": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "How far a crossing grid's row headings stand in from its left edge, so its focus ring never touches them.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "playing_width": {
         "$type": "dimension",
         "$value": { "value": 3.25, "unit": "px" },

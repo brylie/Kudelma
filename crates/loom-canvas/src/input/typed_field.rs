@@ -225,13 +225,15 @@ impl CanvasModel<'_> {
     /// The check for text typed on `widget` of `module`: why it is not a
     /// value, if it is not. Only the app knows the parameter, so it is the
     /// app's check (see [`CanvasModel::typed_check`]). On a step grid's
-    /// `cell` it is the canvas's own: a number ([`cell_value`]).
+    /// `cell` it is the canvas's own: a number ([`cell_value`]). A crossing
+    /// grid's cell takes a level, which the app checks.
     pub(super) fn draft_check(
         &self,
         module: u32,
         widget: usize,
         cell: bool,
     ) -> impl Fn(&str) -> Result<(), String> + '_ {
+        let cell = cell && self.crossings_of(module, widget).is_none();
         move |text| {
             if cell {
                 return cell_field_value(self.grid_shows(module, widget), text)
@@ -254,6 +256,17 @@ impl CanvasModel<'_> {
         (module, widget): (u32, usize),
         (lane, step): (usize, usize),
     ) {
+        // A crossing's field takes its level, in its knob's words
+        // (panel-widgets.md, Crossing grid, Context menu).
+        if let Some((view, _)) = self.crossings_of(module, widget) {
+            let cell = u16::try_from(view.cell(lane, step)).unwrap_or(u16::MAX);
+            let Some(shown) = self.crossing_cell(module, widget, cell) else {
+                return;
+            };
+            let field = TypedField::opened(shown.text.clone(), self.draft_check(module, widget, true));
+            state.focus.open_typing(field.on_cell((lane, step)));
+            return;
+        }
         if !matches!(
             self.lane_form(module, widget, lane),
             Some(LaneForm::Values | LaneForm::Both)
@@ -275,6 +288,9 @@ impl CanvasModel<'_> {
         let field = state.focus.typed()?;
         let (module, widget) = state.focus.control()?;
         let rect = match field.cell {
+            Some((row, column)) if let Some((view, rect)) = self.crossings_of(module, widget) => {
+                crate::crossings::cell_rect(rect, view, view.cell(row, column), self.style)
+            }
             Some((lane, step)) => {
                 let (view, origin, _) = self.grid_parts(module, widget)?;
                 view.cell_rect(origin, lane, step)
@@ -387,6 +403,21 @@ impl CanvasModel<'_> {
                 DraftSubmit::Unchanged => {}
                 DraftSubmit::Blocked => state.focus.open_typing(field),
                 DraftSubmit::Commit => match field.cell {
+                    // A crossing's level, which the app reads.
+                    Some((row, column)) if let Some((view, _)) = self.crossings_of(module, widget) => {
+                        let cell = u16::try_from(view.cell(row, column)).unwrap_or(u16::MAX);
+                        self.end_edit_group(out, true);
+                        let (part, text) = (ControlPart::Level(cell), field.draft.text);
+                        self.emit(
+                            out,
+                            CanvasEvent::TypedPart {
+                                module,
+                                widget,
+                                part,
+                                text,
+                            },
+                        );
+                    }
                     // A cell's value is one step of its own
                     // (panel-widgets.md, Step grid, Context menu).
                     Some((lane, step)) => {

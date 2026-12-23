@@ -341,6 +341,7 @@ pub fn is_edit(controller: &Controller, hierarchy: &loom_patch::Hierarchy, event
         | CanvasEvent::SetControl { .. }
         | CanvasEvent::SetValue { .. }
         | CanvasEvent::TypedValue { .. }
+        | CanvasEvent::TypedPart { .. }
         | CanvasEvent::ResetControl { .. }
         // Up and Down change a Keys widget's octave, one undo step each. Its
         // keys are gestures and make none (panel-widgets.md, Keys).

@@ -136,6 +136,7 @@ impl Timer {
             | Message::Graphics(_)
             | Message::GridReset { .. }
             | Message::GridSetValue { .. }
+            | Message::CrossingMenu { .. }
             | Message::HelpExample
             | Message::HelpLink(_)
             | Message::HoldNote

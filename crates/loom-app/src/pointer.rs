@@ -573,15 +573,19 @@ impl App {
             return None;
         }
         let typed = inner.seen.as_ref()?.typed.as_ref()?;
+        // A crossing's field sets its level, which the app checks, so it is
+        // read as a control's.
+        let crossing = self.crossing_view(typed.module, typed.widget).is_some();
+        let grid_cell = typed.cell.filter(|_| !crossing);
         // A step grid is no control: `locate` finds it by its slot's name.
-        let part = match typed.cell {
+        let part = match grid_cell {
             Some(_) => crate::targets::Part::Data(typed.module, typed.widget),
             None => crate::targets::Part::Control(typed.module, typed.widget),
         };
         let target = crate::targets::name(self.session.controller.graph(), &self.session.hierarchy, part)?;
         // A step grid's cell is checked as the canvas checks it: a number
         // from 0 to 1, not a parameter's value.
-        let reason = match typed.cell {
+        let reason = match grid_cell {
             Some(_) => loom_canvas::cell_value(&typed.text).err().map(str::to_string),
             None => self.typed_check(typed.module, typed.widget, &typed.text).err(),
         };
