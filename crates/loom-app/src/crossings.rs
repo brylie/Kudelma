@@ -63,7 +63,10 @@ pub fn value(
             }
         })
         .collect();
-    CrossingsValue { cells }
+    CrossingsValue {
+        cells,
+        ..CrossingsValue::default()
+    }
 }
 
 /// The bar of what passes each crossing of a grid now, row by row: the
@@ -157,7 +160,8 @@ impl crate::App {
     }
 
     /// Puts the bar of what passes each crossing now in the grids on
-    /// screen, from the probes on the cables into their rows.
+    /// screen, from the probes on the cables into their rows, and a
+    /// turning grid's turn, from its reads.
     pub(crate) fn fill_crossing_meters(&mut self) {
         let graph = self.session.controller.graph();
         let mut updates = Vec::new();
@@ -180,21 +184,31 @@ impl crate::App {
                     // A stereo source shows its louder side.
                     Some(level.right.map_or(level.rms, |(rms, _)| level.rms.max(rms)))
                 };
-                updates.push((tile, index, passes(d, node, spec, &level)));
+                let read = |read: usize| self.session.lights.get(&(tile, index, read)).copied();
+                let turn = spec.turns.map_or_else(loom_canvas::CrossingTurn::default, |_| {
+                    let rotation = read(0).unwrap_or(0.0).round().max(0.0) as usize;
+                    loom_canvas::CrossingTurn {
+                        rotation,
+                        fading: read(1).map_or(rotation, |fading| fading.round().max(0.0) as usize),
+                        mix: read(2).unwrap_or(1.0),
+                    }
+                });
+                updates.push((tile, index, passes(d, node, spec, &level), turn));
             }
         }
-        for (tile, widget, passes) in updates {
+        for (tile, widget, passes, turn) in updates {
             let Some(value) = self.session.values.get(tile, widget) else {
                 continue;
             };
             let Some(crossings) = &value.crossings else {
                 continue;
             };
-            if crossings.cells.iter().map(|cell| cell.pass).eq(passes.iter().copied()) {
+            if crossings.turn == turn && crossings.cells.iter().map(|cell| cell.pass).eq(passes.iter().copied()) {
                 continue;
             }
             let mut next = value.clone();
             if let Some(crossings) = &mut next.crossings {
+                crossings.turn = turn;
                 for (cell, pass) in crossings.cells.iter_mut().zip(passes) {
                     cell.pass = pass;
                 }

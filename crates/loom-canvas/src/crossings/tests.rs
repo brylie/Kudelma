@@ -116,7 +116,10 @@ fn silence_shows_a_dot_and_a_mute_dashes_the_line() {
     };
     let shown = |cells: Vec<CrossingCell>| {
         let value = crate::WidgetValue {
-            crossings: Some(CrossingsValue { cells }),
+            crossings: Some(CrossingsValue {
+                cells,
+                ..CrossingsValue::default()
+            }),
             ..crate::WidgetValue::default()
         };
         shapes(area(&view), &view, Some(&value), &DARK).len()
@@ -145,11 +148,11 @@ fn the_pass_bar_rises_to_the_line_and_stays_out_of_the_strip() {
     let cell = Rect::new(Point::new(0.0, 0.0), Size::new(40.0, 40.0));
     let controls = &DARK.canvas.controls;
     let foot = strip(cell, &DARK).y;
-    let [x, top, _, height] = pass_bar(cell, 0.5, &DARK).rect();
+    let [x, top, _, height] = pass_bar(cell, 0.5, 1.0, &DARK).rect();
     assert_eq!(top + height, foot, "it stands on the strip");
     assert_eq!(top, line_y(cell, 0.5, &DARK), "it meets the line");
     assert_eq!(x, controls.crossing_pass_inset);
-    let [_, top, _, height] = pass_bar(cell, 0.0, &DARK).rect();
+    let [_, top, _, height] = pass_bar(cell, 0.0, 1.0, &DARK).rect();
     assert_eq!(height, controls.crossing_pass_least, "a quiet signal shows");
     assert_eq!(top + height, foot);
 }
@@ -167,7 +170,7 @@ fn the_modulation_bar_spans_its_reach_and_marks_the_live_level() {
         live: Some(0.5),
         ..CrossingCell::default()
     };
-    let shapes = modulation_bar(cell, &state, &DARK);
+    let shapes = modulation_bar(cell, &state, 1.0, &DARK);
     let [x, top, width, height] = shapes[0].rect();
     assert_eq!(
         (x, width),
@@ -187,9 +190,59 @@ fn the_modulation_bar_spans_its_reach_and_marks_the_live_level() {
         modulated: true,
         ..CrossingCell::default()
     };
-    let shapes = modulation_bar(cell, &still, &DARK);
+    let shapes = modulation_bar(cell, &still, 1.0, &DARK);
     assert_eq!(shapes.len(), 1);
     let [_, top, _, height] = shapes[0].rect();
     assert_eq!(top, controls.crossing_modulation_inset);
     assert_eq!(top + height, strip(cell, &DARK).y);
+}
+
+/// At rotation r, a crossing draws r columns to the right of its own,
+/// wrapping, in its own row (panel-widgets.md, Crossing grid, Rotation).
+#[test]
+fn a_rotation_moves_each_crossing_right_and_wraps() {
+    let view = matrix();
+    assert_eq!(view.turned(0, 0), 0);
+    assert_eq!(view.turned(0, 1), 1, "In 1 to out 1 draws under Out 2");
+    assert_eq!(view.turned(3, 1), 0, "In 1 to out 4 wraps to Out 1");
+    assert_eq!(view.turned(5, 3), view.cell(1, 0), "it keeps its row");
+}
+
+/// A fade draws the layout it leaves by `1 − mix` and the one it reaches
+/// by `mix`, the one it reaches last; with no fade, one layout, whole.
+#[test]
+fn a_fade_draws_both_layouts_by_their_shares() {
+    let still = Turn {
+        rotation: 2,
+        fading: 2,
+        mix: 1.0,
+    };
+    assert_eq!(still.layouts(), vec![(2, 1.0)]);
+    let fading = Turn {
+        rotation: 1,
+        fading: 0,
+        mix: 0.25,
+    };
+    assert_eq!(fading.layouts(), vec![(0, 0.75), (1, 0.25)]);
+    // Each layout draws its own lines, so a fade draws two for a crossing.
+    let view = matrix();
+    let lines = |turn: Turn| {
+        let cells = (0..16)
+            .map(|n| CrossingCell {
+                position: 0.5,
+                silent: n != 0,
+                ..CrossingCell::default()
+            })
+            .collect();
+        let value = crate::WidgetValue {
+            crossings: Some(CrossingsValue { cells, turn }),
+            ..crate::WidgetValue::default()
+        };
+        shapes(area(&view), &view, Some(&value), &DARK).len()
+    };
+    assert_eq!(
+        lines(fading),
+        lines(still) + 16,
+        "a second layout of one line and 15 dots"
+    );
 }

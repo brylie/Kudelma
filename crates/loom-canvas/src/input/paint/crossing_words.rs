@@ -14,8 +14,9 @@ const MUTED: &str = "M";
 
 impl CanvasModel<'_> {
     /// Paints the words of each crossing grid on `module`: its headings
-    /// and each cell's number, or "M" while muted. A silent cell that is
-    /// not muted has none: its dot says it.
+    /// and each cell's number, or "M" while muted, in the cell its rotation
+    /// puts it in. A silent cell that is not muted has none: its dot says
+    /// it.
     pub(super) fn paint_crossing_words(
         &self,
         (module, values): (&ModuleView, &PanelValues),
@@ -72,7 +73,11 @@ impl CanvasModel<'_> {
                 .enumerate()
                 .filter(|(_, state)| state.muted || !state.silent)
             {
-                let room = strip(cell_rect(rect, view, at, style), style);
+                // The numbers are of the layout a fade reaches only.
+                let room = strip(
+                    cell_rect(rect, view, view.turned(at, value.turn.rotation), style),
+                    style,
+                );
                 let (text, colour) = if state.muted {
                     (MUTED, style.surfaces.text_dim)
                 } else {

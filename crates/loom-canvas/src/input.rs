@@ -2589,7 +2589,7 @@ fn visible_lights(scene: &Scene, camera: &Camera, size: Size, full: Option<u32>)
         .modules()
         .iter()
         .filter(|m| tile_detail(camera.zoom, m.id, full) != Detail::HeaderAndJacks)
-        .filter(|m| m.panel.widgets.iter().any(|w| !w.is_control()) && m.bounds().intersects(visible))
+        .filter(|m| m.panel.widgets.iter().any(|w| w.reads_live()) && m.bounds().intersects(visible))
         .map(|m| m.id)
         .collect()
 }

@@ -412,3 +412,38 @@ fn a_bar_shows_what_passes_an_open_crossing() {
         .expect("the Matrix");
     assert_eq!(passes(&ui)[0], None, "a muted crossing shows no bar");
 }
+
+/// The grid takes its turn from the Matrix's rotation, fading, and mix
+/// reads, and a refresh of its settings keeps it (panel-widgets.md,
+/// Crossing grid, Rotation).
+#[test]
+fn the_grid_takes_its_turn_from_the_matrix_s_reads() {
+    let (mut ui, id) = with_matrix();
+    let turn = |ui: &Ui| {
+        ui.app()
+            .session
+            .values
+            .get(id, GRID)
+            .and_then(|v| v.crossings.clone())
+            .expect("cells")
+            .turn
+    };
+    assert_eq!(turn(&ui).rotation, 0);
+    let lights = &mut ui.app_mut().session.lights;
+    lights.insert((id, GRID, 0), 2.0);
+    lights.insert((id, GRID, 1), 1.0);
+    lights.insert((id, GRID, 2), 0.5);
+    ui.app_mut().fill_crossing_meters();
+    assert!(
+        ui.app().visible_owners().contains(&id),
+        "the grid's tile reports its live values"
+    );
+    let fading = loom_canvas::CrossingTurn {
+        rotation: 2,
+        fading: 1,
+        mix: 0.5,
+    };
+    assert_eq!(turn(&ui), fading);
+    let _ = ui.redraw();
+    assert_eq!(turn(&ui), fading, "a redraw keeps it");
+}

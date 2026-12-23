@@ -30,6 +30,28 @@ pub struct CrossingSpec {
     pub width: u8,
     /// Height in grid units, the column headings' row included.
     pub height: u8,
+    /// The display values that turn the grid, if the module turns its
+    /// columns: the grid then draws each column of settings under the
+    /// output it feeds now (panel-widgets.md, Crossing grid, Rotation).
+    pub turns: Option<Turns>,
+}
+
+/// The three display values a turning crossing grid reads, by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Turns {
+    /// How many columns every row has moved right, from 0.
+    pub rotation: &'static str,
+    /// The rotation a fade leaves; the rotation itself when no fade runs.
+    pub fading: &'static str,
+    /// How far the fade has gone, from 0 to 1; 1 when no fade runs.
+    pub mix: &'static str,
+}
+
+impl Turns {
+    /// Its display names: the rotation, the one a fade leaves, and the mix.
+    pub const fn names(&self) -> [&'static str; 3] {
+        [self.rotation, self.fading, self.mix]
+    }
 }
 
 impl CrossingSpec {
@@ -106,6 +128,11 @@ impl ModuleDescriptor {
             if !mute.is_off_on() {
                 return Err("a crossing's mute must be a parameter of Off and On");
             }
+        }
+        if let Some(turns) = spec.turns
+            && turns.names().iter().any(|name| self.display_index(name).is_none())
+        {
+            return Err("a crossing grid's turns name a display value this module does not have");
         }
         for (i, name) in spec.params().enumerate() {
             if spec.params().skip(i + 1).any(|other| other == name) {

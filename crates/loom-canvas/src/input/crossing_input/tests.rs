@@ -76,6 +76,7 @@ pub(in crate::input) fn values() -> PanelValues {
     let mut values = PanelValues::default();
     let crossings = CrossingsValue {
         cells: vec![cell(0.5, 1.0, false), cell(0.0, 0.0, true)],
+        ..CrossingsValue::default()
     };
     let value = crate::WidgetValue {
         crossings: Some(crossings),

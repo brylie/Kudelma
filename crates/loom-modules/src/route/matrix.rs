@@ -9,7 +9,7 @@ use loom_core::signal::EdgeDetector;
 use loom_core::{
     Channels, Crossing, CrossingSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig,
     ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
-    SignalType, Widget, input_index, output_index, param_index,
+    SignalType, Turns, Widget, input_index, output_index, param_index,
 };
 
 /// Inputs and outputs of the Matrix, and the rotations it can be in.
@@ -111,6 +111,11 @@ static CROSSINGS: CrossingSpec = CrossingSpec {
     ],
     width: 12,
     height: 10,
+    turns: Some(Turns {
+        rotation: "rotation",
+        fading: "fading",
+        mix: "mix",
+    }),
 };
 
 /// `loom.route.matrix` (MT-ROUTE-04): connects four inputs to four outputs.
