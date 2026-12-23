@@ -49,6 +49,22 @@ fn text_lights(id: u32, d: &loom_core::ModuleDescriptor) -> Vec<Wanted> {
         .collect()
 }
 
+/// What a turning crossing grid reads, under its own widget `index`: its
+/// rotation, the one a fade leaves, and the mix, each compared as a
+/// readout is (panel-widgets.md, Crossing grid, Rotation).
+fn turn_reads(id: u32, index: usize, turns: loom_core::Turns, d: &loom_core::ModuleDescriptor) -> Vec<Wanted> {
+    turns
+        .names()
+        .iter()
+        .enumerate()
+        .filter_map(|(read, name)| {
+            let display = d.display_index(name)?;
+            let range = d.displays[display].range;
+            Some(((id, index, read), (ModuleId(id), display), None, Some(range), false))
+        })
+        .collect()
+}
+
 /// The lights, readouts, and meters on display values on the surface of the
 /// sub-patch tile `tile`, each reading the inner module's value
 /// (`docs/design/panels.md`, Exposed controls in a sub-patch).
@@ -155,21 +171,8 @@ impl App {
                             )
                             .collect::<Vec<_>>();
                     }
-                    // A turning crossing grid reads its rotation, the one a
-                    // fade leaves, and the mix, under its own widget, each
-                    // compared as a readout is (panel-widgets.md, Crossing
-                    // grid, Rotation).
                     if let Some(turns) = w.crossing_spec().and_then(|spec| spec.turns) {
-                        return turns
-                            .names()
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(read, name)| {
-                                let display = d.display_index(name)?;
-                                let range = d.displays[display].range;
-                                Some(((id, index, read), (module, display), None, Some(range), false))
-                            })
-                            .collect::<Vec<_>>();
+                        return turn_reads(id, index, turns, d);
                     }
                     // A step grid reads each lane's playing step, under
                     // its own widget and the lane's index, compared by
