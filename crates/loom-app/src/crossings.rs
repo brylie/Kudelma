@@ -54,10 +54,39 @@ pub fn value(
                 muted: node.params[mute] >= 0.5,
                 silent: gain <= 0.0,
                 modulated: modulated(level),
+                pass: None,
             }
         })
         .collect();
     CrossingsValue { cells }
+}
+
+/// The bar of what passes each crossing of a grid now, row by row: the
+/// louder side of `level`, the RMS of the probe on the cable into its row's
+/// input on the meter's scale, times the crossing's gain at its set value,
+/// as a place on the level's mapping. `None` for an unpatched input
+/// (`level` gives `None`), a muted crossing, or silence
+/// (panel-widgets.md, Crossing grid).
+pub fn passes(
+    d: &ModuleDescriptor,
+    node: &Node,
+    spec: &CrossingSpec,
+    level: &dyn Fn(usize) -> Option<f32>,
+) -> Vec<Option<f32>> {
+    let across = spec.columns.len().max(1);
+    spec.cells
+        .iter()
+        .enumerate()
+        .map(|(index, cell)| {
+            let port = d.inputs.iter().position(|p| p.name == spec.rows[index / across])?;
+            let (gain, mute) = (bound(d, cell.level)?, bound(d, cell.mute)?);
+            if node.params[mute] >= 0.5 {
+                return None;
+            }
+            let (place, _, db) = crate::scene::slot_place(level(port)?, node.params[gain], &d.params[gain]);
+            db.is_finite().then_some(place)
+        })
+        .collect()
 }
 
 /// A gain as whole dB with its sign and no unit: "+6", "0", "−13", with
@@ -87,6 +116,77 @@ pub enum MenuPick {
 pub(crate) const SET_LEVEL: &str = "Set level…";
 
 impl crate::App {
+    /// The outputs whose probes feed the crossing grids' bars on screen:
+    /// the cables into each grid's rows.
+    pub(crate) fn crossing_sources(&self) -> Vec<loom_core::OutputRef> {
+        let graph = self.session.controller.graph();
+        let mut sources = Vec::new();
+        for tile in self.visible_owners() {
+            let Some(node) = graph.node(loom_core::ModuleId(tile)) else {
+                continue;
+            };
+            for spec in grids(node.descriptor) {
+                for row in spec.rows {
+                    let Some(port) = node.descriptor.inputs.iter().position(|p| p.name == *row) else {
+                        continue;
+                    };
+                    sources.extend(graph.source_of(loom_core::InputRef {
+                        module: loom_core::ModuleId(tile),
+                        port,
+                    }));
+                }
+            }
+        }
+        sources
+    }
+
+    /// Puts the bar of what passes each crossing now in the grids on
+    /// screen, from the probes on the cables into their rows.
+    pub(crate) fn fill_crossing_meters(&mut self) {
+        let graph = self.session.controller.graph();
+        let mut updates = Vec::new();
+        for tile in self.visible_owners() {
+            let Some(node) = graph.node(loom_core::ModuleId(tile)) else {
+                continue;
+            };
+            let d = node.descriptor;
+            for (index, widget) in d.panel.widgets.iter().enumerate() {
+                let WidgetKind::Crossings { spec } = widget.kind else {
+                    continue;
+                };
+                let level = |port: usize| {
+                    let output = graph.source_of(loom_core::InputRef {
+                        module: loom_core::ModuleId(tile),
+                        port,
+                    })?;
+                    let probe = self.session.engine.live.probe(output)?;
+                    let level = self.session.meter_levels.get(&probe).copied().unwrap_or_default();
+                    // A stereo source shows its louder side.
+                    Some(level.right.map_or(level.rms, |(rms, _)| level.rms.max(rms)))
+                };
+                updates.push((tile, index, passes(d, node, spec, &level)));
+            }
+        }
+        for (tile, widget, passes) in updates {
+            let Some(value) = self.session.values.get(tile, widget) else {
+                continue;
+            };
+            let Some(crossings) = &value.crossings else {
+                continue;
+            };
+            if crossings.cells.iter().map(|cell| cell.pass).eq(passes.iter().copied()) {
+                continue;
+            }
+            let mut next = value.clone();
+            if let Some(crossings) = &mut next.crossings {
+                for (cell, pass) in crossings.cells.iter_mut().zip(passes) {
+                    cell.pass = pass;
+                }
+            }
+            self.session.values.set_live(tile, widget, next);
+        }
+    }
+
     /// The crossing grid `widget` of `module` draws, or `None` when it is
     /// no crossing grid.
     pub(crate) fn crossing_view(&self, module: u32, widget: usize) -> Option<&CrossingsView> {
@@ -190,4 +290,12 @@ pub fn cell_of(d: &ModuleDescriptor, widget: usize, name: &str) -> Option<usize>
 /// binds its parameter (scene.rs, `widget_kind`).
 fn bound(d: &ModuleDescriptor, name: &str) -> Option<usize> {
     d.params.iter().position(|p| p.name == name)
+}
+
+/// The crossing grids of a module's panel.
+fn grids(d: &ModuleDescriptor) -> impl Iterator<Item = &'static CrossingSpec> {
+    d.panel.widgets.iter().filter_map(|widget| match widget.kind {
+        WidgetKind::Crossings { spec } => Some(spec),
+        _ => None,
+    })
 }

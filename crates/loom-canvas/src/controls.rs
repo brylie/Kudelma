@@ -480,12 +480,18 @@ impl PanelValues {
     /// [`PanelValues::set_live`] makes, and any other is steady, as
     /// [`PanelValues::set`] makes.
     ///
-    /// A metering fader's slot and a strip's quiet mark are set apart, by
-    /// the app's slot meters, so a refresh keeps them as they are.
+    /// A metering fader's slot, a strip's quiet mark, and the bars of a
+    /// crossing grid are set apart, by the app's meters, so a refresh keeps
+    /// them as they are.
     pub fn refresh(&mut self, module: u32, widget: usize, mut value: WidgetValue) {
         if let Some(old) = self.get(module, widget) {
             value.slot_meter = old.slot_meter;
             value.quiet = old.quiet;
+            if let (Some(new), Some(old)) = (value.crossings.as_mut(), old.crossings.as_ref()) {
+                for (cell, was) in new.cells.iter_mut().zip(&old.cells) {
+                    cell.pass = was.pass;
+                }
+            }
         }
         match self.get(module, widget) {
             Some(old) if *old == value => {}

@@ -203,3 +203,27 @@ fn a_copy_keeps_the_rotation() {
     assert_eq!(frame(right.as_mut(), 1.0, 0.0), frame(left.as_mut(), 1.0, 0.0));
     assert_eq!(frame(right.as_mut(), 0.0, 0.0), [3.0, 4.0, 1.0, 2.0]);
 }
+
+/// The displays say the rotation, the rotation a fade leaves, and how far
+/// the fade has gone; with no fade, `fading` is the rotation and `mix` is 1
+/// (panel-widgets.md, Crossing grid, Rotation).
+#[test]
+fn the_displays_follow_the_rotation_and_its_fade() {
+    let read = |m: &dyn Module| {
+        let mut values = [0.0; 3];
+        m.displays(&mut values);
+        values
+    };
+    let mut m = matrix(&[(Matrix::FADE, 10.0 / RATE)]);
+    assert_eq!(read(m.as_ref()), [0.0, 0.0, 1.0], "at rest");
+    let zeros = [0.0; 4];
+    let mut rotate = [0.0; 4];
+    rotate[0] = 1.0;
+    process(m.as_mut(), [&zeros, &zeros, &zeros, &zeros], &rotate, &zeros);
+    let [rotation, fading, mix] = read(m.as_ref());
+    assert_eq!((rotation, fading), (1.0, 0.0), "in the fade");
+    assert!((mix - 0.4).abs() < 1e-5, "four frames of ten: {mix}");
+    let rest = [0.0; 8];
+    process(m.as_mut(), [&rest, &rest, &rest, &rest], &rest, &rest);
+    assert_eq!(read(m.as_ref()), [1.0, 1.0, 1.0], "after the fade");
+}

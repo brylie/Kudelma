@@ -256,6 +256,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
         crossing_dash: [4.0, 3.0],
         crossing_modulation: 2.0,
         crossing_modulation_inset: 1.0,
+        crossing_pass_inset: 8.0,
+        crossing_pass_least: 2.0,
         crossing_heading_inset: 6.0,
         playing_width: 3.25,
         playing_marker_width: 20.0,

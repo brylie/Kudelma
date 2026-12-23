@@ -1652,6 +1652,7 @@ impl App {
             self.session.learn.ghosts().shown(),
         );
         self.fill_slot_meters();
+        self.fill_crossing_meters();
         self.fill_keys();
         self.session.data_widgets.refresh(
             &self.session.controller,
@@ -1810,6 +1811,7 @@ impl App {
                 .into_iter()
                 .filter_map(|slot| slot.source),
         )
+        .chain(self.crossing_sources())
         .collect()
     }
 

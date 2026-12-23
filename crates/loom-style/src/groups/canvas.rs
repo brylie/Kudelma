@@ -647,6 +647,12 @@ crate::group! {
         crossing_modulation: Size,
         /// How far that bar stands in from the cell's left edge.
         crossing_modulation_inset: Size,
+        /// How far the bar of what passes a crossing now stands in from
+        /// each side of its cell.
+        crossing_pass_inset: Size,
+        /// The least height of that bar while its input reads anything
+        /// above the meter's floor, so a quiet signal still shows.
+        crossing_pass_least: Size,
         /// How far a crossing grid's row headings stand in from its left
         /// edge, so its focus ring never touches them.
         crossing_heading_inset: Size,

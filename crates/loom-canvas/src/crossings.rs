@@ -63,6 +63,11 @@ pub struct CrossingCell {
     pub silent: bool,
     /// True while an assignment that is on moves the level.
     pub modulated: bool,
+    /// What passes the crossing now: the input's level times the
+    /// crossing's gain at its set value, as a place on the level's own
+    /// mapping. `None` draws no bar: an unpatched input, a muted crossing,
+    /// or silence below the meter's floor.
+    pub pass: Option<f32>,
 }
 
 /// The state of every crossing of a grid, row by row.
@@ -151,6 +156,9 @@ pub fn shapes(rect: Rect, view: &CrossingsView, value: Option<&crate::WidgetValu
                 0.0,
             ));
         }
+        if let Some(pass) = state.and_then(|state| state.pass) {
+            shapes.push(pass_bar(cell, pass, style));
+        }
         match state.filter(|state| !state.silent) {
             Some(state) => shapes.extend(level_line(cell, state, style)),
             None => shapes.push(crate::data_view::empty_dot(cell.center(), style)),
@@ -160,6 +168,27 @@ pub fn shapes(rect: Rect, view: &CrossingsView, value: Option<&crate::WidgetValu
         }
     }
     shapes
+}
+
+/// The bar of what passes a crossing now: in the audio colour at the slot
+/// meter's alpha, rising from the top of the strip to `pass` on the level's
+/// mapping, so it meets the line where the input is at full scale. It is
+/// never lower than `crossing_pass_least`, and never enters the strip
+/// (panel-widgets.md, Crossing grid).
+fn pass_bar(cell: Rect, pass: f32, style: &Style) -> Shape {
+    let controls = &style.canvas.controls;
+    let bottom = strip(cell, style).y;
+    let top = line_y(cell, pass, style).min(bottom - controls.crossing_pass_least);
+    Shape::new(
+        Rect::new(
+            Point::new(cell.x + controls.crossing_pass_inset, top),
+            Size::new(cell.width - 2.0 * controls.crossing_pass_inset, bottom - top),
+        ),
+        0.0,
+        style.slot_meter(),
+        Color::TRANSPARENT,
+        0.0,
+    )
 }
 
 /// A modulated crossing's still mark: a bar in the assignment colour up

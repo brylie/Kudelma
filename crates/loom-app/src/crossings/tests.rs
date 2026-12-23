@@ -367,3 +367,48 @@ fn the_inspector_exposes_one_crossing_by_pointer_and_by_keys() {
     crate::surface::app_tests::press(&mut ui, &mute);
     assert_eq!(exposed(&ui), ["in2_to_out3", "mute_in2_to_out3"], "by keys");
 }
+
+/// The bar of what passes a crossing is its input's level times its set
+/// gain, on the level's mapping, so a full-scale input at 0 dB meets the
+/// line. A muted crossing, a closed one, and an unpatched row show no bar
+/// (panel-widgets.md, Crossing grid).
+#[test]
+fn a_bar_shows_what_passes_an_open_crossing() {
+    let (mut ui, id) = with_matrix();
+    let loom_core::WidgetKind::Crossings { spec } = MATRIX.panel.widgets[GRID].kind else {
+        panic!("the Matrix's grid");
+    };
+    // Only In 1 is patched, at full scale.
+    let level = |port: usize| (port == 0).then_some(1.0);
+    let passes = |ui: &Ui| {
+        let node = ui
+            .app()
+            .session
+            .controller
+            .graph()
+            .node(ModuleId(id))
+            .expect("the Matrix");
+        super::passes(&MATRIX, node, spec, &level)
+    };
+    let shown = passes(&ui);
+    let line = ui
+        .app()
+        .session
+        .values
+        .get(id, GRID)
+        .and_then(|v| v.crossings.clone())
+        .expect("cells");
+    assert_eq!(
+        shown[0],
+        Some(line.cells[0].position),
+        "full scale at 0 dB meets the line"
+    );
+    assert_eq!(shown[1], None, "a closed crossing passes nothing");
+    assert!(shown[4..].iter().all(Option::is_none), "unpatched rows show no bar");
+    ui.app_mut()
+        .session
+        .controller
+        .set(ModuleId(id), param!(MATRIX, "mute_in1_to_out1"), 1.0)
+        .expect("the Matrix");
+    assert_eq!(passes(&ui)[0], None, "a muted crossing shows no bar");
+}

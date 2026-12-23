@@ -113,6 +113,7 @@ fn silence_shows_a_dot_and_a_mute_dashes_the_line() {
         muted,
         silent,
         modulated: false,
+        pass: None,
     };
     let shown = |cells: Vec<CrossingCell>| {
         let value = crate::WidgetValue {
@@ -135,4 +136,21 @@ fn silence_shows_a_dot_and_a_mute_dashes_the_line() {
         ..cell(false, false)
     };
     assert_eq!(shown(vec![modulated, cell(false, true)]), 5);
+}
+
+/// The bar of what passes rises from the top of the strip, meets the line
+/// at full scale, is at least `crossing_pass_least` high for a quiet
+/// signal, and never enters the strip (panel-widgets.md, Crossing grid).
+#[test]
+fn the_pass_bar_rises_to_the_line_and_stays_out_of_the_strip() {
+    let cell = Rect::new(Point::new(0.0, 0.0), Size::new(40.0, 40.0));
+    let controls = &DARK.canvas.controls;
+    let foot = strip(cell, &DARK).y;
+    let [x, top, _, height] = pass_bar(cell, 0.5, &DARK).rect();
+    assert_eq!(top + height, foot, "it stands on the strip");
+    assert_eq!(top, line_y(cell, 0.5, &DARK), "it meets the line");
+    assert_eq!(x, controls.crossing_pass_inset);
+    let [_, top, _, height] = pass_bar(cell, 0.0, &DARK).rect();
+    assert_eq!(height, controls.crossing_pass_least, "a quiet signal shows");
+    assert_eq!(top + height, foot);
 }
