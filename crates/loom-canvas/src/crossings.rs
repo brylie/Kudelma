@@ -165,6 +165,22 @@ pub fn cell_at(rect: Rect, view: &CrossingsView, point: Point, rotation: usize, 
     (0..view.cells()).find(|&crossing| cell_rect(rect, view, crossing, rotation, style).contains(point))
 }
 
+/// The words a turned crossing adds to its hover text and its slider's
+/// description: "Now feeds out 2", naming the output it feeds now. `None`
+/// while the grid is not turned (panel-widgets.md, Crossing grid,
+/// Rotation).
+pub fn feeds_now(view: &CrossingsView, crossing: usize, rotation: usize) -> Option<String> {
+    let across = view.columns.len().max(1);
+    if rotation.is_multiple_of(across) {
+        return None;
+    }
+    let (_, column) = view.place(view.turned(crossing, rotation));
+    let heading = view.columns.get(column)?;
+    let mut letters = heading.chars();
+    let first: String = letters.next()?.to_lowercase().collect();
+    Some(format!("Now feeds {first}{}", letters.as_str()))
+}
+
 /// The rotation a grid's value draws its crossings at, and its pointer and
 /// keys go by: the one a fade reaches (panel-widgets.md, Crossing grid,
 /// Rotation). 0 with no value.

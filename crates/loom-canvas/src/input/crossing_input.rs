@@ -292,6 +292,9 @@ impl CanvasModel<'_> {
         if state.is_some_and(|state| state.modulated) {
             words.push_str(". Modulated");
         }
+        if let Some(feeds) = crate::crossings::feeds_now(view, index, self.crossing_rotation(module, widget)) {
+            words.push_str(&format!(". {feeds}"));
+        }
         for (name, part) in [("level", ControlPart::Level(part)), ("mute", ControlPart::Mute(part))] {
             if let Some(label) = self.part_label(module, widget, part) {
                 words.push_str(&format!(", {name} {label}"));

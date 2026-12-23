@@ -265,3 +265,15 @@ fn assignments_all_off_show_a_hollow_ring() {
     let bar = modulation_bar(cell, &off, 1.0, &DARK)[0].rect();
     assert!(!rects.contains(&bar), "no bar");
 }
+
+/// A turned crossing names the output it feeds now, in lower case after
+/// "Now feeds"; an unturned one, or one turned all the way round, names
+/// none.
+#[test]
+fn a_turned_crossing_names_the_output_it_feeds_now() {
+    let view = matrix();
+    assert_eq!(feeds_now(&view, 0, 0), None);
+    assert_eq!(feeds_now(&view, 0, 1).as_deref(), Some("Now feeds out 2"));
+    assert_eq!(feeds_now(&view, 3, 1).as_deref(), Some("Now feeds out 1"));
+    assert_eq!(feeds_now(&view, 0, 4), None);
+}

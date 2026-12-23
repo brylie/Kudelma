@@ -127,8 +127,9 @@ impl CrossingNodes<'_> {
 
     /// The slider of crossing `cell`'s level: named for the crossing,
     /// valued in its level's units, and described in its knob's words,
-    /// then "Muted" while it is muted and "Modulated" while an assignment
-    /// moves it, as its hover text says: "−6.0 dB. Muted".
+    /// then "Muted" while it is muted, "Modulated" while an assignment
+    /// moves it, and the output it feeds now while the grid is turned, as
+    /// its hover text says: "−6.0 dB. Muted. Now feeds out 2".
     fn level(&self, cell: usize) -> Access {
         let name = self.view.names.get(cell).cloned().unwrap_or_default();
         let state = self.detail.cells.cells.get(cell);
@@ -139,6 +140,9 @@ impl CrossingNodes<'_> {
         }
         if state.is_some_and(|state| state.modulated) {
             words.push_str(". Modulated");
+        }
+        if let Some(feeds) = loom_canvas::crossing_feeds_now(self.view, cell, self.detail.cells.turn.rotation) {
+            words.push_str(&format!(". {feeds}"));
         }
         let mut access = Access::new(Role::Slider, name)
             .value(slider_value(self.kind, self.detail.level.as_ref(), position))

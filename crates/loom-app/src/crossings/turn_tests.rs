@@ -119,3 +119,29 @@ fn a_grab_stays_on_its_crossing_through_a_turn() {
         "the one under it now did not"
     );
 }
+
+/// A turned crossing's slider says the output it feeds now, and an
+/// unturned one says nothing of it (panel-widgets.md, Crossing grid,
+/// Screen reader).
+#[test]
+fn a_turned_slider_says_the_output_it_feeds_now() {
+    let (mut ui, matrix) = with_matrix();
+    let description = |ui: &mut Ui| {
+        let tree = ui.a11y_tree();
+        let row = tree.node_by_id(&super::tests::grid_id(matrix).with("row").with(1u64));
+        row.node("In 2 to out 3")
+            .description()
+            .map(str::to_owned)
+            .unwrap_or_default()
+    };
+    assert!(!description(&mut ui).contains("Now feeds"));
+    turn(&mut ui, matrix, 1.0);
+    // Live words reach the reader at most every 250 ms.
+    ui.wait(std::time::Duration::from_millis(300));
+    let _ = ui.redraw();
+    assert!(
+        description(&mut ui).ends_with(". Now feeds out 4"),
+        "{}",
+        description(&mut ui)
+    );
+}
