@@ -255,7 +255,8 @@ impl App {
                     .is_some_and(|w| {
                         // A contour's place and its voices step as a
                         // playing step does (module-faces.md, One voice),
-                        // and so does a lamp column's lit port.
+                        // and so do a lamp column's lit port and a crossing
+                        // grid's turn (panel-widgets.md, Crossing grid).
                         let contour = w.face_spec().is_some_and(|face| {
                             matches!(
                                 face.draws,
@@ -267,7 +268,9 @@ impl App {
                         contour
                             || matches!(
                                 w.kind,
-                                loom_core::WidgetKind::Grid { .. } | loom_core::WidgetKind::Ring { .. }
+                                loom_core::WidgetKind::Grid { .. }
+                                    | loom_core::WidgetKind::Ring { .. }
+                                    | loom_core::WidgetKind::Crossings { .. }
                             )
                     });
                 Some(lights::Entry {

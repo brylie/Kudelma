@@ -447,3 +447,19 @@ fn the_grid_takes_its_turn_from_the_matrix_s_reads() {
     let _ = ui.redraw();
     assert_eq!(turn(&ui), fading, "a redraw keeps it");
 }
+
+/// The grid watches its three reads as a lamp column does, so under
+/// reduced motion its turn moves at most every 250 ms (panel-widgets.md,
+/// Crossing grid, Rotation).
+#[test]
+fn the_grid_watches_its_turn_as_a_playing_step() {
+    let (ui, id) = with_matrix();
+    let on_screen = ui.app().watched_lights().expect("lights on screen");
+    let reads: Vec<_> = on_screen
+        .lights
+        .iter()
+        .filter(|entry| entry.light.0 == id && entry.light.1 == GRID)
+        .collect();
+    assert_eq!(reads.len(), 3, "rotation, fading, and mix");
+    assert!(reads.iter().all(|entry| entry.playing && entry.readout.is_some()));
+}
