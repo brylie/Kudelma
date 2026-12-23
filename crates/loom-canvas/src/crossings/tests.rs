@@ -112,8 +112,7 @@ fn silence_shows_a_dot_and_a_mute_dashes_the_line() {
         value: 1.0,
         muted,
         silent,
-        modulated: false,
-        pass: None,
+        ..CrossingCell::default()
     };
     let shown = |cells: Vec<CrossingCell>| {
         let value = crate::WidgetValue {
@@ -153,4 +152,44 @@ fn the_pass_bar_rises_to_the_line_and_stays_out_of_the_strip() {
     let [_, top, _, height] = pass_bar(cell, 0.0, &DARK).rect();
     assert_eq!(height, controls.crossing_pass_least, "a quiet signal shows");
     assert_eq!(top + height, foot);
+}
+
+/// A modulated level's bar runs from the lowest to the highest level the
+/// assignments reach, and a mark crosses it at the live level, as on a
+/// fader (panel-widgets.md, rule 3, and Crossing grid).
+#[test]
+fn the_modulation_bar_spans_its_reach_and_marks_the_live_level() {
+    let cell = Rect::new(Point::new(0.0, 0.0), Size::new(40.0, 40.0));
+    let controls = &DARK.canvas.controls;
+    let state = CrossingCell {
+        modulated: true,
+        reach: Some((0.25, 0.75)),
+        live: Some(0.5),
+        ..CrossingCell::default()
+    };
+    let shapes = modulation_bar(cell, &state, &DARK);
+    let [x, top, width, height] = shapes[0].rect();
+    assert_eq!(
+        (x, width),
+        (controls.crossing_modulation_inset, controls.crossing_modulation)
+    );
+    assert_eq!(top, line_y(cell, 0.75, &DARK), "it reaches the highest");
+    assert_eq!(top + height, line_y(cell, 0.25, &DARK), "from the lowest");
+    let [_, mark, mark_width, thick] = shapes[1].rect();
+    assert_eq!(
+        mark + thick / 2.0,
+        line_y(cell, 0.5, &DARK),
+        "the mark is at the live level"
+    );
+    assert_eq!(mark_width, controls.crossing_modulation_mark);
+    // With no range the bar runs the whole level area, still.
+    let still = CrossingCell {
+        modulated: true,
+        ..CrossingCell::default()
+    };
+    let shapes = modulation_bar(cell, &still, &DARK);
+    assert_eq!(shapes.len(), 1);
+    let [_, top, _, height] = shapes[0].rect();
+    assert_eq!(top, controls.crossing_modulation_inset);
+    assert_eq!(top + height, strip(cell, &DARK).y);
 }

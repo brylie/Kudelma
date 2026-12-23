@@ -71,8 +71,7 @@ pub(in crate::input) fn values() -> PanelValues {
         value,
         muted,
         silent: value == 0.0,
-        modulated: false,
-        pass: None,
+        ..CrossingCell::default()
     };
     let mut values = PanelValues::default();
     let crossings = CrossingsValue {

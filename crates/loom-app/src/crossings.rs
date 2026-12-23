@@ -28,12 +28,14 @@ pub fn view(d: &ModuleDescriptor, spec: &CrossingSpec) -> CrossingsView {
 
 /// Each crossing's state, row by row, from the module's parameters: its
 /// set values, never a modulated one, so the numbers never flicker.
-/// `modulated` says whether an assignment that is on moves a parameter.
+/// `modulation` gives, for a level parameter at its set value, whether an
+/// assignment that is on moves it, the range the assignments reach, and
+/// its live place.
 pub fn value(
     d: &ModuleDescriptor,
     node: &Node,
     spec: &CrossingSpec,
-    modulated: &dyn Fn(usize) -> bool,
+    modulation: &mut dyn FnMut(usize, f32) -> Modulation,
 ) -> CrossingsValue {
     let cells = spec
         .cells
@@ -46,6 +48,7 @@ pub fn value(
             };
             let spec = &d.params[level];
             let gain = node.params[level];
+            let Modulation { modulated, reach, live } = modulation(level, gain);
             CrossingCell {
                 position: crate::scene::control_position(WidgetKind::Knob, spec, gain),
                 number: whole_decibels(gain),
@@ -53,7 +56,9 @@ pub fn value(
                 value: gain,
                 muted: node.params[mute] >= 0.5,
                 silent: gain <= 0.0,
-                modulated: modulated(level),
+                modulated,
+                reach,
+                live,
                 pass: None,
             }
         })
@@ -87,6 +92,17 @@ pub fn passes(
             db.is_finite().then_some(place)
         })
         .collect()
+}
+
+/// What a crossing's level shows of its modulation.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Modulation {
+    /// True while an assignment that is on moves the level.
+    pub modulated: bool,
+    /// The lowest and highest places the assignments reach, low first.
+    pub reach: Option<(f32, f32)>,
+    /// The live level's place on its mapping.
+    pub live: Option<f32>,
 }
 
 /// A gain as whole dB with its sign and no unit: "+6", "0", "−13", with

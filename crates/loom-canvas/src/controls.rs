@@ -297,6 +297,11 @@ impl WidgetValue {
         if let (Some(theirs), Some(ours)) = (&mut other.second, &self.second) {
             theirs.live = ours.live;
         }
+        if let (Some(theirs), Some(ours)) = (&mut other.crossings, &self.crossings) {
+            for (theirs, ours) in theirs.cells.iter_mut().zip(&ours.cells) {
+                theirs.live = ours.live;
+            }
+        }
         *self == other
     }
 }

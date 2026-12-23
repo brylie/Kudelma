@@ -63,6 +63,13 @@ pub struct CrossingCell {
     pub silent: bool,
     /// True while an assignment that is on moves the level.
     pub modulated: bool,
+    /// The lowest and the highest places on the level's mapping that the
+    /// assignments that are on reach, low first. `None` while they reach
+    /// no range: the modulation bar then runs the whole level area.
+    pub reach: Option<(f32, f32)>,
+    /// The live level, as a place on its mapping, while an assignment
+    /// that is on moves it: a mark across the modulation bar.
+    pub live: Option<f32>,
     /// What passes the crossing now: the input's level times the
     /// crossing's gain at its set value, as a place on the level's own
     /// mapping. `None` draws no bar: an unpatched input, a muted crossing,
@@ -163,8 +170,8 @@ pub fn shapes(rect: Rect, view: &CrossingsView, value: Option<&crate::WidgetValu
             Some(state) => shapes.extend(level_line(cell, state, style)),
             None => shapes.push(crate::data_view::empty_dot(cell.center(), style)),
         }
-        if state.is_some_and(|state| state.modulated) {
-            shapes.push(modulation_bar(cell, style));
+        if let Some(state) = state.filter(|state| state.modulated) {
+            shapes.extend(modulation_bar(cell, state, style));
         }
     }
     shapes
@@ -191,23 +198,37 @@ fn pass_bar(cell: Rect, pass: f32, style: &Style) -> Shape {
     )
 }
 
-/// A modulated crossing's still mark: a bar in the assignment colour up
-/// the left edge of its level area, above the strip (panel-widgets.md,
-/// Crossing grid).
-fn modulation_bar(cell: Rect, style: &Style) -> Shape {
+/// A modulated crossing's mark, as a fader's bar (panel-widgets.md, rule
+/// 3): a bar in the assignment colour up the left edge of its level area,
+/// above the strip, from the lowest to the highest level the assignments
+/// reach, or the whole area with no range, and a mark across it at the
+/// live level (panel-widgets.md, Crossing grid).
+fn modulation_bar(cell: Rect, state: &CrossingCell, style: &Style) -> Vec<Shape> {
     let controls = &style.canvas.controls;
-    let top = cell.y + controls.crossing_modulation_inset;
-    let bottom = cell.y + cell.height - controls.crossing_strip;
-    Shape::new(
-        Rect::new(
-            Point::new(cell.x + controls.crossing_modulation_inset, top),
-            Size::new(controls.crossing_modulation, (bottom - top).max(0.0)),
+    let left = cell.x + controls.crossing_modulation_inset;
+    let (top, bottom) = match state.reach {
+        Some((low, high)) => (line_y(cell, high, style), line_y(cell, low, style)),
+        None => (
+            cell.y + controls.crossing_modulation_inset,
+            cell.y + cell.height - controls.crossing_strip,
         ),
-        0.0,
-        style.roles.assignment,
-        Color::TRANSPARENT,
-        0.0,
-    )
+    };
+    let bar = |x: f32, y: f32, width: f32, height: f32| {
+        Shape::new(
+            Rect::new(Point::new(x, y), Size::new(width, height.max(0.0))),
+            0.0,
+            style.roles.assignment,
+            Color::TRANSPARENT,
+            0.0,
+        )
+    };
+    let mut shapes = vec![bar(left, top, controls.crossing_modulation, bottom - top)];
+    if let Some(live) = state.live {
+        let thick = controls.crossing_line;
+        let y = line_y(cell, live, style) - thick / 2.0;
+        shapes.push(bar(left, y, controls.crossing_modulation_mark, thick));
+    }
+    shapes
 }
 
 /// A cell's level line: one bar across, or dashes (`crossing_dash`) in dim

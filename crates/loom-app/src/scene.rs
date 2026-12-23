@@ -1451,8 +1451,15 @@ pub fn update_panel_values_dragging(
             }
             let value = if let WidgetKind::Crossings { spec } = w.kind {
                 WidgetValue {
-                    crossings: Some(crate::crossings::value(d, node, spec, &|p| {
-                        reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled))
+                    crossings: Some(crate::crossings::value(d, node, spec, &mut |p, gain| {
+                        let all = reaches.get(&(id, p)).map_or(&[][..], Vec::as_slice);
+                        let modulated = all.iter().any(|r| r.enabled);
+                        let reach = match crate::modulation::mark(WidgetKind::Knob, &d.params[p], gain, all) {
+                            loom_canvas::ModulationMark::Range { low, high } => Some((low, high)),
+                            _ => None,
+                        };
+                        let live = modulated.then(|| source.position(controller, id, p)).flatten();
+                        crate::crossings::Modulation { modulated, reach, live }
                     })),
                     ..WidgetValue::default()
                 }

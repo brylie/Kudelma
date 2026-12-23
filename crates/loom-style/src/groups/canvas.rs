@@ -647,6 +647,9 @@ crate::group! {
         crossing_modulation: Size,
         /// How far that bar stands in from the cell's left edge.
         crossing_modulation_inset: Size,
+        /// The width of the mark across that bar at the live level, from
+        /// the bar's left edge, so it reaches past the bar on the right.
+        crossing_modulation_mark: Size,
         /// How far the bar of what passes a crossing now stands in from
         /// each side of its cell.
         crossing_pass_inset: Size,
