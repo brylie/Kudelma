@@ -233,12 +233,25 @@ pub fn shapes(rect: Rect, view: &CrossingsView, value: Option<&crate::WidgetValu
         shapes.extend((0..view.cells()).map(|index| dot(place_rect(rect, view, index, style), 1.0, style)));
         return shapes;
     };
+    // A place shows the empty dot only when every layout drawn leaves it
+    // empty: over another layout's line, a dot would say "nothing here".
+    let mut lit = vec![false; view.cells()];
     for (rotation, share) in value.turn.layouts() {
         for (crossing, state) in value.cells.iter().enumerate().take(view.cells()) {
             let cell = cell_rect(rect, view, crossing, rotation, style);
             shapes.extend(crossing_shapes(cell, state, share, style));
+            if !state.silent
+                && let Some(place) = lit.get_mut(view.turned(crossing, rotation))
+            {
+                *place = true;
+            }
         }
     }
+    shapes.extend(
+        (0..view.cells())
+            .filter(|&place| !lit[place])
+            .map(|place| dot(place_rect(rect, view, place, style), 1.0, style)),
+    );
     shapes
 }
 
@@ -259,9 +272,7 @@ fn crossing_shapes(cell: Rect, state: &CrossingCell, share: f32, style: &Style) 
     if let Some(pass) = state.pass {
         shapes.push(pass_bar(cell, pass, share, style));
     }
-    if state.silent {
-        shapes.push(dot(cell, share, style));
-    } else {
+    if !state.silent {
         shapes.extend(level_line(cell, state, share, style));
     }
     if state.modulated {

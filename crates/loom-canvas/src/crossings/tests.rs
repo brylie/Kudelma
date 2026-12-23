@@ -224,9 +224,11 @@ fn a_fade_draws_both_layouts_by_their_shares() {
         mix: 0.25,
     };
     assert_eq!(fading.layouts(), vec![(0, 0.75), (1, 0.25)]);
-    // Each layout draws its own lines, so a fade draws two for a crossing.
+    // Each layout draws its own line, so a fade draws two for a crossing,
+    // and the empty dot stays only where both layouts leave the place
+    // empty: never over the other layout's line.
     let view = matrix();
-    let lines = |turn: Turn| {
+    let dots = |turn: Turn| {
         let cells = (0..16)
             .map(|n| CrossingCell {
                 position: 0.5,
@@ -238,13 +240,29 @@ fn a_fade_draws_both_layouts_by_their_shares() {
             crossings: Some(CrossingsValue { cells, turn }),
             ..crate::WidgetValue::default()
         };
-        shapes(area(&view), &view, Some(&value), &DARK).len()
+        let side = DARK.canvas.controls.cell_dot;
+        let all = shapes(area(&view), &view, Some(&value), &DARK);
+        let dots: Vec<[f32; 4]> = all
+            .iter()
+            .map(Shape::rect)
+            .filter(|r| (r[2] - side).abs() < 1e-3)
+            .collect();
+        (all.len(), dots)
     };
-    assert_eq!(
-        lines(fading),
-        lines(still) + 16,
-        "a second layout of one line and 15 dots"
-    );
+    let (still_count, still_dots) = dots(still);
+    let (fading_count, fading_dots) = dots(fading);
+    assert_eq!(still_dots.len(), 15, "one line and 15 dots");
+    assert_eq!(fading_dots.len(), 14, "two lines, and no dot under either");
+    assert_eq!(fading_count, still_count, "a second line, and one dot fewer");
+    for place in [0, 1] {
+        let centre = place_rect(area(&view), &view, place, &DARK).center();
+        assert!(
+            !fading_dots
+                .iter()
+                .any(|r| (r[0] + r[2] / 2.0 - centre.x).abs() < 1e-3 && (r[1] + r[3] / 2.0 - centre.y).abs() < 1e-3),
+            "no dot at place {place}, where a layout has a line"
+        );
+    }
 }
 
 /// A level whose assignments are all off shows the hollow ring and no bar
