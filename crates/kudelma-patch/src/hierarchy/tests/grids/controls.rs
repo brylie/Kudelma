@@ -186,3 +186,121 @@ fn a_taken_name_and_a_missing_module_are_refused() {
     let refused = hierarchy.expose_control(controller.graph(), &voice(), 3, "crossings");
     assert!(refused.unwrap_err().contains("is not in this build"));
 }
+
+/// [`SINGLES`] with a designed panel at Voice, a knob and a toggle for the
+/// two singles, and one on the front panel, a knob for Wide.
+fn designed() -> String {
+    SINGLES
+        .replace(
+            r#"                Exposed(name: "Mute 3", module: 3, param: "mute_in3_to_out3"),
+            ],"#,
+            r#"                Exposed(name: "Mute 3", module: 3, param: "mute_in3_to_out3"),
+            ],
+            panel: Some(Panel(size: (12, 10), widgets: [
+                Widget(kind: Knob, at: (0, 0), bind: "In 1 to out 2"),
+                Widget(kind: Toggle, at: (3, 0), bind: "Mute 3"),
+            ])),"#,
+        )
+        .replace(
+            r#"        Exposed(name: "Wide", module: 2, param: "In 1 to out 2"),
+    ],"#,
+            r#"        Exposed(name: "Wide", module: 2, param: "In 1 to out 2"),
+    ],
+    panel: Some(Panel(size: (12, 10), widgets: [
+        Widget(kind: Knob, at: (0, 0), bind: "Wide"),
+    ])),"#,
+        )
+}
+
+/// The names the widgets of the designed panel at `level` are bound to.
+fn bound(hierarchy: &Hierarchy, level: &ModulePath) -> Vec<String> {
+    let panel = hierarchy.panel_at(level).expect("a designed panel");
+    let mut names: Vec<String> = panel.widgets.iter().map(|w| w.bind.clone()).collect();
+    names.sort();
+    names
+}
+
+/// On designed panels the singles' widgets go and the grid has one widget,
+/// bound to its name, at each level that exposes it. It follows a rename,
+/// and Unexpose takes it off every level, with no widget left behind.
+#[test]
+fn a_grid_on_designed_panels_has_one_widget_through_expose_rename_and_unexpose() {
+    let (mut controller, mut hierarchy) = load_text(&designed());
+    assert_eq!(bound(&hierarchy, &voice()), ["In 1 to out 2", "Mute 3"]);
+    let done = hierarchy
+        .expose_control(controller.graph(), &voice(), 3, "crossings")
+        .unwrap();
+    let outer = hierarchy
+        .expose_control(controller.graph(), &ModulePath::root(), 2, &done.name)
+        .unwrap();
+    hierarchy.sync(&mut controller).expect("the sync");
+    assert_eq!(bound(&hierarchy, &voice()), std::slice::from_ref(&done.name));
+    assert_eq!(
+        bound(&hierarchy, &ModulePath::root()),
+        std::slice::from_ref(&outer.name)
+    );
+    let panel = hierarchy.panel_at(&voice()).unwrap();
+    assert_eq!(
+        panel.widget(&done.name).map(|w| w.kind),
+        Some(crate::PanelKind::Crossings)
+    );
+    hierarchy.rename_control(&voice(), &done.name, "Mix").unwrap();
+    hierarchy.sync(&mut controller).expect("the sync");
+    assert_eq!(bound(&hierarchy, &voice()), ["Mix"]);
+    assert_eq!(
+        bound(&hierarchy, &ModulePath::root()),
+        std::slice::from_ref(&outer.name),
+        "the outer name stays"
+    );
+    assert!(hierarchy.unexpose_control(&voice(), "Mix"));
+    hierarchy.sync(&mut controller).expect("the sync");
+    assert!(bound(&hierarchy, &voice()).is_empty());
+    assert!(bound(&hierarchy, &ModulePath::root()).is_empty());
+    let saved = written(&hierarchy, &controller, &Metadata::default());
+    let (again, reopened) = load(&saved);
+    assert_eq!(text(&written(&reopened, &again, &Metadata::default())), text(&saved));
+}
+
+/// A MIDI mapping and an assignment from outside on the ranged single, and
+/// a stack's spread on it: Expose keeps the value, the mapping and the
+/// assignment on the same crossing, through save and load, and drops the
+/// spread, which no grid part has, so the file still opens.
+#[test]
+fn a_takeover_keeps_mappings_and_assignments_and_drops_a_spread() {
+    let sine = kudelma_modules::osc::SINE.kind();
+    let text = SINGLES
+        .replace(
+            "    subpatches: {",
+            "    modulation: [PatchModulation(source: (4, \"out\"), target: (2, \"In 1 to out 2\"), depth: 0.25)],\n    midi: [PatchMidiMapping(target: (2, \"In 1 to out 2\"), channel: 0, controller: 7)],\n    subpatches: {",
+        )
+        .replace(
+            "    modules: [\n",
+            &format!("    modules: [\n        PatchModule(id: 4, kind: \"{sine}\"),\n"),
+        )
+        .replace(
+            r#"metadata: Metadata(name: "Voice"),"#,
+            r#"metadata: Metadata(name: "Voice"), mode: Stack, copies: 2, spread: {"In 1 to out 2": 0.5},"#,
+        );
+    let (mut controller, mut hierarchy) = load_text(&text);
+    assert_eq!(level_of(&controller, &hierarchy), 0.25);
+    let done = hierarchy
+        .expose_control(controller.graph(), &voice(), 3, "crossings")
+        .unwrap();
+    hierarchy.sync(&mut controller).expect("the sync");
+    assert_eq!(done.spreads_dropped, ["In 1 to out 2"]);
+    assert_eq!(level_of(&controller, &hierarchy), 0.25);
+    let reaches = |controller: &Controller, hierarchy: &Hierarchy| {
+        let index = param!(MATRIX, "in1_to_out2").index();
+        let (_, mapping) = controller.graph().midi_mappings().next().expect("the mapping");
+        let (_, assignment) = controller.graph().assignments().next().expect("the assignment");
+        let matrix = matrix(hierarchy);
+        assert_eq!((mapping.target, mapping.param), (matrix, index));
+        assert_eq!((assignment.target, assignment.param), (matrix, index));
+    };
+    reaches(&controller, &hierarchy);
+    let saved = written(&hierarchy, &controller, &Metadata::default());
+    assert!(saved.subpatches["voice"].spread.is_empty());
+    let (again, reopened) = load(&saved);
+    reaches(&again, &reopened);
+    assert_eq!(level_of(&again, &reopened), 0.25);
+}

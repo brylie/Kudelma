@@ -16,8 +16,8 @@ use crate::GridOf;
 pub const CONTROL_NAME: &str = "Crossings";
 
 /// Why a whole control inside a slot is not exposed: a slot's part can
-/// change, and its controls with it.
-pub const CONTROL_IN_SLOT: &str = "A crossing grid inside a slot can't be exposed";
+/// change, and its controls with it, as for a display.
+pub const CONTROL_IN_SLOT: &str = "Grids inside a slot can't be exposed yet";
 
 /// What exposing a whole control did, for the status line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,6 +29,9 @@ pub struct ExposedControl {
     pub taken: Vec<String>,
     /// Of those, the ones whose narrower range was dropped.
     pub ranges_dropped: Vec<String>,
+    /// Of those, the ones whose spread was dropped: a stack spreads a
+    /// single item, never one part of a grid.
+    pub spreads_dropped: Vec<String>,
 }
 
 /// One part of a control before it is exposed: the module's own parameter
@@ -44,8 +47,10 @@ impl Hierarchy {
     /// its value stays, and a narrower range is dropped. The name is the
     /// control's caption (or the inner name), then with the member's name in
     /// front, then with a number, until every name made from it is free. A
-    /// control already exposed keeps its name and nothing changes. The
-    /// caller syncs and commits, in one undo step.
+    /// control already exposed keeps its name and nothing changes. A full
+    /// designed panel does not refuse it: the panel draws it once there is
+    /// room, and the inspector says why until then. The caller syncs and
+    /// commits, in one undo step.
     ///
     /// # Errors
     ///
@@ -75,6 +80,7 @@ impl Hierarchy {
                 name: grid.name.clone(),
                 taken: Vec::new(),
                 ranges_dropped: Vec::new(),
+                spreads_dropped: Vec::new(),
             });
         }
         let (base, parts) = self.control_parts(graph, level, member, key)?;
@@ -96,6 +102,17 @@ impl Hierarchy {
         for (n, single) in taken.iter().enumerate() {
             self.rename_item(level, &format!("\u{0}{n}"), &part_name(&single.item));
         }
+        let key_here = self.instances.get(level).map(|i| i.key.clone());
+        let spread = key_here
+            .and_then(|k| self.definitions.get_mut(&k))
+            .map(|d| &mut d.modes.spread);
+        let spreads_dropped: Vec<String> = match spread {
+            Some(spread) => (taken.iter())
+                .filter(|single| spread.remove(&part_name(&single.item)).is_some())
+                .map(|single| single.name.clone())
+                .collect(),
+            None => Vec::new(),
+        };
         let entries: Vec<Exposed> = parts
             .iter()
             .map(|(param, item, _)| Exposed {
@@ -146,6 +163,7 @@ impl Hierarchy {
                 .filter(|e| e.range.is_some())
                 .map(|e| e.name.clone())
                 .collect(),
+            spreads_dropped,
             taken: names,
         })
     }
