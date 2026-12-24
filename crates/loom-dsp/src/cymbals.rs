@@ -820,8 +820,8 @@ impl Cymbal {
             let turned = self.damp(k, settings.ring, press, self.passing);
             self.low.set_turn(k, turned);
         }
-        self.low.rest();
-        self.high.rest();
+        self.low.rest_wide();
+        self.high.rest_wide();
     }
 
     /// Mode `k`'s turn in a sample, with the plates `press`ed, the open ring

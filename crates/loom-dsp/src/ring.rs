@@ -65,7 +65,15 @@ pub struct Ring<const N: usize> {
     /// How loud each mode is heard.
     gain: [f32; N],
     rate: f32,
+    /// One bit for each block of [`LANES`] modes of the wide ring, set when
+    /// every mode in it stands at exactly 0, so [`tick_wide`](Self::tick_wide)
+    /// can skip it until the next push. Only [`rest_wide`](Self::rest_wide)
+    /// sets a bit, and the first 64 blocks have one.
+    asleep: u64,
 }
+
+/// How many modes the wide ring adds side by side.
+const LANES: usize = 16;
 
 impl<const N: usize> Ring<N> {
     /// Silent modes.
@@ -81,6 +89,7 @@ impl<const N: usize> Ring<N> {
             takes: [1.0; N],
             gain: zero,
             rate,
+            asleep: 0,
         }
     }
 
@@ -145,6 +154,9 @@ impl<const N: usize> Ring<N> {
     #[inline]
     pub fn hit(&mut self, k: usize, push: f32) {
         self.re[k] += push;
+        if k / LANES < 64 {
+            self.asleep &= !(1 << (k / LANES));
+        }
     }
 
     /// Length of the smallest prefix containing every moving mode.
@@ -176,6 +188,24 @@ impl<const N: usize> Ring<N> {
         }
     }
 
+    /// [`rest`](Self::rest), for a ring played with
+    /// [`tick_wide`](Self::tick_wide): it also marks each block of modes that
+    /// all stand at exactly 0, which stays 0 until a push, so the wide ring
+    /// skips it. Skipping adds no sound that turning would have added, so it
+    /// changes no bit. A ring rested this way is played with `tick_wide`
+    /// alone.
+    #[inline]
+    pub fn rest_wide(&mut self) {
+        self.rest();
+        let (re, _) = self.re.as_chunks::<LANES>();
+        let (im, _) = self.im.as_chunks::<LANES>();
+        for (c, (re, im)) in re.iter().zip(im).enumerate().take(64) {
+            if re.iter().chain(im).all(|&part| part == 0.0) {
+                self.asleep |= 1 << c;
+            }
+        }
+    }
+
     /// The next sample. `push` drives every mode, and every mode keeps `keep`
     /// of its height: 1, or less while something touches the solid.
     #[inline]
@@ -187,6 +217,7 @@ impl<const N: usize> Ring<N> {
     /// many costs no more than the modes it uses. The others stand still.
     #[inline]
     pub fn tick_first<const M: usize>(&mut self, push: f32, keep: f32) -> f32 {
+        debug_assert_eq!(self.asleep, 0, "a ring rested for the wide ring is played wide");
         let mut out = [0.0; M];
         for k in 0..M.min(N) {
             let re = self.cos[k] * self.re[k] - self.sin[k] * self.im[k] + self.takes[k] * push;
@@ -211,20 +242,29 @@ impl<const N: usize> Ring<N> {
         // all of its height needs no multiply for it. Times 1 changes no bit,
         // so both ways give the same sound. With no push, the push's term is
         // left out too: adding a push of 0 changes no bit either.
-        match (keep == 1.0, push == 0.0) {
-            (true, true) => self.wide::<false, false>(push, keep),
-            (true, false) => self.wide::<false, true>(push, keep),
-            (false, true) => self.wide::<true, false>(push, keep),
-            (false, false) => self.wide::<true, true>(push, keep),
+        // A ring with no block asleep, or one being pushed, which wakes them
+        // all, needs no test for sleep in each block.
+        match (keep == 1.0, push == 0.0, self.asleep != 0) {
+            (true, true, true) => self.wide::<false, false, true>(push, keep),
+            (true, true, false) => self.wide::<false, false, false>(push, keep),
+            (true, false, _) => self.wide::<false, true, false>(push, keep),
+            (false, true, true) => self.wide::<true, false, true>(push, keep),
+            (false, true, false) => self.wide::<true, false, false>(push, keep),
+            (false, false, _) => self.wide::<true, true, false>(push, keep),
         }
     }
 
     /// [`tick_wide`](Self::tick_wide), with the multiply by `keep` left out
-    /// when `KEPT` is false, and the push's term when `PUSHED` is false.
+    /// when `KEPT` is false, the push's term when `PUSHED` is false, and the
+    /// blocks asleep skipped when `SLEEPY` is true.
     #[inline]
-    fn wide<const KEPT: bool, const PUSHED: bool>(&mut self, push: f32, keep: f32) -> f32 {
-        const LANES: usize = 16;
+    fn wide<const KEPT: bool, const PUSHED: bool, const SLEEPY: bool>(&mut self, push: f32, keep: f32) -> f32 {
         let mut sums = [0.0; LANES];
+        // A push wakes every block; with none, a sleeping block stays at 0.
+        if PUSHED {
+            self.asleep = 0;
+        }
+        let asleep = self.asleep;
         let whole = N / LANES * LANES;
         let (re, _) = self.re.as_chunks_mut::<LANES>();
         let (im, _) = self.im.as_chunks_mut::<LANES>();
@@ -233,6 +273,9 @@ impl<const N: usize> Ring<N> {
         let (takes, _) = self.takes.as_chunks::<LANES>();
         let (gain, _) = self.gain.as_chunks::<LANES>();
         for c in 0..whole / LANES {
+            if SLEEPY && c < 64 && asleep & (1 << c) != 0 {
+                continue;
+            }
             let (re, im) = (&mut re[c], &mut im[c]);
             let (cos, sin, takes, gain) = (&cos[c], &sin[c], &takes[c], &gain[c]);
             for j in 0..LANES {
