@@ -15,7 +15,7 @@
 //!   space between the tape and the head; "Results": the bump of the lows.
 //! - J. Kadis, "Magnetic Recording: Analog Tape", lecture notes, CCRMA,
 //!   Stanford University, section "Tape transport": the bump follows the
-//!   speed.
+//!   speed; section "Gap Loss": the hiss's low-pass.
 //! - J. Parker, V. Zavalishin, and E. Le Bivic, "Reducing the Aliasing of
 //!   Nonlinear Waveshaping Using Continuous-Time Convolution", DAFx-16, 2016,
 //!   section 4: the first-order antiderivative method averages two samples at
@@ -224,8 +224,23 @@ impl LossCoefficients {
         );
         // Held before the damping, which follows the cutoff it runs at.
         let cutoff = low_pass_hz.min(0.45 * sample_rate);
+        Self::with_damping(cutoff, loss_damping(cutoff, sample_rate), high_pass_hz, sample_rate)
+    }
+
+    /// As [`LossCoefficients::new`], for a sound that does not pass the
+    /// [`Saturation`]: a plain low-pass at Q 0.707, 3 dB down at
+    /// `low_pass_hz` at every rate, with no make-up for an average.
+    #[inline]
+    fn plain(low_pass_hz: f32, high_pass_hz: f32, sample_rate: f32) -> Self {
+        let cutoff = low_pass_hz.min(0.45 * sample_rate);
+        Self::with_damping(cutoff, core::f32::consts::SQRT_2, high_pass_hz, sample_rate)
+    }
+
+    /// The two filters, with the low-pass at `cutoff`, already held.
+    #[inline]
+    fn with_damping(cutoff: f32, damping: f32, high_pass_hz: f32, sample_rate: f32) -> Self {
         Self {
-            low_pass: svf::Coefficients::new(cutoff, loss_damping(cutoff, sample_rate), sample_rate),
+            low_pass: svf::Coefficients::new(cutoff, damping, sample_rate),
             high_pass: one_pole::Coefficients::new(high_pass_hz, sample_rate),
         }
     }
@@ -313,8 +328,9 @@ pub struct Speed {
     pub low_pass_hz: f32,
     /// The middle of the bump of the lows, in Hz.
     pub bump_hz: f32,
-    /// The hiss's own low-pass, in Hz: what the playback head's gap leaves of
-    /// noise that is already on the tape (tape.md, rule 13).
+    /// The hiss's own low-pass, in Hz, where it is 3 dB down: what the
+    /// playback head's gap leaves of noise that is already on the tape
+    /// (tape.md, rules 8 and 13).
     pub hiss_low_pass_hz: f32,
     /// How much louder the hiss is than at 30 inches a second, in dB.
     pub hiss_db: f32,
@@ -387,10 +403,11 @@ impl Speed {
 
     /// The hiss's loss at this speed: brighter than the signal's, as the hiss
     /// meets only the playback head, with the same fall of the lows (tape.md,
-    /// rule 13).
+    /// rule 13). It has no make-up for the [`Saturation`]'s average, which the
+    /// hiss does not pass, so it is nearly as bright at every rate.
     #[inline]
     pub fn hiss_loss(self, sample_rate: f32) -> LossCoefficients {
-        LossCoefficients::new(self.hiss_low_pass_hz, self.bump_hz / 4.0, sample_rate)
+        LossCoefficients::plain(self.hiss_low_pass_hz, self.bump_hz / 4.0, sample_rate)
     }
 
     /// The bump of the lows at this speed: a bell of `amount`, 0 to 1, times

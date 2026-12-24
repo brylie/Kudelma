@@ -84,6 +84,14 @@ fn rms(x: &[f32]) -> f64 {
     (x.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>() / x.len() as f64).sqrt()
 }
 
+/// The largest second difference, where a click shows and a slow swell does
+/// not.
+fn sharpest(x: &[f32]) -> f32 {
+    x.windows(3)
+        .map(|w| (w[0] - 2.0 * w[1] + w[2]).abs())
+        .fold(0.0, f32::max)
+}
+
 /// The largest step between two samples.
 fn largest_step(x: &[f32]) -> f32 {
     x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max)
@@ -315,11 +323,6 @@ fn a_change_of_speed_has_no_step() {
 #[test]
 fn the_bump_glides_with_the_speed() {
     let input = sine_wave(60.0, 0.1, 96_000);
-    let sharpest = |x: &[f32]| {
-        x.windows(3)
-            .map(|w| (w[0] - 2.0 * w[1] + w[2]).abs())
-            .fold(0.0, f32::max)
-    };
     let own = sharpest(&input);
     for from in 0..SPEEDS.len() {
         for to in 0..SPEEDS.len() {
@@ -329,6 +332,38 @@ fn the_bump_glides_with_the_speed() {
             out.extend(render(&mut tape, &input[48_000..]));
             let click = sharpest(&out[24_000..]);
             assert!(click < 4.0 * own, "{click} against {own}, {from} to {to}");
+        }
+    }
+}
+
+/// A change of speed in the middle of a dropout makes no click, though it
+/// moves the dropout's low-pass too. A click is measured against the same
+/// dropout at rest at either speed.
+#[test]
+fn a_change_of_speed_during_a_dropout_does_not_click() {
+    let input = sine_wave(60.0, 0.1, 96_000);
+    let start = |speed: usize| {
+        let mut tape = module(&[(Tape::SPEED, speed as f32), (Tape::BUMP, 0.0), (Tape::DROPOUTS, 1.0)]);
+        // To a deep part of a dropout, the same frame at every speed.
+        let mut at = 0;
+        while tape.running.worked.lifted < 0.7 {
+            render(&mut tape, &input[at..at + 48]);
+            at += 48;
+        }
+        (tape, at)
+    };
+    let after = |from: usize, to: usize| {
+        let (mut tape, at) = start(from);
+        let mut out = render(&mut tape, &input[at..at + 48]);
+        tape.set_param(Tape::SPEED, to as f32);
+        out.extend(render(&mut tape, &input[at + 48..at + 4_848]));
+        sharpest(&out)
+    };
+    let own: Vec<f32> = (0..SPEEDS.len()).map(|speed| after(speed, speed)).collect();
+    for from in 0..SPEEDS.len() {
+        for to in 0..SPEEDS.len() {
+            let (own, click) = (own[from].max(own[to]), after(from, to));
+            assert!(click < 1.5 * own, "{click} over {own}, {from} to {to}");
         }
     }
 }
@@ -354,20 +389,25 @@ fn a_speed_lands_after_100_ms() {
 }
 
 /// Once a change of speed has landed, the module plays as one that started at
-/// the new speed: the loss and the bump both follow it.
+/// the new speed: the loss, the bump, the hiss, and the dropouts all follow
+/// it. Both draw the same noise, as they have run for as long.
 #[test]
 fn a_new_speed_plays_as_if_it_had_been_there_from_the_start() {
-    let bump = [(Tape::BUMP, 1.0)];
+    let settings = [(Tape::BUMP, 1.0), (Tape::HISS, HISS_TOP), (Tape::DROPOUTS, 1.0)];
     let input: Vec<f32> = sine_wave(50.0, 0.1, 96_000)
         .iter()
         .zip(sine_wave(6_000.0, 0.1, 96_000))
         .map(|(low, high)| low + high)
         .collect();
-    let mut changed = module(&bump);
+    let mut changed = module(&settings);
     render(&mut changed, &input[..480]);
     changed.set_param(Tape::SPEED, 0.0);
     let out = render(&mut changed, &input);
-    let fresh = render(&mut module(&[bump[0], (Tape::SPEED, 0.0)]), &input);
+    let mut fresh = module(&settings);
+    fresh.set_param(Tape::SPEED, 0.0);
+    fresh.reset();
+    render(&mut fresh, &input[..480]);
+    let fresh = render(&mut fresh, &input);
     for n in 72_000..96_000 {
         assert!((out[n] - fresh[n]).abs() < 1e-5, "{n}: {} and {}", out[n], fresh[n]);
     }
@@ -561,12 +601,12 @@ fn a_little_flutter_keeps_the_dry_treble() {
     }
 }
 
-/// The hiss at 1⅞ ips has the same level at 48, 96, and 192 kHz, within 1 dB,
-/// as rule 13 says.
+/// The hiss at 1⅞ and at 30 ips has the same level at 48, 96, and 192 kHz,
+/// within 0.5 dB, as rule 13 says.
 #[test]
 fn the_hiss_is_as_loud_at_every_rate() {
-    let level = |rate: f32| {
-        let mut tape = module_at(rate, &[(Tape::HISS, HISS_TOP), (Tape::SPEED, 0.0), (Tape::BUMP, 0.0)]);
+    let level = |speed: f32, rate: f32| {
+        let mut tape = module_at(rate, &[(Tape::HISS, HISS_TOP), (Tape::SPEED, speed), (Tape::BUMP, 0.0)]);
         let silence = vec![0.0; rate as usize];
         let stereo = BundleLayout::new(vec![kudelma_core::Width { voices: 1, sides: 2 }]);
         let [mut left, mut right] = [silence.clone(), silence.clone()];
@@ -575,10 +615,12 @@ fn the_hiss_is_as_loud_at_every_rate() {
         run_bundles(&mut tape, &ctx, &stereo, &[&silence, &silence], &[true], &stereo, outs);
         db(rms(&left))
     };
-    let at_48 = level(48_000.0);
-    for rate in [96_000.0, 192_000.0] {
-        let change = level(rate) - at_48;
-        assert!(change.abs() < 1.0, "{change} dB at {rate} Hz");
+    for speed in [0.0, 4.0] {
+        let at_48 = level(speed, 48_000.0);
+        for rate in [96_000.0, 192_000.0] {
+            let change = level(speed, rate) - at_48;
+            assert!(change.abs() < 0.5, "{change} dB at speed {speed}, {rate} Hz");
+        }
     }
 }
 

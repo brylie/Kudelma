@@ -406,6 +406,29 @@ fn a_speed_moves_on_a_log_line() {
     assert_eq!(middle.hiss_db, 4.0);
 }
 
+/// The hiss's loss is 3 dB down at its low-pass setting, at every speed and
+/// rate, and it has the same treble at every rate: at 10 kHz its level at 96
+/// and 192 kHz is within 0.5 dB of the one at 48 kHz (tape.md, rules 8 and
+/// 13). A make-up for the saturation's average, which the hiss does not pass,
+/// would make a cassette's hiss 3 dB duller there at 192 kHz.
+#[test]
+fn the_hiss_has_the_same_treble_at_every_rate() {
+    let at = |speed: Speed, hz: f32, rate: f32| {
+        let (loss, mut state) = (speed.hiss_loss(rate), Loss::new());
+        let (gain, _) = crate::testing::tone_response(f64::from(hz), rate, |x| state.tick(x, loss));
+        20.0 * gain.log10()
+    };
+    for speed in SPEEDS {
+        let at_48 = at(speed, 10_000.0, 48_000.0);
+        for rate in [48_000.0, 96_000.0, 192_000.0] {
+            let edge = at(speed, speed.hiss_low_pass_hz, rate);
+            assert!((edge + 3.01).abs() < 0.02, "{speed:?} at {rate} Hz: {edge} dB");
+            let change = at(speed, 10_000.0, rate) - at_48;
+            assert!(change.abs() < 0.5, "{speed:?} at {rate} Hz: {change} dB");
+        }
+    }
+}
+
 /// The bump lifts its middle by 6 dB times its amount, and the high-pass
 /// takes 0.26 dB there at every amount (tape.md, rule 10).
 #[test]
@@ -507,15 +530,17 @@ fn a_running_dropout_finishes() {
     assert!(dropouts(1, 0.0, 60.0, 8_000.0).is_empty());
     let rate = 48_000.0;
     let mut dropout = Dropout::new(3, rate);
-    while dropout.tick(1.0) < 0.1 {}
+    let mut last = 0.0;
+    while last < 0.1 {
+        last = dropout.tick(1.0);
+    }
     let mut whole = dropout;
     dropout.reseed(4);
-    let mut last = 0.0;
     for n in 0..(0.25 * rate) as usize {
         let (now, was) = (dropout.tick(0.0), whole.tick(0.0));
         assert_eq!(now, was, "frame {n}");
         // The steepest a whole lift of 40 ms moves: pi / 1,920 a frame.
-        assert!(n == 0 || (now - last).abs() <= 0.00165, "frame {n}: {last} to {now}");
+        assert!((now - last).abs() <= 0.00165, "frame {n}: {last} to {now}");
         last = now;
     }
     assert_eq!(last, 0.0);
@@ -567,7 +592,8 @@ fn a_lift_dips_the_treble_and_then_the_level() {
 
 /// A wobble moved to a new start ends where one that began there is, within
 /// the 4 s of the longest way, and no frame of the way is a step. A reset
-/// starts at the new start at once.
+/// starts at the new start at once, also in the middle of the way, and then
+/// moves no further.
 #[test]
 fn a_moved_start_lands_on_the_new_one() {
     for (from, to) in [(0.0, 0.4), (0.0, 0.9), (0.25, 0.75), (0.9, 0.1)] {
@@ -590,5 +616,16 @@ fn a_moved_start_lands_on_the_new_one() {
         }
         moved.reset();
         assert_eq!(moved.tick(), Wobble::new(7, to, 48_000.0).tick());
+
+        let mut halfway = Wobble::new(7, from, 48_000.0);
+        halfway.move_start(to);
+        for _ in 0..4_800 {
+            halfway.tick();
+        }
+        halfway.reset();
+        let mut fresh = Wobble::new(7, to, 48_000.0);
+        for frame in 0..4_800 {
+            assert_eq!(halfway.tick(), fresh.tick(), "frame {frame}, {from} to {to}");
+        }
     }
 }
