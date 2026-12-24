@@ -142,3 +142,28 @@ fn each_kind_has_one_storage_path() {
     assert_eq!(Latches::cell(packed, 1), Cell::Gate);
     assert_eq!(Latches::cell(packed, 2), Cell::Trigger);
 }
+
+/// A text's read of a gate says whether it is high now and leaves the
+/// latch, so the light still sees a gate shorter than one read
+/// (telemetry.md, Gate values, rule 5).
+#[test]
+fn reading_a_gate_now_leaves_the_latch() {
+    let table = gate_table();
+    table.write(0, &[1.0]);
+    assert_eq!(table.read_now(0, 7, 0), 1.0);
+    table.write(0, &[0.0]);
+    assert_eq!(table.read_now(0, 7, 0), 0.0, "low now");
+    assert_eq!(table.read(0, 7, 0, Cell::Gate), 1.0, "the light still sees it");
+    assert_eq!(table.read_now(0, 8, 0), 0.0, "another owner reads nothing");
+}
+
+/// A NaN published to a gate is low, as the write's comment says.
+#[test]
+fn a_nan_gate_is_low() {
+    let table = gate_table();
+    table.write(0, &[f32::NAN]);
+    assert_eq!(table.read(0, 7, 0, Cell::Gate), 0.0);
+    table.write(0, &[1.0]);
+    table.write(0, &[f32::NAN]);
+    assert_eq!(table.read_now(0, 7, 0), 0.0, "a NaN lowers a high gate");
+}

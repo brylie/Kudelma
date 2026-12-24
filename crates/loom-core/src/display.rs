@@ -227,7 +227,10 @@ impl DisplayTable {
                     // latch, and only a read clears it, and that read
                     // returns the latch it cleared, so it reads lit. A 0.0
                     // clears "high" only. The worst case is one extra lit
-                    // read, when a read falls just before a 0.0.
+                    // read, when a read falls just before a 0.0. This holds
+                    // while the slot keeps its owner: a reader of the old
+                    // owner caught across a `claim` can take the new
+                    // module's first latch, as a trigger's `swap` can.
                     if *value > 0.0 {
                         cell.fetch_or(HIGH | LATCH, Ordering::Release);
                     } else {
@@ -263,6 +266,22 @@ impl DisplayTable {
     }
 }
 
+impl DisplayTable {
+    /// UI thread: 1.0 if gate `index` of `slot` is high now, else 0.0, or 0
+    /// while the slot belongs to another module. It only loads the cell, so
+    /// the latch stays for the one reader that takes it.
+    pub(crate) fn read_now(&self, slot: usize, owner: u32, index: usize) -> f32 {
+        if self.owners[slot].load(Ordering::Acquire) != owner {
+            return 0.0;
+        }
+        let bits = self.values(slot)[index].load(Ordering::Acquire);
+        if self.owners[slot].load(Ordering::Acquire) != owner {
+            return 0.0;
+        }
+        gate_value(bits & HIGH)
+    }
+}
+
 /// 1.0 if a gate cell's bits hold "high" or the latch, else 0.0.
 fn gate_value(bits: u32) -> f32 {
     if bits & (HIGH | LATCH) != 0 { 1.0 } else { 0.0 }
@@ -280,6 +299,9 @@ pub struct DisplaySource {
     /// For a [`DisplayKind::Voices`] value read one voice at a time: the
     /// voice's cell, from 0, or [`MAX_VOICE_VALUES`] for the count.
     voice: Option<usize>,
+    /// For a [`DisplayKind::Gate`] value read by [`DisplaySource::now`]:
+    /// whether the gate is high now, without taking the latch.
+    now: bool,
 }
 
 impl DisplaySource {
@@ -290,6 +312,24 @@ impl DisplaySource {
             index,
             kind,
             voice: None,
+            now: false,
+        }
+    }
+
+    /// This [`DisplayKind::Gate`] value as whether the gate is high now, 1.0
+    /// or 0.0, read as a [`DisplayKind::Level`]: it only loads the cell and
+    /// never takes the latch, so the gate's light still sees a short gate.
+    /// A module's own texts read a gate so, as its spoken line says "open"
+    /// or "held" (`docs/design/telemetry.md`, Gate values, rule 5). Another
+    /// kind is returned as it is.
+    pub fn now(self) -> Self {
+        if self.kind != DisplayKind::Gate {
+            return self;
+        }
+        Self {
+            kind: DisplayKind::Level,
+            now: true,
+            ..self
         }
     }
 
@@ -360,6 +400,9 @@ impl DisplayReader {
                 Some(_) => 0.0,
                 None => count as f32,
             };
+        }
+        if source.now {
+            return self.table.read_now(source.slot, source.owner, source.index);
         }
         self.table
             .read(source.slot, source.owner, source.index, Cell::of(source.kind))

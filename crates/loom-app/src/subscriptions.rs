@@ -25,9 +25,10 @@ type Wanted = (
 );
 
 /// The display values a module's own texts read, under [`lights::TEXTS`]:
-/// every level value, compared as a readout is, exactly, at most every
-/// 100 ms. None for a module with no text of its own. A trigger reads 0 in
-/// them, because reading one takes it.
+/// every level value, and every gate as whether it is high now
+/// ([`loom_core::DisplaySource::now`]), compared as a readout is, exactly,
+/// at most every 100 ms. None for a module with no text of its own. A
+/// trigger reads 0 in them, because reading one takes it.
 fn text_lights(id: u32, d: &loom_core::ModuleDescriptor) -> Vec<Wanted> {
     if !lights::forms_text(d) {
         return Vec::new();
@@ -36,7 +37,7 @@ fn text_lights(id: u32, d: &loom_core::ModuleDescriptor) -> Vec<Wanted> {
         .iter()
         .enumerate()
         .take(loom_core::MAX_DISPLAYS)
-        .filter(|(_, spec)| spec.kind.is_latest())
+        .filter(|(_, spec)| spec.kind.is_latest() || spec.kind == loom_core::DisplayKind::Gate)
         .map(|(index, spec)| {
             (
                 (id, lights::TEXTS, index),
@@ -246,6 +247,8 @@ impl App {
                 // A contour face's voice lights read one voice each.
                 let source = match light.2.checked_sub(crate::faces::contour::VOICE_READS) {
                     Some(voice) if light.1 != lights::TEXTS => source.voice(voice)?,
+                    // A text reads a gate as it is now, not its latch.
+                    _ if light.1 == lights::TEXTS => source.now(),
                     _ => source,
                 };
                 let playing = graph

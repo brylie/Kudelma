@@ -835,7 +835,10 @@ impl Harness {
             );
         }
         let mut outputs = vec![vec![0.0; frames]; self.output_layout(None).channels()];
-        let mut displays = vec![0.0; descriptor.displays.len()];
+        let mut displays = [
+            vec![0.0; descriptor.displays.len()],
+            vec![0.0; descriptor.displays.len()],
+        ];
         self.run_span(
             module,
             block,
@@ -858,7 +861,8 @@ impl Harness {
     /// `block` frames, with the inputs, MIDI, and transport of those frames.
     /// Writes the same frames of `outputs`. With `seen`, it takes the
     /// module's display values after each block, as the engine does, and
-    /// keeps the highest each one published.
+    /// keeps the highest each one published in `seen[0]` and the last in
+    /// `seen[1]`.
     #[expect(
         clippy::too_many_arguments,
         reason = "a private runner; the span, its outputs and the displays seen belong together"
@@ -871,7 +875,7 @@ impl Harness {
         connected: &[bool],
         span: std::ops::Range<usize>,
         outputs: &mut [Vec<f32>],
-        mut seen: Option<&mut Vec<f32>>,
+        mut seen: Option<&mut [Vec<f32>; 2]>,
     ) {
         let transport = self.transport_spans();
         let params = self.scheduled_params();
@@ -1002,12 +1006,11 @@ impl Harness {
                     .with_scale(&tables, &[]);
                 runner.run_with_context_at(module, &ctx, start, &whole_inputs, connected, &mut whole_outputs);
             }
-            if let Some(seen) = seen.as_deref_mut() {
-                let mut published = [0.0; loom_core::MAX_DISPLAYS];
-                let published = &mut published[..seen.len()];
+            if let Some([highest, last]) = seen.as_deref_mut() {
+                let published = &mut last[..];
                 module.displays(published);
-                for (seen, &value) in seen.iter_mut().zip(published.iter()) {
-                    *seen = seen.max(value);
+                for (highest, &value) in highest.iter_mut().zip(published.iter()) {
+                    *highest = highest.max(value);
                 }
             }
             start = end;
@@ -1476,8 +1479,8 @@ pub struct Render {
     outputs: Vec<Vec<f32>>,
     layout: testing::BundleLayout,
     /// The highest value each display published over the render, taken
-    /// after each block as the engine takes them.
-    displays: Vec<f32>,
+    /// after each block as the engine takes them, then the last.
+    displays: [Vec<f32>; 2],
 }
 
 impl Render {
@@ -1492,7 +1495,22 @@ impl Render {
             self.descriptor.id,
             key.descriptor().id
         );
-        self.displays[key.index()]
+        assert!(
+            self.descriptor.displays[key.index()].kind.latches(),
+            "{}: `{}` is not a trigger or a gate, so its highest value depends on the block size",
+            self.descriptor.id,
+            key.name()
+        );
+        self.displays[0][key.index()]
+    }
+
+    /// The value display `key` published after the render's last block:
+    /// for a trigger or a gate, 1.0 if it fired or was high in that block.
+    /// Panics as [`Render::display_seen`] does.
+    #[track_caller]
+    pub fn display_last(&self, key: loom_core::DisplayKey) -> f32 {
+        self.display_seen(key);
+        self.displays[1][key.index()]
     }
 
     /// Output `key`. Panics if the key is of another module type.

@@ -9,13 +9,20 @@ use loom_modules::{env, gate, midi, note, voice};
 use loom_test::{BLOCK_SIZES, Harness, Signal};
 
 /// Panics unless, at every block size, `key` was published as 1.0 at
-/// some block of `harness`'s render, and the outputs match across sizes.
+/// some block of `harness`'s render and as 0.0 after its last block, by
+/// which the gate has ended, and the outputs match across sizes.
 #[track_caller]
 fn lights_at_every_block_size(harness: &Harness, key: DisplayKey) {
     harness.check_block_sizes();
     for block in BLOCK_SIZES {
-        let seen = harness.render_with_block(block).display_seen(key);
-        assert_eq!(seen, 1.0, "`{}` at block size {block}", key.name());
+        let render = harness.render_with_block(block);
+        assert_eq!(render.display_seen(key), 1.0, "`{}` at block size {block}", key.name());
+        assert_eq!(
+            render.display_last(key),
+            0.0,
+            "`{}` dark at the end, block size {block}",
+            key.name()
+        );
     }
 }
 
@@ -67,6 +74,7 @@ fn voice_assigner_shows_a_short_gate() {
 
 /// Arpeggiator: three notes held and a clock every 300 frames, as its
 /// reference render plays them, at its shortest gate length (15 frames).
+/// The clock stops at frame 3000, so the gate has ended by the last block.
 #[test]
 fn arpeggiator_shows_a_short_gate() {
     let harness = Harness::new(&note::ARPEGGIATOR)
@@ -90,7 +98,7 @@ fn arpeggiator_shows_a_short_gate() {
         )
         .input(
             input!(note::ARPEGGIATOR, "clock"),
-            Signal::from_fn(|frame| if frame % 300 < 20 { 1.0 } else { 0.0 }),
+            Signal::from_fn(|frame| if frame < 3_000 && frame % 300 < 20 { 1.0 } else { 0.0 }),
         );
     lights_at_every_block_size(&harness, display!(note::ARPEGGIATOR, "gate"));
 }
@@ -117,6 +125,27 @@ fn a_quiet_render_lights_nothing() {
             render.display_seen(display!(midi::NOTE_IN, "gate")),
             0.0,
             "block size {block}"
+        );
+    }
+}
+
+/// Key State: while only another key is held, Any lights and Held does
+/// not, so the two lamps cannot be swapped.
+#[test]
+fn key_state_lights_any_for_another_key() {
+    let other = [MidiEvent::note_on(100, 0, 64, 100), MidiEvent::note_off(103, 0, 64)];
+    let harness = Harness::new(&midi::KEY_STATE).frames(1_024).midi(other);
+    for block in BLOCK_SIZES {
+        let render = harness.render_with_block(block);
+        assert_eq!(
+            render.display_seen(display!(midi::KEY_STATE, "held")),
+            0.0,
+            "held, block size {block}"
+        );
+        assert_eq!(
+            render.display_seen(display!(midi::KEY_STATE, "any")),
+            1.0,
+            "any, block size {block}"
         );
     }
 }

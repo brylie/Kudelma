@@ -899,3 +899,29 @@ fn a_gate_lights_value_says_whether_the_gate_is_high() {
     assert!(!gate_is_on(low), "low reads off, though still bright: {low}");
     assert!(level(high) - level(low) <= 1, "a low gate still draws full at first");
 }
+
+/// Key State's spoken line reads its Held and Any gates as levels, whether
+/// each is high now, so it says "held" while a key is down; its lamps read
+/// the same gates through the latch (telemetry.md, Gate values, rule 5).
+#[test]
+fn a_spoken_line_reads_a_gate_as_it_is_now() {
+    let mut app = crate::tests::app();
+    let keys = app
+        .session
+        .controller
+        .add_module(&loom_modules::midi::KEY_STATE)
+        .unwrap();
+    app.commit();
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![keys.0]);
+    let on = app.watched_lights().expect("lights on screen");
+    let held = loom_core::display_index!(loom_modules::midi::KEY_STATE, "held");
+    let kinds = |widget_is_text: bool| -> Vec<DisplayKind> {
+        on.lights
+            .iter()
+            .filter(|e| e.light.0 == keys.0 && (e.light.1 == TEXTS) == widget_is_text && e.light.2 == held)
+            .map(|e| e.source.kind())
+            .collect()
+    };
+    assert_eq!(kinds(true), [DisplayKind::Level], "the text reads Held as it is now");
+    assert!(kinds(false).contains(&DisplayKind::Gate), "the lamp reads Held's latch");
+}
