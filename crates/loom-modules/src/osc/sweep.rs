@@ -144,8 +144,8 @@ pub static SWEEP: ModuleDescriptor = ModuleDescriptor {
         6,
         &[
             Widget::select(0, 0, "curve").wide(7),
-            Widget::select(7, 0, "repeat").wide(5),
-            Widget::light(12, 0, "swept"),
+            Widget::select(7, 0, "repeat").wide(8),
+            Widget::light(0, 0, "swept").beside("done"),
             Widget::symbol(0, 3, "start", crate::symbols::SYMBOL_START).wide(5),
             Widget::symbol(5, 3, "end", crate::symbols::SYMBOL_END).wide(5),
             Widget::symbol(10, 3, "time", crate::symbols::SYMBOL_TIME).wide(5),

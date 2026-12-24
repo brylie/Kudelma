@@ -153,13 +153,6 @@ impl Panel {
         self
     }
 
-    /// True when a light on this panel stands beside an output's jack,
-    /// which widens an output column beside the panel (module-faces.md, A
-    /// lamp beside one jack).
-    pub fn has_port_lamp(&self) -> bool {
-        self.widgets.iter().any(|widget| widget.beside.is_some())
-    }
-
     /// The same panel beside the ports, with the outputs in bands.
     pub const fn banded(mut self, bands: OutputBands) -> Self {
         self.beside_ports = true;

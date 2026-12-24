@@ -93,12 +93,12 @@ pub static BOUNCE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Bounce::new(config))),
     panel: Panel::new(
-        9,
+        6,
         3,
         &[
             Widget::knob(0, 0, "fall"),
             Widget::knob(3, 0, "keep"),
-            Widget::light(6, 0, "landed"),
+            Widget::light(0, 0, "landed").beside("bounce"),
         ],
     ),
     displays: &[DisplaySpec {

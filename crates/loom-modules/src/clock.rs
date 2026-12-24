@@ -146,17 +146,17 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Clock::new())),
-    // One row of knobs and the light under the phase ring (clock.md, Clock
-    // details, Panel).
+    // One row of knobs under the phase ring, and the Fired lamp beside the
+    // Trigger jack (clock.md, Clock details, Panel).
     panel: Panel::new(
         12,
         7,
         &[
             Widget::face(0, 0, 12, 4, &CLOCK_FACE),
             Widget::knob(0, 4, "note").captioned("Note"),
-            Widget::knob(3, 4, "width"),
-            Widget::knob(6, 4, "swing"),
-            Widget::light(9, 4, "fired"),
+            Widget::knob(4, 4, "width"),
+            Widget::knob(8, 4, "swing"),
+            Widget::light(0, 0, "fired").beside("trigger"),
         ],
     ),
     displays: &[DisplaySpec {

@@ -298,7 +298,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     // Which phase ring is which; #947 plan, question 12).
     (&[&logic::DIVIDE, &phase::SPAN], &["fired"]),
     (&[&clock::QUANTISE], &["waiting", "fired"]),
-    (&[&clock::START_RESET], &["started", "stopped", "reset"]),
+    (&[&clock::START_RESET], &["run", "started", "stopped", "reset"]),
     (&[&clock::CLOCK], &["fired"]),
     (&[&phase::FROM_CLOCK], &["running"]),
     (&[&logic::COUNTER], &["wrapped"]),

@@ -65,12 +65,12 @@ pub static SPAN: ModuleDescriptor = ModuleDescriptor {
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(SpanPhase::new())),
     panel: Panel::new(
-        11,
+        13,
         7,
         &[
-            Widget::face(0, 0, 11, 4, &SPAN_FACE),
-            Widget::number(1, 4, "bars").wide(4),
-            Widget::light(7, 4, "fired"),
+            Widget::face(0, 0, 13, 4, &SPAN_FACE),
+            Widget::number(4, 4, "bars").wide(5),
+            Widget::light(0, 0, "fired").beside("trigger"),
         ],
     ),
     displays: &[DisplaySpec {
