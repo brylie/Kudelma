@@ -49,6 +49,7 @@ mod collapse;
 mod exposed;
 mod grids;
 pub use exposed::{ItemIndex, shown_item};
+pub(crate) use grids::grid_params;
 mod library;
 mod links;
 mod names;

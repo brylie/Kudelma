@@ -209,7 +209,8 @@ fn a_part_the_instance_does_not_list_takes_the_inner_value() {
 }
 
 /// A grid with a part missing is never closed up silently: it is not
-/// whole, and a debug build stops on it.
+/// whole, a debug build stops on it, and a release build writes the whole
+/// entry.
 #[test]
 fn a_grid_with_a_part_missing_is_not_whole() {
     let (_, hierarchy) = load(&Patch::from_ron(GRID).unwrap());
@@ -219,6 +220,10 @@ fn a_grid_with_a_part_missing_is_not_whole() {
     assert!(!crate::hierarchy::grids::is_whole(&parts));
     let closed = std::panic::catch_unwind(|| crate::hierarchy::grids::close(&parts));
     assert_eq!(closed.is_err(), cfg!(debug_assertions));
+    // A release build writes the whole entry, so the file still opens.
+    if let Ok(closed) = closed {
+        assert_eq!(closed, Patch::from_ron(GRID).unwrap().subpatches["voice"].exposed);
+    }
 }
 
 /// The error a file with `voice`'s exposed list as `exposed` gives.
@@ -421,3 +426,5 @@ fn inserting_a_file_whose_grid_an_assignment_reaches_keeps_one_entry() {
     let _ = load(&Patch::from_ron(&text(&saved)).unwrap());
     assert_eq!(hierarchy.exposed_items(inserted.instance).count(), 32);
 }
+
+mod names;

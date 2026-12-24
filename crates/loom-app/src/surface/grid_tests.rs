@@ -356,3 +356,50 @@ fn a_layer_or_a_select_keeps_the_grid_whole() {
         let _ = grid_kept(&back);
     }
 }
+
+/// Make sub-patch on a Matrix whose whole grid is exposed, with an
+/// assignment from outside the selection to one crossing: the crossing is
+/// exposed once, as a part of the grid moved inside, and the assignment
+/// still sets it. The file saves and opens again.
+#[test]
+fn making_a_sub_patch_of_a_grids_matrix_with_an_assignment_exposes_each_crossing_once() {
+    let sine = loom_modules::osc::SINE.kind();
+    let text = GRID.replace(
+        r#"                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),"#,
+        &format!(
+            r#"                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 4, kind: "{sine}", position: Some((0.0, 400.0))),
+            ],
+            modulation: [
+                PatchModulation(source: (4, "out"), target: (3, "in1_to_out2"), depth: 0.25),"#
+        ),
+    );
+    let mut app = app_of(&text);
+    let inner = matrix(&app);
+    app.show_level(&ModulePath::top(1));
+    let _ = app.send(crate::Message::MakeSubPatch(inner.0));
+    assert_eq!(
+        app.ui_snapshot().undo.as_deref(),
+        Some("make sub-patch"),
+        "{}",
+        app.alerts.status()
+    );
+    let saved = app.current_patch().to_ron().expect("the patch saves");
+    assert_eq!(
+        saved.matches(r#"param: "in1_to_out2""#).count(),
+        0,
+        "no single entry: {saved}"
+    );
+    assert!(
+        saved.contains(r#""Routing in1_to_out2"), depth: 0.25"#),
+        "by the part's name: {saved}"
+    );
+    let again = app_of(&saved);
+    assert_eq!(levels(&again), [0.5], "{saved}");
+    let graph = again.session.controller.graph();
+    let (_, assignment) = graph.assignments().next().expect("the assignment");
+    let matrix = graph.node(assignment.target).expect("its target");
+    assert_eq!(matrix.descriptor.id, MATRIX.id);
+    assert_eq!(assignment.param, param!(MATRIX, "in1_to_out2").index());
+    assert_eq!(again.current_patch().to_ron().unwrap(), saved);
+}

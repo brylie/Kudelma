@@ -27,7 +27,15 @@ pub(crate) fn open<'a>(
     let mut opened = Vec::with_capacity(exposed.len());
     for entry in exposed {
         let found = entry.is_grid().then(|| {
-            params(registry, modules, table, entry, 0).or_else(|| placeholder(registry, modules, entry, values.clone()))
+            params(registry, modules, table, entry, 0).or_else(|| {
+                let has = |grid: &Exposed, param: &str| {
+                    params(registry, modules, table, grid, 0).map(|(params, _)| params.iter().any(|p| p == param))
+                };
+                let own = values
+                    .clone()
+                    .filter(|name| Exposed::part_of(exposed, name, has).is_some_and(|(grid, _)| grid == entry));
+                placeholder(registry, modules, entry, own)
+            })
         });
         match found.flatten() {
             Some((params, nested)) => opened.extend(params.iter().map(|param| {
@@ -142,6 +150,18 @@ fn placeholder<'a>(
 }
 
 /// The module's parameters behind the grid entry `entry` of a level with
+/// `modules`, and whether a nested surface is between, or `None` when no
+/// build can know them. See [`params`].
+pub(crate) fn grid_params(
+    registry: &Registry,
+    modules: &[PatchModule],
+    table: &BTreeMap<String, SubPatch>,
+    entry: &Exposed,
+) -> Option<(Vec<String>, bool)> {
+    params(registry, modules, table, entry, 0)
+}
+
+/// The module's parameters behind the grid entry `entry` of a level with
 /// `modules`, and whether a nested surface is between: a module's grid by
 /// its key, or a nested instance's grid by its name there. `None` when it
 /// cannot be known: a placeholder, a slot, a missing module or grid, or a
@@ -180,6 +200,85 @@ pub(super) fn through(entry: &mut Exposed, through: &Exposed) {
 }
 
 impl super::Hierarchy {
+    /// Opens each grid on the surface of the sub-patch tile `instance` that
+    /// stays one entry, a grid whose parameters no build knows, into the
+    /// parts that `names` name, as reading a file opens it by the
+    /// instance's values. A level further in opens by the parts this one
+    /// routes into it. Paste calls it before it sets the copied values, so
+    /// each reaches its placeholder (unknown-modules.md).
+    pub fn open_held<'a>(
+        &mut self,
+        graph: &Graph,
+        instance: loom_core::ModuleId,
+        names: impl Iterator<Item = &'a String>,
+    ) {
+        if let Some(path) = self.ids.path_of(instance).cloned() {
+            self.open_held_at(graph, &path, &names.cloned().collect::<Vec<_>>());
+        }
+    }
+
+    /// [`Self::open_held`] for the instance at `path`.
+    fn open_held_at(&mut self, graph: &Graph, path: &ModulePath, names: &[String]) {
+        let Some(key) = self.instances.get(path).map(|i| i.key.clone()) else {
+            return;
+        };
+        let exposed = self.definitions[&key].exposed.clone();
+        let mut opened = Vec::with_capacity(exposed.len());
+        let mut stored = Vec::new();
+        let mut further = Vec::new();
+        for entry in &exposed {
+            let member = path.child(entry.module);
+            let nested = self.instances.contains_key(&member);
+            let node = self.ids.get(&member).and_then(|id| graph.node(id));
+            let held = nested || node.is_some_and(|n| n.unknown.is_some());
+            let params: Vec<String> = names
+                .iter()
+                .filter_map(|name| Exposed::part_of(&exposed, name, |_, _| None).filter(|(grid, _)| *grid == entry))
+                .map(|(_, param)| param.to_string())
+                .collect();
+            if !entry.is_grid() || !held || params.is_empty() {
+                opened.push(entry.clone());
+                continue;
+            }
+            for param in &params {
+                let through = match nested {
+                    true => Exposed::member_name(&entry.item.name, param),
+                    false => param.clone(),
+                };
+                let value = node.filter(|_| !nested).and_then(|n| n.saved_param(param));
+                stored.push(((entry.module, through.clone()), Stored { value, range: None }));
+                let mut part = Exposed::new(
+                    Exposed::member_name(&entry.name, param),
+                    entry.module,
+                    ItemRef::param(through),
+                );
+                part.hover = entry.hover.clone();
+                part.grid = Some(GridOf {
+                    name: entry.name.clone(),
+                    key: entry.item.name.clone(),
+                    param: param.clone(),
+                    parts: params.len(),
+                });
+                opened.push(part);
+            }
+            if nested {
+                let inner: Vec<String> = params
+                    .iter()
+                    .map(|p| Exposed::member_name(&entry.item.name, p))
+                    .collect();
+                further.push((member, inner));
+            }
+        }
+        let definition = self.definitions.get_mut(&key).expect("read above");
+        definition.exposed = opened;
+        for (at, value) in stored {
+            definition.defaults.entry(at).or_insert(value);
+        }
+        for (member, inner) in further {
+            self.open_held_at(graph, &member, &inner);
+        }
+    }
+
     /// The opened surface and the definition-side values of `definition`,
     /// the definition of the instance `module` on `level`, as read from a
     /// file. The level's own surface is read already.

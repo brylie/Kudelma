@@ -113,11 +113,17 @@ pub(super) enum GridParts {
 /// The target of `param` on the surface of `child` through a grid held on
 /// a placeholder: the part's name is the grid's name, a space, and the
 /// module's own parameter name.
-fn held_target(child: &Inner, param: &str) -> Option<(ModuleId, String)> {
-    child.grids.iter().find_map(|(name, parts)| match parts {
-        GridParts::Held(id) => Some((*id, param.strip_prefix(name.as_str())?.strip_prefix(' ')?.to_string())),
-        GridParts::Known(..) => None,
-    })
+pub(super) fn held_target(child: &Inner, param: &str) -> Option<(ModuleId, String)> {
+    let named = child.grids.iter().filter_map(|(name, parts)| {
+        let own = param.strip_prefix(name.as_str())?.strip_prefix(' ')?;
+        match parts {
+            GridParts::Known(params, _) => params.iter().any(|p| p == own).then_some((name, None)),
+            GridParts::Held(id) => Some((name, Some((*id, own.to_string())))),
+        }
+    });
+    // The longest grid name that has the part, as [`Exposed::part_of`]
+    // picks; a part of a known grid is found by its own name already.
+    named.max_by_key(|(name, _)| name.len())?.1
 }
 
 /// The member of the grid `entry` for the module's parameter `param`, set
@@ -222,24 +228,22 @@ pub(super) fn value_entry<'a>(
     if let Some(single) = exposed.iter().find(|e| e.name == name && !e.is_grid()) {
         return Some(Cow::Borrowed(single));
     }
-    exposed.iter().filter(|e| e.is_grid()).find_map(|entry| {
-        let param = name.strip_prefix(entry.name.as_str())?.strip_prefix(' ')?;
-        let module = modules.iter().find(|m| m.id == entry.module)?;
-        if module.slot.is_some() {
-            return None;
-        }
-        if module.subpatch.is_some() {
-            let inner = Exposed::member_name(&entry.item.name, param);
-            return Some(Cow::Owned(member(entry, param, inner, 0)));
-        }
-        // A placeholder keeps the value by its name (unknown-modules.md). A
-        // grid the module does not have is refused, naming it, when the
-        // definition is flattened.
-        let known = ctx.registry.resolve(&module.kind).ok();
-        if let Some(spec) = known.and_then(|d| d.crossing_grid(&entry.item.name)) {
-            spec.params().find(|p| *p == param)?;
-        }
-        // Only the value is read here, so the grid's size is not needed.
-        Some(Cow::Owned(member(entry, param, param.to_string(), 0)))
-    })
+    // A placeholder keeps the value by its name (unknown-modules.md). A
+    // grid the module does not have is refused, naming it, when the
+    // definition is flattened.
+    let has = |grid: &Exposed, param: &str| {
+        crate::hierarchy::grid_params(ctx.registry, modules, ctx.table, grid)
+            .map(|(params, _)| params.iter().any(|p| p == param))
+    };
+    let (entry, param) = Exposed::part_of(exposed, name, has)?;
+    let module = modules.iter().find(|m| m.id == entry.module)?;
+    if module.slot.is_some() {
+        return None;
+    }
+    let inner = match module.subpatch {
+        Some(_) => Exposed::member_name(&entry.item.name, param),
+        None => param.to_string(),
+    };
+    // Only the value is read here, so the grid's size is not needed.
+    Some(Cow::Owned(member(entry, param, inner, 0)))
 }
