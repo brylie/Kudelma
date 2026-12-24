@@ -264,6 +264,7 @@ fn restyle_scene() -> Scene {
         from: (1, 0),
         to: 2,
         widget: None,
+        cell: None,
         enabled: true,
     }])
 }

@@ -1025,7 +1025,8 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::Toggle
             | WidgetKind::Select
             | WidgetKind::XyPad { .. }
-            | WidgetKind::Range { .. } => true,
+            | WidgetKind::Range { .. }
+            | WidgetKind::Crossings { .. } => true,
             WidgetKind::Light
             | WidgetKind::Ring { .. }
             | WidgetKind::Readout { .. }

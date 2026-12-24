@@ -103,7 +103,7 @@ Moves between numbered states on events, with one gate out per state. Theory: a 
 | Outputs | `gate1` to `gate8` (gate), `state` (phase: the state as a count), `changed` (trigger) |
 | Parameters | `states` ("States"): whole number 2 to 8, default 4. For each state s and event e, `state{s}_event{e}` ("State s, event e"): Stay, or State 1 to State 8. |
 | Displays | `state`: the current state, counted from 1. `changed`: a trigger light. |
-| Panel | The lamp column beside `gate1` to `gate8`, lit for the state it is in ([module faces](module-faces.md#the-lamp-column)), a number for `states`, and the `changed` light. The gate outputs draw no labels; each keeps its name as its hover text. The lamps show the state, so it has no readout. The 32 moves are in the inspector. |
+| Panel | The lamp column beside `gate1` to `gate8`, lit for the state it is in ([module faces](module-faces.md#the-lamp-column)), a number for `states` across the row, and a lamp beside Changed ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The gate outputs draw no labels; each keeps its name as its hover text. The lamps show the state, so it has no readout. The 32 moves are in the inspector. |
 
 - **The defaults make a cycle:** event 1 moves to the next state, and from the last state to State 1. Events 2 to 4 Stay.
 - **A target above `states`** counts as State 1.

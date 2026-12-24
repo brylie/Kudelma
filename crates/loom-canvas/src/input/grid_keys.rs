@@ -400,6 +400,9 @@ impl CanvasModel<'_> {
     /// Step grid, Keyboard). `px` is one screen pixel in world units. `None`
     /// before the grid has data.
     pub(super) fn cell_focus(&self, module: u32, widget: usize, cell: GridFocus, px: f32) -> Option<Marks> {
+        if let Some((view, rect)) = self.crossings_of(module, widget) {
+            return Some(self.crossing_focus((view, rect, self.crossing_rotation(module, widget)), cell, px));
+        }
         let (view, place, data) = self.grid_parts(module, widget)?;
         let p = self.style;
         let controls = &p.canvas.controls;
@@ -461,6 +464,9 @@ impl CanvasModel<'_> {
     pub(super) fn focused_grid_hint(&self, state: &CanvasInput) -> Option<&'static str> {
         let cell = state.focus.grid_cell()?;
         let (module, widget) = state.focus.control()?;
+        if self.crossings_of(module, widget).is_some() {
+            return Some(super::crossing_keys::keys_hint(cell.grab, self.learn.is_some()));
+        }
         if cell.grab {
             return Some(grab_hint(self.grid_shows(module, widget)));
         }

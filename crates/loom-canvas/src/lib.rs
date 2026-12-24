@@ -33,6 +33,7 @@ mod bands;
 mod budget;
 mod camera;
 mod controls;
+mod crossings;
 mod current_cells;
 mod curve_view;
 mod data_view;
@@ -60,6 +61,10 @@ pub use controls::{
     xy_area, xy_edge_point,
 };
 pub use controls::{arrow_share, arrow_step, part_bounds, range_bar_point, range_handle_target, range_piece_step};
+pub use crossings::{
+    CrossingCell, CrossingsValue, CrossingsView, Turn as CrossingTurn, cell_at as crossing_at,
+    cell_rect as crossing_rect, feeds_now as crossing_feeds_now,
+};
 pub use current_cells::CurrentCells;
 pub use curve_view::{
     AXIS_UNITS, CurveData, CurveFlag, CurveLayout, CurveView, FlagPlace, FlagShape, QUARTER_WORDS, QUARTERS,
@@ -75,7 +80,7 @@ pub use face::bar::{BarLive, BarPicture};
 pub use face::body::{BodyLive, BodyPicture, BodyShape, handle_place as body_handle_place};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture};
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
-pub use face::lamps::{LampPicture, LampsLive, MAX_LAMPS};
+pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};
 pub use face::phase_ring::{RingLive, RingPicture};
 pub use face::taps::{Decade, EchoPicture, EchoStem, EchoTail, TapsLive};
@@ -107,13 +112,14 @@ pub use input::{
     cell_field_value, cell_value, cell_value_text, detail, grab_hint, grid_value_step, outline_dashes, panel_grip,
     panel_room,
 };
+pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{
     AppList, BESIDE_COLUMNS, BandsView, CableView, CableWidth, FrameView, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS,
     LabelView, MIN_COLUMNS, ModulationView, ModuleView, NameSide, PORT_HIT_RADIUS, PanelView, PartText, PortRef,
     PortShape, PortSymbol, PortView, ROW, Scene, SymbolLines, TARGET, TILE_WIDTH, TransportSignal, WidgetView,
-    WidgetViewKind, at_least_target, fit_label, grip_target, snap, text_width, tile_size, tile_size_of,
+    WidgetViewKind, at_least_target, beside_columns, fit_label, grip_target, snap, text_width, tile_size, tile_size_of,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;

@@ -66,7 +66,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `in1` to `in4` (audio, default 0, each side of a stereo cable on its own). `rotate` and `reset` (gate, default 0, downmixed) |
 | Outputs | `out1` to `out4` |
 | Parameters | For each crossing, `in<i>_to_out<o>`, "In *i* to out *o*": the Mixer's level, 0 to 2 on the decibel mapping, smoothed over 5 ms. The default is 1 where *i* = *o* and 0 elsewhere. `mute_in<i>_to_out<o>`, "Mute in *i* to out *o*": the Mixer's mute, Off (default) or On. `fade`: 0 to 1 s, default 0.005 s, on the time mapping, as the Distributor's |
-| Panel | A grid of four rows (inputs) by four columns (outputs). Each cell is the crossing's level knob with its mute toggle under it. Labels head the grid: "Out 1" to "Out 4" across the top, "In 1" to "In 4" down the left, beside each row's knobs ([Label](panel-widgets.md#label)), so a crossing reads without hovering. The knobs and mutes carry no captions of their own. `fade` is in the inspector only |
+| Panel | The [crossing grid](panel-widgets.md#crossing-grid): four rows (inputs) by four columns (outputs), each cell a crossing's level and mute, with "Out 1" to "Out 4" over the columns and "In 1" to "In 4" beside the rows. `fade` is in the inspector only |
 
 - **A crossing is a Mixer strip.** Output *o* is the sum over the inputs of `in_i × level × open`, where `open` fades from 1 to 0 over 5 ms when the crossing is muted. The levels and mutes behave as the Mixer's, rule for rule, and the module uses the Mixer's strips in code. *Why:* a player who knows the Mixer knows each column of the Matrix, and one strip cannot drift into two behaviours.
 - **A new Matrix passes each input straight to its own output.** In 1 reaches Out 1, and so on; every other crossing is at 0.
@@ -76,7 +76,8 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **After it is added, loaded, or reset,** the rotation is 0 with no fade, and the levels and mutes take their targets at once.
 - **Stereo.** `rotate` and `reset` downmix, so both sides of a stereo cable turn together. A new right side copies the rotation of the left side (ADR-0022).
 - **Set-ups.** Three example patches show the uses the catalogue names: a plain multiple (`matrix-multiple.ron`, one input to all four outputs), a mutable multiple (`matrix-mutable-multiple.ron`, the same with a mute at each output), and a rotating router (`matrix-rotating-router.ron`, four notes of a chord that move one output on each beat). They become module presets with [#667](https://github.com/brylie/LoomDSP/issues/667).
-- **Face:** none yet. A grid of crossings, which would show the routing as it turns, needs a new archetype, decided with [#951](https://github.com/brylie/LoomDSP/issues/951). Until then the tile is its knob grid.
+- **Face:** none. The crossing grid shows the routing, so the module has the control alone ([module faces](module-faces.md)). It shows what passes each crossing now, and turns with the rotation ([panel widgets](panel-widgets.md#crossing-grid)).
+- **Displays:** `rotation`, 0 to 3; `fading`, the rotation a fade leaves; and `mix`, how far the fade to `rotation` has gone, from 0 to 1, and 1 when no fade runs. In a fade, `fading` is the loudest other rotation still sounding, as on the Selector, so a new turn in the middle of a fade shows the two loudest layouts. With no fade, `fading` equals `rotation` (navigator, 2026-12-23). *Why not 0 for no fade, as the Selector's `fading`:* the Selector counts its places from 1, so 0 is free to mean none, but rotation 0 is a real rotation. The displays never change the audio.
 
 ## Send and receive (MT-ROUTE-05)
 
@@ -117,6 +118,7 @@ A Send and a Receive with the same name pass a signal as a cable would, with no 
 - [x] Matrix: a `rotate` edge moves every row one output to the right and four come back to the start; `reset` goes back to no rotation and comes before `rotate` on the same frame. Tests: `route::matrix_tests`.
 - [x] Matrix: a rotation fades linearly over `fade` with gains that sum as the weights do, and is instant at 0; a crossing at gain 0 keeps an infinite input off its output. Tests: `route::matrix_tests`; reference `matrix_rotate`.
 - [x] Matrix: both sides of a stereo signal rotate together. Tests: `route::matrix_tests`, the copy-state check.
+- [x] Matrix: the `rotation`, `fading`, and `mix` displays follow the rotation and its fade, and change no output sample, allocate nothing, and give the same output at every block size. Tests: `route::matrix_tests::the_displays_follow_the_rotation_and_its_fade`; `no_alloc` `every_module_never_allocates`; reference `matrix_rotate`, unchanged.
 
 - [x] Send and receive: a Receive plays what feeds its Send, bit for bit as a cable would, at block sizes 1, 77, and 512. Test: `link_tests::a_link_plays_as_a_cable` (loom-patch).
 - [x] Send and receive: a Receive with no Send, an empty name, or a Send with nothing at its `in` outputs 0, and names match exactly. Test: `an_unjoined_receive_outputs_zero`.

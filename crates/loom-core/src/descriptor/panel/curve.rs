@@ -115,6 +115,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 }

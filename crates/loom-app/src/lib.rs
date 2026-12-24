@@ -34,6 +34,7 @@ mod clipboard_write;
 mod clock;
 mod control;
 mod controls;
+mod crossings;
 mod curve_edits;
 mod data_widgets;
 mod devices;
@@ -492,6 +493,15 @@ enum Message {
         widget: usize,
         lane: usize,
         step: usize,
+    },
+    /// Mute or unmute a crossing, or reset it, from its cell's menu: the
+    /// tile, the grid's widget index, the crossing counted row by row, and
+    /// the item (panel-widgets.md, Crossing grid, Context menu).
+    CrossingMenu {
+        tile: u32,
+        widget: usize,
+        cell: usize,
+        item: crossings::MenuPick,
     },
     /// Reset a Divide's two counts, from the inspector's Reset counts or a
     /// double-click on its face (module-faces.md, Divide near zero).
@@ -1071,6 +1081,7 @@ impl Message {
             | Self::ResetClip(_)
             | Self::GridReset { .. }
             | Self::GridSetValue { .. }
+            | Self::CrossingMenu { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::CloseLarger
@@ -1641,6 +1652,7 @@ impl App {
             self.session.learn.ghosts().shown(),
         );
         self.fill_slot_meters();
+        self.fill_crossing_meters();
         self.fill_keys();
         self.session.data_widgets.refresh(
             &self.session.controller,
@@ -1799,6 +1811,7 @@ impl App {
                 .into_iter()
                 .filter_map(|slot| slot.source),
         )
+        .chain(self.crossing_sources())
         .collect()
     }
 
@@ -2903,6 +2916,12 @@ impl App {
                 self.close_slider_gesture();
                 self.type_on_cell((tile, widget), (lane, step));
             }
+            Message::CrossingMenu {
+                tile,
+                widget,
+                cell,
+                item,
+            } => self.crossing_menu(tile, widget, cell, item),
             Message::ResetCounts(id) => self.reset_counts(id),
             Message::OpenLevel(level) => self.show_level(&level),
             Message::OpenTile(id) => {

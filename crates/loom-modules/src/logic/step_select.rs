@@ -135,7 +135,7 @@ const STEP_SELECT_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
     draws: loom_core::FaceDraw::Lamps(loom_core::LampsDraw {
         outputs: true,
         first: 0,
-        count: "steps",
+        cells: loom_core::LampCells::Count("steps"),
         lit: loom_core::LampLit::Port("step"),
         fade: None,
         noun: "steps",

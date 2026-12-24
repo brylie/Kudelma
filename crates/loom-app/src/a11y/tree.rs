@@ -208,6 +208,20 @@ pub(crate) struct Detail {
     /// A Keys widget's keys held and latched now. `None` for every other
     /// widget.
     pub keys: Option<loom_canvas::KeysValue>,
+    /// A crossing grid's crossings now, and the mapping their levels
+    /// share. `None` for every other widget.
+    pub crossings: Option<CrossingsDetail>,
+}
+
+/// What a crossing grid's nodes say: each crossing's level and mute now,
+/// and the parameter its levels share the range of.
+#[derive(Debug, Clone)]
+pub(crate) struct CrossingsDetail {
+    /// Each crossing, row by row.
+    pub cells: loom_canvas::CrossingsValue,
+    /// The first crossing's level, whose range and mapping every level of
+    /// the grid has.
+    pub level: Option<ParamSpec>,
 }
 
 /// What a step grid shows, for its nodes: the cells the canvas draws, so a
@@ -295,6 +309,16 @@ pub(crate) enum Piece {
     Bar,
     /// One key of a Keys widget, from C: a toggle button.
     Key(usize),
+    /// One crossing of a crossing grid, counted row by row: the slider of
+    /// its level, or with `mute` the switch of its mute. A row of the grid
+    /// is a [`Piece::Lane`] (panel-widgets.md, Crossing grid, Screen
+    /// reader).
+    Crossing {
+        /// The crossing, from the top left.
+        cell: usize,
+        /// True for its mute, false for its level.
+        mute: bool,
+    },
 }
 
 /// The keys a piece adds to its widget's ID. They are names, so they never
@@ -309,7 +333,11 @@ fn piece_keys(kind: &WidgetViewKind, piece: Piece) -> Option<(&'static str, Opti
         // Named by its parameter, which `piece_id` reads from the face.
         Piece::Axis(_) => None,
         // Keyed by the lane and the step, which `piece_id` adds.
-        Piece::Lane(_) | Piece::Cell { .. } | Piece::CurvePoint { .. } | Piece::CurveSegment(_) => None,
+        Piece::Lane(_)
+        | Piece::Cell { .. }
+        | Piece::CurvePoint { .. }
+        | Piece::CurveSegment(_)
+        | Piece::Crossing { .. } => None,
         Piece::Bar => Some(("bar", None)),
         Piece::Key(key) => Some(("key", Some(key as u64))),
         Piece::Expand => Some(("expand", None)),
@@ -349,6 +377,11 @@ pub(crate) fn list_id(widget: &UiId) -> UiId {
 pub(crate) fn typed_field_id(ids: &WidgetIds, typed: &loom_canvas::CanvasTyped) -> Option<UiId> {
     let control = ids.get(typed.module, typed.widget)?;
     let at = match (typed.cell, ids.detail(typed.module, typed.widget)) {
+        // A crossing's field takes its level slider's place.
+        (Some((row, column)), Some(detail)) if let WidgetViewKind::Crossings(view) = &detail.kind => {
+            let cell = view.cell(row, column);
+            piece_id(control, &detail.kind, Piece::Crossing { cell, mute: false })
+        }
         (Some((lane, step)), Some(detail)) => piece_id(control, &detail.kind, Piece::Cell { lane, step }),
         _ => control.clone(),
     };
@@ -374,6 +407,23 @@ pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> Ui
             None => list_id(widget),
         };
         return list.with(index as u64);
+    }
+    // A crossing grid's row is `<widget>/row/<row>`, and a crossing's level
+    // and mute `<widget>/row/<row>/<column>/level` (or `mute`).
+    if let WidgetViewKind::Crossings(view) = kind {
+        match piece {
+            Piece::Lane(row) => return widget.clone().with("row").with(row as u64),
+            Piece::Crossing { cell, mute } => {
+                let (row, column) = view.place(cell);
+                return widget
+                    .clone()
+                    .with("row")
+                    .with(row as u64)
+                    .with(column as u64)
+                    .with(if mute { "mute" } else { "level" });
+            }
+            _ => {}
+        }
     }
     // A step grid's lane is `grid/<slot>/lane/<lane>`, and its cell that
     // and then its step. A grid of one lane has no lane node: its cells sit
@@ -407,6 +457,10 @@ pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
         WidgetViewKind::Select { options, .. } => (0..options.len()).map(Piece::Option).collect(),
         WidgetViewKind::Face(_) => (0..face_axes(kind).len()).map(Piece::Axis).collect(),
         WidgetViewKind::Keys => (0..loom_canvas::KEYS).map(Piece::Key).collect(),
+        WidgetViewKind::Crossings(view) => (0..view.rows.len())
+            .map(Piece::Lane)
+            .chain((0..view.cells()).flat_map(|cell| [false, true].map(|mute| Piece::Crossing { cell, mute })))
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -674,6 +728,19 @@ pub(crate) fn canvas_focus(
         && widget_of(module, widget).is_some()
     {
         return Some(piece_id(id, &detail.kind, Piece::Cell { lane, step }));
+    }
+    // Inside a crossing grid: the level of the crossing the keys are on.
+    if let Some((module, widget)) = ids.focus
+        && let Some(loom_canvas::FocusedCell { lane, step, .. }) = ids.focus_cell
+        && let Some(id) = ids.get(module, widget)
+        && let Some(detail) = ids.detail(module, widget)
+        && let WidgetViewKind::Crossings(view) = &detail.kind
+        && lane < view.rows.len()
+        && step < view.columns.len()
+        && widget_of(module, widget).is_some()
+    {
+        let cell = view.cell(lane, step);
+        return Some(piece_id(id, &detail.kind, Piece::Crossing { cell, mute: false }));
     }
     // On a Keys widget: the key the keyboard is on, as the APG toolbar's
     // roving focus (panel-widgets.md, Keys, Screen reader).

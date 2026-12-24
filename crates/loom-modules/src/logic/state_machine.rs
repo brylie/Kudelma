@@ -178,8 +178,8 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
         3,
         &[
             Widget::face(0, 0, 0, 0, &STATE_MACHINE_FACE),
-            Widget::number(0, 0, "states").wide(3),
-            Widget::light(3, 0, "changed"),
+            Widget::number(0, 0, "states").wide(6),
+            Widget::light(0, 0, "changed").beside("changed"),
         ],
     )
     .beside_ports(),
@@ -221,7 +221,7 @@ static STATE_MACHINE_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
     draws: loom_core::FaceDraw::Lamps(loom_core::LampsDraw {
         outputs: true,
         first: 0,
-        count: "states",
+        cells: loom_core::LampCells::Count("states"),
         lit: loom_core::LampLit::Port("state"),
         fade: None,
         noun: "states",

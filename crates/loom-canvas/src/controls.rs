@@ -4,6 +4,7 @@
 //! Values live apart from the [`Scene`]. Changing one rebuilds only the
 //! controls' instances, never the tiles, ports, or cables (ADR-0010).
 
+use crate::crossings;
 use crate::gpu::Arc as ArcShape;
 use crate::input::ControlPart;
 use crate::scene::{GRID, NameSide, SHAPE_ROWS, Scene, SymbolLines, WidgetView, WidgetViewKind};
@@ -126,6 +127,9 @@ pub struct WidgetValue {
     /// The Keys widget: which keys are held and latched, and its C's name.
     /// `None` for every other widget.
     pub keys: Option<KeysValue>,
+    /// A crossing grid: each crossing's level and mute. `None` for every
+    /// other widget.
+    pub crossings: Option<crate::CrossingsValue>,
     /// True for a control of a mixer strip with no cable in: drawn under
     /// the veil, still editable, and with no word of why in its hover text
     /// (module-faces.md, The Levels face).
@@ -292,6 +296,11 @@ impl WidgetValue {
         other.live_shape.clone_from(&self.live_shape);
         if let (Some(theirs), Some(ours)) = (&mut other.second, &self.second) {
             theirs.live = ours.live;
+        }
+        if let (Some(theirs), Some(ours)) = (&mut other.crossings, &self.crossings) {
+            for (theirs, ours) in theirs.cells.iter_mut().zip(&ours.cells) {
+                theirs.live = ours.live;
+            }
         }
         *self == other
     }
@@ -476,12 +485,19 @@ impl PanelValues {
     /// [`PanelValues::set_live`] makes, and any other is steady, as
     /// [`PanelValues::set`] makes.
     ///
-    /// A metering fader's slot and a strip's quiet mark are set apart, by
-    /// the app's slot meters, so a refresh keeps them as they are.
+    /// A metering fader's slot, a strip's quiet mark, and the bars and
+    /// the turn of a crossing grid are set apart, by the app's meters, so a refresh keeps
+    /// them as they are.
     pub fn refresh(&mut self, module: u32, widget: usize, mut value: WidgetValue) {
         if let Some(old) = self.get(module, widget) {
             value.slot_meter = old.slot_meter;
             value.quiet = old.quiet;
+            if let (Some(new), Some(old)) = (value.crossings.as_mut(), old.crossings.as_ref()) {
+                new.turn = old.turn;
+                for (cell, was) in new.cells.iter_mut().zip(&old.cells) {
+                    cell.pass = was.pass;
+                }
+            }
         }
         match self.get(module, widget) {
             Some(old) if *old == value => {}
@@ -619,6 +635,15 @@ impl PanelValues {
                 .and_then(|v| v.second.as_ref())
                 .map_or(0.0, |second| second.position),
             ControlPart::Main | ControlPart::Both => self.position(module, widget),
+            ControlPart::Level(cell) | ControlPart::Mute(cell) => {
+                let state = self
+                    .get(module, widget)
+                    .and_then(|v| v.crossings.as_ref()?.cells.get(usize::from(cell)));
+                state.map_or(0.0, |state| match part {
+                    ControlPart::Mute(_) => f32::from(u8::from(state.muted)),
+                    _ => state.position,
+                })
+            }
         }
     }
 
@@ -630,6 +655,7 @@ impl PanelValues {
                 .and_then(|v| v.second.as_ref())
                 .map_or(ModulationMark::None, |second| second.modulation),
             ControlPart::Main | ControlPart::Both => value.map_or(ModulationMark::None, |v| v.modulation),
+            ControlPart::Level(_) | ControlPart::Mute(_) => ModulationMark::None,
         }
     }
 
@@ -732,11 +758,10 @@ impl ControlGeometry {
                 let position = values.position(module.id, index);
                 // A control with nothing behind it shows no value: its
                 // track and body only (sub-patches.md, Empty slots).
-                let dimmed = values.get(module.id, index).is_some_and(|v| v.dimmed);
-                let origin = values.get(module.id, index).map_or(0.0, |v| v.origin);
-                let modulation = values
-                    .get(module.id, index)
-                    .map_or(ModulationMark::None, |v| v.modulation);
+                let value = values.get(module.id, index);
+                let dimmed = value.is_some_and(|v| v.dimmed);
+                let origin = value.map_or(0.0, |v| v.origin);
+                let modulation = value.map_or(ModulationMark::None, |v| v.modulation);
                 if let Some(dot) = modulation_dot(&widget.kind, rect, modulation, style) {
                     shapes.push(dot);
                 }
@@ -897,7 +922,6 @@ impl ControlGeometry {
                     }
                     WidgetViewKind::XyPad { corners, .. } => {
                         let area = xy_area(rect, style);
-                        let value = values.get(module.id, index);
                         let second = value.and_then(|v| v.second.as_ref());
                         let (x, y) = (
                             position.clamp(0.0, 1.0),
@@ -970,7 +994,6 @@ impl ControlGeometry {
                     }
                     WidgetViewKind::Range { vertical, .. } => {
                         let (vertical, rect) = (*vertical, range_cell(&widget.kind, rect, style));
-                        let value = values.get(module.id, index);
                         let second = value.and_then(|v| v.second.as_ref());
                         let low = position.clamp(0.0, 1.0);
                         let high = second.map_or(0.0, |s| s.position.clamp(0.0, 1.0));
@@ -1121,15 +1144,8 @@ impl ControlGeometry {
                             shapes.extend(triangle(centre, Pointing::Down, controls.arrow[0], style));
                         }
                     }
-                    WidgetViewKind::Light { name } => {
-                        let b = position.clamp(0.0, 1.0);
-                        shapes.push(circle(
-                            light_centre(rect, *name, style),
-                            style.canvas.controls.light,
-                            style.lamp_fill(b),
-                            style.light(b),
-                            style.canvas.controls.light_edge,
-                        ));
+                    WidgetViewKind::Light { name, beside } => {
+                        shapes.extend(light(rect, *name, beside.is_some(), position, style))
                     }
                     WidgetViewKind::Ring { steps } => {
                         shapes.extend(ring_shapes(rect, *steps, position, style, &mut arcs));
@@ -1304,7 +1320,6 @@ impl ControlGeometry {
                         let line_colour = signal.map_or(style.surfaces.text_dim, |role| style.signal(role));
                         let plot = preview_plot(rect, style);
                         shapes.push(sunk(plot, style.canvas.controls.display_radius, style));
-                        let value = values.get(module.id, index);
                         let samples = value.map_or(&[][..], |v| v.shape.as_slice());
                         lines.extend(preview_line(plot, samples, line_colour, style));
                         // Over it, so a part where the two meet shows the
@@ -1317,6 +1332,7 @@ impl ControlGeometry {
                     // (`data_view.rs`).
                     // A curve's picture is in that buffer too.
                     WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {}
+                    WidgetViewKind::Crossings(view) => shapes.extend(crossings::shapes(rect, view, value, style)),
                     WidgetViewKind::Keys => {
                         let keys = values.get(module.id, index).and_then(|v| v.keys.as_ref());
                         shapes.extend(keys_shapes(rect, keys, style));
@@ -1650,6 +1666,23 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
             Some(circle(centre, dot, style.roles.assignment, Color::TRANSPARENT, 0.0))
         }
     }
+}
+
+/// A light at brightness `position`: a round light by its name, or a lamp
+/// cell when it stands `beside` a jack (module-faces.md, A lamp beside one
+/// jack).
+fn light(rect: Rect, name: NameSide, beside: bool, position: f32, style: &Style) -> Vec<Shape> {
+    if beside {
+        return crate::face::lamps::port_lamp(rect, position, style);
+    }
+    let b = position.clamp(0.0, 1.0);
+    vec![circle(
+        light_centre(rect, name, style),
+        style.canvas.controls.light,
+        style.lamp_fill(b),
+        style.light(b),
+        style.canvas.controls.light_edge,
+    )]
 }
 
 /// Where a number shows how far its modulation reaches: a thin line inside
@@ -1991,9 +2024,9 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         | WidgetViewKind::Note { .. }
         // A curve is no focus stop, so it takes no ring.
         | WidgetViewKind::Curve(_) => (rect.expand(plain.gap), plain.radius),
-        // A step grid is a focus stop, but the overlay places its ring in
-        // screen pixels, wholly outside it (`overlay.rs`).
-        WidgetViewKind::Grid(_) => (rect.expand(plain.gap), plain.radius),
+        // A step grid and a crossing grid are focus stops, but the overlay
+        // places a ring in screen pixels, wholly outside it (`overlay.rs`).
+        WidgetViewKind::Grid(_) | WidgetViewKind::Crossings(_) => (rect.expand(plain.gap), plain.radius),
         // Inside its own area, so it never covers a port row or a control
         // (module-faces.md, A face as a focus stop). The overlay keeps the
         // inset in screen pixels.
@@ -2964,7 +2997,8 @@ pub fn arrow_share(kind: &WidgetViewKind) -> Option<f32> {
         | WidgetViewKind::Fader { .. }
         | WidgetViewKind::Number { .. }
         | WidgetViewKind::XyPad { .. }
-        | WidgetViewKind::Range { .. } => Some(ARROW_SHARE),
+        | WidgetViewKind::Range { .. }
+        | WidgetViewKind::Crossings(_) => Some(ARROW_SHARE),
         _ => None,
     }
 }
@@ -3010,8 +3044,12 @@ pub fn arrow_step(
         WidgetViewKind::XyPad { .. } => match part {
             ControlPart::Main => Some((knob_step(main, up, fine, 0), second)),
             ControlPart::Second => Some((main, knob_step(second, up, fine, 0))),
-            ControlPart::Both => None,
+            _ => None,
         },
+        // A crossing's level steps as a knob's; its mute takes no arrow.
+        WidgetViewKind::Crossings(_) => {
+            matches!(part, ControlPart::Level(_)).then(|| (knob_step(main, up, fine, 0), second))
+        }
         WidgetViewKind::Range { .. } => {
             let grab = match part {
                 ControlPart::Both => RangeGrab::Band,

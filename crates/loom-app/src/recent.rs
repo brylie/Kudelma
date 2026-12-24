@@ -239,6 +239,24 @@ pub enum Message {
     CloseDue,
 }
 
+impl Message {
+    /// True for a message that changes no patch: the submenu opening,
+    /// closing, and following the pointer, and Clear recent. Only a row
+    /// chosen opens one.
+    pub(crate) fn keeps_patch(&self) -> bool {
+        matches!(
+            self,
+            Self::Open { .. }
+                | Self::Clear
+                | Self::Back
+                | Self::Close
+                | Self::Hovered(_)
+                | Self::OpenDue
+                | Self::CloseDue
+        )
+    }
+}
+
 /// What a drop of `dropped` files comes to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Dropped {

@@ -1,8 +1,8 @@
 //! The faces' tokens (module-faces.md; the designer's round G answers).
 
 use crate::{
-    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceLamp, FaceLegend,
-    FaceLine, FaceMinimums, FaceRing, FaceTaps, FaceTrace, FaceWell, Faces,
+    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceKeys, FaceLamp,
+    FaceLegend, FaceLine, FaceMinimums, FaceRing, FaceTaps, FaceTrace, FaceWell, Faces,
 };
 
 use super::hex;
@@ -126,6 +126,13 @@ pub(crate) const FACES: Faces = Faces {
         edge: 2.0,
     },
     lamp: FaceLamp { cell: 20.0 },
+    // The natural is the tile mixed 30% toward text: lit against it is
+    // 3.4:1, it against the sharp 3.2:1, and light text on it 4.8:1.
+    keys: FaceKeys {
+        natural: hex(0x65686E),
+        text: hex(0x15171B),
+        width: 28.0,
+    },
     trace: FaceTrace {
         faint_audio: 0.50,
         faint_modulation: 0.60,

@@ -5,8 +5,9 @@ use super::*;
 #[test]
 fn the_tile_size_is_unchanged_without_the_opt_in() {
     let size = (10, 4);
-    assert_eq!(tile_size_of(1, 6, size, false), tile_size(1, 6, size.0, size.1));
-    assert!(tile_size_of(1, 6, size, true).height < tile_size_of(1, 6, size, false).height);
+    assert_eq!(tile_size_of(1, 6, size, None), tile_size(1, 6, size.0, size.1));
+    let beside = beside_columns(true, false);
+    assert!(tile_size_of(1, 6, size, beside).height < tile_size_of(1, 6, size, None).height);
 }
 
 /// A tile is at least [`TILE_WIDTH`] wide, as wide as a wider panel with its margin, and
@@ -32,4 +33,18 @@ fn a_resized_tile_stays_between_its_limits() {
     assert_eq!(grown_size(least, (20, 24)), Size::new(20.0 * GRID, 24.0 * GRID));
     assert_eq!(grown_size(least, (1, 1)), least);
     assert_eq!(grown_size(least, (255, 255)), Size::new(64.0 * GRID, 64.0 * GRID));
+}
+
+/// A lamp beside a jack in the output column widens it by the fewest whole
+/// grid units that hold the lamp's cell and the word gap: 2 units at
+/// today's sizes (module-faces.md, A lamp beside one jack).
+#[test]
+fn a_port_lamp_widens_the_output_column_by_whole_units() {
+    assert_eq!(beside_columns(false, true), None);
+    assert_eq!(beside_columns(true, false), Some(BESIDE_COLUMNS));
+    let wide = beside_columns(true, true).unwrap();
+    let room = f32::from(wide - BESIDE_COLUMNS) * GRID;
+    assert!(room >= DARK.port_lamp_room());
+    assert!(room - GRID < DARK.port_lamp_room());
+    assert_eq!(wide, BESIDE_COLUMNS + 2);
 }

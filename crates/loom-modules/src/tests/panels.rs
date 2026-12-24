@@ -389,6 +389,10 @@ fn panels_follow_the_spec() {
                 assert!(widget.is_none(), "{}.{}", descriptor.id, param.name);
                 continue;
             }
+            // A crossing grid's cell holds a level and a mute.
+            if matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Crossings { .. })) {
+                continue;
+            }
             // Choice controls that stand in for a knob on these modules.
             let non_knob = NON_KNOB;
             if non_knob.contains(&key) {

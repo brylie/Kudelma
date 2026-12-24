@@ -217,6 +217,62 @@ impl App {
         self.overlays.submenu().is_some() && self.focus.as_ref().is_some_and(|focus| focus.is_under(&recent_id()))
     }
 
+    /// A cell's own items, first on its menu. On a crossing grid's cell:
+    /// Set level…, Mute or Unmute, and Reset to default. On a step grid's
+    /// cell, its Set value… and Reset to default; a gate cell has no Set
+    /// value… (panel-widgets.md, Step grid, Context menu).
+    fn cell_menu_items(&self, module: u32, widget: usize, (lane, step): (usize, usize)) -> Vec<MenuItem> {
+        if let Some(items) = self.crossing_menu_items(module, widget, (lane, step)) {
+            return items;
+        }
+        let id = tile_id(module);
+        let mut items = Vec::new();
+        // In an attribute view, Chance and Repeat are values on every
+        // lane, and Accent is a gate (panel-widgets.md, Step grid,
+        // Step attributes).
+        let kind = self.grid_lane_kind(module, widget, lane);
+        let settable = match self.session.data_widgets.shown(module, widget) {
+            loom_canvas::GridAttribute::Value => {
+                matches!(kind, Some(loom_core::LaneKind::Values | loom_core::LaneKind::Both))
+            }
+            loom_canvas::GridAttribute::Chance | loom_canvas::GridAttribute::Repeat => {
+                kind.is_some_and(|kind| kind != loom_core::LaneKind::Chords)
+            }
+            loom_canvas::GridAttribute::Accent => false,
+        };
+        if settable {
+            items.push(MenuItem {
+                id: id.clone().with("set_cell"),
+                label: SET_CELL.to_string(),
+                description: None,
+                key: None,
+                checked: None,
+                parted: false,
+                message: Some(Message::GridSetValue {
+                    tile: module,
+                    widget,
+                    lane,
+                    step,
+                }),
+            });
+        }
+        items.push(MenuItem {
+            id: id.clone().with("reset_cell"),
+            label: RESET_CELL.to_string(),
+            description: None,
+            key: None,
+            checked: None,
+            parted: false,
+            message: Some(Message::GridReset {
+                tile: module,
+                widget,
+                lane,
+                step,
+            }),
+        });
+        items
+    }
+
     /// The open menu under any submenu, if one is open.
     pub(crate) fn parent_menu_model(&self) -> Option<MenuModel> {
         let highlight = self.overlays.menu_highlight();
@@ -259,53 +315,10 @@ impl App {
                     }
                 })
                 .collect();
-            // On a step grid's cell, its Set value… and Reset to default
-            // come first; a gate cell has no Set value… (panel-widgets.md,
-            // Step grid, Context menu).
-            if let Some(((lane, step), widget)) = self.overlays.tile_menu_cell().zip(widget) {
-                // In an attribute view, Chance and Repeat are values on every
-                // lane, and Accent is a gate (panel-widgets.md, Step grid,
-                // Step attributes).
-                let kind = self.grid_lane_kind(module, widget, lane);
-                let settable = match self.session.data_widgets.shown(module, widget) {
-                    loom_canvas::GridAttribute::Value => {
-                        matches!(kind, Some(loom_core::LaneKind::Values | loom_core::LaneKind::Both))
-                    }
-                    loom_canvas::GridAttribute::Chance | loom_canvas::GridAttribute::Repeat => {
-                        kind.is_some_and(|kind| kind != loom_core::LaneKind::Chords)
-                    }
-                    loom_canvas::GridAttribute::Accent => false,
-                };
-                if settable {
-                    items.push(MenuItem {
-                        id: id.clone().with("set_cell"),
-                        label: SET_CELL.to_string(),
-                        description: None,
-                        key: None,
-                        checked: None,
-                        parted: false,
-                        message: Some(Message::GridSetValue {
-                            tile: module,
-                            widget,
-                            lane,
-                            step,
-                        }),
-                    });
-                }
-                items.push(MenuItem {
-                    id: id.clone().with("reset_cell"),
-                    label: RESET_CELL.to_string(),
-                    description: None,
-                    key: None,
-                    checked: None,
-                    parted: false,
-                    message: Some(Message::GridReset {
-                        tile: module,
-                        widget,
-                        lane,
-                        step,
-                    }),
-                });
+            // On a cell of a step grid or a crossing grid, the cell's own
+            // items come first.
+            if let Some((cell, widget)) = self.overlays.tile_menu_cell().zip(widget) {
+                items.extend(self.cell_menu_items(module, widget, cell));
             }
             // On a curve's point, a Move item for each marker elsewhere
             // (panel-widgets.md, Curve, Context menu).

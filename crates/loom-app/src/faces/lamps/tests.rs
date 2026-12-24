@@ -1,6 +1,7 @@
 use super::*;
 use loom_core::param;
 use loom_modules::logic::{FROM_BITS, STATE_MACHINE, STEP_SELECT, TO_BITS};
+use loom_modules::note::NOTE_VALUES;
 use loom_modules::route::{DISTRIBUTOR, SELECTOR};
 
 /// A new app with `descriptor` added, the module's id, and the index of
@@ -171,6 +172,46 @@ fn a_high_bit_past_the_count_still_lights() {
     let (live, words) = live_and_words(&app, id, widget, &[40.0]);
     assert_eq!(lit(&live), [3, 5]);
     assert_eq!(words, "Code 40: bits 4 and 6 high.");
+}
+
+/// Note Values holding C, E and G lights those three keys and no others,
+/// and the spoken line names them, commas between, so a screen reader
+/// pauses; with nothing held it says so (module-faces.md, The lamp column,
+/// Keys; modulation-sources.md, Note values).
+#[test]
+fn the_words_name_the_notes() {
+    let (app, id, widget) = with_face(&NOTE_VALUES);
+    let c_e_g = f32::from(1_u16 | 1 << 4 | 1 << 7);
+    let (live, words) = live_and_words(&app, id, widget, &[c_e_g]);
+    assert_eq!(lit(&live), [0, 4, 7]);
+    assert_eq!(words, "Held: C, E, G.");
+    assert_eq!(live_and_words(&app, id, widget, &[1.0]).1, "Held: C.");
+    assert_eq!(live_and_words(&app, id, widget, &[0.0]).1, "Nothing held.");
+    assert_eq!(
+        live_and_words(&app, id, widget, &[4095.0]).1,
+        "Held: C, C#, D, D#, E, F, F#, G, G#, A, A#, B."
+    );
+}
+
+/// The key column always has its twelve keys, beside the twelve name
+/// gates after `count`, and its still words are its name alone: it has no
+/// count.
+#[test]
+fn the_key_column_has_twelve_keys_and_no_count() {
+    let (app, id, _) = with_face(&NOTE_VALUES);
+    let node = app.session.controller.graph().node(id).unwrap();
+    let face = NOTE_VALUES.face().unwrap().1;
+    let value = value(&NOTE_VALUES, face, node);
+    let FacePicture::Lamps(picture) = value.picture else {
+        panic!("a lamp picture");
+    };
+    assert_eq!((picture.cells, picture.rows, picture.keys), (12, 12, true));
+    assert_eq!(value.line, "Note Values key column.");
+    let FaceDraw::Lamps(draw) = face.draws else {
+        panic!("a lamp column");
+    };
+    assert_eq!(port_name(&NOTE_VALUES, &draw, 0), "C");
+    assert_eq!(port_name(&NOTE_VALUES, &draw, 11), "B");
 }
 
 /// A mask that is not a whole number from 0 lights nothing, so a bad

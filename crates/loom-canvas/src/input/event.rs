@@ -13,6 +13,11 @@ pub enum ControlPart {
     Second,
     /// Both values at once.
     Both,
+    /// The level of a crossing grid's cell, counted row by row
+    /// (panel-widgets.md, Crossing grid).
+    Level(u16),
+    /// The mute of a crossing grid's cell.
+    Mute(u16),
 }
 
 /// The canvas location captured when the module browser opens.
@@ -206,6 +211,19 @@ pub enum CanvasEvent {
         module: u32,
         /// Index in the module's panel widgets.
         widget: usize,
+        /// The text, as typed.
+        text: String,
+    },
+    /// A typed value for one part of a control was committed: a crossing's
+    /// level, from its cell's field. The app parses the text with that
+    /// part's parameter, as for [`CanvasEvent::TypedValue`].
+    TypedPart {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// The part the value sets.
+        part: ControlPart,
         /// The text, as typed.
         text: String,
     },
@@ -792,7 +810,7 @@ impl From<super::focus::CurveFocus> for FocusedCurve {
 /// The cell the keyboard is on inside a step grid, as the app hears of it:
 /// the lane and the step, counted from 0, and true while a grab lets the
 /// arrows change its value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FocusedCell {
     /// The lane, top first.
     pub lane: usize,
@@ -802,4 +820,6 @@ pub struct FocusedCell {
     pub grab: bool,
     /// What the grid shows, which says what keys change a grabbed cell.
     pub shows: crate::GridAttribute,
+    /// True on a crossing grid, whose grabbed cell is a level's knob.
+    pub crossing: bool,
 }

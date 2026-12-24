@@ -630,8 +630,7 @@ fn a_refusal_keeps_the_line_through_the_moves_after_it() {
     let at = |step| loom_canvas::FocusedCell {
         lane: VALUE,
         step,
-        grab: false,
-        shows: loom_canvas::GridAttribute::Value,
+        ..Default::default()
     };
     canvas_update(&mut app, CanvasEvent::CellFocused(Some(at(1))));
     assert_eq!(app.alerts.status(), loom_canvas::VALUE_KEYS_HINT);

@@ -8,7 +8,7 @@ mod contour;
 mod lamps;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
-pub use lamps::{LampLit, LampWords, LampsDraw};
+pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,

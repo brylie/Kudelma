@@ -32,19 +32,20 @@ pub use data::{
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
     BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis, ContourDraw,
-    ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LampLit, LampWords, LampsDraw, LineForm,
-    LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, ResponsePeaks, RingForm, Ruler, RulerUnit, Stem, StepPattern,
-    TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook,
-    TraceMark, TraceMarks, TraceRange, TransferDraw, WaveCapture, WaveformDraw, no_marks,
+    ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LampCells, LampLit, LampWords, LampsDraw,
+    LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, ResponsePeaks, RingForm, Ruler, RulerUnit, Stem,
+    StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine,
+    TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, WaveCapture, WaveformDraw, no_marks,
 };
 pub use format::{decibel_text, minus_signs, note_text, number_text, percent_points, percent_text, shown_number};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
-    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, CURVE_SNAP, ChordField, CurveSnap, CurveWidget, GridLane, GridLayout,
-    GridSpec, KEYS_IN_WIDGET, LabelSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS, MAX_SELECT_VALUES, OutputBands,
-    Panel, PanelRead, PanelSpan, PanelStatus, PanelText, PortSymbol, StatusLine, Symbol, Widget, WidgetKind,
-    XY_LONGEST_TRAIL, XY_SHORTEST_TRAIL, XyTrail, closed_lines, control_takes_modulation,
+    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, CURVE_SNAP, ChordField, Crossing, CrossingSpec, CurveSnap,
+    CurveWidget, GridLane, GridLayout, GridSpec, KEYS_IN_WIDGET, LabelSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS,
+    MAX_SELECT_VALUES, OutputBands, Panel, PanelRead, PanelSpan, PanelStatus, PanelText, PortSymbol, StatusLine,
+    Symbol, Turns, Widget, WidgetKind, XY_LONGEST_TRAIL, XY_SHORTEST_TRAIL, XyTrail, closed_lines,
+    control_takes_modulation,
 };
 pub use param::{
     BoundsPerChoice, Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions,

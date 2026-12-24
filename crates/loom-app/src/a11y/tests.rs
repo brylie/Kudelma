@@ -766,6 +766,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
             curve: None,
             about: None,
             keys: None,
+            crossings: None,
         },
     );
     assert_eq!(tree::piece_id(&id, &kind, tree::Piece::Whole), id);

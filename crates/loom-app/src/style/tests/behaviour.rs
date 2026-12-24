@@ -485,4 +485,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "WAY",
         "where the hand's way lies under a shell, as a share of the plot: the picture's own shape, not a size in px",
     ),
+    // #951: the Matrix crossing grid.
+    behaviour(
+        "crates/loom-canvas/src/input/crossing_input.rs",
+        "TRAVEL",
+        "a crossing level's drag throw for its whole range: a gesture",
+    ),
 ];

@@ -665,11 +665,15 @@ fn every_pointer_target_is_at_least_24_px() {
             let column = m.position.x + m.width() - m.output_column();
             for i in 0..m.panel.widgets.len() {
                 // A lamp column stands on its ports' rows, beside their
-                // jacks (module-faces.md, The lamp column).
+                // jacks, and so does a lamp beside one jack (module-faces.md,
+                // The lamp column).
                 let lamps = matches!(
                     &m.panel.widgets[i].kind,
                     loom_canvas::WidgetViewKind::Face(face)
                         if matches!(face.archetype, loom_canvas::Archetype::Lamps { .. })
+                ) || matches!(
+                    m.panel.widgets[i].kind,
+                    loom_canvas::WidgetViewKind::Light { beside: Some(_), .. }
                 );
                 if let Some(rect) = m.widget_bounds(i).filter(|_| lamps) {
                     assert!(rect.y >= top, "{}: the lamp column under the header", m.title);
@@ -717,26 +721,27 @@ fn every_pointer_target_is_at_least_24_px() {
     assert!(small.is_empty(), "targets under 24 px:\n{}", small.join("\n"));
 }
 
-/// A module's headings are read in place (panel-widgets.md, Label): the
-/// column headings and the first row's heading before the first knob, and
-/// each later row's heading before that row's first knob.
+/// The Matrix's crossing grid heads its rows with its inputs and its
+/// columns with its outputs, and names each cell for its crossing, with no
+/// free labels beside it (panel-widgets.md, Crossing grid).
 #[test]
-fn the_matrix_headings_are_read_before_their_rows() {
+fn the_matrix_grid_names_its_rows_columns_and_cells() {
     let d = &loom_modules::route::MATRIX;
     let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-    let panel = panel_for(d, &values);
-    let before = |text: &str| panel.labels.iter().find(|l| l.text == text).expect(text).before;
-    let widget = |bind: &str| d.panel.widgets.iter().position(|w| w.bind() == bind).expect(bind);
-    for heading in ["Out 1", "Out 2", "Out 3", "Out 4", "In 1"] {
-        assert_eq!(before(heading), widget("in1_to_out1"), "{heading}");
-    }
-    for row in 2..=4 {
-        assert_eq!(
-            before(&format!("In {row}")),
-            widget(&format!("in{row}_to_out1")),
-            "In {row}"
-        );
-    }
+    let tile = tile_of(d, &values);
+    assert!(tile.panel.labels.is_empty(), "the grid's headings are its own");
+    let view = tile
+        .panel
+        .widgets
+        .iter()
+        .find_map(|w| match &w.kind {
+            loom_canvas::WidgetViewKind::Crossings(view) => Some(view),
+            _ => None,
+        })
+        .expect("a crossing grid");
+    assert_eq!(view.rows, ["In 1", "In 2", "In 3", "In 4"]);
+    assert_eq!(view.columns, ["Out 1", "Out 2", "Out 3", "Out 4"]);
+    assert_eq!(view.names[view.cell(1, 2)], "In 2 to out 3");
 }
 
 /// No value of a built-in number is cut, none reads at another scale for

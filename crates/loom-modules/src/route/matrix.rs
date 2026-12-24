@@ -7,8 +7,9 @@ use super::ramp;
 use crate::mix::{MIXER_INPUTS, StripParams, Strips, Sum, assert_runs};
 use loom_core::signal::EdgeDetector;
 use loom_core::{
-    Channels, LabelSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
+    Channels, Crossing, CrossingSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig,
+    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
+    SignalType, Turns, Widget, input_index, output_index, param_index,
 };
 
 /// Inputs and outputs of the Matrix, and the rotations it can be in.
@@ -74,6 +75,48 @@ const fn crossing_mute(name: &'static str, label: &'static str) -> ParamSpec {
     .choices(&["Off", "On"])
     .smooth(0.005)
 }
+
+/// The Matrix's crossing at input `i` and output `o`, both counted from 1.
+macro_rules! crossing {
+    ($i:literal, $o:literal) => {
+        Crossing {
+            level: concat!("in", $i, "_to_out", $o),
+            mute: concat!("mute_in", $i, "_to_out", $o),
+        }
+    };
+}
+
+/// The Matrix's crossing grid: each input's row by each output's column
+/// (panel-widgets.md, Crossing grid).
+static CROSSINGS: CrossingSpec = CrossingSpec {
+    rows: &["in1", "in2", "in3", "in4"],
+    columns: &["out1", "out2", "out3", "out4"],
+    cells: &[
+        crossing!(1, 1),
+        crossing!(1, 2),
+        crossing!(1, 3),
+        crossing!(1, 4),
+        crossing!(2, 1),
+        crossing!(2, 2),
+        crossing!(2, 3),
+        crossing!(2, 4),
+        crossing!(3, 1),
+        crossing!(3, 2),
+        crossing!(3, 3),
+        crossing!(3, 4),
+        crossing!(4, 1),
+        crossing!(4, 2),
+        crossing!(4, 3),
+        crossing!(4, 4),
+    ],
+    width: 12,
+    height: 10,
+    turns: Some(Turns {
+        rotation: "rotation",
+        fading: "fading",
+        mix: "mix",
+    }),
+};
 
 /// `loom.route.matrix` (MT-ROUTE-04): connects four inputs to four outputs.
 pub static MATRIX: ModuleDescriptor = ModuleDescriptor {
@@ -163,126 +206,62 @@ pub static MATRIX: ModuleDescriptor = ModuleDescriptor {
         .time(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Matrix::new(config))),
-    // Rows are inputs and columns are outputs, as the ports run: each cell is
-    // a crossing's knob over its mute. Fade is in the inspector only.
-    // Rows are inputs and columns are outputs, as the ports run. The
-    // headings name them, so a crossing reads without hovering.
-    panel: Panel::new(
-        22,
-        13,
-        &[
-            Widget::knob(2, 1, "in1_to_out1").captioned(""),
-            Widget::toggle(5, 1, "mute_in1_to_out1")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(7, 1, "in1_to_out2").captioned(""),
-            Widget::toggle(10, 1, "mute_in1_to_out2")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(12, 1, "in1_to_out3").captioned(""),
-            Widget::toggle(15, 1, "mute_in1_to_out3")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(17, 1, "in1_to_out4").captioned(""),
-            Widget::toggle(20, 1, "mute_in1_to_out4")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(2, 4, "in2_to_out1").captioned(""),
-            Widget::toggle(5, 4, "mute_in2_to_out1")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(7, 4, "in2_to_out2").captioned(""),
-            Widget::toggle(10, 4, "mute_in2_to_out2")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(12, 4, "in2_to_out3").captioned(""),
-            Widget::toggle(15, 4, "mute_in2_to_out3")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(17, 4, "in2_to_out4").captioned(""),
-            Widget::toggle(20, 4, "mute_in2_to_out4")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(2, 7, "in3_to_out1").captioned(""),
-            Widget::toggle(5, 7, "mute_in3_to_out1")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(7, 7, "in3_to_out2").captioned(""),
-            Widget::toggle(10, 7, "mute_in3_to_out2")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(12, 7, "in3_to_out3").captioned(""),
-            Widget::toggle(15, 7, "mute_in3_to_out3")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(17, 7, "in3_to_out4").captioned(""),
-            Widget::toggle(20, 7, "mute_in3_to_out4")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(2, 10, "in4_to_out1").captioned(""),
-            Widget::toggle(5, 10, "mute_in4_to_out1")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(7, 10, "in4_to_out2").captioned(""),
-            Widget::toggle(10, 10, "mute_in4_to_out2")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(12, 10, "in4_to_out3").captioned(""),
-            Widget::toggle(15, 10, "mute_in4_to_out3")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-            Widget::knob(17, 10, "in4_to_out4").captioned(""),
-            Widget::toggle(20, 10, "mute_in4_to_out4")
-                .lettered("M")
-                .captioned("")
-                .wide(2)
-                .high(3),
-        ],
-    )
-    .labels(&[
-        LabelSpec::new(2, 0, 5, "Out 1"),
-        LabelSpec::new(7, 0, 5, "Out 2"),
-        LabelSpec::new(12, 0, 5, "Out 3"),
-        LabelSpec::new(17, 0, 5, "Out 4"),
-        LabelSpec::new(0, 2, 2, "In 1"),
-        LabelSpec::new(0, 5, 2, "In 2"),
-        LabelSpec::new(0, 8, 2, "In 3"),
-        LabelSpec::new(0, 11, 2, "In 4"),
-    ]),
-    displays: &[],
+    // Rows are inputs and columns are outputs, as the ports run. Fade is in
+    // the inspector only.
+    panel: Panel::new(12, 10, &[Widget::crossings(0, 0, &CROSSINGS)]),
+    displays: &DISPLAYS,
     data: &[],
     roles: &[],
 };
+
+/// One display value of the Matrix, a plain number for the grid to read.
+const fn display(
+    name: &'static str,
+    label: &'static str,
+    description: &'static str,
+    max: f32,
+    decimals: u8,
+) -> DisplaySpec {
+    DisplaySpec {
+        name,
+        label,
+        description,
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max,
+            unit: "",
+            format: DisplayFormat::Number { decimals },
+        },
+        text: None,
+    }
+}
+
+/// What the crossing grid reads to draw the rotated layout and its fade
+/// (panel-widgets.md, Crossing grid, Rotation).
+const DISPLAYS: [DisplaySpec; 3] = [
+    display(
+        "rotation",
+        "Rotation",
+        "How many outputs every row has moved right, 0 to 3.",
+        3.0,
+        0,
+    ),
+    display(
+        "fading",
+        "Fading from",
+        "The rotation a fade leaves; the rotation itself when no fade runs.",
+        3.0,
+        0,
+    ),
+    display(
+        "mix",
+        "Mix",
+        "How far the fade to the rotation has gone, from 0 to 1; 1 when no fade runs.",
+        1.0,
+        2,
+    ),
+];
 
 /// State for `loom.route.matrix`: a Mixer's strips for each output, and the
 /// rotation with its crossfade.
@@ -491,6 +470,23 @@ impl Module for Matrix {
 
     fn param_glide(&self, index: usize) -> Option<f32> {
         self.columns.iter().find_map(|column| column.param_glide(index))
+    }
+
+    /// Writes `rotation`, `fading`, and `mix`. The rotation a fade leaves is
+    /// the loudest other rotation still sounding, as on the Selector, so a
+    /// new turn in the middle of a fade shows the two loudest layouts.
+    fn displays(&self, values: &mut [f32]) {
+        let total: f32 = self.weights.iter().sum::<f32>().max(f32::MIN_POSITIVE);
+        let from = (0..SIDE)
+            .filter(|&r| r != self.rotation && self.weights[r] > 0.0)
+            .max_by(|&a, &b| self.weights[a].total_cmp(&self.weights[b]));
+        values[0] = self.rotation as f32;
+        values[1] = from.unwrap_or(self.rotation) as f32;
+        values[2] = if from.is_some() {
+            (self.weights[self.rotation] / total).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
     }
 
     /// Back to no rotation, with every level and mute at its target.

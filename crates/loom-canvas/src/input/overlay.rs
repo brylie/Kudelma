@@ -330,9 +330,12 @@ impl CanvasModel<'_> {
                 .filter(|module| module.bounds().intersects(visible));
             for module in visible_modules {
                 for (index, view) in module.panel.widgets.iter().enumerate() {
-                    // A widget with two values is armed in the inspector
-                    // (midi-learn.md, Making a mapping).
-                    if !view.is_control() || view.kind.is_two_numbers() {
+                    // A widget with two values, or a crossing grid, is armed
+                    // in the inspector (midi-learn.md, Making a mapping).
+                    if !view.is_control()
+                        || view.kind.is_two_numbers()
+                        || matches!(view.kind, WidgetViewKind::Crossings(_))
+                    {
                         continue;
                     }
                     let Some(rect) = module.widget_bounds(index) else {
@@ -429,10 +432,12 @@ impl CanvasModel<'_> {
                 p.canvas.grip,
             ));
         }
-        // A cell of both lanes, pressed, while the press may be a click.
-        if let Some(pressed) = self.pressed_fill(state, px) {
-            overlay.shapes.extend(pressed);
-        }
+        // A step grid's cell of both lanes, or a crossing grid's cell,
+        // pressed, while the press may be a click.
+        let crossing = self.crossing_pressed_fill(state);
+        overlay
+            .shapes
+            .extend(self.pressed_fill(state, px).into_iter().flatten().chain(crossing));
         // Each step grid's playing step.
         self.playing_marks(state, px, &mut overlay);
         // Each curve's live position.
@@ -714,6 +719,9 @@ impl CanvasModel<'_> {
                 if let Some(Hit::Widget { module, widget }) = state.hover
                     && !pulled
                     && self.takes_assignment(*from, module, widget)
+                    && !state
+                        .cursor
+                        .is_some_and(|world| self.drop_misses(module, widget, world))
                     && let Some(m) = self.scene.module(module)
                     && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
                 {
@@ -730,6 +738,11 @@ impl CanvasModel<'_> {
                             let at = self.part_position(module, widget, part);
                             range_handle(range_cell(&view.kind, rect, self.style), *vertical, at, self.style)
                                 .expand(gap)
+                        }
+                        // On a crossing grid, the one cell it lands on.
+                        (WidgetViewKind::Crossings(grid), Some(ControlPart::Level(cell))) => {
+                            let rotation = self.crossing_rotation(module, widget);
+                            crate::crossings::cell_rect(rect, grid, usize::from(cell), rotation, self.style).expand(gap)
                         }
                         _ => focus_ring(&view.kind, rect, self.style).0,
                     };
@@ -870,8 +883,10 @@ impl CanvasModel<'_> {
                 output: true,
                 index: m.from.1,
             };
-            let (Some(start), Some(end)) = (self.scene.port_position(from), self.scene.modulation_end(m, self.style))
-            else {
+            let (Some(start), Some(end)) = (
+                self.scene.port_position(from),
+                self.scene.modulation_end(m, self.values, self.style),
+            ) else {
                 continue;
             };
             let colour = if m.enabled {

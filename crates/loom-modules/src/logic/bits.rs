@@ -4,9 +4,9 @@
 
 use loom_core::signal::{GateReader, trigger};
 use loom_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LampLit, LampWords,
-    LampsDraw, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LampCells, LampLit,
+    LampWords, LampsDraw, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 
 /// The most bits either module uses.
@@ -74,7 +74,7 @@ const fn bits_face(outputs: bool) -> FaceSpec {
         draws: FaceDraw::Lamps(LampsDraw {
             outputs,
             first: 0,
-            count: "bits",
+            cells: LampCells::Count("bits"),
             lit: LampLit::Mask("code"),
             fade: None,
             noun: "bits",
