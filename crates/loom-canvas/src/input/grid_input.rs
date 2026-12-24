@@ -4,6 +4,10 @@
 //! and a second press on the same cell resets it. The canvas sends what
 //! the pointer did; the app edits the pattern and owns the undo step.
 
+mod bars;
+pub(super) use bars::arrow_by;
+pub use bars::{BARS_GRAB_HINT, BARS_HINT, bar_step};
+
 use super::*;
 use crate::data_view::{GridData, GridPlace, GridView, LaneForm};
 use crate::scene::WidgetViewKind;
@@ -207,7 +211,7 @@ impl CanvasModel<'_> {
                 let picks = self.grid_picks(module, widget);
                 let bars = self.grid_bars(module, widget);
                 self.lane_form(module, widget, lane).map(|form| match (form, scrolls) {
-                    _ if bars => super::grid_bars::BARS_HINT,
+                    _ if bars => BARS_HINT,
                     (LaneForm::Chords, _) if picks && self.larger => CHORD_LARGER_HINT,
                     (LaneForm::Chords, false) if picks => CHORD_PICK_HINT,
                     (LaneForm::Chords, true) if picks => CHORD_PICK_SCROLL_HINT,
@@ -522,7 +526,7 @@ impl CanvasModel<'_> {
             GridDrag::Draw { last } => {
                 last.0 = last.0.min(end);
                 let reached = if data.is_bars() {
-                    super::grid_bars::reached(view, origin, data, *last, world)
+                    bars::reached(view, origin, data, *last, world)
                 } else {
                     view.step_along(origin, data, (lane, last.0), world)
                         .map(|now| (now, view.value_at(origin, (lane, now), world.y, inset)))

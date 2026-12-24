@@ -14,7 +14,7 @@ pub const BARS_GRAB_HINT: &str =
 
 /// What an arrow adds to a grabbed bar's height: one decibel, or a tenth of
 /// one while `fine`.
-pub(super) fn arrow_by(fine: bool) -> f32 {
+pub(in crate::input) fn arrow_by(fine: bool) -> f32 {
     if fine { BAR_STEP * 0.1 } else { BAR_STEP }
 }
 
@@ -53,7 +53,7 @@ pub(super) fn reached(
 
 impl CanvasModel<'_> {
     /// True when the grid at `widget` of `module` draws bars and has data.
-    pub(super) fn grid_bars(&self, module: u32, widget: usize) -> bool {
+    pub(in crate::input) fn grid_bars(&self, module: u32, widget: usize) -> bool {
         self.grid_parts(module, widget).is_some_and(|(.., data)| data.is_bars())
     }
 }

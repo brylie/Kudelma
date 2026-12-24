@@ -401,16 +401,6 @@ fn is_root(cells: &GridCells, step: usize) -> bool {
 /// a reader needs the word.
 const ROOT_NOTE: &str = "Root.";
 
-/// What a value cell says it holds: `value` as a percentage, or a bar's
-/// decibels and the level it sounds at.
-fn value_words(cells: &GridCells, step: usize, value: f32) -> String {
-    if cells.data.is_bars() {
-        loom_canvas::bar_says(&cells.data, cells.sounding.as_deref(), step)
-    } else {
-        loom_canvas::cell_value_text(value)
-    }
-}
-
 /// What the larger view's readout says of cell `(lane, step)`: its name
 /// and what it holds, then each attribute that is not its default,
 /// "Snare, step 5 of 16, on, chance 50%, repeat 4 times, accent on"
@@ -420,7 +410,7 @@ pub(crate) fn cell_readout(view: &GridView, cells: &GridCells, lane: usize, step
     let lane_view = view.lanes.get(lane)?;
     let cell = *cells.data.lanes.get(lane)?.get(step)?;
     let gate = if cell.on { "on" } else { "off" };
-    let value = value_words(cells, step, cell.value);
+    let value = level::words(cells, step, cell.value);
     let holds = match lane_view.form {
         LaneForm::Gates => gate.to_owned(),
         LaneForm::Values => value,
@@ -1480,28 +1470,7 @@ impl GridNodes<'_> {
         if let Some(words) = shows.words(lane_view.form, cell) {
             return attribute_access(name, shows, cell, words, grab);
         }
-        // A bar is a slider in decibels, one a step (The bars layout).
-        let gain = self.cells.data.gains.get(step).copied();
-        let (number, hint) = match gain {
-            Some(gain) => (
-                Value::Number {
-                    value: crate::param::decimal(loom_canvas::bar_decibels(gain)),
-                    min: -f64::from(loom_canvas::BARS_DB),
-                    max: 0.0,
-                    step: Some(1.0),
-                },
-                loom_canvas::BARS_GRAB_HINT,
-            ),
-            None => (
-                Value::Number {
-                    value: crate::param::decimal(cell.value),
-                    min: 0.0,
-                    max: 1.0,
-                    step: Some(0.01),
-                },
-                loom_canvas::GRAB_HINT,
-            ),
-        };
+        let (number, hint) = level::slider_value(self.cells, step, cell.value);
         let slider = |text: String| {
             let said = if grab {
                 sentences(&[text, GRABBED.to_owned(), hint.to_owned()])
@@ -1515,7 +1484,7 @@ impl GridNodes<'_> {
                 .action(Action::SetValue)
                 .description(said)
         };
-        let value = value_words(self.cells, step, cell.value);
+        let value = level::words(self.cells, step, cell.value);
         match lane_view.form {
             LaneForm::Gates => Access::new(Role::Switch, name)
                 .value(Value::On(cell.on))
@@ -1779,6 +1748,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
 
 mod axis;
 mod crossings;
+mod level;
 
 #[cfg(test)]
 mod tests;

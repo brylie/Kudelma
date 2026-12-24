@@ -715,7 +715,7 @@ A step grid's [larger view](#larger-view) shows every step its slot holds. Its d
 
 #### The bars layout
 
-**Status:** Agreed. Implemented on `test.bars`: the declaration and its registry checks (`loom-core/src/descriptor/panel/grid.rs`), the scale, the places, and the picture (`loom-canvas/src/data_view/bars.rs`), the pointer and the keys (`loom-canvas/src/input/grid_bars.rs`), the sounding marks (`loom-canvas/src/input/overlay/sounding.rs`, `loom-app/src/scene/sounding.rs`), and the edits (`loom-app/src/grid_edits.rs`). The Additive oscillator's partial levels are to use it.
+**Status:** Agreed. Implemented on `test.bars`: the declaration and its registry checks (`loom-core/src/descriptor/panel/grid.rs`), the scale, the places, and the picture (`loom-canvas/src/data_view/bars.rs`), the pointer and the keys (`loom-canvas/src/input/grid_input/bars.rs`), the sounding marks (`loom-canvas/src/input/overlay/sounding.rs`, `loom-app/src/scene/sounding.rs`), and the edits (`loom-app/src/grid_edits.rs`). The Additive oscillator's partial levels are to use it.
 
 One row of levels, drawn as bars that rise from a shared floor. The player draws a line across them, or sets one. It is a layout of the step grid, so its data, undo, busy engine, and screen reader text are the grid's. *Why a layout, not a new widget:* each data kind has one editor ([ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md)). What differs from the rows is below.
 

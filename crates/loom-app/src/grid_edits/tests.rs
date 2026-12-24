@@ -160,17 +160,12 @@ fn a_value_is_kept_in_range() {
         value,
     };
     let edited_to = |value| {
-        edited(
-            &pattern,
-            &Pattern::empty(),
-            &GridEdit::Value {
-                lane: VALUE,
-                step: 1,
-                value,
-            },
-            GridAttribute::Value,
-            false,
-        )
+        let set = GridEdit::Value {
+            lane: VALUE,
+            step: 1,
+            value,
+        };
+        edited(&pattern, &Pattern::empty(), &set, GridAttribute::Value, false)
     };
     assert_eq!(edited_to(0.25).unwrap().step(VALUE, 1).value, 0.25);
     assert_eq!(edited_to(1.5).unwrap().step(VALUE, 1).value, 1.0);
