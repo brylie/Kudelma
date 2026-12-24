@@ -48,7 +48,7 @@ fn a_grid_on_a_surface_turns_as_on_its_own_tile() {
 
 /// Turns the grid on tile `tile`'s widget 0 to `rotation`, with no fade,
 /// as its reads would.
-fn turn(ui: &mut Ui, tile: u32, rotation: f32) {
+pub(super) fn turn(ui: &mut Ui, tile: u32, rotation: f32) {
     let lights = &mut ui.app_mut().session.lights;
     lights.insert((tile, 0, 0), rotation);
     lights.insert((tile, 0, 1), rotation);
@@ -59,7 +59,7 @@ fn turn(ui: &mut Ui, tile: u32, rotation: f32) {
 
 /// Where the cell at `row` and `column` of the grid on tile `tile`'s widget
 /// 0 is drawn now, in the window.
-fn cell(ui: &mut Ui, tile: u32, (row, column): (usize, usize)) -> Point {
+pub(super) fn cell(ui: &mut Ui, tile: u32, (row, column): (usize, usize)) -> Point {
     ui.centre_on(tile);
     let scene = &ui.app().session.scene;
     let module = scene.module(tile).expect("the tile");

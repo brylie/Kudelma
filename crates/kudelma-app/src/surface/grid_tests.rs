@@ -31,8 +31,8 @@ pub(super) const GRID: &str = r#"Patch(
 )"#;
 
 /// [`GRID`] with a filter's cutoff beside the grid, on a designed panel
-/// that has one knob for the cutoff. A designed panel has no widget for a
-/// grid yet.
+/// that has one knob for the cutoff and none for the grid, as a panel saved
+/// before grids had widgets.
 fn designed_grid() -> String {
     GRID.replace(
         r#"                PatchModule(id: 3, kind: "core.route.matrix@1", position: Some((0.0, 0.0))),"#,
@@ -571,7 +571,9 @@ fn a_grid_on_a_surface_draws_and_plays_as_on_its_own_tile() {
     let WidgetViewKind::Crossings(view) = &panel.widgets[0].kind else {
         panic!("a crossing grid: {:?}", panel.widgets[0].kind);
     };
-    assert_eq!(**view, crate::crossings::view(inner.descriptor, own));
+    let mut drawn = crate::crossings::view(inner.descriptor, own);
+    drawn.on_surface = true;
+    assert_eq!(**view, drawn);
     // No caption over the cells: the name is the hover text's title.
     assert_eq!(panel.widgets[0].label, "");
     assert_eq!(panel.widgets[0].hover.title, "Routing");

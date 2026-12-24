@@ -3,7 +3,7 @@
 //! cells draw them.
 
 use kudelma_canvas::{CrossingCell, CrossingsValue, CrossingsView};
-use kudelma_core::{CrossingSpec, ModuleDescriptor, Node, WidgetKind};
+use kudelma_core::{CrossingSpec, ModuleDescriptor, ModuleId, Node, WidgetKind};
 
 /// The view of a crossing grid: its size, its headings from the ports'
 /// labels, and each crossing's name from its level's label.
@@ -23,6 +23,7 @@ pub fn view(d: &ModuleDescriptor, spec: &CrossingSpec) -> CrossingsView {
             .iter()
             .map(|cell| bound(d, cell.level).map_or_else(|| cell.level.to_string(), |p| d.params[p].label.to_string()))
             .collect(),
+        on_surface: false,
     }
 }
 
@@ -140,14 +141,16 @@ pub fn passes(
 /// counts them.
 const NAMED: usize = 6;
 
-/// A tile's spoken line for a crossing grid: its name, "Turned 1." while
-/// turned, then the crossings that pass, by input and then by the output
-/// each feeds now: "Matrix. Turned 1. In 1 to out 2, in 2 to out 3." Past
-/// six it counts them, "9 open crossings.", and with none it says "Nothing
+/// A crossing grid's spoken line: `name`, "Turned 1." while turned, then
+/// the crossings that pass, by input and then by the output each feeds
+/// now: "Matrix. Turned 1. In 1 to out 2, in 2 to out 3." Past six it
+/// counts them, "9 open crossings.", and with none it says "Nothing
 /// passes." Open means not muted and set above 0. It reads the settings
 /// and the rotation a fade reaches, never the sound (panel-widgets.md,
-/// Crossing grid, Screen reader).
-pub fn spoken_line(d: &ModuleDescriptor, node: &Node, spec: &CrossingSpec, rotation: usize) -> String {
+/// Crossing grid, Screen reader). The Matrix's own tile names it by the
+/// module's name, a surface by the grid's name there, so both lines come
+/// from this one function and cannot drift apart.
+pub fn spoken_line(name: &str, d: &ModuleDescriptor, node: &Node, spec: &CrossingSpec, rotation: usize) -> String {
     fn label(ports: &[kudelma_core::PortSpec], name: &'static str) -> &'static str {
         ports
             .iter()
@@ -167,7 +170,7 @@ pub fn spoken_line(d: &ModuleDescriptor, node: &Node, spec: &CrossingSpec, rotat
         open.push((row, column));
     }
     open.sort_unstable();
-    let mut line = format!("{}.", d.name);
+    let mut line = format!("{name}.");
     if !rotation.is_multiple_of(across) {
         line.push_str(&format!(" Turned {}.", rotation % across));
     }
@@ -299,13 +302,15 @@ impl crate::App {
     pub(crate) fn fill_crossing_meters(&mut self) {
         let graph = self.session.controller.graph();
         let mut updates = Vec::new();
+        // A surface's lines, one for each grid on it, in reading order.
+        let mut surfaces: std::collections::BTreeMap<u32, std::collections::BTreeMap<usize, String>> =
+            std::collections::BTreeMap::new();
         for (tile, index, module, spec) in self.grids_on_screen() {
             let Some(node) = graph.node(module) else {
                 continue;
             };
             let d = node.descriptor;
-            // A surface reads the turn under its own widget; the spoken line
-            // is the module's own tile's.
+            // A surface reads the turn under its own widget.
             let own = module.0 == tile;
             let level = |port: usize| {
                 let output = graph.source_of(kudelma_core::InputRef { module, port })?;
@@ -326,9 +331,25 @@ impl crate::App {
             if own {
                 self.session
                     .values
-                    .set_spoken(tile, spoken_line(d, node, spec, turn.rotation));
+                    .set_spoken(tile, spoken_line(d.name, d, node, spec, turn.rotation));
+            } else {
+                // Named as the player named it on the surface.
+                let name = crate::surface::widget_name(graph, &self.session.hierarchy, tile, index);
+                let line = spoken_line(name.as_deref().unwrap_or(d.name), d, node, spec, turn.rotation);
+                surfaces.entry(tile).or_default().insert(index, line);
             }
             updates.push((tile, index, passes(d, node, spec, &level), turn));
+        }
+        // A surface's description ends with each grid's line (panel-
+        // widgets.md, Crossing grid, Exposed on a surface). A surface with
+        // no grid left has none.
+        for tile in self.visible_owners() {
+            if self.session.controller.graph().node(ModuleId(tile)).is_some() {
+                continue;
+            }
+            let lines = surfaces.remove(&tile).unwrap_or_default();
+            let line = lines.into_values().collect::<Vec<_>>().join(" ");
+            self.session.values.set_spoken(tile, line);
         }
         for (tile, widget, passes, turn) in updates {
             let Some(value) = self.session.values.get(tile, widget) else {

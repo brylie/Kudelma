@@ -36,10 +36,11 @@ pub(super) fn grid_view(
 ) -> Option<WidgetViewKind> {
     let (module, spec) = hierarchy.grid_at(graph, instance, item)?;
     let node = graph.node(module)?;
-    Some(WidgetViewKind::Crossings(Box::new(crate::crossings::view(
-        node.descriptor,
-        spec,
-    ))))
+    let view = kudelma_canvas::CrossingsView {
+        on_surface: true,
+        ..crate::crossings::view(node.descriptor, spec)
+    };
+    Some(WidgetViewKind::Crossings(Box::new(view)))
 }
 
 /// The value of the grid that the item `item` of `instance` draws: the
