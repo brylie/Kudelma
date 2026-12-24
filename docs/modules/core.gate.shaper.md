@@ -62,6 +62,14 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 
 With **Length mode** at From input, each gate lasts as long as the one that came in. Use it to delay gates without changing them, or only for **Start** and **End**.
 
+## A length in percent
+
+Set **Length mode** to Percent, and each gate lasts a share of the time from one gate to the next: a low value is short and separate, a high one nearly joins the notes. It keeps its feel when the tempo changes.
+
+Gate Shaper cannot know when the next gate will come, so it uses the time between the last two. The first gate uses **Length** from the Seconds mode, and after a change of tempo one gate still uses the old time. A long pause is left out.
+
+At 100% steady gates join into one, and an envelope on **Gate** does not start again. Stay a little below it to hear each note start.
+
 ## Times in notes
 
 Set **Length mode** or **Delay mode** to Notes, and that time follows the tempo. It is read when the input rises. A tempo change reaches the next gate, and does not stretch the one that plays. Notes work while the transport is stopped, too.

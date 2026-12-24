@@ -49,7 +49,15 @@ Holds a trigger or a gate until the next grid point, so a launch lands on time. 
 
 Use Quantise to Clock when an event arrives at any moment but should land on the beat or the bar: a button pressed by hand, a gate from another patch, a random trigger. The event waits, the Waiting light shows it, and it goes out on the next grid point.
 
-With no cable in Phase the grid is the bar line, split into Steps parts: Steps 4 in 4/4 is each beat. Patch a phase to use its cycle instead. In Clock mode each clock is a grid point. A cable in Phase always wins over Source: it sets the grid in both modes, and Source and Clock are not used while it is connected. A gate keeps its length in whole grid steps: it rises on the grid point after it rises, and falls on the grid point after it falls. Reset drops an event that is waiting.
+**Source** says what the grid is:
+
+- **Notes:** a grid point at each **Note length**, counted from bar 1. At 1 bar an event waits for the next bar, and at 1/4 for the next quarter note.
+- **Phase:** the bar, split into **Steps** parts. Patch a phase to use its cycle instead.
+- **Clock:** each clock is a grid point. A Clock with swing gives a grid with swing.
+
+A cable in Phase always wins over Source: it sets the grid in every mode, with Steps grid points in each cycle. The tile shows Steps only when Source is Phase, so set Source to Phase when you patch one.
+
+ A gate keeps its length in whole grid steps: it rises on the grid point after it rises, and falls on the grid point after it falls. Reset drops an event that is waiting.
 
 ## Example patch
 
@@ -62,7 +70,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
         PatchModule(id: 7, kind: "core.mod.lfo@1", params: {"rate": 1.3, "shape": "Square"}),
-        PatchModule(id: 2, kind: "core.clock.quantise@1", params: {"steps": 4}),
+        PatchModule(id: 2, kind: "core.clock.quantise@2", params: {"note": "1/4"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.08}),
         PatchModule(id: 4, kind: "core.osc.noise@1"),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.3}),

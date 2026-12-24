@@ -57,6 +57,12 @@ Use Repeater for rolls, ratchets, and stutters. In While high mode it repeats wh
 
 The first repeat fires on the edge itself, with no delay. Time sets the spacing in seconds, or Note length sets it at the tempo, so a roll keeps time with the patch. A new edge starts the repeats again. Width sets how long the Gate output stays high in each repeat. Reset stops the repeats.
 
+## Ratchets that fit
+
+Set **Time mode** to Fit, and **Count** repeats fill the time from one gate to the next, at any tempo. With Count at 3, each step of a sequence becomes three even hits.
+
+Repeater cannot know when the next gate will come, so it uses the time between the last two. The first gate uses **Time**, and after a change of tempo one gate still uses the old time. A long pause is left out, so the first gate after it plays as the ones before it did. Use Burst to hear every repeat: in While high mode a short gate ends its run early.
+
 ## Example patch
 
 A Euclidean rhythm whose every hit becomes a fast roll of three thirty-second notes.
