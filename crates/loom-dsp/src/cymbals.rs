@@ -714,13 +714,13 @@ impl Cymbal {
         (self.sizzle / LOUD).min(1.0)
     }
 
-    /// How long the lowest mode takes to fall by 60 dB with this pedal, in
-    /// seconds.
+    /// How long the longest modes take to fall by 60 dB with this pedal, in
+    /// seconds: those at [`KNEE`], at the middle of their spread.
     #[inline]
     #[must_use]
     pub fn rings(settings: &Settings) -> f32 {
         let kind = settings.instrument.kind();
-        let open = open_time(kind, kind.lowest(), 0);
+        let open = kind.open_cycles / KNEE;
         seconds(open * settings.ring, kind.closed[0], pressed(settings.pedal))
     }
 
@@ -942,7 +942,7 @@ impl Cymbal {
         if self.wait == 0 {
             self.wait = LOOK;
             self.look(settings, false);
-            self.high_most = self.high_ring.max(self.high_most * self.high_keeps);
+            self.high_most = flushed(self.high_ring.max(self.high_most * self.high_keeps));
             self.fading = if self.high_most > 1e-12 {
                 (self.high_ring / self.high_most).min(1.0)
             } else {

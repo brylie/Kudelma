@@ -250,30 +250,47 @@ fn the_click_is_the_same_at_any_rate() {
     }
 }
 
-/// The chick has no click: its first millisecond is far quieter than a
-/// stick's on the same closed plates.
+/// The chick has no click: closing quickly on a stroke that still rings, its
+/// first millisecond is far quieter than a stick's on the same plates.
 #[test]
 fn the_chick_does_not_click() {
     let rate = 48_000.0;
     let first_ms = |chick: bool| {
         let mut hat = Cymbal::new(rate, 7);
+        // A stroke on open plates, then, 100 ms on, the close or a stick.
+        let at = 4800;
         let mut most: f32 = 0.0;
         for i in 0..(0.3 * rate) as usize {
-            let pedal = if chick && i < 4800 { 0.0 } else { 1.0 };
             let settings = Settings {
-                pedal,
+                pedal: if chick && i >= at { 1.0 } else { 0.0 },
                 ..Settings::usual(Instrument::HiHat)
             };
-            let start = if chick { 4800 } else { 0 };
-            let out = hat.tick(&settings, (!chick && i == 0).then_some(1.0));
-            if (start..start + 48).contains(&i) {
+            let strike = (i == 0 || (!chick && i == at)).then_some(1.0);
+            let out = hat.tick(&settings, strike);
+            if (at..at + 48).contains(&i) {
                 most = most.max(out.abs());
             }
         }
         most
     };
     let (chick, stick) = (first_ms(true), first_ms(false));
-    assert!(chick < 0.25 * stick, "chick {chick}, stick {stick}");
+    assert!(chick < 0.5 * stick, "chick {chick}, stick {stick}");
+}
+
+/// Below 4 kHz the modes lie at a flat plate's density, sqrt(3) S / (c h) a
+/// hertz, for the plate in the kind's comment: S = 0.088 m^2, c = 3700 m/s,
+/// h = 1.4 mm (an assumption).
+#[test]
+fn the_modes_lie_at_a_plates_density() {
+    let plate = 3f32.sqrt() * 0.088 / (3700.0 * 0.0014);
+    let kind = Instrument::HiHat.kind();
+    for hz in [450.0, 700.0, 1500.0, 3000.0] {
+        let density = kind.density(hz);
+        assert!(
+            (density / plate - 1.0).abs() < 0.03,
+            "{hz} Hz: {density} against {plate}"
+        );
+    }
 }
 
 /// Open, each mode above the knee rings as many cycles as any other, within
