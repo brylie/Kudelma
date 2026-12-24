@@ -327,8 +327,8 @@ impl ModuleDescriptor {
     /// #     inputs: &[], outputs: &[], params: &[], role: kudelma_core::ModuleRole::UnitDelay,
     /// #     panel: kudelma_core::Panel::EMPTY, displays: &[], data: &[], roles: &[],
     /// # };
-    /// # const _: Option<usize> = Multimode Filter.input_index("in");
-    /// // In a module: const IN: usize = Multimode Filter.input_index("in").unwrap();
+    /// # const _: Option<usize> = SVF.input_index("in");
+    /// // In a module: const IN: usize = SVF.input_index("in").unwrap();
     /// ```
     pub const fn input_index(&self, name: &str) -> Option<usize> {
         port_position(self.inputs, name)
