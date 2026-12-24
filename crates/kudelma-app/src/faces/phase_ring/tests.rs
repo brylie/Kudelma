@@ -936,3 +936,25 @@ fn a_drag_round_the_ring_stops_at_the_step_under_the_pointer() {
     assert_eq!(rotation(&ui), 5.0);
     assert_eq!(ui.app().session.positions[&TILE], place, "the tile stays");
 }
+
+/// The hand and the marked step of Euclidean Rhythm come from one reading,
+/// so the hand always stands inside the marked step: from its place up to
+/// the next one's.
+#[test]
+fn the_hand_stands_in_the_marked_step() {
+    let mut c = controller();
+    let id = add(&mut c, &gate::EUCLID, &[]);
+    let node = c.graph().node(id).expect("the module");
+    let form = form_of(&c, id);
+    for n in 0..4_000 {
+        let phase = n as f32 / 4_000.0;
+        let now = RingInputs {
+            input: Some((phase, true)),
+            ..RingInputs::default()
+        };
+        let (shown, _) = live(&form, node, &now);
+        let (hand, step) = (shown.outer.expect("a hand"), shown.step.expect("a step"));
+        assert_eq!(hand, phase);
+        assert_eq!(step, (hand * 16.0) as usize, "phase {phase}");
+    }
+}

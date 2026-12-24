@@ -552,7 +552,9 @@ fn label_gap() -> f32 {
 ///   input's dot covers: its centre within one label width of the dot's,
 ///   or of where the link crosses its row, or the mark's round closer than
 ///   a label gap to its box. The dot's place stands for it
-///   (D3a look review, navigator, 2026-12-06).
+///   (D3a look review, navigator, 2026-12-06). With marks at a zone's ends
+///   the row is below them, clear of every dot, so there each label stands
+///   still.
 pub fn shown_tick_labels<'a>(
     layout: &'a FaceLayout,
     picture: &'a LinePicture,
@@ -580,6 +582,9 @@ pub fn shown_tick_labels<'a>(
 /// label width of the label's, or the mark's round (the output's ring, an
 /// input's dot) closer than a label gap to the label's box.
 fn covers(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark], anchor: Point, width: f32) -> bool {
+    if picture.ends.is_some() {
+        return false;
+    }
     let size = crate::tile_text::LABEL_SIZE;
     // One label width, or a label gap clear of the mark's round: a short
     // end label such as "1" moves in from the end by more than its width.

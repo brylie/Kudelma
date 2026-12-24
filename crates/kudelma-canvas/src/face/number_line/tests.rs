@@ -554,3 +554,18 @@ fn a_zones_ends_show_what_happens_past_them() {
     }
     assert_ne!(drawn[0], drawn[1], "a jump and a turn back differ by form");
 }
+
+/// With marks at the zone's ends the labels are below them, so a dot hides
+/// none wherever it is: the numbers stand still while the phase moves.
+#[test]
+fn a_zones_labels_stand_still_while_the_dot_moves() {
+    let layout = layout();
+    let picture = LinePicture {
+        ends: Some(ZoneEnds::Jump),
+        ..labelled(["-1", "0", "1"])
+    };
+    for n in 0..=100 {
+        let marks = [dot(n as f32 / 100.0, true), dot(0.5, false)];
+        assert_eq!(shown_texts(&layout, &picture, &marks), ["-1", "0", "1"], "at {n}%");
+    }
+}
