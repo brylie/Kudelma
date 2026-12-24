@@ -1114,6 +1114,37 @@ fn note_values_and_zero_words_are_checked() {
     assert!(above.check_choices().unwrap_err().contains("a word for 0"));
 }
 
+/// A noise level in decibels that 0 turns off.
+const NOISE_LEVEL: ParamSpec = param("noise", 0.0, 0.015_848_932, 0.0, "")
+    .decibels_from(-84.0)
+    .reads_zero_as("Off");
+
+/// A level in decibels reads its word at 0 and its dB above, takes both
+/// typed, and says so in its range. The bottom of the travel is 0, and just
+/// above it is the floor, for a knob, a MIDI controller, and an assignment
+/// alike, as all go through the position.
+#[test]
+fn a_level_in_decibels_can_have_a_word_for_zero() {
+    assert!(NOISE_LEVEL.check_choices().is_ok());
+    assert_eq!(NOISE_LEVEL.value_text(0.0), "Off");
+    assert_eq!(NOISE_LEVEL.default_text(), "Off");
+    assert_eq!(NOISE_LEVEL.value_text(0.001), "−60.0 dB");
+    assert_eq!(NOISE_LEVEL.range_text(), "0 to 0.015848933 (shown as Off to −36.0 dB)");
+    for text in ["off", "Off", " OFF ", "-inf", "−∞ dB"] {
+        assert_eq!(NOISE_LEVEL.parse_value_text(text), Ok(0.0), "{text}");
+    }
+    for text in ["-60", "−60 dB"] {
+        let gain = NOISE_LEVEL.parse_value_text(text).unwrap();
+        assert!((gain - 0.001).abs() < 1e-8, "{text}: {gain}");
+    }
+    assert_eq!(NOISE_LEVEL.normalize(0.0), 0.0);
+    assert_eq!(NOISE_LEVEL.denormalize(0.0), 0.0);
+    assert_eq!(NOISE_LEVEL.value_text(NOISE_LEVEL.denormalize(1e-6)), "−84.0 dB");
+    // A level with no word reads as before.
+    assert_eq!(LEVEL.value_text(0.0), "−∞ dB");
+    assert!(LEVEL.parse_value_text("off").is_err());
+}
+
 /// A fader taper puts each of its points where the taper says, reads in
 /// dB, and maps there and back (module-faces.md, The Levels face).
 #[test]

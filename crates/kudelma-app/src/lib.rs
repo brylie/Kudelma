@@ -133,6 +133,7 @@ mod sidebar;
 mod slots;
 mod snapshot;
 mod spectrum;
+pub mod start_failure;
 mod stats_bar;
 mod stream;
 mod style;
@@ -386,7 +387,7 @@ pub fn run() -> Result<(), kudelma_ui::shell::Error> {
     let mut app = match App::start(args.clone()) {
         Ok(app) => app,
         Err(e) => {
-            eprintln!("kudelma-app: {e}");
+            start_failure::report(&e);
             std::process::exit(1);
         }
     };
