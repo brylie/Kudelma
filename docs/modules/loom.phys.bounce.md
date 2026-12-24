@@ -34,7 +34,7 @@ A ball that keeps a share of its height at each bounce. Its bounces come faster 
 
 ## Panel
 
-9 by 3 grid units.
+6 by 3 grid units.
 
 - Knob: **Fall** (`fall`)
 - Knob: **Keep** (`keep`)

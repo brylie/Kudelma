@@ -36,7 +36,7 @@ Holds a trigger or a gate until the next grid point, so a launch lands on time. 
 
 ## Panel
 
-16 by 3 grid units.
+13 by 3 grid units.
 
 - Select: **Source** (`source`)
 - Number: **Steps** (`steps`)

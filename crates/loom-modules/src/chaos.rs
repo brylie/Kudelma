@@ -226,9 +226,9 @@ pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
                 .shown_when("system", &[HENON])
                 .wide(9),
             Widget::select(9, 0, "system").wide(9),
-            Widget::knob(9, 3, "rate"),
-            Widget::knob(12, 3, "chaos"),
-            Widget::light(15, 3, "step"),
+            Widget::knob(10, 3, "rate"),
+            Widget::knob(14, 3, "chaos"),
+            Widget::light(0, 0, "step").beside("step"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -463,7 +463,7 @@ pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(9, 0, "rate"),
             Widget::knob(12, 0, "chaos"),
             Widget::knob(9, 3, "start"),
-            Widget::light(12, 3, "step"),
+            Widget::light(0, 0, "step").beside("step"),
         ],
     ),
     displays: &[DisplaySpec {

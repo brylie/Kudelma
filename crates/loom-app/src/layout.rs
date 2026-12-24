@@ -27,7 +27,7 @@ fn size_of(node: &Node) -> loom_ui_core::Size {
             d.inputs.len(),
             d.outputs.len(),
             d.panel_size(&node.params),
-            loom_canvas::beside_columns(d.panel.beside_ports, d.panel.has_port_lamp()),
+            loom_canvas::beside_columns(d.panel.beside_ports, d.has_port_lamp(&node.params)),
         )
     }
 }

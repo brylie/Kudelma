@@ -241,6 +241,11 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
     // A caption keeps the clear gap from the tile's edge, as from other text.
     let (inner_left, inner_right) = (tile.x + TEXT_GAP, tile.x + tile.width - TEXT_GAP);
     for (index, widget) in module.panel.widgets.iter().enumerate() {
+        // A lamp beside a jack has no caption: its port's label names it
+        // (module-faces.md, A lamp beside one jack).
+        if matches!(widget.kind, WidgetViewKind::Light { beside: Some(_), .. }) {
+            continue;
+        }
         let Some(rect) = module.widget_bounds(index) else {
             continue;
         };

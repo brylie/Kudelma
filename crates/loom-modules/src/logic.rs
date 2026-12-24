@@ -95,10 +95,10 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Divide::new())),
-    panel: Panel::new(9, 3, &[
+    panel: Panel::new(6, 3, &[
             Widget::number(0, 0, "division").wide(3),
             Widget::number(3, 0, "offset").wide(3),
-            Widget::light(6, 0, "fired"),
+            Widget::light(0, 0, "fired").beside("trigger"),
         ]),
     displays: &[DisplaySpec {
         name: "fired",

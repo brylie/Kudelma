@@ -140,11 +140,11 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
 
             // At most one of the pair shows, by its mode (ADR-0030), so both
             // carry the same short caption.
-            Widget::knob(0, 3, "time"),
-            Widget::knob(0, 3, "note").captioned("Time"),
-            Widget::number(4, 3, "count").wide(3),
-            Widget::knob(8, 3, "width"),
-            Widget::light(11, 3, "fired"),
+            Widget::knob(1, 3, "time"),
+            Widget::knob(1, 3, "note").captioned("Time"),
+            Widget::number(5, 3, "count").wide(3),
+            Widget::knob(9, 3, "width"),
+            Widget::light(0, 0, "fired").beside("trigger"),
         ]),
     displays: &[DisplaySpec {
         name: "fired",
