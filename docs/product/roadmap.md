@@ -13,8 +13,8 @@ Phases are numbered M0 to M5, to match the GitHub milestones, with two short pha
 | M2 | Encapsulation and polyphony | Sub-patches, polyphony, roles and slots, patch metadata, our own UI layer |
 | M2.5 | Design system | One style definition that CI enforces, applied to the app and the built modules: jacks, tiles, family icons, and the first faces |
 | M3 | Living systems | A module baseline to play and build example patches with, ready for the stage (front panels and controller mappings), then loopers, groups and next actions, counters and logic, scenes, sequencers, note effects, and the rest of the module catalogue |
-| M3.5 | Studio and polish | Performance mode, presets, and set lists, studio processing modules (pitch, spectral, convolution, dynamics), readable and findable patches, the measuring that keeps the app fast, and feedback from the first players |
-| M4 | Sharing and ecosystem | Self-contained shareable patches, patch library, module SDK, community modules, and higher-order tools built on the module foundation |
+| M3.5 | Studio and polish | Performance mode, presets, and set lists, the patch library inside the app, studio processing modules (pitch, spectral, convolution, dynamics), readable and findable patches, the measuring that keeps the app fast, and feedback from the first players |
+| M4 | Sharing and ecosystem | Self-contained shareable patches, module SDK, community modules, and higher-order tools built on the module foundation |
 | M5 | Connected to the world | Patches take in live data from outside, such as the weather, and send their own signals out |
 | Later | Not scheduled | Plugin and standalone export (CLAP, VST3), web target. Revisit after M3. |
 
@@ -204,6 +204,7 @@ Scope:
   - Convolution, spatialiser, rotary speaker, and amp and cabinet ([#1012](https://github.com/brylie/LoomDSP/issues/1012)).
   - Transient shaper, de-esser, level split, multiband dynamics, and split processors ([#1013](https://github.com/brylie/LoomDSP/issues/1013)).
   - Spectral filter, freeze and blur, split, and vocoder ([#1014](https://github.com/brylie/LoomDSP/issues/1014)).
+- **The patch library inside the app** (moved from M4, 2026-12-25). Players browse the library of the website from the File menu, see each patch's picture and credits, and open a copy to save as their own, with filters by author, tag, and licence (FR-SHARE-04, 07 to 09, [#247](https://github.com/brylie/LoomDSP/issues/247), [spec](../design/patch-library.md#in-the-app)). *Why now:* the first players get good patches to open and learn from.
 - **Automation lanes** (FR-LIB-31, UC12): the Automation module, its Lanes data, the dock along the bottom of the window, and Locate on the transport ([spec](../design/automation-lanes.md), ADR-0077).
 - **Measuring:** matrix model cost during live play ([#436](https://github.com/brylie/LoomDSP/issues/436)), result-shape sampling ([#439](https://github.com/brylie/LoomDSP/issues/439)), Your patches with thousands of files ([#584](https://github.com/brylie/LoomDSP/issues/584)), render-speed regressions caught without timing by hand ([#549](https://github.com/brylie/LoomDSP/issues/549)), and research on running voice copies in lockstep for SIMD (NFR-PERF-03, [#682](https://github.com/brylie/LoomDSP/issues/682)).
 - **Tooling:** how to compare canvas screenshots with stored references ([#213](https://github.com/brylie/LoomDSP/issues/213)), and the AccessKit gaps on macOS reported upstream ([#960](https://github.com/brylie/LoomDSP/issues/960)).
@@ -219,6 +220,7 @@ Scope:
 Exit criteria:
 - [ ] A 30-minute test set with 4 patches, preset changes, and external MIDI clock runs with zero dropouts. Moved from M2 to M3, then here with presets.
 - [ ] Every studio module from [#1010](https://github.com/brylie/LoomDSP/issues/1010) to [#1014](https://github.com/brylie/LoomDSP/issues/1014) passes the module test harness and has a help page.
+- [ ] A player opens a library patch from inside the app and saves it as their own, and a patch they already looked at opens with no network.
 - [ ] The measuring issues [#436](https://github.com/brylie/LoomDSP/issues/436), [#439](https://github.com/brylie/LoomDSP/issues/439), and [#584](https://github.com/brylie/LoomDSP/issues/584) each record a number in `docs/benchmarks/`.
 
 ## M4. Sharing and ecosystem
@@ -232,7 +234,6 @@ Scope:
 - Acoustic instruments, calculated with no recordings (FR-LIB-32, UC13). The [specification](../design/physical-instruments.md) gives the goal, the limits, and the gate of each step. The [instrument catalogue](instrument-catalogue.md#the-order) gives the order, in five stages that each end with instruments that play together. The work runs beside the other phases and may start early, because it happens in the [instrument lab](../design/instrument-lab.md) and touches neither the engine nor the app until an instrument is ready.
 - Self-contained patch files with embedded assets (FR-SHARE-01, FR-FILE-06).
 - Missing-module handling for shared patches (FR-SHARE-02).
-- Patch library browser backed by a public git repository, filtered by author, tag, and licence (FR-SHARE-04, FR-SHARE-07).
 - Decide how third-party modules are distributed: compile-in or sandboxed WebAssembly (OQ-18, FR-SHARE-05).
 - Module SDK release, templates, contributor guide (FR-SDK-02 to 05).
 - Publish stable crates to crates.io (FR-SDK-06).
