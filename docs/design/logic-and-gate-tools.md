@@ -112,7 +112,7 @@ Moves between numbered states on events, with one gate out per state. Theory: a 
 - **A move to the state it is in** is no change: `changed` does not fire. It still uses up its frame, so a later event on that frame is not used.
 - **On one frame:** a state above `states` goes to State 1, then `reset`, then the events in order. The first event that rises and does not Stay moves the machine; the other events on that frame are not used. *Why:* one move per frame gives the same result at any block size, and the result does not depend on the order cables were added.
 - **`changed`** fires on a move, not on a reset.
-- **`gate{s}`** is high while the machine is in state s. Gates above `states` stay low.
+- **`gate{s}`** is high while the machine is in state s. Gates above `states` stay low, and the hover text of each output from State 3 on says so: "Not in use while States is below 5".
 - **`state`** is the state as a count, `fraction(s − 1, states)`, by the Counter's rule ([arrangement](arrangement.md#counter-details)), so Step Select reading `states` steps reads the same state.
 - **Conditions are patched.** A Logic AND of an event and a gate gives an event that counts only while the gate is high: "go to the ending only when the loop has played". The help page shows it.
 - *Why numbered states and not named ones:* no kind of module data holds a table yet. Named states wait for a table kind.

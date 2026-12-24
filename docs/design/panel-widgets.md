@@ -290,9 +290,10 @@ Some inputs decide over a toggle while a cable is in them ([ADR-0043](../adr/004
 - **Its hover text says why,** as its value line: "Set by the cable in Mute gate", with the input's label.
 - **A screen reader** hears the same button as read-only, with the state now, and the reason as its description. It stays a focus stop, so a keyboard finds it.
 - **On a sub-patch's panel** an exposed toggle does the same.
+- **The canvas reports its tile** as one that moves, as it does a tile with a light, so the button follows the input while nothing else on the screen moves.
 - **Many voices:** it shows the first voice's state, as every display value does.
 
-Mute uses it. Tests: `a_driven_toggle_takes_no_press`, `a_driven_button_is_sunk_on_and_off`, `mutes_button_follows_a_cable_in_its_gate`, `a_driven_button_is_read_only_to_a_screen_reader`, `an_exposed_mute_follows_its_gate`, `a_wrong_driven_toggle_is_refused`.
+Mute uses it. Tests: `a_driven_toggle_takes_no_press`, `a_tile_with_a_driven_toggle_is_reported`, `a_driven_button_is_sunk_on_and_off`, `mutes_button_follows_a_cable_in_its_gate`, `a_driven_button_is_read_only_to_a_screen_reader`, `an_exposed_mute_follows_its_gate`, `a_wrong_driven_toggle_is_refused`.
 
 ## Action
 

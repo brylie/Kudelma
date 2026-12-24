@@ -14,22 +14,25 @@ use kudelma_canvas::{
 use kudelma_core::ModuleNames;
 use kudelma_core::{
     Controller, DisplayKind, Graph, InputRef, ModuleDescriptor, ModuleId, Node, OutputRef, PanelSpan, ParamKey,
-    ParamSpec, PortDefault, PortSpec, SignalType, WidgetKind, closed_lines, display, param,
+    ParamSpec, PortDefault, PortSpec, SignalType, WidgetKind, closed_lines, param,
 };
-use kudelma_modules::{display, transport};
+use kudelma_modules::display;
 use kudelma_patch::subpatch::{INPUT_OUT, OUTPUT_IN};
 use kudelma_patch::{Direction, End, Hierarchy, ItemRef, ModulePath, Tile};
 use kudelma_style::SignalRole;
 use kudelma_ui_core::Point;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod driven;
 mod face_fill;
 mod live_positions;
 mod live_shape;
 mod port_view;
+use driven::{driven_run, driven_tiles};
 use face_fill::{fill_any_face, fill_face};
 use port_view::{output_indexes, port_view};
 
+pub(crate) use driven::{driven_ports, driven_toggle};
 pub(crate) use live_positions::{HeldPositions, LiveSource};
 
 /// Light and meter values by module and widget, including the right meter side.
@@ -1717,53 +1720,6 @@ fn both_values_text(kind: WidgetKind, first: String, second: Option<&PartValue>)
     }
 }
 
-/// For a toggle that an input decides over, while a cable is in that input:
-/// the state now, 1 or 0, from the display value the widget names, and why
-/// it takes no press. `None` while the player sets it (panel-widgets.md, A
-/// toggle a cable drives).
-pub(crate) fn driven_toggle(controller: &Controller, id: ModuleId, w: &kudelma_core::Widget) -> Option<(f32, String)> {
-    let (display, port) = driven_ports(controller.graph(), id, w)?;
-    let on = controller.display(id, display).is_some_and(|state| state >= 0.5);
-    let label = controller.graph().node(id)?.descriptor.inputs[port].label;
-    Some((f32::from(u8::from(on)), format!("Set by the cable in {label}")))
-}
-
-/// The display value a driven toggle shows and the input that decides over
-/// it, while a cable is in that input.
-pub(crate) fn driven_ports(
-    graph: &kudelma_core::Graph,
-    id: ModuleId,
-    w: &kudelma_core::Widget,
-) -> Option<(usize, usize)> {
-    let driven = w.driven?;
-    let d = graph.node(id)?.descriptor;
-    let port = d.input_index(driven.input)?;
-    graph.source_of(InputRef { module: id, port })?;
-    Some((d.display_index(driven.shows)?, port))
-}
-
-/// For the Transport's Run toggle while a cable drives its `run` input:
-/// 1 or 0, from the module's `running` display value. `None` otherwise.
-fn driven_run(controller: &Controller, id: ModuleId, w: &kudelma_core::Widget) -> Option<f32> {
-    if controller.transport_module() != Some(id) || !w.binds(crate::TRANSPORT_RUN.name()) {
-        return None;
-    }
-    let driven = controller
-        .graph()
-        .cables()
-        .any(|(_, to)| to == InputRef { module: id, port: 0 });
-    if !driven && !controller.follows_midi_clock() {
-        return None;
-    }
-    let running = controller.display(
-        id,
-        controller
-            .display_slot(id, display!(transport::TRANSPORT, "running"))
-            .ok()?,
-    )?;
-    Some(if running >= 0.5 { 1.0 } else { 0.0 })
-}
-
 /// The one number a meter's text says, with the range the meter draws, or
 /// `None` for any other widget and for a meter whose text names no single
 /// number: a stereo meter says two, and a level under the meter's floor is
@@ -2904,10 +2860,12 @@ pub fn build_with_clock(
         .iter()
         .flat_map(|module| non_live_controls(graph, hierarchy, module))
         .collect();
+    let driven = driven_tiles(graph, hierarchy, &modules);
     describe_connections(&mut modules, &cables, graph);
     Scene::new(modules, cables)
         .with_modulations(modulations)
         .with_non_live_controls(non_live)
+        .with_driven_tiles(driven)
 }
 
 /// The controls of a tile that change how the graph is built, which take no
@@ -2950,7 +2908,10 @@ pub(crate) fn panel_scene(controller: &Controller, hierarchy: &Hierarchy, tile: 
         panel,
     };
     let non_live = non_live_controls(graph, hierarchy, &view);
-    Scene::panel(view).with_non_live_controls(non_live)
+    let driven = driven_tiles(graph, hierarchy, std::slice::from_ref(&view));
+    Scene::panel(view)
+        .with_non_live_controls(non_live)
+        .with_driven_tiles(driven)
 }
 
 #[cfg(test)]

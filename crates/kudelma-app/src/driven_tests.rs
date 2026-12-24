@@ -8,6 +8,20 @@ use kudelma_canvas::CanvasEvent;
 use kudelma_core::{ModuleId, input, input_index, output, param};
 use kudelma_modules::{math, route};
 
+/// True when the canvas reports the tile `id` as one that moves, and the app
+/// then watches the state its first widget shows.
+fn watched(app: &mut App, id: u32) -> bool {
+    let scene = &app.session.scene;
+    let live = scene
+        .modules()
+        .iter()
+        .any(|tile| tile.id == id && scene.reads_live(tile));
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![id])));
+    live && app
+        .watched_lights()
+        .is_some_and(|on| on.lights.iter().any(|entry| entry.light == (id, 0, 0)))
+}
+
 /// While a cable is in Mute's gate, the button on the tile shows what the
 /// gate sets and takes no press, and the parameter keeps the player's own
 /// choice for when the cable is pulled (panel-widgets.md, A toggle a cable
@@ -45,8 +59,7 @@ fn mutes_button_follows_a_cable_in_its_gate() {
         assert_eq!(read_only(&app).as_deref(), Some("Set by the cable in Mute gate"));
     }
     assert!(
-        app.watched_lights()
-            .is_some_and(|on| on.lights.iter().any(|entry| entry.light == (mute.0, 0, 0))),
+        watched(&mut app, mute.0),
         "its state is watched, so the button moves while nothing else does"
     );
 
@@ -81,7 +94,7 @@ fn a_driven_button_is_read_only_to_a_screen_reader() {
     ui.centre_on(1);
     ui.zoom_canvas(1.0);
     let _ = ui.redraw();
-    let id = crate::a11y::tree::tile_id(1).with("mute");
+    let id = crate::a11y::tree::tile_id(1).with("param").with("mute");
     ui.a11y_action(&id, accesskit::Action::Focus);
     let _ = ui.redraw();
     let tree = ui.a11y_tree();
@@ -117,8 +130,5 @@ fn an_exposed_mute_follows_its_gate() {
     let button = tile_widget(&app, ModuleId(1), 0);
     assert_eq!(button.position, 1.0, "the gate mutes");
     assert_eq!(button.driven.as_deref(), Some("Set by the cable in Mute gate"));
-    assert!(
-        app.watched_lights()
-            .is_some_and(|on| on.lights.iter().any(|entry| entry.light == (1, 0, 0)))
-    );
+    assert!(watched(&mut app, 1));
 }

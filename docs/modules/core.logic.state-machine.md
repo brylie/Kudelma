@@ -27,12 +27,12 @@ Moves between numbered states when an event rises, by a table of moves, with one
 |---|---|---|---|
 | **State 1** (`gate1`) | gate | unipolar | High while the machine is in state 1. |
 | **State 2** (`gate2`) | gate | unipolar | High while the machine is in state 2. |
-| **State 3** (`gate3`) | gate | unipolar | High while the machine is in state 3. |
-| **State 4** (`gate4`) | gate | unipolar | High while the machine is in state 4. |
-| **State 5** (`gate5`) | gate | unipolar | High while the machine is in state 5. |
-| **State 6** (`gate6`) | gate | unipolar | High while the machine is in state 6. |
-| **State 7** (`gate7`) | gate | unipolar | High while the machine is in state 7. |
-| **State 8** (`gate8`) | gate | unipolar | High while the machine is in state 8. |
+| **State 3** (`gate3`) | gate | unipolar | High while the machine is in state 3. Not in use while States is below 3. |
+| **State 4** (`gate4`) | gate | unipolar | High while the machine is in state 4. Not in use while States is below 4. |
+| **State 5** (`gate5`) | gate | unipolar | High while the machine is in state 5. Not in use while States is below 5. |
+| **State 6** (`gate6`) | gate | unipolar | High while the machine is in state 6. Not in use while States is below 6. |
+| **State 7** (`gate7`) | gate | unipolar | High while the machine is in state 7. Not in use while States is below 7. |
+| **State 8** (`gate8`) | gate | unipolar | High while the machine is in state 8. Not in use while States is below 8. |
 | **State** (`state`) | phase | unipolar | The state as a phase: state 1 is 0 and each state adds 1 / States, so Step Select with as many steps reads the same state. |
 | **Changed** (`changed`) | gate | unipolar | Fires when the machine moves to another state. |
 
