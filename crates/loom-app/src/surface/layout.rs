@@ -123,11 +123,12 @@ fn surface_widget(
         kind => view_kind(kind, target.as_ref().map(|t| &t.spec)),
     };
     // The peak hold readout of a meter on an output takes its caption's row,
-    // and a scope's frame fills the widget, as on the inner tile. Hover text
-    // then has the name first.
+    // and a scope's frame fills the widget, as on the inner tile. A crossing
+    // grid has its own headings and no caption, as on its own tile. Hover
+    // text then has the name first.
     let captioned = !matches!(
         kind,
-        WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope { .. }
+        WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope { .. } | WidgetViewKind::Crossings(_)
     );
     // On a designed panel a control the inner mode does not use is
     // dimmed, still editable, and says why (panels.md, Designed panels, A

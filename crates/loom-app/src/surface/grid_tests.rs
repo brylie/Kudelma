@@ -480,7 +480,9 @@ fn a_grid_on_a_surface_draws_and_plays_as_on_its_own_tile() {
         panic!("a crossing grid: {:?}", panel.widgets[0].kind);
     };
     assert_eq!(**view, crate::crossings::view(inner.descriptor, own));
-    assert_eq!(panel.widgets[0].label, "Routing");
+    // No caption over the cells: the name is the hover text's title.
+    assert_eq!(panel.widgets[0].label, "");
+    assert_eq!(panel.widgets[0].hover.title, "Routing");
     // Cell 1 is in 1 to out 2: its level and its mute.
     let level = control_target(graph, hierarchy, 1, WidgetIndex(0), ControlPart::Level(1)).expect("the level");
     assert_eq!((level.module, level.spec.name), (matrix(&app), "in1_to_out2"));
