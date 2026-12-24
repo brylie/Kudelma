@@ -9,7 +9,7 @@
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
 /// A `Downmix` input of Note Filter.
@@ -45,7 +45,8 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
-/// One end of the note range, in semitones from middle C: MIDI notes 0 to 127.
+/// One end of the note range, in semitones from middle C: MIDI notes 0 to
+/// 127. It reads as a note name, "C4" for 0.
 const fn note_end(name: &'static str, label: &'static str, description: &'static str, default: f32) -> ParamSpec {
     ParamSpec {
         name,
@@ -57,6 +58,7 @@ const fn note_end(name: &'static str, label: &'static str, description: &'static
         unit: "st",
         options: ParamOptions::DEFAULT,
     }
+    .reads_as_note()
 }
 
 /// One end of the velocity range, a share of 0 to 1.
@@ -141,11 +143,11 @@ pub static FILTER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(NoteFilter::new())),
     panel: Panel::new(
+        11,
         6,
-        4,
         &[
-            Widget::range(0, 0, "lowest_note", "highest_note", "Notes"),
-            Widget::range(0, 2, "lowest_velocity", "highest_velocity", "Velocity"),
+            Widget::range(0, 0, "lowest_note", "highest_note", "Notes").wide(11),
+            Widget::range(0, 3, "lowest_velocity", "highest_velocity", "Velocity").wide(11),
         ],
     ),
     displays: &[],
@@ -183,15 +185,15 @@ struct NoteFilter {
 }
 
 impl NoteFilter {
-    const PITCH_IN: usize = FILTER.input_index("pitch").unwrap();
-    const GATE_IN: usize = FILTER.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = FILTER.input_index("velocity").unwrap();
-    const GATE_OUT: usize = FILTER.output_index("gate").unwrap();
-    const REST_OUT: usize = FILTER.output_index("rest").unwrap();
-    const LOWEST_NOTE: usize = FILTER.param_index("lowest_note").unwrap();
-    const HIGHEST_NOTE: usize = FILTER.param_index("highest_note").unwrap();
-    const LOWEST_VELOCITY: usize = FILTER.param_index("lowest_velocity").unwrap();
-    const HIGHEST_VELOCITY: usize = FILTER.param_index("highest_velocity").unwrap();
+    const PITCH_IN: usize = input_index!(FILTER, "pitch");
+    const GATE_IN: usize = input_index!(FILTER, "gate");
+    const VELOCITY_IN: usize = input_index!(FILTER, "velocity");
+    const GATE_OUT: usize = output_index!(FILTER, "gate");
+    const REST_OUT: usize = output_index!(FILTER, "rest");
+    const LOWEST_NOTE: usize = param_index!(FILTER, "lowest_note");
+    const HIGHEST_NOTE: usize = param_index!(FILTER, "highest_note");
+    const LOWEST_VELOCITY: usize = param_index!(FILTER, "lowest_velocity");
+    const HIGHEST_VELOCITY: usize = param_index!(FILTER, "highest_velocity");
     /// The four ends, in the order of `ends`.
     const ENDS: [usize; 4] = [
         Self::LOWEST_NOTE,
@@ -212,6 +214,10 @@ impl NoteFilter {
     }
 
     /// An input's fixed-value default.
+    #[expect(
+        clippy::panic,
+        reason = "the descriptor is fixed, so this panics on every call or on none, and every test that makes the module calls it, so a wrong one never reaches a patch"
+    )]
     const fn port_default(port: usize) -> f32 {
         match FILTER.inputs[port].default {
             PortDefault::Value(value) => value,

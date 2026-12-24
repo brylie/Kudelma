@@ -1,0 +1,62 @@
+---
+interface Props {
+  title: string;
+  panel?: boolean;
+}
+const { title, panel } = Astro.props;
+---
+<div class:list={["image-preview", panel ? "module-panel" : "enlarge"]}>
+  <slot />
+  <button type="button" class="expand" hidden aria-haspopup="dialog">
+    View full size<span class="unseen"> · {title}</span>
+  </button>
+  <dialog aria-label={title}>
+    <div class="image-bar">
+      <strong>{title}</strong>
+      <button type="button" class="fit">Fit</button>
+      <form method="dialog"><button class="button" autofocus>Close</button></form>
+    </div>
+    <div class="image-scroll" tabindex="0" role="region" aria-label="Full-size image"></div>
+  </dialog>
+</div>
+
+<script>
+  for (const preview of document.querySelectorAll<HTMLElement>(".image-preview")) {
+    const image = preview.querySelector("img")!;
+    const expand = preview.querySelector<HTMLButtonElement>(".expand")!;
+    const dialog = preview.querySelector("dialog")!;
+    if (!dialog.showModal) continue;
+    const scroll = dialog.querySelector<HTMLElement>(".image-scroll")!;
+    const fit = dialog.querySelector<HTMLButtonElement>(".fit")!;
+
+    const resize = () => {
+      expand.hidden = !image.clientWidth || image.clientWidth >= image.naturalWidth;
+      if (dialog.open) {
+        fit.hidden = image.naturalWidth <= scroll.clientWidth && image.naturalHeight <= scroll.clientHeight;
+      }
+    };
+    image.addEventListener("load", resize);
+    const observer = new ResizeObserver(resize);
+    observer.observe(image);
+    observer.observe(scroll);
+    expand.addEventListener("click", () => {
+      const full = image.cloneNode() as HTMLImageElement;
+      full.loading = "eager";
+      scroll.replaceChildren(full);
+      scroll.classList.remove("fitted");
+      fit.textContent = "Fit";
+      dialog.showModal();
+      scroll.scrollTo(0, 0);
+      resize();
+    });
+    fit.addEventListener("click", () => {
+      fit.textContent = scroll.classList.toggle("fitted") ? "Full size" : "Fit";
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      expand.focus({ preventScroll: true });
+    });
+  }
+</script>

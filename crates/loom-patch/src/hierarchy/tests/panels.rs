@@ -4,6 +4,7 @@
 use super::*;
 use crate::slot::tests::SLOT_FILE;
 use crate::{Mode, PanelKind};
+use loom_modules::filter;
 
 /// A Voice with a knob, a light, and a scope of its own, and the knob and
 /// the light of a nested Env. Both have a designed panel.
@@ -29,13 +30,13 @@ pub(super) const DESIGNED: &str = r#"Patch(
                 Exposed(name: "Inner level", module: 4, display: "Level"),
             ],
             panel: Some(Panel(
-                size: (20, 12),
+                size: (20, 14),
                 widgets: [
                     Widget(kind: HorizontalFader, at: (1, 1), bind: "Cutoff", caption: Some("Cut"), slot: Some(2)),
                     Widget(kind: Fader, at: (8, 0), bind: "Attack"),
                     Widget(kind: Light, at: (11, 0), bind: "Level"),
                     Widget(kind: Readout, at: (14, 0), bind: "Inner level"),
-                    Widget(kind: Scope, at: (0, 6), bind: "Scope", size: Some((20, 6))),
+                    Widget(kind: Scope, at: (0, 8), bind: "Scope", size: Some((20, 6))),
                 ],
                 labels: [Label(at: (11, 3), text: "Hi")],
                 frames: [Frame(at: (0, 0), size: (8, 4), title: Some("Filter"))],
@@ -253,6 +254,7 @@ fn crowded() -> Patch {
             ..ron::from_str(r#"Widget(kind: Scope, bind: "Scope")"#).unwrap()
         });
         voice.exposed.push(Exposed {
+            hover: None,
             name,
             module: 2,
             item: ItemRef::output("out"),
@@ -319,6 +321,7 @@ fn an_inserted_panel_with_thousands_too_many_says_a_few() {
     let mut file = crowded();
     let voice = file.subpatches.get_mut("voice").unwrap();
     voice.exposed.extend((0..5_000).map(|index| Exposed {
+        hover: None,
         name: format!("Light {index}"),
         module: 1,
         item: ItemRef::display("level"),
@@ -352,6 +355,7 @@ fn thousands_with_no_room_are_counted() {
     let exposed = &mut hierarchy.definitions.get_mut(&key).unwrap().exposed;
     for index in 0..5_000 {
         exposed.push(Exposed {
+            hover: None,
             name: format!("Light {index}"),
             module: 1,
             item: ItemRef::display("level"),
@@ -496,9 +500,10 @@ fn a_swap_inside_moves_no_widget_outside() {
         subpatch: Some("voice".into()),
         ..PatchModule::new(1, SUBPATCH_KIND)
     });
-    outer.modules.push(PatchModule::new(2, "loom.filter.multimode@2"));
+    outer.modules.push(PatchModule::new(2, filter::SVF.kind()));
     for (name, module, param) in [("A", 1, "cutoff"), ("B", 2, "cutoff")] {
         outer.exposed.push(Exposed {
+            hover: None,
             name: name.into(),
             module,
             item: ItemRef::param(param),
@@ -529,7 +534,7 @@ fn a_swap_inside_moves_no_widget_outside() {
         .map(|(_, id)| id)
         .unwrap();
     hierarchy
-        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.one-pole@1")
+        .swap_to_module(&mut controller, &|_| Layout::default(), slot, &filter::ONEPOLE.kind())
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     for level in [ModulePath::top(2), ModulePath::top(2).child(1)] {

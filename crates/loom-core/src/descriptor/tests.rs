@@ -1,12 +1,13 @@
 use super::*;
 use crate::descriptor::fixtures::*;
+use crate::{input_index, output_index, param_index};
 
 /// Looked up at compile time, the way modules name their indices.
-const NAMED_CUTOFF: usize = NAMED.param_index("cutoff").unwrap();
+const NAMED_CUTOFF: usize = param_index!(NAMED, "cutoff");
 
-const NAMED_CUTOFF_IN: usize = NAMED.input_index("cutoff").unwrap();
+const NAMED_CUTOFF_IN: usize = input_index!(NAMED, "cutoff");
 
-const NAMED_HIGH_OUT: usize = NAMED.output_index("high").unwrap();
+const NAMED_HIGH_OUT: usize = output_index!(NAMED, "high");
 
 /// Each lookup searches its own list, at compile time and at run time.
 #[test]
@@ -122,8 +123,8 @@ static COUNTED: ModuleDescriptor = ModuleDescriptor {
     data: &[],
     roles: &[],
 };
-const COUNTED_MODE: usize = COUNTED.param_index("mode").unwrap();
-const COUNTED_UNISON: usize = COUNTED.param_index("unison").unwrap();
+const COUNTED_MODE: usize = param_index!(COUNTED, "mode");
+const COUNTED_UNISON: usize = param_index!(COUNTED, "unison");
 
 /// The effective value of a count-filtered choice is the stored one when the
 /// count offers it, else the first choice offered there.
@@ -190,7 +191,7 @@ static COUNTED_EIGHT: ModuleDescriptor = ModuleDescriptor {
 /// a missing count offers Oldest and Quietest, so a stored Legato plays Oldest.
 #[test]
 fn a_missing_count_counts_as_its_default() {
-    let mode = COUNTED_EIGHT.param_index("mode").unwrap();
+    let mode = param_index!(COUNTED_EIGHT, "mode");
     assert_eq!(COUNTED_EIGHT.effective_value(mode, &[]), 0.0);
     assert_eq!(COUNTED.effective_value(COUNTED_MODE, &[]), 2.0);
 }
@@ -208,8 +209,8 @@ static BY_MODE: ModuleDescriptor = ModuleDescriptor {
     panel: Panel::EMPTY,
     ..COUNTED
 };
-const BY_MODE_MODE: usize = BY_MODE.param_index("mode").unwrap();
-const BY_MODE_DRIVE: usize = BY_MODE.param_index("drive").unwrap();
+const BY_MODE_MODE: usize = param_index!(BY_MODE, "mode");
+const BY_MODE_DRIVE: usize = param_index!(BY_MODE, "drive");
 
 /// A value that reads in dB by a choice takes the span of the choice held,
 /// and of the default choice when the values leave it out; typed text reads
@@ -285,10 +286,210 @@ fn a_span_by_choice_names_its_choice() {
         BY_MODE.range_text_at_defaults(BY_MODE_DRIVE).as_deref(),
         Some("0 to 1 (shown as 0 dB to +30 dB in Middle)")
     );
-    let mode = BY_MODE.param_index("mode").unwrap();
+    let mode = param_index!(BY_MODE, "mode");
     assert_eq!(
         BY_MODE.range_text_at_defaults(mode),
         Some(BY_MODE.params[mode].range_text())
     );
     assert_eq!(BY_MODE.range_text_at_defaults(BY_MODE.params.len()), None);
+}
+
+/// The default frame length of a loaded file: One cycle below 2,048 samples,
+/// and for a file that is not whole frames of 2,048 up to 65,536 samples;
+/// 2,048 otherwise (`docs/design/wavetables.md`, Frame length).
+#[test]
+fn a_loaded_file_takes_the_default_frame_length() {
+    assert_eq!(wavetable_default_length(600), 600);
+    assert_eq!(wavetable_default_length(1_500), 1_500);
+    assert_eq!(wavetable_default_length(3_000), 3_000);
+    assert_eq!(wavetable_default_length(2_048), 2_048);
+    assert_eq!(wavetable_default_length(64 * 1_024), 2_048);
+    assert_eq!(wavetable_default_length(65_536 + 1), 2_048);
+    assert_eq!(wavetable_default_length(256 * 4_096), 2_048);
+}
+
+/// A stated length is one of the five, or the whole file from 2 to 65,536
+/// samples, and never longer than the file (`docs/design/wavetables.md`, In
+/// the patch file).
+#[test]
+fn a_stated_frame_length_is_read_only_when_it_holds() {
+    for good in [256, 512, 1_024, 2_048, 3_000] {
+        assert_eq!(wavetable_length_problem(3_000, good), None, "{good}");
+    }
+    for bad in [0, 1, 300, 2_999, 8_192] {
+        assert!(wavetable_length_problem(3_000, bad).is_some(), "{bad}");
+    }
+    assert_eq!(
+        wavetable_length_problem(3_000, 4_096),
+        Some("the audio is shorter than one frame")
+    );
+    assert_eq!(wavetable_length_problem(2, 2), None);
+    assert!(wavetable_length_problem(1, 1).is_some());
+    assert!(wavetable_length_problem(65_537, 65_537).is_some());
+}
+
+/// The levels take 11.06 frames of 2,048 for each frame of 2,048, and 12.06
+/// for any other length, for the whole frames played, up to 256
+/// (`docs/design/wavetables.md`, rule 26).
+#[test]
+fn the_levels_count_for_the_frames_played() {
+    let mb = |samples: usize| (samples * 4) as f64 / 1e6;
+    let full = wavetable_level_samples(256 * 2_048, 2_048);
+    assert!((mb(full) - 23.2).abs() < 0.05, "{}", mb(full));
+    let narrow = wavetable_level_samples(256 * 1_024, 1_024);
+    assert!((mb(narrow) - 25.3).abs() < 0.05, "{}", mb(narrow));
+    assert_eq!(wavetable_frames(256 * 4_096, 2_048), 256, "at most 256 frames");
+    assert_eq!(wavetable_frames(3_000, 256), 11);
+    assert_eq!(
+        wavetable_level_samples(600, 600),
+        loom_dsp::wavetable::levels::ALL_SAMPLES
+    );
+}
+
+/// The Frame length list offers One cycle and each length that holds a frame
+/// and is not the whole file (`docs/design/wavetables.md`, the defaults and
+/// the list).
+#[test]
+fn the_frame_length_list_offers_what_holds_a_frame() {
+    use crate::wavetable_length_choices as choices;
+    assert_eq!(choices(1_500), [1_500, 256, 512, 1_024]);
+    assert_eq!(choices(1_024), [1_024, 256, 512]);
+    assert_eq!(choices(2_048), [2_048, 256, 512, 1_024]);
+    assert_eq!(choices(64 * 1_024), [65_536, 256, 512, 1_024, 2_048, 4_096]);
+    assert_eq!(choices(65_537), [256, 512, 1_024, 2_048, 4_096]);
+    assert_eq!(choices(3), [3]);
+    assert!(choices(1).is_empty());
+}
+
+/// [`COUNTED`] with a slot that shows in Oldest and Quietest, as `unison`
+/// does, and a slot that always shows.
+static COUNTED_SLOTS: ModuleDescriptor = ModuleDescriptor {
+    id: "test.counted_slots",
+    data: &[
+        crate::DataSlotSpec {
+            name: "notes",
+            label: "Notes",
+            description: "A test slot.",
+            kind: crate::DataKind::Notes,
+            saved: true,
+            default: crate::DataDefault::Empty,
+            shown_when: None,
+        }
+        .shown_when("mode", &[0, 1]),
+        crate::DataSlotSpec {
+            name: "always",
+            label: "Always",
+            description: "A test slot.",
+            kind: crate::DataKind::Notes,
+            saved: true,
+            default: crate::DataDefault::Empty,
+            shown_when: None,
+        },
+    ],
+    ..COUNTED
+};
+
+/// A slot hides by the effective choice, as a parameter does, and a slot
+/// with no condition, or an index past the slots, is shown.
+#[test]
+fn a_slot_hides_by_the_effective_choice() {
+    for values in [[8.0, 0.0, 1.0], [8.0, 2.0, 1.0], [1.0, 2.0, 1.0], [1.0, 0.0, 1.0]] {
+        let shown = COUNTED.is_shown(COUNTED_UNISON, &values);
+        assert_eq!(COUNTED_SLOTS.is_slot_shown(0, &values), shown, "{values:?}");
+        assert!(COUNTED_SLOTS.is_slot_shown(1, &values));
+        assert!(COUNTED_SLOTS.is_slot_shown(9, &values));
+    }
+}
+
+/// Bounds by a choice read every span at the defaults, and one span reads
+/// alone, with no empty alternative after it (ADR-0095).
+#[test]
+fn bounds_by_a_choice_name_each_alternative() {
+    static TWO: ModuleDescriptor = ModuleDescriptor {
+        id: "test.bounds-two",
+        params: &[
+            param("value", -1.0, 1.0, 0.0, "").bounds_per("range", &[(0.0, 1.0), (-1.0, 1.0)]),
+            param("range", 0.0, 1.0, 0.0, "")
+                .integer()
+                .choices(&["0 to 1", "-1 to 1"]),
+        ],
+        panel: Panel::EMPTY,
+        ..COUNTED
+    };
+    static ONE: ModuleDescriptor = ModuleDescriptor {
+        id: "test.bounds-one",
+        params: &[
+            param("value", -1.0, 1.0, 0.0, "").bounds_per("range", &[(0.0, 1.0)]),
+            param("range", 0.0, 0.0, 0.0, "").integer().choices(&["0 to 1"]),
+        ],
+        panel: Panel::EMPTY,
+        ..COUNTED
+    };
+    assert_eq!(
+        TWO.range_text_at_defaults(param_index!(TWO, "value")).as_deref(),
+        Some("0 to 1, or -1 to 1 on \"-1 to 1\"")
+    );
+    assert_eq!(
+        ONE.range_text_at_defaults(param_index!(ONE, "value")).as_deref(),
+        Some("0 to 1")
+    );
+}
+
+/// A shown number below 0 takes the true minus sign (U+2212), as wide as
+/// the plus, while a hyphen in a word stays (control-ranges.md, Showing the
+/// value): in the shared texts every face and readout writes with.
+#[test]
+fn shown_numbers_take_the_true_minus_sign() {
+    assert_eq!(minus_signs("-1 to 1"), "\u{2212}1 to 1");
+    assert_eq!(minus_signs("Pre-delay -3"), "Pre-delay \u{2212}3");
+    assert_eq!(minus_signs("Low-pass"), "Low-pass");
+    assert_eq!(percent_text(-0.4), "\u{2212}40%");
+    assert_eq!(percent_text(-0.001), "0%");
+    assert_eq!(note_text(-0.12 / 120.0), "C4 \u{2212}12¢");
+    assert_eq!(note_text(0.12 / 120.0), "C4 +12¢");
+    assert_eq!(note_text(-60.0 / 120.0), "C\u{2212}1");
+    assert_eq!(format::read_note_name("C\u{2212}1"), Some(-60.0));
+    assert_eq!(format::read_note_name("C-1"), Some(-60.0));
+    assert_eq!(crate::seconds_text(-0.0124, None), "\u{2212}12.4 ms");
+    let range = DisplayRange {
+        min: -1.0,
+        max: 1.0,
+        unit: "V",
+        format: DisplayFormat::Number { decimals: 2 },
+    };
+    assert_eq!(range.text(-0.42), "\u{2212}0.42 V");
+    assert_eq!(range.text(-0.001), "0.00 V");
+    assert_eq!(range.text(0.42), "0.42 V");
+}
+
+/// An output with a lamp beside its jack that shows only in mode 1.
+static LAMPED: ModuleDescriptor = ModuleDescriptor {
+    id: "test.lamped",
+    version: 1,
+    name: "Lamped",
+    category: "Test",
+    family: crate::Family::Interface,
+    description: "",
+    inputs: &[],
+    outputs: &[port("out")],
+    params: &[param("mode", 0.0, 1.0, 0.0, "").integer().choices(&["Plain", "Lit"])],
+    role: ModuleRole::UnitDelay,
+    panel: Panel::new(
+        3,
+        3,
+        &[Widget::light(0, 0, "lit").beside("out").shown_when("mode", &[1])],
+    ),
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// A hidden lamp beside a jack counts for nothing, so a tile whose only
+/// lamp is hidden keeps the plain output column, as the canvas draws it
+/// (module-faces.md, A lamp beside one jack).
+#[test]
+fn a_hidden_lamp_does_not_widen_the_outputs() {
+    assert!(!LAMPED.has_port_lamp(&[]), "hidden at the default mode");
+    assert!(!LAMPED.has_port_lamp(&[0.0]));
+    assert!(LAMPED.has_port_lamp(&[1.0]));
 }

@@ -1,5 +1,7 @@
 use super::*;
 use crate::ui_test::Ui;
+use loom_core::{input, output, param, param_index};
+use loom_modules::{display, filter, io, level, lfo, math, osc, test_modules};
 use loom_ui_core::{Key, Modifiers};
 
 const NONE: Modifiers = Modifiers::NONE;
@@ -220,9 +222,9 @@ fn a_newly_ready_tile_can_precede_an_independent_source() {
     use loom_core::{InputRef, OutputRef};
     let mut app = crate::tests::app();
     let controller = &mut app.session.controller;
-    let a = controller.add_module("loom.osc.sine").unwrap();
-    let b = controller.add_module("loom.filter.multimode").unwrap();
-    let c = controller.add_module("loom.osc.sine").unwrap();
+    let a = controller.add_module(&osc::SINE).unwrap();
+    let b = controller.add_module(&filter::SVF).unwrap();
+    let c = controller.add_module(&osc::SINE).unwrap();
     controller
         .connect(OutputRef { module: a, port: 0 }, InputRef { module: b, port: 0 })
         .unwrap();
@@ -314,12 +316,26 @@ fn open_branch(ui: &mut Ui) {
     );
 }
 
+/// A branching cable's jump list shows in the sidebar, so it opens a
+/// closed one (visual-system.md, The sidebar).
+#[test]
+fn the_jump_list_opens_a_closed_sidebar() {
+    let mut ui = Ui::with_app(crate::tests::app_with_text(include_str!(
+        "../../../../patch-library/patches/subtractive.ron"
+    )));
+    ui.send(Message::ToggleSidebar);
+    let _ = ui.redraw();
+    assert!(!ui.app().sidebar_open);
+    open_branch(&mut ui);
+    assert!(ui.app().sidebar_open);
+}
+
 /// Save and Run reach the app while a jump list is open. A canvas press dismisses it.
 #[test]
 fn the_jump_list_only_takes_its_navigation_keys_and_closes_on_click() {
     use crate::files::fake;
     let mut ui = Ui::with_app(crate::tests::app_with_text(include_str!(
-        "../../../../examples/patches/subtractive.ron"
+        "../../../../patch-library/patches/subtractive.ron"
     )));
     open_branch(&mut ui);
 
@@ -436,9 +452,9 @@ fn f6_leaves_a_field_and_does_nothing_under_an_overlay() {
     ui.redraw();
     let field = crate::inspector::ids::part(
         &crate::inspector::ids::row(4, crate::inspector::ids::Kind::Param, "cutoff"),
-        "field",
+        "value",
     );
-    ui.focus(&field);
+    ui.open_value_field(4, 0);
     assert_eq!(focused(&mut ui), field);
     f6(&mut ui, false);
     ui.redraw();
@@ -497,7 +513,7 @@ fn ctrl_tab_leaves_a_range_part_for_the_next_region() {
         .app_mut()
         .session
         .controller
-        .add_module("test.panel")
+        .add_module(&test_modules::PANEL)
         .expect("a built-in module");
     ui.app_mut().commit();
     ui.send(Message::Inspector(crate::inspector::Message::SelectModule(id.0)));
@@ -508,7 +524,7 @@ fn ctrl_tab_leaves_a_range_part_for_the_next_region() {
     ui.redraw();
     let low = |ui: &Ui| {
         let node = ui.app().session.controller.graph().node(id).expect("the module");
-        node.params[node.descriptor.param_index("span_low").expect("a low handle")]
+        node.params[param!(test_modules::PANEL, "span_low").index()]
     };
     let at = ui.control(id.0, "span_high");
     ui.move_to(at);
@@ -573,7 +589,7 @@ fn module_names_are_shared_across_navigation_views_and_the_matrix() {
         module: ModuleId(5),
         port: 0,
     };
-    let cutoff = loom_modules::filter::SVF.param_index("cutoff").unwrap();
+    let cutoff = param_index!(filter::SVF, "cutoff");
     app.session
         .controller
         .add_assignment(source, ModuleId(4), cutoff, 0.5)
@@ -792,7 +808,12 @@ fn drawing_changes_preserve_the_structure_and_a_cable_rebuilds_it() {
     ui.app_mut()
         .session
         .controller
-        .connect_named(loom_core::ModuleId(saw), "out", loom_core::ModuleId(scale), "in")
+        .connect_ports(
+            loom_core::ModuleId(saw),
+            output!(osc::SAW, "out"),
+            loom_core::ModuleId(scale),
+            input!(level::SCALE, "in"),
+        )
         .unwrap();
     ui.app_mut().commit();
     assert_ne!(ui.app().session.patch_map.generation, initial);
@@ -802,22 +823,25 @@ fn drawing_changes_preserve_the_structure_and_a_cable_rebuilds_it() {
 fn feedback_fixture(with_delay: bool) -> (App, loom_core::ModuleId, loom_core::ModuleId) {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    let a = c.add_module("loom.level.factor-offset").unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    let a = c.add_module(&level::SCALE).unwrap();
     let b = c
-        .add_module(if with_delay {
-            "loom.route.one-sample-delay"
-        } else {
-            "loom.math.multiply"
-        })
+        .add_module(if with_delay { &io::UNIT_DELAY } else { &math::MUL })
         .unwrap();
-    c.connect_named(a, "out", out, "in").unwrap();
-    c.connect_named(a, "out", b, if with_delay { "in" } else { "a" })
+    c.connect_ports(a, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
-    if with_delay {
-        c.connect_named(b, "out", a, "in").unwrap();
+    let b_in = if with_delay {
+        input!(io::UNIT_DELAY, "in")
     } else {
-        c.add_assignment_named(b, "out", a, "factor", 0.25).unwrap();
+        input!(math::MUL, "a")
+    };
+    c.connect_ports(a, output!(level::SCALE, "out"), b, b_in).unwrap();
+    if with_delay {
+        c.connect_ports(b, output!(io::UNIT_DELAY, "out"), a, input!(level::SCALE, "in"))
+            .unwrap();
+    } else {
+        c.assign(b, output!(math::MUL, "out"), a, param!(level::SCALE, "factor"), 0.25)
+            .unwrap();
     }
     app.commit();
     (app, a, b)
@@ -855,14 +879,18 @@ fn loop_rows_describe_user_delays_and_assignment_delays() {
 fn loop_rows_keep_run_order_when_it_differs_from_id_order() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let a = c.add_module("loom.math.multiply").unwrap();
-    let b = c.add_module("loom.math.multiply").unwrap();
-    let d = c.add_module("loom.math.multiply").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(a, "out", d, "a").unwrap();
-    c.connect_named(d, "out", b, "a").unwrap();
-    c.connect_named(b, "out", a, "a").unwrap();
-    c.connect_named(a, "out", out, "in").unwrap();
+    let a = c.add_module(&math::MUL).unwrap();
+    let b = c.add_module(&math::MUL).unwrap();
+    let d = c.add_module(&math::MUL).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(a, output!(math::MUL, "out"), d, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(d, output!(math::MUL, "out"), b, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(b, output!(math::MUL, "out"), a, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(a, output!(math::MUL, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     app.commit();
 
     let report = &app.session.controller.last_report().loops[0];
@@ -893,7 +921,13 @@ fn assignments_from_an_output_keep_distinct_rows() {
     let second = app
         .session
         .controller
-        .add_assignment_named(ModuleId(lfo), "out", ModuleId(filter), "resonance", 0.5)
+        .assign(
+            ModuleId(lfo),
+            output!(lfo::LFO, "out"),
+            ModuleId(filter),
+            param!(filter::SVF, "resonance"),
+            0.5,
+        )
         .unwrap();
     app.commit();
     app.session.outline.set_expanded(row(lfo), true);
@@ -951,9 +985,14 @@ fn down_visits_every_tile_and_monitor_only_sections_survive_a_pan() {
     let mut app = crate::ui_test::open_app("subtractive.ron");
     let scope = tile_named(&app, "Scope");
     let c = &mut app.session.controller;
-    let monitor = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(monitor, "out", loom_core::ModuleId(scope), "in")
-        .unwrap();
+    let monitor = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(
+        monitor,
+        output!(osc::SINE, "out"),
+        loom_core::ModuleId(scope),
+        input!(display::SCOPE, "in"),
+    )
+    .unwrap();
     app.commit();
     let mut ui = Ui::with_app(app);
     let heard = &ui.app().session.patch_map.structure.heard;
@@ -1008,8 +1047,8 @@ fn tile_moves_reorder_independent_modules_only_at_the_end() {
     use loom_canvas::CanvasEvent;
     use loom_ui_core::Vector;
     let mut app = crate::tests::app();
-    let first = app.session.controller.add_module("loom.osc.sine").unwrap();
-    let second = app.session.controller.add_module("loom.osc.sine").unwrap();
+    let first = app.session.controller.add_module(&osc::SINE).unwrap();
+    let second = app.session.controller.add_module(&osc::SINE).unwrap();
     app.session.positions.insert(first.0, (0.0, 0.0));
     app.session.positions.insert(second.0, (0.0, 500.0));
     app.commit();
@@ -1042,9 +1081,11 @@ fn tile_moves_reorder_independent_modules_only_at_the_end() {
 /// The right column returns to the Inspector field last reached with plain Tab.
 #[test]
 fn region_keys_remember_a_later_inspector_field() {
-    let mut ui = Ui::open("subtractive.ron");
+    let mut ui = Ui::open("../../examples/dev/blank-info.ron");
     region(&mut ui, false);
     assert_eq!(focused(&mut ui), crate::patch_info::authors_part());
+    // Past Add credit.
+    ui.tap(Key::Tab, NONE);
     ui.tap(Key::Tab, NONE);
     assert_eq!(focused(&mut ui), crate::patch_info::tags_part());
     region(&mut ui, false);
@@ -1150,9 +1191,9 @@ fn a_reader_focus_on_the_toolbar_takes_it_from_the_outline() {
     let mut ui = Ui::open("subtractive.ron");
     ui.tap(Key::Character('o'), NONE);
     assert!(focused(&mut ui).is_under(&tree_id()), "an outline row");
-    let new = crate::toolbar::toolbar_id().with("new");
-    ui.a11y_action(&new, accesskit::Action::Focus);
-    assert_eq!(focused(&mut ui), new);
+    let file = crate::toolbar::toolbar_id().with("file");
+    ui.a11y_action(&file, accesskit::Action::Focus);
+    assert_eq!(focused(&mut ui), file);
     assert!(!ui.app().session.outline.active);
 }
 
@@ -1164,7 +1205,7 @@ fn a_reader_focus_on_the_toolbar_takes_it_from_the_outline() {
 fn a_real_press_after_a_scripted_one_held_on_the_jump_list_closes_it() {
     use crate::pointer::{Aim, Step};
     let mut ui = Ui::with_app(crate::tests::app_with_text(include_str!(
-        "../../../../examples/patches/subtractive.ron"
+        "../../../../patch-library/patches/subtractive.ron"
     )));
     open_branch(&mut ui);
     ui.lay_out_panels();
@@ -1222,7 +1263,7 @@ fn the_frames_nodes_have_bounds() {
     // the tree reports the list's rows, placed, and none of the inspector,
     // which is not drawn.
     let mut ui = Ui::with_app(crate::tests::app_with_text(include_str!(
-        "../../../../examples/patches/subtractive.ron"
+        "../../../../patch-library/patches/subtractive.ron"
     )));
     ui.send(Message::Matrix(crate::MatrixEvent::Tab(crate::RightTab::Inspector)));
     open_branch(&mut ui);
@@ -1278,4 +1319,71 @@ fn a_map_line_takes_its_cables_role() {
             assert_eq!(line.kind, loom_canvas::MapLineKind::Signal(first.role), "{patch}");
         }
     }
+}
+
+/// The expanded state of the outline row `id`, as the screen reader hears
+/// it.
+fn expanded(ui: &mut Ui, id: &UiId) -> Option<bool> {
+    ui.app()
+        .outline_rows()
+        .iter()
+        .find(|row| &row.id == id)
+        .and_then(|row| row.expanded)
+}
+
+/// A click anywhere on a grouping row, which has nothing else to select,
+/// opens or closes it; a click on a module row's words selects it and
+/// leaves it as it is, and a click on its mark opens or closes it. The
+/// mark's target is 24 px or more (SC 2.5.8; visual-system.md, The
+/// sidebar; designer, 2026-12-19).
+#[test]
+fn a_click_on_a_grouping_row_or_a_mark_opens_and_closes_it() {
+    let mut ui = Ui::open("fm-feedback.ron");
+    ui.tap(Key::Character('o'), NONE);
+    let group = loop_id(
+        ui.app()
+            .session
+            .patch_map
+            .structure
+            .loops
+            .first()
+            .expect("one feedback loop"),
+    );
+    assert_eq!(expanded(&mut ui, &group), Some(true));
+    // Its words, right of the mark: the whole row is the target.
+    let words = ui.box_of(&group);
+    ui.move_to(Point::new(words.x + words.width * 0.75, words.center().y));
+    ui.press();
+    ui.release();
+    assert_eq!(
+        expanded(&mut ui, &group),
+        Some(false),
+        "a grouping row closes on a click"
+    );
+    assert_eq!(focused(&mut ui), group);
+    ui.click_at(&group);
+    assert_eq!(expanded(&mut ui, &group), Some(true), "and opens again");
+
+    let module = ui
+        .app()
+        .outline_rows()
+        .iter()
+        .find(|row| row.target.is_some() && row.expanded == Some(false))
+        .expect("a closed module row")
+        .id
+        .clone();
+    let words = ui.box_of(&module);
+    ui.move_to(Point::new(words.x + words.width * 0.75, words.center().y));
+    ui.press();
+    ui.release();
+    assert_eq!(focused(&mut ui), module, "a click on its words selects it");
+    assert_eq!(expanded(&mut ui, &module), Some(false), "and leaves it closed");
+    let mark = module.clone().with(panel::MARK);
+    let target = ui.box_of(&mark);
+    assert!(target.width >= 24.0 && target.height >= 24.0, "{target:?}");
+    ui.click_at(&mark);
+    assert_eq!(expanded(&mut ui, &module), Some(true), "its mark opens it");
+    assert_eq!(focused(&mut ui), module);
+    ui.click_at(&mark);
+    assert_eq!(expanded(&mut ui, &module), Some(false), "and closes it");
 }

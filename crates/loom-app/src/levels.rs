@@ -855,9 +855,9 @@ impl App {
         level: ModulePath,
         added: Added,
     ) {
-        if let Some(limit) = self.added_audio_past(added.amounts) {
+        if let Some(why) = self.item_past(added.amounts, &added.patch) {
             let name = name::shown(&item.name);
-            self.alerts.warn(format!("Cannot insert {name}: {limit}"));
+            self.alerts.warn(format!("Cannot insert {name}: {why}"));
             return;
         }
         self.session.audio.store.looks.add(&added.looks);

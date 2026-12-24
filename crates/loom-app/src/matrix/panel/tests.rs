@@ -48,7 +48,9 @@ fn first(ui: &Ui) -> loom_core::Assignment {
 }
 
 /// A new base value changes both the visible range and the Depth
-/// slider's spoken description. The same focused cell keeps its node.
+/// slider's spoken description, which says the depth with its unit first,
+/// since the value is a bare number (ui-layer.md, section 7, rule 4). The
+/// same focused cell keeps its node.
 #[test]
 fn a_new_base_value_updates_the_range_in_place() {
     let mut ui = matrix_open();
@@ -73,7 +75,8 @@ fn a_new_base_value_updates_the_range_in_place() {
     assert!(ui.text(range).is_some());
     let after = ui.a11y_tree();
     let slider = after.node_by_id(&cell);
-    assert_eq!(slider.description(), Some(range));
+    let said = crate::modulation::depth_text(first(&ui).depth);
+    assert_eq!(slider.description(), Some(format!("{said}, {range}").as_str()));
     assert_eq!(slider.node_id(), id);
     assert_eq!(focused(&ui), Some(cell));
 }
@@ -374,7 +377,7 @@ fn a_screen_reader_meets_a_list_of_cards() {
         assert_eq!(item.name(), Some(name.as_str()));
         assert_eq!(item.position_in_set(), Some(at));
         for (column, role) in [
-            (Column::On, accesskit::Role::CheckBox),
+            (Column::On, accesskit::Role::Switch),
             (Column::Source, accesskit::Role::ComboBox),
             (Column::Target, accesskit::Role::ComboBox),
             (Column::Polarity, accesskit::Role::ComboBox),
@@ -382,7 +385,18 @@ fn a_screen_reader_meets_a_list_of_cards() {
         ] {
             assert_eq!(tree.node_by_id(&access::cell(id, column)).role(), role, "{column:?}");
         }
-        assert_eq!(tree.node_by_id(&access::remove(id)).role(), accesskit::Role::Button);
+        // The × says which card it takes out, and is a target of 24 px or
+        // more each way (designer, 2026-12-19).
+        let remove = tree.node_by_id(&access::remove(id));
+        assert_eq!(remove.role(), accesskit::Role::Button);
+        let named = format!("Remove {} to {}", row.source, row.target);
+        assert_eq!(remove.name(), Some(named.as_str()));
+        let target = remove.bounds().expect("the ×'s bounds");
+        assert!(target.width() >= 24.0 && target.height() >= 24.0, "{target:?}");
+        assert_eq!(
+            tree.node_by_id(&access::cell(id, Column::On)).name(),
+            Some("Modulation on")
+        );
     }
     assert!(tree.node_by_id(&cell(1, Column::On)).is_focused());
 }
@@ -516,7 +530,7 @@ fn an_invalid_depth_draft_commits_nothing_on_leaving() {
     assert_eq!(first(&ui).depth, 0.08, "the depth stays");
     assert!(ui.app().session.matrix.edit.is_none(), "the draft goes");
     assert!(
-        ui.app().alerts.status().contains("not changed"),
+        ui.app().alerts.status().contains("not used"),
         "{}",
         ui.app().alerts.status()
     );
@@ -684,4 +698,180 @@ fn a_cards_own_source_renames_or_joins_the_shared_options() {
     assert_eq!(joined[1], "Inside a sub-patch");
     assert_eq!(joined[0], shared[0]);
     assert_eq!(&joined[2..], &shared[1..]);
+}
+
+/// A card's depth is a value box, as the inspector card's (visual-system.md,
+/// The inspector): a Slider named Depth to a screen reader, with its bar
+/// under it, clear of the focus ring. The grid keeps its arrows on the
+/// Depth cell; a typed character opens the box for typing, starting with
+/// it, and Enter applies the depth as one undo step, back on the cell.
+#[test]
+fn a_cards_depth_is_a_value_box_the_grid_types_into() {
+    let mut ui = matrix_open();
+    let id = AssignmentId(ui.app().matrix_model().rows[0].id);
+    key(&mut ui, Key::End);
+    let depth = access::cell(id, Column::Depth);
+    assert_eq!(focused(&ui), Some(depth.clone()));
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&depth).role(), accesskit::Role::Slider);
+    assert_eq!(tree.node_by_id(&depth).name(), Some("Depth"));
+    let shown = ui.runtime().bounds(&depth).expect("the depth box");
+    let bar = ui
+        .runtime()
+        .bounds(&access::row(id).with("reach"))
+        .expect("the depth's bar");
+    assert!(
+        bar.y >= shown.y + shown.height + crate::style::FOCUS_RING_CLEAR - 0.5,
+        "the bar sits under the box, clear of the ring: {shown:?} {bar:?}"
+    );
+
+    key(&mut ui, Key::Left);
+    assert_eq!(
+        focused(&ui),
+        Some(access::cell(id, Column::Polarity)),
+        "Left is the grid's"
+    );
+    key(&mut ui, Key::Right);
+    let depth_now = |ui: &Ui| ui.app().session.controller.graph().assignment(id).unwrap().depth;
+    let steps = ui.app().session.edits.history.len();
+    ui.typewrite("-40");
+    let _ = ui.redraw();
+    assert_eq!(
+        ui.runtime().focused_field(),
+        Some(&depth),
+        "a digit opens it for typing"
+    );
+    key(&mut ui, Key::Enter);
+    assert!((depth_now(&ui) + 0.4).abs() < 1e-6, "{}", depth_now(&ui));
+    assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
+    assert!(ui.app().session.matrix.edit.is_none());
+    assert_eq!(focused(&ui), Some(depth.clone()), "back on the cell");
+    let fill = ui
+        .runtime()
+        .bounds(&access::row(id).with("reach").with("fill"))
+        .expect("the bar's fill");
+    assert!(
+        (fill.width - shown.width * 0.2).abs() <= 1.0,
+        "40% of the half: {shown:?} {fill:?}"
+    );
+    assert!(
+        fill.x + fill.width <= shown.x + shown.width / 2.0 + 0.5,
+        "a negative depth grows left of the middle: {shown:?} {fill:?}"
+    );
+}
+
+/// Two characters typed on the depth box before the field takes its
+/// place both reach the draft: the second joins the first, as on the
+/// inspector card.
+#[test]
+fn characters_typed_before_the_field_draws_join_the_draft() {
+    let mut ui = matrix_open();
+    let id = AssignmentId(ui.app().matrix_model().rows[0].id);
+    ui.send(Message::Matrix(Event::DepthOpen(id, Some("-".to_string()))));
+    ui.send(Message::Matrix(Event::DepthOpen(id, Some("4".to_string()))));
+    assert_eq!(
+        ui.app().session.matrix.edit.as_ref().map(|edit| edit.depth.as_str()),
+        Some("-4")
+    );
+}
+
+/// A keyboard user steps the depth without typing a number: Enter opens
+/// the Depth cell's field, and there Up and Down step the depth by 1% and
+/// Page Up and Page Down by 10%, kept within -100% to 100%. Each step plays
+/// at once: the graph has it and it is sent to the engine, so the player
+/// hears it. Enter closes the steps as one undo step and hands the arrows
+/// back to the grid; Escape takes them back to the depth the field opened
+/// with, adding no undo step; leaving by Tab keeps them, as one undo step,
+/// and drops only text that is no depth (navigator, 2026-12-19; the
+/// WAI-ARIA data grid pattern, the cell's widget).
+#[test]
+fn the_open_depth_field_steps_live_with_the_arrows_and_page_keys() {
+    let mut ui = matrix_open();
+    let id = AssignmentId(ui.app().matrix_model().rows[0].id);
+    let depth_now = |ui: &Ui| ui.app().session.controller.graph().assignment(id).unwrap().depth;
+    let draft = |ui: &Ui| ui.app().session.matrix.edit.as_ref().map(|edit| edit.depth.clone());
+    let sent = |ui: &Ui| !ui.app().session.controller.has_uncommitted_changes();
+    let start = depth_now(&ui);
+    let at = |percent: f32| ((start * 100.0).round() + percent) / 100.0;
+    let steps = ui.app().session.edits.history.len();
+    key(&mut ui, Key::End);
+    key(&mut ui, Key::Enter);
+    key(&mut ui, Key::Up);
+    assert_eq!(draft(&ui), Some(crate::modulation::depth_text(at(1.0))), "Up steps 1%");
+    assert!(
+        (depth_now(&ui) - at(1.0)).abs() < 1e-6,
+        "the step plays: {}",
+        depth_now(&ui)
+    );
+    assert!(sent(&ui), "the engine has it");
+    key(&mut ui, Key::PageDown);
+    key(&mut ui, Key::Down);
+    assert_eq!(
+        draft(&ui),
+        Some(crate::modulation::depth_text(at(-10.0))),
+        "Page Down steps 10%"
+    );
+    // Ctrl or Cmd with Up and Down takes the same big step, for a keyboard
+    // with no Page keys.
+    key_with(&mut ui, Key::Up, Modifiers::platform_shortcut());
+    assert_eq!(
+        draft(&ui),
+        Some(crate::modulation::depth_text(at(0.0))),
+        "the shortcut and Up steps 10%"
+    );
+    key_with(&mut ui, Key::Down, Modifiers::platform_shortcut());
+    assert_eq!(
+        draft(&ui),
+        Some(crate::modulation::depth_text(at(-10.0))),
+        "the shortcut and Down steps 10%"
+    );
+    assert!((depth_now(&ui) - at(-10.0)).abs() < 1e-6, "{}", depth_now(&ui));
+    key(&mut ui, Key::Enter);
+    assert!((depth_now(&ui) - at(-10.0)).abs() < 1e-6, "{}", depth_now(&ui));
+    assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
+    assert_eq!(focused(&ui), Some(access::cell(id, Column::Depth)));
+    key(&mut ui, Key::Up);
+    assert_eq!(ui.app().session.matrix.selected, Some(id));
+    assert!(
+        ui.app().session.matrix.edit.is_none(),
+        "the arrows are the grid's again"
+    );
+    ui.app_mut().undo();
+    assert!((depth_now(&ui) - start).abs() < 1e-6, "one undo takes back every step");
+
+    let steps = ui.app().session.edits.history.len();
+    ui.send(Message::Matrix(Event::Select(id, Column::Depth)));
+    key(&mut ui, Key::Enter);
+    for _ in 0..30 {
+        key(&mut ui, Key::PageUp);
+    }
+    assert_eq!(draft(&ui).as_deref(), Some("+100%"), "kept within 100%");
+    assert!((depth_now(&ui) - 1.0).abs() < 1e-6, "played");
+    key(&mut ui, Key::Escape);
+    assert!((depth_now(&ui) - start).abs() < 1e-6, "Escape takes the steps back");
+    assert!(sent(&ui), "and the engine has that");
+    assert_eq!(ui.app().session.edits.history.len(), steps, "no undo step");
+    assert!(ui.app().session.matrix.edit.is_none());
+
+    // Leaving any other way keeps the last depth heard, as one undo step,
+    // even when the text typed after the steps is no depth: only Escape
+    // takes steps back (navigator, 2026-12-19).
+    ui.send(Message::Matrix(Event::Select(id, Column::Depth)));
+    key(&mut ui, Key::Enter);
+    key(&mut ui, Key::Up);
+    key(&mut ui, Key::Up);
+    ui.typewrite("x");
+    let typed = draft(&ui).unwrap_or_default();
+    assert!(crate::matrix::parse_depth(&typed).is_none(), "no depth: {typed}");
+    key(&mut ui, Key::Tab);
+    assert!(ui.app().session.matrix.edit.is_none(), "the text is dropped");
+    assert!(
+        (depth_now(&ui) - at(2.0)).abs() < 1e-6,
+        "the steps stay: {}",
+        depth_now(&ui)
+    );
+    // The history's length counts the step undone above, which this one
+    // replaces, so one undo shows the steps were one step.
+    ui.app_mut().undo();
+    assert!((depth_now(&ui) - start).abs() < 1e-6, "one undo takes back both steps");
 }

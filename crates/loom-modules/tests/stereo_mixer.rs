@@ -2,9 +2,12 @@
 //! input is panned with the -3 dB constant-power law, a stereo input is
 //! balanced, and a change of cable width glides over the cable fade.
 
-use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, ProbeKind, create_engine};
+use loom_core::{
+    EngineConfig, EngineParts, ModuleId, OutputKey, OutputSafety, ProbeKind, create_engine, input, output, param,
+    param_index,
+};
 use loom_dsp::blend::{balance, pan};
-use loom_modules::mix;
+use loom_modules::{math, mix};
 use loom_test::{Harness, Signal};
 use std::f32::consts::FRAC_1_SQRT_2;
 
@@ -15,8 +18,14 @@ const RATE: f32 = 48_000.0;
 /// have a stereo input so the output has both sides.
 fn last_sides(harness: &Harness) -> (f32, f32) {
     let render = harness.render();
-    let left = *render.voice_output("out", 0, 0).last().unwrap();
-    let right = *render.voice_output("out", 0, 1).last().unwrap();
+    let left = *render
+        .voice_output(output!(mix::STEREO_MIXER, "out"), 0, 0)
+        .last()
+        .unwrap();
+    let right = *render
+        .voice_output(output!(mix::STEREO_MIXER, "out"), 0, 1)
+        .last()
+        .unwrap();
     (left, right)
 }
 
@@ -26,9 +35,12 @@ fn mono_at(pan: f32) -> (f32, f32) {
     last_sides(
         &Harness::new(&mix::STEREO_MIXER)
             .frames(64)
-            .stereo_input("in1", [Signal::constant(0.0), Signal::constant(0.0)])
-            .input("in2", Signal::constant(0.5))
-            .param("pan2", pan),
+            .stereo_input(
+                input!(mix::STEREO_MIXER, "in1"),
+                [Signal::constant(0.0), Signal::constant(0.0)],
+            )
+            .input(input!(mix::STEREO_MIXER, "in2"), Signal::constant(0.5))
+            .param(param!(mix::STEREO_MIXER, "pan2"), pan),
     )
 }
 
@@ -52,8 +64,11 @@ fn stereo_at(pan: f32) -> (f32, f32) {
     last_sides(
         &Harness::new(&mix::STEREO_MIXER)
             .frames(64)
-            .stereo_input("in1", [Signal::constant(0.5), Signal::constant(-0.25)])
-            .param("pan1", pan),
+            .stereo_input(
+                input!(mix::STEREO_MIXER, "in1"),
+                [Signal::constant(0.5), Signal::constant(-0.25)],
+            )
+            .param(param!(mix::STEREO_MIXER, "pan1"), pan),
     )
 }
 
@@ -80,12 +95,15 @@ fn levels_mutes_and_the_sum_match_the_mixer() {
     let (left, right) = last_sides(
         &Harness::new(&mix::STEREO_MIXER)
             .frames(512)
-            .stereo_input("in1", [Signal::constant(0.5), Signal::constant(0.25)])
-            .input("in2", Signal::constant(1.0))
-            .input("in3", Signal::constant(1.0))
-            .param("level1", 2.0)
-            .param("pan2", -1.0)
-            .param("mute3", 1.0),
+            .stereo_input(
+                input!(mix::STEREO_MIXER, "in1"),
+                [Signal::constant(0.5), Signal::constant(0.25)],
+            )
+            .input(input!(mix::STEREO_MIXER, "in2"), Signal::constant(1.0))
+            .input(input!(mix::STEREO_MIXER, "in3"), Signal::constant(1.0))
+            .param(param!(mix::STEREO_MIXER, "level1"), 2.0)
+            .param(param!(mix::STEREO_MIXER, "pan2"), -1.0)
+            .param(param!(mix::STEREO_MIXER, "mute3"), 1.0),
     );
     assert!((left - 2.0).abs() < 1e-6, "{left}");
     assert!((right - 0.5).abs() < 1e-6, "{right}");
@@ -96,12 +114,15 @@ fn levels_mutes_and_the_sum_match_the_mixer() {
 fn block_sizes_give_the_same_output() {
     Harness::new(&mix::STEREO_MIXER)
         .seconds(0.05)
-        .stereo_input("in1", [Signal::phase(100.0), Signal::phase(150.0)])
-        .input("in2", Signal::phase(220.0))
-        .param_at(0.01, "pan1", 0.7)
-        .param_at(0.02, "pan2", -0.4)
-        .param_at(0.03, "mute2", 1.0)
-        .param_at(0.03, "level1", 0.5)
+        .stereo_input(
+            input!(mix::STEREO_MIXER, "in1"),
+            [Signal::phase(100.0), Signal::phase(150.0)],
+        )
+        .input(input!(mix::STEREO_MIXER, "in2"), Signal::phase(220.0))
+        .param_at(0.01, param!(mix::STEREO_MIXER, "pan1"), 0.7)
+        .param_at(0.02, param!(mix::STEREO_MIXER, "pan2"), -0.4)
+        .param_at(0.03, param!(mix::STEREO_MIXER, "mute2"), 1.0)
+        .param_at(0.03, param!(mix::STEREO_MIXER, "level1"), 0.5)
         .check_block_sizes();
 }
 
@@ -120,35 +141,57 @@ fn engine() -> EngineParts {
 fn width_changes(pan: f32) -> [Vec<f32>; 2] {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let left_source = c.add_module("loom.math.constant").unwrap();
-    let right_source = c.add_module("loom.math.constant").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    let mixer = c.add_module("loom.mix.stereo").unwrap();
-    let split = c.add_module("loom.mix.split").unwrap();
-    c.set_param_named(left_source, "value", 0.5).unwrap();
-    c.set_param_named(right_source, "value", -0.25).unwrap();
-    c.set_param_named(mixer, "pan1", pan).unwrap();
-    c.connect_named(left_source, "out", join, "left").unwrap();
-    c.connect_named(right_source, "out", join, "right").unwrap();
-    c.connect_named(join, "out", mixer, "in1").unwrap();
-    c.connect_named(mixer, "out", split, "in").unwrap();
-    let probes = ["left", "right"].map(|side| {
-        let output = c.output_ref(split, side).unwrap();
+    let left_source = c.add_module(&math::CONSTANT).unwrap();
+    let right_source = c.add_module(&math::CONSTANT).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let mixer = c.add_module(&mix::STEREO_MIXER).unwrap();
+    let split = c.add_module(&mix::SPLIT).unwrap();
+    c.set(left_source, param!(math::CONSTANT, "value"), 0.5).unwrap();
+    c.set(right_source, param!(math::CONSTANT, "value"), -0.25).unwrap();
+    c.set(mixer, param!(mix::STEREO_MIXER, "pan1"), pan).unwrap();
+    c.connect_ports(
+        left_source,
+        output!(math::CONSTANT, "out"),
+        join,
+        input!(mix::JOIN, "left"),
+    )
+    .unwrap();
+    c.connect_ports(
+        right_source,
+        output!(math::CONSTANT, "out"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), mixer, input!(mix::STEREO_MIXER, "in1"))
+        .unwrap();
+    c.connect_ports(
+        mixer,
+        output!(mix::STEREO_MIXER, "out"),
+        split,
+        input!(mix::SPLIT, "in"),
+    )
+    .unwrap();
+    let probes = [output!(mix::SPLIT, "left"), output!(mix::SPLIT, "right")].map(|side| {
+        let output = c.output(split, side).unwrap();
         c.add_probe(output, ProbeKind::Scope).unwrap()
     });
     c.commit().unwrap();
     let mut out = [Vec::new(), Vec::new()];
     run(&mut parts, probes, 512, &mut out);
-    connect(&mut parts, left_source, mixer);
+    connect(&mut parts, left_source, output!(math::CONSTANT, "out"), mixer);
     run(&mut parts, probes, 960, &mut out);
-    connect(&mut parts, join, mixer);
+    connect(&mut parts, join, output!(mix::JOIN, "out"), mixer);
     run(&mut parts, probes, 960, &mut out);
     out
 }
 
-/// Cables `from`'s `out` into the mixer's `in1` and commits.
-fn connect(parts: &mut EngineParts, from: ModuleId, mixer: ModuleId) {
-    parts.controller.connect_named(from, "out", mixer, "in1").unwrap();
+/// Cables output `out` of `from` into the mixer's `in1` and commits.
+fn connect(parts: &mut EngineParts, from: ModuleId, out: OutputKey, mixer: ModuleId) {
+    parts
+        .controller
+        .connect_ports(from, out, mixer, input!(mix::STEREO_MIXER, "in1"))
+        .unwrap();
     parts.controller.commit().unwrap();
 }
 
@@ -214,7 +257,7 @@ fn a_change_of_width_glides_over_the_cable_fade() {
 /// side as its letter or its whole word: "L 40" and "Left 40" are the same.
 #[test]
 fn a_pan_types_in_as_a_letter_or_a_word() {
-    let spec = &mix::STEREO_MIXER.params[mix::STEREO_MIXER.param_index("pan1").unwrap()];
+    let spec = &mix::STEREO_MIXER.params[param_index!(mix::STEREO_MIXER, "pan1")];
     for (text, want) in [
         ("L 40", -0.4),
         ("Left 40", -0.4),

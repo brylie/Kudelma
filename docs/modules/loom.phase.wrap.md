@@ -31,7 +31,7 @@ Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold t
 
 ## Panel
 
-11 by 5 grid units.
+11 by 6 grid units.
 
 - Number line face
 - Select: **Mode** (`mode`)
@@ -55,7 +55,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
         PatchModule(id: 2, kind: "loom.level.amplifier@1", params: {"gain": 2}),
-        PatchModule(id: 3, kind: "loom.phase.wrap@1", params: {"mode": 1}),
+        PatchModule(id: 3, kind: "loom.phase.wrap@1", params: {"mode": "Fold"}),
         PatchModule(id: 4, kind: "loom.osc.sine@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],

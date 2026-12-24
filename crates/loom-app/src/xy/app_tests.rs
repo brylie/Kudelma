@@ -1,12 +1,15 @@
 use crate::Message;
 use crate::ui_test::Ui;
 use loom_canvas::CanvasEvent;
-use loom_core::ModuleId;
+use loom_core::{ModuleId, output};
+use loom_modules::display;
 
 /// A patch with one XY module, with its display on screen.
 fn with_xy() -> (Ui, u32) {
     let mut ui = Ui::open("sine.ron");
-    let xy = ui.app_mut().session.controller.add_module("loom.display.xy").unwrap().0;
+    let xy = ui.app_mut().session.controller.add_module(&display::XY).unwrap().0;
+    // Beside the Amplifier, inside the window, where a press reaches it.
+    ui.app_mut().session.positions.insert(xy, (960.0, 240.0));
     ui.app_mut().commit();
     ui.redraw();
     let _ = ui
@@ -19,8 +22,8 @@ fn with_xy() -> (Ui, u32) {
 fn outputs(ui: &Ui, xy: u32) -> (loom_core::OutputRef, loom_core::OutputRef) {
     let c = &ui.app().session.controller;
     (
-        c.output_ref(ModuleId(xy), "x").unwrap(),
-        c.output_ref(ModuleId(xy), "y").unwrap(),
+        c.output(ModuleId(xy), output!(display::XY, "x")).unwrap(),
+        c.output(ModuleId(xy), output!(display::XY, "y")).unwrap(),
     )
 }
 
@@ -90,6 +93,7 @@ fn an_invalid_xy_window_is_visible_and_described() {
     let mut chunk = loom_core::PairChunk {
         probe,
         frame: 0,
+        kind: loom_core::PairKind::Ports,
         len: 1,
         values: [0.0; loom_core::PAIR_CHUNK * 2],
     };

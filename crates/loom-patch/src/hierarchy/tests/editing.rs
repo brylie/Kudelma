@@ -1,6 +1,8 @@
 //! Editing, boundary wiring, and exposed parameters.
 
 use super::*;
+use loom_core::param;
+use loom_modules::filter;
 
 /// Collapsing the phase generator, the saw, and the filter, which two
 /// cables feed and one cable leaves, gives a tile with two inputs and one
@@ -70,12 +72,7 @@ fn an_outside_assignment_becomes_an_exposed_parameter() {
         module: ModuleId(5),
         port: 0,
     };
-    let cutoff = controller
-        .graph()
-        .node(ModuleId(4))
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     controller.add_assignment(lfo, ModuleId(4), cutoff, 0.5).unwrap();
     controller.commit().unwrap();
     let made = hierarchy
@@ -86,13 +83,19 @@ fn an_outside_assignment_becomes_an_exposed_parameter() {
     assert_eq!(definition.exposed[0].name, "Cutoff");
     assert_eq!(definition.exposed[0].module, 4);
     assert_eq!(definition.exposed[0].item.name, "cutoff");
-    assert_eq!(definition.defaults[&(4, "cutoff".to_string())].value, Some(800.0));
+    assert_eq!(
+        definition.defaults[&(4, "cutoff".to_string())].value,
+        Some(loom_core::SavedValue::Number(800.0))
+    );
     hierarchy.sync(&mut controller).unwrap();
     let saved = written(&hierarchy, &controller, &Metadata::default());
     assert_eq!(saved.modulation.len(), 1);
     assert_eq!(saved.modulation[0].target, (made.instance.0, "Cutoff".to_string()));
     let instance = saved.modules.iter().find(|m| m.id == made.instance.0).unwrap();
-    assert_eq!(instance.params.get("Cutoff"), Some(&800.0));
+    assert_eq!(
+        instance.params.get("Cutoff"),
+        Some(&loom_core::SavedValue::Number(800.0))
+    );
     // The file plays the same assignment.
     let (again, again_h) = load(&saved);
     let assignments: Vec<_> = again.graph().assignments().map(|(_, a)| *a).collect();
@@ -113,12 +116,7 @@ fn an_inside_assignment_gets_an_output_port() {
         module: ModuleId(5),
         port: 0,
     };
-    let cutoff = controller
-        .graph()
-        .node(ModuleId(4))
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     controller.add_assignment(lfo, ModuleId(4), cutoff, 0.5).unwrap();
     controller.commit().unwrap();
     let made = hierarchy
@@ -461,9 +459,9 @@ fn reloaded_cutoff(saved: &Patch) -> f32 {
     let graph = again.graph();
     let (id, node) = graph
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.filter.multimode")
+        .find(|(_, node)| node.descriptor.id == filter::SVF.id)
         .expect("the filter is still there");
-    let index = node.parameter_index("cutoff").unwrap();
+    let index = param!(filter::SVF, "cutoff").index();
     let _ = id;
     node.params[index]
 }
@@ -488,7 +486,7 @@ fn dissolving_inside_a_sub_patch_keeps_the_outer_exposure() {
     let svf = definition
         .modules
         .iter()
-        .find(|m| m.kind == "loom.filter.multimode@2")
+        .find(|m| m.kind == filter::SVF.kind())
         .expect("the filter is in the Voice now");
     assert_eq!(definition.exposed.len(), 1);
     assert_eq!(definition.exposed[0].module, svf.id);
@@ -500,7 +498,7 @@ fn dissolving_inside_a_sub_patch_keeps_the_outer_exposure() {
     );
     assert_eq!(
         svf.params.get("cutoff"),
-        Some(&1000.0),
+        Some(&loom_core::SavedValue::Number(1000.0)),
         "the stored value stays the definition's"
     );
     assert_eq!(reloaded_cutoff(&saved), 300.0);
@@ -556,12 +554,7 @@ fn removing_an_exposed_module_drops_its_exposure_at_every_level() {
     let top = saved.modules.iter().find(|m| m.id == 2).unwrap();
     assert!(top.params.is_empty(), "no value for a parameter that is gone");
     let (again, _) = load(&saved);
-    assert!(
-        again
-            .graph()
-            .nodes()
-            .all(|(_, n)| n.descriptor.id != "loom.filter.multimode")
-    );
+    assert!(again.graph().nodes().all(|(_, n)| n.descriptor.id != filter::SVF.id));
     // Later edits still work.
     hierarchy
         .collapse(controller.graph(), &ModulePath::root(), &[1])
@@ -599,12 +592,7 @@ fn removing_a_connected_port_drops_the_cables_through_it() {
 #[test]
 fn two_assignments_to_one_parameter_expose_it_once() {
     let (mut controller, mut hierarchy) = load_text(FLAT);
-    let cutoff = controller
-        .graph()
-        .node(ModuleId(4))
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     for source in [1, 5] {
         controller
             .add_assignment(
@@ -675,11 +663,17 @@ fn exposing_and_unexposing_a_parameter_round_trip_through_the_file() {
     );
     let definition = hierarchy.definition_at(&voice).unwrap();
     assert_eq!(definition.exposed.len(), 2);
-    assert_eq!(definition.defaults[&(6, "attack".to_string())].value, Some(0.005));
+    assert_eq!(
+        definition.defaults[&(6, "attack".to_string())].value,
+        Some(loom_core::SavedValue::Number(0.005))
+    );
     hierarchy.sync(&mut controller).unwrap();
     let saved = written(&hierarchy, &controller, &file.metadata);
     let instance = saved.modules.iter().find(|m| m.id == 2).unwrap();
-    assert_eq!(instance.params.get("Attack"), Some(&0.005));
+    assert_eq!(
+        instance.params.get("Attack"),
+        Some(&loom_core::SavedValue::Number(0.005))
+    );
     let envelope = saved.subpatches["voice"].modules.iter().find(|m| m.id == 6).unwrap();
     assert!(envelope.ranges.is_empty(), "a default control range is not written");
     assert!(
@@ -726,7 +720,10 @@ fn unexposing_at_one_level_leaves_the_exposures_below() {
     let saved = written(&hierarchy, &controller, &file.metadata);
     assert!(saved.modules.iter().find(|m| m.id == 2).unwrap().params.is_empty());
     let inner_instance = saved.subpatches["voice"].modules.iter().find(|m| m.id == 5).unwrap();
-    assert_eq!(inner_instance.params.get("cutoff"), Some(&300.0));
+    assert_eq!(
+        inner_instance.params.get("cutoff"),
+        Some(&loom_core::SavedValue::Number(300.0))
+    );
     assert_eq!(reloaded_cutoff(&saved), 300.0);
 
     let (mut controller, mut hierarchy) = load(&file);
@@ -736,7 +733,7 @@ fn unexposing_at_one_level_leaves_the_exposures_below() {
     hierarchy.sync(&mut controller).unwrap();
     let saved = written(&hierarchy, &controller, &file.metadata);
     let svf = saved.subpatches["filter"].modules.iter().find(|m| m.id == 3).unwrap();
-    assert_eq!(svf.params.get("cutoff"), Some(&300.0));
+    assert_eq!(svf.params.get("cutoff"), Some(&loom_core::SavedValue::Number(300.0)));
     assert_eq!(reloaded_cutoff(&saved), 300.0);
 }
 
@@ -803,7 +800,7 @@ fn exposed_ranges_overlap_outer_then_inner() {
         .find(|m| m.id == 2)
         .unwrap()
         .params
-        .insert("cutoff".into(), 5000.0);
+        .insert("cutoff".into(), 5000.0_f32.into());
     let (controller, hierarchy) = load(&file);
     let voice = ModulePath::top(2);
     // The Voice's entry: its own range, then the Filter's behind it.
@@ -827,7 +824,7 @@ fn exposed_ranges_overlap_outer_then_inner() {
         .find(|m| m.id == 2)
         .unwrap()
         .params
-        .insert("cutoff".into(), 5.0);
+        .insert("cutoff".into(), 5.0_f32.into());
     let (_, hierarchy) = load(&file);
     let exposed = hierarchy.definition_at(&voice).unwrap().exposed[0].clone();
     assert_eq!(

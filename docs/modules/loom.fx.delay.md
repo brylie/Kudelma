@@ -45,7 +45,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 
 ## Panel
 
-24 by 14 grid units.
+26 by 11 grid units.
 
 - Taps face, with handles on **Time** (`time`), **Note length** (`note`), **Feedback** (`feedback`)
 - Select: **Mode** (`mode`)
@@ -54,11 +54,11 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 - Select: **Change** (`change`)
 - Select: **Interval** (`interval`)
 - Knob: **Time** (`time`)
+- Number: **Taps** (`taps`)
 - Knob: **Feedback** (`feedback`)
 - Knob: **Tone** (`tone`)
 - Knob: **Wobble** (`wobble`)
 - Knob: **Diffusion** (`diffusion`)
-- Number: **Taps** (`taps`)
 - Knob: **Spread** (`spread`)
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
@@ -83,7 +83,7 @@ The Delay records what it hears and plays it back a moment later. Feedback sends
 
 ## Example patch
 
-A plucked saw with a tape echo a dotted eighth behind it. Play a few notes and listen to the repeats bounce between the sides. The example patch [Tape Echo](../../examples/patches/tape-echo.ron) plays a longer version on its own.
+A plucked saw with a tape echo a dotted eighth behind it. Play a few notes and listen to the repeats bounce between the sides. The example patch [Tape Echo](../../patch-library/patches/tape-echo.ron) plays a longer version on its own.
 
 ```ron example
 Patch(
@@ -92,9 +92,9 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "decay": 0.2}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": "AD", "decay": 0.2}),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.4}),
-        PatchModule(id: 5, kind: "loom.fx.delay@2", params: {"mode": 1, "time_mode": 1, "feedback": 0.5, "spread": 0.7, "mix": 0.4}),
+        PatchModule(id: 5, kind: "loom.fx.delay@2", params: {"mode": "Tape", "time_mode": "Notes", "feedback": 0.5, "spread": 0.7, "mix": 0.4}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [

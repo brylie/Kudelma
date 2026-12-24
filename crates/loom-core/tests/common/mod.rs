@@ -1,6 +1,6 @@
 //! Test modules and helpers for the transport tests.
 
-#![allow(dead_code)]
+#![expect(dead_code, reason = "each test binary that includes this file uses only some of it")]
 
 use loom_core::{
     Channels, EngineConfig, EngineParts, Module, ModuleDescriptor, ModuleId, ModuleRole, PortDefault, PortIo, PortSpec,

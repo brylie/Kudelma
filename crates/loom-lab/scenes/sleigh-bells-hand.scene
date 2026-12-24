@@ -1,0 +1,5 @@
+# A hand shakes sleigh bells, with no keys: an LFO moves it, and a random source moves how long they settle.
+instrument = sleigh-bells
+seconds = 8
+lfo = hand 2 0.6
+random = settling 1 0.3

@@ -34,7 +34,7 @@ Sums or averages voices, or follows one voice selected by its gate.
 
 ## Panel
 
-6 by 4 grid units.
+12 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Select: **Hand-off** (`hand_off`)
@@ -63,7 +63,7 @@ Patch(
     metadata: Metadata(name: "Average two velocities"),
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1", params: {"voices": 2}),
-        PatchModule(id: 2, kind: "loom.voice.merge@1", params: {"mode": 1}),
+        PatchModule(id: 2, kind: "loom.voice.merge@1", params: {"mode": "Average"}),
         PatchModule(id: 3, kind: "loom.display.meter@1"),
     ],
     cables: [
@@ -78,4 +78,4 @@ Patch(
 - [Voices and polyphony](../learn/voices-and-polyphony.md)
 - [MIDI Note](loom.io.midi-note.md)
 - [Voice Assigner](loom.voice.assign.md)
-- [Polysynth patch](../../examples/patches/polysynth.ron)
+- [Polysynth patch](../../patch-library/patches/polysynth.ron)

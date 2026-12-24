@@ -4,6 +4,8 @@
 //! write a mix where a colour is drawn; the compiler enforces it.
 
 use crate::Style;
+use crate::floors::MARK_CONTRAST;
+use crate::measure::contrast_ratio;
 use loom_ui_core::Color;
 
 /// A signal type's role: what a port's jack and a cable's strip carry
@@ -132,6 +134,12 @@ impl Style {
         with_alpha(self.chrome.raised, self.chrome.card_alpha)
     }
 
+    /// The fill of the body behind a string, which glows with its `share` of the
+    /// sound, from 0 to 1 (module-faces.md, The body form).
+    pub const fn body_glow(&self, share: f32) -> Color {
+        with_alpha(self.faces.body.glow, share.clamp(0.0, 1.0))
+    }
+
     /// The fill of a dragged control's ghost: the control's body at
     /// `canvas.panel_edit.ghost` (visual-system.md, Selection and focus).
     pub const fn ghost_fill(&self) -> Color {
@@ -149,11 +157,6 @@ impl Style {
         )
     }
 
-    /// A modulation card's border: the edge at `chrome.card_alpha`.
-    pub const fn card_border(&self) -> Color {
-        with_alpha(self.chrome.edge, self.chrome.card_alpha)
-    }
-
     /// The veil over a control that is out of use, such as one in an empty
     /// slot: the tile at `canvas.veil`.
     pub const fn veil(&self) -> Color {
@@ -166,15 +169,55 @@ impl Style {
         with_alpha(self.roles.phase, self.faces.line.zone_alpha)
     }
 
+    /// A time trace's zone, such as a window or a hold zone: the
+    /// Modulation tint at `faces.line.zone_alpha` (module-faces.md, The
+    /// time trace).
+    pub const fn trace_zone(&self) -> Color {
+        with_alpha(self.roles.modulation_text, self.faces.line.zone_alpha)
+    }
+
+    /// The span a time trace's output can reach: the Modulation tint at
+    /// `faces.trace.span_alpha`, fainter than a zone.
+    pub const fn trace_span(&self) -> Color {
+        with_alpha(self.roles.modulation_text, self.faces.trace.span_alpha)
+    }
+
     /// A face's band: the modulation assignment colour at
     /// `faces.band_alpha` (module-faces.md, The band; G11).
     pub const fn face_band(&self) -> Color {
         with_alpha(self.roles.assignment, self.faces.band_alpha)
     }
 
-    /// A light's fill at `brightness`, from light off (0) to light on (1).
+    /// The opacity a cable carrying `role` rests at, behind the tiles and out
+    /// of focus: `canvas.cable_dim`, or more where the colour would fall
+    /// under 3:1 on the canvas (visual-system.md, Cables at rest). It never
+    /// changes with hover or selection, so moving the pointer only changes
+    /// the cables it points at, never the whole patch.
+    pub fn cable_rest(&self, role: SignalRole) -> f32 {
+        let colour = self.signal(role);
+        let reads = |opacity: f32| {
+            let drawn = mix(self.surfaces.canvas, colour, opacity);
+            contrast_ratio(drawn, self.surfaces.canvas) >= MARK_CONTRAST
+        };
+        // Whole hundredths, so the same colours give the same opacity on
+        // every platform.
+        let least = (self.canvas.cable_dim * 100.0).round() as u32;
+        (least..100)
+            .map(|hundredths| hundredths as f32 / 100.0)
+            .find(|&opacity| reads(opacity))
+            .unwrap_or(1.0)
+    }
+
+    /// A light's colour at `brightness`, from light off (0) to light on (1).
     pub fn light(&self, brightness: f32) -> Color {
         mix(self.roles.light_off, self.roles.light_on, brightness)
+    }
+
+    /// A lamp's fill at `brightness`: none while it is dark, so a dark lamp
+    /// is a ring and a lit one a disc (visual-system.md, Signal colours and
+    /// shapes). Its ring is [`Style::light`].
+    pub const fn lamp_fill(&self, brightness: f32) -> Color {
+        with_alpha(self.roles.light_on, brightness)
     }
 
     /// A meter's colour in `zone`.
@@ -186,11 +229,31 @@ impl Style {
         }
     }
 
+    /// A meter's one fill for a value that is not a level, such as gain
+    /// reduction: dim text, with no zones, since red means a fault
+    /// (panel-widgets.md, Meter on a display value).
+    pub const fn meter_neutral(&self) -> Color {
+        self.surfaces.text_dim
+    }
+
     /// A turned-off assignment's colour: the assignment colour at
     /// `canvas.assignment_off_alpha` of its alpha.
     pub fn assignment_off(&self) -> Color {
         let on = self.roles.assignment;
         with_alpha(on, on.a * self.canvas.assignment_off_alpha)
+    }
+
+    /// A fader slot's meter bar: the audio colour at
+    /// `canvas.slot_meter_alpha` (module-faces.md, Levels).
+    pub fn slot_meter(&self) -> Color {
+        let audio = self.roles.audio;
+        with_alpha(audio, audio.a * self.canvas.slot_meter_alpha)
+    }
+
+    /// The shade over a fader slot whose strip is not heard: black at
+    /// `canvas.slot_silenced`.
+    pub fn slot_silenced(&self) -> Color {
+        Color::rgba(0.0, 0.0, 0.0, self.canvas.slot_silenced)
     }
 
     /// A scope's line at the Reduced step, as bright as its signal's
@@ -210,10 +273,25 @@ impl Style {
         mix(self.roles.light_off, self.roles.light_on, self.canvas.trace_dim_mix)
     }
 
-    /// An XY scope's line fading with its `age`, from the canvas (0) to light on
-    /// (1).
-    pub fn trace_fade(&self, age: f32) -> Color {
-        mix(self.surfaces.canvas, self.roles.light_on, age)
+    /// A time trace's input line, what goes in: its signal's colour mixed
+    /// toward the face's well by its role's share, the lowest that keeps
+    /// 3:1 (module-faces.md, The time trace).
+    pub fn trace_faint(&self, role: SignalRole) -> Color {
+        let t = &self.faces.trace;
+        let share = match role {
+            SignalRole::Audio => t.faint_audio,
+            SignalRole::Modulation => t.faint_modulation,
+            SignalRole::Pitch => t.faint_pitch,
+            SignalRole::Gate => t.faint_gate,
+            SignalRole::Phase => t.faint_phase,
+        };
+        mix(self.surfaces.face_well, self.signal(role), share)
+    }
+
+    /// An XY scope's line fading with its `age`, from the canvas (0) to its
+    /// signal's colour (1).
+    pub fn trace_fade(&self, role: SignalRole, age: f32) -> Color {
+        mix(self.surfaces.canvas, self.signal(role), age)
     }
 }
 

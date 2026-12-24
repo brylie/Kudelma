@@ -5,6 +5,7 @@
 use super::panel::tests::{focused, key, key_with, matrix_open};
 use super::*;
 use crate::ui_test::Ui;
+use loom_modules::{lfo, rand, test_modules};
 use loom_ui_core::{Key, Modifiers};
 
 /// The rows the matrix shows now, by assignment.
@@ -32,7 +33,7 @@ fn matrix_keeps_a_modulation_from_a_subpatch_output() {
     let graph = ui.app().session.controller.graph();
     let (lfo, _) = graph
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.mod.lfo")
+        .find(|(_, node)| node.descriptor.id == lfo::LFO.id)
         .unwrap();
     ui.send(Message::MakeSubPatch(lfo.0));
     let tile = ModuleId(*ui.app().session.selection.first().unwrap());
@@ -158,7 +159,8 @@ fn matrix_surface_target_and_range_survive_rename_and_reopen() {
         ui.a11y_tree()
             .node_by_id(&access::cell(AssignmentId(rows[0].id), Column::Depth))
             .description(),
-        rows[0].range.as_deref()
+        Some("+25%, 178 Hz to 5.6 kHz"),
+        "the depth with its unit, then the span"
     );
     ui.send(Message::Matrix(Event::Select(AssignmentId(rows[0].id), Column::Target)));
     assert_eq!(ui.app().session.selection, [2].into());
@@ -551,8 +553,12 @@ fn cmd_v_in_a_depth_field_stays_out_of_the_canvas() {
             let _ = ui.move_to(loom_ui_core::Point::new(at.x + at.width / 2.0, at.y + at.height / 2.0));
             let _ = ui.press();
             let _ = ui.release();
+            // The box has a default, so a still click opens it once a
+            // second press can no longer make a double-click.
+            let _ = ui.wake_after(std::time::Duration::from_secs(1));
             let _ = ui.redraw();
         }
+        assert!(ui.app().session.matrix.edit.is_some(), "by key: {by_key}");
         assert_eq!(
             focused(&ui),
             Some(panel::depth_field(AssignmentId(1))),
@@ -589,7 +595,7 @@ fn canvas_click_then_delete_removes_the_module_not_a_matrix_row() {
 }
 
 /// Add uses the normal default depth and duplicate status, a new pair
-/// is one step, and a depth slider drag records one undo step.
+/// is one step, and a depth box drag records one undo step.
 #[test]
 fn add_duplicate_and_drag_follow_inspector_edits() {
     let mut ui = Ui::open("modulation.ron");
@@ -645,7 +651,7 @@ fn add_duplicate_and_drag_follow_inspector_edits() {
     ui.app_mut().undo();
     assert_eq!(ui.app().session.controller.graph().assignments().count(), 2);
 
-    // A drag on the Depth slider, as the panel's slider sends it.
+    // A drag on the depth box, as the panel's box sends it.
     let slider = access::cell(AssignmentId(1), Column::Depth);
     for position in [0.7, 0.75] {
         let moved = ui
@@ -699,17 +705,8 @@ fn tab_survives_patch_change_and_bad_endpoint_changes_nothing() {
 #[test]
 fn cards_fit_the_column() {
     let mut ui = Ui::open("modulation.ron");
-    let hold = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.mod.sample-hold")
-        .unwrap();
-    ui.app_mut()
-        .session
-        .controller
-        .add_module("loom.mod.sample-hold")
-        .unwrap();
+    let hold = ui.app_mut().session.controller.add_module(&rand::SAMPLE_HOLD).unwrap();
+    ui.app_mut().session.controller.add_module(&rand::SAMPLE_HOLD).unwrap();
     ui.app_mut()
         .session
         .controller
@@ -755,7 +752,6 @@ fn the_matrix_has_no_keys_behind_an_overlay() {
         InputOwner::Patches,
         InputOwner::Preferences,
         InputOwner::Browser,
-        InputOwner::RecentList,
     ] {
         let mut ui = matrix_open();
         let undo = ui.app().session.edits.history.undo_step().map(|s| s.name().to_string());
@@ -1044,7 +1040,7 @@ fn tab_into_the_grid_with_its_row_filtered_out() {
 
 /// Keys the grid does not take do nothing behind it while a cell has the
 /// focus: Backspace removes no module, a letter opens nothing and changes
-/// no tab, and Space on a select or the Depth slider scrolls no card out
+/// no tab, and Space on a select or the depth box scrolls no card out
 /// of view.
 #[test]
 fn keys_the_grid_does_not_take_reach_nothing_behind_it() {
@@ -1136,7 +1132,7 @@ fn add_offers_what_an_inspector_drop_takes() {
     args.test_modules = true;
     let mut app = crate::App::new(args);
     let registry = loom_modules::registry();
-    for d in registry.iter().chain(loom_modules::test_modules::ALL.iter().copied()) {
+    for d in registry.iter().chain(test_modules::ALL.iter().copied()) {
         app.add_module(d, loom_ui_core::Point::new(0.0, 0.0));
     }
     let graph = app.session.controller.graph();

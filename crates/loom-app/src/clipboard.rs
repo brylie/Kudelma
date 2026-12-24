@@ -14,8 +14,15 @@
 //! are named, not numbered, because a sub-patch tile's ports are its
 //! definition's and a module's are its descriptor's.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080)"
+)]
+
 use loom_canvas::GRID;
-use loom_core::{AssignmentId, Controller, Graph, ModuleId, ModuleNames, Polarity, Registry, RoleDescriptor};
+use loom_core::{
+    AssignmentId, Controller, Graph, ModuleId, ModuleNames, Polarity, Registry, RoleDescriptor, SavedValue,
+};
 use loom_host_desktop::audio_file::Place;
 use loom_host_desktop::audio_folder::{AudioStore, EncodedAudio};
 use loom_patch::data::PatchData;
@@ -44,6 +51,12 @@ pub const COULD_NOT_READ: &str = "Couldn't read the clipboard";
 /// A trailing RON comment retains placeholder ports that have no copied link.
 const PORTS_COMMENT: &str = "// LoomDSP placeholder ports: ";
 
+/// Why a value in the text does not fit, with the id its module has there, in
+/// the words that loading a patch uses.
+fn bad_value(module: u32, problem: String) -> String {
+    PatchError::BadValue { module, problem }.to_string()
+}
+
 /// A trailing RON comment says that the copied tiles had audio, which the text
 /// does not hold (clipboard.md, Audio).
 const NO_AUDIO_COMMENT: &str = "// LoomDSP: copied without audio";
@@ -66,7 +79,7 @@ struct InstanceMember {
     /// The tile's own label, if the file gave one.
     label: Option<String>,
     /// Its exposed values, by exposed name.
-    params: BTreeMap<String, f32>,
+    params: BTreeMap<String, SavedValue>,
     layout: Layout,
 }
 
@@ -485,18 +498,27 @@ impl Group {
     }
 
     /// What the group adds to the audio of a patch, for an engine at `rate`.
-    /// `store` knows how large the files are.
+    /// `store` knows how large the files are. A built-in table that it plays
+    /// has a place of its own, which may come twice: the patch counts it once.
     pub fn audio(&self, registry: &Registry, store: &AudioStore, rate: f32) -> Vec<Place> {
         let mut added = Vec::new();
+        let mut tables = loom_host_desktop::audio_folder::Tables::default();
         let mut patch = Patch::new("");
         for member in &self.members {
             if let Member::Module(module) = member {
                 for (spec, value) in module.descriptor.data.iter().zip(&module.data) {
+                    if spec.buffer().is_some_and(|limits| limits.wavetable) {
+                        tables.add(loom_core::Builtin::Basic);
+                        if let loom_core::SlotData::Builtin(table) = value {
+                            tables.add(*table);
+                        }
+                    }
                     let entry = PatchData::from_slot(value, spec);
                     added.extend(entry.and_then(|entry| store.place_added(&entry, spec.buffer(), rate)));
                 }
             }
         }
+        added.extend(tables.places());
         self.each_list(&mut |modules| patch.modules.extend_from_slice(modules));
         added.extend(store.places_added(patch, registry, rate));
         added
@@ -678,8 +700,15 @@ impl Group {
                 continue;
             }
             if let Some(key) = &module.subpatch {
-                if !patch.subpatches.contains_key(key) {
+                let Some(definition) = patch.subpatches.get(key) else {
                     return Err(format!("there is no sub-patch `{key}`"));
+                };
+                // Refused here as a load refuses it, before anything is added.
+                if definition.mode == loom_patch::Mode::Select
+                    && let Some(value @ SavedValue::Choice(_)) = module.params.get(loom_patch::modes::MEMBER_PARAM)
+                {
+                    let problem = format!("`{}` takes a number, not {value}", loom_patch::modes::MEMBER_PARAM);
+                    return Err(bad_value(module.id, problem));
                 }
                 members.push(Member::Instance(InstanceMember {
                     id: module.id,
@@ -1135,7 +1164,6 @@ impl Group {
     /// taken away again, so a paste is whole or nothing, and the caller
     /// drops `hierarchy`, a candidate. The caller commits then too: the
     /// slots of the removed modules come back only with a commit.
-    #[allow(clippy::too_many_arguments)]
     pub fn add(
         &self,
         controller: &mut Controller,
@@ -1182,7 +1210,10 @@ impl Group {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the paste writes to each part of the app state it names, and to the lists the caller undoes"
+    )]
     fn add_into(
         &self,
         controller: &mut Controller,
@@ -1219,7 +1250,7 @@ impl Group {
                             .map_err(|e| e.to_string())?;
                     } else {
                         controller
-                            .add_module_with_id(id, &module.descriptor.kind())
+                            .add_module_with_id(id, module.descriptor)
                             .map_err(|e| e.to_string())?;
                     }
                     modules.push(id);
@@ -1281,7 +1312,10 @@ impl Group {
                     }
                     .map_err(|e| e.to_string())?;
                     // A select's Member value is the instance's.
-                    if let Some(&value) = instance.params.get(loom_patch::modes::MEMBER_PARAM)
+                    if let Some(value) = instance
+                        .params
+                        .get(loom_patch::modes::MEMBER_PARAM)
+                        .and_then(SavedValue::number)
                         && let Some(member) = hierarchy.member_module(&hierarchy.path_of(inserted.instance))
                     {
                         controller
@@ -1304,12 +1338,33 @@ impl Group {
                     // surface's range (flattening rules 3 and 12).
                     for (index, exposed) in definition.exposed.iter().enumerate() {
                         let index = loom_patch::ItemIndex(index);
-                        let Some(&value) = instance.params.get(&exposed.name) else {
+                        let Some(saved) = instance.params.get(&exposed.name) else {
                             continue;
                         };
                         let Some(target) = hierarchy.exposed_target(inserted.instance, index) else {
                             continue;
                         };
+                        let node = controller.graph().node(target.module);
+                        if node.is_some_and(|node| node.unknown.is_some()) {
+                            // A placeholder keeps the value as the text has it
+                            // (unknown-modules.md), held to a range as a load
+                            // holds it.
+                            let kept = match (saved.number(), target.range) {
+                                (Some(value), Some((min, max))) => SavedValue::Number(value.clamp(min, max)),
+                                _ => saved.clone(),
+                            };
+                            controller.set_unknown_param(target.module, &target.param, kept);
+                            continue;
+                        }
+                        let spec = node.and_then(|node| {
+                            let index = node.parameter_index(&target.param)?;
+                            node.descriptor.params.get(index)
+                        });
+                        let spec = spec
+                            .ok_or_else(|| format!("module {} has no parameter `{}`", target.module, target.param))?;
+                        let value = spec
+                            .read_saved(saved)
+                            .map_err(|problem| bad_value(instance.id, problem))?;
                         let value = target.range.map_or(value, |(min, max)| value.clamp(min, max));
                         controller
                             .set_param_named(target.module, &target.param, value)

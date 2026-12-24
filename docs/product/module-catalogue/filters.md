@@ -11,7 +11,7 @@ Part of the [module catalogue](../module-catalogue.md), which says how to read a
 | MT-FILTER-05 | Comb filter | A tuned delay with feedback that boosts or cuts a harmonic series. | | M3 | FR-LIB-15 | Built (`loom.filter.comb`, [spec](../../design/filters.md)) |
 | MT-FILTER-06 | Low-pass gate | A filter and an amplifier closed together by one control, for plucked and percussive tones. | Character | M3 | New | Built (`loom.filter.low-pass-gate`, [spec](../../design/filters.md)) |
 | MT-FILTER-07 | Crossover | Splits a signal into two or three frequency bands that sum to a flat level. | | M2 | New | Built (`loom.filter.crossover`) |
-| MT-FILTER-08 | Formant filter | Shapes a sound toward vowel sounds, with a morph between vowels. | | M3 | New | Planned |
+| MT-FILTER-08 | Formant filter | A few resonant peaks spread evenly around a centre, for the vowel-like body of a voice. | | M3 | New | Built (`loom.filter.formant`, [spec](../../design/filters.md#formant-mt-filter-08)) |
 | MT-FILTER-09 | Filter bank | Many band-pass filters in parallel, fixed or tuned. With high resonance it is a resonator bank. | | M3 | FR-LIB-15 | Built (`loom.filter.bank`, [spec](../../design/filters.md)) |
 | MT-FILTER-10 | Hilbert pair | Splits a signal into two outputs 90 degrees apart, for frequency shifting and envelope detection. | Quality | M3 | New | Built (`loom.filter.hilbert`, [spec](../../design/filters.md)) |
 | MT-FILTER-11 | Biquad | A general two-pole, two-zero filter set by coefficients, for building custom filters in a patch. | | M3 | New | Built (`loom.filter.biquad`, [spec](../../design/filters.md)) |

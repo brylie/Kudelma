@@ -38,6 +38,9 @@ pub struct PortRef {
     pub unconnected: String,
     /// Whether the port's values go below zero.
     pub polarity: Polarity,
+    /// For a range that follows a choice (ADR-0095): the choice's label,
+    /// and each choice's name with its polarity. Empty for a fixed range.
+    pub polarity_by: Option<(&'static str, Vec<(&'static str, Polarity)>)>,
 }
 
 /// One parameter, as help shows it.
@@ -59,7 +62,30 @@ pub struct ParamRef {
 
 impl PortRef {
     /// The reference of port `p`.
-    fn of(p: &PortSpec) -> Self {
+    fn of(p: &PortSpec, d: &ModuleDescriptor) -> Self {
+        let polarity_by = match p.range {
+            crate::PortRange::PerChoice { param, spans } => d.param_index(param).map(|choice| {
+                let spec = &d.params[choice];
+                let each = spec
+                    .options
+                    .choices
+                    .iter()
+                    .zip(spans)
+                    .map(|(&name, &(min, _))| {
+                        (
+                            name,
+                            if min >= 0.0 {
+                                Polarity::Unipolar
+                            } else {
+                                Polarity::Bipolar
+                            },
+                        )
+                    })
+                    .collect();
+                (spec.label, each)
+            }),
+            _ => None,
+        };
         Self {
             name: p.name,
             label: p.label,
@@ -68,6 +94,7 @@ impl PortRef {
             stereo: p.channels == Channels::Stereo,
             unconnected: p.default.text(),
             polarity: p.polarity(),
+            polarity_by,
         }
     }
 
@@ -81,8 +108,19 @@ impl PortRef {
     }
 
     /// The polarity in words: `unipolar` or `bipolar`.
-    pub fn polarity_text(&self) -> &'static str {
-        self.polarity.text()
+    /// For a range that follows a choice, each choice's polarity:
+    /// `by Range: unipolar on "0 to 1", bipolar on "-1 to 1"`.
+    pub fn polarity_text(&self) -> String {
+        match &self.polarity_by {
+            Some((label, each)) => {
+                let each: Vec<String> = each
+                    .iter()
+                    .map(|(name, polarity)| format!("{} on \"{name}\"", polarity.text()))
+                    .collect();
+                format!("by {label}: {}", each.join(", "))
+            }
+            None => self.polarity.text().to_string(),
+        }
     }
 }
 
@@ -92,8 +130,8 @@ impl ModuleDescriptor {
     /// decibels by a choice reads with the default choice's span.
     pub fn reference(&self) -> Reference {
         Reference {
-            inputs: self.inputs.iter().map(PortRef::of).collect(),
-            outputs: self.outputs.iter().map(PortRef::of).collect(),
+            inputs: self.inputs.iter().map(|p| PortRef::of(p, self)).collect(),
+            outputs: self.outputs.iter().map(|p| PortRef::of(p, self)).collect(),
             params: (0..self.params.len())
                 .filter_map(|index| {
                     let spec = self.spec_at(index, &[])?;

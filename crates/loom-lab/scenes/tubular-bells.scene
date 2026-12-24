@@ -1,0 +1,23 @@
+# Tubular bells play a tune, and each note rings into the next.
+# First from a keyboard alone, soft and loud. Then an LFO and a random source move it.
+instrument = tubular-bells
+seconds = 16.2
+note = 0.0 1.5 523.25 0.4
+note = 0.8 1.5 392.0 0.5
+note = 1.6 1.5 440.0 0.6
+note = 2.4 1.5 329.63 0.7
+note = 3.2 1.5 349.23 0.8
+note = 4.0 1.5 261.63 0.9
+note = 4.8 1.5 349.23 0.95
+note = 5.6 1.5 392.0 1
+instrument = tubular-bells
+lfo = hardness 0.2 0.4
+random = beats 1 0.4
+note = 8.1 1.5 523.25 0.4
+note = 8.9 1.5 392.0 0.5
+note = 9.7 1.5 440.0 0.6
+note = 10.5 1.5 329.63 0.7
+note = 11.3 1.5 349.23 0.8
+note = 12.1 1.5 261.63 0.9
+note = 12.9 1.5 349.23 0.95
+note = 13.7 1.5 392.0 1

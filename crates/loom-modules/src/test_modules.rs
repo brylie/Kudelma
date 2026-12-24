@@ -5,7 +5,8 @@
 //! own descriptor. Their IDs start with `test.`, so they never clash with a
 //! real module, except the Buffer Reader, `loom.sample.reader`, which waits
 //! here until each audio file can state its rights (buffer-reader.md,
-//! rule 18). Add them to a registry with [`register`]. They build only
+//! rule 18), the Slice Map, `loom.math.slices`, which waits beside it
+//! (sampling.md, rule 8). Add them to a registry with [`register`]. They build only
 //! with the `test-modules` feature, so a plugin build does not carry them.
 //!
 //! - [`PANEL`] (`test.panel`) has every widget kind on its panel, every
@@ -18,6 +19,8 @@
 //! - [`DATA`] (`test.data`) reads its data slots, so a test can hear what the
 //!   engine lends a module.
 //! - [`SEQUENCE`] (`test.sequence`) reads its curves and patterns.
+//! - [`RINGS`] (`test.rings`) draws its pattern as rings.
+//! - [`KEYS`] (`test.keys`) draws its set of notes as piano keys.
 //! - [`FOLLOW`] (`test.follow`) follows the patch scale, or its own, and
 //!   writes the root it reads: the pitch quantiser's stand-in.
 //! - [`MODULATOR`] (`test.modulator`) fills the Modulator role, so slot
@@ -26,16 +29,24 @@
 use loom_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
     FillsRole, LoomError, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, Polarity,
-    PortDefault, PortIo, PortSpec, ProcessContext, Registry, SignalType, Widget, roles,
+    PortDefault, PortIo, PortSpec, ProcessContext, Registry, SignalType, Widget, data_index, input_index, output_index,
+    param_index, roles,
 };
 use loom_rt::Smoothed;
 
 mod follow;
+mod keys;
 mod modulator;
+mod rings;
 mod sequence;
+mod wavetable;
+use crate::{math, sample};
 pub use follow::FOLLOW;
+pub use keys::KEYS;
 pub use modulator::MODULATOR;
+pub use rings::RINGS;
 pub use sequence::SEQUENCE;
+pub use wavetable::WAVETABLE;
 
 /// Every test module.
 pub static ALL: &[&ModuleDescriptor] = &[
@@ -48,10 +59,14 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &VOICES,
     &SHAPE,
     &DATA,
+    &WAVETABLE,
     &SEQUENCE,
+    &RINGS,
+    &KEYS,
     &FOLLOW,
     &MODULATOR,
-    &crate::sample::READER,
+    &sample::READER,
+    &sample::SLICES,
 ];
 
 /// A bundle source and consumer for compiler, harness, and UI tests.
@@ -93,10 +108,10 @@ pub static VOICES: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .shapes_graph(),
-        param("value", -1.0, 1.0, 0.01, ""),
+        param("value", -1.0, 1.0, 0.01, "").signed(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(VoiceSource { value: 0.01 })),
-    panel: Panel::new(5, 5, &[Widget::number(0, 0, "voices"), Widget::knob(0, 2, "value")]),
+    panel: Panel::new(5, 6, &[Widget::number(0, 0, "voices"), Widget::knob(0, 3, "value")]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -109,9 +124,9 @@ struct VoiceSource {
 }
 
 impl VoiceSource {
-    const SIGNAL_IN: usize = VOICES.input_index("in").unwrap();
-    const SIGNAL_OUT: usize = VOICES.output_index("out").unwrap();
-    const VALUE: usize = VOICES.param_index("value").unwrap();
+    const SIGNAL_IN: usize = input_index!(VOICES, "in");
+    const SIGNAL_OUT: usize = output_index!(VOICES, "out");
+    const VALUE: usize = param_index!(VOICES, "value");
 }
 
 impl Module for VoiceSource {
@@ -188,7 +203,7 @@ const LEVEL: usize = 0;
 /// Index of `on` in [`PANEL`]: the parameter its light shows.
 const ON: usize = 4;
 /// Index of `glide` in [`PANEL`]: its smoothed parameter.
-const GLIDE: usize = PANEL.param_index("glide").unwrap();
+const GLIDE: usize = param_index!(PANEL, "glide");
 
 /// `test.panel`: one of every panel widget and parameter mapping.
 ///
@@ -199,11 +214,11 @@ const GLIDE: usize = PANEL.param_index("glide").unwrap();
 /// | `steps` | whole-number, 0 to 10 | knob |
 /// | `glide` | linear, smoothed over 50 ms | knob |
 /// | `on` | whole-number, 0 to 1 | toggle |
-/// | `choice` | whole-number, 0 to 2, named `a`, `b`, `c` | radio |
+/// | `choice` | whole-number, 0 to 2, named `a`, `b`, `c` | select list |
 /// | `gate` | whole-number, 0 to 1 | button |
 /// | `mode` | whole-number, 0 to 1 | none (the button's mode) |
 /// | `held` | whole-number, 0 to 1, transient | none (the button's hold) |
-/// | `joined` | whole-number, 0 to 2, named `x`, `y`, `z` | segmented control |
+/// | `joined` | whole-number, 0 to 2, named `x`, `y`, `z` | none (inspector only) |
 /// | `long` | whole-number, 0 to 15, named | select list that scrolls |
 /// | `voices` | whole-number, 1 to 16, not named | select list of numbers |
 /// | `tall` | logarithmic, 20 to 20 000 Hz | vertical fader |
@@ -251,11 +266,15 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
             "Oscar",
             "Papa",
         ]),
-        param("voices", 1.0, 16.0, 1.0, "voices").integer(),
+        param("copies", 1.0, 16.0, 1.0, "voices").integer(),
         param("pad_x", 0.0, 1.0, 0.5, ""),
         param("pad_y", 20.0, 20_000.0, 1_000.0, "Hz").logarithmic(),
-        param("span_low", -10.0, 10.0, 0.0, "").ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE),
-        param("span_high", -10.0, 10.0, 1.0, "").ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE),
+        param("span_low", -10.0, 10.0, 0.0, "")
+            .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
+            .signed(),
+        param("span_high", -10.0, 10.0, 1.0, "")
+            .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
+            .signed(),
         param("tall_low", 0.0, 1.0, 0.25, ""),
         param("tall_high", 0.0, 1.0, 0.75, ""),
         param("tall", 20.0, 20_000.0, 1_000.0, "Hz").logarithmic(),
@@ -274,7 +293,7 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(
         27,
-        22,
+        25,
         &[
             Widget::knob(0, 0, "level"),
             Widget::knob(3, 0, "cutoff"),
@@ -282,23 +301,22 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(9, 0, "glide"),
             Widget::meter(15, 0, "uni"),
             Widget::toggle(0, 3, "on"),
-            Widget::radio(3, 3, "choice"),
+            Widget::select(3, 3, "choice"),
             Widget::light(9, 3, "lit"),
-            Widget::button(9, 5, "gate", "held", "mode"),
+            Widget::button(9, 11, "gate", "held", "mode"),
             Widget::scope(0, 10, "bi"),
             Widget::level_history(18, 0, "uni"),
             Widget::spectrum(18, 7, "bi"),
             Widget::xy_scope(18, 12, "bi", "uni"),
             Widget::select(9, 8, "long"),
-            Widget::select(9, 10, "voices"),
+            Widget::select(20, 18, "copies"),
             Widget::fader(15, 7, "tall"),
-            Widget::fader_horizontal(9, 12, "wide"),
-            Widget::number(0, 16, "count"),
-            Widget::number(5, 16, "tempo"),
-            Widget::segmented(0, 20, 9, "joined"),
-            Widget::xy_pad(12, 16, "pad_x", "pad_y", "Position"),
-            Widget::range(0, 18, "span_low", "span_high", "Span"),
-            Widget::range_vertical(10, 16, "tall_low", "tall_high", "Tall"),
+            Widget::fader_horizontal(9, 14, "wide"),
+            Widget::number(0, 17, "count"),
+            Widget::number(5, 17, "tempo"),
+            Widget::xy_pad(13, 18, "pad_x", "pad_y", "Position"),
+            Widget::range(0, 20, "span_low", "span_high", "Span"),
+            Widget::range_vertical(10, 17, "tall_low", "tall_high", "Tall"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -373,19 +391,19 @@ pub static READOUT: ModuleDescriptor = ModuleDescriptor {
     outputs: &[],
     params: &[
         param("count", 0.0, 100.0, 7.0, "").integer(),
-        param("pitch", -1.0, 1.0, 0.09, ""),
+        param("pitch", -1.0, 1.0, 0.09, "").signed(),
         param("input", 0.0, 2.0, 1.0, "").integer(),
-        param("cents", -50.0, 50.0, 12.5, "cents"),
+        param("cents", -50.0, 50.0, 12.5, "cents").signed(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(TestReadout { values: [0.0; 4] })),
     panel: Panel::new(
         12,
-        7,
+        9,
         &[
             Widget::readout(0, 0, 3, "count"),
             Widget::readout(3, 0, 6, "cents"),
-            Widget::readout(0, 2, 6, "pitch"),
-            Widget::readout(0, 4, 6, "input"),
+            Widget::readout(0, 3, 6, "pitch"),
+            Widget::readout(0, 6, 6, "input"),
             Widget::meter(9, 0, "cents"),
         ],
     ),
@@ -448,13 +466,13 @@ pub static READOUT: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Index of `cutoff` in [`SHAPE`].
-const SHAPE_CUTOFF: usize = SHAPE.param_index("cutoff").unwrap();
+const SHAPE_CUTOFF: usize = param_index!(SHAPE, "cutoff");
 /// Index of `steps` in [`SHAPE`].
-const SHAPE_STEPS: usize = SHAPE.param_index("steps").unwrap();
+const SHAPE_STEPS: usize = param_index!(SHAPE, "steps");
 /// Index of `choice` in [`SHAPE`].
-const SHAPE_CHOICE: usize = SHAPE.param_index("choice").unwrap();
+const SHAPE_CHOICE: usize = param_index!(SHAPE, "choice");
 /// Index of `level` in [`SHAPE`].
-const SHAPE_LEVEL: usize = SHAPE.param_index("level").unwrap();
+const SHAPE_LEVEL: usize = param_index!(SHAPE, "level");
 
 /// `test.shape`: a read-only shape preview of one parameter of each mapping.
 /// Each quarter of the shape, from the left, is flat at one of them:
@@ -479,12 +497,12 @@ pub static SHAPE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(TestShape)),
     panel: Panel::new(
         12,
-        8,
+        9,
         &[
             Widget::shape(0, 0, 12, "out", "Shape", shape_sample),
-            Widget::knob(0, 5, "cutoff"),
-            Widget::knob(3, 5, "steps"),
-            Widget::knob(6, 5, "level"),
+            Widget::knob(0, 6, "cutoff"),
+            Widget::knob(3, 6, "steps"),
+            Widget::knob(6, 6, "level"),
         ],
     ),
     displays: &[],
@@ -638,13 +656,10 @@ mod tests;
 /// | `audio` | mono or stereo audio, up to 2 seconds |
 /// | `table` | mono frames of 4 samples |
 /// | `scratch` | mono audio, up to 1 second, never saved |
-/// | `wavetable` | a wavetable of frames of 2,048, Basic by default |
 ///
 /// `position`, from 0 to 1, picks a frame, and `out` is the sum of that frame
-/// in each slot but `wavetable`. A copy on the right channel reads the audio's
-/// right channel. A slot at its default adds silence. `table` is `wavetable`
-/// at phase `position` and at position `position`, at level 0, or silence
-/// while the slot plays nothing.
+/// in each slot. A copy on the right channel reads the audio's right channel.
+/// A slot at its default adds silence. Its wavetable is [`WAVETABLE`].
 pub static DATA: ModuleDescriptor = ModuleDescriptor {
     id: "test.data",
     version: 1,
@@ -661,26 +676,15 @@ pub static DATA: ModuleDescriptor = ModuleDescriptor {
         range: loom_core::PortRange::Span(0.0, 1.0),
         channels: Channels::PerChannel,
     }],
-    outputs: &[
-        PortSpec {
-            name: "out",
-            label: "Out",
-            description: "The audio at the position.",
-            signal: SignalType::Audio,
-            default: PortDefault::Value(0.0),
-            range: loom_core::PortRange::Signal,
-            channels: Channels::PerChannel,
-        },
-        PortSpec {
-            name: "table",
-            label: "Table",
-            description: "The wavetable at the position, as phase and as frame.",
-            signal: SignalType::Audio,
-            default: PortDefault::Value(0.0),
-            range: loom_core::PortRange::Signal,
-            channels: Channels::PerChannel,
-        },
-    ],
+    outputs: &[PortSpec {
+        name: "out",
+        label: "Out",
+        description: "The audio at the position.",
+        signal: SignalType::Audio,
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels: Channels::PerChannel,
+    }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(DataReader)),
     panel: Panel::EMPTY,
@@ -689,19 +693,6 @@ pub static DATA: ModuleDescriptor = ModuleDescriptor {
         buffer_slot("audio", 2, 2.0, None, true),
         buffer_slot("table", 1, 2.0, Some(4), true),
         buffer_slot("scratch", 1, 1.0, None, false),
-        DataSlotSpec {
-            name: "wavetable",
-            label: "wavetable",
-            description: "A wavetable for a test.",
-            kind: DataKind::Buffer(BufferSpec {
-                channels: 1,
-                max_seconds: 1.0,
-                frame_length: Some(2_048),
-                wavetable: true,
-            }),
-            saved: true,
-            default: DataDefault::Builtin(loom_core::Builtin::Basic),
-        },
     ],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -723,9 +714,11 @@ const fn buffer_slot(
             max_seconds,
             frame_length,
             wavetable: false,
+            files: true,
         }),
         saved,
         default: DataDefault::Empty,
+        shown_when: None,
     }
 }
 
@@ -734,14 +727,12 @@ const fn buffer_slot(
 struct DataReader;
 
 impl DataReader {
-    const POSITION_IN: usize = DATA.input_index("position").unwrap();
-    const OUT: usize = DATA.output_index("out").unwrap();
-    const TABLE_OUT: usize = DATA.output_index("table").unwrap();
-    const WAVETABLE: usize = DATA.data_index("wavetable").unwrap();
+    const POSITION_IN: usize = input_index!(DATA, "position");
+    const OUT: usize = output_index!(DATA, "out");
     const SLOTS: [usize; 3] = [
-        DATA.data_index("audio").unwrap(),
-        DATA.data_index("table").unwrap(),
-        DATA.data_index("scratch").unwrap(),
+        data_index!(DATA, "audio"),
+        data_index!(DATA, "table"),
+        data_index!(DATA, "scratch"),
     ];
 }
 
@@ -759,11 +750,6 @@ impl Module for DataReader {
                 }
             }
             io.output(Self::OUT)[frame] = sum;
-            // A fresh reader reads a held phase at level 0, exactly.
-            let table = io.wavetable(Self::WAVETABLE).map_or(0.0, |table| {
-                loom_dsp::wavetable::reader::Reader::new(ctx.sample_rate).tick(&table, position, position)
-            });
-            io.output(Self::TABLE_OUT)[frame] = table;
         }
     }
 }

@@ -206,6 +206,10 @@ fn carries_phase(layout: &Layout, carried: &mut Carried, v: usize, port: usize, 
 }
 
 /// The mixer `id` of `graph`, if it is one.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: the structure modules' names in `cable_fade` (ADR-0080)"
+)]
 fn mixer_of(graph: &Graph, id: ModuleId, node: &Node) -> Option<Mixer> {
     let kind = MixerKind::of(node.descriptor.id)?;
     let signal_ports: Vec<usize> = (0..node.input_count())
@@ -248,6 +252,10 @@ fn mixer_of(graph: &Graph, id: ModuleId, node: &Node) -> Option<Mixer> {
 
 /// The input a Select plays, from its Member module's value in the graph.
 /// `None` when the member is modulated, so the compiler cannot know.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: the structure modules' names in `cable_fade` (ADR-0080)"
+)]
 fn select_choice(graph: &Graph, id: ModuleId, node: &Node, inputs: &[Option<OutputRef>]) -> Option<OutputRef> {
     let member_port = node.descriptor.input_index(SELECT_MEMBER_INPUT)?;
     let value = match graph.source_of(InputRef {
@@ -279,6 +287,10 @@ fn select_choice(graph: &Graph, id: ModuleId, node: &Node, inputs: &[Option<Outp
 }
 
 /// A Sum's gain, by name.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: the structure modules' names in `cable_fade` (ADR-0080)"
+)]
 fn sum_gain(node: &Node) -> Option<f32> {
     node.params.get(node.descriptor.param_index(SUM_FACTOR_PARAM)?).copied()
 }

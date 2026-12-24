@@ -229,7 +229,7 @@ The keys bind by **physical position**: the two keys to the right of P on a US l
 
 ### Behaviour
 
-The map sits in the bottom-right corner of the canvas, over it, at most 200 by 150 logical pixels and never more than a quarter of the canvas's width or height, on a panel background so the tiles under it do not show through. It draws the whole level small: every tile as a box in its place on the canvas, with its name, coloured by family; one line for each pair of connected modules, coloured by signal type and thicker for stereo; modulation as a dashed line from source to target, and modulation that is off as a dotted line; and a mark on modules in a feedback loop. It draws no controls, ports, or live values. A rectangle shows the part of the level the canvas shows.
+The map sits in the bottom-right corner of the canvas, over it, at most 200 by 150 logical pixels and never more than a quarter of the canvas's width or height, in a sunk well so the tiles under it do not show through. It draws the whole level small: every tile as a box in its place on the canvas, with its name, in the tile colour (no family has a colour); one line for each pair of connected modules, coloured by signal type and thicker for stereo; modulation as a dashed line from source to target, and modulation that is off as a dotted line; and a mark on modules in a feedback loop. It draws no controls, ports, or live values. A rectangle shows the part of the level the canvas shows.
 
 | Gesture | Result |
 |---|---|
@@ -238,13 +238,15 @@ The map sits in the bottom-right corner of the canvas, over it, at most 200 by 1
 | Click on a module's box | Select it and centre the canvas on it |
 | Scroll over the map | Zoom the canvas, about the point under the pointer |
 
-| Setting (Preferences, and the toolbar's Map toggle) | When the map shows |
+| Setting (Preferences, and the View menu's map items) | When the map shows |
 |---|---|
 | Auto (default) | While the level does not fit in the canvas view at the current zoom |
 | Always | Always |
 | Hidden | Never |
 
 M on the canvas, with no text field focused, moves through the three settings, and the status line says which one is now set. The setting is per machine ([preferences](preferences.md)), not per patch.
+
+**The map is a sunk well with no outline** (designer, 2026-12-19): the face well's colour, shaded inside its top edge, with its tone setting it apart from the canvas. A module's box is a filled shape in the tile colour with no outline. The view rectangle is a 2 px line in `chrome.text` (`canvas.map.view_edge`, kind Stroke), the one line the map keeps, since it marks what is seen. With increased contrast, the map's edge and each box's edge come back, as a tile's outline does (visual-system.md, Surfaces). *Why:* a line round every part is what makes a panel busy, and the map should read as a calm picture of the patch.
 
 ### Rules
 

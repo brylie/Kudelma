@@ -1,6 +1,7 @@
 use super::*;
 use crate::question::{Answer, Message as QuestionMessage};
 use crate::{CanvasEvent, Message, files, tests, ui_test::Ui};
+use loom_modules::{display, distort, filter, osc};
 use loom_ui_core::{Key, Modifiers, Point};
 
 /// Every built-in example parses and loads with the running registry.
@@ -43,9 +44,9 @@ fn bundled_and_example_patches_name_themselves_in_metadata() {
             descriptor.id
         );
     }
-    let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    for folder in ["patches", "dev"] {
-        for entry in std::fs::read_dir(examples.join(folder)).expect("examples folder") {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for folder in ["patch-library/patches", "examples/dev"] {
+        for entry in std::fs::read_dir(root.join(folder)).expect("patch folder") {
             let path = entry.expect("entry").path();
             if path.extension().is_some_and(|e| e == "ron") {
                 let text = std::fs::read_to_string(&path).expect("example");
@@ -83,7 +84,7 @@ fn help_from_focused_browser_preserves_search() {
     ui.typewrite("svf");
     ui.tap(Key::F1, Modifiers::NONE);
     let help = ui.app().ui_snapshot().help.expect("help is open");
-    assert_eq!(help.id, "loom.filter.multimode");
+    assert_eq!(help.id, filter::SVF.id);
     assert!(!help.inputs.is_empty());
     assert!(help.notes.contains("Example patch"));
     let example = crate::overlays::access::help_id().with("body").with("example");
@@ -92,7 +93,7 @@ fn help_from_focused_browser_preserves_search() {
     assert!(ui.app().overlays.help.is_none());
     assert_eq!(
         ui.app().overlays.browser().unwrap().highlighted().unwrap().id,
-        "loom.filter.multimode"
+        filter::SVF.id
     );
     ui.typewrite("x");
     assert!(
@@ -112,7 +113,12 @@ fn help_from_selected_tile_inspector_and_menu() {
     let line = format!("{} · {} · {}", expected.family, expected.category, expected.id);
     assert!(!expected.family.is_empty() && ui.text(&line).is_some(), "{line}");
     ui.tap(Key::Escape, Modifiers::NONE);
-    let at = ui.text("Help").expect("inspector help action").center();
+    // The inspector's ? button, an icon with no words on it, found by its
+    // name, "Help for" the module.
+    let tree = ui.a11y_tree();
+    let name = tree.names().into_iter().find(|name| name.starts_with("Help for "));
+    let b = tree.node(&name.expect("inspector help action")).bounds().unwrap();
+    let at = Point::new(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32);
     ui.move_to(at);
     ui.press();
     ui.release();
@@ -204,7 +210,7 @@ fn example_button_honors_unsaved_changes() {
             .controller
             .graph()
             .nodes()
-            .filter(|(_, node)| node.descriptor.id == "loom.osc.sine")
+            .filter(|(_, node)| node.descriptor.id == osc::SINE.id)
             .count(),
         1
     );
@@ -244,8 +250,8 @@ fn example_button_saves_the_old_patch_when_requested() {
         .app_mut()
         .send(Message::Question(QuestionMessage::Answer(Answer::Save)));
     let saved = crate::patch_file::load(&destination).expect("old patch was saved");
-    let gain = saved.modules.iter().find(|module| module.id == 5).unwrap().params["gain"];
-    assert_eq!(gain, value);
+    let gain = &saved.modules.iter().find(|module| module.id == 5).unwrap().params["gain"];
+    assert_eq!(gain.number(), Some(value));
     assert!(
         ui.app().session.document.file().is_none(),
         "the example is an untitled copy"
@@ -341,7 +347,7 @@ fn the_shortcuts_say_that_escape_cancels_a_check() {
 /// spaces, and lower-case signal kinds (#457).
 #[test]
 fn help_details_read_as_words_with_units() {
-    let svf = loom_modules::registry().resolve("loom.filter.multimode").unwrap();
+    let svf = &filter::SVF;
     let help = Help::new(svf);
     let m = &help.model;
     assert_eq!(m.params[0].details, "20 to 20000 Hz, logarithmic. Default 1000 Hz.");
@@ -357,7 +363,7 @@ fn help_details_read_as_words_with_units() {
 /// help page does (shapers.md, rule 41).
 #[test]
 fn help_names_the_choice_a_span_follows() {
-    let drive = loom_modules::registry().resolve("loom.distort.drive").unwrap();
+    let drive = &distort::drive::DRIVE;
     let help = Help::new(drive);
     let entry = help.model.params.iter().find(|p| p.name == "drive").unwrap();
     assert_eq!(
@@ -416,9 +422,9 @@ fn inspector_ports_are_one_line_each() {
         panic!("the SVF's rows");
     };
     let input = &rows.ports[0];
-    assert_eq!((input.label, input.details.as_str()), ("In", "audio, -1 to 1"));
+    assert_eq!((input.label, input.details.as_str()), ("In", "audio, \u{2212}1 to 1"));
     assert!(input.description.starts_with("The audio to filter."));
-    assert!(ui.text("audio, -1 to 1").is_some());
+    assert!(ui.text("audio, \u{2212}1 to 1").is_some());
     assert!(ui.text(&rows.kind).is_none(), "no raw type line");
 }
 
@@ -431,10 +437,14 @@ fn the_browser_shows_the_id_under_the_description() {
     let canvas = ui.canvas();
     ui.move_to(Point::new(canvas.bounds.x + 8.0, canvas.bounds.y + 8.0));
     ui.tap(Key::Character('a'), Modifiers::NONE);
-    // The built-ins come first; the first module follows them.
-    ui.send(Message::Browser(crate::browser::Message::Hover(
-        crate::builtin::ALL.len(),
-    )));
+    // The built-ins come first; the first module follows them. Down
+    // reaches it and scrolls its row and family heading into view, which
+    // a hover would not do once the built-ins fill the visible rows.
+    for _ in 0..crate::builtin::ALL.len() {
+        ui.send(Message::Browser(crate::browser::Message::Key(
+            crate::browser::Nav::Down,
+        )));
+    }
     ui.redraw();
     let first = ui.app().overlays.browser().unwrap().highlighted().unwrap();
     assert!(ui.text(first.id).is_some(), "the highlighted ID");
@@ -566,7 +576,7 @@ fn a_link_help_cannot_follow_is_plain_text() {
         .modules
         .iter()
         .copied()
-        .find(|d| d.id == "loom.display.meter")
+        .find(|d| d.id == display::METER.id)
         .expect("the meter is registered");
     let help = Help::new(meter);
     let targets: Vec<String> = help
@@ -749,7 +759,7 @@ fn the_slash_shortcut_opens_help_as_f1_does() {
     press_typing(&mut ui, Key::Character('/'), shifted, "?");
     assert_eq!(
         ui.app().ui_snapshot().help.map(|help| help.id),
-        Some("loom.filter.multimode"),
+        Some(filter::SVF.id),
         "the highlighted row's help"
     );
     ui.tap(Key::Escape, Modifiers::NONE);
@@ -822,5 +832,35 @@ fn helps_family_line_starts_with_its_icon() {
         summary
             .value()
             .is_some_and(|value| value.starts_with("Filters and effects"))
+    );
+}
+
+/// The module with the longest description still shows its ID: the
+/// description clips and the ID line under it stays, so a font that wraps
+/// it to one more line never hides the ID (CI's Linux font once did).
+#[test]
+fn the_longest_description_keeps_its_id() {
+    let longest = loom_modules::registry()
+        .browsable()
+        .max_by_key(|d| d.description.len())
+        .unwrap();
+    let mut ui = Ui::open("subtractive.ron");
+    let canvas = ui.canvas();
+    ui.move_to(Point::new(canvas.bounds.x + 8.0, canvas.bounds.y + 8.0));
+    ui.tap(Key::Character('a'), Modifiers::NONE);
+    // By name, so the search field does not hold the ID's own text.
+    ui.send(Message::Browser(crate::browser::Message::Query(longest.name.into())));
+    ui.redraw();
+    let first = ui.app().overlays.browser().unwrap().highlighted().unwrap();
+    assert_eq!(first.id, longest.id);
+    let about = ui.text(first.description).expect("the description");
+    let id = ui
+        .text(first.id)
+        .unwrap_or_else(|| panic!("the ID under {} characters", longest.description.len()));
+    // The ID line sits under the description, inside the about area.
+    assert!(id.y >= about.y + about.height, "the ID under the description");
+    assert!(
+        id.y + id.height <= about.y + crate::style::PANELS.browser_description + 0.5,
+        "the ID inside the about area"
     );
 }

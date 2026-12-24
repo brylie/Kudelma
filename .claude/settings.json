@@ -16,6 +16,29 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/claude/hook-check.sh\" edit",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/claude/hook-check.sh\" stop",
+            "timeout": 300
+          }
+        ]
+      }
     ]
   },
   "extraKnownMarketplaces": {
@@ -28,5 +51,19 @@
   },
   "enabledPlugins": {
     "ast-grep@ast-grep-marketplace": true
+  },
+  "permissions": {
+    "deny": [
+      "Edit(/clippy.toml)",
+      "Edit(/crates/*/clippy.toml)",
+      "Edit(/deny.toml)",
+      "Edit(/prek.toml)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.config/harness/**)",
+      "Edit(/policy/**)",
+      "Edit(/scripts/claude/hook-check.sh)",
+      "Edit(/scripts/collect/**)",
+      "Edit(/scripts/harness.sh)"
+    ]
   }
 }

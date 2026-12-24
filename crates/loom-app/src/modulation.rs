@@ -21,7 +21,7 @@ pub(crate) enum Message {
         module: u32,
         index: usize,
     },
-    /// An assignment's depth slider moved.
+    /// An assignment's depth was dragged.
     Depth { id: AssignmentId, depth: f32 },
     /// An assignment's polarity was picked.
     Polarity { id: AssignmentId, choice: PolarityChoice },
@@ -138,42 +138,25 @@ pub(crate) struct Names<'a> {
     graph: &'a Graph,
     hierarchy: &'a loom_patch::Hierarchy,
     hidden: loom_patch::hierarchy::Hidden<'a>,
-    counts: BTreeMap<(loom_patch::ModulePath, &'a str), usize>,
+    counted: loom_patch::hierarchy::ModuleNumbers<'a>,
     instance_names: RefCell<BTreeMap<loom_patch::ModulePath, InstanceNames>>,
 }
 
 impl<'a> Names<'a> {
     /// Counts visible modules of each kind at each level.
     pub(crate) fn new(graph: &'a Graph, hierarchy: &'a loom_patch::Hierarchy) -> Self {
-        let hidden = hierarchy.hidden();
-        let mut counts = BTreeMap::new();
-        for (id, node) in graph.nodes().filter(|(id, _)| !hidden.contains(*id)) {
-            *counts.entry((hierarchy.level_of(id), module_kind(node))).or_default() += 1;
-        }
         Self {
             graph,
             hierarchy,
-            hidden,
-            counts,
+            hidden: hierarchy.hidden(),
+            counted: loom_patch::hierarchy::ModuleNumbers::new(graph, hierarchy),
             instance_names: RefCell::default(),
         }
     }
 
     /// A module's visible name, including its local ID when disambiguation is needed.
     pub(crate) fn module(&self, module: ModuleId) -> String {
-        let Some(node) = self.graph.node(module) else {
-            return module.0.to_string();
-        };
-        let name = node.unknown.as_ref().map_or(node.descriptor.name, |unknown| {
-            node.label.as_deref().unwrap_or(&unknown.kind)
-        });
-        let key = (self.hierarchy.level_of(module), module_kind(node));
-        let visible = self.counts.get(&key).copied().unwrap_or_default();
-        if visible > usize::from(!self.hidden.contains(module)) {
-            format!("{name} {}", self.hierarchy.path_of(module).last())
-        } else {
-            name.to_string()
-        }
+        self.counted.name(module)
     }
 
     /// Names an output on a module.
@@ -251,13 +234,6 @@ impl<'a> Names<'a> {
     }
 }
 
-/// The type key used to distinguish duplicates, including unknown modules.
-fn module_kind(node: &loom_core::Node) -> &str {
-    node.unknown
-        .as_ref()
-        .map_or(node.descriptor.id, |unknown| unknown.kind.as_str())
-}
-
 /// A share as a percentage to a tenth, the finest step Shift and an arrow
 /// key move it: "25%", "25.3%", "-10%", "0%". A whole percentage shows no
 /// tenths, so most depths read as they always did.
@@ -287,11 +263,15 @@ fn percent_tenths(share: f32) -> f32 {
 /// A depth as a signed percentage to a tenth: "+25%", "+25.3%", "-10%",
 /// "0%".
 pub fn depth_text(depth: f32) -> String {
+    // A true minus (U+2212), the width of the plus, so "+20%" and "−20%"
+    // line up, and the sign matches the range line's (designer,
+    // 2026-12-19). The parser takes either sign, since people type the
+    // hyphen.
     let text = percent_text(depth);
     if percent_tenths(depth) > 0.0 {
         format!("+{text}")
     } else {
-        text
+        text.replacen('-', "\u{2212}", 1)
     }
 }
 
@@ -374,8 +354,8 @@ impl fmt::Display for PolarityChoice {
 pub fn source_polarity(graph: &Graph, source: OutputRef) -> Polarity {
     graph
         .node(source.module)
-        .and_then(|n| n.descriptor.outputs.get(source.port))
-        .map_or(Polarity::Bipolar, |p| p.polarity())
+        .and_then(|n| Some((n, n.descriptor.outputs.get(source.port)?)))
+        .map_or(Polarity::Bipolar, |(n, p)| p.polarity_at(n.descriptor, &n.params))
 }
 
 /// One assignment as the range arc sees it.
@@ -477,7 +457,7 @@ pub fn mark(kind: WidgetKind, spec: &ParamSpec, base: f32, reaches: &[Reach]) ->
     if reaches.iter().all(|r| !r.enabled) {
         return ModulationMark::Ring;
     }
-    if !kind.has_range() {
+    if !kind.shows_reach() {
         return ModulationMark::Dot;
     }
     let (low, high) = range_positions(spec, base, reaches);

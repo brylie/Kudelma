@@ -4,33 +4,18 @@
 //! the canvas. The canvas never edits the scene. It reports gestures as
 //! messages, and the application changes its model and the scene.
 
+pub use loom_style::text::{fit_label, text_width};
+/// Tile geometry is plain arithmetic on the style's tokens, so it lives in
+/// `loom-style`, where code with no GPU can use it too.
+pub use loom_style::tile::{
+    BESIDE_COLUMNS, GRID, HEADER, LABEL_COLUMNS, MIN_COLUMNS, ROW, TILE_WIDTH, beside_columns, tile_size, tile_size_of,
+};
+use loom_style::tile::{PANEL_TOP, content_height, grown_size};
 use loom_style::{DARK, SignalRole};
 use loom_ui_core::{Point, Rect, Size, Vector};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Size of the snap grid and the panel's unit, in world units. Tile
-/// geometry is layout, not look, so it is read from the one definition when
-/// the canvas builds, never from a borrowed style: a style changes no
-/// tile's size, and no saved patch moves (visual-system.md, How the
-/// definition is built).
-pub const GRID: f32 = DARK.canvas.tile.grid;
-/// The fewest grid units a tile is wide.
-pub const MIN_COLUMNS: u8 = 11;
-/// Width of a module tile with a small or empty panel: [`MIN_COLUMNS`]
-/// grid units.
-pub const TILE_WIDTH: f32 = MIN_COLUMNS as f32 * GRID;
-/// Width of each port label column, in grid units: a tile is at least two
-/// of them wide.
-pub const LABEL_COLUMNS: u8 = 4;
-/// Space between the last port row and the panel.
-const PANEL_TOP: f32 = DARK.canvas.tile.panel_top;
-/// Height of the title row at the top of a tile.
-pub const HEADER: f32 = DARK.canvas.tile.header;
-/// Height of one port row: the port's pointer target.
-pub const ROW: f32 = DARK.canvas.tile.row;
-/// Space under the panel, or under the last port row.
-pub const PADDING: f32 = DARK.canvas.tile.padding;
 /// How far from a jack's centre a press still takes the port, outside its
 /// row: half a row, so the part of the target outside the tile is as tall
 /// as the row inside it.
@@ -164,6 +149,31 @@ pub struct PartText {
     pub hover: HoverText,
 }
 
+/// A picture of what a value changes, as two lines in a box from 0 to 1
+/// across and up (panel-widgets.md, Symbol over a value).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SymbolLines {
+    /// The whole shape, quiet.
+    pub rest: &'static [[f32; 2]],
+    /// The part the value changes, in the value colour.
+    pub lit: &'static [[f32; 2]],
+}
+
+/// The side of a list, a number, a switch, or a light its name is on
+/// (panels.md, Two kinds of row).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NameSide {
+    /// Above it: a row of boxes.
+    #[default]
+    Above,
+    /// Below it: a row with a knob or a vertical fader.
+    Below,
+    /// On one line in a contour face's title band, on the face's well: a
+    /// select list sunk a step deeper with no caption, a switch with its name to
+    /// its left (module-faces.md, The contour form, The title band).
+    OnFace,
+}
+
 /// What a widget on a panel is. Mirrors `loom_core::WidgetKind`, so the
 /// canvas does not depend on the engine.
 #[derive(Debug, Clone, PartialEq)]
@@ -175,11 +185,11 @@ pub enum WidgetViewKind {
         steps: u32,
     },
     /// Off or on.
-    Toggle,
-    /// One button per option, top option first.
-    Radio {
-        /// Option labels.
-        options: Vec<String>,
+    Toggle {
+        /// The letter on it, when it is drawn as a button.
+        letter: Option<&'static str>,
+        /// The side its name is on.
+        name: NameSide,
     },
     /// A straight track with a handle (panel-widgets.md, Fader).
     Fader {
@@ -188,15 +198,25 @@ pub enum WidgetViewKind {
         /// Whole-number values to step through, or 0, as for a knob.
         steps: u32,
     },
+    /// A piano keyboard of one octave (panel-widgets.md, Keys). What is
+    /// held and latched is in its [`crate::WidgetValue::keys`]. Not a
+    /// control: it takes its own pointer and keys, and is a focus stop.
+    Keys,
     /// A square with a point (panel-widgets.md, XY pad).
     XyPad {
         /// The text of `x`, then of `y`.
         parts: Box<[PartText; 2]>,
+        /// The output port indices its corners name, top left, top right,
+        /// bottom left, and bottom right, each marked by a tick, or `None`
+        /// for a pad with no corner outputs.
+        corners: Option<[usize; 4]>,
     },
     /// A track with two handles (panel-widgets.md, Range).
     Range {
         /// True for a vertical track, false for a horizontal one.
         vertical: bool,
+        /// Where its caption is: under a horizontal track in a row of dials.
+        name: NameSide,
         /// The text of `low`, then of `high`.
         parts: Box<[PartText; 2]>,
     },
@@ -207,6 +227,10 @@ pub enum WidgetViewKind {
         /// What one arrow key press adds, as a share of the range, when the
         /// parameter declares its own step. Otherwise 0, as for a knob.
         key_step: f32,
+        /// The picture over the value, in place of its name and its box.
+        symbol: Option<SymbolLines>,
+        /// The side its name is on.
+        name: NameSide,
     },
     /// Compact choice box with a pop-up list.
     Select {
@@ -216,21 +240,38 @@ pub enum WidgetViewKind {
         /// choice the app gives, bound to no parameter (panel-widgets.md,
         /// App list). `None` for a select list of a parameter.
         app: Option<AppList>,
-    },
-    /// A row of joined buttons, one per option (panel-widgets.md,
-    /// Segmented control).
-    Segmented {
-        /// Option labels, left to right.
-        options: Vec<String>,
-        /// Width in panel grid units.
-        width: u8,
+        /// The side its name is on.
+        name: NameSide,
     },
     /// A brightness.
-    Light,
+    Light {
+        /// The side its name is on.
+        name: NameSide,
+        /// The output whose jack it stands beside, as one lamp cell, or
+        /// `None` for a light in its own grid place (module-faces.md, The
+        /// lamp column, A lamp beside one jack).
+        beside: Option<usize>,
+    },
+    /// A small ring of a cycle that `steps` cells long: its value is the
+    /// step playing, from 1, and 0 draws the track alone (panel-widgets.md,
+    /// Ring).
+    Ring {
+        /// The cycle's length, from its parameter.
+        steps: u16,
+    },
     /// A display value as text, in a box (panel-widgets.md, Readout).
     Readout {
         /// Width in panel grid units.
         width: u8,
+        /// Height of the box in panel grid units: 2, or more for a tall
+        /// readout.
+        height: u8,
+        /// True with a status line under the box, which takes a row of its
+        /// own (panel-widgets.md, Readout).
+        status: bool,
+        /// True to draw its value, 0 to 1, as a strip along the box's
+        /// bottom edge (panel-widgets.md, Readout, Strip).
+        strip: bool,
     },
     /// A level meter: an RMS bar and a peak line. The bar starts from `zero`,
     /// from 0 at the bottom to 1 at the top. Above 0, the meter shows a display
@@ -241,6 +282,11 @@ pub enum WidgetViewKind {
         /// True for a meter on an output, with a clip light above the bar and
         /// a peak hold readout below it (`docs/design/panels.md`, Meter widget).
         clips: bool,
+        /// True for a mixer's output meter beside metering faders: its bar
+        /// is in the audio colour as the strips' slots are, its peak line
+        /// turns to the warning text above 0 dB, and it draws no clip light
+        /// (module-faces.md, The Levels face).
+        strip: bool,
     },
     /// A scope: a frame, and the trace the app sets in
     /// [`crate::ScopeTraces`].
@@ -257,7 +303,10 @@ pub enum WidgetViewKind {
     Spectrum,
     /// An XY scope: a frame, a cross at 0, and the line the app sets in
     /// [`crate::ScopeTraces`] (panel-widgets.md, XY scope).
-    XyScope,
+    XyScope {
+        /// The signal its line takes the colour of.
+        signal: SignalRole,
+    },
     /// Read-only result shape sampled from parameters.
     Shape {
         /// Width in panel grid units.
@@ -279,6 +328,9 @@ pub enum WidgetViewKind {
     /// control. Its cells are drawn from [`crate::DataViews`], in a buffer
     /// of their own.
     Grid(Box<crate::GridView>),
+    /// A grid of crossings, each a level and a mute (panel-widgets.md,
+    /// Crossing grid): a control of many parameters, one focus stop.
+    Crossings(Box<crate::CrossingsView>),
     /// A curve on a curve slot (panel-widgets.md, Curve): not a control,
     /// but a focus stop. Its picture is drawn from [`crate::DataViews`], in
     /// the step grids' buffer.
@@ -292,7 +344,48 @@ pub enum WidgetViewKind {
     },
 }
 
+#[cfg(test)]
 impl WidgetViewKind {
+    /// A switch with its name above it.
+    pub const TOGGLE: Self = Self::Toggle {
+        letter: None,
+        name: NameSide::Above,
+    };
+    /// A light with its name above it.
+    pub const LIGHT: Self = Self::Light {
+        name: NameSide::Above,
+        beside: None,
+    };
+}
+
+impl WidgetViewKind {
+    /// The side its name is on.
+    pub fn name_side(&self) -> NameSide {
+        match self {
+            Self::Toggle { name, .. }
+            | Self::Number { name, .. }
+            | Self::Select { name, .. }
+            | Self::Range { name, .. }
+            | Self::Light { name, .. } => *name,
+            _ => NameSide::Above,
+        }
+    }
+
+    /// The same widget with its name on `side`, for a kind that can have it
+    /// on either.
+    #[must_use]
+    pub fn named(mut self, side: NameSide) -> Self {
+        if let Self::Toggle { name, .. }
+        | Self::Number { name, .. }
+        | Self::Select { name, .. }
+        | Self::Range { name, .. }
+        | Self::Light { name, .. } = &mut self
+        {
+            *name = side;
+        }
+        self
+    }
+
     /// True for a one-number control: a knob, a fader, or a number box. Code
     /// that treats them alike asks this, not a list.
     pub fn is_one_number(&self) -> bool {
@@ -302,7 +395,7 @@ impl WidgetViewKind {
     /// The text of each value of a widget that binds two, or `None`.
     pub fn parts(&self) -> Option<&[PartText; 2]> {
         match self {
-            Self::XyPad { parts } | Self::Range { parts, .. } => Some(parts),
+            Self::XyPad { parts, .. } | Self::Range { parts, .. } => Some(parts),
             _ => None,
         }
     }
@@ -318,7 +411,7 @@ impl WidgetViewKind {
     pub fn is_growable(&self) -> bool {
         matches!(
             self,
-            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope | Self::Meter { .. }
+            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope { .. } | Self::Meter { .. }
         )
     }
 
@@ -327,7 +420,7 @@ impl WidgetViewKind {
     pub fn draws_a_trace(&self) -> bool {
         matches!(
             self,
-            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope
+            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope { .. }
         ) || matches!(self, Self::Face(face) if face.measured)
     }
 }
@@ -383,6 +476,14 @@ pub struct WidgetView {
     /// control, so Tab, the arrow keys, and the pointer pass it by
     /// (sub-patches.md, Empty slots).
     pub inert: bool,
+    /// Why a control on a sub-patch's designed panel does nothing now, such
+    /// as "Not used in Jump", while the inner module's mode does not use
+    /// it. It is drawn under the veil but keeps its value and still takes
+    /// edits, so a player can set it ahead of time; its accessible
+    /// description ends with the reason (panels.md, Designed panels, A
+    /// control the mode does not use). Not ADR-0030's hiding on a module's
+    /// own panel. `None` while it is in use.
+    pub unused: Option<String>,
     /// The size a module's own panel gave a widget, or a designed panel gave
     /// one that can grow, in grid units, or `None` for its kind's own.
     pub given_size: Option<(u8, u8)>,
@@ -393,19 +494,29 @@ pub struct WidgetView {
     /// The canvas also asks [`Scene::is_live_control`], which refuses a drop
     /// on a schedule edit's control on its own.
     pub takes_modulation: bool,
+    /// True for a number or a select list that stands level with a step
+    /// grid's row of cells: half a grid unit higher than its place, so its
+    /// box is centred on the row (panels.md, Level with a grid's rows).
+    pub level: bool,
+    /// The mark between this box and the next widget, the box just to
+    /// its right, when the two are joined: this box's caption spans both,
+    /// and the mark stands between them in `surfaces.text_dim`, as "/"
+    /// between beats and the beat unit (panel-widgets.md, Joined boxes).
+    pub joined: Option<String>,
 }
 
 /// A shape preview's height in grid units.
-pub(crate) const SHAPE_ROWS: u8 = 5;
+pub(crate) const SHAPE_ROWS: u8 = 6;
 
 impl WidgetView {
-    /// The first line of its hover text: its label, or its title while it
-    /// draws no label.
+    /// The first line of its hover text: its title where it has one, the
+    /// full name of a control whose caption is short ("Level 1" over "1"),
+    /// else its label.
     pub fn hover_title(&self) -> &str {
-        if self.label.is_empty() {
-            &self.hover.title
-        } else {
+        if self.hover.title.is_empty() {
             &self.label
+        } else {
+            &self.hover.title
         }
     }
 
@@ -417,25 +528,30 @@ impl WidgetView {
         }
         match &self.kind {
             WidgetViewKind::Knob { .. } => (3, 3),
-            WidgetViewKind::Fader { vertical: true, .. } | WidgetViewKind::Range { vertical: true, .. } => (2, 6),
-            WidgetViewKind::Fader { vertical: false, .. } | WidgetViewKind::Range { vertical: false, .. } => (6, 2),
+            WidgetViewKind::Fader { vertical: true, .. } | WidgetViewKind::Range { vertical: true, .. } => (3, 8),
+            WidgetViewKind::Fader { vertical: false, .. } | WidgetViewKind::Range { vertical: false, .. } => (6, 3),
             WidgetViewKind::XyPad { .. } => (6, 6),
-            WidgetViewKind::Number { .. } => (5, 2),
-            WidgetViewKind::Readout { width } => (*width, 2),
+            WidgetViewKind::Number { symbol: Some(_), .. } => (3, 3),
+            WidgetViewKind::Number { symbol: None, .. } => (5, 3),
+            WidgetViewKind::Readout {
+                width, height, status, ..
+            } => (*width, *height + u8::from(*status)),
             WidgetViewKind::Meter { .. } => (3, 6),
             WidgetViewKind::Scope { .. } => (9, 5),
             WidgetViewKind::LevelHistory => (9, 6),
             WidgetViewKind::Spectrum => (9, 5),
-            WidgetViewKind::XyScope => (6, 6),
+            WidgetViewKind::XyScope { .. } => (6, 6),
             WidgetViewKind::Shape { width, .. } => (*width, SHAPE_ROWS),
-            WidgetViewKind::Toggle | WidgetViewKind::Light => (3, 2),
+            WidgetViewKind::Toggle { letter: None, .. } | WidgetViewKind::Light { .. } => (3, 3),
+            WidgetViewKind::Toggle { letter: Some(_), .. } => (3, 2),
+            WidgetViewKind::Ring { .. } => (2, 2),
             WidgetViewKind::Button => (6, 3),
-            WidgetViewKind::Radio { options } => (6, 2 * options.len() as u8 + 1),
-            WidgetViewKind::Select { .. } => (6, 2),
-            WidgetViewKind::Segmented { width, .. } => (*width, 2),
+            WidgetViewKind::Keys => (14, 5),
+            WidgetViewKind::Select { .. } => (6, 3),
             WidgetViewKind::Note { width } => (*width, 1),
             WidgetViewKind::Face(face) => (face.width, face.height),
             WidgetViewKind::Grid(grid) => grid.size(),
+            WidgetViewKind::Crossings(view) => view.size,
             WidgetViewKind::Curve(curve) => curve.size,
         }
     }
@@ -478,19 +594,28 @@ impl WidgetView {
         !self.inert
             && !matches!(
                 self.kind,
-                WidgetViewKind::Light
+                WidgetViewKind::Light { .. }
+                    | WidgetViewKind::Ring { .. }
                     | WidgetViewKind::Readout { .. }
                     | WidgetViewKind::Meter { .. }
                     | WidgetViewKind::Scope { .. }
                     | WidgetViewKind::LevelHistory
                     | WidgetViewKind::Spectrum
-                    | WidgetViewKind::XyScope
+                    | WidgetViewKind::XyScope { .. }
                     | WidgetViewKind::Shape { .. }
                     | WidgetViewKind::Note { .. }
                     | WidgetViewKind::Face(_)
                     | WidgetViewKind::Grid(_)
                     | WidgetViewKind::Curve(_)
+                    | WidgetViewKind::Keys
             )
+    }
+
+    /// True for a widget that draws live readings, so its tile is reported
+    /// while on screen: every display, and a crossing grid, whose bars and
+    /// turn move with the sound (panel-widgets.md, Crossing grid).
+    pub fn reads_live(&self) -> bool {
+        !self.is_control() || matches!(self.kind, WidgetViewKind::Crossings(_))
     }
 
     /// True for a display that shows a still snapshot while motion is
@@ -503,7 +628,7 @@ impl WidgetView {
             WidgetViewKind::Scope { .. }
                 | WidgetViewKind::LevelHistory
                 | WidgetViewKind::Spectrum
-                | WidgetViewKind::XyScope
+                | WidgetViewKind::XyScope { .. }
         ) || self.face().is_some_and(|face| face.measured)
     }
 
@@ -515,12 +640,17 @@ impl WidgetView {
         }
     }
 
-    /// True for a widget the keyboard can land on: a control, or a face or
-    /// a step grid, which are focus stops though they are no controls
-    /// (module-faces.md, A face as a focus stop; panel-widgets.md, rule 4).
-    /// A curve is no stop: it has nothing to do with the keys yet.
+    /// True for a widget the keyboard can land on: a control, or a face, a
+    /// step grid, or a curve, which are focus stops though they are no
+    /// controls (module-faces.md, A face as a focus stop; panel-widgets.md,
+    /// rule 4). The Keys widget is one stop, with a roving key inside
+    /// (panel-widgets.md, Keys).
     pub fn is_focus_stop(&self) -> bool {
-        !self.hidden && (self.is_control() || self.face().is_some() || matches!(self.kind, WidgetViewKind::Grid(_)))
+        !self.hidden
+            && (self.is_control()
+                || self.face().is_some()
+                || matches!(self.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_))
+                || (matches!(self.kind, WidgetViewKind::Keys) && !self.inert))
     }
 
     /// The whole-number steps of a one-number control (panel-widgets.md, One
@@ -558,6 +688,56 @@ pub struct PanelView {
     /// True for a designed panel, whose size is the tile's size: the tile
     /// has no resize grip, and its displays keep the size they were given.
     pub designed: bool,
+    /// True when the panel starts under the input rows, left of the output
+    /// column (panels.md, Beside the ports).
+    pub beside_ports: bool,
+    /// The outputs in bands, one for each row of the panel, or `None` for a
+    /// plain column (panels.md, Beside the ports).
+    pub bands: Option<BandsView>,
+    /// The rows whose widgets stand half a grid unit right (panels.md).
+    pub half_right: Vec<u8>,
+}
+
+/// What an output in a band is, drawn in place of its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PortSymbol {
+    /// A step up and down again.
+    Gate,
+    /// Three bars of different heights.
+    Value,
+    /// A wedge.
+    Accent,
+}
+
+/// A tile's outputs in bands, as `loom_core::OutputBands` gives them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BandsView {
+    /// What each output of a band is, from the top.
+    pub symbols: Vec<PortSymbol>,
+    /// The middle of each row, in grid units from the top of the panel.
+    pub rows: Vec<u8>,
+    /// The column the threads start at.
+    pub from: u8,
+}
+
+impl BandsView {
+    /// The height of one band.
+    fn band_height(&self) -> f32 {
+        ROW * self.symbols.len() as f32
+    }
+
+    /// The top of band `band`, from the top of the panel: the bands stand
+    /// as one block centred on the rows.
+    fn band_top(&self, band: usize) -> f32 {
+        let (first, last) = (self.rows.first().copied(), self.rows.last().copied());
+        let middle = first
+            .zip(last)
+            .map_or(0.0, |(a, b)| (f32::from(a) + f32::from(b)) * 0.5)
+            * GRID;
+        let pitch = self.band_height() + DARK.canvas.bands.gap;
+        let block = pitch * self.rows.len() as f32 - DARK.canvas.bands.gap;
+        middle - block * 0.5 + pitch * band as f32
+    }
 }
 
 /// Static text on a designed panel, in grid units from the panel's corner.
@@ -595,28 +775,6 @@ pub struct FrameView {
     pub title: String,
     /// The widgets it holds, by index, in focus order.
     pub widgets: std::ops::Range<usize>,
-}
-
-/// Size of a tile in world units, for layout code that places tiles before
-/// building a scene (visual-system.md, Module anatomy, The layout): the
-/// header, a row for each port of the side with more, the panel at the
-/// tile's full width, and the padding, rounded up to whole grid units. The
-/// width is the larger of the panel and the two label columns, and at least
-/// [`MIN_COLUMNS`].
-pub fn tile_size(inputs: usize, outputs: usize, panel_width: u8, panel_height: u8) -> Size {
-    let units = panel_width.max(2 * LABEL_COLUMNS).max(MIN_COLUMNS);
-    let height = (content_height(inputs.max(outputs), panel_height) / GRID).ceil() * GRID;
-    Size::new(f32::from(units) * GRID, height)
-}
-
-/// The height a tile's parts take, before it rounds up to the grid.
-fn content_height(rows: usize, panel_height: u8) -> f32 {
-    let panel = if panel_height > 0 {
-        PANEL_TOP + f32::from(panel_height) * GRID
-    } else {
-        0.0
-    };
-    HEADER + rows as f32 * ROW + panel + PADDING
 }
 
 /// One module tile.
@@ -669,21 +827,18 @@ impl ModuleView {
 
     /// The panel's minimum tile size in world units.
     pub fn minimum_size(&self) -> Size {
-        tile_size(
+        tile_size_of(
             self.inputs.len(),
             self.outputs.len(),
-            self.panel.width,
-            self.panel.height,
+            (self.panel.width, self.panel.height),
+            self.beside_columns(),
         )
     }
 
     fn size(&self) -> Size {
         let minimum = self.minimum_size();
         match self.size.filter(|_| self.is_growable()) {
-            Some((w, h)) => Size::new(
-                (f32::from(w) * GRID).clamp(minimum.width, minimum.width.max(64.0 * GRID)),
-                (f32::from(h) * GRID).clamp(minimum.height, minimum.height.max(64.0 * GRID)),
-            ),
+            Some(saved) => grown_size(minimum, saved),
             None => minimum,
         }
     }
@@ -711,12 +866,55 @@ impl ModuleView {
     /// padding under its panel (visual-system.md, The layout).
     pub fn panel_origin(&self) -> Point {
         let least = self.minimum_size();
-        let spare = (least.width - f32::from(self.panel.width) * GRID).max(0.0);
-        let rounding = least.height - content_height(self.rows(), self.panel.height);
+        let beside = self.panel.beside_ports;
+        // Beside the ports the output column is not the panel's.
+        let column = if beside { self.output_column() } else { 0.0 };
+        let spare = (least.width - column - f32::from(self.panel.width) * GRID).max(0.0);
+        let (inputs, outputs) = (self.inputs.len(), self.outputs.len());
+        // The rounding sits above the panel, so the padding under it stays
+        // the same. Beside a taller output column the panel ends above the
+        // tile's bottom anyway, so it stays under the inputs.
+        let column_taller = beside
+            && content_height(inputs, 0, self.panel.height, true)
+                < content_height(inputs, outputs, self.panel.height, true);
+        let rounding = if column_taller {
+            0.0
+        } else {
+            least.height - content_height(inputs, outputs, self.panel.height, beside)
+        };
+        // Beside the ports the panel starts under the inputs alone.
+        let rows = if beside { inputs } else { self.rows() };
+        let top = if beside && self.panel.height == 0 {
+            0.0
+        } else {
+            PANEL_TOP
+        };
         Point::new(
             self.position.x + spare * 0.5,
-            self.position.y + HEADER + self.rows() as f32 * ROW + PANEL_TOP + rounding,
+            self.position.y + HEADER + rows as f32 * ROW + top + rounding.max(0.0),
         )
+    }
+
+    /// Width of the outputs' half of the tile, in world units: half the
+    /// tile, or [`BESIDE_COLUMNS`] when the panel stands beside the ports, so
+    /// no output row meets the panel (panels.md, Beside the ports).
+    pub fn output_column(&self) -> f32 {
+        if let Some(columns) = self.beside_columns() {
+            f32::from(columns) * GRID
+        } else {
+            self.width() * 0.5
+        }
+    }
+
+    /// Width of side `output`'s port rows, in world units.
+    fn side_width(&self, output: bool) -> f32 {
+        if output && self.panel.bands.is_some() {
+            DARK.canvas.bands.width
+        } else if output {
+            self.output_column()
+        } else {
+            self.width() * 0.5
+        }
     }
 
     /// How many port rows the tile has: as many as the side with more
@@ -736,19 +934,18 @@ impl ModuleView {
     /// (visual-system.md, Jacks, The port row's marks). It is the port's
     /// pointer target at every zoom.
     pub fn port_row(&self, output: bool, index: usize) -> Rect {
-        let half = self.width() * 0.5;
+        let half = self.side_width(output);
         let x = if output {
-            self.position.x + half
+            self.position.x + self.width() - half
         } else {
             self.position.x
         };
         Rect::new(
-            Point::new(x, self.position.y + HEADER + ROW * index as f32),
+            Point::new(x, self.port_y(output, index) - ROW * 0.5),
             Size::new(half, ROW),
         )
     }
 
-    /// A widget's rectangle in world coordinates.
     /// The light or meter under a world point, by widget index. `Scene::hit`
     /// gives these to the tile, so a press on one still moves the tile; this
     /// finds them for hover text (port-and-parameter-text.md, Display values).
@@ -790,14 +987,25 @@ impl ModuleView {
     /// A meter moved by an edge keeps its declared size in that direction.
     pub fn widget_bounds(&self, index: usize) -> Option<Rect> {
         let widget = self.panel.widgets.get(index).filter(|w| !w.hidden)?;
+        if let Some(bounds) = self.lamp_widget_bounds(&widget.kind) {
+            return bounds;
+        }
         let origin = self.panel_origin();
         let (w, h) = widget.size();
+        // The larger view's grid has its exact size: the gaps between its
+        // blocks are no whole grid units.
+        if let WidgetViewKind::Grid(grid) = &widget.kind
+            && let Some(size) = grid.larger_size()
+        {
+            let at = self.panel_rect(widget.x, widget.y, w, h).position() + self.half_shift(widget);
+            return Some(Rect::new(at, size));
+        }
         let push = self.display_push(widget);
         let extra = match widget.kind {
             WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
-            | WidgetViewKind::XyScope => {
+            | WidgetViewKind::XyScope { .. } => {
                 let extra = self.size() - self.minimum_size();
                 let edges = self.display_edges();
                 let on = |edge: Option<u16>, end: u16, room: f32| if edge == Some(end) { room } else { 0.0 };
@@ -818,33 +1026,11 @@ impl ModuleView {
         };
         Some(Rect::new(
             Point::new(
-                origin.x + f32::from(widget.x) * GRID + push.x,
+                origin.x + f32::from(widget.x) * GRID + push.x + self.half_shift(widget).x,
                 origin.y + f32::from(widget.y) * GRID + push.y,
             ),
             Size::new(f32::from(w) * GRID + extra.width, f32::from(h) * GRID + extra.height),
         ))
-    }
-
-    /// The world bounds of the rectangle at (`x`, `y`) of the panel, in grid
-    /// units.
-    fn panel_rect(&self, x: u8, y: u8, width: u8, height: u8) -> Rect {
-        let origin = self.panel_origin();
-        Rect::new(
-            Point::new(origin.x + f32::from(x) * GRID, origin.y + f32::from(y) * GRID),
-            Size::new(f32::from(width) * GRID, f32::from(height) * GRID),
-        )
-    }
-
-    /// The world bounds of the panel's frame `index`: the border of a group.
-    pub fn frame_bounds(&self, index: usize) -> Option<Rect> {
-        let frame = self.panel.frames.get(index)?;
-        Some(self.panel_rect(frame.x, frame.y, frame.width, frame.height))
-    }
-
-    /// The world bounds of the panel's label `index`: the room of its text.
-    pub fn label_bounds(&self, index: usize) -> Option<Rect> {
-        let label = self.panel.labels.get(index)?;
-        Some(self.panel_rect(label.x, label.y, label.width, 1))
     }
 
     /// The far edges of the shown trace displays, in grid units as declared:
@@ -896,20 +1082,22 @@ impl ModuleView {
     /// panel's edge (`docs/design/panels.md`, Resizable tiles).
     fn meter_growth(&self, meter: &WidgetView) -> Size {
         let extra = self.size() - self.minimum_size();
-        let (width, height) = meter.size();
-        let (right, bottom) = (meter.x + width, meter.y + height);
+        let bottom = meter.y + meter.size().1;
+        // Columns in half units, so a row the panel moves half a unit right
+        // is compared where it is drawn (panels.md, Half a unit).
+        let (left, right) = self.half_columns(meter);
         let others = || {
             self.panel
                 .widgets
                 .iter()
                 .filter(|other| !other.hidden || other.x < self.panel.width)
-                .map(|other| (other, other.size()))
+                .map(|other| (other, self.half_columns(other), other.size().1))
         };
-        let below = others().any(|(o, (w, _))| o.y >= bottom && o.x < right && o.x + w > meter.x);
-        let beside = others().any(|(o, (_, h))| o.x >= right && o.y < bottom && o.y + h > meter.y);
+        let below = others().any(|(o, (x, end), _)| o.y >= bottom && x < right && end > left);
+        let beside = others().any(|(o, (x, _), h)| x >= right && o.y < bottom && o.y + h > meter.y);
         // Growing both ways would reach a widget past the corner. A meter's
         // bar is tall, so it keeps its height and gives up the width.
-        let past_corner = !below && others().any(|(o, _)| o.x >= right && o.y >= bottom);
+        let past_corner = !below && others().any(|(o, (x, _), _)| x >= right && o.y >= bottom);
         Size::new(
             if beside || past_corner { 0.0 } else { extra.width },
             if below { 0.0 } else { extra.height },
@@ -933,7 +1121,9 @@ impl ModuleView {
         } else {
             0.0
         };
-        DARK.label_start(port.shape) + mark
+        self.lamp_label_start()
+            .filter(|_| output)
+            .unwrap_or(DARK.label_start(port.shape) + mark)
     }
 
     /// Room for a port's label, in world units: from its start to the
@@ -941,17 +1131,21 @@ impl ModuleView {
     /// gap and width, where it is cut (visual-system.md, Jacks).
     pub fn label_width(&self, output: bool, index: usize) -> f32 {
         let focus = &DARK.chrome.focus;
-        (self.width() * 0.5 - focus.gap - focus.width - self.label_start(output, index)).max(0.0)
+        (self.side_width(output) - focus.gap - focus.width - self.label_start(output, index)).max(0.0)
     }
 
     /// Centre of an input port.
     pub fn input_position(&self, index: usize) -> Point {
-        Point::new(self.position.x, self.port_y(index))
+        Point::new(self.position.x, self.port_y(false, index))
     }
 
     /// The middle of port row `index`: ports sit in their rows, and a
     /// resized tile's extra height goes to its displays.
-    fn port_y(&self, index: usize) -> f32 {
+    fn port_y(&self, output: bool, index: usize) -> f32 {
+        if let Some(bands) = self.panel.bands.as_ref().filter(|b| output && !b.symbols.is_empty()) {
+            let (band, place) = (index / bands.symbols.len(), index % bands.symbols.len());
+            return self.panel_origin().y + bands.band_top(band) + ROW * (place as f32 + 0.5);
+        }
         self.position.y + HEADER + ROW * (index as f32 + 0.5)
     }
 
@@ -968,7 +1162,39 @@ impl ModuleView {
 
     /// Centre of an output port.
     pub fn output_position(&self, index: usize) -> Point {
-        Point::new(self.position.x + self.width(), self.port_y(index))
+        Point::new(self.position.x + self.width(), self.port_y(true, index))
+    }
+
+    /// The symbol output `index` shows in place of its name, when the
+    /// outputs stand in bands.
+    pub fn port_symbol(&self, index: usize) -> Option<PortSymbol> {
+        let symbols = &self.panel.bands.as_ref()?.symbols;
+        symbols.get(index.checked_rem(symbols.len())?).copied()
+    }
+
+    /// Each output band's box, with the two ends of the thread that leads
+    /// to it from its row.
+    pub(crate) fn bands(&self) -> Vec<(Rect, [Point; 2])> {
+        let Some(bands) = &self.panel.bands else {
+            return Vec::new();
+        };
+        let (origin, width) = (self.panel_origin(), DARK.canvas.bands.width);
+        let x = self.position.x + self.width() - width;
+        let row_end = origin.x + f32::from(bands.from) * GRID;
+        bands
+            .rows
+            .iter()
+            .enumerate()
+            .map(|(band, &row)| {
+                let rect = Rect::new(
+                    Point::new(x, origin.y + bands.band_top(band)),
+                    Size::new(width, bands.band_height()),
+                );
+                let room = DARK.canvas.bands.thread_room;
+                let from = Point::new(row_end + room, origin.y + f32::from(row) * GRID);
+                (rect, [from, Point::new(x - room, rect.center_y())])
+            })
+            .collect()
     }
 
     /// Where the assignment count badge of an output goes, if it shows
@@ -1094,6 +1320,9 @@ pub struct ModulationView {
     /// The control on the target's panel bound to the parameter, if it has
     /// one. Without one, the line ends at the target's title.
     pub widget: Option<usize>,
+    /// The cell of a crossing grid whose level or mute the parameter is,
+    /// where the line ends instead of the grid's centre.
+    pub cell: Option<usize>,
     /// Whether the assignment currently affects its target.
     pub enabled: bool,
 }
@@ -1331,41 +1560,6 @@ impl Scene {
         self
     }
 
-    /// Changes one assignment's line state without rebuilding tiles or cables.
-    pub fn set_modulation_enabled(&mut self, id: u32, enabled: bool) {
-        if let Some(view) = self.modulations.iter_mut().find(|m| m.id == id)
-            && view.enabled != enabled
-        {
-            view.enabled = enabled;
-            self.overlay_generation = next_generation();
-        }
-    }
-
-    /// All modulation assignments.
-    pub fn modulations(&self) -> &[ModulationView] {
-        &self.modulations
-    }
-
-    /// Where a modulation line ends: on its control, or at the target's
-    /// title when the parameter has no control on the panel. A knob's
-    /// centre is `style`'s.
-    pub fn modulation_end(&self, modulation: &ModulationView, style: &loom_style::Style) -> Option<Point> {
-        let module = self.module(modulation.to)?;
-        let control = modulation.widget.and_then(|w| {
-            let rect = module.widget_bounds(w)?;
-            Some(match module.panel.widgets[w].kind {
-                WidgetViewKind::Knob { .. } => crate::controls::knob_centre(rect, style),
-                _ => rect.center(),
-            })
-        });
-        Some(control.unwrap_or_else(|| {
-            Point::new(
-                module.position.x + module.width() * 0.5,
-                module.position.y + HEADER * 0.5,
-            )
-        }))
-    }
-
     /// One module by ID.
     pub fn module(&self, id: u32) -> Option<&ModuleView> {
         self.index.get(&id).map(|&i| &self.modules[i])
@@ -1398,6 +1592,7 @@ impl Scene {
         let WidgetViewKind::Select {
             options: shown,
             app: Some(app),
+            ..
         } = &mut view.kind
         else {
             return false;
@@ -1550,7 +1745,8 @@ impl Scene {
             // A port takes a press on its row, or near its jack outside the
             // tile, at every zoom (visual-system.md, Jacks).
             for (p, port) in ports {
-                let on_row = !covered && module.port_row(port.output, port.index).contains(point);
+                let on_row =
+                    !covered && module.port_row(port.output, port.index).contains(point) && !module.on_port_lamp(point);
                 let d = point - p;
                 let dist = d.x * d.x + d.y * d.y;
                 let views = if port.output { &module.outputs } else { &module.inputs };
@@ -1680,6 +1876,25 @@ pub enum Hit {
         /// row, and the room past a lane's drawn steps.
         cell: Option<(usize, usize)>,
     },
+    /// A key of a Keys widget (panel-widgets.md, Keys). It is no control,
+    /// so it has a hit of its own, as a step grid's cell has.
+    Key {
+        /// Module ID.
+        module: u32,
+        /// The Keys widget's index in the module's panel widgets.
+        widget: usize,
+        /// The key, from C.
+        key: u8,
+    },
+    /// A curve, ahead of the tile under it (panel-widgets.md, Curve).
+    Curve {
+        /// Module ID.
+        module: u32,
+        /// The curve's index in the module's panel widgets.
+        widget: usize,
+        /// The part of the curve under the point.
+        part: crate::input::CurvePart,
+    },
     /// A control on a module's panel.
     Widget {
         /// Module ID.
@@ -1741,52 +1956,12 @@ fn distance_squared_to_segment(p: Point, a: Point, b: Point) -> f32 {
     d.x * d.x + d.y * d.y
 }
 
-/// A label cut to fit `width` world units at `size`, with "…" when it is
-/// too long. Used for port labels and panel captions.
-///
-/// Widths are estimated per character, not measured, so drawing never waits
-/// on text layout. Narrow letters such as "i" count for less, so a short
-/// word such as "Division" is not cut where an average width would cut it.
-pub fn fit_label(label: &str, width: f32, size: f32) -> std::borrow::Cow<'_, str> {
-    if text_width(label, size) <= width {
-        return std::borrow::Cow::Borrowed(label);
-    }
-    let room = width / size - glyph_width('…');
-    let mut used = 0.0;
-    let kept: String = label
-        .chars()
-        .take_while(|&c| {
-            used += glyph_width(c);
-            used <= room
-        })
-        .collect();
-    std::borrow::Cow::Owned(format!("{kept}…"))
-}
-
-/// Estimated width of `text` at font size `size`, in the same units as
-/// `size`. See [`fit_label`].
-pub fn text_width(text: &str, size: f32) -> f32 {
-    text.chars().map(glyph_width).sum::<f32>() * size
-}
-
-/// Rough width of a character in a proportional sans font, as a share of
-/// the font size. A little generous, so a label that fits by this count
-/// fits on screen.
-fn glyph_width(c: char) -> f32 {
-    match c {
-        'i' | 'j' | 'l' | 't' | 'f' | 'r' | 'I' | '.' | ',' | ':' | ';' | '\'' | '!' | '|' | ' ' => 0.28,
-        '…' | 'M' | 'W' => 1.0,
-        'm' => 0.82,
-        'w' => 0.72,
-        c if c.is_uppercase() => 0.66,
-        _ => 0.53,
-    }
-}
-
 /// Rounds a world point to the snap grid.
 pub fn snap(point: Point) -> Point {
     Point::new((point.x / GRID).round() * GRID, (point.y / GRID).round() * GRID)
 }
 
+mod modulations;
+mod placement;
 #[cfg(test)]
 pub(crate) mod tests;

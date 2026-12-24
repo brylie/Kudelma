@@ -1,16 +1,20 @@
 //! Reference renders of the level set's modules.
 
 use super::*;
+use loom_core::{input, param};
 
 /// Reference render for `loom.level.amplifier`: exponential response, a falling level.
 #[test]
 fn amp() {
     Harness::new(&level::AMP)
         .seconds(0.02)
-        .input("in", Signal::phase(100.0))
-        .input("level", Signal::from_fn(|frame| 1.0 - frame as f32 / 960.0))
-        .param("gain", 1.5)
-        .param("response", 1.0)
+        .input(input!(level::AMP, "in"), Signal::phase(100.0))
+        .input(
+            input!(level::AMP, "level"),
+            Signal::from_fn(|frame| 1.0 - frame as f32 / 960.0),
+        )
+        .param(param!(level::AMP, "gain"), 1.5)
+        .param(param!(level::AMP, "response"), 1.0)
         .check(reference!("amp"));
 }
 
@@ -20,11 +24,11 @@ fn clamp() {
     Harness::new(&level::CLAMP)
         .seconds(0.02)
         .input(
-            "in",
+            input!(level::CLAMP, "in"),
             Signal::from_fn(|frame| (frame as f32 / 480.0 * std::f32::consts::TAU).sin()),
         )
-        .param("low", -0.5)
-        .param("high", 0.5)
+        .param(param!(level::CLAMP, "low"), -0.5)
+        .param(param!(level::CLAMP, "high"), 0.5)
         .check(reference!("clamp"));
 }
 
@@ -34,11 +38,11 @@ fn scale() {
     Harness::new(&level::SCALE)
         .seconds(0.02)
         .input(
-            "in",
+            input!(level::SCALE, "in"),
             Signal::from_fn(|frame| (frame as f32 / 480.0 * std::f32::consts::TAU).sin()),
         )
-        .param("factor", 0.5)
-        .param("offset", 0.5)
+        .param(param!(level::SCALE, "factor"), 0.5)
+        .param(param!(level::SCALE, "offset"), 0.5)
         .check(reference!("scale"));
 }
 
@@ -51,13 +55,13 @@ fn remap() {
     Harness::new(&level::REMAP)
         .seconds(0.02)
         .input(
-            "in",
+            input!(level::REMAP, "in"),
             Signal::from_fn(|frame| (frame as f32 / 480.0 * std::f32::consts::TAU).sin()),
         )
-        .param("out_low", 2.0)
-        .param("out_high", -2.0)
-        .param("in_high", 0.5)
-        .param_at(0.01, "in_high", 1.0)
+        .param(param!(level::REMAP, "out_low"), 2.0)
+        .param(param!(level::REMAP, "out_high"), -2.0)
+        .param(param!(level::REMAP, "in_high"), 0.5)
+        .param_at(0.01, param!(level::REMAP, "in_high"), 1.0)
         .check(reference!("remap"));
 }
 
@@ -66,7 +70,7 @@ fn remap() {
 fn level_constant() {
     Harness::new(&level::CONSTANT)
         .seconds(0.01)
-        .param("level", -6.0)
+        .param(param!(level::CONSTANT, "level"), -6.0)
         .check(reference!("level_constant"));
 }
 
@@ -76,10 +80,10 @@ fn slew() {
     Harness::new(&level::SLEW)
         .seconds(0.04)
         .input(
-            "in",
+            input!(level::SLEW, "in"),
             Signal::from_fn(|frame| if (frame / 480) % 2 == 0 { 1.0 } else { -1.0 }),
         )
-        .param("rise", 0.005)
-        .param("fall", 0.01)
+        .param(param!(level::SLEW, "rise"), 0.005)
+        .param(param!(level::SLEW, "fall"), 0.01)
         .check(reference!("slew"));
 }

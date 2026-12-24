@@ -1,15 +1,18 @@
 //! Live values on the canvas: cables, modulation dots, knobs, and previews.
 
 use super::*;
+use loom_core::{input, output, param};
+use loom_modules::{display, env, eq, filter, io, math, midi, mix, transport, ui};
 
 /// Stereo cable widths appear on both ports and clear after disconnection.
 #[test]
 fn stereo_cable_hover_follows_the_compile_report() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let c = &mut parts.controller;
-    let join = c.add_module("loom.mix.join").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(join, "out", out, "in").unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let scene = build_flat(c, &BTreeMap::new(), &BTreeMap::new());
     assert_eq!(scene.cables()[0].width, loom_canvas::CableWidth::Stereo);
@@ -25,7 +28,7 @@ fn stereo_cable_hover_follows_the_compile_report() {
             .description
             .contains("Stereo")
     );
-    let input = c.input_ref(out, "in").unwrap();
+    let input = c.input(out, input!(io::AUDIO_OUT, "in")).unwrap();
     c.disconnect(input).unwrap();
     c.commit().unwrap();
     let scene = build_flat(c, &BTreeMap::new(), &BTreeMap::new());
@@ -44,7 +47,7 @@ fn bundle_cable_and_inspector_use_compiled_voice_width() {
     let graph = ui.app().session.controller.graph();
     let (note, _) = graph
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.io.midi-note")
+        .find(|(_, node)| node.descriptor.id == midi::NOTE_IN.id)
         .unwrap();
     assert!(
         ui.app()
@@ -72,11 +75,17 @@ fn bundle_cable_and_inspector_use_compiled_voice_width() {
 fn modulated_knobs_carry_the_live_value() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let controller = &mut parts.controller;
-    let source = controller.add_module("loom.math.constant").unwrap();
-    controller.set_param_named(source, "value", 0.5).unwrap();
-    let filter = controller.add_module("loom.filter.multimode").unwrap();
+    let source = controller.add_module(&math::CONSTANT).unwrap();
+    controller.set(source, param!(math::CONSTANT, "value"), 0.5).unwrap();
+    let filter = controller.add_module(&filter::SVF).unwrap();
     let id = controller
-        .add_assignment_named(source, "out", filter, "cutoff", 0.2)
+        .assign(
+            source,
+            output!(math::CONSTANT, "out"),
+            filter,
+            param!(filter::SVF, "cutoff"),
+            0.2,
+        )
         .unwrap();
     let cutoff = controller.graph().node(filter).unwrap().descriptor;
     let knob = cutoff.panel.widgets.iter().position(|w| w.binds("cutoff")).unwrap();
@@ -103,10 +112,16 @@ fn modulated_knobs_carry_the_live_value() {
 fn the_frame_refresh_touches_only_live_dots() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let controller = &mut parts.controller;
-    let source = controller.add_module("loom.math.constant").unwrap();
-    let filter = controller.add_module("loom.filter.multimode").unwrap();
+    let source = controller.add_module(&math::CONSTANT).unwrap();
+    let filter = controller.add_module(&filter::SVF).unwrap();
     controller
-        .add_assignment_named(source, "out", filter, "cutoff", 0.2)
+        .assign(
+            source,
+            output!(math::CONSTANT, "out"),
+            filter,
+            param!(filter::SVF, "cutoff"),
+            0.2,
+        )
         .unwrap();
     let d = controller.graph().node(filter).unwrap().descriptor;
     let knob = d.panel.widgets.iter().position(|w| w.binds("cutoff")).unwrap();
@@ -145,13 +160,25 @@ fn the_frame_refresh_touches_only_live_dots() {
 fn dragging_an_off_assignment_keeps_the_live_dot() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let controller = &mut parts.controller;
-    let source = controller.add_module("loom.math.constant").unwrap();
-    let filter = controller.add_module("loom.filter.multimode").unwrap();
+    let source = controller.add_module(&math::CONSTANT).unwrap();
+    let filter = controller.add_module(&filter::SVF).unwrap();
     controller
-        .add_assignment_named(source, "out", filter, "cutoff", 0.2)
+        .assign(
+            source,
+            output!(math::CONSTANT, "out"),
+            filter,
+            param!(filter::SVF, "cutoff"),
+            0.2,
+        )
         .unwrap();
     let off = controller
-        .add_assignment_named(filter, "low_pass", filter, "cutoff", 0.1)
+        .assign(
+            filter,
+            output!(filter::SVF, "low_pass"),
+            filter,
+            param!(filter::SVF, "cutoff"),
+            0.1,
+        )
         .unwrap();
     controller.set_assignment_enabled(off, false).unwrap();
     let d = controller.graph().node(filter).unwrap().descriptor;
@@ -199,8 +226,8 @@ fn a_button_shows_the_parameter_its_mode_chooses() {
 
     let parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let mut controller = parts.controller;
-    let id = controller.add_module("loom.control.button").unwrap();
-    controller.set_param_named(id, "on", 1.0).unwrap();
+    let id = controller.add_module(&ui::BUTTON).unwrap();
+    controller.set(id, param!(ui::BUTTON, "on"), 1.0).unwrap();
     let flat = loom_patch::Hierarchy::flat();
     let index = crate::surface::control_target(
         controller.graph(),
@@ -212,7 +239,7 @@ fn a_button_shows_the_parameter_its_mode_chooses() {
     .unwrap()
     .index;
     assert_eq!(controller.graph().node(id).unwrap().descriptor.params[index].name, "on");
-    controller.set_param_named(id, "mode", 1.0).unwrap();
+    controller.set(id, param!(ui::BUTTON, "mode"), 1.0).unwrap();
     let target = crate::surface::control_target(
         controller.graph(),
         &flat,
@@ -225,52 +252,66 @@ fn a_button_shows_the_parameter_its_mode_chooses() {
     assert_eq!(spec.name, "hold");
     let node = controller.graph().node(id).unwrap();
     // The latch is kept, and the hold is released.
-    assert_eq!(node.params[node.descriptor.param_index("on").unwrap()], 1.0);
+    assert_eq!(node.params[param!(ui::BUTTON, "on").index()], 1.0);
     assert_eq!(node.params[index], 0.0);
 }
 
-/// A parameter edit changes the result samples in panel values without
-/// changing the module's panel declaration or rebuilding the scene.
+/// A parameter edit changes the Envelope's contour in panel values without
+/// changing the module's panel declaration or rebuilding the scene, and an
+/// unchanged contour needs no redraw.
 #[test]
-fn envelope_preview_follows_parameter_edits() {
+fn envelope_contour_follows_parameter_edits() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
-    let envelope = parts.controller.add_module("loom.mod.envelope").unwrap();
-    let mut values = PanelValues::new();
-    update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
-    let before = values.get(envelope.0, 0).unwrap().shape.clone();
-    let panel = panel_view(&loom_modules::env::ENVELOPE);
-    assert_eq!(panel.widgets[0].label, "Shape");
-    assert!(!panel.widgets[0].is_control());
-    let mode = loom_modules::env::ENVELOPE
+    let envelope = parts.controller.add_module(&env::ENVELOPE).unwrap();
+    let face = env::ENVELOPE
         .panel
         .widgets
         .iter()
-        .position(|w| w.bind() == "mode")
-        .expect("Mode");
-    assert!(matches!(panel.widgets[mode].kind, WidgetViewKind::Select { .. }));
+        .position(|w| w.face_spec().is_some())
+        .expect("the contour face");
+    let contour = |values: &PanelValues| {
+        let value = values
+            .get(envelope.0, face)
+            .unwrap()
+            .face
+            .clone()
+            .expect("a face value");
+        (value.key, value.curves)
+    };
+    let mut values = PanelValues::new();
+    update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
+    let before = contour(&values);
+    let panel = panel_view(&env::ENVELOPE);
     let still_generation = values.generation();
     update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
     assert_eq!(
         values.generation(),
         still_generation,
-        "an unchanged preview needs no redraw"
+        "an unchanged contour needs no redraw"
     );
-    parts.controller.set_param_named(envelope, "attack", 1.0).unwrap();
+    parts
+        .controller
+        .set(envelope, param!(env::ENVELOPE, "attack"), 1.0)
+        .unwrap();
     update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
-    assert_ne!(values.get(envelope.0, 0).unwrap().shape, before);
-    assert_eq!(panel, panel_view(&loom_modules::env::ENVELOPE));
+    let after = contour(&values);
+    assert_ne!(after.0, before.0, "a new key");
+    assert_ne!(after.1[0].points, before.1[0].points, "a new shape");
+    assert_eq!(panel, panel_view(&env::ENVELOPE));
 }
 
 /// The EQ's curve is drawn for the engine's sample rate: the same knobs make a
-/// different sound at a different rate, so they draw a different curve.
+/// different sound at a different rate, so they draw a different curve. A
+/// high shelf at 16 kHz shows it, as the bilinear transform squeezes its
+/// slope toward half the sample rate (the bell keeps its shape at any rate).
 #[test]
 fn the_eq_curve_uses_the_engines_sample_rate() {
     let curve = |sample_rate: f32| {
         let config = loom_core::EngineConfig::with_sample_rate(sample_rate);
         let mut parts = loom_core::create_engine(loom_modules::registry(), config);
-        let eq = parts.controller.add_module("loom.filter.eq").unwrap();
-        parts.controller.set_param_named(eq, "mid_freq", 16_000.0).unwrap();
-        parts.controller.set_param_named(eq, "mid_gain", 12.0).unwrap();
+        let eq = parts.controller.add_module(&eq::EQ).unwrap();
+        parts.controller.set(eq, param!(eq::EQ, "high_freq"), 16_000.0).unwrap();
+        parts.controller.set(eq, param!(eq::EQ, "high_gain"), 12.0).unwrap();
         let mut values = PanelValues::new();
         update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
         values.get(eq.0, 0).unwrap().face.as_ref().unwrap().curves[0]
@@ -278,11 +319,20 @@ fn the_eq_curve_uses_the_engines_sample_rate() {
             .clone()
     };
     let (low, high) = (curve(44_100.0), curve(96_000.0));
-    // At 20 kHz, the right edge of the curve, the bell measures 1.6 dB at
-    // 44.1 kHz and 8.7 dB at 96 kHz. The curve spans 48 dB.
+    // The right edge of the curve is 20 kHz, and the curve spans 48 dB.
+    let shelf = loom_dsp::filter::eq::Shape::HighShelf {
+        hz: 16_000.0,
+        gain_db: 12.0,
+        q: loom_dsp::filter::eq::BUTTERWORTH_Q,
+    };
+    let expected = shelf.gain_db(20_000.0, 96_000.0) - shelf.gain_db(20_000.0, 44_100.0);
+    assert!(expected.abs() > 1.0, "the rates differ by {expected} dB");
     let last = low.len() - 1;
     let difference = (high[last][1] - low[last][1]) * 48.0;
-    assert!((difference - 7.1).abs() < 0.5, "{difference} dB apart at 20 kHz");
+    assert!(
+        (difference - expected).abs() < 0.2,
+        "{difference} dB apart at 20 kHz, against {expected}"
+    );
 }
 
 /// A cable is drawn as the signal its output carries, whatever its input
@@ -292,8 +342,8 @@ fn the_eq_curve_uses_the_engines_sample_rate() {
 fn a_cable_and_a_scope_show_the_signal_of_the_output() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let c = &mut parts.controller;
-    let envelope = c.add_module("loom.mod.envelope").unwrap();
-    let scope = c.add_module("loom.display.scope").unwrap();
+    let envelope = c.add_module(&env::ENVELOPE).unwrap();
+    let scope = c.add_module(&display::SCOPE).unwrap();
     let shown = |c: &Controller| {
         let scene = build_flat(c, &BTreeMap::new(), &BTreeMap::new());
         let widgets = &scene.module(scope.0).unwrap().panel.widgets;
@@ -305,8 +355,8 @@ fn a_cable_and_a_scope_show_the_signal_of_the_output() {
     };
     assert_eq!(shown(c), (SignalRole::Audio, None), "its port's");
     let (from, to) = (
-        c.output_ref(envelope, "out").unwrap(),
-        c.input_ref(scope, "in").unwrap(),
+        c.output(envelope, output!(env::ENVELOPE, "out")).unwrap(),
+        c.input(scope, input!(display::SCOPE, "in")).unwrap(),
     );
     c.connect(from, to).unwrap();
     assert_eq!(shown(c), (SignalRole::Modulation, Some(SignalRole::Modulation)));
@@ -342,12 +392,37 @@ fn a_known_value_is_not_rounded_to_the_key_step() {
 fn the_played_transport_is_the_transport_tiles() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let c = &mut parts.controller;
-    let transport = c.add_module("loom.clock.transport").unwrap();
+    let transport = c.add_module(&transport::TRANSPORT).unwrap();
     c.commit().unwrap();
-    c.set_param_named(transport, "tempo", 90.0).unwrap();
-    c.set_param_named(transport, "beats", 6.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "tempo"), 90.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "beats"), 6.0).unwrap();
     // `beat_unit`'s choices are 1, 2, 4, 8, and 16.
-    c.set_param_named(transport, "beat_unit", 3.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "beat_unit"), 3.0)
+        .unwrap();
     assert_eq!(played_tempo(c), 90.0);
     assert_eq!(played_signature(c), loom_core::TimeSignature::new(6, 8));
+}
+
+/// A knob whose span holds 0 inside it draws its arc from the place of 0:
+/// Macro on "-1 to 1" from the top. One whose span starts at 0 draws from
+/// its minimum (visual-system.md, Knobs).
+#[test]
+fn a_knob_that_crosses_zero_arcs_from_zero() {
+    let d = &loom_modules::ui::MACRO;
+    let value = param!(ui::MACRO, "value").index();
+    let on = |range: f32| arc_origin(&d.spec_at(value, &[0.0, range]).expect("value"));
+    assert_eq!(on(1.0), 0.5);
+    assert_eq!(on(0.0), 0.0);
+    // A lopsided span puts 0 off the middle: -1 to 3 arcs from a quarter.
+    let lopsided = loom_core::ParamSpec {
+        min: -1.0,
+        max: 3.0,
+        ..d.spec_at(value, &[0.0, 1.0]).expect("value")
+    };
+    assert_eq!(arc_origin(&lopsided), 0.25);
+    // An absolute value, such as Markov's lowest note, arcs from its
+    // minimum though its span holds 0.
+    let markov = &loom_modules::gate::MARKOV;
+    let lowest = param!(loom_modules::gate::MARKOV, "lowest").index();
+    assert_eq!(arc_origin(&markov.spec_at(lowest, &[]).expect("lowest")), 0.0);
 }

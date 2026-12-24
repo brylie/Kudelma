@@ -1,15 +1,17 @@
 //! Reference renders of the voice set's modules.
 
 use super::*;
+use loom_core::{input, output, param};
+use loom_modules::voice;
 
 /// Voice merge's five modes retain a deterministic reference across gate edges.
 #[test]
 fn voice_merge() {
-    Harness::new(&loom_modules::voice::MERGE)
-        .reference_outputs(&["out", "gate"])
+    Harness::new(&voice::MERGE)
+        .reference_outputs(&[output!(voice::MERGE, "out"), output!(voice::MERGE, "gate")])
         .seconds(0.1)
         .bundle_input(
-            "in",
+            input!(voice::MERGE, "in"),
             (0..8)
                 .map(|voice| {
                     Signal::from_fn(move |frame| (voice as f32 + 1.0) * 0.05 + (frame as f32 * 0.001).sin() * 0.01)
@@ -17,15 +19,15 @@ fn voice_merge() {
                 .collect(),
         )
         .bundle_input(
-            "gate",
+            input!(voice::MERGE, "gate"),
             (0..8)
                 .map(|voice| Signal::from_fn(move |frame| if (frame / 120 + voice) % 3 == 0 { 1.0 } else { 0.0 }))
                 .collect(),
         )
-        .param_at(0.02, "mode", 1.0)
-        .param_at(0.04, "mode", 2.0)
-        .param_at(0.06, "mode", 3.0)
-        .param_at(0.08, "mode", 4.0)
+        .param_at(0.02, param!(voice::MERGE, "mode"), 1.0)
+        .param_at(0.04, param!(voice::MERGE, "mode"), 2.0)
+        .param_at(0.06, param!(voice::MERGE, "mode"), 3.0)
+        .param_at(0.08, param!(voice::MERGE, "mode"), 4.0)
         .check(reference!("voice_merge"));
 }
 
@@ -34,12 +36,12 @@ fn voice_merge() {
 /// `gate` for one sample (#804).
 #[test]
 fn voice_merge_retrigger() {
-    Harness::new(&loom_modules::voice::MERGE)
-        .reference_outputs(&["out", "gate"])
+    Harness::new(&voice::MERGE)
+        .reference_outputs(&[output!(voice::MERGE, "out"), output!(voice::MERGE, "gate")])
         .seconds(0.1)
-        .param("hand_off", 1.0)
+        .param(param!(voice::MERGE, "hand_off"), 1.0)
         .bundle_input(
-            "in",
+            input!(voice::MERGE, "in"),
             (0..8)
                 .map(|voice| {
                     Signal::from_fn(move |frame| (voice as f32 + 1.0) * 0.05 + (frame as f32 * 0.001).sin() * 0.01)
@@ -47,15 +49,15 @@ fn voice_merge_retrigger() {
                 .collect(),
         )
         .bundle_input(
-            "gate",
+            input!(voice::MERGE, "gate"),
             (0..8)
                 .map(|voice| Signal::from_fn(move |frame| if (frame / 120 + voice) % 3 == 0 { 1.0 } else { 0.0 }))
                 .collect(),
         )
-        .param_at(0.02, "mode", 1.0)
-        .param_at(0.04, "mode", 2.0)
-        .param_at(0.06, "mode", 3.0)
-        .param_at(0.08, "mode", 4.0)
+        .param_at(0.02, param!(voice::MERGE, "mode"), 1.0)
+        .param_at(0.04, param!(voice::MERGE, "mode"), 2.0)
+        .param_at(0.06, param!(voice::MERGE, "mode"), 3.0)
+        .param_at(0.08, param!(voice::MERGE, "mode"), 4.0)
         .check(reference!("voice_merge_retrigger"));
 }
 
@@ -63,17 +65,27 @@ fn voice_merge_retrigger() {
 /// so each note's release overlaps the next on another voice.
 #[test]
 fn voice_assign() {
-    Harness::new(&loom_modules::voice::ASSIGN)
-        .reference_outputs(&["pitch", "gate", "velocity"])
+    Harness::new(&voice::ASSIGN)
+        .reference_outputs(&[
+            output!(voice::ASSIGN, "pitch"),
+            output!(voice::ASSIGN, "gate"),
+            output!(voice::ASSIGN, "velocity"),
+        ])
         .seconds(0.1)
-        .param("voices", 8.0)
-        .param("mode", 0.0)
-        .input("pitch", Signal::from_fn(|frame| (frame / 800) as f32 * 0.02))
+        .param(param!(voice::ASSIGN, "voices"), 8.0)
+        .param(param!(voice::ASSIGN, "mode"), 0.0)
         .input(
-            "gate",
+            input!(voice::ASSIGN, "pitch"),
+            Signal::from_fn(|frame| (frame / 800) as f32 * 0.02),
+        )
+        .input(
+            input!(voice::ASSIGN, "gate"),
             Signal::from_fn(|frame| if frame % 800 < 500 && frame < 4800 { 1.0 } else { 0.0 }),
         )
-        .input("velocity", Signal::from_fn(|frame| 0.5 + (frame / 800) as f32 * 0.05))
+        .input(
+            input!(voice::ASSIGN, "velocity"),
+            Signal::from_fn(|frame| 0.5 + (frame / 800) as f32 * 0.05),
+        )
         .check(reference!("voice_assign"));
 }
 
@@ -82,16 +94,16 @@ fn voice_assign() {
 /// past voice 8 hold the default.
 #[test]
 fn voice_split() {
-    Harness::new(&loom_modules::voice::SPLIT)
+    Harness::new(&voice::SPLIT)
         .seconds(0.06)
         .bundle_input(
-            "in",
+            input!(voice::SPLIT, "in"),
             (0..8)
                 .map(|voice| Signal::from_fn(move |frame| (frame as f32 * 0.01 * (voice as f32 + 1.0)).sin() * 0.25))
                 .collect(),
         )
-        .param_at(0.02, "first", 3.0)
-        .param_at(0.04, "first", 8.0)
+        .param_at(0.02, param!(voice::SPLIT, "first"), 3.0)
+        .param_at(0.04, param!(voice::SPLIT, "first"), 8.0)
         .check(reference!("voice_split"));
 }
 
@@ -100,14 +112,17 @@ fn voice_split() {
 /// glides from 0.05 to 0.1 in Series, and the mode switches on the sample.
 #[test]
 fn voice_spread() {
-    Harness::new(&loom_modules::voice::SPREAD)
+    Harness::new(&voice::SPREAD)
         .seconds(0.06)
         .voice(3, 8)
-        .input("in", Signal::from_fn(|frame| (frame as f32 * 0.002).sin() * 0.2))
-        .param("amount", 0.05)
-        .param("seed", 7.0)
-        .param_at(0.02, "mode", 1.0)
-        .param_at(0.03, "amount", 0.1)
-        .param_at(0.04, "mode", 2.0)
+        .input(
+            input!(voice::SPREAD, "in"),
+            Signal::from_fn(|frame| (frame as f32 * 0.002).sin() * 0.2),
+        )
+        .param(param!(voice::SPREAD, "amount"), 0.05)
+        .param(param!(voice::SPREAD, "seed"), 7.0)
+        .param_at(0.02, param!(voice::SPREAD, "mode"), 1.0)
+        .param_at(0.03, param!(voice::SPREAD, "amount"), 0.1)
+        .param_at(0.04, param!(voice::SPREAD, "mode"), 2.0)
         .check(reference!("voice_spread"));
 }

@@ -40,15 +40,15 @@ Follows how loud a sound is and gives the level out as a control signal, with a 
 
 21 by 6 grid units.
 
-- Select: **Detect** (`detect`)
 - Select: **Filter** (`filter`)
-- Level meter: **Out** (`out`)
+- Select: **Detect** (`detect`)
+- Knob: **Cutoff** (`cutoff`)
+- Knob: **Gain** (`gain`)
 - Knob: **Attack** (`attack`)
 - Knob: **Release** (`release`)
-- Knob: **Gain** (`gain`)
 - Knob: **Threshold** (`threshold`)
-- Knob: **Cutoff** (`cutoff`)
 - Light: **Gate** (`gate`): Lit while the level is above the threshold.
+- Level meter: **Out** (`out`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

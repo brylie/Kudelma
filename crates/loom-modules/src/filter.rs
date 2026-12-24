@@ -6,7 +6,7 @@ use loom_core::signal::pitch;
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget,
+    ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::filter::{crossover, ladder, one_pole, svf};
@@ -16,6 +16,7 @@ pub mod all_pass_stage;
 pub mod bank;
 pub mod biquad;
 pub mod comb;
+pub mod formant;
 pub mod hilbert;
 pub mod low_pass_gate;
 pub mod slope;
@@ -23,15 +24,15 @@ pub mod slope;
 pub(crate) mod test_support;
 
 /// The most a long-ringing filter takes in: +60 dB, far above any real signal.
-/// The Hilbert Pair's lowest poles and the Filter Bank's resonant bands ring for
-/// seconds, so a peak held only at `loom_dsp::MOST_INPUT` (300 dB) would still
+/// The Hilbert Pair's lowest poles, the Filter Bank's resonant bands, and the
+/// All-Pass's loop ring for seconds, so a peak held only at `loom_dsp::MOST_INPUT` (300 dB) would still
 /// be huge long after the input returns to normal. Below this the filters are
 /// exactly linear.
 const RINGING_INPUT_LIMIT: f32 = 1_000.0;
 
 /// [`loom_dsp::guard`], then held at [`RINGING_INPUT_LIMIT`].
 #[inline]
-fn guard_ringing(x: f32) -> f32 {
+pub(crate) fn guard_ringing(x: f32) -> f32 {
     loom_dsp::guard(x).clamp(-RINGING_INPUT_LIMIT, RINGING_INPUT_LIMIT)
 }
 
@@ -68,26 +69,6 @@ const fn cutoff_display(max: f32) -> DisplaySpec {
 /// 0 dB and four octaves of a 12 dB slope below (module-faces.md; navigator,
 /// 2026-12-02, Q5).
 const FILTER_RANGE_DB: [f32; 2] = [-48.0, 24.0];
-
-/// The grid rows a response curve face takes on a filter's panel: its curve
-/// and one row of readouts under it (module-faces.md, A face on a tile).
-const FACE_ROWS: u8 = 6;
-
-/// The rows of a face whose two handle parameters take a readout row
-/// each, as SVF's and Ladder's do at 11 units (G8).
-const TWO_READOUT_ROWS: u8 = FACE_ROWS + 1;
-
-/// The rows of a face with one readout row and one row of legend, as
-/// One-Pole's is with its two outputs (H3).
-const ONE_LEGEND_ROW: u8 = FACE_ROWS + 1;
-
-/// The rows of a face with two readout rows and two rows of legend, as
-/// SVF's and Crossover's are with three or four outputs (H3).
-const TWO_LEGEND_ROWS: u8 = TWO_READOUT_ROWS + 2;
-
-/// A filter face's width: the tile's own minimum, 11 units, so it grows no
-/// tile and has room for its readouts.
-const FACE_COLUMNS: u8 = 11;
 
 /// `loom.filter.multimode`: state variable filter with low-pass, band-pass,
 /// high-pass, and notch outputs.
@@ -182,15 +163,13 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
         .smooth(0.01),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Svf::new(config))),
-    // Eight units wide with the knobs centred: the gutters give the
-    // Resonance caption and the Band-pass and High-pass labels room (#455).
     panel: Panel::new(
-        FACE_COLUMNS,
-        TWO_LEGEND_ROWS + 3,
+        11,
+        11,
         &[
-            Widget::face(0, 0, FACE_COLUMNS, TWO_LEGEND_ROWS, &SVF_FACE),
-            Widget::knob(2, TWO_LEGEND_ROWS, "cutoff"),
-            Widget::knob(6, TWO_LEGEND_ROWS, "resonance"),
+            Widget::face(0, 0, 11, 8, &SVF_FACE),
+            Widget::knob(2, 8, "cutoff"),
+            Widget::knob(6, 8, "resonance"),
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
@@ -213,6 +192,8 @@ static SVF_FACE: FaceSpec = FaceSpec {
         magnitude: svf_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: false,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -264,8 +245,8 @@ struct Svf {
 }
 
 impl Svf {
-    const CUTOFF: usize = SVF.param_index("cutoff").unwrap();
-    const RESONANCE: usize = SVF.param_index("resonance").unwrap();
+    const CUTOFF: usize = param_index!(SVF, "cutoff");
+    const RESONANCE: usize = param_index!(SVF, "resonance");
     fn new(config: &ModuleConfig) -> Self {
         Self {
             sample_rate: config.sample_rate,
@@ -420,12 +401,9 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     .smooth(0.01)],
     role: ModuleRole::Dsp(|config| Box::new(OnePole::new(config))),
     panel: Panel::new(
-        FACE_COLUMNS,
-        ONE_LEGEND_ROW + 3,
-        &[
-            Widget::face(0, 0, FACE_COLUMNS, ONE_LEGEND_ROW, &ONEPOLE_FACE),
-            Widget::knob(4, ONE_LEGEND_ROW, "cutoff"),
-        ],
+        11,
+        9,
+        &[Widget::face(0, 0, 11, 6, &ONEPOLE_FACE), Widget::knob(4, 6, "cutoff")],
     ),
     displays: &[cutoff_display(24_000.0)],
     data: &[],
@@ -446,6 +424,8 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
         magnitude: onepole_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: false,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -471,7 +451,7 @@ struct OnePole {
 }
 
 impl OnePole {
-    const CUTOFF: usize = ONEPOLE.param_index("cutoff").unwrap();
+    const CUTOFF: usize = param_index!(ONEPOLE, "cutoff");
     /// A one-pole at 1 kHz with a cleared state.
     fn new(config: &ModuleConfig) -> Self {
         Self {
@@ -638,18 +618,15 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
         .choices(&["12 dB", "18 dB", "24 dB"]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Ladder::new(config))),
-    panel: Panel::new(
-        FACE_COLUMNS,
-        TWO_READOUT_ROWS + 5,
-        &[
-            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &LADDER_FACE),
-            Widget::select(2, TWO_READOUT_ROWS, "slope").wide(7),
+    panel: Panel::new(11, 12, &[
+            Widget::face(0, 0, 11, 6, &LADDER_FACE),
+            Widget::select(2, 6, "slope").wide(7),
+
             // One unit apart, so "Resonance" fits between its neighbours.
-            Widget::knob(0, TWO_READOUT_ROWS + 2, "cutoff"),
-            Widget::knob(4, TWO_READOUT_ROWS + 2, "resonance"),
-            Widget::knob(8, TWO_READOUT_ROWS + 2, "drive"),
-        ],
-    ),
+            Widget::knob(0, 9, "cutoff"),
+            Widget::knob(4, 9, "resonance"),
+            Widget::knob(8, 9, "drive"),
+        ]),
     displays: &[cutoff_display(24_000.0)],
     data: &[],
     roles: &[FillsRole::of(&roles::FILTER)],
@@ -667,6 +644,8 @@ static LADDER_FACE: FaceSpec = FaceSpec {
         magnitude: ladder_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: false,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -718,10 +697,10 @@ struct Ladder {
 }
 
 impl Ladder {
-    const CUTOFF: usize = LADDER.param_index("cutoff").unwrap();
-    const RESONANCE: usize = LADDER.param_index("resonance").unwrap();
-    const DRIVE: usize = LADDER.param_index("drive").unwrap();
-    const SLOPE: usize = LADDER.param_index("slope").unwrap();
+    const CUTOFF: usize = param_index!(LADDER, "cutoff");
+    const RESONANCE: usize = param_index!(LADDER, "resonance");
+    const DRIVE: usize = param_index!(LADDER, "drive");
+    const SLOPE: usize = param_index!(LADDER, "slope");
     /// A 24 dB ladder at 1 kHz with a cleared state.
     fn new(config: &ModuleConfig) -> Self {
         let params = LADDER.params;
@@ -898,13 +877,13 @@ pub static CROSSOVER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Crossover::new(config))),
     panel: Panel::new(
-        FACE_COLUMNS,
-        TWO_LEGEND_ROWS + 5,
+        11,
+        15,
         &[
-            Widget::face(0, 0, FACE_COLUMNS, TWO_LEGEND_ROWS, &CROSSOVER_FACE),
-            Widget::select(2, TWO_LEGEND_ROWS, "bands").wide(7),
-            Widget::knob(2, TWO_LEGEND_ROWS + 2, "low_split"),
-            Widget::knob(6, TWO_LEGEND_ROWS + 2, "high_split"),
+            Widget::face(0, 0, 11, 9, &CROSSOVER_FACE),
+            Widget::select(2, 9, "bands").wide(7),
+            Widget::knob(2, 12, "low_split"),
+            Widget::knob(6, 12, "high_split"),
         ],
     ),
     displays: &[],
@@ -926,6 +905,8 @@ static CROSSOVER_FACE: FaceSpec = FaceSpec {
         magnitude: crossover_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: true,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -967,9 +948,9 @@ struct Crossover {
 }
 
 impl Crossover {
-    const BANDS: usize = CROSSOVER.param_index("bands").unwrap();
-    const LOW_SPLIT: usize = CROSSOVER.param_index("low_split").unwrap();
-    const HIGH_SPLIT: usize = CROSSOVER.param_index("high_split").unwrap();
+    const BANDS: usize = param_index!(CROSSOVER, "bands");
+    const LOW_SPLIT: usize = param_index!(CROSSOVER, "low_split");
+    const HIGH_SPLIT: usize = param_index!(CROSSOVER, "high_split");
 
     fn new(config: &ModuleConfig) -> Self {
         let rate = config.sample_rate;
@@ -1076,6 +1057,7 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &biquad::BIQUAD,
     &hilbert::HILBERT,
     &bank::BANK,
+    &formant::FORMANT,
 ];
 
 #[cfg(test)]

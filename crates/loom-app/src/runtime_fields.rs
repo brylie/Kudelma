@@ -45,6 +45,9 @@ impl App {
         if *id == crate::patch_info::authors_part() {
             return crate::patch_info::authors_message(event);
         }
+        if let Some(message) = self.credit_message(id, event) {
+            return Some(message);
+        }
         // The inspector's rows: a typed value, a mapping's range, and an
         // unknown module's label (plan 3.2, row 4d.2).
         if id.is_under(&crate::inspector::panel::inspector_id())

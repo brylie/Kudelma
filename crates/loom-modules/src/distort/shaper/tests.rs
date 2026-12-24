@@ -1,4 +1,5 @@
 use super::*;
+use crate::fx;
 use core::f64::consts::TAU;
 use loom_core::testing::run;
 use loom_dsp::shaper::Order;
@@ -56,10 +57,13 @@ fn spoken(values: &[(usize, f32)]) -> String {
         params[index] = value;
     }
     spoken_line(&PanelRead {
+        data: &[],
         displays: &[],
         params: &params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        inputs_cabled: 0,
+        link: None,
     })
 }
 
@@ -103,20 +107,20 @@ fn the_panel_matches_its_table() {
         [
             ("out", 0, 0),
             ("curve", 0, 6),
-            ("harmonic", 6, 6),
-            ("match", 11, 6),
-            ("drive", 1, 8),
-            ("bias", 5, 8),
-            ("tone", 9, 8),
-            ("mix", 3, 11),
-            ("output", 7, 11),
+            ("harmonic", 7, 6),
+            ("match", 12, 6),
+            ("drive", 0, 9),
+            ("bias", 3, 9),
+            ("tone", 6, 9),
+            ("mix", 9, 9),
+            ("output", 12, 9),
         ]
     );
-    assert_eq!((SHAPER.panel.width, SHAPER.panel.height), (14, 14));
+    assert_eq!((SHAPER.panel.width, SHAPER.panel.height), (15, 12));
     let sizes: Vec<(u8, u8)> = SHAPER.panel.widgets.iter().map(|w| SHAPER.widget_size(w)).collect();
     assert_eq!(
         sizes,
-        [(14, 5), (6, 2), (5, 2), (3, 2), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3)]
+        [(15, 6), (7, 3), (4, 3), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3)]
     );
     let harmonic = SHAPER.panel.widgets.iter().find(|w| w.bind() == "harmonic").unwrap();
     let mut params: Vec<f32> = SHAPER.params.iter().map(|spec| spec.default).collect();
@@ -276,7 +280,7 @@ fn match_keeps_a_minus_6_db_sine_at_its_level() {
 /// curve: `|wet| ≤ 160`, so `|out| ≤ 160` times the output gain.
 #[test]
 fn huge_inputs_stay_bounded() {
-    let gain = crate::fx::OUTPUT_TOP;
+    let gain = fx::OUTPUT_TOP;
     let mut rng = loom_dsp::random::Rng::new(5);
     let noise: Vec<f32> = (0..480_000).map(|_| 2.0 * rng.draw() - 1.0).collect();
     let huge = vec![1e15_f32; 4_800];
@@ -285,7 +289,7 @@ fn huge_inputs_stay_bounded() {
             (Shaper::CURVE, curve),
             (Shaper::HARMONIC, harmonic),
             (Shaper::DRIVE, 1.0),
-            (Shaper::OUTPUT, crate::fx::OUTPUT_TOP),
+            (Shaper::OUTPUT, fx::OUTPUT_TOP),
         ]);
         let out = process(&mut module, &noise, 512);
         assert!(

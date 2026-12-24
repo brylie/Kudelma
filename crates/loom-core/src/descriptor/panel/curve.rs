@@ -1,12 +1,21 @@
 //! The curve widget on a module's panel: its constructor and its checks
 //! (panel-widgets.md, Curve).
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks and reads a descriptor's own panel and face data (ADR-0080)"
+)]
+
 use super::{Widget, WidgetKind};
 use crate::descriptor::{DataKind, DisplayKind, DisplayRange, ModuleDescriptor};
 
 /// The smallest curve a panel may hold, in grid units: wide enough to tell
 /// points apart and tall enough to see a bend (panel-widgets.md, Curve, Size).
 pub const CURVE_MIN: (u8, u8) = (9, 6);
+
+/// The even steps a curve's dragged point snaps to unless its module says
+/// otherwise (panel-widgets.md, Curve, Snap).
+pub const CURVE_SNAP: u8 = 16;
 
 /// A curve widget's layout and what it shows besides its points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,6 +34,26 @@ pub struct CurveWidget {
     pub x_word: &'static str,
     /// What `y` means, in the same form: "level".
     pub y_word: &'static str,
+    /// The grid a point snaps to while Ctrl (Cmd) is held in a drag:
+    /// [`CurveSnap::Even`] of 16 steps unless the module says otherwise
+    /// (panel-widgets.md, Curve, Snap).
+    pub snap: CurveSnap,
+    /// The output port whose signal type colours the curve's line, as its
+    /// cable is coloured: the curve a module plays. `None` draws it in the
+    /// text colour (panel-widgets.md, Curve, On a tile).
+    pub signal_of: Option<&'static str>,
+}
+
+/// The grid a curve's dragged point snaps to (panel-widgets.md, Curve,
+/// Snap).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CurveSnap {
+    /// This many even steps across and up, from 2 to 64.
+    Even(u8),
+    /// For a curve that runs over a bar: across, four steps a beat of the
+    /// patch's time signature, so 16 in 4/4 and 12 in 3/4; up, the default
+    /// even steps.
+    Beats,
 }
 
 impl CurveWidget {
@@ -37,7 +66,23 @@ impl CurveWidget {
             position: None,
             x_word,
             y_word,
+            snap: CurveSnap::Even(CURVE_SNAP),
+            signal_of: None,
         }
+    }
+
+    /// This curve, coloured as the signal of the output port `output`,
+    /// which plays it.
+    pub const fn signal_of(self, output: &'static str) -> Self {
+        Self {
+            signal_of: Some(output),
+            ..self
+        }
+    }
+
+    /// This curve, snapping a dragged point to the grid `snap`.
+    pub const fn snap(self, snap: CurveSnap) -> Self {
+        Self { snap, ..self }
     }
 
     /// This curve, drawing a line where the display value `position` says
@@ -66,7 +111,11 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
-            beside_knobs: false,
+            height: None,
+            letter: None,
+            level: false,
+            joined: None,
+            beside: None,
         }
     }
 }
@@ -75,7 +124,7 @@ impl ModuleDescriptor {
     /// Checks the curve at widget `index`: a curve slot of this module, one
     /// curve on it, no caption of its own, at least [`CURVE_MIN`], and a
     /// live position that is a display value of this module from 0 to 1 and
-    /// no trigger.
+    /// no trigger, and a colour from an output of this module.
     pub(super) fn check_curve(&self, index: usize, spec: &CurveWidget) -> Result<(), &'static str> {
         let (size, position) = (spec.size(), spec.position);
         let widgets = self.panel.widgets;
@@ -100,6 +149,16 @@ impl ModuleDescriptor {
         }
         if widgets[..index].iter().any(|w| w.data_slot() == Some(slot_name)) {
             return Err("a slot has one curve on a panel");
+        }
+        if let CurveSnap::Even(steps) = spec.snap
+            && !(2..=64).contains(&steps)
+        {
+            return Err("a curve snaps to 2 to 64 steps");
+        }
+        if let Some(output) = spec.signal_of
+            && !self.outputs.iter().any(|port| port.name == output)
+        {
+            return Err("a curve takes its colour from an output of this module");
         }
         if !plain_word(spec.x_word) || !plain_word(spec.y_word) {
             return Err("a curve's axis words are one or two plain lowercase words, as \"time\" and \"level\"");

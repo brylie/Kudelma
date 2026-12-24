@@ -1,13 +1,14 @@
 //! The built-in Synth voice (MT-SRC-08; sub-patches.md, Built-in
 //! abstractions): with its velocity input unpatched it plays at full
 //! velocity, because the Amp's `level` input reads its normal of 1
-//! (ADR-0043). The voice is the one in `examples/patches/synth-voice.ron`,
+//! (ADR-0043). The voice is the one in `patch-library/patches/synth-voice.ron`,
 //! which a test in `loom-app` keeps equal to the built-in file.
 
 use crate::common;
 
 use common::{Note, SAMPLE_RATE, patch_path, render};
 use loom_core::{EngineConfig, OutputSafety, create_engine};
+use loom_modules::math;
 use loom_patch::{Patch, PatchCable, PatchModule};
 
 const FRAMES: usize = 24_000;
@@ -23,8 +24,8 @@ fn voice(velocity: Option<f32>) -> Patch {
     let mut patch = common::load_patch(&patch_path("synth-voice.ron"));
     patch.cables.retain(|c| c.to.1 != "velocity");
     if let Some(value) = velocity {
-        let mut constant = PatchModule::new(9, "loom.math.constant@1");
-        constant.params.insert("value".to_string(), value);
+        let mut constant = PatchModule::new(9, math::CONSTANT.kind());
+        constant.params.insert("value".to_string(), value.into());
         patch.modules.push(constant);
         patch.cables.push(PatchCable {
             from: (9, "out".to_string()),

@@ -1,4 +1,5 @@
 use super::*;
+use loom_core::param_index;
 use loom_core::testing::run;
 
 /// Sample rate for these tests: 1 kHz, so one frame is 1 ms.
@@ -202,7 +203,7 @@ fn switching_to_adsr_after_a_trigger_releases() {
 #[test]
 fn display_follows_the_level() {
     let mut env = make(&[]);
-    let mut display = [f32::NAN];
+    let mut display = [f32::NAN; 2];
 
     // The default attack is 10 ms, 10 frames at 1 kHz.
     let out = play(env.as_mut(), &[1.0; 50]);
@@ -220,7 +221,7 @@ fn display_follows_the_level() {
 /// frame `switch`, which always falls on a block boundary.
 fn play_switching(params: &[(&str, f32)], gate: &[f32], switch: usize, to: f32, block: usize) -> Vec<f32> {
     let mut env = make(params);
-    let mode = ENVELOPE.param_index("mode").unwrap();
+    let mode = param_index!(ENVELOPE, "mode");
     let mut out = Vec::with_capacity(gate.len());
     for (from, until) in [(0, switch), (switch, gate.len())] {
         if from == switch {
@@ -309,4 +310,23 @@ fn ar_holds_1_while_the_gate_is_high() {
         ("loop", 1.0),
     ]);
     assert_eq!(play(other.as_mut(), &gate), out);
+}
+
+/// The place display runs through the stages as the face reads them: a
+/// held gate reaches the sustain, 5, a closed one the release, 6 and a
+/// part, and the end of the release idle, 0 (module-faces.md, The contour
+/// form).
+#[test]
+fn the_place_display_follows_the_gate() {
+    let mut env = make(&[]);
+    let mut display = [f32::NAN; 2];
+    play(env.as_mut(), &[1.0; 500]);
+    env.displays(&mut display);
+    assert_eq!(display[1], 5.0);
+    play(env.as_mut(), &[0.0; 100]);
+    env.displays(&mut display);
+    assert!((6.0..7.0).contains(&display[1]), "{}", display[1]);
+    play(env.as_mut(), &[0.0; 1_000]);
+    env.displays(&mut display);
+    assert_eq!(display[1], 0.0);
 }

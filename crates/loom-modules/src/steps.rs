@@ -5,8 +5,8 @@
 //! The [`StepReader`] turns the module's inputs into a [`Frame`]: where the
 //! source is, with no lane length or division in it. Each lane has a
 //! [`LaneEntry`] that turns the frame into the step it enters, if any, with
-//! its own length and the division it entered with. Chord has one lane; the
-//! multi-lane sequencer will have four.
+//! its own length, rate, and the division it entered with. Chord has one
+//! lane; the multi-lane sequencer has four, each with its own [`Rate`].
 //!
 //! - **Phase, with no cable:** the source is the transport's position, in
 //!   bars. A transport Reset goes to step 1, a jump lands on the step for its
@@ -224,14 +224,100 @@ pub(crate) enum Enter {
     /// each time: Chord.
     OnCount,
     /// Only when the step number changes: a sequencer lane.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the multi-lane sequencer (MT-SEQ-01) will use it; the tests do now"
-        )
-    )]
     OnStep,
+}
+
+/// How many steps a lane moves for each step of the shared count: `num`
+/// steps when `num` is above 1, or one step every `den` steps
+/// (`docs/design/p2-modules.md`, Multi-lane sequencer, Rate).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Rate {
+    /// Steps per step of the shared count: 1 to 4.
+    num: u32,
+    /// Steps of the shared count per step: 1 to 4. One of `num` and `den`
+    /// is 1.
+    den: u32,
+}
+
+impl Rate {
+    /// One step per step of the shared count.
+    pub(crate) const ONE: Self = Self { num: 1, den: 1 };
+
+    /// The rates a lane can take, in the order of its choice list: ×¼, ×⅓,
+    /// ×½, ×1, ×2, ×3, ×4.
+    pub(crate) const CHOICES: [Self; 7] = [
+        Self { num: 1, den: 4 },
+        Self { num: 1, den: 3 },
+        Self { num: 1, den: 2 },
+        Self::ONE,
+        Self { num: 2, den: 1 },
+        Self { num: 3, den: 1 },
+        Self { num: 4, den: 1 },
+    ];
+
+    /// The rate a stored choice picks. A value out of range or NaN gives ×1.
+    pub(crate) fn from_value(value: f32) -> Self {
+        let index = value.round();
+        if (0.0..7.0).contains(&index) {
+            Self::CHOICES[index as usize]
+        } else {
+            Self::ONE
+        }
+    }
+
+    /// The step of the shared count that a lane's `count` at this rate
+    /// falls in.
+    const fn shared(self, count: i64) -> i64 {
+        if self.num > 1 {
+            count.div_euclid(self.num as i64)
+        } else {
+            count.saturating_mul(self.den as i64)
+        }
+    }
+
+    /// Twelfths of a step of the shared count that one step of this rate
+    /// lasts: a whole number for every rate.
+    pub(crate) const fn twelfths(self) -> u64 {
+        12 * self.den as u64 / self.num as u64
+    }
+
+    /// The lane's count at the place `at` measured from `origin`, with
+    /// `division` steps of the shared count per cycle. Both are split into
+    /// the shared step and its fraction, so a lane at any rate moves on the
+    /// same frame as a lane at ×1 wherever the two meet.
+    fn count(self, at: f64, origin: f64, division: u32) -> i64 {
+        let d = f64::from(division);
+        let (step, frac) = split(at * d);
+        let (from, from_frac) = split(origin * d);
+        if self.num > 1 {
+            let n = i64::from(self.num);
+            // `as` saturates, so no place panics.
+            (step - from).saturating_mul(n) + (frac * f64::from(self.num)).floor() as i64
+                - (from_frac * f64::from(self.num)).floor() as i64
+        } else {
+            let n = i64::from(self.den);
+            step.div_euclid(n) - from.div_euclid(n)
+        }
+    }
+
+    /// How much of its step a lane at this rate has passed at the place
+    /// `at`, from 0 to 1, with `division` steps of the shared count per cycle.
+    fn within(self, at: f64, division: u32) -> f64 {
+        let (step, frac) = split(at * f64::from(division));
+        if self.num > 1 {
+            split(frac * f64::from(self.num)).1
+        } else {
+            let n = i64::from(self.den);
+            (step.rem_euclid(n) as f64 + frac) / f64::from(self.den)
+        }
+    }
+}
+
+/// `x` as its whole part, rounded down, and what is left, from 0 to 1.
+fn split(x: f64) -> (i64, f64) {
+    let whole = x.floor();
+    // `as` saturates, so no place panics.
+    (whole as i64, x - whole)
 }
 
 /// One lane's place: the count and step it entered, and the division it
@@ -248,9 +334,24 @@ pub(crate) struct LaneEntry {
     /// The division the count is judged with: the one in use at the last
     /// entry, so turning the knob waits for the next step.
     division: u32,
+    /// The rate the count is judged with: the one in use at the last move.
+    rate: Rate,
     /// In Select mode after a reset: the step `select` pointed at then. Step 0
     /// holds until it points elsewhere.
     held_select: Option<u32>,
+    /// Clock mode: the clocks since the start or the last reset, from 0 at
+    /// the first, `None` while it waits.
+    clocks: Option<i64>,
+    /// Clock mode: frames since the last clock.
+    since: u64,
+    /// Clock mode: frames between the last two clocks, `None` before the
+    /// second.
+    interval: Option<u64>,
+    /// Clock mode: the steps between clocks a fast lane has taken since the
+    /// last clock.
+    sub: u32,
+    /// Clock mode: frames since the lane last moved.
+    moved: u64,
 }
 
 impl LaneEntry {
@@ -261,7 +362,13 @@ impl LaneEntry {
             count: None,
             step: None,
             division: 1,
+            rate: Rate::ONE,
             held_select: None,
+            clocks: None,
+            since: 0,
+            interval: None,
+            sub: 0,
+            moved: 0,
         }
     }
 
@@ -271,41 +378,43 @@ impl LaneEntry {
         self.step
     }
 
+    /// The count at the last move, `None` before the first step, in Select
+    /// mode, and while Clock mode waits.
+    pub(crate) fn count(&self) -> Option<i64> {
+        self.count
+    }
+
     /// The step this lane enters on `frame`, if any, with `steps` steps and
     /// `division` steps per cycle. Both are at least 1.
     pub(crate) fn frame(&mut self, frame: &Frame, steps: u32, division: u32) -> Option<u32> {
+        self.frame_at(frame, steps, division, Rate::ONE)
+    }
+
+    /// The step this lane enters on `frame`, if any, with `steps` steps,
+    /// `division` steps per cycle, and `rate`. A change of `division` or
+    /// `rate` reaches the lane at its next move.
+    pub(crate) fn frame_at(&mut self, frame: &Frame, steps: u32, division: u32, rate: Rate) -> Option<u32> {
         let steps = steps.max(1);
         let division = division.max(1);
         match frame.position {
             Position::Cycles { at, origin } => {
-                let count_with = |division: u32| {
-                    let d = f64::from(division);
-                    // `as` saturates, so no place panics.
-                    (at * d).floor() as i64 - (origin * d).floor() as i64
-                };
-                let moved = frame.reset || self.count.is_none_or(|count| count_with(self.division) != count);
+                self.leave_clock();
+                let moved = frame.reset
+                    || self
+                        .count
+                        .is_none_or(|count| self.rate.count(at, origin, self.division) != count);
                 if !moved {
                     return None;
                 }
                 self.division = division;
-                let count = count_with(division);
+                self.rate = rate;
+                let count = rate.count(at, origin, division);
                 self.held_select = None;
                 self.move_to(count, Self::step_of(count, steps), frame.reset)
             }
-            Position::Clock(tick) => {
-                if frame.reset {
-                    self.count = None;
-                    self.step = None;
-                    self.held_select = None;
-                }
-                if !tick {
-                    return None;
-                }
-                let count = self.count.map_or(0, |count| count.saturating_add(1));
-                self.held_select = None;
-                self.move_to(count, Self::step_of(count, steps), false)
-            }
+            Position::Clock(tick) => self.clock(tick, frame.reset, steps, rate),
             Position::Select(value) => {
+                self.leave_clock();
                 let pointed = ((value * steps as f32) as u32).min(steps - 1);
                 self.count = None;
                 if frame.reset {
@@ -326,6 +435,87 @@ impl LaneEntry {
     /// Back to before the first step. Call it from `Module::reset`.
     pub(crate) fn reset(&mut self) {
         *self = Self::new(self.enter);
+    }
+
+    /// How much of the step playing has passed on `frame`, from 0 to 1, by
+    /// the phase, or in Clock mode by the frames since the lane moved over
+    /// the step's length, where 1 means the step has run its length and the
+    /// clock is late. `None` in Select mode, before the first step, and
+    /// in Clock mode before the second clock, when no step has a length.
+    pub(crate) fn within(&self, frame: &Frame) -> Option<f64> {
+        self.step?;
+        match frame.position {
+            Position::Cycles { at, .. } => Some(self.rate.within(at, self.division)),
+            Position::Clock(_) => {
+                let interval = self.interval? as f64;
+                let length = interval * f64::from(self.rate.den) / f64::from(self.rate.num);
+                Some((self.moved as f64 / length.max(1.0)).min(1.0))
+            }
+            Position::Select(_) => None,
+        }
+    }
+
+    /// Forgets the clocks, as the lane reads another source: a later clock
+    /// goes on from the count, and its interval is measured again.
+    fn leave_clock(&mut self) {
+        self.clocks = None;
+        self.interval = None;
+        self.sub = 0;
+    }
+
+    /// One frame in Clock mode: a clock lands the count on `clocks × num`,
+    /// or `clocks / den` rounded down, and a fast lane moves through the
+    /// steps between at equal parts of the last interval. An early clock
+    /// cuts those short; a late one finds the lane on its last.
+    fn clock(&mut self, tick: bool, reset: bool, steps: u32, rate: Rate) -> Option<u32> {
+        if reset {
+            self.count = None;
+            self.step = None;
+            self.held_select = None;
+            self.clocks = None;
+            self.interval = None;
+        }
+        self.since = self.since.saturating_add(1);
+        self.moved = self.moved.saturating_add(1);
+        if tick {
+            self.held_select = None;
+            if self.clocks.is_some() {
+                self.interval = Some(self.since);
+            }
+            self.since = 0;
+            // A lane that comes from another source keeps its count, and the
+            // clock adds one step of the shared count to it.
+            let clocks = match (self.clocks, self.count) {
+                (Some(clocks), _) => clocks.saturating_add(1),
+                (None, Some(count)) => self.rate.shared(count).saturating_add(1),
+                (None, None) => 0,
+            };
+            self.clocks = Some(clocks);
+            self.rate = rate;
+            self.sub = 0;
+            let count = if rate.num > 1 {
+                clocks.saturating_mul(i64::from(rate.num))
+            } else {
+                clocks.div_euclid(i64::from(rate.den))
+            };
+            if self.count == Some(count) {
+                return None;
+            }
+            self.moved = 0;
+            return self.move_to(count, Self::step_of(count, steps), false);
+        }
+        let (Some(clocks), Some(interval)) = (self.clocks, self.interval) else {
+            return None;
+        };
+        let num = self.rate.num;
+        let next = self.sub + 1;
+        if next >= num || self.since.saturating_mul(u64::from(num)) < interval.saturating_mul(u64::from(next)) {
+            return None;
+        }
+        self.sub = next;
+        self.moved = 0;
+        let count = clocks.saturating_mul(i64::from(num)).saturating_add(i64::from(next));
+        self.move_to(count, Self::step_of(count, steps), false)
     }
 
     /// The step of `count` in a lane of `steps`, counting below 0 too.

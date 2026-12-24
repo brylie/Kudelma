@@ -10,7 +10,7 @@ use crate::time::MappedKnob;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::decibels::db_to_gain;
@@ -97,6 +97,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .smooth(GLIDE_SECONDS),
         ParamSpec {
             name: "harmonic",
@@ -150,21 +151,17 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Shaper::new(config))),
     // Harmonic, a count shown only for the Harmonic curve, is a Number
     // beside the Curve it belongs to (module audit A-30).
-    panel: Panel::new(
-        14,
-        14,
-        &[
-            Widget::shape(0, 0, 14, "out", "Shape", |params, x, _| shape_preview(params, x)).decoration(),
-            Widget::select(0, 6, "curve"),
-            Widget::number(6, 6, "harmonic"),
-            Widget::toggle(11, 6, "match"),
-            Widget::knob(1, 8, "drive"),
-            Widget::knob(5, 8, "bias"),
-            Widget::knob(9, 8, "tone"),
-            Widget::knob(3, 11, "mix"),
-            Widget::knob(7, 11, "output"),
-        ],
-    )
+    panel: Panel::new(15, 12, &[
+            Widget::shape(0, 0, 15, "out", "Shape", |params, x, _| shape_preview(params, x)).decoration(),
+            Widget::select(0, 6, "curve").wide(7),
+            Widget::number(7, 6, "harmonic").wide(4),
+            Widget::toggle(12, 6, "match"),
+            Widget::knob(0, 9, "drive"),
+            Widget::knob(3, 9, "bias"),
+            Widget::knob(6, 9, "tone"),
+            Widget::knob(9, 9, "mix"),
+            Widget::knob(12, 9, "output"),
+        ])
     .spoken(spoken_line),
     displays: &[],
     data: &[],
@@ -287,14 +284,14 @@ struct Shaper {
 }
 
 impl Shaper {
-    const CURVE: usize = SHAPER.param_index("curve").unwrap();
-    const DRIVE: usize = SHAPER.param_index("drive").unwrap();
-    const BIAS: usize = SHAPER.param_index("bias").unwrap();
-    const HARMONIC: usize = SHAPER.param_index("harmonic").unwrap();
-    const TONE: usize = SHAPER.param_index("tone").unwrap();
-    const MATCH: usize = SHAPER.param_index("match").unwrap();
-    const MIX: usize = SHAPER.param_index("mix").unwrap();
-    const OUTPUT: usize = SHAPER.param_index("output").unwrap();
+    const CURVE: usize = param_index!(SHAPER, "curve");
+    const DRIVE: usize = param_index!(SHAPER, "drive");
+    const BIAS: usize = param_index!(SHAPER, "bias");
+    const HARMONIC: usize = param_index!(SHAPER, "harmonic");
+    const TONE: usize = param_index!(SHAPER, "tone");
+    const MATCH: usize = param_index!(SHAPER, "match");
+    const MIX: usize = param_index!(SHAPER, "mix");
+    const OUTPUT: usize = param_index!(SHAPER, "output");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = SHAPER.params;

@@ -1,0 +1,53 @@
+---
+// The frame of every page: head, header, and footer (site/README.md).
+interface Props {
+  title: string;
+  description: string;
+  /** The title and description for link previews, when they differ. */
+  shareTitle?: string;
+  shareDescription?: string;
+  /** Apply the front page layout. */
+  front?: boolean;
+}
+const { title, description, shareTitle = title, shareDescription = description, front = false } = Astro.props;
+const base = import.meta.env.BASE_URL;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title}</title>
+  <meta name="description" content={description}>
+  <meta property="og:title" content={shareTitle}>
+  <meta property="og:description" content={shareDescription}>
+  <meta property="og:type" content="website">
+  <link rel="icon" href={`${base}loom.svg`} type="image/svg+xml">
+  <link rel="stylesheet" href={`${base}style.css`}>
+</head>
+<body class:list={{ front }}>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top">
+    <a class="brand" href={base}><img src={`${base}loom.svg`} alt="" width="42" height="36">LoomDSP</a>
+    <nav aria-label="Main">
+      <a href={`${base}library/`}>Patch library</a>
+      <a href={`${base}modules/`}>Modules</a>
+      <a href={`${base}#learn`}>Learn</a>
+      <a href="https://github.com/brylie/LoomDSP">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+    <a class="button" href={`${base}#get`}>Get LoomDSP <span aria-hidden="true">↓</span></a>
+  </header>
+
+  <main id="content">
+    <slot />
+  </main>
+
+  <footer>
+    <div>
+      <p>LoomDSP is open source under the <a href="https://github.com/brylie/LoomDSP/blob/main/LICENSE">Apache-2.0 licence</a>.</p>
+      <p><a href="https://github.com/brylie/LoomDSP">GitHub</a></p>
+    </div>
+    <p>Made with <span role="img" aria-label="love">❤️</span> in Finland <span aria-hidden="true">🇫🇮</span></p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,38 @@
+family,choice,kind,reference_candidates,curated_tour_ids,assessment
+MT-ACOUS-01,Marimba,solo,"Iowa Musical Instrument Samples, VCSL 1.2.2 RC",marimbaC2yarn; marimbaC3yarn; marimbaC4; marimbaC4cord; marimbaC4yarn; marimbaC5; marimbaC5yarn; marimbaC6yarn; marimbaE4; marimbaG4,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-01,Xylophone,solo,Iowa Xylophone; VCSL Xylophone,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-01,Vibraphone,solo,"Iowa Musical Instrument Samples, VCSL 1.2.2 RC",vcsl-vibes-hard; vcsl-vibes-soft,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-01,Glockenspiel,solo,VCSL 1.2.2 RC,vcsl-glockenspiel,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-01,Tubular bells,solo,VCSL 1.2.2 RC,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-01,Singing bowl,solo,No exact source verified in these two collections,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-01,Kalimba,solo,"VCSL Kenyan and Tanzanian kalimbas, verify tuning and gesture",vcsl-kalimba,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-01,Celesta,solo,No exact source verified in these two collections,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-02,Nylon guitar,solo,"Iowa Guitar scales, string material to verify",,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-02,Steel guitar,solo,No exact source verified in these two collections,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-02,Harp,solo,VCSL 1.2.2 RC,vcsl-harp,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-02,Lute,solo,No exact source verified in these two collections,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-02,Koto,solo,No exact source verified in these two collections,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-02,Kora,solo,No exact source verified in these two collections,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-07,Timpani,solo,VCSL Timpani,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-07,Tom,solo,VCSL 1.2.2 RC,vcsl-tom,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-07,Bass drum,solo,VCSL 1.2.2 RC,vcsl-bass-drum,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-07,Snare drum,solo,VCSL 1.2.2 RC,vcsl-snare,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-07,Frame drum,solo,VCSL 1.2.2 RC,vcsl-frame-drum,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-07,Hand drum,solo,"VCSL conga, bongos and darbuka are distinct instruments, not generic hand-drum targets",,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-08,Maracas,solo,No exact source verified in these two collections,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-08,Shaker,solo,VCSL 1.2.2 RC,vcsl-shaker,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-08,Tambourine,solo,"Iowa Musical Instrument Samples, VCSL 1.2.2 RC",vcsl-tambourine,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-08,Sleigh bells,solo,VCSL 1.2.2 RC,vcsl-sleigh-bells,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-08,Güiro,solo,"Iowa Musical Instrument Samples, VCSL 1.2.2 RC",vcsl-guiro,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-03,Violin,solo,Iowa Musical Instrument Samples,violinA5; violinC6; violinE5; violinE5A; violinG5,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-03,Viola,solo,Iowa Musical Instrument Samples,iowa-string-viola-c4-c; iowa-string-viola-c4-g,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-03,Cello,solo,Iowa Musical Instrument Samples,iowa-string-cello-c3; iowa-string-cello-e3,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-03,Double bass,solo,Iowa Musical Instrument Samples,iowa-string-bass-a1; iowa-string-bass-e1,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-03,Viola da gamba,solo,No exact source verified in these two collections,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-03,Erhu,solo,No exact source verified in these two collections,,Named choice exists; quality and technique coverage are not established by its name.
+MT-ACOUS-03,Violin,section,No verified ensemble recording in this audit. Solo takes are not a section target.,,"Section selector exists; verify blend, independent turns and intentional synchronization."
+MT-ACOUS-03,Viola,section,No verified ensemble recording in this audit. Solo takes are not a section target.,,"Section selector exists; verify blend, independent turns and intentional synchronization."
+MT-ACOUS-03,Cello,section,No verified ensemble recording in this audit. Solo takes are not a section target.,,"Section selector exists; verify blend, independent turns and intentional synchronization."
+MT-ACOUS-03,Double bass,section,No verified ensemble recording in this audit. Solo takes are not a section target.,,"Section selector exists; verify blend, independent turns and intentional synchronization."
+MT-ACOUS-03,Viola da gamba,section,No verified ensemble recording in this audit. Solo takes are not a section target.,,"Section selector exists; verify blend, independent turns and intentional synchronization."
+MT-ACOUS-03,Erhu,section,No verified ensemble recording in this audit. Solo takes are not a section target.,,"Section selector exists; verify blend, independent turns and intentional synchronization."

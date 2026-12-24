@@ -181,6 +181,10 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("surfaces.face_well", Use::Surface, NONE),
     colour("surfaces.knob_body", Use::Decoration, NONE),
     colour("surfaces.canvas_dot", Use::Decoration, NONE),
+    colour("surfaces.cap", Use::Fill, NONE),
+    colour("surfaces.well", Use::Surface, NONE),
+    colour("surfaces.well_hovered", Use::Surface, NONE),
+    colour("surfaces.slot", Use::Surface, NONE),
     colour("surfaces.control_body", Use::Fill, NONE),
     colour("surfaces.control_track", Use::Fill, NONE),
     // A box's edge and a list's down mark are read against the box too.
@@ -196,13 +200,46 @@ pub const COLOUR_USES: &[ColourUse] = &[
             ("made.ghost_on_tile", Floor::Mark),
         ],
     ),
+    // A key is a mark on the tile, and the two kinds of key on each other.
+    // A held key is read against the key it fills (panel-widgets.md, Keys).
+    colour(
+        "surfaces.key_white",
+        Use::Mark,
+        &[("surfaces.tile", Floor::Mark), ("surfaces.key_black", Floor::Mark)],
+    ),
+    colour("surfaces.key_black", Use::Mark, &[("surfaces.key_white", Floor::Mark)]),
+    colour(
+        "surfaces.key_held_white",
+        Use::Mark,
+        &[("surfaces.key_white", Floor::Mark)],
+    ),
+    colour(
+        "surfaces.key_held_black",
+        Use::Mark,
+        &[("surfaces.key_black", Floor::Mark)],
+    ),
+    // A held key in another octave: dimmed, still read against its key,
+    // with the white key's dot and C name on it.
+    colour(
+        "surfaces.key_away_white",
+        Use::Mark,
+        &[("surfaces.key_white", Floor::Text)],
+    ),
+    colour(
+        "surfaces.key_away_black",
+        Use::Mark,
+        &[("surfaces.key_black", Floor::Mark)],
+    ),
     // Text on a tile, and a curve widget's line and dots, which lie on
     // the tile's colour in the curve's box: the text floor there covers
-    // them (panel-widgets.md, Curve, On a tile).
+    // them (panel-widgets.md, Curve, On a tile). On the canvas's own
+    // colour, it is icons view's names, each in a box of that colour
+    // (zoom-to-icons.md, rule 5).
     colour(
         "surfaces.text",
         Use::Text,
         &[
+            ("surfaces.canvas", Floor::Text),
             ("surfaces.tile", Floor::Text),
             ("surfaces.face_well", Floor::Text),
             ("surfaces.control_track", Floor::Text),
@@ -217,6 +254,11 @@ pub const COLOUR_USES: &[ColourUse] = &[
             // A still snapshot's age, inside a display's frame.
             ("surfaces.canvas", Floor::Text),
             ("surfaces.control_body", Floor::Mark),
+            // An XY pad's corner ticks (panel-widgets.md, XY pad).
+            ("surfaces.knob_body", Floor::Mark),
+            // A select's down mark, in its well at rest and hovered.
+            ("surfaces.well", Floor::Mark),
+            ("surfaces.well_hovered", Floor::Mark),
         ],
     ),
     colour("canvas.title_bar", Use::Decoration, NONE),
@@ -230,6 +272,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("canvas.port_label", Use::Text, &[("surfaces.tile", Floor::Text)]),
     colour("canvas.part_focus_ring", Use::Mark, ON_TILE),
     colour("canvas.marquee_edge", Use::Mark, &[("surfaces.canvas", Floor::Mark)]),
+    colour("canvas.controls.cap_shadow.colour", Use::Shade, NONE),
     colour(
         "canvas.controls.handle_edge",
         Use::Mark,
@@ -246,7 +289,14 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour(
         "chrome.text",
         Use::Text,
-        &[("chrome.panel_fill", Floor::Text), ("chrome.raised", Floor::Text)],
+        &[
+            ("chrome.panel_fill", Floor::Text),
+            ("chrome.raised", Floor::Text),
+            ("chrome.menu.fill", Floor::Text),
+            // A select's value and a field's text, in their sunk wells.
+            ("surfaces.well", Floor::Text),
+            ("surfaces.well_hovered", Floor::Text),
+        ],
     ),
     // Text on the window's panels and on a raised fill over them: a row
     // or a card the pointer is on, or a popup's selected item. A step
@@ -257,15 +307,18 @@ pub const COLOUR_USES: &[ColourUse] = &[
         &[
             ("chrome.panel_fill", Floor::Text),
             ("chrome.raised", Floor::Text),
+            ("chrome.menu.fill", Floor::Text),
             ("surfaces.tile", Floor::Mark),
+            // A field's hint, in its sunk well.
+            ("surfaces.well", Floor::Text),
+            // An empty patch's hint, on the canvas.
+            ("surfaces.canvas", Floor::Text),
         ],
     ),
     colour("chrome.accent", Use::Mark, &[("chrome.panel_fill", Floor::Mark)]),
     colour("chrome.raised", Use::Surface, NONE),
     // The rules between parts of the window sit on the panel and meet the
-    // canvas. A modulation card's border is this colour at the card's
-    // opacity (`Style::card_border`): a container's edge round a card
-    // already set apart by its fill, so decoration (rule 9).
+    // canvas.
     colour(
         "chrome.edge",
         Use::Mark,
@@ -286,6 +339,11 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("chrome.help_scrim", Use::Shade, NONE),
     colour("chrome.text_selection", Use::Fill, NONE),
     colour("chrome.menu_shadow.colour", Use::Shade, NONE),
+    colour("chrome.menu.fill", Use::Surface, NONE),
+    // A menu's groups are set apart by their order and, where they have
+    // one, a heading: the line only echoes it.
+    colour("chrome.menu.separator", Use::Decoration, NONE),
+    colour("chrome.sidebar.shadow.colour", Use::Shade, NONE),
     colour("buttons.primary.normal.fill", Use::Fill, NONE),
     colour(
         "buttons.primary.normal.text",
@@ -306,6 +364,26 @@ pub const COLOUR_USES: &[ColourUse] = &[
     ),
     colour("buttons.primary.off.fill", Use::Inactive, NONE),
     colour("buttons.primary.off.text", Use::Inactive, NONE),
+    colour("buttons.lit.normal.fill", Use::Fill, NONE),
+    colour(
+        "buttons.lit.normal.text",
+        Use::Text,
+        &[("buttons.lit.normal.fill", Floor::Text)],
+    ),
+    colour("buttons.lit.hovered.fill", Use::Fill, NONE),
+    colour(
+        "buttons.lit.hovered.text",
+        Use::Text,
+        &[("buttons.lit.hovered.fill", Floor::Text)],
+    ),
+    colour("buttons.lit.pressed.fill", Use::Fill, NONE),
+    colour(
+        "buttons.lit.pressed.text",
+        Use::Text,
+        &[("buttons.lit.pressed.fill", Floor::Text)],
+    ),
+    colour("buttons.lit.off.fill", Use::Inactive, NONE),
+    colour("buttons.lit.off.text", Use::Inactive, NONE),
     colour("buttons.secondary.normal.fill", Use::Fill, NONE),
     colour(
         "buttons.secondary.normal.text",
@@ -375,6 +453,22 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("faces.now", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
     colour("faces.line.axis", Use::Decoration, NONE),
     colour("faces.ring.track", Use::Decoration, NONE),
+    colour("faces.chain.web", Use::Decoration, NONE),
+    colour("faces.body.band", Use::Decoration, NONE),
+    colour("faces.body.glow", Use::Decoration, NONE),
+    // A played beat is also said by its place and the words under the row.
+    colour("faces.bar.past", Use::Decoration, NONE),
+    colour(
+        "faces.bar.now",
+        Use::Mark,
+        &[("surfaces.slot", Floor::Mark), ("surfaces.face_well", Floor::Mark)],
+    ),
+    // A key column (module-faces.md, The lamp column, Keys): a natural key
+    // stands apart from a sharp, the sunk slot, by 3:1, and a lit key's dark name passes
+    // 4.5:1. The rest of its floors are in `keys_meet_their_floors`.
+    colour("faces.keys.natural", Use::Mark, &[("surfaces.slot", Floor::Mark)]),
+    colour("faces.keys.text", Use::Text, &[("roles.light_on", Floor::Text)]),
+    // A threshold the time trace dashes is a mark read against the well.
     colour(
         "icons.colour",
         Use::Mark,

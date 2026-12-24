@@ -3,7 +3,8 @@ use crate::Message;
 use crate::monitor::Update;
 use crate::ui_test::Ui;
 use loom_canvas::CanvasEvent;
-use loom_core::{MeterReading, ModuleId};
+use loom_core::{MeterReading, ModuleId, output};
+use loom_modules::{display, dynamics};
 use loom_ui_core::Point;
 
 /// A patch with one Level Meter, with its display on screen.
@@ -15,13 +16,7 @@ fn with_meter() -> (Ui, u32) {
 
 /// Adds a Level Meter to the open patch, in view, with its display on screen.
 fn add_meter(ui: &mut Ui) -> u32 {
-    let meter = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.display.meter")
-        .unwrap()
-        .0;
+    let meter = ui.app_mut().session.controller.add_module(&display::METER).unwrap().0;
     // Below the patch, clear of every tile and its ports, and in view.
     ui.app_mut().session.positions.insert(meter, (0.0, 1200.0));
     ui.app_mut().commit();
@@ -61,7 +56,11 @@ fn resets(ui: &Ui, meter: MeterWidget) -> u64 {
 
 /// The Level Meter's output.
 fn output(ui: &Ui, meter: u32) -> loom_core::OutputRef {
-    ui.app().session.controller.output_ref(ModuleId(meter), "out").unwrap()
+    ui.app()
+        .session
+        .controller
+        .output(ModuleId(meter), output!(display::METER, "out"))
+        .unwrap()
 }
 
 /// What the meter draws: the light, the readout.
@@ -100,9 +99,9 @@ fn a_new_meter_shows_no_peak() {
 fn a_peak_of_one_lights_the_light() {
     let (mut ui, meter) = with_meter();
     send_peak(&mut ui, meter, 0.5);
-    assert_eq!(drawn(&ui, meter), (false, "-6.0 dB".to_string()));
+    assert_eq!(drawn(&ui, meter), (false, "−6.0 dB".to_string()));
     send_peak(&mut ui, meter, 1.0);
-    assert_eq!(drawn(&ui, meter), (true, "+0.0 dB".to_string()));
+    assert_eq!(drawn(&ui, meter), (true, "0.0 dB".to_string()));
     send_peak(&mut ui, meter, 2.0);
     send_peak(&mut ui, meter, 0.25);
     assert_eq!(drawn(&ui, meter), (true, "+6.0 dB".to_string()), "the highest stays");
@@ -243,7 +242,7 @@ fn a_meter_on_a_display_value_has_neither() {
         .app_mut()
         .session
         .controller
-        .add_module("loom.fx.dynamics")
+        .add_module(&dynamics::DYNAMICS)
         .unwrap()
         .0;
     ui.app_mut().commit();
@@ -300,13 +299,7 @@ fn a_removed_module_forgets_its_state() {
 #[test]
 fn a_reset_of_one_meter_keeps_a_clip_on_another() {
     let (mut ui, first) = with_meter();
-    let second = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.display.meter")
-        .unwrap()
-        .0;
+    let second = ui.app_mut().session.controller.add_module(&display::METER).unwrap().0;
     ui.app_mut().session.positions.insert(second, (900.0, 0.0));
     ui.app_mut().commit();
     ui.redraw();
@@ -328,9 +321,10 @@ fn a_reset_of_one_meter_keeps_a_clip_on_another() {
     assert_eq!(drawn(&ui, second), (true, "+6.0 dB".to_string()));
 }
 
-/// At the header-and-jacks step neither the light nor the readout is drawn, so a click or a
-/// double-click there only selects the module. The light may be the only record
-/// of a clip, because no probe runs out there.
+/// Far out the canvas shows icons view, where neither the light nor the
+/// readout is drawn, so a click or a double-click on the meter's icon only
+/// selects the module. The light may be the only record of a clip, because
+/// no probe runs out there (zoom-to-icons.md).
 #[test]
 fn far_zoom_clicks_clear_nothing() {
     let (mut ui, meter) = with_meter();
@@ -342,13 +336,19 @@ fn far_zoom_clicks_clear_nothing() {
             loom_ui_core::ScrollDelta::Lines { x: 0.0, y: -1.0 },
         ))]);
     }
-    assert!(ui.canvas().camera.zoom < 0.35, "far out: {}", ui.canvas().camera.zoom);
-    let (light, bar) = targets(&mut ui, meter);
-    click(&mut ui, light);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+    assert!(ui.app().session.icons.shown, "far out: icons view");
+    let map = ui.app().session.icons.map.clone().expect("the map");
+    let view = ui.canvas();
+    let icon = map.icon(meter).expect("the meter's icon");
+    let at = view.icon_to_window(icon.square).expect("icons view's camera").center();
+    click(&mut ui, at);
     assert_eq!(ui.app().session.selection, [meter].into());
     assert_eq!(drawn(&ui, meter), (true, "+6.0 dB".to_string()), "a click");
-    click(&mut ui, bar);
-    click(&mut ui, bar);
+    let _ = ui.wake_after(std::time::Duration::from_secs(1));
+    click(&mut ui, at);
+    click(&mut ui, at);
+    let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
     assert_eq!(drawn(&ui, meter), (true, "+6.0 dB".to_string()), "a double-click");
 }
 
@@ -402,7 +402,7 @@ fn two_meters_on_one_output_keep_their_own_clips() {
     let mut registry = loom_core::Registry::new();
     registry.register(&TWO_METERS).unwrap();
     let mut parts = loom_core::create_engine(std::sync::Arc::new(registry), loom_core::EngineConfig::default());
-    let module = parts.controller.add_module(TWO_METERS.id).unwrap().0;
+    let module = parts.controller.add_module(&TWO_METERS).unwrap().0;
     parts.controller.commit().unwrap();
     let mut app = crate::tests::app_with_text("Patch(version: 1, modules: [])");
     app.session.controller = parts.controller;

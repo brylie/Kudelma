@@ -19,7 +19,11 @@ pub fn class_12(pitch: f32) -> u8 {
     }
     let semitone = (f64::from(pitch) * f64::from(SEMITONES_PER_UNIT) + 0.5).floor();
     // The remainder is 0 to 11, so the cast cannot truncate.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the remainder is 0 to 11"
+    )]
     let class = semitone.rem_euclid(12.0) as u8;
     class
 }

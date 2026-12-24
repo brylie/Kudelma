@@ -42,9 +42,9 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 
 ## Panel
 
-15 by 17 grid units.
+20 by 16 grid units.
 
-- Shape preview: **Tail** (`out`) (read-only)
+- Taps face, with handles on **Decay** (`decay`), **Pre-delay** (`pre_delay`)
 - Select: **Mode** (`mode`)
 - Select: **Interval** (`interval`)
 - Knob: **Size** (`size`)
@@ -63,6 +63,8 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 
 The Reverb places a sound in a space. Its first reflections tell the ear how large the space is, and its tail of many echoes, too close together to hear one by one, tells how long the space rings. The [design](../design/reverb.md) has every rule, and [Echoes and reverberation](../learn/echoes-and-reverberation.md) explains the ideas.
 
+The face draws the space on a time line: the gap Pre-delay leaves, the first reflections as stems, and the tail falling to silence a decay later. Drag the end of the tail to set Decay and the end of the gap to set Pre-delay. More Damping dims the end of the tail. While sound comes in, a white dot runs down the tail at the pace the sound dies away. The face shows the left side; the right side's reflections differ a little.
+
 - **Mode.** Each mode is a different space, with its own line lengths, reflections, and character. Choosing a mode never moves a knob, so you can compare two modes with the same settings. While the tail rings, a new mode's lengths glide in over about half a second, so the tail bends a little in pitch, and its early reflections, and Cloud's all-passes in its lines, fade across in 50 ms. Changing to or from Spring fades the network and the spring across in 50 ms too, and the one coming in starts empty, so an old tail never comes back. Changing to Shimmer fades its moved tail in, and changing away fades it out, in 50 ms.
 - **Room.** A small space with clear early reflections close behind the sound. Try this: play short drum hits or plucks. Set Decay to 0.6 s and Mix to 0.3, and the sound moves into a room around you.
 - **Hall.** A large space. Its early reflections come later and spread wider, and its tail is long and smooth. Try this: play slow chords with Decay at 2.8 s. Raise Pre-delay to 40 ms, and the start of each chord stays clear in front of the hall.
@@ -80,7 +82,7 @@ The Reverb places a sound in a space. Its first reflections tell the ear how lar
 
 ## Example patch
 
-A plucked saw in a large hall. Play a few notes and listen to each one ring on under the next. The example patch [Hall Pluck](../../examples/patches/hall-pluck.ron) plays a longer version on its own.
+A plucked saw in a large hall. Play a few notes and listen to each one ring on under the next. The example patch [Hall Pluck](../../patch-library/patches/hall-pluck.ron) plays a longer version on its own.
 
 ```ron example
 Patch(
@@ -89,9 +91,9 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "decay": 0.2}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": "AD", "decay": 0.2}),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.4}),
-        PatchModule(id: 5, kind: "loom.fx.reverb@2", params: {"mode": 1, "decay": 3.5, "pre_delay": 0.03, "mix": 0.35}),
+        PatchModule(id: 5, kind: "loom.fx.reverb@2", params: {"mode": "Hall", "decay": 3.5, "pre_delay": 0.03, "mix": 0.35}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -105,7 +107,7 @@ Patch(
 )
 ```
 
-For a wash, the example patch [Cloud Wash](../../examples/patches/cloud-wash.ron) plays slow, soft notes on its own through Cloud with Decay at 20 s, so each note is still sounding when the next ones come. For the twang, [Spring Twang](../../examples/patches/spring-twang.ron) plays a short, bright line through Spring at full size, so its echoes come about 80 ms apart. For the glow, [Shimmer Hall](../../examples/patches/shimmer-hall.ron) holds chords from a MIDI keyboard in Shimmer, so the tail climbs in octaves above each chord.
+For a wash, the example patch [Cloud Wash](../../patch-library/patches/cloud-wash.ron) plays slow, soft notes on its own through Cloud with Decay at 20 s, so each note is still sounding when the next ones come. For the twang, [Spring Twang](../../patch-library/patches/spring-twang.ron) plays a short, bright line through Spring at full size, so its echoes come about 80 ms apart. For the glow, [Shimmer Hall](../../patch-library/patches/shimmer-hall.ron) holds chords from a MIDI keyboard in Shimmer, so the tail climbs in octaves above each chord.
 
 ## See also
 

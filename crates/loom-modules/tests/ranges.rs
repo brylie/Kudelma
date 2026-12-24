@@ -4,8 +4,9 @@
 
 use loom_core::{
     EngineConfig, EngineParts, LoomError, MidiControl, MidiEvent, ModuleId, OutputRef, OutputSafety, ParamRange,
-    create_engine,
+    create_engine, input, output,
 };
+use loom_modules::{io, level, lfo, math};
 
 const FINE: ParamRange = ParamRange::new(-0.1, 0.1);
 const DEFAULT: ParamRange = ParamRange::new(-1.0, 1.0);
@@ -40,8 +41,8 @@ fn a_smaller_range_clamps_and_a_wider_one_keeps_the_value() {
     let mut parts = engine();
     let c = &mut parts.controller;
     let (one, two) = (
-        c.add_module("loom.level.factor-offset").unwrap(),
-        c.add_module("loom.level.factor-offset").unwrap(),
+        c.add_module(&level::SCALE).unwrap(),
+        c.add_module(&level::SCALE).unwrap(),
     );
     c.set_param(one, 0, 0.8).unwrap();
     c.set_param(two, 0, 0.8).unwrap();
@@ -76,12 +77,14 @@ fn a_smaller_range_clamps_and_a_wider_one_keeps_the_value() {
 fn modulation_stays_inside_the_selected_range() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let one = c.add_module("loom.math.constant").unwrap();
+    let one = c.add_module(&math::CONSTANT).unwrap();
     c.set_param(one, 0, 1.0).unwrap();
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(one, "out", scale, "in").unwrap();
-    c.connect_named(scale, "out", out, "in").unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(one, output!(math::CONSTANT, "out"), scale, input!(level::SCALE, "in"))
+        .unwrap();
+    c.connect_ports(scale, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.set_param(scale, 0, 0.0).unwrap();
     c.set_range(scale, 0, FINE).unwrap();
     // A full-scale source at full depth: far past the top of the range.
@@ -108,7 +111,7 @@ fn a_control_change_spans_the_selected_range() {
     };
     let mut parts = engine();
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
     c.set_range(scale, 0, FINE).unwrap();
     c.map_midi(CC, scale, 0).unwrap();
     c.commit().unwrap();
@@ -133,8 +136,8 @@ fn a_control_change_spans_the_selected_range() {
 fn set_range_refuses_what_is_not_offered() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
     assert!(matches!(
         c.set_range(ModuleId(99), 0, FINE),
         Err(LoomError::UnknownModule(_))
@@ -170,7 +173,7 @@ fn a_failed_clamp_keeps_the_old_range() {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
     c.set_param(scale, 0, 0.8).unwrap();
     // In the engine now, so its edits are commands. A new module takes its
     // values directly until the commit (live patching spec, rule 7).
@@ -197,7 +200,7 @@ fn a_failed_clamp_keeps_the_old_range() {
 fn a_limit_narrows_only_the_midi_span() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
     c.set_range(scale, 0, FINE).unwrap();
     let spans = |c: &loom_core::Controller| {
         let node = c.graph().node(scale).unwrap();
@@ -220,7 +223,7 @@ fn a_limit_narrows_only_the_midi_span() {
 fn set_limits_refuses_what_is_not_a_span() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
     c.set_limits([(scale, 0, ParamRange::new(-50.0, 0.5))]).unwrap();
     let kept = c.graph().node(scale).unwrap().limit(0);
     assert_eq!(kept, Some(ParamRange::new(-10.0, 0.5)), "cut to the bounds");
@@ -258,7 +261,7 @@ fn a_waiting_pickup_reports_the_value_in_the_swept_span() {
     };
     let mut parts = engine();
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
     c.set_param(scale, 0, 0.05).unwrap();
     c.set_limits([(scale, 0, ParamRange::new(0.0, 0.1))]).unwrap();
     let options = loom_core::MidiMappingOptions {
@@ -292,9 +295,10 @@ fn a_renewed_mapping_plays_what_the_graph_holds() {
     };
     let mut parts = engine();
     let c = &mut parts.controller;
-    let one = c.add_module("loom.math.constant").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(one, "out", out, "in").unwrap();
+    let one = c.add_module(&math::CONSTANT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(one, output!(math::CONSTANT, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.set_limits([(one, 0, ParamRange::new(0.0, 0.5))]).unwrap();
     c.map_midi(CC, one, 0).unwrap();
     c.commit().unwrap();

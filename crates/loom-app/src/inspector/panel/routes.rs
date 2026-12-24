@@ -66,6 +66,33 @@ impl App {
             return Some(message);
         }
         let model = self.inspector_model();
+        if let Inspector::Module(m) = &model {
+            use crate::audio_data::Message as Audio;
+            let panel = ids::panel(m.id);
+            for row in &m.buffers {
+                let Some(table) = &row.table else {
+                    continue;
+                };
+                let (module, at) = (m.id, row.index);
+                if *id == ids::table_list(&panel, row.name) {
+                    return Some(Message::AudioData(Audio::Table {
+                        module,
+                        index: at,
+                        choice: index,
+                    }));
+                }
+                if let Some(lengths) = &table.lengths
+                    && *id == ids::frame_length_list(&panel, row.name)
+                {
+                    let length = *lengths.lengths.get(index)?;
+                    return Some(Message::AudioData(Audio::FrameLength {
+                        module,
+                        index: at,
+                        length,
+                    }));
+                }
+            }
+        }
         if let Inspector::Slot(s) = &model
             && *id == ids::part(&ids::panel(s.id), "part")
         {
@@ -143,12 +170,41 @@ impl App {
         None
     }
 
-    /// The message for a slider of the rows in `phase` of its gesture. Only
-    /// a move writes: every change of position comes as one. The start
-    /// writes nothing, so a depth off the percent grid is not rounded
-    /// before the slider moves, and the end only closes the undo step, so
-    /// it never writes the last position over a value MIDI set since
-    /// (CodeRabbit on #900).
+    /// The message for a row's value box asking to be typed in, starting
+    /// with `start` or holding its value (panel-widgets.md, Typing a
+    /// value).
+    pub(crate) fn inspector_typing(&self, id: &UiId, start: Option<&str>) -> Option<crate::Message> {
+        let model = self.inspector_model();
+        let start = start.map(str::to_string);
+        rows(&model).into_iter().find_map(|(module, p)| {
+            if *id == ids::part(&p.ui, "value") && p.field.is_some() {
+                return Some(crate::Message::Inspector(super::super::Message::ValueOpen {
+                    module,
+                    index: p.index,
+                    start: start.clone(),
+                }));
+            }
+            let ParamMode::Edit { assignments, .. } = &p.mode else {
+                return None;
+            };
+            assignments
+                .iter()
+                .find(|a| *id == ids::part(&ids::assignment(&p.ui, a.id.0), "depth"))
+                .map(|a| {
+                    crate::Message::Inspector(super::super::Message::DepthOpen {
+                        id: a.id,
+                        start: start.clone(),
+                    })
+                })
+        })
+    }
+
+    /// The message for a slider or a value box of the rows in `phase` of
+    /// its gesture. Only a move writes: every change of position comes as
+    /// one. The start writes nothing, so a depth off the percent grid is
+    /// not rounded before the slider moves, and the end only closes the
+    /// undo step, so it never writes the last position over a value MIDI
+    /// set since (CodeRabbit on #900).
     pub(crate) fn inspector_slid(&self, id: &UiId, position: f32, phase: SlidePhase) -> Option<crate::Message> {
         let moved = self.inspector_slid_to(id, position)?;
         match phase {
@@ -233,6 +289,23 @@ impl App {
                 return crate::patch_info::part_authors_message(sub.id, event);
             }
         }
+        if let Inspector::Module(m) = &model {
+            for row in &m.text_slots {
+                if *id != ids::text_field(&ids::panel(m.id), row.name) {
+                    continue;
+                }
+                let (module, index) = (m.id, row.index);
+                return match event {
+                    FieldEvent::Edited(value) => Some(Message::Inspector(Inspect::TextDraft {
+                        module,
+                        index,
+                        value: value.clone(),
+                    })),
+                    FieldEvent::Committed(_) => Some(Message::Inspector(Inspect::TextApply { module, index })),
+                    _ => None,
+                };
+            }
+        }
         if let Inspector::Unknown(m) = &model
             && *id == ids::part(&ids::panel(m.id), "label")
         {
@@ -247,7 +320,7 @@ impl App {
         }
         for (module, p) in rows(&model) {
             let index = p.index;
-            if *id == ids::part(&p.ui, "field") {
+            if *id == ids::part(&p.ui, "value") && p.field.as_ref().is_some_and(|field| field.editing) {
                 return match event {
                     FieldEvent::Edited(text) => Some(Message::Inspector(Inspect::ValueText {
                         module,
@@ -255,6 +328,18 @@ impl App {
                         text: text.clone(),
                     })),
                     FieldEvent::Committed(_) => Some(Message::Inspector(Inspect::ValueSubmit { module, index })),
+                    _ => None,
+                };
+            }
+            if let ParamMode::Edit { assignments, .. } = &p.mode
+                && let Some(a) = assignments
+                    .iter()
+                    .find(|a| a.typing.is_some() && *id == ids::part(&ids::assignment(&p.ui, a.id.0), "depth"))
+            {
+                let id = a.id;
+                return match event {
+                    FieldEvent::Edited(text) => Some(Message::Inspector(Inspect::DepthText { id, text: text.clone() })),
+                    FieldEvent::Committed(_) => Some(Message::Inspector(Inspect::DepthSubmit { id })),
                     _ => None,
                 };
             }

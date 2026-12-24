@@ -1,7 +1,7 @@
 //! Audio in memory. Why it keeps its original: `docs/learn/audio-in-patches.md`.
 
 use super::scale::{BITS, Scale};
-use crate::descriptor::{BufferSpec, MAX_WAVETABLE_SAMPLES, WAVETABLE_FRAME_LENGTHS};
+use crate::descriptor::{BufferSpec, MAX_WAVETABLE_SAMPLES, wavetable_length_problem};
 use loom_dsp::resample::Resampler;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -510,6 +510,9 @@ impl Buffer {
         if self.played.frames == 0 {
             return Some("the audio is empty");
         }
+        if !limits.files {
+            return Some("the slot plays built-in tables only");
+        }
         if limits.wavetable {
             return self.wavetable_misfit(limits);
         }
@@ -536,14 +539,7 @@ impl Buffer {
             return Some("the audio is longer than the slot holds");
         }
         let frame = self.frame_length.or(limits.frame_length).unwrap_or(0);
-        let one_cycle = frame as usize == self.played.frames && (2..=65_536).contains(&frame);
-        if !one_cycle && !WAVETABLE_FRAME_LENGTHS.contains(&frame) {
-            return Some("its frame length is not one that this version reads");
-        }
-        if self.played.frames < frame as usize {
-            return Some("the audio is shorter than one frame");
-        }
-        None
+        wavetable_length_problem(self.played.frames, frame)
     }
 
     /// Whether an engine at `sample_rate` can read this audio as it is: the

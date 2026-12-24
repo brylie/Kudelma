@@ -97,3 +97,25 @@ fn the_builtin_cache_builds_once() {
     assert!(Arc::ptr_eq(&builtin_levels(Builtin::Harmonics).unwrap(), &first));
     assert_eq!(first.frames(), 64);
 }
+
+/// The count of the levels in the one count is the memory a build takes, for
+/// each kind of frame and for the built-in tables, so the two cannot drift
+/// apart (`docs/design/wavetables.md`, rules 26 and 27).
+#[test]
+fn the_counted_levels_are_the_built_ones() {
+    for (samples, length) in [
+        (2 * FRAME + 100, 2_048),
+        (3_000, 1_000),
+        (3_000, 256),
+        (600, 600),
+        (5_000, 4_096),
+    ] {
+        let built = Levels::build(&audio(samples), length, &|| false).unwrap();
+        let counted = crate::wavetable_level_samples(samples, length) * size_of::<f32>();
+        assert_eq!(built.bytes(), counted, "{samples} in frames of {length}");
+    }
+    for table in [Builtin::Basic, Builtin::Harmonics] {
+        let counted = crate::builtin_level_samples(table) * size_of::<f32>();
+        assert_eq!(Levels::builtin(table).bytes(), counted, "{table:?}");
+    }
+}

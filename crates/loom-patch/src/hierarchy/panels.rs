@@ -136,6 +136,14 @@ impl Hierarchy {
         self.panel_at(self.surface_path(instance)?)
     }
 
+    /// Width and height of the surface the tile `instance` shows, in grid
+    /// units, or `None` for a tile that has none.
+    pub fn surface_size(&self, graph: &Graph, instance: ModuleId) -> Option<(u8, u8)> {
+        let level = self.surface_path(instance)?;
+        let items = self.item_facts_at(graph, level);
+        Some(crate::panel::surface_size(self.panel_at(level), &items))
+    }
+
     /// The items on the surface of `level`, in the order exposed: a
     /// definition's, or the front panel's.
     pub fn surface_items(&self, level: &ModulePath) -> &[Exposed] {
@@ -286,6 +294,7 @@ impl Hierarchy {
         let kinds = LiveKinds::new(self, graph);
         let items = named_facts(&kinds, level, self.surface_items(level));
         let new = Exposed {
+            hover: None,
             name: String::new(),
             module: member,
             item: item.clone(),

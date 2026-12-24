@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the ADRs that agent instruction files cite: AGENTS.md and CLAUDE.md
-# at any level, and the Markdown files under .claude/ (skills and their
-# references). Each cited ADR must exist and must not be superseded, unless
+# at any level, and the Markdown files under .claude/ and .agents/ (skills
+# and their references), except the vendored rust-skills. Each cited ADR must exist and must not be superseded, unless
 # the same line says that it was superseded. Why: an agent follows these
 # files as written. A skill that still describes a replaced decision steers
 # every run wrong, and no test notices, because nothing else reads the skill
@@ -18,7 +18,7 @@ adr_dir=docs/adr
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/loom-adr-citations.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 
-git ls-files -- AGENTS.md CLAUDE.md '*/AGENTS.md' '*/CLAUDE.md' '.claude/*.md' > "$scratch/files"
+git ls-files -- AGENTS.md CLAUDE.md '*/AGENTS.md' '*/CLAUDE.md' '.claude/*.md' '.agents/*.md' ':!.agents/skills/rust-skills' > "$scratch/files"
 : > "$scratch/problems"
 
 while IFS= read -r file; do

@@ -3,7 +3,8 @@ use super::*;
 mod empty_slots;
 mod modes;
 use crate::{LoadWarning, PatchError};
-use loom_core::{EngineConfig, create_engine};
+use loom_core::{EngineConfig, create_engine, param};
+use loom_modules::{filter, level, osc};
 
 /// Flattens `text` with a fresh id table.
 fn flatten(text: &str) -> (Flat, FlatIds) {
@@ -122,10 +123,10 @@ fn ports_become_cables_through() {
 fn exposed_values_assignments_and_mappings_reach_inside() {
     let (flat, ids) = flatten(VOICE);
     let svf = module(&flat, &[7, 5]);
-    let cutoff = svf.module.descriptor.param_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     assert_eq!(svf.module.params[cutoff], 2000.0);
     let amp = module(&flat, &[7, 6]);
-    let gain = amp.module.descriptor.param_index("gain").unwrap();
+    let gain = param!(level::AMP, "gain").index();
     assert_eq!(amp.module.params[gain], 1.5);
     assert!(flat.warnings.is_empty(), "{:?}", flat.warnings);
     assert_eq!(flat.modulation.len(), 1);
@@ -152,7 +153,7 @@ fn an_exposed_value_outside_the_saved_range_loads_on_a_range_that_holds_it() {
         .replace(r#""gain": 1.5}"#, r#""gain": 1.5, "boost": 4.0}"#);
     let (flat, _) = flatten(&patch);
     let scale = module(&flat, &[7, 8]);
-    let factor = scale.module.descriptor.param_index("factor").unwrap();
+    let factor = param!(level::SCALE, "factor").index();
     assert_eq!(scale.module.params[factor], 4.0);
     let range = scale.module.ranges[factor].expect("factor offers ranges");
     assert!(range.min <= 4.0 && 4.0 <= range.max, "{range:?}");
@@ -339,7 +340,7 @@ fn three_levels_nest_and_clamp_outer_first() {
     let (flat, _) = flatten(text);
     assert_eq!(flat.modules.len(), 1);
     let svf = module(&flat, &[7, 5, 3]);
-    let cutoff = svf.module.descriptor.param_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     assert_eq!(svf.module.params[cutoff], 400.0);
 }
 
@@ -358,7 +359,7 @@ fn paths_keep_their_ids_across_flattens() {
     // Add a module inside: everything else keeps its id.
     patch.subpatches.get_mut("voice").unwrap().modules.push(PatchModule {
         id: 12,
-        kind: "loom.osc.saw@1".into(),
+        kind: osc::SAW.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -385,7 +386,7 @@ fn paths_keep_their_ids_across_flattens() {
     patch.flatten(&registry, &mut ids).unwrap();
     patch.subpatches.get_mut("voice").unwrap().modules.push(PatchModule {
         id: 13,
-        kind: "loom.osc.saw@1".into(),
+        kind: osc::SAW.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -547,7 +548,7 @@ fn a_placeholder_inside_a_definition_keeps_its_links() {
     let unknown = shimmer.module.unknown.as_ref().expect("a placeholder");
     assert_eq!(unknown.inputs, ["input"]);
     assert_eq!(unknown.outputs, ["output"]);
-    assert_eq!(unknown.params["size"], 0.9);
+    assert_eq!(unknown.params["size"], loom_core::SavedValue::Number(0.9));
     assert!(
         unknown.parameters.contains(&"tone".to_string()),
         "{:?}",
@@ -776,7 +777,8 @@ fn ports_at_the_top_level_are_ordinary_modules() {
 /// order, depth first.
 #[test]
 fn the_nested_example_has_the_documented_id_table() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/nested-subtractive.ron");
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/nested-subtractive.ron");
     let text = std::fs::read_to_string(path).unwrap();
     let (_, ids) = flatten(&text);
     let table: Vec<(String, u32)> = ids.paths().map(|(path, id)| (path.to_string(), id.0)).collect();
@@ -871,7 +873,7 @@ fn a_moved_value_reads_in_the_saved_mode_s_span() {
         r#"Patch(
     version: 1,
     modules: [
-        PatchModule(id: 1, kind: "loom.distort.drive@2", params: {"mode": 5.0, "drive": 1.5}),
+        PatchModule(id: 1, kind: "loom.distort.drive@2", params: {"mode": "Fuzz", "drive": 1.5}),
     ],
     cables: [],
     exposed: [

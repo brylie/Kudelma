@@ -8,11 +8,27 @@
 //! Add a new version instead.
 
 #![warn(missing_docs)]
+// The real-time bans (CONTRIBUTING, "Rules for audio code"). The audio
+// thread must not panic, print, or stop. A control-thread module or a
+// build-time check opts out with an `expect` attribute that gives a reason.
+// Tests may unwrap, panic, and print: `allow-*-in-tests` in clippy.toml.
+#![deny(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    clippy::dbg_macro,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::todo,
+    clippy::unimplemented
+)]
 
 use loom_core::{LoomError, ModuleDescriptor, Registry};
 use std::sync::Arc;
 
+pub mod acoustic;
 mod cached;
+pub mod chaos;
 pub mod clock;
 pub mod display;
 pub mod distort;
@@ -20,6 +36,7 @@ pub mod dynamics;
 pub mod env;
 pub mod eq;
 mod fade;
+pub mod field;
 pub mod filter;
 pub mod fx;
 pub mod gate;
@@ -33,6 +50,7 @@ pub mod mix;
 pub mod note;
 pub mod osc;
 mod own_phase;
+pub mod pattern;
 pub mod phase;
 pub mod phys;
 pub mod pitch;
@@ -40,8 +58,10 @@ pub mod rand;
 pub mod route;
 #[cfg(feature = "test-modules")]
 pub mod sample;
+pub mod seq;
 mod steps;
 pub mod structure;
+mod symbols;
 #[cfg(feature = "test-modules")]
 pub mod test_modules;
 pub mod time;
@@ -56,12 +76,15 @@ pub mod voice;
 /// sees: the browser's groups are [`loom_core::Family`].
 pub static MODULE_SETS: &[&[&ModuleDescriptor]] = &[
     // keep-sorted start
+    acoustic::MODULES,
+    chaos::MODULES,
     clock::MODULES,
     display::MODULES,
     distort::MODULES,
     dynamics::MODULES,
     env::MODULES,
     eq::MODULES,
+    field::MODULES,
     filter::MODULES,
     fx::MODULES,
     gate::MODULES,
@@ -74,11 +97,13 @@ pub static MODULE_SETS: &[&[&ModuleDescriptor]] = &[
     mix::MODULES,
     note::MODULES,
     osc::MODULES,
+    pattern::MODULES,
     phase::MODULES,
     phys::MODULES,
     pitch::MODULES,
     rand::MODULES,
     route::MODULES,
+    seq::MODULES,
     structure::MODULES,
     time::MODULES,
     transport::MODULES,
@@ -154,6 +179,10 @@ pub fn register_all(registry: &mut Registry) -> Result<(), LoomError> {
 }
 
 /// A registry with every built-in module.
+#[expect(
+    clippy::expect_used,
+    reason = "the built-in modules are fixed; every test that loads the registry checks them"
+)]
 pub fn registry() -> Arc<Registry> {
     let mut registry = Registry::new();
     register_all(&mut registry).expect("built-in modules are valid and unique");

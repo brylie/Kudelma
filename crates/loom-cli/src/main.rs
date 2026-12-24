@@ -8,16 +8,23 @@
 mod analyze;
 mod capture;
 mod help_pages;
+mod library;
 mod midi_port;
+mod picture;
 mod play;
 mod render;
+mod review;
+mod svg;
 
 use clap::{Parser, Subcommand};
 use loom_core::ModuleNames;
-use loom_core::{Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry};
+use loom_core::{
+    Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry, input, output, param,
+};
 use loom_host_desktop::opening::ReadPatch;
 use loom_host_desktop::patch_file::FolderLibrary;
 use loom_host_desktop::{AudioOptions, AudioOutput, StatsSnapshot};
+use loom_modules::{io, level, osc};
 use loom_patch::{Library, Patch, PreparedPatch};
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -54,11 +61,25 @@ enum Command {
     },
     /// List audio output and input devices and MIDI input ports.
     Devices,
+    /// Work with the patch library (docs/design/patch-library.md).
+    Library {
+        #[command(subcommand)]
+        action: LibraryAction,
+    },
     /// Load a patch and report what the compiler found (feedback loops,
     /// inserted delays).
     Check {
         #[command(flatten)]
         source: PatchArgs,
+    },
+    /// Draw a patch's modules and cables as an SVG picture, with a
+    /// description in words (docs/design/patch-library.md, The picture).
+    Picture {
+        #[command(flatten)]
+        source: PatchArgs,
+        /// Output SVG file.
+        #[arg(short, long)]
+        output: PathBuf,
     },
     /// Render a patch to a 32-bit float stereo WAV file.
     Render {
@@ -89,13 +110,18 @@ enum Command {
         #[arg(long, default_value_t = OutputSafety::Off)]
         output_safety: OutputSafety,
     },
-    /// Measure a WAV file: peak, clipping, largest step, DC, and RMS, with
-    /// optional checks for scripts (docs/design/audio-qa.md).
+    /// Measure a WAV file: peak, clipping, largest step, DC, RMS, and the
+    /// longest quiet stretch, with optional checks for scripts
+    /// (docs/design/audio-qa.md).
     ///
     /// Exit status: 0 when every check given passes, 1 when one fails, and 2
     /// when the run could not measure: the file cannot be read, an option is
     /// not usable, or `--max-dc` is given for a part of 1 s or less.
     Analyze(analyze::Options),
+    /// Compare sounds on a private listening page, with measurements
+    /// (docs/dev/acoustic-review.md). The page holds audio, so it is written
+    /// to a new folder outside any Git checkout.
+    Review(review::Options),
     /// Create a virtual MIDI controller and play the notes read on standard
     /// input: `on NOTE [VELOCITY]`, `off NOTE`, `wait MS`. macOS and Linux
     /// only. The app lists it as a MIDI input, so start this first.
@@ -146,6 +172,25 @@ struct PatchArgs {
     library: Option<PathBuf>,
 }
 
+/// What `loom library` does.
+#[derive(Subcommand)]
+enum LibraryAction {
+    /// Check every patch in a folder and write the library's data: the
+    /// index, a detail file per patch, and the patch files.
+    Build {
+        /// The folder of library patches, such as patch-library/patches.
+        folder: PathBuf,
+        /// The folder to write into. It is made if missing.
+        #[arg(short, long, value_name = "DIR")]
+        output: PathBuf,
+        /// The build time to write in the index, as an RFC 3339 time such
+        /// as 2026-12-14T10:00:00Z. Default: now. Give the commit's time to
+        /// get the same files from the same patches.
+        #[arg(long, value_name = "TIME")]
+        built: Option<String>,
+    },
+}
+
 #[derive(clap::Args)]
 struct AudioArgs {
     /// Audio output device (part of the name). Default: system default.
@@ -193,8 +238,13 @@ fn main() -> ExitCode {
             ..
         } => modules(verbose),
         Command::Devices => devices(),
+        Command::Library {
+            action: LibraryAction::Build { folder, output, built },
+        } => library_build(&folder, &output, built),
         Command::Check { source } => check(&source),
+        Command::Picture { source, output } => picture::run(&source, &output),
         Command::Analyze(options) => return analyze::run(&options),
+        Command::Review(options) => review::run(&options),
         Command::MidiPort(options) => return midi_port::run(&options),
         Command::Capture(options) => return capture::run(&options),
         Command::Render {
@@ -477,6 +527,43 @@ fn describe(controller: &Controller, inside: &BTreeMap<ModuleId, String>, id: Mo
         .node(id)
         .map(|n| format!("{} {place}", n.descriptor.name))
         .unwrap_or_else(|| place)
+}
+
+/// `loom library build`: checks each patch loads with no unknown module,
+/// then writes the library's data ([`library`]).
+fn library_build(folder: &Path, output: &Path, built: Option<String>) -> Result<ExitCode> {
+    let built = match built {
+        Some(time) => time
+            .parse::<jiff::Timestamp>()
+            .map_err(|e| format!("--built {time}: {e}"))?
+            .to_string(),
+        None => jiff::Timestamp::now().round(jiff::Unit::Second)?.to_string(),
+    };
+    let load = |path: &Path| -> std::result::Result<picture::Picture, String> {
+        let source = PatchArgs {
+            patch: path.to_path_buf(),
+            library: None,
+        };
+        let (loaded, lines) =
+            load_with(loom_modules::registry(), &source, EngineConfig::default()).map_err(|e| e.to_string())?;
+        for line in lines {
+            eprintln!("{}: {line}", path.display());
+        }
+        let graph = loaded.parts.controller.graph();
+        let unknown: Vec<&str> = graph
+            .nodes()
+            .filter_map(|(_, node)| node.unknown.as_ref().map(|unknown| unknown.kind.as_str()))
+            .collect();
+        if unknown.is_empty() {
+            Ok(picture::Picture::of(&loaded))
+        } else {
+            Err(format!("uses modules this build does not have: {}", unknown.join(", ")))
+        }
+    };
+    let entries = library::read_folder(folder, load)?;
+    let count = library::write(&entries, output, &built)?;
+    println!("{count} patches written to {}", output.display());
+    Ok(ExitCode::SUCCESS)
 }
 
 fn check(source: &PatchArgs) -> Result<ExitCode> {
@@ -776,12 +863,12 @@ impl Stressor {
     fn edit(&mut self, c: &mut Controller) -> Result<()> {
         let choice = self.random() % 3;
         if choice == 0 || self.chains.is_empty() {
-            let noise = c.add_module("loom.osc.noise")?;
-            let gain = c.add_module("loom.level.amplifier")?;
-            let out = c.add_module("loom.io.audio-out")?;
-            c.set_param_named(gain, "gain", 0.0)?;
-            c.connect_named(noise, "out", gain, "in")?;
-            c.connect_named(gain, "out", out, "in")?;
+            let noise = c.add_module(&osc::NOISE)?;
+            let gain = c.add_module(&level::AMP)?;
+            let out = c.add_module(&io::AUDIO_OUT)?;
+            c.set(gain, param!(level::AMP, "gain"), 0.0)?;
+            c.connect_ports(noise, output!(osc::NOISE, "out"), gain, input!(level::AMP, "in"))?;
+            c.connect_ports(gain, output!(level::AMP, "out"), out, input!(io::AUDIO_OUT, "in"))?;
             self.chains.push([noise, gain, out]);
         } else if choice == 1 || self.chains.len() > 32 {
             let index = self.random() as usize % self.chains.len();
@@ -791,9 +878,9 @@ impl Stressor {
         } else {
             let index = self.random() as usize % self.chains.len();
             let [noise, gain, _] = self.chains[index];
-            let input = c.input_ref(gain, "in")?;
+            let input = c.input(gain, input!(level::AMP, "in"))?;
             if c.disconnect(input)?.is_none() {
-                c.connect_named(noise, "out", gain, "in")?;
+                c.connect_ports(noise, output!(osc::NOISE, "out"), gain, input!(level::AMP, "in"))?;
             }
         }
         c.commit()?;

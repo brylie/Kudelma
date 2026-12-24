@@ -29,6 +29,7 @@
 //! in; the runtime never does.
 
 mod access;
+mod contrast;
 mod events;
 mod gpu;
 mod motion;
@@ -319,6 +320,7 @@ where
         shown: false,
         pacing: Pacing::default(),
         motion: motion::MotionState::default(),
+        contrast: contrast::ContrastState::default(),
         steps: Steps::default(),
         error: None,
     };
@@ -338,6 +340,9 @@ enum ShellEvent {
     /// A read of the system's motion setting that ran on its own thread
     /// returned: its answer, or `None` for a failure.
     Motion(Option<crate::Motion>),
+    /// A read of the system's contrast setting that ran on its own thread
+    /// returned: its answer, or `None` for a failure.
+    Contrast(Option<crate::Contrast>),
 }
 
 impl From<AccessEvent> for ShellEvent {
@@ -386,6 +391,8 @@ struct Handler<A: App, L, S> {
     pacing: Pacing,
     /// The system's motion setting, and the read in flight.
     motion: motion::MotionState,
+    /// The system's contrast setting, and the read in flight.
+    contrast: contrast::ContrastState,
     /// What stopped the loop, if anything failed.
     error: Option<Error>,
 }
@@ -414,12 +421,14 @@ where
         // The first read of the motion setting, before the first turn, so
         // the first frame already follows it.
         self.read_motion(true);
+        self.read_contrast();
         let state = WindowState {
             size: events::logical(window.inner_size(), scale),
             scale,
             focused: true,
             frame: monitor_frame(&window),
             motion: self.motion.value(),
+            contrast: self.contrast.value(),
         };
         let proxy = Mutex::new(self.proxy.clone());
         let wake = Arc::new(move || {
@@ -492,6 +501,33 @@ where
                 changed
             }
             motion::Platform::None => None,
+        }
+    }
+
+    /// Reads the system's contrast setting, as [`Self::read_motion`] reads
+    /// motion: at once, or on a thread of its own whose answer comes back as
+    /// [`ShellEvent::Contrast`]. Returns the new value if it changed now.
+    fn read_contrast(&mut self) -> Option<crate::Contrast> {
+        match contrast::platform() {
+            contrast::Platform::Now(read) => self.contrast.answered(read()),
+            contrast::Platform::Waits(read) => {
+                if self.contrast.begin() {
+                    let proxy = self.proxy.clone();
+                    std::thread::spawn(move || {
+                        // Fails only once the loop has ended, when nothing waits.
+                        let _ = proxy.send_event(ShellEvent::Contrast(read()));
+                    });
+                }
+                None
+            }
+            contrast::Platform::None => None,
+        }
+    }
+
+    /// Tells the runtime the contrast setting changed.
+    fn contrast_changed(&mut self, event_loop: &ActiveEventLoop, changed: Option<crate::Contrast>) {
+        if let Some(contrast) = changed {
+            self.turn(event_loop, DriverEvent::Window(crate::WindowEvent::Contrast(contrast)));
         }
     }
 
@@ -718,6 +754,10 @@ where
                 let changed = self.motion.answered(answer);
                 self.motion_changed(event_loop, changed);
             }
+            ShellEvent::Contrast(answer) => {
+                let changed = self.contrast.answered(answer);
+                self.contrast_changed(event_loop, changed);
+            }
         }
     }
 
@@ -770,6 +810,8 @@ where
         if matches!(event, WinitEvent::Focused(true)) {
             let changed = self.read_motion(false);
             self.motion_changed(event_loop, changed);
+            let changed = self.read_contrast();
+            self.contrast_changed(event_loop, changed);
         }
     }
 

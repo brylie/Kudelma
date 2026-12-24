@@ -14,7 +14,7 @@ Phases are numbered M0 to M4, to match the GitHub milestones, with two short pha
 | M2.5 | Design system | One style definition that CI enforces, applied to the app and the built modules: jacks, tiles, family icons, and the first faces |
 | M3 | Living systems | A module baseline to play and build example patches with, ready for the stage (front panels, performance mode, presets, set lists), then loopers, groups and next actions, counters and logic, scenes, sequencers, note effects, and the rest of the module catalogue |
 | M3.5 | Studio and polish | Studio processing modules (pitch, spectral, convolution, dynamics), readable and findable patches, the measuring that keeps the app fast, and feedback from the first players |
-| M4 | Sharing and ecosystem | Self-contained shareable patches, patch library, module SDK, community modules |
+| M4 | Sharing and ecosystem | Self-contained shareable patches, patch library, module SDK, community modules, and higher-order tools built on the module foundation |
 | Later | Not scheduled | Plugin and standalone export (CLAP, VST3), web target. Revisit after M3. |
 
 Why this order:
@@ -22,7 +22,7 @@ Why this order:
 1. The engine and its real-time rules are the hardest part to change later, so they come first.
 2. Live performance is the main purpose of the app. MIDI controller support starts in M1, not after export.
 3. Living systems (M3) are what LoomDSP is for: patches that play, evolve, and arrange themselves on stage.
-4. Sharing comes next (M4), following VCV Rack: people swap patches and modules, and the ecosystem grows around the core.
+4. Sharing comes next (M4), following VCV Rack: people swap patches and modules, and the ecosystem grows around the core. Higher-order tools come in M4 too, because they stand on the single-purpose modules that M3 finishes ([product principle 17](vision.md#product-principles)).
 5. **Scope is kept tight on purpose.** Generative live performance and plugin export pull in different directions: plugins bring host integration, parameter automation, many formats, and per-platform builds and signing. Doing both at once risks doing neither well. So plugin and standalone export, and the web target, come later ("Later"). They are first class and will ship (Brylie's decision, 2026-11-19; [UI design goal 3](../design/ui-layer.md#design-goals)): after M3 the roadmap sets when, not whether.
 6. The engine core stays portable and WASM-compatible (NFR-PORT-01, NFR-PORT-02), and ADR-0004 records how export would work, so the option stays open at low cost.
 
@@ -111,7 +111,7 @@ Scope:
 
 Exit criteria:
 - [x] A selection collapses into a sub-patch that nests, exposes parameters, and saves to the user library ([sub-patches specification](../design/sub-patches.md), [#51](https://github.com/brylie/LoomDSP/issues/51)).
-- [x] An 8-voice polysynth built from primitives plays, matches its reference render, and has its NFR-PERF-01 benchmark ([`examples/patches/polysynth.ron`](../../examples/patches/polysynth.ron), [#677](https://github.com/brylie/LoomDSP/issues/677), [#787](https://github.com/brylie/LoomDSP/issues/787)).
+- [x] An 8-voice polysynth built from primitives plays, matches its reference render, and has its NFR-PERF-01 benchmark ([`patch-library/patches/polysynth.ron`](../../patch-library/patches/polysynth.ron), [#677](https://github.com/brylie/LoomDSP/issues/677), [#787](https://github.com/brylie/LoomDSP/issues/787)).
 - [x] Swapping the part in a slot of the built-in Synth voice or Effect chain keeps its cables and values, with no click ([#700](https://github.com/brylie/LoomDSP/issues/700), [#768](https://github.com/brylie/LoomDSP/issues/768)).
 - [x] The Your patches browser finds the user's patches by author, tag, and licence (FR-SHARE-06, [patch metadata specification](../design/patch-metadata.md)).
 - [x] The app runs on our own UI layer alone, with no other GUI toolkit left ([#683](https://github.com/brylie/LoomDSP/issues/683) closed).
@@ -220,9 +220,13 @@ Exit criteria:
 
 ## M4. Sharing and ecosystem
 
-**Goal:** people share living systems and extend LoomDSP, as with VCV Rack.
+**Goal:** people share living systems and extend LoomDSP, as with VCV Rack, and LoomDSP gains higher-order tools: instruments and processors that join many capabilities behind one designed panel.
+
+**Principle: everyone's modular environment.** Every tool is free for everyone. Higher-order tools are built on the single-purpose modules, and a player can often open one to see how it works. We learn what a kind of tool does by trying it and describing its purpose in plain terms, then design our own from that and from published theory, never from another tool's code, text, layout, or presets ([product principle 17](vision.md#product-principles), ADR-0018).
 
 Scope:
+- Higher-order tools and the designed panels they need ([#1167](https://github.com/brylie/LoomDSP/issues/1167), [#1168](https://github.com/brylie/LoomDSP/issues/1168)), chosen and broken down from the design board ([#1169](https://github.com/brylie/LoomDSP/issues/1169)).
+- Acoustic instruments, calculated with no recordings (FR-LIB-32, UC13). The [specification](../design/physical-instruments.md) gives the goal, the limits, and the gate of each step. The [instrument catalogue](instrument-catalogue.md#the-order) gives the order, in five stages that each end with instruments that play together. The work runs beside the other phases and may start early, because it happens in the [instrument lab](../design/instrument-lab.md) and touches neither the engine nor the app until an instrument is ready.
 - Self-contained patch files with embedded assets (FR-SHARE-01, FR-FILE-06).
 - Missing-module handling for shared patches (FR-SHARE-02).
 - Patch library browser backed by a public git repository, filtered by author, tag, and licence (FR-SHARE-04, FR-SHARE-07).
@@ -272,7 +276,7 @@ Exit criteria:
 
 Go/no-go check before starting:
 - Does our UI layer (`loom-ui` on wgpu/WebGPU, with a web driver) run the canvas at 60 fps in current browsers?
-- Is the WASM engine fast enough for the reference patch inside an AudioWorklet?
+- Is the WASM engine fast enough for the reference patch inside an AudioWorklet? The [web player](../design/web-player.md) on the website plays one patch this way ([ADR-0089](../adr/0089-the-website-plays-a-patch-with-the-real-engine.md)), which answers it for a patch of 36 modules and not yet for the reference patch.
 - Does someone in the community want to own this work?
 
 Scope if yes: browser app and open-from-URL (FR-APP-02, 05), WAM2 export (FR-WAM-*), web runtime rules (NFR-WEB-*), ADR-0003.
@@ -281,14 +285,12 @@ Scope if yes: browser app and open-from-URL (FR-APP-02, 05), WAM2 export (FR-WAM
 
 ## Project operations
 
-How we keep the work visible and open to contributors:
+How we keep the work visible:
 
 - **GitHub Project board** with one milestone per phase (M0 to M4, M2.5, and M3.5), plus a "Later" milestone for deferred work.
 - **Issues reference requirement IDs** (for example "Implements FR-MIDI-02"). This links code to the reason it exists.
 - **Labels:**
   - Type: `bug`, `feature`, `docs`, `research`, `adr`.
   - Area: `area:engine`, `area:ui`, `area:modules`, `area:midi`, `area:export`, `area:crates`.
-  - Contributor: `good first issue`, `help wanted`, `hacktoberfest`.
   - Priority: `must`, `should`, `could`, matching the requirement priority.
-- **Good first issues** come mostly from the module library (FR-LIB). Each module is small, self-contained, and testable with the SDK harness.
-- **Hacktoberfest:** opt the repository in with the `hacktoberfest` topic and label suitable issues each October.
+- **No outside pull requests.** The maintainer and the agents they direct do the work. Issues from anyone are welcome ([CONTRIBUTING.md](../../CONTRIBUTING.md)).

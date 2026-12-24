@@ -54,8 +54,8 @@ fn cables_by_path(
 
 /// The nested subtractive example, wherever it lives.
 fn nested_example() -> Patch {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    let path = ["patches", "dev"]
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let path = ["patch-library/patches", "examples/dev"]
         .iter()
         .map(|folder| root.join(folder).join("nested-subtractive.ron"))
         .find(|path| path.exists())
@@ -108,7 +108,7 @@ fn the_nested_example_round_trips_through_unflatten() {
 /// is the hierarchy's own, and saves as it was read.
 #[test]
 fn every_flat_example_unflattens_as_from_graph_with_does() {
-    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let mut checked = 0;
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();

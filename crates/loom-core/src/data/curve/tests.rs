@@ -1,10 +1,11 @@
 use super::*;
+use crate::CurveMarker;
 
 /// A spec with no options.
 const PLAIN: CurveSpec = CurveSpec {
     wrap: false,
     odd: false,
-    markers: &["hold"],
+    markers: &[CurveMarker::new("hold", "Hold")],
 };
 
 /// The curve of `points`, each `(x, y, bend)`, that must fit.
@@ -176,7 +177,7 @@ fn an_odd_curve_is_the_same_turned_around() {
 const ODD: CurveSpec = CurveSpec {
     wrap: false,
     odd: true,
-    markers: &["hold", "start"],
+    markers: &[CurveMarker::new("hold", "Hold"), CurveMarker::new("start", "Start")],
 };
 
 /// A curve that is already odd stays as it is, whatever its centre is like, and

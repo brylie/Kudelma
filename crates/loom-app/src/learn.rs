@@ -2,6 +2,11 @@
 //! tiles, and a watcher that wakes the UI when MIDI control changes arrive.
 //! Spec: `docs/design/midi-learn.md`.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
+
 use crate::watcher::Outlet;
 use loom_canvas::{ControlPart, LearnView};
 use loom_core::{Controller, MidiMapping, MidiReader, MidiWaiting, ModuleId};
@@ -302,6 +307,28 @@ impl Learn {
     }
 }
 
+/// Each crossing's mappings, as labels on its level and mute parts, for
+/// the hover text: a crossing grid shows no label on the tile.
+fn crossing_labels(
+    view: &mut LearnView,
+    graph: &loom_core::Graph,
+    (id, d, widget): (ModuleId, &loom_core::ModuleDescriptor, usize),
+    spec: &loom_core::CrossingSpec,
+) {
+    for (cell, crossing) in (0u16..).zip(spec.cells) {
+        for (part, name) in [
+            (ControlPart::Level(cell), crossing.level),
+            (ControlPart::Mute(cell), crossing.mute),
+        ] {
+            let mapping = d.param_index(name).and_then(|param| graph.midi_mapping_of(id, param));
+            if let Some((_, mapping)) = mapping {
+                view.part_labels
+                    .insert((id.0, widget, part), format!("CC {}", mapping.control.controller));
+            }
+        }
+    }
+}
+
 /// What learn mode shows on the canvas: the armed control and a label on
 /// every mapped control, on module tiles and on the surface controls of
 /// the sub-patch tiles of `level`, and of its own panel, which stand for
@@ -314,6 +341,12 @@ pub fn view(controller: &Controller, hierarchy: &Hierarchy, level: &ModulePath, 
         let d = node.descriptor;
         for (widget, w) in d.panel.widgets.iter().enumerate() {
             if !w.is_control() {
+                continue;
+            }
+            // A crossing grid's cells are named the same way, a level and
+            // a mute each (panel-widgets.md, Crossing grid).
+            if let Some(spec) = w.crossing_spec() {
+                crossing_labels(&mut view, graph, (id, d, widget), spec);
                 continue;
             }
             // A widget with two values shows no armed state or label on the

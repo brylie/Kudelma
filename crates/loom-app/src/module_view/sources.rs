@@ -4,16 +4,19 @@
 //! module sheet share them.
 
 use super::MODULE;
-use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType};
+use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType, param_index};
 use loom_modules::{
+    chaos,
     clock::{CLOCK, START_RESET},
-    display,
+    display, gate,
     lfo::LFO,
     math, midi,
     note::CHORD,
-    osc,
+    osc, phys,
     pitch::SCALE,
     rand::RANDOM,
+    sample,
+    seq::LANES,
     transport::TRANSPORT,
     ui,
 };
@@ -36,6 +39,7 @@ const PITCH_REACH: f32 = 0.1;
 /// What the first slow source's rate adds to its input's number, in Hz. The
 /// rates then have no common period in a short run.
 const RATE_OFFSET: f32 = 0.3;
+
 /// The octave of the first wave a Scope shows.
 const FIRST_OCTAVE: f32 = -1.0;
 /// The value a driven Macro has.
@@ -43,8 +47,11 @@ const MACRO_VALUE: f32 = 0.7;
 
 /// The channel every test MIDI message uses.
 const CHANNEL: u8 = 0;
-/// The note a driven MIDI Note hears: A3, as the Hold note button plays it.
+/// The note a driven MIDI Note and Key State hear: A3, as the Hold note button plays it.
 const NOTE: u8 = 57;
+/// The key a driven Key State watches: the test note, in semitones from
+/// middle C.
+const KEY_STATE_KEY: f32 = NOTE as f32 - 60.0;
 /// How hard the note is played, and the value of the control change.
 const STRENGTH: u8 = 100;
 /// The controller a driven MIDI Controller hears: its own default.
@@ -61,6 +68,17 @@ const CHORD_LANE: &str = r#"Patch(version: 1, metadata: Metadata(name: "Chord la
     })])}),
 ])"#;
 
+/// The rows a driven Multi-Lane Sequencer plays: every row with gates on
+/// and off, values that change, and an accent, so every output moves.
+const SEQUENCER_ROWS: &str = r#"Patch(version: 1, metadata: Metadata(name: "Sequencer rows"), modules: [
+    PatchModule(id: 1, kind: "loom.seq.lanes@1", data: {"pattern": Pattern(lanes: [
+        Steps(on: [0, 2, 3, 5], values: [0.2, 0.0, 0.8, 0.4, 0.0, 0.6], accent: [0]),
+        Steps(on: [0, 1, 2, 4], values: [0.0, 0.3, 0.1, 0.0, 0.5], accent: [2]),
+        Steps(on: [0, 1, 3], values: [0.9, 0.2, 0.0, 0.5], accent: [1]),
+        Steps(on: [1, 2, 3], values: [0.0, 0.7, 0.3, 0.6], accent: [3]),
+    ])}),
+])"#;
+
 /// Cables the test signals into the module.
 pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
     let mut bench = Bench {
@@ -70,11 +88,16 @@ pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
         right: 0,
     };
     for &(name, value) in values(descriptor) {
-        bench.patch.modules[0].params.insert(name.to_owned(), value);
+        bench.patch.modules[0]
+            .params
+            .insert(name.to_owned(), descriptor.saved(name, value));
     }
     if descriptor.id == CHORD.id {
         let mut lane = Patch::from_ron(CHORD_LANE).expect("the driven Chord's lane reads");
         bench.patch.modules[0].data = lane.modules.remove(0).data;
+    } else if descriptor.id == LANES.id {
+        let mut rows = Patch::from_ron(SEQUENCER_ROWS).expect("the driven sequencer's rows read");
+        bench.patch.modules[0].data = rows.modules.remove(0).data;
     }
     let mut seen: Vec<SignalType> = Vec::new();
     for input in descriptor.inputs.iter().filter(|input| driven(descriptor, input)) {
@@ -94,7 +117,7 @@ pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
 /// by that top as often as needed, through Multiply modules, so a sheet can
 /// show a long number.
 pub(crate) fn hold(patch: &mut Patch, input: &str, value: f32) {
-    let index = math::CONSTANT.param_index("value").expect("the Constant has a value");
+    let index = param_index!(math::CONSTANT, "value");
     let top = math::CONSTANT.params[index].max;
     let next = patch
         .modules
@@ -125,14 +148,19 @@ pub(crate) fn hold(patch: &mut Patch, input: &str, value: f32) {
     bench.join(from, (MODULE, input));
 }
 
-/// The MIDI message a driven module hears, if it reads MIDI.
-pub(crate) fn midi(descriptor: &ModuleDescriptor) -> Option<MidiEvent> {
-    if descriptor.id == midi::NOTE_IN.id {
-        Some(MidiEvent::note_on(0, CHANNEL, NOTE, STRENGTH))
+/// The MIDI messages a driven module hears, none if it reads no MIDI. Note
+/// Monitor hears a note and a controller, so both of its rows show a value.
+pub(crate) fn midi(descriptor: &ModuleDescriptor) -> Vec<MidiEvent> {
+    let note = MidiEvent::note_on(0, CHANNEL, NOTE, STRENGTH);
+    let controller = MidiEvent::control_change(0, CHANNEL, CONTROLLER, STRENGTH);
+    if descriptor.id == midi::NOTE_IN.id || descriptor.id == midi::KEY_STATE.id {
+        vec![note]
     } else if descriptor.id == midi::CONTROLLER_IN.id {
-        Some(MidiEvent::control_change(0, CHANNEL, CONTROLLER, STRENGTH))
+        vec![controller]
+    } else if descriptor.id == display::NOTE_MONITOR.id {
+        vec![note, controller]
     } else {
-        None
+        Vec::new()
     }
 }
 
@@ -147,10 +175,25 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
     } else if descriptor.id == SCALE.id {
         // Four scales on different roots, so each step moves every output.
         &[("scales", 4.0), ("root2", 7.0), ("root3", 5.0), ("root4", 2.0)]
-    } else if descriptor.id == loom_modules::phys::BOUNCE.id {
+    } else if descriptor.id == gate::MARKOV.id {
+        // A seed whose line is off the root when the run ends, so the
+        // readout shows a degree that moved.
+        &[("seed", 2.0)]
+    } else if descriptor.id == midi::KEY_STATE.id {
+        // The key the test note plays, in semitones from middle C, so Held
+        // goes high as well as Any and Count.
+        &[("key", KEY_STATE_KEY)]
+    } else if descriptor.id == phys::BOUNCE.id {
         // A short fall, so the ball rests (about 0.39 s) and End fires
         // within the run.
         &[("fall", 0.05)]
+    } else if descriptor.id == phys::PENDULUM.id {
+        // A fast swing from high up, so the tip tumbles within the run.
+        &[("rate", 2.0), ("lift", 0.9)]
+    } else if descriptor.id == chaos::ATTRACTOR.id || descriptor.id == chaos::ITERATED_MAP.id {
+        // A fast own phase, so the point moves far, or the map steps often,
+        // within the run.
+        &[("rate", 20.0)]
     } else {
         &[]
     }
@@ -166,12 +209,30 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// work that does nothing (buffer-reader.md, Words). Bounce's drop restarts
 /// the fall as a reset does, and a clock on it would drop the ball again
 /// before it lands, so it keeps its normal: the Transport starting drops it once.
+/// Pendulum's release is the same: the Transport starting lets the arms go
+/// once, and they swing. Attractor's and Iterated Map's phases keep their
+/// normal too: their own phase at Rate moves them steadily, where a driven
+/// phase would jump back and forth.
+/// The Chaotic Source keeps its own phase and leaves Sync unpatched: a slow
+/// LFO on its phase would crawl the system at a few hertz, which its DC
+/// blocker takes away, and a sync cable would restart it at each wrap.
+/// Sine, Saw, Triangle, and Pulse keep their own phase, so the pitch source
+/// plays them and their faces name the notes: a phase cable would leave
+/// them no pitch of their own (module-faces.md, The Waveform face).
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
-    if descriptor.id == loom_modules::phys::BOUNCE.id {
+    if descriptor.id == phys::BOUNCE.id {
         input.name != "drop"
+    } else if descriptor.id == phys::PENDULUM.id {
+        input.name != "release"
+    } else if descriptor.id == chaos::ATTRACTOR.id || descriptor.id == chaos::ITERATED_MAP.id {
+        !matches!(input.name, "phase" | "reset")
+    } else if descriptor.id == chaos::CHAOTIC_SOURCE.id {
+        !matches!(input.name, "phase" | "sync")
+    } else if [osc::SINE.id, osc::SAW.id, osc::TRIANGLE.id, osc::PULSE.id].contains(&descriptor.id) {
+        input.name != "phase"
     } else if descriptor.id == TRANSPORT.id {
         input.name != "run"
-    } else if descriptor.id == loom_modules::sample::READER.id {
+    } else if descriptor.id == sample::READER.id {
         input.name != "trigger"
     } else if descriptor.id == START_RESET.id {
         true
@@ -243,9 +304,7 @@ impl Bench<'_> {
 
     /// Adds a Clock at a rate, high for half of each cycle, as it comes.
     fn clock(&mut self, rate: &str) -> u32 {
-        let choices = CLOCK.params[CLOCK.param_index("note").expect("a Clock has a note length")]
-            .options
-            .choices;
+        let choices = CLOCK.params[param_index!(CLOCK, "note")].options.choices;
         let index = choices.iter().position(|name| *name == rate).expect("a Clock rate");
         self.add(&CLOCK, Side::Left, &[("note", index as f32)])
     }
@@ -262,7 +321,10 @@ impl Bench<'_> {
         *row += 1;
         let mut module = PatchModule::new(id, descriptor.kind());
         module.position = Some((x, APART * f32::from(*row)));
-        module.params = values.iter().map(|&(name, value)| (name.to_owned(), value)).collect();
+        module.params = values
+            .iter()
+            .map(|&(name, value)| (name.to_owned(), descriptor.saved(name, value)))
+            .collect();
         self.patch.modules.push(module);
         id
     }

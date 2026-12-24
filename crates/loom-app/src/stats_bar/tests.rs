@@ -203,9 +203,9 @@ fn presses_above_the_bar_reach_the_canvas_and_the_toolbar() {
     ui.press();
     ui.release();
     assert!(ui.app().session.selection.contains(&4), "the press reached the canvas");
-    let heard = ui.click_text("Preferences");
+    let heard = ui.click_text("View");
     assert!(
-        heard.iter().any(|m| matches!(m, Message::Preferences(_))),
+        heard.iter().any(|m| matches!(m, Message::BarMenu(_))),
         "the press reached the toolbar: {heard:?}"
     );
 }
@@ -223,9 +223,7 @@ fn the_bar_is_hidden_below_an_open_panel() {
             .any(|child| child.name() == Some("Status bar"))
     };
     assert!(shown(&mut ui), "the bar shows");
-    ui.app_mut()
-        .overlays
-        .open(crate::overlays::Overlay::RecentList(Vec::new()));
+    ui.app_mut().overlays.open_file_with_recent(Vec::new());
     ui.redraw();
     assert!(!shown(&mut ui), "the bar is hidden below the open list");
 }
@@ -233,7 +231,7 @@ fn the_bar_is_hidden_below_an_open_panel() {
 /// The subtractive patch with nothing selected, so patch info's two fields
 /// show above the bar, with an error kept in the bar or none.
 fn ui_with_patch_info(error: bool) -> Ui {
-    let mut ui = Ui::open("subtractive.ron");
+    let mut ui = Ui::open("../../examples/dev/blank-info.ron");
     if error {
         ui.app_mut().alerts.error(alerts::Cause::File, "save failed");
     }
@@ -268,7 +266,7 @@ fn tab_reads_the_canvas_patch_info_the_bar_then_the_toolbar() {
     let patch = crate::inspector::ids::patch();
     let part = |key: &'static str| crate::inspector::ids::part(&patch, key);
     let x = id(bars::STATUS_DISMISS_ID);
-    let new = crate::toolbar::toolbar_id().with("new");
+    let new = crate::toolbar::toolbar_id().with("file");
     let mut from_nothing = ui_with_patch_info(true);
     tap(&mut from_nothing, Key::Tab);
     assert_eq!(
@@ -284,7 +282,7 @@ fn tab_reads_the_canvas_patch_info_the_bar_then_the_toolbar() {
     let mut ui = ui_with_patch_info(true);
     click_authors(&mut ui);
     assert_eq!(ui.runtime().focused(), Some(&authors));
-    for stop in [tags, part("choose_licence"), part("shortcuts")] {
+    for stop in [part("add_credit"), tags, part("choose_licence"), part("shortcuts")] {
         tap(&mut ui, Key::Tab);
         assert_eq!(ui.runtime().focused(), Some(&stop));
     }
@@ -337,6 +335,25 @@ fn shift_tab_from_nothing_enters_the_bar() {
     );
 }
 
+/// With the sidebar closed, patch info is not shown, so Shift+Tab from
+/// the bar's × goes on past it, not into a field that is not laid out
+/// (visual-system.md, The sidebar).
+#[test]
+fn shift_tab_from_the_bar_passes_a_closed_sidebar_by() {
+    let x = id(bars::STATUS_DISMISS_ID);
+    let mut ui = ui_with_patch_info(true);
+    ui.send(crate::Message::ToggleSidebar);
+    ui.redraw();
+    ui.tap(Key::Tab, Modifiers::SHIFT);
+    assert_eq!(at(&mut ui), (None, Some(x.clone())), "from nothing, the last stop");
+    ui.tap(Key::Tab, Modifiers::SHIFT);
+    let (field, focus) = at(&mut ui);
+    assert_eq!(field, None, "no field of patch info");
+    let focus = focus.expect("the keys went on");
+    assert_ne!(focus, x, "the keys left the ×");
+    assert!(!crate::sidebar::holds(&focus), "{focus:?} is in the closed sidebar");
+}
+
 /// With no stop in the bar, patch info's stops hand Tab on to the
 /// toolbar, which always has a stop: past the last, the toolbar's first
 /// button.
@@ -346,14 +363,14 @@ fn with_no_stop_in_the_bar_the_fields_hand_on_to_the_toolbar() {
     let mut ui = ui_with_patch_info(false);
     assert!(ui.app().bar_stops().is_empty());
     click_authors(&mut ui);
-    for _ in 0..3 {
+    for _ in 0..4 {
         tap(&mut ui, Key::Tab);
     }
     assert_eq!(ui.runtime().focused(), Some(&shortcuts));
     tap(&mut ui, Key::Tab);
     assert_eq!(
         at(&mut ui),
-        (None, Some(crate::toolbar::toolbar_id().with("new"))),
+        (None, Some(crate::toolbar::toolbar_id().with("file"))),
         "past patch info, the toolbar"
     );
 }
@@ -976,4 +993,142 @@ fn an_audio_warning_is_announced_once_and_its_counts_never() {
     let tree = ui.a11y_tree();
     let input = tree.node_by_id(&stats_id().with("input"));
     assert_eq!(input.value(), Some("input underruns 7, overruns 3"), "there to be read");
+}
+
+/// The input's underruns and overruns show as symbols and numbers, "↓7
+/// ↑3", at every width. The words are its accessible value and its hover
+/// text (visual-system.md, Status bar, Room for the kept error).
+#[test]
+fn the_input_counts_show_as_symbols_with_the_words_aloud_and_on_hover() {
+    let (_dir, mut ui) = playing("stats-input-short");
+    ui.app_mut().alerts.set_input_drift(Some((7, 3)));
+    ui.redraw();
+    let words = "input underruns 7, overruns 3";
+    let shown = ui.text("↓7 ↑3").expect("the short form shows");
+    assert!(ui.text(words).is_none(), "the words do not show in the bar");
+    let tree = ui.a11y_tree();
+    let input = tree.node_by_id(&stats_id().with("input"));
+    assert_eq!(input.value(), Some(words), "a screen reader hears the words");
+    ui.move_to(shown.center());
+    ui.lay_out_panels();
+    let hover = ui.painted_texts(loom_ui::Layer::Overlays);
+    assert!(
+        hover.iter().any(|(text, _)| text == words),
+        "the words on hover: {hover:?}"
+    );
+}
+
+/// Silenced output samples show as "Bad samples silenced", so the bar does
+/// not read as if the whole output were muted. The words "Output: bad
+/// samples silenced" are its accessible value and start its hover text,
+/// before the count (visual-system.md, Room for the kept error; navigator
+/// ruling #14).
+#[test]
+fn silenced_samples_show_short_with_the_words_aloud_and_first_on_hover() {
+    let (_dir, mut ui) = playing("stats-silenced-short");
+    ui.app_mut().alerts.set_output_warnings(true, false);
+    ui.redraw();
+    let words = "Output: bad samples silenced";
+    let shown = ui.text("Bad samples silenced").expect("the short form shows");
+    assert!(ui.text(words).is_none(), "the words do not show in the bar");
+    let tree = ui.a11y_tree();
+    let silenced = tree.node_by_id(&stats_id().with("silenced"));
+    assert!(
+        format!("{:?} {:?}", silenced.name(), silenced.value()).contains(words),
+        "a screen reader hears the words: {:?} {:?}",
+        silenced.name(),
+        silenced.value()
+    );
+    ui.move_to(shown.center());
+    ui.lay_out_panels();
+    let hover = ui.painted_texts(loom_ui::Layer::Overlays);
+    assert!(
+        hover
+            .iter()
+            .any(|(text, _)| text.starts_with(words) && text.contains("since the engine started")),
+        "the words, then the count, on hover: {hover:?}"
+    );
+}
+
+/// With no MIDI input, the bar shows "MIDI: none", and its accessible text
+/// and hover text say "MIDI: no inputs".
+#[test]
+fn no_midi_input_shows_none_with_the_words_aloud_and_on_hover() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.app_mut().rig.midi.ports.clear();
+    ui.redraw();
+    let words = "MIDI: no inputs";
+    let shown = ui.text("MIDI: none").expect("the short form shows");
+    let tree = ui.a11y_tree();
+    let midi = tree.node_by_id(&stats_id().with("midi"));
+    // A label's words are its text, which accesskit carries as its value.
+    assert_eq!(midi.value(), Some(words), "a screen reader hears the words");
+    ui.move_to(shown.center());
+    ui.lay_out_panels();
+    let hover = ui.painted_texts(loom_ui::Layer::Overlays);
+    assert!(
+        hover.iter().any(|(text, _)| text == words),
+        "the words on hover: {hover:?}"
+    );
+}
+
+/// The kept error's floor follows the error: on the status line while it
+/// says the kept error, and on the kept error's own field once a later
+/// message takes the status line, which then gives way first. At the
+/// window's least width, the field with the error keeps the floor.
+#[test]
+fn the_floor_follows_the_kept_error() {
+    let long = "a message long enough to fill the whole window ".repeat(8);
+    let mut ui = Ui::open("subtractive.ron");
+    ui.app_mut()
+        .alerts
+        .error(alerts::Cause::File, format!("save failed {long}"));
+    let min = loom_ui::App::window(ui.app()).min_size.expect("a minimum size");
+    ui.resize(min.width, min.height.max(600.0));
+    ui.redraw();
+    let model = ui.app().bars_model();
+    assert!(model.kept.is_none() && model.status.floor, "the status line says it");
+    let status = ui.box_of(&stats_id().with("status"));
+    assert!(
+        status.width >= style::STATS_KEPT_FLOOR,
+        "the status line holds {} px",
+        status.width
+    );
+    ui.app_mut().alerts.say(format!("latest {long}"));
+    ui.redraw();
+    let model = ui.app().bars_model();
+    let kept = model.kept.expect("the error has its own field");
+    assert!(kept.floor && !model.status.floor, "the floor moved with it");
+    let field = ui.box_of(&stats_id().with("kept"));
+    assert!(
+        field.width >= style::STATS_KEPT_FLOOR,
+        "the kept field holds {} px",
+        field.width
+    );
+}
+
+/// No node in the status bar says an arrow: a screen reader hears the
+/// short forms' words, "input underruns 12, overruns 34" and "MIDI: no
+/// inputs", never "↓" or "↑" (visual-system.md, Status bar, Room for the
+/// kept error).
+#[test]
+fn a_screen_reader_never_hears_the_bars_arrows() {
+    let (_dir, mut ui) = playing("stats-no-arrows");
+    ui.app_mut().rig.midi.ports.clear();
+    ui.app_mut().alerts.set_input_drift(Some((12, 34)));
+    ui.redraw();
+    assert!(ui.text("↓12 ↑34").is_some(), "the bar shows the arrows");
+    let tree = ui.a11y_tree();
+    let parts = tree.parts_under(&stats_id());
+    assert!(parts.len() > 3, "the bar's nodes: {parts:?}");
+    for part in parts {
+        let node = tree.node_by_id(&part);
+        for said in [node.name(), node.value(), node.description()].into_iter().flatten() {
+            assert!(!said.contains(['↓', '↑']), "{part} says {said:?}");
+        }
+    }
+    let input = tree.node_by_id(&stats_id().with("input"));
+    assert_eq!(input.value(), Some("input underruns 12, overruns 34"));
+    let midi = tree.node_by_id(&stats_id().with("midi"));
+    assert_eq!(midi.value(), Some("MIDI: no inputs"));
 }

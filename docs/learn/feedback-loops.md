@@ -53,7 +53,7 @@ If a loop has no delay, the compiler inserts one, and says so:
 - `loom check` prints where. The UI shows it.
 - When it has a choice, it delays a modulation assignment before a cable ([modulation without cables](modulation-without-cables.md)).
 
-The example patch `fm-feedback.ron` has no delay of its own. `loom check examples/patches/fm-feedback.ron` shows the one the compiler adds.
+The example patch `fm-feedback.ron` has no delay of its own. `loom check patch-library/patches/fm-feedback.ron` shows the one the compiler adds.
 
 When the patch is edited while it plays, the delay's state carries over by key, so a running loop does not restart ([hot patching](hot-patching.md)).
 

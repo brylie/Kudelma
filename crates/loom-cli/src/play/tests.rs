@@ -1,4 +1,6 @@
 use super::*;
+use loom_core::output;
+use loom_modules::transport;
 
 /// Empty or truncated input does not stop the player. A complete line does.
 #[test]
@@ -78,14 +80,17 @@ fn modulated_patch_survives_a_twelve_hour_offline_soak() {
     const RATE: usize = 8_000;
     const BLOCK: usize = 512;
     const BAR: usize = 2 * RATE;
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/modulation.ron");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/modulation.ron");
     let mut parts = crate::load_engine(
         &crate::tests::source(&path),
         EngineConfig::with_sample_rate(RATE as f32),
     )
     .unwrap()
     .parts;
-    let bar = parts.controller.output_ref(ModuleId(10), "bar").unwrap();
+    let bar = parts
+        .controller
+        .output(ModuleId(10), output!(transport::TRANSPORT, "on_bar"))
+        .unwrap();
     let probe = parts.controller.add_probe(bar, ProbeKind::Scope).unwrap();
     parts.controller.commit().unwrap();
     assert!(parts.midi.send(MidiEvent::note_on(0, 0, 60, 100)));

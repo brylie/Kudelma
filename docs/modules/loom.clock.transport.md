@@ -42,15 +42,14 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 
 ## Panel
 
-12 by 9 grid units.
+12 by 10 grid units.
 
-- Phase ring face
+- Bar face
 - Toggle: **Run** (`run`)
-- Light: **Beat** (`beat`): Flashes on each beat.
-- Button: **Reset** (`reset`) (momentary)
 - Number: **Tempo** (`tempo`)
-- Knob: **Beats per bar** (`beats`)
-- Knob: **Beat unit** (`beat_unit`)
+- Number: **Beats per bar** (`beats`)
+- Select: **Beat unit** (`beat_unit`)
+- Button: **Reset** (`reset`) (momentary)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -74,8 +73,8 @@ Patch(
     metadata: Metadata(name: "Start and stop"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 96}),
-        PatchModule(id: 2, kind: "loom.control.button@1", params: {"on": 1}),
-        PatchModule(id: 3, kind: "loom.clock.clock@2", params: {"note": 15, "width": 0.1}),
+        PatchModule(id: 2, kind: "loom.control.button@1", params: {"on": "On"}),
+        PatchModule(id: 3, kind: "loom.clock.clock@2", params: {"note": "1/8", "width": 0.1}),
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"attack": 0.001, "decay": 0.05, "sustain": 0, "release": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.noise@1"),
         PatchModule(id: 6, kind: "loom.level.amplifier@1"),

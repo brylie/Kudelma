@@ -43,7 +43,6 @@ fn press(key: Key) -> KeyPress<'static> {
     KeyPress {
         key,
         modifiers: Modifiers::default(),
-        repeat: false,
         text: None,
     }
 }
@@ -60,15 +59,16 @@ const DEAD: Gate = Gate {
     in_layer: false,
 };
 
-/// Every kind paints only inside its bounds, and every kind but the select
-/// and the radio paints something: each is a row, whose box is its look
-/// and whose mark and label are elements inside it.
+/// Every kind paints only inside its bounds, and every kind but the
+/// select and the number box paints something: each is a row,
+/// whose box is its look and whose mark, label, or text are elements
+/// inside it.
 #[test]
 fn every_kind_paints_inside_its_bounds() {
     for widget in Widget::samples() {
         let mut recorder = Recorder::default();
         widget.paint(bounds(), bounds(), &mut recorder, &PANEL);
-        let draws_itself = !matches!(widget, Widget::Select(_) | Widget::Radio(_));
+        let draws_itself = !matches!(widget, Widget::Select(_) | Widget::NumberBox(_));
         assert_eq!(
             !recorder.painted.is_empty(),
             draws_itself,
@@ -157,90 +157,5 @@ fn a_press_on_a_turned_off_widget() {
     assert!(
         matches!(effects.as_slice(), [Effect::Open { at: 1, .. }]),
         "{effects:?}"
-    );
-}
-
-/// The radio in a group of three at "widget", between "before" and
-/// "after", not chosen.
-fn radio_in_group(cx: &mut Cx<'_>) -> Widget {
-    cx.group = Some(GroupSteps {
-        next: UiId::panel("after"),
-        back: UiId::panel("before"),
-    });
-    Widget::Radio(crate::radio::sample())
-}
-
-/// An arrow on a radio focuses and chooses the next radio, or the one
-/// before; Space chooses the focused one once, not again while held;
-/// Enter is taken and does nothing (section 6, rule 9).
-#[test]
-fn a_radios_keys_move_and_choose() {
-    let after = UiId::panel("after");
-    let before = UiId::panel("before");
-    let (taken, effects) = run(LIVE, |cx| radio_in_group(cx).key(cx, &press(Key::Down)));
-    assert!(taken);
-    assert_eq!(effects, [Effect::Focus(after.clone()), Effect::Click(after)]);
-    let (taken, effects) = run(LIVE, |cx| radio_in_group(cx).key(cx, &press(Key::Left)));
-    assert!(taken);
-    assert_eq!(effects, [Effect::Focus(before.clone()), Effect::Click(before)]);
-    let (taken, effects) = run(LIVE, |cx| radio_in_group(cx).key(cx, &press(Key::Space)));
-    assert!(taken);
-    assert_eq!(effects, [Effect::Click(UiId::panel("widget"))]);
-    let held = KeyPress {
-        repeat: true,
-        ..press(Key::Space)
-    };
-    assert_eq!(run(LIVE, |cx| radio_in_group(cx).key(cx, &held)), (true, Vec::new()));
-    assert_eq!(
-        run(LIVE, |cx| radio_in_group(cx).key(cx, &press(Key::Enter))),
-        (true, Vec::new())
-    );
-}
-
-/// A chosen radio takes Space and chooses nothing again.
-#[test]
-fn space_on_a_chosen_radio_chooses_nothing() {
-    let chosen = Widget::Radio(crate::radio::RadioPart::Radio { selected: true });
-    let (taken, effects) = run(LIVE, |cx| {
-        radio_in_group(cx);
-        chosen.key(cx, &press(Key::Space))
-    });
-    assert_eq!((taken, effects), (true, Vec::new()));
-}
-
-/// With no other radio to move to, an arrow is not the radio's, so it goes
-/// on to a scroll container around it; a radio that is
-/// no stop of the focus order (no neighbours, as a turned-off radio), one
-/// below the input layer, or a key with Control held, takes nothing.
-#[test]
-fn a_radio_lets_some_keys_go() {
-    let alone = |cx: &mut Cx<'_>| {
-        cx.group = Some(GroupSteps {
-            next: cx.id.clone(),
-            back: cx.id.clone(),
-        });
-        Widget::Radio(crate::radio::sample()).key(cx, &press(Key::Down))
-    };
-    assert_eq!(run(LIVE, alone), (false, Vec::new()));
-    let control = KeyPress {
-        modifiers: Modifiers {
-            control: true,
-            ..Modifiers::default()
-        },
-        ..press(Key::Space)
-    };
-    assert_eq!(
-        run(LIVE, |cx| radio_in_group(cx).key(cx, &control)),
-        (false, Vec::new())
-    );
-    let no_stop = Widget::Radio(crate::radio::sample());
-    assert_eq!(run(LIVE, |cx| no_stop.key(cx, &press(Key::Space))), (false, Vec::new()));
-    let below = Gate {
-        off: false,
-        in_layer: false,
-    };
-    assert_eq!(
-        run(below, |cx| radio_in_group(cx).key(cx, &press(Key::Space))),
-        (false, Vec::new())
     );
 }

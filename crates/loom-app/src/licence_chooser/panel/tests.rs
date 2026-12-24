@@ -3,7 +3,7 @@
 //! Licence chooser, Keys). Keys go through the `Ui` harness as real
 //! events, so the runtime's own routing is what is tested.
 
-use super::{body_id, button_id, licence_id, other_id, other_text_id, question_id};
+use super::{body_id, button_id, licence_id, other_text_id, question_id};
 use crate::Message;
 use crate::licence_chooser::Target;
 use crate::ui_test::{Ui, key_press};
@@ -22,9 +22,21 @@ fn chooser() -> Ui {
     ui
 }
 
-/// The answer `key` of question `question`.
-fn answer(question: &str, key: &str) -> UiId {
-    question_id(question).with(key)
+/// What the chooser shows now.
+fn model(ui: &Ui) -> crate::licence_chooser::Model {
+    ui.app().overlays.chooser.as_ref().expect("open").model()
+}
+
+/// Chooses answer `index` of question `question` by its keys: Down opens
+/// the list on the first answer when none is chosen, Down moves the
+/// highlight, and Enter chooses (ui-layer.md, section 6, rule 12).
+fn pick(ui: &mut Ui, question: &str, index: usize) {
+    ui.a11y_action(&question_id(question), Action::Focus);
+    tap(ui, Key::Down, Modifiers::NONE);
+    for _ in 0..index {
+        tap(ui, Key::Down, Modifiers::NONE);
+    }
+    tap(ui, Key::Enter, Modifiers::NONE);
 }
 
 /// One of the three buttons.
@@ -55,14 +67,15 @@ fn walk(ui: &mut Ui, count: usize, back: bool) -> Vec<UiId> {
     met
 }
 
-/// Opening the chooser moves the focus to the first question's first
-/// answer when none is chosen, the first focusable element (the WAI-ARIA
-/// modal dialog pattern), and opened on a licence it already has, to that
-/// licence's answer.
+/// Opening the chooser moves the focus to the first question's select,
+/// the first focusable element (the WAI-ARIA modal dialog pattern), with
+/// no answer when the patch has no licence, and opened on a licence it
+/// already has, with that licence's answer.
 #[test]
 fn opening_it_focuses_the_first_question() {
     let mut ui = chooser();
-    assert_eq!(focused(&ui), Some(answer("changes", "yes")));
+    assert_eq!(focused(&ui), Some(question_id("changes")));
+    assert!(model(&ui).changes.iter().all(|pick| !pick.chosen), "nothing answered");
     ui.send(Message::Licence(crate::licence_chooser::Message::Cancel));
     let _ = ui.redraw();
     ui.app_mut()
@@ -71,73 +84,81 @@ fn opening_it_focuses_the_first_question() {
         .edit_info(|info| info.license = Some("CC-BY-ND-4.0".to_string()));
     ui.send(Message::PatchInfo(crate::patch_info::Message::ChooseLicence));
     let _ = ui.redraw();
-    assert_eq!(focused(&ui), Some(answer("changes", "no")), "on the chosen answer");
+    assert_eq!(focused(&ui), Some(question_id("changes")));
+    let tree = ui.a11y_tree();
+    assert_eq!(
+        tree.node_by_id(&question_id("changes")).value(),
+        Some("No, only unchanged copies"),
+        "on the licence's answer"
+    );
 }
 
 /// A screen reader meets a dialog named by its title with no description;
-/// each question is a radio group named by it, whose radios carry their
-/// explanations as descriptions; **Other** is a radio with no group node
-/// and its field follows it; **Use this licence** is turned off until the
-/// answers give a licence.
+/// each question is a select named by it, with no value until it is
+/// answered, and the chosen answer's explanation as its description; the
+/// second question and the licence field wait; **Use this licence** is
+/// turned off until the answers give a licence.
 #[test]
-fn a_screen_reader_meets_its_questions_as_radio_groups() {
+fn a_screen_reader_meets_its_questions_as_selects() {
     let mut ui = chooser();
     let tree = ui.a11y_tree();
     let dialog = tree.node_by_id(&licence_id());
     assert_eq!(dialog.role(), Role::Dialog);
     assert_eq!(dialog.name(), Some("Choose a licence"));
     assert_eq!(dialog.description(), None);
-    let changes = tree.node_by_id(&body_id().with("changes"));
-    assert_eq!(changes.role(), Role::RadioGroup);
+    let changes = tree.node_by_id(&question_id("changes"));
+    assert_eq!(changes.role(), Role::ComboBox);
     assert_eq!(changes.name(), Some("Allow others to change it and share the result?"));
-    let yes = tree.node_by_id(&answer("changes", "yes"));
-    assert_eq!(yes.role(), Role::RadioButton);
-    assert_eq!(
-        yes.description(),
-        Some("Others may change it and share their version, as long as they credit you.")
-    );
+    assert_eq!(changes.value(), Some(""), "not answered yet");
+    assert!(ui.text("Choose an answer").is_some(), "the select says so in words");
     assert!(
-        !tree.has_part_under(&body_id().with("commercial")),
+        !tree.has_part_under(&question_id("commercial")),
         "the second question waits for the first"
     );
-    let other = tree.node_by_id(&other_id());
-    assert_eq!(other.role(), Role::RadioButton);
-    assert_eq!(other.name(), Some("Other: any SPDX licence expression"));
-    assert_eq!(other.position_in_set(), None, "a set of one says nothing");
-    let field = tree.node_by_id(&other_text_id());
-    assert_eq!(field.role(), Role::TextInput);
-    assert_eq!(field.name(), Some("Other licence expression"));
+    assert!(
+        !tree.has_part_under(&other_text_id()),
+        "the field waits for Another licence…"
+    );
     let use_it = tree.node_by_id(&button("use"));
     assert!(use_it.is_disabled(), "nothing to use yet");
     assert!(!use_it.offers(Action::Click));
     assert_eq!(tree.node_by_id(&button("clear")).name(), Some("No licence"));
+
+    pick(&mut ui, "changes", 0);
+    let tree = ui.a11y_tree();
+    let changes = tree.node_by_id(&question_id("changes"));
+    assert_eq!(changes.value(), Some("Yes"));
+    let line = "Others may change it and share their version, as long as they credit you.";
+    assert_eq!(changes.description(), Some(line));
+    assert!(ui.text(line).is_some(), "its line shows under the select");
+    assert_eq!(tree.node_by_id(&question_id("commercial")).role(), Role::ComboBox);
 }
 
-/// The arrows choose in a question, and the second question shows once the
-/// first has an answer. Tab then goes through the first question, the
-/// second, **Other**, its field, Clear, Cancel, and Use, once each, and
-/// wraps; Shift+Tab goes the other way. A question is met on its chosen
-/// answer (the WAI-ARIA radio group pattern).
+/// In a question's list the arrows move the highlight and Enter chooses,
+/// back on the select; Enter there never uses the licence. The second
+/// question shows once the first has an answer. Tab then goes through the
+/// first question, the second, Clear, Cancel, and Use, once each, and
+/// wraps; Shift+Tab goes the other way.
 #[test]
 fn tab_goes_through_every_part_once_and_wraps() {
     let mut ui = chooser();
-    tap(&mut ui, Key::Down, Modifiers::NONE);
-    let chooser = ui.app().overlays.chooser.as_ref().expect("open").model();
-    assert!(chooser.changes[1].chosen, "Down chose the second answer");
-    assert_eq!(focused(&ui), Some(answer("changes", "share-alike")));
-    tap(&mut ui, Key::Tab, Modifiers::NONE);
-    tap(&mut ui, Key::Space, Modifiers::NONE);
+    pick(&mut ui, "changes", 1);
+    assert!(model(&ui).changes[1].chosen, "the second answer");
+    assert_eq!(focused(&ui), Some(question_id("changes")), "back on the select");
+    pick(&mut ui, "commercial", 0);
+    assert!(model(&ui).ready, "the answers give a licence");
+    assert!(
+        ui.app().overlays.chooser.is_some(),
+        "Enter in a list chose, and used nothing"
+    );
     let order = [
-        answer("changes", "share-alike"),
-        answer("commercial", "yes"),
-        other_id(),
-        other_text_id(),
+        question_id("changes"),
+        question_id("commercial"),
         button("clear"),
         button("cancel"),
         button("use"),
     ];
-    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
-    assert_eq!(focused(&ui), Some(order[0].clone()));
+    ui.a11y_action(&order[0], Action::Focus);
     assert_eq!(walk(&mut ui, order.len() + 1, false)[..order.len()], order, "in order");
     assert_eq!(focused(&ui), Some(order[0].clone()), "it wraps to the first question");
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
@@ -153,45 +174,123 @@ fn tab_skips_use_while_it_is_off() {
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
     assert_eq!(focused(&ui), Some(button("cancel")), "Shift+Tab wraps to the last stop");
     tap(&mut ui, Key::Tab, Modifiers::NONE);
-    assert_eq!(focused(&ui), Some(answer("changes", "yes")));
+    assert_eq!(focused(&ui), Some(question_id("changes")));
 }
 
-/// **Other** is a group of one: the arrows do not choose it, Space does.
-/// Typing in its field chooses it too, and Enter there uses a valid
-/// expression, which sets the patch's licence; an invalid one stays.
+/// A question's open list is reported inside the chooser's dialog, which
+/// owns the input (ui-layer.md, section 7, rule 32): a list box the select
+/// controls, with each answer's explanation as its option's description,
+/// **Another licence…** last.
 #[test]
-fn other_is_chosen_by_space_or_typing_and_enter_uses_it() {
+fn an_open_list_is_reported_inside_the_dialog() {
     let mut ui = chooser();
-    ui.a11y_action(&other_id(), Action::Focus);
-    assert_eq!(focused(&ui), Some(other_id()));
     tap(&mut ui, Key::Down, Modifiers::NONE);
-    let model = |ui: &Ui| ui.app().overlays.chooser.as_ref().expect("open").model();
-    assert!(!model(&ui).other, "Down does not choose it");
-    tap(&mut ui, Key::Space, Modifiers::NONE);
-    assert!(model(&ui).other, "Space does");
-    tap(&mut ui, Key::Tab, Modifiers::NONE);
-    assert_eq!(focused(&ui), Some(other_text_id()));
-    let _ = ui.typewrite("not a licence");
+    let tree = ui.a11y_tree();
+    let select = tree.node_by_id(&question_id("changes"));
+    assert_eq!(select.expanded(), Some(true));
+    let list = select.controls()[0].clone();
+    let mut under = vec![tree.node_by_id(&licence_id())];
+    let mut found = None;
+    while let Some(node) = under.pop() {
+        if node.ui_id() == Some(&list) {
+            found = Some(node);
+            break;
+        }
+        under.extend(node.children());
+    }
+    let list = found.expect("the list is inside the dialog");
+    assert_eq!(list.role(), Role::ListBox);
+    let mut options = Vec::new();
+    let mut under = vec![list];
+    while let Some(node) = under.pop() {
+        if node.role() == Role::ListBoxOption {
+            options.push(node);
+        }
+        under.extend(node.children());
+    }
+    options.sort_by_key(|option| option.position_in_set());
+    assert_eq!(options.len(), model(&ui).changes.len(), "one option per answer");
+    let last = options.last().expect("its answers");
+    assert_eq!(last.name(), Some("Another licence\u{2026}"));
+    assert_eq!(
+        last.description(),
+        Some(model(&ui).changes[crate::licence_chooser::ANOTHER].note)
+    );
+}
+
+/// Escape in an open list closes only the list, back on its select: the
+/// chooser stays open, the question stays unanswered, and Use stays off.
+/// The chooser never answers for the player.
+#[test]
+fn escape_in_an_open_list_closes_only_the_list() {
+    let mut ui = chooser();
+    tap(&mut ui, Key::Down, Modifiers::NONE);
+    tap(&mut ui, Key::Down, Modifiers::NONE);
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert!(ui.app().overlays.chooser.is_some(), "the chooser stays open");
+    assert_eq!(focused(&ui), Some(question_id("changes")));
+    assert!(model(&ui).changes.iter().all(|pick| !pick.chosen), "still unanswered");
+    assert!(!model(&ui).ready, "Use stays off");
+}
+
+/// **Another licence…**, the first question's last answer, leaves the
+/// guided path: choosing it moves the focus into its field, labelled
+/// **Licence (SPDX)** and described by its note; empty, it gives no
+/// licence and no error. Text that is no licence says so under the field,
+/// as its description, and Enter does not use it. An expression the
+/// questions also give stays as typed, and Enter uses it (designer,
+/// 2026-12-19).
+#[test]
+fn another_licence_moves_the_focus_into_its_field_and_enter_uses_it() {
+    let mut ui = chooser();
+    pick(&mut ui, "changes", crate::licence_chooser::ANOTHER);
+    assert!(model(&ui).other, "Another licence… is chosen");
+    assert_eq!(focused(&ui), Some(other_text_id()), "the focus went into its field");
+    assert!(ui.text("Licence (SPDX)").is_some(), "the field has a visible label");
+    assert!(
+        ui.text(crate::licence_chooser::UNSTATED).is_some(),
+        "no licence, no error"
+    );
+    let tree = ui.a11y_tree();
+    let field = tree.node_by_id(&other_text_id());
+    assert_eq!(field.role(), Role::TextInput);
+    assert_eq!(field.name(), Some("Licence (SPDX)"));
+    assert_eq!(
+        field.description(),
+        Some(model(&ui).changes[crate::licence_chooser::ANOTHER].note)
+    );
+
+    let _ = ui.typewrite("MITT");
     let _ = ui.redraw();
-    assert_eq!(model(&ui).other_text, "not a licence");
+    let error = "Not a known licence: MITT";
+    assert!(ui.text(error).is_some(), "said under the field");
+    assert_eq!(ui.a11y_tree().node_by_id(&other_text_id()).description(), Some(error));
     tap(&mut ui, Key::Enter, Modifiers::NONE);
     assert!(ui.app().overlays.chooser.is_some(), "an invalid expression is not used");
-    for _ in 0.."not a licence".len() {
+    for _ in 0.."MITT".len() {
         tap(&mut ui, Key::Backspace, Modifiers::NONE);
     }
-    let _ = ui.typewrite("MIT");
+    let _ = ui.typewrite("CC-BY-SA-4.0");
     let _ = ui.redraw();
+    assert!(
+        model(&ui).changes[crate::licence_chooser::ANOTHER].chosen,
+        "a guided licence typed stays as typed"
+    );
     tap(&mut ui, Key::Enter, Modifiers::NONE);
     assert!(ui.app().overlays.chooser.is_none(), "Enter used it");
-    assert_eq!(ui.app().session.document.info().license.as_deref(), Some("MIT"));
+    assert_eq!(
+        ui.app().session.document.info().license.as_deref(),
+        Some("CC-BY-SA-4.0")
+    );
 }
 
-/// A screen reader's SetValue on the Other field types its text, through
-/// the runtime's field, as the window's adapter hands it to the runtime,
-/// and chooses **Other**.
+/// A screen reader's SetValue on the licence field types its text,
+/// through the runtime's field, as the window's adapter hands it to the
+/// runtime.
 #[test]
-fn a_screen_reader_types_in_the_other_field() {
+fn a_screen_reader_types_in_the_licence_field() {
     let mut ui = chooser();
+    pick(&mut ui, "changes", crate::licence_chooser::ANOTHER);
     ui.reader_starts();
     let node = ui.node_of(&other_text_id());
     let _ = ui.accessibility_turn(loom_ui::AccessEvent::Action(accesskit::ActionRequest {
@@ -201,18 +300,21 @@ fn a_screen_reader_types_in_the_other_field() {
         data: Some(accesskit::ActionData::Value("CC-BY-4.0 OR MIT".into())),
     }));
     let _ = ui.redraw();
-    let model = ui.app().overlays.chooser.as_ref().expect("open").model();
+    let model = model(&ui);
     assert!(model.other);
     assert_eq!(model.other_text, "CC-BY-4.0 OR MIT");
     assert!(model.ready, "a valid expression turns Use on");
 }
 
-/// Escape closes the chooser from a question, a button, and the Other
+/// Escape closes the chooser from a question, a button, and the licence
 /// field, as Cancel does, and changes nothing.
 #[test]
 fn escape_closes_it_from_anywhere() {
-    for part in [answer("changes", "yes"), button("cancel"), other_text_id()] {
+    for part in [question_id("changes"), button("cancel"), other_text_id()] {
         let mut ui = chooser();
+        if part == other_text_id() {
+            pick(&mut ui, "changes", crate::licence_chooser::ANOTHER);
+        }
         let before = ui.app().session.document.info().license.clone();
         ui.a11y_action(&part, Action::Focus);
         assert_eq!(focused(&ui), Some(part.clone()));
@@ -222,13 +324,13 @@ fn escape_closes_it_from_anywhere() {
     }
 }
 
-/// While an input method composes in the Other field, Escape and Tab are
-/// the composition's: the chooser stays open and the focus stays in the
-/// field (patch-metadata.md, Keys).
+/// While an input method composes in the licence field, Escape and Tab
+/// are the composition's: the chooser stays open and the focus stays in
+/// the field (patch-metadata.md, Keys).
 #[test]
 fn escape_and_tab_while_composing_are_the_compositions() {
     let mut ui = chooser();
-    ui.a11y_action(&other_text_id(), Action::Focus);
+    pick(&mut ui, "changes", crate::licence_chooser::ANOTHER);
     let _ = ui.step(&[
         loom_ui_core::Event::Ime(loom_ui_core::ImeEvent::Enabled),
         loom_ui_core::Event::Ime(loom_ui_core::ImeEvent::Preedit {
@@ -274,8 +376,9 @@ fn help_over_the_chooser_covers_it_and_gives_the_focus_back() {
 #[test]
 fn in_a_short_window_the_body_scrolls_to_a_focused_part() {
     let mut ui = chooser();
-    ui.resize(1000.0, 360.0);
-    tap(&mut ui, Key::Space, Modifiers::NONE);
+    pick(&mut ui, "changes", 0);
+    ui.resize(1000.0, 300.0);
+    let _ = ui.redraw();
     let window = ui.runtime().bounds(&licence_id()).expect("the panel");
     let cancel = ui.runtime().bounds(&button("cancel")).expect("Cancel");
     assert!(
@@ -283,17 +386,14 @@ fn in_a_short_window_the_body_scrolls_to_a_focused_part() {
         "Cancel is in the window: {cancel:?} in {window:?}"
     );
     let body = ui.runtime().bounds(&body_id()).expect("the body");
-    let field = ui.runtime().bounds(&other_text_id()).expect("the field");
-    assert!(field.y > body.y + body.height, "the field starts out of view");
-    // At most one lap of the stops, so a Tab order that skips the field
-    // fails here instead of looping for ever.
-    for _ in 0..ui.app().chooser_stops().len() {
-        if focused(&ui) == Some(other_text_id()) {
-            break;
-        }
-        tap(&mut ui, Key::Tab, Modifiers::NONE);
-    }
-    assert_eq!(focused(&ui), Some(other_text_id()), "Tab reached the field");
+    let second = question_id("commercial");
+    let select = ui.runtime().bounds(&second).expect("the second question");
+    assert!(
+        select.y + select.height > body.y + body.height,
+        "the second question starts out of view: {select:?} in {body:?}"
+    );
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    assert_eq!(focused(&ui), Some(second), "Tab reached the second question");
     let (offset, _) = ui.runtime().scroll_offset(&body_id()).expect("the body scrolls");
     assert!(offset > 0.0, "Tab scrolled the body");
 }

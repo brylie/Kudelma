@@ -32,10 +32,11 @@ Limits how fast a signal can rise and fall. Times are per 1.0 of change: the sam
 
 ## Panel
 
-6 by 3 grid units.
+11 by 8 grid units.
 
-- Knob: **Rise** (`rise`)
-- Knob: **Fall** (`fall`)
+- Time trace face
+- Number: **Rise** (`rise`)
+- Number: **Fall** (`fall`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

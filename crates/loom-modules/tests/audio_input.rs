@@ -1,6 +1,7 @@
 //! Audio In reads the input ring once for all modules (audio-input.md).
 
-use loom_core::{EngineConfig, ProbeKind, audio_input::input_ring, create_engine};
+use loom_core::{EngineConfig, ProbeKind, audio_input::input_ring, create_engine, input, output, param};
+use loom_modules::{io, mix};
 
 /// Two input modules see the same frames; mono devices duplicate channel one.
 #[test]
@@ -23,17 +24,20 @@ fn input_modules_share_frames_and_duplicate_mono() {
             }
             let c = &mut parts.controller;
             c.set_audio_input(Some(reader)).unwrap();
-            let first = c.add_module("loom.io.audio-in").unwrap();
-            let second = c.add_module("loom.io.audio-in").unwrap();
-            let a = c.add_module("loom.mix.split").unwrap();
-            let b = c.add_module("loom.mix.split").unwrap();
-            c.connect_named(first, "out", a, "in").unwrap();
-            c.connect_named(second, "out", b, "in").unwrap();
-            let outputs = [(a, "left"), (a, "right"), (b, "left"), (b, "right")];
+            let first = c.add_module(&io::AUDIO_IN).unwrap();
+            let second = c.add_module(&io::AUDIO_IN).unwrap();
+            let a = c.add_module(&mix::SPLIT).unwrap();
+            let b = c.add_module(&mix::SPLIT).unwrap();
+            c.connect_ports(first, output!(io::AUDIO_IN, "out"), a, input!(mix::SPLIT, "in"))
+                .unwrap();
+            c.connect_ports(second, output!(io::AUDIO_IN, "out"), b, input!(mix::SPLIT, "in"))
+                .unwrap();
+            let (left, right) = (output!(mix::SPLIT, "left"), output!(mix::SPLIT, "right"));
+            let outputs = [(a, left), (a, right), (b, left), (b, right)];
             let probes: Vec<_> = outputs
                 .iter()
-                .map(|&(module, name)| {
-                    let port = c.output_ref(module, name).unwrap();
+                .map(|&(module, key)| {
+                    let port = c.output(module, key).unwrap();
                     c.add_probe(port, ProbeKind::Scope).unwrap()
                 })
                 .collect();
@@ -66,9 +70,9 @@ fn unavailable_pair_is_silent() {
     }
     let c = &mut parts.controller;
     c.set_audio_input(Some(reader)).unwrap();
-    let input = c.add_module("loom.io.audio-in").unwrap();
-    c.set_param_named(input, "pair", 2.0).unwrap();
-    let port = c.output_ref(input, "out").unwrap();
+    let input = c.add_module(&io::AUDIO_IN).unwrap();
+    c.set(input, param!(io::AUDIO_IN, "pair"), 2.0).unwrap();
+    let port = c.output(input, output!(io::AUDIO_IN, "out")).unwrap();
     let probe = c.add_probe(port, ProbeKind::Meter).unwrap();
     c.commit().unwrap();
     parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
@@ -88,16 +92,16 @@ fn gain_and_mute_work_on_the_input() {
     }
     let c = &mut parts.controller;
     c.set_audio_input(Some(reader)).unwrap();
-    let input = c.add_module("loom.io.audio-in").unwrap();
-    c.set_param_named(input, "gain", 2.0).unwrap();
-    let out = c.output_ref(input, "out").unwrap();
+    let input = c.add_module(&io::AUDIO_IN).unwrap();
+    c.set(input, param!(io::AUDIO_IN, "gain"), 2.0).unwrap();
+    let out = c.output(input, output!(io::AUDIO_IN, "out")).unwrap();
     c.add_probe(out, ProbeKind::Meter).unwrap();
     c.commit().unwrap();
     parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
     let initial = parts.telemetry.pop_meter().unwrap();
     assert_eq!(initial.peak, 0.5);
     assert_eq!(initial.right.unwrap().0, 0.5);
-    parts.controller.set_param_named(input, "mute", 1.0).unwrap();
+    parts.controller.set(input, param!(io::AUDIO_IN, "mute"), 1.0).unwrap();
     let mut peaks = Vec::new();
     for _ in 0..5 {
         parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
@@ -127,15 +131,16 @@ fn recorded_input_gain_and_mute_are_block_invariant() {
         }
         let c = &mut parts.controller;
         c.set_audio_input(Some(reader)).unwrap();
-        let input = c.add_module("loom.io.audio-in").unwrap();
-        c.set_param_named(input, "gain", 2.0).unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(input, "out", out, "in").unwrap();
+        let input = c.add_module(&io::AUDIO_IN).unwrap();
+        c.set(input, param!(io::AUDIO_IN, "gain"), 2.0).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(input, output!(io::AUDIO_IN, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
         c.commit().unwrap();
         let mut left = vec![0.0; 960];
         let mut right = vec![0.0; 960];
         for (start, end, mute) in [(0, 320, 0.0), (320, 640, 1.0), (640, 960, 0.0)] {
-            parts.controller.set_param_named(input, "mute", mute).unwrap();
+            parts.controller.set(input, param!(io::AUDIO_IN, "mute"), mute).unwrap();
             let mut pos = start;
             while pos < end {
                 let next = (pos + block).min(end);
@@ -163,10 +168,11 @@ fn active_light_tracks_input_sound() {
     }
     let c = &mut parts.controller;
     c.set_audio_input(Some(reader)).unwrap();
-    let input = c.add_module("loom.io.audio-in").unwrap();
-    c.set_param_named(input, "mute", 1.0).unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(input, "out", out, "in").unwrap();
+    let input = c.add_module(&io::AUDIO_IN).unwrap();
+    c.set(input, param!(io::AUDIO_IN, "mute"), 1.0).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(input, output!(io::AUDIO_IN, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
     assert_eq!(parts.controller.display(input, 0), Some(0.0));
@@ -192,12 +198,16 @@ fn every_input_pair_uses_its_own_channels() {
     controller.set_audio_input(Some(reader)).unwrap();
     let mut probes = Vec::new();
     for pair in 1..=4 {
-        let input = controller.add_module("loom.io.audio-in").unwrap();
-        let split = controller.add_module("loom.mix.split").unwrap();
-        controller.set_param_named(input, "pair", pair as f32).unwrap();
-        controller.connect_named(input, "out", split, "in").unwrap();
-        for name in ["left", "right"] {
-            let output = controller.output_ref(split, name).unwrap();
+        let input = controller.add_module(&io::AUDIO_IN).unwrap();
+        let split = controller.add_module(&mix::SPLIT).unwrap();
+        controller
+            .set(input, param!(io::AUDIO_IN, "pair"), pair as f32)
+            .unwrap();
+        controller
+            .connect_ports(input, output!(io::AUDIO_IN, "out"), split, input!(mix::SPLIT, "in"))
+            .unwrap();
+        for key in [output!(mix::SPLIT, "left"), output!(mix::SPLIT, "right")] {
+            let output = controller.output(split, key).unwrap();
             probes.push(controller.add_probe(output, ProbeKind::Scope).unwrap());
         }
     }

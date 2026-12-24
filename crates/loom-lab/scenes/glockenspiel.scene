@@ -1,0 +1,31 @@
+# A glockenspiel plays a tune.
+# First from a keyboard alone, soft and loud. Then an LFO and a random source move it.
+instrument = glockenspiel
+seconds = 10.5
+note = 0.0 0.24 783.99 0.25
+note = 0.25 0.24 1046.5 0.39
+note = 0.5 0.24 1318.51 0.52
+note = 0.75 0.24 1567.98 0.66
+note = 1.0 0.24 2093.0 0.8
+note = 1.25 0.24 2637.02 0.93
+note = 1.5 0.24 3135.96 0.93
+note = 1.75 0.24 4186.01 0.8
+note = 2.0 0.24 3135.96 0.66
+note = 2.25 0.24 2637.02 0.52
+note = 2.5 0.24 2093.0 0.39
+note = 2.75 0.24 1567.98 0.25
+instrument = glockenspiel
+lfo = hardness 0.5 0.4
+random = place 8 0.45
+note = 5.25 0.24 783.99 0.25
+note = 5.5 0.24 1046.5 0.39
+note = 5.75 0.24 1318.51 0.52
+note = 6.0 0.24 1567.98 0.66
+note = 6.25 0.24 2093.0 0.8
+note = 6.5 0.24 2637.02 0.93
+note = 6.75 0.24 3135.96 0.93
+note = 7.0 0.24 4186.01 0.8
+note = 7.25 0.24 3135.96 0.66
+note = 7.5 0.24 2637.02 0.52
+note = 7.75 0.24 2093.0 0.39
+note = 8.0 0.24 1567.98 0.25

@@ -382,6 +382,7 @@ impl App {
     pub(crate) fn next_scripted(&self, panels: &loom_ui::Panels<'_, App>) -> Vec<ScriptedInput> {
         let view = crate::canvas::panel_view(View::Canvas, panels);
         let pane = crate::canvas::panel_view(View::Pane, panels);
+        let larger = crate::canvas::panel_view(View::Larger, panels);
         // The canvas's typed field too, so a step can aim at it, as
         // `locate` can.
         let (canvas, typed) = crate::canvas::panel_pointer(self, panels);
@@ -391,7 +392,7 @@ impl App {
         self.pointer.next_input(|target| {
             let mut found = Found {
                 canvas: view,
-                places: crate::places::Places::live(view, pane, typed.clone()),
+                places: crate::places::Places::live(view, pane, larger, typed.clone()),
                 ..Found::default()
             };
             found.find_ours_in(target, panels);
@@ -572,15 +573,19 @@ impl App {
             return None;
         }
         let typed = inner.seen.as_ref()?.typed.as_ref()?;
+        // A crossing's field sets its level, which the app checks, so it is
+        // read as a control's.
+        let crossing = self.crossing_view(typed.module, typed.widget).is_some();
+        let grid_cell = typed.cell.filter(|_| !crossing);
         // A step grid is no control: `locate` finds it by its slot's name.
-        let part = match typed.cell {
+        let part = match grid_cell {
             Some(_) => crate::targets::Part::Data(typed.module, typed.widget),
             None => crate::targets::Part::Control(typed.module, typed.widget),
         };
         let target = crate::targets::name(self.session.controller.graph(), &self.session.hierarchy, part)?;
         // A step grid's cell is checked as the canvas checks it: a number
         // from 0 to 1, not a parameter's value.
-        let reason = match typed.cell {
+        let reason = match grid_cell {
             Some(_) => loom_canvas::cell_value(&typed.text).err().map(str::to_string),
             None => self.typed_check(typed.module, typed.widget, &typed.text).err(),
         };
@@ -627,11 +632,14 @@ impl App {
             Hit::Badge(p) => part(crate::targets::Part::Badge(p)).map(|target| HoverState::Badge { target }),
             // A face's handle is a control of the face's.
             Hit::Handle { module, widget: w, .. } => widget(module, w).map(|target| HoverState::Control { target }),
-            // A step grid shows data, and is no control: it is named by its
-            // slot.
-            Hit::Grid { module, widget: w, .. } => {
+            // A step grid and a curve show data, and are no control: each is
+            // named by its slot.
+            Hit::Grid { module, widget: w, .. } | Hit::Curve { module, widget: w, .. } => {
                 part(crate::targets::Part::Data(module, w)).map(|target| HoverState::Display { target })
             }
+            // The keys have no hover text, as a whole or per key
+            // (panel-widgets.md, Keys).
+            Hit::Key { .. } => None,
             Hit::Widget { module, widget: w } => {
                 let target = widget(module, w)?;
                 Some(if crate::surface::is_control(graph, hierarchy, module, w) {

@@ -1,9 +1,11 @@
 //! MIDI input modules (FR-LIB-07).
 
+use crate::voice;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, MidiMessage, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
+    output_index, param_index,
 };
 
 /// `loom.io.midi-note`: polyphonic MIDI notes with per-voice expression.
@@ -72,18 +74,8 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
     ],
     params: &[
         crate::voice::voices_param(1.0),
-        crate::voice::mode_param(crate::voice::LEGATO),
-        ParamSpec {
-            name: "channel",
-            label: "Channel",
-            description: "The MIDI channel to listen to, from 1 to 16. 0 listens to all.",
-            min: 0.0,
-            max: 16.0,
-            default: 0.0,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-        .integer(),
+        crate::voice::mode_param(voice::LEGATO),
+        listen_param("The MIDI channel to listen to, from 1 to 16. 0 listens to all."),
         ParamSpec {
             name: "bend_range",
             label: "Bend range",
@@ -98,12 +90,12 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(NoteIn::default())),
     panel: Panel::new(
-        9,
-        4,
+        12,
+        3,
         &[
             Widget::select(0, 0, "mode"),
-            Widget::number(0, 2, "voices").wide(6),
-            Widget::light(6, 0, "gate"),
+            Widget::number(6, 0, "voices").wide(3),
+            Widget::light(9, 0, "gate"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -176,15 +168,15 @@ impl NoteIn {
         listen == 0 || listen == channel + 1
     }
 
-    const CHANNEL: usize = NOTE_IN.param_index("channel").unwrap();
-    const BEND_RANGE: usize = NOTE_IN.param_index("bend_range").unwrap();
-    const MODE: usize = NOTE_IN.param_index("mode").unwrap();
-    const LEVEL: usize = NOTE_IN.input_index("level").unwrap();
-    const PITCH: usize = NOTE_IN.output_index("pitch").unwrap();
-    const GATE: usize = NOTE_IN.output_index("gate").unwrap();
-    const VELOCITY: usize = NOTE_IN.output_index("velocity").unwrap();
-    const PRESSURE: usize = NOTE_IN.output_index("pressure").unwrap();
-    const TIMBRE: usize = NOTE_IN.output_index("timbre").unwrap();
+    const CHANNEL: usize = param_index!(NOTE_IN, "channel");
+    const BEND_RANGE: usize = param_index!(NOTE_IN, "bend_range");
+    const MODE: usize = param_index!(NOTE_IN, "mode");
+    const LEVEL: usize = input_index!(NOTE_IN, "level");
+    const PITCH: usize = output_index!(NOTE_IN, "pitch");
+    const GATE: usize = output_index!(NOTE_IN, "gate");
+    const VELOCITY: usize = output_index!(NOTE_IN, "velocity");
+    const PRESSURE: usize = output_index!(NOTE_IN, "pressure");
+    const TIMBRE: usize = output_index!(NOTE_IN, "timbre");
 
     /// Packs all three identity parts without collisions, including untracked input 0.
     fn identity(input: u16, channel: u8, note: u8) -> loom_dsp::voice::NoteId {
@@ -241,13 +233,13 @@ impl NoteIn {
                 };
             }
             for key in &mut self.keys {
-                if key.is_some_and(|key| {
+                if let Some(old) = key.take_if(|key| {
                     key.generation == config.generation
                         && (key.id.0 >> 11) as usize == input
                         && ((key.id.0 >> 7) & 15) as u8 == channel
                         && key.zone != zone
                 }) {
-                    self.allocator.note_off(key.take().expect("matching key exists").id);
+                    self.allocator.note_off(old.id);
                 }
             }
         }
@@ -327,8 +319,7 @@ impl NoteIn {
                             .iter()
                             .enumerate()
                             .min_by_key(|(_, key)| key.map(|k| k.serial))
-                            .unwrap()
-                            .0
+                            .map_or(0, |(slot, _)| slot)
                     });
                 self.keys[slot] = Some(key);
             }
@@ -425,8 +416,7 @@ impl Module for NoteIn {
             self.previous_range = Some(range);
             for (voice, state) in self.allocator.voices().iter().enumerate() {
                 let note = state.note;
-                io.voice_output(Self::PITCH, voice, 0)[frame] =
-                    note.map_or(crate::voice::UNUSED_PITCH, |note| note.pitch);
+                io.voice_output(Self::PITCH, voice, 0)[frame] = note.map_or(voice::UNUSED_PITCH, |note| note.pitch);
                 io.voice_output(Self::GATE, voice, 0)[frame] = if state.gate { 1.0 } else { 0.0 };
                 io.voice_output(Self::VELOCITY, voice, 0)[frame] = note.map_or(0.0, |note| note.velocity);
                 io.voice_output(Self::PRESSURE, voice, 0)[frame] = note.map_or(0.0, |note| note.pressure);
@@ -510,17 +500,7 @@ pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .shown_when("source", &[0]),
-        ParamSpec {
-            name: "channel",
-            label: "Channel",
-            description: "The MIDI channel to listen to, from 1 to 16. 0 listens to all.",
-            min: 0.0,
-            max: 16.0,
-            default: 0.0,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-        .integer(),
+        listen_param("The MIDI channel to listen to, from 1 to 16. 0 listens to all."),
         ParamSpec {
             name: "smoothing",
             label: "Smoothing",
@@ -536,13 +516,13 @@ pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(ControllerIn::new(config.sample_rate))),
     panel: Panel::new(
         11,
-        5,
+        6,
         &[
-            Widget::select(0, 0, "source"),
+            Widget::select(0, 0, "source").wide(7),
             // Shown only for the Controller source (ADR-0030).
-            Widget::number(6, 0, "controller"),
-            Widget::number(0, 2, "channel").wide(6),
-            Widget::knob(7, 2, "smoothing"),
+            Widget::number(7, 0, "controller").wide(4),
+            Widget::number(0, 3, "channel").wide(4),
+            Widget::knob(7, 3, "smoothing").wide(4),
         ],
     ),
     displays: &[],
@@ -573,10 +553,10 @@ struct ControllerIn {
 }
 
 impl ControllerIn {
-    const SOURCE: usize = CONTROLLER_IN.param_index("source").unwrap();
-    const CONTROLLER: usize = CONTROLLER_IN.param_index("controller").unwrap();
-    const CHANNEL: usize = CONTROLLER_IN.param_index("channel").unwrap();
-    const SMOOTHING: usize = CONTROLLER_IN.param_index("smoothing").unwrap();
+    const SOURCE: usize = param_index!(CONTROLLER_IN, "source");
+    const CONTROLLER: usize = param_index!(CONTROLLER_IN, "controller");
+    const CHANNEL: usize = param_index!(CONTROLLER_IN, "channel");
+    const SMOOTHING: usize = param_index!(CONTROLLER_IN, "smoothing");
 
     /// A module that has seen no messages, with the default parameters.
     fn new(sample_rate: f32) -> Self {
@@ -697,6 +677,300 @@ impl Module for ControllerIn {
     }
 }
 
+/// The MIDI channel a module listens to: 0 every channel, 1 to 16 one.
+pub(crate) const fn listen_param(description: &'static str) -> ParamSpec {
+    ParamSpec {
+        name: "channel",
+        label: "Channel",
+        description,
+        min: 0.0,
+        max: 16.0,
+        default: 0.0,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .integer()
+    .reads_zero_as("All")
+}
+
+/// A gate output that is not per voice.
+const fn plain_gate(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
+    PortSpec {
+        name,
+        label,
+        signal: SignalType::Gate,
+        description,
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels: Channels::PerChannel,
+    }
+}
+
+/// A Level display value of 0 or 1, for a light.
+const fn lamp(name: &'static str, label: &'static str, description: &'static str) -> DisplaySpec {
+    DisplaySpec {
+        name,
+        label,
+        description,
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    }
+}
+
+/// The most keys Key State can count: 128 keys on each of 16 channels of
+/// every input.
+const MAX_HELD: f32 = 128.0 * 16.0 * loom_core::MAX_MIDI_INPUTS as f32;
+
+/// `loom.io.key-state` (MT-IO-08): whether one key is held on the MIDI
+/// input, whether any is, and how many are. Spec:
+/// `docs/design/note-effects.md`, Key state.
+pub static KEY_STATE: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.io.key-state",
+    version: 1,
+    name: "Key State",
+    category: "I/O",
+    family: loom_core::Family::Interface,
+    description: "Reports whether one key is held on the MIDI input, whether any key is, and how many are.",
+    inputs: &[],
+    outputs: &[
+        plain_gate("held", "Held", "High while the chosen key is held."),
+        plain_gate("any", "Any", "High while at least one key is held."),
+        PortSpec {
+            name: "count",
+            label: "Count",
+            signal: SignalType::Modulation,
+            description: "How many keys are held, on the channels it listens to.",
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Span(0.0, 128.0),
+            channels: Channels::PerChannel,
+        },
+    ],
+    params: &[
+        ParamSpec {
+            name: "key",
+            label: "Key",
+            description: "The key to watch, in semitones from middle C: 0 is C4, MIDI note 60.",
+            min: -60.0,
+            max: 67.0,
+            default: 0.0,
+            unit: "st",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .reads_as_note(),
+        listen_param("The MIDI channel to listen to, from 1 to 16. 0 listens to all."),
+    ],
+    role: ModuleRole::Dsp(|_| Box::new(KeyState::default())),
+    panel: Panel::new(
+        12,
+        6,
+        &[
+            Widget::number(0, 0, "key").wide(6),
+            Widget::number(6, 0, "channel").wide(6),
+            // The second row stands one grid row lower, so the readout's
+            // caption clears the numbers' boxes. The count sits on Any's
+            // line and says "3 held": it is how many keys light Any.
+            Widget::light(0, 3, "held"),
+            Widget::light(3, 3, "any"),
+            Widget::readout_text(6, 3, 6, "count", count_held),
+        ],
+    )
+    .spoken(key_state_spoken),
+    displays: &[
+        lamp("held", "Held", "Lit while the chosen key is held."),
+        lamp("any", "Any", "Lit while any key is held."),
+        DisplaySpec {
+            name: "count",
+            label: "Count",
+            description: "How many keys are held.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: MAX_HELD,
+                unit: "",
+                format: loom_core::DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
+    ],
+    data: &[],
+    roles: &[],
+};
+
+/// A MIDI note number as a name with its octave, "C4" for 60.
+pub(crate) fn note_name(note: i32) -> String {
+    loom_core::note_text((note - 60) as f32 / 120.0)
+}
+
+/// Key State's count as its readout says it: "3 held".
+fn count_held(read: &PanelRead<'_>) -> String {
+    let count = read
+        .displays
+        .get(KeyState::COUNT_DISPLAY)
+        .copied()
+        .filter(|v| v.is_finite());
+    format!("{} held", count.unwrap_or(0.0).round() as u32)
+}
+
+/// "all" for 0, else the channel number.
+fn channel_words(value: f32) -> String {
+    match value.round() as i32 {
+        0 => "all".to_string(),
+        n => n.to_string(),
+    }
+}
+
+/// "Key State, Key C4, Channel all, held, 3 keys".
+fn key_state_spoken(read: &PanelRead<'_>) -> String {
+    let key = read.params.get(KeyState::KEY).copied().unwrap_or(0.0);
+    let channel = read.params.get(KeyState::CHANNEL).copied().unwrap_or(0.0);
+    let held = read.displays.get(KeyState::HELD_DISPLAY).is_some_and(|v| *v > 0.5);
+    let count = read
+        .displays
+        .get(KeyState::COUNT_DISPLAY)
+        .copied()
+        .filter(|v| v.is_finite())
+        .unwrap_or(0.0)
+        .round() as u32;
+    let keys = if count == 1 {
+        "1 key".to_string()
+    } else {
+        format!("{count} keys")
+    };
+    format!(
+        "Key State, Key {}, Channel {}, {}, {keys}",
+        note_name(key.round() as i32 + 60),
+        channel_words(channel),
+        if held { "held" } else { "not held" }
+    )
+}
+
+/// State for `loom.io.key-state`: how many inputs hold each key on each
+/// channel, and the total per channel. Every channel is tracked whatever
+/// `channel` says, so changing it counts at once from the keys held now.
+#[derive(Clone)]
+struct KeyState {
+    /// For each input, a bit per key per channel.
+    held: [[u128; 16]; loom_core::MAX_MIDI_INPUTS as usize],
+    /// How many inputs hold each key on each channel.
+    holders: [[u8; 128]; 16],
+    /// Keys held per channel, over every input.
+    per_channel: [u32; 16],
+    key: f32,
+    channel: f32,
+    /// The last frame's outputs, for the displays.
+    shown: [f32; 3],
+}
+
+impl Default for KeyState {
+    fn default() -> Self {
+        Self {
+            held: [[0; 16]; loom_core::MAX_MIDI_INPUTS as usize],
+            holders: [[0; 128]; 16],
+            per_channel: [0; 16],
+            key: 0.0,
+            channel: 0.0,
+            shown: [0.0; 3],
+        }
+    }
+}
+
+impl KeyState {
+    const KEY: usize = param_index!(KEY_STATE, "key");
+    const CHANNEL: usize = param_index!(KEY_STATE, "channel");
+    const HELD_DISPLAY: usize = 0;
+    const COUNT_DISPLAY: usize = 2;
+
+    /// Marks one key held or released on one input and channel. A second
+    /// note-on for a held key, or a note-off for a free one, changes nothing.
+    fn set(&mut self, input: usize, channel: u8, note: u8, down: bool) {
+        let Some(bits) = self.held.get_mut(input) else {
+            return;
+        };
+        let (channel, note) = (usize::from(channel & 15), note & 127);
+        let bit = 1u128 << note;
+        if (bits[channel] & bit != 0) == down {
+            return;
+        }
+        bits[channel] ^= bit;
+        let holders = &mut self.holders[channel][usize::from(note)];
+        if down {
+            *holders += 1;
+            self.per_channel[channel] += 1;
+        } else {
+            *holders -= 1;
+            self.per_channel[channel] -= 1;
+        }
+    }
+}
+
+impl Module for KeyState {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let key = io.param(Self::KEY);
+        let channel = io.param(Self::CHANNEL);
+        let ([], [held_out, any_out, count_out]) = io.split::<0, 3>();
+        let mut events = ctx.midi().peekable();
+        for i in 0..held_out.len() {
+            // Every message at or before this frame lands on this frame,
+            // so the outputs are the same at any block size.
+            while let Some((frame, event)) = events.peek() {
+                if *frame > i {
+                    break;
+                }
+                match event.message() {
+                    MidiMessage::NoteOn { channel, note, .. } => {
+                        self.set(usize::from(event.input), channel, note, true)
+                    }
+                    MidiMessage::NoteOff { channel, note } => self.set(usize::from(event.input), channel, note, false),
+                    _ => {}
+                }
+                events.next();
+            }
+            let listen = channel.map_or(i, self.channel, |v| v).round().clamp(0.0, 16.0) as usize;
+            let note = (key.at_or(i, self.key).round().clamp(-60.0, 67.0) as i32 + 60) as usize;
+            let channels = if listen == 0 { 0..16 } else { listen - 1..listen };
+            let mut count = 0;
+            let mut held = false;
+            for c in channels {
+                count += self.per_channel[c];
+                held |= self.holders[c][note] > 0;
+            }
+            let held = if held { 1.0 } else { 0.0 };
+            let any = if count > 0 { 1.0 } else { 0.0 };
+            held_out[i] = held;
+            any_out[i] = any;
+            count_out[i] = count as f32;
+            self.shown = [held, any, count as f32];
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        match index {
+            Self::KEY => self.key = value,
+            Self::CHANNEL => self.channel = value,
+            _ => {}
+        }
+    }
+
+    fn reset(&mut self) {
+        // Release every key.
+        self.held = [[0; 16]; loom_core::MAX_MIDI_INPUTS as usize];
+        self.holders = [[0; 128]; 16];
+        self.per_channel = [0; 16];
+        self.shown = [0.0; 3];
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[..3].copy_from_slice(&self.shown);
+    }
+}
+
 /// The modules of this set, in the order the registry lists them
 /// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
 /// nowhere else in the crate's lists. One per line, so two new modules
@@ -705,6 +979,7 @@ impl Module for ControllerIn {
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &NOTE_IN,
     &CONTROLLER_IN,
+    &KEY_STATE,
 ];
 
 #[cfg(test)]

@@ -111,6 +111,8 @@ pub struct UiSnapshot {
     pub cables: Vec<Cable>,
     /// The Panel pane, while it is open.
     pub pane: Option<PaneShown>,
+    /// The larger view of a curve or a step grid, while it is open.
+    pub larger: Option<LargerShown>,
     pub inspector: Inspector,
     /// The open module help view, if any.
     pub help: Option<crate::help::Model>,
@@ -158,6 +160,19 @@ pub struct PaneShown {
     pub tile: Tile,
     /// What Edit shows, while it is on.
     pub edit: Option<EditShown>,
+}
+
+/// The larger view of a curve or a step grid (panel-widgets.md, Larger
+/// view).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LargerShown {
+    /// Its title and accessible name: `Curve: LFO shape`.
+    pub title: String,
+    /// The widget's index in its module's panel.
+    pub widget: usize,
+    /// Its tile, with only the widget shown. Its bounds are in its own world
+    /// units, which are not the canvas's.
+    pub tile: Tile,
 }
 
 /// What Edit shows of the panel (panels.md, Edit).
@@ -473,8 +488,8 @@ pub struct Widget {
     /// `Reson…` for `Resonance`. Left out when the whole label shows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shown: Option<String>,
-    /// knob, fader, number, toggle, radio, segmented, select, button, light,
-    /// readout, meter, or scope.
+    /// knob, fader, number, toggle, select, button, light, readout, meter,
+    /// or scope.
     pub kind: &'static str,
     /// Where the widget is drawn. Left out while it is hidden.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -498,6 +513,24 @@ pub struct Widget {
     /// A meter's peak hold readout. Empty for other widgets.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub hold: String,
+    /// A metering fader's slot in words: "Signal −12.0 dB", "Not heard",
+    /// or "Not patched" (module-faces.md, The Levels face). Left out for
+    /// every other widget.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slot: Option<String>,
+    /// True for a control of a mixer strip with no cable in, drawn under
+    /// the veil (module-faces.md, The Levels face). Left out otherwise.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub quiet: bool,
+    /// A readout's status line, such as "No Send with this name" or
+    /// "2 Receives". Empty, and left out, when there is none
+    /// (panel-widgets.md, Readout).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub status: String,
+    /// True when the status line is a problem, in the warning text style.
+    /// Left out for a confirmation, such as "2 Receives".
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub status_warning: bool,
     /// The value as text, for controls, a face's words, or a step grid's
     /// lanes, each with its name and summary.
     pub text: String,
@@ -549,6 +582,11 @@ pub struct Widget {
     /// other widget (sub-patches.md, Empty slots).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inert: Option<String>,
+    /// For a control on a designed sub-patch panel that the inner mode does
+    /// not use, why: `Not used in Jump`. It still takes edits. Left out
+    /// for every other widget (panels.md, Designed panels).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unused: Option<String>,
 }
 
 /// The second value of an XY pad or a range, for the snapshot.
@@ -645,9 +683,17 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
             TextKind::Title => Some(&module.title),
             TextKind::Label(index) => module.panel.labels.get(index).map(|l| &l.text),
             TextKind::FrameTitle(index) => module.panel.frames.get(index).map(|f| &f.title),
-            TextKind::Badge | TextKind::Unknown | TextKind::Option(..) | TextKind::Value(..) => None,
+            TextKind::Badge
+            | TextKind::Unknown
+            | TextKind::Option(..)
+            | TextKind::Value(..)
+            | TextKind::Status(..)
+            | TextKind::Joiner(..) => None,
         };
-        if label.is_some_and(|label| *label != item.content) {
+        // A widget whose picture or box says what it is draws no caption at
+        // all, so none is cut.
+        let drawn = !matches!(item.kind, TextKind::Caption(_)) || !item.content.is_empty();
+        if drawn && label.is_some_and(|label| *label != item.content) {
             cut.0.push((item.kind, item.content.into_owned()));
         }
     });
@@ -661,22 +707,23 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::XyPad { .. } => "xy_pad",
         WidgetViewKind::Range { .. } => "range",
         WidgetViewKind::Number { .. } => "number",
-        WidgetViewKind::Toggle => "toggle",
-        WidgetViewKind::Radio { .. } => "radio",
+        WidgetViewKind::Toggle { .. } => "toggle",
         WidgetViewKind::Select { .. } => "select",
-        WidgetViewKind::Segmented { .. } => "segmented",
-        WidgetViewKind::Light => "light",
+        WidgetViewKind::Light { .. } => "light",
+        WidgetViewKind::Ring { .. } => "ring",
         WidgetViewKind::Readout { .. } => "readout",
         WidgetViewKind::Note { .. } => "note",
         WidgetViewKind::Meter { .. } => "meter",
         WidgetViewKind::Scope { .. } => "scope",
         WidgetViewKind::LevelHistory => "level_history",
         WidgetViewKind::Spectrum => "spectrum",
-        WidgetViewKind::XyScope => "xy_scope",
+        WidgetViewKind::XyScope { .. } => "xy_scope",
         WidgetViewKind::Shape { .. } => "shape",
         WidgetViewKind::Button => "button",
+        WidgetViewKind::Keys => "keys",
         WidgetViewKind::Face(_) => "face",
         WidgetViewKind::Grid(_) => "step_grid",
+        WidgetViewKind::Crossings(_) => "crossing_grid",
         WidgetViewKind::Curve(_) => "curve",
     }
 }
@@ -685,12 +732,12 @@ impl App {
     /// The step grid `index` on tile `tile` as text: each lane's name and
     /// summary, out of the cells the canvas draws.
     fn grid_text(&self, tile: u32, index: usize, view: &loom_canvas::GridView) -> String {
-        let widgets = &self.session.data_widgets;
-        let cells = crate::a11y::tree::GridCells {
-            data: widgets.views().grid(tile, index).cloned().unwrap_or_default(),
-            spoken: widgets.spoken(tile, index).to_vec(),
-            first: widgets.views().first(tile, index),
+        let shown = if view.larger {
+            crate::canvas::View::Larger
+        } else {
+            crate::canvas::View::Canvas
         };
+        let cells = self.session.data_widgets.cells_in(shown, tile, index);
         crate::canvas::access::grid_text(view, &cells)
     }
 
@@ -863,7 +910,11 @@ impl App {
     /// values stored it. A slot's tile says its part's line.
     fn spoken_line(&self, tile: loom_core::ModuleId) -> Option<String> {
         let module = self.session.hierarchy.part_of_slot(tile).unwrap_or(tile);
-        self.session.values.spoken(module.0).map(str::to_owned)
+        self.session
+            .values
+            .spoken(module.0)
+            .filter(|line| !line.is_empty())
+            .map(str::to_owned)
     }
 
     /// The tile `m` as the window shows it.
@@ -940,7 +991,15 @@ impl App {
                 .map(|(index, w)| {
                     let value = self.session.values.get(m.id, index).cloned().unwrap_or_default();
                     Widget {
-                        label: w.label.clone(),
+                        // A letter or a symbol draws no caption: its name
+                        // stands here, as it leads its hover text.
+                        label: if w.label.is_empty()
+                            && matches!(w.kind, WidgetViewKind::Number { .. } | WidgetViewKind::Toggle { .. })
+                        {
+                            w.hover_title().to_owned()
+                        } else {
+                            w.label.clone()
+                        },
                         shown: cut.get(&TextKind::Caption(index)).cloned(),
                         kind: kind_name(&w.kind),
                         bounds: m.widget_bounds(index).map(Rect::from),
@@ -950,7 +1009,11 @@ impl App {
                         peak: value.peak,
                         right: value.right,
                         clip: value.clip,
+                        slot: value.slot_meter.map(slot_words),
+                        quiet: value.quiet,
                         hold: value.hold,
+                        status: value.status,
+                        status_warning: value.status_warning,
                         // A face's words are a live value of their own, a step
                         // grid's are its lanes' summaries, and a curve's are its
                         // points.
@@ -995,6 +1058,7 @@ impl App {
                             .map(|face| face.handle_meanings.iter().map(|words| words.to_string()).collect())
                             .unwrap_or_default(),
                         inert: w.inert.then(|| w.hover.description.clone()),
+                        unused: w.unused.clone(),
                     }
                 })
                 .collect(),
@@ -1066,6 +1130,7 @@ impl App {
             tiles,
             cables,
             pane: self.pane_open.then(|| self.pane_shown()).flatten(),
+            larger: self.larger_shown(),
             inspector: self.inspector_model(),
             help: self.overlays.help.as_ref().map(|help| help.model.clone()),
             recent: self.overlays.recent_rows().cloned(),
@@ -1148,6 +1213,7 @@ pub fn headless(args: &Args) -> Result<App, String> {
         crate::settings::Rig::empty(),
         false,
     );
+    app.sidebar_open = args.sidebar;
     for &id in &args.select {
         // Any tile: a module, a sub-patch tile, or a port tile.
         let known = app
@@ -1198,3 +1264,19 @@ pub(crate) fn display<S: serde::Serializer>(value: &impl std::fmt::Display, s: S
 
 #[cfg(test)]
 mod tests;
+
+/// A metering fader's slot in words, for its description (module-faces.md,
+/// The Levels face): the level one decimal in dB, as a meter reads.
+pub(crate) fn slot_words(meter: loom_canvas::SlotMeter) -> String {
+    if !meter.patched {
+        "Not patched".to_string()
+    } else if !meter.heard {
+        "Not heard".to_string()
+    } else if meter.db.is_nan() || meter.db <= -60.0 {
+        "Signal below \u{2212}60 dB".to_string()
+    } else {
+        let db = meter.db;
+        let sign = if db < 0.0 { "\u{2212}" } else { "+" };
+        format!("Signal {sign}{:.1} dB", db.abs())
+    }
+}

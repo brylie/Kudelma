@@ -42,20 +42,20 @@ Shapes the balance of frequencies with two cuts, two shelves, and a mid band.
 
 ## Panel
 
-15 by 17 grid units.
+17 by 15 grid units.
 
 - Response curve face, with handles on **Low cut** (`low_cut`), **Low freq** (`low_freq`), **Low gain** (`low_gain`), **Mid freq** (`mid_freq`), **Mid gain** (`mid_gain`), **High freq** (`high_freq`), **High gain** (`high_gain`), **High cut** (`high_cut`)
+- Number: **Low cut** (`low_cut`)
+- Number: **Low freq** (`low_freq`)
+- Number: **Mid freq** (`mid_freq`)
+- Number: **High freq** (`high_freq`)
+- Number: **High cut** (`high_cut`)
 - Select: **Low slope** (`low_slope`)
-- Select: **High slope** (`high_slope`)
-- Knob: **Low cut** (`low_cut`)
-- Knob: **Low freq** (`low_freq`)
 - Knob: **Low gain** (`low_gain`)
-- Knob: **Mid freq** (`mid_freq`)
 - Knob: **Mid gain** (`mid_gain`)
-- Knob: **Mid Q** (`mid_q`)
-- Knob: **High freq** (`high_freq`)
 - Knob: **High gain** (`high_gain`)
-- Knob: **High cut** (`high_cut`)
+- Select: **High slope** (`high_slope`)
+- Knob: **Mid Q** (`mid_q`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -65,7 +65,7 @@ Use EQ to clean up and balance a sound. The signal passes through five sections 
 
 - **Low cut** removes what is below its frequency, such as rumble. It is off until you pick a slope.
 - **Low shelf** raises or lowers everything below its frequency by the same amount.
-- **Mid band** is a bell: a bump or dip centred on its frequency. Mid Q sets how narrow it is.
+- **Mid band** is a bell: a bump or dip centred on its frequency. Mid Q sets how narrow it is. It keeps its shape up to the top of the range, also at 44.1 kHz, where many digital bells grow narrower ([Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md)).
 - **High shelf** raises or lowers everything above its frequency by the same amount.
 - **High cut** removes what is above its frequency, such as hiss. It is off until you pick a slope.
 
@@ -82,7 +82,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.filter.eq@1", params: {"low_slope": 2, "low_cut": 80, "mid_freq": 500, "mid_gain": -6, "high_gain": 4}),
+        PatchModule(id: 3, kind: "loom.filter.eq@1", params: {"low_slope": "24", "low_cut": 80, "mid_freq": 500, "mid_gain": -6, "high_gain": 4}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [

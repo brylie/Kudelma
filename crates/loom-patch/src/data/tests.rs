@@ -1,6 +1,7 @@
 use super::*;
 use crate::{Held, Patch, Slot, SubPatch};
-use loom_core::{EngineConfig, EngineParts, Registry, create_engine};
+use loom_core::{EngineConfig, EngineParts, Registry, create_engine, data};
+use loom_modules::test_modules;
 use std::collections::BTreeMap;
 
 /// The test modules, and nothing else.
@@ -9,6 +10,14 @@ pub(super) fn registry() -> Arc<Registry> {
     loom_modules::register_all(&mut registry).unwrap();
     loom_modules::test_modules::register(&mut registry).unwrap();
     Arc::new(registry)
+}
+
+/// A patch with one `test.wavetable` whose `data` map is `entries`.
+fn table_with(entries: &str) -> Patch {
+    Patch::from_ron(&format!(
+        "Patch(version: 1, modules: [(id: 6, kind: \"test.wavetable@1\", data: {{{entries}}})])"
+    ))
+    .unwrap()
 }
 
 /// A patch with one `test.data` whose `data` map is `entries`.
@@ -42,7 +51,7 @@ fn an_audio_name_survives_the_graph() {
     let (parts, warnings) = load(&patch);
     assert!(!warnings.iter().any(|w| matches!(w, LoadWarning::DataNotKept { .. })));
     let node = parts.controller.graph().node(loom_core::ModuleId(6)).unwrap();
-    let index = node.descriptor.data_index("table").unwrap();
+    let index = data!(test_modules::DATA, "table").index();
     let file = node.data(index).unwrap().file().unwrap();
     assert_eq!(file.file, "Äänitys 2 (live).audio/a-6-table.1.flac");
     assert_eq!((file.frame_length, &file.slices[..]), (Some(4), &[4, 8][..]));
@@ -262,7 +271,7 @@ fn a_file_for_a_slot_that_is_never_saved_is_kept() {
     let (mut parts, _) = load(&patch);
     let id = loom_core::ModuleId(6);
     let node = parts.controller.graph().node(id).unwrap();
-    let index = node.descriptor.data_index("scratch").unwrap();
+    let index = data!(test_modules::DATA, "scratch").index();
     assert!(matches!(node.data(index), Some(SlotData::Empty)));
     let written = |controller: &loom_core::Controller| Patch::from_graph("", controller.graph()).to_ron().unwrap();
     assert!(written(&parts.controller).contains("Song.audio/a-6-scratch.1.flac"));
@@ -437,7 +446,7 @@ fn every_entry_is_visited() {
         role: "loom.role.filter@1".into(),
         part: None,
         held: BTreeMap::from([(
-            PartKey::Module("test.data@1".into()),
+            PartKey::Module(test_modules::DATA.kind()),
             Held {
                 data: buffer(),
                 ..Held::default()
@@ -466,11 +475,11 @@ fn every_entry_is_visited() {
     );
 }
 
-/// The value of `test.data`'s `wavetable` slot after `patch` loads.
+/// The value of `test.wavetable`'s `wavetable` slot after `patch` loads.
 fn wavetable_value(patch: &Patch) -> SlotData {
     let (parts, _) = load(patch);
     let node = parts.controller.graph().node(loom_core::ModuleId(6)).unwrap();
-    let index = node.descriptor.data_index("wavetable").unwrap();
+    let index = data!(test_modules::WAVETABLE, "wavetable").index();
     node.data(index).unwrap().clone()
 }
 
@@ -479,13 +488,13 @@ fn wavetable_value(patch: &Patch) -> SlotData {
 #[test]
 fn a_builtin_table_survives_the_graph() {
     let entry = r#""wavetable": Buffer(builtin: "pulse_width")"#;
-    let patch = patch_with(entry);
+    let patch = table_with(entry);
     assert_eq!(wavetable_value(&patch), SlotData::Builtin(Builtin::PulseWidth));
     for _ in 0..2 {
         let text = through_the_graph(&patch).to_ron().unwrap();
         assert!(text.contains(entry), "{text}");
     }
-    let basic = patch_with(r#""wavetable": Buffer(builtin: "basic")"#);
+    let basic = table_with(r#""wavetable": Buffer(builtin: "basic")"#);
     assert_eq!(wavetable_value(&basic), SlotData::Empty);
     assert!(!through_the_graph(&basic).to_ron().unwrap().contains(" data: {"));
 }
@@ -511,7 +520,11 @@ fn an_entry_this_build_cannot_read_is_kept() {
         ("audio", r#"Buffer(builtin: "harmonics")"#),
     ] {
         let entry = format!("\"{slot}\": {text}");
-        let patch = patch_with(&entry);
+        let patch = if slot == "wavetable" {
+            table_with(&entry)
+        } else {
+            patch_with(&entry)
+        };
         if slot == "wavetable" {
             assert!(matches!(PatchData::from_text(text), PatchData::Raw(_)), "{text}");
             assert_eq!(wavetable_value(&patch), SlotData::Empty, "{text}");
@@ -529,16 +542,9 @@ fn an_entry_this_build_cannot_read_is_kept() {
 #[test]
 fn a_wavetable_writes_its_frame_length() {
     let written = |frame_length: Option<u32>| {
-        let (mut parts, _) = load(&patch_with(""));
+        let (mut parts, _) = load(&table_with(""));
         let id = loom_core::ModuleId(6);
-        let index = parts
-            .controller
-            .graph()
-            .node(id)
-            .unwrap()
-            .descriptor
-            .data_index("wavetable")
-            .unwrap();
+        let index = data!(test_modules::WAVETABLE, "wavetable").index();
         let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(frame_length);
         parts
             .controller
@@ -559,7 +565,7 @@ fn a_wavetable_writes_its_frame_length() {
         let text = written(default);
         assert!(text.contains("a-6-wavetable.1.flac\")"), "{text}");
     }
-    let file = |text: &str| match wavetable_value(&patch_with(text)) {
+    let file = |text: &str| match wavetable_value(&table_with(text)) {
         SlotData::File(file) => file.frame_length,
         other => panic!("{other:?}"),
     };
@@ -579,16 +585,9 @@ fn audio_put_back_keeps_its_frame_length() {
         (Some(1_024), "a-6-wavetable.1.flac\", frame_length: Some(1024))"),
         (Some(2_048), "a-6-wavetable.1.flac\")"),
     ] {
-        let (mut parts, _) = load(&patch_with(""));
+        let (mut parts, _) = load(&table_with(""));
         let id = loom_core::ModuleId(6);
-        let index = parts
-            .controller
-            .graph()
-            .node(id)
-            .unwrap()
-            .descriptor
-            .data_index("wavetable")
-            .unwrap();
+        let index = data!(test_modules::WAVETABLE, "wavetable").index();
         let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(frame_length);
         parts
             .controller
@@ -611,16 +610,9 @@ fn audio_put_back_keeps_its_frame_length() {
 /// slot's, and a paste into a place with no entry must not read it as 2,048.
 #[test]
 fn audio_with_no_frame_length_keeps_the_entry_length_through_a_paste() {
-    let (mut parts, _) = load(&patch_with(""));
+    let (mut parts, _) = load(&table_with(""));
     let id = loom_core::ModuleId(6);
-    let index = parts
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .descriptor
-        .data_index("wavetable")
-        .unwrap();
+    let index = data!(test_modules::WAVETABLE, "wavetable").index();
     let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(None);
     parts
         .controller
@@ -657,7 +649,7 @@ fn a_wavetable_file_is_written_back_as_it_was() {
         r#""wavetable": Buffer(file: "Song.audio/a.flac")"#,
         r#""wavetable": Buffer(file: "Song.audio/a.flac", frame_length: Some(1024))"#,
     ] {
-        let once = through_the_graph(&patch_with(entry));
+        let once = through_the_graph(&table_with(entry));
         let twice = through_the_graph(&once);
         let text = twice.to_ron().unwrap();
         assert!(text.contains(entry), "{text}");

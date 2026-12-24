@@ -65,6 +65,11 @@ impl Controller {
         self.send_engine_values(values, tables)?;
         for (module, index, data) in changes {
             let node = self.graph.nodes.get_mut(&module).expect("checked above");
+            // A link's name decides its cables, so the next commit compiles
+            // (ADR-0083).
+            if node.descriptor.role.link().is_some() && node.data[index] != data {
+                self.dirty = true;
+            }
             node.data[index] = data;
             self.data_revision = self.data_revision.wrapping_add(1);
         }

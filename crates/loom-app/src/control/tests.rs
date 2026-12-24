@@ -6,6 +6,8 @@
 use super::run::{Region, crop, crop_region, save_screenshot, search};
 use super::transport::*;
 use super::*;
+use loom_core::{input, output, param};
+use loom_modules::{display, env, filter, io, lfo, logic, math, midi, osc, test_modules, time, transport};
 use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 use std::cell::RefCell;
@@ -59,7 +61,7 @@ fn stepped_app() -> Stepped {
     });
     let app = App::boot_with(
         crate::Args {
-            patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+            patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
             no_audio: false,
             ..crate::tests::app_args()
         },
@@ -345,7 +347,7 @@ fn serve_script(app: &mut App, script: &'static str, vars: &'static [(&'static s
 #[test]
 fn a_script_takes_values_from_the_environment() {
     let mut app = App::new(crate::Args {
-        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
         ..crate::tests::app_args()
     });
     let script = r#"{"cmd": "set", "module": 4, "param": "cutoff", "value": "${LOOM_TEST_VALUE}"}"#;
@@ -417,7 +419,7 @@ fn an_unset_variable_quits_even_when_stdout_is_closed() {
 /// of another level.
 #[test]
 fn select_and_remove_take_the_tiles_of_the_level_shown() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/nested-subtractive.ron");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/nested-subtractive.ron");
     let mut app = crate::tests::app_with_text(&std::fs::read_to_string(path).unwrap());
 
     // The Voice is tile 2 at the top: a sub-patch tile.
@@ -446,6 +448,42 @@ fn select_and_remove_take_the_tiles_of_the_level_shown() {
     let remove = format!(r#"{{"cmd": "remove", "modules": [{filter}]}}"#);
     assert_eq!(run(&mut app, &remove), Ok(Map::new()));
     assert!(app.session.scene.module(filter).is_none(), "the Filter tile is gone");
+}
+
+/// `connect` and `disconnect` reach a sub-patch tile's ports, as a dragged
+/// cable does, though the engine's flattened graph does not hold the tile.
+/// A port the tile lacks is named in the error.
+#[test]
+fn connect_reaches_a_sub_patch_tiles_ports() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/nested-subtractive.ron");
+    let mut app = crate::tests::app_with_text(&std::fs::read_to_string(path).unwrap());
+    let cables = |app: &App| app.session.controller.graph().cables().count();
+    let before = cables(&app);
+
+    // The Voice is tile 2: its `filter` output feeds the scope already, and
+    // now also the Audio Out's input, in place of its `out`.
+    assert_eq!(
+        run(&mut app, r#"{"cmd": "connect", "from": "2:filter", "to": "9:in"}"#),
+        Ok(Map::new())
+    );
+    assert_eq!(cables(&app), before, "the new cable takes the old one's place");
+    assert_eq!(
+        run(&mut app, r#"{"cmd": "disconnect", "to": "2:gate"}"#),
+        Ok(Map::new())
+    );
+    assert_eq!(
+        run(&mut app, r#"{"cmd": "connect", "from": "1:gate", "to": "2:gate"}"#),
+        Ok(Map::new())
+    );
+    assert_eq!(cables(&app), before);
+    assert_eq!(
+        run(&mut app, r#"{"cmd": "connect", "from": "2:nope", "to": "9:in"}"#),
+        Err("module 2 has no output `nope`".to_string())
+    );
+    assert_eq!(
+        run(&mut app, r#"{"cmd": "connect", "from": "99:out", "to": "9:in"}"#),
+        Err("no module 99".to_string())
+    );
 }
 
 #[test]
@@ -529,7 +567,7 @@ fn commands_change_the_app_as_the_ui_would() {
     let scope = ModuleId(scope["module"].as_u64().unwrap() as u32);
     assert_eq!(
         app.session.controller.graph().node(scope).unwrap().descriptor.id,
-        "loom.display.scope"
+        display::SCOPE.id
     );
     assert!(
         app.session
@@ -548,6 +586,21 @@ fn commands_change_the_app_as_the_ui_would() {
 
     assert_eq!(run(&mut app, r#"{"cmd": "quit"}"#), Ok(Map::new()));
     assert!(app.quit);
+}
+
+/// `toolbar sidebar` opens and closes the sidebar, as its button does. The
+/// app starts with it closed (visual-system.md, The sidebar).
+#[test]
+fn a_script_opens_and_closes_the_sidebar() {
+    let mut app = stepped_app();
+    assert!(!app.sidebar_open);
+    for open in [true, false] {
+        assert_eq!(
+            run(&mut app, r#"{"cmd": "toolbar", "button": "sidebar"}"#),
+            Ok(Map::new())
+        );
+        assert_eq!(app.sidebar_open, open);
+    }
 }
 
 /// The MIDI learn check from #256: turn learn mode on, arm a control,
@@ -683,7 +736,7 @@ fn a_script_changes_a_mappings_options() {
 }
 
 /// While a pickup waits, the hardware's position shows as a ghost mark on the
-/// inspector row and the tile, and the value stays. When the pickup catches,
+/// tile's knob, and the value stays. When the pickup catches,
 /// the ghost goes and the value moves, on the tile and in the inspector, by
 /// the time the app answers: the first redraw after the control change
 /// (midi-learn.md, Acceptance criteria).
@@ -711,10 +764,7 @@ fn a_waiting_pickup_shows_a_ghost_until_it_catches() {
         .position(|widget| widget.binds("cutoff"))
         .unwrap();
     let start = cutoff_row(&mut app)["mode"]["edit"]["position"].as_f64().unwrap();
-    assert!(
-        cutoff_row(&mut app)["mapping_options"]["ghost"].is_null(),
-        "no move yet"
-    );
+    assert_eq!(app.session.values.get(4, knob).unwrap().ghost, None, "no move yet");
 
     // Far away on one side: it waits.
     let (far, other) = if start < 0.5 { (127_u8, 0_u8) } else { (0_u8, 127_u8) };
@@ -732,7 +782,6 @@ fn a_waiting_pickup_shows_a_ghost_until_it_catches() {
         "the value stays"
     );
     let ghost = f32::from(far) / 127.0;
-    assert_eq!(row["mapping_options"]["ghost"].as_f64().unwrap() as f32, ghost, "{row}");
     assert_eq!(app.session.values.get(4, knob).unwrap().ghost, Some(ghost));
     assert!(app.session.values.get(4, knob).unwrap().position as f64 == start);
 
@@ -751,7 +800,6 @@ fn a_waiting_pickup_shows_a_ghost_until_it_catches() {
         position,
         "{row}"
     );
-    assert!(row["mapping_options"]["ghost"].is_null(), "{row}");
     assert_eq!(app.session.values.get(4, knob).unwrap().ghost, None);
     assert_eq!(app.session.values.get(4, knob).unwrap().position, position);
     assert!(
@@ -760,11 +808,12 @@ fn a_waiting_pickup_shows_a_ghost_until_it_catches() {
     );
 }
 
-/// A row with choice names has no travel, so a waiting pickup draws no ghost
-/// on it. Neither does a learn mode row, which has no slider (midi-learn.md,
-/// Mapping modes).
+/// An inspector row draws no ghost mark for a waiting pickup: a row with
+/// choice names has no travel, and a number's value box shows its value as
+/// text, so the mark stays on the tile's knob (midi-learn.md, Seeing a
+/// waiting pickup).
 #[test]
-fn a_row_with_no_slider_shows_no_ghost() {
+fn an_inspector_row_shows_no_ghost() {
     let mut app = app_with_mapped_cutoff();
     let ok = Ok(Map::new());
     let (module, index) = app
@@ -810,7 +859,7 @@ fn a_row_with_no_slider_shows_no_ghost() {
     assert_eq!(row["mapping_options"]["mode"], json!("Pickup"), "{row}");
     assert!(row["mapping_options"]["ghost"].is_null(), "{row}");
 
-    // A slider row loses its mark in learn mode too.
+    // A number's row has none either, while the knob's ghost waits.
     let mut app = app_with_mapped_cutoff();
     assert_eq!(
         run(
@@ -828,9 +877,14 @@ fn a_row_with_no_slider_shows_no_ghost() {
         ),
         ok
     );
-    assert!(!cutoff_row(&mut app)["mapping_options"]["ghost"].is_null());
-    assert_eq!(run(&mut app, r#"{"cmd": "toolbar", "button": "learn"}"#), ok);
-    assert!(cutoff_row(&mut app)["mapping_options"]["ghost"].is_null());
+    let cutoff = param!(filter::SVF, "cutoff").index();
+    assert!(
+        app.session.learn.ghosts().shown().contains_key(&(4, cutoff)),
+        "the knob's ghost waits"
+    );
+    let row = cutoff_row(&mut app);
+    assert_eq!(row["mapping_options"]["mode"], json!("Pickup"), "{row}");
+    assert!(row["mapping_options"]["ghost"].is_null(), "{row}");
 }
 
 /// `sample` records a knob's live value once per frame (#255): with a
@@ -842,17 +896,9 @@ fn sample_follows_a_live_value_frame_by_frame() {
     // frame count does not depend on how fast this machine draws. A
     // held envelope stands in for a played note, which needs audio.
     let (mut app, env) = held_envelope();
-    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let filter = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
-    let resonance = app
-        .session
-        .controller
-        .graph()
-        .node(filter)
-        .unwrap()
-        .descriptor
-        .param_index("resonance")
-        .unwrap();
+    let resonance = param!(filter::SVF, "resonance").index();
     let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
         source: loom_core::OutputRef {
             module: ModuleId(env),
@@ -897,13 +943,16 @@ fn sample_follows_a_live_value_frame_by_frame() {
 #[test]
 fn sample_reads_the_named_value_of_a_two_value_widget() {
     let (mut app, env) = held_envelope();
-    let pad = app.session.controller.add_module("test.panel").unwrap();
-    app.session.controller.set_param_named(pad, "pad_x", 0.2).unwrap();
+    let pad = app.session.controller.add_module(&test_modules::PANEL).unwrap();
+    app.session
+        .controller
+        .set(pad, param!(test_modules::PANEL, "pad_x"), 0.2)
+        .unwrap();
     app.commit();
     let node = app.session.controller.graph().node(pad).unwrap();
-    let pad_x = node.descriptor.param_index("pad_x").unwrap();
+    let pad_x = param!(test_modules::PANEL, "pad_x").index();
     let y_position = node
-        .spec(node.descriptor.param_index("pad_y").unwrap())
+        .spec(param!(test_modules::PANEL, "pad_y").index())
         .unwrap()
         .normalize(1_000.0);
     let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
@@ -941,7 +990,7 @@ fn sample_reads_the_named_value_of_a_two_value_widget() {
 #[test]
 fn removing_the_sampled_module_ends_the_sample() {
     let mut app = App::new(crate::Args {
-        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
         ..crate::tests::app_args()
     });
     let (sender, receiver) = std::sync::mpsc::channel();
@@ -968,12 +1017,24 @@ fn removing_the_sampled_module_ends_the_sample() {
 /// light and output move. Returns the app and the envelope's ID.
 fn held_envelope() -> (App, u32) {
     let mut app = App::new(crate::tests::app_args());
-    let gate = app.session.controller.add_module("loom.math.constant").unwrap();
-    app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
-    app.session.controller.set_param_named(env, "decay", 0.3).unwrap();
-    app.session.controller.set_param_named(env, "sustain", 0.2).unwrap();
-    app.session.controller.connect_named(gate, "out", env, "gate").unwrap();
+    let gate = app.session.controller.add_module(&math::CONSTANT).unwrap();
+    app.session
+        .controller
+        .set(gate, param!(math::CONSTANT, "value"), 1.0)
+        .unwrap();
+    let env = app.session.controller.add_module(&env::ENVELOPE).unwrap();
+    app.session
+        .controller
+        .set(env, param!(env::ENVELOPE, "decay"), 0.3)
+        .unwrap();
+    app.session
+        .controller
+        .set(env, param!(env::ENVELOPE, "sustain"), 0.2)
+        .unwrap();
+    app.session
+        .controller
+        .connect_ports(gate, output!(math::CONSTANT, "out"), env, input!(env::ENVELOPE, "gate"))
+        .unwrap();
     app.commit();
     (app, env.0)
 }
@@ -1013,12 +1074,34 @@ fn run_playing(app: &mut App, line: &str) -> Answer {
     receiver.try_recv().expect("answered")
 }
 
-/// `sample` records a light: its brightness (`position`) changes while
-/// the envelope behind it falls from its peak to its sustain.
+/// An idle-engine app with the test panel module, whose `lit` light shows
+/// its `on` parameter, which an 8 Hz LFO moves. Returns the app and the
+/// panel module's ID.
+fn lit_by_an_lfo() -> (App, u32) {
+    let mut app = App::new(crate::tests::app_args());
+    let lfo = app.session.controller.add_module(&lfo::LFO).unwrap();
+    app.session.controller.set(lfo, param!(lfo::LFO, "rate"), 8.0).unwrap();
+    let panel = app.session.controller.add_module(&test_modules::PANEL).unwrap();
+    app.session
+        .controller
+        .assign(
+            lfo,
+            output!(lfo::LFO, "out"),
+            panel,
+            param!(test_modules::PANEL, "on"),
+            1.0,
+        )
+        .unwrap();
+    app.commit();
+    (app, panel.0)
+}
+
+/// `sample` records a light: its brightness (`position`) changes while an
+/// LFO moves the value behind it.
 #[test]
 fn sample_records_a_light() {
-    let (mut app, env) = held_envelope();
-    let line = format!(r#"{{"cmd": "sample", "target": "{env}:level", "ms": 400}}"#);
+    let (mut app, panel) = lit_by_an_lfo();
+    let line = format!(r#"{{"cmd": "sample", "target": "{panel}:lit", "ms": 400}}"#);
     let sample = run_playing(&mut app, &line).unwrap();
     let frames = sample["frames"].as_array().unwrap();
     assert!(frames.len() >= 2, "{sample:?}");
@@ -1064,7 +1147,7 @@ fn sample_records_a_meter() {
 #[test]
 fn opening_a_patch_ends_a_running_sample() {
     let mut app = App::new(crate::Args {
-        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
         ..crate::tests::app_args()
     });
     let (sender, receiver) = std::sync::mpsc::channel();
@@ -1081,7 +1164,7 @@ fn opening_a_patch_ends_a_running_sample() {
     }
     assert!(receiver.try_recv().is_err(), "still sampling");
     // Module 4 of this patch also has a `resonance` control.
-    let patch = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    let patch = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     assert!(app.replace(crate::Source::File(&patch)));
     assert_eq!(
         receiver.try_recv().unwrap().unwrap_err(),
@@ -1098,7 +1181,7 @@ fn opening_a_patch_ends_a_running_sample() {
 #[test]
 fn the_open_command_opens_an_example_as_a_copy() {
     let mut app = App::new(crate::tests::app_args());
-    let examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     app.run_files.set_examples(Some(examples.clone()));
     let path = examples.join("subtractive.ron");
     let line = serde_json::json!({ "cmd": "open", "path": path }).to_string();
@@ -1262,7 +1345,7 @@ fn save_selection_writes_a_group_and_answers_when_written() {
         .controller
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.kind().starts_with("loom.clock.transport"))
+        .find(|(_, node)| node.descriptor.kind().starts_with(transport::TRANSPORT.id))
         .map(|(id, _)| id.0)
         .expect("a patch has a Transport");
     app.session.selection = [transport].into();
@@ -1584,7 +1667,7 @@ fn toolbar_commands_follow_the_visible_button_model() {
     app.arrow_event(crate::edits::ArrowEvent::Step(std::time::Instant::now()));
     assert_matches_view(&app);
     app.end_gesture();
-    let module = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
+    let module = app.session.controller.add_module(&filter::SVF).unwrap().0;
     app.commit();
     app.edit(|app| app.set_param(module, 0, 0.25));
     assert_matches_view(&app);
@@ -1604,7 +1687,7 @@ fn opening_a_patch_keeps_waiting_answers() {
     };
     let _ = app.send(Message::Control(call));
     assert!(app.control_waiting());
-    let patch = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/sine.ron");
+    let patch = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/sine.ron");
     assert!(app.replace(crate::Source::File(&patch)));
     for _ in 0..FRAMES_BEFORE_ANSWER {
         let _ = app.send(Message::ControlFrame(Instant::now()));
@@ -1648,16 +1731,7 @@ fn locate_agrees_with_the_ui_harness() {
 fn pointer_ui() -> crate::ui_test::Ui {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     ui.app_mut().pointer = crate::pointer::Pointer::new(true);
-    let resonance = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(ModuleId(4))
-        .unwrap()
-        .descriptor
-        .param_index("resonance")
-        .unwrap();
+    let resonance = param!(filter::SVF, "resonance").index();
     let _ = ui
         .app_mut()
         .send(Message::Modulation(crate::modulation::Message::Assign {
@@ -1704,12 +1778,7 @@ fn drive(ui: &mut crate::ui_test::Ui, line: &str) -> (Answer, Vec<Message>) {
 #[test]
 fn a_script_reads_the_typed_field_from_the_snapshot() {
     let mut ui = typing_ui();
-    let id = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.filter.multimode")
-        .unwrap();
+    let id = ui.app_mut().session.controller.add_module(&filter::SVF).unwrap();
     ui.app_mut().commit();
     let _ = ui
         .app_mut()
@@ -1744,6 +1813,8 @@ fn a_script_hovers_a_step_grid_by_its_slot() {
     let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
     let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
     ui.app_mut().pointer = crate::pointer::Pointer::new(true);
+    // The whole tile is in view, every grid of it.
+    ui.resize(1800.0, 1400.0);
     ui.centre_on(1);
     ui.zoom_canvas(1.0);
     run_ui(&mut ui, r#"{"cmd": "hover", "target": "1:data:length"}"#).unwrap();
@@ -1807,16 +1878,7 @@ fn a_script_drags_a_range_arc() {
     let resonance = |ui: &crate::ui_test::Ui| ui.app().session.controller.graph().node(ModuleId(4)).unwrap().params[1];
     let (before, value) = (depth(&ui), resonance(&ui));
     // On the depth ring beside the knob.
-    let index = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(ModuleId(4))
-        .unwrap()
-        .descriptor
-        .param_index("resonance")
-        .unwrap();
+    let index = param!(filter::SVF, "resonance").index();
     let widget = ui
         .app()
         .session
@@ -2032,9 +2094,16 @@ fn a_search_answers_locate_and_refuses_a_missing_screenshot_target() {
 #[test]
 fn the_snapshot_names_what_the_pointer_is_on_and_does() {
     let mut ui = pointer_ui();
-    run_ui(&mut ui, r#"{"cmd": "hover", "target": "5:level"}"#).unwrap();
+    let memory = ui.app_mut().session.controller.add_module(&logic::MEMORY).unwrap().0;
+    ui.app_mut().session.positions.insert(memory, (600.0, 0.0));
+    ui.app_mut().commit();
+    ui.redraw();
+    run_ui(&mut ui, &format!(r#"{{"cmd": "hover", "target": "{memory}:state"}}"#)).unwrap();
     // The canvas hits a light as part of its tile.
-    assert_eq!(pointer_of(&mut ui)["hover"], json!({"kind": "tile", "target": "5"}));
+    assert_eq!(
+        pointer_of(&mut ui)["hover"],
+        json!({"kind": "tile", "target": memory.to_string()})
+    );
     run_ui(&mut ui, r#"{"cmd": "press", "target": "4:cutoff"}"#).unwrap();
     assert_eq!(
         pointer_of(&mut ui)["drag"],
@@ -2104,7 +2173,7 @@ fn more_pointer_commands_are_refused() {
 #[test]
 fn keys_reach_the_open_browser_and_the_bar_draws_the_clock() {
     let app = App::new(crate::Args {
-        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
         fake_audio: true,
         no_audio: false,
         ..crate::tests::app_args()
@@ -2224,7 +2293,7 @@ fn type_filters_the_open_browser() {
     let browser = ui.app().overlays.browser().unwrap();
     let names: Vec<&str> = browser.results().iter().map(|d| d.id).collect();
     assert!(names.len() < before, "the list was filtered");
-    assert!(names.contains(&"loom.filter.all-pass"), "found {names:?}");
+    assert!(names.contains(&time::ALLPASS.id), "found {names:?}");
 }
 
 /// With no text field in focus nothing is typed. A letter would otherwise
@@ -2323,20 +2392,8 @@ fn pointer_commands_refuse_what_they_cannot_aim_at() {
 #[test]
 fn locate_finds_lights_and_meters() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
-    let env = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.mod.envelope")
-        .unwrap()
-        .0;
-    let meter = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.display.meter")
-        .unwrap()
-        .0;
+    let env = ui.app_mut().session.controller.add_module(&logic::MEMORY).unwrap().0;
+    let meter = ui.app_mut().session.controller.add_module(&display::METER).unwrap().0;
     ui.app_mut().commit();
     ui.redraw();
     let found = Found {
@@ -2369,9 +2426,9 @@ fn locate_finds_lights_and_meters() {
         .panel
         .widgets
         .iter()
-        .position(|w| w.binds("level"))
+        .position(|w| w.binds("state"))
         .unwrap();
-    let rect = locate(ui.app(), &format!("{env}:level"), &found).unwrap();
+    let rect = locate(ui.app(), &format!("{env}:state"), &found).unwrap();
     assert!(near(rect.center(), centre(env, light)));
     let rect = locate(ui.app(), &format!("{meter}:display:out"), &found).unwrap();
     assert!(near(rect.center(), centre(meter, 0)));
@@ -2428,7 +2485,7 @@ fn screenshot_fields_are_checked() {
 fn on_fake_devices(name: &str, fake: &std::rc::Rc<crate::devices::fake::Fake>) -> (TempDir, App) {
     let dir = TempDir::new(&format!("control-{name}"));
     let args = crate::Args {
-        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
+        patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron")),
         no_audio: false,
         no_recovery: true,
         devices: crate::devices::Options {
@@ -2798,7 +2855,12 @@ fn open_and_save_failures_answer_with_the_reason() {
 #[test]
 fn a_script_types_an_exact_value() {
     let mut ui = crate::ui_test::Ui::open("sine.ron");
-    let id = ui.app_mut().session.controller.add_module("test.panel").unwrap();
+    let id = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module(&test_modules::PANEL)
+        .unwrap();
     ui.app_mut().refresh();
     ui.step::<crate::ui_test::Input>(&[]);
     let _ = ui
@@ -2813,7 +2875,7 @@ fn a_script_types_an_exact_value() {
         run_ui(&mut ui, &format!(r#"{{"cmd": "key", "key": "{key}"}}"#)).unwrap();
     }
     let node = ui.app().session.controller.graph().node(id).unwrap();
-    assert_eq!(node.params[node.descriptor.param_index("cutoff").unwrap()], 440.0);
+    assert_eq!(node.params[param!(test_modules::PANEL, "cutoff").index()], 440.0);
 }
 
 /// An app with the control channel on and unsaved changes.
@@ -2821,7 +2883,7 @@ fn scripted_with_changes() -> App {
     let mut app = App::new(crate::tests::app_args());
     app.control.push(Listener::Script(PathBuf::from("unused")));
     app.edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     assert!(app.unsaved());
@@ -2838,7 +2900,7 @@ fn commands_never_raise_the_question() {
     assert!(!app.unsaved());
 
     let mut app = scripted_with_changes();
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/sine.ron");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/sine.ron");
     run(
         &mut app,
         &serde_json::json!({ "cmd": "open", "path": path }).to_string(),
@@ -2871,7 +2933,7 @@ fn a_script_can_raise_and_answer_the_question() {
     run(&mut app, r#"{"cmd": "toolbar", "button": "new"}"#).unwrap();
     let snapshot = run(&mut app, r#"{"cmd": "snapshot"}"#).unwrap();
     let question = &snapshot["snapshot"]["question"];
-    assert_eq!(question["buttons"], serde_json::json!(["save", "dont-save", "cancel"]));
+    assert_eq!(question["buttons"], serde_json::json!(["dont-save", "cancel", "save"]));
     assert_eq!(question["highlight"], "save");
     assert!(app.unsaved(), "it waits for the answer");
 
@@ -2934,7 +2996,7 @@ fn scripted_with_a_file(name: &str) -> (App, loom_test::TempDir, PathBuf) {
     let line = serde_json::json!({ "cmd": "open", "path": file }).to_string();
     run(&mut app, &line).unwrap();
     app.edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     (app, dir, folder)
@@ -3009,7 +3071,7 @@ fn a_scripted_panic_key_works_over_a_question() {
 fn a_scripted_space_gives_the_focused_answer() {
     let mut ui = typing_ui();
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     run_ui(&mut ui, r#"{"cmd": "toolbar", "button": "new"}"#).unwrap();
@@ -3064,7 +3126,7 @@ fn the_audio_field_reports_the_input_stream() {
     let input = |app: &mut App| run(app, r#"{"cmd": "snapshot"}"#).unwrap()["audio"]["input"].clone();
     assert_eq!(input(&mut app), json!({"device": null, "state": "off"}));
 
-    let module = app.session.controller.add_module("loom.io.audio-in").unwrap();
+    let module = app.session.controller.add_module(&io::AUDIO_IN).unwrap();
     assert!(app.commit());
     app.sync_audio_input();
     assert_eq!(input(&mut app), json!({"device": "Fake Mic", "state": "open"}));
@@ -3087,14 +3149,13 @@ fn the_audio_field_reports_the_input_stream() {
 fn an_audio_command_leaves_an_open_panel_alone() {
     use crate::devices::fake::{self, Fake};
     use crate::input_owner::InputOwner;
-    use crate::overlays::Overlay;
     let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A"), fake::device("Fake B")], &[]));
     let (_dir, mut app) = on_fake_devices("audio-over-panel", &fake);
-    app.overlays.open(Overlay::RecentList(Vec::new()));
+    app.overlays.open_file_with_recent(Vec::new());
 
     run(&mut app, r#"{"cmd": "audio", "device": "fake b"}"#).unwrap();
 
-    assert_eq!(app.input_owner(), InputOwner::RecentList);
+    assert_eq!(app.input_owner(), InputOwner::TileMenu);
     assert_eq!(
         app.rig.shown_audio().device,
         crate::preferences::DeviceChoice::Named("Fake B".into())
@@ -3172,12 +3233,12 @@ fn locate_takes_a_ui_id_as_text() {
         found.ours = ui.runtime().bounds(&id.parse().unwrap());
         found
     };
-    let undo = locate(ui.app(), "toolbar/undo", &ours("toolbar/undo")).unwrap();
-    let label = ui.runtime().text_bounds("Undo").expect("the toolbar shows Undo");
-    assert!(undo.contains(label.center()), "the button holds its label");
-    assert!(undo.width < 200.0, "the button, not the toolbar");
+    let file = locate(ui.app(), "toolbar/file", &ours("toolbar/file")).unwrap();
+    let label = ui.runtime().text_bounds("File").expect("the toolbar shows File");
+    assert!(file.contains(label.center()), "the button holds its label");
+    assert!(file.width < 200.0, "the button, not the toolbar");
     let toolbar = locate(ui.app(), "toolbar", &ours("toolbar")).unwrap();
-    assert!(toolbar.contains(undo.center()));
+    assert!(toolbar.contains(file.center()));
     for id in [
         "panel/inspector",
         "panel/matrix",
@@ -3301,7 +3362,7 @@ fn a_part_scrolled_out_of_view_is_not_located() {
         .app_mut()
         .session
         .controller
-        .add_module("test.panel")
+        .add_module(&test_modules::PANEL)
         .expect("the test modules are registered in tests")
         .0;
     ui.app_mut().commit();
@@ -3425,7 +3486,7 @@ fn a_command_answers_after_its_messages_ran() {
     let mut app = crate::ui_test::open_app("subtractive.ron");
     let cutoff = |app: &App| {
         let node = app.session.controller.graph().node(ModuleId(4)).unwrap();
-        node.params[node.descriptor.param_index("cutoff").unwrap()]
+        node.params[param!(filter::SVF, "cutoff").index()]
     };
     let before = cutoff(&app);
     let (sender, receiver) = std::sync::mpsc::channel();
@@ -3473,16 +3534,13 @@ fn the_control_watcher_hands_each_call_to_the_app() {
 #[test]
 fn voice_count_crossings_switch_mode_and_undo_together() {
     let mut app = crate::tests::app();
-    app.add_module(
-        loom_modules::registry().resolve("loom.io.midi-note").unwrap(),
-        loom_ui_core::Point::new(100.0, 100.0),
-    );
+    app.add_module(&midi::NOTE_IN, loom_ui_core::Point::new(100.0, 100.0));
     let module = *app.session.selection.iter().next().unwrap();
     let values = |app: &App| {
         let node = app.session.controller.graph().node(ModuleId(module)).unwrap();
         (
-            node.params[node.descriptor.param_index("voices").unwrap()],
-            node.params[node.descriptor.param_index("mode").unwrap()],
+            node.params[param!(midi::NOTE_IN, "voices").index()],
+            node.params[param!(midi::NOTE_IN, "mode").index()],
         )
     };
     let set = |app: &mut App, param: &str, value: f32| {
@@ -3503,7 +3561,7 @@ fn voice_count_crossings_switch_mode_and_undo_together() {
     set(&mut app, "mode", 3.0);
     assert_eq!(values(&app), (8.0, 3.0));
     let node = app.session.controller.graph().node(ModuleId(module)).unwrap();
-    let mode = node.descriptor.param_index("mode").unwrap();
+    let mode = param!(midi::NOTE_IN, "mode").index();
     assert_eq!(
         node.control_spec(mode).unwrap().options.choices,
         &["Oldest", "Quietest"]
@@ -3574,7 +3632,7 @@ fn locate_waits_once_for_the_draw_after_a_rebuild() {
     let heard = ui.deliver(Message::Located {
         call,
         target: "stats/learning".to_string(),
-        found,
+        found: Box::new(found),
         then: crate::control::AfterSearch::Locate,
     });
     assert!(receiver.try_recv().is_err(), "not answered before the draw: {heard:?}");
@@ -3645,7 +3703,7 @@ fn locate_on_the_canvas_does_not_wait_for_a_rebuild() {
     let _ = ui.deliver(Message::Located {
         call,
         target: "4".to_string(),
-        found,
+        found: Box::new(found),
         then: crate::control::AfterSearch::Locate,
     });
     let reply = receiver
@@ -3701,7 +3759,7 @@ fn locate_on_a_missing_module_answers_at_once() {
     let _ = ui.deliver(Message::Located {
         call,
         target: "999999".to_string(),
-        found,
+        found: Box::new(found),
         then: crate::control::AfterSearch::Locate,
     });
     let reply = receiver.try_recv().expect("answered before any draw");
@@ -4019,7 +4077,7 @@ fn a_scripted_tab_after_a_click_stays_in_the_column() {
         (Vec::new(), crate::patch_info::authors_part(), ids::patch()),
         (
             vec![4],
-            ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "field"),
+            ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "value"),
             ids::panel(4),
         ),
         (
@@ -4077,19 +4135,16 @@ fn a_scripted_tab_after_a_click_stays_in_the_column() {
 fn save_commits_a_draft_or_says_why_not() {
     let dir = loom_test::TempDir::new("control-save-draft");
     let mut app = crate::tests::app();
-    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let filter = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
-    let index = {
-        let node = app.session.controller.graph().node(filter).unwrap();
-        loom_core::ModuleNames::parameter_index(node, "cutoff").unwrap()
-    };
+    let index = { param!(filter::SVF, "cutoff").index() };
     let cutoff = |path: &std::path::Path| {
         crate::patch_file::load(path)
             .unwrap()
             .modules
             .iter()
             .find(|module| module.id == filter.0)
-            .and_then(|module| module.params.get("cutoff").copied())
+            .and_then(|module| module.params.get("cutoff").and_then(loom_core::SavedValue::number))
     };
 
     app.type_value_draft(filter.0, index, "1234".into());

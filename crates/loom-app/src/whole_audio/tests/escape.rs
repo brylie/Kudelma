@@ -66,7 +66,7 @@ fn what_has_escape_comes_first() {
     let preferences = |ui: &mut Ui| ui.app_mut().toggle_preferences();
     let menu = |ui: &mut Ui| {
         ui.app_mut().rig.recent.remember(Path::new("Some.ron")).unwrap();
-        ui.app_mut().open_recent_list();
+        ui.app_mut().open_recent(false);
     };
     let help = |ui: &mut Ui| {
         ui.app_mut().overlays.help = Some(crate::help::Help::shortcuts());
@@ -115,7 +115,7 @@ fn what_has_escape_comes_first() {
 #[test]
 fn each_part_is_left_first() {
     let toolbar = |ui: &mut Ui| {
-        let button = crate::toolbar::toolbar_id().with("new");
+        let button = crate::toolbar::toolbar_id().with("file");
         ui.send(AppMessage::ToolbarFocus(Some(button)));
     };
     let inspector = |ui: &mut Ui| ui.focus(&crate::patch_info::tags_part());
@@ -163,8 +163,7 @@ fn a_draft_goes_first() {
     let dir = library("escape-draft");
     let (mut ui, held) = waiting(&dir);
     ui.app_mut().session.value_draft = Some(crate::controls::ValueDraft {
-        module: 2,
-        index: 0,
+        of: crate::controls::Drafted::Value { module: 2, index: 0 },
         draft: loom_canvas::TypedDraft::new("1".to_string(), |_| Ok(())),
     });
     escape(&mut ui);

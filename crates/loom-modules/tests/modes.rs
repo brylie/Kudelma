@@ -8,8 +8,9 @@
 use crate::common;
 
 use common::{SAMPLE_RATE, render, render_with};
-use loom_core::{EngineConfig, EngineParts, ModuleId, ModuleNames, OutputSafety, create_engine};
+use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine, param};
 use loom_dsp::blend;
+use loom_modules::{math, structure};
 use loom_patch::flatten::{ADDED_STEP, COPY_STEP, MEMBER_STEP};
 use loom_patch::{FlatIds, ModulePath, Patch};
 
@@ -241,17 +242,6 @@ fn stack(fields: &str) -> String {
     )
 }
 
-/// The index of the `value` parameter of the constant `id`.
-fn node_index(parts: &EngineParts, id: ModuleId) -> usize {
-    parts
-        .controller
-        .graph()
-        .node(id)
-        .unwrap()
-        .parameter_index("value")
-        .unwrap()
-}
-
 /// [`stack`] with the constant through a multiplier, so the output is
 /// audio, which a stack sums at 1/√N and stereo spread pans.
 fn audio_stack(fields: &str) -> String {
@@ -286,7 +276,7 @@ fn a_stack_of_four_gives_each_copy_its_spread_value() {
     let frames = 2_400;
     let (left, _) = render(&mut parts, frames, 64, &[]);
     let node = parts.controller.graph().node(copy_constant(&ids, 0)).unwrap();
-    let index = node.parameter_index("value").unwrap();
+    let index = param!(math::CONSTANT, "value").index();
     let spec = node.spec(index).unwrap();
     let base = spec.normalize(0.2);
     let mut want = 0.0;
@@ -337,7 +327,7 @@ fn stereo_spread_gives_a_stereo_output() {
     let frames = 2_400;
     let (left, right) = render(&mut parts, frames, 64, &[]);
     let node = parts.controller.graph().node(copy_constant(&ids, 0)).unwrap();
-    let spec = node.spec(node.parameter_index("value").unwrap()).unwrap();
+    let spec = node.spec(param!(math::CONSTANT, "value").index()).unwrap();
     let (mut want_left, mut want_right) = (0.0, 0.0);
     for k in 0..4 {
         let offset = blend::spread_offset(k, 4);
@@ -377,7 +367,7 @@ fn a_mapping_on_a_stack_moves_every_copy() {
     let (left, _) = render(&mut parts, 4_800, 512, &[]);
     let node = parts.controller.graph().node(copy_constant(&ids, 0)).unwrap();
     let value = node
-        .spec(node.parameter_index("value").unwrap())
+        .spec(param!(math::CONSTANT, "value").index())
         .unwrap()
         .denormalize(80.0 / 127.0);
     // A Constant's output is modulation, so the stack plays the copies'
@@ -387,14 +377,14 @@ fn a_mapping_on_a_stack_moves_every_copy() {
     // The graph holds the value for every copy too, so a commit before the
     // copies sync again compiles what plays.
     parts.controller.sync_midi();
-    let index = node_index(&parts, copy_constant(&ids, 0));
+    let index = param!(math::CONSTANT, "value").index();
     for k in 0..3 {
         let copy = parts.controller.graph().node(copy_constant(&ids, k)).unwrap();
         assert!((copy.params[index] - value).abs() < 1e-6, "copy {k}");
     }
     // An unrelated module makes the commit compile the schedule again from
     // the graph's values; a stale copy would play its old value again.
-    let unrelated = parts.controller.add_module("loom.math.constant").unwrap();
+    let unrelated = parts.controller.add_module(&math::CONSTANT).unwrap();
     let report = parts.controller.commit().unwrap();
     assert!(
         report.skipped.contains(&unrelated),
@@ -681,7 +671,7 @@ fn refused_member_removal_keeps_both_output_mixers() {
     let counts = |c: &loom_core::Controller| {
         c.graph()
             .nodes()
-            .filter(|(_, n)| n.descriptor.id == "loom.struct.select")
+            .filter(|(_, n)| n.descriptor.id == structure::modes::SELECT.id)
             .map(|(id, n)| (id, n.params.clone()))
             .collect::<Vec<_>>()
     };

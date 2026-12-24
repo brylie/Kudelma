@@ -227,11 +227,11 @@ fn a_display_row_dropped_on_the_pane_is_exposed() {
     );
 }
 
-/// What has the focus: the Panel button, which [`open`] pressed. A real
-/// focus stop, so a test sees whether a press moves it.
+/// What has the focus: the View button, whose Panel item [`open`] picked.
+/// A real focus stop, so a test sees whether a press moves it.
 fn focus_before(ui: &mut Ui) -> UiId {
     let focus = ui.a11y_tree().focused().ui_id().cloned().expect("a focus");
-    assert_eq!(focus, crate::pane::button_id(), "the Panel button has the focus");
+    assert_eq!(focus, crate::pane::button_id(), "the View button has the focus");
     focus
 }
 

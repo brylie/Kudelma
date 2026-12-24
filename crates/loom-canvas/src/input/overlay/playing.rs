@@ -1,13 +1,16 @@
 //! A step grid's playing step, drawn over the scene every frame: an outline
 //! on each lane's playing cell and a filled marker above it in the marker
 //! row, or one outline on the whole column when one display serves every
-//! lane. A playing step out of view marks the scrollbar's arrow at that end
+//! lane. On a ring, each lane's cell has an outline and a strip along its
+//! outer edge, and so does a note's on a grid of notes. A playing step out
+//! of view marks the scrollbar's arrow at that end
 //! instead, and never scrolls the grid (panel-widgets.md, Step grid,
 //! Playing step).
 
 use super::marks;
 use crate::controls::GridPlaying;
-use crate::data_view::{GridData, GridPlace, GridView};
+use crate::data_view::{GridData, GridPlace, GridView, keys, ring};
+use crate::gpu::Arc as ArcShape;
 use crate::input::{CanvasInput, CanvasModel, Detail, Overlay};
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
@@ -43,7 +46,28 @@ pub(crate) fn place_of(step: usize, drawn: usize, first: usize, across: usize) -
     })
 }
 
-/// The shapes that mark `playing` on the grid `view` at `place` showing
+/// What marks cells: boxes on rows, arcs on rings.
+#[derive(Debug, Default, Clone)]
+pub(crate) struct Marks {
+    pub shapes: Vec<Shape>,
+    pub arcs: Vec<ArcShape>,
+}
+
+impl Overlay {
+    /// Adds `marks` over what it holds.
+    pub(in crate::input) fn add(&mut self, marks: Marks) {
+        self.shapes.extend(marks.shapes);
+        self.arcs.extend(marks.arcs);
+    }
+}
+
+/// How far in from a playing cell's edge its mark reaches: the outline and
+/// the band inside it. What else marks the cell goes inside that.
+pub(in crate::input) fn depth(px: f32, style: &loom_style::Style) -> f32 {
+    (style.canvas.controls.playing_width + style.canvas.controls.edge) * px
+}
+
+/// What marks `playing` on the grid `view` at `place` showing
 /// `data`, with `px` one screen pixel in world units.
 pub(crate) fn shapes(
     view: &GridView,
@@ -52,7 +76,7 @@ pub(crate) fn shapes(
     playing: &GridPlaying,
     px: f32,
     style: &loom_style::Style,
-) -> Vec<Shape> {
+) -> Marks {
     let controls = &style.canvas.controls;
     let colour = style.roles.light_on;
     // The outline, then a band of tile colour inside it, so the outline
@@ -73,10 +97,12 @@ pub(crate) fn shapes(
     let mut columns: Vec<(usize, Vec<usize>)> = Vec::new();
     let lanes = playing.steps.iter().enumerate().take(view.lanes.len());
     for (lane, step) in lanes {
-        let drawn = data.lanes.get(lane).map_or(0, Vec::len);
-        match step.and_then(|step| place_of(step, drawn, place.first, across)) {
+        // A step past the drawn ones, where a modulated length plays, has
+        // no cell, so it has no mark.
+        let played = data.drawn(lane);
+        match step.and_then(|step| place_of(step, played, place.first, across)) {
             Some(Place::Shown(step)) => {
-                if !playing.column {
+                if !playing.column && view.layout == crate::GridLayout::Rows {
                     shapes.extend(outline(view.cell_rect(place, lane, step)));
                 }
                 match columns.iter_mut().find(|(at, _)| *at == step) {
@@ -89,7 +115,38 @@ pub(crate) fn shapes(
             None => {}
         }
     }
-    for (step, lanes) in &columns {
+    if view.layout == crate::GridLayout::Ring {
+        // Each ring marks its own step, so lanes on different steps each
+        // show theirs (panel-widgets.md, Step grid, Layouts).
+        let inset = controls.cell_inset;
+        let cells = columns
+            .iter()
+            .flat_map(|(step, lanes)| lanes.iter().map(|&lane| view.sector(place.origin, lane, *step, inset)));
+        return Marks {
+            shapes: Vec::new(),
+            arcs: cells.flat_map(|cell| ring::playing(cell, px, style)).collect(),
+        };
+    }
+    let notes = view.notes != crate::NoteSet::No;
+    if notes {
+        // The outline on the note's own edge, and a strip joined to it on the
+        // outer side, in every layout: a marker over the upper keys would not
+        // say which key, and one between two blocks would pair with the
+        // root's bar of the note above.
+        shapes = (columns.iter())
+            .flat_map(|(key, _)| {
+                let drawn = view.cell_rect(place, 0, *key).expand(-controls.cell_inset);
+                let size = Size::new(drawn.width, controls.cell_strip + width);
+                let strip = keys::outside(view, *key, drawn, size, -width);
+                let [line, inside] = outline(drawn);
+                [line, inside, Shape::new(strip, 0.0, colour, Color::TRANSPARENT, 0.0)]
+            })
+            .collect();
+    }
+    // Rows that each play their own step have the outline alone: one marker
+    // row over all of them would not say whose step it marks.
+    let own = !playing.column && view.lanes.len() > 1;
+    for (step, lanes) in columns.iter().filter(|_| !notes && !own) {
         let step = *step;
         let top = view.cell_rect(place, 0, step);
         if playing.column {
@@ -107,7 +164,7 @@ pub(crate) fn shapes(
         let marker = Rect::new(
             Point::new(
                 top.center_x() - size.width * 0.5,
-                top.y - controls.playing_marker_gap - size.height,
+                top.y - view.under_marker() - controls.playing_marker_gap - size.height,
             ),
             size,
         );
@@ -124,7 +181,10 @@ pub(crate) fn shapes(
             }
         }
     }
-    shapes
+    Marks {
+        shapes,
+        arcs: Vec::new(),
+    }
 }
 
 /// The runs of next-door lanes in `lanes`, which rise, as their first
@@ -156,9 +216,20 @@ impl CanvasModel<'_> {
             let Some((view, place, data)) = self.grid_parts(module, widget) else {
                 continue;
             };
-            overlay
-                .shapes
-                .extend(shapes(view, data, place, playing, px, self.style));
+            overlay.add(shapes(view, data, place, playing, px, self.style));
         }
+    }
+
+    /// True while step `step` of lane `lane` on the grid `widget` of
+    /// `module` has the playing step's mark.
+    pub(in crate::input) fn cell_plays(&self, module: u32, widget: usize, lane: usize, step: usize) -> bool {
+        let Some((.., data)) = self.grid_parts(module, widget) else {
+            return false;
+        };
+        let steps = self
+            .values
+            .and_then(|values| values.grid_playing(module, widget))
+            .map(|playing| &playing.steps);
+        steps.is_some_and(|steps| steps.get(lane) == Some(&Some(step))) && step < data.drawn(lane)
     }
 }

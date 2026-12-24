@@ -57,6 +57,12 @@ from (
   where service = 'tests' and name = 'test queue wait' and to_timestamp(start_ns::double / 1e9) >= now() - to_days($DAYS)
 );
 
+.print '== Builds and the compile store (mbx) by day (see devtel_mbx_daily, docs/dev/build-performance.md)'
+select day, builds as mbx_builds, hits, misses, not_looked_up, bypassed, round(hit_pct, 1) as hit_pct,
+  round(compiler_min_avoided, 1) as min_avoided, test_builds, round(build_median_s) as build_median_s,
+  round(queue_wait_min, 1) as queue_wait_min, test_runs, round(run_median_s) as run_median_s
+from devtel_mbx_daily where day >= (now() - to_days($DAYS))::date order by day;
+
 .print '== Models (one row per API response; tokens counted once per message)'
 select model, count(*) as turns, count(distinct session_id) as sessions,
   round(sum(output_tokens) / 1e6, 2) as output_mtok,

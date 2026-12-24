@@ -9,6 +9,7 @@
 
 use crate::scene::{Scene, WidgetViewKind};
 use bytemuck::{Pod, Zeroable};
+use loom_style::SignalRole;
 use loom_ui::paint::{Shape, packed};
 use loom_ui_core::{Color, Point, Rect, Size};
 use std::collections::HashMap;
@@ -51,6 +52,62 @@ pub struct Trace {
     /// `None` before the first analysis and while no bin is above the
     /// floor (module-faces.md, Spectrum's face).
     pub peak: Option<[f32; 2]>,
+    /// An XY scope that draws each point as a dot, not a line through them
+    /// (panel-widgets.md, XY scope, Dots).
+    pub dots: bool,
+    /// A time trace's lines, lane, and marks, each with its look
+    /// (module-faces.md, The time trace). Empty on every other display.
+    pub paths: Vec<TracePath>,
+    /// What each of a time trace's lines reads now, in its face's order,
+    /// for its spoken line. Empty on every other display.
+    pub now: Vec<LineNow>,
+}
+
+/// What one line of a time trace reads now, for the face's spoken line
+/// (module-faces.md, The time trace).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct LineNow {
+    /// Its newest value; `None` before it has one.
+    pub value: Option<f32>,
+    /// The largest size it reached in the window; `None` while the window
+    /// is empty.
+    pub peak: Option<f32>,
+    /// How many times it rose over the gate threshold in the window.
+    pub rises: u32,
+}
+
+/// One path of a time trace: points as in [`Trace::points`], and how it is
+/// drawn. A lane's points are one per column, `[x, 1]` where its gate is
+/// high and `[x, 0]` where it is low. A zone's or a span's points come in
+/// pairs, each pair two opposite corners of a rectangle it fills.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TracePath {
+    /// Its points, left to right.
+    pub points: Vec<[f32; 2]>,
+    /// How it is drawn.
+    pub look: PathLook,
+}
+
+/// How a path of a time trace is drawn (module-faces.md, The time trace).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PathLook {
+    /// What goes in: its signal's colour, faint and thin.
+    Faint(SignalRole),
+    /// What comes out: its signal's colour, at a curve's width.
+    Bright(SignalRole),
+    /// A gate lit in the lane under the plot, in its signal's colour.
+    Lane(SignalRole),
+    /// What the input is measured against, or a range's end: dashed in the
+    /// Modulation tint (G24).
+    Threshold,
+    /// A band's edge: a thinner, shorter dash in the tint.
+    Edge,
+    /// A window or a hold zone, filled in the tint.
+    Zone,
+    /// The span the output can reach, filled more faintly than a zone.
+    Span,
+    /// The zero line, in the face's grid colour.
+    Zero,
 }
 
 impl Trace {
@@ -70,7 +127,13 @@ impl Trace {
     /// The units its picture builds, for the frame budget: a segment for
     /// each of its points and of its lighter line's (`budget.rs`).
     pub fn units(&self) -> u32 {
-        u32::try_from(self.points.len() + self.second.len()).unwrap_or(u32::MAX)
+        let paths: usize = self.paths.iter().map(|path| path.points.len()).sum();
+        u32::try_from(self.points.len() + self.second.len() + paths).unwrap_or(u32::MAX)
+    }
+
+    /// True when it has nothing to draw: no points and no paths.
+    pub fn is_empty(&self) -> bool {
+        self.points.is_empty() && self.paths.iter().all(|path| path.points.is_empty())
     }
 }
 
@@ -242,7 +305,7 @@ fn square_in(area: Rect) -> Rect {
 /// [`Steps::shows_age`](crate::Steps::shows_age)) leaves it a row.
 pub fn trace_draw_area(rect: Rect, kind: &WidgetViewKind, aged: bool) -> Rect {
     match kind {
-        WidgetViewKind::XyScope => square_in(over_age_row(trace_area(rect), aged)),
+        WidgetViewKind::XyScope { .. } => square_in(over_age_row(trace_area(rect), aged)),
         // A measured face draws on the response curve's axes, and is the
         // only face with a snapshot.
         WidgetViewKind::Face(face) => crate::face::FaceLayout::drawn(rect, face, true, aged).plot,
@@ -284,6 +347,18 @@ pub(crate) fn drawn_trace<'a>(
         .picture((module, widget))
         .or_else(|| newest.and_then(|newest| newest.get(module, widget)))
         .or_else(|| traces.get(module, widget))
+}
+
+/// The cross an invalid trace draws in place of its line, in the text
+/// colour, its arms a fixed share of the area's shorter side.
+fn invalid_cross(area: Rect, style: &loom_style::Style) -> impl Iterator<Item = Segment> + '_ {
+    let centre = area.center();
+    let arm = 0.12 * area.width.min(area.height);
+    [arm, -arm].into_iter().map(move |dy| {
+        let from = Point::new(centre.x - arm, centre.y - dy);
+        let to = Point::new(centre.x + arm, centre.y + dy);
+        Segment::new(from, to, style.surfaces.text, area, style)
+    })
 }
 
 impl TraceGeometry {
@@ -336,13 +411,7 @@ impl TraceGeometry {
                     })
                 };
                 if trace.invalid {
-                    let centre = area.center();
-                    let arm = 0.12 * area.width.min(area.height);
-                    for dy in [arm, -arm] {
-                        let from = Point::new(centre.x - arm, centre.y - dy);
-                        let to = Point::new(centre.x + arm, centre.y + dy);
-                        segments.push(Segment::new(from, to, style.surfaces.text, area, style));
-                    }
+                    segments.extend(invalid_cross(area, style));
                 } else if widget.kind == WidgetViewKind::LevelHistory {
                     // One flat column per point, because a capsule has a
                     // round top. The columns meet, so they read as one shape.
@@ -366,19 +435,40 @@ impl TraceGeometry {
                     if full {
                         segments.extend(second_line());
                     }
-                } else if widget.kind == WidgetViewKind::XyScope {
+                } else if let WidgetViewKind::XyScope { signal } = widget.kind {
                     // Older points fade, so the newest part is brightest. The
                     // app sends one point at the Reduced step, drawn as a dot.
                     if let [only] = trace.points.as_slice() {
-                        segments.push(Segment::new(at(*only), at(*only), style.roles.light_on, area, style));
+                        segments.push(Segment::new(at(*only), at(*only), style.signal(signal), area, style));
+                    } else if trace.dots {
+                        // A map's points are a set, not a path: one dot each,
+                        // a zero-length segment, and one dot for a run of the
+                        // same point, as a held value repeats it.
+                        let (fadest, dot) = (style.canvas.trace.xy_fadest, style.canvas.trace.xy_dot);
+                        let last = trace.points.len().saturating_sub(1).max(1) as f32;
+                        let mut previous = None;
+                        for (i, &point) in trace.points.iter().enumerate() {
+                            if previous == Some(point) {
+                                continue;
+                            }
+                            previous = Some(point);
+                            let colour = style.trace_fade(signal, fadest + (1.0 - fadest) * i as f32 / last);
+                            let p = at(point);
+                            segments.push(Segment::with_width(p, p, colour, area, dot, style.canvas.trace.min_px));
+                        }
+                        continue;
                     }
                     let last = trace.points.len().saturating_sub(2).max(1) as f32;
                     segments.extend(trace.points.windows(2).enumerate().map(|(i, pair)| {
                         let fadest = style.canvas.trace.xy_fadest;
                         let age = fadest + (1.0 - fadest) * i as f32 / last;
-                        let colour = style.trace_fade(age);
+                        let colour = style.trace_fade(signal, age);
                         Segment::new(at(pair[0]), at(pair[1]), colour, area, style)
                     }));
+                } else if let WidgetViewKind::Face(face) = &widget.kind
+                    && matches!(face.archetype, crate::face::Archetype::TimeTrace { .. })
+                {
+                    crate::face::time_trace::geometry(area, trace, style, &mut segments, &mut fills);
                 } else if widget.kind == WidgetViewKind::Spectrum || matches!(widget.kind, WidgetViewKind::Face(_)) {
                     // A face draws its own octave grid with its well.
                     let grid = widget.kind == WidgetViewKind::Spectrum;

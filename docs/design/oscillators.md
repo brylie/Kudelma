@@ -1,16 +1,16 @@
 # Oscillators Specification
 
-How the oscillators (Sine, Saw, Pulse, Triangle) take a pitch, how a phase cable takes over from it, and how a phase modulation input moves the phase they read.
+How the oscillators (Sine, Saw, Pulse, Triangle, and the [Chaotic source](#chaotic-source)) take a pitch, how a phase cable takes over from it, how a phase modulation input moves the phase they read, and how another phase restarts theirs (hard sync).
 
 - **Kind:** living specification.
-- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15. [Phase modulation](#phase-modulation) ([#711](https://github.com/brylie/LoomDSP/issues/711)) Implemented, 2026-12-06.
+- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15. [Phase modulation](#phase-modulation) ([#711](https://github.com/brylie/LoomDSP/issues/711)) Implemented, 2026-12-06. [Hard sync](#hard-sync) ([#547](https://github.com/brylie/LoomDSP/issues/547)) Implemented, 2026-12-13. [The sub octave](#the-sub-octave) is a patch, not a port, Agreed 2026-12-13. [Chaotic source](#chaotic-source) (MT-SRC-04, part of [#1005](https://github.com/brylie/LoomDSP/issues/1005)) Implemented, 2026-12-14.
 - **Decision behind it:** [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (unpatched phase inputs are wired for the player). [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md) (phase modulation in cycles, added after the phase is chosen) supersedes one sentence of it. It builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md) (pitch and phase signals) and [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) (one Oscillator type, built as several modules).
-- **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-02. Catalogue entry [MT-SRC-01](../product/module-catalogue.md).
+- **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-02. Catalogue entries [MT-SRC-01](../product/module-catalogue.md) and MT-SRC-04 (Chaotic source).
 - **See also:** [Wavetables](wavetables.md), the Wavetable oscillator, which follows these rules.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md) explains what a phase is. [Pitch at 0.1 per octave](../learn/pitch.md) explains the pitch scale. [Phase modulation and FM](../learn/phase-modulation.md) explains phase modulation, linear FM, and exponential FM.
 - **Prior art:** a Eurorack VCO takes a 1 V per octave input and has its own tuning knobs. The phase input is a **normalled** jack, in Eurorack terms: wired inside to a default source (the own phase), which a cable replaces. Bitwig Grid makes phase a signal type of its own. A phase amount control on an oscillator does not say whether a cable replaces the oscillator's own phase or adds to it, so it is no evidence either way (ADR-0066 withdraws ADR-0042's reading of it). We take the conventions, not their designs.
-- **Issues:** hard sync and a sub output are [#547](https://github.com/brylie/LoomDSP/issues/547). The phase replug fade is [#763](https://github.com/brylie/LoomDSP/issues/763). What the Phase module is for is [#712](https://github.com/brylie/LoomDSP/issues/712). Phase modulation is [#711](https://github.com/brylie/LoomDSP/issues/711).
-- **Code:** `crates/loom-modules/src/osc.rs`; the shared ports, knobs, `PitchedPhase`, `split`, `PM_PORT`, and `shift` (shared with Phase Shift) in `crates/loom-modules/src/own_phase.rs`; `PortDefault::OwnPhase` in `crates/loom-core/src/descriptor/port.rs`. A new module with an own phase follows the checklist in ADR-0042.
+- **Issues:** hard sync and the sub octave are [#547](https://github.com/brylie/LoomDSP/issues/547). The phase replug fade is [#763](https://github.com/brylie/LoomDSP/issues/763). What the Phase module is for is [#712](https://github.com/brylie/LoomDSP/issues/712). Phase modulation is [#711](https://github.com/brylie/LoomDSP/issues/711).
+- **Code:** `crates/loom-modules/src/osc.rs`; the shared ports, knobs, `PitchedPhase`, `split`, `PM_PORT`, `SYNC_PORT`, `HardSync`, and `shift` (shared with Phase Shift) in `crates/loom-modules/src/own_phase.rs`; the sync algorithm in `crates/loom-dsp/src/hard_sync.rs`; the Chaotic source in `crates/loom-modules/src/chaos.rs`, with its algorithm in `crates/loom-dsp/src/systems/chaotic_source.rs` and `stochastic.rs`; `PortDefault::OwnPhase` in `crates/loom-core/src/descriptor/port.rs`. A new module with an own phase follows the checklist in ADR-0042.
 
 ## Goal
 
@@ -27,14 +27,15 @@ Sine, Saw, Pulse, and Triangle all have these ports and knobs. So does Wavetable
 | Input | `pitch` | pitch | 0, middle C | Sets the frequency, at 0.1 per octave. |
 | Input | `phase` | phase | own phase | Position in the wave, from 0 to 1. A cable replaces the own phase. |
 | Input | `phase_mod` | modulation | 0 | Moves where the wave is read, in cycles: 1 is one whole cycle. It adds to the own phase or to a phase cable. A modulator with no net phase advance, such as a sine, keeps the pitch; a wrapping phase ramp adds its own speed (rule 12). |
-| Output | `out` | audio | | The wave, from -1 to 1. Wavetable plays its table as stored, which can pass 1 ([wavetables](wavetables.md#output)). |
+| Input | `sync` | phase | 0, never syncs | Hard sync: each wrap of this phase restarts the own phase ([hard sync](#hard-sync)). |
+| Output | `out` | audio | | The wave. Sine and Triangle stay from -1 to 1, and under hard sync can pass 1 by about 0.05 beside a restart. Saw and Pulse are near -1 and 1 and ripple past them beside a jump (rule 7). Wavetable plays its table as stored, which can pass 1 ([wavetables](wavetables.md#output)). |
 
 | Knob | Range | Default | What it does |
 |---|---|---|---|
 | `tune` | -48 to 48 semitones | 0 | Shifts the pitch. Fractions of a semitone fine-tune it. |
 | `octave` | -10 to 10 octaves | 0 | Shifts the pitch in whole octaves. |
 
-Pulse also keeps its `width` knob. Its panel shows Tune, Octave, and Width, in that order. The others show Tune and Octave.
+Pulse also keeps its `width` knob. Sine, Saw, Triangle, and Pulse have a [Waveform face](module-faces.md#the-waveform-face) across the tile, 11 × 4 grid units: one still cycle of the wave and, under it, the notes the voices play now, "C4, E4, G4". Under the face the panel shows Tune and Octave, centred, and Pulse Tune, Octave, and Width, in that order; Pulse's width is also a handle on the face's falling edge. Each voice publishes its pitch with the knobs counted, as the `note` display value, not a number while a Phase cable drives the wave. A display value keeps the module scheduled, so an unplugged oscillator still shows its note ([module faces](module-faces.md#the-waveform-face)).
 
 | What is connected | The wave follows |
 |---|---|
@@ -52,7 +53,11 @@ Pulse also keeps its `width` knob. Its panel shows Tune, Octave, and Width, in t
 4. **The knobs are read every sample, with no smoothing.** `octave` is a whole number, and a modulated value rounds to one. Modulation can move both knobs. *Why:* the same as Phase, so rule 1 holds. A pitch step is not a click: the phase does not jump, only its speed changes.
 5. **A wild pitch cannot stop the oscillator.** A pitch so high that the frequency overflows runs the phase at its largest step, just under half the sample rate, and a pitch that is not a number gives the same. The wave plays again as soon as the pitch is normal ([#121](https://github.com/brylie/LoomDSP/issues/121)). *Why:* a feedback patch can send any value into a pitch, and the sound must come back.
 6. **A reset starts the own phase from 0.** The controller resets a new module once. *Why:* the same patch gives the same output, bit for bit.
-7. **The band limit works the same from either phase.** Saw, Pulse, and Triangle smooth their edges from the step between this phase and the last one ([DSP algorithms](dsp-algorithms.md)). *Why:* one way to find the step means an own phase and a cable sound the same at the same speed.
+7. **The band limit works the same from either phase.** Saw, Pulse, and Triangle take their band limit from the step between this phase and the last one ([DSP algorithms](dsp-algorithms.md#two-layers-for-band-limited-shapes)). *Why:* one way to find the step means an own phase and a cable sound the same at the same speed.
+   - **Saw and Pulse read a table of one saw,** kept as copies with fewer and fewer harmonics, so each pitch plays every harmonic that fits below half the sample rate and none above it. Pulse is the difference of two reads, `width` apart, and keeps the mean of a plain pulse, `2 width - 1`. Measured at 48 kHz, aliasing is 80 dB or more below a saw from 55 Hz to 7 kHz, and 60 dB or more below the narrowest pulse.
+   - **A slow phase goes over to the plain shape.** From 20 Hz down to 5 Hz (at 48 kHz) the table fades into the plain saw or pulse, and a phase that is slower or stands still reads the plain shape exactly. *Why:* a Saw on a still or slow phase is a shape to read, and a table would round its corner. The plain shape aliases more, about 44 dB below the wave at 2 Hz, so a very slow Saw heard as clicks is as clean as any plain one and no cleaner.
+   - **The wave ripples beside a jump.** Saw and Pulse pass 1 there, by up to about 0.2, and a narrow Pulse by up to 0.4. *Why it is not cut off:* a wave with no harmonics past a limit has this ripple. Clipping it makes new harmonics, which alias. Use Clamp after it where a hard limit matters. A Pulse still gives one edge per cycle in a gate, clock, or reset input.
+   - **Triangle rounds its corners** with a short correction, and stays from -1 to 1.
 8. **The phase input's default is "own phase".** It is a `PortDefault` of its own, so help pages and the inspector say "own phase", not "0". The engine reads it as 0, and the module uses its own phase. The registry refuses it on any input that is not a phase. *Why:* the help text must say what really happens, and the default only means something for a phase.
 9. **The Sound source role has an optional `pitch` input and optional `tune` and `octave` knobs, `octave` a whole number.** *Why:* a slot that swaps a Saw for a Pulse keeps the cable into `pitch`, and the tuning carries across by name ([sub-patches](sub-patches.md)). Noise fills the role too, with none of them.
 
@@ -76,7 +81,7 @@ Phase modulation moves where the wave is read without changing how fast the phas
 
     A slow modulator moves the pitch only by ±2π·A·fm Hz, so 0.01 at 5 Hz is ±0.3 Hz. For vibrato, patch the LFO into `pitch`.
 
-14. **The band limit follows the phase that is read.** Saw, Pulse, and Triangle work out their step from the phase after `phase_mod` (rule 7). So their edges are smoothed at the speed the wave is really read, including while `phase_mod` runs the phase backward.
+14. **The band limit follows the phase that is read.** Saw, Pulse, and Triangle work out their step from the phase after `phase_mod` (rule 7). So their band limit fits the speed the wave is really read at, including while `phase_mod` runs the phase backward.
     - **A step of half a cycle or more cannot be known**, and those samples alias, as a phase cable that jumps does ([#547](https://github.com/brylie/LoomDSP/issues/547)). A sine `phase_mod` of peak A at fm adds up to 2π·A·fm/fs cycles per sample. At A = 1 and 48 kHz, that reaches half a cycle at fm ≈ 3.8 kHz, less the oscillator's own step.
     - **Where the read phase turns back within one step of an edge,** the step for that sample is wrong, and the edge correction can give a one-sample error of up to 1. The output stays within -1 to 1. A phase cable that turns back does the same.
     - **Sine has no edges,** but sidebands above half the sample rate fold back on every shape, so deep or fast modulation aliases. On Saw, Pulse, and Triangle, harmonic k is modulated k times as deeply, so they alias at smaller depths than Sine. There is no oversampling.
@@ -84,6 +89,35 @@ Phase modulation moves where the wave is read without changing how fast the phas
 15. **A phase that is not finite (infinity or NaN) reads the wave at phase 0, as Phase Shift gives 0. A `phase_mod` that is not finite adds 0.** Each term is wrapped before they are added, so a huge value keeps only the fraction that an `f32` can hold. *Why:* the sound must come back as soon as the input is normal (rule 5).
 16. **Unplugged, `phase_mod` reads 0, and for a finite phase the wave is the same, bit for bit, as without the input.** It is an ordinary modulation input with a default value (ADR-0043). So plugging or pulling a `phase_mod` cable ramps over 5 ms, and the read position does not jump ([live patching](live-patching.md), rule 9). A `phase_mod` cable that carries a wrapping phase can click once during that ramp, because a part of a wrap is not a whole cycle. When every `phase_mod` value of a block is 0, the oscillator skips the sum, which gives the same bits. The skip looks at the values only, never at whether a cable is in, so the ramp after a pull still plays. *Why:* existing patches sound the same, a replug does not jump, and an unplugged `phase_mod` costs almost nothing.
 17. **The Sound source role has an optional `phase_mod` input.** *Why:* a slot that swaps a Saw for a Sine keeps the cable into `phase_mod`, as rule 9 keeps `pitch`. Noise fills the role with no `phase_mod`.
+
+## Hard sync
+
+**Status:** Agreed with the navigator on Brylie's answer of 2026-12-13 ("Continue with hard sync code, making it cross-purpose if possible so multiple modules can use it"), which settled the edge (rule 21) and the input's kind (rule 18). Implemented, 2026-12-13 ([#547](https://github.com/brylie/LoomDSP/issues/547)). The algorithm is in `loom-dsp` ([DSP algorithms, hard sync](dsp-algorithms.md#hard-sync)).
+
+Hard sync restarts an oscillator's own phase each time another phase, the master, wraps. The oscillator keeps its own pitch, but its wave starts again at the master's rate, so the sound has the master's pitch and a bright, vocal edge that moves as the oscillator's own pitch moves ([hard sync](../learn/hard-sync.md)).
+
+| | Name | Signal | With no cable | What it does |
+|---|---|---|---|---|
+| Input | `sync` | phase | 0, never syncs | Each wrap of this phase restarts the own phase at the moment the wrap fell. |
+
+Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, the Buffer Reader, and Phase do not: the LFO and the Buffer Reader restart their own phase from a trigger, and Phase Reset restarts any phase.
+
+18. **`sync` takes a phase, not a trigger.** Patch a Phase module's output, the master, into it. A wrap is a jump of more than half a cycle from one frame to the next, in either direction, as `WrapDetector` finds every wrap in LoomDSP. *Why a phase:* a phase tells where inside the sample the master wrapped (`edge_fraction`), and the band limit needs that share. A trigger tells only the sample, and an edge rounded to a whole sample makes the period wobble by up to a sample, which is heard as roughness on a high note. A gate patched here syncs only where it falls by more than half, so it does not do what it seems to: the help says so.
+19. **A `sync` that never wraps changes nothing, bit for bit.** Unpatched, `sync` reads 0, and a cable at 0, or at any phase that holds still, plays the same as no cable (ADR-0043). The oscillator runs its usual code until the master first wraps. *Why:* existing patches sound the same, an unpatched `sync` costs almost nothing, and an input's normal must sound like a cable carrying it.
+20. **`sync` restarts the own phase only.** While a `phase` cable is in, `sync` does nothing, and the help says so. *Why:* a phase from a cable belongs to its source, as the LFO restarts only its own phase ([phase and cycles](../learn/phase-and-cycles.md)). To sync a shared phase, put Phase Reset in its path; that restart is not band-limited.
+21. **A synced wave is made many times per sample and filtered down, and it plays two samples late.** The plain wave runs with its restart at its own place between the samples, and one low-pass filter takes the whole of it down to the sample rate ([DSP algorithms, hard sync](dsp-algorithms.md#hard-sync)). The filter needs two samples on each side. From the master's first wrap the synced wave fades in over the usual one in 32 samples (0.67 ms at 48 kHz), and fades out the same way when the cable is pulled. The fade moves once per frame, so it is the same at every block size. Until the fade in ends, the usual wave plays on with no restart, so only the filtered wave ever jumps. *Why a fade:* the two waves are two samples apart, so a hard switch would step. *Why so short:* while both play they cancel near 12 kHz. *Why this late:* two samples is Brylie's choice of 2026-12-16 ([ADR-0090](../adr/0090-a-synced-wave-plays-two-samples-late.md)). Two samples are 42 µs at 48 kHz. A synced oscillator mixed with an unsynced copy has a dip near 12 kHz.
+22. **The jump is whatever the wave was doing.** At the restart, the wave jumps from its value at the edge to its value at phase 0, and a Sine or Triangle also changes slope there. The filter treats both alike, so nothing needs to know their size. *Why:* a sync jump is not a fixed size, unlike a wrap.
+23. **An own phase running backward restarts towards the end of its cycle.** A negative pitch runs the phase backward; after a restart it leaves 0 downward, so it reads the wave just below 1. *Why:* the same restart, read in the direction the phase moves.
+24. **A master that falls syncs as one that rises.** A falling master wraps when it passes 0, and the share since is `(1 - now) / step`. *Why:* Phase Reverse and a negative pitch make a falling phase, and the sync must still land on the wrap.
+25. **The restart lands on the master's wrap whatever the block size.** The edge, the phase, and the switch to sync are worked out per frame. *Why:* hard rule 2.
+26. **Wavetable takes the same input once it is built,** reading its table in place of a shape. *Why:* one rule for every oscillator. The algorithm takes any wave read from a phase (`Wave`), so this is one line in the module.
+27. **Under sync, `phase_mod` still moves the read.** The own phase restarts at 0, and the wave is read at that phase plus `phase_mod`, as without sync (rule 10). So the restart lands where `phase_mod` puts the read, and the wave's own edges fall where the read phase meets them, moving at the own step plus the change in `phase_mod`, as without sync (rule 7). Agreed with the navigator, 2026-12-13. *Why:* FM under sync stays band-limited, and patching `sync` does not change what `phase_mod` means.
+
+## The sub octave
+
+**Status:** Agreed with the navigator on Brylie's handover of 2026-12-13 ("I'm relying on you. I trust your judgment here"), which settled [#547](https://github.com/brylie/LoomDSP/issues/547)'s sub output question.
+
+28. **The oscillators have no sub output. A sub octave is a patch.** Patch one Phase into the oscillator's `phase` input and into Phase Scale (`loom.phase.ratio`) with Divide at 2 or 4. Then patch Phase Scale's output into the `phase` input of a Pulse (width 0.5 for a square) or of any other shape, and mix the two. The sub sounds one or two octaves down and stays locked to the main wave, because both read the same phase. The Phase Scale help page has this patch as its example. *Why:* a module does one job ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)). A sub is a slower copy of the same phase, which Phase Scale already makes, so a port would give every oscillator a second job and a fixed choice of shape and octave. The patch lets a player pick the shape, the octave, and the level.
 
 ## The Phase module
 
@@ -106,6 +140,43 @@ Phase modulation moves where the wave is read without changing how fast the phas
 | a note length | Clock |
 | the bar or the beat | Transport, or no cable at all on an input that follows the bar |
 | the speed of triggers from elsewhere | Clock to Phase |
+
+## Chaotic source
+
+**Status:** Implemented, 2026-12-14 (MT-SRC-04, part of [#1005](https://github.com/brylie/LoomDSP/issues/1005)). The navigator approved the plan and its measurements on 2026-12-14.
+
+`loom.osc.chaotic` plays a tone from a chaotic system at the pitch. One pitch cable plays a note, as on any oscillator. Chaos takes the tone from steady, through octaves below, into noise around the note. The systems and their rules for determinism are shared with [Attractor and Iterated map](living-systems.md); this section says what changes when one plays at audio rate.
+
+| | Name | Signal | With no cable | What it does |
+|---|---|---|---|---|
+| Input | `pitch` | pitch | 0, middle C | As on every oscillator. |
+| Input | `phase` | phase | own phase | As on every oscillator. |
+| Input | `phase_mod` | modulation | 0 | As on every oscillator: it moves where the system is read. |
+| Input | `sync` | phase | 0, never syncs | Each wrap restarts the phase and the system (rule 33). |
+| Output | `out` | audio | | The system's first coordinate, about -1 to 1, with its mean taken off. |
+| Output | `y` | audio | | The second coordinate: the map's last value, Hénon's or Lorenz's y, or the stochastic wave a quarter of a cycle back. |
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| `tune`, `octave` | as on every oscillator | 0 | |
+| `system` | Logistic, Hénon, Lorenz, Stochastic | Logistic | Which system plays. |
+| `chaos` | 0 to 100% | 20% | From steady into chaos (rule 30). For Stochastic, how far the corners walk. |
+| `seed` | 1 to 65,535, in the inspector | 1 | Picks Stochastic's wave and walk, as Noise's seed does. |
+
+29. **One cycle of the phase is a fixed amount of the system.** The Logistic and Hénon maps take 2 steps per cycle, at phase 0 and 1/2. Lorenz runs 96 steps of 1/128, the mean time between maxima of z at ρ = 28, measured over 20,806 orbits. Stochastic makes one pass over its 12 corners. *Why:* a phase drives everything (rule 1), so the pitch cable, a phase cable, and sync all work as on any oscillator. With 2 steps, a map in its cycle of 2 plays the pitch, and each doubling adds the octave below. With 4 steps, the cycle of 4 near r = 3.5 has its fundamental 14 to 23 dB under the octave above, measured from r = 3.46 to 3.54, so the note would sound an octave high.
+30. **Chaos starts where the motion lasts.** Logistic's r runs from 3.1 to 4, Hénon's a from 0.45 to 1.4, and Lorenz's ρ from 25 to 28. These start past the still points that Attractor's and Iterated map's ranges begin with. *Why:* a still point is a constant, and the DC blocker (rule 35) makes it silent. With the modulators' ranges, Lorenz is silent for 70 of 101 Chaos settings, Logistic for 17, and Hénon for 14. On a modulator a still point is an honest output. On a sound source it is a dead knob.
+31. **Lorenz's pitch is near the phase's, not on it.** Its orbits vary with a standard deviation of 13%, from 79 to 200 steps. The mean drifts by about 7%, a little over a semitone, from ρ = 28 down to 25. *Why:* that wobble is the sound of the system. A pitch tracker that measured each orbit would remove it.
+32. **Lorenz takes at most 16 steps a frame.** Past that, the flow runs slower than the phase, so the pitch falls behind it, and the system reads less accurately the faster it runs. The cap is reached at a pitch of about 8 kHz. *Why:* the cost. At the Stepper's own cap of 64 steps, one voice costs 2.4 µs a frame, about 12% of a core. At 16 it costs about 0.6 µs. Above 2 kHz the orbit's own harmonics already fold back at the top of the band: measured energy above 16 kHz is -96 dB at 440 Hz, -84 dB at 2 kHz, and -43 dB at 4 kHz.
+33. **Sync restarts the phase and the system,** back to the seeded start, so the wave repeats at the master's period, even in chaos. It is hard sync: a repeating cycle, so Chaos plays as timbre. A cable that never wraps changes nothing (rule 19), a falling master syncs as a rising one (rule 24), and a phase cable turns sync off (rule 20). *A known limit:* the restart falls on a whole sample, not at the master's wrap between two samples as on the other oscillators (rule 21). So the length of a synced cycle wobbles by up to a sample, which roughens high notes. *Why:* the sync rules for the shapes compare against a naive synced wave, which a chaotic system does not have, so `tests/sync.rs` leaves this module out and its own tests check these rules.
+34. **Each map step is made many times per sample and filtered down,** by the filter hard sync uses (rule 21), so Logistic and Hénon play two samples late. Lorenz and Stochastic have no jump and no delay. Measured over whole cycles of the maps, from 220 to 3,520 Hz, the power off the harmonics under 20 kHz is 48 to 59 dB below the wave. In chaos the spectrum is broadband, so the filter neither helps nor harms. *Why:* a held step at audio rate is a staircase, and its aliases are audible under a periodic tone.
+35. **The outputs are in fixed spans, with the mean taken off.** Logistic gives `2x − 1`. Hénon gives `x / 1.5` and `y / 0.5`, from measured peaks of 1.43 and 0.43 over every Chaos from the start. Lorenz gives `x / 20` and `y / 30`, from measured peaks of 19.6 and 27.1. These are Attractor's spans. Both outputs then pass a DC blocker at 5 Hz, whose pole is `1 − 2π fc / fs` so that every machine gives the same bits. Swept over every system and Chaos, with a sync every tenth of a second, the peak is 1.20, and a test holds it to 1.25. *Why:* a lopsided cycle and chaos both sit off zero, and a source must not send a constant into effects.
+36. **Stochastic is dynamic stochastic synthesis** (I. Xenakis, *Formalized Music*, revised edition, Pendragon, 1992; M.-H. Serra, "Stochastic Composition and Stochastic Timbre: GENDY3 by Iannis Xenakis", *Perspectives of New Music* 31(1), 1993; P. Hoffmann, "The New GENDYN Program", *Computer Music Journal* 24(2), 2000). The wave is a closed polygon of 12 corners joined by lines. At each wrap each corner's amplitude and duration take one step of two random walks: a Cauchy step moves the speed, and the speed moves the corner, each held by mirror barriers. Amplitudes stay in -1 to 1, and durations in 0.25 to 4 times the mean. Chaos scales the steps and the speed limits. At 0 nothing walks, and the wave is a fixed seeded shape. Each corner is rounded by polyBLAMP; measured on a still wave at 3,520 Hz, the share of power off the harmonics falls from -16.9 to -26.5 dB.
+37. **Stochastic departs from the method in one way: its pitch is exact.** The durations are scaled to sum to one cycle of the phase. In the method the summed durations make the pitch, and it wanders. *Why:* the module fills the Sound source role, so one pitch cable must play its note. The walk changes the wave inside each cycle, not its length. The Cauchy step is the method's own, `tan(π(u − ½))`, with tan as the ratio of exact sine and cosine, so every machine gives the same bits. A cycle's 24 draws and walks cost about 0.85 µs, measured: 0.34% of a core at a 4 kHz note. *Why Cauchy:* it is the method's own choice, its long tail gives the walk its sudden jumps, and with exact sine and cosine it costs little.
+38. **The stochastic wave never jumps.** Four cycles are kept: two before this one, this one, and the next. The last line of a cycle ends on the next cycle's first corner, and new values take effect only at the wrap, where the read is always at the first corner. Knowing the next cycle gives the change of slope at each corner before the read reaches it, so the rounding is causal.
+39. **Each voice and side has its own stochastic wave,** from the seed and its stream channel, as Noise does. A reset or sync brings back the start. *Why:* voices that differ but repeat (hard rule 3).
+40. **The scope draws the system's state, not the outputs.** It is an XY scope bound to the module's state ([state probes](telemetry.md#state-probes)): a map's value at each step, `[x_n, x_{n-1}]` for Logistic and `[x, y]` for Hénon, drawn as dots; Lorenz's `[x, y]` every frame, and the stochastic polygon against itself a quarter cycle back, without its rounding, drawn as lines. Each is in the outputs' spans, before the filter (rule 34) and the DC blocker (rule 35). It shows the last 2048 points. *Why:* the outputs are shaped for the ear. A scope of them draws the filter's in-between samples as a line between a map's points, and a held value sliding toward 0, which are not in the system. In its cycle of 2 the default draws two dots.
+41. **A slow phase cable is nearly silent.** The DC blocker (rule 35) takes away what moves slower than about 5 Hz. A phase cable from an LFO at a few hertz steps the system at that rate, so the outputs hold still and fall to 0 between steps. *Why it stays:* this is a sound source, and a few hertz is below hearing. For a slow chaotic modulator, use Attractor or Iterated map, which keep their values ([living systems](living-systems.md)).
+
 
 ## Acceptance criteria
 
@@ -137,15 +208,40 @@ Phase modulation moves where the wave is read without changing how fast the phas
 - [x] Reference renders of all four with `pitch` and an audio-rate `phase_mod` match at block sizes 1, 77, and 512 (`tests/reference/*_with_pm.wav`).
 - [x] Every module that declares a `phase_mod` input has it at input 2, and a constant `phase_mod` of 0.25 changes its output (`tests/own_phase.rs`).
 - [x] A slot swap from Saw to Sine keeps the `phase_mod` cable.
-- [x] `examples/patches/phase-mod.ron` renders to its reference.
+- [x] `patch-library/patches/phase-mod.ron` renders to its reference.
 - [x] The help pages show `phase_mod` on each oscillator. The Sound source role lists `phase_mod`.
+- [x] Every module with `sync` plays the same, bit for bit, with no cable as with a cable at 0, 0.3, or 0.999 (`tests/sync.rs`; the shared normals test checks it too).
+- [x] Synced to a 200 Hz master, each module's wave repeats every 240 samples within 1e-3, whatever its own pitch.
+- [x] Synced, with a moving `phase_mod`, each module gives the same output at block sizes 1, 77, and 512.
+- [x] With a phase cable in, a `sync` cable changes no bit.
+- [x] A falling master gives the same wave as a rising one wrapping at the same moments, within 1e-3.
+- [x] Each module synced to 1,100 Hz at 2.7 times that keeps under 1.5 % of a naive synced wave's alias power, and the Additive ([sound sources](sound-sources.md#additive-oscillator-mt-src-03)) under 3 % with its 16 default partials and 1.5 % with one, as Sine (`tests/sync.rs`).
+- [x] From 55 Hz to 7 kHz, aliasing is at least 80 dB below a Saw and 60 dB below a Pulse at width 0.01 (`aliasing_is_below_its_limits`), and their harmonics and the Pulse's mean are those of the plain waves (`the_saw_has_its_fourier_series`, `the_pulse_has_its_fourier_series_and_mean`).
+- [x] A still phase reads the plain Saw and Pulse exactly, and the wave changes smoothly as a phase slows to a stop (`a_still_phase_reads_the_plain_waves`, `the_wave_moves_smoothly_with_the_speed`).
+- [x] A Pulse gives one gate edge per cycle from 0.5 to 3,520 Hz at widths from 0.01 to 0.99, wherever both parts last two samples or more (`a_pulse_is_one_gate_edge_per_cycle`).
+- [x] The fades in and out of sync are the same at block sizes 1, 77, and 512, and a Saw's level never falls by 10 % as they run (`the_fade_in_and_out_of_sync_holds_the_level`).
+- [x] Patching `sync` mid-note makes no step larger than the synced wave's own restarts, at block sizes 1, 77, and 512, and pulling it makes no step larger than twice the free wave's.
+- [x] The first wrap after a cable comes in puts no unfiltered jump in the output, and a cable that comes back within the fade makes no step larger than the synced wave's own restarts (`the_first_wrap_puts_no_unfiltered_jump_in_the_output`, `a_cable_back_within_the_fade_does_not_click`).
+- [x] With the pitch moving one octave each way at 2,970 and 6,050 Hz, Sine, Saw, Triangle, and Pulse synced stay within 5 dB of the false tones of the same wave made at 32 times the rate (`a_moving_pitch_adds_no_false_tones_under_sync`).
+- [x] A huge value on `sync` is a real wrap: the extreme-input test checks `sync` stays bounded, with that reason.
+- [x] Reference renders of all four synced to 220 Hz while their own pitch glides match at block sizes 1, 77, and 512 (`tests/reference/*_synced.wav`).
+- [x] The help pages show `sync` on each oscillator, say it plays two samples late, and send a player with a phase cable to Phase Reset. The Sound source role lists `sync`, so a slot swap from Saw to Sine keeps the cable.
+- [x] The Pulse help page shows how to patch a sub octave and links to Phase Scale, whose example patch is the sub (rule 28).
+- [x] Chaotic source: no Chaos setting of any system is silent at 220 Hz (`no_setting_is_silent`).
+- [x] Chaotic source: with no cable it plays middle C, about 262 upward zero crossings a second, and the default's first harmonic is its loudest.
+- [x] Chaotic source: filtering the map steps lowers the off-harmonic power by at least 15 dB at 440, 1,760, and 3,520 Hz; rounding the stochastic corners lowers it by at least 6 dB at 3,520 Hz.
+- [x] Chaotic source: the Lorenz orbit constant matches a fresh measurement within one step, the fixed spans hold over every Chaos, and the peak with syncs stays within 1.25.
+- [x] Chaotic source: sync repeats the wave in every system, from a rising or a falling master; a cable that never wraps changes no bit; a phase cable turns sync off.
+- [x] Chaotic source: the stochastic wave never jumps at a wrap or at its quarter, stays in its span, keeps its shape at Chaos 0, and follows its seed.
+- [x] Chaotic source: its scope reads the system's state: in the default cycle of 2 the points fall in two clusters on the map, and a state probe changes no bit of the sound (`the_chaotic_source_scope_reads_its_state`). A map makes one point per step before the filter, and a flow or the wave one per frame (`a_map_point_is_its_value_before_the_filters`, `a_flow_and_the_wave_make_a_point_every_frame`).
+- [x] Chaotic source: block-size invariant in every system, with reference renders of each system at tolerance 0 (`tests/reference/chaotic_source_*.wav`).
 
 ## Out of scope
 
-- **Hard sync and a sub output.** [#547](https://github.com/brylie/LoomDSP/issues/547). Both work on the own phase, so they build on this.
+- **A sub output port.** [The sub octave](#the-sub-octave) is a patch of Phase, Phase Scale, and Pulse.
 - **A linear FM input with a depth in Hz.** Phase modulation gives the same sounds (rule 12), and it already runs through zero.
 - **A depth knob on `phase_mod`.** Rule 13 says why. A knob can be added later, with a default of 1, without changing any render.
-- **Oversampling.** Rule 14 says why.
+- **Oversampling under phase modulation.** The table and Triangle's corners follow the read speed (rule 14), and sidebands past half the sample rate still fold back. Only sync and the maps of the Chaotic source are made faster than the sample rate.
 - **`phase_mod` on Phase, the LFO, and the Buffer Reader.** Phase Shift adds to any phase.
 - **A phase output** on the oscillator. Phase gives one when a patch needs to share a phase.
 - **A mark on the port for own phase.** Inputs that follow the transport show a clock mark, because they follow something outside the module ([panels](panels.md#clock-mark-on-transport-inputs)). An oscillator making its own phase is what an oscillator is expected to do, so the hover text is enough.

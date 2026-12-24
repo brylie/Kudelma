@@ -35,12 +35,13 @@ pub(crate) enum InputOwner {
     Preferences,
     /// The module browser.
     Browser,
-    /// The Recent list.
-    RecentList,
     /// The probe menu on an output.
     ProbeMenu,
     /// The tile's context menu.
     TileMenu,
+    /// The larger view of a curve or a step grid. A menu its widget opens
+    /// is over it.
+    Larger,
     /// Nothing is over the canvas.
     Canvas,
 }
@@ -48,7 +49,10 @@ pub(crate) enum InputOwner {
 impl App {
     /// Who has the input now.
     pub(crate) fn input_owner(&self) -> InputOwner {
-        self.overlays.owner()
+        match self.overlays.owner() {
+            InputOwner::Canvas if self.session.larger.shown.is_some() => InputOwner::Larger,
+            owner => owner,
+        }
     }
 
     /// Whether the canvas owns input, including its editor and shortcuts.
@@ -70,6 +74,14 @@ impl App {
     /// agrees (`a11y::tests::the_tree_follows_the_pointer_under_every_panel`).
     pub(crate) fn pointer_reaches_window(&self) -> bool {
         self.input_owner() == InputOwner::Canvas
+    }
+
+    /// True while a screen reader's action on the canvas's part `id` is
+    /// carried out: whenever a press reaches the window, and, with the
+    /// larger view open, on the parts of its own widget.
+    pub(crate) fn reader_reaches(&self, id: &loom_ui_core::UiId) -> bool {
+        self.pointer_reaches_window()
+            || (self.input_owner() == InputOwner::Larger && id.is_under(&crate::larger::body_id()))
     }
 
     /// Who else has the keyboard, for the canvas: the overlays, the matrix,
@@ -142,10 +154,13 @@ impl App {
             | InputOwner::Help
             | InputOwner::Patches
             | InputOwner::Browser
-            | InputOwner::RecentList
             | InputOwner::ProbeMenu
             | InputOwner::TileMenu
             | InputOwner::Canvas => {}
+            // Escape its widget did not use closes it (panel-widgets.md,
+            // The editor host).
+            InputOwner::Larger if escape => self.larger_escape(),
+            InputOwner::Larger => {}
             InputOwner::Chooser if escape => self.overlays.chooser = None,
             InputOwner::Chooser => {}
             InputOwner::Preferences => match key {

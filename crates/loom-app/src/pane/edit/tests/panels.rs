@@ -41,7 +41,7 @@ const FULL: &str = r#"Patch(
     panel: Some(Panel(size: (64, 67), widgets: [
         Widget(kind: Scope, at: (0, 0), bind: "Top", size: Some((64, 58))),
         Widget(kind: Scope, at: (3, 58), bind: "Side", size: Some((61, 6))),
-        Widget(kind: Light, at: (0, 60), bind: "Lit"),
+        Widget(kind: Light, at: (0, 59), bind: "Lit"),
         Widget(kind: Knob, at: (0, 64), bind: "Low"),
     ])),
 )"#;
@@ -68,9 +68,9 @@ fn the_panel_of_a_sub_patch_is_arranged() {
     let before = tile(&ui);
     go_inside(&mut ui, 1);
     turn_on(&mut ui);
-    assert_eq!(said(&ui), ["Attack, knob", "Level, light", "Decay, knob"]);
-    drag(&mut ui, "Decay, knob", (0.0, 4.0));
-    let (column, row, ..) = area(&ui, "Decay, knob");
+    assert_eq!(said(&ui), ["Attack, number", "Level, light", "Decay, number"]);
+    drag(&mut ui, "Decay, number", (0.0, 4.0));
+    let (column, row, ..) = area(&ui, "Decay, number");
     let place = format!("Decay, column {}, row {}, 3 of 3", column + 1, row + 1);
     assert_eq!(status(&ui), format!("{place}. Panel is now arranged by hand."));
     ui.send(Message::OpenLevel(ModulePath::default()));
@@ -145,7 +145,7 @@ fn a_drag_that_frees_a_place_takes_the_widget_below() {
         ui.press();
         ui.move_to(Point::new(from.x, from.y - unit));
         let _ = ui.redraw();
-        assert_eq!(area(&ui, "Lit, light").1, 59);
+        assert_eq!(area(&ui, "Lit, light").1, 58);
         assert_eq!(area(&ui, "Low, knob"), (0, 61, 3, 3), "in the place that is free now");
         if escape {
             tap(&mut ui, Key::Escape, Modifiers::NONE);
@@ -253,7 +253,10 @@ fn the_header_fits_the_narrowest_pane() {
     ui.resize(crate::style::WINDOW_MIN.width, 600.0);
     let _ = ui.redraw();
     let whole = ui.box_of(&surface_id());
-    assert!(whole.width < crate::style::PANE_MIN + 24.0, "{whole:?}");
+    assert!(
+        whole.width < crate::style::PANE_MIN + 2.0 * loom_canvas::GRID,
+        "{whole:?}"
+    );
     let panel = ui.pane().expect("the pane").bounds;
     let more = crate::pane::menu::more_id();
     let ids = [edit_id(), more, arrange_id(), label_id(), frame_id()];

@@ -10,7 +10,9 @@ use crate::preferences::RateChoice;
 use crate::question::Kind;
 use crate::recent;
 use crate::settings::tests as settings_tests;
+use loom_core::{input, output};
 use loom_host_desktop::audio_file::{FILES, Limit};
+use loom_modules::{io, osc};
 use std::rc::Rc;
 
 /// The bytes of files that a patch holds here. The audio of `Own.ron` has more.
@@ -64,7 +66,7 @@ fn each_way_in_refuses() {
     };
     let recent = |ui: &mut Ui, path: &Path| {
         ui.app_mut().rig.recent.remember(path).unwrap();
-        ui.app_mut().open_recent_list();
+        ui.app_mut().open_recent(false);
         ui.send(AppMessage::Recent(recent::Message::Pick(0)));
     };
     let drop = |ui: &mut Ui, path: &Path| {
@@ -171,9 +173,11 @@ fn the_open_patch_plays_on() {
     ui.app_mut().session.audio.store.limits.files = LIMIT;
     let tape = fake.tape.clone().unwrap();
     let controller = &mut ui.app_mut().session.controller;
-    let sine = controller.add_module("loom.osc.sine").unwrap();
-    let out = controller.add_module("loom.io.audio-out").unwrap();
-    controller.connect_named(sine, "out", out, "in").unwrap();
+    let sine = controller.add_module(&osc::SINE).unwrap();
+    let out = controller.add_module(&io::AUDIO_OUT).unwrap();
+    controller
+        .connect_ports(sine, output!(osc::SINE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     controller.commit().unwrap();
     let is_silent = |ui: &Ui| {
         assert!(ui.app().session.engine.stream.is_playing());

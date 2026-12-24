@@ -3,7 +3,7 @@
 The ports, parameters, ranges, defaults, and behaviour of the M2 modules that bring no new engine rules, so each can be built from its catalogue entry without guessing.
 
 - **Kind:** living specification.
-- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum, and Pitch quantiser (its Own scale has no keys grid yet). Agreed, M3, for Multi-lane sequencer (2026-11-01), and for Chord (2026-12-05). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
+- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum, and Pitch quantiser. Agreed, M3, for Multi-lane sequencer (2026-11-01; its rate per lane, outputs, length control, steps past the length, and line-up readout agreed with the navigator on Brylie's handover of 2026-12-13), and for Chord (2026-12-05). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
 - **Decision behind it:** [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) for Selector on a stereo cable. [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) for Voice spread's seed on a stereo voice (rule 1). Otherwise none. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0014](../adr/0014-modulation-without-cables.md) (modulation without cables), [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (port and parameter text), and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
 - **Use case and requirements:** FR-LIB-01, FR-LIB-08, FR-LIB-12, FR-LIB-13, FR-LIB-14, FR-LIB-19, FR-LIB-22, FR-LIB-29, FR-LIB-30, NFR-SND-04.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md), [Triggers and gates](../learn/triggers-and-gates.md), [Voices and polyphony](../learn/voices-and-polyphony.md), [Chords and voicings](../learn/chords-and-voicings.md).
@@ -21,6 +21,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 1. **Random modules are seeded** (TR-07). A `seed` parameter, a whole number from 1 to 65535, default 1, is kept in the inspector, as on Noise. The same seed gives the same output on every load and at every block size (NFR-SND-04). A right-hand stereo copy mixes its channel into the seed, as Noise does ([stereo](stereo.md), rule 27). Selector and Voice spread are the exceptions (see [Selector](#selector-mt-route-01), and [Voice spread](polyphony.md#voice-spread-mt-voice-03), [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md)). *Why:* a patch varies while it plays, but sounds the same each time it loads.
    - **Each module has its own streams.** A module that draws random numbers declares its streams beside its descriptor (`rand::Streams`), with the number of lanes it uses, numbered from 0. A stream starts from a 64-bit word: a key from the module's ID in the top half, and the seed, side, lane, and voice in the bottom half, folded to 32 bits. At every module's default seed, no two streams of any modules, voices, sides, or lanes start alike, and a test checks it. A seed the user changes is mixed with the key, so two streams then start alike only by chance, about 1 in 2^32 for any pair, as with any seeded generator. Renaming a module's ID changes its streams. *Why:* a module picks its lanes without a shared list of stream numbers, so two new random modules never edit the same line.
+   - **Each copy the app places gets a seed of its own.** Agreed with the navigator on Brylie's handover of 2026-12-13. When the app adds, duplicates, or pastes a seeded module and another module of the same kind in the patch already uses its seed, the new module takes the lowest seed that none of them uses. A seed that no other module of the kind uses is kept, so a paste keeps a seed the player chose. The seed is a parameter value, so the patch saves it and a load gives it back. The descriptor default stays 1, a patch file's seeds load as written, and the modules inside a pasted sub-patch keep their seeds. A slot's current part is placed with its slot, so a duplicated slot's part gets a seed of its own. *Why:* streams are keyed by kind, so two copies at one seed play the same values, and a player who adds a second Random expects a second source, not an echo of the first.
 2. **A `reset` trigger restarts the random sequence from the seed.** A reset and a trigger on the same frame act in that order: reset first, so the trigger gets the first value of the sequence. *Why:* a bar or phrase clock on `reset` makes a random phrase repeat every N bars. Voice spread ([polyphony](polyphony.md#voice-spread-mt-voice-03)) has no `reset`: its offsets are one draw per voice, not a sequence, so there is nothing to restart.
 3. **Triggers count rising edges** ([OQ-19](../product/open-questions.md#resolved)): a frame where the input goes high (above 0.2) after a low one; it goes low again below 0.1 ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)). The first frame counts as following a low one.
 
@@ -31,38 +32,39 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | | |
 |---|---|
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
-| Outputs | `out`, `out2` |
+| Outputs | `out` |
 | Parameters | `mode`: 0 Step (default), 1 Walk. `low`: −10 to 10, default 0. `high`: −10 to 10, default 1. `shape`: 0 Uniform (default), 1 Centred. `step`: 0 to 1, default 0.1. `glide`: 0 to 5 s, default 0, on the [time mapping](modulation.md#parameter-mapping). `seed` (rule 1) |
-| Panel | `low` and `high` on one [range](panel-widgets.md#range) widget. Select lists for `mode` and `shape`. Knobs for `step` and `glide`. `seed` in the inspector only. |
+| Panel | Its [time trace](module-faces.md#the-time-trace) across the top. Under it select lists for `mode` and `shape`, then `low` and `high` on one [range](panel-widgets.md#range) widget and knobs for `step` and `glide`. `seed` in the inspector only. |
 
-- **Position inside the range.** The module keeps each output's position `u` from 0 to 1, and outputs `low + u × (high − low)`. If `low` is above `high`, the two are swapped. *Why:* a moved or modulated range rescales the output at once, and a walk can never leave it.
+- **Position inside the range.** The module keeps the output's position `u` from 0 to 1, and outputs `low + u × (high − low)`. If `low` is above `high`, the two are swapped. *Why:* a moved or modulated range rescales the output at once, and a walk can never leave it.
 - `low` and `high` have the [control ranges](control-ranges.md) −1 to 1 (default) and −10 to 10, and [share one selected range](control-ranges.md#ranges-on-a-range-widget).
-- **Two independent outputs.** `out` and `out2` each have their own stream and position, and both move on every trigger. *Why two outputs:* one clock often needs two unrelated random values, such as a pitch and a velocity. To send one value to several places, drag several cables from one output.
+- **One output.** Decided by Brylie on 2026-12-13: "Similarly with random out 2, we can just use 2 random modules." For two unrelated values on one trigger, such as a pitch and a velocity, patch the trigger into two Randoms: the second starts on a seed of its own (rule 1). Copies set to the same `seed` play the same values. To send one value to several places, drag several cables from one output. *Why:* a module does its job once ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)).
 - **Step mode:** on each trigger, `u` gets a new draw.
-- **Walk mode:** on each trigger, `u` moves by a draw from −`step` to +`step`. `step` is a fraction of the range. *Why no shared two-dimensional step:* it would change how `out` moves depending on whether `out2` is used, and a module cannot see its output cables. A cable must not change another output's sound ([#529](https://github.com/brylie/LoomDSP/issues/529)). Two independent walks still draw a path on an XY scope.
+- **Walk mode:** on each trigger, `u` moves by a draw from −`step` to +`step`. `step` is a fraction of the range.
 - **Edges bounce** (settled). A move past 0 or 1 reflects back by the overshoot. *Why:* values stay spread over the whole range and never stick to an edge, as they would if they stopped there.
 - **Shape** (settled). Uniform: every value equally likely. Centred: the mean of two uniform draws, so values near the middle are more likely (a triangle shape). In walk mode, the shape applies to each step's size.
-- **Glide** (settled). With `glide` above 0, each output moves to its new value in a linear ramp over `glide` seconds. A trigger during a glide starts a new glide from where the output is. At 0 the output steps. When the Smoothing trait (TR-11, FR-SDK-07) exists, `glide` moves onto it.
-- **Start:** both positions start at the middle (0.5). The outputs hold until the first trigger.
-- **Reset** (rule 2) restarts the generator from the seed. In walk mode it also puts both positions back at the middle at once, ending any glide, so the same walk replays. In step mode a running glide finishes, and the outputs then hold until the next trigger.
+- **Glide** (settled). With `glide` above 0, the output moves to its new value in a linear ramp over `glide` seconds. A trigger during a glide starts a new glide from where the output is. At 0 the output steps. When the Smoothing trait (TR-11, FR-SDK-07) exists, `glide` moves onto it.
+- **Start:** the position starts at the middle (0.5). The output holds until the first trigger.
+- **Reset** (rule 2) restarts the generator from the seed. In walk mode it also puts the position back at the middle at once, ending any glide, so the same walk replays. In step mode a running glide finishes, and the output then holds until the next trigger.
 
 ## Chance (MT-RAND-03)
 
-`loom.gate.chance`: four lanes. Each passes a trigger or gate to output A with a set chance, and to output B otherwise.
+`loom.gate.chance`: passes a trigger or gate to output A with a set chance, and to output B otherwise.
 
 | | |
 |---|---|
-| Inputs | `trigger1` to `trigger4` (trigger, default 0), `reset` (trigger, default 0) |
-| Outputs | `a1` to `a4`, `b1` to `b4` |
-| Parameters | `chance1` to `chance4`: 0 to 1, default 0.5. `seed` (rule 1) |
-| Panel | Four knobs, `chance1` to `chance4`. `seed` in the inspector only. |
+| Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
+| Outputs | `a`, `b` |
+| Parameters | `chance`: 0 to 1, default 0.5. `mode`: Follow or Latch, default Follow. `seed` (rule 1) |
+| Panel | A select list for `mode` over one knob, `chance`. `seed` in the inspector only. |
 
-- **The choice is made on the rising edge.** A draw `r` from 0 up to (not including) 1 sends the lane to A when `r < chance`, and to B otherwise. So a chance of 0 never picks A, and 1 always does. Use only A for a probability gate.
-- **The chosen output follows the input** (settled). From the rising edge until the input goes low (below 0.1, [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)), the chosen output carries the input's value; the other output is 0. *Why:* a trigger stays a trigger and a gate keeps its length, so Chance works on clocks and on note gates alike.
-- **A lane with no cable on its trigger follows the lane above,** through `uses_default`, so a voice past a narrower cable follows it too. Lane 1 with no cable gets nothing. Each lane still makes its own choice. *Why:* one clock into lane 1 feeds all four, each with its own chance.
-- **One seed, one stream per lane.** Each lane's generator starts from the seed mixed with the lane number. *Why:* the choices of one lane depend only on its own triggers, so patching another lane never changes them.
-- **Modulation** of a chance is through assignments (ADR-0014), not extra inputs.
-- **Reset** (rule 2) restarts every lane's stream from the seed.
+- **One choice per module** ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)). More choices take more Chance modules, each with its own seed. *Why:* one input and two outputs is the whole job, and four Chance modules on one trigger give what four lanes gave, so lanes were built-in copies (ADR-0081, rule 2); a module that does one thing is easier to read on the canvas and to learn, and several lanes in one tile added a rule for unpatched lanes (an empty lane follows the one above) that a learner had to discover.
+- **The choice is made on the rising edge.** A draw `r` from 0 up to (not including) 1 picks A when `r < chance`, and B otherwise. So a chance of 0 never picks A, and 1 always does. Use only A for a probability gate.
+- **Follow: the chosen output follows the input** (settled). From the rising edge until the input goes low (below 0.1, [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)), the chosen output carries the input's value; the other output is 0. *Why:* a trigger stays a trigger and a gate keeps its length, so Chance works on clocks and on note gates alike.
+- **Latch holds the choice** (agreed with the maintainer on the practitioner review, 2026-12-12). In Latch, the chosen output goes to 1 on the rising edge and stays at 1 until the next rising edge makes a new choice; the other output is 0. Before the first edge both outputs are 0. *Why:* one slow clock then says "play" or "rest" for a whole phrase, which a generative patch needs for a voice that comes and goes. In Follow it would take a Memory as well. The choices are the same as in Follow; only what the outputs carry between edges differs.
+- **One stream**, from the seed and the module's key (rule 1). A trigger with no cable gets nothing.
+- **Modulation** of the chance is through assignments (ADR-0014), not extra inputs.
+- **Reset** (rule 2) restarts the stream from the seed, so a bar or section trigger replays the same choices (kept, agreed with the maintainer, 2026-12-12). In Latch it also sets both outputs to 0 until the next rising edge.
 
 ## Phase reset (MT-PHASE-04)
 
@@ -90,7 +92,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `trigger`, `gate`, `accent` |
 | Parameters | `source`: 0 Phase (default), 1 Clock. `steps`: whole number 1 to 32, default 16. `hits`: whole number 0 to 32, default 4. `rotation`: whole number 0 to 31, default 0. `length`: 0.01 to 1, shown as 1% to 100%, default 1 (100%) |
-| Panel | A select list for `source` ([panels](panels.md), rule 6), numbers for `steps`, `hits`, and `rotation`, and a knob for `length`. A read-only [step grid](panel-widgets.md#step-grid) in the ring layout shows the pattern and the current step, once that widget exists. |
+| Panel | A select list for `source` ([panels](panels.md), rule 6), numbers for `steps`, `hits`, and `rotation`, and a knob for `length`. Its [face](panel-widgets.md#face), a phase ring, shows the pattern and the current step. |
 
 - **The pattern.** Step `i` (from 0) of the unrotated pattern is a hit when `(i × hits) mod steps < hits`. `hits` above `steps` counts as `steps`. Rotation moves the pattern later: step `i` plays pattern step `(i − rotation) mod steps`. *Why this rule:* it is a closed form of the Euclidean spread. It gives the published patterns up to rotation (3 in 8 is `x..x..x.`), and it fixes which rotation is 0, so tests are exact.
 - **Source** picks where the steps come from while `phase` is unplugged. **A cable in `phase` drives the module in either mode** ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)), by the Phase rule below, and `clock` and `reset` are then ignored. A voice past a narrower phase cable counts as unplugged, so it keeps its mode: in Clock mode it still uses `clock`, and the "Not used" line below describes the module as a whole. *Why:* a patched jack always does something, as on the LFO ([M1 modules](p1-modules.md#lfo-mt-mod-01)). The `phase` input has a default, so the cable cannot pick the mode; it overrides it. With no cable in Clock mode, the inspector, the port's hover text, and the screen reader say "Not connected, steps on each clock.". With a cable, the port says it "drives the module in every mode", and `source`, `clock`, and `reset` say "Not used while a phase cable is connected".
@@ -144,7 +146,8 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `in1` to `in8` (default 0), `step` (trigger, default 0), `select` (default 0), `reset` (trigger, default 0) |
 | Output | `out` |
 | Parameters | `mode`: 0 Step (default), 1 Select, 2 Random. `count`: whole number 2 to 8, default 4. `fade`: 0 to 1 s, default 0.005 s, on the [time mapping](modulation.md#parameter-mapping). `repeats`: 0 Avoid (default), 1 Allow. `seed` (rule 1) |
-| Panel | One row: a select list for `mode` ([panels](panels.md), rule 6), a number for `count` (principle 11), and a knob for `fade`. `repeats` and `seed` in the inspector only. |
+| Panel | The lamp column beside the inputs ([module faces](module-faces.md#the-lamp-column)), then one row: a select list for `mode` ([panels](panels.md), rule 6), a number for `count` (principle 11), and a knob for `fade`. `repeats` and `seed` in the inspector only. |
+| Displays | `picked`: the input in use, counted from 1. `fading`: the input a fade leaves, counted from 1, and 0 when no fade runs. `mix`: the picked input's share of the gains, 0 to 1, and 1 when no fade runs |
 
 - **Mode** is a setting, not chosen by which input has a cable ([M1 modules, Sample and hold](p1-modules.md#sample-and-hold-loomrandsample-hold)).
 - **Step:** the module starts on input 1 and passes it through. After start or `reset`, the first `step` stays on input 1, and later ones move to the next input, wrapping after `count`. A `reset` and a `step` on the same frame give input 1. *Why:* a bar clock on `reset` and a beat clock on `step` then start each bar on input 1, as on [Euclidean rhythm](#euclidean-rhythm-mt-gate-02).
@@ -154,6 +157,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **Stereo.** Both sides make the same picks unless a stereo modulation source is assigned to a Selector parameter. Its channel stays out of its seed, and a new right side copies the left side's random stream ([ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md)). `step`, `select`, and `reset` downmix, so a stereo cable on them cannot part the sides. A stereo modulation source can, because each copy gets its own side ([stereo](stereo.md), rule 17).
 - Lowering `count` below the current input moves to the last input in use.
 - **Fade.** Each input has a gain that moves in a linear ramp toward 1 (the chosen input) or 0 (the others) over `fade` seconds. The output is the sum of each input times its gain over the sum of the gains. An input at gain 0 is left out, so an infinite one not in use cannot make NaN. At 0 the switch is instant. *Why:* an instant switch clicks on audio; a linear ramp never overshoots, so the output stays between the inputs, and dividing by the sum keeps the level steady when switches come faster than the fade.
+- **Face:** the lamp column. A cell beside each input up to `count`, lit for `picked`; during a fade the picked cell fills by `mix` and the `fading` cell by the rest. The inputs draw no names; each keeps its name as hover text. `fading` names the input with the largest gain other than the picked one, and `mix` is the picked input's share of the gains, so a new pick in the middle of a fade shows the two loudest inputs. *Why only two:* a module has at most eight display values, so a gain for each input does not fit beside `picked`. Spoken: "Selector, Step mode. 4 inputs. In 2 passes." During a fade: "Fading from In 1 to In 2."
 
 ## Phase shift and Phase reverse (MT-PHASE-05)
 
@@ -231,10 +235,13 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 |---|---|
 | Inputs | none |
 | Output | `out` |
-| Parameter | `value`: 0 to 1, default 0 |
-| Panel | One knob |
+| Parameters | `value`: 0 to 1 on "0 to 1", -1 to 1 on "-1 to 1", default 0. `range`: "0 to 1" (default), "-1 to 1" |
+| Panel | The number line, the Value knob, and the Range list |
 
-- The output is `value`, smoothed over 5 ms (M1 rule 3). *Why no polarity setting:* each modulation assignment already sets its own polarity.
+- The output is `value`, smoothed over 5 ms (M1 rule 3).
+- **Range** sets the span of both `value` and `out` ([ADR-0095](../adr/0095-a-port-range-may-follow-a-choice.md)). On "-1 to 1", `out` is bipolar: its number line is centred on 0, and the knob's arc starts at the top, at 0 ([visual system, Knobs](visual-system.md#knobs)). A patch saved before Range existed loads with "0 to 1" and sounds the same. *Why a list, when each assignment can set its own polarity:* a player who wants one knob to push some sounds up and others down from the middle needs to see that middle on the knob and the line, and an assignment's polarity does not show on the Macro.
+- **A change of Range keeps the value where it can.** On "-1 to 1", a value from 0 to 1 stays. On "0 to 1", a value below 0 is clamped to 0, and the output glides there over the 5 ms smoothing, so it never steps. This is the rule of [control ranges](control-ranges.md), rule 6: the knob always shows the real value.
+- Range is graph-shaping: a change recompiles the patch, so every assignment from `out` takes the new polarity ([modulation](modulation.md), rule 4). It is not a modulation or MIDI target.
 - The ID is in the Control category (`control`), with Button (MT-UI-01).
 
 ## Pitch quantiser (MT-PITCH-02)
@@ -247,7 +254,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Outputs | `out` (pitch), `changed` (trigger) |
 | Parameters | `mode`: 0 Continuous (default), 1 On trigger. `scale`: 0 Patch (default), 1 Own ([TR-08](scale-and-tuning.md#following-the-scale)) |
 | Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only). A slot never set has every class in. |
-| Panel | Select lists for `mode` and `scale`. With Own, a step grid in the keys layout for the scale, with the playing note as the playing cell; the [step grid](panel-widgets.md#step-grid) is not built yet, so Own's scale is set only in a patch file. |
+| Panel | Select lists for `mode` and `scale`. With Own, a [step grid in the keys layout](panel-widgets.md#step-grid) captioned "Own scale", with the note held as the playing cell (the display value `note`, a step of the tuning counted from 1, and 0 while no note is held). With several voices it is the first voice's, as [display values](polyphony.md#rules) are. Own's scale counts no steps from a root, so it has no root mark. |
 
 - **Snapping:** `out` is the note of the scale nearest to `in` in pitch, in any octave of the tuning ([scale and tuning](scale-and-tuning.md#tunings)). A scale with no notes in gives `out = in`.
 - **Numbers.** `in` becomes cents as `f64::from(in) × 12000`, which is exact, and every comparison (the nearest note, a tie, the hysteresis thresholds) is made in those cents against the tuning's classes. `out` is the note's pitch as the tuning gives it, so every module that snaps to a note gets the same value. *Why:* in 32 bits, a pitch such as 0.05 rounds onto the midpoint between F and G and picks the wrong one.
@@ -268,12 +275,13 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | | |
 |---|---|
 | Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0), `select` (default 0) |
-| Outputs | `out1` to `out4`, `accent1` to `accent4` |
-| Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 16 (Phase mode, or any mode with a phase cable). `steps1` to `steps4`: whole number 1 to 64, default 16. `type1` to `type4`: 0 Gate, 1 Pitch, 2 Value; defaults Gate, Pitch, Value, Gate. `length`: 0.05 to 1, default 0.5. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only). `seed` (rule 1) |
+| Outputs | Grouped by row: `gate1`, `value1`, `accent1`, then the same for rows 2 to 4, labelled "Row 1 gate", "Row 1 value", "Row 1 accent", and so on, the name a screen reader hears and the hover text shows over each band's symbol (`the_bands_symbols_have_full_names_in_the_tree`) |
+| Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 16 (Phase mode, or any mode with a phase cable). `steps1` to `steps4`: whole number 1 to 64, default 16. `rate1` to `rate4`: 0 ×¼, 1 ×⅓, 2 ×½, 3 ×1 (default), 4 ×2, 5 ×3, 6 ×4. `type1` to `type4`: 0 Gate, 1 Pitch, 2 Value; defaults Gate, Pitch, Value, Gate. `length`: 0.05 to 1, default 0.5. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only). `seed` (rule 1) |
 | Data | `pattern`: 4 lanes of up to 64 steps, with step attributes ([data kinds](panel-widgets.md#data-kinds)). `scale`: a one-lane gate pattern (Own only) |
-| Panel | A step grid (rows layout) for `pattern`, with the attribute picker; a select list for `read`; knobs for `division`, `length`, and `steps1` to `steps4`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
+| Displays | `step1` to `step4`: the step each lane plays, from 1; 0 before its first. `cycle`: the place in the line-up cycle, 0 to 1. `cycle_length`: the line-up cycle's length in bars, or in clocks in Clock mode; 0 when there is none to show (see The line-up readout). |
+| Panel | Beside the outputs ([beside the ports](panels.md#tile-layout-68)), 40 × 17. On top, centred: a select list for `read`, a Number for `division` (counts are Numbers, module audit A-30), and the attribute picker. Under them, a step grid (rows layout) for `pattern`, every lane drawn as a lane of both, 16 steps across, scrolling to 64. Each lane's outputs stand in a [band](panels.md#output-bands) at the right, joined to the lane by a dotted thread, and the lane's progress shows on its playing step. Right of the grid stand its length `steps<i>` as a Number and `rate<i>` as a select list, each box [level with the lane's cells](panels.md#tile-layout-68). The two columns have one heading each, "Steps" and "Rate", over the first lane; each control's accessible name stays its own, "Steps 2". Under the grid, centred: the line-up readout, as two readouts with their own text, "Line-up" 14 wide and "Now" 6 wide with a [strip](panel-widgets.md#readout), and a knob for `length`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
 
-**Settled:** four fixed lanes, each with its own length, so lanes can run in polymeter. *Why four:* ports are static in a descriptor. *Why own lengths from the start:* a 5-step lane against a 16-step lane is one of the quickest ways to make a pattern that keeps changing; so own lengths ship with the first sequencer, in M3 (FR-LIB-14). Per-lane rate and direction come later in M3.
+**Settled:** four fixed lanes, each with its own length, so lanes can run in polymeter. *Why four:* ports are static in a descriptor. *Why own lengths from the start:* a 5-step lane against a 16-step lane is one of the quickest ways to make a pattern that keeps changing; so own lengths ship with the first sequencer, in M3 (FR-LIB-14). Per-lane rate ships with it (below). Per-lane direction comes later (FR-LIB-14).
 
 **Reading** (`read` picks the source while `phase` is unplugged): **a cable in `phase` drives every lane by the Phase rule, whatever `read` says, Select included** ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). `clock` and `select` are then ignored, and `reset` works as the Phase rule says. A voice past a narrower phase cable counts as unplugged, so it still uses `clock` or `select`, and the "Not used" line below describes the module as a whole. Plugging the cable enters the phase's step on the next frame where it differs. Pulling it in Clock mode stays on the current count until the next clock, as on [Euclidean rhythm](#euclidean-rhythm-mt-gate-02); in Select mode the lanes enter the steps `select` points at. While the cable is in, `read`, `clock`, and `select` say "Not used while a phase cable is connected", in the inspector, the hover text, and to a screen reader, as on [Euclidean rhythm](#euclidean-rhythm-mt-gate-02).
 
@@ -285,17 +293,48 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - **A change of `division` reaches each lane at its own next count move.** The lane judges that move with the division it entered with, then takes the new one, so a turn of the knob never cuts a step short. A lane with `steps` 1 never changes its step number, but its count still moves, so it takes the new division the same way.
 - A lane **enters a step** when its step number changes. In Phase and Select modes it also enters on the first frame (rule 3). In Clock mode the first entry is the first clock. Edits to the pattern or the parameters apply when a step is entered, never mid-step. Each rule here is for a lane that reads by its mode; a cable in `phase` makes every mode read by the Phase rule (see Reading above).
 
-**Lane types:** a lane stores its gates and its values apart ([patterns](module-data.md#patterns)), so changing its type loses nothing.
+**Rate:** each lane moves `rate<i>` steps for each step of the shared count.
 
-- **Gate:** a gate cell that plays sets the output high for `length` of the step, then low. In Phase mode, and in any mode while a cable is in `phase`, the time within a step comes from the phase. In Clock mode the step is the last interval between clocks, in samples; before the second clock, the gate stays high for the whole step. In Select mode a gate cell is high while it is selected.
-- **Pitch:** each cell is a scale degree. Its value from 0 to 1 picks a degree over two octaves above the scale's root (rounded to the nearest of the scale's notes in those two octaves). The output is that note's pitch. A key change moves the notes with it from the next step the lane enters, as an edit does; a switch on the same frame as a step entry uses the new key. *Why degrees:* a pattern stays in key when the scale changes.
-- **Value:** each cell is a value from 0 to 1, output as is. Scale it with modulation depth or a Scale module.
+- In Phase mode, lane `i`'s count is `floor(place × division × rate_i)`, where `place` is the cycles plus the phase, or the transport's bars, and it plays step `count_i mod steps_i`. A stored reset is measured the same way: `floor(place × division × rate_i) − floor(stored × division × rate_i)`. So lanes at ×1 and ×2 meet on every step of the ×1 lane.
+- In Clock mode, a lane at ×1 moves one step per clock. A lane at ×n (2, 3, or 4) lands its count on `clocks × n` at each clock, and moves through the steps between at equal parts of the last interval between clocks. A clock that comes early cuts the steps still to come and lands on `clocks × n`; a clock that comes late leaves the lane on its last step between until it comes. So the lane never drifts from the clock. Before the second clock there is no interval, so it moves one step per clock. A lane at ×½, ×⅓, or ×¼ moves one step every second, third, or fourth clock, counted from the first clock.
+- In Select mode with no phase cable the rate is not used. A phase cable overrides the mode and uses the rate in every mode, so the four rate lists always show on the tile, and their description says when they apply: in Phase and Clock modes, and whenever a phase cable is plugged in. A rate set in Select mode is kept. *Why not hide them:* hiding on the stored mode would hide a control that a phase cable makes change the sound, the worse error.
+- A change of rate reaches the lane at its next count move, as a change of `division` does.
+
+*Why per lane:* a lane at ×2 against one at ×1 of the same length is a pattern and its double-time variation, and lengths alone cannot make it (Brylie, 2026-12-13). *Why fixed ratios, not a free number:* each lane lands on the shared count often enough for the line-up readout to have an answer, and ×⅓ and ×3 give triplet feels.
+
+**Outputs:** every lane has a gate, a value, and an accent output, whatever its type. *Why:* one row can drive both a pitch and an envelope (Brylie, 2026-12-13).
+
+- `gate<i>`: a cell whose gate is on and that plays sets the output high for `length` of the step, then low. Repeat splits it. A cell whose gate is off is a rest, and leaves the gate low. This holds on every lane type. In Phase mode, and in any mode while a cable is in `phase`, the time within a step comes from the phase. In Clock mode the step is the last interval between clocks divided by the rate, in samples: half the interval at ×2, two intervals at ×½. Before the second clock, the gate stays high for the whole step. Once a step has run its length while a clock is late, the gate stays low until the clock comes. In Select mode a gate is high while its cell is selected.
+- `value<i>`: what the lane's type makes of the cell's value (below). On a gate lane it is the cell's value, 0 to 1, so a gate lane can still set a level. On a rest, or on a step that chance skips, it holds its last value.
+- `accent<i>`: as under Step attributes.
+- A new module's pattern has every gate on in its Pitch and Value lanes (lanes 2 and 3), so they play every step until a rest is made, and every gate off in its Gate lanes (`DataDefault::Gates`).
+
+**Lane types:** a lane stores its gates and its values apart ([patterns](module-data.md#patterns)), so changing its type loses nothing. The type changes what `value<i>` means, not what the cells hold: the grid draws every lane as a lane of both.
+
+- **Gate:** `value<i>` is the cell's value, 0 to 1.
+- **Pitch:** each cell is a scale degree. Its value from 0 to 1 picks a degree over two octaves above the scale's root (rounded to the nearest of the scale's notes in those two octaves). `value<i>` is that note's pitch. A key change moves the notes with it from the next step the lane enters, as an edit does; a switch on the same frame as a step entry uses the new key. *Why degrees:* a pattern stays in key when the scale changes.
+- **Value:** each cell is a value from 0 to 1, output on `value<i>` as is. Scale it with modulation depth or a Scale module.
 
 **Step attributes** (settled, included now):
 
-- **Chance** (0 to 1, default 1): on entering a step, the lane draws a random number; the step plays only if it is below the chance. A step that does not play leaves a gate low and holds a pitch or value at its last value. Each lane has its own stream from the seed, and draws on every step it enters, whether or not it needs the draw. *Why:* changing one step's chance never changes what the other steps do. `reset` restarts the streams (rule 2).
-- **Repeat** (whole number 1 to 4, default 1): a gate step is split into that many equal parts, each with a gate for `length` of its part. Ignored on pitch and value lanes.
-- **Accent** (on or off, default off): `accent<i>` is high with the same timing as a gate on lane `i`, on accented steps that play. On pitch and value lanes it uses the timing a gate would have. *Why separate outputs:* gates stay plain gates, and accent can drive a level, a filter, or a second envelope.
+- **Chance** (0 to 1, default 1): on entering a step, the lane draws a random number; the step plays only if it is below the chance. A step that does not play leaves its gate low and holds its value at the last one. Each lane has its own stream from the seed, and draws on every step it enters, whether or not it needs the draw. *Why:* changing one step's chance never changes what the other steps do. `reset` restarts the streams (rule 2).
+- **Repeat** (whole number 1 to 4, default 1): a step's gate is split into that many equal parts, each with a gate for `length` of its part, on every lane type. The value is set once, at the step.
+- **Accent** (on or off, default off): `accent<i>` is high with the same timing as a gate on lane `i`, on accented steps that play. *Why separate outputs:* gates stay plain gates, and accent can drive a level, a filter, or a second envelope.
+
+**Length:**
+
+- Beside each lane, its length `steps<i>` is a Number ([Number](panel-widgets.md#number)). It is the way to lengthen a row.
+- A row ends at its length: the steps past it are not drawn, as on every step grid with a length parameter ([Step grid](panel-widgets.md#step-grid)), and the tile keeps its width. They keep their data, so lengthening a row finds its values still there (Brylie, 2026-12-13 and 2026-12-18).
+
+**The line-up readout:** under the grid, captioned "Rows line up again after", it says "N bars", with a strip along its bottom showing where the whole cycle is now. The screen shows no bar number (Brylie, 2026-12-17); a screen reader hears the place, "Bar k of N", in the tile's description.
+
+- A lane's cycle is `steps_i / rate_i` steps of the shared count. The whole cycle is the least common multiple of the four lanes' cycles. It is counted in twelfths of a step, so every rate gives a whole number: `L = lcm over i of (12 × steps_i / rate_i)` twelfths. Then `N = L / (12 × division)` bars.
+- N is written as a whole number, or with ½, ⅓, or ¼ where it is one ("2½ bars"), else to one decimal. Above 999 bars it says "More than 999 bars" and shows no strip, and `cycle_length` reads 0.
+- In Phase mode with a cable in `phase`, it counts the cable's cycles: "N cycles". In Clock mode it counts clocks: "N clocks", with `L / 12` clocks. In Select mode it says "No cycle: Select leads" and shows no strip.
+- The place in the cycle is the `cycle` display: the count since the start or the last reset, modulo `L`, over `L`. Its strip moves at the panel's light rate; with reduced motion it moves once a bar.
+- The readout is one readout, "Rows line up again after", whose text is the length, and a screen reader reads it as text: "Rows line up again after: 5 bars". The place, "Bar 2 of 5" ("Clock k of N", "Cycle k of N"), is the tile's spoken description (`place_text`), empty where the readout shows no strip. The place is not announced as it moves. *Why:* the strip shows the place at a glance without a number to read, and a screen reader still finds it on asking.
+
+**Per-lane phase ring:** a small [ring](panel-widgets.md#ring) beside each lane shows the lane's place in its own cycle, `(step<i> − 1) / steps_i`, so it moves once a step, with reduced motion too. It has the phase ring's look ([module faces](module-faces.md)) and is an image named "Row 2 cycle", whose value is "step 5 of 12". *Why once a step:* the step is what the lane plays, and no display carries the fraction within it.
 
 ## Chord (MT-NOTE-02)
 
@@ -305,7 +344,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 |---|---|
 | Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0), `select` (default 0), `gate` (gate, default **play gate**), `velocity` (modulation, default 1), `level` (modulation, `Channels::Voices`, default 0). Every input but `level` is `Downmix`. |
 | Outputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre` (`Channels::Voices`) |
-| Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 1 (Phase mode, or any mode with a phase cable). `steps`: whole number 1 to 64, default 4. `octave`: whole number −4 to 4, unit `oct`, default 0. `inversion`: whole number 0 to 3, default 0. `spread`: whole number 0 to 3, default 0. `voices`: 1 to 16, default **8**. `mode` ([polyphony](polyphony.md#rules), rule 20), default Oldest. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only) |
+| Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 1 (Phase mode, or any mode with a phase cable). `steps`: whole number 1 to 64, default 4. `octave`: whole number −4 to 4, unit `oct`, default 0. `inversion`: whole number 0 to 3, default 0, labelled "Invert all" on the tile, in the inspector and for a screen reader, so it is not read as the step's own Inversion list. `spread`: whole number 0 to 3, default 0. `voices`: 1 to 16, default **8**. `mode` ([polyphony](polyphony.md#rules), rule 20), default Oldest. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only) |
 | Data | `chords`: one [chord lane](module-data.md#chords) of up to 64 steps. `scale`: a one-lane gate pattern (Own only) |
 | Panel | A top row of a select list for `read`, `mode` as a select list and `voices` as a number, as on [Voice assigner](polyphony.md#voice-assigner-mt-voice-04); below it, a row of numbers for `division`, `steps`, and `inversion`, in the columns of the row above; then `spread` as a number, `octave` as a knob, and the `gate` light, as tall as the knob. The counts are numbers and `octave`, an amount in octaves (unit `oct`), is a knob, as the oscillators' Octave is ([panel widgets](panel-widgets.md#which-modules-use-which-widget)). Under them, a unit of room for the focus gap, then a [step grid](panel-widgets.md#step-grid) of one chord row for `chords`, 8 steps across, which scrolls through the 64 steps, with the chord picker below it: the Root and Shape lists side by side, 9 units wide each, and the Inversion list under them, 18 wide. The panel is 18 × 18. Every row is full, so no control leaves a hole. `scale` and `root` in the inspector. |
 
@@ -406,9 +445,10 @@ Its sub-patch shows Chord's five outputs. The player can write any step as a sca
 Random:
 
 - [x] The same seed gives the same values at block sizes 1, 77, and 512 (reference test).
+- [x] Two Randoms added from the browser get different seeds, a duplicate and a paste get seeds of their own, and a save and load keeps every seed (`loom-app`, `seeds_tests.rs`).
 - [x] Over 100,000 triggers in step mode with Uniform, each tenth of the range gets 10% of the values, within 1 percentage point (test).
 - [x] Centred puts more values in the middle fifth than in either outer fifth (test).
-- [x] Walk mode never leaves the range on either output, including while the range is modulated (test).
+- [x] Walk mode never leaves the range, including while the range is modulated (test).
 - [x] A reset replays the same values from the start, in step and walk mode (test).
 - [x] With `glide` 0.1 s, a new value is reached after 0.1 s in a linear ramp (test).
 
@@ -474,6 +514,9 @@ Phase warp and Phase mirror:
 Macro:
 
 - [x] The output equals the knob, and one Macro assigned to three parameters moves all three (test).
+- [x] On "-1 to 1", `out` declares -1 to 1 and is bipolar, the knob reaches -1, and an assignment from it remaps as bipolar after the change; on "0 to 1", a negative value is clamped to 0 (tests).
+- [x] A change of Range glides over the 5 ms smoothing with no step, the same at block sizes 7 and 512 (test).
+- [x] A patch without `range` loads as "0 to 1", and the choice saves by its name (test).
 
 Pitch quantiser:
 
@@ -484,14 +527,19 @@ Pitch quantiser:
 
 Multi-lane sequencer:
 
-- [ ] Driven by the bar phase with division 16, each step starts on the same sample at block sizes 1, 77, and 512 (reference test).
-- [ ] A 5-step lane and a 16-step lane line up again after 80 steps, in Phase and Clock modes (test).
-- [ ] A phase cable drives the lanes in Clock and Select modes by the Phase rule; a voice past a narrower phase cable keeps its mode (test).
-- [ ] Editing a step while it plays does not allocate (`no_alloc` test) and applies at the next step (test).
-- [ ] A pitch lane plays scale degrees, and a key change moves them at the next step entered, not before (test).
-- [ ] A step with chance 0 never plays and 1 always does; changing one step's chance leaves the other steps' choices unchanged (test).
-- [ ] Repeat 3 gives three gates in the step; accent outputs follow accented steps only (test).
-- [ ] The pattern with attributes saves, reloads unchanged, and each edit is one undo step (test, with [module data](module-data.md)).
+- [x] Driven by the bar phase with division 16, each step starts on the same sample at block sizes 1, 77, and 512 (reference test: `seq_lanes_phase` and `seq_lanes_clock` in `crates/loom-modules/tests/reference/seq_set.rs`; `an_edit_applies_at_the_next_step` plays from the transport's bar).
+- [x] A 5-step lane and a 16-step lane line up again after 80 steps, in Phase and Clock modes (test: `five_and_sixteen_steps_line_up_after_eighty` in `crates/loom-modules/tests/seq_lanes.rs`).
+- [x] Rate: lanes of one length at ×1 and ×2 meet on every step of the ×1 lane; ×⅓ against ×1 meets every 3 × `steps`; in Clock mode ×2 splits the last interval, an early clock lands it on `clocks × 2`, and ×½ moves every second clock; at block sizes 1, 77, and 512 (test: `rates_meet_on_the_shared_count_in_phase_mode`, `rates_split_the_clock_interval`).
+- [x] Every lane gives its gate, value, and accent; a rest leaves the gate low and holds the value; a gate lane's value is the cell's value (test: `every_lane_gives_its_gate_value_and_accent`).
+- [x] The line-up length: lanes of 5 and 16 steps at ×1, the others 16 at ×1, give 80 steps, 5 bars at division 16; lanes of 7 at ×2 and 12 at ×½, the others 16 at ×1, give 336 steps, 21 bars; above 999 bars, `cycle_length` is 0 (test: `the_line_up_length_is_the_lcm_of_the_lanes`, `the_line_up_cycle_is_the_lcm_of_the_lanes`; the readout's words: `the_readout_says_when_the_rows_line_up_in_bars`, `each_source_counts_in_its_own_unit`, `a_cycle_past_999_bars_is_said_as_more` in `crates/loom-modules/src/seq/lanes/text/tests.rs`).
+- [x] A row ends at its length, the tile keeps its width, and the steps past it come back unchanged when the row lengthens (`Ui` harness: `a_short_row_ends_at_its_length_and_keeps_its_steps` in `crates/loom-app/src/ui_test/lanes_face_tests.rs`).
+- [x] The length's keys follow the spin button rules ([Number](panel-widgets.md#number)) (`the_spin_button_keys_reach_the_app`, `a_number_of_whole_steps_is_one_spin_button`).
+- [x] A phase cable drives the lanes in Clock and Select modes by the Phase rule; a voice past a narrower phase cable keeps its mode (test: `a_phase_cable_wins_in_every_mode`; `a_sequencer_voice_past_a_narrower_phase_cable_keeps_its_mode` in `crates/loom-modules/tests/polyphony.rs`).
+- [x] Editing a step while it plays does not allocate (`no_alloc` test: `sequencer_lanes_never_allocate`) and applies at the next step (test: `an_edit_applies_at_the_next_step`).
+- [x] A pitch lane plays scale degrees, and a key change moves them at the next step entered, not before (test: `a_pitch_lane_follows_the_key_from_its_next_step`, `a_pitch_value_spans_two_octaves_of_the_scale`).
+- [x] A step with chance 0 never plays and 1 always does; changing one step's chance leaves the other steps' choices unchanged (test: `chance_0_never_plays_1_always_does_and_one_change_moves_no_other_step`).
+- [x] Repeat 3 gives three gates in the step; accent outputs follow accented steps only (test: `repeat_3_gives_three_gates_and_the_accent_follows_them`).
+- [x] The pattern with attributes saves, reloads unchanged, and each edit is one undo step (test, with [module data](module-data.md): `the_pattern_saves_reloads_and_undoes_one_edit_at_a_time` in `crates/loom-app/src/ui_test/lanes_face_tests.rs`).
 
 Chord:
 

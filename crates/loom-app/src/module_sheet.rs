@@ -5,6 +5,11 @@
 //! This file says what the sheet holds: the cells, the patch and the pose of
 //! each, and where each one goes. It needs no GPU. [`draw`] draws them.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
+
 use crate::module_view::{self, MODULE, sources};
 use crate::preferences::ReducedMotion;
 use crate::{App, Loaded, Source, clock::Clock, motion, param, settings};
@@ -12,8 +17,9 @@ use loom_canvas::{
     Camera, CanvasDrawing, CanvasInput, CanvasModel, DEFAULT_ZOOM, FaceLayout, FrameCache, Moment, Opening, PortRef,
     READABLE_ZOOM, Still, TARGET,
 };
-use loom_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind};
+use loom_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output};
 use loom_modules::lfo::LFO;
+use loom_modules::transport;
 use loom_patch::{NoLibrary, Patch, PatchModulation, PatchModule};
 use loom_style::measure::Vision;
 use loom_ui_core::{Event, Point, PointerButton, PointerEvent, Rect, Size, TextMeasure, Vector};
@@ -112,6 +118,8 @@ fn file_name(module: &ModuleDescriptor) -> String {
 struct Pose {
     /// The module is selected.
     selected: bool,
+    /// Drawn as with the system's increased-contrast setting on.
+    more_contrast: bool,
     /// The tile itself has the focus ring.
     tile: bool,
     /// The port the keys are on.
@@ -122,6 +130,8 @@ struct Pose {
     handle: Option<usize>,
     /// The cell the keys are on, inside a step grid, as (lane, step).
     cell: Option<(usize, usize)>,
+    /// The point or segment the keys are on, inside a curve.
+    curve: Option<loom_canvas::CurvePart>,
     /// The widget the pointer rests on, with its hover text.
     hover: Option<usize>,
     /// The focused select list's list is open, as after Enter.
@@ -235,11 +245,13 @@ impl Sheet {
         let plain = sheet.add(module_view::hollow(module), frames)?;
         sheet.add_steps(plain);
         sheet.add_poses(plain, frames)?;
+        sheet.add_keys(frames)?;
         sheet.add_values(frames)?;
         sheet.add_cases(frames)?;
         sheet.add_small_faces(plain);
         sheet.add_driven(frames)?;
         sheet.add_attributes(plain, frames)?;
+        sheet.add_markers(frames)?;
         Ok(sheet)
     }
 
@@ -262,13 +274,19 @@ impl Sheet {
         Ok(self.patches.len() - 1)
     }
 
-    /// The close cell and the steps of the level of detail.
-    fn add_steps(&mut self, plain: usize) {
+    /// The zoom that fits patch `patch`'s module to the canvas, as the
+    /// close cell draws it.
+    fn close_zoom(&self, patch: usize) -> f32 {
         let mut close = Camera::default();
-        if let Some(Opening::Fit { tile, least, most }) = module_view::fit(&self.patches[plain].session.scene) {
+        if let Some(Opening::Fit { tile, least, most }) = module_view::fit(&self.patches[patch].session.scene) {
             close.fit_between(tile, crate::screenshot::CANVAS, least, most);
         }
-        let close = close.zoom;
+        close.zoom
+    }
+
+    /// The close cell and the steps of the level of detail.
+    fn add_steps(&mut self, plain: usize) {
+        let close = self.close_zoom(plain);
         let percent = |zoom: f32| format!("{:.0}%", zoom * 100.0);
         let header = READABLE_ZOOM * HEADER_SHARE;
         self.cells.extend([
@@ -369,6 +387,21 @@ impl Sheet {
                 ..focused
             }));
         }
+        // A curve's second point with the keys on it, so its selection
+        // mark shows against the line.
+        if let Some(curve) = self
+            .module
+            .panel
+            .widgets
+            .iter()
+            .position(|w| matches!(w.kind, WidgetKind::Curve { .. }))
+        {
+            self.cells.push(Cell::new("Curve point focused", plain).posed(Pose {
+                widget: Some(curve),
+                curve: Some(loom_canvas::CurvePart::Point(1)),
+                ..focused
+            }));
+        }
         if let Some((port, name)) = self.first_port() {
             self.cells
                 .push(Cell::new(format!("{name} port focused"), plain).posed(Pose {
@@ -404,7 +437,7 @@ impl Sheet {
             }
         }
         // Without the keys on it, only such a control shows its text.
-        let shown = self.widest_control(|kind| matches!(kind, WidgetKind::Number | WidgetKind::Select));
+        let shown = self.widest_control(|kind| matches!(kind, WidgetKind::Number { .. } | WidgetKind::Select));
         if let Some((widget, wide)) = shown {
             let name = self.widget_name(widget);
             let label = format!("Every control at its widest text: {name} {}", wide.words);
@@ -430,12 +463,33 @@ impl Sheet {
             let patch = self.patches.len() - 1;
             self.cells.push(Cell::new("Driven, with reduced motion", patch));
         }
+        self.cells.push(Cell {
+            label: "Driven, with increased contrast".into(),
+            pose: Pose {
+                more_contrast: true,
+                ..driven.pose
+            },
+            ..driven.clone()
+        });
         for vision in [Vision::Protanopia, Vision::Deuteranopia, Vision::Tritanopia] {
             self.cells.push(Cell {
                 label: format!("Driven, seen with {}", format!("{vision:?}").to_lowercase()),
                 vision,
                 ..driven.clone()
             });
+        }
+        // A display shown only for some choices, such as Attractor's scope
+        // for Hénon, is seen at work too: one driven cell for each choice
+        // that shows a display the default hides.
+        for (param, value) in shown_choices(self.module) {
+            let spec = &self.module.params[param];
+            let mut patch = module_view::driven(self.module);
+            if let Some(module) = patch.modules.iter_mut().find(|module| module.id == MODULE) {
+                module.params.insert(spec.name.to_owned(), spec.saved(value));
+            }
+            let patch = self.add_played(patch, frames)?;
+            let label = format!("Driven, {}: {}", spec.label, param::format(spec, value));
+            self.cells.push(Cell::new(label, patch));
         }
         Ok(())
     }
@@ -468,6 +522,55 @@ impl Sheet {
                     open: true,
                     ..Pose::default()
                 }));
+        }
+        Ok(())
+    }
+
+    /// For each curve whose slot declares markers, a cell of a sample curve
+    /// that holds them all, so each flag and its label show, at the box's
+    /// edges too: a point's flags on the peak, where they hang below it, and
+    /// a span from the third point to the last (panel-widgets.md, Curve,
+    /// Markers).
+    fn add_markers(&mut self, frames: usize) -> Result<(), String> {
+        let module = self.module;
+        for widget in module.panel.widgets {
+            let Some(slot) = widget.data_slot().and_then(|name| module.data_index(name)) else {
+                continue;
+            };
+            let loom_core::DataKind::Curve(spec) = module.data[slot].kind else {
+                continue;
+            };
+            if !matches!(widget.kind, WidgetKind::Curve { .. }) || spec.markers.is_empty() {
+                continue;
+            }
+            let points = [(0.0, 0.2), (0.25, 1.0), (0.5, 0.45), (0.75, 0.6), (1.0, 0.3)]
+                .map(|(x, y)| loom_core::CurvePoint::new(x, y))
+                .to_vec();
+            let markers = spec
+                .markers
+                .iter()
+                .map(|marker| {
+                    let point = match marker.flag {
+                        loom_core::MarkerFlag::Point => 1,
+                        loom_core::MarkerFlag::Starts => 2,
+                        loom_core::MarkerFlag::Ends => 4,
+                    };
+                    (marker.id.to_owned(), point)
+                })
+                .collect();
+            let curve = loom_core::SlotData::Curve(std::sync::Arc::new(loom_core::Curve::of_points(points, markers)));
+            let mut app = open(module_view::hollow(module), ReducedMotion::Off)?;
+            if let Some(fitted) = curve.fitted(&module.data[slot]) {
+                let _ = app
+                    .session
+                    .controller
+                    .set_data_all(vec![(loom_core::ModuleId(MODULE), slot, fitted.value)]);
+                app.refresh_values();
+            }
+            app.run_engine(frames.min(STILL));
+            self.patches.push(app);
+            let label = format!("{} markers", module.data[slot].label);
+            self.cells.push(Cell::new(label, self.patches.len() - 1));
         }
         Ok(())
     }
@@ -627,6 +730,11 @@ impl Sheet {
         then: impl FnOnce(&CanvasInput, &CanvasModel<'_>, Rect) -> T,
     ) -> T {
         app.window_scale = scale;
+        app.window_now.contrast = if cell.pose.more_contrast {
+            loom_ui::Contrast::More
+        } else {
+            loom_ui::Contrast::Unknown
+        };
         let model = app
             .canvas_model()
             .overview(None)
@@ -640,6 +748,37 @@ impl Sheet {
                 then(&input, &model, bounds)
             }
         }
+    }
+
+    /// A Keys widget with keys held and one latched an octave below, and
+    /// the keyboard on it: the held fills on a white and a black key, the
+    /// latched key's dimmed fill and dot, the C name while C is held, and
+    /// the focused key's ring and bar
+    /// (panel-widgets.md, Keys).
+    fn add_keys(&mut self, frames: usize) -> Result<(), String> {
+        let Some(widget) = (self.module.panel.widgets.iter()).position(|w| matches!(w.kind, WidgetKind::Keys { .. }))
+        else {
+            return Ok(());
+        };
+        let patch = self.add(module_view::hollow(self.module), frames)?;
+        let app = &mut self.patches[patch];
+        let view = crate::canvas::View::Canvas;
+        // G latched in the octave below, so it shows dimmed.
+        app.latch_key(view, MODULE, widget, 7);
+        if let Some((module, _, octave)) = app.keys_target(MODULE, widget) {
+            app.set_param(module.0, octave, 1.0);
+        }
+        app.press_key(view, MODULE, widget, 0);
+        app.press_key(view, MODULE, widget, 3);
+        app.run_engine(frames.min(STILL));
+        self.cells.push(
+            Cell::new("G latched at C4, then up: C5 and D sharp held, focused", patch).posed(Pose {
+                selected: true,
+                widget: Some(widget),
+                ..Pose::default()
+            }),
+        );
+        Ok(())
     }
 
     /// How a cell starts, and its place: its camera, and what has the keys
@@ -663,14 +802,11 @@ impl Sheet {
             focus: pose.widget.map(|widget| (MODULE, widget)),
             handle: pose.handle,
             cell: pose.cell,
-            pointer: pose
-                .hover
-                .and_then(|widget| app.session.scene.module(MODULE)?.widget_bounds(widget))
-                .map(|bounds| bounds.center())
-                .or_else(|| {
-                    pose.hover_handle
-                        .and_then(|(widget, handle)| handle_point(app, widget, handle))
-                }),
+            curve: pose.curve,
+            pointer: pose.hover.and_then(|widget| hover_point(app, widget)).or_else(|| {
+                pose.hover_handle
+                    .and_then(|(widget, handle)| handle_point(app, widget, handle))
+            }),
             hover_text: pose.hover.is_some() || pose.hover_handle.is_some(),
             open: pose.open,
             ..Still::default()
@@ -754,9 +890,9 @@ impl Sheet {
 
     /// The module's own cases ([`cases`]), each in a patch of its own.
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
-        for case in cases::of(self.module.id) {
+        for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() {
+            let patch = if case.assigned.is_some() || case.driven || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -770,6 +906,29 @@ impl Sheet {
             };
             let focus = handle(case.focus)?;
             let hover = handle(case.hover)?;
+            let control = match case.control {
+                Some(name) => Some(
+                    self.module
+                        .panel
+                        .widgets
+                        .iter()
+                        .position(|w| w.params().any(|p| p == name))
+                        .ok_or_else(|| format!("{}: case \"{}\": no control of {name}", self.module.id, case.label))?,
+                ),
+                None => None,
+            };
+            if let Some(name) = case.armed {
+                let index = self
+                    .module
+                    .params
+                    .iter()
+                    .position(|spec| spec.name == name)
+                    .ok_or_else(|| format!("{}: case \"{}\": no parameter {name}", self.module.id, case.label))?;
+                let app = &mut self.patches[patch];
+                app.session.learn.start();
+                app.session.learn.arm((MODULE, index), None);
+                app.refresh_learn();
+            }
             // As on the focused cells: a face of one handle has no inside.
             let inside = |widget: usize| {
                 self.module.panel.widgets[widget]
@@ -777,13 +936,15 @@ impl Sheet {
                     .is_some_and(|face| face.handles.len() > 1)
             };
             let cell = Cell::new(case.label, patch).posed(Pose {
-                selected: focus.is_some(),
-                widget: focus.map(|(widget, _)| widget),
+                selected: focus.is_some() || control.is_some(),
+                widget: focus.map(|(widget, _)| widget).or(control),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
                 ..Pose::default()
             });
-            self.cells.push(match case.zoom {
+            // A case played in a scale is drawn close, as a player meets it.
+            let zoom = case.zoom.or_else(|| case.in_major.then(|| self.close_zoom(patch)));
+            self.cells.push(match zoom {
                 Some(zoom) => cell.at(zoom),
                 None => cell,
             });
@@ -817,7 +978,7 @@ fn room(zoom: f32) -> f32 {
 
 /// Opens a patch as `--dump-ui` does, with this motion whatever the system
 /// says.
-fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
+pub(crate) fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     let config = EngineConfig::with_sample_rate(SAMPLE_RATE);
     // The caller has checked that the module may be drawn, so the test
     // modules can load.
@@ -829,15 +990,11 @@ fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     // The store has no file, so it only keeps the choice for this run.
     let _ = rig.store.save(preferences);
     let args = <crate::Args as clap::Parser>::parse_from(["loom-app"]);
-    Ok(App::assemble(
-        Err("headless".to_string()),
-        SAMPLE_RATE,
-        loaded,
-        1,
-        &args,
-        rig,
-        false,
-    ))
+    let mut app = App::assemble(Err("headless".to_string()), SAMPLE_RATE, loaded, 1, &args, rig, false);
+    // The module is the point of the sheet: its canvas never says how to
+    // add one, which would draw over the cells.
+    app.session.one_module = true;
+    Ok(app)
 }
 
 /// Plays a patch's engine in slices of one reduced-motion step, on a clock
@@ -931,11 +1088,40 @@ fn mark_attributes(app: &mut App, slot: usize) {
 fn with_values(module: &'static ModuleDescriptor, values: &[(usize, f32)]) -> Patch {
     let mut patch = module_view::hollow(module);
     for &(index, value) in values {
-        let name = module.params[index].name.to_owned();
-        patch.modules[0].params.insert(name, value);
+        let spec = &module.params[index];
+        patch.modules[0].params.insert(spec.name.to_owned(), spec.saved(value));
     }
     patch
 }
+
+/// The choices, other than the default, that show a display widget the
+/// default hides: each as its parameter's index and the choice's value.
+fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
+    let mut found: Vec<(usize, f32)> = Vec::new();
+    for shown in module.panel.widgets.iter().filter_map(|widget| widget.shown_when) {
+        let Some(index) = module.param_index(shown.param) else {
+            continue;
+        };
+        let default = module.params[index].default.round() as u32;
+        if shown.choices.contains(&default) {
+            continue;
+        }
+        for &choice in shown.choices {
+            let value = choice as f32;
+            if !found.contains(&(index, value)) {
+                found.push((index, value));
+            }
+        }
+    }
+    found
+}
+
+/// A Scale and Tuning module playing C major, for a case played in it.
+const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), modules: [
+    PatchModule(id: 1, kind: "loom.pitch.scale@1", data: {
+        "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
+    }),
+])"#;
 
 /// The module with a case's values, tempo, and assignment.
 fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Patch, String> {
@@ -955,20 +1141,47 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
         };
         values.push((index, value));
     }
-    let mut patch = with_values(module, &values);
+    let mut patch = if case.driven {
+        let mut patch = module_view::driven(module);
+        let own = patch
+            .modules
+            .iter_mut()
+            .find(|m| m.id == module_view::MODULE)
+            .ok_or_else(|| unknown("no module in its driven patch"))?;
+        for &(index, value) in &values {
+            let spec = &module.params[index];
+            own.params.insert(spec.name.to_owned(), spec.saved(value));
+        }
+        patch
+    } else {
+        with_values(module, &values)
+    };
     if let Some(tempo) = case.tempo {
         let transport = patch
             .modules
             .iter_mut()
-            .find(|m| m.kind == loom_modules::transport::TRANSPORT.kind())
+            .find(|m| m.kind == transport::TRANSPORT.kind())
             .ok_or_else(|| unknown("no Transport to set the tempo on"))?;
-        transport.params.insert("tempo".to_owned(), tempo);
+        transport
+            .params
+            .insert(crate::TRANSPORT_TEMPO.name().to_owned(), tempo.into());
     }
     if let Some(target) = case.assigned {
         module
             .param_index(target)
             .ok_or_else(|| unknown(&format!("no parameter {target}")))?;
         with_lfo(&mut patch, [target]);
+    }
+    // Companions sit far off, in no cell, with ids no other module of the
+    // patch takes.
+    for (at, companion) in (100..).zip(case.companions) {
+        let id = if companion.first { 0 } else { at };
+        let mut module = loom_patch::PatchModule::new(id, companion.module.kind());
+        module.position = Some((
+            module_view::sources::FAR,
+            f32::from(u16::try_from(at).unwrap_or(0)) * 200.0,
+        ));
+        patch.modules.push(module);
     }
     if let Some((input, value)) = case.held {
         module
@@ -977,6 +1190,12 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .find(|port| port.name == input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::hold(&mut patch, input, value);
+    }
+    if case.in_major {
+        let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");
+        let mut module = scale.modules.remove(0);
+        module.id = patch.modules.iter().map(|m| m.id).max().unwrap_or(0) + 1;
+        patch.modules.push(module);
     }
     Ok(patch)
 }
@@ -1031,7 +1250,7 @@ fn with_lfo<'a>(patch: &mut Patch, targets: impl IntoIterator<Item = &'a str>) {
     patch
         .modulation
         .extend(targets.into_iter().map(|target| PatchModulation {
-            source: (source, "out".to_owned()),
+            source: (source, output!(LFO, "out").name().to_owned()),
             target: (MODULE, target.to_owned()),
             depth: DEPTH,
             polarity: None,
@@ -1152,3 +1371,17 @@ fn place(header: Size, cells: &[Size], gap: f32) -> (Vec<Point>, Size) {
 
 #[cfg(test)]
 mod tests;
+
+/// Where the pointer rests to show widget `widget`'s hover text: its
+/// centre, or on a crossing grid the centre of its first cell, the one its
+/// name names.
+fn hover_point(app: &App, widget: usize) -> Option<loom_ui_core::Point> {
+    let tile = app.session.scene.module(MODULE)?;
+    let bounds = tile.widget_bounds(widget)?;
+    match &tile.panel.widgets.get(widget)?.kind {
+        loom_canvas::WidgetViewKind::Crossings(view) => {
+            Some(loom_canvas::crossing_rect(bounds, view, 0, 0, crate::canvas::canvas_style()).center())
+        }
+        _ => Some(bounds.center()),
+    }
+}

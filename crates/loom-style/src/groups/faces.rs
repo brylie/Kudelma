@@ -19,6 +19,9 @@ crate::group! {
         /// How far a focused face's ring sits inside its area, at its outer
         /// edge, so it never covers a port row or a control.
         focus_inset: Spacing,
+        /// The room between a control in a contour's title band and the
+        /// top of a handle at full level under it.
+        band_clear: Spacing,
         /// A response curve's line.
         curve: (FaceCurve),
         /// The legend under a face with more than one response (H3).
@@ -42,13 +45,30 @@ crate::group! {
         now: Colour,
         /// The height of the row of readouts under a response curve (G8).
         readout_row: Size,
-        /// A number line's axis, dots, arrows, and brackets (G23 to G26).
+        /// A number line's axis, dots, and arrows (G23 to G26).
         line: (FaceLine),
         /// A phase ring's rings, hands, step marks, fire mark, and lamp
         /// (G18 to G21).
         ring: (FaceRing),
         /// A taps face's stems and labels (module-faces.md, The taps face).
         taps: (FaceTaps),
+        /// A chain face's notes, moves, and marks (module-faces.md, The
+        /// chain form).
+        chain: (FaceChain),
+        /// A body face's line, swing, and holds (module-faces.md, The body
+        /// form).
+        body: (FaceBody),
+        /// A contour face's voice dot (module-faces.md, The contour form).
+        contour: (FaceContour),
+        /// A bar face's beat cells (module-faces.md, The bar form).
+        bar: (FaceBar),
+        /// A lamp column's cells (module-faces.md, The lamp column).
+        lamp: (FaceLamp),
+        /// A key column's keys (module-faces.md, The lamp column, Keys).
+        keys: (FaceKeys),
+        /// A time trace's lines, lane, and dashed marks (module-faces.md,
+        /// The time trace).
+        trace: (FaceTrace),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -78,6 +98,15 @@ crate::group! {
         /// The side of the square round its centre that takes a press: at
         /// least 24 px (WCAG 2.2, SC 2.5.8).
         target: Size,
+        /// A level handle on a contour, which moves only up and down: a
+        /// short bar, wide then high, so its shape says which way it goes
+        /// where a round handle moves in time.
+        bar: [Size; 2],
+        /// The least gap, edge to edge, between two handles on one curve
+        /// that the face can move apart, as a transfer face's Threshold
+        /// and Ratio: 4 px, so each can be taken hold of (module-faces.md,
+        /// The level form).
+        apart: Size,
     }
 }
 
@@ -92,6 +121,9 @@ crate::group! {
         focus_width: Stroke,
         /// The line styles that tell a face's responses apart (H2).
         lines: (CurveLines),
+        /// How far in from the plot's right edge a line that runs past it
+        /// starts to fade out, so it reads as going on, not as cut off.
+        fade: Size,
     }
 }
 
@@ -148,6 +180,10 @@ crate::group! {
         tick: Size,
         /// A tick's width: a mark, in `text_dim`.
         tick_width: Stroke,
+        /// The space between a response curve's foot and its ticks, so a
+        /// handle's centre line, which ends at the foot, does not run into
+        /// the tick under it: layout.
+        tick_gap: Size,
         /// A dot's side, for an input.
         dot: Size,
         /// The output's dot: larger, and ringed round its fill, so the
@@ -161,8 +197,6 @@ crate::group! {
         arrow_head: Size,
         /// B's dash and the space after it (G24).
         dash: [Size; 2],
-        /// A bracket's height across the axis, for Clamp's limits (G25).
-        bracket: Size,
         /// The opacity of Phase Wrap and Fold's 0 to 1 zone (G22).
         zone_alpha: Ratio,
         /// The width of Divide's guard line at zero, in the warning colour
@@ -200,6 +234,8 @@ crate::group! {
         inner: Ratio,
         /// A step's mark on Euclidean Rhythm's ring (G21): layout.
         step: Size,
+        /// The width of the lines that join Euclidean Rhythm's hits.
+        shape_width: Stroke,
         /// The step it is on, larger (G21): layout.
         step_now: Size,
         /// The width of Phase Trigger's fire mark at the wrap (G20).
@@ -263,6 +299,168 @@ crate::group! {
 }
 
 crate::group! {
+    /// A chain face's parts (module-faces.md, The chain form): notes on a
+    /// line, moves as arcs, and the note now. The note now is `now`, the
+    /// moves out of it are the pitch role, and the other notes' edges are
+    /// `text_dim`.
+    pub struct FaceChain {
+        /// The arcs of every move but the note now's: decoration, so it
+        /// needs no contrast.
+        web: Colour,
+        /// The thinnest arc, a move with a small share of its note's moves.
+        arc_min: Stroke,
+        /// The widest arc, a note's only move.
+        arc_max: Stroke,
+        /// A learned note's hollow dot: its radius.
+        dot: Size,
+        /// The note now's filled dot: its radius.
+        dot_now: Size,
+        /// A learned note's dot's edge.
+        dot_edge: Stroke,
+        /// The dashed ring round the note just heard: its gap outside the
+        /// dot, and its dash and space.
+        heard_gap: Size,
+        heard_dash: [Size; 2],
+        /// An empty slot's tick on the line, while nothing is learned:
+        /// decoration.
+        tick: Size,
+        /// A repeat's loop above its dot: its height.
+        repeat: Size,
+    }
+}
+
+crate::group! {
+    /// A body face's parts (module-faces.md, The body form): what rings as a
+    /// line, and the band it swings in. The band's edges are the audio role,
+    /// and the body is `text`.
+    pub struct FaceBody {
+        /// The band's fill: decoration, as its edges carry the swing.
+        band: Colour,
+        /// The body behind a string, at its full share of the sound:
+        /// decoration, as the Body knob carries the share.
+        glow: Colour,
+        /// The band's edges, and the edge of a hold.
+        edge: Stroke,
+        /// The body's line.
+        line: Stroke,
+        /// A cord's dot: its radius.
+        hold: Size,
+    }
+}
+
+crate::group! {
+    /// A contour face's voice dot (module-faces.md, The contour form): white,
+    /// `now`, as every live point is.
+    pub struct FaceContour {
+        /// The dot's size across.
+        dot: Size,
+        /// The ring in the well's colour round the dot, which keeps it clear
+        /// of the line and a handle under it.
+        dot_edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// A lamp column's cells (module-faces.md, The lamp column). A lit cell
+    /// is `roles.light_on` and an unlit one `surfaces.slot`: lamps take the
+    /// light colours, never white.
+    pub struct FaceLamp {
+        /// A cell's side: a square beside its jack.
+        cell: Size,
+    }
+}
+
+crate::group! {
+    /// A key column's keys (module-faces.md, The lamp column, Keys): a
+    /// lamp cell drawn as a key, white for a natural note and black for a
+    /// sharp, `surfaces.slot` as an unlit cell is, with the note's name
+    /// inside. A lit key is `roles.light_on`,
+    /// as every lit cell is.
+    pub struct FaceKeys {
+        /// A natural note's key: a mid grey, so a lit key differs from it
+        /// by 3:1 in lightness, not by hue alone, and its light name text
+        /// passes 4.5:1.
+        natural: Colour,
+        /// The name's text on a lit key: dark, against `roles.light_on`.
+        text: Colour,
+        /// A key's width, so "C#" fits with its padding; its height is the
+        /// lamp cell's.
+        width: Size,
+    }
+}
+
+crate::group! {
+    /// A bar face's beat cells (module-faces.md, The bar form). Beats to
+    /// come are `surfaces.slot`, and the edge of the beat now playing is
+    /// white, `now`, as every live point is.
+    pub struct FaceBar {
+        /// A cell's height.
+        cell: Size,
+        /// The room between two cells of one group.
+        gap: Spacing,
+        /// The room between two groups of the bar's pulses.
+        group_gap: Spacing,
+        /// The room between two cells of one group when the usual gap would
+        /// leave a cell narrower than the gap, as at 32 beats.
+        tight_gap: Spacing,
+        /// The room between two groups then.
+        tight_group_gap: Spacing,
+        /// A beat already played in this bar: a dim warm tone.
+        past: Colour,
+        /// The beat now playing, as far as it has played: a brighter warm
+        /// tone, at 3:1 against the slot.
+        now: Colour,
+        /// The white edge where the beat now playing's fill ends.
+        edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// A time trace's lines, lane, and dashed marks (module-faces.md, The
+    /// time trace). An output takes its signal's colour; an input is that
+    /// colour mixed toward the well by its role's share. Thresholds, edges,
+    /// zones and spans are in the Modulation tint (`roles.modulation_text`).
+    pub struct FaceTrace {
+        /// How much of an Audio input's colour its line keeps over the
+        /// well: the lowest share that still gives 3:1.
+        faint_audio: Ratio,
+        /// The same for a Modulation input.
+        faint_modulation: Ratio,
+        /// The same for a Pitch input.
+        faint_pitch: Ratio,
+        /// The same for a Gate input.
+        faint_gate: Ratio,
+        /// The same for a Phase input.
+        faint_phase: Ratio,
+        /// An input's line width: thinner than an output's
+        /// (`faces.curve.width`), so the two differ by width as well as
+        /// strength (SC 1.4.1).
+        input: Stroke,
+        /// The height of the lane under the plot, where a gate is lit.
+        lane: Size,
+        /// The room between the plot and the lane.
+        lane_gap: Spacing,
+        /// The narrowest lit run in the lane, so a pulse one sample long
+        /// still shows.
+        lane_min: Size,
+        /// A threshold's dash and the space after it (G24).
+        threshold_dash: [Size; 2],
+        /// A threshold's width.
+        threshold_width: Stroke,
+        /// A band edge's dash and the space after it.
+        edge_dash: [Size; 2],
+        /// A band edge's width.
+        edge_width: Stroke,
+        /// The least room between a band edge and the threshold it
+        /// follows: an edge nearer draws no dashes, and its band shows it.
+        edge_clear: Spacing,
+        /// How strongly the span an output can reach is filled: fainter
+        /// than a zone (`faces.line.zone_alpha`).
+        span_alpha: Ratio,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -278,5 +476,27 @@ crate::group! {
         /// A taps face with its row of readouts: width and height. Under
         /// it the face leaves the row out, and its words keep the values.
         taps_readouts: [Size; 2],
+        /// A chain face with its row of readouts: width and height.
+        chain: [Size; 2],
+        /// A body face with its row of readouts: width and height.
+        body: [Size; 2],
+        /// A contour face: width and height.
+        contour: [Size; 2],
+        /// The least plot height under a title band: a face with a band
+        /// whose plot would be shorter shows its spoken line as text, since
+        /// a flat strip with its handles stacked says nothing
+        /// (module-faces.md, The title band).
+        band_plot: Size,
+        /// A waveform face: width and height. As small as an oscillator's
+        /// picture, 11 grid units across its tile and 4 high: a plot and
+        /// a row for its voices' notes.
+        waveform: [Size; 2],
+        /// A bar face: width and height.
+        bar: [Size; 2],
+        /// A time trace: width and height. The age row must fit, so it is a
+        /// little larger than a response curve.
+        time_trace: [Size; 2],
+        /// A time trace with a lane under its plot: width and height.
+        time_trace_lane: [Size; 2],
     }
 }

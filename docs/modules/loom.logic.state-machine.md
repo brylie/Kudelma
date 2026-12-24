@@ -76,10 +76,10 @@ Moves between numbered states when an event rises, by a table of moves, with one
 
 ## Panel
 
-12 by 2 grid units.
+6 by 3 grid units.
 
+- Lamp column face
 - Number: **States** (`states`)
-- Readout: **State** (`state`): The state the machine is in, counted from 1.
 - Light: **Changed** (`changed`): Flashes when the machine moves to another state.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -100,12 +100,12 @@ Patch(
     metadata: Metadata(name: "Three Sections"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 2, kind: "loom.clock.clock@2", params: {"note": 6}),
+        PatchModule(id: 2, kind: "loom.clock.clock@2", params: {"note": "1 bar"}),
         PatchModule(id: 3, kind: "loom.logic.state-machine@1", params: {"states": 3}),
         PatchModule(id: 4, kind: "loom.level.factor-offset@1", params: {"factor": 0.1}),
-        PatchModule(id: 5, kind: "loom.clock.clock@2", params: {"note": 15}),
+        PatchModule(id: 5, kind: "loom.clock.clock@2", params: {"note": "1/8"}),
         PatchModule(id: 6, kind: "loom.osc.saw@1"),
-        PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.005, "decay": 0.12}),
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.12}),
         PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
     ],

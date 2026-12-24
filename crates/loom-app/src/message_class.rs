@@ -72,6 +72,9 @@ impl Message {
     /// can be forgotten in one place and given in another.
     pub(crate) fn class(&self) -> Class {
         match self {
+            // Open recent's submenu changes no patch; only a row chosen
+            // opens one, an edit below.
+            Self::Recent(message) if message.keeps_patch() => QUIET,
             // Timers (`timers.rs`). Each is a check on a clock. A poll for
             // a lost device or a pickup mark's check changes no patch, so
             // an app with no device still goes idle (#1097).
@@ -80,6 +83,8 @@ impl Message {
             Self::Frame(_) => reading(FrameCause::Forced),
             Self::AudioPoll => reading(FrameCause::Audio),
             Self::Autosave | Self::MidiPoll | Self::MidiGhosts => NEWS,
+            // Icons view's map, worked out on another thread.
+            Self::IconMap { .. } => NEWS,
             // The player dropped the files it collects, and opening them
             // may change the patch.
             Self::DropsDone => EDIT,
@@ -109,7 +114,16 @@ impl Message {
             Self::Control(_) | Self::ControlFrame(_) | Self::Located { .. } | Self::Captured { .. } => CONTROL,
 
             // The player's input.
-            Self::Canvas(_) | Self::Pane(_) | Self::RowDrag(..) | Self::Key(_) | Self::File(FileAction::Close) => INPUT,
+            Self::Canvas(_)
+            | Self::Pane(_)
+            | Self::Larger(_)
+            | Self::CloseLarger
+            | Self::OpenLarger { .. }
+            | Self::LargerWidget
+            | Self::LargerLane(_)
+            | Self::RowDrag(..)
+            | Self::Key(_)
+            | Self::File(FileAction::Close) => INPUT,
             Self::WindowRescaled => Class {
                 keeps_patch: true,
                 ..INPUT
@@ -126,6 +140,7 @@ impl Message {
             // window's look, and work already decided on (a recovery
             // offer, an audio check, a save, a Quit).
             Self::Inspector(inspector::Message::UnknownLabelDraft { .. })
+            | Self::Inspector(inspector::Message::TextDraft { .. })
             | Self::AskRecovery
             | Self::AudioChecked(_)
             | Self::AudioLooked(..)
@@ -133,6 +148,7 @@ impl Message {
             | Self::AudioMade(..)
             | Self::QuitLimit
             | Self::SystemMotion
+            | Self::SystemContrast
             | Self::ToolbarMeasured(_)
             | Self::FieldPasteRefused
             | Self::FieldCopyRefused => QUIET,
@@ -147,6 +163,7 @@ impl Message {
             | Self::Inspector(_)
             | Self::DismissError(_)
             | Self::TogglePane
+            | Self::ToggleSidebar
             | Self::EnterPane { .. }
             | Self::LeavePane
             | Self::PaneMenu(_)
@@ -159,6 +176,7 @@ impl Message {
             | Self::ResetClip(_)
             | Self::GridReset { .. }
             | Self::GridSetValue { .. }
+            | Self::CrossingMenu { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::HelpExample
@@ -210,6 +228,7 @@ impl Message {
             | Self::Patches(_)
             | Self::Question(_)
             | Self::OpenRecent
+            | Self::BarMenu(_)
             | Self::Recent(_)
             | Self::FileDropped(_)
             | Self::ReadingDone

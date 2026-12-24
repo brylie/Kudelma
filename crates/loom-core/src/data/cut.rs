@@ -26,6 +26,8 @@ pub struct Cut {
     /// Numbers moved into their range, and points moved to where the slot
     /// needs them.
     pub limited: usize,
+    /// Characters of a text left out.
+    pub characters: usize,
 }
 
 impl Cut {
@@ -61,6 +63,7 @@ impl std::ops::Add for Cut {
             changed: self.changed + other.changed,
             notes: self.notes + other.notes,
             limited: self.limited + other.limited,
+            characters: self.characters + other.characters,
         }
     }
 }
@@ -76,6 +79,7 @@ impl fmt::Display for Cut {
             (self.changed, "step", "changed"),
             (self.notes, "note", "left out"),
             (self.limited, "value", "limited"),
+            (self.characters, "character", "left out"),
         ];
         let mut between = "";
         if self.short {

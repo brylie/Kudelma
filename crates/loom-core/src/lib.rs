@@ -15,6 +15,20 @@
 //! for any target, including `wasm32-unknown-unknown` (NFR-PORT-01, 02).
 
 #![warn(missing_docs)]
+// The real-time bans (CONTRIBUTING, "Rules for audio code"). The audio
+// thread must not panic, print, or stop. A control-thread module or a
+// build-time check opts out with an `expect` attribute that gives a reason.
+// Tests may unwrap, panic, and print: `allow-*-in-tests` in clippy.toml.
+#![deny(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    clippy::dbg_macro,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::todo,
+    clippy::unimplemented
+)]
 
 pub mod audio_input;
 pub mod cable_fade;
@@ -23,9 +37,13 @@ mod controller;
 mod data;
 mod descriptor;
 mod display;
+mod readout;
+pub use readout::MAX_READOUT;
+pub use readout::ReadoutStore;
 mod engine;
 mod error;
 mod graph;
+mod link;
 mod live;
 mod midi;
 mod mpe;
@@ -41,8 +59,12 @@ mod panic;
 mod registry;
 pub mod role;
 pub mod safety;
+mod saved_value;
+pub use saved_value::SavedValue;
 pub mod scale;
+pub mod shared_names;
 pub mod signal;
+mod state_probe;
 mod telemetry;
 pub mod text;
 pub mod transport;
@@ -93,24 +115,27 @@ pub use data::Wavetable;
 pub use data::builtin_levels;
 pub use data::cache_builtin;
 pub use descriptor::BAR_UNITS;
+pub use descriptor::BoundsPerChoice;
 pub use descriptor::BufferSpec;
 pub use descriptor::ButtonMode;
 pub use descriptor::CATEGORIES;
 pub use descriptor::CELL_UNITS;
+pub use descriptor::CHAIN_NOTES;
 pub use descriptor::CURVE_MIN;
 pub use descriptor::Category;
 pub use descriptor::Centred;
+pub use descriptor::ChainState;
 pub use descriptor::Channels;
 pub use descriptor::ChoicePlace;
 pub use descriptor::ChordField;
 pub use descriptor::CountChoices;
-pub use descriptor::CurveSpec;
-pub use descriptor::CurveWidget;
 pub use descriptor::DataDefault;
+pub use descriptor::DataKey;
 pub use descriptor::DataKind;
 pub use descriptor::DataSlotSpec;
 pub use descriptor::DbSpan;
 pub use descriptor::DisplayFormat;
+pub use descriptor::DisplayKey;
 pub use descriptor::DisplayKind;
 pub use descriptor::DisplayRange;
 pub use descriptor::DisplaySpec;
@@ -120,9 +145,12 @@ pub use descriptor::FaceKind;
 pub use descriptor::FaceSpec;
 pub use descriptor::Family;
 pub use descriptor::GridLane;
+pub use descriptor::GridLayout;
 pub use descriptor::GridSpec;
 pub use descriptor::Handle;
-pub use descriptor::LABEL_UNITS;
+pub use descriptor::InputKey;
+pub use descriptor::KEYS_IN_WIDGET;
+pub use descriptor::LabelSpec;
 pub use descriptor::LaneKind;
 pub use descriptor::LineForm;
 pub use descriptor::LineValue;
@@ -131,18 +159,23 @@ pub use descriptor::MAX_BUFFER_SECONDS;
 pub use descriptor::MAX_DATA_SLOTS;
 pub use descriptor::MAX_DISPLAYS;
 pub use descriptor::MAX_MARKERS;
+pub use descriptor::MAX_RING_LANES;
+pub use descriptor::MAX_RING_STEPS;
 pub use descriptor::MAX_SELECT_VALUES;
 pub use descriptor::MAX_TABLE_FRAMES;
+pub use descriptor::MAX_TEXT_CHARS;
+pub use descriptor::MAX_VOICE_VALUES;
 pub use descriptor::MAX_WAVETABLE_SAMPLES;
-pub use descriptor::Magnitude;
 pub use descriptor::MissingText;
+pub use descriptor::MixWords;
 pub use descriptor::ModuleConfig;
 pub use descriptor::ModuleDescriptor;
-pub use descriptor::ModuleRole;
 pub use descriptor::NotANumber;
+pub use descriptor::OutputKey;
 pub use descriptor::Panel;
 pub use descriptor::PanelRead;
-pub use descriptor::PanelText;
+pub use descriptor::PanelSpan;
+pub use descriptor::ParamKey;
 pub use descriptor::ParamMapper;
 pub use descriptor::ParamMapping;
 pub use descriptor::ParamOptions;
@@ -163,28 +196,55 @@ pub use descriptor::ShownWhen;
 pub use descriptor::SpecKind;
 pub use descriptor::Stem;
 pub use descriptor::StepPattern;
+pub use descriptor::Symbol;
 pub use descriptor::TIME_FLOOR;
 pub use descriptor::Tail;
 pub use descriptor::TapsPicture;
 pub use descriptor::TapsStems;
 pub use descriptor::TapsTime;
 pub use descriptor::Tempo;
+pub use descriptor::TextSpec;
+pub use descriptor::TransferDraw;
 pub use descriptor::Undocumented;
 pub use descriptor::Unplugged;
+pub use descriptor::WAVETABLE_FRAME;
 pub use descriptor::Widget;
 pub use descriptor::WidgetKind;
+pub use descriptor::XY_LONGEST_TRAIL;
+pub use descriptor::XY_SHORTEST_TRAIL;
+pub use descriptor::XyTrail;
 pub use descriptor::assert_documented;
+pub use descriptor::builtin_level_samples;
 pub use descriptor::category_by_slug;
+pub use descriptor::closed_lines;
 pub use descriptor::control_takes_modulation;
 pub use descriptor::decibel_text;
 pub use descriptor::example_in;
 pub use descriptor::number_text;
 pub use descriptor::percent_points;
-pub use descriptor::percent_text;
 pub use descriptor::seconds_text;
+pub use descriptor::wavetable_default_length;
+pub use descriptor::wavetable_frames;
+pub use descriptor::wavetable_length_choices;
+pub use descriptor::wavetable_length_problem;
+pub use descriptor::wavetable_level_samples;
+pub use descriptor::{BarDraw, BodyShape, BodyWords, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage};
+pub use descriptor::{CURVE_SNAP, CurveSnap, CurveWidget};
+pub use descriptor::{Crossing, CrossingSpec, Turns};
+pub use descriptor::{CurveMarker, CurveSpec, MarkerFlag};
+pub use descriptor::{LampCells, LampLit, LampWords, LampsDraw};
+pub use descriptor::{LinkEnd, ModuleRole};
+pub use descriptor::{MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook};
+pub use descriptor::{Magnitude, ResponsePeaks};
+pub use descriptor::{OutputBands, PortSymbol};
+pub use descriptor::{PanelStatus, PanelText, StatusLine};
+pub use descriptor::{TraceMark, TraceMarks, TraceRange, no_marks};
+pub use descriptor::{WaveCapture, WaveformDraw};
+pub use descriptor::{minus_signs, note_text, percent_text, shown_number};
 pub use display::DisplayReader;
 pub use display::DisplaySource;
 pub use display::TriggerFlag;
+pub use display::VoiceSource;
 pub use engine::Engine;
 pub use engine::EngineConfig;
 pub use engine::EngineStats;
@@ -198,6 +258,7 @@ pub use graph::ModuleId;
 pub use graph::Node;
 pub use graph::OutputRef;
 pub use graph::UnknownModule;
+pub use link::LinkState;
 pub use midi::MAX_MIDI_INPUTS;
 pub use midi::MidiEvent;
 pub use midi::MidiInputId;
@@ -239,9 +300,12 @@ pub use scale::ScaleTables;
 pub use scale::ScaleTablesFn;
 pub use scale::ScaleView;
 pub use signal::SignalType;
+pub use state_probe::StateRing;
+pub use state_probe::StateSink;
 pub use telemetry::MeterReading;
 pub use telemetry::PAIR_CHUNK;
 pub use telemetry::PairChunk;
+pub use telemetry::PairKind;
 pub use telemetry::ProbeId;
 pub use telemetry::ProbeKind;
 pub use telemetry::ProbeTarget;

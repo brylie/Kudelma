@@ -1,11 +1,11 @@
 //! Phase Warp and Phase Mirror (MT-PHASE-05): bend a phase inside its cycle
 //! (docs/design/p2-modules.md, Phase warp and Phase mirror).
 
-use super::{LINE_COLUMNS, RING_TWO_ROWS, ring_face};
+use super::ring_face;
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleConfig, ModuleDescriptor,
     ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType,
-    Widget,
+    Widget, param_index,
 };
 use loom_dsp::phase::warp;
 use loom_rt::Smoothed;
@@ -87,20 +87,17 @@ pub static WARP: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .smooth(0.005),
     ],
     role: ModuleRole::Dsp(|config| Box::new(PhaseWarp::new(config))),
-    panel: Panel::new(
-        12,
-        11,
-        &[
-            Widget::shape(0, 0, 12, "phase", "Curve", |params, x, _| warp_preview(params, x)),
-            Widget::select(3, 6, "shape"),
-            Widget::knob(0, 8, "amount"),
-            Widget::readout(4, 8, 3, "quarter"),
-            Widget::readout(8, 8, 3, "three_quarters"),
-        ],
-    ),
+    panel: Panel::new(15, 9, &[
+            Widget::shape(0, 0, 15, "phase", "Curve", |params, x, _| warp_preview(params, x)),
+            Widget::select(0, 6, "shape"),
+            Widget::knob(6, 6, "amount"),
+            Widget::readout(9, 6, 3, "quarter"),
+            Widget::readout(12, 6, 3, "three_quarters"),
+        ]),
     displays: &[
         point(
             "quarter",
@@ -169,8 +166,8 @@ struct PhaseWarp {
 }
 
 impl PhaseWarp {
-    const SHAPE: usize = WARP.param_index("shape").unwrap();
-    const AMOUNT: usize = WARP.param_index("amount").unwrap();
+    const SHAPE: usize = param_index!(WARP, "shape");
+    const AMOUNT: usize = param_index!(WARP, "amount");
 
     /// At the default settings.
     fn new(config: &ModuleConfig) -> Self {
@@ -241,11 +238,7 @@ pub static MIRROR: ModuleDescriptor = ModuleDescriptor {
     outputs: &[phase_output("The phase, up from 0 to almost 1 and back down.")],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(PhaseMirror)),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        RING_TWO_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &MIRROR_FACE)],
-    ),
+    panel: Panel::new(11, 5, &[Widget::face(0, 0, 11, 5, &MIRROR_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],

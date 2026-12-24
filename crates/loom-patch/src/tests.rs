@@ -1,5 +1,6 @@
 use super::*;
-use loom_core::{Controller, EngineConfig, MidiControl, ParamRange, create_engine};
+use loom_core::{Controller, EngineConfig, MidiControl, ParamRange, create_engine, output, param};
+use loom_modules::{filter, level, math, osc, transport, ui};
 
 const SIMPLE: &str = r#"
 // Comments are allowed.
@@ -84,24 +85,25 @@ fn every_patch_loads_with_exactly_one_transport() {
     let (mut c, notes) = load_text(SIMPLE);
     assert!(notes.is_empty());
     let transport = ModuleId(5);
-    c.set_param_named(transport, "tempo", 96.0).unwrap();
-    c.set_param_named(transport, "beats", 7.0).unwrap();
-    c.set_param_named(transport, "beat_unit", 3.0).unwrap();
-    c.set_param_named(transport, "run", 0.0).unwrap();
-    c.set_param_named(transport, "reset", 1.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "tempo"), 96.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "beats"), 7.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "beat_unit"), 3.0)
+        .unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "run"), 0.0).unwrap();
+    c.set(transport, param!(transport::TRANSPORT, "reset"), 1.0).unwrap();
     let text = Patch::from_graph("saved", c.graph()).to_ron().unwrap();
     assert!(!text.contains("reset"), "{text}");
     let (reloaded, notes) = load_text(&text);
     assert!(notes.is_empty());
     let node = reloaded.graph().node(transport).unwrap();
-    let value = |name: &str| node.params[node.descriptor.param_index(name).unwrap()];
+    let value = |key: loom_core::ParamKey| node.params[key.index()];
     assert_eq!(
         (
-            value("tempo"),
-            value("beats"),
-            value("beat_unit"),
-            value("run"),
-            value("reset")
+            value(param!(transport::TRANSPORT, "tempo")),
+            value(param!(transport::TRANSPORT, "beats")),
+            value(param!(transport::TRANSPORT, "beat_unit")),
+            value(param!(transport::TRANSPORT, "run")),
+            value(param!(transport::TRANSPORT, "reset"))
         ),
         (96.0, 7.0, 3.0, 0.0, 0.0)
     );
@@ -192,13 +194,9 @@ fn a_range_never_changes_a_loaded_value() {
 fn a_range_widgets_parameters_load_with_one_control_range() {
     let ranges = |c: &Controller| {
         let node = c.graph().nodes().next().unwrap().1;
-        let index = |name| node.descriptor.param_index(name).unwrap();
-        (
-            node.range(index("low")),
-            node.range(index("high")),
-            node.params[index("low")],
-            node.params[index("high")],
-        )
+        let low = param!(level::CLAMP, "low").index();
+        let high = param!(level::CLAMP, "high").index();
+        (node.range(low), node.range(high), node.params[low], node.params[high])
     };
     let one = Some(ParamRange::new(-1.0, 1.0));
     let (c, notes) = load_text(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.clamp@1")])"#);
@@ -220,8 +218,12 @@ fn a_range_widgets_parameters_load_with_one_control_range() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks each value an example patch file names (ADR-0080)"
+)]
 fn example_patches_keep_their_values() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         if path.extension().is_none_or(|e| e != "ron") {
@@ -234,13 +236,70 @@ fn example_patches_keep_their_values() {
         // An instance is no module of the graph; its values go inside.
         for module in patch.modules.iter().filter(|m| !m.is_instance()) {
             let node = parts.controller.graph().node(ModuleId(module.id)).unwrap();
-            for (name, &value) in &module.params {
+            for (name, value) in &module.params {
                 let index = node.descriptor.param_index(name).unwrap();
-                let expected = node.descriptor.params[index].clamp(value);
+                let spec = &node.descriptor.params[index];
+                let expected = spec.clamp(spec.read_saved(value).unwrap());
                 assert_eq!(node.params[index], expected, "{}: {} {name}", path.display(), module.id);
             }
         }
     }
+}
+
+/// The patch library's folder, `patch-library/patches`.
+fn library_patches() -> Vec<std::path::PathBuf> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let mut paths: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|e| e == "ron"))
+        .collect();
+    paths.sort();
+    paths
+}
+
+/// Every library patch fills in the metadata the patch library spec asks
+/// for: a name, a description, tidy tags, `CC0-1.0`, and `LoomDSP
+/// contributors` as its only author (docs/design/patch-library.md, In the
+/// repository, rules 1 and 2).
+#[test]
+fn library_patches_carry_the_library_metadata() {
+    let paths = library_patches();
+    assert!(!paths.is_empty(), "patch-library/patches holds patches");
+    for path in paths {
+        let patch = Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let meta = &patch.metadata;
+        let file = path.display();
+        assert!(!meta.name.trim().is_empty(), "{file}: a name");
+        assert!(!meta.description.trim().is_empty(), "{file}: a description");
+        assert!(!meta.tags.is_empty(), "{file}: at least one tag");
+        for tag in &meta.tags {
+            assert_eq!(
+                metadata::tidy_tag(tag).as_deref(),
+                Some(tag.as_str()),
+                "{file}: tag {tag:?} is tidy"
+            );
+        }
+        assert_eq!(meta.license.as_deref(), Some("CC0-1.0"), "{file}: the library licence");
+        assert_eq!(meta.authors, ["LoomDSP contributors"], "{file}: the library's authors");
+        assert!(
+            meta.self_playing || !meta.featured,
+            "{file}: a featured patch plays itself"
+        );
+    }
+}
+
+/// `examples/patches` stays gone: the patches moved to `patch-library/patches`
+/// (ADR-0084). A branch made before the move that adds a patch there fails
+/// here once it merges `main`, instead of leaving the file where nothing
+/// loads it.
+#[test]
+fn the_old_examples_patch_folder_is_gone() {
+    let old = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    assert!(
+        !old.exists(),
+        "move the files in examples/patches to patch-library/patches"
+    );
 }
 
 /// A held momentary Button saves no `hold`, and a saved `hold` loads as
@@ -249,9 +308,9 @@ fn example_patches_keep_their_values() {
 fn a_transient_hold_is_never_saved_or_loaded() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let id = c.add_module("loom.control.button").unwrap();
-    c.set_param_named(id, "mode", 1.0).unwrap();
-    c.set_param_named(id, "hold", 1.0).unwrap();
+    let id = c.add_module(&ui::BUTTON).unwrap();
+    c.set(id, param!(ui::BUTTON, "mode"), 1.0).unwrap();
+    c.set(id, param!(ui::BUTTON, "hold"), 1.0).unwrap();
     c.commit().unwrap();
     let saved = Patch::from_graph("held", c.graph());
     let text = saved.to_ron().unwrap();
@@ -259,15 +318,15 @@ fn a_transient_hold_is_never_saved_or_loaded() {
     assert!(text.contains("mode"), "{text}");
 
     let file =
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.control.button@1", params: {"hold": 1.0, "on": 1.0})])"#;
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.control.button@1", params: {"hold": 1.0, "on": "On"})])"#;
     let patch = Patch::from_ron(file).unwrap();
     let registry = loom_modules::registry();
     assert_eq!(patch.transient_values(&registry), vec![(1, "hold".to_string())]);
     let mut parts = create_engine(registry, EngineConfig::default());
     patch.load_into(&mut parts.controller).unwrap();
     let node = parts.controller.graph().node(ModuleId(1)).unwrap();
-    let hold = node.descriptor.param_index("hold").unwrap();
-    let on = node.descriptor.param_index("on").unwrap();
+    let hold = param!(ui::BUTTON, "hold").index();
+    let on = param!(ui::BUTTON, "on").index();
     assert_eq!(node.params[hold], 0.0);
     assert_eq!(node.params[on], 1.0);
 }
@@ -320,7 +379,9 @@ fn unknown_module_preserves_named_links_and_settings() {
 /// Unknown versions become placeholders, but malformed kinds still fail.
 #[test]
 fn unknown_version_and_malformed_kind() {
-    let patch = Patch::from_ron(&SIMPLE.replace("loom.osc.sine@1", "loom.osc.sine@2")).unwrap();
+    // Kept as text (ADR-0080): a version no module has, on purpose.
+    // ast-grep-ignore: module-id-literal
+    let patch = Patch::from_ron(&SIMPLE.replace(&osc::SINE.kind(), "loom.osc.sine@2")).unwrap();
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     patch.load_into(&mut parts.controller).unwrap();
     assert_eq!(
@@ -333,10 +394,12 @@ fn unknown_version_and_malformed_kind() {
             .as_ref()
             .unwrap()
             .kind,
+        // Kept as text (ADR-0080): a version no module has, on purpose.
+        // ast-grep-ignore: module-id-literal
         "loom.osc.sine@2"
     );
-    for kind in ["loom.osc.sine", "@2", "unknown@bad"] {
-        let patch = Patch::from_ron(&SIMPLE.replace("loom.osc.sine@1", kind)).unwrap();
+    for kind in [osc::SINE.id, "@2", "unknown@bad"] {
+        let patch = Patch::from_ron(&SIMPLE.replace(&osc::SINE.kind(), kind)).unwrap();
         let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
         assert!(patch.load_into(&mut parts.controller).is_err(), "{kind}");
     }
@@ -422,16 +485,28 @@ fn modulation_round_trips_and_old_patches_load() {
 fn assignment_order_survives_save_and_load() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let controller = &mut parts.controller;
-    let low = controller.add_module("loom.math.constant").unwrap();
-    let high = controller.add_module("loom.math.constant").unwrap();
-    let filter = controller.add_module("loom.filter.multimode").unwrap();
+    let low = controller.add_module(&math::CONSTANT).unwrap();
+    let high = controller.add_module(&math::CONSTANT).unwrap();
+    let filter = controller.add_module(&filter::SVF).unwrap();
     // Made from the higher module id first, so sorting by source would
     // swap them.
     controller
-        .add_assignment_named(high, "out", filter, "cutoff", 0.5)
+        .assign(
+            high,
+            output!(math::CONSTANT, "out"),
+            filter,
+            param!(filter::SVF, "cutoff"),
+            0.5,
+        )
         .unwrap();
     controller
-        .add_assignment_named(low, "out", filter, "cutoff", -0.25)
+        .assign(
+            low,
+            output!(math::CONSTANT, "out"),
+            filter,
+            param!(filter::SVF, "cutoff"),
+            -0.25,
+        )
         .unwrap();
     let order =
         |graph: &Graph| -> Vec<(OutputRef, f32)> { graph.assignments().map(|(_, a)| (a.source, a.depth)).collect() };
@@ -672,6 +747,10 @@ fn an_empty_label_loads_as_no_label() {
 /// channel refuses the old key too (ADR-0076; port-and-parameter-text.md,
 /// Levels and saved values).
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: sets an old parameter name on purpose (ADR-0080)"
+)]
 fn an_old_key_or_an_old_version_does_not_load_as_the_new_one() {
     // rename-keys: old on purpose. The patches below keep the old keys.
     let load = |text: &str| {
@@ -699,6 +778,8 @@ fn an_old_key_or_an_old_version_does_not_load_as_the_new_one() {
     let notes = result.unwrap();
     assert!(
         notes.iter().any(
+            // Kept as text (ADR-0080): an old version, on purpose.
+            // ast-grep-ignore: module-id-literal
             |note| matches!(note, LoadWarning::UnknownModules { kinds } if kinds.iter().any(|k| k.contains("loom.fx.delay@1")))
         ),
         "{notes:?}"

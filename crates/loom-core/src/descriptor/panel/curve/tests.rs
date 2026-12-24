@@ -1,7 +1,7 @@
 use super::*;
 use crate::descriptor::fixtures::*;
 use crate::descriptor::{DataDefault, DataSlotSpec, DisplayRange, DisplaySpec, LaneKind, PatternSpec};
-use crate::{CurveSpec, Panel};
+use crate::{CurveMarker, CurveSpec, Panel};
 
 /// A curve slot called `curve`, and a pattern slot called `pattern`.
 static SLOTS: [DataSlotSpec; 2] = [
@@ -16,6 +16,7 @@ static SLOTS: [DataSlotSpec; 2] = [
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     },
     DataSlotSpec {
         name: "pattern",
@@ -28,6 +29,7 @@ static SLOTS: [DataSlotSpec; 2] = [
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     },
 ];
 
@@ -127,7 +129,26 @@ fn the_registry_refuses_each_bad_curve() {
     };
     let on = |slot, position| panel(vec![Widget::curve(0, 0, slot, spec(9, 6, position))]);
     let sized = |width, height| panel(vec![Widget::curve(0, 0, "curve", spec(width, height, None))]);
-    let cases: [(&'static [Widget], &str); 15] = [
+    let snap = |divisions| {
+        panel(vec![Widget::curve(
+            0,
+            0,
+            "curve",
+            kept(CurveWidget::new(9, 6, "time", "level").snap(CurveSnap::Even(divisions))),
+        )])
+    };
+    let coloured = |output| {
+        panel(vec![Widget::curve(
+            0,
+            0,
+            "curve",
+            kept(CurveWidget::new(9, 6, "time", "level").signal_of(output)),
+        )])
+    };
+    let cases: [(&'static [Widget], &str); 18] = [
+        (snap(1), "2 to 64 steps"),
+        (coloured("nothing"), "its colour from an output of this module"),
+        (snap(65), "2 to 64 steps"),
         (on("nothing", None), "no such data slot"),
         (on("pattern", None), "needs a curve slot"),
         (sized(8, 6), "at least 9 units wide and 6 high"),
@@ -159,6 +180,12 @@ fn the_registry_refuses_each_bad_curve() {
         assert!(error.contains("(curve)"), "{error}");
         assert!(error.contains(expected), "expected {expected:?} in {error}");
     }
+    // A colour from an output the module has is fine.
+    assert!(module(coloured("low")).check_panel().is_ok());
+    // A snap of 2 and of 64 steps are both fine.
+    for divisions in [2, 64] {
+        assert!(module(snap(divisions)).check_panel().is_ok(), "{divisions}");
+    }
     // One or two words, as a shaper's "in" and "out" or "cut-off".
     for (x_word, y_word) in [("in", "out"), ("phase", "cut-off"), ("note time", "level")] {
         let module = module(words(x_word, y_word));
@@ -181,10 +208,11 @@ fn a_bad_curve_slot_is_the_slot_checks_to_name() {
         kind: DataKind::Curve(CurveSpec {
             wrap: false,
             odd: false,
-            markers: &["a", "a"],
+            markers: &[CurveMarker::new("a", "A"), CurveMarker::new("a", "A")],
         }),
         saved: true,
         default: DataDefault::Empty,
+        shown_when: None,
     }];
     static PANEL: [Widget; 1] = [Widget::curve(0, 0, "bad", &SMALLEST)];
     let module = ModuleDescriptor {

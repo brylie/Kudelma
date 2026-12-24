@@ -1,0 +1,16 @@
+id: realtime-blocking
+valid:
+  - "fn f(q: &mut Consumer<f32>) -> Option<f32> { q.pop().ok() }"
+  - "static T: OnceLock<u8> = OnceLock::new(); fn f() -> Option<&'static u8> { T.get() }"
+  - "fn f(a: &AtomicU32) -> u32 { a.load(Ordering::Relaxed) }"
+  - "use std::{array, fmt};"
+invalid:
+  - "use std::sync::Mutex;"
+  - "fn f(m: &Mutex<u8>) {}"
+  - "struct S { m: RwLock<u8> }"
+  - "fn f() { let _ = std::fs::read(\"x\"); }"
+  - "fn f() { std::thread::sleep(D); }"
+  - "fn f() { let _ = std::io::stdout(); }"
+  - "fn f(c: &Condvar) {}"
+  - "use std::{fs, thread};"
+  - "use std::sync::{Arc, Mutex};"

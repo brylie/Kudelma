@@ -4,7 +4,7 @@ Each port says what range of values it usually carries, so the app can tell the 
 
 - **Kind:** living specification.
 - **Status:** Tier 1 is implemented ([#145](https://github.com/brylie/LoomDSP/issues/145)). Tiers 2 and 3 are Agreed, M3.5 ([#146](https://github.com/brylie/LoomDSP/issues/146), [#147](https://github.com/brylie/LoomDSP/issues/147), 2026-11-01), with the open points settled below.
-- **Decision behind it:** no ADR of its own. It builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md), which already says signal types are metadata for colour, default ranges, and module behaviour. Tier 1 does not need a new ADR: it is a small change to `PortSpec`, and modulation is still Draft.
+- **Decision behind it:** [ADR-0095](../adr/0095-a-port-range-may-follow-a-choice.md) for a range that follows a choice; otherwise no ADR of its own. It builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md), which already says signal types are metadata for colour, default ranges, and module behaviour. Tier 1 does not need a new ADR: it is a small change to `PortSpec`, and modulation is still Draft.
 - **Use case and requirements:** FR-SIG-09, FR-VIS-05, FR-MOD-10 (all proposed here). Related: FR-SIG-02, FR-SIG-03, FR-MOD-08, FR-MOD-09.
 - **Background:** none yet. An explainer on interval arithmetic, and why its results are too wide, would help (see Open points).
 - **Prior art:** Eurorack and VCV Rack publish typical voltage ranges as conventions, for example 0 to 10 V for envelopes and about ±5 V for audio. Module panels often print their output range. In both, a module does not change its settings when you patch it; the player adjusts by ear and by eye.
@@ -71,6 +71,17 @@ pub enum PortRange {
 **Decided:** modulation takes only the **polarity** from the source's range, and does not scale by it. Modulation rule 4 remaps a source by polarity: a bipolar source on a unipolar assignment uses `(s + 1) / 2`. Every built-in source today declares 0 to 1 or -1 to 1, except Pitch, which declares -0.5 to 0.5. Ignoring the Pitch span is intentional: a pitch source on a unipolar assignment maps to 0.25 to 0.75, not 0 to 1. Not scaling keeps declared output ranges out of the sound (rule 5).
 
 *Considered, not adopted:* remap by the range itself, with `(s - min) / (max - min)` on a unipolar assignment, so a 0 to 5 envelope moves a knob by the same share as a 0 to 1 envelope. It can be added later if a source declares another span. That needs its own spec change first, and it must use the source's **declared** range only, never the propagated one.
+
+#### A range that follows a choice
+
+**Implemented** ([ADR-0095](../adr/0095-a-port-range-may-follow-a-choice.md)).
+
+A port may declare one span for each choice of a parameter on the same module: `PortRange::PerChoice { param, spans }`. Macro's `out` follows its `range`: 0 to 1 on "0 to 1", -1 to 1 on "-1 to 1".
+
+- **Only a graph-shaping choice.** The parameter is a whole number with named choices, marked graph-shaping, and its default is its first choice. There is one finite span, with min < max, for each choice. The registry refuses anything else. *Why:* the compiler reads a source's polarity into each assignment when it compiles. A graph-shaping edit recompiles on the control thread, so the new polarity reaches every assignment at the swap, and a list changes rarely enough that the recompile costs nothing a player notices. A continuous parameter would recompile on every step of a drag.
+- **Read at the module's values.** The compiler, the number line's axis, the port's hover text ("Usually -1 to 1."), and the inspector read the span of the choice the module holds (`PortSpec::range_at`). The help page lists every choice's span.
+- **Without a module,** `PortSpec::nominal_range` and `PortSpec::polarity` give the first choice's span, which is the default.
+- Rule 5 still holds: the sound depends on the declared range only through its polarity, and the choice is saved in the patch like any parameter, by its name ([ADR-0092](../adr/0092-a-patch-file-names-a-choice.md)).
 
 ### Tier 2: the controller estimates ranges through the graph
 
@@ -172,6 +183,9 @@ The width matters for warnings. A warning that a gate *never* goes high is safe,
 - [x] The existing modulation tests pass; new tests also cover silent unknown sources.
 - [x] Port hover text shows the nominal range.
 - [x] Output of every reference render is bit-identical before and after ranges are added.
+
+- [x] A port whose range follows a choice reads the held choice's span and polarity, and a change of the choice recompiles and remaps every assignment from it, while a move of another parameter does not recompile (tests in `loom-core` and on Macro).
+- [x] The registry refuses a followed parameter that is not a graph-shaping choice whose default is its first choice, and a span list whose length is not the choice count (test).
 
 ### Tier 2
 

@@ -6,6 +6,7 @@ use crate::patches;
 use crate::ui_test::Ui;
 use loom_canvas::stats::{FrameCause, requests_this_thread};
 use loom_canvas::{CanvasEvent, PortRef};
+use loom_modules::osc;
 use loom_ui_core::Key;
 use loom_ui_core::{Modifiers, Point, Rect, Size};
 
@@ -17,9 +18,9 @@ pub(crate) const OWNERS: [InputOwner; 10] = [
     InputOwner::Patches,
     InputOwner::Preferences,
     InputOwner::Browser,
-    InputOwner::RecentList,
     InputOwner::ProbeMenu,
     InputOwner::TileMenu,
+    InputOwner::Larger,
     InputOwner::Canvas,
 ];
 
@@ -36,7 +37,7 @@ pub(crate) fn open_overlay(ui: &mut Ui, owner: InputOwner) {
     match owner {
         InputOwner::Question => {
             ui.app_mut().edit(|app| {
-                app.session.controller.add_module("loom.osc.sine").unwrap();
+                app.session.controller.add_module(&osc::SINE).unwrap();
                 app.commit();
             });
             ui.send(Message::File(crate::FileAction::New));
@@ -51,10 +52,6 @@ pub(crate) fn open_overlay(ui: &mut Ui, owner: InputOwner) {
         }
         InputOwner::Preferences => ui.send(Message::Preferences(settings::Message::Open)),
         InputOwner::Browser => ui.send(Message::OpenBrowser),
-        InputOwner::RecentList => ui
-            .app_mut()
-            .overlays
-            .open(crate::overlays::Overlay::RecentList(Vec::new())),
         InputOwner::ProbeMenu => {
             let (from, _) = ui.app().session.controller.graph().cables().next().expect("a cable");
             let output = PortRef {
@@ -77,8 +74,20 @@ pub(crate) fn open_overlay(ui: &mut Ui, owner: InputOwner) {
                 at: Point::new(100.0, 100.0),
                 area,
                 cell: None,
+                point: None,
                 by_key: false,
             }));
+        }
+        // A Curve module's larger view, as Ctrl+Enter on its curve opens it.
+        InputOwner::Larger => {
+            ui.app_mut().edit(|app| {
+                app.session.controller.add_module(&loom_modules::env::CURVE).unwrap();
+                app.commit();
+            });
+            ui.redraw();
+            let graph = ui.app().session.controller.graph();
+            let curve = graph.nodes().map(|(id, _)| id).max().expect("the curve");
+            ui.app_mut().open_larger(crate::canvas::View::Canvas, curve.0, 0);
         }
         InputOwner::Canvas => {}
     }
@@ -148,7 +157,7 @@ fn a_key_press_counts_one_input_cause() {
 fn a_key_that_opens_a_question_does_not_answer_it() {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     // Cmd+N asks about the unsaved changes; its release reaches no answer.

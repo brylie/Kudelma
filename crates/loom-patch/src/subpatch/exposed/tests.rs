@@ -5,6 +5,7 @@ use super::*;
 /// An item called `name` of module 3.
 fn exposed(name: &str, item: ItemRef, range: Option<(f32, f32)>) -> Exposed {
     Exposed {
+        hover: None,
         name: name.into(),
         module: 3,
         item,
@@ -68,4 +69,17 @@ fn a_bad_entry_is_refused_by_name() {
         let error = ron::from_str::<Exposed>(text).unwrap_err().to_string();
         assert!(error.contains(words), "{error} lacks {words}");
     }
+}
+
+/// A hover text is written as a plain string after the range, reads back
+/// the same, and is absent from the file when unset.
+#[test]
+fn a_hover_text_is_kept_in_the_file() {
+    let item = Exposed {
+        hover: Some("Higher notes die sooner.".into()),
+        ..exposed("Ring", ItemRef::param("value"), Some((0.8, 0.99)))
+    };
+    let text = r#"(name:"Ring",module:3,param:"value",range:Some((0.8,0.99)),hover:"Higher notes die sooner.")"#;
+    assert_eq!(ron::to_string(&item).unwrap(), text);
+    assert_eq!(ron::from_str::<Exposed>(text).unwrap(), item);
 }

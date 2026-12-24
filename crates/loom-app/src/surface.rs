@@ -43,3 +43,5 @@ pub(crate) mod app_tests;
 mod front_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unused_tests;

@@ -6,6 +6,8 @@ use crate::Message as AppMessage;
 use crate::inspector::{Inspector, ids};
 use crate::ui_test::Ui;
 use loom_canvas::CanvasEvent;
+use loom_core::param;
+use loom_modules::transport;
 use loom_ui_core::{Key, Modifiers};
 
 /// The subtractive patch with the SVF (module 4) selected, its rows laid
@@ -784,7 +786,7 @@ fn an_edit_on_another_module_marks_nothing() {
             .graph()
             .node(transport)
             .expect("the Transport");
-        node.params[node.descriptor.param_index("run").expect("Run")]
+        node.params[param!(transport::TRANSPORT, "run").index()]
     };
     let before = run(&ui);
     ui.send(AppMessage::Canvas(CanvasEvent::ToggleRun));

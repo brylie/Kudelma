@@ -3,6 +3,8 @@
 use crate::Message;
 use crate::tests::app;
 use crate::watcher::Watcher;
+use loom_core::{input, output, param};
+use loom_modules::{display, io, logic, math};
 use loom_ui::Waker;
 use std::sync::{Arc, mpsc};
 
@@ -155,7 +157,7 @@ fn every_watcher_starts_from_what_it_reads() {
     };
     let mut app = crate::App::boot_with(args, std::rc::Rc::new(Shared(fake.clone())));
     // An audio input in the patch opens the input; learn mode reads MIDI.
-    let audio_in = loom_modules::registry().resolve("loom.io.audio-in").unwrap();
+    let audio_in = &io::AUDIO_IN;
     app.add_module(audio_in, loom_ui_core::Point::new(100.0, 100.0));
     app.sync_audio_input();
     app.session.learn.start();
@@ -215,19 +217,25 @@ fn queue_waker() -> (Waker<Message>, mpsc::Receiver<Message>) {
     (Waker::new(sender, Arc::new(|| {})), queue)
 }
 
-/// Adds a Constant at 1 feeding an envelope's gate, so the envelope's level
-/// light reads well above 0.5 once the engine runs. Gives the light.
-fn held_envelope(app: &mut crate::App) -> crate::lights::Light {
-    let gate = app.session.controller.add_module("loom.math.constant").unwrap();
-    app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
-    app.session.controller.connect_named(gate, "out", env, "gate").unwrap();
+/// Adds a Constant at 1 feeding a Memory's set input, so its state light
+/// reads 1 once the engine runs. Gives the light.
+fn held_memory(app: &mut crate::App) -> crate::lights::Light {
+    let gate = app.session.controller.add_module(&math::CONSTANT).unwrap();
+    app.session
+        .controller
+        .set(gate, param!(math::CONSTANT, "value"), 1.0)
+        .unwrap();
+    let memory = app.session.controller.add_module(&logic::MEMORY).unwrap();
+    app.session
+        .controller
+        .connect_ports(gate, output!(math::CONSTANT, "out"), memory, input!(logic::MEMORY, "a"))
+        .unwrap();
     app.commit();
-    level_light(app, env.0)
+    state_light(app, memory.0)
 }
 
-/// The envelope's level light.
-fn level_light(app: &crate::App, env: u32) -> crate::lights::Light {
+/// The Memory's state light.
+fn state_light(app: &crate::App, env: u32) -> crate::lights::Light {
     let d = app
         .session
         .controller
@@ -235,7 +243,7 @@ fn level_light(app: &crate::App, env: u32) -> crate::lights::Light {
         .node(loom_core::ModuleId(env))
         .unwrap()
         .descriptor;
-    (env, d.panel.widgets.iter().position(|w| w.binds("level")).unwrap(), 0)
+    (env, d.panel.widgets.iter().position(|w| w.binds("state")).unwrap(), 0)
 }
 
 /// Takes and applies what the threads send, as the app does, until `light`
@@ -272,11 +280,11 @@ fn eventually(what: &str, mut done: impl FnMut() -> bool) {
     }
 }
 
-/// An app with a Clock Divide and an envelope, each with lights, watching.
+/// An app with a Clock Divide and a Memory, each with lights, watching.
 fn two_light_modules() -> (crate::App, u32, u32) {
     let mut app = app();
-    let divide = app.session.controller.add_module("loom.clock.divide").unwrap().0;
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap().0;
+    let divide = app.session.controller.add_module(&logic::DIVIDE).unwrap().0;
+    let env = app.session.controller.add_module(&logic::MEMORY).unwrap().0;
     app.commit();
     app.watching = true;
     (app, divide, env)
@@ -388,7 +396,7 @@ fn lights_update_after_new_open_and_a_device_change() {
 
     // New.
     assert!(app.replace(crate::Source::Empty));
-    let light = held_envelope(&mut app);
+    let light = held_memory(&mut app);
     app.set_visible_displays(crate::canvas::View::Canvas, vec![light.0]);
     app.process(4_800);
     app.sync_watchers(&waker);
@@ -402,12 +410,12 @@ fn lights_update_after_new_open_and_a_device_change() {
         &patch,
         r#"Patch(version: 1, modules: [
             PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 1.0}),
-            PatchModule(id: 2, kind: "loom.mod.envelope@1"),
-        ], cables: [PatchCable(from: (1, "out"), to: (2, "gate"))])"#,
+            PatchModule(id: 2, kind: "loom.logic.memory@1"),
+        ], cables: [PatchCable(from: (1, "out"), to: (2, "a"))])"#,
     )
     .unwrap();
     assert!(app.replace(crate::Source::File(&patch)));
-    let light = level_light(&app, 2);
+    let light = state_light(&app, 2);
     assert!(!app.session.lights.contains_key(&light), "a new session");
     app.set_visible_displays(crate::canvas::View::Canvas, vec![light.0]);
     app.process(4_800);
@@ -426,7 +434,7 @@ fn lights_update_after_new_open_and_a_device_change() {
     let mut app = crate::App::boot_with(args, std::rc::Rc::new(Shared(fake)));
     let (waker, queue) = queue_waker();
     app.watching = true;
-    let light = held_envelope(&mut app);
+    let light = held_memory(&mut app);
     app.set_visible_displays(crate::canvas::View::Canvas, vec![light.0]);
     app.sync_watchers(&waker);
     wait_until_lit(&mut app, &queue, light);
@@ -456,7 +464,7 @@ fn a_scope_drawn_size_follows_the_zoom_the_scale_and_a_resize() {
     use loom_canvas::{Camera, CanvasEvent};
     let (waker, _queue) = queue_waker();
     let mut app = app();
-    let scope = app.session.controller.add_module("loom.display.scope").unwrap().0;
+    let scope = app.session.controller.add_module(&display::SCOPE).unwrap().0;
     app.commit();
     app.watching = true;
     app.sync_watchers(&waker);
@@ -565,7 +573,7 @@ fn a_followed_ports_tile_is_watched_with_its_age_row() {
         let zoom = ui.canvas().camera.zoom;
         loom_canvas::Steps::new(zoom, None).zoom == loom_canvas::Detail::Reduced
     };
-    ui.zoom_canvas(0.72);
+    ui.zoom_canvas(0.6);
     assert!(reduced(&mut ui));
     let size = |ui: &crate::ui_test::Ui| {
         let watch = ui.app().session.engine.monitor.watched();

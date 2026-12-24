@@ -3,12 +3,14 @@ use crate::Message;
 use crate::patch_info::{Message as Info, authors_part, tags_part};
 use crate::ui_test::Ui;
 use loom_canvas::CanvasEvent;
+use loom_core::{input, output, param};
+use loom_modules::{clock, filter, fx, gate, lfo, osc};
 use loom_ui_core::{Key, Modifiers};
 
 /// The example patch with nothing selected, so the inspector shows patch
 /// info, drawn by the runtime.
 fn patch_info() -> Ui {
-    let mut ui = Ui::open("subtractive.ron");
+    let mut ui = Ui::open("../../examples/dev/blank-info.ron");
     ui.send(Message::Canvas(CanvasEvent::Select(Vec::new())));
     let _ = ui.redraw();
     assert!(ui.app().inspector_ours(), "patch info is the runtime's");
@@ -218,7 +220,7 @@ fn the_wheel_scrolls_the_column() {
     ui.resize(900.0, 260.0);
     let _ = ui.redraw();
     let column = ids::patch();
-    let at = centre(&mut ui, &tags_part());
+    let at = centre(&mut ui, &authors_part());
     let _ = ui.move_to(at);
     let before = ui.runtime().scroll_offset(&column).expect("the column scrolls");
     let _ = ui.step(&[crate::ui_test::Input::pointer(loom_ui_core::PointerEvent::Scrolled(
@@ -248,7 +250,12 @@ fn a_selection_that_replaces_the_column_drops_the_focus_it_had() {
         "the app's copy of the focus left patch info"
     );
     assert_eq!(ui.app().session.patch_info.tag_draft, "", "the draft is done with");
-    assert_eq!(ui.app().session.document.info().tags, ["half"], "and added");
+    // The nested example has tags of its own; the typed one comes last.
+    assert_eq!(
+        ui.app().session.document.info().tags.last().map(String::as_str),
+        Some("half"),
+        "and added"
+    );
 }
 
 /// Under an overlay the column is drawn but inert: a click on one of its
@@ -294,15 +301,28 @@ fn tab(ui: &mut Ui, back: bool) {
 
 /// Every control of patch info is in the Tab order, top to bottom as it is
 /// laid out (WCAG 2.2, SC 2.4.3; Brylie's decision, 2026-11-25): Authors,
-/// the tags as one stop, the Tags field, Choose, Keyboard shortcuts, then
+/// each credit's Name, Work, Link, and Remove, Add credit, the tags as one
+/// stop, the Tags field, Choose, Keyboard shortcuts, then
 /// the bar. Back from Authors, the tab list, then the canvas's last tile.
 #[test]
 fn tab_walks_patch_info_top_to_bottom() {
-    use crate::patch_info::tag_remove_id;
+    use crate::patch_info::{credits, tag_remove_id};
     let mut ui = with_tags(&["drone", "dark", "slow"]);
+    ui.send(Message::PatchInfo(Info::AddCredit));
+    let _ = ui.redraw();
+    let _ = ui.typewrite("Ada");
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    // Tall enough to lay out every part without scrolling.
+    ui.resize(1200.0, 1600.0);
+    let _ = ui.redraw();
     let patch = ids::patch();
     let order = [
         authors_part(),
+        credits::field_id(0, credits::Field::Name),
+        credits::field_id(0, credits::Field::Work),
+        credits::field_id(0, credits::Field::Link),
+        credits::remove_id(0),
+        credits::add_id(),
         tag_remove_id("drone"),
         tags_part(),
         ids::part(&patch, "choose_licence"),
@@ -365,6 +385,8 @@ fn the_tags_are_one_toolbar_stop() {
     };
     ui.focus(&authors_part());
     tab(&mut ui, false);
+    assert_eq!(focused(&ui), Some(crate::patch_info::credits::add_id()));
+    tab(&mut ui, false);
     assert_eq!(focused(&ui), Some(tag_remove_id("drone")));
     press(&mut ui, Key::Left);
     assert_eq!(focused(&ui), Some(tag_remove_id("drone")), "Left stops at the first");
@@ -407,6 +429,8 @@ fn removing_the_focused_tag_keeps_the_keyboards_place() {
     };
     ui.focus(&authors_part());
     tab(&mut ui, false);
+    assert_eq!(focused(&ui), Some(crate::patch_info::credits::add_id()));
+    tab(&mut ui, false);
     let _ = ui.tap(Key::Right, Modifiers::NONE);
     enter(&mut ui);
     assert_eq!(ui.app().session.document.info().tags, ["drone", "slow"]);
@@ -432,6 +456,8 @@ fn removing_the_focused_tag_keeps_the_keyboards_place() {
 fn escape_on_a_button_returns_to_the_canvas() {
     let mut ui = patch_info();
     ui.focus(&authors_part());
+    tab(&mut ui, false);
+    assert_eq!(focused(&ui), Some(crate::patch_info::credits::add_id()));
     tab(&mut ui, false);
     assert_eq!(focused(&ui), Some(tags_part()));
     tab(&mut ui, false);
@@ -557,7 +583,7 @@ fn learn_stays_on_the_mapping_line_with_and_without_a_mapping() {
 #[test]
 fn a_modules_column_scrolls_its_rows_and_says_what_shows() {
     let mut ui = Ui::open("subtractive.ron");
-    ui.resize(900.0, 300.0);
+    ui.resize(900.0, 420.0);
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     ui.app_mut().a11y_event(crate::a11y::Event::Activated);
     let _ = ui.redraw();
@@ -603,7 +629,7 @@ fn a_screen_readers_set_value_on_a_value_field_commits_one_step() {
     ui.app_mut().a11y_event(crate::a11y::Event::Activated);
     let _ = ui.redraw();
     let row = ids::row(4, ids::Kind::Param, "cutoff");
-    let field = ids::part(&row, "field");
+    let field = ids::part(&row, "value");
     let steps = ui.app().session.edits.history.len();
     ui.a11y_set_value(&field, "1234");
     let node = ui
@@ -613,7 +639,7 @@ fn a_screen_readers_set_value_on_a_value_field_commits_one_step() {
         .graph()
         .node(loom_core::ModuleId(4))
         .unwrap();
-    let value = node.params[node.descriptor.param_index("cutoff").unwrap()];
+    let value = node.params[param!(filter::SVF, "cutoff").index()];
     assert!((value - 1234.0).abs() < 1.0, "committed: {value}");
     assert!(ui.app().session.value_draft.is_none(), "no draft left");
     assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
@@ -798,7 +824,7 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
     use crate::inspector::Inspector;
     use accesskit::{Action, Role};
     /// The roles section 7's table allows in the inspector's column.
-    const ALLOWED_ROLES: [Role; 12] = [
+    const ALLOWED_ROLES: [Role; 13] = [
         Role::Group,
         Role::Label,
         Role::Button,
@@ -806,6 +832,7 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
         Role::Switch,
         Role::ComboBox,
         Role::Slider,
+        Role::SpinButton,
         Role::TextInput,
         Role::MultilineTextInput,
         Role::Toolbar,
@@ -849,7 +876,7 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
                 assert!(node.toggled().is_some(), "{at}: {id} says on or off");
             }
             Role::ComboBox => assert!(node.value().is_some(), "{at}: {id} says its choice"),
-            Role::Slider => assert!(node.number().is_some(), "{at}: {id} says its number"),
+            Role::Slider | Role::SpinButton => assert!(node.number().is_some(), "{at}: {id} says its number"),
             Role::TextInput | Role::MultilineTextInput => {
                 assert!(node.value().is_some(), "{at}: {id} says its text");
             }
@@ -859,7 +886,7 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
         if operable && !node.is_disabled() {
             assert!(node.offers(Action::Click), "{at}: {id} can be pressed");
         }
-        if role == Role::Slider && !node.is_disabled() {
+        if matches!(role, Role::Slider | Role::SpinButton) && !node.is_disabled() {
             assert!(node.offers(Action::Increment), "{at}: {id} steps");
         }
         if !matches!(role, Role::Label | Role::TextRun) {
@@ -889,7 +916,7 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
 
 /// The example patches, sorted by name.
 fn example_patches() -> Vec<String> {
-    let mut patches: Vec<String> = std::fs::read_dir("../../examples/patches")
+    let mut patches: Vec<String> = std::fs::read_dir("../../patch-library/patches")
         .expect("the example patches")
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .filter(|name| name.ends_with(".ron"))
@@ -952,7 +979,7 @@ fn with_an_unknown_module() -> Ui {
             missing,
             loom_core::UnknownModule {
                 kind: "future.effect@1".into(),
-                params: std::collections::BTreeMap::from([("amount".into(), 0.5)]),
+                params: std::collections::BTreeMap::from([("amount".into(), loom_core::SavedValue::Number(0.5))]),
                 ranges: std::collections::BTreeMap::new(),
                 data: Default::default(),
                 inputs: vec!["in".into()],
@@ -976,7 +1003,7 @@ const LARGE_PATCH: u64 = 16 * 1024;
 
 /// True if the example patch `patch` is over [`LARGE_PATCH`].
 fn is_large(patch: &str) -> bool {
-    let path = std::path::Path::new("../../examples/patches").join(patch);
+    let path = std::path::Path::new("../../patch-library/patches").join(patch);
     std::fs::metadata(path).expect("the example patch").len() > LARGE_PATCH
 }
 
@@ -1143,12 +1170,16 @@ fn tab_after_a_click_stays_in_the_column() {
     assert_eq!(focused(&ui), Some(authors_part()), "the click focuses Authors");
     let before = selection(&ui);
     tab(&mut ui, false);
-    assert_eq!(focused(&ui), Some(tags_part()), "Tab goes on to Tags");
+    assert_eq!(
+        focused(&ui),
+        Some(crate::patch_info::credits::add_id()),
+        "Tab goes on to Add credit"
+    );
     assert_eq!(selection(&ui), before, "Tab selects no tile");
 
     // Each direction from a fresh click, so Shift+Tab starts from the
     // clicked part, not from where Tab landed.
-    for (part, back) in [("field", false), ("field", true), ("value", false), ("value", true)] {
+    for (part, back) in [("value", false), ("value", true)] {
         let mut ui = Ui::open("subtractive.ron");
         ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
         let _ = ui.redraw();
@@ -1167,7 +1198,7 @@ fn tab_after_a_click_stays_in_the_column() {
     }
 }
 
-/// Ctrl+Tab into the column's Authors field, then Tab, goes on to Tags
+/// Ctrl+Tab into the column's Authors field, then Tab, goes on to Add credit
 /// and selects no tile, as from a click (UX review of #900, finding 1).
 #[test]
 fn tab_after_ctrl_tab_into_the_column_stays_in_it() {
@@ -1181,7 +1212,11 @@ fn tab_after_ctrl_tab_into_the_column_stays_in_it() {
     assert_eq!(focused(&ui), Some(authors_part()), "Ctrl+Tab reaches Authors");
     let before = selection(&ui);
     tab(&mut ui, false);
-    assert_eq!(focused(&ui), Some(tags_part()), "Tab goes on to Tags");
+    assert_eq!(
+        focused(&ui),
+        Some(crate::patch_info::credits::add_id()),
+        "Tab goes on to Add credit"
+    );
     assert_eq!(selection(&ui), before, "Tab selects no tile");
 }
 
@@ -1197,7 +1232,7 @@ fn a_readers_focus_on_a_field_takes_the_keys_from_a_knob() {
     ui.a11y_action(&knob, accesskit::Action::Focus);
     let _ = ui.redraw();
     assert!(ui.app().a11y.focus().is_some(), "the knob has the keys");
-    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "field");
+    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "value");
     ui.a11y_action(&field, accesskit::Action::Focus);
     let _ = ui.redraw();
     assert_eq!(focused(&ui), Some(field), "the field has the focus");
@@ -1224,27 +1259,46 @@ fn leaving_a_row_that_went_clears_the_drop_row() {
     assert!(ui.app().inspector_hovered(&gone, true).is_none(), "it takes no drop");
 }
 
-/// On a sub-patch's exposed row the value field stays at the right of the
-/// label line, as on a module's row, and the Expose or Unexpose button
-/// goes on a line of its own under it (#901).
+/// On a sub-patch's exposed row the value box stays on the label line, as
+/// on a module's row, with the pin column after it at the row's right edge:
+/// the tile's ×, then the outer surface's pin (#901; visual-system.md, The
+/// inspector, Pins).
 #[test]
 fn an_exposed_rows_field_stays_on_its_label_line() {
-    let patch = include_str!("../../../../../examples/patches/nested-subtractive.ron");
+    let patch = include_str!("../../../../../patch-library/patches/nested-subtractive.ron");
     let mut ui = Ui::with_app(crate::tests::app_with_text(patch));
     ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
     let _ = ui.redraw();
     let row = ids::row(2, ids::Kind::Exposed, "cutoff");
+    let whole = ui.runtime().bounds(&row).expect("the row");
     let bounds = |part: &'static str| ui.runtime().bounds(&ids::part(&row, part)).expect(part);
-    let (field, expose, slider) = (bounds("field"), bounds("expose"), bounds("value"));
-    assert_eq!(
-        field.x + field.width,
-        slider.x + slider.width,
-        "the field ends at the row's right edge"
+    let (value, expose) = (bounds("value"), bounds("expose"));
+    assert!(
+        (expose.x + expose.width - (whole.x + whole.width)).abs() < 0.5,
+        "the pin column ends at the row's right edge: {expose:?}, {whole:?}"
     );
     assert!(
-        field.y + field.height <= expose.y,
-        "the button's line is under the field's: {field:?}, {expose:?}"
+        value.x + value.width <= expose.x,
+        "the value box ends before it: {value:?}, {expose:?}"
     );
+    assert!(
+        expose.y < value.y + value.height && value.y < expose.y + expose.height,
+        "on one line: {value:?}, {expose:?}"
+    );
+}
+
+/// A sub-patch that exposes a momentary button has no inspector row for
+/// it, as a module has none for its hold: Fade's times have rows and its
+/// Fade button does not (transient-params.md).
+#[test]
+fn an_exposed_momentary_button_has_no_row() {
+    let patch = include_str!("../../../../../patch-library/patches/fade.ron");
+    let mut ui = Ui::with_app(crate::tests::app_with_text(patch));
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![3])));
+    let _ = ui.redraw();
+    let shown = |name: &str| ui.runtime().bounds(&ids::row(3, ids::Kind::Exposed, name)).is_some();
+    assert!(shown("fade in"), "a time has its row");
+    assert!(!shown("fade"), "the button has none");
 }
 
 /// The port list's lines are about 18 px apart, and the Outputs group
@@ -1445,7 +1499,7 @@ fn a_position_at_the_values_own_place_keeps_the_value() {
 /// filter's whole range (sub-patches.md; CodeRabbit on #900).
 #[test]
 fn an_exposed_slider_stores_the_value_over_its_surface_range() {
-    let patch = include_str!("../../../../../examples/patches/nested-subtractive.ron")
+    let patch = include_str!("../../../../../patch-library/patches/nested-subtractive.ron")
         .replace("range: Some((20.0, 20000.0))", "range: Some((200.0, 2000.0))");
     let mut ui = Ui::with_app(crate::tests::app_with_text(&patch));
     ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
@@ -1454,7 +1508,7 @@ fn an_exposed_slider_stores_the_value_over_its_surface_range() {
         let graph = ui.app().session.controller.graph();
         let (svf, node) = graph
             .nodes()
-            .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
+            .find(|(_, n)| n.descriptor.id == filter::SVF.id)
             .expect("the nested filter");
         (
             svf,
@@ -1516,12 +1570,12 @@ fn a_commit_by_leaving_a_field_wakes_autosave() {
     let mut ui = Ui::open("subtractive.ron");
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     let _ = ui.redraw();
-    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "field");
+    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "value");
     let at = centre(&mut ui, &field);
     click(&mut ui, at);
     let _ = ui.typewrite("500");
     ui.app_mut().session.document.settle();
-    let other = ids::part(&ids::row(4, ids::Kind::Param, "resonance"), "field");
+    let other = ids::part(&ids::row(4, ids::Kind::Param, "resonance"), "value");
     let at = centre(&mut ui, &other);
     click(&mut ui, at);
     let (_, cutoff) = (4, 0);
@@ -1596,7 +1650,7 @@ fn a_covered_rows_field_takes_no_screen_readers_value() {
         ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
         ui.app_mut().a11y_event(crate::a11y::Event::Activated);
         let _ = ui.redraw();
-        let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "field");
+        let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "value");
         let before = cutoff(&ui);
         open(&mut ui);
         let _ = ui.redraw();
@@ -1635,8 +1689,8 @@ fn a_sliders_end_keeps_a_value_set_after_its_last_step() {
 }
 
 /// A screen reader edits a row's value field as it edits any of the
-/// runtime's fields: ReplaceSelectedText on the text the focus selected
-/// makes the draft. Only SetValue is the app's, which commits it as one
+/// runtime's fields: once Enter opens the value box for typing,
+/// ReplaceSelectedText on the selected text makes the draft. Only SetValue is the app's, which commits it as one
 /// step (section 7, rule 10; CodeRabbit on #900).
 #[test]
 fn a_readers_replace_selection_on_a_value_field_makes_the_draft() {
@@ -1644,9 +1698,12 @@ fn a_readers_replace_selection_on_a_value_field_makes_the_draft() {
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     ui.app_mut().a11y_event(crate::a11y::Event::Activated);
     let _ = ui.redraw();
-    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "field");
+    let field = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "value");
     ui.a11y_action(&field, accesskit::Action::Focus);
-    assert_eq!(focused(&ui), Some(field.clone()), "the field has the focus");
+    assert_eq!(focused(&ui), Some(field.clone()), "the box has the focus");
+    // Enter opens the field in the box's place, all of it selected.
+    ui.tap(loom_ui_core::Key::Enter, loom_ui_core::Modifiers::NONE);
+    let _ = ui.redraw();
     ui.a11y_replace_selection(&field, "777");
     let draft = ui.app().session.value_draft.as_ref().map(|d| d.draft.text.clone());
     assert_eq!(draft.as_deref(), Some("777"), "the selected value is replaced");
@@ -1691,8 +1748,10 @@ fn the_inspector_says_where_ports_connect_and_shows_a_warning() {
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     ui.redraw();
 
-    let field = ids::part(&rows.params[0].ui, "field");
+    let field = ids::part(&rows.params[0].ui, "value");
     ui.focus(&field);
+    ui.tap(loom_ui_core::Key::Enter, loom_ui_core::Modifiers::NONE);
+    ui.redraw();
     let _ = ui.typewrite("abc");
     ui.redraw();
     let red = crate::style::ERROR_TEXT;
@@ -1701,7 +1760,9 @@ fn the_inspector_says_where_ports_connect_and_shows_a_warning() {
         .into_iter()
         .find(|(text, _)| text.starts_with("Warning: "))
         .expect("the warning's line");
-    assert_eq!(warning.1, red, "{warning:?}");
+    // The words in the warning red's tint, which is 4.5:1 on the sidebar's
+    // tile surface; the border stays in the error colour.
+    assert_eq!(warning.1, crate::style::WARNING_TINT, "{warning:?}");
     let border = ui
         .painted(loom_ui::Layer::Panels)
         .iter()
@@ -1833,7 +1894,7 @@ fn a_phase_jack_takes_its_tint_on_a_raised_fill() {
         SignalType::Phase,
     ] {
         let role = crate::scene::signal_role(signal);
-        for (raised, ground) in [(false, crate::style::PANEL_FILL), (true, crate::style::RAISED)] {
+        for (raised, ground) in [(false, crate::style::SIDEBAR_FILL), (true, crate::style::RAISED)] {
             for patched in [false, true] {
                 let view = crate::inspector::JackView::new(signal, patched, raised);
                 let want = if raised && role == loom_style::SignalRole::Phase {
@@ -1923,7 +1984,7 @@ fn a_row_label_shows_its_hover_text() {
         panic!("a module's rows")
     };
     let first = rows.params.first().expect("a row");
-    let (row, description) = (first.ui.clone(), first.description);
+    let (row, description) = (first.ui.clone(), first.description.clone());
     let label = ids::part(&row, ids::LABEL);
     let at = centre(&mut ui, &label);
     let _ = ui.move_to(at);
@@ -1936,7 +1997,7 @@ fn a_row_label_shows_its_hover_text() {
         .map(|(text, _)| text)
         .collect::<Vec<_>>()
         .join("\n");
-    assert!(said.contains(description), "{said:?} says {description:?}");
+    assert!(said.contains(description.as_ref()), "{said:?} says {description:?}");
 }
 
 /// What an input of module `id` says, by name, in the three places that
@@ -2003,8 +2064,8 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
     let mut ui = Ui::open("subtractive.ron");
     let (lfo, clock) = {
         let app = ui.app_mut();
-        let lfo = app.session.controller.add_module("loom.mod.lfo").unwrap();
-        let clock = app.session.controller.add_module("loom.clock.clock").unwrap();
+        let lfo = app.session.controller.add_module(&lfo::LFO).unwrap();
+        let clock = app.session.controller.add_module(&clock::CLOCK).unwrap();
         app.session.positions.insert(lfo.0, (900.0, 600.0));
         app.session.positions.insert(clock.0, (600.0, 600.0));
         app.commit();
@@ -2020,7 +2081,7 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
     ui.app_mut()
         .session
         .controller
-        .connect_named(clock, "phase", lfo, "phase")
+        .connect_ports(clock, output!(clock::CLOCK, "phase"), lfo, input!(lfo::LFO, "phase"))
         .unwrap();
     ui.app_mut().commit();
     let (line, hover, spoken) = port_said(&mut ui, lfo.0, "phase");
@@ -2053,6 +2114,90 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
     assert_eq!(param_unused(&mut ui, lfo.0, "sync").0, None, "the pull");
 }
 
+/// The Ring Modulator's Modulator says it plays the own sine while
+/// unplugged and that a cable replaces it, and Frequency says a cable
+/// leaves it unused (shapers.md, rule 28; ADR-0078). The inspector, the
+/// port's hover text, and the screen reader say the same, the tile's
+/// spoken line follows the cable (rule 34), and all follow a plug and a
+/// pull.
+#[test]
+fn the_ring_modulators_modulator_says_what_plays_with_and_without_a_cable() {
+    let mut ui = Ui::open("subtractive.ron");
+    let (ring, sine) = {
+        let app = ui.app_mut();
+        let ring = app.session.controller.add_module(&fx::ring::RING).unwrap();
+        let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.positions.insert(ring.0, (900.0, 600.0));
+        app.session.positions.insert(sine.0, (600.0, 600.0));
+        app.commit();
+        (ring, sine)
+    };
+    let tile_line = |ui: &mut Ui| {
+        let tile = crate::a11y::tree::tile_id(ring.0);
+        ui.a11y_tree()
+            .node_by_id(&tile)
+            .description()
+            .unwrap_or_default()
+            .to_string()
+    };
+    let own = "Not connected, plays its own sine";
+    assert_eq!(
+        port_said(&mut ui, ring.0, "modulator"),
+        (format!("{own}."), format!("Audio input. {own}."), own.to_string())
+    );
+    assert_eq!(
+        param_unused(&mut ui, ring.0, "frequency"),
+        (None, "Frequency".to_string())
+    );
+    let words = tile_line(&mut ui);
+    assert!(words.ends_with("Ring Modulator, ring mix. Own sine 100 Hz."), "{words}");
+
+    ui.app_mut()
+        .session
+        .controller
+        .connect_ports(
+            sine,
+            output!(osc::SINE, "out"),
+            ring,
+            input!(fx::ring::RING, "modulator"),
+        )
+        .unwrap();
+    ui.app_mut().commit();
+    let (line, hover, spoken) = port_said(&mut ui, ring.0, "modulator");
+    let replaces = ", replaces the own sine";
+    assert!(line.ends_with(&format!("{replaces}.")), "{line}");
+    assert_eq!(hover, format!("Audio input. Connected{replaces}."));
+    assert!(spoken.ends_with(replaces), "{spoken}");
+    let unused = "Not used while a modulator cable is connected";
+    let (shown, spoken) = param_unused(&mut ui, ring.0, "frequency");
+    assert_eq!(shown.as_deref(), Some(unused));
+    assert!(spoken.ends_with(&format!(", {unused}")), "{spoken}");
+    assert_eq!(param_unused(&mut ui, ring.0, "mix").0, None, "the mix still acts");
+    let words = tile_line(&mut ui);
+    assert!(
+        words.ends_with("Ring Modulator, ring mix. Modulated by a cable. Frequency not used."),
+        "{words}"
+    );
+
+    let port = loom_core::ModuleId(ring.0);
+    ui.app_mut()
+        .session
+        .controller
+        .disconnect(loom_core::InputRef {
+            module: port,
+            port: loom_core::input_index!(fx::ring::RING, "modulator"),
+        })
+        .unwrap();
+    ui.app_mut().commit();
+    assert_eq!(
+        port_said(&mut ui, ring.0, "modulator").1,
+        format!("Audio input. {own}.")
+    );
+    assert_eq!(param_unused(&mut ui, ring.0, "frequency").0, None, "the pull");
+    let words = tile_line(&mut ui);
+    assert!(words.ends_with("Own sine 100 Hz."), "{words}");
+}
+
 /// Euclidean rhythm's ports follow its Source as it is set on the tile,
 /// which rebuilds no panel (`mode_key`), and a phase cable leaves its
 /// clock and reset unused (ADR-0066).
@@ -2061,17 +2206,14 @@ fn euclids_ports_follow_its_source_and_a_phase_cable() {
     let mut ui = Ui::open("subtractive.ron");
     let (euclid, clock) = {
         let app = ui.app_mut();
-        let euclid = app.session.controller.add_module("loom.gate.euclidean").unwrap();
-        let clock = app.session.controller.add_module("loom.clock.clock").unwrap();
+        let euclid = app.session.controller.add_module(&gate::EUCLID).unwrap();
+        let clock = app.session.controller.add_module(&clock::CLOCK).unwrap();
         app.session.positions.insert(euclid.0, (900.0, 600.0));
         app.session.positions.insert(clock.0, (600.0, 600.0));
         app.commit();
         (euclid, clock)
     };
-    let source = {
-        let graph = ui.app().session.controller.graph();
-        graph.node(euclid).unwrap().descriptor.param_index("source").unwrap()
-    };
+    let source = param!(gate::EUCLID, "source").index();
     assert_eq!(
         port_said(&mut ui, euclid.0, "phase").1,
         "Phase input. Not connected, reads bar phase."
@@ -2087,7 +2229,12 @@ fn euclids_ports_follow_its_source_and_a_phase_cable() {
     ui.app_mut()
         .session
         .controller
-        .connect_named(clock, "phase", euclid, "phase")
+        .connect_ports(
+            clock,
+            output!(clock::CLOCK, "phase"),
+            euclid,
+            input!(gate::EUCLID, "phase"),
+        )
         .unwrap();
     ui.app_mut().commit();
     let unused = "Not used while a phase cable is connected";
@@ -2098,4 +2245,237 @@ fn euclids_ports_follow_its_source_and_a_phase_cable() {
         assert!(spoken.ends_with(&format!(". {unused}")), "{spoken}");
     }
     assert_eq!(param_unused(&mut ui, euclid.0, "source").0.as_deref(), Some(unused));
+}
+
+/// A sub-patch's inspector gives an exposed control its own hover text when
+/// it has one: the String model's Ring row says higher notes die sooner,
+/// and the Damping row keeps the comb's description.
+#[test]
+fn an_exposed_rows_hover_text_is_its_own() {
+    let mut ui = Ui::open("string-model.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![5])));
+    let _ = ui.redraw();
+    let crate::inspector::Inspector::SubPatch(sub) = ui.app().inspector_model() else {
+        panic!("a sub-patch's inspector");
+    };
+    let row = |label: &str| {
+        sub.params
+            .iter()
+            .find(|p| p.label == label)
+            .unwrap()
+            .row
+            .description
+            .to_string()
+    };
+    assert!(row("Ring").contains("higher notes die sooner"), "{}", row("Ring"));
+    assert!(!row("Damping").contains("higher notes"));
+}
+
+/// A number row's value is one control, the value box, with no slider
+/// under its label: a continuous parameter's box is a slider to a screen
+/// reader. It opens for typing in its own place, so the focus stays on
+/// the same part. A digit opens it holding that digit with the caret
+/// after it, and Enter opens it holding the value, all of it selected
+/// (panel-widgets.md, Inspector).
+#[test]
+fn the_value_box_is_one_control_and_opens_for_typing() {
+    use accesskit::Role;
+    let mut ui = Ui::open("subtractive.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    let _ = ui.redraw();
+    let row = ids::row(4, ids::Kind::Param, "cutoff");
+    let value = ids::part(&row, "value");
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&value).role(), Role::Slider, "the box");
+    let sliders = tree
+        .parts_under(&row)
+        .iter()
+        .filter(|part| !tree.node_by_id(part).is_hidden() && tree.node_by_id(part).role() == Role::Slider)
+        .count();
+    assert_eq!(sliders, 1, "the box is the row's one slider");
+    let draft = |ui: &Ui| ui.app().session.value_draft.as_ref().map(|d| d.draft.text.clone());
+
+    // A digit opens it holding the digit, and the next one adds to it.
+    ui.focus(&value);
+    ui.typewrite("4");
+    let _ = ui.redraw();
+    assert_eq!(
+        ui.runtime().focused_field(),
+        Some(&value),
+        "the field takes the box's place"
+    );
+    ui.typewrite("4");
+    assert_eq!(draft(&ui).as_deref(), Some("44"), "the caret is after the first digit");
+    ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(draft(&ui).is_none(), "Escape drops the draft");
+    assert!(ui.runtime().focused_field().is_none(), "the box is back");
+
+    // Enter opens it holding the value; typing replaces all of it.
+    ui.focus(&value);
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused_field(), Some(&value));
+    let held = draft(&ui).expect("the value to type over");
+    assert!(
+        held.contains("Hz") || held.chars().any(|c| c.is_ascii_digit()),
+        "{held}"
+    );
+    ui.typewrite("7");
+    assert_eq!(draft(&ui).as_deref(), Some("7"), "everything was selected");
+}
+
+/// A modulation card's on is a switch with no word beside it, named
+/// "Modulation on", that Space turns off and on; its × says which source
+/// it takes out and is a target of 24 px or more each way (designer,
+/// 2026-12-19; visual-system.md, The inspector).
+#[test]
+fn a_cards_on_is_a_switch_and_its_remove_names_the_source() {
+    let mut ui = Ui::open("modulation.ron");
+    let filter = 4;
+    let (id, _) = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .assignments()
+        .find(|(_, a)| a.target.0 == filter)
+        .expect("an assignment on the filter");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![filter])));
+    let _ = ui.redraw();
+    let row = ids::row(filter, ids::Kind::Param, "cutoff");
+    let card = ids::assignment(&row, id.0);
+    let (on, remove) = (ids::part(&card, "on"), ids::part(&card, "remove"));
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&on).role(), accesskit::Role::Switch);
+    assert_eq!(tree.node_by_id(&on).name(), Some("Modulation on"));
+    assert_eq!(tree.node_by_id(&remove).name(), Some("Remove modulation from LFO: Out"));
+    let target = ui.runtime().bounds(&remove).expect("the ×'s box");
+    assert!(target.width >= 24.0 && target.height >= 24.0, "{target:?}");
+
+    let enabled = |ui: &Ui| ui.app().session.controller.graph().assignment(id).unwrap().enabled;
+    assert!(enabled(&ui));
+    ui.a11y_action(&on, accesskit::Action::Focus);
+    assert_eq!(focused(&ui), Some(on.clone()), "the switch has the focus");
+    let heard = ui.tap(Key::Space, Modifiers::NONE);
+    assert!(!enabled(&ui), "Space turns it off: {heard:?}");
+    let _ = ui.redraw();
+    ui.tap(Key::Space, Modifiers::NONE);
+    assert!(enabled(&ui), "and on again");
+}
+
+/// A card's depth is one value box (visual-system.md, The inspector,
+/// Modulation): a slider in percent to a screen reader, typed like a
+/// parameter's box, with Enter committing one undo step, a true minus
+/// sign reading as a hyphen, and Escape dropping the draft. Its bar sits
+/// under it, and the parameter's box shows the sum bar.
+#[test]
+fn a_cards_depth_is_a_value_box_with_its_bar_under_it() {
+    let mut ui = Ui::open("modulation.ron");
+    let filter = 4;
+    let (id, _) = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .assignments()
+        .find(|(_, a)| a.target.0 == filter)
+        .expect("an assignment on the filter");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![filter])));
+    let _ = ui.redraw();
+    let row = ids::row(filter, ids::Kind::Param, "cutoff");
+    let card = ids::assignment(&row, id.0);
+    let depth = ids::part(&card, "depth");
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&depth).role(), accesskit::Role::Slider);
+    assert_eq!(tree.node_by_id(&depth).name(), Some("Depth"));
+    let bar = |ui: &Ui, under: &UiId| ui.runtime().bounds(&ids::part(under, "reach"));
+    let shown = ui.runtime().bounds(&depth).expect("the depth box");
+    let drawn = bar(&ui, &card).expect("the depth's bar");
+    assert!(
+        drawn.y >= shown.y + shown.height + crate::style::FOCUS_RING_CLEAR - 0.5,
+        "the bar sits under the box, clear of the ring: {shown:?} {drawn:?}"
+    );
+    assert!(bar(&ui, &row).is_some(), "the parameter's box shows the sum bar");
+    let value = ui.runtime().bounds(&ids::part(&row, "value")).expect("the value box");
+    assert!(
+        (value.x + value.width - (shown.x + shown.width)).abs() < 0.5,
+        "one value column: the depth box ends where the value box ends: {value:?} {shown:?}"
+    );
+
+    let depth_now = |ui: &Ui| ui.app().session.controller.graph().assignment(id).unwrap().depth;
+    let steps = ui.app().session.edits.history.len();
+    ui.a11y_action(&depth, accesskit::Action::Focus);
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused_field(), Some(&depth), "Enter opens it for typing");
+    ui.typewrite("\u{2212}40");
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!((depth_now(&ui) + 0.4).abs() < 1e-6, "{}", depth_now(&ui));
+    assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
+    assert!(ui.app().session.value_draft.is_none());
+    let fill = ids::part(&ids::part(&card, "reach"), "fill");
+    let drawn = ui.runtime().bounds(&fill).expect("the bar's fill");
+    assert!(
+        (drawn.width - shown.width * 0.2).abs() <= 1.0,
+        "40% of the half: {shown:?} {drawn:?}"
+    );
+    assert!(
+        drawn.x + drawn.width <= shown.x + shown.width / 2.0 + 0.5,
+        "a negative depth grows left of the middle: {shown:?} {drawn:?}"
+    );
+
+    ui.typewrite("9");
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused_field(), Some(&depth), "a digit opens it");
+    ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().session.value_draft.is_none(), "Escape drops the draft");
+    assert!((depth_now(&ui) + 0.4).abs() < 1e-6, "and changes nothing");
+}
+
+/// A row's pin ends its label line, beside the value box, is named for
+/// what it shows where ("Show Cutoff on the panel") whether it is pressed
+/// or not, is a target of 24 px or more, and Space presses it in, which
+/// puts the parameter on the front panel, and lets it out again
+/// (visual-system.md, The inspector, Pins; designer, 2026-12-19).
+#[test]
+fn a_rows_pin_shows_it_on_the_panel_and_says_when_it_is_pressed() {
+    let mut ui = Ui::open("modulation.ron");
+    let filter = 4;
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![filter])));
+    let _ = ui.redraw();
+    let row = ids::row(filter, ids::Kind::Param, "cutoff");
+    let pin = ids::expose(&row, false);
+    let pressed = |ui: &mut Ui| ui.a11y_tree().node_by_id(&pin).toggled();
+    assert_eq!(ui.a11y_tree().node_by_id(&pin).name(), Some("Show Cutoff on the panel"));
+    assert_eq!(pressed(&mut ui), Some(accesskit::Toggled::False));
+    let target = ui.runtime().bounds(&pin).expect("the pin's box");
+    assert!(target.width >= 24.0 && target.height >= 24.0, "{target:?}");
+    let value = ui.runtime().bounds(&ids::part(&row, "value")).expect("the value box");
+    assert!(
+        (target.center().y - value.center().y).abs() < 1.0,
+        "on the label line: {target:?} {value:?}"
+    );
+    assert!(target.x >= value.x + value.width, "after the value box");
+
+    let shown = |ui: &Ui| {
+        ui.app()
+            .session
+            .hierarchy
+            .exposed_items(loom_patch::FRONT_PANEL)
+            .count()
+    };
+    let before = shown(&ui);
+    ui.a11y_action(&pin, accesskit::Action::Focus);
+    let _ = ui.tap(Key::Space, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(shown(&ui), before + 1, "Space shows it on the panel");
+    assert_eq!(pressed(&mut ui), Some(accesskit::Toggled::True));
+    assert_eq!(ui.a11y_tree().node_by_id(&pin).name(), Some("Show Cutoff on the panel"));
+    let _ = ui.tap(Key::Space, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(shown(&ui), before, "and takes it off");
+    assert_eq!(pressed(&mut ui), Some(accesskit::Toggled::False));
 }

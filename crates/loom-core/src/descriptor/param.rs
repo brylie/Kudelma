@@ -1,7 +1,8 @@
 //! Parameter descriptions: range, mapping, options, and text.
 
-use super::format::{decibel_text, list_text, number_text, parse_decibels, whole_decibel_text};
-use super::lint::is_blank;
+use super::format::{
+    decibel_text, list_text, note_text, number_text, parse_decibels, read_note_name, whole_decibel_text,
+};
 use loom_dsp::decibels::{db_to_gain, gain_to_db};
 
 /// One parameter.
@@ -136,20 +137,51 @@ pub struct ParamOptions {
     /// Words for a value with a centre at 0, such as Tone's "Dark", "Flat",
     /// and "Thin", or `None`. Set with [`ParamSpec::centred`].
     pub centred: Option<&'static Centred>,
+    /// Words for a mix from one signal to another with a named point in
+    /// the middle, such as the Ring Modulator's "Dry", "AM", "70% ring",
+    /// and "Ring", or `None`. Set with [`ParamSpec::mix_words`].
+    pub mix_words: Option<&'static MixWords>,
     /// The gain in dB that the parameter's top stands for, when a value
     /// from 0 to 1 reads as a gain in whole dB, such as the Shaper's Drive,
     /// "+9 dB" at 0.25 of +36 dB, or `None`. Set with
     /// [`ParamSpec::reads_in_db`] and [`ParamSpec::reads_in_db_per`].
     pub db_span: Option<DbSpan>,
+    /// The bounds for each choice of another parameter, when the value's
+    /// span follows a choice, such as Macro's Value, 0 to 1 or -1 to 1
+    /// (ADR-0095), or `None`. Set with [`ParamSpec::bounds_per`].
+    pub bounds: Option<BoundsPerChoice>,
+    /// True for an absolute value whose span holds 0, such as a note or a
+    /// trigger level: its knob's arc runs from its minimum, not from 0,
+    /// because 0 does not mean "no change" (visual-system.md, Knobs). Set
+    /// with [`ParamSpec::arc_from_minimum`].
+    pub arc_from_minimum: bool,
     /// The unit's word for one, when a value that moves smoothly reads in
     /// whole units, such as the Bit Reducer's Bits, "8 bits" and "1 bit",
     /// or `None`. Set with [`ParamSpec::reads_whole`].
     pub whole_one: Option<&'static str>,
+    /// True when a number of semitones from middle C reads and is
+    /// typed as a note name: 0 is "C4", 4 is "E4". Set with
+    /// [`ParamSpec::reads_as_note`].
+    pub note_name: bool,
+    /// The word a value of 0 reads as, when 0 means something other than a
+    /// number, such as a MIDI channel's "All", or `None`. Typing the word
+    /// sets 0. Set with [`ParamSpec::reads_zero_as`].
+    pub zero_word: Option<&'static str>,
+    /// The decimals a value typed from a book or a design tool keeps, on
+    /// the tile and in the field alike, such as a filter coefficient's 4,
+    /// so the tile shows what was typed. Set with [`ParamSpec::typed`].
+    pub typed_digits: Option<u8>,
     /// True for a module's TR-08 `scale` setting: 0 Patch follows the patch's
     /// active scale, 1 Own uses the module's own. While it is Patch, the
     /// compiler runs the module after the Scale and Tuning module (the
     /// follow edge). Set with [`ParamSpec::patch_scale`].
     pub patch_scale: bool,
+    /// True for a bipolar value, one whose range runs below 0: the screen
+    /// shows its sign at 0 and above as well as below, "+0.50", "+0.00",
+    /// "−0.50", so a crossing of zero never hides (module-faces.md, rule 8;
+    /// panel-widgets.md, Number). A value that cannot be negative never
+    /// shows a plus. Set with [`ParamSpec::signed`].
+    pub signed: bool,
 }
 
 /// The words for a parameter whose range runs from a negative end through
@@ -173,6 +205,25 @@ pub struct Centred {
     pub above_typed: &'static str,
 }
 
+/// The words for a mix from one signal to another, with a point in the
+/// middle that has a name of its own, such as the Ring Modulator's Mix
+/// (shapers.md, Ring Modulator): "Dry" at the bottom, "AM" around the
+/// middle, "Ring" at the top, and the share of the way to the top
+/// between, "70% ring".
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MixWords {
+    /// The word at the bottom of the range, such as "Dry".
+    pub dry: &'static str,
+    /// The word at the middle, such as "AM".
+    pub middle: &'static str,
+    /// The word at the top, such as "Ring". Between the ends a value reads
+    /// as its share of the range and this word in lower case, "70% ring".
+    pub wet: &'static str,
+    /// How far either side of the middle `middle` reads, as a share of
+    /// the range: 0.02 reads "AM" from 0.48 to 0.52.
+    pub middle_width: f32,
+}
+
 /// The gain in dB that the top of a value from 0 to 1 stands for
 /// ([`ParamSpec::reads_in_db`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -194,6 +245,21 @@ pub enum DbSpan {
     },
 }
 
+/// The bounds of a value for each choice of another parameter of the same
+/// module (ADR-0095). [`ModuleDescriptor::spec_at`] resolves it to the
+/// bounds of the choice the module holds. The registry checks that `param`
+/// is a graph-shaping choice with one span for each choice, each inside the
+/// value's `min` and `max` and holding its default.
+///
+/// [`ModuleDescriptor::spec_at`]: crate::ModuleDescriptor::spec_at
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BoundsPerChoice {
+    /// The choice parameter's name.
+    pub param: &'static str,
+    /// The bounds for each choice, by index from 0.
+    pub spans: &'static [(f32, f32)],
+}
+
 /// A condition on one choice parameter of the same module (ADR-0030).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShownWhen {
@@ -203,10 +269,15 @@ pub struct ShownWhen {
     pub choices: &'static [u32],
 }
 
-/// What an input plays with no cable, by the choice of a mode parameter
-/// (ADR-0066): a module whose mode picks the source of an input while the
-/// input is unplugged, such as an LFO that runs at its rate in Free mode.
-/// Build it with [`ParamSpec::unplugged`].
+/// What a cable in an input does when a mode picks the input's unplugged
+/// source (ADR-0066).
+const MODE_CABLED: &str = "drives the module in every mode";
+
+/// What an input plays with no cable: by the choice of a mode parameter
+/// (ADR-0066), such as an LFO that runs at its rate in Free mode, or set
+/// by a parameter with no choices (ADR-0078), such as the Ring
+/// Modulator's own sine at its Frequency. Build it with
+/// [`ParamSpec::unplugged`] or [`ParamSpec::sets_unplugged`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Unplugged {
@@ -214,8 +285,14 @@ pub struct Unplugged {
     pub input: &'static str,
     /// For each choice, from the first: what the module plays with no
     /// cable, in words that follow "Not connected, ", such as "runs at the
-    /// rate". Empty where the input reads its default.
+    /// rate". Empty where the input reads its default. One entry on a
+    /// parameter with no choice names ([`ParamSpec::sets_unplugged`]).
     pub plays: &'static [&'static str],
+    /// What a cable in `input` does, in words that follow "Connected, ":
+    /// "drives the module in every mode" for a mode
+    /// ([`ParamSpec::unplugged`], ADR-0066), or the parameter's own words,
+    /// such as "replaces the own sine" (ADR-0078).
+    pub cabled: &'static str,
     /// The other inputs and parameters, by name, that a cable in `input`
     /// leaves unused, such as an LFO's rate. The mode parameter itself is
     /// always one.
@@ -272,10 +349,17 @@ impl ParamOptions {
         percent: false,
         share_of_range: false,
         centred: None,
+        mix_words: None,
         db_span: None,
+        bounds: None,
+        arc_from_minimum: false,
         whole_one: None,
+        note_name: false,
+        zero_word: None,
+        typed_digits: None,
         transient: false,
         unmodulated: false,
+        signed: false,
     };
 }
 
@@ -320,6 +404,90 @@ pub enum ParamMapping {
         /// travel above its bottom.
         floor: f32,
     },
+    /// A mixing fader's travel: reads in decibels, as [`Decibels`] does,
+    /// with the usual taper of a mixing fader (`FADER_TAPER`): unity at
+    /// three quarters of the travel, the range from −20 dB up given most of
+    /// it, and the range below packed into the bottom. The value stays a
+    /// linear gain. Needs a minimum of 0, a maximum above 1, not a whole
+    /// number, and no control ranges; the registry refuses others.
+    ///
+    /// [`Decibels`]: ParamMapping::Decibels
+    Fader,
+}
+
+impl ParamMapping {
+    /// True when the control turns and reads in decibels: the decibel
+    /// mapping and the fader's.
+    pub const fn reads_in_decibels(&self) -> bool {
+        matches!(self, Self::Decibels { .. } | Self::Fader)
+    }
+}
+
+/// A mixing fader's taper: (position, dB) points, read as straight lines in
+/// dB between them (module-faces.md, The Levels face). The top point is the
+/// parameter's maximum, whatever its dB; below the lowest point the gain
+/// falls in a straight line to silence at the bottom. *Why these points:*
+/// they are the usual layout of a mixing fader, so unity and the useful
+/// range get most of the travel (module designer, 2026-12-19).
+pub const FADER_TAPER: [(f32, f32); 6] = [
+    (0.05, -60.0),
+    (0.20, -40.0),
+    (0.45, -20.0),
+    (0.60, -10.0),
+    (0.75, 0.0),
+    (1.0, 6.0),
+];
+
+/// The position on a fader's travel of `gain`, by [`FADER_TAPER`], with
+/// `max` the gain at the top.
+fn fader_position(gain: f32, max: f32) -> f32 {
+    let (bottom, floor) = FADER_TAPER[0];
+    let floor_gain = db_to_gain(floor);
+    if gain <= floor_gain {
+        return bottom * (gain / floor_gain).max(0.0);
+    }
+    let db = gain_to_db(gain);
+    let top = gain_to_db(max);
+    for pair in FADER_TAPER.windows(2) {
+        let (p0, d0) = pair[0];
+        let (p1, mut d1) = pair[1];
+        if p1 >= 1.0 {
+            d1 = top;
+        }
+        if db <= d1 || p1 >= 1.0 {
+            return p0 + (p1 - p0) * (db - d0) / (d1 - d0);
+        }
+    }
+    1.0
+}
+
+/// How many octaves `top` lies above `bottom`, both above 0: `log2(top /
+/// bottom)` from the exact logarithm, so a mapped value is the same bits on every
+/// machine (modulation.md, Parameter mapping).
+#[inline]
+fn octaves(top: f32, bottom: f32) -> f64 {
+    loom_dsp::exact::log2(f64::from(top) / f64::from(bottom))
+}
+
+/// The gain at `position` on a fader's travel, by [`FADER_TAPER`], with
+/// `max` the gain at the top.
+fn fader_gain(position: f32, max: f32) -> f32 {
+    let (bottom, floor) = FADER_TAPER[0];
+    if position <= bottom {
+        return db_to_gain(floor) * position / bottom;
+    }
+    let top = gain_to_db(max);
+    for pair in FADER_TAPER.windows(2) {
+        let (p0, d0) = pair[0];
+        let (p1, mut d1) = pair[1];
+        if p1 >= 1.0 {
+            d1 = top;
+        }
+        if position <= p1 {
+            return db_to_gain(d0 + (d1 - d0) * (position - p0) / (p1 - p0));
+        }
+    }
+    max
 }
 
 /// The floor of a decibel mapping unless a parameter sets another.
@@ -415,8 +583,21 @@ impl ParamSpec {
         // The same order as `value_text`, so each kind reads what it writes.
         let bad = NotANumber;
         let lower = text.trim().replace(',', ".").to_lowercase();
+        if let Some(word) = self.options.zero_word
+            && lower == word.to_lowercase()
+        {
+            return Ok(0.0);
+        }
+        if self.options.note_name
+            && let Some(semitones) = read_note_name(&lower)
+        {
+            return Ok(semitones);
+        }
         if let Some(centred) = self.options.centred {
             return self.read_centred(centred, &lower).ok_or(bad);
+        }
+        if let Some(words) = self.options.mix_words {
+            return self.read_mix(words, &lower).ok_or(bad);
         }
         if let Some(span) = self.db_span() {
             let number = lower.replace('−', "-");
@@ -425,17 +606,16 @@ impl ParamSpec {
             return if db.is_finite() { Ok(db / span) } else { Err(bad) };
         }
         if let Some(one) = self.options.whole_one {
-            let number = lower.replace('−', "-");
-            let unit = self.unit.to_lowercase();
+            let (number, unit) = (&lower, self.unit.to_lowercase());
             let number = number
                 .strip_suffix(unit.as_str())
                 .or_else(|| number.strip_suffix(one.to_lowercase().as_str()))
-                .unwrap_or(&number)
+                .unwrap_or(number)
                 .trim_end();
-            let value = number.parse::<f32>().map_err(|_| bad)?;
+            let value = number.replace('\u{2212}', "-").parse::<f32>().map_err(|_| bad)?;
             return if value.is_finite() { Ok(value) } else { Err(bad) };
         }
-        if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
+        if self.options.mapping.reads_in_decibels() {
             return parse_decibels(text).ok_or(bad);
         }
         let text = lower;
@@ -457,8 +637,8 @@ impl ParamSpec {
             None => (number, 1.0),
         };
         // In double precision, rounded once, so "375.1 ms" is the nearest
-        // value to 0.3751 s.
-        let value = digits.parse::<f64>().map_err(|_| bad)? * scale * unit_scale;
+        // value to 0.3751 s. Either minus sign reads as one.
+        let value = digits.replace('\u{2212}', "-").parse::<f64>().map_err(|_| bad)? * scale * unit_scale;
         let value = if self.options.share_of_range {
             (f64::from(self.min) + value / 100.0 * f64::from(self.max - self.min)) as f32
         } else if self.options.percent {
@@ -482,8 +662,8 @@ impl ParamSpec {
             return Some(0.0);
         }
         let share = |rest: &str| -> Option<f32> {
-            let rest = rest.trim();
-            let digits = rest.strip_suffix('%').unwrap_or(rest).trim_end();
+            let rest = rest.trim().replace('\u{2212}', "-");
+            let digits = rest.strip_suffix('%').unwrap_or(&rest).trim_end();
             digits
                 .parse::<f32>()
                 .ok()
@@ -502,9 +682,58 @@ impl ParamSpec {
         } else if let Some(rest) = side(centred.above_typed, centred.above) {
             share(rest)? * self.max.abs()
         } else {
-            text.parse::<f32>().ok()?
+            text.replace('\u{2212}', "-").parse::<f32>().ok()?
         };
         value.is_finite().then_some(value)
+    }
+
+    /// A typed value of a parameter with mix words: a plain number, a word
+    /// for an end or the middle, or a share of the way to the top, with or
+    /// without the top's word, such as "70% ring", "70 ring", or "70%".
+    /// `text` is trimmed and in lower case.
+    fn read_mix(&self, words: &MixWords, text: &str) -> Option<f32> {
+        let span = self.max - self.min;
+        if text == words.dry.to_lowercase() {
+            return Some(self.min);
+        }
+        if text == words.wet.to_lowercase() {
+            return Some(self.max);
+        }
+        if text == words.middle.to_lowercase() {
+            return Some(self.min + 0.5 * span);
+        }
+        let wet = words.wet.to_lowercase();
+        let rest = text.strip_suffix(wet.as_str()).unwrap_or(text).trim_end();
+        let shown = rest.replace('\u{2212}', "-");
+        let value = match shown.strip_suffix('%') {
+            Some(digits) => self.min + digits.trim_end().parse::<f32>().ok()? / 100.0 * span,
+            // A bare number with the word is a share too: "70 ring".
+            None if rest.len() < text.len() => self.min + shown.parse::<f32>().ok()? / 100.0 * span,
+            None => shown.parse::<f32>().ok()?,
+        };
+        value.is_finite().then_some(value)
+    }
+
+    /// A value with mix words in words: the bottom's word at the bottom,
+    /// the top's at the top, the middle's within `middle_width` of the
+    /// middle, and between them the share of the way to the top, in whole
+    /// percents from 1 to 99, with the top's word: "70% ring". Only the
+    /// ends themselves read as the ends, as a centred value's centre does.
+    fn mix_text(&self, words: &MixWords, value: f32) -> String {
+        if value <= self.min {
+            return words.dry.to_string();
+        }
+        if value >= self.max {
+            return words.wet.to_string();
+        }
+        let share = f64::from(value - self.min) / f64::from(self.max - self.min);
+        // A small allowance, so 0.48 and 0.52 typed in `f32` read as the
+        // middle, as the spec's bounds say.
+        if (share - 0.5).abs() <= f64::from(words.middle_width) + 1e-6 {
+            return words.middle.to_string();
+        }
+        let percent = (share * 100.0).round().clamp(1.0, 99.0);
+        format!("{percent}% {}", words.wet.to_lowercase())
     }
 
     /// A centred parameter's value in words: "Dark 40%", "Flat", or
@@ -538,8 +767,16 @@ impl ParamSpec {
     /// A value of this parameter with its unit, such as "1000 Hz", for help
     /// text. The in-app help and the generated pages share it.
     pub fn value_text(&self, value: f32) -> String {
-        if let Some(centred) = self.options.centred {
+        if let Some(word) = self.options.zero_word
+            && value == 0.0
+        {
+            word.to_string()
+        } else if self.options.note_name {
+            note_text(value / 120.0)
+        } else if let Some(centred) = self.options.centred {
             self.centred_text(centred, value)
+        } else if let Some(words) = self.options.mix_words {
+            self.mix_text(words, value)
         } else if let Some(span) = self.db_span() {
             whole_decibel_text(span * value)
         } else if let Some(one) = self.options.whole_one {
@@ -550,7 +787,7 @@ impl ParamSpec {
             format!("{}%", share.round() + 0.0)
         } else if self.options.percent {
             super::percent_text(value)
-        } else if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
+        } else if self.options.mapping.reads_in_decibels() {
             decibel_text(value)
         } else if self.unit.is_empty() {
             number_text(value)
@@ -565,11 +802,14 @@ impl ParamSpec {
     /// Module names and summaries).
     pub fn range_text(&self) -> String {
         let mut text = if self.options.choices.is_empty() {
-            let lowest = if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
+            let lowest = if self.options.mapping.reads_in_decibels() {
                 "−∞".to_string()
             } else if self.options.centred.is_some()
+                || self.options.mix_words.is_some()
                 || self.db_span().is_some()
                 || self.options.whole_one.is_some()
+                || self.options.note_name
+                || self.options.zero_word.is_some()
                 || self.reads_as_percent()
             {
                 self.value_text(self.min)
@@ -593,6 +833,9 @@ impl ParamSpec {
             }
             if self.options.mapping == ParamMapping::Logarithmic {
                 text.push_str(", logarithmic");
+            }
+            if self.options.mapping == ParamMapping::Fader {
+                text.push_str(", fader taper");
             }
             // A time that reaches 0 says both parts of its travel: "0, or
             // 1 ms to 1 s, logarithmic".
@@ -636,6 +879,16 @@ impl ParamSpec {
         self
     }
 
+    /// Reads the parameter as a mix from one signal to another, with a
+    /// named middle, such as "Dry", "AM", "70% ring", and "Ring"
+    /// ([`MixWords`]). The registry refuses it beside choice names or any
+    /// other kind of value text, with a word empty, or with a middle width
+    /// not between 0 and 0.5.
+    pub const fn mix_words(mut self, words: &'static MixWords) -> Self {
+        self.options.mix_words = Some(words);
+        self
+    }
+
     /// Reads a value from 0 to 1 as a gain in whole dB, `span` dB at 1:
     /// "0 dB", "+9 dB", "+36 dB". A typed number is in dB too. The value
     /// itself stays 0 to 1, as a role's `drive` is.
@@ -651,6 +904,21 @@ impl ParamSpec {
     /// span for each choice.
     pub const fn reads_in_db_per(mut self, param: &'static str, spans: &'static [f32]) -> Self {
         self.options.db_span = Some(DbSpan::PerChoice { param, spans });
+        self
+    }
+
+    /// Gives the value the bounds `spans[i]` while parameter `param` holds
+    /// choice `i` (ADR-0095). `min` and `max` stay the outer bounds.
+    pub const fn bounds_per(mut self, param: &'static str, spans: &'static [(f32, f32)]) -> Self {
+        self.options.bounds = Some(BoundsPerChoice { param, spans });
+        self
+    }
+
+    /// Marks an absolute value, such as a note or a trigger level, whose
+    /// knob arcs from its minimum even though its span holds 0
+    /// (visual-system.md, Knobs).
+    pub const fn arc_from_minimum(mut self) -> Self {
+        self.options.arc_from_minimum = true;
         self
     }
 
@@ -704,6 +972,29 @@ impl ParamSpec {
         self
     }
 
+    /// Reads and is typed as a note name: semitones from middle C, so 0
+    /// reads "C4", 4 reads "E4", and 4.3 reads "E4 +30¢". A plain number typed in
+    /// is still semitones. The value is saved as the number.
+    pub const fn reads_as_note(mut self) -> Self {
+        self.options.note_name = true;
+        self
+    }
+
+    /// Reads a value of 0 as `word`, such as "All" for a MIDI channel where
+    /// 0 listens to every channel. Typing the word sets 0.
+    pub const fn reads_zero_as(mut self, word: &'static str) -> Self {
+        self.options.zero_word = Some(word);
+        self
+    }
+
+    /// Shows the value with `digits` decimals on the tile and in the field,
+    /// for a value typed from a book or a design tool rather than swept
+    /// (control-ranges.md, Showing the value).
+    pub const fn typed(mut self, digits: u8) -> Self {
+        self.options.typed_digits = Some(digits);
+        self
+    }
+
     /// Marks the parameter as a whole number.
     pub const fn integer(mut self) -> Self {
         self.options.integer = true;
@@ -716,6 +1007,15 @@ impl ParamSpec {
     /// (port-and-parameter-text.md, Levels and saved values).
     pub const fn percent(mut self) -> Self {
         self.options.percent = true;
+        self
+    }
+
+    /// Shows the value's sign at 0 and above too, "+0.50", for a bipolar
+    /// value whose range runs below 0, such as an LFO's offset
+    /// ([`ParamOptions::signed`]). The registry refuses it on a range that
+    /// does not run below 0, and beside names, words, or a note name.
+    pub const fn signed(mut self) -> Self {
+        self.options.signed = true;
         self
     }
 
@@ -738,6 +1038,12 @@ impl ParamSpec {
     /// with the floor at `floor` dB.
     pub const fn decibels_from(mut self, floor: f32) -> Self {
         self.options.mapping = ParamMapping::Decibels { floor };
+        self
+    }
+
+    /// Maps a gain on a mixing fader's taper ([`ParamMapping::Fader`]).
+    pub const fn fader(mut self) -> Self {
+        self.options.mapping = ParamMapping::Fader;
         self
     }
 
@@ -814,7 +1120,38 @@ impl ParamSpec {
         plays: &'static [&'static str],
         unused: &'static [&'static str],
     ) -> Self {
-        self.options.unplugged = Some(Unplugged { input, plays, unused });
+        self.options.unplugged = Some(Unplugged {
+            input,
+            plays,
+            cabled: MODE_CABLED,
+            unused,
+        });
+        self
+    }
+
+    /// Says what `input` plays while unplugged, for a parameter with no
+    /// choice names that sets that source, such as the Ring Modulator's
+    /// Frequency, which sets its own sine (ADR-0078). `plays` has one
+    /// entry, in words that follow "Not connected, ", such as "plays its
+    /// own sine". `cabled` says what a cable does, in words that follow
+    /// "Connected, ", such as "replaces the own sine". `unused` names the
+    /// other inputs and parameters a cable leaves unused; this parameter
+    /// is always one. The registry refuses an input the module does not
+    /// have, a parameter with choice names, a `plays` that is not one
+    /// entry, empty words, and an unused name the module does not have.
+    pub const fn sets_unplugged(
+        mut self,
+        input: &'static str,
+        plays: &'static [&'static str],
+        cabled: &'static str,
+        unused: &'static [&'static str],
+    ) -> Self {
+        self.options.unplugged = Some(Unplugged {
+            input,
+            plays,
+            cabled,
+            unused,
+        });
         self
     }
 
@@ -876,17 +1213,26 @@ impl ParamSpec {
         let narrower = self.min < self.max && (self.max - self.min) < (full.max - full.min);
         spec.options.percent = full.options.percent;
         spec.options.share_of_range = !full.options.percent && plain && narrower && self.min >= 0.0;
+        // Mix words name places on the full range, so a narrowed range
+        // reads as a share of itself instead: its bottom is not the dry
+        // signal, and its middle is not the AM point.
+        if spec.options.share_of_range {
+            spec.options.mix_words = None;
+        }
         spec
     }
 
     /// True when the value reads in another form than the number saved in a
     /// patch file: in dB by the decibel mapping or a dB span, as a percent,
-    /// or in centred words.
+    /// or in centred or mix words.
     pub fn reads_other_than_saved(&self) -> bool {
-        matches!(self.options.mapping, ParamMapping::Decibels { .. })
+        self.options.mapping.reads_in_decibels()
             || self.reads_as_percent()
             || self.options.centred.is_some()
+            || self.options.mix_words.is_some()
             || self.options.db_span.is_some()
+            || self.options.note_name
+            || self.options.zero_word.is_some()
     }
 
     /// True when the value reads and is typed as a percent, of either kind:
@@ -964,96 +1310,6 @@ impl ParamSpec {
             return None;
         }
         self.options.choices.get(index as usize).copied()
-    }
-
-    /// Checks the choice names: only on a whole-number parameter, one per
-    /// value, and none empty. Checks centred words too: only on a range from
-    /// below 0 to above it, with no names, and no word empty. Checks a value
-    /// that reads in dB ([`ParamSpec::reads_in_db`]): only on a range from 0
-    /// to 1, with a span that is finite and above 0, and with no centred
-    /// words, percent, or decibel mapping beside it. Checks a value that
-    /// reads in whole units ([`ParamSpec::reads_whole`]): it has a unit and
-    /// a word for one, none of the other kinds of text, and no names. The
-    /// registry runs this check.
-    pub fn check_choices(&self) -> Result<(), String> {
-        let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
-        if let Some(one) = self.options.whole_one {
-            if is_blank(self.unit) || is_blank(one) {
-                return problem("a value that reads in whole units needs a unit and a word for one");
-            }
-            if self.options.centred.is_some()
-                || self.options.db_span.is_some()
-                || self.reads_as_percent()
-                || matches!(self.options.mapping, ParamMapping::Decibels { .. })
-                || !self.options.choices.is_empty()
-            {
-                return problem(
-                    "a value that reads in whole units has no centred words, dB span, percent, decibel mapping, or names",
-                );
-            }
-        }
-        if let Some(db_span) = self.options.db_span {
-            if self.min != 0.0 || self.max != 1.0 {
-                return problem("a value that reads in dB needs a range from 0 to 1");
-            }
-            let spans = match &db_span {
-                DbSpan::Fixed(span) => core::slice::from_ref(span),
-                DbSpan::PerChoice { spans, .. } => spans,
-            };
-            if spans.is_empty() || !spans.iter().all(|span| span.is_finite() && *span > 0.0) {
-                return problem("a value that reads in dB needs a span that is finite and above 0");
-            }
-            if self.options.centred.is_some()
-                || self.reads_as_percent()
-                || matches!(self.options.mapping, ParamMapping::Decibels { .. })
-            {
-                return problem("a value that reads in dB has no centred words, percent, or decibel mapping");
-            }
-        }
-        if let Some(centred) = self.options.centred {
-            if !(self.min < 0.0 && self.max > 0.0) {
-                return problem("centred words need a range from below 0 to above it");
-            }
-            if !self.options.choices.is_empty() {
-                return problem("a parameter has choice names or centred words, not both");
-            }
-            if [centred.below, centred.centre, centred.above]
-                .iter()
-                .any(|word| is_blank(word))
-            {
-                return problem("a centred word is empty");
-            }
-            // A typed word is a longer form of its side's word, "Left" for
-            // "L", so the shown word and the typed one name the same side.
-            for (typed, word) in [
-                (centred.below_typed, centred.below),
-                (centred.above_typed, centred.above),
-            ] {
-                if !typed.is_empty()
-                    && !(typed.len() > word.len() && typed.to_lowercase().starts_with(&word.to_lowercase()))
-                {
-                    return problem("a centred typed word must start with its side's word and be longer");
-                }
-            }
-        }
-        let names = self.options.choices;
-        if names.is_empty() {
-            return Ok(());
-        }
-        if !self.options.integer {
-            return problem("choice names need a whole-number parameter");
-        }
-        let values = self.max - self.min + 1.0;
-        if values != names.len() as f32 {
-            return problem(&format!(
-                "{} choice names for {values} values; give one name per value",
-                names.len()
-            ));
-        }
-        if names.iter().any(|name| is_blank(name)) {
-            return problem("a choice name is empty");
-        }
-        Ok(())
     }
 
     /// Offers earlier choices above one voice and later choices at one voice.
@@ -1136,17 +1392,18 @@ impl ParamSpec {
         }
         let position = match self.options.mapping {
             ParamMapping::Linear => (value - self.min) / (self.max - self.min),
-            ParamMapping::Logarithmic => (value / self.min).ln() / (self.max / self.min).ln(),
+            ParamMapping::Logarithmic => (octaves(value, self.min) / octaves(self.max, self.min)) as f32,
             // A gain of 0 reads as negative infinity, so it clamps to 0 below.
             ParamMapping::Decibels { floor } => match self.decibel_low(floor) {
                 Some(low) => (gain_to_db(value) - low) / (gain_to_db(self.max) - low),
                 None => (value - self.min) / (self.max - self.min),
             },
+            ParamMapping::Fader => fader_position(value, self.max),
             ParamMapping::Time { floor } => match self.time_low(floor) {
                 // The clamp above made any value below the floor the
                 // minimum, which is the bottom.
                 Some(low) if value < low => 0.0,
-                Some(low) => (value / low).ln() / (self.max / low).ln(),
+                Some(low) => (octaves(value, low) / octaves(self.max, low)) as f32,
                 None => (value - self.min) / (self.max - self.min),
             },
         };
@@ -1176,15 +1433,16 @@ impl ParamSpec {
             },
             span: match self.options.mapping {
                 ParamMapping::Linear => f64::from(self.max - self.min),
-                ParamMapping::Logarithmic => (f64::from(self.max) / f64::from(self.min)).log2(),
+                ParamMapping::Logarithmic => octaves(self.max, self.min),
                 ParamMapping::Decibels { floor } => match self.decibel_low(floor) {
                     Some(low) => f64::from(gain_to_db(self.max) - low),
                     None => f64::from(self.max - self.min),
                 },
                 ParamMapping::Time { floor } => match self.time_low(floor) {
-                    Some(low) => (f64::from(self.max) / f64::from(low)).log2(),
+                    Some(low) => octaves(self.max, low),
                     None => f64::from(self.max - self.min),
                 },
+                ParamMapping::Fader => 0.0,
             },
         }
     }
@@ -1232,7 +1490,7 @@ impl ParamMapper {
             // from going through octaves or dB and back.
             ParamMapping::Logarithmic if t == 0.0 => spec.min,
             ParamMapping::Logarithmic if t == 1.0 => spec.max,
-            ParamMapping::Logarithmic => spec.min * ((f64::from(t) * self.span) as f32).exp2(),
+            ParamMapping::Logarithmic => spec.min * loom_dsp::exact::exp2_wide(f64::from(t) * self.span),
             ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 0.0 => spec.min,
             ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 1.0 => spec.max,
             ParamMapping::Decibels { .. } => match self.low {
@@ -1240,13 +1498,16 @@ impl ParamMapper {
                 None => spec.min + t * self.span as f32,
             },
             ParamMapping::Time { .. } => match self.low {
-                Some(low) => low * ((f64::from(t) * self.span) as f32).exp2(),
+                Some(low) => low * loom_dsp::exact::exp2_wide(f64::from(t) * self.span),
                 None => spec.min + t * self.span as f32,
             },
+            ParamMapping::Fader if t == 1.0 => spec.max,
+            ParamMapping::Fader => fader_gain(t, spec.max),
         };
         spec.clamp(value)
     }
 }
 
+mod check;
 #[cfg(test)]
 mod tests;

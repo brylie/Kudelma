@@ -60,7 +60,7 @@ pub enum FrameCause {
     /// Meter levels and scope, history, spectrum, and XY traces.
     Meters,
     /// Lights and readouts, apart from meters, so a running transport's
-    /// Beat light is not read as a meter fault (frame-meter.md, Causes).
+    /// bar face is not read as a meter fault (frame-meter.md, Causes).
     Lights,
     Control,
     Input,

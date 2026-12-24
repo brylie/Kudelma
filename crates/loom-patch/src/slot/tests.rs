@@ -1,6 +1,7 @@
 use super::*;
 use crate::{ItemRef, Patch, PatchCable};
 use loom_core::roles;
+use loom_modules::filter;
 
 /// A patch with a Filter slot inside a Voice sub-patch: the spec's example
 /// (`docs/design/sub-patches.md`, Patch file), with a held SVF and a held
@@ -72,8 +73,8 @@ fn the_slot_example_round_trips() {
     assert_eq!(field.part, Some(3));
     assert_eq!(field.held.len(), 2);
     assert_eq!(
-        field.held[&PartKey::Module("loom.filter.multimode@2".to_string())].params["resonance"],
-        0.4
+        field.held[&PartKey::Module(filter::SVF.kind())].params["resonance"],
+        loom_core::SavedValue::Number(0.4)
     );
     assert!(field.held.contains_key(&PartKey::SubPatch("comb".to_string())));
     assert_eq!(patch.subpatches["comb"].roles, ["loom.role.filter@1"]);
@@ -112,6 +113,7 @@ fn a_definition_fits_a_role_by_port_and_exposed_names() {
 
     let mut wrong_unit = comb.clone();
     wrong_unit.exposed[0] = Exposed {
+        hover: None,
         name: "cutoff".into(),
         module: 2,
         item: ItemRef::param("time"),
@@ -216,6 +218,7 @@ fn an_exposed_slot_parameter_has_the_roles_kind() {
         to: (1, "in".into()),
     });
     outer.exposed.push(Exposed {
+        hover: None,
         name: "cutoff".into(),
         module: 1,
         item: ItemRef::param("cutoff"),

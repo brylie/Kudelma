@@ -42,12 +42,16 @@ const fn display(name: &'static str) -> crate::DisplaySpec {
 #[test]
 fn parses_kinds() {
     assert_eq!(
+        // Kept as text (ADR-0080): parses kind text, on purpose.
+        // ast-grep-ignore: module-id-literal
         ModuleKind::parse("loom.osc.sine@2").unwrap(),
         ModuleKind {
+            // ast-grep-ignore: module-id-literal
             id: "loom.osc.sine".into(),
             version: 2
         }
     );
+    // ast-grep-ignore: module-id-literal
     assert_eq!(ModuleKind::parse("loom.osc.sine").unwrap().version, 1);
     assert!(ModuleKind::parse("@1").is_err());
     assert!(ModuleKind::parse("x@y").is_err());
@@ -384,6 +388,10 @@ fn accepts_stereo_modules_with_downmix_inputs() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks the registry's and the descriptor's own lookups (ADR-0080)"
+)]
 fn registers_undocumented_modules_with_notes() {
     static QUIET: ModuleDescriptor = ModuleDescriptor {
         id: "test.quiet",
@@ -524,7 +532,7 @@ fn refuses_bad_ranges() {
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -581,7 +589,7 @@ fn refuses_bad_choice_names() {
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -612,6 +620,10 @@ macro_rules! with_params {
 /// Every parameter has usable base bounds and a default inside them, even
 /// when its control has no range presets. A fixed value is valid.
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks the registry's and the descriptor's own lookups (ADR-0080)"
+)]
 fn checks_the_bounds_of_a_plain_parameter() {
     for descriptor in [
         with_params!(param("gain", 1.0, 0.0, 0.5, "")),
@@ -674,6 +686,23 @@ fn refuses_impossible_decibel_parameters() {
     assert!(Registry::new().register(fine).is_ok());
 }
 
+/// A fader taper needs a gain from 0 with room above unity, and no
+/// control ranges (module-faces.md, The Levels face).
+#[test]
+fn refuses_impossible_fader_parameters() {
+    let whole = with_params!(param("level", 0.0, 2.0, 1.0, "").integer().fader());
+    let error = Registry::new().register(whole).unwrap_err();
+    assert!(error.to_string().contains("whole-number"), "{error}");
+    let above = with_params!(param("level", 0.5, 2.0, 1.0, "").fader());
+    let error = Registry::new().register(above).unwrap_err();
+    assert!(error.to_string().contains("minimum of 0"), "{error}");
+    let no_room = with_params!(param("level", 0.0, 1.0, 1.0, "").fader());
+    let error = Registry::new().register(no_room).unwrap_err();
+    assert!(error.to_string().contains("maximum above 1"), "{error}");
+    let fine = with_params!(param("level", 0.0, 2.0, 1.0, "").fader());
+    assert!(Registry::new().register(fine).is_ok());
+}
+
 /// A transient parameter must be a whole number with a default of 0
 /// (transient-params.md, rules 1 and 2).
 #[test]
@@ -706,7 +735,10 @@ fn refuses_an_unmodulated_parameter_with_no_choices() {
 
 /// A DSP module with two parameters, one display value, and a panel.
 macro_rules! with_panel {
-        ($width:expr, $height:expr, [$($widget:expr),*]) => {{
+        ($width:expr, $height:expr, [$($widget:expr),*]) => {
+            with_panel!($width, $height, [$($widget),*], [])
+        };
+        ($width:expr, $height:expr, [$($widget:expr),*], [$($label:expr),*]) => {{
             use crate::Widget;
             static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
                 id: "test.panel",
@@ -725,7 +757,7 @@ macro_rules! with_panel {
                     param("hold", 0.0, 1.0, 0.0, "").integer().transient(),
                 ],
                 role: ModuleRole::Dsp(|_| unreachable!("never created")),
-                panel: crate::Panel::new($width, $height, &[$($widget),*]),
+                panel: crate::Panel::new($width, $height, &[$($widget),*]).labels(&[$($label),*]),
                 displays: &[display("busy")],
                 data: &[],
                 roles: &[],
@@ -736,15 +768,13 @@ macro_rules! with_panel {
 
 #[test]
 fn accepts_a_panel_that_fits() {
-    // A radio takes two rows per choice and one for its label: 9 for
-    // four choices.
     let result = with_panel!(
         15,
         9,
         [
             Widget::knob(0, 0, "level"),
             Widget::toggle(3, 0, "on"),
-            Widget::radio(6, 0, "slope"),
+            Widget::select(6, 0, "slope"),
             Widget::light(0, 3, "busy"),
             Widget::meter(12, 0, "out")
         ]
@@ -761,43 +791,36 @@ fn refuses_panels_that_do_not_fit() {
         ),
         (with_panel!(3, 2, [Widget::toggle(0, 0, "level")]), "a toggle needs"),
         (
-            with_panel!(3, 4, [Widget::radio(0, 0, "on")]),
-            "radio buttons need a whole-number parameter with choice names",
-        ),
-        (
-            with_panel!(3, 4, [Widget::radio(0, 0, "slope")]),
-            "`slope` (Radio): outside the panel",
-        ),
-        (
-            with_panel!(9, 3, [Widget::knob(0, 0, "level").wide(6)]),
-            "only a number, a select list, or a vertical fader can be given a width",
-        ),
-        (
-            with_panel!(9, 4, [Widget::fader_horizontal(0, 0, "level").wide(7)]),
-            "only a number, a select list, or a vertical fader can be given a width",
+            with_panel!(3, 4, [Widget::select(0, 0, "slope")]),
+            "`slope` (Select): outside the panel",
         ),
         (
             with_panel!(9, 6, [Widget::fader(0, 0, "level").wide(1)]),
-            "a given width is at least its kind's own width",
+            "a given width leaves room for what it draws",
         ),
         (
-            with_panel!(9, 3, [Widget::knob(0, 0, "level").beside_knobs()]),
-            "only a toggle or a light can stand beside knobs",
+            with_panel!(9, 3, [Widget::select(0, 0, "slope").wide(3)]),
+            "a given width leaves room for what it draws",
         ),
         (
-            with_panel!(9, 2, [Widget::toggle(0, 0, "on").beside_knobs()]),
-            "`on` (Toggle): outside the panel",
+            with_panel!(9, 3, [Widget::number(0, 0, "level").wide(2)]),
+            "a given width leaves room for what it draws",
+        ),
+        // A knob takes a width, but never less than its own 3 units.
+        (
+            with_panel!(9, 3, [Widget::knob(0, 0, "level").wide(2)]),
+            "a given width leaves room for what it draws",
         ),
         (
-            with_panel!(9, 2, [Widget::select(0, 0, "slope").wide(5)]),
-            "a given width is at least its kind's own width",
+            with_panel!(9, 3, [Widget::knob(0, 0, "level").high(1)]),
+            "a given height leaves room for what it draws",
         ),
         (
-            with_panel!(9, 2, [Widget::number(0, 0, "level").wide(4)]),
-            "a given width is at least its kind's own width",
+            with_panel!(9, 3, [Widget::knob(0, 0, "level").lettered("L")]),
+            "only a toggle can be a button with a letter",
         ),
         (
-            with_panel!(6, 2, [Widget::select(0, 0, "slope").wide(7)]),
+            with_panel!(6, 3, [Widget::select(0, 0, "slope").wide(7)]),
             "`slope` (Select): outside the panel",
         ),
         (
@@ -850,12 +873,12 @@ fn refuses_panels_that_do_not_fit() {
         ),
         (with_panel!(3, 2, [Widget::knob(0, 0, "level")]), "outside the panel"),
         (
-            with_panel!(6, 3, [Widget::knob(0, 0, "level"), Widget::toggle(2, 1, "on")]),
+            with_panel!(6, 4, [Widget::knob(0, 0, "level"), Widget::toggle(2, 1, "on")]),
             "`on` (Toggle): overlaps `level`",
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -874,12 +897,54 @@ fn refuses_too_many_display_values() {
         params: &[],
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
         panel: crate::Panel::EMPTY,
-        displays: &[display("a"), display("b"), display("c"), display("d"), display("e")],
+        displays: &[
+            display("a"),
+            display("b"),
+            display("c"),
+            display("d"),
+            display("e"),
+            display("f"),
+            display("g"),
+            display("h"),
+            display("i"),
+        ],
         data: &[],
         roles: &[],
     };
     let error = Registry::new().register(&DESCRIPTOR).unwrap_err();
-    assert!(error.to_string().contains("more than 4 display values"), "{error}");
+    assert!(error.to_string().contains("more than 8 display values"), "{error}");
+}
+
+/// A module with exactly `MAX_DISPLAYS` (8) display values is accepted.
+#[test]
+fn accepts_the_most_display_values() {
+    static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
+        id: "test.eight_displays",
+        version: 1,
+        name: "Eight Displays",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "",
+        inputs: &[],
+        outputs: &[],
+        params: &[],
+        role: ModuleRole::Dsp(|_| unreachable!("never created")),
+        panel: crate::Panel::EMPTY,
+        displays: &[
+            display("a"),
+            display("b"),
+            display("c"),
+            display("d"),
+            display("e"),
+            display("f"),
+            display("g"),
+            display("h"),
+        ],
+        data: &[],
+        roles: &[],
+    };
+    assert_eq!(DESCRIPTOR.displays.len(), crate::MAX_DISPLAYS);
+    Registry::new().register(&DESCRIPTOR).unwrap();
 }
 
 /// A unit delay or audio output with a default the engine would ignore
@@ -929,90 +994,11 @@ fn refuses_ignored_input_defaults_on_delay_and_output_roles() {
     }
 }
 
-#[test]
-fn refuses_parameters_and_displays_on_non_dsp_modules() {
-    static DELAY_WITH_PARAMS: ModuleDescriptor = ModuleDescriptor {
-        id: "test.delay_params",
-        version: 1,
-        name: "Delay With Params",
-        category: "Test",
-        family: crate::Family::Interface,
-        description: "",
-        inputs: &[port("in", crate::SignalType::Audio)],
-        outputs: &[port("out", crate::SignalType::Audio)],
-        params: &[param("time", 0.0, 1.0, 0.5, "s")],
-        role: ModuleRole::UnitDelay,
-        panel: crate::Panel::EMPTY,
-        displays: &[],
-        data: &[],
-        roles: &[],
-    };
-    let error = Registry::new().register(&DELAY_WITH_PARAMS).unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("only DSP modules can have parameters or display values"),
-        "{error}"
-    );
-
-    static OUTPUT_WITH_PARAMS: ModuleDescriptor = ModuleDescriptor {
-        id: "test.output_params",
-        version: 1,
-        name: "Output With Params",
-        category: "Test",
-        family: crate::Family::Interface,
-        description: "",
-        inputs: &[crate::PortSpec {
-            channels: Channels::Stereo,
-            ..port("in", crate::SignalType::Audio)
-        }],
-        outputs: &[],
-        params: &[param("level", 0.0, 1.0, 0.5, "")],
-        role: ModuleRole::AudioOutput,
-        panel: crate::Panel::EMPTY,
-        displays: &[],
-        data: &[],
-        roles: &[],
-    };
-    let error = Registry::new().register(&OUTPUT_WITH_PARAMS).unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("only DSP modules can have parameters or display values"),
-        "{error}"
-    );
-
-    static DELAY_WITH_DISPLAYS: ModuleDescriptor = ModuleDescriptor {
-        id: "test.delay_displays",
-        version: 1,
-        name: "Delay With Displays",
-        category: "Test",
-        family: crate::Family::Interface,
-        description: "",
-        inputs: &[port("in", crate::SignalType::Audio)],
-        outputs: &[port("out", crate::SignalType::Audio)],
-        params: &[],
-        role: ModuleRole::UnitDelay,
-        panel: crate::Panel::EMPTY,
-        displays: &[display("level")],
-        data: &[],
-        roles: &[],
-    };
-    let error = Registry::new().register(&DELAY_WITH_DISPLAYS).unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("only DSP modules can have parameters or display values"),
-        "{error}"
-    );
-}
-
 /// `shown_when` names a choice parameter, or an on and off switch, of
-/// the same module, and choices it has (ADR-0030). A segmented control
-/// binds 2 to 5 named choices. Count filtering needs two nonempty groups
+/// the same module, and choices it has (ADR-0030). Count filtering needs two nonempty groups
 /// and an integer count that can cross one. The errors name what is wrong.
 #[test]
-fn refuses_bad_mode_conditions_and_segmented_controls() {
+fn refuses_bad_mode_conditions() {
     macro_rules! with {
         ($params:expr, $widgets:expr) => {{
             static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
@@ -1038,31 +1024,9 @@ fn refuses_bad_mode_conditions_and_segmented_controls() {
     assert_eq!(
         with!(
             &[MODE, param("depth", 0.0, 1.0, 0.0, "").shown_when("mode", &[1])],
-            &[
-                crate::Widget::segmented(0, 0, 6, "mode"),
-                crate::Widget::knob(0, 2, "depth")
-            ]
+            &[crate::Widget::select(0, 0, "mode"), crate::Widget::knob(6, 0, "depth")]
         ),
         Ok(())
-    );
-    assert_eq!(
-        with!(
-            &[param("mode", 0.0, 4.0, 0.0, "")
-                .integer()
-                .choices(&["A", "B", "C", "D", "E"])],
-            &[crate::Widget::segmented(0, 0, 9, "mode")]
-        ),
-        Ok(())
-    );
-    assert!(
-        with!(
-            &[param("mode", 0.0, 5.0, 0.0, "")
-                .integer()
-                .choices(&["A", "B", "C", "D", "E", "F"])],
-            &[crate::Widget::segmented(0, 0, 9, "mode")]
-        )
-        .unwrap_err()
-        .contains("2 to 5")
     );
     const COUNT: crate::ParamSpec = param("count", 1.0, 16.0, 1.0, "").integer();
     assert_eq!(with!(&[COUNT, MODE.choices_by_count("count", 1)], &[]), Ok(()));
@@ -1132,16 +1096,9 @@ fn refuses_bad_mode_conditions_and_segmented_controls() {
             ),
             "needs a parameter with choice names",
         ),
-        (
-            with!(
-                &[param("level", 0.0, 1.0, 0.0, "")],
-                &[crate::Widget::segmented(0, 0, 6, "level")]
-            ),
-            "a segmented control needs a width and 2 to 5 named whole-number choices",
-        ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -1226,7 +1183,7 @@ fn two_widgets_share_a_place_only_when_never_shown_together() {
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
 }
@@ -1302,6 +1259,10 @@ fn refuses_a_role_declaration_missing_a_parameter() {
 /// An internal module is registered and resolved like any other, but the
 /// browser's list leaves it out.
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks the registry's and the descriptor's own lookups (ADR-0080)"
+)]
 fn internal_modules_are_not_browsable() {
     static HIDDEN: ModuleDescriptor = ModuleDescriptor {
         id: "test.hidden",
@@ -1443,9 +1404,11 @@ const fn buffer(
             max_seconds,
             frame_length,
             wavetable: false,
+            files: true,
         }),
         saved: true,
         default: crate::DataDefault::Empty,
+        shown_when: None,
     }
 }
 
@@ -1461,6 +1424,10 @@ fn refused(data: &'static [crate::DataSlotSpec]) -> Option<String> {
 /// Data slots are found by name, and two of a module's slots never share
 /// one (module-data.md, Data slots).
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks the registry's and the descriptor's own lookups (ADR-0080)"
+)]
 fn data_slots_have_unique_names() {
     static OK: &[crate::DataSlotSpec] = &[buffer("a", 1, 1.0, None), buffer("b", 2, 1800.0, Some(2048))];
     assert_eq!(refused(OK), None);
@@ -1517,8 +1484,8 @@ const fn slot_of(kind: crate::DataKind, default: crate::DataDefault) -> crate::D
 /// A curve slot's options are checked, and its default must fit them.
 #[test]
 fn curve_slots_need_sensible_limits() {
-    use crate::{CurvePoint, CurveSpec, DataDefault, DataKind};
-    const fn curve(wrap: bool, markers: &'static [&'static str]) -> DataKind {
+    use crate::{CurveMarker, CurvePoint, CurveSpec, DataDefault, DataKind};
+    const fn curve(wrap: bool, markers: &'static [CurveMarker]) -> DataKind {
         DataKind::Curve(CurveSpec {
             wrap,
             odd: false,
@@ -1529,12 +1496,27 @@ fn curve_slots_need_sensible_limits() {
     static FLAT: &[CurvePoint] = &[CurvePoint::new(0.0, 0.5), CurvePoint::new(1.0, 0.5)];
     static OUTSIDE: &[CurvePoint] = &[CurvePoint::new(0.0, 0.0), CurvePoint::new(1.0, 1.5)];
     static ONE: &[CurvePoint] = &[CurvePoint::new(0.0, 0.0)];
-    static OK: &[crate::DataSlotSpec] = &[slot_of(curve(true, &["hold", "end"]), DataDefault::Curve(FLAT))];
+    static OK: &[crate::DataSlotSpec] = &[slot_of(
+        curve(
+            true,
+            &[CurveMarker::new("hold", "Hold"), CurveMarker::new("end", "End")],
+        ),
+        DataDefault::Curve(FLAT),
+    )];
     assert_eq!(refused(OK), None);
-    static MARKERS: &[crate::DataSlotSpec] = &[slot_of(curve(false, &["m"; 9]), DataDefault::Empty)];
+    static MARKERS: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("m", "M"); 9]),
+        DataDefault::Empty,
+    )];
     assert_eq!(refused(MARKERS).as_deref(), Some("a curve slot has at most 8 markers"));
-    static TWICE: &[crate::DataSlotSpec] = &[slot_of(curve(false, &["a", "a"]), DataDefault::Empty)];
-    static BLANK: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[" "]), DataDefault::Empty)];
+    static TWICE: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("a", "A"), CurveMarker::new("a", "A")]),
+        DataDefault::Empty,
+    )];
+    static BLANK: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new(" ", "Blank")]),
+        DataDefault::Empty,
+    )];
     for bad in [TWICE, BLANK] {
         let reason = refused(bad);
         assert_eq!(
@@ -1542,6 +1524,14 @@ fn curve_slots_need_sensible_limits() {
             Some("each marker of a curve slot needs a name of its own")
         );
     }
+    static UNLABELLED: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("hold", " ")]),
+        DataDefault::Empty,
+    )];
+    assert_eq!(
+        refused(UNLABELLED).as_deref(),
+        Some("each marker of a curve slot needs a label")
+    );
     static NOT_WRAPPED: &[crate::DataSlotSpec] = &[slot_of(curve(true, &[]), DataDefault::Curve(UP))];
     // The straight line does not end where it starts.
     static STRAIGHT: &[crate::DataSlotSpec] = &[slot_of(curve(true, &[]), DataDefault::Empty)];
@@ -1549,7 +1539,30 @@ fn curve_slots_need_sensible_limits() {
     static SHORT: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Curve(ONE))];
     static GATES: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Gates(&[&[0]]))];
     static AUDIO: &[crate::DataSlotSpec] = &[slot_of(buffer("a", 1, 1.0, None).kind, DataDefault::Curve(FLAT))];
-    for bad in [NOT_WRAPPED, STRAIGHT, PAST, SHORT, GATES, AUDIO] {
+    // A default's markers must be the slot's, on points the curve has.
+    static MARKED: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("hold", "Hold")]),
+        DataDefault::MarkedCurve(UP, &[("hold", 1)]),
+    )];
+    assert_eq!(refused(MARKED), None);
+    static UNDECLARED: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("hold", "Hold")]),
+        DataDefault::MarkedCurve(UP, &[("loop", 1)]),
+    )];
+    static PAST_POINTS: &[crate::DataSlotSpec] = &[slot_of(
+        curve(false, &[CurveMarker::new("hold", "Hold")]),
+        DataDefault::MarkedCurve(UP, &[("hold", 2)]),
+    )];
+    for bad in [
+        NOT_WRAPPED,
+        STRAIGHT,
+        PAST,
+        SHORT,
+        GATES,
+        AUDIO,
+        UNDECLARED,
+        PAST_POINTS,
+    ] {
         assert_eq!(
             refused(bad).as_deref(),
             Some("a data slot's default must fit the slot"),
@@ -1634,6 +1647,67 @@ fn only_dsp_modules_have_data_slots() {
     );
 }
 
+/// A module of `role`, which the engine runs itself, with the ports that
+/// role needs and these parameters and display values.
+fn engine_run(
+    role: ModuleRole,
+    params: &'static [crate::ParamSpec],
+    displays: &'static [crate::DisplaySpec],
+) -> &'static ModuleDescriptor {
+    let (inputs, outputs): (&'static [crate::PortSpec], &'static [crate::PortSpec]) = match role {
+        ModuleRole::AudioOutput => {
+            static STEREO_IN: [crate::PortSpec; 1] = [crate::PortSpec {
+                channels: Channels::Stereo,
+                ..port("in", crate::SignalType::Audio)
+            }];
+            (&STEREO_IN, &[])
+        }
+        _ => {
+            static IN: [crate::PortSpec; 1] = [port("in", crate::SignalType::Audio)];
+            static OUT: [crate::PortSpec; 1] = [port("out", crate::SignalType::Audio)];
+            (&IN, &OUT)
+        }
+    };
+    Box::leak(Box::new(ModuleDescriptor {
+        id: "test.engine-run",
+        version: 1,
+        name: "Engine Run",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "A test module the engine runs itself.",
+        inputs,
+        outputs,
+        params,
+        role,
+        panel: crate::Panel::EMPTY,
+        displays,
+        data: &[],
+        roles: &[],
+    }))
+}
+
+/// The unit delay and the audio output have no instance, so nothing would
+/// read a parameter or fill a display value: the registry refuses either
+/// on both roles, and takes both roles bare.
+#[test]
+fn engine_run_roles_take_no_parameters_or_display_values() {
+    static GAIN: [crate::ParamSpec; 1] = [param("gain", 0.0, 1.0, 1.0, "")];
+    static LEVEL: [crate::DisplaySpec; 1] = [display("level")];
+    for role in [ModuleRole::UnitDelay, ModuleRole::AudioOutput] {
+        assert!(Registry::new().register(engine_run(role, &[], &[])).is_ok());
+        for (params, displays) in [(&GAIN[..], &[][..]), (&[][..], &LEVEL[..])] {
+            let text = Registry::new()
+                .register(engine_run(role, params, displays))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                text.contains("takes no parameters and shows no display values"),
+                "{text}"
+            );
+        }
+    }
+}
+
 /// A slot's longest length follows the sample rate, and a table holds 256
 /// whole frames at any rate.
 #[test]
@@ -1643,6 +1717,7 @@ fn a_buffer_slot_says_how_many_frames_it_holds() {
         max_seconds,
         frame_length,
         wavetable: false,
+        files: true,
     };
     assert_eq!(spec(1.5, None).max_frames(48_000.0), 72_000);
     assert_eq!(spec(1.5, Some(2048)).max_frames(48_000.0), 256 * 2048);
@@ -1725,7 +1800,23 @@ fn checks_and_reads_what_an_unplugged_input_plays() {
         ),
         (
             with!(&[param("plain", 0.0, 1.0, 0.0, "").unplugged("phase", &[], &[])]).1,
-            "needs a parameter with choice names",
+            "no choice names needs one entry",
+        ),
+        (
+            with!(&[param("plain", 0.0, 1.0, 0.0, "").sets_unplugged("phase", &[" "], "x", &[])]).1,
+            "no choice names needs one entry, not empty",
+        ),
+        (
+            with!(&[param("plain", 0.0, 1.0, 0.0, "").sets_unplugged("phase", &["x", "y"], "x", &[])]).1,
+            "no choice names needs one entry",
+        ),
+        (
+            with!(&[param("plain", 0.0, 1.0, 0.0, "").sets_unplugged("phase", &["x"], "", &[])]).1,
+            "needs words for what a cable does",
+        ),
+        (
+            with!(&[MODE.sets_unplugged("phase", &["x"], "y", &[])]).1,
+            "needs one entry for each choice name",
         ),
         (
             with!(&[MODE.unplugged("phase", &["", "x"], &["nope"])]).1,
@@ -1752,9 +1843,61 @@ fn checks_and_reads_what_an_unplugged_input_plays() {
         ),
     ];
     for (result, expected) in refused {
-        let error = result.unwrap_err();
+        let error = result.expect_err(expected);
         assert!(error.contains(expected), "{error}");
     }
+}
+
+/// A parameter with no choices that sets an input's unplugged source
+/// (ADR-0078): its one entry is read at every value, a cable says the
+/// parameter's own words, and the parameter and each unused name it lists
+/// read "Not used" while the input has a cable.
+#[test]
+fn a_source_parameter_says_what_an_unplugged_input_plays() {
+    static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
+        id: "test.source",
+        version: 1,
+        name: "Source",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "",
+        inputs: &[
+            port("in", crate::SignalType::Audio),
+            port("mod", crate::SignalType::Audio),
+        ],
+        outputs: &[],
+        params: &[
+            param("frequency", 0.1, 20_000.0, 100.0, "Hz")
+                .logarithmic()
+                .sets_unplugged("mod", &["plays its own sine"], "replaces the own sine", &["shape"]),
+            param("shape", 0.0, 1.0, 0.0, ""),
+            param("mix", 0.0, 1.0, 1.0, ""),
+        ],
+        role: ModuleRole::Dsp(|_| unreachable!("never created")),
+        panel: crate::Panel::EMPTY,
+        displays: &[],
+        data: &[],
+        roles: &[],
+    };
+    assert_eq!(
+        Registry::new().register(&DESCRIPTOR).map_err(|error| error.to_string()),
+        Ok(())
+    );
+    for values in [&[][..], &[0.1], &[440.0], &[20_000.0]] {
+        assert_eq!(DESCRIPTOR.unplugged_text(1, values), "plays its own sine", "{values:?}");
+    }
+    assert_eq!(DESCRIPTOR.unplugged_text(0, &[]), "reads 0", "the input's own default");
+    assert_eq!(DESCRIPTOR.cabled_text(1), Some("replaces the own sine"));
+    assert_eq!(DESCRIPTOR.cabled_text(0), None);
+    for name in ["frequency", "shape"] {
+        assert_eq!(
+            DESCRIPTOR.cable_unused_text(name, |i| i == 1).as_deref(),
+            Some("Not used while a mod cable is connected"),
+            "{name}"
+        );
+        assert_eq!(DESCRIPTOR.cable_unused_text(name, |_| false), None, "{name}, unplugged");
+    }
+    assert_eq!(DESCRIPTOR.cable_unused_text("mix", |_| true), None, "not listed");
 }
 
 /// A wavetable slot of `channels` with `frame_length`, and `default`.
@@ -1768,15 +1911,18 @@ const fn wavetable(channels: usize, frame_length: Option<u32>, default: crate::D
             max_seconds: 1.0,
             frame_length,
             wavetable: true,
+            files: true,
         }),
         saved: true,
         default,
+        shown_when: None,
     }
 }
 
 /// Criterion "The registry" (wavetables.md): a built-in default needs the
 /// `wavetable` option, and the option needs a mono slot with a frame length of
-/// 256, 512, 1,024, 2,048, or 4,096.
+/// 256, 512, 1,024, 2,048, or 4,096. A slot of no files needs the option too
+/// (module-data.md, Built-in tables only).
 #[test]
 fn the_registry_checks_the_wavetable_option() {
     use crate::{Builtin, DataDefault};
@@ -1805,6 +1951,20 @@ fn the_registry_checks_the_wavetable_option() {
             Some("a wavetable slot's frame length must be 256, 512, 1024, 2048, or 4096 samples")
         );
     }
+    static NO_FILES: &[crate::DataSlotSpec] = &[crate::DataSlotSpec {
+        kind: crate::DataKind::Buffer(crate::BufferSpec {
+            channels: 1,
+            max_seconds: 1.0,
+            frame_length: None,
+            wavetable: false,
+            files: false,
+        }),
+        ..buffer("a", 1, 1.0, None)
+    }];
+    assert_eq!(
+        refused(NO_FILES).as_deref(),
+        Some("a buffer slot without files holds built-in tables, so it needs the wavetable option")
+    );
 }
 
 /// A wavetable slot holds 256 frames of 4,096 whatever its frame length and
@@ -1817,6 +1977,7 @@ fn a_wavetable_slot_keeps_its_audio_whole() {
         max_seconds: 1.0,
         frame_length: Some(256),
         wavetable: true,
+        files: true,
     };
     assert_eq!(table.max_frames(48_000.0), crate::MAX_WAVETABLE_SAMPLES);
     assert_eq!(table.max_frames(44_100.0), 1_048_576);
@@ -1824,6 +1985,7 @@ fn a_wavetable_slot_keeps_its_audio_whole() {
     assert_eq!(table.kept_frames(2_000_000, 48_000.0), 1_048_576);
     let frames = crate::BufferSpec {
         wavetable: false,
+        files: true,
         ..table
     };
     assert_eq!(frames.kept_frames(3_000, 48_000.0), 2_816);
@@ -1860,4 +2022,176 @@ fn refuses_impossible_time_parameters() {
     assert!(Registry::new().register(fine).is_ok());
     let at_floor = with_params!(param("time", 0.0, 2.0, 0.001, "s").time());
     assert!(Registry::new().register(at_floor).is_ok());
+}
+
+/// A module's label needs text and room, stays inside its panel, and
+/// never covers a widget; a heading beside a knob is accepted
+/// (panel-widgets.md, Label).
+#[test]
+fn a_panel_label_must_fit() {
+    use crate::LabelSpec;
+    let beside = with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(0, 1, 3, "In 1")]);
+    assert_eq!(beside, Ok(()));
+    let refused = [
+        (
+            with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(0, 0, 3, " ")]),
+            "needs text and room",
+        ),
+        (
+            with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(4, 0, 3, "Out")]),
+            "outside the panel",
+        ),
+        (
+            with_panel!(6, 3, [Widget::knob(3, 0, "level")], [LabelSpec::new(2, 1, 3, "In")]),
+            "overlaps `level`",
+        ),
+    ];
+    for (result, expected) in refused {
+        let error = result.expect_err(expected);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+/// A port range or value bounds may follow a choice only when the choice is
+/// graph-shaping, named, first by default, and has one span for each name;
+/// the bounds must lie inside the value's own and hold its default, and
+/// a choice with bounds of its own is never followed, so nothing resolves
+/// through itself (ADR-0095).
+#[test]
+fn a_range_follows_only_a_graph_shaping_choice() {
+    use crate::{PortRange, SignalType};
+    const SPANS: &[(f32, f32)] = &[(0.0, 1.0), (-1.0, 1.0)];
+    const CHOICE: crate::ParamSpec = param("range", 0.0, 1.0, 0.0, "")
+        .integer()
+        .shapes_graph()
+        .choices(&["0 to 1", "-1 to 1"]);
+    const VALUE: crate::ParamSpec = param("value", -1.0, 1.0, 0.0, "").bounds_per("range", SPANS);
+    static GOOD: ModuleDescriptor = ModuleDescriptor {
+        id: "test.follows-a-choice",
+        version: 1,
+        name: "Follows a choice",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "A test.",
+        inputs: &[],
+        outputs: &[port("out", SignalType::Modulation).with_range(PortRange::PerChoice {
+            param: "range",
+            spans: SPANS,
+        })],
+        params: &[VALUE, CHOICE],
+        role: crate::graph::UNKNOWN_DESCRIPTOR.role,
+        panel: crate::Panel::EMPTY,
+        displays: &[],
+        data: &[],
+        roles: &[],
+    };
+    static NO_CHOICE: ModuleDescriptor = ModuleDescriptor {
+        id: "test.no-choice",
+        params: &[VALUE],
+        ..GOOD
+    };
+    static NOT_GRAPH: ModuleDescriptor = ModuleDescriptor {
+        id: "test.not-graph",
+        params: &[
+            VALUE,
+            param("range", 0.0, 1.0, 0.0, "")
+                .integer()
+                .choices(&["0 to 1", "-1 to 1"]),
+        ],
+        ..GOOD
+    };
+    static SECOND_FIRST: ModuleDescriptor = ModuleDescriptor {
+        id: "test.second-first",
+        params: &[
+            VALUE,
+            param("range", 0.0, 1.0, 1.0, "")
+                .integer()
+                .shapes_graph()
+                .choices(&["0 to 1", "-1 to 1"]),
+        ],
+        ..GOOD
+    };
+    static ONE_SPAN: ModuleDescriptor = ModuleDescriptor {
+        id: "test.one-span",
+        outputs: &[port("out", SignalType::Modulation).with_range(PortRange::PerChoice {
+            param: "range",
+            spans: &[(0.0, 1.0)],
+        })],
+        ..GOOD
+    };
+    static EMPTY_SPAN: ModuleDescriptor = ModuleDescriptor {
+        id: "test.empty-span",
+        outputs: &[port("out", SignalType::Modulation).with_range(PortRange::PerChoice {
+            param: "range",
+            spans: &[(0.0, 1.0), (1.0, 1.0)],
+        })],
+        ..GOOD
+    };
+    static OUTSIDE: ModuleDescriptor = ModuleDescriptor {
+        id: "test.outside",
+        params: &[param("value", 0.0, 1.0, 0.0, "").bounds_per("range", SPANS), CHOICE],
+        ..GOOD
+    };
+    static SELF_BOUNDS: ModuleDescriptor = ModuleDescriptor {
+        id: "test.self-bounds",
+        params: &[
+            VALUE,
+            param("range", 0.0, 1.0, 0.0, "")
+                .integer()
+                .shapes_graph()
+                .choices(&["0 to 1", "-1 to 1"])
+                .bounds_per("range", &[(0.0, 1.0), (0.0, 1.0)]),
+        ],
+        ..GOOD
+    };
+    let mut registry = Registry::new();
+    registry.register(&GOOD).unwrap();
+    for (descriptor, words) in [
+        (&NO_CHOICE, "does not have"),
+        (&NOT_GRAPH, "graph-shaping choice"),
+        (&SECOND_FIRST, "default is its first"),
+        (&ONE_SPAN, "one span for each choice"),
+        (&EMPTY_SPAN, "finite, increasing"),
+        (&OUTSIDE, "inside its min and max"),
+        (&SELF_BOUNDS, "own bounds follow a choice"),
+    ] {
+        let error = registry.register(descriptor).unwrap_err();
+        assert!(error.to_string().contains(words), "{}: {error}", descriptor.id);
+    }
+}
+
+/// A module has at most one display value for each voice (telemetry.md,
+/// Voice values, rule 1).
+#[test]
+fn refuses_two_voice_values() {
+    const fn voices(name: &'static str) -> crate::DisplaySpec {
+        crate::DisplaySpec {
+            kind: crate::DisplayKind::Voices,
+            ..display(name)
+        }
+    }
+    static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
+        id: "test.two_voice_values",
+        version: 1,
+        name: "Two Voice Values",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "",
+        inputs: &[],
+        outputs: &[],
+        params: &[],
+        role: ModuleRole::Dsp(|_| unreachable!("never created")),
+        panel: crate::Panel::EMPTY,
+        displays: &[voices("a"), voices("b")],
+        data: &[],
+        roles: &[],
+    };
+    let error = Registry::new().register(&DESCRIPTOR).unwrap_err();
+    assert!(error.to_string().contains("for each voice"), "{error}");
+    static ONE: ModuleDescriptor = ModuleDescriptor {
+        id: "test.one_voice_value",
+        displays: &[voices("a"), display("b")],
+        ..DESCRIPTOR
+    };
+    Registry::new().register(&ONE).unwrap();
 }

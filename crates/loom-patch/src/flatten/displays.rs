@@ -1,5 +1,10 @@
 //! Checks of exposed displays, which add nothing to the flat graph.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
+
 use super::*;
 
 /// True when a module with this descriptor has the thing `item` names.

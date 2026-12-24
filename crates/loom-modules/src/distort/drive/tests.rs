@@ -1,4 +1,5 @@
 use super::*;
+use crate::fx;
 use core::f64::consts::TAU;
 use loom_core::testing::run;
 
@@ -67,10 +68,13 @@ fn spoken(values: &[(usize, f32)]) -> String {
         params[index] = value;
     }
     spoken_line(&PanelRead {
+        data: &[],
         displays: &[],
         params: &params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        inputs_cabled: 0,
+        link: None,
     })
 }
 
@@ -124,18 +128,18 @@ fn the_panel_matches_its_table() {
         places,
         [
             ("out", 0, 0),
-            ("mode", 1, 6),
-            ("match", 9, 6),
-            ("drive", 1, 8),
-            ("low_cut", 5, 8),
-            ("tone", 9, 8),
-            ("mix", 3, 11),
-            ("output", 7, 11),
+            ("mode", 0, 6),
+            ("match", 12, 6),
+            ("drive", 0, 9),
+            ("low_cut", 3, 9),
+            ("tone", 6, 9),
+            ("mix", 9, 9),
+            ("output", 12, 9),
         ]
     );
-    assert_eq!((DRIVE.panel.width, DRIVE.panel.height), (13, 14));
+    assert_eq!((DRIVE.panel.width, DRIVE.panel.height), (15, 12));
     let sizes: Vec<(u8, u8)> = DRIVE.panel.widgets.iter().map(|w| DRIVE.widget_size(w)).collect();
-    assert_eq!(sizes, [(13, 5), (8, 2), (3, 2), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3)]);
+    assert_eq!(sizes, [(15, 6), (7, 3), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3)]);
 }
 
 /// The preview is the mode's curve at its drive and bias, centred at 0,
@@ -195,7 +199,7 @@ fn every_match_gain_is_at_most_1_1() {
 /// that times the output gain.
 #[test]
 fn huge_inputs_stay_bounded() {
-    let gain = crate::fx::OUTPUT_TOP;
+    let gain = fx::OUTPUT_TOP;
     let mut rng = loom_dsp::random::Rng::new(5);
     let noise: Vec<f32> = (0..480_000).map(|_| 2.0 * rng.draw() - 1.0).collect();
     let huge = vec![1e15_f32; 480];
@@ -206,7 +210,7 @@ fn huge_inputs_stay_bounded() {
                 &[
                     (Drive::MODE, mode),
                     (Drive::DRIVE, 1.0),
-                    (Drive::OUTPUT, crate::fx::OUTPUT_TOP),
+                    (Drive::OUTPUT, fx::OUTPUT_TOP),
                 ],
             );
             let out = process_at(rate, &mut module, &noise, 512);

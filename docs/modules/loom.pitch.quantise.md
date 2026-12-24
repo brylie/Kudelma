@@ -34,10 +34,11 @@ Snaps a pitch to the nearest note of a scale, and pulses when the note changes.
 
 ## Panel
 
-6 by 4 grid units.
+14 by 11 grid units.
 
 - Select: **Mode** (`mode`)
 - Select: **Scale** (`scale`)
+- Step grid: **Scale notes** (`scale`), lanes Own scale
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -54,7 +55,7 @@ Put a pitch through it to keep it in key. A slow random walk, an LFO, or a hand 
 
 ## Example patch
 
-[Wandering in Key](../../examples/patches/wandering-in-key.ron): a random walk glides a little on each beat, and the quantiser snaps it to C major, then C minor on the next bar. Changed plays an AD envelope on each new note.
+[Wandering in Key](../../patch-library/patches/wandering-in-key.ron): a random walk glides a little on each beat, and the quantiser snaps it to C major, then C minor on the next bar. Changed plays an AD envelope on each new note.
 
 The Transport's **Playing** gate goes to the Scale module's **Reset**, so bar 1 is always C major. A new Pitch Quantiser follows the patch scale, so it needs no setting.
 
@@ -70,9 +71,9 @@ Patch(
                 Steps(on: [0, 2, 3, 5, 7, 8, 10]),
             ]),
         }),
-        PatchModule(id: 3, kind: "loom.mod.random@1", params: {"mode": 1, "walk_size": 0.3, "glide": 0.4, "low": 0, "high": 0.1}),
+        PatchModule(id: 3, kind: "loom.mod.random@1", params: {"mode": "Walk", "walk_size": 0.3, "glide": 0.4, "low": 0, "high": 0.1}),
         PatchModule(id: 4, kind: "loom.pitch.quantise@1"),
-        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.005, "decay": 0.4}),
+        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.4}),
         PatchModule(id: 6, kind: "loom.osc.saw@1"),
         PatchModule(id: 7, kind: "loom.filter.multimode@2", params: {"cutoff": 1200, "resonance": 0.0765223}),
         PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.4}),

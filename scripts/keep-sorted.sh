@@ -19,7 +19,7 @@ shift
 if [ "$#" = 0 ]; then
     # The marker is split so this script does not match itself.
     marker="keep-sorted"" start"
-    files=$(git grep -l -F "$marker" -- ':!.agents' ':!**/target/**' ':!scripts/keep-sorted.sh' || true)
+    files=$(git grep -l -F "$marker" -- ':!.agents/skills/rust-skills' ':!**/target/**' ':!scripts/keep-sorted.sh' || true)
     [ -z "$files" ] && exit 0
     # shellcheck disable=SC2086
     set -- $files

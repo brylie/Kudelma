@@ -5,6 +5,7 @@
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    param_index,
 };
 use loom_dsp::filter::biquad::{Biquad as Filter, Coefficients};
 use loom_rt::Smoothed;
@@ -43,6 +44,8 @@ const fn coefficient(
         unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .typed(4)
+    .signed()
     .smooth(GLIDE_SECONDS)
 }
 
@@ -138,14 +141,14 @@ pub static BIQUAD: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Biquad::new(config))),
     panel: Panel::new(
-        20,
-        3,
+        15,
+        6,
         &[
-            Widget::knob(1, 0, "forward0"),
-            Widget::knob(5, 0, "forward1"),
-            Widget::knob(9, 0, "forward2"),
-            Widget::knob(13, 0, "back1"),
-            Widget::knob(17, 0, "back2"),
+            Widget::number(0, 0, "forward0"),
+            Widget::number(5, 0, "forward1"),
+            Widget::number(10, 0, "forward2"),
+            Widget::number(5, 3, "back1"),
+            Widget::number(10, 3, "back2"),
         ],
     )
     .spoken(spoken_line),
@@ -207,11 +210,11 @@ struct Biquad {
 }
 
 impl Biquad {
-    const FORWARD0: usize = BIQUAD.param_index("forward0").unwrap();
-    const FORWARD1: usize = BIQUAD.param_index("forward1").unwrap();
-    const FORWARD2: usize = BIQUAD.param_index("forward2").unwrap();
-    const BACK1: usize = BIQUAD.param_index("back1").unwrap();
-    const BACK2: usize = BIQUAD.param_index("back2").unwrap();
+    const FORWARD0: usize = param_index!(BIQUAD, "forward0");
+    const FORWARD1: usize = param_index!(BIQUAD, "forward1");
+    const FORWARD2: usize = param_index!(BIQUAD, "forward2");
+    const BACK1: usize = param_index!(BIQUAD, "back1");
+    const BACK2: usize = param_index!(BIQUAD, "back2");
 
     /// The parameters in the order of `knobs`.
     const ORDER: [usize; 5] = [Self::FORWARD0, Self::FORWARD1, Self::FORWARD2, Self::BACK1, Self::BACK2];

@@ -47,7 +47,7 @@ params: &[
 
 1. **Every field is named and required.** There is no `new()`. *Why:* a missing field is then a compile error, and rust-analyzer shows it while typing. With five positional numbers, it was hard to tell the minimum from the default.
 2. **Optional parameter settings live in `ParamOptions`.** Start from `ParamOptions::DEFAULT` and change them with builder methods such as `.integer()` and `.logarithmic()`. *Why:* a new option later then breaks no module. `ParamSpec` as a whole has no default, because the label and description must always be written. It is a constant, not `Default::default()`, because descriptors are `static`.
-3. **Labels and descriptions are not stable IDs.** Reword them whenever it helps. *Why:* patch files store only names, so a new text never breaks a patch. Translation can look text up by module ID plus name.
+3. **Labels and descriptions are not stable IDs.** Reword them whenever it helps. *Why:* patch files store only names, so a new text never breaks a patch. A choice's name is the exception: files hold it ([Choices go by name](#choices-go-by-name)). Translation can look text up by module ID plus name.
 4. **A label is a short display name in sentence case**, usually one or two words: "Bend range", "Low cut". Acronyms, symbols, and units keep their capitals (MIDI, LFO, Q, dB, Hz). Choice names follow the same rule. Text that names a label copies it as shown. *Why:* it sits under a knob on a tile, and one rule for labels and choices reads calmly (ADR-0075).
 5. **A description is one short sentence that fits a tooltip.** Follow the writing style in AGENTS.md: plain words, no em dashes. Longer theory goes in an explainer in `docs/learn/` and in the help page. *Why:* many readers use English as a second language, and a tooltip has little room.
 6. **A port's shown label can come from module data.** Only where the module declares it, as the Automation module does for its lanes; one function gives the shown label to every view, and the descriptor's label stays the port's name ([automation lanes](automation-lanes.md#a-port-label-from-module-data), ADR-0077). Agreed, not built: M3.5.
@@ -72,7 +72,7 @@ A module's display values (the lights and step positions of [panels](panels.md#d
 - A `ModuleDescriptor` lists them as `displays: &[DisplaySpec]`. `DisplaySpec { name, label, description, kind }` is a struct literal with every field required, like `PortSpec`. `name` is the stable ID (used by panels and `Module::displays`), `label` is the caption, `description` is one sentence, and `kind` is `Level` or `Trigger` ([panels](panels.md#lights-for-one-sample-triggers)). At most 4 per module, as now.
 - **The same three checks** as ports and parameters: `assert_documented`, the `loom-test` harness, and `Registry::notes`. The same label and description rules (rules 4 and 5) apply. The label of a light is its caption, so "Level" for ADSR's `level` becomes "Envelope Level" if that reads better.
 - **Light captions show the label,** not the name.
-- **Lights show hover text:** the label in bold, then the description, then the current value as text: the label and the value, such as "Gate: 1.00". A `Level` value shows as a number with two decimals. A `Trigger` value shows "lit" while its light is lit, else "dark". *Why:* a light with no explanation is a mystery on a front panel. *Why a number, not words such as "high":* a display value has no unit yet, so the UI cannot tell a gate from a level. Words can come with display value units (see the open question in [#118](https://github.com/brylie/LoomDSP/issues/118)).
+- **Lights show hover text:** the label in bold, then the description, then the current value as text: the label and the value, such as "Gate: 1.00". A `Level` value shows as a number with two decimals. A `Trigger` value shows "lit" while its light is lit, else "dark". A lamp beside a jack shows its port's label and description instead, and says "fired", "on", or "off" ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). *Why:* a light with no explanation is a mystery on a front panel. *Why a number, not words such as "high":* a display value has no unit yet, so the UI cannot tell a gate from a level. Words can come with display value units (see the open question in [#118](https://github.com/brylie/LoomDSP/issues/118)).
 - **Meters get hover text from the output they show.** A meter is bound to an output port, which already has a label and a description, so it shows those, the label first whether or not the tile draws it, plus the RMS level in dB ("Out: -12.0 dB", or "below -60 dB"). It gets no `DisplaySpec` of its own. *Why:* two texts for one signal could disagree.
 - This changes the descriptor API and every module with display values (ADSR, MIDI Note, Memory, and the test descriptors). Early alpha allows it: update them all in the same pull request.
 
@@ -124,6 +124,7 @@ The table, in family order. It matches `CATEGORIES`.
 |---|---|---|---|
 | Oscillator | `osc` | Sources | Makes a periodic wave or noise. |
 | Sample | `sample` | Sources | Records and plays audio. |
+| Acoustic | `acoustic` | Sources | An instrument that is calculated as it is played: struck, plucked, bowed, or shaken. |
 | Filter | `filter` | Filters and effects | Shapes the spectrum, from a low-pass to an EQ and an all-pass. |
 | Effect | `fx` | Filters and effects | A whole sound process with its own controls: echo, reverb, a compressor, chorus, pitch shift, or a delay or space building block such as a delay line. |
 | Distortion | `distort` | Filters and effects | Bends a signal through a curve, or lowers its resolution. |
@@ -161,7 +162,7 @@ The table, in family order. It matches `CATEGORIES`.
 
 **Status:** Agreed and implemented, M3 ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). Code: `ParamSpec::percent` and `ParamSpec::range_text` in `crates/loom-core/src/descriptor/param.rs`; the tests `keys_follow_the_name_rule`, `labels_are_in_sentence_case`, and `every_allowlist_entry_names_a_real_key` in `crates/loom-modules/src/tests.rs`, `saved_values_follow_their_unit` in `crates/loom-modules/src/tests/mappings.rs`, and `a_percent_reads_the_value_times_100` in `crates/loom-core/src/descriptor/param/tests.rs`.
 
-A patch file saves each parameter as one number. These rules say which number, so the same idea is saved the same way on every module, and a value written by hand or sent on the control channel means what it says.
+A patch file saves each parameter as one number, or as the name of a choice ([Choices go by name](#choices-go-by-name)). These rules say which number, so the same idea is saved the same way on every module, and a value written by hand or sent on the control channel means what it says.
 
 ### Names for level and gain
 
@@ -171,7 +172,7 @@ For the parameters of modules a player can add, the label says what the control 
 |---|---|---|---|
 | **Gain** | dB | a linear factor, with the decibel mapping | A fixed trim on a signal that passes through: Amplifier, Audio In. An EQ band's boost or cut ("Low gain") is a number of dB, saved as dB. |
 | **Level** | dB | a linear factor, with the decibel mapping; dB on Level Constant, whose level is its result | How loud a channel or a made signal is: a Mixer channel, Level Constant. |
-| **Output** | dB | a linear factor, with the decibel mapping | The level after an effect's processing: 0 to 3.98, shown as −∞ to +12 dB, with 0 dB at 83% of the travel. On Dynamics it is 0 to 15.85, shown as −∞ to +24 dB, with 0 dB at 71%, because it is Dynamics' only make-up gain. |
+| **Output** | dB | a linear factor, with the decibel mapping | The level after an effect's processing: 0 to 3.98, shown as −∞ to +12 dB, with 0 dB at 83% of the travel. On Dynamics it is 0 to 15.85, shown as −∞ to +24 dB, with 0 dB at 71%, because Dynamics' make-up gain can be set by hand here, and Auto make-up stops at +24 dB too. |
 | **Factor** | a plain number, which may be negative | the number | A multiplier: Factor and Offset, Sum, Dynamics' Factor output. |
 | **Feedback** | a share, which may be negative | -1 to 1 | A loop's own gain: Delay, All-Pass. |
 | **Drive** | 0 to 1; the text may show the gain in dB | 0 to 1 | How hard a signal is pushed into a curve. |
@@ -187,6 +188,20 @@ For the parameters of modules a player can add, the label says what the control 
 4. **A parameter with a unit has no other scale in the file.** Seconds are seconds and hertz are hertz.
 5. **When a saved value changes meaning, the module's version goes up,** so an old patch opens it as an [unknown module](unknown-modules.md) and `loom check` fails, instead of loading a wrong number in silence.
 6. **The help page gives the saved range, then how it reads,** such as "0 to 3.981072 (shown as −∞ to +12.0 dB)" or "0 to 1 (shown as 0% to 100%)". `ParamSpec::range_text` writes it from the descriptor.
+7. **A note is saved in semitones from middle C and reads as its name.** `.reads_as_note()` shows 0 as "C4" and 4 as "E4", and a value between two notes with its cents, "E4 +30¢". A typed name sets the value: "E4", "c#3", "Db3", "C-1". A typed number is semitones. Key state's Key and Note filter's two ends read this way. *Why:* a player watching a key thinks "E4", not "+4 st", and the saved number stays the one pitch maths uses (navigator, #1171 review).
+8. **A value of 0 that means something other than a number reads as a word.** `.reads_zero_as("All")` shows a MIDI channel of 0, which listens to every channel, as "All", and a typed "All" sets 0. Every other value reads as a number. Every MIDI channel parameter reads this way. *Why:* "0" is no channel, and a player should not have to read the description to learn it listens to all.
+
+### Choices go by name
+
+A parameter with choices is saved as the name the player sees, in quotes: `"shape": "Triangle"`, `"loop": "On"` ([ADR-0092](../adr/0092-a-patch-file-names-a-choice.md)). *Why:* a list can then be put in another order, or grow in the middle, and every patch still means the same choice.
+
+1. **It holds everywhere a file keeps a parameter's value:** a module's `params`, the `params` of a sub-patch instance whose exposed item is a choice, what a slot holds, what an empty slot keeps for its next part, and the clipboard. The engine, the control channel, a control range, a modulation depth, a MIDI range, and a sub-patch's spread use the number, which is the place in the list.
+2. **A value that does not fit stops the patch from loading,** with a message that names the module, the parameter, and what it takes. That is a name the list does not have, a number on a parameter with choices, or a name on a parameter without. A value that an empty slot keeps has to fit one of the parts that can go in it. A paste is refused in the same words, and then adds nothing. *Why not take the nearest or the default:* the patch would play something nobody chose, and the next save would keep it.
+3. **A part swapped into a slot keeps its own value** where it has no choice of the name the part before it had. *Why:* parts differ, and a swap during a performance is never refused for it.
+4. **A module this build does not know keeps its names as the file wrote them** ([unknown modules](unknown-modules.md)), also through copy and paste, and behind the tile of a sub-patch. An empty slot that held one, or a sub-patch, keeps what it got from it without a check, as such a part can have a list of its own.
+5. **No two choices of one parameter have the same name.** The registry refuses the module.
+6. **Renaming or removing a choice breaks the patches that use it.** Before the first release, change every patch in the same pull request.
+7. **The screen shows a minus sign where the name has a hyphen before a digit,** at its start or after a space: Macro's "-1 to 1" reads "−1 to 1" on the tile's list, in the inspector, and in the value text, as a number in dB does ("−60.0 dB"). The file keeps the hyphen. *Why:* a hyphen is easy to type in a file, and a minus sign is what a reader expects to see before a number.
 
 ### Keys
 
@@ -205,7 +220,12 @@ A key is a port, parameter, display, or data-slot name (ADR-0075).
 - [x] No parameter has the unit "%"; every percent parameter lies within -1 to 1, except a listed factor shown past 100% (test over the registry). Implemented: `saved_values_follow_their_unit`, and `literal_shares_and_trims_are_in_their_saved_unit` for numbers written in the source.
 - [x] Every parameter labelled Gain, Level, or Output, or ending in one of them, reads in dB: the decibel mapping, or the unit dB and on the list of numbers of dB (test over the registry). Implemented: `saved_values_follow_their_unit`.
 - [x] `.percent()` text: 0.55 reads "55%", -0.95 reads "-95%", and "55%" typed sets 0.55 (test). Implemented: `a_percent_reads_the_value_times_100`.
+- [x] A choice is saved and read by its name, also through nested sub-patches, and a list in another order gives the same choice (`saved_values/tests.rs` in `loom-patch`, `saved_value/tests.rs` in `loom-core`).
+- [x] A tile's choice comes back from copy and paste, also behind an unknown module, and a part's choice comes back from a swap out and in (`clipboard/tests/choices.rs` in `loom-app`, `saved_values/tests.rs`).
+- [x] A name the list does not have, a number on a parameter with choices, and a name on a parameter without are refused, with the reason (the same tests).
+- [x] Two choices with the same name are refused by the registry (`descriptor/param/tests.rs`).
 - [x] The help page of a decibel-mapped or percent parameter gives the saved range, then how it reads (test on `range_text`). Implemented: `decibel_text_reads_as_the_spec_shows`, `centred_words_follow_the_value` (a percent), and `help_names_the_choice_a_span_follows`.
+- [x] A note value reads "C4" at 0 and "E4" at 4, takes a typed name or number, and gives its saved range first; a MIDI channel reads "All" at 0 and takes a typed "All" (test). Implemented: `a_note_value_reads_and_is_typed_as_a_name`, `a_word_for_zero_reads_and_is_typed`, `note_values_and_zero_words_are_checked`.
 - [x] A patch that names an old key fails to load with an error that names it, and so does a control-channel set (test). Implemented: `an_old_key_or_an_old_version_does_not_load_as_the_new_one`.
 
 ## Out of scope

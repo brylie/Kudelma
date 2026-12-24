@@ -3,7 +3,8 @@
 use super::*;
 
 pub(super) mod marks;
-mod playing;
+pub(super) mod playing;
+mod position;
 mod selected;
 
 /// The resize grip's mark, the box its two strokes fill, in the corner of
@@ -19,6 +20,163 @@ pub(super) fn grip_mark(bounds: Rect) -> Rect {
 }
 
 impl CanvasModel<'_> {
+    /// An XY pad's corner tick drawn bold while its output's port row has
+    /// the pointer or the focus, so the jack and its corner go together
+    /// (panel-widgets.md, XY pad).
+    fn corner_marks(&self, state: &CanvasInput, overlay: &mut Overlay) {
+        let ports = [Self::hovered_port(state), self.focused_port];
+        for port in ports.into_iter().flatten().filter(|port| port.output) {
+            let Some(module) = self.scene.module(port.module) else {
+                continue;
+            };
+            if self.steps(state).of(module.id) == Detail::HeaderAndJacks {
+                continue;
+            }
+            for (widget, view) in module.panel.widgets.iter().enumerate() {
+                let WidgetViewKind::XyPad {
+                    corners: Some(corners), ..
+                } = &view.kind
+                else {
+                    continue;
+                };
+                let (Some(corner), Some(rect)) = (
+                    corners.iter().position(|&index| index == port.index),
+                    module.widget_bounds(widget),
+                ) else {
+                    continue;
+                };
+                let area = crate::controls::xy_area(rect, self.style);
+                let line = self.style.canvas.controls.corner_tick_bold;
+                for arm in crate::controls::corner_tick(area, corner, line, self.style) {
+                    overlay.shapes.push(Shape::new(
+                        arm,
+                        0.0,
+                        self.style.surfaces.text_dim,
+                        Color::TRANSPARENT,
+                        0.0,
+                    ));
+                }
+            }
+        }
+    }
+
+    /// A face's live marks for this frame: what the frame budget let it
+    /// draw, or with nothing held, as at the Reduced step or with reduced
+    /// motion, the newest. None for a face that draws none (module-faces.md,
+    /// Drawing).
+    fn live_marks(
+        &self,
+        state: &CanvasInput,
+        (module, widget): (u32, usize),
+        layout: &crate::face::FaceLayout,
+        value: &crate::face::FaceValue,
+        full: bool,
+    ) -> Vec<Shape> {
+        let mut shapes = Vec::new();
+        // A number line's dots and arrows: at the Reduced step,
+        // only the output's dot (rule 7).
+        // What the frame budget let it draw, or with nothing held,
+        // as at the Reduced step or with reduced motion, the newest.
+        match (&value.picture, self.values) {
+            (crate::face::FacePicture::NumberLine(picture), Some(values)) => {
+                let held = state.faces.line((module, widget));
+                let marks = held
+                    .or_else(|| values.line_live(module, widget))
+                    .map_or(&[][..], |live| &live.marks);
+                shapes.extend(crate::face::number_line::marks(
+                    layout,
+                    picture,
+                    marks,
+                    full,
+                    self.style,
+                ));
+            }
+            (crate::face::FacePicture::PhaseRing(picture), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .ring((module, widget))
+                    .or_else(|| values.ring_live(module, widget))
+                {
+                    shapes.extend(crate::face::phase_ring::marks(layout, picture, live, full, self.style));
+                }
+            }
+            (crate::face::FacePicture::Body(_), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .body((module, widget))
+                    .or_else(|| values.body_live(module, widget))
+                {
+                    shapes.extend(crate::face::body::marks(layout, value, live, full, self.style));
+                }
+            }
+            (crate::face::FacePicture::Bar(picture), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .bar((module, widget))
+                    .or_else(|| values.bar_live(module, widget))
+                {
+                    shapes.extend(crate::face::bar::marks(layout, picture, live, self.style));
+                }
+            }
+            (crate::face::FacePicture::Lamps(picture), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .lamps((module, widget))
+                    .or_else(|| values.lamps_live(module, widget))
+                {
+                    shapes.extend(crate::face::lamps::marks(layout, picture, live, self.style));
+                }
+            }
+            // A waveform's dot is a contour's one dot, drawn the same way.
+            (crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .contour((module, widget))
+                    .or_else(|| values.contour_live(module, widget))
+                {
+                    shapes.extend(crate::face::contour::marks(layout, live, self.style));
+                }
+            }
+            (crate::face::FacePicture::Taps(picture), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .taps((module, widget))
+                    .or_else(|| values.taps_live(module, widget))
+                {
+                    shapes.extend(crate::face::taps::marks(layout, picture, live, self.style));
+                }
+            }
+            (crate::face::FacePicture::Transfer(_), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .transfer((module, widget))
+                    .or_else(|| values.transfer_live(module, widget))
+                {
+                    shapes.extend(crate::face::transfer::marks(layout, live, self.style));
+                }
+            }
+            (
+                crate::face::FacePicture::Response
+                | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::Chain(_),
+                _,
+            )
+            | (
+                crate::face::FacePicture::NumberLine(_)
+                | crate::face::FacePicture::PhaseRing(_)
+                | crate::face::FacePicture::Body(_)
+                | crate::face::FacePicture::Contour(_)
+                | crate::face::FacePicture::Bar(_)
+                | crate::face::FacePicture::Lamps(_)
+                | crate::face::FacePicture::Taps(_)
+                | crate::face::FacePicture::Transfer(_)
+                | crate::face::FacePicture::Wave(_),
+                None,
+            ) => {}
+        }
+        shapes
+    }
+
     /// A face's marks over the scene (module-faces.md): the thicker curve
     /// of the response the handles sit on while the face has the focus, and
     /// of a response whose output's row has the focus or the pointer; and,
@@ -38,48 +196,16 @@ impl CanvasModel<'_> {
             }
             let full = step == Detail::Full;
             for widget in 0..module.panel.widgets.len() {
-                let Some((_, layout, value)) = self.face_parts(module.id, widget) else {
+                let Some((_, layout, value)) = self.face_parts(module.id, widget).filter(|(_, layout, _)| layout.fits)
+                else {
                     continue;
                 };
                 if !layout.fits {
                     continue;
                 }
-                // A number line's dots and arrows: at the Reduced step,
-                // only the output's dot (rule 7).
-                // What the frame budget let it draw, or with nothing held,
-                // as at the Reduced step or with reduced motion, the newest.
-                match (&value.picture, self.values) {
-                    (crate::face::FacePicture::NumberLine(picture), Some(values)) => {
-                        let held = state.faces.line((module.id, widget));
-                        let marks = held
-                            .or_else(|| values.line_live(module.id, widget))
-                            .map_or(&[][..], |live| &live.marks);
-                        overlay.shapes.extend(crate::face::number_line::marks(
-                            &layout,
-                            picture,
-                            marks,
-                            full,
-                            self.style,
-                        ));
-                    }
-                    (crate::face::FacePicture::PhaseRing(picture), Some(values)) => {
-                        if let Some(live) = state
-                            .faces
-                            .ring((module.id, widget))
-                            .or_else(|| values.ring_live(module.id, widget))
-                        {
-                            overlay.shapes.extend(crate::face::phase_ring::marks(
-                                &layout,
-                                picture,
-                                live,
-                                full,
-                                self.style,
-                            ));
-                        }
-                    }
-                    (crate::face::FacePicture::Response | crate::face::FacePicture::Taps(_), _)
-                    | (crate::face::FacePicture::NumberLine(_) | crate::face::FacePicture::PhaseRing(_), None) => {}
-                }
+                overlay
+                    .shapes
+                    .extend(self.live_marks(state, (module.id, widget), &layout, value, full));
                 if !full {
                     continue;
                 }
@@ -93,7 +219,9 @@ impl CanvasModel<'_> {
                         .any(|port| port.module == module.id && port.output && port.index == curve.output);
                     let handles_sit_here = index == 0 && !value.handles.is_empty();
                     if on_row || (has_focus && handles_sit_here) {
-                        overlay.shapes.extend(crate::face::emphasis(&layout, curve, self.style));
+                        overlay
+                            .shapes
+                            .extend(crate::face::emphasis(&layout, value, curve, self.style));
                         thicker = true;
                     }
                 }
@@ -194,6 +322,7 @@ impl CanvasModel<'_> {
         // MIDI learn mode outlines every control on screen, and the armed
         // one more strongly, so the user sees what a click will do.
         if let Some(learn) = self.learn {
+            let focus = self.ringed_control(state);
             let visible_modules = self
                 .scene
                 .modules()
@@ -201,30 +330,77 @@ impl CanvasModel<'_> {
                 .filter(|module| module.bounds().intersects(visible));
             for module in visible_modules {
                 for (index, view) in module.panel.widgets.iter().enumerate() {
-                    // A widget with two values is armed in the inspector
-                    // (midi-learn.md, Making a mapping).
-                    if !view.is_control() || view.kind.is_two_numbers() {
+                    // A widget with two values, or a crossing grid, is armed
+                    // in the inspector (midi-learn.md, Making a mapping).
+                    if !view.is_control()
+                        || view.kind.is_two_numbers()
+                        || matches!(view.kind, WidgetViewKind::Crossings(_))
+                    {
                         continue;
                     }
                     let Some(rect) = module.widget_bounds(index) else {
                         continue;
                     };
-                    // The armed control's outline in the value orange, and
-                    // the others a thinner ring in the focus blue, each its
-                    // token's width on screen (visual-system.md, Marks on
-                    // controls).
+                    // The armed control has a whole ring in the value
+                    // orange, and the others a dashed one, so the one solid
+                    // blue ring is the focus (visual-system.md, Marks on
+                    // controls). Every width is its token's on screen.
                     let (ring, radius) = focus_ring(&view.kind, rect, self.style);
-                    let (colour, width) = if learn.armed.contains(&(module.id, index)) {
-                        (p.canvas.learn_armed, p.canvas.learn_armed_width)
-                    } else {
-                        (p.roles.focus, p.canvas.learn_ready_width)
-                    };
-                    overlay.shapes.push(marks::ring(ring, radius, width * px, colour));
+                    let focused = focus == Some((module.id, index));
+                    if learn.armed.contains(&(module.id, index)) {
+                        let (width, colour) = (p.canvas.learn_armed_width * px, p.canvas.learn_armed);
+                        let mark = if focused {
+                            armed_in_focus(&view.kind, rect, self.style, px)
+                        } else {
+                            ArmedInFocus::Ring(ring, radius)
+                        };
+                        match mark {
+                            ArmedInFocus::Ring(ring, radius) => {
+                                overlay.shapes.push(marks::ring(ring, radius, width, colour));
+                            }
+                            ArmedInFocus::Ends(bars) => overlay
+                                .shapes
+                                .extend(bars.map(|bar| Shape::new(bar, 0.0, colour, Color::TRANSPARENT, 0.0))),
+                        }
+                    } else if !focused {
+                        let [on, off] = p.canvas.learn_ready_dash;
+                        overlay.shapes.extend(marks::dashed(
+                            ring,
+                            p.canvas.learn_ready_width * px,
+                            on * px,
+                            off * px,
+                            p.roles.focus,
+                        ));
+                    }
                 }
             }
         }
         self.panel_edit_marks(state, visible, &mut overlay);
         overlay
+    }
+
+    /// The widget that draws the focus ring, by its module and its place in
+    /// the panel: the one question both the ring and MIDI learn's marks ask,
+    /// so a control always has one of them.
+    ///
+    /// The ring shows for keyboard focus only. After a click or a drag the
+    /// pointer already shows where the user is, and the ring would only crowd
+    /// the value text (#92). In a larger view the widget keeps its place while
+    /// the dialog's list or button has the keys, so it draws no ring then: one
+    /// ring at a time. A control that went inert under the focus, such as one
+    /// bound to a slot whose part was just removed, gets no ring. A face draws
+    /// its own (`face_marks`). A step grid is no control but takes the ring
+    /// round it, as a control does.
+    fn ringed_control(&self, state: &CanvasInput) -> Option<(u32, usize)> {
+        let keys_beside = self.larger && self.focus_policy.text_field_keys;
+        let (module, widget) = state.focus.tab_control().filter(|_| !keys_beside)?;
+        let view = self.scene.module(module)?.panel.widgets.get(widget)?;
+        let takes_ring = view.is_control()
+            || matches!(
+                view.kind,
+                WidgetViewKind::Grid(_) | WidgetViewKind::Keys | WidgetViewKind::Curve(_)
+            );
+        (self.selection.contains(&module) && takes_ring).then_some((module, widget))
     }
 
     /// The overlay with nothing left out for being off screen. `lines`
@@ -256,12 +432,17 @@ impl CanvasModel<'_> {
                 p.canvas.grip,
             ));
         }
-        // A cell of both lanes, pressed, while the press may be a click.
-        if let Some(pressed) = self.pressed_fill(state, px) {
-            overlay.shapes.extend(pressed);
-        }
+        // A step grid's cell of both lanes, or a crossing grid's cell,
+        // pressed, while the press may be a click.
+        let crossing = self.crossing_pressed_fill(state);
+        overlay
+            .shapes
+            .extend(self.pressed_fill(state, px).into_iter().flatten().chain(crossing));
         // Each step grid's playing step.
         self.playing_marks(state, px, &mut overlay);
+        // Each curve's live position.
+        self.snap_marks(state, &mut overlay);
+        self.position_marks(state, &mut overlay);
         // The cell a grid's chord lists edit.
         self.selected_marks(state, px, &mut overlay);
         // The grip under the pointer, where a press would take it, takes
@@ -359,7 +540,7 @@ impl CanvasModel<'_> {
                     index: cable.to.1,
                 };
                 if let (Some(a), Some(b)) = (self.scene.port_position(from), self.scene.port_position(to)) {
-                    overlay.cables.push(Cable::installed(a, b, cable, p).focused());
+                    overlay.cables.push(Cable::installed(a, b, cable, p));
                 }
             }
         }
@@ -386,7 +567,7 @@ impl CanvasModel<'_> {
                 }),
             );
             if let (Some(a), Some(b)) = ends {
-                let line = Cable::installed(a, b, cable, p).focused();
+                let line = Cable::installed(a, b, cable, p);
                 let (zoom, scale) = (state.camera.zoom, self.display_scale);
                 let edge = p.canvas.selection.edge;
                 let gap = p.chrome.focus.gap;
@@ -432,27 +613,26 @@ impl CanvasModel<'_> {
         }
         self.row_marks(state, &mut overlay);
         self.face_marks(state, &mut overlay);
-        // The focus ring shows for keyboard focus only. After a click or a
-        // drag the pointer already shows where the user is, and the ring
-        // would only crowd the value text (#92).
-        if let Some((module, widget)) = state.focus.tab_control()
-            && self.selection.contains(&module)
+        self.corner_marks(state, &mut overlay);
+        if let Some((module, widget)) = self.ringed_control(state)
             && let Some(m) = self.scene.module(module)
             && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
-            // A control that went inert under the focus, such as one bound
-            // to a slot whose part was just removed, gets no ring. A face
-            // draws its own (`face_marks`). A step grid is no control but
-            // takes the ring round it, as a control does.
-            && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_)))
         {
             let (ring, radius) = match view.kind {
                 // A step grid's lane names and cells reach its edges, so its
                 // ring stands wholly outside it, with the focus gap between,
                 // in screen pixels as a tile's ring does.
-                WidgetViewKind::Grid(_) => {
+                WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {
                     let reach = (p.chrome.focus.gap + p.chrome.focus.width) * px;
                     (rect.expand(reach), p.canvas.controls.focus_plain.radius + reach)
                 }
+                // An XY pad's ring clears its bars at every zoom: its
+                // stroke is in screen pixels. The pad draws no caption, so
+                // nothing else needs the room under its square.
+                WidgetViewKind::XyPad { .. } => (
+                    crate::controls::xy_focus_ring(rect, px, self.style),
+                    p.canvas.controls.focus_plain.radius,
+                ),
                 _ => focus_ring(&view.kind, rect, self.style),
             };
             overlay
@@ -462,13 +642,10 @@ impl CanvasModel<'_> {
             // and ringed in the text colour, the ring twice as wide while it
             // is grabbed (visual-system.md, Marks on controls, the picked
             // part's row).
-            if let (WidgetViewKind::Range { vertical, .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
+            if let (WidgetViewKind::Range { .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
                 let at = |part| self.part_position(m.id, widget, part);
-                let part = match inside.part {
-                    0 => range_handle(rect, *vertical, at(ControlPart::Main), self.style),
-                    2 => range_handle(rect, *vertical, at(ControlPart::Second), self.style),
-                    _ => range_track(rect, *vertical, self.style),
-                };
+                let ends = [at(ControlPart::Main), at(ControlPart::Second)];
+                let part = range_part(&view.kind, rect, inside.part, ends, self.style);
                 let width = p.canvas.part_focus_ring_width * px * if inside.grab.is_some() { 2.0 } else { 1.0 };
                 let radius = part.width.min(part.height) * 0.5;
                 overlay
@@ -481,11 +658,59 @@ impl CanvasModel<'_> {
                     p.canvas.part_focus_ring,
                 ));
             }
-            if let Some(cell) = state.focus.grid_cell() {
+            // The focused key: a ring inset inside it, against its fill,
+            // and a bar in the focus colour on the tile under it. At the
+            // middle zoom step only the widget's ring shows
+            // (panel-widgets.md, Keys).
+            if matches!(view.kind, WidgetViewKind::Keys) && self.steps(state).of(module) == Detail::Full {
+                let key = usize::from(self.roving_key(state, module, widget));
+                let controls = &p.canvas.controls;
+                // A white key's ring keeps to its free part, below the
+                // black keys, so it never crosses them.
+                let body = crate::keys::key_rect(rect, key, self.style);
+                let body = if crate::keys::is_black(key) {
+                    body
+                } else {
+                    let top = controls.key_black[1] + controls.key_gap;
+                    Rect::new(
+                        Point::new(body.x, body.y + top),
+                        loom_ui_core::Size::new(body.width, (body.height - top).max(0.0)),
+                    )
+                };
+                let held = self
+                    .values
+                    .and_then(|v| v.get(module, widget))
+                    .and_then(|v| v.keys.as_ref())
+                    .is_some_and(|k| k.is_held(key));
+                // Light on a dark fill, dark on a light one.
+                let dark_fill = crate::keys::is_black(key) != held;
+                let colour = if dark_fill {
+                    p.surfaces.key_white
+                } else {
+                    p.surfaces.key_black
+                };
+                let inset = controls.key_ring_inset + controls.key_ring * 0.5;
+                overlay.shapes.push(marks::ring(
+                    body.expand(-inset),
+                    (controls.key_radius - inset).max(0.0),
+                    controls.key_ring,
+                    colour,
+                ));
+                let bar = crate::keys::bar_rect(rect, key, self.style);
                 overlay
                     .shapes
-                    .extend(self.cell_focus(module, widget, cell, px).into_iter().flatten());
+                    .push(Shape::new(bar, 0.0, p.roles.focus, p.roles.focus, 0.0));
             }
+            if let Some(cell) = state.focus.grid_cell() {
+                overlay.add(self.cell_focus(module, widget, cell, px).unwrap_or_default());
+            }
+        }
+        // The selected part of a curve shows after a click too: it is what
+        // Delete and the plus key act on (panel-widgets.md, Curve).
+        if let (Some((module, widget)), Some(part)) = (state.focus.control(), state.focus.curve_part())
+            && self.selection.contains(&module)
+        {
+            overlay.shapes.extend(self.curve_part_mark(module, widget, part, px));
         }
         match &state.interaction {
             Interaction::Wiring { from, pulled } => {
@@ -494,6 +719,9 @@ impl CanvasModel<'_> {
                 if let Some(Hit::Widget { module, widget }) = state.hover
                     && !pulled
                     && self.takes_assignment(*from, module, widget)
+                    && !state
+                        .cursor
+                        .is_some_and(|world| self.drop_misses(module, widget, world))
                     && let Some(m) = self.scene.module(module)
                     && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
                 {
@@ -508,7 +736,13 @@ impl CanvasModel<'_> {
                         }
                         (WidgetViewKind::Range { vertical, .. }, Some(part)) => {
                             let at = self.part_position(module, widget, part);
-                            range_handle(rect, *vertical, at, self.style).expand(gap)
+                            range_handle(range_cell(&view.kind, rect, self.style), *vertical, at, self.style)
+                                .expand(gap)
+                        }
+                        // On a crossing grid, the one cell it lands on.
+                        (WidgetViewKind::Crossings(grid), Some(ControlPart::Level(cell))) => {
+                            let rotation = self.crossing_rotation(module, widget);
+                            crate::crossings::cell_rect(rect, grid, usize::from(cell), rotation, self.style).expand(gap)
                         }
                         _ => focus_ring(&view.kind, rect, self.style).0,
                     };
@@ -537,8 +771,7 @@ impl CanvasModel<'_> {
                         Cable::new(start, end, colour, false, p)
                     } else {
                         Cable::new(end, start, colour, false, p)
-                    }
-                    .focused();
+                    };
                     overlay.cables.push(cable);
                 }
             }
@@ -650,8 +883,10 @@ impl CanvasModel<'_> {
                 output: true,
                 index: m.from.1,
             };
-            let (Some(start), Some(end)) = (self.scene.port_position(from), self.scene.modulation_end(m, self.style))
-            else {
+            let (Some(start), Some(end)) = (
+                self.scene.port_position(from),
+                self.scene.modulation_end(m, self.values, self.style),
+            ) else {
                 continue;
             };
             let colour = if m.enabled {
@@ -659,7 +894,7 @@ impl CanvasModel<'_> {
             } else {
                 p.assignment_off()
             };
-            let mut line = Cable::new(start, end, colour, true, p).thin().focused();
+            let mut line = Cable::new(start, end, colour, true, p).thin();
             if !m.enabled {
                 line = line.half_width();
             }

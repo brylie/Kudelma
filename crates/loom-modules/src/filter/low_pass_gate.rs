@@ -11,7 +11,7 @@ use super::svf_damping;
 use loom_core::signal::EdgeDetector;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::blend::{Law, MemberFade};
 use loom_dsp::filter::flushed;
@@ -41,6 +41,14 @@ const CLOSED_HZ: f32 = 20.0;
 /// A strike falls to this over Decay: -30 dB, `10^-1.5`. The amplifier
 /// squares the control, so the output falls to -60 dB over Decay (rule 23).
 const STRIKE_END: f32 = 0.031_622_775;
+
+/// A decay time as the natural logarithm of its seconds, the domain its glide
+/// runs in, from the exact logarithm so the glide is the same bits on every
+/// target.
+#[inline]
+fn log_seconds(seconds: f32) -> f32 {
+    loom_dsp::exact::ln(f64::from(seconds)) as f32
+}
 
 /// The follower is set to 0 below this, so `r²` stays above the subnormal
 /// range and a closed gate reaches exact zeros (rules 6 and 24).
@@ -148,16 +156,12 @@ pub static LOW_PASS_GATE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(LowPassGate::new(config))),
     // A unit of margin each side, so the edge knobs' labels fit, and the
     // select is wide enough for "Amplifier only".
-    panel: Panel::new(
-        13,
-        5,
-        &[
-            Widget::select(2, 0, "mode").wide(8),
-            Widget::knob(1, 2, "open"),
-            Widget::knob(5, 2, "decay"),
-            Widget::knob(9, 2, "resonance"),
-        ],
-    )
+    panel: Panel::new(11, 6, &[
+            Widget::select(1, 0, "mode").wide(9),
+            Widget::knob(0, 3, "open"),
+            Widget::knob(4, 3, "decay"),
+            Widget::knob(8, 3, "resonance"),
+        ])
     .spoken(spoken_line),
     displays: &[],
     data: &[],
@@ -216,10 +220,10 @@ struct LowPassGate {
 }
 
 impl LowPassGate {
-    const MODE: usize = LOW_PASS_GATE.param_index("mode").unwrap();
-    const OPEN: usize = LOW_PASS_GATE.param_index("open").unwrap();
-    const DECAY: usize = LOW_PASS_GATE.param_index("decay").unwrap();
-    const RESONANCE: usize = LOW_PASS_GATE.param_index("resonance").unwrap();
+    const MODE: usize = param_index!(LOW_PASS_GATE, "mode");
+    const OPEN: usize = param_index!(LOW_PASS_GATE, "open");
+    const DECAY: usize = param_index!(LOW_PASS_GATE, "decay");
+    const RESONANCE: usize = param_index!(LOW_PASS_GATE, "resonance");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = LOW_PASS_GATE.params;
@@ -237,7 +241,7 @@ impl LowPassGate {
             fade: MemberFade::new((GLIDE_SECONDS * rate).round() as u32, mode_index(mode)),
             mode,
             open: smoothed(Self::OPEN),
-            decay: Smoothed::new(params[Self::DECAY].default.ln(), rate, GLIDE_SECONDS),
+            decay: Smoothed::new(log_seconds(params[Self::DECAY].default), rate, GLIDE_SECONDS),
             resonance: smoothed(Self::RESONANCE),
         }
     }
@@ -297,7 +301,7 @@ impl Module for LowPassGate {
             let x = loom_dsp::guard(input[i]);
             let open = finite_in(open_p.at_or(i, self.open.tick()), 0.0, 1.0, 0.0);
             let decay = finite_in(
-                decay_p.at_or(i, self.decay.tick().exp()),
+                decay_p.at_or(i, loom_dsp::exact::exp(self.decay.tick())),
                 decay_spec.min,
                 decay_spec.max,
                 decay_spec.default,
@@ -337,7 +341,7 @@ impl Module for LowPassGate {
         match index {
             Self::MODE => self.mode = value,
             Self::OPEN => self.open.set_target(value),
-            Self::DECAY => self.decay.set_target(value.ln()),
+            Self::DECAY => self.decay.set_target(log_seconds(value)),
             Self::RESONANCE => self.resonance.set_target(value),
             _ => {}
         }
@@ -346,7 +350,7 @@ impl Module for LowPassGate {
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
             Self::OPEN => self.open.gliding(),
-            Self::DECAY => self.decay.gliding().map(f32::exp),
+            Self::DECAY => self.decay.gliding().map(loom_dsp::exact::exp),
             Self::RESONANCE => self.resonance.gliding(),
             _ => None,
         }

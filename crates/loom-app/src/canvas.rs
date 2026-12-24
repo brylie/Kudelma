@@ -158,11 +158,17 @@ struct FocusKey {
     handle: Option<usize>,
     /// The cell the keys are on inside a focused step grid.
     cell: Option<loom_canvas::FocusedCell>,
+    /// The key the keys are on inside a focused Keys widget.
+    piano: Option<u8>,
+    /// The part selected inside a focused curve.
+    curve: Option<loom_canvas::FocusedCurve>,
     port: Option<loom_canvas::PortRef>,
     /// The part of a panel in Edit.
     edited: Option<UiId>,
     typed: Option<(u32, usize)>,
     covered: bool,
+    /// True while icons view shows, where a part's focus is its icon's.
+    icons: bool,
 }
 
 impl CanvasElement {
@@ -172,6 +178,13 @@ impl CanvasElement {
         let input = match app.still {
             Some(still) => CanvasInput::still(&app.view_model(view), still, app.clock.now()),
             None => CanvasInput::default(),
+        };
+        // The larger view opens for one widget, whose focus request stands
+        // as it opens.
+        let input = if view == View::Larger {
+            input.taking_the_standing_focus()
+        } else {
+            input
         };
         Self {
             view,
@@ -203,10 +216,13 @@ impl CanvasElement {
             control: app.view_focus(self.view),
             handle: app.a11y.handle,
             cell: app.a11y.cell,
+            piano: app.a11y.piano,
+            curve: app.a11y.curve,
             port: app.session.outline.focus_port,
             edited: self.edited_part(app),
             typed,
             covered: !app.pointer_reaches_window(),
+            icons: app.session.icons.shown,
         }
     }
 
@@ -249,6 +265,22 @@ impl CanvasElement {
         if self.view == View::Pane {
             return part;
         }
+        // In icons view only the icons have nodes: a focused port, control,
+        // or field is held by its module's icon, and has the focus again
+        // on the way in (zoom-to-icons.md, rule 18).
+        let part = match part {
+            Some(id) if app.session.icons.shown => {
+                let canvas = crate::a11y::tree::canvas_id();
+                let module = match id.keys().get(canvas.keys().len()) {
+                    Some(IdKey::Number(module)) if id.keys().len() > canvas.keys().len() + 1 => {
+                        u32::try_from(*module).ok()
+                    }
+                    _ => None,
+                };
+                Some(module.map_or(id, crate::a11y::tree::tile_id))
+            }
+            part => part,
+        };
         part.or_else(|| {
             let mut selected = app.session.selection.iter();
             match (selected.next(), selected.next()) {
@@ -547,6 +579,7 @@ impl Custom<App> for CanvasElement {
         match self.view {
             View::Canvas => app.canvas_has_a_part(),
             View::Pane => app.view_focus(self.view).is_some() || self.edited_part(app).is_some(),
+            View::Larger => app.view_focus(self.view).is_some(),
         }
     }
 
@@ -582,7 +615,17 @@ impl Custom<App> for CanvasElement {
         }
         let snapshot = app.ui_snapshot();
         let ids = app.a11y_canvas_ids(&snapshot, Some(view));
-        access::canvas_nodes(self.view, &snapshot, &view, typed.as_ref(), list.as_ref(), &ids, nodes);
+        let icons = app.session.icons.map.as_ref();
+        access::canvas_nodes(
+            self.view,
+            &snapshot,
+            &view,
+            icons,
+            typed.as_ref(),
+            list.as_ref(),
+            &ids,
+            nodes,
+        );
     }
 
     /// What the canvas's nodes read beyond live values, as one number:
@@ -607,17 +650,43 @@ impl Custom<App> for CanvasElement {
             app.session.patch_map.generation.hash(&mut hash);
             // A step grid's cells, and the cell the keys are on with its
             // grab, which its node says.
-            app.session.data_widgets.views().generation().hash(&mut hash);
+            app.session
+                .data_widgets
+                .views_in(self.view)
+                .generation()
+                .hash(&mut hash);
             // The imported tuning a Tuning select says it plays.
             app.imported_names().hash(&mut hash);
             app.a11y
                 .cell
                 .map(|cell| (cell.lane, cell.step, cell.grab))
                 .hash(&mut hash);
+            // The part selected inside a curve, with its grab and the
+            // slider a screen reader focused.
+            (app.a11y.curve, app.a11y.curve_level).hash(&mut hash);
             app.map_view().is_some().hash(&mut hash);
             app.pointer_reaches_window().hash(&mut hash);
+            // Whether a panel covers the widgets' nodes, and which tile the
+            // larger view takes from the canvas (a11y.rs, `a11y_widget_ids`).
+            matches!(
+                app.input_owner(),
+                crate::input_owner::InputOwner::Canvas | crate::input_owner::InputOwner::Larger
+            )
+            .hash(&mut hash);
+            app.session
+                .larger
+                .shown
+                .as_ref()
+                .map(|shown| (shown.module, shown.widget))
+                .hash(&mut hash);
             app.session.pane.edit.version().hash(&mut hash);
-            let camera = self.input.view(Rect::default()).camera;
+            // Icons view, its camera, and the map its nodes are placed by.
+            let view = self.input.view(Rect::default());
+            view.icons
+                .map(|icons| (icons.origin.x.to_bits(), icons.origin.y.to_bits(), icons.zoom.to_bits()))
+                .hash(&mut hash);
+            app.session.icons.map.as_ref().map(|map| map.key).hash(&mut hash);
+            let camera = view.camera;
             (
                 camera.origin.x.to_bits(),
                 camera.origin.y.to_bits(),
@@ -712,7 +781,7 @@ impl CustomGpu<App> for CanvasElement {
         let relative = |point: Point| Point::new(point.x / line.zoom, point.y / line.zoom);
         let style = app.canvas_model().drawn_style();
         let colour = style.signal(line.signal);
-        let cable = loom_canvas::Cable::new(relative(line.start), relative(line.at), colour, false, style).focused();
+        let cable = loom_canvas::Cable::new(relative(line.start), relative(line.at), colour, false, style);
         renderer.prepare_cable(gpu.device, gpu.queue, cable, line.zoom, gpu.target);
     }
 
@@ -733,7 +802,7 @@ impl CustomGpu<App> for CanvasElement {
 /// a script) take too, so they land where the canvas draws. While there is
 /// one theme it is the compiled dark one, the canvas model's default.
 pub(crate) fn canvas_style() -> &'static loom_style::Style {
-    &loom_style::DARK
+    loom_style::dark()
 }
 
 /// The cable an output drag shows across the window: from its port to the
@@ -824,7 +893,8 @@ impl App {
             .into_iter()
             .find(|crumb| crumb.current)
             .map(|crumb| crumb.text);
-        view.panel_with(canvas_id(), Layer::Panels, level, |level| {
+        let empty = self.level_is_new();
+        view.panel_with(canvas_id(), Layer::Panels, (level, empty), |(level, empty)| {
             // A focus stop that Tab passes over: Tab reaches the canvas as
             // the window's home, and a press, a screen reader's Focus, or a
             // focus effect focuses it (ui-layer.md, section 6, rule 2).
@@ -832,7 +902,7 @@ impl App {
                 .width(loom_ui::Length::FILL)
                 .height(loom_ui::Length::FILL)
                 .focus_target()
-                .access(canvas_access(level.as_deref()))
+                .access(canvas_access(level.as_deref(), *empty))
         });
     }
 
@@ -883,7 +953,7 @@ impl App {
 
     /// What every view's model shows: `scene`, drawn with what moves in it,
     /// and what the keys and a screen reader do there.
-    fn base_model<'a>(
+    pub(crate) fn base_model<'a>(
         &'a self,
         view: View,
         scene: &'a loom_canvas::Scene,
@@ -893,11 +963,11 @@ impl App {
         let (typed_key, typed) = self.a11y.typed_request();
         let (list_key, list) = self.a11y.list_request();
         CanvasModel::new(scene, self.view_selection(view))
-            .style(canvas_style())
+            .style(self.drawn_style())
             .display_scale(self.window_scale)
             .reduced_motion(self.motion_reduced())
             .values(&self.session.values)
-            .data(self.session.data_widgets.views())
+            .data(self.session.data_widgets.views_in(view))
             .current_cells(self.session.grid_cells.current())
             .traces(&self.session.traces)
             .newest(&self.session.face_traces)
@@ -906,6 +976,8 @@ impl App {
             .focus_request(focus_key, focus)
             .focus_handle(self.a11y.focus_handle)
             .focus_cell(self.a11y.focus_cell)
+            .focus_piano(self.a11y.focus_piano)
+            .focus_curve(self.a11y.focus_curve)
             .focus_typing(self.a11y.focus_typing)
             .edit_group(self.edit_group_in(view))
             .typed_check(|module, widget, text| self.typed_check(module, widget, text))
@@ -913,6 +985,26 @@ impl App {
             .typed_request(typed_key, typed)
             .list_request(list_key, list)
             .learn(self.session.learn.shown())
+            .empty_hint(self.level_is_new().then_some(access::EMPTY_HINT))
+    }
+
+    /// True while the level shown holds nothing the player added: no
+    /// modules, or only the patch's Transport, which every patch has, and
+    /// an audio output. Its hint goes with the first module
+    /// (visual-system.md, The empty patch). A patch that shows one module on
+    /// purpose, the module view's or a module sheet's, is never new, even
+    /// when its module is the Transport or an audio output.
+    pub(crate) fn level_is_new(&self) -> bool {
+        if self.session.one_module {
+            return false;
+        }
+        let graph = self.session.controller.graph();
+        let given = [loom_modules::transport::TRANSPORT.id, loom_modules::io::AUDIO_OUT.id];
+        self.session.scene.modules().iter().all(|module| {
+            graph
+                .node(loom_core::ModuleId(module.id))
+                .is_some_and(|node| given.contains(&node.descriptor.id))
+        })
     }
 
     /// The open edit group as `view` is shown it: the one view that has the
@@ -921,6 +1013,12 @@ impl App {
     fn edit_group_in(&self, view: View) -> loom_canvas::EditGroupView {
         use crate::edits::ArrowGroup;
         use loom_canvas::EditGroupView;
+        // Under an open larger view the other views hear of no group. They
+        // have no keys, so each would end the group on its next turn, and a
+        // screen reader's repeated Increment would be many undo steps.
+        if self.session.larger.shown.is_some() && view != View::Larger {
+            return EditGroupView::Closed;
+        }
         // A step grid's click waits for a second press, and a drag's wait
         // for room for the moment the status line says so. The pointer, not
         // the keys, made it, so the view that drew the grid wakes for it
@@ -928,7 +1026,14 @@ impl App {
         if let Some(due) = self.grid_group_due() {
             return EditGroupView::Open { due };
         }
-        if (view == View::Pane) != self.view_has_focus(View::Pane) {
+        // Only the view with the keys hears the key that ends the group:
+        // the Panel pane or the larger view while it has the focus, else
+        // the canvas.
+        let holder = [View::Pane, View::Larger]
+            .into_iter()
+            .find(|view| self.view_has_focus(*view))
+            .unwrap_or(View::Canvas);
+        if view != holder {
             return EditGroupView::Closed;
         }
         // Quick presses of an arrow on a panel that is arranged wait as
@@ -984,7 +1089,8 @@ impl App {
             .centre_request(self.session.outline.centre.0, self.session.outline.centre.1)
             .expose_tip(self.pane_open.then_some(crate::pane::edit::expose::EXPOSE_TIP))
             .expose_check(|module, widgets| self.shows_expose_tip(module, widgets))
-            .animate(self.animating);
+            .animate(self.animating)
+            .icons(self.session.icons.map.as_ref());
         if let Some(still) = self.still {
             model = model.still(still);
         }
@@ -996,6 +1102,7 @@ impl App {
 }
 
 pub(crate) mod access;
+pub(crate) mod icons;
 mod view;
 
 pub(crate) use access::{canvas_access, canvas_nodes};

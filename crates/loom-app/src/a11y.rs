@@ -31,8 +31,52 @@ use crate::places::Places;
 use accesskit::ActionRequest;
 use loom_core::ModuleId;
 
+/// The name of a crossing grid's group (panel-widgets.md, Crossing grid,
+/// Screen reader).
+pub(crate) const CROSSINGS: &str = "Crossings";
+
 pub(crate) mod actions;
 pub(crate) mod tree;
+
+/// The key a widget's ID is made under: its kind, from the panel's
+/// description, not from how the widget is drawn, so the kind agrees with
+/// the names `locate` takes. `node` is the module that draws `tile`.
+fn widget_key(
+    graph: &loom_core::Graph,
+    hierarchy: &loom_patch::Hierarchy,
+    node: Option<&loom_core::Node>,
+    tile: u32,
+    index: usize,
+) -> tree::WidgetKey {
+    let control =
+        crate::surface::is_control(graph, hierarchy, tile, index) || crate::surface::is_inert(hierarchy, tile, index);
+    let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
+    let face = described.is_some_and(|w| w.face_spec().is_some());
+    let grid = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
+    let curve = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Curve { .. }));
+    let keys = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Keys { .. }));
+    let show = described.is_some_and(|w| w.shows_grid().is_some());
+    let chord = described.and_then(|w| w.picks_chord());
+    if let Some((_, field)) = chord {
+        tree::WidgetKey::Chord(field.word())
+    } else if face {
+        tree::WidgetKey::Face
+    } else if grid {
+        tree::WidgetKey::Grid
+    } else if curve {
+        tree::WidgetKey::Curve
+    } else if keys {
+        tree::WidgetKey::Keys
+    } else if show {
+        tree::WidgetKey::Show
+    } else if !control {
+        tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile, index))
+    } else if node.is_some() {
+        tree::WidgetKey::Param
+    } else {
+        tree::WidgetKey::Exposed
+    }
+}
 
 #[cfg(test)]
 mod tests;
@@ -95,6 +139,11 @@ pub(crate) struct Access {
     /// The cell of a step grid the last focus request puts the keys on, as
     /// lane and step.
     pub(crate) focus_cell: Option<(usize, usize)>,
+    /// The key of a Keys widget the last focus request puts the keyboard
+    /// on, from C.
+    pub(crate) focus_piano: Option<u8>,
+    /// The point or segment of a curve the last focus request selects.
+    pub(crate) focus_curve: Option<loom_canvas::CurvePart>,
     /// True when the last focus request opens the typed field on its cell:
     /// the cell menu's "Set value…".
     pub(crate) focus_typing: bool,
@@ -103,9 +152,20 @@ pub(crate) struct Access {
     /// The cell the keyboard is on inside the focused step grid, as the
     /// canvas last said.
     pub(crate) cell: Option<loom_canvas::FocusedCell>,
+    /// The key the keyboard is on inside the focused Keys widget, from C,
+    /// as the canvas last said.
+    pub(crate) piano: Option<u8>,
+    /// The part selected inside the focused curve, as the canvas last said.
+    pub(crate) curve: Option<loom_canvas::FocusedCurve>,
+    /// The point whose height slider a screen reader focused: the tree
+    /// reports that slider, not its place across, while that point is the
+    /// one selected.
+    pub(crate) curve_level: Option<loom_canvas::CurvePart>,
     /// Where the canvas is, with its camera, as of the last update: where a
     /// tile's menu opens when a screen reader asks for it.
     pub(crate) canvas: Option<loom_canvas::CanvasView>,
+    /// Where the larger view's body is, likewise, while it is open.
+    pub(crate) larger: Option<loom_canvas::CanvasView>,
     /// The open value field of the canvas or of the Panel pane, as of the
     /// last update.
     pub(crate) typed: Option<loom_canvas::CanvasTyped>,
@@ -143,8 +203,13 @@ impl Access {
         self.focus_request.2 = None;
         self.focus_handle = None;
         self.focus_cell = None;
+        self.focus_piano = None;
+        self.focus_curve = None;
+        self.curve_level = None;
         self.focus_typing = false;
         self.handle = None;
+        self.piano = None;
+        self.curve = None;
         self.typed = None;
         self.typed_request.1 = None;
         self.list = None;
@@ -267,7 +332,17 @@ impl crate::App {
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_canvas_ids(&snapshot, Some(view));
         // An open list's rows are not located: a script picks by `set`.
-        crate::canvas::canvas_nodes(shown, &snapshot, &view, places.typed.as_ref(), None, &ids, &mut nodes);
+        let icons = self.session.icons.map.as_ref();
+        crate::canvas::canvas_nodes(
+            shown,
+            &snapshot,
+            &view,
+            icons,
+            places.typed.as_ref(),
+            None,
+            &ids,
+            &mut nodes,
+        );
         nodes.bounds_of(&id.keys()[shown.id().keys().len()..])
     }
 
@@ -293,7 +368,13 @@ impl crate::App {
         let graph = self.session.controller.graph();
         let hierarchy = &self.session.hierarchy;
         let mut ids = tree::WidgetIds::default();
-        if !self.pointer_reaches_window() {
+        // The larger view is a modal over the canvas but is no cover for
+        // its own widget, whose nodes say what has the keys.
+        let owner = self.input_owner();
+        if !matches!(
+            owner,
+            crate::input_owner::InputOwner::Canvas | crate::input_owner::InputOwner::Larger
+        ) {
             ids.set_covered();
         }
         ids.focused_port = self.session.outline.focus_port;
@@ -393,6 +474,17 @@ impl crate::App {
                 self.session.pane.scene.module(pane.tile.id),
             );
         }
+        // The larger view's widget is its tile's while it is open: the
+        // dialog is modal, and the tile it covers gives no nodes.
+        if let Some(larger) = &snapshot.larger {
+            let under = crate::larger::body_id().with(larger.tile.id);
+            self.add_widget_ids(
+                &mut ids,
+                &larger.tile,
+                &under,
+                self.session.larger.scene.module(larger.tile.id),
+            );
+        }
         ids
     }
 
@@ -409,33 +501,7 @@ impl crate::App {
         let hierarchy = &self.session.hierarchy;
         let node = graph.node(ModuleId(crate::surface::part_tile(hierarchy, tile.id)));
         let widgets = (0..tile.widgets.len()).map(|index| {
-            // From the panel's description, not from how the widget is
-            // drawn, so the kind agrees with the names `locate` takes.
-            let control = crate::surface::is_control(graph, hierarchy, tile.id, index)
-                || crate::surface::is_inert(hierarchy, tile.id, index);
-            let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
-            let face = described.is_some_and(|w| w.face_spec().is_some());
-            let grid = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
-            let curve = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Curve { .. }));
-            let show = described.is_some_and(|w| w.shows_grid().is_some());
-            let chord = described.and_then(|w| w.picks_chord());
-            let kind = if let Some((_, field)) = chord {
-                tree::WidgetKey::Chord(field.word())
-            } else if face {
-                tree::WidgetKey::Face
-            } else if grid {
-                tree::WidgetKey::Grid
-            } else if curve {
-                tree::WidgetKey::Curve
-            } else if show {
-                tree::WidgetKey::Show
-            } else if !control {
-                tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile.id, index))
-            } else if node.is_some() {
-                tree::WidgetKey::Param
-            } else {
-                tree::WidgetKey::Exposed
-            };
+            let kind = widget_key(graph, hierarchy, node, tile.id, index);
             (kind, crate::surface::widget_name(graph, hierarchy, tile.id, index))
         });
         ids.add_tile(tile.id, under, widgets);
@@ -443,6 +509,10 @@ impl crate::App {
             ids.set_focus(module, widget);
             ids.focus_handle = self.a11y.handle;
             ids.focus_cell = self.a11y.cell;
+            ids.focus_piano = self.a11y.piano;
+            ids.focus_curve = self.a11y.curve;
+            ids.focus_curve_level =
+                self.a11y.curve_level.is_some() && self.a11y.curve_level == self.a11y.curve.map(|curve| curve.part);
         }
         // What each widget is: its kind from the scene its view draws, and
         // its range from the parameter the control moves.
@@ -455,9 +525,31 @@ impl crate::App {
                 // A chord list names the step it edits (p2-modules.md, The
                 // chord picker).
                 name
-            } else if !view.label.is_empty() {
+            } else if !view.label.is_empty() && !view.level {
+                // A caption names its control, except on a box level with a
+                // grid's cells, whose caption heads a column: that box is
+                // named by its parameter, below (panels.md, Level with a
+                // grid's rows).
                 view.label.clone()
-            } else if matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)) {
+            } else if let Some(keys) = self
+                .session
+                .values
+                .get(tile.id, index)
+                .and_then(|value| value.keys.as_ref())
+            {
+                // The toolbar is named by its module and the notes it plays:
+                // "Keyboard, C4 to B4" (panel-widgets.md, Keys).
+                let module = node.map_or("Keys", |node| node.descriptor.name);
+                format!("{module}, {}", keys.range_words())
+            } else if let loom_canvas::WidgetViewKind::Light { beside: Some(port), .. } = view.kind {
+                // A lamp beside a jack is named for its port (module-faces.md,
+                // A lamp beside one jack).
+                node.and_then(|node| node.descriptor.outputs.get(port))
+                    .map_or_else(String::new, |port| port.label.to_string())
+            } else if matches!(
+                view.kind,
+                loom_canvas::WidgetViewKind::Grid(_) | loom_canvas::WidgetViewKind::Ring { .. }
+            ) {
                 // A step grid draws no caption: its slot's label names it,
                 // as its hover text's title does, never the slot's ID.
                 view.hover.title.clone()
@@ -490,10 +582,12 @@ impl crate::App {
             // A surface's control keeps the name its user gave it. A module's
             // control with no caption is named by its parameter's label.
             let name = match main {
+                _ if matches!(view.kind, loom_canvas::WidgetViewKind::Crossings(_)) => CROSSINGS.to_string(),
                 Some((spec, _)) if node.is_some() && uncaptioned => spec.label.to_string(),
                 Some((spec, _)) if node.is_some() => whole_name(name, spec.label),
                 _ => name,
             };
+            let value = self.session.values.get(tile.id, index);
             ids.set_detail(
                 tile.id,
                 index,
@@ -503,7 +597,7 @@ impl crate::App {
                     values: [main, second].map(|part| part.and_then(|(_, value)| value)),
                     main: main.map(|(spec, _)| spec),
                     second: second.map(|(spec, _)| spec),
-                    reading: self.session.values.get(tile.id, index).and_then(|value| value.reading),
+                    reading: value.and_then(|value| value.reading),
                     limit: crate::surface::front_limit(
                         graph,
                         hierarchy,
@@ -511,16 +605,21 @@ impl crate::App {
                         crate::surface::WidgetIndex(index),
                     ),
                     resets_clip: self.meter_takes_click(tile.id, view),
+                    // A curve's points, as the canvas draws them.
+                    curve: matches!(view.kind, loom_canvas::WidgetViewKind::Curve(_))
+                        .then(|| self.session.data_widgets.views().curve(tile.id, index).cloned())
+                        .flatten(),
                     // A step grid's cells, as the canvas draws them.
                     grid: matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)).then(|| {
-                        let widgets = &self.session.data_widgets;
-                        tree::GridCells {
-                            data: widgets.views().grid(tile.id, index).cloned().unwrap_or_default(),
-                            spoken: widgets.spoken(tile.id, index).to_vec(),
-                            first: widgets.views().first(tile.id, index),
-                        }
+                        let shown = self.view_of_tile(tile.id);
+                        self.session.data_widgets.cells_in(shown, tile.id, index)
                     }),
                     about,
+                    keys: value.and_then(|value| value.keys.clone()),
+                    crossings: value.and_then(|value| value.crossings.clone()).map(|cells| {
+                        let level = of(loom_canvas::ControlPart::Level(0)).map(|(spec, _)| spec);
+                        tree::CrossingsDetail { cells, level }
+                    }),
                 },
             );
         }
@@ -591,7 +690,7 @@ impl crate::App {
                     crate::patches::patches_id(),
                 )
             }),
-            InputOwner::TileMenu | InputOwner::ProbeMenu | InputOwner::RecentList => self
+            InputOwner::TileMenu | InputOwner::ProbeMenu => self
                 .runtime_menu()
                 .map(|menu| (accesskit::Role::Menu, menu.label, menu.id)),
             _ => None,
@@ -616,7 +715,7 @@ impl crate::App {
         if request.action != accesskit::Action::SetValue || !self.pointer_reaches_window() {
             return None;
         }
-        // A Depth slider of the runtime's matrix, in percent, as the slider
+        // A depth box of the runtime's matrix, in percent, as the box
         // reports it.
         if target.is_under(&crate::matrix::panel::matrix_id()) {
             if !self.matrix_owns() {
@@ -648,7 +747,10 @@ impl crate::App {
     ) -> Vec<crate::Message> {
         use crate::edits::ReaderEvent;
         let messages = crate::panel_actions::messages(item, request.action, request.data.as_ref());
-        let joins = item.groups && actions::joins_group(request.action);
+        // A value set as text is one undo step of its own, as a typed value
+        // committed with Enter is, even on a value box whose steps group.
+        let typed = matches!(request.data, Some(accesskit::ActionData::Value(_)));
+        let joins = item.groups && actions::joins_group(request.action) && !typed;
         if messages.is_empty() {
             if !joins {
                 self.reader_event(ReaderEvent::Close);
@@ -731,6 +833,9 @@ impl crate::App {
             .filter(|id| {
                 id.is_under(&crate::overlays::access::question_id())
                     || id.is_under(&crate::overlays::access::help_id())
+                    || (self.session.larger.shown.is_some()
+                        && id.is_under(&crate::larger::larger_id())
+                        && !id.is_under(&crate::larger::body_id()))
                     || id.is_under(&crate::licence_chooser::panel::licence_id())
                     || id.is_under(&crate::settings::preferences_id())
                     || self.runtime_menu().is_some_and(|menu| id.is_under(&menu.id))
@@ -751,6 +856,7 @@ impl crate::App {
                 accesskit::Action::Click => self
                     .question_click(&id)
                     .or_else(|| self.help_click(&id))
+                    .or_else(|| self.larger_click(&id))
                     .or_else(|| self.chooser_click(&id))
                     .or_else(|| self.preferences_click(&id))
                     .or_else(|| self.menu_click(&id))
@@ -778,8 +884,9 @@ impl crate::App {
             };
         }
         // An open panel owns input, as it does for the pointer: the
-        // canvas behind it does not change.
-        if !self.pointer_reaches_window() {
+        // canvas behind it does not change. The larger view's own widget
+        // acts, as it does on its tile.
+        if !self.reader_reaches(target) {
             return Vec::new();
         }
         // In Edit, the items of the pane's panel and its grip are what can
@@ -879,8 +986,13 @@ impl crate::App {
             // It changes nothing in the patch, and Focus on a tile does
             // nothing (ui-layer.md, section 7, rules 9 and 20).
             if let Some(control) = actions::focus_target(&snapshot, &ids, target) {
-                let inside = (actions::focus_handle(&ids, target), actions::focus_cell(&ids, target));
+                let inside = Inside {
+                    handle: actions::focus_handle(&ids, target),
+                    cell: actions::focus_cell(&ids, target),
+                    curve: actions::focus_curve(&ids, target),
+                };
                 self.focus_canvas_control(control, inside);
+                self.a11y.focus_piano = actions::focus_piano(&ids, target);
             }
             return Vec::new();
         }
@@ -898,11 +1010,17 @@ impl crate::App {
     /// Moves the keyboard focus to `control` in the view that shows it, and
     /// inside it to a face's handle or a step grid's cell, as lane and
     /// step, for a screen reader.
-    fn focus_canvas_control(&mut self, control: (u32, usize), (handle, cell): (Option<usize>, Option<(usize, usize)>)) {
+    fn focus_canvas_control(&mut self, control: (u32, usize), inside: Inside) {
+        let Inside { handle, cell, curve } = inside;
         let view = self.view_of_tile(control.0);
         self.a11y.focus_request = (self.a11y.focus_request.0 + 1, view, Some(control));
         self.a11y.focus_handle = handle;
         self.a11y.focus_cell = cell;
+        self.a11y.focus_piano = None;
+        self.a11y.focus_curve = curve.map(|(part, _)| part);
+        // A Focus on a point's height reports that slider, not its place
+        // across, until the keys move the selection.
+        self.a11y.curve_level = curve.filter(|&(_, level)| level).map(|(part, _)| part);
         self.a11y.focus_typing = false;
         self.effect(loom_ui::Effects::redraw());
         // The keys go with the focus, by the path a press on the canvas
@@ -913,6 +1031,7 @@ impl crate::App {
         match view {
             View::Canvas => self.canvas_event(loom_canvas::CanvasEvent::PointerDown),
             View::Pane => self.pane_event(loom_canvas::CanvasEvent::PointerDown),
+            View::Larger => self.larger_event(loom_canvas::CanvasEvent::PointerDown),
         }
         // The runtime's focus goes to the view, which then reports the
         // control as the focused part.
@@ -927,7 +1046,13 @@ impl crate::App {
     /// menu). The focus goes to the canvas as a screen reader's Focus on
     /// the cell takes it.
     pub(crate) fn type_on_cell(&mut self, control: (u32, usize), cell: (usize, usize)) {
-        self.focus_canvas_control(control, (None, Some(cell)));
+        self.focus_canvas_control(
+            control,
+            Inside {
+                cell: Some(cell),
+                ..Inside::default()
+            },
+        );
         self.a11y.focus_typing = true;
     }
 
@@ -947,7 +1072,7 @@ impl crate::App {
         };
         self.reader_event(crate::edits::ReaderEvent::Close);
         if open {
-            self.focus_canvas_control(control, (None, None));
+            self.focus_canvas_control(control, Inside::default());
         }
         self.a11y.request_list(control, open);
         self.effect(loom_ui::Effects::redraw());
@@ -971,7 +1096,7 @@ impl crate::App {
         if self.session.edits.arrow_group() == crate::edits::ArrowGroup::Held {
             return Vec::new();
         }
-        if !self.pointer_reaches_window() {
+        if !self.reader_reaches(id) {
             return Vec::new();
         }
         if self.is_edited_part(id) {
@@ -1004,31 +1129,40 @@ impl crate::App {
         // a display it opens the same menu for that widget (panels.md,
         // Canvas context menu).
         if action == accesskit::Action::ShowContextMenu {
-            // On a step grid's cell, the menu has the cell's items first, as
-            // a right-click on it gives (panel-widgets.md, Step grid, Context
-            // menu). A chord cell offers no menu.
-            let (module, widget, cell) = match tree::tile_of(id) {
-                Some(module) => (module, None, None),
-                None => match ids.find_piece(id) {
-                    Some((module, widget, tree::Piece::Whole)) => (module, Some(widget), None),
-                    Some((module, widget, tree::Piece::Cell { lane, step })) => {
-                        (module, Some(widget), Some((lane, step)))
-                    }
-                    _ => return Vec::new(),
-                },
-            };
-            let Some((tile, view)) = snapshot.tiles.iter().find(|t| t.id == module).zip(self.a11y.canvas) else {
+            let Some((module, widget, cell, point)) = actions::menu_target(&ids, id) else {
                 return Vec::new();
             };
-            let corner = view
-                .camera
-                .to_screen(loom_ui_core::Point::new(tile.bounds.x, tile.bounds.y));
+            // In the larger view it opens at the cell, or else at the corner
+            // of the widget, whose tile has no frame there.
+            let shown = match self.view_of_tile(module) {
+                View::Larger => widget
+                    .and_then(|widget| {
+                        let tile = self.session.larger.scene.module(module)?;
+                        let corner = tile.widget_bounds(widget)?.position();
+                        Some(match (&tile.panel.widgets.get(widget)?.kind, cell) {
+                            (loom_canvas::WidgetViewKind::Grid(view), Some((lane, step))) => {
+                                let place = loom_canvas::GridPlace::new(corner, 0);
+                                view.cell_rect(place, lane, step).position()
+                            }
+                            _ => corner,
+                        })
+                    })
+                    .zip(self.a11y.larger),
+                _ => (snapshot.tiles.iter().find(|tile| tile.id == module))
+                    .map(|tile| loom_ui_core::Point::new(tile.bounds.x, tile.bounds.y))
+                    .zip(self.a11y.canvas),
+            };
+            let Some((corner, view)) = shown else {
+                return Vec::new();
+            };
+            let corner = view.camera.to_screen(corner);
             let event = loom_canvas::CanvasEvent::TileMenu {
                 module,
                 widget,
                 at: loom_ui_core::Point::new(view.bounds.x + corner.x, view.bounds.y + corner.y),
                 area: view.bounds,
                 cell,
+                point,
                 by_key: true,
             };
             self.reader_event(ReaderEvent::Close);
@@ -1180,7 +1314,7 @@ impl crate::App {
     /// a panel's part focused, send `Effects::unfocus` too (ui-layer.md,
     /// section 9, rule 6).
     pub(crate) fn canvas_part_takes_focus(&self, id: &loom_ui_core::UiId) -> bool {
-        if !self.pointer_reaches_window() {
+        if !self.reader_reaches(id) {
             return false;
         }
         if self.is_edited_part(id) {
@@ -1237,4 +1371,17 @@ fn reader_node(id: &loom_ui_core::UiId) -> u64 {
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     id.hash(&mut hash);
     hash.finish()
+}
+
+/// Where a screen reader's Focus puts the keys inside a canvas control: a
+/// face's handle, a step grid's cell as lane and step, or a curve's point
+/// or segment, with true for a point's height slider.
+#[derive(Debug, Clone, Copy, Default)]
+struct Inside {
+    /// The handle picked inside a face.
+    handle: Option<usize>,
+    /// The cell of a step grid, as lane and step.
+    cell: Option<(usize, usize)>,
+    /// The part of a curve, and true for a point's height.
+    curve: Option<(loom_canvas::CurvePart, bool)>,
 }

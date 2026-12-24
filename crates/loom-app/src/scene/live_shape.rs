@@ -42,6 +42,25 @@ pub(super) fn live_samples(
     solid: &[f32],
     source: &mut LiveSource<'_>,
 ) -> Vec<f32> {
+    let Some(params) = live_params(controller, (id, node), moved, source) else {
+        return Vec::new();
+    };
+    let live = samples(sample, &params, controller.config().sample_rate);
+    if loom_canvas::preview_distance(&live, solid, &loom_style::DARK) < SEEN {
+        return Vec::new();
+    }
+    live
+}
+
+/// The module's parameters at the values it plays now: each in `moved`, those
+/// with an enabled assignment, at its live value, the rest at their knobs'.
+/// `None` when none of them has a live value.
+pub(super) fn live_params(
+    controller: &Controller,
+    (id, node): (ModuleId, &Node),
+    moved: impl IntoIterator<Item = usize>,
+    source: &mut LiveSource<'_>,
+) -> Option<Vec<f32>> {
     let mut params = None;
     for param in moved {
         // A live value is a position. The parameter maps it back to a value
@@ -53,14 +72,7 @@ pub(super) fn live_samples(
             params.get_or_insert_with(|| node.params.clone())[param] = value;
         }
     }
-    let Some(params) = params else {
-        return Vec::new();
-    };
-    let live = samples(sample, &params, controller.config().sample_rate);
-    if loom_canvas::preview_distance(&live, solid, &loom_style::DARK) < SEEN {
-        return Vec::new();
-    }
-    live
+    params
 }
 
 #[cfg(test)]

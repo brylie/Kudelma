@@ -9,7 +9,7 @@ use std::path::PathBuf;
 fn app() -> App {
     let patch = PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/patches/subtractive.ron"
+        "/../../patch-library/patches/subtractive.ron"
     ));
     App::new(Args {
         patch: Some(patch),

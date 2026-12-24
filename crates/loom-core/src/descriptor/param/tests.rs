@@ -111,6 +111,20 @@ fn choice_names_follow_the_value() {
     assert_eq!(GAIN.check_choices(), Ok(()));
 }
 
+/// A patch file tells choices apart by name, so a list never has one twice.
+#[test]
+fn a_list_never_has_a_name_twice() {
+    let twice = param("mode", 0.0, 2.0, 0.0, "")
+        .integer()
+        .choices(&["Warm", "Hard", "Warm"]);
+    assert!(
+        twice
+            .check_choices()
+            .unwrap_err()
+            .contains("two choices have the same name")
+    );
+}
+
 #[test]
 fn results_are_always_valid() {
     for spec in [CUTOFF, GAIN, SEED] {
@@ -438,7 +452,28 @@ fn unplugged_says_what_an_input_plays_and_what_a_cable_leaves_unused() {
         Some(Unplugged {
             input: "phase",
             plays: &["runs at its own rate", ""],
+            cabled: "drives the module in every mode",
             unused: &["rate"],
+        })
+    );
+    assert_eq!(base.options.unplugged, None);
+    assert_eq!(spec.options.choices, base.options.choices);
+}
+
+/// `sets_unplugged` sets what an input plays with no cable from a
+/// parameter with no choices, with its own words for a cable (ADR-0078),
+/// and changes nothing else.
+#[test]
+fn sets_unplugged_says_what_a_source_parameter_plays_and_what_a_cable_does() {
+    let base = std::hint::black_box(param("frequency", 0.1, 20_000.0, 100.0, "Hz"));
+    let spec = base.sets_unplugged("mod", &["plays its own sine"], "replaces the own sine", &[]);
+    assert_eq!(
+        spec.options.unplugged,
+        Some(Unplugged {
+            input: "mod",
+            plays: &["plays its own sine"],
+            cabled: "replaces the own sine",
+            unused: &[],
         })
     );
     assert_eq!(base.options.unplugged, None);
@@ -565,6 +600,112 @@ fn centred_words_need_a_centre() {
         above_typed: "",
     });
     assert!(empty.check_choices().unwrap_err().contains("empty"));
+}
+
+/// The Ring Modulator's Mix words for a test.
+const RING_MIX: MixWords = MixWords {
+    dry: "Dry",
+    middle: "AM",
+    wet: "Ring",
+    middle_width: 0.02,
+};
+
+/// A mix from 0 to 1 that reads as the Ring Modulator's does.
+fn ring_mix() -> ParamSpec {
+    param("mix", 0.0, 1.0, 1.0, "").mix_words(&RING_MIX)
+}
+
+/// Mix words follow the value: "Dry" at 0 only, "AM" from 0.48 to 0.52,
+/// "Ring" at 1 only, and a share with the top's word between, from 1% to
+/// 99% (shapers.md, Ring Modulator parameters).
+#[test]
+fn mix_words_follow_the_value() {
+    let spec = ring_mix();
+    for (value, text) in [
+        (0.0, "Dry"),
+        (0.001, "1% ring"),
+        (0.3, "30% ring"),
+        (0.479, "48% ring"),
+        (0.48, "AM"),
+        (0.5, "AM"),
+        (0.52, "AM"),
+        (0.521, "52% ring"),
+        (0.7, "70% ring"),
+        (0.999, "99% ring"),
+        (1.0, "Ring"),
+    ] {
+        assert_eq!(spec.value_text(value), text, "{value}");
+    }
+    assert_eq!(spec.range_text(), "0 to 1 (shown as Dry to Ring)");
+    assert_eq!(spec.default_text(), "Ring");
+}
+
+/// A mix with words is typed as a number, a word, or a share of the way
+/// to the top, with or without the top's word.
+#[test]
+fn mix_words_are_typed_as_numbers_or_words() {
+    let spec = ring_mix();
+    for (text, value) in [
+        ("0.7", 0.7),
+        ("dry", 0.0),
+        ("Ring", 1.0),
+        ("am", 0.5),
+        ("70% ring", 0.7),
+        ("70 ring", 0.7),
+        ("70%", 0.7),
+        ("300% ring", 1.0),
+    ] {
+        assert_eq!(spec.parse_value_text(text), Ok(value), "{text}");
+    }
+    for text in ["wet", "ring 70", "%"] {
+        assert!(spec.parse_value_text(text).is_err(), "{text}");
+    }
+}
+
+/// A mix narrowed on a surface reads and is typed as a share of its own
+/// range, because mix words name places on the full range: at 0.2 to 0.6
+/// the bottom is not "Dry", and "AM" is not a word it takes. The full
+/// range keeps its words.
+#[test]
+fn a_narrowed_mix_reads_as_a_share() {
+    let full = ring_mix();
+    let narrow = full.in_range(ParamRange::new(0.2, 0.6)).as_share(&full);
+    assert_eq!(narrow.value_text(0.2), "0%");
+    assert_eq!(narrow.value_text(0.4), "50%");
+    assert!(narrow.parse_value_text("am").is_err());
+    let typed = narrow.parse_value_text("50%").unwrap();
+    assert!((typed - 0.4).abs() < 1e-6, "{typed}");
+    let whole = full.in_range(ParamRange::new(0.0, 1.0)).as_share(&full);
+    assert_eq!(whole.value_text(0.0), "Dry");
+    assert_eq!(whole.value_text(0.5), "AM");
+}
+
+/// The registry refuses mix words beside another kind of value text, with
+/// an empty word, or with a middle width outside 0 to 0.5.
+#[test]
+fn mix_words_stand_alone() {
+    assert_eq!(ring_mix().check_choices(), Ok(()));
+    let percent = ring_mix().percent();
+    assert!(percent.check_choices().unwrap_err().contains("mix words have no"));
+    static EMPTY: MixWords = MixWords { middle: "", ..RING_MIX };
+    assert!(
+        ring_mix()
+            .mix_words(&EMPTY)
+            .check_choices()
+            .unwrap_err()
+            .contains("empty")
+    );
+    static WIDE: MixWords = MixWords {
+        middle_width: 0.5,
+        ..RING_MIX
+    };
+    assert!(
+        ring_mix()
+            .mix_words(&WIDE)
+            .check_choices()
+            .unwrap_err()
+            .contains("width")
+    );
 }
 
 /// A drive from 0 to 1 that reads as a gain, as the Shaper's: +36 dB at 1.
@@ -756,7 +897,7 @@ fn a_descriptor_can_ask_for_a_percent() {
 
 /// A percent is the value times 100, not the place in the range, so a
 /// share whose range does not start at 0 reads its own value: a swing of
-/// 0.55 of 0.5 to 0.8 reads "55%", a feedback of -0.95 reads "-95%", and
+/// 0.55 of 0.5 to 0.8 reads "55%", a feedback of -0.95 reads "−95%", and
 /// typing "55%" sets 0.55.
 #[test]
 fn a_percent_reads_the_value_times_100() {
@@ -764,10 +905,10 @@ fn a_percent_reads_the_value_times_100() {
     assert_eq!(swing.value_text(0.55), "55%");
     assert_eq!(swing.parse_value_text("55%").unwrap(), 0.55);
     let feedback = param("feedback", -0.95, 0.95, 0.5, "").percent();
-    assert_eq!(feedback.value_text(-0.95), "-95%");
+    assert_eq!(feedback.value_text(-0.95), "\u{2212}95%");
     assert_eq!(feedback.value_text(0.0), "0%");
     assert_eq!(feedback.parse_value_text("-95").unwrap(), -0.95);
-    assert_eq!(feedback.range_text(), "-0.95 to 0.95 (shown as -95% to 95%)");
+    assert_eq!(feedback.range_text(), "-0.95 to 0.95 (shown as \u{2212}95% to 95%)");
 }
 
 /// A percent descriptor exposed on a panel stays a percent of its value,
@@ -907,4 +1048,152 @@ fn a_narrowed_decibel_range_uses_the_whole_travel() {
     // The full range is as before: 0 at the bottom, the floor next.
     assert_eq!(level.denormalize(0.0), 0.0);
     assert_eq!(level.normalize(0.0), 0.0);
+}
+
+/// A key: semitones from middle C that read as a note name.
+const KEY: ParamSpec = param("key", -60.0, 67.0, 0.0, "st").integer().reads_as_note();
+
+/// A MIDI channel where 0 listens to all of them.
+const CHANNEL: ParamSpec = param("channel", 0.0, 16.0, 0.0, "").integer().reads_zero_as("All");
+
+/// A value that reads as a note shows its name, is typed as a name or as
+/// semitones, and its range reads in names too.
+#[test]
+fn a_note_value_reads_and_is_typed_as_a_name() {
+    assert_eq!(KEY.value_text(0.0), "C4");
+    assert_eq!(KEY.value_text(4.0), "E4");
+    assert_eq!(KEY.value_text(-60.0), "C\u{2212}1");
+    assert_eq!(KEY.value_text(67.0), "G9");
+    assert_eq!(KEY.parse_value_text("E4"), Ok(4.0));
+    assert_eq!(KEY.parse_value_text("c#3"), Ok(-11.0));
+    assert_eq!(KEY.parse_value_text("Db3"), Ok(-11.0));
+    assert_eq!(KEY.parse_value_text("C-1"), Ok(-60.0));
+    assert_eq!(KEY.parse_value_text("7"), Ok(7.0));
+    assert!(KEY.parse_value_text("H4").is_err());
+    assert!(
+        KEY.range_text().starts_with("-60 to 67 (shown as C\u{2212}1 to G9)"),
+        "{}",
+        KEY.range_text()
+    );
+    let fine = ParamSpec {
+        options: ParamOptions {
+            integer: false,
+            ..KEY.options
+        },
+        ..KEY
+    };
+    assert_eq!(fine.value_text(4.3), "E4 +30¢");
+}
+
+/// A value with a word for 0 reads the word at 0 and a number elsewhere,
+/// and typing the word sets 0.
+#[test]
+fn a_word_for_zero_reads_and_is_typed() {
+    assert_eq!(CHANNEL.value_text(0.0), "All");
+    assert_eq!(CHANNEL.value_text(3.0), "3");
+    assert_eq!(CHANNEL.parse_value_text("all"), Ok(0.0));
+    assert_eq!(CHANNEL.parse_value_text("5"), Ok(5.0));
+    assert!(
+        CHANNEL.range_text().starts_with("0 to 16 (shown as All to 16)"),
+        "{}",
+        CHANNEL.range_text()
+    );
+}
+
+/// The registry refuses a note value or a word for 0 beside another kind
+/// of text, and a word for 0 that is empty or outside the range.
+#[test]
+fn note_values_and_zero_words_are_checked() {
+    assert!(KEY.check_choices().is_ok());
+    assert!(CHANNEL.check_choices().is_ok());
+    let error = KEY.percent().check_choices().unwrap_err();
+    assert!(error.contains("reads as a note"), "{error}");
+    let error = CHANNEL.reads_zero_as(" ").check_choices().unwrap_err();
+    assert!(error.contains("a word for 0"), "{error}");
+    let above = ParamSpec { min: 1.0, ..CHANNEL };
+    assert!(above.check_choices().unwrap_err().contains("a word for 0"));
+}
+
+/// A fader taper puts each of its points where the taper says, reads in
+/// dB, and maps there and back (module-faces.md, The Levels face).
+#[test]
+fn the_fader_taper_puts_unity_at_three_quarters() {
+    let fader = ParamSpec {
+        name: "level",
+        label: "Level",
+        description: "",
+        min: 0.0,
+        max: 2.0,
+        default: 1.0,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .fader();
+    assert!(fader.options.mapping.reads_in_decibels());
+    assert_eq!(fader.normalize(0.0), 0.0);
+    assert_eq!(fader.normalize(2.0), 1.0);
+    assert!((fader.normalize(1.0) - 0.75).abs() < 1e-5);
+    for (position, db) in FADER_TAPER.iter().copied().take(FADER_TAPER.len() - 1) {
+        let gain = loom_dsp::decibels::db_to_gain(db);
+        assert!((fader.normalize(gain) - position).abs() < 1e-4, "{db} dB");
+        let back = fader.denormalize(position);
+        assert!((back / gain - 1.0).abs() < 1e-3, "{position}: {back} against {gain}");
+    }
+    assert_eq!(fader.denormalize(0.0), 0.0);
+    assert_eq!(fader.denormalize(1.0), 2.0);
+    // Below the lowest point the gain falls straight to silence.
+    let half = fader.denormalize(0.025);
+    assert!((half - loom_dsp::decibels::db_to_gain(-60.0) * 0.5).abs() < 1e-7);
+    // Every position maps there and back, and the travel only rises.
+    let mut last = -1.0;
+    for step in 0..=1000 {
+        let t = step as f32 / 1000.0;
+        let value = fader.denormalize(t);
+        assert!(value >= last, "{t}");
+        last = value;
+        assert!((fader.normalize(value) - t).abs() < 1e-3, "{t}");
+    }
+}
+
+/// A number reads with either minus sign, the hyphen a player types or the
+/// true minus sign (U+2212) the app shows, while a configured word that
+/// holds the minus sign still reads back as written.
+#[test]
+fn either_minus_sign_reads_and_a_word_with_one_reads_back() {
+    let spec = param("offset", -2.0, 2.0, 0.0, "");
+    assert_eq!(spec.read_value_text("-1.5"), Ok(-1.5));
+    assert_eq!(spec.read_value_text("\u{2212}1.5"), Ok(-1.5));
+    let floor = spec.reads_zero_as("\u{2212}\u{221e}");
+    assert_eq!(floor.value_text(0.0), "\u{2212}\u{221e}");
+    assert_eq!(floor.read_value_text(&floor.value_text(0.0)), Ok(0.0));
+    assert_eq!(floor.read_value_text("\u{2212}0.5"), Ok(-0.5));
+}
+
+/// Every kind of value reads a number with either minus sign, after its
+/// words are matched as written: a centred value, a mix, and a value in
+/// whole units whose word for one holds the minus sign itself.
+#[test]
+fn each_kind_reads_either_minus_sign_after_its_words() {
+    let tone = tone();
+    assert_eq!(tone.read_value_text("\u{2212}0.4"), tone.read_value_text("-0.4"));
+    assert_eq!(tone.read_value_text("\u{2212}0.4"), Ok(-0.4));
+    let mix = ring_mix();
+    assert_eq!(mix.read_value_text("\u{2212}0.25"), mix.read_value_text("-0.25"));
+    assert!(mix.read_value_text("\u{2212}0.25").is_ok());
+    let shift = param("shift", -4.0, 4.0, 0.0, "steps").reads_whole("\u{2212}step");
+    assert_eq!(shift.read_value_text("1 \u{2212}step"), Ok(1.0));
+    assert_eq!(shift.read_value_text("\u{2212}2 steps"), Ok(-2.0));
+}
+
+/// A signed value needs a range that runs below 0, and no names, words,
+/// or note name, so a unipolar value never shows a plus.
+#[test]
+fn a_signed_value_runs_below_zero() {
+    assert_eq!(param("offset", -1.0, 1.0, 0.0, "").signed().check_choices(), Ok(()));
+    assert!(param("depth", 0.0, 1.0, 0.0, "").signed().check_choices().is_err());
+    assert!(KEY.signed().check_choices().is_err());
+    let named = param("mode", -1.0, 1.0, 0.0, "")
+        .integer()
+        .choices(&["Down", "Off", "Up"]);
+    assert!(named.signed().check_choices().is_err());
 }

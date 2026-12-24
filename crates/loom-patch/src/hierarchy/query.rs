@@ -1,6 +1,12 @@
 //! Looks up the visible graph and follows connections through boundaries.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080)"
+)]
+
 use super::*;
+use crate::metadata::Credit;
 
 impl Hierarchy {
     /// The id table.
@@ -58,6 +64,22 @@ impl Hierarchy {
             held: None,
             slot: slot.to_string(),
         })
+    }
+
+    /// Gives each Send and Receive of the graph the level it is on, so a
+    /// named link joins on one level only (ADR-0083). The app calls it
+    /// before each commit: a module added, pasted, or moved into a level
+    /// takes its level here.
+    pub fn set_link_scopes(&self, controller: &mut loom_core::Controller) {
+        let links: Vec<ModuleId> = controller
+            .graph()
+            .nodes()
+            .filter(|(_, node)| node.descriptor.role.link().is_some())
+            .map(|(id, _)| id)
+            .collect();
+        for id in links {
+            controller.set_scope(id, &self.level_of(id).0);
+        }
     }
 
     /// The level a tile is shown on.
@@ -125,20 +147,35 @@ impl Hierarchy {
     /// Authors of the sub-patches this patch carries, including parts a
     /// slot holds for later. The caller removes repeated and top-level names.
     pub fn part_authors(&self) -> impl Iterator<Item = &str> {
+        self.part_metadata()
+            .flat_map(|metadata| &metadata.authors)
+            .map(String::as_str)
+    }
+
+    /// Credits of the sub-patches this patch carries, as
+    /// [`Self::part_authors`] finds their authors. The caller removes
+    /// repeats and the patch's own.
+    pub fn part_credits(&self) -> impl Iterator<Item = &Credit> {
+        self.part_metadata().flat_map(|metadata| &metadata.credit_to)
+    }
+
+    /// The metadata of each sub-patch this patch carries, at any depth, the
+    /// parts a slot holds for later last.
+    fn part_metadata(&self) -> impl Iterator<Item = &Metadata> {
         let leaving = self.leaving_paths();
         let live = self
             .instances
             .iter()
             .filter(move |(path, _)| !leaving.covers(path))
             .filter_map(|(_, instance)| self.definitions.get(&instance.key))
-            .flat_map(|definition| &definition.metadata.authors);
+            .map(|definition| &definition.metadata);
         let held = self
             .definitions
             .values()
             .filter_map(|definition| definition.stored.as_ref())
             .flat_map(|part| std::iter::once(&part.definition).chain(part.nested.values()))
-            .flat_map(|definition| &definition.metadata.authors);
-        live.chain(held).map(String::as_str)
+            .map(|definition| &definition.metadata);
+        live.chain(held)
     }
 
     /// The names along a level's path, outermost first, for the breadcrumb.

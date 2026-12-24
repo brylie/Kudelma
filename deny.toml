@@ -50,6 +50,16 @@ confidence-threshold = 0.9
 # The allow list is a policy, not an inventory: keep licences we would
 # accept even if no current dependency uses them.
 unused-allowed-license = "allow"
+# Two permissive licences for the fuzz targets only, which no crate we ship
+# links (docs/dev/fuzzing.md): libFuzzer is LLVM code under NCSA, like
+# BSD-3-Clause, and assert_no_alloc is BSD-1-Clause, BSD-2-Clause without the
+# notice in binaries. The main workspace has assert_no_alloc only in its
+# tests, which this check leaves out. `mise run fuzz-deny` checks them.
+exceptions = [
+    { crate = "libfuzzer-sys", allow = ["NCSA"] },
+    { crate = "assert_no_alloc", allow = ["BSD-1-Clause"] },
+]
+unused-license-exception = "allow"
 
 [bans]
 multiple-versions = "warn"

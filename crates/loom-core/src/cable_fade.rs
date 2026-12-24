@@ -40,8 +40,17 @@ pub const MEMBER_PARAM: &str = "member";
 pub const SUM_FACTOR_PARAM: &str = "factor";
 /// The parameter of a Select that counts its members.
 pub const SELECT_MEMBERS_PARAM: &str = "members";
+/// The parameter of a Select that sets how it fades between members.
+pub const SELECT_FADE_PARAM: &str = "fade";
+/// The parameter of a Stereo Spread Sum that counts its copies.
+pub const SPREAD_SUM_COPIES_PARAM: &str = "copies";
+/// The one output of each module the flattener adds for a mode: the Sum,
+/// the Stereo Spread Sum, the Select, and the Member.
+pub const ADDED_OUT: &str = "out";
 /// The display value a Swap fade sets to 1 once it plays its new part alone.
 pub const SWAP_FADE_DONE: &str = "done";
+/// The Swap fade's parameter that picks its crossfade law.
+pub const SWAP_FADE_LAW_PARAM: &str = "law";
 
 /// The mixers the editor adds. Rule 9 treats cables onto and off them
 /// specially, because a mixer that plays one source alone carries that

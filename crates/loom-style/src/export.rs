@@ -72,8 +72,10 @@ const fn kind_word(kind: Kind) -> &'static str {
         Kind::Rule => "rule",
         Kind::Ratio => "ratio",
         Kind::Angle => "angle",
+        Kind::Duration => "duration",
         Kind::Weight => "weight",
         Kind::Icon => "icon",
+        Kind::FontFamily => "font family",
     }
 }
 
@@ -85,6 +87,8 @@ const fn dtcg_type(kind: Kind) -> Option<&'static str> {
         Kind::Size | Kind::Spacing | Kind::Radius | Kind::Stroke | Kind::Rule => Some("dimension"),
         Kind::Ratio | Kind::Angle => Some("number"),
         Kind::Weight => Some("fontWeight"),
+        Kind::Duration => Some("duration"),
+        Kind::FontFamily => Some("fontFamily"),
         Kind::Icon => None,
     }
 }
@@ -293,9 +297,11 @@ pub fn json(style: &Style) -> String {
         let value = match (token.kind, token.value) {
             (_, Value::Colour(c)) => colour_value(c),
             (Kind::Ratio | Kind::Angle, Value::Number(n)) => number(n),
+            (Kind::Duration, Value::Number(n)) => format!("{{ \"value\": {}, \"unit\": \"ms\" }}", number(n)),
             (_, Value::Number(n)) => format!("{{ \"value\": {}, \"unit\": \"px\" }}", number(n)),
             (_, Value::Weight(weight)) => number(weight.value()),
             (_, Value::Icon(_)) => "null".to_string(),
+            (_, Value::FontFamily(name)) => string(name),
         };
         w.raw("$value", &value);
         let own = doc(&token.path).or_else(|| {

@@ -340,7 +340,7 @@ cargo test -p loom-host-desktop -p loom-app -- --ignored real_input
 **`both-inputs`: Both inputs play.**
 
 ```sh
-cargo run --release -p loom-app -- examples/patches/subtractive.ron
+cargo run --release -p loom-app -- patch-library/patches/subtractive.ron
 ```
 
 - Type `on 60` in Keys, then `off 60`. Then the same in Pad. Both play the patch.
@@ -394,7 +394,7 @@ JSON replies show their results. Listening and unplugging still need a person.
   after the Part 2 script. Check the top-level `audio` field for the device, rate, buffer,
   and callback progress.
 - **`pad-stays-off`:** Start both MIDI controllers and set `LOOM_MIDI_PAD`
-  to the full name of Pad. Start `examples/patches/subtractive.ron` with
+  to the full name of Pad. Start `patch-library/patches/subtractive.ron` with
   `--preferences target/check-midi.ron --control-script examples/dev/check-devices-part-5.jsonl`.
   Check each reply's `inputs` for the ports' open state. Restart the same patch
   without the script and with the same preferences. Confirm that Pad is off

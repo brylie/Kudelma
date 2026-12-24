@@ -6,7 +6,7 @@ use crate::cached::Cached;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::filter::eq::{BUTTERWORTH_Q, Coefficients, Cut, CutCoefficients, CutSide, CutSlope, Section, Shape};
@@ -47,6 +47,7 @@ const fn gain(name: &'static str, label: &'static str, description: &'static str
         unit: "dB",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .smooth(0.005)
 }
 
@@ -157,21 +158,21 @@ pub static EQ: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Eq::new(config))),
     panel: Panel::new(
-        15,
         17,
+        15,
         &[
-            Widget::face(0, 0, 15, 6, &EQ_FACE),
-            Widget::select(0, 6, "low_slope"),
-            Widget::select(9, 6, "high_slope"),
-            Widget::knob(0, 8, "low_cut"),
-            Widget::knob(3, 8, "low_freq"),
-            Widget::knob(3, 11, "low_gain"),
-            Widget::knob(6, 8, "mid_freq"),
-            Widget::knob(6, 11, "mid_gain"),
-            Widget::knob(6, 14, "mid_q"),
-            Widget::knob(9, 8, "high_freq"),
-            Widget::knob(9, 11, "high_gain"),
-            Widget::knob(12, 8, "high_cut"),
+            Widget::face(0, 0, 17, 6, &EQ_FACE),
+            Widget::symbol(0, 6, "low_cut", crate::symbols::SYMBOL_LOWCUT).wide(4),
+            Widget::symbol(4, 6, "low_freq", crate::symbols::SYMBOL_LOWSHELF),
+            Widget::symbol(7, 6, "mid_freq", crate::symbols::SYMBOL_BELL),
+            Widget::symbol(10, 6, "high_freq", crate::symbols::SYMBOL_HIGHSHELF),
+            Widget::symbol(13, 6, "high_cut", crate::symbols::SYMBOL_HIGHCUT).wide(4),
+            Widget::select(0, 9, "low_slope").wide(4),
+            Widget::knob(4, 9, "low_gain").captioned("Gain"),
+            Widget::knob(7, 9, "mid_gain").captioned("Gain"),
+            Widget::knob(10, 9, "high_gain").captioned("Gain"),
+            Widget::select(13, 9, "high_slope").wide(4),
+            Widget::knob(7, 12, "mid_q"),
         ],
     ),
     displays: &[],
@@ -211,6 +212,8 @@ static EQ_FACE: FaceSpec = FaceSpec {
         magnitude: response_db,
         range_db: [-24.0, 24.0],
         every_response: false,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -349,17 +352,17 @@ const fn high_shelf(hz: f32, gain_db: f32) -> Shape {
 }
 
 impl Eq {
-    const LOW_CUT: usize = EQ.param_index("low_cut").unwrap();
-    const LOW_SLOPE: usize = EQ.param_index("low_slope").unwrap();
-    const LOW_FREQ: usize = EQ.param_index("low_freq").unwrap();
-    const LOW_GAIN: usize = EQ.param_index("low_gain").unwrap();
-    const MID_FREQ: usize = EQ.param_index("mid_freq").unwrap();
-    const MID_GAIN: usize = EQ.param_index("mid_gain").unwrap();
-    const MID_Q: usize = EQ.param_index("mid_q").unwrap();
-    const HIGH_FREQ: usize = EQ.param_index("high_freq").unwrap();
-    const HIGH_GAIN: usize = EQ.param_index("high_gain").unwrap();
-    const HIGH_CUT: usize = EQ.param_index("high_cut").unwrap();
-    const HIGH_SLOPE: usize = EQ.param_index("high_slope").unwrap();
+    const LOW_CUT: usize = param_index!(EQ, "low_cut");
+    const LOW_SLOPE: usize = param_index!(EQ, "low_slope");
+    const LOW_FREQ: usize = param_index!(EQ, "low_freq");
+    const LOW_GAIN: usize = param_index!(EQ, "low_gain");
+    const MID_FREQ: usize = param_index!(EQ, "mid_freq");
+    const MID_GAIN: usize = param_index!(EQ, "mid_gain");
+    const MID_Q: usize = param_index!(EQ, "mid_q");
+    const HIGH_FREQ: usize = param_index!(EQ, "high_freq");
+    const HIGH_GAIN: usize = param_index!(EQ, "high_gain");
+    const HIGH_CUT: usize = param_index!(EQ, "high_cut");
+    const HIGH_SLOPE: usize = param_index!(EQ, "high_slope");
 
     fn new(config: &ModuleConfig) -> Self {
         let rate = config.sample_rate;

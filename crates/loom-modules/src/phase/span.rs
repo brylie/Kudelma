@@ -1,16 +1,14 @@
 //! Span Phase (MT-PHASE-07): a phase over a number of bars, fixed to bar 1
 //! (`docs/design/clock.md`, Span Phase details).
 
-use super::{RING_ONE_ROWS, ring_face};
+use super::ring_face;
 use loom_core::signal::{WrapDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType, TriggerFlag, Widget,
+    param_index,
 };
 use loom_dsp::phase::fraction;
-
-/// The panel's width: a number and a light side by side, as on the Clock.
-const COLUMNS: u8 = 12;
 
 /// The most bars a span covers.
 const BARS_MAX: f32 = 64.0;
@@ -67,12 +65,12 @@ pub static SPAN: ModuleDescriptor = ModuleDescriptor {
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(SpanPhase::new())),
     panel: Panel::new(
-        COLUMNS,
-        RING_ONE_ROWS + 2,
+        13,
+        7,
         &[
-            Widget::face(0, 0, COLUMNS, RING_ONE_ROWS, &SPAN_FACE),
-            Widget::number(0, RING_ONE_ROWS, "bars"),
-            Widget::light(9, RING_ONE_ROWS, "fired"),
+            Widget::face(0, 0, 13, 4, &SPAN_FACE),
+            Widget::number(4, 4, "bars").wide(5),
+            Widget::light(0, 0, "fired").beside("trigger"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -115,7 +113,7 @@ struct SpanPhase {
 }
 
 impl SpanPhase {
-    const BARS: usize = SPAN.param_index("bars").unwrap();
+    const BARS: usize = param_index!(SPAN, "bars");
 
     fn new() -> Self {
         Self {

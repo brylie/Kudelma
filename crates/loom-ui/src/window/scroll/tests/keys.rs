@@ -289,7 +289,6 @@ fn press(key: Key) -> crate::widget::KeyPress<'static> {
     crate::widget::KeyPress {
         key,
         modifiers: Modifiers::default(),
-        repeat: false,
         text: None,
     }
 }

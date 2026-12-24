@@ -83,8 +83,8 @@ fn patch(output_safety: OutputSafety) -> EngineParts {
         ..EngineConfig::with_sample_rate(48_000.0)
     };
     let mut parts = create_engine(Arc::new(registry), config);
-    let source = parts.controller.add_module("test.source").unwrap();
-    let out = parts.controller.add_module("test.out").unwrap();
+    let source = parts.controller.add_module(&SOURCE).unwrap();
+    let out = parts.controller.add_module(&OUT).unwrap();
     parts
         .controller
         .connect(

@@ -100,16 +100,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "the test signals: the value of a driven Macro",
     ),
     behaviour(
-        "crates/loom-app/src/layout.rs",
-        "COLUMN_GAP",
-        "the automatic layout's room for cables, in grid units: patch geometry",
-    ),
-    behaviour(
-        "crates/loom-app/src/layout.rs",
-        "GAP",
-        "the automatic layout's room between tiles, in grid units: patch geometry",
-    ),
-    behaviour(
         "crates/loom-app/src/live.rs",
         "FLOOR_DB",
         "the meters' floor: meter ballistics",
@@ -256,11 +246,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/loom-canvas/src/controls.rs",
-        "SEGMENT_SLOP",
-        "how far outside a segment a press takes it: hit slop",
-    ),
-    behaviour(
-        "crates/loom-canvas/src/controls.rs",
         "ARROW_SHARE",
         "an arrow key's step: a gesture",
     ),
@@ -280,7 +265,7 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far a click may wander before it is a drag: hit slop",
     ),
     behaviour(
-        "crates/loom-canvas/src/input/paint.rs",
+        "crates/loom-canvas/src/input/paint/badges.rs",
         "BADGE_REACH",
         "how far past its tile a badge can reach, so an off-screen tile is skipped: a rendering detail",
     ),
@@ -318,6 +303,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/loom-ui/src/slider/sliding.rs",
         "FINE_DRAG",
         "how much finer a fine drag is: a gesture",
+    ),
+    behaviour(
+        "crates/loom-ui/src/slider/sliding.rs",
+        "STILL_SLOP",
+        "how far a still click may wander before it is a drag: hit slop",
+    ),
+    behaviour(
+        "crates/loom-ui/src/number_box.rs",
+        "WHOLE_PAGE",
+        "how many values a whole-number box's page key steps: a gesture",
     ),
     behaviour(
         "crates/loom-ui/src/slider/sliding.rs",
@@ -394,7 +389,33 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "MEETING",
         "how far into a text's room a line must reach to meet it: a number tolerance",
     ),
+    // #307: a spin button's keys.
+    behaviour(
+        "crates/loom-canvas/src/input/spin_keys.rs",
+        "PAGE_STEPS",
+        "how many whole steps Page Up and Page Down move a spin button: a gesture",
+    ),
     // #287: a step grid's keys.
+    behaviour(
+        "crates/loom-canvas/src/input/curve_keys.rs",
+        "CURVE_POINT_STEP",
+        "what an arrow moves a grabbed curve point: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input/curve_keys.rs",
+        "POINT_PAGE",
+        "what Page Up and Page Down move a grabbed curve point: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input/curve_keys.rs",
+        "CURVE_BEND_STEP",
+        "what an arrow bends a grabbed curve segment: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input/curve_keys.rs",
+        "FINE",
+        "how much finer Shift makes a curve key's step: a gesture",
+    ),
     behaviour(
         "crates/loom-canvas/src/input/grid_keys.rs",
         "VALUE_STEP",
@@ -415,16 +436,59 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "REPEAT_STOP",
         "one stop of a step's repeat as a cell's value: the data's range",
     ),
+    // Zoom to icons: the gap between the two edges.
+    behaviour(
+        "crates/loom-canvas/src/input/icons.rs",
+        "BACK_IN",
+        "how much farther in than the way out the zoom must go to leave icons view: a gesture",
+    ),
     // #951: the taps face.
     behaviour(
         "crates/loom-app/src/faces/taps.rs",
         "THIN",
         "the least step between two stems a taps face keeps, a share of its axis: rendering",
     ),
+    // #951: the Reverb's tail, with reduced motion.
+    behaviour(
+        "crates/loom-canvas/src/face/taps.rs",
+        "GLOW_SHARE",
+        "the share of the Reverb's tail that glows in place of the running edge with reduced motion, a share of its drawn length: behaviour (reverb.md, The running edge)",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/face/taps.rs",
+        "FADE_SPAN",
+        "the share of the Reverb's drawn tail over which its colour turns dim past the bright share, so the damped part reads dim: behaviour (reverb.md, The taps face)",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/face/taps.rs",
+        "GLOW_STEP",
+        "how far apart the glow's dots stand, a share of their width, so they join into one segment: rendering",
+    ),
     // #281: a curve's line.
     behaviour(
         "crates/loom-app/src/data_widgets/curves.rs",
         "TOLERANCE",
         "how far a drawn piece's middle may lie from the curve, a share of the unit square: the data's accuracy",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/face/body.rs",
+        "CORD",
+        "where a free bar's first mode stands still: physics",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/face/body.rs",
+        "WIRES_REACH",
+        "how far a drum's wires reach, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/face/body.rs",
+        "WAY",
+        "where the hand's way lies under a shell, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    // #951: the Matrix crossing grid.
+    behaviour(
+        "crates/loom-canvas/src/input/crossing_input.rs",
+        "TRAVEL",
+        "a crossing level's drag throw for its whole range: a gesture",
     ),
 ];

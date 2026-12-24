@@ -4,6 +4,7 @@ use super::looking::{close_question, opened, run_all, status};
 use super::*;
 use crate::FileAction;
 use crate::recent;
+use loom_modules::osc;
 
 /// A window whose patch `Mine.ron` has an unsaved change, beside a patch `Choir.ron`
 /// with no audio.
@@ -42,7 +43,7 @@ fn each_way_in_asks_last() {
     };
     let recent = |ui: &mut Ui, path: &Path| {
         ui.app_mut().rig.recent.remember(path).unwrap();
-        ui.app_mut().open_recent_list();
+        ui.app_mut().open_recent(false);
         ui.send(AppMessage::Recent(recent::Message::Pick(0)));
     };
     let drop = |ui: &mut Ui, path: &Path| {
@@ -76,7 +77,7 @@ fn each_way_in_asks_last() {
 #[test]
 fn an_example_from_help_asks_last() {
     let (dir, _, mut ui) = changed("last-example");
-    let descriptor = loom_modules::registry().resolve("loom.osc.sine").unwrap();
+    let descriptor = &osc::SINE;
     let ask = |ui: &mut Ui| {
         ui.app_mut().overlays.help = Some(crate::help::Help::new(descriptor));
         ui.send(AppMessage::HelpExample);
@@ -96,7 +97,7 @@ fn an_example_from_help_asks_last() {
     assert!(!ui.app().unsaved());
     let modules = ui.app().current_patch().modules;
     assert!(
-        modules.iter().any(|module| module.kind.starts_with("loom.osc.sine")),
+        modules.iter().any(|module| module.kind.starts_with(osc::SINE.id)),
         "{modules:?}"
     );
 }

@@ -7,7 +7,6 @@ fn style(size: f32) -> TextStyle {
         size,
         line_height: 1.2,
         weight: Weight::Regular,
-        tabular: false,
     }
 }
 

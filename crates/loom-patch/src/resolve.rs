@@ -11,6 +11,11 @@
 //!
 //! Control thread only. Nothing here runs on the audio thread.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
+
 use crate::level::LevelRef;
 use crate::{LoadWarning, Patch, PatchData, PatchError, PatchModule, RangeReason};
 use loom_core::{
@@ -151,7 +156,7 @@ impl ResolvedModule {
     pub fn add_to(&self, controller: &mut Controller, id: ModuleId) -> Result<(), PatchError> {
         match &self.unknown {
             Some(unknown) => controller.add_unknown_with_id(id, unknown.clone())?,
-            None => controller.add_module_with_id(id, &self.descriptor.kind())?,
+            None => controller.add_module_with_id(id, self.descriptor)?,
         }
         Ok(self.apply_to(controller, id)?)
     }
@@ -231,7 +236,7 @@ impl ResolvedModule {
                 // A transient value is a live gesture, never saved
                 // (transient-params.md).
                 .filter(|(spec, value)| **value != spec.default && !spec.is_transient())
-                .map(|(spec, value)| (spec.name.to_string(), *value))
+                .map(|(spec, value)| (spec.name.to_string(), spec.saved(*value)))
                 .collect(),
             position,
             size,
@@ -425,9 +430,14 @@ impl LevelRef<'_> {
             }
         }
         let mut values = descriptor.default_params();
-        for (name, &value) in &module.params {
+        for (name, value) in &module.params {
             let index = descriptor.param_index(name).ok_or_else(|| unknown_param(name))?;
-            values[index] = value;
+            values[index] = descriptor.params[index]
+                .read_saved(value)
+                .map_err(|problem| PatchError::BadValue {
+                    module: module.id,
+                    problem,
+                })?;
         }
         // A saved value for a transient parameter is ignored: the module
         // starts released (transient-params.md). `transient_values` lists

@@ -3,7 +3,7 @@
 
 use crate::{App, Message, RightTab, alerts, browser, clipboard, undo};
 use loom_core::{LoomError, ModuleId};
-use loom_host_desktop::audio_file::{Amounts, Place};
+use loom_host_desktop::audio_file::Place;
 use loom_ui_core::{Point, UiId};
 use std::collections::BTreeSet;
 
@@ -77,7 +77,7 @@ impl App {
     pub(crate) fn tab_fields(&self) -> Vec<UiId> {
         if self.input_owner() == crate::input_owner::InputOwner::Patches {
             crate::patches::text_fields().to_vec()
-        } else if self.no_overlay() && self.right_tab == RightTab::Inspector {
+        } else if self.no_overlay() && self.sidebar_open && self.right_tab == RightTab::Inspector {
             // The runtime's column walks its own stops (`inspector/panel.rs`).
             if self.inspector_ours() {
                 Vec::new()
@@ -487,6 +487,7 @@ impl App {
             return;
         }
         self.session.gestures.clear_label();
+        self.session.gestures.clear_text();
         let step = if forward {
             self.session.edits.history.redo_step()
         } else {
@@ -507,6 +508,7 @@ impl App {
             }
         };
         step.keep_held(forward, &self.session.hierarchy);
+        let sets = self.set_patterns();
         let room = match undo::check(&step, forward, &self.session.controller, &self.session.hierarchy) {
             Ok(room) => room,
             Err(why) => {
@@ -593,7 +595,13 @@ impl App {
                     Some(lost) => self.alerts.warn(lost),
                     // Spoken: what a player's command changed is a status
                     // message they wait for (WCAG 2.2, SC 4.1.3).
-                    None if committed => self.alerts.announce(done),
+                    None if committed => {
+                        let hidden = self.hidden_set_changed(&sets).map(|set| {
+                            let did = if forward { "Redid" } else { "Undid" };
+                            format!("{did} a change to {set}.")
+                        });
+                        self.alerts.announce(hidden.unwrap_or(done));
+                    }
                     None => {}
                 }
             }
@@ -807,6 +815,7 @@ impl App {
         self.sync_modes();
         let session = &mut self.session;
         session.hierarchy.refresh_surfaces(session.controller.graph());
+        session.hierarchy.set_link_scopes(&mut session.controller);
         self.keep_run_state();
         // Probes follow the graph: a removed module loses its probes.
         self.sync_live();
@@ -1097,10 +1106,8 @@ impl App {
     /// Why the patch has no room for `adds` more bytes of module data that this version
     /// does not know, and for this audio, if it has none.
     pub(crate) fn added_refusal(&self, adds: usize, audio: &[Place]) -> Option<String> {
-        let amounts = audio.iter().map(|place| place.audio.amounts());
-        let audio = || self.added_audio_past(amounts.fold(Amounts::default(), Amounts::plus));
         let data = self.data_refusal(adds).map(str::to_string);
-        data.or_else(|| audio().map(|limit| limit.to_string()))
+        data.or_else(|| self.places_past(audio))
     }
 
     /// Adds a group as one step and selects it, or changes nothing and says
@@ -1156,6 +1163,17 @@ impl App {
             match added {
                 Ok(added) => {
                     app.session.hierarchy = candidate;
+                    // A pasted or duplicated seeded module gets a seed no
+                    // other module of its kind uses (p2-modules.md, rule 1).
+                    // A slot's current part is hidden behind its tile, so it
+                    // is reached through the tile.
+                    let ids: Vec<ModuleId> = added
+                        .ids
+                        .iter()
+                        .map(|&id| crate::surface::part_tile(&app.session.hierarchy, id))
+                        .map(ModuleId)
+                        .collect();
+                    crate::seeds::fresh_seeds(&mut app.session.controller, &ids);
                     app.assignments_renumbered(&added.renamed);
                     app.session.selection = added.ids.iter().copied().collect();
                     let committed = app.commit();

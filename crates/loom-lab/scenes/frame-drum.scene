@@ -1,0 +1,31 @@
+# A frame drum, from the middle and the edge.
+# First from a keyboard alone, soft and loud. Then an LFO and a random source move it.
+instrument = frame-drum
+seconds = 10.4
+note = 0.0 0.1 174.61 0.9
+note = 0.36 0.1 174.61 0.4
+note = 0.54 0.1 174.61 0.5
+note = 0.72 0.1 174.61 1.0
+note = 1.08 0.1 174.61 0.5
+note = 1.26 0.1 174.61 0.4
+note = 1.44 0.1 174.61 0.9
+note = 1.8 0.1 174.61 0.4
+note = 1.98 0.1 174.61 0.6
+note = 2.16 0.1 174.61 1.0
+note = 2.52 0.1 174.61 0.4
+note = 2.7 0.1 174.61 0.4
+instrument = frame-drum
+lfo = place 1 0.6
+random = damp 3 0.3
+note = 5.2 0.1 174.61 0.9
+note = 5.56 0.1 174.61 0.4
+note = 5.74 0.1 174.61 0.5
+note = 5.92 0.1 174.61 1.0
+note = 6.28 0.1 174.61 0.5
+note = 6.46 0.1 174.61 0.4
+note = 6.64 0.1 174.61 0.9
+note = 7.0 0.1 174.61 0.4
+note = 7.18 0.1 174.61 0.6
+note = 7.36 0.1 174.61 1.0
+note = 7.72 0.1 174.61 0.4
+note = 7.9 0.1 174.61 0.4

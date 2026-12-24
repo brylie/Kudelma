@@ -2,7 +2,8 @@ use super::*;
 use crate::audio_file::{Amounts, Limit, Limits, Load, Named, Reading, load_named, pending};
 use crate::opening::ReadPatch;
 use crate::patch_file::load;
-use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, Scale, SlotData};
+use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, Scale, SlotData, data};
+use loom_modules::test_modules;
 use loom_patch::data::Refusal;
 use loom_test::TempDir;
 use std::fs;
@@ -146,6 +147,7 @@ fn open_in(store: &mut AudioStore, path: &Path) -> Patch {
                 max_seconds: 2.0,
                 frame_length: None,
                 wavetable: false,
+                files: true,
             },
             sample_rate: 48_000.0,
             room: Amounts::ALL,
@@ -240,6 +242,7 @@ fn audio_is_saved_at_its_own_rate() {
         max_seconds: 2.0,
         frame_length: None,
         wavetable: false,
+        files: true,
     };
     let buffer = Buffer::convert(Arc::new(source), &limits, 48_000.0, &|| false).unwrap();
     save(&mut AudioStore::default(), &song(&Arc::new(buffer)), &path);
@@ -598,7 +601,7 @@ fn missing_audio_keeps_its_name() {
     save(&mut AudioStore::default(), &song(&audio(0.1)), &path);
     fs::rename(dir.path().join("Song.audio"), dir.path().join("away")).unwrap();
     let (parts, texts) = open(&path);
-    assert_eq!(samples(&parts, 6), []);
+    assert_eq!(samples(&parts, 6), Vec::<f32>::new());
     assert_eq!(
         texts,
         ["Missing audio for \"Test Data\": \"Song.audio/a-6-audio.1.flac\""]
@@ -918,7 +921,7 @@ fn letter_case_makes_no_second_copy() {
     let loaded = open(&renamed).0;
     let node = loaded.controller.graph().node(ModuleId(6)).unwrap();
     let held = node
-        .data(node.descriptor.data_index("audio").unwrap())
+        .data(data!(test_modules::DATA, "audio").index())
         .unwrap()
         .buffer()
         .unwrap()
@@ -1006,6 +1009,7 @@ fn every_scale_comes_back() {
             max_seconds: 1.0,
             frame_length: None,
             wavetable: false,
+            files: true,
         };
         let buffer = Arc::new(Buffer::convert(Arc::new(source), &limits, 48_000.0, &|| false).unwrap());
         save(&mut AudioStore::default(), &song(&buffer), &path);
@@ -1617,4 +1621,27 @@ fn a_held_file_is_not_copied_through_a_link() {
         let written = fs::read(dir.path().join("Copy.audio/a-6-audio.1.flac")).unwrap();
         assert_ne!(written, bytes);
     }
+}
+
+/// A patch that opens counts each built-in table it plays once: Basic for any
+/// wavetable slot, and Harmonics once for two places, and no file and no
+/// place. A patch with no wavetable slot counts none (`docs/design/wavetables.md`,
+/// rule 27).
+#[test]
+fn an_opened_patch_counts_its_builtin_tables_once() {
+    let store = AudioStore::default();
+    let count = |modules: &str| {
+        let patch = Patch::from_ron(&format!("Patch(version: 1, modules: [{modules}])")).unwrap();
+        Count::of(store.places(patch, &registry(), 48_000.0), &Limits::PATCH).amounts
+    };
+    let harmonics = r#"data: {"wavetable": Buffer(builtin: "harmonics")}"#;
+    let two = count(&format!(
+        r#"(id: 1, kind: "test.wavetable@1", {harmonics}), (id: 2, kind: "test.wavetable@1", {harmonics}), (id: 3, kind: "test.wavetable@1")"#
+    ));
+    let mb = |bytes: u64| bytes as f64 / 1e6;
+    assert!((mb(two.originals) - (6.3 + 0.4)).abs() < 0.05, "{}", mb(two.originals));
+    assert_eq!((two.files, two.places), (0, 0));
+    let basic = count(r#"(id: 1, kind: "test.wavetable@1")"#);
+    assert!((mb(basic.originals) - 0.4).abs() < 0.05, "{}", mb(basic.originals));
+    assert_eq!(count(r#"(id: 1, kind: "test.data@1")"#).originals, 0);
 }

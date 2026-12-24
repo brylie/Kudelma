@@ -1,13 +1,14 @@
 //! The built-in Euclidean rings (MT-GATE-04; logic-and-gate-tools.md,
 //! Euclidean rings): each ring's trigger and gate are the same, bit for bit,
 //! as a lone Euclidean Rhythm with that ring's settings on the bar phase.
-//! The rings are the ones in `examples/patches/euclidean-rings.ron`, which a
+//! The rings are the ones in `patch-library/patches/euclidean-rings.ron`, which a
 //! test in `loom-app` keeps equal to the built-in file.
 
 use crate::common;
 
 use common::{SAMPLE_RATE, patch_path, render};
 use loom_core::{EngineConfig, OutputSafety, create_engine};
+use loom_modules::{gate, io};
 use loom_patch::{Patch, PatchCable, PatchModule};
 
 /// One bar and a half at 120 BPM in 4/4, so every hit of the bar plays and
@@ -36,7 +37,7 @@ fn patch_with(from: (u32, &str), extra: Option<PatchModule>, phase: Phase) -> Pa
         .modules
         .retain(|m| m.id == TRANSPORT || (extra.is_none() && m.id == RINGS));
     patch.modules.extend(extra);
-    patch.modules.push(PatchModule::new(OUT, "loom.io.audio-out@1"));
+    patch.modules.push(PatchModule::new(OUT, io::AUDIO_OUT.kind()));
     patch.cables = vec![PatchCable {
         from: (from.0, from.1.to_string()),
         to: (OUT, "in".to_string()),
@@ -73,7 +74,7 @@ fn lone_ring(ring: usize) -> PatchModule {
         .iter()
         .find(|m| m.label.as_deref() == Some(label.as_str()))
         .expect("the ring");
-    let mut module = PatchModule::new(RINGS, "loom.gate.euclidean@1");
+    let mut module = PatchModule::new(RINGS, gate::EUCLID.kind());
     module.params = inner.params.clone();
     module
 }
@@ -116,10 +117,10 @@ fn each_ring_has_its_own_length() {
     for ring in 1..=4 {
         let mut patch = patch_with((RINGS, &format!("gate{ring}")), None, Phase::Unpatched);
         let rings = patch.modules.iter_mut().find(|m| m.id == RINGS).expect("the rings");
-        rings.params.insert(format!("ring {ring} length"), 0.25);
+        rings.params.insert(format!("ring {ring} length"), 0.25_f32.into());
         let ours = play(&patch, 512);
         let mut lone = lone_ring(ring);
-        lone.params.insert("length".to_string(), 0.25);
+        lone.params.insert("length".to_string(), 0.25_f32.into());
         assert_eq!(
             ours,
             play(&patch_with((RINGS, "gate"), Some(lone), Phase::Unpatched), 512),
@@ -138,7 +139,7 @@ fn each_ring_has_its_own_length() {
             let port = format!("gate{other}");
             let mut set = patch_with((RINGS, &port), None, Phase::Unpatched);
             let rings = set.modules.iter_mut().find(|m| m.id == RINGS).expect("the rings");
-            rings.params.insert(format!("ring {ring} length"), 0.25);
+            rings.params.insert(format!("ring {ring} length"), 0.25_f32.into());
             let default = play(&patch_with((RINGS, &port), None, Phase::Unpatched), 512);
             assert_eq!(play(&set, 512), default, "ring {ring}'s length leaves ring {other}");
         }

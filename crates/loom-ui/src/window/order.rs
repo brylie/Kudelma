@@ -13,11 +13,6 @@
 //! 3. inside a panel, its elements in the order it builds them, with the
 //!    panel in a slot at the slot's place in that order.
 //!
-//! Every radio is a focus stop, so a press or an arrow can focus any of
-//! them, but **Tab meets a radio group once** (section 6, rule 9): on the
-//! focused radio while the focus is in the group, otherwise on the chosen
-//! one, or the first when none is chosen ([`Window::tab_stops`]).
-//!
 //! **The nodes** nest as the elements do: an element's node holds the
 //! nodes of the accessed elements inside it, and a slot's panel's nodes go
 //! in the node around the slot.
@@ -25,9 +20,7 @@
 use super::Window;
 use crate::field::run_id;
 use crate::focus::AccessNodes;
-use crate::radio::{RadioPart, group_around};
 use crate::view::Layer;
-use crate::widget::Widget;
 use accesskit::{Node, NodeId};
 use loom_ui_core::{IdTable, Point, Rect, UiId};
 
@@ -35,7 +28,7 @@ use loom_ui_core::{IdTable, Point, Rect, UiId};
 /// change without dropping the order of a different panel's thousands of stops.
 #[derive(PartialEq, Eq)]
 pub(super) enum FocusPart {
-    Stop(UiId, bool, Option<(RadioPart, Option<usize>)>),
+    Stop(UiId, bool),
     Slot(UiId),
 }
 
@@ -46,11 +39,7 @@ pub(super) fn focus_parts(layout: &crate::Layout) -> Vec<FocusPart> {
         if record.focusable
             && let Some(id) = &record.id
         {
-            let radio = match &record.widget {
-                Some(Widget::Radio(part)) => Some((*part, group_around(layout.records(), record.parent))),
-                _ => None,
-            };
-            parts.push(FocusPart::Stop(id.clone(), record.skipped_by_tab, radio));
+            parts.push(FocusPart::Stop(id.clone(), record.skipped_by_tab));
         }
         if let Some(slot) = &record.slot {
             parts.push(FocusPart::Slot(slot.clone()));
@@ -110,21 +99,6 @@ impl Window {
         for key in &keys {
             self.panel_stops(key, &mut stops);
         }
-        self.groups = stops
-            .iter()
-            .map(|stop| {
-                let panel = self.panel_of(stop)?;
-                let layout = &self.records[panel].layout;
-                let record = &layout.records()[layout.index_of(stop)?];
-                match &record.widget {
-                    Some(Widget::Radio(RadioPart::Radio { selected })) => {
-                        let group = group_around(layout.records(), record.parent)?;
-                        Some((panel.clone(), group, *selected))
-                    }
-                    _ => None,
-                }
-            })
-            .collect();
         self.skipped_by_tab = stops.iter().filter(|stop| self.tab_skips(stop)).cloned().collect();
         self.stops = stops;
         self.focus_roots = Some(keys);
@@ -148,66 +122,13 @@ impl Window {
     }
 
     /// The stops Tab moves among, in focus order, with `focus` the element
-    /// that has it: every stop, with each radio group's radios but one
-    /// left out (section 6, rule 9). That one is the focused radio while
-    /// the focus is in the group, else the chosen one, else the first.
+    /// that has it: every stop but those Tab passes over, unless it has the
+    /// focus, so a step from it goes on to the stop after it.
     pub(crate) fn tab_stops(&self, focus: Option<&UiId>) -> Vec<&UiId> {
-        let group_of = |at: usize| self.groups.get(at).cloned().flatten();
-        let focused = focus.and_then(|focus| self.stops.iter().position(|stop| stop == focus));
-        let focused_group = focused.and_then(group_of).map(|(panel, group, _)| (panel, group));
         self.stops
             .iter()
-            .enumerate()
-            // A stop Tab passes over is left out, unless it has the focus,
-            // so a step from it goes on to the stop after it.
-            .filter(|(_, stop)| focus == Some(*stop) || !self.skipped_by_tab.contains(stop))
-            .filter(|(at, _)| {
-                let Some((panel, group, selected)) = group_of(*at) else {
-                    return true;
-                };
-                let same = |other: usize| group_of(other).is_some_and(|(p, g, _)| p == panel && g == group);
-                if focused_group.as_ref() == Some(&(panel.clone(), group)) {
-                    return Some(*at) == focused;
-                }
-                let any_chosen = (0..self.stops.len()).any(|other| same(other) && group_of(other).is_some_and(|g| g.2));
-                if any_chosen {
-                    selected
-                } else {
-                    (0..*at).all(|other| !same(other))
-                }
-            })
-            .map(|(_, stop)| stop)
+            .filter(|stop| focus == Some(*stop) || !self.skipped_by_tab.contains(stop))
             .collect()
-    }
-
-    /// The radio after the one with UI ID `id` in its group, or before it
-    /// when `back` is set, wrapping at the ends, among the radios that are
-    /// stops (a turned-off one is passed over). `None` when `id` is no
-    /// radio in a group.
-    pub(crate) fn radio_step(&self, id: &UiId, back: bool) -> Option<UiId> {
-        let at = self.stops.iter().position(|stop| stop == id)?;
-        let (panel, group, _) = self.groups.get(at).cloned().flatten()?;
-        let radios: Vec<&UiId> = self
-            .stops
-            .iter()
-            .enumerate()
-            .filter(|(other, _)| {
-                self.groups
-                    .get(*other)
-                    .cloned()
-                    .flatten()
-                    .is_some_and(|(p, g, _)| p == panel && g == group)
-            })
-            .map(|(_, stop)| stop)
-            .collect();
-        let here = radios.iter().position(|radio| *radio == id)?;
-        let count = radios.len();
-        let next = if back {
-            (here + count - 1) % count
-        } else {
-            (here + 1) % count
-        };
-        Some(radios[next].clone())
     }
 
     /// Adds the focus stops of the panel keyed `key` to `stops`, in build

@@ -8,6 +8,7 @@ use crate::ui_test::Ui;
 use crate::{App, CanvasEvent, Message, style};
 use accesskit::{Action, Role};
 use loom_core::{ModuleId, ModuleNames};
+use loom_modules::test_modules;
 use loom_patch::{FRONT_PANEL, ItemIndex, ModulePath};
 use loom_ui_core::{Key, Modifiers, Point};
 
@@ -42,7 +43,7 @@ const PATCH: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}, position: Some((300.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.control.button@1", params: {"mode": 1.0}, position: Some((0.0, 300.0))),
+        PatchModule(id: 3, kind: "loom.control.button@1", params: {"mode": "Momentary"}, position: Some((0.0, 300.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((300.0, 400.0))),
         PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("empty"), position: Some((600.0, 0.0))),
     ],
@@ -84,12 +85,9 @@ pub(crate) fn open() -> Ui {
     ui
 }
 
-/// Presses the Panel button with the pointer.
+/// Picks View › Panel with the pointer.
 pub(crate) fn toggle(ui: &mut Ui) {
-    let at = ui.field(&button_id());
-    ui.move_to(at);
-    ui.press();
-    ui.release();
+    let _ = ui.choose(crate::toolbar::BarMenu::View, "panel");
     let _ = ui.redraw();
 }
 
@@ -119,6 +117,10 @@ pub(crate) fn focused(ui: &mut Ui) -> String {
 }
 
 /// The value of `param` of module `id`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads a parameter by name on whichever module a test gives it (ADR-0080)"
+)]
 pub(crate) fn value(ui: &Ui, id: u32, param: &str) -> f32 {
     let node = ui
         .app()
@@ -155,7 +157,9 @@ fn the_button_opens_and_closes_the_pane() {
     let (canvas, pane) = (ui.canvas().bounds, ui.pane().expect("the pane").bounds);
     assert!(canvas.x + canvas.width < pane.x, "the pane is right of the canvas");
     let column = ui.runtime().bounds(&crate::tabs::tabs_id()).expect("the column");
-    assert!(pane.x + pane.width < column.x, "and left of the column");
+    // No rule parts them: the sidebar's tone and shadow do, so the pane
+    // ends where the column starts (visual-system.md, The sidebar).
+    assert!(pane.x + pane.width <= column.x + 0.5, "and left of the column");
     toggle(&mut ui);
     assert!(ui.pane().is_none());
     assert_eq!(ui.runtime().focused(), Some(&button_id()));
@@ -165,18 +169,37 @@ fn the_button_opens_and_closes_the_pane() {
     );
 }
 
-/// Closing the pane from inside it, by the control channel or a screen
-/// reader, puts the focus on the Panel button.
+/// Closing the pane from inside it, by the control channel, puts the
+/// focus on the View button, whose Panel item closes it.
 #[test]
 fn closing_from_inside_the_pane_focuses_the_button() {
     let mut ui = open();
     into_panel(&mut ui);
     assert_eq!(focused(&mut ui), "Cutoff");
-    ui.a11y_action(&button_id(), Action::Click);
+    ui.send(Message::TogglePane);
     let _ = ui.redraw();
     assert!(ui.pane().is_none());
     assert_eq!(ui.runtime().focused(), Some(&button_id()));
     assert_eq!(ui.app().a11y.focus_in(View::Pane), None);
+}
+
+/// Opening and closing the pane by a script, as the control channel's
+/// `toolbar panel` does, leaves the focus where it was: only a pick from
+/// the View menu puts it on View (the WAI-ARIA menu button pattern), and
+/// only a close from inside the pane moves it out.
+#[test]
+fn a_toggle_by_a_script_leaves_the_focus_where_it_was() {
+    let mut ui = window();
+    let file = crate::toolbar::toolbar_id().with("file");
+    ui.a11y_action(&file, Action::Focus);
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&file));
+    for open in [true, false] {
+        ui.send(Message::TogglePane);
+        let _ = ui.redraw();
+        assert_eq!(ui.pane().is_some(), open);
+        assert_eq!(ui.runtime().focused(), Some(&file), "the focus stays on File");
+    }
 }
 
 /// The pane shows the panel of the level shown, and its name: the front
@@ -710,13 +733,13 @@ fn ctrl_tab_goes_through_the_pane() {
         tap(&mut ui, Key::Tab, Modifiers::CONTROL);
         round.push(region(&ui));
     }
-    assert_eq!(round, ["canvas", "column", "toolbar"]);
+    // The script's close left the focus on the canvas.
+    assert_eq!(round, ["column", "toolbar", "canvas"]);
 }
 
 /// Escape on a control goes to the pane, and on the pane to the canvas, as
-/// it was. The pane stays open. The pointer still rests on the Panel
-/// button, so the first Escape only hides that button's hover text
-/// (ui-layer.md, section 5, rule 11).
+/// it was. The pane stays open. The pointer rests on Undo, so the first
+/// Escape only hides its hover text (ui-layer.md, section 5, rule 11).
 #[test]
 fn escape_leaves_the_pane_step_by_step() {
     let mut ui = open();
@@ -724,7 +747,11 @@ fn escape_leaves_the_pane_step_by_step() {
     let _ = ui.redraw();
     into_panel(&mut ui);
     assert_eq!(focused(&mut ui), "Cutoff");
-    assert_eq!(ui.runtime().hover_text().map(|(id, _)| id.clone()), Some(button_id()));
+    let undo = crate::toolbar::toolbar_id().with("undo");
+    let at = ui.field(&undo);
+    ui.move_to(at);
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().hover_text().map(|(id, _)| id.clone()), Some(undo));
     tap(&mut ui, Key::Escape, Modifiers::NONE);
     assert_eq!(ui.runtime().hover_text(), None, "the pointer's text hides");
     assert_eq!(focused(&mut ui), "Cutoff", "and nothing else happens");
@@ -1072,10 +1099,10 @@ fn an_exposed_item_shows_in_the_open_pane() {
     assert_eq!(has(&mut ui), Some(before));
 }
 
-/// The pane is drawn at the canvas's zoom, and holds at 100% while the
-/// canvas zooms further out. Panning the canvas does not move it.
+/// The pane is drawn at the canvas's zoom, and holds where its text is 11
+/// pixels while the canvas zooms further out. Panning the canvas does not move it.
 #[test]
-fn the_pane_zooms_with_the_canvas_and_stops_at_100_percent() {
+fn the_pane_zooms_with_the_canvas_and_stops_where_text_is_small() {
     let mut ui = open();
     let zoomed = |ui: &mut Ui, zoom: f32| {
         ui.zoom_canvas(zoom);
@@ -1084,7 +1111,7 @@ fn the_pane_zooms_with_the_canvas_and_stops_at_100_percent() {
     for zoom in [1.2, 1.5, 2.0, 1.1, 0.9, 0.5, 1.5] {
         let (canvas, pane) = zoomed(&mut ui, zoom);
         assert!((canvas - zoom).abs() < 1e-3, "the wheel zooms: {canvas}");
-        assert_eq!(pane, canvas.max(1.0));
+        assert_eq!(pane, canvas.max(crate::style::PANE_ZOOM_MIN));
     }
     let before = ui.pane_control("Cutoff");
     ui.step(&[crate::ui_test::Input::pointer(loom_ui_core::PointerEvent::Scrolled(
@@ -1256,8 +1283,9 @@ fn an_arrow_in_the_pane_and_a_drag_on_the_canvas_are_two_steps() {
     }
 }
 
-/// A click on the Panel button shows no focus ring there, and its hover
-/// text goes as the pointer does. A key press shows the ring.
+/// A pick of View › Panel with the pointer shows no focus ring on View,
+/// and no hover text stays as the pointer goes. The keys show the ring:
+/// Enter opens the menu on Panel, and Enter picks it.
 #[test]
 fn a_click_on_the_button_shows_no_ring() {
     let mut ui = window();
@@ -1270,6 +1298,8 @@ fn a_click_on_the_button_shows_no_ring() {
     let _ = ui.redraw();
     assert!(ui.runtime().hover_text().is_none());
     tap(&mut ui, Key::Enter, Modifiers::NONE);
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
     assert!(ui.pane().is_none());
     assert_eq!(ui.runtime().focus_ring().map(|(id, _)| id), Some(button_id()));
 }
@@ -1282,7 +1312,7 @@ fn the_pane_shares_a_grid_s_scroll() {
     let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
     let mut app = crate::tests::app_with_text(text);
     app.pane_open = true;
-    let widget = loom_modules::test_modules::SEQUENCE
+    let widget = test_modules::SEQUENCE
         .panel
         .widgets
         .iter()

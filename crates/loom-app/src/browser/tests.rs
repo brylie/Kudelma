@@ -1,4 +1,5 @@
 use super::*;
+use loom_modules::{display, fx, osc, phase, time};
 
 fn modules() -> Vec<&'static ModuleDescriptor> {
     loom_modules::registry().iter().collect()
@@ -34,47 +35,65 @@ fn family_and_category_names_both_match() {
     assert!(
         search(&all, "filters and effects")
             .iter()
-            .any(|d| d.id == "loom.fx.delay-line")
+            .any(|d| d.id == time::DELAY.id)
     );
-    assert!(search(&all, "oscillator").iter().any(|d| d.id == "loom.osc.sine"));
+    assert!(search(&all, "oscillator").iter().any(|d| d.id == osc::SINE.id));
 }
 
 #[test]
 fn a_name_that_starts_with_the_query_comes_first() {
-    assert_eq!(search(&modules(), "saw")[0].id, "loom.osc.saw");
-    // "Phase" starts with "phase"; so do "Phase Mirror", "Phase Reset", and
-    // the others, and they sort after it by name.
+    assert_eq!(search(&modules(), "saw")[0].id, osc::SAW.id);
+    // "Phase", "Phase Mirror", "Phase Reset", and the others begin with
+    // "phase" as a whole word, and sort after it by name. "Phaser" only
+    // starts with it, so it comes after them all.
+    let found = ids(&search(&modules(), "phase"));
     assert_eq!(
-        ids(&search(&modules(), "phase"))[..9],
+        found[..9],
         [
-            "loom.phase.generator",
-            "loom.phase.mirror",
-            "loom.phase.reset",
-            "loom.phase.reverse",
-            "loom.phase.ratio",
-            "loom.phase.shift",
-            "loom.phase.split",
-            "loom.phase.trigger",
-            "loom.phase.warp"
+            phase::PHASE.id,
+            phase::MIRROR.id,
+            phase::RESET.id,
+            phase::REVERSE.id,
+            phase::SCALE.id,
+            phase::SHIFT.id,
+            phase::SPLIT.id,
+            phase::PHASE_TRIGGER.id,
+            phase::WARP.id
         ]
     );
+    let phaser = found.iter().position(|&id| id == fx::phaser::PHASER.id).unwrap();
+    let warp = found.iter().position(|&id| id == phase::WARP.id).unwrap();
+    assert!(phaser > warp, "{found:?}");
+}
+
+/// A query that is a whole word later in a name ranks above a name that
+/// only starts with it: "meter" is a whole word of "Level Meter".
+#[test]
+fn a_whole_word_ranks_above_a_bare_start() {
+    assert_eq!(rank("Phase", "phase"), 4);
+    assert_eq!(rank("Phase Mirror", "phase"), 4);
+    assert_eq!(rank("Level Meter", "meter"), 3);
+    assert_eq!(rank("Phaser", "phase"), 2);
+    assert_eq!(rank("Phase Trigger", "trig"), 1);
+    assert_eq!(rank("Sine", "phase"), 0);
 }
 
 #[test]
 fn a_word_in_the_name_ranks_above_a_match_elsewhere() {
     // "trig" starts a word of "Phase Trigger".
-    assert_eq!(search(&modules(), "trig")[0].id, "loom.phase.trigger");
+    assert_eq!(search(&modules(), "trig")[0].id, phase::PHASE_TRIGGER.id);
     // "meter" starts a word of "Level Meter" and is in its ID.
-    assert_eq!(search(&modules(), "meter")[0].id, "loom.display.meter");
+    assert_eq!(search(&modules(), "meter")[0].id, display::METER.id);
 }
 
 #[test]
 fn every_query_word_must_match() {
     let found = search(&modules(), "osc saw");
-    assert_eq!(ids(&found), ["loom.osc.saw"]);
-    for d in search(&modules(), "oscillator noise") {
-        assert_eq!(d.id, "loom.osc.noise");
-    }
+    assert_eq!(ids(&found), [osc::SAW.id]);
+    // "pink" is in Noise's description only; the Chaotic source also says
+    // "noise", so the second word must be one only Noise has.
+    let found = search(&modules(), "oscillator pink");
+    assert_eq!(ids(&found), [osc::NOISE.id]);
 }
 
 #[test]
@@ -101,10 +120,10 @@ fn enter_adds_the_highlighted_module_at_the_snapped_point() {
     let _ = browser.update(Message::Query("saw".into()));
     match browser.update(Message::Submit).0 {
         Outcome::Add(d, at) => {
-            assert_eq!(d.id, "loom.osc.saw");
+            assert_eq!(d.id, osc::SAW.id);
             // The nearest grid corner to the pointer.
             let g = loom_canvas::GRID;
-            assert_eq!(at, Point::new(7.0 * g, 2.0 * g).into());
+            assert_eq!(at, Point::new(5.0 * g, 1.0 * g).into());
         }
         other => panic!("expected an add, got {other:?}"),
     }
@@ -291,7 +310,7 @@ fn a_slot_row_is_found_described_and_picked() {
 fn descriptions_match_below_names() {
     let all = modules();
     let found = search(&all, "noise");
-    assert_eq!(found[0].id, "loom.osc.noise");
+    assert_eq!(found[0].id, osc::NOISE.id);
     assert!(found[1..].iter().any(|d| d.description.contains("noise")));
     assert!(search(&all, "all-pass REVERB").iter().any(|d| d.name == "All-Pass"));
 }
@@ -527,7 +546,9 @@ fn a_query_shows_no_headings_and_rows_show_their_marks() {
 /// (module-browser.md, Headings).
 #[test]
 fn page_keys_count_the_headings_and_land_on_a_row() {
-    let mut browser = every_group();
+    // Four built-ins, so the first page passes the Built in group's end
+    // however many built-ins ship.
+    let mut browser = with_roles(vec![item_with_roles("Pad", &[])]).with_builtins(&crate::builtin::ALL[..4]);
     assert_eq!(browser.highlight(), 0, "the first row, not a heading");
     let headings = browser.model().headings.clone();
     let at = browser.highlight();

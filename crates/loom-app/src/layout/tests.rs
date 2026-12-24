@@ -1,6 +1,7 @@
 use super::*;
-use loom_canvas::tile_size as canvas_tile_size;
-use loom_core::{EngineConfig, create_engine};
+use loom_canvas::tile_size_of;
+use loom_core::{EngineConfig, create_engine, input, output};
+use loom_modules::{display, env, filter, io, lfo, math, midi, osc, phase, test_modules, time, transport};
 
 /// Places the modules of a flat graph without a position, by the rules in
 /// `docs/design/auto-placement.md`: [`auto_layout_levels`] over a flat
@@ -38,7 +39,12 @@ fn assert_no_overlap(controller: &Controller, positions: &BTreeMap<u32, (f32, f3
         .nodes()
         .map(|(id, node)| {
             let d = node.descriptor;
-            let size = canvas_tile_size(d.inputs.len(), d.outputs.len(), d.panel.width, d.panel.height);
+            let size = tile_size_of(
+                d.inputs.len(),
+                d.outputs.len(),
+                (d.panel.width, d.panel.height),
+                loom_canvas::beside_columns(d.panel.beside_ports, d.has_port_lamp(&[])),
+            );
             (id.0, positions[&id.0], size)
         })
         .collect();
@@ -53,11 +59,13 @@ fn assert_no_overlap(controller: &Controller, positions: &BTreeMap<u32, (f32, f3
 fn wide_panels_do_not_overlap_the_next_column() {
     let mut parts = create_engine(crate::registry(true), EngineConfig::default());
     let c = &mut parts.controller;
-    let wide = c.add_module("test.panel").unwrap();
-    let next = c.add_module("loom.math.multiply").unwrap();
-    let after = c.add_module("loom.math.multiply").unwrap();
-    c.connect_named(wide, "uni", next, "a").unwrap();
-    c.connect_named(next, "out", after, "a").unwrap();
+    let wide = c.add_module(&test_modules::PANEL).unwrap();
+    let next = c.add_module(&math::MUL).unwrap();
+    let after = c.add_module(&math::MUL).unwrap();
+    c.connect_ports(wide, output!(test_modules::PANEL, "uni"), next, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(next, output!(math::MUL, "out"), after, input!(math::MUL, "a"))
+        .unwrap();
     c.commit().unwrap();
     let mut positions = BTreeMap::new();
     auto_layout(c, &mut positions);
@@ -82,13 +90,21 @@ fn place(controller: &Controller) -> BTreeMap<u32, (f32, f32)> {
 fn a_chain_sits_on_one_row() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let saw = c.add_module("loom.osc.saw").unwrap();
-    let svf = c.add_module("loom.filter.multimode").unwrap();
-    c.connect_named(note, "pitch", phase, "pitch").unwrap();
-    c.connect_named(phase, "phase", saw, "phase").unwrap();
-    c.connect_named(saw, "out", svf, "in").unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let saw = c.add_module(&osc::SAW).unwrap();
+    let svf = c.add_module(&filter::SVF).unwrap();
+    c.connect_ports(
+        note,
+        output!(midi::NOTE_IN, "pitch"),
+        phase,
+        input!(phase::PHASE, "pitch"),
+    )
+    .unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), saw, input!(osc::SAW, "phase"))
+        .unwrap();
+    c.connect_ports(saw, output!(osc::SAW, "out"), svf, input!(filter::SVF, "in"))
+        .unwrap();
     c.commit().unwrap();
     let p = place(c);
     let chain = [note, phase, saw, svf].map(|id| p[&id.0]);
@@ -103,14 +119,18 @@ fn a_loop_opens_where_the_signal_enters() {
     let mut parts = engine();
     let c = &mut parts.controller;
     // Made first, so they have the lowest IDs.
-    let delay = c.add_module("loom.fx.delay-line").unwrap();
-    let back = c.add_module("loom.route.one-sample-delay").unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
-    let noise = c.add_module("loom.osc.noise").unwrap();
-    c.connect_named(noise, "out", add, "a").unwrap();
-    c.connect_named(add, "out", delay, "in").unwrap();
-    c.connect_named(delay, "out", back, "in").unwrap();
-    c.connect_named(back, "out", add, "b").unwrap();
+    let delay = c.add_module(&time::DELAY).unwrap();
+    let back = c.add_module(&io::UNIT_DELAY).unwrap();
+    let add = c.add_module(&math::ADD).unwrap();
+    let noise = c.add_module(&osc::NOISE).unwrap();
+    c.connect_ports(noise, output!(osc::NOISE, "out"), add, input!(math::ADD, "a"))
+        .unwrap();
+    c.connect_ports(add, output!(math::ADD, "out"), delay, input!(time::DELAY, "in"))
+        .unwrap();
+    c.connect_ports(delay, output!(time::DELAY, "out"), back, input!(io::UNIT_DELAY, "in"))
+        .unwrap();
+    c.connect_ports(back, output!(io::UNIT_DELAY, "out"), add, input!(math::ADD, "b"))
+        .unwrap();
     c.commit().unwrap();
     let p = place(c);
     let x = |id: ModuleId| p[&id.0].0;
@@ -125,13 +145,21 @@ fn a_loop_opens_where_the_signal_enters() {
 fn the_audio_output_goes_last() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let saw = c.add_module("loom.osc.saw").unwrap();
-    c.connect_named(note, "gate", out, "in").unwrap();
-    c.connect_named(note, "pitch", phase, "pitch").unwrap();
-    c.connect_named(phase, "phase", saw, "phase").unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let saw = c.add_module(&osc::SAW).unwrap();
+    c.connect_ports(note, output!(midi::NOTE_IN, "gate"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.connect_ports(
+        note,
+        output!(midi::NOTE_IN, "pitch"),
+        phase,
+        input!(phase::PHASE, "pitch"),
+    )
+    .unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), saw, input!(osc::SAW, "phase"))
+        .unwrap();
     c.commit().unwrap();
     let p = place(c);
     for id in [note, phase, saw] {
@@ -145,13 +173,25 @@ fn the_audio_output_goes_last() {
 fn a_tile_sits_beside_its_source() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let upper = c.add_module("loom.math.constant").unwrap();
-    let lower = c.add_module("loom.math.constant").unwrap();
+    let upper = c.add_module(&math::CONSTANT).unwrap();
+    let lower = c.add_module(&math::CONSTANT).unwrap();
     // The lower source's target has the lower ID.
-    let from_lower = c.add_module("loom.math.multiply").unwrap();
-    let from_upper = c.add_module("loom.math.multiply").unwrap();
-    c.connect_named(lower, "out", from_lower, "a").unwrap();
-    c.connect_named(upper, "out", from_upper, "a").unwrap();
+    let from_lower = c.add_module(&math::MUL).unwrap();
+    let from_upper = c.add_module(&math::MUL).unwrap();
+    c.connect_ports(
+        lower,
+        output!(math::CONSTANT, "out"),
+        from_lower,
+        input!(math::MUL, "a"),
+    )
+    .unwrap();
+    c.connect_ports(
+        upper,
+        output!(math::CONSTANT, "out"),
+        from_upper,
+        input!(math::MUL, "a"),
+    )
+    .unwrap();
     c.commit().unwrap();
     let p = place(c);
     assert!(p[&upper.0].1 < p[&lower.0].1);
@@ -166,21 +206,27 @@ fn a_tile_sits_beside_its_source() {
 fn tiles_that_tie_follow_their_targets() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let top = c.add_module("loom.math.constant").unwrap();
-    let shared = c.add_module("loom.math.constant").unwrap();
-    let bottom = c.add_module("loom.math.constant").unwrap();
+    let top = c.add_module(&math::CONSTANT).unwrap();
+    let shared = c.add_module(&math::CONSTANT).unwrap();
+    let bottom = c.add_module(&math::CONSTANT).unwrap();
     // Both fed by `shared` alone, so their sources tie.
-    let to_low = c.add_module("loom.math.multiply").unwrap();
-    let to_high = c.add_module("loom.math.multiply").unwrap();
+    let to_low = c.add_module(&math::MUL).unwrap();
+    let to_high = c.add_module(&math::MUL).unwrap();
     // One target is pulled down by `bottom`, the other up by `top`.
-    let low = c.add_module("loom.math.multiply").unwrap();
-    let high = c.add_module("loom.math.multiply").unwrap();
-    c.connect_named(shared, "out", to_low, "a").unwrap();
-    c.connect_named(shared, "out", to_high, "a").unwrap();
-    c.connect_named(to_low, "out", low, "a").unwrap();
-    c.connect_named(bottom, "out", low, "b").unwrap();
-    c.connect_named(to_high, "out", high, "a").unwrap();
-    c.connect_named(top, "out", high, "b").unwrap();
+    let low = c.add_module(&math::MUL).unwrap();
+    let high = c.add_module(&math::MUL).unwrap();
+    c.connect_ports(shared, output!(math::CONSTANT, "out"), to_low, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(shared, output!(math::CONSTANT, "out"), to_high, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(to_low, output!(math::MUL, "out"), low, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(bottom, output!(math::CONSTANT, "out"), low, input!(math::MUL, "b"))
+        .unwrap();
+    c.connect_ports(to_high, output!(math::MUL, "out"), high, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(top, output!(math::CONSTANT, "out"), high, input!(math::MUL, "b"))
+        .unwrap();
     c.commit().unwrap();
     let p = place(c);
     assert!(p[&high.0].1 < p[&low.0].1, "{p:?}");
@@ -194,21 +240,37 @@ fn tiles_that_tie_follow_their_targets() {
 fn targets_never_override_sources() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let top = c.add_module("loom.math.constant").unwrap();
-    let upper = c.add_module("loom.math.constant").unwrap();
-    let lower = c.add_module("loom.math.constant").unwrap();
-    let bottom = c.add_module("loom.math.constant").unwrap();
-    let from_upper = c.add_module("loom.math.multiply").unwrap();
-    let from_lower = c.add_module("loom.math.multiply").unwrap();
+    let top = c.add_module(&math::CONSTANT).unwrap();
+    let upper = c.add_module(&math::CONSTANT).unwrap();
+    let lower = c.add_module(&math::CONSTANT).unwrap();
+    let bottom = c.add_module(&math::CONSTANT).unwrap();
+    let from_upper = c.add_module(&math::MUL).unwrap();
+    let from_lower = c.add_module(&math::MUL).unwrap();
     // The upper tile's target is pulled down, the lower one's up.
-    let low = c.add_module("loom.math.multiply").unwrap();
-    let high = c.add_module("loom.math.multiply").unwrap();
-    c.connect_named(upper, "out", from_upper, "a").unwrap();
-    c.connect_named(lower, "out", from_lower, "a").unwrap();
-    c.connect_named(bottom, "out", low, "a").unwrap();
-    c.connect_named(from_upper, "out", low, "b").unwrap();
-    c.connect_named(top, "out", high, "a").unwrap();
-    c.connect_named(from_lower, "out", high, "b").unwrap();
+    let low = c.add_module(&math::MUL).unwrap();
+    let high = c.add_module(&math::MUL).unwrap();
+    c.connect_ports(
+        upper,
+        output!(math::CONSTANT, "out"),
+        from_upper,
+        input!(math::MUL, "a"),
+    )
+    .unwrap();
+    c.connect_ports(
+        lower,
+        output!(math::CONSTANT, "out"),
+        from_lower,
+        input!(math::MUL, "a"),
+    )
+    .unwrap();
+    c.connect_ports(bottom, output!(math::CONSTANT, "out"), low, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(from_upper, output!(math::MUL, "out"), low, input!(math::MUL, "b"))
+        .unwrap();
+    c.connect_ports(top, output!(math::CONSTANT, "out"), high, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(from_lower, output!(math::MUL, "out"), high, input!(math::MUL, "b"))
+        .unwrap();
     c.commit().unwrap();
     let p = place(c);
     assert!(p[&high.0].1 < p[&low.0].1, "the targets pull the other way: {p:?}");
@@ -222,12 +284,19 @@ fn targets_never_override_sources() {
 fn a_tile_with_no_target_goes_last() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let transport = c.add_module("loom.clock.transport").unwrap();
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let saw = c.add_module("loom.osc.saw").unwrap();
-    c.connect_named(note, "pitch", phase, "pitch").unwrap();
-    c.connect_named(phase, "phase", saw, "phase").unwrap();
+    let transport = c.add_module(&transport::TRANSPORT).unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let saw = c.add_module(&osc::SAW).unwrap();
+    c.connect_ports(
+        note,
+        output!(midi::NOTE_IN, "pitch"),
+        phase,
+        input!(phase::PHASE, "pitch"),
+    )
+    .unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), saw, input!(osc::SAW, "phase"))
+        .unwrap();
     c.commit().unwrap();
     let p = place(c);
     assert!(transport.0 < note.0);
@@ -241,7 +310,7 @@ fn a_tile_with_no_target_goes_last() {
 /// assignment, not a cable (rule 4, #398's own case).
 #[test]
 fn the_amp_envelope_sits_beside_its_multiply() {
-    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/modulation.ron");
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/modulation.ron");
     let mut parts = engine();
     crate::patch_file::load(&path)
         .unwrap()
@@ -250,7 +319,7 @@ fn the_amp_envelope_sits_beside_its_multiply() {
     let graph = parts.controller.graph();
     let envelopes: Vec<ModuleId> = graph
         .nodes()
-        .filter(|(_, node)| node.descriptor.id == "loom.mod.envelope")
+        .filter(|(_, node)| node.descriptor.id == env::ENVELOPE.id)
         .map(|(id, _)| id)
         .collect();
     let cabled = |id: &ModuleId| graph.cables().any(|(from, _)| from.module == *id);
@@ -270,9 +339,10 @@ fn the_amp_envelope_sits_beside_its_multiply() {
 fn placed_modules_stay_and_new_ones_go_below() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let a = c.add_module("loom.math.constant").unwrap();
-    let b = c.add_module("loom.math.multiply").unwrap();
-    c.connect_named(a, "out", b, "a").unwrap();
+    let a = c.add_module(&math::CONSTANT).unwrap();
+    let b = c.add_module(&math::MUL).unwrap();
+    c.connect_ports(a, output!(math::CONSTANT, "out"), b, input!(math::MUL, "a"))
+        .unwrap();
     c.commit().unwrap();
     let mut positions = BTreeMap::from([(a.0, (240.0, 480.0))]);
     auto_layout(c, &mut positions);
@@ -284,7 +354,7 @@ fn placed_modules_stay_and_new_ones_go_below() {
 /// (rule 6).
 #[test]
 fn example_patches_are_placed_cleanly() {
-    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let mut checked = 0;
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -352,7 +422,7 @@ fn without_positions(text: &str) -> String {
 fn a_level_places_its_port_tiles_and_slots_by_flow() {
     let dir = loom_test::TempDir::new("layout-levels");
     let path = dir.join("voice.ron");
-    let text = include_str!("../../../../examples/patches/synth-voice.ron");
+    let text = include_str!("../../../../patch-library/patches/synth-voice.ron");
     std::fs::write(&path, without_positions(text)).unwrap();
     let mut args = crate::tests::app_args();
     args.patch = Some(path);
@@ -446,15 +516,15 @@ fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {
             .map(|(id, _)| id)
             .collect::<Vec<_>>()
     };
-    let lfo = *of("loom.mod.lfo").first().expect("an LFO");
-    let filters = of("loom.filter.multimode");
+    let lfo = *of(lfo::LFO.id).first().expect("an LFO");
+    let filters = of(filter::SVF.id);
     for svf in &filters {
         assert!(
             graph.cables().any(|(from, to)| from.module == lfo && to.module == *svf),
             "SVF {svf:?} is moved"
         );
     }
-    let spectra = of("loom.display.spectrum");
+    let spectra = of(display::SPECTRUM.id);
     assert_eq!(spectra.len(), filters.len().div_ceil(SPECTRUM_EVERY));
     for spectrum in &spectra {
         assert!(
@@ -469,54 +539,103 @@ fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {
     assert_no_overlap(&parts.controller, &positions);
 }
 
-/// The columns as rules 1 and 2 of auto-placement.md give them, worked out
-/// the plain way: before each placement, scan every module left for the
-/// lowest ID whose sources all have a column, or else the one with the most
-/// sources placed. Slow on a large patch, so only a check for
-/// [`columns_by_flow`].
-fn plain_columns(sources: &Sources) -> BTreeMap<u32, usize> {
-    let mut depth: BTreeMap<u32, usize> = BTreeMap::new();
-    while depth.len() < sources.len() {
-        let placed = |list: &[(usize, u32)]| list.iter().filter(|(_, s)| depth.contains_key(s)).count();
-        let waiting = sources.iter().filter(|(id, _)| !depth.contains_key(id));
-        let next = waiting
-            .clone()
-            .find(|(_, list)| placed(list) == list.len())
-            .or_else(|| waiting.max_by_key(|(id, list)| (placed(list), Reverse(**id))))
-            .map(|(id, _)| *id);
-        let Some(id) = next else { break };
-        let d = sources[&id]
+/// The library's picture shows the patch the app does: for every patch in
+/// the library, the same modules with the same names, and lines between the
+/// same pairs (patch-library.md, The picture).
+#[test]
+fn the_picture_has_the_modules_of_the_canvas() {
+    let folder = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let mut checked = 0;
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "ron") {
+            continue;
+        }
+        let patch = loom_patch::Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let prepared = patch
+            .prepare(loom_modules::registry(), EngineConfig::default(), None)
+            .unwrap();
+        let hierarchy = &prepared.hierarchy;
+        let controller = &prepared.parts.controller;
+        let (mut positions, sizes) = (BTreeMap::new(), BTreeMap::new());
+        auto_layout_levels(controller, hierarchy, &sizes, &mut positions);
+        let scene = crate::scene::build(controller, hierarchy, &ModulePath::root(), &positions, &sizes);
+
+        let level = loom_picture::Level::new(&prepared);
+        let mut shown: Vec<_> = scene.modules().iter().map(|m| (m.id, m.title.clone())).collect();
+        shown.sort();
+        let drawn: Vec<_> = level.tiles.iter().map(|t| (t.id, t.title())).collect();
+        assert_eq!(drawn, shown, "{}", path.display());
+
+        let map = crate::patch_map::PatchMap::new(controller, hierarchy, &ModulePath::root(), &scene);
+        let mut lines: Vec<_> = map
+            .drawing
+            .lines
             .iter()
-            .filter_map(|(_, s)| depth.get(s))
-            .map(|d| d + 1)
-            .max()
-            .unwrap_or(0);
-        depth.insert(id, d);
+            .map(|line| match line.kind {
+                loom_canvas::MapLineKind::Signal(role) => (line.from, line.to, Some((role, line.stereo))),
+                loom_canvas::MapLineKind::Assignment { .. } => (line.from, line.to, None),
+            })
+            .collect();
+        let mut links: Vec<_> = level
+            .links
+            .iter()
+            .map(|link| match link.kind {
+                loom_picture::LinkKind::Cable { stereo } => (link.from, link.to, Some((link.signal, stereo))),
+                loom_picture::LinkKind::Modulation { .. } => (link.from, link.to, None),
+            })
+            .collect();
+        let key = |line: &(u32, u32, Option<_>)| (line.0, line.1, line.2.is_some());
+        lines.sort_by_key(key);
+        // The picture draws one line per modulated pair, the map one per
+        // assignment.
+        lines.dedup();
+        links.sort_by_key(key);
+        assert_eq!(links, lines, "{}", path.display());
+        checked += 1;
     }
-    depth
+    assert!(checked > 0);
 }
 
-/// [`columns_by_flow`] gives the columns the plain scan gives, on random
-/// graphs with chains, loops, cables to themselves, several cables from one
-/// source, and sources that are not tiles.
+/// A module's own icon is found by its ID. Every module a player can add has
+/// one, and every icon file names a module (ADR-0088). A slot role is no
+/// module, so it has none.
 #[test]
-fn the_columns_agree_with_a_plain_scan() {
-    let mut seed = 0x1234_5678_9ABC_DEF1_u64;
-    let mut below = |most: u64| {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        seed % most
-    };
-    for _ in 0..500 {
-        let modules = 1 + below(30);
-        let mut sources: Sources = (0..modules).map(|id| (id as u32 * 3, Vec::new())).collect();
-        for port in 0..below(3 * modules + 1) {
-            let to = below(modules) as u32 * 3;
-            // Now and then a source that is not a tile.
-            let from = below(modules + 2) as u32 * 3;
-            sources.get_mut(&to).unwrap().push((port as usize, from));
+fn every_module_has_an_icon() {
+    let registry = loom_modules::registry();
+    let modules: std::collections::BTreeSet<&str> = registry
+        .iter()
+        .filter(|d| !registry.is_internal(d.id) && !d.id.starts_with("test."))
+        .map(|d| d.id)
+        .collect();
+    let missing: Vec<_> = modules
+        .iter()
+        .filter(|id| loom_style::module_icon(id).is_none())
+        .collect();
+    assert!(missing.is_empty(), "{} with no icon: {missing:?}", missing.len());
+}
+
+/// Every icon file is named by a module, and no two module icons look the
+/// same at the size the picture draws them.
+#[test]
+fn the_module_icons_are_modules_and_differ() {
+    let registry = loom_modules::registry();
+    let picture = loom_style::DARK.picture;
+    let mut covers: Vec<(&str, Vec<u8>)> = Vec::new();
+    for id in loom_style::module_icon_ids() {
+        assert!(registry.iter().any(|d| d.id == id), "{id}.svg names no module");
+        let (stroke, fill) = loom_style::module_icon(id).unwrap();
+        let cover = loom_ui::paint::icon_coverage(
+            loom_ui::paint::VectorIcon { stroke, fill },
+            loom_style::Icons::GRID,
+            picture.icon as u32,
+            picture.icon_stroke,
+            0,
+        );
+        assert!(cover.iter().any(|&pixel| pixel > 127), "{id} draws nothing");
+        for (other, seen) in &covers {
+            assert_ne!(seen, &cover, "{id} looks like {other}");
         }
-        assert_eq!(columns_by_flow(&sources), plain_columns(&sources), "{sources:?}");
+        covers.push((id, cover));
     }
 }

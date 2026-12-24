@@ -52,13 +52,36 @@ RUN_ALL = (
     ".config/",
     ".cargo/",
     "examples/",
-    "docs/modules/",
-    # Tests read these: the token export's current-check and the new-module
-    # checklist's (loom-style).
-    "docs/design/style-tokens.json",
-    # The table of what the FLAC reader refuses (loom-codecs).
-    "docs/design/audio-codecs.md",
-    ".github/ISSUE_TEMPLATE/module.yml",
+    "patch-library/",
+    # A loom-modules test plays one of the app's library patches.
+    "crates/loom-app/library/",
+)
+
+# Files outside the crates that only some crates read, with the crates that
+# read them. A change to one selects those crates and every crate that
+# depends on them, as a change inside a crate does. A module change also
+# changes its help page, and a UI change the token export, so listing these
+# here, not in RUN_ALL, keeps most such changes from running every test.
+# A test in scripts/tests/test_test_run.py scans the crates for paths outside
+# them and fails when a crate reads a file not listed here (or in RUN_ALL)
+# under that crate.
+READ_BY = (
+    # The new-module checklist's tests compare it with these.
+    (".github/ISSUE_TEMPLATE/module.yml", ("loom-style",)),
+    ("CONTRIBUTING.md", ("loom-style",)),
+    # The table of what the FLAC reader refuses.
+    ("docs/design/audio-codecs.md", ("loom-codecs",)),
+    # The specification of the port categories.
+    ("docs/design/port-and-parameter-text.md", ("loom-core",)),
+    # The token export's current-check.
+    ("docs/design/style-tokens.json", ("loom-style",)),
+    # The commands the app's recorded sessions are checked against.
+    ("docs/dev/commands.md", ("loom-app",)),
+    # The module help pages: the app embeds them (build.rs), loom-cli checks
+    # they are current, and module and web player tests read the examples.
+    ("docs/modules/", ("loom-app", "loom-cli", "loom-modules", "loom-web")),
+    # The patches the website plays, which a test checks.
+    ("site/src/lib/featured.json", ("loom-web",)),
 )
 
 # Files no Rust test reads. An allow list: a path in neither list runs
@@ -69,6 +92,7 @@ RUN_NONE = (
     "site/",
     ".github/",
     ".claude/",
+    ".agents/",
     "fuzz/",
     "prek.toml",
     "_typos.toml",
@@ -77,6 +101,17 @@ RUN_NONE = (
     "codecov.yml",
     "skills-lock.json",
     ".gitignore",
+    "LICENSE",
+)
+
+# Files that no CI job but Lint and policy reads, so a pull request that
+# changes only these skips the jobs that build Rust. Narrower than RUN_NONE:
+# `scripts/` and `.github/` hold what those jobs run. RUN_ALL wins over it.
+DOCS_ONLY = (
+    "docs/",
+    "site/",
+    ".claude/",
+    ".agents/",
     "LICENSE",
 )
 
@@ -92,13 +127,25 @@ def matches(path, entries):
     return False
 
 
+def read_by(path):
+    """The crates that read a file outside the crates (READ_BY), or None."""
+    for entry, crates in READ_BY:
+        if matches(path, (entry,)):
+            return crates
+    return None
+
+
 def classify(path, members):
-    """What one changed file reaches: ("all", None), ("crate", name), or ("none", None).
+    """What one changed file reaches: ("all", None), ("crate", name),
+    ("crates", names) for a file in READ_BY, or ("none", None).
 
     `members` maps a crate's folder under crates/ to its package name.
     """
     if matches(path, RUN_ALL):
         return ("all", None)
+    readers = read_by(path)
+    if readers is not None:
+        return ("crates", readers)
     if path.startswith("crates/"):
         folder = path.split("/")[1] if path.count("/") >= 2 else ""
         if folder in members:
@@ -113,6 +160,17 @@ def classify(path, members):
     if "/" not in path and path.endswith(".md"):
         return ("none", None)
     return ("all", None)
+
+
+def needs_rust_jobs(paths):
+    """Whether CI's Rust jobs must run for these changed paths (None: unknown)."""
+    if not paths:
+        return True
+    for path in paths:
+        docs = matches(path, DOCS_ONLY) or ("/" not in path and path.endswith(".md"))
+        if matches(path, RUN_ALL) or read_by(path) is not None or not docs:
+            return True
+    return False
 
 
 def reverse_closure(changed, depends_on):
@@ -235,6 +293,11 @@ def select(paths, members, depends_on, names, base):
             return Selection("all", "%s changed" % path)
         if kind == "crate":
             changed.add(crate)
+        if kind == "crates":
+            # A reader that is no longer a member: trust nothing.
+            if not set(crate) <= set(depends_on):
+                return Selection("all", "%s changed, and READ_BY names a crate that is not a member" % path)
+            changed.update(crate)
     if not changed:
         if paths:
             return Selection("none", "only files no Rust test reads changed since the merge base with %s" % base)
@@ -605,7 +668,9 @@ def run_tests(run_all, nextest_args):
         # The extra arguments that change the build, so a `--release` run
         # builds what it then runs, and builds nothing while it holds a slot.
         build = ["cargo", "nextest", "run", "--workspace", "--no-run"] + build_arguments(nextest_args)
+        start = time.time_ns()
         code = run_child(build, dict(os.environ))
+        spans.record("test build", start, time.time_ns(), attributes, code != 0)
         if code != 0:
             return code
     what = "every test" if selection.kind == "all" else "the tests of %d crates" % len(selection.run)
@@ -630,7 +695,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Run the workspace tests (docs/dev/test-runs.md).")
     parser.add_argument("--all", action="store_true", help="run every test, with no selection")
     parser.add_argument("--explain", action="store_true", help="print what would run and why, and exit")
+    parser.add_argument(
+        "--ci-jobs", action="store_true", help="print rust=true or rust=false, whether CI's Rust jobs must run, and exit"
+    )
     args = parser.parse_args(argv)
+    if args.ci_jobs:
+        paths = changed_files(os.environ.get("LOOM_TEST_BASE", "origin/main"))
+        print("rust=%s" % ("true" if needs_rust_jobs(paths) else "false"))
+        return 0
     if args.explain:
         for line in selection_from_repository(os.environ.get("LOOM_TEST_BASE", "origin/main")).describe():
             print(line)

@@ -39,15 +39,15 @@ Repeats a gate at a set spacing while it is high, or fires a burst of a set coun
 
 ## Panel
 
-14 by 9 grid units.
+14 by 6 grid units.
 
 - Select: **Mode** (`mode`)
-- Light: **Fired** (`fired`): Flashes on each repeat.
 - Select: **Time mode** (`time_mode`)
-- Number: **Count** (`count`)
 - Knob: **Time** (`time`)
 - Knob: **Note length** (`note`)
+- Number: **Count** (`count`)
 - Knob: **Width** (`width`)
+- Light: **Fired** (`fired`): Flashes on each repeat.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -68,8 +68,8 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
         PatchModule(id: 2, kind: "loom.gate.euclidean@1", params: {"hits": 5}),
-        PatchModule(id: 3, kind: "loom.gate.repeater@1", params: {"mode": 1, "time_mode": 1, "note": 21, "count": 3}),
-        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.05}),
+        PatchModule(id: 3, kind: "loom.gate.repeater@1", params: {"mode": "Burst", "time_mode": "Notes", "note": "1/32", "count": 3}),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.noise@1"),
         PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),

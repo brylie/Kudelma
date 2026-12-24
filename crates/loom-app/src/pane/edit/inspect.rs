@@ -688,6 +688,7 @@ impl App {
     /// Gives the keys to the `row` of `part`, the one item selected, with the
     /// text of a field selected, in the Inspector tab.
     pub(super) fn go_to_row(&mut self, part: &PanelPart, row: Row) {
+        self.open_sidebar();
         self.right_tab = Tab::Inspector;
         self.session.outline.close_jump();
         self.session.outline.active = false;

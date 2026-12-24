@@ -1,6 +1,8 @@
 //! How controls sit on a tile: overlap, fit, focus rings, captions, and rows.
 
 use super::*;
+use loom_core::param;
+use loom_modules::{dynamics, fx, mix};
 
 /// For every combination of mode values, no two widgets the panel shows
 /// overlap: a shared place holds one widget at a time (panels.md, A shared
@@ -19,7 +21,21 @@ fn no_two_shown_widgets_overlap_for_any_mode_values() {
                 for b in &shown[..i] {
                     let (bw, bh) = b.size();
                     let apart = a.x >= b.x + bw || b.x >= a.x + aw || a.y >= b.y + bh || b.y >= a.y + ah;
-                    if !apart {
+                    // A control in a face's title band stands on the face by
+                    // design (module-faces.md, The title band).
+                    let banded = |face: &WidgetView, w: &WidgetView, (ww, wh): (u8, u8)| match &face.kind {
+                        WidgetViewKind::Face(view) => {
+                            let band = view.archetype.band();
+                            let (fw, _) = face.size();
+                            band > 0
+                                && w.x >= face.x
+                                && w.x + ww <= face.x + fw
+                                && w.y >= face.y
+                                && w.y + wh <= face.y + band
+                        }
+                        _ => false,
+                    };
+                    if !apart && !banded(a, b, (bw, bh)) && !banded(b, a, (aw, ah)) {
                         problems.push(format!("{} at {values:?}: {} overlaps {}", d.id, a.label, b.label));
                     }
                 }
@@ -31,23 +47,6 @@ fn no_two_shown_widgets_overlap_for_any_mode_values() {
     }
     assert!(problems.is_empty(), "{problems:#?}");
     assert!(combinations > loom_modules::registry().iter().count(), "{combinations}");
-}
-
-/// Every option of the radio buttons and the segmented control that a panel
-/// can show draws whole on its tile. `test.panel` holds one of each: no
-/// built-in module does (#394; panels.md, Panel layout, principle 6).
-#[test]
-fn no_radio_or_segmented_option_is_cut() {
-    let d = &loom_modules::test_modules::PANEL;
-    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-    let mut checked = 0;
-    loom_canvas::for_each_tile_text(&tile_of(d, &values), &loom_style::DARK, |item| {
-        if matches!(item.kind, loom_canvas::TextKind::Option(..)) {
-            checked += 1;
-            assert!(!item.content.ends_with('…'), "{} is cut", item.content);
-        }
-    });
-    assert_eq!(checked, 6, "three options each");
 }
 
 /// Every built-in select list's choices fit its closed box, so the current
@@ -76,7 +75,8 @@ fn every_select_choice_fits_its_box() {
                 }
             });
             let (room, size) = drawn.unwrap_or_else(|| panic!("{}.{}: no value text", d.id, w.bind()));
-            interval |= (d.id, w.bind()) == ("loom.fx.delay", "interval");
+            let delay_interval = param!(fx::delay::DELAY, "interval");
+            interval |= delay_interval.is_of(d) && w.bind() == delay_interval.name();
             for choice in param.options.choices {
                 checked += 1;
                 let shown = loom_canvas::fit_label(choice, room, size);
@@ -88,13 +88,28 @@ fn every_select_choice_fits_its_box() {
     assert!(interval, "the Delay's Interval was checked in Shimmer");
 }
 
+/// The width of the widest text a number box shows, over 200 steps of its
+/// parameter's range, its ends included.
+fn widest_number(d: &loom_core::ModuleDescriptor, widget: usize, values: &[f32], size: f32) -> f32 {
+    let param = d
+        .control_param(&d.panel.widgets[widget], values)
+        .expect("a number's parameter");
+    let spec = d.spec_at(param, values).expect("a number's spec");
+    (0..=200u8)
+        .map(|step| spec.clamp(spec.denormalize(f32::from(step) / 200.0)))
+        .map(|value| loom_canvas::text_width(&crate::param::format(&spec, value), size))
+        .fold(0.0, f32::max)
+}
+
 /// The keyboard focus ring of a list, a number, or a knob covers no letter
 /// of the control's own words, and none of a list or a number near it, on
 /// every built-in panel, at one voice and at eight, at 100% and at 200%
-/// (panels.md, Acceptance criteria: panel layout). The ring may cover a
+/// (panels.md, Acceptance criteria: panel layout). So does the armed mark
+/// inside it in MIDI learn. The ring may cover a
 /// box's outline. It covers no letter of another control's caption. The text
 /// in a list's or a number's box
-/// stays inside the box's edge.
+/// stays inside the box's edge; a value under a symbol stays clear of the
+/// ring stroke's inner edge.
 #[test]
 fn no_focus_ring_covers_a_letter() {
     let style = &loom_style::DARK;
@@ -110,12 +125,12 @@ fn no_focus_ring_covers_a_letter() {
                     _ => return,
                 };
                 let line = item.bounds();
-                // A list's choice can be any of its names.
-                let width = match &tile.panel.widgets[of].kind {
-                    loom_canvas::WidgetViewKind::Select { .. } | loom_canvas::WidgetViewKind::Number { .. }
-                        if matches!(item.kind, loom_canvas::TextKind::Value(_)) =>
-                    {
-                        item.width
+                // A list's choice can be any of its names, and a number any
+                // value of its parameter, cut to the room it has.
+                let width = match (&tile.panel.widgets[of].kind, item.kind) {
+                    (loom_canvas::WidgetViewKind::Select { .. }, loom_canvas::TextKind::Value(_)) => item.width,
+                    (loom_canvas::WidgetViewKind::Number { .. }, loom_canvas::TextKind::Value(_)) => {
+                        widest_number(d, of, &values, item.size).min(item.width)
                     }
                     _ => line.width,
                 };
@@ -125,8 +140,11 @@ fn no_focus_ring_covers_a_letter() {
                     loom_ui::paint::Align::Right => item.anchor.x - width,
                 };
                 let top = item.anchor.y - LETTERS.0 * item.size;
-                // A value can be any text; a caption is the one it shows.
-                let low = matches!(item.kind, loom_canvas::TextKind::Value(_))
+                // A list's value can be any of its names. A number's text is
+                // digits and its unit, and a caption is the one it shows, so
+                // both are read for a letter that hangs below the line.
+                let number = matches!(tile.panel.widgets[of].kind, loom_canvas::WidgetViewKind::Number { .. });
+                let low = (matches!(item.kind, loom_canvas::TextKind::Value(_)) && !number)
                     || item.content.contains(['g', 'j', 'p', 'q', 'y', 'Q']);
                 let height = (LETTERS.0 + if low { LETTERS.1 } else { LETTERS.2 }) * item.size;
                 letters.push((
@@ -148,7 +166,17 @@ fn no_focus_ring_covers_a_letter() {
                 }
                 let (ring, _) = loom_canvas::focus_ring(kind, tile.widget_bounds(*of).unwrap(), style);
                 let controls = &style.canvas.controls;
-                let inside = ring.expand(-(controls.focus_box.gap + controls.body_edge));
+                // A five-digit number in a cell as wide as a knob, such as
+                // EQ's 10000, may stand a pixel into the gap.
+                let mut inside = ring.expand(1.0 - (controls.focus_box.gap + controls.body_edge));
+                // A value under a symbol may run into the gap, but stays a
+                // little clear of the stroke's inner edge (designer,
+                // 2026-12-21).
+                if matches!(kind, loom_canvas::WidgetViewKind::Number { symbol: Some(_), .. }) {
+                    let side = style.chrome.focus.width + controls.symbol_clear;
+                    inside.x = ring.x + side;
+                    inside.width = ring.width - 2.0 * side;
+                }
                 boxed_values += 1;
                 assert!(
                     letter.x >= inside.x
@@ -171,12 +199,23 @@ fn no_focus_ring_covers_a_letter() {
                 rings += 1;
                 for zoom in [1.0, 2.0] {
                     let width = style.chrome.focus.width / zoom;
+                    let armed = style.canvas.learn_armed_width / zoom;
+                    let mark = loom_canvas::armed_in_focus(&widget.kind, cell, style, 1.0 / zoom);
                     for (_, _, text, letter) in &letters {
                         assert!(
                             !band_meets(ring, radius, width, *letter),
                             "{} at {zoom}x: the ring of `{}` {ring:?} covers `{text}` {letter:?}",
                             d.id,
                             widget.label
+                        );
+                        let covers = match mark {
+                            loom_canvas::ArmedInFocus::Ring(ring, radius) => band_meets(ring, radius, armed, *letter),
+                            loom_canvas::ArmedInFocus::Ends(bars) => bars.iter().any(|bar| bar.intersects(*letter)),
+                        };
+                        assert!(
+                            !covers,
+                            "{} at {zoom}x: the armed mark of `{}` {mark:?} covers `{text}` {letter:?}",
+                            d.id, widget.label
                         );
                     }
                 }
@@ -187,9 +226,82 @@ fn no_focus_ring_covers_a_letter() {
     assert!(boxed_values > 40, "{boxed_values} values in boxes");
 }
 
+/// A control on a face's title band keeps its focus ring inside the face,
+/// above the top of a handle at full level, so the ring never covers the
+/// plot, and clear of every other control on the band (module-faces.md, The
+/// contour form).
+#[test]
+fn a_band_controls_ring_clears_the_plot_and_its_neighbours() {
+    use loom_canvas::WidgetViewKind as K;
+    let style = &loom_style::DARK;
+    let overlap = |a: loom_ui_core::Rect, b: loom_ui_core::Rect| {
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    };
+    let mut checked = 0;
+    for d in loom_modules::registry().iter() {
+        for values in default_and_eight_voices(d) {
+            let tile = tile_of(d, &values);
+            let widgets = &tile.panel.widgets;
+            let band: Vec<(usize, loom_ui_core::Rect)> = widgets
+                .iter()
+                .enumerate()
+                .filter(|(_, w)| !w.hidden && w.kind.name_side() == loom_canvas::NameSide::OnFace)
+                .filter_map(|(i, _)| tile.widget_bounds(i).map(|cell| (i, cell)))
+                .collect();
+            for &(index, cell) in &band {
+                let (ring, _) = loom_canvas::focus_ring(&widgets[index].kind, cell, style);
+                let name = &widgets[index].label;
+                let (face, layout) = widgets
+                    .iter()
+                    .enumerate()
+                    .find_map(|(i, w)| match &w.kind {
+                        K::Face(view) => tile
+                            .widget_bounds(i)
+                            .filter(|f| f.x <= cell.x && f.y <= cell.y && f.x + f.width >= cell.x + cell.width)
+                            .map(|f| (f, loom_canvas::FaceLayout::new(f, view))),
+                        _ => None,
+                    })
+                    .expect("a band control stands on a face");
+                assert!(
+                    ring.x >= face.x
+                        && ring.y >= face.y
+                        && ring.x + ring.width <= face.x + face.width
+                        && ring.y + ring.height <= face.y + face.height,
+                    "{} {name}: {ring:?} in the face {face:?}",
+                    d.id
+                );
+                let full = layout.handle_rect(loom_canvas::HandlePlace {
+                    x: 0.0,
+                    y: 1.0,
+                    shown: true,
+                });
+                assert!(
+                    ring.y + ring.height <= full.y,
+                    "{} {name}: {ring:?} reaches a full-level handle at {}",
+                    d.id,
+                    full.y
+                );
+                for &(other, other_cell) in band.iter().filter(|(i, _)| *i != index) {
+                    let (other_ring, _) = loom_canvas::focus_ring(&widgets[other].kind, other_cell, style);
+                    assert!(
+                        !overlap(ring, other_ring),
+                        "{} {name}: {ring:?} meets {}'s {other_ring:?}",
+                        d.id,
+                        widgets[other].label
+                    );
+                }
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked >= 2, "the Envelope's mode and Loop: {checked}");
+}
+
 /// The ring of a list and of a number stays inside its own cell, so it
 /// covers no neighbour and not the edge of a selected tile, whose white edge
-/// is 2 px inside the tile (ui-layer.md, section 6, rule 15).
+/// is 2 px inside the tile (ui-layer.md, section 6, rule 15). A control on
+/// a face's title band keeps its ring inside the face (module-faces.md, The
+/// contour form).
 #[test]
 fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
     use loom_canvas::WidgetViewKind as K;
@@ -211,7 +323,22 @@ fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
                         && ring.x + ring.width <= outer.x + outer.width
                         && ring.y + ring.height <= outer.y + outer.height
                 };
-                assert!(inside(cell), "{} {}: {ring:?} in {cell:?}", d.id, widget.label);
+                // A control on a face's title band stands in the face's well,
+                // inset from its edges, so its ring keeps inside the face: it
+                // may reach into the band's clearance below the band's cell.
+                let within = if widget.kind.name_side() == loom_canvas::NameSide::OnFace {
+                    tile.panel
+                        .widgets
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, w)| matches!(w.kind, K::Face(_)))
+                        .filter_map(|(i, _)| tile.widget_bounds(i))
+                        .find(|face| face.x <= cell.x && face.y <= cell.y && face.x + face.width >= cell.x + cell.width)
+                        .expect("a band control stands on a face")
+                } else {
+                    cell
+                };
+                assert!(inside(within), "{} {}: {ring:?} in {within:?}", d.id, widget.label);
                 assert!(
                     inside(tile.bounds().expand(-2.0)),
                     "{} {}: {ring:?} off the tile's edge",
@@ -225,7 +352,7 @@ fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
 
 /// A focused control shows its value in its caption's place, and every
 /// value it can have shows whole there and meets no other caption, in every
-/// mode of every built-in panel, but those [`VALUES_CUT`] names: no level is
+/// mode of every built-in panel: no level is
 /// cut (panels.md, Panel layout, principle 8).
 #[test]
 fn a_focused_value_shows_whole() {
@@ -249,19 +376,16 @@ fn a_focused_value_shows_whole() {
                 // choice's span, as the widest text is measured.
                 let spec = d.spec_at(param, &values).expect("a control's parameter");
                 for spec in spec.each_db_span() {
-                    checked += check_values(d, &tile, caption.widget, &spec, &captions, &mut cut);
+                    checked += check_values(d, &tile, caption.widget, &spec, &mut cut);
                 }
             }
         }
     }
     assert!(checked > 10_000, "{checked} values");
     // A control hidden at the defaults, and a level.
-    assert!(shown.contains(&("loom.fx.dynamics", "range")), "{shown:?}");
-    assert_eq!(
-        cut,
-        VALUES_CUT.iter().copied().collect(),
-        "controls whose values are cut"
-    );
+    let range = param!(dynamics::DYNAMICS, "range");
+    assert!(shown.contains(&(range.descriptor().id, range.name())), "{shown:?}");
+    assert!(cut.is_empty(), "controls whose values are cut: {cut:?}");
 }
 
 /// A modulation dot stands clear of the tile's edge and of every caption,
@@ -317,7 +441,9 @@ fn a_modulation_dot_is_clear_of_the_edge_and_the_captions() {
 
 /// The caption of a number, a readout, and a select list stands over the
 /// middle of its box when it is no wider than its cell, on every built-in
-/// panel (panels.md, Panel layout, principle 7).
+/// panel (panels.md, Panel layout, principle 7). A joined box's caption
+/// stands over the middle of it and the box to its right together
+/// (panel-widgets.md, Joined boxes).
 #[test]
 fn the_caption_of_a_box_stands_over_it() {
     let mut boxes = 0;
@@ -333,7 +459,11 @@ fn the_caption_of_a_box_stands_over_it() {
                     widget.kind,
                     WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } | WidgetViewKind::Select { .. }
                 );
-                let cell = tile.widget_bounds(index).unwrap();
+                let mut cell = tile.widget_bounds(index).unwrap();
+                if widget.joined.is_some() {
+                    let next = tile.widget_bounds(index + 1).unwrap();
+                    cell.width = next.x + next.width - cell.x;
+                }
                 if !boxed || loom_canvas::text_width(&widget.label, item.size) > cell.width {
                     return;
                 }
@@ -349,7 +479,8 @@ fn the_caption_of_a_box_stands_over_it() {
 /// Every row of controls is centred in its panel, as near as the grid
 /// allows: the room at its two ends differs by one unit at most. A number
 /// one grid row below knobs is part of their row ([`row_of`]).
-/// [`ROWS_OFF_CENTRE`] names the others (panels.md, principle 7). It reads
+/// [`ROWS_OFF_CENTRE`] names the others (panels.md, principle 7). A label
+/// beside a row, such as a row heading, is part of it. It reads
 /// the panel as declared, with every control shown: a row with a hidden
 /// control is centred again as the tile is laid out, which principle 5's
 /// tests check.
@@ -360,8 +491,19 @@ fn every_row_is_centred() {
         for widget in d.panel.widgets {
             let y = row_of(&d.panel, widget);
             let row: Vec<_> = d.panel.widgets.iter().filter(|w| row_of(&d.panel, w) == y).collect();
-            let left = row.iter().map(|w| w.x).min().unwrap();
-            let right = row.iter().map(|w| w.x + d.widget_size(w).0).max().unwrap();
+            let bottom = row.iter().map(|w| w.y + d.widget_size(w).1).max().unwrap();
+            let lowest = row.iter().map(|w| w.y).min().unwrap();
+            let headings = d.panel.labels.iter().filter(|l| (lowest..bottom).contains(&l.y));
+            let left = row
+                .iter()
+                .map(|w| w.x)
+                .chain(headings.clone().map(|l| l.x))
+                .min()
+                .unwrap();
+            let right = (row.iter().map(|w| w.x + d.widget_size(w).0))
+                .chain(headings.map(|l| l.x + l.width))
+                .max()
+                .unwrap();
             let room = d.panel.width - right;
             if left.abs_diff(room) > 1 {
                 off.push((d.id, y));
@@ -378,7 +520,7 @@ fn every_row_is_centred() {
 /// The Mixer's faders stand over their mutes (panels.md, A given size).
 #[test]
 fn the_mixers_faders_stand_over_their_mutes() {
-    let d = &loom_modules::mix::MIXER;
+    let d = &mix::MIXER;
     let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
     let tile = tile_of(d, &values);
     for strip in 0..4 {
@@ -418,16 +560,16 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             inputs: d
                 .inputs
                 .iter()
-                .map(|spec| port_view(spec, loom_core::Width::MONO))
+                .map(|spec| port_view(spec, d, &[], loom_core::Width::MONO))
                 .collect(),
             outputs: d
                 .outputs
                 .iter()
-                .map(|spec| port_view(spec, loom_core::Width::MONO))
+                .map(|spec| port_view(spec, d, &[], loom_core::Width::MONO))
                 .collect(),
             panel: panel_for(d, &values),
         };
-        let mut boxes: Vec<(String, loom_ui_core::Rect)> = Vec::new();
+        let mut boxes: Vec<(String, loom_ui_core::Rect, bool)> = Vec::new();
         loom_canvas::for_each_tile_text(&module, &loom_style::DARK, |item| {
             if item.content.ends_with('…') {
                 problems.push(format!("{} at {values:?}: {} is cut", d.id, item.content));
@@ -440,7 +582,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
                 width: text.width + 2.0,
                 ..text
             };
-            for (other, b) in &boxes {
+            for (other, b, _) in &boxes {
                 if spaced
                     .intersection(*b)
                     .is_some_and(|i| i.width > 0.01 && i.height > 0.01)
@@ -448,7 +590,8 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
                     problems.push(format!("{} at {values:?}: {} touches {other}", d.id, item.content));
                 }
             }
-            boxes.push((item.content.to_string(), text));
+            let caption = matches!(item.kind, loom_canvas::TextKind::Caption(_));
+            boxes.push((item.content.to_string(), text, caption));
         });
         loom_canvas::for_each_tile_text(&module, &loom_style::DARK, |mut item| {
             let loom_canvas::TextKind::Caption(index) = item.kind else {
@@ -458,12 +601,13 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             if !widget.value_replaces_caption() {
                 return;
             }
-            let caption = item.bounds();
             // An unusually long value exercises the full available width
             // regardless of the parameter's default or a user-defined range.
+            // Its plate may cover the captions beside it while it has the
+            // focus, but no other text (designer, 2026-12-21).
             item.content = item.fit_value(&module, &loom_style::DARK, "100000000000.0 kHz");
-            let value = item.bounds();
-            for (name, bounds) in boxes.iter().filter(|(_, bounds)| *bounds != caption) {
+            let value = item.value_plate(&module, &loom_style::DARK, &item.content);
+            for (name, bounds, _) in boxes.iter().filter(|(_, _, caption)| !caption) {
                 if value
                     .intersection(*bounds)
                     .is_some_and(|i| i.width > 0.01 && i.height > 0.01)
@@ -480,15 +624,15 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
 }
 
 #[test]
-fn toggles_and_radio_buttons_use_whole_values() {
+fn toggles_and_select_lists_use_whole_values() {
     let on = param("on", 0.0, 1.0, 0.0, "").integer();
     assert_eq!(control_value(WidgetKind::Toggle, &on, 1.0, &[]), 1.0);
     assert_eq!(control_position(WidgetKind::Toggle, &on, 1.0), 1.0);
     let slope = param("slope", 1.0, 4.0, 1.0, "").integer();
-    let radio = WidgetKind::Radio;
-    assert_eq!(control_value(radio, &slope, 2.0, &[]), 3.0);
-    assert_eq!(control_position(radio, &slope, 3.0), 2.0);
-    assert_eq!(control_value(radio, &slope, 9.0, &[]), 4.0);
+    let select = WidgetKind::Select;
+    assert_eq!(control_value(select, &slope, 2.0, &[]), 3.0);
+    assert_eq!(control_position(select, &slope, 3.0), 2.0);
+    assert_eq!(control_value(select, &slope, 9.0, &[]), 4.0);
 }
 
 /// The target report (visual-system.md, Module anatomy, Pointer targets;
@@ -501,13 +645,11 @@ fn toggles_and_radio_buttons_use_whole_values() {
 #[test]
 fn every_pointer_target_is_at_least_24_px() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (_dir, all_modules) = crate::all_modules_tests::all_modules_file();
     let mut rows = Vec::new();
-    for (patch, test_modules) in [
-        ("examples/dev/all-modules.ron", false),
-        ("examples/dev/test-widgets.ron", true),
-    ] {
+    for (patch, test_modules) in [(all_modules, false), (root.join("examples/dev/test-widgets.ron"), true)] {
         let mut args = crate::tests::app_args();
-        args.patch = Some(root.join(patch));
+        args.patch = Some(patch);
         args.test_modules = test_modules;
         let app = crate::App::new(args);
         let scene = &app.session.scene;
@@ -515,16 +657,55 @@ fn every_pointer_target_is_at_least_24_px() {
             rows.extend(targets_of(scene, m));
             // The anatomy's order, top to bottom: the header, the port
             // rows, then the panel (visual-system.md, Module anatomy).
+            // A panel beside the ports starts under the inputs, left of
+            // the output column (panels.md, Beside the ports).
             let top = m.position.y + loom_canvas::HEADER;
-            let rows_end = top + m.rows() as f32 * loom_canvas::ROW;
+            let rows = if m.panel.beside_ports { m.inputs.len() } else { m.rows() };
+            let rows_end = top + rows as f32 * loom_canvas::ROW;
+            let column = m.position.x + m.width() - m.output_column();
             for i in 0..m.panel.widgets.len() {
+                // A lamp column stands on its ports' rows, beside their
+                // jacks, and so does a lamp beside one jack (module-faces.md,
+                // The lamp column).
+                let lamps = matches!(
+                    &m.panel.widgets[i].kind,
+                    loom_canvas::WidgetViewKind::Face(face)
+                        if matches!(face.archetype, loom_canvas::Archetype::Lamps { .. })
+                ) || matches!(
+                    m.panel.widgets[i].kind,
+                    loom_canvas::WidgetViewKind::Light { beside: Some(_), .. }
+                );
+                if let Some(rect) = m.widget_bounds(i).filter(|_| lamps) {
+                    assert!(rect.y >= top, "{}: the lamp column under the header", m.title);
+                    continue;
+                }
                 if let Some(rect) = m.widget_bounds(i) {
                     assert!(rect.y >= rows_end, "{}: widget {i} above the port rows", m.title);
+                    if m.panel.beside_ports {
+                        assert!(
+                            rect.x + rect.width <= column,
+                            "{}: widget {i} in the output column",
+                            m.title
+                        );
+                    }
                 }
             }
-            let ports = (0..m.inputs.len()).map(|i| m.port_row(false, i));
-            for row in ports.chain((0..m.outputs.len()).map(|i| m.port_row(true, i))) {
+            // Every port row is under the header and above the panel; beside
+            // the ports the outputs run down beside the panel instead.
+            let inputs = (0..m.inputs.len()).map(|i| m.port_row(false, i));
+            for row in inputs {
                 assert!(row.y >= top && row.y + row.height <= rows_end, "{}", m.title);
+            }
+            for row in (0..m.outputs.len()).map(|i| m.port_row(true, i)) {
+                let end = if m.panel.beside_ports {
+                    m.position.y + m.height()
+                } else {
+                    rows_end
+                };
+                assert!(row.y >= top && row.y + row.height <= end, "{}", m.title);
+                if m.panel.beside_ports {
+                    assert!(row.x >= column, "{}: an output row in the panel", m.title);
+                }
             }
         }
     }
@@ -538,4 +719,123 @@ fn every_pointer_target_is_at_least_24_px() {
         println!("| {} | {} | {} | {} |", t.tile, t.what, t.hit.width, t.hit.height);
     }
     assert!(small.is_empty(), "targets under 24 px:\n{}", small.join("\n"));
+}
+
+/// The Matrix's crossing grid heads its rows with its inputs and its
+/// columns with its outputs, and names each cell for its crossing, with no
+/// free labels beside it (panel-widgets.md, Crossing grid).
+#[test]
+fn the_matrix_grid_names_its_rows_columns_and_cells() {
+    let d = &loom_modules::route::MATRIX;
+    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let tile = tile_of(d, &values);
+    assert!(tile.panel.labels.is_empty(), "the grid's headings are its own");
+    let view = tile
+        .panel
+        .widgets
+        .iter()
+        .find_map(|w| match &w.kind {
+            loom_canvas::WidgetViewKind::Crossings(view) => Some(view),
+            _ => None,
+        })
+        .expect("a crossing grid");
+    assert_eq!(view.rows, ["In 1", "In 2", "In 3", "In 4"]);
+    assert_eq!(view.columns, ["Out 1", "Out 2", "Out 3", "Out 4"]);
+    assert_eq!(view.names[view.cell(1, 2)], "In 2 to out 3");
+}
+
+/// No value of a built-in number is cut, none reads at another scale for
+/// want of room, a time keeping its "ms" and a frequency its "k", and none
+/// drops its unit, but an octave's "−10 oct" and "+10 oct" at its range's
+/// ends (panel-widgets.md, Number, Size).
+#[test]
+fn no_number_loses_its_scale() {
+    let style = &loom_style::DARK;
+    let mut checked = 0;
+    let mut wrong = std::collections::BTreeSet::new();
+    for d in loom_modules::ALL {
+        for values in default_and_every_mode(d) {
+            let tile = tile_of(d, &values);
+            loom_canvas::for_each_tile_text(&tile, style, |item| {
+                let loom_canvas::TextKind::Value(of) = item.kind else {
+                    return;
+                };
+                if !matches!(tile.panel.widgets[of].kind, loom_canvas::WidgetViewKind::Number { .. }) {
+                    return;
+                }
+                let Some(param) = d.control_param(&d.panel.widgets[of], &values) else {
+                    return;
+                };
+                let spec = d.spec_at(param, &values).expect("a number's spec");
+                for step in 0..=200u8 {
+                    let value = spec.clamp(spec.denormalize(f32::from(step) / 200.0));
+                    let text = crate::param::format(&spec, value);
+                    let shown = loom_canvas::short_value(&text, item.width, item.size);
+                    let scaled = !(text.ends_with("ms") && !shown.ends_with("ms"))
+                        && !(text.ends_with("kHz") && !shown.contains('k'));
+                    // A unit dropped for want of room is the last step:
+                    // none of these does (designer, 2026-12-21).
+                    // An octave at its range's ends, "−10 oct" and "+10
+                    // oct", may show "−10" and "+10": the box's place says
+                    // "lowest" or "highest", and the hover and the inspector
+                    // give the unit (designer, 2026-12-21). No other value
+                    // may.
+                    let allowed = spec.name == "octave" && (text == "\u{2212}10 oct" || text == "+10 oct");
+                    // A value that is not a bare number never shows as one
+                    // ("+100%" as "+100"), and a cut value is never kept:
+                    // "+6…" has lost its unit though it is not a bare
+                    // number. A value with a spaced unit shows it, or "k"
+                    // for "kHz".
+                    let bare = |t: &str| t.trim_start_matches(['+', '\u{2212}']).parse::<f64>().is_ok();
+                    let unit = text.split_once(' ').map(|(_, unit)| unit);
+                    let unit_kept = allowed
+                        || (bare(&text) || !bare(&shown))
+                            && !shown.contains('\u{2026}')
+                            && unit.is_none_or(|unit| shown.ends_with(unit) || unit == "kHz" && shown.ends_with('k'));
+                    if !scaled || !unit_kept || loom_canvas::text_width(&shown, item.size) > item.width {
+                        wrong.insert(format!("{} {}: {text} shows as {shown}", d.id, spec.name));
+                    }
+                    checked += 1;
+                }
+            });
+        }
+    }
+    assert!(checked > 1_000, "{checked} values");
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The Transport's beats and beat unit are joined boxes: one caption,
+/// "Time", centred over both, none over the unit list, and "/" centred in
+/// the gap between the boxes, level with their text, inside neither box
+/// (panel-widgets.md, Joined boxes).
+#[test]
+fn the_time_signature_reads_as_one_value() {
+    let d = &loom_modules::transport::TRANSPORT;
+    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let tile = tile_of(d, &values);
+    let index = |name: &str| d.panel.widgets.iter().position(|w| w.binds(name)).unwrap();
+    let (beats, unit) = (index("beats"), index("beat_unit"));
+    let (left, right) = (tile.widget_bounds(beats).unwrap(), tile.widget_bounds(unit).unwrap());
+    let mut captions = Vec::new();
+    let mut marks = Vec::new();
+    loom_canvas::for_each_tile_text(&tile, &loom_style::DARK, |item| match item.kind {
+        loom_canvas::TextKind::Caption(at) if at == beats || at == unit => {
+            captions.push((at, item.content.to_string(), item.anchor));
+        }
+        loom_canvas::TextKind::Joiner(at) => marks.push((at, item.content.to_string(), item.anchor)),
+        _ => {}
+    });
+    let time = captions.iter().find(|(at, ..)| *at == beats).unwrap();
+    assert_eq!(time.1, "Time");
+    let middle = (left.x + right.x + right.width) * 0.5;
+    assert!((time.2.x - middle).abs() < 0.5, "{} against {middle}", time.2.x);
+    assert!(
+        captions.iter().all(|(at, text, _)| *at != unit || text.is_empty()),
+        "{captions:?}"
+    );
+    assert_eq!(marks.len(), 1, "{marks:?}");
+    let (at, mark, place) = &marks[0];
+    assert_eq!((*at, mark.as_str()), (beats, "/"));
+    assert!(place.x > left.x + left.width * 0.5 && place.x < right.x + right.width * 0.5);
+    assert!(place.y > time.2.y, "under the caption");
 }

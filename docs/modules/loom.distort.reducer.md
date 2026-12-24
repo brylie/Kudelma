@@ -38,13 +38,13 @@ Lowers the bit depth and the sample rate for digital grit, like a bit crusher.
 
 ## Panel
 
-11 by 8 grid units.
+21 by 3 grid units.
 
-- Toggle: **Smooth** (`smooth`)
+- Knob: **Bits** (`bits`)
 - Toggle: **Dither** (`dither`)
 - Knob: **Rate** (`rate`)
 - Knob: **Jitter** (`jitter`)
-- Knob: **Bits** (`bits`)
+- Toggle: **Smooth** (`smooth`)
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
 
@@ -74,7 +74,7 @@ Bits round to the nearest step and do not clip, so with Dither off silence stays
 
 ## Example patch
 
-A noise hat on the offbeat eighths, through the Bit Reducer at 6 bits and 8 kHz. Turn Rate down and listen to the hat ring. The example patch [Crushed Drums](../../examples/patches/crushed-drums.ron) adds a kick and a snare.
+A noise hat on the offbeat eighths, through the Bit Reducer at 6 bits and 8 kHz. Turn Rate down and listen to the hat ring. The example patch [Crushed Drums](../../patch-library/patches/crushed-drums.ron) adds a kick and a snare.
 
 ```ron example
 Patch(
@@ -82,7 +82,7 @@ Patch(
     metadata: Metadata(name: "Crushed Hat"),
     modules: [
         PatchModule(id: 1, kind: "loom.gate.euclidean@1", params: {"hits": 4.0, "rotation": 2.0}),
-        PatchModule(id: 2, kind: "loom.mod.envelope@1", params: {"mode": 1.0, "attack": 0.0005, "decay": 0.05}),
+        PatchModule(id: 2, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.0005, "decay": 0.05}),
         PatchModule(id: 3, kind: "loom.osc.noise@1"),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 5, kind: "loom.distort.reducer@2", params: {"bits": 6.0, "rate": 8000.0}),

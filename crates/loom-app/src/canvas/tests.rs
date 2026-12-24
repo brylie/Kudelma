@@ -4,6 +4,7 @@
 use crate::Message;
 use crate::ui_test::Ui;
 use loom_canvas::{CanvasEvent, CanvasInput, WidgetViewKind};
+use loom_modules::{logic, test_modules};
 use loom_ui_core::Point;
 
 /// The canvas is one custom element that fills its own panel and takes
@@ -80,7 +81,7 @@ fn panel_module(ui: &mut Ui) -> (u32, impl Fn(&str) -> usize + use<>) {
         .app_mut()
         .session
         .controller
-        .add_module("test.panel")
+        .add_module(&test_modules::PANEL)
         .expect("the test modules are registered in tests")
         .0;
     ui.app_mut().commit();
@@ -284,7 +285,7 @@ fn a_light_change_draws_a_frame() {
     let mut ui = Ui::open("subtractive.ron");
     let (module, widget) = {
         let app = ui.app_mut();
-        let module = app.session.controller.add_module("loom.mod.envelope").unwrap().0;
+        let module = app.session.controller.add_module(&logic::MEMORY).unwrap().0;
         app.session.positions.insert(module, (600.0, 0.0));
         app.commit();
         let descriptor = app
@@ -296,7 +297,7 @@ fn a_light_change_draws_a_frame() {
             .descriptor;
         (
             module,
-            descriptor.panel.widgets.iter().position(|w| w.binds("level")).unwrap(),
+            descriptor.panel.widgets.iter().position(|w| w.binds("state")).unwrap(),
         )
     };
     let _ = ui.redraw();
@@ -352,12 +353,12 @@ fn hover_text_shows_on_an_idle_patch() {
     assert!(ui.draws_asked() > before, "and its tick asked for a frame");
 }
 
-/// The toolbar's New button with the focus, and the pointer over the
+/// The toolbar's File button with the focus, and the pointer over the
 /// middle of the canvas.
 fn focused_on_new() -> Ui {
     let mut ui = Ui::open("subtractive.ron");
     let _ = ui.redraw();
-    let new = crate::toolbar::toolbar_id().with("new");
+    let new = crate::toolbar::toolbar_id().with("file");
     ui.app_mut().effect(loom_ui::Effects::focus(new.clone()));
     ui.send(Message::Tick);
     assert_eq!(ui.runtime().focused(), Some(&new));
@@ -402,7 +403,7 @@ fn the_canvas_shortcuts_work_with_the_focus_elsewhere() {
     assert_eq!(selected, all, "Cmd+A selects every tile");
     assert_eq!(
         ui.runtime().focused(),
-        Some(&crate::toolbar::toolbar_id().with("new")),
+        Some(&crate::toolbar::toolbar_id().with("file")),
         "and the focus stays where it was"
     );
 }
@@ -561,11 +562,8 @@ fn focus_text_goes_when_the_keys_leave_the_canvas() {
         ("Ctrl+Tab to the pane", true, |ui| {
             let _ = ui.tap(Key::Tab, Modifiers::CONTROL);
         }),
-        ("a click on the Panel button", false, |ui| {
-            let at = ui.field(&crate::pane::button_id());
-            let _ = ui.move_to(at);
-            let _ = ui.press();
-            let _ = ui.release();
+        ("a pick of View › Panel", false, |ui| {
+            let _ = ui.choose(crate::toolbar::BarMenu::View, "panel");
         }),
     ];
     for (name, pane, leave) in ways {
@@ -626,13 +624,13 @@ fn focus_text_goes_when_the_keys_leave_the_canvas() {
 /// cell it shows the cell's lane, step, and what it holds (panel-widgets.md,
 /// Step grid, Hover text).
 #[test]
-fn a_lane_name_shows_its_whole_name_on_hover() {
+fn a_cells_hover_text_says_its_step_and_value() {
     let mut ui = Ui::open("subtractive.ron");
     let id = ui
         .app_mut()
         .session
         .controller
-        .add_module("test.sequence")
+        .add_module(&test_modules::SEQUENCE)
         .expect("the test modules are registered in tests")
         .0;
     // Beside the patch, clear of its tiles, and in view.
@@ -640,17 +638,14 @@ fn a_lane_name_shows_its_whole_name_on_hover() {
     ui.app_mut().commit();
     ui.centre_on(id);
     let _ = ui.redraw();
-    let (name, cells) = {
+    let cells = {
         let module = ui.app().session.scene.module(id).expect("the tile");
         let WidgetViewKind::Grid(grid) = &module.panel.widgets[1].kind else {
             panic!("the pattern's grid")
         };
         let origin = module.widget_bounds(1).unwrap().position();
-        let cell = grid.lane_origin(origin, 0);
-        (
-            grid.name_rect(origin, 0).center(),
-            Point::new(cell.x + 10.0, cell.y + 10.0),
-        )
+        let cell = grid.lane_origin(origin, 0, 0);
+        Point::new(cell.x + 10.0, cell.y + 10.0)
     };
     /// Rests the pointer at `world` until hover text shows, and what it
     /// is about.
@@ -681,14 +676,14 @@ fn a_lane_name_shows_its_whole_name_on_hover() {
         words.iter().any(|text| text == "Step 1 of 16, off, 0.00"),
         "the cell's words: {words:?}"
     );
-    assert_eq!(rest_on(&mut ui, name), Some(loom_canvas::HoverTarget::Lane(id, 1, 0)));
-    let texts = painted(&mut ui);
-    assert!(
-        texts.iter().any(|text| text == "Gate and value"),
-        "the whole name: {texts:?}"
-    );
-    assert!(
-        texts.iter().any(|text| text.starts_with("Gate") && text.ends_with('…')),
-        "the cut one"
-    );
+}
+
+/// The app's canvas style is the very one a new canvas model starts with, so
+/// setting it costs no fingerprint (`CanvasModel::style`).
+#[test]
+fn the_canvas_style_is_the_models_default() {
+    let scene = loom_canvas::Scene::new(Vec::new(), Vec::new());
+    let selection = std::collections::BTreeSet::new();
+    let model = loom_canvas::CanvasModel::new(&scene, &selection);
+    assert!(std::ptr::eq(model.drawn_style(), super::canvas_style()));
 }

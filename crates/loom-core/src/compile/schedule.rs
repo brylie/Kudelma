@@ -288,6 +288,15 @@ pub(crate) struct PairOp {
     pub y_right: Option<*const f32>,
 }
 
+/// A state probe in the schedule: the slot of the module's first voice, and
+/// the number of the next point it sends (`docs/design/telemetry.md`, State
+/// probes). The number carries over a schedule swap.
+pub(crate) struct StateOp {
+    pub id: ProbeId,
+    pub slot: u32,
+    pub next: u64,
+}
+
 /// Buffers for transport signals that at least one unconnected input reads.
 /// `None` when nothing reads that signal, so it costs nothing.
 #[derive(Default)]
@@ -317,6 +326,18 @@ pub(crate) enum Step {
     Loop { ops: (u32, u32), taps: (u32, u32) },
 }
 
+/// One module whose voice values a face watches (telemetry.md, Voice
+/// values).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct VoiceWatch {
+    /// The module's slot: its first voice, which owns the table's row.
+    pub slot: u32,
+    /// The index of its `Voices` display value.
+    pub display: u8,
+    /// The run of `Schedule::voice_slots` that holds its other voices.
+    pub others: (u32, u32),
+}
+
 /// A compiled, ready-to-run graph. Built on the control thread, then moved to
 /// the audio thread whole.
 pub(crate) struct Schedule {
@@ -339,6 +360,8 @@ pub(crate) struct Schedule {
     pub outputs: Vec<OutputOp>,
     pub probes: Vec<ProbeOp>,
     pub pairs: Vec<PairOp>,
+    /// State probes, sorted by probe ID.
+    pub states: Vec<StateOp>,
     pub transport: TransportBuffers,
     pub fills: Vec<ParamFill>,
     /// Indices into `fills`, sorted by fill key. Built on the control thread
@@ -360,6 +383,12 @@ pub(crate) struct Schedule {
     pub copies: Vec<(u32, u32)>,
     /// Left/right pairs within each voice, for state transfer only.
     pub stereo_copies: Vec<(u32, u32)>,
+    /// The modules whose voice values a face watches, filled in by the
+    /// controller after the compile (telemetry.md, Voice values).
+    pub voice_watch: Vec<VoiceWatch>,
+    /// The slots of the watched modules' voices after the first, in voice
+    /// order, first side only: each [`VoiceWatch`] names its run.
+    pub voice_slots: Vec<u32>,
     /// Structural values applied at the swap, alongside their compiled widths.
     pub structural_params: Vec<(u32, u16, f32)>,
     /// Changes to the initial ordinary parameters of copies queued before this swap.
@@ -414,6 +443,7 @@ impl Schedule {
             outputs: Vec::new(),
             probes: Vec::new(),
             pairs: Vec::new(),
+            states: Vec::new(),
             transport: TransportBuffers::default(),
             fills: Vec::new(),
             fill_order: Vec::new(),
@@ -426,6 +456,8 @@ impl Schedule {
             bundle_ports: Vec::new(),
             copies: Vec::new(),
             stereo_copies: Vec::new(),
+            voice_watch: Vec::new(),
+            voice_slots: Vec::new(),
             structural_params: Vec::new(),
             copy_param_updates: Vec::new(),
             midi_maps: Vec::new(),

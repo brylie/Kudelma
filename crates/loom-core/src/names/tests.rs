@@ -1,3 +1,8 @@
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: these tests check the name lookups themselves (ADR-0080)"
+)]
+
 use super::*;
 use crate::descriptor::fixtures::NAMED;
 use std::collections::BTreeMap;

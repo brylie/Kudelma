@@ -18,10 +18,22 @@
 //! the list takes them first when it has the focus.
 
 use super::{Row, jump_id, tree_id};
+
+/// The key of a row's mark, under the row: a press on it opens or closes
+/// the row.
+pub(crate) const MARK: &str = "mark";
+
+/// The room round a row's 14 px mark that makes its target the pointer
+/// target's floor, 24 px (SC 2.5.8).
+const MARK_AROUND: f32 = (style::SLIDER.target - style::BODY) / 2.0;
+
+/// How far a row's mark target reaches above the first line of words, so
+/// the mark stays on that line's middle.
+const MARK_LIFT: f32 = (style::SLIDER.target - style::BODY_TEXT.size * style::BODY_TEXT.line_height) / 2.0;
 use crate::style;
 use crate::{App, Message};
 use loom_ui::access::{Access, Action, Role, States};
-use loom_ui::{Element, Layer, Length, Looks, Padding, StateLook, View};
+use loom_ui::{Align, Element, Layer, Length, Looks, Padding, StateLook, View};
 use loom_ui_core::{Color, Key, KeyEvent, UiId};
 
 /// The keys the tree takes before its scroll container would: they move
@@ -68,13 +80,12 @@ struct Jumps {
     looks: RowLooks,
 }
 
-/// The colours of a row, as the tabs' style draws them: the current row
-/// filled and bordered, the others quiet text that fills under the
-/// pointer.
+/// The colours of a row, as the tabs draw theirs: the current row filled,
+/// in the text colour, with a line at its left in that colour; the others
+/// quiet text that fills under the pointer. No row has an outline.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct RowLooks {
     fill: Color,
-    border: Color,
     text: Color,
     quiet: Color,
 }
@@ -84,10 +95,6 @@ impl App {
     fn row_looks(&self) -> RowLooks {
         RowLooks {
             fill: crate::style::RAISED,
-            // The chosen row's edge marks it at 3:1 or more against the
-            // panel (WCAG 2.2, SC 1.4.11; #463), as the open tab's does:
-            // its fill alone is 1.43:1.
-            border: crate::style::FIELD_EDGE,
             text: crate::style::TEXT,
             quiet: crate::style::QUIET,
         }
@@ -97,7 +104,9 @@ impl App {
     /// tab: the jump list while a cable branches, else the tree. `None`
     /// while the Outline tab is shut and no jump list is open.
     pub(crate) fn outline_slot(&self) -> Option<UiId> {
-        if self.session.outline.has_jump() {
+        if !self.sidebar_open {
+            None
+        } else if self.session.outline.has_jump() {
             Some(jump_id())
         } else if self.right_tab == crate::matrix::Tab::Outline {
             Some(tree_id())
@@ -192,7 +201,10 @@ fn tree(panel: &Tree) -> Element {
     // Rows sit far enough apart that a row's focus ring does not reach
     // the next (visual-system.md, Selection and focus).
     Element::scroll(
-        Element::column(rows).spacing(style::SPACE_GAP).width(Length::FILL),
+        Element::column(rows)
+            .spacing(style::SPACE_GAP)
+            .padding(style::SPACE_ROW)
+            .width(Length::FILL),
         style::scroll(),
     )
     .key("list")
@@ -209,10 +221,26 @@ fn tree(panel: &Tree) -> Element {
 /// width. The current row is the tree's one stop.
 fn tree_row(panel: &Tree, row: &Row) -> Element {
     let current = panel.current.as_ref() == Some(&row.id);
-    let mark = match row.expanded {
-        Some(true) => "▾ ",
-        Some(false) => "▸ ",
-        None => "",
+    // A section's mark, drawn as an icon at the key text's size, so it
+    // reads as clearly as Open recent's (visual-system.md, The sidebar).
+    let colour = if current { panel.looks.text } else { panel.looks.quiet };
+    // Keyed, so a press on it is its own and opens or closes the row
+    // (`outline_select`), in a target of 24 px (SC 2.5.8) centred on the
+    // first line. It has no node: the row says whether it is expanded.
+    let mark = row
+        .expanded
+        .and_then(|open| style::icon_look(if open { "expanded" } else { "submenu" }, colour))
+        .map(|look| {
+            Element::column([Element::icon(look, style::BODY)])
+                .padding(Padding::all(MARK_AROUND))
+                .key(MARK)
+        });
+    // The target reaches past the icon: the row's padding gives that room
+    // back, so the icon and the words stay where a 14 px mark puts them.
+    let (lift, back) = if mark.is_some() {
+        (MARK_LIFT, MARK_AROUND)
+    } else {
+        (0.0, 0.0)
     };
     let mut access = Access::new(Role::TreeItem, row.name.clone())
         .action(Action::Click)
@@ -228,24 +256,25 @@ fn tree_row(panel: &Tree, row: &Row) -> Element {
     }
     let key = row.id.keys().last().cloned().expect("a row has a key");
     let indent = style::SPACE_ROW + (row.level.saturating_sub(1) as f32) * style::SPACE_GROUP;
-    let element = Element::text(format!("{mark}{}", row.name), style::BODY_TEXT)
+    let text = Element::text(row.name.clone(), style::BODY_TEXT)
         .wrap()
         .padding(Padding {
-            top: style::SPACE_GAP,
-            bottom: style::SPACE_GAP,
-            left: indent,
-            right: indent,
+            top: lift,
+            ..Padding::default()
         })
-        .width(Length::FILL)
-        .radius(style::TAB_RADIUS)
-        .border(
-            style::TAB_BORDER,
-            if current {
-                panel.looks.border
-            } else {
-                Color::TRANSPARENT
-            },
-        )
+        .width(Length::FILL);
+    let words = Element::row(mark.into_iter().chain([text]))
+        // The target's room past the icon stands in for the gap.
+        .spacing((style::SPACE_SMALL - back).max(0.0))
+        .align_y(Align::Start)
+        .padding(Padding {
+            top: style::SPACE_GAP - lift,
+            bottom: style::SPACE_GAP,
+            left: indent - back,
+            right: style::SPACE_ROW,
+        })
+        .width(Length::FILL);
+    let element = chosen_row(words, current, panel.looks)
         .looks(looks(panel.looks, current))
         .key(key)
         .access(access.size_of_set(row.size));
@@ -257,15 +286,11 @@ fn tree_row(panel: &Tree, row: &Row) -> Element {
 fn jumps(panel: &Jumps) -> Element {
     let options = panel.names.iter().enumerate().map(|(index, name)| {
         let chosen = index == panel.selected;
-        Element::text(name.clone(), style::BODY_TEXT)
+        let words = Element::text(name.clone(), style::BODY_TEXT)
             .wrap()
             .padding(Padding::symmetric(style::SPACE_GAP, style::SPACE_ROW))
-            .width(Length::FILL)
-            .radius(style::TAB_RADIUS)
-            .border(
-                style::TAB_BORDER,
-                if chosen { panel.looks.border } else { Color::TRANSPARENT },
-            )
+            .width(Length::FILL);
+        chosen_row(words, chosen, panel.looks)
             .looks(looks(panel.looks, chosen))
             .key(index as u64)
             .access(
@@ -303,15 +328,31 @@ fn jumps(panel: &Jumps) -> Element {
 
 /// A row's looks: `on` filled, the others quiet until the pointer is over
 /// them.
+/// A row of the tree or the jump list, at least the shared box height:
+/// `words` after a 2 px line at its left, in the text colour while the row
+/// is the current or chosen one and clear otherwise. With its fill, the
+/// line marks the row at more than 3:1 (WCAG 2.2, SC 1.4.11): never
+/// orange, which is the player's hand, nor the focus colour, which can be
+/// on another row at the same time (designer, 2026-12-19).
+fn chosen_row(words: Element, on: bool, looks: RowLooks) -> Element {
+    crate::sidebar::chosen_line(words, on, looks.text).min_height(style::SIDEBAR_ROW)
+}
+
 fn looks(looks: RowLooks, on: bool) -> Looks {
     let text = if on { looks.text } else { looks.quiet };
     let resting = StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: on.then_some(looks.fill),
         text: Some(text),
+        quiet: None,
     };
     let lit = StateLook {
+        shadow: None,
+        relief: Default::default(),
         background: Some(looks.fill),
         text: Some(text),
+        quiet: None,
     };
     Looks {
         normal: resting,

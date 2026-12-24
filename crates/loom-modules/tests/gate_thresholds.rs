@@ -4,6 +4,7 @@
 //! its 0.5 midpoint.
 
 use loom_core::signal::EdgeDetector;
+use loom_core::{input, output, param};
 use loom_modules::env::ENVELOPE;
 use loom_modules::logic::LOGIC;
 use loom_modules::voice::MERGE;
@@ -51,9 +52,9 @@ fn attacks(output: &[f32]) -> usize {
 fn a_rippling_lfo_opens_logic_once_per_cycle() {
     let render = Harness::new(&LOGIC)
         .frames(FRAMES)
-        .input("in1", rippling_lfo())
+        .input(input!(LOGIC, "in1"), rippling_lfo())
         .check_block_sizes();
-    assert_eq!(rises(render.output("out")).len(), 2);
+    assert_eq!(rises(render.output(output!(LOGIC, "out"))).len(), 2);
 }
 
 /// The rippling LFO into the Envelope's gate starts one attack per cycle.
@@ -61,10 +62,10 @@ fn a_rippling_lfo_opens_logic_once_per_cycle() {
 fn a_rippling_lfo_starts_the_envelope_once_per_cycle() {
     let render = Harness::new(&ENVELOPE)
         .frames(FRAMES)
-        .param("attack", 0.01)
-        .input("gate", rippling_lfo())
+        .param(param!(ENVELOPE, "attack"), 0.01)
+        .input(input!(ENVELOPE, "gate"), rippling_lfo())
         .check_block_sizes();
-    assert_eq!(attacks(render.output("out")), 2);
+    assert_eq!(attacks(render.output(output!(ENVELOPE, "out"))), 2);
 }
 
 /// Voice merge in Last mode: voice 0 is held, and voice 1 takes the
@@ -74,11 +75,11 @@ fn a_rippling_lfo_starts_the_envelope_once_per_cycle() {
 fn a_rippling_lfo_selects_a_merge_voice_once_per_cycle() {
     let render = Harness::new(&MERGE)
         .frames(FRAMES)
-        .param("mode", 2.0)
-        .bundle_input("in", vec![Signal::constant(0.0), Signal::constant(1.0)])
-        .bundle_input("gate", vec![Signal::constant(1.0), rippling_lfo()])
+        .param(param!(MERGE, "mode"), 2.0)
+        .bundle_input(input!(MERGE, "in"), vec![Signal::constant(0.0), Signal::constant(1.0)])
+        .bundle_input(input!(MERGE, "gate"), vec![Signal::constant(1.0), rippling_lfo()])
         .check_block_sizes();
-    assert_eq!(rises(render.output("out")).len(), 2);
+    assert_eq!(rises(render.output(output!(MERGE, "out"))).len(), 2);
 }
 
 /// A 5 V gate, 0.5, opens the Envelope: its output leaves zero.
@@ -86,7 +87,7 @@ fn a_rippling_lfo_selects_a_merge_voice_once_per_cycle() {
 fn a_half_scale_gate_opens_the_envelope() {
     let render = Harness::new(&ENVELOPE)
         .frames(4_800)
-        .input("gate", Signal::constant(0.5))
+        .input(input!(ENVELOPE, "gate"), Signal::constant(0.5))
         .check_block_sizes();
-    assert!(render.output("out")[4_799] > 0.0);
+    assert!(render.output(output!(ENVELOPE, "out"))[4_799] > 0.0);
 }

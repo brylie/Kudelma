@@ -34,7 +34,7 @@ Plays its input back after a set time, for echoes, chorus, and feedback. The tim
 
 ## Panel
 
-9 by 10 grid units.
+11 by 11 grid units.
 
 - Taps face, with handles on **Time** (`time`)
 - Select: **Quality** (`quality`)

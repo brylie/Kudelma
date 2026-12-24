@@ -18,7 +18,7 @@ use crate::time::MappedKnob;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortIo, ProcessContext, Widget,
+    ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, input_index, output_index, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::delay::{Allpass, DelayLine};
@@ -50,8 +50,8 @@ fn feedback_read(params: &[f32]) -> f64 {
     (f64::from(params[Delay::FEEDBACK].clamp(0.0, 1.0)) * 1e6).round() / 1e6
 }
 
-/// The modes, in the order they are built, so a later mode never moves an
-/// earlier one (delay-effect.md, Modes).
+/// The modes. A patch names its mode, and the numbers below are the places here
+/// (delay-effect.md, Modes).
 const MODES: &[&str] = &["Clean", "Tape", "Diffuse", "Analog", "Reverse", "Shimmer"];
 /// The mode numbers.
 const CLEAN: u32 = 0;
@@ -289,33 +289,31 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
         output_level("The level after the mix.", OUTPUT_TOP, 0.01),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Delay::new(config))),
-    panel: Panel::new(
-        24,
-        14,
-        &[
-            Widget::face(0, 0, 24, 6, &face::DELAY_FACE),
-            Widget::select(0, 6, "mode"),
-            Widget::select(6, 6, "time_mode"),
-            Widget::select(12, 6, "note"),
-            Widget::select(18, 6, "change"),
+    panel: Panel::new(26, 11, &[
+            Widget::face(0, 0, 26, 5, &face::DELAY_FACE),
+            Widget::select(0, 5, "mode"),
+            Widget::select(6, 5, "time_mode"),
+            Widget::select(12, 5, "note").wide(7),
+            Widget::select(19, 5, "change").wide(7),
+
             // Change's place: the two never show together (panels.md, A
             // shared place).
-            Widget::select(18, 6, "interval"),
-            Widget::knob(1, 8, "time"),
-            Widget::knob(6, 8, "feedback"),
-            Widget::knob(11, 8, "tone"),
-            Widget::knob(16, 8, "wobble"),
-            Widget::knob(21, 8, "diffusion"),
+            Widget::select(19, 5, "interval").wide(7),
+            Widget::knob(0, 8, "time"),
+
             // A count of things is a Number (module audit, A-30), five
             // units wide, so the knobs after it keep a 2-unit gap. One row
             // down, its box stands level with the knobs' dials and its
             // caption clear of the first row's.
-            Widget::number(2, 12, "taps"),
-            Widget::knob(9, 11, "spread"),
-            Widget::knob(14, 11, "mix"),
-            Widget::knob(19, 11, "output"),
-        ],
-    ),
+            Widget::number(3, 8, "taps").wide(3),
+            Widget::knob(6, 8, "feedback"),
+            Widget::knob(9, 8, "tone"),
+            Widget::knob(12, 8, "wobble"),
+            Widget::knob(12, 8, "diffusion"),
+            Widget::knob(15, 8, "spread"),
+            Widget::knob(20, 8, "mix"),
+            Widget::knob(23, 8, "output"),
+        ]),
     displays: &[
         DisplaySpec {
             name: "time_now",
@@ -437,22 +435,22 @@ struct Delay {
 }
 
 impl Delay {
-    const IN: usize = DELAY.input_index("in").unwrap();
-    const OUT: usize = DELAY.output_index("out").unwrap();
-    const MODE: usize = DELAY.param_index("mode").unwrap();
-    const TIME_MODE: usize = DELAY.param_index("time_mode").unwrap();
-    const TIME: usize = DELAY.param_index("time").unwrap();
-    const TIME_NOTE: usize = DELAY.param_index("note").unwrap();
-    const FEEDBACK: usize = DELAY.param_index("feedback").unwrap();
-    const TONE: usize = DELAY.param_index("tone").unwrap();
-    const WOBBLE: usize = DELAY.param_index("wobble").unwrap();
-    const DIFFUSION: usize = DELAY.param_index("diffusion").unwrap();
-    const CHANGE: usize = DELAY.param_index("change").unwrap();
-    const INTERVAL: usize = DELAY.param_index("interval").unwrap();
-    const TAPS: usize = DELAY.param_index("taps").unwrap();
-    const SPREAD: usize = DELAY.param_index("spread").unwrap();
-    const MIX: usize = DELAY.param_index("mix").unwrap();
-    const OUTPUT: usize = DELAY.param_index("output").unwrap();
+    const IN: usize = input_index!(DELAY, "in");
+    const OUT: usize = output_index!(DELAY, "out");
+    const MODE: usize = param_index!(DELAY, "mode");
+    const TIME_MODE: usize = param_index!(DELAY, "time_mode");
+    const TIME: usize = param_index!(DELAY, "time");
+    const TIME_NOTE: usize = param_index!(DELAY, "note");
+    const FEEDBACK: usize = param_index!(DELAY, "feedback");
+    const TONE: usize = param_index!(DELAY, "tone");
+    const WOBBLE: usize = param_index!(DELAY, "wobble");
+    const DIFFUSION: usize = param_index!(DELAY, "diffusion");
+    const CHANGE: usize = param_index!(DELAY, "change");
+    const INTERVAL: usize = param_index!(DELAY, "interval");
+    const TAPS: usize = param_index!(DELAY, "taps");
+    const SPREAD: usize = param_index!(DELAY, "spread");
+    const MIX: usize = param_index!(DELAY, "mix");
+    const OUTPUT: usize = param_index!(DELAY, "output");
 
     /// Allocates both sides' buffers and every mode's state, so nothing is
     /// allocated later (rule 7).

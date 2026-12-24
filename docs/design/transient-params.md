@@ -26,7 +26,7 @@ A parameter can be marked **transient** in its `ParamOptions` (`.transient()`). 
 - **cannot be the target of a modulation assignment, MIDI learn, or the clipboard** (paste and duplicate copy the default);
 - starts at its default when a module is created, loaded, pasted, or reset.
 
-The inspector shows no row for a transient parameter. A panel widget may be bound to it (a button's hold, the Transport's reset).
+The inspector shows no row for a transient parameter, on its module or exposed on a sub-patch's tile. A panel widget may be bound to it (a button's hold, the Transport's reset).
 
 ## Rules
 
@@ -53,6 +53,7 @@ The inspector shows no row for a transient parameter. A panel widget may be boun
 - [ ] A transient parameter cannot be chosen as a modulation target or a MIDI learn target.
 - [ ] Copy and paste of a Button gives a released button.
 - [ ] The hold and the reset are in the UI snapshot.
+- [x] A sub-patch tile that exposes a momentary button shows no inspector row for it (`an_exposed_momentary_button_has_no_row`).
 
 ## Out of scope
 

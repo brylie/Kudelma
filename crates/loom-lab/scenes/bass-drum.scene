@@ -1,0 +1,21 @@
+# A concert bass drum, soft and loud, close together and alone.
+# First from a keyboard alone, soft and loud. Then an LFO and a random source move it.
+instrument = bass-drum
+seconds = 17.0
+note = 0.0 0.2 41.2 0.3
+note = 1.0 0.2 41.2 0.6
+note = 2.0 0.2 41.2 1.0
+note = 4.0 0.2 41.2 0.8
+note = 4.5 0.2 41.2 0.4
+note = 5.0 0.2 41.2 0.9
+note = 6.0 0.2 41.2 0.5
+instrument = bass-drum
+lfo = place 0.5 0.4
+random = hardness 4 0.3
+note = 8.5 0.2 41.2 0.3
+note = 9.5 0.2 41.2 0.6
+note = 10.5 0.2 41.2 1.0
+note = 12.5 0.2 41.2 0.8
+note = 13.0 0.2 41.2 0.4
+note = 13.5 0.2 41.2 0.9
+note = 14.5 0.2 41.2 0.5

@@ -15,7 +15,7 @@ Fires a trigger each time the phase wraps, forward or backward.
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Phase** (`phase`) | phase | bar phase | The phase to watch. Each wrap fires a trigger. With no cable, it follows the bar. |
+| **Phase** (`phase`) | phase | bar phase | The phase to watch. Each wrap fires a trigger. Unpatched, it reads the bar phase, so it fires at each bar start while the transport runs. |
 
 ## Outputs
 

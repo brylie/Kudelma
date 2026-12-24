@@ -376,11 +376,16 @@ impl CanvasModel<'_> {
         };
         // A level handle's one axis follows the pointer up and down, as an
         // across axis does, and nothing follows it sideways.
-        let upright = self
+        let view = self
             .scene
             .module(module)
-            .and_then(|tile| tile.panel.widgets.get(widget)?.face()?.handles.get(handle))
-            .is_some_and(|view| view.upright);
+            .and_then(|tile| tile.panel.widgets.get(widget)?.face()?.handles.get(handle));
+        let upright = view.is_some_and(|view| view.upright);
+        // Which way the handle goes as its value rises is the face's now,
+        // taken at the press (module-faces.md, The level form).
+        let falls = self
+            .face_parts(module, widget)
+            .is_some_and(|(_, _, value)| value.falls.get(handle).copied().unwrap_or(false));
         let axes = if upright {
             [None, axis(along)]
         } else {
@@ -399,6 +404,7 @@ impl CanvasModel<'_> {
                 widget,
                 last: screen,
                 axes,
+                falls,
                 choice,
             },
             out,
@@ -411,6 +417,30 @@ impl CanvasModel<'_> {
         let (_, layout, value) = self.face_parts(module, drag.widget)?;
         let places = value.choices.get(drag.handle)?;
         nearest(places, (world.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON))
+    }
+
+    /// Moves the face handle held by the pointer, now at `screen`, by how
+    /// far the pointer moved since the last move. A falling handle's value
+    /// rises as the pointer moves down, so its drag's up and down turn
+    /// over (module-faces.md, The level form).
+    pub(super) fn move_handle(&self, state: &mut CanvasInput, screen: Point, out: &mut Reaction) {
+        let pointer = state.camera.to_world(screen);
+        let fine = state.modifiers.shift;
+        let Interaction::Handle {
+            module,
+            last,
+            axes,
+            falls,
+            choice,
+            ..
+        } = &mut state.interaction
+        else {
+            return;
+        };
+        let moved = screen - *last;
+        *last = screen;
+        let moved = if *falls { Vector::new(moved.x, -moved.y) } else { moved };
+        self.drag_handle(*module, (axes, choice), (moved, pointer), fine, out);
     }
 
     /// A handle dragged by `moved` screen pixels: across moves `along`,

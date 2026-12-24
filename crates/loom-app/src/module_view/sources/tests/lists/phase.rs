@@ -1,10 +1,13 @@
 //! The phase set's entries in the lists of `sources/tests.rs`.
 
+use loom_core::{OutputKey, output};
+use loom_modules::phase;
+
 /// The phase set's part of [`super::QUIET`].
-pub(super) const QUIET: &[(&str, &str, &str)] = &[
-    ("loom.phase.span", "trigger", "a span of 4 bars outlasts the run"),
-    ("loom.phase.split", "phase5", "the cycle has four parts"),
-    ("loom.phase.split", "phase6", "the cycle has four parts"),
-    ("loom.phase.split", "phase7", "the cycle has four parts"),
-    ("loom.phase.split", "phase8", "the cycle has four parts"),
+pub(super) const QUIET: &[(OutputKey, &str)] = &[
+    (output!(phase::SPAN, "trigger"), "a span of 4 bars outlasts the run"),
+    (output!(phase::SPLIT, "phase5"), "the cycle has four parts"),
+    (output!(phase::SPLIT, "phase6"), "the cycle has four parts"),
+    (output!(phase::SPLIT, "phase7"), "the cycle has four parts"),
+    (output!(phase::SPLIT, "phase8"), "the cycle has four parts"),
 ];

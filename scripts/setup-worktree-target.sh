@@ -60,6 +60,84 @@ if ! grep -Fxq '/.cargo/config.toml' "$common/info/exclude" 2>/dev/null; then
     printf '%s\n' '/.cargo/config.toml' >> "$common/info/exclude"
 fi
 
+# When mr-boxington (mbx) runs the builds, it keeps each checkout's target
+# itself, beside its shared compile store, within one disk budget
+# (docs/dev/build-performance.md). It manages a target only when no Cargo
+# config sets target-dir, so this config then sets none. LOOM_MBX names the
+# mbx program, or is 0 for a target of the worktree's own under target-root;
+# by default it is the mbx that mise installed for this checkout. Not on
+# Windows, where this script writes no wrapper either.
+case ${LOOM_UNAME:-$(uname -s)} in
+    MINGW* | MSYS* | CYGWIN*) on_windows=1 ;;
+    *) on_windows=0 ;;
+esac
+mbx=""
+if [ "${LOOM_MBX:-}" = 0 ] || [ "$on_windows" = 1 ]; then
+    :
+elif [ -n "${LOOM_MBX:-}" ]; then
+    mbx=$LOOM_MBX
+else
+    mbx=$(cd "$root" && mise which mbx 2>/dev/null || true)
+fi
+# Cargo also reads the config of every folder above the checkout, and the
+# one in Cargo's home. A worktree inside another checkout inherits that
+# checkout's target-dir. Then mbx would not manage the target, and every
+# worktree there would share one, so the worktree keeps a target of its own
+# until that config no longer sets target-dir.
+# In each folder Cargo reads `config` when it exists and `config.toml`
+# otherwise.
+cargo_config() {
+    if [ -f "$1/config" ]; then
+        printf '%s\n' "$1/config"
+    else
+        printf '%s\n' "$1/config.toml"
+    fi
+}
+sets_target_dir() {
+    [ -f "$1" ] && grep -Eq '^[[:space:]]*(build\.)?target-dir[[:space:]]*=' "$1"
+}
+inherited=""
+dir=$(dirname "$root")
+while :; do
+    candidate=$(cargo_config "$dir/.cargo")
+    if sets_target_dir "$candidate"; then
+        inherited=$candidate
+        break
+    fi
+    [ "$dir" = / ] && break
+    dir=$(dirname "$dir")
+done
+candidate=$(cargo_config "${CARGO_HOME:-$HOME/.cargo}")
+if [ -z "$inherited" ] && sets_target_dir "$candidate"; then
+    inherited=$candidate
+fi
+if [ -n "$mbx" ] && [ -n "$inherited" ]; then
+    echo "warning: $inherited sets a target-dir that $root inherits, so mbx cannot manage its target." >&2
+    owner=$(dirname "$(dirname "$inherited")")
+    if [ -f "$owner/scripts/setup-worktree-target.sh" ]; then
+        echo "  Run scripts/setup-worktree-target.sh \"$target_root\" in $owner. Until then this worktree keeps a target of its own." >&2
+    else
+        echo "  Remove the target-dir line there. Until then this worktree keeps a target of its own." >&2
+    fi
+    mbx=""
+fi
+
+if [ -n "$mbx" ]; then
+    # One place for the store and every managed target: a folder named mbx
+    # beside target-root. One budget for all of it, and a target no build
+    # used for a day is emptied, whether its worktree is still there or not.
+    # mbx keeps these settings in its own configuration file, for the whole
+    # machine; this sets each only when it differs.
+    mbx_dir="$(dirname "$target_root")/mbx"
+    mbx_setting() {
+        if [ "$("$mbx" settings get "$1" 2>/dev/null)" != "$2" ]; then
+            "$mbx" settings set "$1" "$2" >/dev/null
+        fi
+    }
+    mbx_setting cache_dir "$mbx_dir"
+    mbx_setting gc.max_total_size "${LOOM_BUILD_BUDGET:-300GiB}"
+    mbx_setting target.max_age "${LOOM_TARGET_MAX_AGE:-1d}"
+else
 key=$(printf '%s' "$root" | git hash-object --stdin | cut -c 1-16)
 target="$target_root/$key"
 escaped_target=$(printf '%s' "$target" | sed 's/\\/\\\\/g; s/"/\\"/g')
@@ -100,6 +178,7 @@ mkdir -p "$target" "$root/.cargo"
 if [ ! -e "$marker" ]; then
     printf '%s\n' "$expected_marker" > "$marker"
 fi
+fi
 # Half the cores, rounded up, so several agents building on one machine
 # leave each other room. `mise run check` runs the tests on as many
 # threads. LOOM_BUILD_JOBS overrides it.
@@ -126,10 +205,17 @@ if [ "$windows" = 0 ] && [ -f "$root/scripts/rustc-wrapper.sh" ]; then
     sccache=$(cd "$root" && mise which sccache 2>/dev/null || true)
 fi
 
+mkdir -p "$root/.cargo"
 {
     echo '# Local to this worktree. Regenerate with scripts/setup-worktree-target.sh.'
     echo '[build]'
-    printf 'target-dir = "%s"\n' "$escaped_target"
+    if [ -n "$mbx" ]; then
+        # A comment, so the external-drive hook that looks for this line
+        # finds the worktree set up. Cargo reads no target-dir from it.
+        printf '# mbx manages the target, so there is no target-dir = "%s/" here.\n' "$(printf '%s' "$target_root" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+    else
+        printf 'target-dir = "%s"\n' "$escaped_target"
+    fi
     printf 'jobs = %s\n' "$jobs"
     if [ -n "$wrapper" ]; then
         printf 'rustc-wrapper = "%s"\n' "$wrapper"
@@ -158,4 +244,8 @@ fi
     fi
 } > "$config"
 
-echo "Cargo target for $root: $target"
+if [ -n "$mbx" ]; then
+    echo "mbx manages the Cargo target for $root (store: $mbx_dir)"
+else
+    echo "Cargo target for $root: $target"
+fi

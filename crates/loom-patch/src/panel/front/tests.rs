@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::{FlatIds, LoadWarning, PanelKind, SubPatch};
+use loom_modules::filter;
 
 /// A file with a filter, a module this build does not know, an empty slot,
 /// a select, and `extra` fields.
@@ -75,6 +76,8 @@ fn the_items_of_an_older_module_stay() {
     let mut patch = file(r#"exposed: [Exposed(name: "Drive", module: 5, param: "drive")]"#);
     let mut older = patch.modules[0].clone();
     older.id = 5;
+    // Kept as text (ADR-0080): an older version, on purpose.
+    // ast-grep-ignore: module-id-literal
     older.kind = "loom.filter.multimode@1".into();
     patch.modules.push(older);
     assert_eq!(settle(&mut patch), []);
@@ -137,6 +140,7 @@ fn the_note_of_many_items_is_short() {
     let mut patch = file("");
     patch.exposed = (0..10_000)
         .map(|i| Exposed {
+            hover: None,
             name: format!("Gone {i}"),
             module: 9,
             item: ItemRef::param("cutoff"),
@@ -212,11 +216,10 @@ fn a_range_that_is_none_is_cleared() {
 #[test]
 fn many_items_with_one_name_are_each_named_once() {
     let mut patch = file("");
-    patch.modules = (0..20_000)
-        .map(|id| PatchModule::new(id, "loom.filter.multimode@2"))
-        .collect();
+    patch.modules = (0..20_000).map(|id| PatchModule::new(id, filter::SVF.kind())).collect();
     patch.exposed = (0..20_000)
         .map(|id| Exposed {
+            hover: None,
             name: "Cutoff".to_string(),
             module: id,
             item: ItemRef::param("cutoff"),

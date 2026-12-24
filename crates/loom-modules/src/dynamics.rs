@@ -9,7 +9,8 @@ use crate::mix::stereo_port;
 use crate::time::MappedKnob;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
+    output_index, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::dynamics::{Coefficients, Curve, Detection, Dynamics as Algorithm, Mode, Settings};
@@ -19,6 +20,9 @@ use loom_rt::Smoothed;
 /// The top of Dynamics' Output: +24 dB as a linear gain, more than other
 /// effects, to make up a deep reduction (ADR-0076, rule 2).
 const DYNAMICS_OUTPUT_TOP: f32 = 15.848_932;
+
+/// The detector's floor: what the `level` display reads before any sound.
+const LEVEL_FLOOR_DB: f32 = -120.0;
 
 /// The modes that use the ratio and the knee: compress and expand.
 const SLOPED: &[u32] = &[0, 2];
@@ -52,7 +56,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
             name: "factor",
             label: "Factor",
             signal: SignalType::Modulation,
-            description: "The factor applied to the signal: 1 when nothing is reduced. It leaves out match, output, and mix, to drive anything else.",
+            description: "The factor applied to the signal: 1 when nothing is reduced. It leaves out make-up, match, output, and mix, to drive anything else.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Span(0.0, 1.0),
             channels: Channels::PerChannel,
@@ -81,6 +85,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
             unit: "dB",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .smooth(0.005),
         ParamSpec {
             name: "ratio",
@@ -165,17 +170,17 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Peak", "RMS"])
         .shown_when("mode", NOT_LIMIT),
         ParamSpec {
-            name: "match",
-            label: "Match",
-            description: "Turns the result to the loudness of the input, so you compare the sound and not the level.",
+            name: "make_up",
+            label: "Make-up",
+            description: "Manual leaves the level to Output. Auto make-up, in Compress only, turns the result up by what the curve takes off a 0 dB input, at most 24 dB. Match follows the loudness of the input, so you compare the sound and not the level.",
             min: 0.0,
-            max: 1.0,
+            max: 2.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Off", "On"]),
+        .choices(&["Manual", "Auto", "Match"]),
         output_level("The level after everything else.", DYNAMICS_OUTPUT_TOP, 0.005),
         ParamSpec {
             name: "mix",
@@ -190,39 +195,54 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
         .smooth(0.005),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Dynamics::new(config))),
-    panel: Panel::new(
-        15,
-        14,
-        &[
-            Widget::shape(0, 0, 12, "out", "Curve", |params, x, _| curve_preview(params, x)),
-            Widget::meter(12, 0, "reduction"),
-            Widget::select(0, 6, "mode"),
-            Widget::select(6, 6, "detect"),
-            Widget::toggle(12, 6, "match"),
-            Widget::knob(1, 8, "threshold").captioned("Thresh"),
-            Widget::knob(4, 8, "ratio"),
-            Widget::knob(7, 8, "knee"),
-            Widget::knob(10, 8, "range"),
-            Widget::knob(0, 11, "attack"),
-            Widget::knob(3, 11, "hold"),
-            Widget::knob(6, 11, "release"),
-            Widget::knob(9, 11, "output"),
-            Widget::knob(12, 11, "mix"),
-        ],
-    ),
-    displays: &[DisplaySpec {
-        name: "reduction",
-        label: "Reduction",
-        description: "How far the gain has fallen.",
-        kind: DisplayKind::Level,
-        range: DisplayRange {
-            format: loom_core::DisplayFormat::Number { decimals: 1 },
-            min: -36.0,
-            max: 0.0,
-            unit: "dB",
+    // The transfer face, with the mode in its title band and the reduction
+    // meter beside it; then Detect and Make-up; then the curve's knobs and
+    // the times, mix, and output (dynamics-eq-crossover.md, Dynamics). The
+    // Tab order is the mode, the face, the meter, then the rest.
+    panel: Panel::new(18, 17, &[
+            Widget::face(0, 0, 14, 8, &face::DYNAMICS_FACE),
+            Widget::meter(14, 0, "reduction").wide(4).high(8),
+            Widget::select(0, 8, "mode").wide(6),
+            Widget::select(6, 8, "detect").wide(6),
+            Widget::select(12, 8, "make_up").wide(6),
+            Widget::knob(3, 11, "threshold").captioned("Thresh"),
+            Widget::knob(6, 11, "ratio"),
+            Widget::knob(9, 11, "knee"),
+            Widget::knob(12, 11, "range"),
+            Widget::knob(0, 14, "attack"),
+            Widget::knob(3, 14, "hold"),
+            Widget::knob(6, 14, "release"),
+            Widget::knob(12, 14, "mix"),
+            Widget::knob(15, 14, "output"),
+        ]),
+    displays: &[
+        DisplaySpec {
+            name: "reduction",
+            label: "Reduction",
+            description: "How far the gain has fallen.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                format: loom_core::DisplayFormat::Number { decimals: 1 },
+                min: -36.0,
+                max: 0.0,
+                unit: "dB",
+            },
+            text: None,
         },
-        text: None,
-    }],
+        DisplaySpec {
+            name: face::LEVEL,
+            label: "Input level",
+            description: "The loudest level the detector read in the last call, after the key ceiling: where the face's dot stands.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                format: loom_core::DisplayFormat::Number { decimals: 1 },
+                min: -120.0,
+                max: 24.0,
+                unit: "dB",
+            },
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
@@ -239,18 +259,27 @@ fn mode_of(value: f32) -> Mode {
     }
 }
 
-/// The curve on the panel: input level across and output level up, both from
-/// -60 to 0 dB. It calls the same function as the audio.
-fn curve_preview(params: &[f32], x: f32) -> f32 {
-    let curve = Curve {
-        mode: mode_of(params[Dynamics::MODE]),
-        threshold_db: params[Dynamics::THRESHOLD],
-        ratio: params[Dynamics::RATIO],
-        knee_db: params[Dynamics::KNEE],
-        range_db: params[Dynamics::RANGE],
-    };
-    let level_db = -60.0 + 60.0 * x.clamp(0.0, 1.0);
-    ((level_db + curve.gain_db(level_db) + 60.0) / 60.0).clamp(0.0, 1.0)
+/// What `make_up` asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Makeup {
+    /// `output` alone sets the level.
+    Manual,
+    /// The curve's make-up gain, in Compress.
+    Auto,
+    /// The loudness of the input.
+    Match,
+}
+
+/// The make-up choice for a parameter value.
+#[inline]
+fn makeup_of(value: f32) -> Makeup {
+    if value >= 1.5 {
+        Makeup::Match
+    } else if value >= 0.5 {
+        Makeup::Auto
+    } else {
+        Makeup::Manual
+    }
 }
 
 /// State for `loom.fx.dynamics`.
@@ -263,8 +292,11 @@ struct Dynamics {
     threshold: Smoothed,
     output: MappedKnob,
     mix: Smoothed,
-    /// 0 is off and 1 is on, so `match` does not click.
+    /// 0 is off and 1 is on, so Match does not click.
     match_amount: Smoothed,
+    /// The make-up gain in dB, smoothed so a change of settings or of `make_up`
+    /// does not step.
+    makeup_db: Smoothed,
     mode: f32,
     ratio: f32,
     knee: f32,
@@ -273,30 +305,32 @@ struct Dynamics {
     hold: f32,
     release: f32,
     detect: f32,
-    match_on: bool,
+    makeup: f32,
     /// Whether the matcher has run since its last reset.
     match_used: bool,
     /// The lowest gain in dB in the last call.
     reduction: f32,
+    /// The loudest detected level in dB in the last call.
+    level: f32,
 }
 
 impl Dynamics {
-    const IN: usize = DYNAMICS.input_index("in").unwrap();
-    const SIDECHAIN_IN: usize = DYNAMICS.input_index("sidechain").unwrap();
-    const OUT: usize = DYNAMICS.output_index("out").unwrap();
-    const GAIN_OUT: usize = DYNAMICS.output_index("factor").unwrap();
-    const MODE: usize = DYNAMICS.param_index("mode").unwrap();
-    const THRESHOLD: usize = DYNAMICS.param_index("threshold").unwrap();
-    const RATIO: usize = DYNAMICS.param_index("ratio").unwrap();
-    const KNEE: usize = DYNAMICS.param_index("knee").unwrap();
-    const RANGE: usize = DYNAMICS.param_index("range").unwrap();
-    const ATTACK: usize = DYNAMICS.param_index("attack").unwrap();
-    const HOLD: usize = DYNAMICS.param_index("hold").unwrap();
-    const RELEASE: usize = DYNAMICS.param_index("release").unwrap();
-    const DETECT: usize = DYNAMICS.param_index("detect").unwrap();
-    const MATCH: usize = DYNAMICS.param_index("match").unwrap();
-    const OUTPUT: usize = DYNAMICS.param_index("output").unwrap();
-    const MIX: usize = DYNAMICS.param_index("mix").unwrap();
+    const IN: usize = input_index!(DYNAMICS, "in");
+    const SIDECHAIN_IN: usize = input_index!(DYNAMICS, "sidechain");
+    const OUT: usize = output_index!(DYNAMICS, "out");
+    const GAIN_OUT: usize = output_index!(DYNAMICS, "factor");
+    const MODE: usize = param_index!(DYNAMICS, "mode");
+    const THRESHOLD: usize = param_index!(DYNAMICS, "threshold");
+    const RATIO: usize = param_index!(DYNAMICS, "ratio");
+    const KNEE: usize = param_index!(DYNAMICS, "knee");
+    const RANGE: usize = param_index!(DYNAMICS, "range");
+    const ATTACK: usize = param_index!(DYNAMICS, "attack");
+    const HOLD: usize = param_index!(DYNAMICS, "hold");
+    const RELEASE: usize = param_index!(DYNAMICS, "release");
+    const DETECT: usize = param_index!(DYNAMICS, "detect");
+    const MAKEUP: usize = param_index!(DYNAMICS, "make_up");
+    const OUTPUT: usize = param_index!(DYNAMICS, "output");
+    const MIX: usize = param_index!(DYNAMICS, "mix");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = DYNAMICS.params;
@@ -325,6 +359,7 @@ impl Dynamics {
             output: MappedKnob::new(&params[Self::OUTPUT], rate),
             mix: smoothed(Self::MIX),
             match_amount: Smoothed::new(0.0, rate, 0.005),
+            makeup_db: Smoothed::new(0.0, rate, 0.005),
             mode: params[Self::MODE].default,
             ratio: params[Self::RATIO].default,
             knee: params[Self::KNEE].default,
@@ -333,9 +368,10 @@ impl Dynamics {
             hold: params[Self::HOLD].default,
             release: params[Self::RELEASE].default,
             detect: params[Self::DETECT].default,
-            match_on: false,
+            makeup: params[Self::MAKEUP].default,
             match_used: false,
             reduction: 0.0,
+            level: LEVEL_FLOOR_DB,
         }
     }
 }
@@ -361,13 +397,14 @@ impl Module for Dynamics {
             io.param(Self::RELEASE),
             io.param(Self::DETECT),
         );
-        let (level_match, output, mix) = (io.param(Self::MATCH), io.param(Self::OUTPUT), io.param(Self::MIX));
+        let (makeup, output, mix) = (io.param(Self::MAKEUP), io.param(Self::OUTPUT), io.param(Self::MIX));
         let sidechained = !io.uses_default(Self::SIDECHAIN_IN);
         let [left_in, right_in] = io.stereo_input(Self::IN);
         let [sidechain, _] = io.stereo_input(Self::SIDECHAIN_IN);
         let frames = left_in.len();
         let ([gain_out], [[left_out, right_out]]) = io.split_outputs([Self::GAIN_OUT], [Self::OUT]);
         let mut reduction = 0.0f32;
+        let mut level = LEVEL_FLOOR_DB;
         for i in 0..frames {
             let settings = Settings {
                 curve: Curve {
@@ -396,10 +433,25 @@ impl Module for Dynamics {
                 left.abs().max(right.abs())
             };
             let gain = self.algorithm.tick(key, coefficients);
-            reduction = reduction.min(self.algorithm.gain_db());
-            let (wet_left, wet_right) = (left * gain, right * gain);
+            reduction = reduction.min(self.algorithm.applied_db());
+            level = level.max(self.algorithm.level_db());
+            let choice = makeup_of(makeup.at_or(i, self.makeup));
+            // Worked out on every frame from the same curve as the gain, so it
+            // is the same at any block size.
+            self.makeup_db.set_target(if choice == Makeup::Auto {
+                settings.curve.makeup_db()
+            } else {
+                0.0
+            });
+            let makeup_db = self.makeup_db.tick();
+            let makeup = if makeup_db == 0.0 {
+                1.0
+            } else {
+                loom_dsp::decibels::db_to_gain(makeup_db)
+            };
+            let (wet_left, wet_right) = (left * gain * makeup, right * gain * makeup);
 
-            let matching = level_match.at_or(i, f32::from(u8::from(self.match_on))) >= 0.5;
+            let matching = choice == Makeup::Match;
             self.match_amount.set_target(if matching { 1.0 } else { 0.0 });
             let amount = self.match_amount.tick();
             // A matcher that was off has nothing to say yet.
@@ -422,6 +474,7 @@ impl Module for Dynamics {
             right_out[i] = blended(right, wet_right);
         }
         self.reduction = reduction;
+        self.level = level;
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -435,7 +488,7 @@ impl Module for Dynamics {
             Self::HOLD => self.hold = value,
             Self::RELEASE => self.release = value,
             Self::DETECT => self.detect = value,
-            Self::MATCH => self.match_on = value >= 0.5,
+            Self::MAKEUP => self.makeup = value,
             Self::OUTPUT => self.output.set_target(value),
             Self::MIX => self.mix.set_target(value),
             _ => {}
@@ -458,12 +511,24 @@ impl Module for Dynamics {
         self.threshold.reset(self.threshold.target());
         self.output.settle();
         self.mix.reset(self.mix.target());
-        self.match_amount.reset(if self.match_on { 1.0 } else { 0.0 });
+        let choice = makeup_of(self.makeup);
+        self.match_amount.reset(if choice == Makeup::Match { 1.0 } else { 0.0 });
+        let curve = Curve {
+            mode: mode_of(self.mode),
+            threshold_db: self.threshold.target(),
+            ratio: self.ratio,
+            knee_db: self.knee,
+            range_db: self.range,
+        };
+        self.makeup_db
+            .reset(if choice == Makeup::Auto { curve.makeup_db() } else { 0.0 });
         self.reduction = 0.0;
+        self.level = LEVEL_FLOOR_DB;
     }
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.reduction;
+        values[1] = self.level;
     }
 }
 
@@ -475,3 +540,8 @@ impl Module for Dynamics {
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &DYNAMICS,
 ];
+
+mod face;
+
+#[cfg(test)]
+mod tests;

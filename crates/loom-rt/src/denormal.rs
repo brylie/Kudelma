@@ -12,7 +12,6 @@
 /// Create one at the start of each audio callback.
 #[must_use = "the mode is restored when the guard is dropped"]
 pub struct ScopedFlushDenormals {
-    #[cfg_attr(not(any(target_arch = "x86_64", target_arch = "aarch64")), allow(dead_code))]
     previous: usize,
 }
 
@@ -45,7 +44,10 @@ mod imp {
     const FTZ_DAZ: u32 = 0x8040;
 
     #[inline]
-    #[allow(deprecated)]
+    #[expect(
+        deprecated,
+        reason = "the MXCSR intrinsics are deprecated in favour of inline assembly, which would need more unsafe code"
+    )]
     pub fn enable() -> usize {
         use std::arch::x86_64::{_mm_getcsr, _mm_setcsr};
         // SAFETY: SSE is always available on x86_64. Reading and writing MXCSR
@@ -58,7 +60,10 @@ mod imp {
     }
 
     #[inline]
-    #[allow(deprecated)]
+    #[expect(
+        deprecated,
+        reason = "the MXCSR intrinsics are deprecated in favour of inline assembly, which would need more unsafe code"
+    )]
     pub fn restore(previous: usize) {
         // SAFETY: restores a value previously read from MXCSR on this thread.
         unsafe { std::arch::x86_64::_mm_setcsr(previous as u32) }

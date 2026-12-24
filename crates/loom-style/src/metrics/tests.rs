@@ -12,19 +12,18 @@ fn the_scroll_gutter_is_the_thumb_and_its_insets() {
     assert_eq!(DARK.scroll_right(1.0), 0.0);
 }
 
-/// The steps' edges are the tokens' quotients, with no rounding, and the
-/// default zoom is the Full edge itself: 9/11, with one wheel step out
-/// (1.15) at Reduced.
+/// The steps' edges are the tokens' quotients, with no rounding, and a
+/// patch opens at about 82%, with one wheel step out (1.15) still at Full.
 #[test]
-fn the_default_zoom_is_the_full_edge() {
+fn a_patch_opens_at_full_with_a_step_to_spare() {
     let zooms = DARK.detail_zooms();
-    assert_eq!(zooms.full, 9.0 / 11.0);
-    assert_eq!(zooms.reduced, 7.5 / 11.0);
-    assert_eq!(zooms.title, 6.5 / 13.0);
+    assert_eq!(zooms.full, 9.0 / 14.0);
+    assert_eq!(zooms.reduced, 7.5 / 14.0);
+    assert_eq!(zooms.title, 6.5 / DARK.canvas.text.title);
     assert_eq!(zooms.icon, 8.0 / 16.0);
-    assert_eq!(DARK.default_zoom().to_bits(), zooms.full.to_bits());
+    assert_eq!(DARK.default_zoom(), 11.5 / 14.0);
     let out = DARK.default_zoom() / 1.15;
-    assert!(out < zooms.full && out >= zooms.reduced, "{out}");
+    assert!(out >= zooms.full, "{out}");
 }
 
 /// A label starts past the activity ring, its gap, the focus ring, and

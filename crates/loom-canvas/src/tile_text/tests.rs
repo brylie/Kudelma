@@ -15,6 +15,8 @@ fn port(label: &str) -> PortView {
 fn widget(kind: WidgetViewKind, x: u8, y: u8, label: &str) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
+        joined: None,
         kind,
         x,
         y,
@@ -23,6 +25,7 @@ fn widget(kind: WidgetViewKind, x: u8, y: u8, label: &str) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
     }
 }
@@ -45,11 +48,13 @@ fn module() -> ModuleView {
             widgets: vec![
                 widget(WidgetViewKind::Knob { steps: 0 }, 0, 0, "Cutoff"),
                 widget(WidgetViewKind::Knob { steps: 0 }, 3, 0, "Resonance"),
-                widget(WidgetViewKind::Light, 6, 0, "level"),
-                widget(WidgetViewKind::Toggle, 0, 3, "Drive"),
+                widget(WidgetViewKind::LIGHT, 8, 0, "level"),
+                widget(WidgetViewKind::TOGGLE, 0, 3, "Drive"),
                 widget(
-                    WidgetViewKind::Radio {
+                    WidgetViewKind::Select {
                         options: vec!["12".into(), "24".into()],
+                        app: None,
+                        name: crate::NameSide::Above,
                     },
                     3,
                     3,
@@ -59,6 +64,7 @@ fn module() -> ModuleView {
                     WidgetViewKind::Meter {
                         zero: 0.0,
                         clips: false,
+                        strip: false,
                     },
                     9,
                     2,
@@ -162,50 +168,6 @@ fn every_text_stays_inside_its_tile() {
             item.content
         );
     }
-}
-
-/// #394: a long option on a narrow radio is cut with "…" to fit its
-/// widget, as captions are, so it never wraps onto a second line.
-/// Options that fit are left as they are.
-#[test]
-fn long_radio_options_are_cut_to_fit() {
-    let mut module = module();
-    module.panel = PanelView {
-        width: 6,
-        height: 4,
-        widgets: vec![widget(
-            WidgetViewKind::Radio {
-                options: vec!["Pink".into(), "Exponential decay".into(), "Brown".into()],
-            },
-            0,
-            0,
-            "Colour",
-        )],
-        ..PanelView::default()
-    };
-    let rect = module.widget_bounds(0).unwrap();
-    let options: Vec<_> = items(&module)
-        .into_iter()
-        .filter(|item| matches!(item.kind, TextKind::Option(..)))
-        .collect();
-    assert_eq!(options.len(), 3);
-    for item in &options {
-        assert!(
-            text_width(&item.content, item.size) <= item.width,
-            "{} fits on one line",
-            item.content
-        );
-        let text = item.bounds();
-        assert!(
-            text.x + text.width <= rect.x + rect.width,
-            "{} stays in its widget",
-            item.content
-        );
-    }
-    assert_eq!(options[0].content, "Pink");
-    assert!(options[1].content.ends_with('…'), "{}", options[1].content);
-    assert!("Exponential decay".starts_with(options[1].content.trim_end_matches('…')));
-    assert_eq!(options[2].content, "Brown");
 }
 
 #[test]
@@ -335,23 +297,25 @@ fn a_clock_mark_moves_the_input_label_clear_of_it() {
     assert_eq!(marked.clock_mark_centre(0), None);
 }
 
-/// A number's text item sits in its box and leaves room for the spec's example
-/// value, so "120.0 BPM" is not cut (panel-widgets.md, Number).
+/// A number's text item sits in its box and leaves room for a tempo, so
+/// "120.0" is not cut (panel-widgets.md, Number).
 #[test]
 fn a_number_box_holds_a_tempo_whole() {
-    let rect = Rect::new(Point::ORIGIN, Size::new(5.0 * GRID, 2.0 * GRID));
+    let rect = Rect::new(Point::ORIGIN, Size::new(5.0 * GRID, 3.0 * GRID));
     let (anchor, _, width) = value_text_place(
         &WidgetViewKind::Number {
             key_step: 0.0,
             steps: 0,
+            symbol: None,
+            name: crate::NameSide::Above,
         },
         rect,
         &loom_style::DARK,
     )
     .unwrap();
-    assert!(number_box(rect, &loom_style::DARK).contains(anchor));
-    assert_eq!(fit_label("120.0 BPM", width, LABEL_SIZE), "120.0 BPM");
-    assert_eq!(value_text_place(&WidgetViewKind::Toggle, rect, &loom_style::DARK), None);
+    assert!(control_box(rect, crate::NameSide::Above, &loom_style::DARK).contains(anchor));
+    assert_eq!(fit_label("120.0", width, LABEL_SIZE), "120.0");
+    assert_eq!(value_text_place(&WidgetViewKind::TOGGLE, rect, &loom_style::DARK), None);
 }
 
 /// The header is the icon, the name, and POLY at the right, with no family
@@ -386,8 +350,11 @@ fn the_header_drops_poly_before_it_cuts_the_name() {
     // keeps whole, and the badge goes.
     poly.panel.width = crate::scene::MIN_COLUMNS;
     poly.panel.widgets.clear();
-    poly.title = "Filterbank Eleven".into();
-    assert_eq!(kinds(&poly), [(TextKind::Title, "Filterbank Eleven".to_string())]);
+    poly.title = "Filterbank Number Eleven".into();
+    assert_eq!(
+        kinds(&poly),
+        [(TextKind::Title, "Filterbank Number Eleven".to_string())]
+    );
     // A name too long for the header is cut with "…", with no badge.
     poly.title = "A very long module name indeed".into();
     let cut = kinds(&poly);
@@ -417,7 +384,7 @@ fn every_tile_text_takes_its_token_size() {
             assert_eq!(item.size, text.label);
         }
     }
-    assert_eq!(text.label, loom_style::DARK.type_scale.small);
+    assert_eq!(text.label, 14.0, "the least text on a tile");
 }
 
 /// A designed panel's labels and the titles of its frames are cut to their
@@ -488,8 +455,13 @@ fn grid_of(names: &[&str]) -> ModuleView {
         })
         .collect();
     let view = crate::GridView {
+        layout: Default::default(),
         lanes,
         across: 4,
+        steps: 4,
+        larger: false,
+        notes: crate::NoteSet::No,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };
@@ -503,12 +475,22 @@ fn grid_of(names: &[&str]) -> ModuleView {
     module
 }
 
+/// The same grid as the larger view draws it.
+fn larger_grid_of(names: &[&str]) -> ModuleView {
+    let mut module = grid_of(names);
+    let WidgetViewKind::Grid(view) = &mut module.panel.widgets[0].kind else {
+        panic!("a grid");
+    };
+    **view = view.enlarged();
+    module
+}
+
 /// A grid of more than one lane names each in a column left of its cells,
 /// level with its lane and cut with "…" to fit; a grid of one lane has no
 /// column, since its caption names it.
 #[test]
-fn a_grid_names_its_lanes_in_a_column() {
-    let module = grid_of(&["Kick", "Open hi-hat with a long tail"]);
+fn a_larger_grid_names_its_lanes_in_a_column() {
+    let module = larger_grid_of(&["Kick", "Open hi-hat with a long tail"]);
     let rect = module.widget_bounds(0).unwrap();
     let names: Vec<_> = items(&module)
         .into_iter()
@@ -522,13 +504,19 @@ fn a_grid_names_its_lanes_in_a_column() {
         assert_eq!(item.kind, TextKind::Option(0, lane));
         let text = item.bounds();
         assert!(
-            text.x >= rect.x && text.x + text.width <= rect.x + column,
+            text.x >= rect.x && text.x + text.width <= rect.x + column + GRID,
             "{} stays in the column",
             item.content
         );
-        let cells = rect.y + GRID + lane as f32 * 2.0 * GRID;
+        let cells = rect.y + 2.0 * GRID + lane as f32 * 2.0 * GRID;
         assert_eq!(item.anchor.y, cells + GRID, "level with its lane");
     }
+    assert!(
+        !items(&grid_of(&["Kick", "Snare"]))
+            .iter()
+            .any(|item| matches!(item.kind, TextKind::Option(..))),
+        "a tile's rows have no names"
+    );
     let alone = grid_of(&["Kick"]);
     assert!(
         !items(&alone)
@@ -552,4 +540,130 @@ fn a_grid_of_one_lane_has_its_caption_under_its_cells() {
     let cells_end = rect.y + GRID + 2.0 * GRID;
     assert_eq!(caption.anchor.y, cells_end + GRID * 0.5, "in the row under the cells");
     assert_eq!(rect.y + rect.height, cells_end + GRID, "the grid's last row");
+}
+
+/// A value too wide for its box is shortened a step at a time, and a
+/// frequency in kHz never loses its "k": 1.0 would read as 1 Hz
+/// (panel-widgets.md, Number, Size).
+#[test]
+fn a_short_value_keeps_its_scale() {
+    let short = |text: &str, room: &str| short_value(text, text_width(room, LABEL_SIZE) + 0.1, LABEL_SIZE).into_owned();
+    assert_eq!(short("300 ms", "300 ms"), "300 ms", "whole where it fits");
+    assert_eq!(short("300 ms", "300ms"), "300ms");
+    assert_eq!(short("-12.0 dB", "-12.0"), "-12.0");
+    assert_eq!(short("1.0 kHz", "1.0kHz"), "1 kHz", "a whole number keeps its space");
+    assert_eq!(short("1.0 kHz", "1.0k"), "1.0k");
+    assert_eq!(
+        short("10.3 ms", "10ms"),
+        "10ms",
+        "a time keeps its unit before its decimals"
+    );
+    assert_eq!(short("0.53 ms", "0.5ms"), "0.5ms", "and keeps it to one figure");
+    assert_eq!(short("Dark 100%", "Dark 100"), "Dark 100");
+    assert_eq!(short("2 to 1", "2"), "2 to 1", "words are not a unit");
+}
+
+/// A symbol draws no caption, and its name stands over it, whole and centred,
+/// while it has the focus or is held, as a touch holds it: a touch has no
+/// hover (panel-widgets.md, Number, A symbol).
+#[test]
+fn a_symbols_name_shows_over_it_at_the_focus() {
+    const LINES: crate::scene::SymbolLines = crate::scene::SymbolLines {
+        rest: &[[0.0, 0.0], [1.0, 1.0]],
+        lit: &[[0.0, 0.0], [0.5, 0.5]],
+    };
+    let mut tile = module();
+    let mut attack = widget(
+        WidgetViewKind::Number {
+            key_step: 0.0,
+            steps: 0,
+            symbol: Some(LINES),
+            name: crate::NameSide::Above,
+        },
+        0,
+        5,
+        "",
+    );
+    attack.hover.title = "Attack".into();
+    tile.panel.widgets.push(attack);
+    let index = tile.panel.widgets.len() - 1;
+    let style = &loom_style::DARK;
+    let caption = items(&tile)
+        .into_iter()
+        .find(|item| item.kind == TextKind::Caption(index))
+        .expect("a place for the name");
+    assert_eq!(caption.content, "", "no caption at rest");
+    let rect = tile.widget_bounds(index).unwrap();
+    let area = crate::controls::symbol_area(rect, style);
+    assert_eq!(
+        caption.anchor,
+        Point::new(area.center_x(), area.center_y()),
+        "over the symbol"
+    );
+    let shown = caption.caption_replacement(&tile, style, Some((index, "10 ms")), None);
+    assert_eq!(shown.as_deref(), Some("Attack"), "its name, not its value");
+    assert_eq!(caption.caption_replacement(&tile, style, None, None), None);
+    assert_eq!(
+        caption.caption_replacement(&tile, style, Some((0, "1 kHz")), None),
+        None
+    );
+}
+
+/// Under a symbol, whose box is narrow, a value keeps the space before its
+/// unit and gives up decimals first, "50 ms" and "1.0 Hz", down to two
+/// significant figures or to the whole number of a value of 1 or more,
+/// "−6 dB", or "+0 dB" for a zero; below that it closes up, "−12dB", so
+/// no number reads as another (panel-widgets.md, Number, Size; designer, 2026-12-20).
+#[test]
+fn a_value_under_a_symbol_keeps_the_space_before_its_unit() {
+    const LINES: crate::scene::SymbolLines = crate::scene::SymbolLines {
+        rest: &[[0.0, 0.0], [1.0, 1.0]],
+        lit: &[[0.0, 0.0], [0.5, 0.5]],
+    };
+    let rect = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 3.0 * GRID));
+    let kind = WidgetViewKind::Number {
+        key_step: 0.0,
+        steps: 0,
+        symbol: Some(LINES),
+        name: crate::NameSide::Above,
+    };
+    let (_, _, width) = value_text_place(&kind, rect, &loom_style::DARK).unwrap();
+    let short = |text| short_value(text, width, LABEL_SIZE).into_owned();
+    // Fewer decimals keep the space, down to two significant figures.
+    assert_eq!(short("50.0 ms"), "50 ms");
+    assert_eq!(short("1.00 Hz"), "1.0 Hz");
+    assert_eq!(short("50 Hz"), "50 Hz");
+    // "−12 dB" closes up in this box, by the same order (designer, 2026-12-21).
+    assert_eq!(short("\u{2212}12.4 dB"), "\u{2212}12dB");
+    // A value of 1 or more may drop to its whole number, with the space.
+    assert_eq!(short("\u{2212}6.0 dB"), "\u{2212}6 dB");
+    // A zero has no figures to lose, so it keeps its unit whole.
+    assert_eq!(short("+0.0 dB"), "+0 dB");
+}
+
+mod number_fit;
+mod widths;
+
+/// A text's box follows its alignment and, for a text that stands in for
+/// it, that text and anchor: a right-aligned caption ends at its anchor,
+/// so a focused value's plate hides it only where the plate meets its
+/// letters (panels.md, Labels use empty space before they are cut).
+#[test]
+fn a_caption_box_follows_its_alignment_and_its_stand_in() {
+    let item = TextItem {
+        kind: TextKind::Caption(0),
+        content: Cow::Borrowed("Sync"),
+        anchor: Point::new(100.0, 50.0),
+        align: Align::Right,
+        size: LABEL_SIZE,
+        width: 200.0,
+    };
+    let own = item.bounds();
+    assert!((own.x + own.width - 100.0).abs() < 1e-4, "{own:?} ends at its anchor");
+    let learned = item.bounds_of("Learned name", Point::new(60.0, 50.0));
+    assert!((learned.x + learned.width - 60.0).abs() < 1e-4, "{learned:?}");
+    assert!(
+        (learned.width - text_width("Learned name", LABEL_SIZE)).abs() < 1e-4,
+        "{learned:?} is the stand-in's width"
+    );
 }

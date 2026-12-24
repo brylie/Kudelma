@@ -34,7 +34,7 @@ Passes every frequency at the same level and shifts their phase around a chosen 
 
 ## Panel
 
-7 by 5 grid units.
+7 by 6 grid units.
 
 - Select: **Order** (`order`)
 - Knob: **Frequency** (`frequency`)

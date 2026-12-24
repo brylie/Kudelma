@@ -7,7 +7,8 @@
 use crate::files::fake::{self, Asked};
 use crate::ui_test::Ui;
 use crate::{App, Loaded, Message, Source, browser};
-use loom_core::{EngineConfig, ModuleId, ModuleNames};
+use loom_core::{EngineConfig, ModuleId, ModuleNames, param};
+use loom_modules::{filter, level, osc, phase, transport};
 use loom_patch::{ModulePath, Patch};
 use loom_test::TempDir;
 use loom_ui_core::{Modifiers, Point};
@@ -132,7 +133,7 @@ fn midi_gain_range(app: &App, instance: u32) -> Option<(f32, f32)> {
     let inside = app.session.hierarchy.path_of(ModuleId(instance));
     let amp = app.session.hierarchy.id_at(&inside, 4).expect("the Amplifier");
     let node = app.session.controller.graph().node(amp).unwrap();
-    let index = node.parameter_index("gain").unwrap();
+    let index = param!(level::AMP, "gain").index();
     node.limit(index).map(|limit| (limit.min, limit.max))
 }
 
@@ -206,7 +207,7 @@ fn inner_gain(app: &App, instance: u32) -> f32 {
     let inside = app.session.hierarchy.path_of(ModuleId(instance));
     let amp = app.session.hierarchy.id_at(&inside, 4).expect("the Amplifier");
     let node = app.session.controller.graph().node(amp).unwrap();
-    let gain = node.parameter_index("gain").unwrap();
+    let gain = param!(level::AMP, "gain").index();
     node.descriptor.saved_values(&node.params)[gain]
 }
 
@@ -216,7 +217,7 @@ fn inner_tune(app: &App, instance: u32) -> f32 {
     let inside = app.session.hierarchy.path_of(ModuleId(instance));
     let generator = app.session.hierarchy.id_at(&inside, 2).expect("the phase generator");
     let node = app.session.controller.graph().node(generator).unwrap();
-    let tune = node.parameter_index("tune").unwrap();
+    let tune = param!(phase::PHASE, "tune").index();
     node.descriptor.saved_values(&node.params)[tune]
 }
 
@@ -225,14 +226,7 @@ fn inner_tune(app: &App, instance: u32) -> f32 {
 fn set_inner_tune(app: &mut App, instance: u32, value: f32) {
     let inside = app.session.hierarchy.path_of(ModuleId(instance));
     let generator = app.session.hierarchy.id_at(&inside, 2).expect("the phase generator");
-    let tune = app
-        .session
-        .controller
-        .graph()
-        .node(generator)
-        .unwrap()
-        .parameter_index("tune")
-        .unwrap();
+    let tune = param!(phase::PHASE, "tune").index();
     app.show_level(&inside);
     app.edit(|app| {
         app.set_param(generator.0, tune, value);
@@ -309,11 +303,11 @@ fn a_library_item_is_inserted_as_a_copy() {
         .expect("the tile is on the canvas");
     assert_eq!(
         tile.inputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["pitch"]
+        ["Pitch"]
     );
     assert_eq!(
         tile.outputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["out"]
+        ["Out"]
     );
     assert_eq!(tile.widgets.len(), 1, "the exposed gain on the surface");
     assert_eq!(app.session.controller.graph().nodes().count(), 6);
@@ -353,7 +347,7 @@ fn inserting_a_file_with_patch_wide_modules_leaves_them_out_with_a_note() {
     let tile = app.ui_snapshot().tiles.into_iter().find(|t| t.id == arp).unwrap();
     assert_eq!(
         tile.inputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["pitch", "Phase", "Reset"],
+        ["Pitch", "Phase", "Reset"],
         "the file's port, then one per dropped cable"
     );
     let graph = app.session.controller.graph();
@@ -417,6 +411,10 @@ fn two_linked_instances_have_separate_definitions() {
 /// value keeps the link; Unlink on the tile menu is a step of its own
 /// (sub-patches.md, Copies and editing).
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads the parameter the sub-patch file exposes (ADR-0080)"
+)]
 fn editing_inside_a_linked_instance_unlinks_it_and_leaves_the_other() {
     let dir = library();
     let mut ui = Ui::with_app(app_with(HOST, &dir.0));
@@ -539,7 +537,10 @@ fn save_to_library_leaves_the_other_instance_until_the_patch_reloads() {
     assert_eq!(app.ui_snapshot().undo, step, "writing a library file is not an edit");
     let written = Patch::from_ron(&std::fs::read_to_string(&voice_file).unwrap()).unwrap();
     assert_eq!(written.metadata.name, "Voice");
-    assert_eq!(written.modules.iter().find(|m| m.id == 2).unwrap().params["tune"], 0.1);
+    assert_eq!(
+        written.modules.iter().find(|m| m.id == 2).unwrap().params["tune"],
+        loom_core::SavedValue::Number(0.1)
+    );
     assert_eq!(written.exposed.len(), 1);
     assert_eq!(inner_gain(app, second), 0.25, "the other tile did not change");
     assert_ne!(inner_tune(app, second), 0.1);
@@ -570,7 +571,7 @@ fn save_to_library_leaves_the_other_instance_until_the_patch_reloads() {
             .find(|m| m.id == 2)
             .unwrap()
             .params["tune"],
-        0.1,
+        loom_core::SavedValue::Number(0.1),
         "the stored copy is the file's now"
     );
     assert_eq!(inner_tune(app, second), 0.1, "the linked tile plays the new file");
@@ -750,14 +751,22 @@ fn save_to_library_inside_a_sub_patch_writes_a_file_that_opens_on_its_own() {
     let dir = library();
     let mut ui = Ui::with_app(app_with(HOST, &dir.0));
     let voice = insert(&mut ui, "Voice", false);
-    assert!(ui.text("Save to library").is_none(), "not at the top level");
+    let offered = |ui: &Ui| {
+        ui.app()
+            .toolbar_model()
+            .buttons
+            .iter()
+            .any(|button| button.name == "save_to_library")
+    };
+    assert!(!offered(&ui), "not at the top level");
     let inside = ui.app().session.hierarchy.path_of(ModuleId(voice));
     ui.app_mut().show_level(&inside);
     ui.redraw();
     let _ = fake::asked();
     let target = dir.0.join("Mine").join("Lead.ron");
     fake::answer_save(Some(target.clone()));
-    ui.click_text("Save to library");
+    assert!(offered(&ui), "inside the sub-patch");
+    ui.choose(crate::toolbar::BarMenu::File, "save_to_library");
     assert_eq!(
         fake::asked(),
         [Asked::Save(Some(dir.0.join("Voice.ron")))],
@@ -896,7 +905,7 @@ fn duplicate_and_cut_carry_a_sub_patch_tile_and_paste_leaves_the_transport_out()
     let mut with_transport = Patch::from_ron(&text).unwrap();
     with_transport.modules.push(loom_patch::PatchModule {
         id: 99,
-        kind: "loom.clock.transport@1".to_string(),
+        kind: transport::TRANSPORT.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -964,7 +973,7 @@ fn a_scale_module_stays_out_of_copies_and_stays_put_on_cut() {
     assert_eq!(app.ui_snapshot().status, "Copied Sine");
     let copied = Patch::from_ron(&text).unwrap();
     assert_eq!(copied.modules.len(), 1);
-    assert_eq!(copied.modules[0].kind, "loom.osc.sine@1");
+    assert_eq!(copied.modules[0].kind, osc::SINE.kind());
     app.duplicate();
     assert_eq!(app.ui_snapshot().status, "Duplicated Sine");
     assert_eq!(
@@ -1053,7 +1062,7 @@ fn a_changed_library_file_never_stops_the_patch_from_opening() {
         )
     );
     let tile = app.ui_snapshot().tiles.into_iter().find(|t| t.id == voice).unwrap();
-    assert_eq!(tile.outputs[0].label, "audio");
+    assert_eq!(tile.outputs[0].label, "Audio");
     assert_eq!(app.current_patch().cables.len(), 1, "the note into the tile stays");
 
     // The file's fresh copy cannot play: it exposes a module it does not
@@ -1135,6 +1144,10 @@ fn save_to_library_asks_before_replacing_a_file_named_without_its_extension() {
 /// exposed changes the stored copy, so it unlinks the tile as an edit
 /// would; one on an exposed value keeps the link (Notes from building).
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads the parameter the sub-patch file exposes (ADR-0080)"
+)]
 fn a_midi_control_moving_an_unexposed_inner_value_unlinks_the_tile() {
     let dir = library();
     let mut ui = Ui::with_app(app_with(HOST, &dir.0));
@@ -1264,7 +1277,7 @@ fn a_library_item_that_declares_the_role_can_fill_a_slot() {
         .exposed_target(part, loom_patch::ItemIndex(0))
         .expect("the comb's cutoff");
     let node = app.session.controller.graph().node(target.module).unwrap();
-    let index = loom_core::ModuleNames::parameter_index(node, "cutoff").unwrap();
+    let index = param!(filter::ONEPOLE, "cutoff").index();
     assert_eq!(node.params[index], 300.0, "the SVF's cutoff came across");
     let saved = app.current_patch();
     assert_eq!(saved.subpatches.len(), 1);
@@ -1375,6 +1388,7 @@ fn an_edit_that_unlinks_and_outgrows_a_panel_says_both() {
         ron::from_str(r#"PatchModule(id: 9, kind: "loom.display.scope@1", position: Some((0.0, 300.0)))"#).unwrap(),
     );
     voice.exposed = vec![loom_patch::Exposed {
+        hover: None,
         name: "Scope".to_string(),
         module: 9,
         item: loom_patch::ItemRef::output("out"),

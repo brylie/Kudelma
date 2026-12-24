@@ -6,8 +6,10 @@
 # control channel (docs/design/control-channel.md) reaches what the tree
 # does not, such as the canvas's pointer state.
 #
-# No signing, no notarisation, no icon. The release workflow
-# (docs/design/releases.md) uses it too, with these optional variables:
+# Signed ad hoc only: no Developer ID and no notarisation. The icon comes
+# from packaging/macos/AppIcon.iconset, made into AppIcon.icns. The
+# release workflow (docs/design/releases.md) uses it too, with these
+# optional variables:
 #   LOOM_TARGET=x86_64-apple-darwin   build for another target triple
 #   LOOM_SKIP_BUILD=1                 use the binary that is already built
 #   LOOM_BUNDLE_ID=io.github.brylie.loomdsp   the bundle identifier
@@ -16,11 +18,11 @@
 # Usage:
 #   scripts/bundle-macos.sh
 #   app=$(scripts/bundle-macos.sh)
-#   open "$app" --args "$PWD/examples/patches/fm-feedback.ron"
+#   open "$app" --args "$PWD/patch-library/patches/fm-feedback.ron"
 #
 # `open` starts the app in `/`, so give it absolute paths. You can also run
 # the binary inside the bundle directly, with relative paths:
-#   "$app/Contents/MacOS/loom-app" examples/patches/fm-feedback.ron
+#   "$app/Contents/MacOS/loom-app" patch-library/patches/fm-feedback.ron
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -54,8 +56,16 @@ bundle_id="${LOOM_BUNDLE_ID:-io.github.brylie.loomdsp.dev}"
 
 # Start from an empty bundle, so nothing from an older build is left in it.
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$target/loom-app" "$app/Contents/MacOS/loom-app"
+# The app icon. iconutil ships with macOS. The small sizes in the iconset
+# are drawn by hand (packaging/macos/source), because the master scaled
+# down below 64 pixels turns to mush.
+iconutil -c icns packaging/macos/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
+# The player drags only the app to Applications, so the licence goes inside
+# it. Everything in the bundle must be in place before it is signed below:
+# a file added afterwards breaks the signature.
+cp LICENSE "$app/Contents/Resources/LICENSE"
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -70,6 +80,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <string>LoomDSP</string>
     <key>CFBundleExecutable</key>
     <string>loom-app</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -85,5 +97,15 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+
+# Sign the whole bundle ad hoc. The linker signs the bare binary ad hoc, but
+# that signature does not cover Info.plist, so `codesign --verify` and
+# Gatekeeper reject the bundle ("code has no resources but signature
+# indicates they must be present"), and a downloaded copy can be called
+# damaged. An ad hoc signature over the bundle is valid, so a downloaded
+# copy gets the "unidentified developer" warning, which the player can
+# pass in System Settings. It needs no certificate. A Developer ID signature
+# and notarisation replace it later (docs/design/releases.md, Signing).
+codesign --force --sign - --identifier "$bundle_id" "$app" >&2
 
 echo "$app"

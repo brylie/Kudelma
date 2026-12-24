@@ -9,11 +9,13 @@
 //! names nothing new.
 
 use crate::{App, undo};
-use loom_core::{AudioFile, Buffer, BufferSpec, LoomError, ModuleDescriptor, ModuleId, Samples, SlotData};
+use loom_core::{
+    AudioFile, Buffer, BufferSpec, Builtin, Levels, LoomError, ModuleDescriptor, ModuleId, Samples, SlotData, TableKey,
+};
 use loom_host_desktop::audio_file::{
     self, Amounts, Count, Limit, Limits, Load, LoadError, Loaded, Place, Seen, Sound, amount_text, rate_text, size_text,
 };
-use loom_host_desktop::audio_folder::{AudioStore, audio_limits};
+use loom_host_desktop::audio_folder::{AudioStore, Tables, audio_limits};
 use loom_patch::data::name;
 use loom_patch::hierarchy::HeldEntry;
 use loom_patch::{DataPlace, PatchBuffer, PatchData};
@@ -34,6 +36,31 @@ pub(crate) enum Message {
     },
     /// A job is done.
     Arrived(Box<Arrived>),
+    /// A choice in the Table list of wavetable slot `index` of `module`: the
+    /// built-in table at `choice` (`docs/design/wavetables.md`, In the
+    /// inspector).
+    Table {
+        /// The module.
+        module: u32,
+        /// Its data slot.
+        index: usize,
+        /// The place of the choice in the list.
+        choice: usize,
+    },
+    /// A build has waited long enough to be said
+    /// (`docs/design/wavetables.md`, Words). It does nothing itself: the
+    /// words are said after every message.
+    BuildDue,
+    /// A choice in the Frame length list of wavetable slot `index` of
+    /// `module` (`docs/design/wavetables.md`, Frame length).
+    FrameLength {
+        /// The module.
+        module: u32,
+        /// Its data slot.
+        index: usize,
+        /// The frame length chosen, in samples.
+        length: u32,
+    },
 }
 
 /// What an undo or a redo does not bring back, for lack of room.
@@ -59,8 +86,33 @@ pub(crate) struct Arrived {
     session: u64,
     /// What was done.
     job: Job,
-    /// The audio.
-    result: Result<Loaded, LoadError>,
+    /// The audio, or the levels of a table.
+    result: Result<Done, LoadError>,
+}
+
+/// What a job made.
+#[derive(Debug, Clone)]
+enum Done {
+    /// Audio, loaded or converted.
+    Audio(Box<Loaded>),
+    /// The levels of a wavetable (`docs/design/wavetables.md`, rule 13).
+    Levels(Arc<Levels>),
+}
+
+impl Done {
+    /// Of loaded audio.
+    fn loaded(loaded: Loaded) -> Self {
+        Self::Audio(Box::new(loaded))
+    }
+
+    /// The audio of a job that makes audio, borrowed.
+    fn audio(result: &Result<Self, LoadError>) -> Result<&Loaded, LoadError> {
+        match result {
+            Ok(Self::Audio(loaded)) => Ok(loaded),
+            Ok(Self::Levels(_)) => Err(LoadError::Failed),
+            Err(error) => Err(*error),
+        }
+    }
 }
 
 /// Work done off the UI thread.
@@ -83,6 +135,9 @@ enum Job {
     },
     /// A file the player picked.
     Chosen(Chosen),
+    /// The levels of a wavetable, built off the UI thread while the old table
+    /// plays (`docs/design/wavetables.md`, rules 13 and 14).
+    Levels(TableKey),
 }
 
 /// The audio, as the log names it.
@@ -92,6 +147,7 @@ impl std::fmt::Display for Job {
             Self::Convert { rate, .. } => f.write_str(&converting(*rate)),
             Self::Named { file, .. } => f.write_str(&file.file),
             Self::Chosen(chosen) => f.write_str(&chosen.name()),
+            Self::Levels(_) => f.write_str("the levels of a wavetable"),
         }
     }
 }
@@ -154,7 +210,8 @@ impl Silent {
             | SlotData::Notes(_)
             | SlotData::Tuning(_)
             | SlotData::Builtin(_)
-            | SlotData::Wavetable(_) => None,
+            | SlotData::Wavetable(_)
+            | SlotData::Text(_) => None,
         }
     }
 
@@ -207,6 +264,12 @@ pub(crate) struct Audio {
     opened: bool,
     /// What to say once everything the patch names was tried.
     notes: Vec<String>,
+    /// Tables whose levels could not be built, with why. They keep playing
+    /// what they played, and are not built again while the patch holds them.
+    unbuilt: Vec<(TableKey, String)>,
+    /// The builds the player waits on, to be said (`docs/design/wavetables.md`,
+    /// Words).
+    builds: Vec<levels::Build>,
     /// The state of the patch when the last look found nothing to do.
     seen: Option<(u64, u64, u64)>,
     /// The state of the undo history and the patch's audio when the history's
@@ -288,7 +351,7 @@ impl Audio {
         let running = self.job.iter().chain(self.arrived.iter().map(|arrived| &arrived.job));
         let running = running.filter_map(|job| match job {
             Job::Chosen(chosen) => Some(chosen),
-            Job::Convert { .. } | Job::Named { .. } => None,
+            Job::Convert { .. } | Job::Named { .. } | Job::Levels(_) => None,
         });
         running.chain(&self.chosen).find(|chosen| chosen.is_for(module, index))
     }
@@ -383,7 +446,8 @@ impl Audio {
             | SlotData::Notes(_)
             | SlotData::Tuning(_)
             | SlotData::Builtin(_)
-            | SlotData::Wavetable(_) => ("No audio".to_string(), false),
+            | SlotData::Wavetable(_)
+            | SlotData::Text(_) => ("No audio".to_string(), false),
         }
     }
 }
@@ -468,6 +532,11 @@ impl App {
             .collect();
         let mut sent = Ok(());
         self.edit(|app| sent = app.session.controller.set_data_all(changes));
+        if sent.is_ok() {
+            // Any module's panel can show what the data says: a keys grid and
+            // a Chord's Root list both follow the patch's tuning.
+            self.refresh_values();
+        }
         sent
     }
 
@@ -475,6 +544,11 @@ impl App {
     pub(crate) fn audio_data_message(&mut self, message: Message) {
         match message {
             Message::Choose { module, index } => self.choose_audio(ModuleId(module), index),
+            Message::Table { module, index, choice } => self.choose_table(ModuleId(module), index, choice),
+            Message::BuildDue => {}
+            Message::FrameLength { module, index, length } => {
+                self.choose_frame_length(ModuleId(module), index, length);
+            }
             Message::Arrived(arrived) => {
                 // New, Open, or a restore came first.
                 if arrived.session == self.session.id {
@@ -488,8 +562,19 @@ impl App {
     /// **Load audio file**: asks which. A slot that is loading says so again.
     fn choose_audio(&mut self, module: ModuleId, index: usize) {
         let node = self.session.controller.graph().node(module);
-        let has_slot = node.is_some_and(|node| index < node.descriptor.data.len());
-        if !has_slot {
+        let Some(spec) = node.and_then(|node| node.descriptor.data.get(index)) else {
+            return;
+        };
+        if spec.buffer().is_some_and(|limits| !limits.files) {
+            // Before the dialog: the slot takes no file at all (module-data.md,
+            // Built-in tables only).
+            let text = format!(
+                "{} {} plays built-in tables only, until audio files can state their rights. Choose one in its {} list.",
+                self.module_name(module),
+                name::quoted(spec.label),
+                spec.label,
+            );
+            self.alerts.warn(text);
             return;
         }
         if let Some(chosen) = self.session.audio.chosen_for(module, index) {
@@ -571,6 +656,7 @@ impl App {
             return;
         }
         self.next_audio();
+        self.say_builds();
         self.keep_audio_amount();
         self.session.audio.store.encoded().tidy();
         self.limit_undo_audio(self.session.audio.undo_limit);
@@ -682,12 +768,26 @@ impl App {
                 places.extend(store.place(&place, &entry, spec.buffer(), rate));
             }
         }
+        // The built-in tables, counted as a patch that opens counts them.
+        let mut tables = Tables::default();
+        for (_, node) in controller.graph().nodes() {
+            for (index, spec) in node.descriptor.data.iter().enumerate() {
+                if spec.buffer().is_some_and(|limits| limits.wavetable) {
+                    tables.add(Builtin::Basic);
+                    if let Some(SlotData::Builtin(table)) = node.data(index) {
+                        tables.add(*table);
+                    }
+                }
+            }
+        }
         session.hierarchy.each_held_entry(&mut |at, entry| {
             let limits = audio_limits(controller.registry(), at.kind, &at.place.slot);
+            tables.of_entry(entry, limits);
             if limits.is_some() {
                 places.extend(store.place(&at.place, entry, limits, rate));
             }
         });
+        places.extend(tables.places());
         Audible { places, slots }
     }
 
@@ -992,8 +1092,10 @@ impl App {
         };
         self.session.audio.queue_full_at = None;
         let before = self.command_drains();
-        let done = match (&arrived.job, &arrived.result) {
+        let audio = Done::audio(&arrived.result);
+        let done = match (&arrived.job, audio) {
             (_, Err(LoadError::Stopped)) => Ok(()),
+            (Job::Levels(key), _) => self.levels_arrived(key, &arrived.result),
             (
                 Job::Convert {
                     source,
@@ -1024,7 +1126,7 @@ impl App {
         limits: &BufferSpec,
         rate: f32,
         memory: u64,
-        result: &Result<Loaded, LoadError>,
+        result: Result<&Loaded, LoadError>,
     ) -> Result<(), LoomError> {
         if rate != self.session.controller.config().sample_rate {
             // The engine's rate changed again meanwhile.
@@ -1068,7 +1170,7 @@ impl App {
                     Err(error) => error.into(),
                 }
             }
-            Err(error) => *error,
+            Err(error) => error,
         };
         let module = self.module_name(module);
         let failure = Failure { error, memory };
@@ -1095,7 +1197,7 @@ impl App {
         file: &Arc<AudioFile>,
         limits: &BufferSpec,
         memory: u64,
-        result: &Result<Loaded, LoadError>,
+        result: Result<&Loaded, LoadError>,
     ) -> Result<(), LoomError> {
         self.count_audio();
         let graph = self.session.controller.graph();
@@ -1108,7 +1210,7 @@ impl App {
             return Ok(());
         };
         let was = self.current_patch();
-        let mut loaded = result.as_ref().map_err(|error| *error);
+        let mut loaded = result;
         if let Ok(audio) = loaded {
             let value = SlotData::Buffer(Arc::clone(&audio.buffer));
             let changes = targets.iter().map(|&(id, index)| (id, index, value.clone()));
@@ -1158,7 +1260,7 @@ impl App {
     }
 
     /// A file the player picked: an edit, as one undo step.
-    fn chosen_arrived(&mut self, chosen: &Chosen, result: &Result<Loaded, LoadError>) -> Result<(), LoomError> {
+    fn chosen_arrived(&mut self, chosen: &Chosen, result: Result<&Loaded, LoadError>) -> Result<(), LoomError> {
         let node = self.session.controller.graph().node(chosen.module);
         if !node.is_some_and(|node| std::ptr::eq(node.descriptor, chosen.descriptor)) {
             self.say_module_gone(&chosen.path);
@@ -1166,10 +1268,24 @@ impl App {
         }
         let file = chosen.name();
         let fits = |loaded| self.fits_now(loaded, chosen);
-        let loaded = match result.as_ref().map_err(|error| *error).and_then(fits) {
+        let checked = result
+            .map_err(|error| (error, None))
+            .and_then(|loaded| fits(loaded).map_err(|error| (error, Some(loaded))));
+        let loaded = match checked {
             Ok(loaded) => loaded,
-            Err(error) => {
-                self.say_chosen(&format!("Could not load {}: {error}", name::quoted(&file)), true);
+            Err((error, loaded)) => {
+                // A table's levels are what memory refuses, so the words name
+                // them (wavetables.md, Words).
+                let spec = &chosen.descriptor.data[chosen.index];
+                let why = match (loaded, spec.buffer(), error) {
+                    (Some(loaded), Some(limits), LoadError::NoRoom(Limit::Memory)) if limits.wavetable => {
+                        LoadError::NoRoomForLevels {
+                            levels: table::levels_bytes(&loaded.buffer, limits),
+                        }
+                    }
+                    (.., error) => error,
+                };
+                self.say_chosen(&format!("Could not load {}: {why}", name::quoted(&file)), true);
                 return Ok(());
             }
         };
@@ -1181,9 +1297,18 @@ impl App {
             let encoded = self.session.audio.store.encoded();
             encoded.put(loaded.buffer.source(), Arc::clone(bytes));
         }
-        let Some(limits) = chosen.descriptor.data[chosen.index].buffer() else {
+        let spec = &chosen.descriptor.data[chosen.index];
+        let Some(limits) = spec.buffer() else {
             return Ok(());
         };
+        if limits.wavetable {
+            let text = table::loaded_words(&name::quoted(&file), spec.label, loaded, limits);
+            let warning = !loaded.changes.texts().is_empty();
+            // Said once its levels play: until then the status bar says
+            // Loading (wavetables.md, Words).
+            self.wait_for_build(chosen.module, chosen.index, Some((text, warning)));
+            return Ok(());
+        }
         let mut parts = Vec::new();
         if loaded.changes.kept.is_none() {
             let source = loaded.buffer.source();
@@ -1267,7 +1392,7 @@ impl App {
             if !self.let_go_of_converted() {
                 return;
             }
-            if self.start_convert(memory) || self.start_named(memory) {
+            if self.start_convert(memory) || self.start_named(memory) || self.start_levels() {
                 return;
             }
             self.session.audio.seen = Some(state);
@@ -1283,6 +1408,11 @@ impl App {
     /// audio was converted.
     fn audio_is_in(&mut self) {
         let rate = self.session.controller.config().sample_rate;
+        // A table this version does not know is said once, as the patch opens.
+        if self.session.audio.opening {
+            let unknown = self.unknown_table_notes();
+            self.session.audio.notes.extend(unknown);
+        }
         let audio = &mut self.session.audio;
         audio.opening = false;
         let notes = std::mem::take(&mut audio.notes);
@@ -1341,14 +1471,14 @@ impl App {
             self.session.audio.arrived = Some(Box::new(Arrived {
                 session: self.session.id,
                 job,
-                result: Ok(made(playing)),
+                result: Ok(Done::loaded(made(playing))),
             }));
             return true;
         }
         self.say_converting(rate);
         self.start_job(job, move |stop| {
             let buffer = Buffer::convert(source, &limits, rate, stop)?;
-            Ok(made(Arc::new(buffer)))
+            Ok(Done::loaded(made(Arc::new(buffer))))
         });
         true
     }
@@ -1398,7 +1528,7 @@ impl App {
                 slices: next.file.slices.clone(),
                 stop,
             };
-            audio_file::load_named(&next.file, &seen, &load)
+            audio_file::load_named(&next.file, &seen, &load).map(Done::loaded)
         });
         true
     }
@@ -1435,7 +1565,7 @@ impl App {
                 slices: Vec::new(),
                 stop,
             };
-            audio_file::load_chosen(&path, &load)
+            audio_file::load_chosen(&path, &load).map(Done::loaded)
         });
     }
 
@@ -1445,7 +1575,7 @@ impl App {
     fn start_job(
         &mut self,
         job: Job,
-        work: impl FnOnce(&dyn Fn() -> bool) -> Result<Loaded, LoadError> + Send + 'static,
+        work: impl FnOnce(&dyn Fn() -> bool) -> Result<Done, LoadError> + Send + 'static,
     ) {
         self.session.audio.job = Some(job.clone());
         let session = self.session.id;
@@ -1465,7 +1595,17 @@ pub(crate) fn load_now(loaded: &mut crate::Loaded) {
     for text in texts {
         crate::terminal::line(&text);
     }
+    // A run with no window builds every table's levels before it plays
+    // (`docs/design/wavetables.md`, rule 15). The queue is empty before the
+    // engine runs.
+    if let Err(error) = loaded.controller.build_levels_now() {
+        crate::terminal::line(&error.to_string());
+    }
 }
 
+mod levels;
+mod table;
+mod tables_added;
+pub(crate) use table::TableRow;
 #[cfg(test)]
 pub(crate) mod tests;

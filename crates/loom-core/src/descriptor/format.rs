@@ -12,6 +12,28 @@ pub(super) fn list_text(names: &[&str]) -> String {
     }
 }
 
+/// `text` with each hyphen before a digit, at the start or after a space,
+/// as the true minus sign (U+2212), which is as wide as the plus: "-1 to 1"
+/// reads "−1 to 1". A hyphen inside a word, as in "Low-pass", stays. Every
+/// shown number goes through it, and every reader of typed text takes both.
+pub fn minus_signs(text: &str) -> String {
+    let mut shown = String::with_capacity(text.len() + 2);
+    let mut previous = ' ';
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let minus = c == '-' && previous == ' ' && chars.peek().is_some_and(char::is_ascii_digit);
+        shown.push(if minus { '\u{2212}' } else { c });
+        previous = c;
+    }
+    shown
+}
+
+/// A plain number as the screen shows it, with the true minus sign below
+/// 0: a port's range in the inspector, "−1 to 1".
+pub fn shown_number(value: f32) -> String {
+    minus_signs(&value.to_string())
+}
+
 /// A number as help text shows it: no trailing zeros, and 0 for -0, which
 /// reads as 0 to people.
 pub fn number_text(value: f32) -> String {
@@ -65,9 +87,10 @@ pub(super) fn parse_decibels(text: &str) -> Option<f32> {
     number.parse::<f32>().ok().filter(|db| db.is_finite()).map(db_to_gain)
 }
 
-/// A pitch as a note name and cents. Pitch is 0.1 per octave, with 0.0 as
+/// A pitch as a note name and cents, with the true minus sign (U+2212) in
+/// a low octave and in cents below the note: "C−1", "C4 −12¢". Pitch is 0.1 per octave, with 0.0 as
 /// middle C (ADR-0007), which is C4, or note 60 in MIDI.
-pub(super) fn note_text(pitch: f32) -> String {
+pub fn note_text(pitch: f32) -> String {
     const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     let semitones = 60.0 + f64::from(pitch) * 120.0;
     let nearest = semitones.round();
@@ -75,20 +98,53 @@ pub(super) fn note_text(pitch: f32) -> String {
     let note = nearest as i64;
     let name = NAMES[note.rem_euclid(12) as usize];
     let octave = note.div_euclid(12) - 1;
+    // An octave below 0 shows the true minus sign, "C−1"; typing reads
+    // either sign ([`read_note_name`]).
+    let octave = minus_signs(&octave.to_string());
     if cents == 0 {
         format!("{name}{octave}")
     } else {
-        format!("{name}{octave} {cents:+}¢")
+        let sign = if cents < 0 { '\u{2212}' } else { '+' };
+        format!("{name}{octave} {sign}{}¢", cents.unsigned_abs())
     }
+}
+
+/// A typed note name as semitones from middle C: "C4" is 0, "e4" is 4,
+/// "C#3" and "Db3" are -11. A sharp is `#` or `♯`, a flat `b` or `♭`, and
+/// the octave may be below 0, as "C-1". `None` for anything else.
+pub fn read_note_name(text: &str) -> Option<f32> {
+    let text = text.trim();
+    let mut chars = text.chars();
+    let base = match chars.next()?.to_ascii_lowercase() {
+        'c' => 0,
+        'd' => 2,
+        'e' => 4,
+        'f' => 5,
+        'g' => 7,
+        'a' => 9,
+        'b' => 11,
+        _ => return None,
+    };
+    let rest = chars.as_str();
+    let (shift, octave) = if let Some(octave) = rest.strip_prefix(['#', '♯']) {
+        (1, octave)
+    } else if let Some(octave) = rest.strip_prefix(['b', '♭']) {
+        (-1, octave)
+    } else {
+        (0, rest)
+    };
+    let octave: i32 = octave.trim().replace('−', "-").parse().ok()?;
+    let semitones = (octave + 1) * 12 + base + shift - 60;
+    Some(semitones as f32)
 }
 
 /// A share as a whole percent, the value times 100: 0.55 reads "55%". The
 /// one rounding for a percent: the knob, a face's readout, and a spoken
 /// line all call it, so a value never reads one way on the knob and
 /// another in words. It works in double precision, and -0.001 reads "0%",
-/// never "-0%".
+/// never "-0%". A share below 0 reads with the true minus sign, "−40%".
 pub fn percent_text(value: f32) -> String {
-    format!("{}%", percent_points(value))
+    minus_signs(&format!("{}%", percent_points(value)))
 }
 
 /// A share in whole percentage points, as [`percent_text`] reads it: 0.55

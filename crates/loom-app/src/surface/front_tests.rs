@@ -7,7 +7,8 @@ use super::{WidgetIndex, item_target, widget_named};
 use crate::inspector::{Inspector, ids};
 use crate::ui_test::Ui;
 use crate::{App, CanvasEvent, Message};
-use loom_core::{EngineConfig, ModuleId, ModuleNames};
+use loom_core::{EngineConfig, ModuleId, ModuleNames, param};
+use loom_modules::filter;
 use loom_patch::{FRONT_PANEL, ItemIndex, Patch};
 
 /// A sine through a filter to the output, with `exposed` as the front panel.
@@ -39,6 +40,10 @@ fn shown(app: &App, name: &str) -> loom_canvas::WidgetValue {
 }
 
 /// The value of `param` of module `id` now.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads a parameter by name on whichever module a test gives it (ADR-0080)"
+)]
 fn value(app: &App, id: u32, param: &str) -> f32 {
     let node = app.session.controller.graph().node(ModuleId(id)).expect("the module");
     node.params[node.parameter_index(param).expect("the parameter")]
@@ -73,13 +78,16 @@ fn expose_at_the_top_puts_an_item_on_the_front_panel() {
         let tree = ui.a11y_tree();
         tree.node_by_id(&id).name().map(str::to_string).expect("a name")
     };
-    assert_eq!(said(&mut ui), "Expose on front panel");
+    let pressed = |ui: &mut Ui| ui.a11y_tree().node_by_id(&id).toggled() == Some(accesskit::Toggled::True);
+    assert_eq!(said(&mut ui), "Show Cutoff on the panel");
+    assert!(!pressed(&mut ui));
     press(&mut ui, &id);
     assert_eq!(names(ui.app()), ["Cutoff"]);
     assert_eq!(ui.app().ui_snapshot().status, "Cutoff added to the panel");
     assert_eq!(ui.app().ui_snapshot().undo.as_deref(), Some("expose Cutoff"));
     assert_eq!(ui.runtime().focused(), Some(&id), "the focus stays");
-    assert_eq!(said(&mut ui), "Unexpose on front panel, exposed as Cutoff");
+    assert_eq!(said(&mut ui), "Show Cutoff on the panel", "a toggle keeps its name");
+    assert!(pressed(&mut ui));
     ui.app_mut().undo();
     assert!(names(ui.app()).is_empty());
     ui.app_mut().redo();
@@ -100,7 +108,7 @@ fn deleting_a_module_takes_its_items_off_the_front_panel() {
     assert!(app.delete_modules(&[2]));
     assert_eq!(names(&app), ["Detune"]);
     assert_eq!(value(&app, 4, "factor"), 0.0003);
-    assert_eq!(shown(&app, "Detune").text, "0.000");
+    assert_eq!(shown(&app, "Detune").text, "+0.00");
 }
 
 /// A value outside only the front panel's range stays as it is: the control
@@ -121,8 +129,7 @@ fn a_value_outside_the_front_panels_range_is_left_alone() {
         let widget = shown(&app, "Cutoff");
         assert_eq!((widget.position, widget.beyond), (position, beyond));
         assert_eq!(widget.text, text);
-        let index = app.session.controller.graph().node(ModuleId(2)).unwrap();
-        let index = index.parameter_index("cutoff").unwrap();
+        let index = param!(filter::SVF, "cutoff").index();
         app.set_param(2, index, 7000.0);
         assert_eq!(value(&app, 2, "cutoff"), 1000.0, "the inner control brings it in");
         app.refresh_values();
@@ -317,7 +324,7 @@ fn a_share_of_a_narrow_range_reads_as_a_percent() {
         panic!("a module's inspector");
     };
     let row = rows.params.iter().find(|row| row.label == "Factor").expect("factor");
-    assert_eq!(row.value, "0.003", "the inner row keeps its number");
+    assert_eq!(row.value, "+0.003", "the inner row keeps its number");
     for range in ["", ", range: Some((-0.003, 0.003))"] {
         let app = app_of(&patch(1000.0, &item(range)));
         assert!(!shown(&app, "Detune").text.contains('%'), "{range}");
@@ -403,8 +410,7 @@ fn expose_on_a_full_front_panel_is_refused() {
     let panel = |app: &App| app.session.hierarchy.panel_of(FRONT_PANEL).cloned().expect("a panel");
     let before = panel(&app);
     assert_eq!(before.size, (64, 64));
-    let node = app.session.controller.graph().node(ModuleId(2)).expect("the filter");
-    let cutoff = node.parameter_index("cutoff").expect("its cutoff");
+    let cutoff = param!(filter::SVF, "cutoff").index();
     app.expose(2, cutoff);
     assert_eq!(app.alerts.status(), "Cannot expose: The panel is full");
     assert_eq!(names(&app), ["Wave"]);

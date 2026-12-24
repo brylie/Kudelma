@@ -13,7 +13,7 @@ use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, LaneKind,
     Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, ScaleTables, SignalType, SlotData, Widget,
+    ProcessContext, ScaleTables, SignalType, SlotData, Widget, data_index, output_index, param_index,
 };
 use loom_dsp::phase::fraction;
 
@@ -198,16 +198,12 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(ScaleModule::new())),
-    panel: Panel::new(
-        9,
-        6,
-        &[
-            Widget::select(0, 0, "tuning").wide(9),
-            Widget::select(0, 2, "mode"),
-            Widget::readout(6, 2, 3, "active"),
-            Widget::number(2, 4, "scales"),
-        ],
-    ),
+    panel: Panel::new(14, 14, &[
+            Widget::select(0, 0, "tuning").wide(14),
+            Widget::grid(0, 3, "scales", &SCALES_GRID),
+            Widget::select(0, 11, "mode").wide(7),
+            Widget::number(9, 11, "scales"),
+        ]),
     displays: &[DisplaySpec {
         name: "active",
         label: "Scale",
@@ -233,6 +229,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             }),
             saved: true,
             default: DataDefault::Gates(&EVERY_LANE),
+            shown_when: None,
         },
         DataSlotSpec {
             name: "tuning",
@@ -241,16 +238,31 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             kind: DataKind::Tuning,
             saved: true,
             default: DataDefault::Empty,
+            shown_when: None,
         },
     ],
     roles: &[],
 };
 
+/// The notes of the active scale, with its root.
+static SCALES_GRID: loom_core::GridSpec = loom_core::GridSpec::keys(&[
+    loom_core::GridLane::new("Scale").root("root1"),
+    loom_core::GridLane::new("Scale").root("root2"),
+    loom_core::GridLane::new("Scale").root("root3"),
+    loom_core::GridLane::new("Scale").root("root4"),
+    loom_core::GridLane::new("Scale").root("root5"),
+    loom_core::GridLane::new("Scale").root("root6"),
+    loom_core::GridLane::new("Scale").root("root7"),
+    loom_core::GridLane::new("Scale").root("root8"),
+])
+.one_of("active", "scales")
+.empty("Pitch quantisers that follow it pass pitch through unchanged.");
+
 /// `loom.pitch.scale`: the patch's tuning and scales.
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Scale {
         create: SCALE_LAYOUT.role.factory().unwrap(),
-        output: SCALE_LAYOUT.output_index("scale").unwrap(),
+        output: output_index!(SCALE_LAYOUT, "scale"),
         tables,
     },
     ..SCALE_LAYOUT
@@ -261,25 +273,25 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
 pub const IMPORTED: usize = BuiltIn::ALL.len();
 
 /// Parameter indices.
-const TUNING: usize = SCALE.param_index("tuning").unwrap();
-const MODE: usize = SCALE.param_index("mode").unwrap();
-const SCALES: usize = SCALE.param_index("scales").unwrap();
+const TUNING: usize = param_index!(SCALE, "tuning");
+const MODE: usize = param_index!(SCALE, "mode");
+const SCALES: usize = param_index!(SCALE, "scales");
 /// The root of each scale, `root1` to `root8`, each looked up by name.
 const ROOTS: [usize; MAX_SCALES] = [
-    SCALE.param_index("root1").unwrap(),
-    SCALE.param_index("root2").unwrap(),
-    SCALE.param_index("root3").unwrap(),
-    SCALE.param_index("root4").unwrap(),
-    SCALE.param_index("root5").unwrap(),
-    SCALE.param_index("root6").unwrap(),
-    SCALE.param_index("root7").unwrap(),
-    SCALE.param_index("root8").unwrap(),
+    param_index!(SCALE, "root1"),
+    param_index!(SCALE, "root2"),
+    param_index!(SCALE, "root3"),
+    param_index!(SCALE, "root4"),
+    param_index!(SCALE, "root5"),
+    param_index!(SCALE, "root6"),
+    param_index!(SCALE, "root7"),
+    param_index!(SCALE, "root8"),
 ];
 
 /// The `scales` data slot.
-const SCALES_DATA: usize = SCALE.data_index("scales").unwrap();
+const SCALES_DATA: usize = data_index!(SCALE, "scales");
 /// The `tuning` data slot.
-const TUNING_DATA: usize = SCALE.data_index("tuning").unwrap();
+const TUNING_DATA: usize = data_index!(SCALE, "tuning");
 
 /// A whole-number parameter as an index from 0 to `last`. NaN gives 0.
 fn whole(value: f32, last: usize) -> usize {

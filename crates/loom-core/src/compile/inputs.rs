@@ -48,7 +48,9 @@ pub(super) fn compile_assignments(layout: &Layout) -> Vec<CompiledAssignment> {
                     .descriptor
                     .outputs
                     .get(assignment.source.port)
-                    .map_or(Polarity::Bipolar, |port| port.polarity()),
+                    .map_or(Polarity::Bipolar, |port| {
+                        port.polarity_at(source.descriptor, &source.params)
+                    }),
                 silent_source: source.unknown.is_some(),
             })
         })
@@ -252,9 +254,10 @@ impl Inputs {
                         output,
                     };
                     match layout.nodes[v].descriptor.role {
-                        ModuleRole::Dsp(_) | ModuleRole::Transport { .. } | ModuleRole::Scale { .. } => {
-                            self.downmixes[v].push(downmix)
-                        }
+                        ModuleRole::Dsp(_)
+                        | ModuleRole::Transport { .. }
+                        | ModuleRole::Scale { .. }
+                        | ModuleRole::Link { .. } => self.downmixes[v].push(downmix),
                         ModuleRole::AudioOutput => self.output_downmixes.push(downmix),
                         ModuleRole::UnitDelay => continue,
                     }

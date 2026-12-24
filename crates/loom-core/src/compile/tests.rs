@@ -110,6 +110,7 @@ fn followers(count: u32) -> Graph {
                 ranges: Vec::new(),
                 limits: Vec::new(),
                 copy_slots: BTreeMap::new(),
+                scope: Vec::new(),
             },
         );
     }
@@ -349,6 +350,7 @@ fn add(graph: &mut Graph, id: u32, descriptor: &'static crate::ModuleDescriptor)
         raw_data: BTreeMap::new(),
         slot: Some(id as usize),
         copy_slots: BTreeMap::new(),
+        scope: Vec::new(),
         ranges: vec![None; descriptor.params.len()],
         limits: vec![None; descriptor.params.len()],
     };

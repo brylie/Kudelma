@@ -1,10 +1,11 @@
 use super::*;
-use loom_core::{EngineConfig, EngineParts, create_engine};
+use loom_core::{EngineConfig, EngineParts, create_engine, output, param};
+use loom_modules::{filter, io, midi, pitch, test_modules, transport};
 use loom_patch::Patch;
 
 /// The nested example loaded into a controller, with its hierarchy.
 fn nested() -> (loom_core::Controller, Hierarchy) {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let text = std::fs::read_to_string(root.join("nested-subtractive.ron")).unwrap();
     let patch = Patch::from_ron(&text).unwrap();
     let EngineParts { mut controller, .. } = create_engine(loom_modules::registry(), EngineConfig::default());
@@ -20,10 +21,7 @@ fn nested() -> (loom_core::Controller, Hierarchy) {
 fn a_module_control_resolves_to_its_own_parameter() {
     let (controller, hierarchy) = nested();
     let graph = controller.graph();
-    let (id, node) = graph
-        .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
-        .unwrap();
+    let (id, _) = graph.nodes().find(|(_, n)| n.descriptor.id == filter::SVF.id).unwrap();
     let widget = find_control(graph, &hierarchy, id.0, "cutoff").unwrap();
     let target = control_target(
         graph,
@@ -34,7 +32,7 @@ fn a_module_control_resolves_to_its_own_parameter() {
     )
     .unwrap();
     assert_eq!(target.module, id);
-    assert_eq!(target.index, node.parameter_index("cutoff").unwrap());
+    assert_eq!(target.index, param!(filter::SVF, "cutoff").index());
     assert_eq!(target.kind, WidgetKind::Knob);
     assert_eq!((target.spec.min, target.spec.max), (20.0, 20000.0));
     assert!(is_control(graph, &hierarchy, id.0, widget));
@@ -58,15 +56,12 @@ fn a_module_control_resolves_to_its_own_parameter() {
 fn a_surface_control_resolves_to_the_inner_parameter() {
     let (controller, hierarchy) = nested();
     let graph = controller.graph();
-    let (svf, node) = graph
-        .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
-        .unwrap();
+    let (svf, _) = graph.nodes().find(|(_, n)| n.descriptor.id == filter::SVF.id).unwrap();
     assert_eq!(find_control(graph, &hierarchy, 2, "cutoff"), Some(0));
     assert_eq!(find_control(graph, &hierarchy, 2, "resonance"), None);
     let target = control_target(graph, &hierarchy, 2, crate::surface::WidgetIndex(0), ControlPart::Main).unwrap();
     assert_eq!(target.module, svf);
-    assert_eq!(target.index, node.parameter_index("cutoff").unwrap());
+    assert_eq!(target.index, param!(filter::SVF, "cutoff").index());
     assert_eq!(target.kind, WidgetKind::Knob);
     assert_eq!((target.spec.min, target.spec.max), (20.0, 20000.0));
     assert!(control_target(graph, &hierarchy, 2, crate::surface::WidgetIndex(1), ControlPart::Main).is_none());
@@ -211,10 +206,10 @@ fn three_exposed_parameters_make_three_widgets_in_exposure_order() {
     ));
     assert!(matches!(tile.panel.widgets[2].kind, WidgetViewKind::Knob { .. }));
     let places: Vec<(u8, u8)> = tile.panel.widgets.iter().map(|w| (w.x, w.y)).collect();
-    assert_eq!(places, [(0, 0), (3, 0), (5, 0)], "left to right on one row");
+    assert_eq!(places, [(0, 0), (3, 0), (6, 0)], "left to right on one row");
     assert_eq!(
         (tile.panel.width, tile.panel.height),
-        (10, 6),
+        (10, 8),
         "the row is as tall as the fader"
     );
     let note = |i: usize| tile.panel.widgets[i].hover.note.clone().unwrap_or_default();
@@ -248,8 +243,11 @@ fn a_surface_wraps_at_twelve_units() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
+        joined: None,
     };
     let panel = flow_layout((0..5).map(|i| knob(&i.to_string())).collect());
     let places: Vec<(u8, u8)> = panel.widgets.iter().map(|w| (w.x, w.y)).collect();
@@ -341,7 +339,7 @@ fn surface_values_follow_the_inner_parameter() {
     let (mut controller, hierarchy, _) = three();
     let inside = ModulePath::top(1);
     let svf = hierarchy.id_at(&inside, 2).unwrap();
-    let cutoff = controller.graph().node(svf).unwrap().parameter_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     let mut values = PanelValues::new();
     crate::scene::update_panel_values(&mut values, &controller, &hierarchy, &BTreeMap::new());
     let surface = values.get(1, 2).expect("the surface cutoff has a value");
@@ -452,7 +450,7 @@ fn a_surface_item_exposed_further_out_has_the_mark() {
 
 /// A structural voice count exposed on an otherwise ordinary sub-patch surface.
 fn voices_app() -> App {
-    voices_app_kind("test.voices")
+    voices_app_kind(test_modules::VOICES.id)
 }
 
 /// A structural count exposed from a selected source module kind.
@@ -463,7 +461,7 @@ fn voices_app_kind(kind: &str) -> App {
             modules: [(id: 1, kind: "test.voices@1")],
             exposed: [(name: "Voices", module: 1, param: "voices")])},
         modules: [(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"), position: Some((200.0, 0.0)))])"#
-            .replace("test.voices", kind),
+            .replace(test_modules::VOICES.id, kind),
     )
 }
 
@@ -504,7 +502,7 @@ fn an_exposed_voice_count_changes_the_inner_bundle_width() {
         }));
     });
     let c = &app.session.controller;
-    let out = c.output_ref(target.module, "out").unwrap();
+    let out = c.output(target.module, output!(test_modules::VOICES, "out")).unwrap();
     assert_eq!(c.last_report().width(out).voices, 8);
     let _ = app.send(crate::Message::Undo);
     assert_eq!(app.session.controller.last_report().width(out).voices, 1);
@@ -550,7 +548,11 @@ fn an_exposed_voice_count_cannot_take_modulation() {
     let target = app
         .control_target(1, crate::surface::WidgetIndex(0), ControlPart::Main)
         .unwrap();
-    let source = app.session.controller.output_ref(target.module, "out").unwrap();
+    let source = app
+        .session
+        .controller
+        .output(target.module, output!(test_modules::VOICES, "out"))
+        .unwrap();
     assert!(
         app.session
             .controller
@@ -574,11 +576,11 @@ fn an_exposed_voice_count_cannot_take_modulation() {
 /// parameter by the one rule, as the module's own tile does (#431).
 #[test]
 fn an_exposed_note_voice_count_takes_no_drop() {
-    let app = voices_app_kind("loom.io.midi-note");
+    let app = voices_app_kind(midi::NOTE_IN.id);
     let tile = app.session.scene.module(1).unwrap();
     let widget = &tile.panel.widgets[0];
     assert_eq!(widget.label, "Voices");
-    let note = loom_modules::registry().resolve("loom.io.midi-note").unwrap();
+    let note = &midi::NOTE_IN;
     let inside = note.panel.widgets.iter().find(|w| w.binds("voices")).unwrap();
     assert!(inside.kind.takes_modulation(), "the kind alone would take one");
     assert!(!widget.takes_modulation);
@@ -624,7 +626,7 @@ fn sub_patch_outputs_show_the_underlying_bundle_width() {
 /// An exposed Note count applies the mode crossing as part of its single undo step.
 #[test]
 fn an_exposed_note_count_switches_mode_and_undo_together() {
-    let mut app = voices_app_kind("loom.io.midi-note");
+    let mut app = voices_app_kind(midi::NOTE_IN.id);
     let target = app
         .control_target(1, crate::surface::WidgetIndex(0), ControlPart::Main)
         .unwrap();
@@ -639,7 +641,7 @@ fn an_exposed_note_count_switches_mode_and_undo_together() {
         let node = app.session.controller.graph().node(target.module).unwrap();
         (
             node.params[target.index],
-            node.params[node.descriptor.param_index("mode").unwrap()],
+            node.params[param!(midi::NOTE_IN, "mode").index()],
         )
     };
     assert_eq!(values(&app), (8.0, 0.0));
@@ -709,14 +711,14 @@ fn designed() -> String {
     THREE.replace(
         "            exposed: [",
         r#"            panel: Some(Panel(
-                size: (14, 9),
+                size: (14, 10),
                 widgets: [
                     Widget(kind: Fader, at: (0, 1), bind: "Cutoff"),
-                    Widget(kind: Knob, at: (2, 1), bind: "Resonance", caption: Some("Res")),
+                    Widget(kind: Knob, at: (3, 1), bind: "Resonance", caption: Some("Res")),
                     Widget(kind: Number, at: (8, 0), bind: "Level 1"),
                 ],
                 labels: [Label(at: (8, 4), text: "Mix")],
-                frames: [Frame(at: (0, 0), size: (6, 8), title: Some("Filter"))],
+                frames: [Frame(at: (0, 0), size: (6, 9), title: Some("Filter"))],
             )),
             exposed: ["#,
     )
@@ -730,9 +732,9 @@ fn a_tile_shows_the_designed_panel() {
     let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
     let tile = scene.module(1).expect("the Mix tile");
     let panel = &tile.panel;
-    assert_eq!((panel.width, panel.height), (14, 9));
+    assert_eq!((panel.width, panel.height), (14, 10));
     let shown: Vec<(&str, u8, u8)> = panel.widgets.iter().map(|w| (w.label.as_str(), w.x, w.y)).collect();
-    assert_eq!(shown, [("Cutoff", 0, 1), ("Res", 2, 1), ("Level 1", 8, 0)]);
+    assert_eq!(shown, [("Cutoff", 0, 1), ("Res", 3, 1), ("Level 1", 8, 0)]);
     assert!(matches!(
         panel.widgets[0].kind,
         WidgetViewKind::Fader { vertical: true, .. }
@@ -744,7 +746,7 @@ fn a_tile_shows_the_designed_panel() {
             x: 0,
             y: 0,
             width: 6,
-            height: 8,
+            height: 9,
             title: "Filter".to_string(),
             widgets: 0..2,
         }]
@@ -766,11 +768,12 @@ fn a_caption_is_not_a_name() {
     assert_eq!(find_control(graph, &hierarchy, 1, "Res"), None);
 }
 
-/// A saved panel that names a segmented control or radio buttons opens as it
-/// was saved: the built-in modules show lists, and the panel keeps its own
-/// widgets (panels.md, Panel layout, principle 6).
+/// A saved panel that names a segmented control or radio buttons, kinds
+/// LoomDSP no longer has, opens with select lists: the unknown kinds
+/// settle to the module's own, and named choices are select lists
+/// (ui-layer.md, rule 9).
 #[test]
-fn a_saved_panel_keeps_its_segmented_control_and_radio_buttons() {
+fn a_saved_panel_with_radio_or_segmented_opens_with_lists() {
     let text = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Saved"),
@@ -795,14 +798,11 @@ fn a_saved_panel_keeps_its_segmented_control_and_radio_buttons() {
         PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("mix"), position: Some((200.0, 0.0))),
     ],
 )"#;
-    let (controller, mut hierarchy, positions) = load(text);
-    assert!(hierarchy.take_panel_notes().is_empty(), "nothing is put right");
+    let (controller, hierarchy, positions) = load(text);
     let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
-    let panel = &scene.module(1).expect("the Mix tile").panel;
-    assert!(
-        matches!(&panel.widgets[0].kind, WidgetViewKind::Segmented { options, .. } if options == &["White", "Pink", "Brown"])
-    );
-    assert!(matches!(&panel.widgets[1].kind, WidgetViewKind::Radio { options } if options.len() == 5));
+    for widget in &scene.module(1).expect("the Mix tile").panel.widgets {
+        assert!(matches!(widget.kind, WidgetViewKind::Select { .. }), "{}", widget.label);
+    }
     // With no saved panel, both show as the inner tiles do: lists.
     let start = text.find("            panel:").expect("the saved panel");
     let end = text.find("            exposed:").expect("what it exposes");
@@ -870,7 +870,6 @@ fn a_designed_panel_sets_the_tiles_size() {
 /// keeps for it, so a drawn widget never covers its neighbour.
 #[test]
 fn a_drawn_widget_is_as_large_as_its_place() {
-    let names = ["a", "b", "c", "d"];
     let spec = || ParamSpec {
         name: "p",
         label: "P",
@@ -883,13 +882,17 @@ fn a_drawn_widget_is_as_large_as_its_place() {
     };
     for kind in [
         WidgetKind::Knob,
-        WidgetKind::Fader { vertical: true },
-        WidgetKind::Fader { vertical: false },
-        WidgetKind::Number,
+        WidgetKind::Fader {
+            vertical: true,
+            meters: None,
+        },
+        WidgetKind::Fader {
+            vertical: false,
+            meters: None,
+        },
+        WidgetKind::Number { symbol: None },
         WidgetKind::Toggle,
-        WidgetKind::Radio,
         WidgetKind::Select,
-        WidgetKind::segmented(names.len()),
         WidgetKind::Button {
             mode: "mode",
             hold: "hold",
@@ -905,18 +908,46 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: None,
             takes_modulation: kind.takes_modulation(),
+            level: false,
+            joined: None,
         };
-        assert_eq!(view.size(), kind.size(names.len()), "{kind:?}");
+        assert_eq!(view.size(), kind.size(), "{kind:?}");
     }
     for (kind, view) in [
-        (WidgetKind::Light, WidgetViewKind::Light),
         (
-            WidgetKind::Readout { width: 3, text: None },
-            WidgetViewKind::Readout { width: 3 },
+            WidgetKind::Light,
+            WidgetViewKind::Light {
+                name: loom_canvas::NameSide::Above,
+                beside: None,
+            },
         ),
-        (WidgetKind::Meter, WidgetViewKind::Meter { zero: 0.0, clips: true }),
+        (
+            WidgetKind::Readout {
+                width: 3,
+                height: 2,
+                text: None,
+                empty: None,
+                status: None,
+                strip: false,
+            },
+            WidgetViewKind::Readout {
+                width: 3,
+                height: 2,
+                status: false,
+                strip: false,
+            },
+        ),
+        (
+            WidgetKind::Meter,
+            WidgetViewKind::Meter {
+                zero: 0.0,
+                clips: true,
+                strip: false,
+            },
+        ),
         (
             WidgetKind::Scope,
             WidgetViewKind::Scope {
@@ -933,10 +964,13 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: None,
             takes_modulation: false,
+            level: false,
+            joined: None,
         };
-        assert_eq!(view.size(), kind.size(0), "{kind:?}");
+        assert_eq!(view.size(), kind.size(), "{kind:?}");
     }
 }
 
@@ -1134,27 +1168,25 @@ fn a_panel_is_saved_the_same_each_time() {
 /// large, for every widget a surface can show.
 #[test]
 fn a_written_out_panel_is_what_was_shown() {
-    use loom_patch::arrange::{Change, Way};
     let registry = crate::registry(true);
-    let mut definition = loom_patch::SubPatch::new("All");
     let mut kinds = std::collections::BTreeSet::new();
     // The patch-wide modules and the structure's own modules cannot be
     // inside.
     let inside = |id: &str| {
-        !id.starts_with("loom.struct.")
-            && !matches!(id, "loom.clock.transport" | "loom.pitch.scale" | "loom.io.audio-out")
+        !id.starts_with("loom.struct.") && ![transport::TRANSPORT.id, pitch::SCALE.id, io::AUDIO_OUT.id].contains(&id)
     };
+    // One item of each widget and size, with the kind of its module.
+    let mut exposed: Vec<(ItemRef, String)> = Vec::new();
     for descriptor in registry.iter().filter(|d| inside(d.id)) {
-        let member = u32::try_from(definition.modules.len()).unwrap() + 1;
         let mut items: Vec<ItemRef> = descriptor.params.iter().map(|p| ItemRef::param(p.name)).collect();
         items.extend(descriptor.displays.iter().map(|d| ItemRef::display(d.name)));
         items.extend(descriptor.outputs.iter().map(|o| ItemRef::output(o.name)));
-        let mut exposed = Vec::new();
         for item in items {
             let mut one = loom_patch::SubPatch::new("One");
             let kind = format!("{}@{}", descriptor.id, descriptor.version);
             one.modules.push(loom_patch::PatchModule::new(1, &kind));
             one.exposed.push(Exposed {
+                hover: None,
                 name: item.name.clone(),
                 module: 1,
                 item: item.clone(),
@@ -1163,30 +1195,48 @@ fn a_written_out_panel_is_what_was_shown() {
             let mut patch = Patch::new("P");
             patch.subpatches.insert("one".to_string(), one);
             let facts = patch.item_facts(&registry, "one");
-            // One of each widget and size is enough.
             if kinds.insert(format!("{:?} {}", facts[0].1.own, facts[0].1.choices)) {
                 exposed.push((item, kind));
             }
         }
-        for (item, kind) in exposed {
-            if definition.modules.last().is_none_or(|module| module.id != member) {
-                definition.modules.push(loom_patch::PatchModule::new(member, &kind));
-            }
-            definition.exposed.push(Exposed {
-                name: format!("{} {member}", item.name),
-                module: member,
-                item,
-                range: None,
-            });
-        }
     }
     assert!(kinds.len() > 12, "{kinds:?}");
+    // Three panels, so each stays within the 64 rows a designed panel
+    // takes, with room for the row the test grows.
+    let third = exposed.len().div_ceil(3);
+    for part in exposed.chunks(third) {
+        check_written_out_panel(&registry, part);
+    }
+}
+
+/// A derived panel of the items in `part`, each `(item, module kind)`, is
+/// written out by its first change with every widget where it was shown.
+fn check_written_out_panel(registry: &std::sync::Arc<loom_core::Registry>, part: &[(ItemRef, String)]) {
+    use loom_patch::arrange::{Change, Way};
+    let mut definition = loom_patch::SubPatch::new("All");
+    for (item, kind) in part {
+        let member = match definition.modules.last() {
+            Some(module) if module.kind == *kind => module.id,
+            _ => {
+                let member = u32::try_from(definition.modules.len()).unwrap() + 1;
+                definition.modules.push(loom_patch::PatchModule::new(member, kind));
+                member
+            }
+        };
+        definition.exposed.push(Exposed {
+            hover: None,
+            name: format!("{} {member}", item.name),
+            module: member,
+            item: item.clone(),
+            range: None,
+        });
+    }
     let mut patch = Patch::new("P");
     patch.subpatches.insert("all".to_string(), definition);
     let mut tile = loom_patch::PatchModule::new(1, loom_patch::SUBPATCH_KIND);
     tile.subpatch = Some("all".to_string());
     patch.modules.push(tile);
-    let EngineParts { mut controller, .. } = create_engine(registry, EngineConfig::default());
+    let EngineParts { mut controller, .. } = create_engine(registry.clone(), EngineConfig::default());
     let mut ids = loom_patch::FlatIds::new();
     patch.load_with_ids(&mut controller, &mut ids).unwrap();
     let mut hierarchy = Hierarchy::from_patch(&patch, controller.graph(), ids, controller.registry()).unwrap();
@@ -1210,4 +1260,90 @@ fn a_written_out_panel_is_what_was_shown() {
     let (size, written) = places(&hierarchy);
     assert_eq!(written, shown.1);
     assert_eq!(size, (shown.0.0, shown.0.1 + 1));
+}
+
+/// An exposed control with a hover text of its own shows it on the tile in
+/// place of the inner parameter's description: the String model's Ring says
+/// higher notes die sooner, and Damping, with none, keeps the comb's own.
+#[test]
+fn an_exposed_hover_text_replaces_the_inner_description() {
+    let (controller, hierarchy, positions) = load(include_str!("../../../../patch-library/patches/string-model.ron"));
+    let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
+    let tile = scene.module(5).expect("the String model tile");
+    let hover = |label: &str| {
+        let widget = tile.panel.widgets.iter().find(|w| w.label == label).unwrap();
+        widget.hover.description.clone()
+    };
+    assert!(hover("Ring").contains("higher notes die sooner"), "{}", hover("Ring"));
+    let damping = hover("Damping");
+    assert!(!damping.is_empty() && !damping.contains("higher notes"), "{damping}");
+}
+
+/// The size `loom-patch` gives a surface, for code that draws no widgets, is
+/// the one the app's surface has, for every sub-patch of every patch in the
+/// library, at any depth.
+#[test]
+fn the_hierarchy_gives_the_size_of_every_library_surface() {
+    let folder = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let mut files: Vec<_> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|e| e == "ron"))
+        .collect();
+    files.sort();
+    let (mut designed, mut derived) = (0, 0);
+    for path in files {
+        let (controller, hierarchy, _) = load(&std::fs::read_to_string(&path).unwrap());
+        let graph = controller.graph();
+        let mut levels = vec![ModulePath::root()];
+        while let Some(level) = levels.pop() {
+            for (id, tile) in hierarchy.structural_tiles(&level) {
+                if !matches!(tile, loom_patch::Tile::Instance(_)) {
+                    continue;
+                }
+                levels.push(hierarchy.path_of(id));
+                let panel = surface_panel(graph, &hierarchy, id);
+                let size = hierarchy.surface_size(graph, id);
+                assert_eq!(
+                    size,
+                    Some((panel.width, panel.height)),
+                    "{} tile {id:?}",
+                    path.display()
+                );
+                *(if panel.designed { &mut designed } else { &mut derived }) += 1;
+            }
+        }
+    }
+    assert!(designed > 0 && derived > 0, "{designed} designed, {derived} derived");
+}
+
+/// A sub-patch that exposes two of a Matrix's levels and a mute shows a
+/// knob for each level and a toggle for the mute, not the crossing grid
+/// they sit in: the grid's first level included (panel-widgets.md,
+/// Crossing grid).
+#[test]
+fn exposed_matrix_crossings_are_a_knob_and_a_toggle_each() {
+    let (controller, hierarchy, positions) = load(
+        r#"Patch(
+    version: 1,
+    subpatches: {
+        "route": SubPatch(
+            metadata: Metadata(name: "Route"),
+            modules: [PatchModule(id: 1, kind: "loom.route.matrix@1", position: Some((0.0, 0.0)))],
+            exposed: [
+                Exposed(name: "First", module: 1, param: "in1_to_out1"),
+                Exposed(name: "Other", module: 1, param: "in2_to_out3"),
+                Exposed(name: "Hush", module: 1, param: "mute_in2_to_out3"),
+            ],
+        ),
+    },
+    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("route"), position: Some((0.0, 0.0)))],
+)"#,
+    );
+    let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
+    let tile = scene.module(1).expect("the Route tile");
+    let kinds: Vec<&WidgetViewKind> = tile.panel.widgets.iter().map(|w| &w.kind).collect();
+    assert!(matches!(kinds[0], WidgetViewKind::Knob { .. }), "{:?}", kinds[0]);
+    assert!(matches!(kinds[1], WidgetViewKind::Knob { .. }), "{:?}", kinds[1]);
+    assert!(matches!(kinds[2], WidgetViewKind::Toggle { .. }), "{:?}", kinds[2]);
 }

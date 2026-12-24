@@ -11,6 +11,51 @@ use loom_core::{InputRef, ModuleId, OutputRef};
 use loom_ui_core::Point;
 
 impl App {
+    /// Puts a control back to its default: both values of an XY pad or a
+    /// range, or a crossing's level and mute together (panel-widgets.md,
+    /// Crossing grid).
+    pub(crate) fn reset_control(&mut self, module: u32, widget: usize, part: ControlPart) {
+        let parts = match part {
+            ControlPart::Both => vec![ControlPart::Main, ControlPart::Second],
+            ControlPart::Level(cell) | ControlPart::Mute(cell) => {
+                vec![ControlPart::Level(cell), ControlPart::Mute(cell)]
+            }
+            part => vec![part],
+        };
+        for part in parts {
+            if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
+                self.set_param(target.module.0, target.index, target.spec.default);
+            }
+        }
+    }
+
+    /// Sets the parameter of `part` of a control from text typed on it, as
+    /// one undo step. The canvas checked the text before it sent it.
+    fn typed_value(&mut self, module: u32, widget: usize, part: ControlPart, text: &str) {
+        if let Some((target, typed)) = self.typed_part_target(module, widget, part)
+            && let Err(why) = self.apply_typed_value(target.module.0, target.index, &typed, text)
+        {
+            self.alerts.warn(why);
+        }
+    }
+
+    /// A press on a control in learn mode arms its parameter. One press
+    /// cannot say which of two values the player means, or which of a
+    /// crossing grid's, so those are armed in the inspector (midi-learn.md,
+    /// Making a mapping).
+    fn learn_press(&mut self, module: u32, widget: usize) {
+        let index = crate::surface::WidgetIndex(widget);
+        let target = self.control_target(module, index, ControlPart::Main);
+        if target.as_ref().is_some_and(|t| t.kind.is_two_numbers()) {
+            self.alerts
+                .say("This control has two values. Arm each one in the inspector.".to_string());
+        } else if self.control_target(module, index, ControlPart::Level(0)).is_some() {
+            self.alerts.say(loom_canvas::CROSSING_LEARN_HINT.to_string());
+        } else if let Some(target) = target {
+            self.arm((target.module.0, target.index));
+        }
+    }
+
     /// Carries out an event of the canvas.
     pub(crate) fn canvas_event(&mut self, event: CanvasEvent) {
         if event == CanvasEvent::PointerDown {
@@ -25,7 +70,7 @@ impl App {
             if self.focus_in_matrix() {
                 self.effect(loom_ui::Effects::unfocus());
             }
-            self.session.matrix.edit = None;
+            self.matrix_drop_depth_edit();
             self.session.matrix.add = None;
             return;
         }
@@ -66,6 +111,7 @@ impl App {
         match event {
             // The pane's own (`pane.rs`).
             CanvasEvent::PointerDown | CanvasEvent::Edit(_) => {}
+            CanvasEvent::IconsView(icons) => self.icons_view_changed(icons),
             CanvasEvent::ReadFace { module, widget } => self.read_face(module, widget),
             CanvasEvent::TypedFieldChanged => {}
             CanvasEvent::AssignDrag { from, start, at, zoom } => {
@@ -127,19 +173,40 @@ impl App {
                 // line back to the keys' hint, also when its words are the
                 // same as before "Let go.", but only from the grid's own
                 // words: a refusal keeps the line.
-                use crate::canvas::access::{LET_GO_SAID, grab_said, grab_words};
+                use crate::canvas::access::{LET_GO_SAID, cell_grab_words, grab_said, grab_words};
                 match grab_said(self.a11y.cell, cell) {
                     Some(said) => self.alerts.announce(said),
                     None => {
                         // With the keys gone from the grid, the words to
                         // take back are those of the view they left.
-                        let shows = cell
-                            .or(self.a11y.cell)
-                            .map_or(loom_canvas::GridAttribute::Value, |cell| cell.shows);
-                        self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words(shows)]);
+                        let said = (cell.or(self.a11y.cell))
+                            .map_or_else(|| grab_words(loom_canvas::GridAttribute::Value), cell_grab_words);
+                        self.alerts.uncover_hint_from(&[LET_GO_SAID, &said]);
                     }
                 }
                 self.a11y.cell = cell;
+            }
+            CanvasEvent::KeyFocused(key) => self.a11y.piano = key,
+            CanvasEvent::CurveFocused(curve) => {
+                // A grab and its let-go on the same part are spoken, as on
+                // a step grid's cell (ui-layer.md, section 7, rule 33). A
+                // move that says nothing gives the line back to the keys'
+                // hint.
+                use crate::canvas::access::{curve_grab_said, curve_said};
+                match curve_grab_said(self.a11y.curve, curve) {
+                    Some(said) => self.alerts.announce(said),
+                    None => self
+                        .alerts
+                        .uncover_hint_from(&curve_said().each_ref().map(String::as_str)),
+                }
+                // Keys that move from one part to another report the new
+                // part's first slider.
+                if let (Some(before), Some(after)) = (self.a11y.curve, curve)
+                    && before.part != after.part
+                {
+                    self.a11y.curve_level = None;
+                }
+                self.a11y.curve = curve;
             }
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows
@@ -160,11 +227,17 @@ impl App {
                 // A handle or a cell picked in the new focus follows as its
                 // own event.
                 self.a11y.handle = None;
+                self.a11y.piano = None;
+                // Keys that leave a curve take back its grab's line too.
+                if self.a11y.curve.take().is_some() {
+                    let said = crate::canvas::access::curve_said();
+                    self.alerts.uncover_hint_from(&said.each_ref().map(String::as_str));
+                }
                 // Keys that leave a grid's cell take back the line its grab
                 // or let-go said, in the words of the view they left.
                 if let Some(left) = self.a11y.cell.take() {
-                    use crate::canvas::access::{LET_GO_SAID, grab_words};
-                    self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words(left.shows)]);
+                    use crate::canvas::access::{LET_GO_SAID, cell_grab_words};
+                    self.alerts.uncover_hint_from(&[LET_GO_SAID, &cell_grab_words(left)]);
                 }
                 if control.is_some() {
                     self.session.outline.focus_port = None;
@@ -221,6 +294,17 @@ impl App {
             } => self.grid_edit(module, widget, &edit, moving, shows),
             CanvasEvent::GridRelease { moved, hold_for, .. } => self.grid_release(moved, hold_for),
             CanvasEvent::GridCancel { .. } => self.grid_cancel(),
+            // A curve's press is a step of its own, as a step grid's is,
+            // and ends at its release (`curve_edits.rs`).
+            CanvasEvent::CurvePress { module, widget } => self.curve_press(module, widget),
+            CanvasEvent::CurveEdit {
+                module,
+                widget,
+                edit,
+                moving,
+            } => self.curve_edit(module, widget, &edit, moving),
+            CanvasEvent::CurveRelease { .. } => self.grid_release(true, std::time::Duration::ZERO),
+            CanvasEvent::CurveCancel { .. } => self.grid_cancel(),
             CanvasEvent::GestureStart => {
                 // An arrow key still held in another view has a step of its
                 // own.
@@ -230,7 +314,10 @@ impl App {
                 self.begin_edit();
             }
             CanvasEvent::GestureEnd => {
-                if self.session.gestures.end_depth() {
+                // A contour's axis rescales when the drag ends
+                // (module-faces.md, The contour form).
+                let axes = self.session.gestures.end_axes();
+                if self.session.gestures.end_depth() || axes {
                     self.refresh_values();
                 }
                 self.end_gesture();
@@ -274,7 +361,9 @@ impl App {
             CanvasEvent::TabOut { back } => match view {
                 View::Canvas => self.tab_out_of_canvas(back),
                 View::Pane => self.tab_out_of_pane(back),
+                View::Larger => self.tab_out_of_larger(back),
             },
+            CanvasEvent::OpenLarger { module, widget } => self.open_larger(view, module, widget),
             CanvasEvent::SelectByKey(id) => {
                 self.session.outline.focus_port = None;
                 self.canvas_selected();
@@ -399,6 +488,9 @@ impl App {
                 if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
                     let known = self.known_values(target.module, target.index, &target.spec);
                     let value = scene::control_value(target.kind, &target.spec, position, &known);
+                    if self.session.edits.gesture_open() {
+                        self.hold_contour_axes(target.module);
+                    }
                     self.set_param(target.module.0, target.index, value);
                 }
             }
@@ -414,45 +506,38 @@ impl App {
                 }
             }
             CanvasEvent::TypedValue { module, widget, text } => {
-                if let Some((target, typed)) = self.typed_target(module, widget) {
-                    // The canvas checked the text before it sent it.
-                    if let Err(why) = self.apply_typed_value(target.module.0, target.index, &typed, &text) {
-                        self.alerts.warn(why);
-                    }
-                }
+                self.typed_value(module, widget, ControlPart::Main, &text)
             }
+            CanvasEvent::TypedPart {
+                module,
+                widget,
+                part,
+                text,
+            } => self.typed_value(module, widget, part, &text),
             CanvasEvent::ButtonPressed { module, widget } => {
                 self.press_button(view, module, widget);
             }
             CanvasEvent::ButtonReleased { module, widget } => {
                 self.release_button(view, module, widget);
             }
-            CanvasEvent::ButtonArrow { module, widget, high } => {
-                self.apply_button(module, widget, |mode, current| mode.arrow(current, high));
-            }
-            CanvasEvent::ResetControl { module, widget, part } => {
-                let parts: &[ControlPart] = if part == ControlPart::Both {
-                    &[ControlPart::Main, ControlPart::Second]
-                } else {
-                    std::slice::from_ref(&part)
-                };
-                for &part in parts {
-                    if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
-                        self.set_param(target.module.0, target.index, target.spec.default);
+            CanvasEvent::KeyDown { module, widget, key } => self.press_key(view, module, widget, key),
+            CanvasEvent::KeyUp { module, widget, key } => self.release_key(view, module, widget, key),
+            CanvasEvent::KeyLatch { module, widget, key } => self.latch_key(view, module, widget, key),
+            CanvasEvent::KeysUnlatch { module, widget } => self.unlatch_keys(module, widget),
+            CanvasEvent::KeysOctave { module, widget, up } => {
+                if let Some((module, _, octave)) = self.keys_target(module, widget) {
+                    let node = self.session.controller.graph().node(module);
+                    if let Some((now, spec)) = node.map(|n| (n.params[octave], n.descriptor.params[octave])) {
+                        let next = spec.clamp(now + if up { 1.0 } else { -1.0 });
+                        self.set_param(module.0, octave, next);
                     }
                 }
             }
-            CanvasEvent::Learn { module, widget } => {
-                // One press cannot say which of two values the player means
-                // (midi-learn.md, Making a mapping).
-                let target = self.control_target(module, crate::surface::WidgetIndex(widget), ControlPart::Main);
-                if target.as_ref().is_some_and(|t| t.kind.is_two_numbers()) {
-                    self.alerts
-                        .say("This control has two values. Arm each one in the inspector.".to_string());
-                } else if let Some(target) = target {
-                    self.arm((target.module.0, target.index));
-                }
+            CanvasEvent::ButtonArrow { module, widget, high } => {
+                self.apply_button(module, widget, |mode, current| mode.arrow(current, high));
             }
+            CanvasEvent::ResetControl { module, widget, part } => self.reset_control(module, widget, part),
+            CanvasEvent::Learn { module, widget } => self.learn_press(module, widget),
             CanvasEvent::ProbeMenu {
                 output,
                 world,
@@ -474,12 +559,14 @@ impl App {
                 at,
                 area,
                 cell,
+                point,
                 by_key,
             } => {
                 self.overlays.open(Overlay::Menu(ContextMenu::Tile {
                     module,
                     widget,
                     cell,
+                    point,
                     at: Point::new(
                         at.x.min(area.x + area.width - 140.0).max(area.x),
                         at.y.min(area.y + area.height - 36.0).max(area.y),
@@ -557,6 +644,9 @@ impl App {
             // Each level keeps its camera for the session.
             CanvasEvent::Camera(camera) => {
                 self.session.cameras.insert(self.session.level.clone(), camera);
+                // Icons view's map is worked out once the zoom nears the
+                // Reduced step's edge (zoom-to-icons.md).
+                self.refresh_icons();
                 // A scope's drawn size follows the zoom. The list is updated
                 // in place, so no thread restarts.
                 self.publish_watch();

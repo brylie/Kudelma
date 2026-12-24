@@ -5,8 +5,10 @@ use super::*;
 use crate::flatten::COPY_STEP;
 use crate::{Mode, PartKey, PatchData};
 use loom_core::{
-    Buffer, Curve, CurvePoint, EngineConfig, EngineParts, Note, Notes, Pattern, Registry, SlotData, Step, create_engine,
+    Buffer, Curve, CurvePoint, EngineConfig, EngineParts, Note, Notes, Pattern, Registry, SlotData, Step,
+    create_engine, data,
 };
+use loom_modules::{osc, test_modules};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -133,12 +135,12 @@ fn a_swap_and_back_keeps_the_audio() {
     set(&mut parts, part, &buffer);
     commit(&mut parts, &mut hierarchy);
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, "loom.osc.sine@1")
+        .swap_to_module(&mut parts.controller, &layout, slot, &osc::SINE.kind())
         .unwrap();
     commit(&mut parts, &mut hierarchy);
     hierarchy.finish_all_fades(&mut parts.controller);
     commit(&mut parts, &mut hierarchy);
-    let key = PartKey::Module("test.data@1".into());
+    let key = PartKey::Module(test_modules::DATA.kind());
     let held = &hierarchy.slot(slot).unwrap().held[&key].data;
     assert!(matches!(&held["audio"], PatchData::Buffer(held) if held.audio.as_ref() == Some(&buffer)));
     let mut patch = hierarchy.unflatten(parts.controller.graph(), |_| Layout::default());
@@ -147,7 +149,7 @@ fn a_swap_and_back_keeps_the_audio() {
     assert_eq!(names, ["a-9.held.test%2Edata%401-audio.1.flac"]);
 
     let back = hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, "test.data@1")
+        .swap_to_module(&mut parts.controller, &layout, slot, &test_modules::DATA.kind())
         .unwrap();
     commit(&mut parts, &mut hierarchy);
     assert!(Arc::ptr_eq(&audio(&parts, back.part).unwrap(), &buffer));
@@ -177,11 +179,6 @@ fn a_library_item_keeps_its_folder() {
     assert_eq!(file.base.as_deref(), Some(Path::new("/library")));
 }
 
-/// The index of a data slot of `test.sequence`.
-fn sequence_slot(name: &str) -> usize {
-    loom_modules::test_modules::SEQUENCE.data_index(name).unwrap()
-}
-
 /// A curve, a pattern, and a clip, as slot data, with their slots in
 /// `test.sequence`.
 fn drawn() -> [(usize, SlotData); 3] {
@@ -199,15 +196,15 @@ fn drawn() -> [(usize, SlotData); 3] {
     };
     [
         (
-            sequence_slot("curve"),
+            data!(test_modules::SEQUENCE, "curve").index(),
             SlotData::Curve(Arc::new(Curve::new(points, []).0)),
         ),
         (
-            sequence_slot("pattern"),
+            data!(test_modules::SEQUENCE, "pattern").index(),
             SlotData::Pattern(Arc::new(Pattern::empty().with_step(0, 3, step).unwrap())),
         ),
         (
-            sequence_slot("clip"),
+            data!(test_modules::SEQUENCE, "clip").index(),
             SlotData::Notes(Arc::new(Notes::new(vec![note]).0)),
         ),
     ]
@@ -230,7 +227,8 @@ fn holds(parts: &EngineParts, module: ModuleId, values: &[(usize, SlotData)]) ->
 /// and a patch written back holds each once.
 #[test]
 fn stack_copies_share_drawn_data() {
-    let (mut parts, mut hierarchy) = load_text(&PATCH.replace("test.data@1", "test.sequence@1"));
+    let (mut parts, mut hierarchy) =
+        load_text(&PATCH.replace(&test_modules::DATA.kind(), &test_modules::SEQUENCE.kind()));
     let id = |hierarchy: &Hierarchy, path: &[u32]| hierarchy.ids().get(&ModulePath(path.to_vec())).unwrap();
     let first = id(&hierarchy, &[7, 2]);
     let values = drawn();
@@ -256,7 +254,8 @@ fn stack_copies_share_drawn_data() {
 /// also through a file, and plays them again when it comes back.
 #[test]
 fn a_swap_and_back_keeps_drawn_data() {
-    let (mut parts, mut hierarchy) = load_text(&PATCH.replace("test.data@1", "test.sequence@1"));
+    let (mut parts, mut hierarchy) =
+        load_text(&PATCH.replace(&test_modules::DATA.kind(), &test_modules::SEQUENCE.kind()));
     let layout = |_: u32| Layout::default();
     let slot = ModuleId(9);
     let values = drawn();
@@ -266,7 +265,7 @@ fn a_swap_and_back_keeps_drawn_data() {
     }
     commit(&mut parts, &mut hierarchy);
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, "loom.osc.sine@1")
+        .swap_to_module(&mut parts.controller, &layout, slot, &osc::SINE.kind())
         .unwrap();
     commit(&mut parts, &mut hierarchy);
     hierarchy.finish_all_fades(&mut parts.controller);
@@ -275,7 +274,7 @@ fn a_swap_and_back_keeps_drawn_data() {
     let saved = saved.to_ron().unwrap();
 
     let back = hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, "test.sequence@1")
+        .swap_to_module(&mut parts.controller, &layout, slot, &test_modules::SEQUENCE.kind())
         .unwrap();
     commit(&mut parts, &mut hierarchy);
     assert!(holds(&parts, back.part, &values));
@@ -283,7 +282,7 @@ fn a_swap_and_back_keeps_drawn_data() {
     // From the file, the same values.
     let (mut parts, mut hierarchy) = load_text(&saved);
     let back = hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, "test.sequence@1")
+        .swap_to_module(&mut parts.controller, &layout, slot, &test_modules::SEQUENCE.kind())
         .unwrap();
     commit(&mut parts, &mut hierarchy);
     let node = parts.controller.graph().node(back.part).unwrap();
@@ -305,14 +304,14 @@ fn places_are_those_of_the_patch() {
     }
     commit(&mut parts, &mut hierarchy);
     let layout = |_: u32| Layout::default();
-    let swap = hierarchy.swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.osc.sine@1");
+    let swap = hierarchy.swap_to_module(&mut parts.controller, &layout, ModuleId(9), &osc::SINE.kind());
     swap.unwrap();
     hierarchy.finish_fade(&mut parts.controller, ModuleId(9));
     commit(&mut parts, &mut hierarchy);
 
     let mut held = Vec::new();
     hierarchy.each_held_data(&mut |entry, _| {
-        assert_eq!(entry.kind, "test.data@1");
+        assert_eq!(entry.kind, test_modules::DATA.kind());
         held.push(entry.place.clone());
     });
     assert_eq!(held.len(), 1);

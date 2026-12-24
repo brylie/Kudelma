@@ -101,6 +101,29 @@ impl TimeSignature {
     pub fn beat_length(self) -> f64 {
         4.0 / f64::from(self.denominator)
     }
+
+    /// True when beat `beat` (from 0) starts a group of the bar's pulses,
+    /// as the Transport's bar face spaces its cells (clock.md, Signals
+    /// derived from the transport). Over 8 or 16, a top number of 6 or more
+    /// that 3 divides is compound, in groups of 3: 6/8, 9/8, 12/16. Another
+    /// odd top number of 5 or more is additive, in 2s with one 3 at the end:
+    /// 5/8 is 2 + 3, 7/8 is 2 + 2 + 3. Every other signature has single
+    /// beats. A meter grouped another way, such as 3 + 2 + 2, would need a
+    /// grouping parameter of its own.
+    pub fn starts_group(self, beat: u32) -> bool {
+        let n = self.numerator;
+        if beat == 0 || !matches!(self.denominator, 8 | 16) {
+            return true;
+        }
+        if n >= 6 && n.is_multiple_of(3) {
+            beat.is_multiple_of(3)
+        } else if n >= 5 && !n.is_multiple_of(2) {
+            // The last 3 starts at n - 3; the 2s before it at even beats.
+            (beat < n - 3 && beat.is_multiple_of(2)) || beat == n - 3
+        } else {
+            true
+        }
+    }
 }
 
 impl Default for TimeSignature {

@@ -42,8 +42,8 @@ pub(crate) const SCROLL: ScrollStyle = ScrollStyle {
 pub(crate) enum Message {
     /// Show what the builder makes, with this version.
     Show(u32),
-    /// A click on the runtime's element with this UI ID: a radio becomes
-    /// the chosen one.
+    /// A click on the runtime's element with this UI ID: it becomes the
+    /// chosen one, as a check box's click is kept.
     Clicked(UiId),
     /// Scroll this element into view.
     Reveal(UiId),
@@ -71,18 +71,21 @@ pub(crate) enum Message {
     Edited(UiId, String),
     /// A drag from the drag source with this UI ID, in a phase, at a point.
     Dragged(UiId, crate::DragPhase, Option<Point>),
+    /// The number box with this UI ID asked to be typed in, starting with
+    /// this text or holding its value (`App::typing`).
+    Typing(UiId, Option<String>),
 }
 
-/// Builds the panels from the version shown and the radio chosen.
+/// Builds the panels from the version shown and the element chosen.
 pub(crate) type Build = fn(u32, Option<&UiId>) -> Vec<(UiId, Layer, Element)>;
 
-/// An app that shows what its builder makes, keeps the radio a click
+/// An app that shows what its builder makes, keeps the element a click
 /// chooses, and maps nodes to UI IDs by its own table, as an app does
 /// (section 7, rule 6).
 pub(crate) struct Shown {
     build: Build,
     version: u32,
-    /// The radio chosen, as the app's model keeps it.
+    /// The element chosen, as the app's model keeps it.
     pub(crate) chosen: Option<UiId>,
     /// Every click, in order.
     pub(crate) clicks: Vec<UiId>,
@@ -108,6 +111,8 @@ pub(crate) struct Shown {
     pub(crate) edits: Vec<(UiId, String)>,
     /// Every report from a drag source, in order.
     pub(crate) dragged: Vec<(UiId, crate::DragPhase, Option<Point>)>,
+    /// Every number box that asked to be typed in, in order.
+    pub(crate) typing: Vec<(UiId, Option<String>)>,
 }
 
 impl App for Shown {
@@ -135,6 +140,15 @@ impl App for Shown {
             Message::Own(owner) => self.owner = owner,
             Message::Edited(id, text) => self.edits.push((id, text)),
             Message::Dragged(id, phase, at) => self.dragged.push((id, phase, at)),
+            // The next version shows the box's field, as an app shows one in
+            // its place; opened holding its value, all of it is selected.
+            Message::Typing(id, start) => {
+                self.typing.push((id.clone(), start.clone()));
+                self.version += 1;
+                if start.is_none() {
+                    return Effects::focus_and_select_all(id);
+                }
+            }
             Message::Chose(id, index) => {
                 // A select's builder reads its chosen option as the version's
                 // last two digits, so the app keeps the choice it heard.
@@ -188,6 +202,10 @@ impl App for Shown {
 
     fn chose(&self, id: &UiId, index: usize) -> Option<Message> {
         Some(Message::Chose(id.clone(), index))
+    }
+
+    fn typing(&self, id: &UiId, start: Option<&str>) -> Option<Message> {
+        Some(Message::Typing(id.clone(), start.map(str::to_string)))
     }
 
     fn anchor_hidden(&self, root: &UiId) -> Option<Message> {
@@ -247,6 +265,7 @@ pub(crate) fn showing(build: Build) -> Harness<Shown> {
         owner: None,
         edits: Vec::new(),
         dragged: Vec::new(),
+        typing: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 200.0));
     let mut harness = Harness::new(app, window, Instant::now());
@@ -886,7 +905,7 @@ fn painted_ring(harness: &mut Harness<Shown>) -> (Rect, Rect) {
             width: 2.0,
             offset: 2.0,
         },
-        radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
+        dot: 6.0,
     };
     harness.lay_out(&mut Mono::default());
     let mut recorder = crate::paint::testing::Recorder::default();

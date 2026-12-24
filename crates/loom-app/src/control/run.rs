@@ -62,7 +62,7 @@ pub(super) fn search(app: &mut App, call: Call, target: String, then: AfterSearc
     if !app.window_now.window {
         return;
     }
-    let found = app.found_now();
+    let found = Box::new(app.found_now());
     app.post(Message::Located {
         call,
         target,
@@ -842,6 +842,10 @@ impl App {
         }
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: a control script names the parameter (ADR-0080)"
+    )]
     pub(super) fn set_command(
         &mut self,
         module: u32,
@@ -887,6 +891,10 @@ impl App {
 
     /// The message an inspector row sends in learn mode: it arms the
     /// parameter, or disarms it if it is armed.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: a control script names the parameter (ADR-0080)"
+    )]
     pub(super) fn arm_command(&self, target: &str) -> Result<Message, String> {
         if !self.session.learn.is_on() {
             return Err("MIDI learn is off; press `learn` first".to_string());
@@ -912,6 +920,10 @@ impl App {
     /// Checks a `midi_options` command and builds what it asks for. Fields
     /// left out keep their value, and options that do not pass are refused
     /// with the reason.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: a control script names the parameter (ADR-0080)"
+    )]
     pub(super) fn midi_options_command(
         &self,
         target: &str,

@@ -36,6 +36,19 @@ impl DcBlocker {
         }
     }
 
+    /// Creates a blocker with its pole at `coefficient`, from 0 to 1. For an
+    /// algorithm that must give the same bits on every machine: it can work
+    /// the pole out with `+`, `-`, `*`, and `/` only, where [`DcBlocker::new`]
+    /// uses the platform's `exp`.
+    #[inline]
+    pub fn with_coefficient(coefficient: f32) -> Self {
+        Self {
+            coefficient,
+            previous_in: 0.0,
+            previous_out: 0.0,
+        }
+    }
+
     /// Clears the memory.
     #[inline]
     pub fn reset(&mut self) {

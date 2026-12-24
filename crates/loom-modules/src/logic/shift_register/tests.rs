@@ -1,4 +1,5 @@
 use super::*;
+use crate::logic;
 use loom_core::testing::run;
 
 const RATE: f32 = 48_000.0;
@@ -70,6 +71,50 @@ fn input_mode_delays_the_input_by_stages() {
             let want = (clock - k) as f32 * 0.01;
             assert!((value - want).abs() < 1e-6, "out{} at clock {clock}", k + 1);
         }
+    }
+}
+
+/// In Input mode every stage starts with the input's value on the first
+/// frame, not a seeded value, so a pitch line's first notes are the line's
+/// own (practitioner review, 2026-12-13).
+#[test]
+fn input_mode_starts_with_the_input() {
+    let mut module = register(&[(ShiftRegister::SOURCE, INPUT), (ShiftRegister::MODE, VALUES)]);
+    let input = [0.25; 4];
+    let silent = [0.0; 4];
+    let outs = play(&mut module, &input, &silent, &silent);
+    for (k, out) in outs.iter().take(OUTPUTS).enumerate() {
+        assert_eq!(out, &vec![0.25; 4], "out{}", k + 1);
+    }
+
+    // The first clock shifts the line in behind the same value.
+    let mut module = register(&[(ShiftRegister::SOURCE, INPUT), (ShiftRegister::MODE, VALUES)]);
+    let input = [0.1, 0.1, 0.2, 0.2];
+    let outs = play(&mut module, &input, &clocks(2), &silent);
+    assert_eq!(outs[0][2], 0.2);
+    assert_eq!(outs[1][2], 0.1);
+    assert_eq!(outs[2][2], 0.1);
+
+    // In Gates mode a high input starts every stage high.
+    let mut module = register(&[(ShiftRegister::SOURCE, INPUT)]);
+    let outs = play(&mut module, &[1.0; 2], &silent[..2], &silent[..2]);
+    for (k, out) in outs.iter().take(OUTPUTS).enumerate() {
+        assert_eq!(out, &vec![1.0; 2], "out{}", k + 1);
+    }
+}
+
+/// A reset in Input mode fills every stage with the input's value on the
+/// reset's frame.
+#[test]
+fn a_reset_in_input_mode_refills_from_the_input() {
+    let mut module = register(&[(ShiftRegister::SOURCE, INPUT), (ShiftRegister::MODE, VALUES)]);
+    let clock = clocks(10);
+    let input: Vec<f32> = (0..clock.len()).map(|i| (i / 2) as f32 * 0.01).collect();
+    let silent = vec![0.0; clock.len()];
+    play(&mut module, &input, &clock, &silent);
+    let outs = play(&mut module, &[0.7, 0.7], &[0.0, 0.0], &[1.0, 0.0]);
+    for (k, out) in outs.iter().take(OUTPUTS).enumerate() {
+        assert_eq!(out, &vec![0.7; 2], "out{}", k + 1);
     }
 }
 
@@ -270,7 +315,7 @@ fn a_copy_draws_changes_from_its_own_stream() {
 fn a_copy_from_another_module_is_refused() {
     let mut module = register(&[]);
     let stages = module.stages;
-    let create = crate::logic::STATE_MACHINE.role.factory().expect("a DSP module");
+    let create = logic::STATE_MACHINE.role.factory().expect("a DSP module");
     let other = create(&loom_core::ModuleConfig {
         sample_rate: RATE,
         max_block: 512,

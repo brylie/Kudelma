@@ -84,6 +84,7 @@ Passes gates or values down a chain of stages on each clock. Theory: a chain of 
 - **A NaN on `in`** in Values mode is stored as IEEE gives, as Function passes it.
 - **`stepped`** is the sum of stages 1 to 8, stage k weighted 2^−k. In Gates mode it is the eight stages read as a binary number from 0 to 255/256, with stage 1 the highest bit.
 - **At the start and on `reset`,** every stage gets a seeded value (in Gates mode, high or low with even odds), and the random stream starts again from the seed (rule 1). *Why:* a Gates loop with a change of 0 that started all low would stay silent forever.
+- **In Input mode, the start, a reset, and a new seed fill every stage with the input instead,** on that frame: its value in Values mode, the gate read from it in Gates mode. The random stream still starts again from the seed. *Agreed with the navigator on Brylie's handover of 2026-12-13.* *Why:* in Input mode the stages are a delay line of the input, and a delay line starts with what it is given. Seeded values from 0 to 1 played as pitch were up to 8.7 octaves above the line ([practitioner review](../research/2026-12-13-practitioner-review-listening-voices.md), stuck item 2). The reason above for seeding is about Loop, and Loop keeps it.
 - **A changed seed** refills every stage and restarts the stream on the frame it changes, as a reset does, with the mode in use on that frame.
 - **On one frame,** `reset` comes before `clock`, so that clock shifts the new state.
 - **Each voice and each side has its own stream,** with the voice and the side mixed into the seed ([polyphony](polyphony.md#the-voice-count), rule 16; [stereo](stereo.md), rule 27).
@@ -102,7 +103,7 @@ Moves between numbered states on events, with one gate out per state. Theory: a 
 | Outputs | `gate1` to `gate8` (gate), `state` (phase: the state as a count), `changed` (trigger) |
 | Parameters | `states` ("States"): whole number 2 to 8, default 4. For each state s and event e, `state{s}_event{e}` ("State s, event e"): Stay, or State 1 to State 8. |
 | Displays | `state`: the current state, counted from 1. `changed`: a trigger light. |
-| Panel | A number for `states`, a readout of `state`, and the `changed` light. The 32 moves are in the inspector. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
+| Panel | The lamp column beside `gate1` to `gate8`, lit for the state it is in ([module faces](module-faces.md#the-lamp-column)), a number for `states` across the row, and a lamp beside Changed ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The gate outputs draw no labels; each keeps its name as its hover text. The lamps show the state, so it has no readout. The 32 moves are in the inspector. |
 
 - **The defaults make a cycle:** event 1 moves to the next state, and from the last state to State 1. Events 2 to 4 Stay.
 - **A target above `states`** counts as State 1.
@@ -128,7 +129,7 @@ Repeats a gate while it is high, or fires a burst of triggers from one edge.
 | Outputs | `trigger`, `gate`, `end` |
 | Parameters | `mode` ("Mode"): While high (default) or Burst. `time_mode` ("Time mode"): Seconds (default) or Notes. `time` ("Time"): the spacing, 0.001 to 2 s, default 0.125 s, on a logarithmic mapping. `note` ("Note length"): the spacing as one of the Clock's 24 rates ([clock](clock.md)), default 1/16. `count` ("Count"): whole number 1 to 64, default 4. `width` ("Width"): a share of the spacing, saved 0 to 1 and shown as a percent, default 0.5. |
 | Displays | `fired`: a trigger light. |
-| Panel | Select lists for `mode` and `time_mode`; a knob for `time` and one for `note`, of which one shows by `time_mode`, both captioned "Time" (ADR-0030); a number for `count`, shown in Burst mode; a knob for `width`; the light. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
+| Panel | Select lists for `mode` and `time_mode`; a knob for `time` and one for `note`, of which one shows by `time_mode`, both captioned "Time" (ADR-0030); a number for `count`, shown in Burst mode; a knob for `width`; and the `fired` lamp beside the Trigger jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
 
 - **The first repeat fires on the input's rising edge,** with no latency.
 - **Repeat times are kept in `f64` samples.** Each repeat is due at the last repeat's exact time plus the gap after it, and fires on the first frame at or after it, within a tolerance. *Why:* rounding errors never add up, and the frames are the same at every block size.
@@ -171,6 +172,7 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, rotat
 - [x] Shift Register's changes come at the chance set, and the same seed gives the same output.
 - [x] Shift Register: a reset and a clock on one frame shift the new state.
 - [x] Shift Register's `in` uses the gate thresholds in Gates mode, and the stages start seeded.
+- [x] Shift Register: in Input mode the stages start with the input, and a reset refills them from it (`input_mode_starts_with_the_input`, `a_reset_in_input_mode_refills_from_the_input`).
 - [x] Shift Register: a new seed refills with the mode in use, which an assignment may move (`a_new_seed_refills_with_the_mode_in_use`).
 - [x] Shift Register: a state copy with `source` Input keeps every stage on the copy's own side (`a_copy_keeps_its_stages`), draws its changes from its own stream (`a_copy_draws_changes_from_its_own_stream`), and refills for its own side after a reset or a new seed before it runs (`a_reset_copy_refills_for_its_own_side`, `a_new_seed_on_a_copy_refills_for_its_own_side`).
 - [x] Repeater fires repeat k at k spacings from the edge, at block sizes 1, 77, and 512, with a spacing that is not a whole number of frames.
@@ -196,4 +198,4 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, rotat
 - A face for each module. Function's number line face and the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) come later.
 - Named states and a table editor for the State Machine: they wait for a table kind of module data.
 - A Shift Register with more than eight outputs.
-- A light per stage or per state, which joins the [#951](https://github.com/brylie/LoomDSP/issues/951) face list. A module publishes at most four display values (`MAX_DISPLAYS`), so the Shift Register and the State Machine each show one readout; the Event lanes face shows each stage and state.
+- A light per stage or per state, which joins the [#951](https://github.com/brylie/LoomDSP/issues/951) face list. A module publishes at most eight display values (`MAX_DISPLAYS`), so the Shift Register and the State Machine each show one readout; the Event lanes face shows each stage and state.

@@ -31,12 +31,12 @@ None.
 
 ## Panel
 
-10 by 5 grid units.
+14 by 3 grid units.
 
 - Select: **Pair** (`pair`)
+- Light: **Active** (`active`): Lit when the selected input pair carries sound.
 - Knob: **Gain** (`gain`)
 - Toggle: **Mute** (`mute`)
-- Light: **Active** (`active`): Lit when the selected input pair carries sound.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

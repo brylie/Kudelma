@@ -40,7 +40,7 @@ One picture shows the module close up, at each level of detail, with the pointer
 - **Values:** a handle, dot, or hand stays inside its face at both ends of its range.
 - **Modes:** each choice shows the controls it needs, with no empty hole.
 - **Modulation:** each range arc shows whole, and its dot sits on it.
-- **Signals:** the driven cell shows what the module does. The same words and marks must still say so with reduced motion and in each colour vision.
+- **Signals:** the driven cell shows what the module does. The same words and marks must still say so with reduced motion, with increased contrast (each tile drawn with its outline), and in each colour vision.
 - **Focus:** you can tell at a glance which part has the keys.
 - **Dragging:** in each dragged cell, the handle and its twin moved together, and no unrelated parameter changed. The face's picture may follow the edited parameter: when the Delay's Time moves, its stems and the Feedback handle move with it.
 
@@ -54,10 +54,10 @@ Check these by hand in the live view:
 
 ## Asking for a review of its look
 
-A pull request that adds a module or changes how one looks gets a review of its look. The reviewer judges the module from its pictures, not only from its descriptor (the [ux-review skill](../../.claude/skills/ux-review/SKILL.md), "Review one module's look"). The reviewer's checkout may not be at your commit, so you draw the pictures:
+A pull request that adds a module or changes how one looks gets a review of its look. The reviewer judges the module from its pictures, not only from its descriptor (the [ux-review skill](../../.agents/skills/ux-review/SKILL.md), "Review one module's look"). The reviewer's checkout may not be at your commit, so you draw the pictures:
 
 ```sh
-.claude/skills/ux-review/scripts/module-pictures.sh OUT_DIR loom.fx.reverb loom.fx.delay
+.agents/skills/ux-review/scripts/module-pictures.sh OUT_DIR loom.fx.reverb loom.fx.delay
 ```
 
 This draws the module's sheet, a driven window, and the sheet of a sibling to compare with. Pick the built module nearest in kind and layout as the sibling. Draw the pictures at the exact commit you ask to have reviewed, and look at them yourself first, as above. Then give the reviewer the folder. If a later commit changes the look, draw them again.

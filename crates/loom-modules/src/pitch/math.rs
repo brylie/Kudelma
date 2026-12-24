@@ -12,7 +12,7 @@ use loom_core::scale::Scale;
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, data_index, input_index, output_index, param_index,
 };
 use loom_rt::Smoothed;
 use loom_theory::snap::CENTS_PER_PITCH;
@@ -88,21 +88,24 @@ pub static MATH: ModuleDescriptor = ModuleDescriptor {
             "Moves the pitch along the scale by this many notes.",
             (-24.0, 24.0, 0.0),
             "",
-        ),
+        )
+        .signed(),
         whole(
             "octave",
             "Octave",
             "Moves the pitch by whole octaves.",
             (-4.0, 4.0, 0.0),
             "oct",
-        ),
+        )
+        .signed(),
         whole(
             "semitones",
             "Semitones",
             "Moves the pitch by semitones.",
             (-12.0, 12.0, 0.0),
             "st",
-        ),
+        )
+        .signed(),
         whole(
             "ratio_top",
             "Ratio top",
@@ -134,15 +137,15 @@ pub static MATH: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(PitchMath::new(config.sample_rate))),
     panel: Panel::new(
-        18,
-        5,
+        15,
+        6,
         &[
-            Widget::number(0, 0, "scale_steps").wide(6),
-            Widget::number(6, 0, "octave").wide(6),
-            Widget::number(12, 0, "semitones").wide(6),
-            Widget::number(1, 2, "ratio_top").wide(6),
-            Widget::number(7, 2, "ratio_bottom").wide(6),
-            Widget::knob(14, 2, "spread"),
+            Widget::number(0, 0, "scale_steps"),
+            Widget::number(5, 0, "octave"),
+            Widget::number(10, 0, "semitones"),
+            Widget::number(0, 3, "ratio_top"),
+            Widget::number(5, 3, "ratio_bottom"),
+            Widget::knob(11, 3, "spread"),
         ],
     ),
     displays: &[],
@@ -165,19 +168,19 @@ struct PitchMath {
 }
 
 impl PitchMath {
-    const PITCH_IN: usize = MATH.input_index("pitch").unwrap();
-    const ADD_IN: usize = MATH.input_index("add").unwrap();
-    const PITCH_OUT: usize = MATH.output_index("pitch").unwrap();
-    const LOW_OUT: usize = MATH.output_index("low").unwrap();
-    const HIGH_OUT: usize = MATH.output_index("high").unwrap();
-    const SCALE_STEPS: usize = MATH.param_index("scale_steps").unwrap();
-    const OCTAVE: usize = MATH.param_index("octave").unwrap();
-    const SEMITONES: usize = MATH.param_index("semitones").unwrap();
-    const RATIO_TOP: usize = MATH.param_index("ratio_top").unwrap();
-    const RATIO_BOTTOM: usize = MATH.param_index("ratio_bottom").unwrap();
-    const SPREAD: usize = MATH.param_index("spread").unwrap();
-    const SCALE: usize = MATH.param_index("scale").unwrap();
-    const SCALE_DATA: usize = MATH.data_index("scale").unwrap();
+    const PITCH_IN: usize = input_index!(MATH, "pitch");
+    const ADD_IN: usize = input_index!(MATH, "add");
+    const PITCH_OUT: usize = output_index!(MATH, "pitch");
+    const LOW_OUT: usize = output_index!(MATH, "low");
+    const HIGH_OUT: usize = output_index!(MATH, "high");
+    const SCALE_STEPS: usize = param_index!(MATH, "scale_steps");
+    const OCTAVE: usize = param_index!(MATH, "octave");
+    const SEMITONES: usize = param_index!(MATH, "semitones");
+    const RATIO_TOP: usize = param_index!(MATH, "ratio_top");
+    const RATIO_BOTTOM: usize = param_index!(MATH, "ratio_bottom");
+    const SPREAD: usize = param_index!(MATH, "spread");
+    const SCALE: usize = param_index!(MATH, "scale");
+    const SCALE_DATA: usize = data_index!(MATH, "scale");
     /// The whole-number moves, in the order of `whole`.
     const WHOLE: [usize; 5] = [
         Self::SCALE_STEPS,
@@ -215,7 +218,7 @@ impl PitchMath {
         let ratio = if top == bottom {
             0.0
         } else {
-            (f64::from(top) / f64::from(bottom)).log2() / 10.0
+            loom_dsp::exact::log2(f64::from(top) / f64::from(bottom)) / 10.0
         };
         let offset = f64::from(octave) * 0.1 + f64::from(semitones) * 0.1 / 12.0 + ratio;
         // Added only when it moves the pitch, so −0.0 stays −0.0.

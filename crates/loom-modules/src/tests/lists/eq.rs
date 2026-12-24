@@ -1,14 +1,16 @@
 //! The eq set's entries in the lists of `tests.rs`.
 
+use crate::eq;
+use loom_core::{ParamKey, param};
 /// The eq set's part of [`super::NON_KNOB`].
-pub(super) const NON_KNOB: &[(&str, &str)] = &[("loom.filter.eq", "low_slope"), ("loom.filter.eq", "high_slope")];
+pub(super) const NON_KNOB: &[ParamKey] = &[param!(eq::EQ, "low_slope"), param!(eq::EQ, "high_slope")];
 
 /// The eq set's part of [`super::MULTIPLES`].
-pub(super) const MULTIPLES: &[(&str, &str)] = &[("loom.filter.eq", "mid_q")];
+pub(super) const MULTIPLES: &[ParamKey] = &[param!(eq::EQ, "mid_q")];
 
 /// The eq set's part of [`super::NUMBERS_OF_DB`].
-pub(super) const NUMBERS_OF_DB: &[(&str, &str)] = &[
-    ("loom.filter.eq", "low_gain"),
-    ("loom.filter.eq", "mid_gain"),
-    ("loom.filter.eq", "high_gain"),
+pub(super) const NUMBERS_OF_DB: &[ParamKey] = &[
+    param!(eq::EQ, "low_gain"),
+    param!(eq::EQ, "mid_gain"),
+    param!(eq::EQ, "high_gain"),
 ];

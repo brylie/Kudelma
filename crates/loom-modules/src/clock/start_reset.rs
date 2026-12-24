@@ -5,7 +5,7 @@
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
 };
 
 /// A gate output of the hub.
@@ -88,20 +88,25 @@ pub static START_RESET: ModuleDescriptor = ModuleDescriptor {
     }
     .time()],
     role: ModuleRole::Dsp(|config| Box::new(Hub::new(config.sample_rate))),
-    panel: Panel::new(
-        12,
-        4,
-        &[
-            Widget::knob(0, 0, "delay"),
-            Widget::light(3, 0, "started"),
-            Widget::light(6, 0, "stopped"),
-            Widget::light(9, 0, "reset"),
-        ],
-    ),
+    panel: Panel::new(5, 3, &[
+            Widget::number(0, 0, "delay"),
+            Widget::light(0, 0, "run").beside("run"),
+            Widget::light(0, 0, "started").beside("start"),
+            Widget::light(0, 0, "stopped").beside("stop"),
+            Widget::light(0, 0, "reset").beside("reset"),
+        ]),
     displays: &[
         light("started", "Start", "Flashes on each start."),
         light("stopped", "Stop", "Flashes on each stop."),
         light("reset", "Reset", "Flashes on each reset."),
+        DisplaySpec {
+            name: "run",
+            label: "Run",
+            description: "Lit while the run output is high.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
     ],
     data: &[],
     roles: &[],
@@ -128,7 +133,7 @@ struct Hub {
 }
 
 impl Hub {
-    const DELAY: usize = START_RESET.param_index("delay").unwrap();
+    const DELAY: usize = param_index!(START_RESET, "delay");
 
     /// A hub that has not started its wait.
     fn new(sample_rate: f32) -> Self {
@@ -206,6 +211,7 @@ impl Module for Hub {
         values[0] = self.started.take();
         values[1] = self.stopped.take();
         values[2] = self.reset.take();
+        values[3] = trigger(self.run);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {

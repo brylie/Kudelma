@@ -30,8 +30,7 @@ struct Globals {
     size: [f32; 2],
     zoom: f32,
     scale: f32,
-    dim: f32,
-    pad: f32,
+    pad: [f32; 2],
 }
 
 /// A vertex buffer of instances that grows as needed and is never shrunk.
@@ -290,8 +289,7 @@ impl PaintRenderer {
             size: [target.size.width.max(1.0), target.size.height.max(1.0)],
             zoom: 1.0,
             scale: target.scale,
-            dim: 1.0,
-            pad: 0.0,
+            pad: [0.0; 2],
         };
         queue.write_buffer(&self.screen, 0, bytemuck::bytes_of(&globals));
         let plan = PaintPlan::build(list, &mut self.atlas, target);

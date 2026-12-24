@@ -57,6 +57,9 @@ impl App {
     /// open, then opens the patch and the devices (`docs/design/autosave.md`,
     /// `docs/design/preferences.md`).
     pub(crate) fn start_with(args: Args, host: Rc<dyn devices::Host>) -> Result<Self, String> {
+        // Basic is small, and an empty wavetable slot plays it, so it is made
+        // before any patch opens (`docs/design/wavetables.md`, rule 22).
+        loom_core::cache_builtin(loom_core::Builtin::Basic);
         let (store, mut notes) = settings::open_store(&args.devices);
         let (recent, recent_note) = crate::recent::RecentList::open(store.path());
         notes.extend(recent_note);
@@ -312,6 +315,7 @@ impl App {
             unfocused: 0,
             pressed_outside: crate::canvas::PressedOutside::default(),
             pane_open: false,
+            sidebar_open: false,
             focus_by_key: false,
             focus_left_by_key: false,
             canvas_keys: crate::canvas::CanvasKeys::default(),
@@ -367,6 +371,7 @@ impl App {
         };
         app.settle_session(first_midi, connect_midi, recording_stopped, fresh, repaired);
         app.opening = args.module_view.opening(&app.session.scene);
+        app.session.one_module = args.module_view.module.is_some();
         (app, buffer_note)
     }
 
@@ -548,7 +553,7 @@ impl Loaded {
         {
             let (_, id) = hierarchy.new_module(&ModulePath::root()).map_err(|e| e.to_string())?;
             controller
-                .add_module_with_id(id, descriptor.id)
+                .add_module_with_id(id, descriptor)
                 .map_err(|e| e.to_string())?;
             controller.commit().map_err(|e| e.to_string())?;
         }

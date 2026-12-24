@@ -32,7 +32,7 @@ Shows the frequency content of its input. Passes the input through unchanged.
 
 ## Panel
 
-9 by 5 grid units.
+11 by 5 grid units.
 
 - Face: the spectrum measured at **Out** (`out`), drawn as a response curve
 
@@ -57,7 +57,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.osc.saw@1"),
         PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-        PatchModule(id: 3, kind: "loom.display.spectrum@1", params: {"peak_hold": 1}),
+        PatchModule(id: 3, kind: "loom.display.spectrum@1", params: {"peak_hold": "On"}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [

@@ -1,9 +1,10 @@
 use super::*;
-use loom_core::{EngineConfig, ModuleId, OutputRef, ProbeKind};
+use loom_core::{EngineConfig, ModuleId, OutputKey, OutputRef, ProbeKind};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod lists;
 use lists::{QUIET, STEADY};
+use loom_modules::{chaos, clock, io, note, osc, phys, sample, transport};
 
 /// The test run: 2.2 seconds at 48 kHz.
 const RUN: usize = 105_600;
@@ -64,7 +65,11 @@ fn heard(descriptor: &'static ModuleDescriptor) -> BTreeMap<&'static str, Heard>
         })
         .collect();
     parts.controller.commit().unwrap();
-    if let Some(event) = midi(descriptor) {
+    // A run that is not in real time builds every table's levels before it
+    // plays (wavetables.md, rule 15), so a wavetable plays the same however
+    // many tables the process built before.
+    parts.controller.build_levels_now().unwrap();
+    for event in midi(descriptor) {
         assert!(parts.midi.send(event), "the MIDI queue has room");
     }
     let mut heard: BTreeMap<_, _> = descriptor.outputs.iter().map(|o| (o.name, Heard::default())).collect();
@@ -98,8 +103,10 @@ fn heard(descriptor: &'static ModuleDescriptor) -> BTreeMap<&'static str, Heard>
 /// steady. No driven patch sends a sound to the audio output.
 #[test]
 fn every_driven_output_carries_a_signal() {
-    let named = |list: &[(&'static str, &'static str, &'static str)]| -> BTreeSet<_> {
-        list.iter().map(|&(id, output, _)| (id, output)).collect()
+    let named = |list: &[(OutputKey, &'static str)]| -> BTreeSet<_> {
+        list.iter()
+            .map(|&(output, _)| (output.descriptor().id, output.name()))
+            .collect()
     };
     let (mut quiet, mut steady) = (BTreeSet::new(), BTreeSet::new());
     for descriptor in every_module() {
@@ -119,13 +126,13 @@ fn every_driven_output_carries_a_signal() {
 /// view must not play noise at full scale to the speakers.
 #[test]
 fn a_driven_audio_out_is_silent() {
-    let out = super::super::find("loom.io.audio-out", false).unwrap();
+    let out = super::super::find(io::AUDIO_OUT.id, false).unwrap();
     let patch = super::super::driven(out);
     let cable = patch.cables.iter().find(|c| c.to == (MODULE, "in".to_owned()));
     let source = cable.map(|c| c.from.0).expect("the jack is patched");
     let source = patch.modules.iter().find(|m| m.id == source).unwrap();
     assert_eq!(source.kind, math::CONSTANT.kind());
-    assert_eq!(source.params.get("value"), Some(&0.0));
+    assert_eq!(source.params.get("value"), Some(&loom_core::SavedValue::Number(0.0)));
     // `heard` checks that the engine plays zeros.
     assert!(heard(out).is_empty(), "it has no outputs");
     // No other driven patch holds an audio output at all.
@@ -161,7 +168,7 @@ fn triggers_and_memory_need_no_exception() {
             .into_iter()
             .find(|d| d.name == name)
             .unwrap_or_else(|| panic!("no module {name}"));
-        assert!(QUIET.iter().all(|&(id, ..)| id != module.id), "{name}");
+        assert!(QUIET.iter().all(|&(output, _)| !output.is_of(module)), "{name}");
     }
 }
 
@@ -180,14 +187,22 @@ fn every_input_gets_a_source_of_its_own() {
                 .filter(|c| c.to == (MODULE, input.name.to_owned()))
                 .collect();
             // Written out here, not taken from the code it checks.
-            let transport = descriptor.id == "loom.clock.transport";
-            let chord = descriptor.id == "loom.note.chord";
-            let reader = descriptor.id == "loom.sample.reader";
-            let hub = descriptor.id == "loom.clock.start-reset";
-            let bounce = descriptor.id == "loom.phys.bounce";
+            let transport = descriptor.id == transport::TRANSPORT.id;
+            let chord = descriptor.id == note::CHORD.id;
+            let reader = descriptor.id == sample::READER.id;
+            let hub = descriptor.id == clock::START_RESET.id;
+            let bounce = descriptor.id == phys::BOUNCE.id;
+            let pendulum = descriptor.id == phys::PENDULUM.id;
+            let attractor = descriptor.id == chaos::ATTRACTOR.id || descriptor.id == chaos::ITERATED_MAP.id;
+            let chaotic = descriptor.id == chaos::CHAOTIC_SOURCE.id;
+            let oscillator = [osc::SINE.id, osc::SAW.id, osc::TRIANGLE.id, osc::PULSE.id].contains(&descriptor.id);
             let left_out: &[&str] = match (transport, chord, reader, bounce) {
                 (true, ..) => &["run"],
                 _ if hub => &[],
+                _ if pendulum => &["release"],
+                _ if attractor => &["phase", "reset"],
+                _ if chaotic => &["phase", "sync"],
+                _ if oscillator => &["phase", "reset"],
                 (_, true, ..) => &["reset", "velocity"],
                 (_, _, true, _) => &["trigger"],
                 (.., true) => &["drop"],
@@ -237,12 +252,18 @@ fn two_inputs_of_one_type_differ() {
 
 /// The drive rules name values and ports that exist.
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks that the drive rules name parameters that exist (ADR-0080)"
+)]
 fn the_values_exist() {
     for descriptor in every_module() {
         for (name, _) in values(descriptor) {
             assert!(descriptor.param_index(name).is_some(), "{} {name}", descriptor.id);
         }
     }
-    assert!(midi(&midi::NOTE_IN).is_some());
-    assert!(midi(&midi::CONTROLLER_IN).is_some());
+    assert!(!midi(&midi::NOTE_IN).is_empty());
+    assert!(!midi(&midi::CONTROLLER_IN).is_empty());
+    assert!(!midi(&midi::KEY_STATE).is_empty());
+    assert_eq!(midi(&loom_modules::display::NOTE_MONITOR).len(), 2);
 }

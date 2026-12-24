@@ -8,9 +8,10 @@
 //! | Written | Kind | Type |
 //! |---|---|---|
 //! | `name: Colour` | [`Kind::Colour`] | `Color` |
-//! | `name: Size` (also `Spacing`, `Radius`, `Stroke`, `Rule`, `Ratio`, `Angle`) | that kind | `f32` |
+//! | `name: Size` (also `Spacing`, `Radius`, `Stroke`, `Rule`, `Ratio`, `Angle`, `Duration`) | that kind | `f32` |
 //! | `name: Weight` | [`Kind::Weight`] | `Weight` |
 //! | `name: Icon` | [`Kind::Icon`] | [`Icon`] |
+//! | `name: FontFamily` | [`Kind::FontFamily`] | `&'static str` |
 //! | `name: (Other)` | a nested group | `Other` |
 //! | `name: [Size; 2]` | a list, each item by its index | `[f32; 2]` |
 //!
@@ -42,10 +43,15 @@ pub enum Kind {
     Ratio,
     /// An angle, in radians.
     Angle,
+    /// A time, in milliseconds: how long a pointer rests before something
+    /// opens or closes.
+    Duration,
     /// A text weight.
     Weight,
     /// An icon's path data.
     Icon,
+    /// A font family's name, such as the interface's.
+    FontFamily,
 }
 
 /// An icon's path data: two strings, kind [`Kind::Icon`]. The family icons
@@ -65,6 +71,8 @@ pub enum Value {
     Weight(Weight),
     /// An icon's path data.
     Icon(Icon),
+    /// A font family's name.
+    FontFamily(&'static str),
 }
 
 impl Value {
@@ -180,6 +188,9 @@ macro_rules! token_type {
     (Icon) => {
         $crate::Icon
     };
+    (FontFamily) => {
+        &'static str
+    };
     (Size) => {
         f32
     };
@@ -199,6 +210,9 @@ macro_rules! token_type {
         f32
     };
     (Angle) => {
+        f32
+    };
+    (Duration) => {
         f32
     };
     (($group:ty)) => {
@@ -247,6 +261,9 @@ macro_rules! token_visit {
     (Icon, $value:expr, $path:ident, $visit:ident) => {
         $visit($path, $crate::Kind::Icon, $crate::Value::Icon($value))
     };
+    (FontFamily, $value:expr, $path:ident, $visit:ident) => {
+        $visit($path, $crate::Kind::FontFamily, $crate::Value::FontFamily($value))
+    };
     ($kind:ident, $value:expr, $path:ident, $visit:ident) => {
         $visit($path, $crate::Kind::$kind, $crate::Value::Number($value))
     };
@@ -267,7 +284,11 @@ macro_rules! token_describe {
             $path.pop();
         }
     };
-    ($kind:ident, $value:expr, $path:ident, $describe:ident) => {};
+    // A leaf has no insides to describe. Naming its value keeps a list's
+    // loop variable used.
+    ($kind:ident, $value:expr, $path:ident, $describe:ident) => {
+        let _ = &$value;
+    };
 }
 
 /// Writes a group's struct and its [`Group`] impl from one list of fields,
@@ -297,8 +318,9 @@ macro_rules! group {
         impl $crate::Group for $name {
             const LEAVES: usize = 0 $(+ $crate::token_leaves!($kind))*;
 
-            #[allow(unused_variables)]
             fn visit_in(&self, path: &mut $crate::Path, visit: &mut $crate::Visitor<'_>) {
+                // A group with no fields uses neither argument.
+                let _ = (&path, &visit);
                 $(
                     path.push(stringify!($field));
                     $crate::token_visit!($kind, self.$field, path, visit);
@@ -306,8 +328,9 @@ macro_rules! group {
                 )*
             }
 
-            #[allow(unused_variables)]
             fn describe_in(&self, path: &mut $crate::Path, describe: &mut $crate::Describer<'_>) {
+                // A group with no fields uses neither argument.
+                let _ = (&path, &describe);
                 $(
                     path.push(stringify!($field));
                     describe(path, concat!($($doc, "\n"),*));

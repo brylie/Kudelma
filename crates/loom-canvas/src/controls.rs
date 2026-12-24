@@ -4,17 +4,28 @@
 //! Values live apart from the [`Scene`]. Changing one rebuilds only the
 //! controls' instances, never the tiles, ports, or cables (ADR-0010).
 
+use crate::crossings;
 use crate::gpu::Arc as ArcShape;
 use crate::input::ControlPart;
-use crate::scene::{GRID, SHAPE_ROWS, Scene, WidgetView, WidgetViewKind};
+use crate::scene::{GRID, NameSide, SHAPE_ROWS, Scene, SymbolLines, WidgetView, WidgetViewKind};
 use crate::trace::Segment;
-use loom_style::{MeterZone, Style};
+use loom_style::Style;
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-mod dashes;
+pub(crate) mod dashes;
+mod face_live;
+mod meter;
+mod range_cell;
+mod xy;
+
+pub(crate) use meter::meter_fill;
+pub(crate) use range_cell::{range_cell, range_part};
+use xy::xy_bar;
+pub use xy::{xy_area, xy_edge_point};
+pub(crate) use xy::{xy_bar_at, xy_edge_ring, xy_nearest_edge, xy_point, xy_position, xy_throw};
 
 /// Where a press grabs a knob's range arc instead of the knob, from its
 /// centre: from just outside its ring to a little past the arc. The sizes
@@ -26,7 +37,7 @@ pub(crate) fn range_ring_reach(style: &Style) -> std::ops::RangeInclusive<f32> {
 }
 
 /// The fewest screen pixels for a number control's full range.
-const MIN_THROW: f32 = 200.0;
+pub(crate) const MIN_THROW: f32 = 200.0;
 /// The fewest screen pixels per whole value on a number.
 const MIN_PIXELS_PER_STEP: f32 = 4.0;
 /// How far from a handle's centre, along the track, a press takes it:
@@ -38,15 +49,13 @@ const RANGE_REACH: f32 = crate::scene::TARGET * 0.5;
 const BAR_REACH_ALONG: f32 = 2.0;
 /// How far either side of a fader's or an XY pad's modulation bar a press
 /// still takes it: hit slop.
-const BAR_REACH_ACROSS: f32 = 2.5;
+const BAR_REACH_ACROSS: f32 = 3.5;
 /// How far either side of a range handle's modulation bar a press still
 /// takes it, narrower since two bars sit close: hit slop.
 const RANGE_BAR_NEAR: f32 = 1.5;
 /// Where a script aims inside an XY pad for one value, in from the middle
 /// of that value's edge, and the side of the box it aims at.
 const AIM_INSET: f32 = 4.0;
-/// How far outside a segment a press still takes it: hit slop.
-const SEGMENT_SLOP: f32 = 0.5;
 
 /// The one number a widget's text says, with the range its drawing spans.
 /// It is made where the text is made, so the two cannot disagree.
@@ -63,8 +72,8 @@ pub struct Reading {
 /// The live value of one widget.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct WidgetValue {
-    /// Knob and fader: position from 0 to 1. Toggle and button: 0 or 1. Radio and
-    /// select: option index. Light: brightness from 0 to 1. Meter: RMS level from 0 to 1.
+    /// Knob and fader: position from 0 to 1. Toggle and button: 0 or 1.
+    /// Select: option index. Light: brightness from 0 to 1. Meter: RMS level from 0 to 1.
     pub position: f32,
     /// Meter: peak level from 0 to 1. Unused by other widgets.
     pub peak: f32,
@@ -101,6 +110,11 @@ pub struct WidgetValue {
     /// a veil of the tile's colour, and its hover text says why
     /// (sub-patches.md, Empty slots).
     pub dimmed: bool,
+    /// Knob: the position the value arc starts from, from 0 to 1: the
+    /// place of 0 when the span holds 0 inside it, such as an offset, a
+    /// pan, or Macro on -1 to 1, otherwise 0, the minimum
+    /// (visual-system.md, Knobs).
+    pub origin: f32,
     /// Set while the value is past an end of the control's travel: an arrow
     /// at that end points past it (panels.md, Values on the front panel).
     pub beyond: Option<Beyond>,
@@ -110,6 +124,139 @@ pub struct WidgetValue {
     /// A face: its curves, its handles' places, and its words
     /// (module-faces.md). `None` for every other widget.
     pub face: Option<crate::face::FaceValue>,
+    /// The Keys widget: which keys are held and latched, and its C's name.
+    /// `None` for every other widget.
+    pub keys: Option<KeysValue>,
+    /// A crossing grid: each crossing's level and mute. `None` for every
+    /// other widget.
+    pub crossings: Option<crate::CrossingsValue>,
+    /// True for a control of a mixer strip with no cable in: drawn under
+    /// the veil, still editable, and with no word of why in its hover text
+    /// (module-faces.md, The Levels face).
+    pub quiet: bool,
+    /// A fader that meters its input (module-faces.md, Levels): the level
+    /// inside its slot. `None` for every other widget.
+    pub slot_meter: Option<SlotMeter>,
+    /// True while a readout shows its words for no value yet, such as "No
+    /// notes yet", in place of a value: drawn dim (panel-widgets.md,
+    /// Readout).
+    pub empty: bool,
+    /// A readout's status line, drawn under its box; empty for none
+    /// (panel-widgets.md, Readout).
+    pub status: String,
+    /// True when the status line is a problem, drawn in the warning text
+    /// style; false for a confirmation, in muted text.
+    pub status_warning: bool,
+}
+
+/// The level a mixer strip's fader shows inside its slot (module-faces.md,
+/// Levels).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct SlotMeter {
+    /// The input's RMS level after the fader's gain, as a place on the
+    /// fader's own travel, from 0 to 1: the bar meets the cap where the
+    /// strip passes a full-scale input (module-faces.md, The Levels face).
+    pub rms: f32,
+    /// Its peak hold, on the same travel.
+    pub peak: f32,
+    /// The RMS level after the fader, in dB; negative infinity in silence.
+    /// What a reader hears.
+    pub db: f32,
+    /// True while the peak hold is at or past 0 dB, full scale, the fader's
+    /// unity point: its line turns to `warning_text`.
+    pub over: bool,
+    /// False while no cable reaches the input: the slot shows no level, and
+    /// the fader draws as a plain track.
+    pub patched: bool,
+    /// False while the strip is not heard, muted or left out by a solo: the
+    /// slot goes dark and shows no level.
+    pub heard: bool,
+}
+
+/// What a Keys widget shows (panel-widgets.md, Keys).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct KeysValue {
+    /// A bit per key, C in bit 0: high while the key is held, latched or not.
+    pub held: u16,
+    /// A bit per key: high while the key is latched.
+    pub latched: u16,
+    /// The name of the C the keys start on, such as "C4".
+    pub c_name: String,
+    /// The octave number the keys play in: 4 for C4 to B4.
+    pub octave: i32,
+    /// The octave number each held key sounds in, taken at its press, so a
+    /// key held across an octave change keeps its name.
+    pub sounding: [i8; crate::keys::KEYS],
+}
+
+impl KeysValue {
+    /// True while key `key` is held.
+    pub fn is_held(&self, key: usize) -> bool {
+        self.held & (1 << key) != 0
+    }
+
+    /// True while key `key` is held in another octave than the keys play
+    /// now, as after Up with a key latched: its fill is dimmed
+    /// (panel-widgets.md, Keys).
+    pub fn is_away(&self, key: usize) -> bool {
+        self.is_held(key) && i32::from(self.sounding[key.min(crate::keys::KEYS - 1)]) != self.octave
+    }
+
+    /// True while key `key` is latched.
+    pub fn is_latched(&self, key: usize) -> bool {
+        self.latched & (1 << key) != 0
+    }
+
+    /// The range the keys play, as a screen reader says it: "C4 to B4".
+    pub fn range_words(&self) -> String {
+        format!("C{0} to B{0}", self.octave)
+    }
+
+    /// Key `key` as a screen reader says it, with its state: "C4", "C sharp
+    /// 4, held", "C4, latched" (panel-widgets.md, Keys). A held key says the
+    /// octave it sounds in, which an octave change since its press leaves.
+    pub fn key_words(&self, key: usize) -> String {
+        const NAMES: [&str; crate::keys::KEYS] = [
+            "C",
+            "C sharp",
+            "D",
+            "D sharp",
+            "E",
+            "F",
+            "F sharp",
+            "G",
+            "G sharp",
+            "A",
+            "A sharp",
+            "B",
+        ];
+        let name = NAMES[key.min(crate::keys::KEYS - 1)];
+        let octave = if self.is_held(key) {
+            i32::from(self.sounding[key.min(crate::keys::KEYS - 1)])
+        } else {
+            self.octave
+        };
+        let note = if name.len() > 1 {
+            format!("{name} {octave}")
+        } else {
+            format!("{name}{octave}")
+        };
+        if self.is_latched(key) {
+            format!("{note}, latched")
+        } else if self.is_held(key) {
+            format!("{note}, held")
+        } else {
+            note
+        }
+    }
+
+    /// How many keys are held, latched or not, as words: "2 keys held".
+    pub fn held_words(&self) -> String {
+        match self.held.count_ones() {
+            1 => "1 key held".to_string(),
+            count => format!("{count} keys held"),
+        }
+    }
 }
 
 /// The end of a control's travel its value is past.
@@ -150,6 +297,11 @@ impl WidgetValue {
         if let (Some(theirs), Some(ours)) = (&mut other.second, &self.second) {
             theirs.live = ours.live;
         }
+        if let (Some(theirs), Some(ours)) = (&mut other.crossings, &self.crossings) {
+            for (theirs, ours) in theirs.cells.iter_mut().zip(&ours.cells) {
+                theirs.live = ours.live;
+            }
+        }
         *self == other
     }
 }
@@ -187,7 +339,7 @@ pub enum ModulationMark {
         high: f32,
     },
     /// At least one enabled assignment, but no range to draw: a toggle or
-    /// radio button, or a knob whose arc has zero length. A filled dot.
+    /// select, or a knob whose arc has zero length. A filled dot.
     Dot,
     /// Every assignment is off. A hollow ring in the full modulation
     /// colour: it differs from the dot by shape, so it keeps the dot's
@@ -211,17 +363,6 @@ pub struct PanelValues {
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
     face_texts: HashMap<(u32, usize), String>,
-    /// The words of each step grid lane's length mark, keyed by (module,
-    /// widget, lane): the length, the value playing while it is modulated,
-    /// and the knob that sets it. A live value, as a face's words are, so a
-    /// modulated length rebuilds no grid (panel-widgets.md, Step grid,
-    /// Length mark). Each keeps the mark its words were built from, so a
-    /// tick that changes nothing builds no words.
-    grid_marks: HashMap<(u32, usize, usize), (crate::LengthMark, String)>,
-    /// How many times a length mark's words were built, for a test that
-    /// a tick with nothing new builds none.
-    #[cfg(test)]
-    mark_words_built: usize,
     /// Each module's spoken line, the words its own panel forms for a
     /// screen reader (canvas-accessibility.md, rule 19). It reads display
     /// values, so it is a live value.
@@ -233,16 +374,36 @@ pub struct PanelValues {
     /// Each phase ring's live phases, step, and lamp, for the overlay, as
     /// for the number lines.
     ring_live: HashMap<(u32, usize), crate::phase_ring::RingLive>,
+    /// How far each body face's body swings, by tile and widget.
+    body_live: HashMap<(u32, usize), crate::BodyLive>,
+    /// Where each contour face's voice is now (module-faces.md, The contour
+    /// form).
+    contour_live: HashMap<(u32, usize), crate::ContourLive>,
+    /// Where each taps face's running edge is now (module-faces.md, The
+    /// running edge).
+    taps_live: HashMap<(u32, usize), crate::TapsLive>,
+    /// Where each transfer face's input lands now (module-faces.md, The
+    /// level form).
+    transfer_live: HashMap<(u32, usize), crate::TransferLive>,
+    bar_live: HashMap<(u32, usize), crate::BarLive>,
+    /// How lit each lamp column's cells are now (module-faces.md, The lamp
+    /// column).
+    lamps_live: HashMap<(u32, usize), crate::LampsLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
     grid_playing: std::collections::BTreeMap<(u32, usize), GridPlaying>,
+    /// Each curve's live position, from 0 to 1 across its time axis, for
+    /// the overlay, as for the number lines (panel-widgets.md, Curve, Live
+    /// position).
+    curve_position: std::collections::BTreeMap<(u32, usize), f32>,
     /// Moves when a face's live words, a number line's or a ring's live
     /// marks, or a step grid's playing step change: what the draw key reads
     /// for them, and the control buffer's key does not.
     marks: u64,
-    /// Moves when a step grid's playing step changes: the draw key reads it
-    /// at every motion setting, so a new step wakes the window.
+    /// Moves when a step grid's playing step or a curve's live position
+    /// changes: the draw key reads it at every motion setting, so a new step
+    /// wakes the window.
     playing: u64,
     generation: u64,
     /// Moves when a value set with [`PanelValues::set`] changes: a
@@ -277,13 +438,17 @@ impl PanelValues {
             values: HashMap::new(),
             bands: HashMap::new(),
             face_texts: HashMap::new(),
-            grid_marks: HashMap::new(),
-            #[cfg(test)]
-            mark_words_built: 0,
             spoken: HashMap::new(),
             line_live: HashMap::new(),
             ring_live: HashMap::new(),
+            body_live: HashMap::new(),
+            contour_live: HashMap::new(),
+            taps_live: HashMap::new(),
+            transfer_live: HashMap::new(),
+            bar_live: HashMap::new(),
+            lamps_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
+            curve_position: std::collections::BTreeMap::new(),
             marks: 0,
             playing: 0,
             generation,
@@ -319,7 +484,21 @@ impl PanelValues {
     /// dot or shape with the rest. A change to those alone is a live one, as
     /// [`PanelValues::set_live`] makes, and any other is steady, as
     /// [`PanelValues::set`] makes.
-    pub fn refresh(&mut self, module: u32, widget: usize, value: WidgetValue) {
+    ///
+    /// A metering fader's slot, a strip's quiet mark, and the bars and
+    /// the turn of a crossing grid are set apart, by the app's meters, so a refresh keeps
+    /// them as they are.
+    pub fn refresh(&mut self, module: u32, widget: usize, mut value: WidgetValue) {
+        if let Some(old) = self.get(module, widget) {
+            value.slot_meter = old.slot_meter;
+            value.quiet = old.quiet;
+            if let (Some(new), Some(old)) = (value.crossings.as_mut(), old.crossings.as_ref()) {
+                new.turn = old.turn;
+                for (cell, was) in new.cells.iter_mut().zip(&old.cells) {
+                    cell.pass = was.pass;
+                }
+            }
+        }
         match self.get(module, widget) {
             Some(old) if *old == value => {}
             Some(old) if old.same_but_live(&value) => self.set_live(module, widget, value),
@@ -357,41 +536,6 @@ impl PanelValues {
         }
     }
 
-    /// Sets or clears lane `lane`'s length mark on the grid at widget
-    /// `widget`, as a live value. The words are built only when the mark
-    /// changed, and the live generation moves only when the words did.
-    pub fn set_grid_mark(&mut self, module: u32, widget: usize, lane: usize, mark: Option<crate::LengthMark>) {
-        let key = (module, widget, lane);
-        let Some(mark) = mark else {
-            if self.grid_marks.remove(&key).is_some() {
-                self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-            }
-            return;
-        };
-        let old = self.grid_marks.get_mut(&key);
-        if old.as_ref().is_some_and(|(kept, _)| *kept == mark) {
-            return;
-        }
-        let words = mark.words();
-        #[cfg(test)]
-        {
-            self.mark_words_built += 1;
-        }
-        match old {
-            // A mark that says the same, such as a value playing that is
-            // the length again, keeps its words and moves nothing.
-            Some((kept, old_words)) if *old_words == words => *kept = mark,
-            Some(entry) => {
-                *entry = (mark, words);
-                self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-            }
-            None => {
-                self.grid_marks.insert(key, (mark, words));
-                self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-            }
-        }
-    }
-
     /// Sets or clears the playing steps of the grid at widget `widget`, as
     /// a live mark: the overlay draws them, so only the marks and playing
     /// generations move, and only when they changed. No picture, control, or screen
@@ -409,6 +553,28 @@ impl PanelValues {
         self.playing += 1;
     }
 
+    /// Sets or clears the live position of the curve at widget `widget`,
+    /// as a live mark: only the marks and playing generations move, and
+    /// only when it changed, so no picture is built again (rule 7), and the
+    /// window wakes for it at every motion setting.
+    pub fn set_curve_position(&mut self, module: u32, widget: usize, position: Option<f32>) {
+        let key = (module, widget);
+        if self.curve_position.get(&key).copied() == position {
+            return;
+        }
+        match position {
+            Some(position) => self.curve_position.insert(key, position),
+            None => self.curve_position.remove(&key),
+        };
+        self.marks += 1;
+        self.playing += 1;
+    }
+
+    /// Every curve's live position the app gave, by tile and curve widget.
+    pub fn curve_positions(&self) -> impl Iterator<Item = ((u32, usize), f32)> + '_ {
+        self.curve_position.iter().map(|(&key, &position)| (key, position))
+    }
+
     /// Every grid's playing steps the app gave, by tile and grid widget.
     pub fn grids_playing(&self) -> impl Iterator<Item = ((u32, usize), &GridPlaying)> {
         self.grid_playing.iter().map(|(&key, playing)| (key, playing))
@@ -420,14 +586,6 @@ impl PanelValues {
         self.grid_playing.get(&(module, widget))
     }
 
-    /// The words of lane `lane`'s length mark on the grid at widget
-    /// `widget`, if the app gave them.
-    pub fn grid_mark(&self, module: u32, widget: usize, lane: usize) -> Option<&str> {
-        self.grid_marks
-            .get(&(module, widget, lane))
-            .map(|(_, words)| words.as_str())
-    }
-
     /// Sets a module's spoken line, as a live value: the live generation
     /// moves only if the words changed, so a screen reader gets them at
     /// most every 250 ms (ui-layer.md, section 7, rule 7). Nothing on the
@@ -437,56 +595,6 @@ impl PanelValues {
             self.spoken.insert(module, line);
             self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         }
-    }
-
-    /// Sets what a number line shows live. Gives whether it changed, so the
-    /// caller asks for a frame only then. No generation moves: the overlay
-    /// and the paint list read it on every frame.
-    pub fn set_line_live(&mut self, module: u32, widget: usize, live: crate::number_line::LineLive) -> bool {
-        if self.line_live.get(&(module, widget)) == Some(&live) {
-            return false;
-        }
-        self.line_live.insert((module, widget), live);
-        self.marks += 1;
-        true
-    }
-
-    /// Sets what a phase ring shows live, and its handles' places, which
-    /// follow its phases (Phase Shift's arc ends at the input's hand plus
-    /// the offset). Gives whether anything changed. No generation moves:
-    /// the overlay draws a ring's live marks and its handle on every frame.
-    pub fn set_ring_live(
-        &mut self,
-        module: u32,
-        widget: usize,
-        live: crate::phase_ring::RingLive,
-        handles: Vec<crate::HandlePlace>,
-    ) -> bool {
-        let mut changed = false;
-        if let Some(face) = self.values.get_mut(&(module, widget)).and_then(|v| v.face.as_mut())
-            && face.handles != handles
-        {
-            face.handles = handles;
-            changed = true;
-        }
-        if self.ring_live.get(&(module, widget)) != Some(&live) {
-            self.ring_live.insert((module, widget), live);
-            changed = true;
-        }
-        if changed {
-            self.marks += 1;
-        }
-        changed
-    }
-
-    /// What a phase ring shows live, if it has read anything.
-    pub fn ring_live(&self, module: u32, widget: usize) -> Option<&crate::phase_ring::RingLive> {
-        self.ring_live.get(&(module, widget))
-    }
-
-    /// What a number line shows live, if it has read anything.
-    pub fn line_live(&self, module: u32, widget: usize) -> Option<&crate::number_line::LineLive> {
-        self.line_live.get(&(module, widget))
     }
 
     /// A face's description, if set.
@@ -527,6 +635,15 @@ impl PanelValues {
                 .and_then(|v| v.second.as_ref())
                 .map_or(0.0, |second| second.position),
             ControlPart::Main | ControlPart::Both => self.position(module, widget),
+            ControlPart::Level(cell) | ControlPart::Mute(cell) => {
+                let state = self
+                    .get(module, widget)
+                    .and_then(|v| v.crossings.as_ref()?.cells.get(usize::from(cell)));
+                state.map_or(0.0, |state| match part {
+                    ControlPart::Mute(_) => f32::from(u8::from(state.muted)),
+                    _ => state.position,
+                })
+            }
         }
     }
 
@@ -538,6 +655,7 @@ impl PanelValues {
                 .and_then(|v| v.second.as_ref())
                 .map_or(ModulationMark::None, |second| second.modulation),
             ControlPart::Main | ControlPart::Both => value.map_or(ModulationMark::None, |v| v.modulation),
+            ControlPart::Level(_) | ControlPart::Mute(_) => ModulationMark::None,
         }
     }
 
@@ -554,9 +672,10 @@ impl PanelValues {
         self.marks
     }
 
-    /// Moves whenever a step grid's playing step changes. The draw key
-    /// reads it at every motion setting: no tick asks for a grid's frame, so
-    /// without it a new step would wait for something else to draw.
+    /// Moves whenever a step grid's playing step or a curve's live position
+    /// changes. The draw key reads it at every motion setting: no tick asks
+    /// for their frame, so without it a new step would wait for something
+    /// else to draw.
     pub fn playing_generation(&self) -> u64 {
         self.playing
     }
@@ -584,7 +703,7 @@ pub(crate) struct ControlGeometry {
     pub key: crate::gpu::BuildKey,
     /// Knob rings, drawn first.
     pub arcs: Vec<ArcShape>,
-    /// Knob bodies and pointers, toggles, radio buttons, and lights.
+    /// Knob bodies and pointers, toggles, and lights.
     pub shapes: Vec<Shape>,
     /// Result preview curves, drawn over the shapes with the trace
     /// pipeline, and a face's curves.
@@ -627,17 +746,22 @@ impl ControlGeometry {
                 ));
             }
             let aged = steps.shows_age(module.id);
-            for (index, widget) in module.panel.widgets.iter().enumerate() {
+            // Faces first: a control in a contour face's title band stands
+            // on the face's well, so it draws after it (module-faces.md,
+            // The contour form, The title band).
+            let widgets = module.panel.widgets.iter().enumerate();
+            let (faces, rest): (Vec<_>, Vec<_>) = widgets.partition(|(_, w)| matches!(w.kind, WidgetViewKind::Face(_)));
+            for (index, widget) in faces.into_iter().chain(rest) {
                 let Some(rect) = module.widget_bounds(index) else {
                     continue;
                 };
                 let position = values.position(module.id, index);
                 // A control with nothing behind it shows no value: its
                 // track and body only (sub-patches.md, Empty slots).
-                let dimmed = values.get(module.id, index).is_some_and(|v| v.dimmed);
-                let modulation = values
-                    .get(module.id, index)
-                    .map_or(ModulationMark::None, |v| v.modulation);
+                let value = values.get(module.id, index);
+                let dimmed = value.is_some_and(|v| v.dimmed);
+                let origin = value.map_or(0.0, |v| v.origin);
+                let modulation = value.map_or(ModulationMark::None, |v| v.modulation);
                 if let Some(dot) = modulation_dot(&widget.kind, rect, modulation, style) {
                     shapes.push(dot);
                 }
@@ -650,20 +774,33 @@ impl ControlGeometry {
                         arcs.push(ArcShape::new(
                             centre,
                             knob.radius,
-                            knob.arc,
+                            knob.track,
                             knob.start,
                             knob.sweep,
-                            style.surfaces.control_edge,
+                            style.surfaces.tile_edge,
                         ));
                         // At least a short cap, so a knob at its minimum
                         // still reads as live (visual-system.md, Knobs).
                         if !dimmed {
+                            // From the origin to the value, either way,
+                            // with at least a short cap at the origin, so
+                            // a value there still reads as live
+                            // (visual-system.md, Knobs).
+                            let origin = origin.clamp(0.0, 1.0);
+                            let (from, to) = if t >= origin { (origin, t) } else { (t, origin) };
+                            let (from, to) = if to - from >= knob.start_cap {
+                                (from, to)
+                            } else if origin > 0.0 {
+                                (origin - knob.start_cap / 2.0, origin + knob.start_cap / 2.0)
+                            } else {
+                                (0.0, knob.start_cap)
+                            };
                             arcs.push(ArcShape::new(
                                 centre,
                                 knob.radius,
                                 knob.arc,
-                                knob.start,
-                                knob.sweep * t.max(knob.start_cap),
+                                knob.start + knob.sweep * from,
+                                knob.sweep * (to - from),
                                 style.roles.value,
                             ));
                         }
@@ -683,17 +820,15 @@ impl ControlGeometry {
                         if let Some(ghost) = values.get(module.id, index).and_then(|v| v.ghost) {
                             shapes.push(ghost_mark(live_dot_centre(centre, ghost, style), style));
                         }
-                        // The body, recessed, and an orange pointer from near
+                        // The body, raised, and a light pointer from near
                         // the centre to the body's edge at the value's angle:
                         // the angle marks the value, so its place never
                         // rests on colour (visual-system.md, Knobs).
-                        shapes.push(circle(
-                            centre,
-                            knob.body,
-                            style.surfaces.knob_body,
-                            Color::TRANSPARENT,
-                            0.0,
-                        ));
+                        let body = Rect::new(
+                            Point::new(centre.x - knob.body, centre.y - knob.body),
+                            Size::new(2.0 * knob.body, 2.0 * knob.body),
+                        );
+                        shapes.extend(raised(body, knob.body, style.surfaces.cap, style));
                         if !dimmed {
                             shapes.push(knob_pointer(centre, knob.start + knob.sweep * t, style));
                         }
@@ -701,14 +836,55 @@ impl ControlGeometry {
                     WidgetViewKind::Fader { vertical, .. } => {
                         let t = position.clamp(0.0, 1.0);
                         let track = fader_track(rect, *vertical, style);
-                        shapes.push(Shape::new(
-                            track,
-                            style.canvas.controls.track_radius,
-                            style.surfaces.control_edge,
-                            Color::TRANSPARENT,
-                            0.0,
-                        ));
-                        if !dimmed {
+                        let metered = values.get(module.id, index).and_then(|v| v.slot_meter);
+                        if let Some(meter) = metered.filter(|m| m.patched) {
+                            // The slot is the strip's meter, and the cap
+                            // shows the setting, so no orange fill
+                            // (module-faces.md, Levels).
+                            shapes.extend(slot_meter_shapes(track, *vertical, meter, style));
+                        } else {
+                            // The rest of the track in the colour of a knob's
+                            // rest arc, a mark at 3:1 on the tile, so a fader at
+                            // its minimum still shows its travel (SC 1.4.11).
+                            shapes.push(Shape::new(
+                                track,
+                                style.canvas.controls.track_radius,
+                                style.surfaces.tile_edge,
+                                Color::TRANSPARENT,
+                                0.0,
+                            ));
+                        }
+                        let origin = values.get(module.id, index).map_or(0.0, |v| v.origin);
+                        if !dimmed && metered.is_none() && origin > 0.0 {
+                            // A value with a centre, such as a pan, fills
+                            // from its centre mark to the cap, and a centred
+                            // value shows no fill.
+                            let (low, high) = (origin.min(t), origin.max(t));
+                            if high > low {
+                                shapes.push(Shape::new(
+                                    fader_span(track, *vertical, low, high),
+                                    style.canvas.controls.track_radius,
+                                    style.roles.value,
+                                    Color::TRANSPARENT,
+                                    0.0,
+                                ));
+                            }
+                            let line = style.canvas.controls.peak_line;
+                            let mark = if *vertical {
+                                let y = track.y + track.height * (1.0 - origin);
+                                Rect::new(
+                                    Point::new(track.x - line, y - line / 2.0),
+                                    Size::new(track.width + 2.0 * line, line),
+                                )
+                            } else {
+                                let x = track.x + track.width * origin;
+                                Rect::new(
+                                    Point::new(x - line / 2.0, track.y - line),
+                                    Size::new(line, track.height + 2.0 * line),
+                                )
+                            };
+                            shapes.push(Shape::new(mark, 0.0, style.surfaces.text_dim, Color::TRANSPARENT, 0.0));
+                        } else if !dimmed && metered.is_none() {
                             let filled = fader_span(track, *vertical, 0.0, t.max(style.canvas.knob.start_cap));
                             shapes.push(Shape::new(
                                 filled,
@@ -741,32 +917,29 @@ impl ControlGeometry {
                             shapes.push(ghost_mark(fader_bar_point(rect, *vertical, ghost, style), style));
                         }
                         if !dimmed {
-                            shapes.push(Shape::new(
-                                fader_handle(rect, *vertical, t, style),
-                                style.canvas.controls.handle_radius,
-                                style.surfaces.control_body,
-                                style.canvas.controls.handle_edge,
-                                style.canvas.controls.handle_edge_width,
-                            ));
+                            shapes.extend(cap(fader_handle(rect, *vertical, t, style), *vertical, style));
                         }
                     }
-                    WidgetViewKind::XyPad { .. } => {
+                    WidgetViewKind::XyPad { corners, .. } => {
                         let area = xy_area(rect, style);
-                        let value = values.get(module.id, index);
                         let second = value.and_then(|v| v.second.as_ref());
                         let (x, y) = (
                             position.clamp(0.0, 1.0),
                             second.map_or(0.0, |s| s.position.clamp(0.0, 1.0)),
                         );
-                        // A control a player drags has a recessed body, as a
-                        // knob does (visual-system.md, Surfaces).
-                        shapes.push(Shape::new(
-                            area,
-                            style.canvas.controls.pad_radius,
-                            style.surfaces.knob_body,
-                            style.surfaces.control_edge,
-                            style.canvas.controls.body_edge,
-                        ));
+                        // The pad is the sunk floor its point slides on, as a
+                        // fader's slot is (visual-system.md, Surfaces).
+                        shapes.push(sunk(area, style.canvas.controls.pad_radius, style));
+                        // A tick in each corner that names an output, so
+                        // the corner is its label (panel-widgets.md, XY pad).
+                        if corners.is_some() {
+                            let line = style.canvas.controls.corner_tick_line;
+                            for corner in 0..4 {
+                                for arm in corner_tick(area, corner, line, style) {
+                                    shapes.push(Shape::new(arm, 0.0, style.surfaces.text_dim, Color::TRANSPARENT, 0.0));
+                                }
+                            }
+                        }
                         let marks = [
                             (ControlPart::Main, modulation),
                             (
@@ -820,16 +993,18 @@ impl ControlGeometry {
                         ));
                     }
                     WidgetViewKind::Range { vertical, .. } => {
-                        let vertical = *vertical;
-                        let value = values.get(module.id, index);
+                        let (vertical, rect) = (*vertical, range_cell(&widget.kind, rect, style));
                         let second = value.and_then(|v| v.second.as_ref());
                         let low = position.clamp(0.0, 1.0);
                         let high = second.map_or(0.0, |s| s.position.clamp(0.0, 1.0));
                         let track = range_track(rect, vertical, style);
+                        // The rest of the track in the colour of a knob's
+                        // rest arc, a mark at 3:1 on the tile, so a fader at
+                        // its minimum still shows its travel (SC 1.4.11).
                         shapes.push(Shape::new(
                             track,
                             style.canvas.controls.track_radius,
-                            style.surfaces.control_edge,
+                            style.surfaces.tile_edge,
                             Color::TRANSPARENT,
                             0.0,
                         ));
@@ -878,30 +1053,22 @@ impl ControlGeometry {
                             }
                         }
                         for at in [low, high] {
-                            shapes.push(Shape::new(
-                                range_handle(rect, vertical, at, style),
-                                style.canvas.controls.handle_radius,
-                                style.surfaces.control_body,
-                                style.canvas.controls.handle_edge,
-                                style.canvas.controls.handle_edge_width,
-                            ));
+                            shapes.extend(cap(range_handle(rect, vertical, at, style), vertical, style));
                         }
                     }
-                    WidgetViewKind::Toggle => {
+                    WidgetViewKind::Toggle { letter: Some(_), name } => {
+                        shapes.extend(button(letter_button(rect, *name, style), position >= 0.5, style));
+                    }
+                    WidgetViewKind::Toggle { name, .. } => {
                         let on = position >= 0.5;
-                        let track = toggle_track(rect, style);
-                        let fill = if on {
-                            style.roles.value
-                        } else {
-                            style.surfaces.control_track
-                        };
-                        let edge = if on { fill } else { style.surfaces.control_edge };
+                        let track = toggle_track(rect, *name, style);
+                        let fill = if on { style.roles.value } else { style.surfaces.slot };
                         shapes.push(Shape::new(
                             track,
                             style.canvas.controls.toggle_radius,
                             fill,
-                            edge,
-                            style.canvas.controls.body_edge,
+                            Color::TRANSPARENT,
+                            0.0,
                         ));
                         // The knob sits at the centre of the track's
                         // rounded end, half the track's height in.
@@ -915,117 +1082,84 @@ impl ControlGeometry {
                             0.0,
                         ));
                     }
-                    WidgetViewKind::Radio { options } => {
-                        let chosen = position.round() as usize;
-                        for i in 0..options.len() {
-                            let centre = radio_centre(rect, i, style);
-                            let fill = if i == chosen {
-                                style.roles.value
-                            } else {
-                                style.surfaces.tile
-                            };
-                            shapes.push(circle(
-                                centre,
-                                style.canvas.controls.radio_dot,
-                                fill,
-                                style.surfaces.control_edge,
-                                style.canvas.controls.body_edge,
+                    WidgetViewKind::Number {
+                        symbol: Some(symbol), ..
+                    } => {
+                        if opens_symbols(&module.panel.widgets, index) {
+                            shapes.push(sunk(
+                                symbol_well(module, index).unwrap_or(rect),
+                                style.canvas.controls.box_radius,
+                                style,
                             ));
                         }
+                        shapes.extend(symbol_lines(rect, symbol, style));
+                        let live = values.get(module.id, index).and_then(|v| v.live);
+                        shapes.extend(reach_marks(&widget.kind, rect, modulation, live, style));
                     }
-                    WidgetViewKind::Segmented { options, .. } => {
-                        let chosen = position.round() as usize;
-                        for i in 0..options.len() {
-                            let fill = if i == chosen {
-                                style.roles.value
-                            } else {
-                                style.surfaces.control_body
-                            };
-                            shapes.push(Shape::new(
-                                segment_rect(rect, i, options.len(), style),
-                                style.canvas.controls.segment_radius,
-                                fill,
-                                style.surfaces.control_edge,
-                                style.canvas.controls.body_edge,
-                            ));
+                    WidgetViewKind::Number { name, .. } => {
+                        let boxed = control_box(rect, *name, style);
+                        shapes.push(sunk(boxed, style.canvas.controls.box_radius, style));
+                        // Two small arrows say that it drags both ways.
+                        let controls = &style.canvas.controls;
+                        let [inset, away] = controls.number_arrow_place;
+                        for (way, side) in [(Pointing::Up, -1.0), (Pointing::Down, 1.0)] {
+                            let centre = Point::new(boxed.x + boxed.width - inset, boxed.center_y() + side * away);
+                            let [wide, _] = controls.number_arrow;
+                            shapes.extend(wedge(centre, way, [wide, wide / 2.0], style));
                         }
+                        let live = values.get(module.id, index).and_then(|v| v.live);
+                        shapes.extend(reach_marks(&widget.kind, rect, modulation, live, style));
                     }
-                    WidgetViewKind::Number { .. } => {
-                        shapes.push(Shape::new(
-                            number_box(rect, style),
-                            style.canvas.controls.box_radius,
-                            style.surfaces.control_body,
-                            style.surfaces.control_edge,
-                            style.canvas.controls.body_edge,
-                        ));
-                    }
-                    // A surface that reads as a display, not an editable box.
-                    WidgetViewKind::Readout { .. } => {
-                        shapes.push(Shape::new(
-                            number_box(rect, style),
-                            style.canvas.controls.display_radius,
-                            style.surfaces.tile,
-                            style.surfaces.tile_edge,
-                            style.canvas.controls.edge,
-                        ));
+                    // Text alone: a box round it would look like a number to
+                    // drag.
+                    WidgetViewKind::Readout { strip, .. } => {
+                        if *strip {
+                            let track = readout_track(rect, style);
+                            let slot = style.surfaces.slot;
+                            shapes.push(Shape::new(track, track.height / 2.0, slot, slot, 0.0));
+                            shapes.extend(readout_strip(rect, position, style));
+                        }
                     }
                     WidgetViewKind::Select { .. } => {
-                        let box_rect = select_box(rect, style);
-                        shapes.push(Shape::new(
-                            box_rect,
-                            style.canvas.controls.box_radius,
-                            style.surfaces.control_body,
-                            style.surfaces.control_edge,
-                            style.canvas.controls.body_edge,
-                        ));
+                        let side = widget.kind.name_side();
+                        let box_rect = control_box(rect, side, style);
+                        // A select is a sunk box one step deeper than what it
+                        // sits on: a well on the tile, and a slot on a
+                        // face's well, which is the well's colour
+                        // (visual-system.md, Selects; designer, 2026-12-19).
+                        let radius = style.canvas.controls.box_radius;
+                        if side == NameSide::OnFace {
+                            shapes.push(slot(box_rect, radius, style));
+                        } else {
+                            shapes.push(sunk(box_rect, radius, style));
+                        }
                         // A read-only list opens nothing, so it draws no
                         // down mark (panel-widgets.md, App list).
                         if !opens_nothing(widget) {
                             let controls = &style.canvas.controls;
                             let arrow_x = box_rect.x + box_rect.width - controls.arrow_inset;
                             let centre = Point::new(arrow_x + controls.arrow[0] * 0.5, box_rect.center_y());
-                            shapes.extend(arrow(centre, Pointing::Down, controls.arrow, style));
+                            // A plain triangle: three stacked strokes read as
+                            // a filter sign at 200%.
+                            shapes.extend(triangle(centre, Pointing::Down, controls.arrow[0], style));
                         }
                     }
-                    WidgetViewKind::Light => {
-                        let b = position.clamp(0.0, 1.0);
-                        let fill = style.light(b);
-                        shapes.push(circle(
-                            light_centre(rect, style),
-                            style.canvas.controls.light,
-                            fill,
-                            style.surfaces.tile_edge,
-                            style.canvas.controls.light_edge,
-                        ));
+                    WidgetViewKind::Light { name, beside } => {
+                        shapes.extend(light(rect, *name, beside.is_some(), position, style))
+                    }
+                    WidgetViewKind::Ring { steps } => {
+                        shapes.extend(ring_shapes(rect, *steps, position, style, &mut arcs));
                     }
                     WidgetViewKind::Button => {
                         let on = position >= 0.5;
-                        let fill = if on {
-                            style.roles.value
-                        } else {
-                            style.surfaces.control_track
-                        };
-                        let edge = if on { fill } else { style.surfaces.control_edge };
-                        shapes.push(Shape::new(
-                            button_body(rect, style),
-                            style.canvas.controls.button_radius,
-                            fill,
-                            edge,
-                            style.canvas.controls.body_edge,
-                        ));
+                        shapes.extend(button(button_body(rect, style), on, style));
                     }
                     WidgetViewKind::Scope { .. } => {
                         // The frame and its centre line. The trace has its
                         // own buffer (`trace.rs`), so a new trace never
                         // rebuilds these.
                         let area = crate::trace::trace_area(rect);
-                        shapes.push(Shape::new(
-                            area,
-                            style.canvas.controls.display_radius,
-                            style.surfaces.canvas,
-                            style.surfaces.tile_edge,
-                            style.canvas.controls.edge,
-                        ));
+                        shapes.push(sunk(area, style.canvas.controls.display_radius, style));
                         // The zero line: thick enough to see at 100% zoom, so
                         // a signal's offset can be judged.
                         let zero = style.canvas.controls.zero_line;
@@ -1042,17 +1176,11 @@ impl ControlGeometry {
                             0.0,
                         ));
                     }
-                    WidgetViewKind::XyScope => {
+                    WidgetViewKind::XyScope { .. } => {
                         // The frame and a faint cross at 0. The trace has its
                         // own buffer.
                         let area = crate::trace::trace_draw_area(rect, &widget.kind, aged);
-                        shapes.push(Shape::new(
-                            area,
-                            style.canvas.controls.display_radius,
-                            style.surfaces.canvas,
-                            style.surfaces.tile_edge,
-                            style.canvas.controls.edge,
-                        ));
+                        shapes.push(sunk(area, style.canvas.controls.display_radius, style));
                         let zero = style.canvas.controls.zero_line;
                         let across = Rect::new(
                             Point::new(area.x, area.center_y() - zero / 2.0),
@@ -1069,33 +1197,21 @@ impl ControlGeometry {
                     WidgetViewKind::LevelHistory | WidgetViewKind::Spectrum => {
                         // The frame. What it shows has its own buffer.
                         let area = crate::trace::trace_area(rect);
-                        shapes.push(Shape::new(
-                            area,
-                            style.canvas.controls.display_radius,
-                            style.surfaces.canvas,
-                            style.surfaces.tile_edge,
-                            style.canvas.controls.edge,
-                        ));
+                        shapes.push(sunk(area, style.canvas.controls.display_radius, style));
                     }
                     WidgetViewKind::Meter { zero, .. } if *zero > 0.0 => {
                         // A value that runs down from 0 draws from there.
                         let track = meter_track(rect, false, style);
-                        shapes.push(Shape::new(
-                            track,
-                            style.canvas.controls.meter_radius,
-                            style.roles.light_off,
-                            style.surfaces.tile_edge,
-                            style.canvas.controls.edge,
-                        ));
+                        shapes.push(slot(track, style.canvas.controls.meter_radius, style));
                         let (low, high) = (position.clamp(0.0, 1.0).min(*zero), position.clamp(0.0, 1.0).max(*zero));
                         if high > low {
                             let bar = Rect::new(
                                 Point::new(track.x, track.y + track.height * (1.0 - high)),
                                 Size::new(track.width, track.height * (high - low)),
                             );
-                            // An ordinary meter bar's colour, so a meter
-                            // has one look whatever its family.
-                            let colour = meter_colour(high, style);
+                            // A value from zero is never a level, so it
+                            // takes the neutral fill with no zones.
+                            let colour = meter_fill(high, false, style);
                             shapes.push(Shape::new(
                                 bar,
                                 style.canvas.controls.meter_radius,
@@ -1105,9 +1221,9 @@ impl ControlGeometry {
                             ));
                         }
                     }
-                    WidgetViewKind::Meter { clips, .. } => {
-                        let track = meter_track(rect, *clips, style);
-                        if *clips {
+                    WidgetViewKind::Meter { clips, strip, .. } => {
+                        let track = meter_track(rect, *clips && !*strip, style);
+                        if *clips && !*strip {
                             // A ring when off and a filled square when on, so
                             // shape says it as well as colour (NFR-UX-03).
                             let centre = Point::new(rect.center_x(), rect.y + CLIP_ROW * 0.5);
@@ -1158,13 +1274,7 @@ impl ControlGeometry {
                             }),
                         );
                         for (track, rms, peak) in channels {
-                            shapes.push(Shape::new(
-                                track,
-                                style.canvas.controls.meter_radius,
-                                style.roles.light_off,
-                                style.surfaces.tile_edge,
-                                style.canvas.controls.edge,
-                            ));
+                            shapes.push(slot(track, style.canvas.controls.meter_radius, style));
                             let rms = rms.clamp(0.0, 1.0);
                             if rms > 0.0 {
                                 let height = track.height * rms;
@@ -1172,10 +1282,17 @@ impl ControlGeometry {
                                     Point::new(track.x, track.y + track.height - height),
                                     Size::new(track.width, height),
                                 );
+                                // A strip's meter is in the audio colour; one
+                                // with a clip light is on an output, a level.
+                                let colour = if *strip {
+                                    style.slot_meter()
+                                } else {
+                                    meter_fill(rms, *clips, style)
+                                };
                                 shapes.push(Shape::new(
                                     bar,
                                     style.canvas.controls.meter_radius,
-                                    meter_colour(rms, style),
+                                    colour,
                                     Color::TRANSPARENT,
                                     0.0,
                                 ));
@@ -1187,7 +1304,13 @@ impl ControlGeometry {
                                 let width = style.canvas.controls.peak_line;
                                 let line =
                                     Rect::new(Point::new(track.x, y - width / 2.0), Size::new(track.width, width));
-                                shapes.push(Shape::new(line, 0.0, style.surfaces.text, Color::TRANSPARENT, 0.0));
+                                // Above 0 dB a strip's output peak turns to the warning text.
+                                let colour = if *strip && peak >= 1.0 {
+                                    style.roles.warning_text
+                                } else {
+                                    style.surfaces.text
+                                };
+                                shapes.push(Shape::new(line, 0.0, colour, Color::TRANSPARENT, 0.0));
                             }
                         }
                     }
@@ -1196,14 +1319,7 @@ impl ControlGeometry {
                         // face's curve takes; dim text with none bound.
                         let line_colour = signal.map_or(style.surfaces.text_dim, |role| style.signal(role));
                         let plot = preview_plot(rect, style);
-                        shapes.push(Shape::new(
-                            plot,
-                            style.canvas.controls.display_radius,
-                            style.surfaces.tile,
-                            style.surfaces.tile_edge,
-                            style.canvas.controls.edge,
-                        ));
-                        let value = values.get(module.id, index);
+                        shapes.push(sunk(plot, style.canvas.controls.display_radius, style));
                         let samples = value.map_or(&[][..], |v| v.shape.as_slice());
                         lines.extend(preview_line(plot, samples, line_colour, style));
                         // Over it, so a part where the two meet shows the
@@ -1216,6 +1332,11 @@ impl ControlGeometry {
                     // (`data_view.rs`).
                     // A curve's picture is in that buffer too.
                     WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {}
+                    WidgetViewKind::Crossings(view) => shapes.extend(crossings::shapes(rect, view, value, style)),
+                    WidgetViewKind::Keys => {
+                        let keys = values.get(module.id, index).and_then(|v| v.keys.as_ref());
+                        shapes.extend(keys_shapes(rect, keys, style));
+                    }
                     WidgetViewKind::Face(face) => {
                         let value = values.get(module.id, index).and_then(|v| v.face.as_ref());
                         let bands: Vec<[f32; 2]> = face
@@ -1245,13 +1366,15 @@ impl ControlGeometry {
         }
         // A control with nothing behind it goes under a veil of the tile's
         // colour, drawn after every control shape and arc, so it reads as
-        // out of use (sub-patches.md, Empty slots).
+        // out of use (sub-patches.md, Empty slots). So does a control its
+        // inner mode does not use on a designed panel, which keeps its
+        // value and its edits (panels.md, Designed panels).
         for module in scene.modules() {
-            for index in 0..module.panel.widgets.len() {
+            for (index, widget) in module.panel.widgets.iter().enumerate() {
                 let Some(rect) = module.widget_bounds(index) else {
                     continue;
                 };
-                if values.get(module.id, index).is_some_and(|v| v.dimmed) {
+                if widget.unused.is_some() || values.get(module.id, index).is_some_and(|v| v.dimmed || v.quiet) {
                     let veil = style.veil();
                     shapes.push(Shape::new(
                         rect,
@@ -1304,12 +1427,19 @@ fn live_line(plot: Rect, samples: &[f32], style: &Style) -> impl Iterator<Item =
         .map(move |(from, to)| Segment::with_width(from, to, colour, plot, width, min_px))
 }
 
+/// A live shape's dashes along `points`, as a preview's live shape draws
+/// them, for a face that draws one too (module-faces.md, The contour form).
+pub(crate) fn live_dashes(points: &[Point], style: &Style) -> Vec<(Point, Point)> {
+    dashes::dashes(points, style.canvas.controls.live_shape_dash)
+}
+
 /// The box a preview draws in, in its widget's cell `rect`.
 fn preview_plot(rect: Rect, style: &Style) -> Rect {
-    let [side, top] = style.canvas.controls.plot_inset;
+    let controls = &style.canvas.controls;
+    let side = controls.box_inset[0];
     Rect::new(
-        Point::new(rect.x + side, rect.y + top),
-        Size::new(rect.width - 2.0 * side, rect.height - GRID - top - side),
+        Point::new(rect.x + side, rect.y),
+        Size::new(rect.width - 2.0 * side, rect.height - 2.0 * controls.box_below),
     )
 }
 
@@ -1427,27 +1557,39 @@ pub(crate) fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &S
 }
 
 /// A plain triangle pointing `pointing`, centred on `centre`: `base` wide
-/// at its back and half as deep, in the dim text colour. The canvas draws
-/// boxes, so it is thin strips, half an arrow's stroke each, that narrow
-/// evenly to the tip. A step grid's scrollbar ends in these: an arrow that
+/// at its back and half as deep, in the dim text colour. A list's down
+/// mark and a number's two small arrows are these too. The canvas draws
+/// boxes, so it is nested strips, each a quarter of an arrow's stroke
+/// longer and narrower than the last, that narrow evenly to the tip. A step grid's scrollbar ends in these: an arrow that
 /// steps one, not the stepped mark of a list (panel-widgets.md, Step grid,
 /// Scrolling).
 pub(crate) fn triangle(centre: Point, pointing: Pointing, base: f32, style: &Style) -> Vec<Shape> {
+    wedge(centre, pointing, [base, base / 2.0], style)
+}
+
+/// [`triangle`], `size[0]` wide at its back and `size[1]` deep.
+pub(crate) fn wedge(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> Vec<Shape> {
+    let [base, depth] = size;
     let controls = &style.canvas.controls;
-    let strip = controls.arrow[1] / 2.0;
-    let count = (base / 2.0 / strip).round().max(1.0);
+    // Thin strips, a quarter of an arrow's stroke, so the sides read as
+    // straight lines at 200% and not as steps.
+    let strip = controls.arrow[1] / 4.0;
+    let count = (depth / strip).round().max(1.0);
     let back = -count * strip / 2.0;
+    // Each strip reaches back to the base, so neighbours overlap and no
+    // soft edge falls between them: a seam would show as a light line. The
+    // colour is opaque, so the overlap does not show.
     (0..count as usize)
         .map(|i| {
             let i = i as f32;
             let width = base * (1.0 - i / count);
-            let along = back + i * strip;
+            let long = (i + 1.0) * strip;
             let across = -width / 2.0;
             let (at, size) = match pointing {
-                Pointing::Right => (Point::new(along, across), Size::new(strip, width)),
-                Pointing::Left => (Point::new(-along - strip, across), Size::new(strip, width)),
-                Pointing::Down => (Point::new(across, along), Size::new(width, strip)),
-                Pointing::Up => (Point::new(across, -along - strip), Size::new(width, strip)),
+                Pointing::Right => (Point::new(back, across), Size::new(long, width)),
+                Pointing::Left => (Point::new(-back - long, across), Size::new(long, width)),
+                Pointing::Down => (Point::new(across, back), Size::new(width, long)),
+                Pointing::Up => (Point::new(across, -back - long), Size::new(width, long)),
             };
             Shape::new(
                 Rect::new(Point::new(centre.x + at.x, centre.y + at.y), size),
@@ -1461,7 +1603,7 @@ pub(crate) fn triangle(centre: Point, pointing: Pointing, base: f32, style: &Sty
 }
 
 /// The arrow of a control whose value is past an end of its travel: beside
-/// that end of a knob's arc, outside its focus ring, on a fader's handle,
+/// that end of a knob's arc, inside its focus ring, on a fader's handle,
 /// and inside that edge of a number's box. Other controls have no travel to point past.
 fn beyond_mark(kind: &WidgetViewKind, rect: Rect, beyond: Beyond, style: &Style) -> Vec<Shape> {
     let controls = &style.canvas.controls;
@@ -1471,22 +1613,20 @@ fn beyond_mark(kind: &WidgetViewKind, rect: Rect, beyond: Beyond, style: &Style)
     };
     let mut size = controls.arrow;
     let (centre, pointing) = match kind {
-        // In the corner the ring's round corner leaves free, its end level
-        // with the ring's, so it stays with the dial and above the caption.
+        // Under the body, beside that end of the arc and inside the focus
+        // ring, so it stays with the dial and above the caption.
         WidgetViewKind::Knob { .. } => {
             size = controls.knob_arrow;
-            let [widest, stroke] = size;
-            let away = 1.5 * GRID - 1.5 * stroke;
             let dial = knob_centre(rect, style);
-            let end = dial.y + style.canvas.knob.focus_bottom;
-            (Point::new(dial.x + side * away, end - 0.5 * widest), level.0)
+            let [aside, under] = style.canvas.knob.beyond;
+            (Point::new(dial.x + side * aside, dial.y + under), level.0)
         }
         WidgetViewKind::Fader { vertical, .. } => {
             let handle = fader_handle(rect, *vertical, t, style);
             (handle.center(), if *vertical { level.1 } else { level.0 })
         }
         WidgetViewKind::Number { .. } => {
-            let area = number_box(rect, style);
+            let area = number_area(kind, rect, style);
             let away = area.width * 0.5 - controls.arrow[0] * 0.5;
             (Point::new(area.center_x() + side * away, area.center_y()), level.0)
         }
@@ -1502,18 +1642,22 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
     let (dot, ring) = (style.canvas.controls.modulation_dot, style.canvas.knob.ring);
     match (kind, mark) {
         (_, ModulationMark::None)
-        | (WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. }, ModulationMark::Range { .. }) => None,
+        | (
+            WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. },
+            ModulationMark::Range { .. },
+        ) => None,
         // An XY pad draws a mark at each edge.
         (WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. }, _) => None,
         // Displays have no parameter, so no assignments.
         (
-            WidgetViewKind::Light
+            WidgetViewKind::Light { .. }
+            | WidgetViewKind::Ring { .. }
             | WidgetViewKind::Readout { .. }
             | WidgetViewKind::Meter { .. }
             | WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
-            | WidgetViewKind::XyScope
+            | WidgetViewKind::XyScope { .. }
             | WidgetViewKind::Shape { .. },
             _,
         ) => None,
@@ -1524,23 +1668,114 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
     }
 }
 
+/// A light at brightness `position`: a round light by its name, or a lamp
+/// cell when it stands `beside` a jack (module-faces.md, A lamp beside one
+/// jack).
+fn light(rect: Rect, name: NameSide, beside: bool, position: f32, style: &Style) -> Vec<Shape> {
+    if beside {
+        return crate::face::lamps::port_lamp(rect, position, style);
+    }
+    let b = position.clamp(0.0, 1.0);
+    vec![circle(
+        light_centre(rect, name, style),
+        style.canvas.controls.light,
+        style.lamp_fill(b),
+        style.light(b),
+        style.canvas.controls.light_edge,
+    )]
+}
+
+/// Where a number shows how far its modulation reaches: a thin line inside
+/// the foot of its box, or under a symbol's value. Its left end is the
+/// parameter's lowest setting and its right end the highest.
+fn reach_track(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Rect {
+    let controls = &style.canvas.controls;
+    let boxed = match kind {
+        WidgetViewKind::Number { symbol: None, name, .. } => control_box(rect, *name, style),
+        _ => rect,
+    };
+    let [side, foot] = controls.reach_inset;
+    let height = controls.reach_bar;
+    Rect::new(
+        Point::new(boxed.x + side, boxed.y + boxed.height - foot - height),
+        Size::new((boxed.width - 2.0 * side).max(0.0), height),
+    )
+}
+
+/// A number's modulation: a bar from the lowest to the highest value it can
+/// reach, and an upright line at the value now (panel-widgets.md, Number,
+/// Modulation). It only shows: a press there works the number.
+fn reach_marks(
+    kind: &WidgetViewKind,
+    rect: Rect,
+    mark: ModulationMark,
+    live: Option<f32>,
+    style: &Style,
+) -> Vec<Shape> {
+    let ModulationMark::Range { low, high } = mark else {
+        return Vec::new();
+    };
+    let (track, [width, height]) = (reach_track(kind, rect, style), style.canvas.controls.reach_now);
+    let (low, high) = (low.clamp(0.0, 1.0), high.clamp(0.0, 1.0));
+    let bar = Rect::new(
+        Point::new(track.x + track.width * low, track.y),
+        Size::new((track.width * (high - low)).max(track.height), track.height),
+    );
+    let mut shapes = vec![Shape::new(
+        bar,
+        track.height * 0.5,
+        style.roles.assignment,
+        Color::TRANSPARENT,
+        0.0,
+    )];
+    if let Some(live) = live {
+        let at = track.x + track.width * live.clamp(0.0, 1.0);
+        let line = Rect::new(
+            Point::new(at - width * 0.5, track.center_y() - height * 0.5),
+            Size::new(width, height),
+        );
+        shapes.push(Shape::new(
+            line,
+            width * 0.5,
+            style.surfaces.text,
+            Color::TRANSPARENT,
+            0.0,
+        ));
+    }
+    shapes
+}
+
 /// Where a control's modulation dot goes: next to the control, clear of its
 /// value and caption.
 pub fn modulation_dot_centre(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Point {
     match kind {
-        // In the gap at the bottom of the ring, clear of the knob body.
+        // On a face's title band: on the control's top right corner, as a
+        // badge. Beside it there is only the band's inset before the well's
+        // edge, and the face's picture under it.
+        WidgetViewKind::Toggle {
+            name: NameSide::OnFace, ..
+        } => {
+            let track = toggle_track(rect, NameSide::OnFace, style);
+            Point::new(track.x + track.width, track.y)
+        }
+        _ if kind.name_side() == NameSide::OnFace => {
+            let control = control_box(rect, NameSide::OnFace, style);
+            Point::new(control.x + control.width, control.y)
+        }
+        // At the top right, between the ring and the focus ring: the name
+        // stands too near the bottom of the ring to leave room there.
         WidgetViewKind::Knob { .. } => {
             let c = knob_centre(rect, style);
-            Point::new(
-                c.x,
-                c.y + style.canvas.knob.radius + style.canvas.controls.knob_dot_below,
-            )
+            let [right, up] = style.canvas.controls.knob_dot;
+            Point::new(c.x + right, c.y - up)
         }
         // In the middle of the bar's place beside the track.
         WidgetViewKind::Fader { vertical, .. } => fader_bar_point(rect, *vertical, 0.5, style),
+        // In the middle of its reach bar's line.
+        WidgetViewKind::Number { .. } => reach_track(kind, rect, style).center(),
         // Right of the track.
-        WidgetViewKind::Toggle => {
-            let track = toggle_track(rect, style);
+        WidgetViewKind::Toggle { name, .. } => {
+            let track = toggle_track(rect, *name, style);
             let [inset, _] = style.canvas.controls.dot_inset;
             let beside = track.x + track.width + style.canvas.controls.toggle_dot_away;
             Point::new(beside.min(rect.x + rect.width - inset), track.y + track.height * 0.5)
@@ -1552,6 +1787,23 @@ pub fn modulation_dot_centre(kind: &WidgetViewKind, rect: Rect, style: &Style) -
             Point::new(rect.x + rect.width - right, rect.y + top)
         }
     }
+}
+
+/// An XY pad's focus ring, round the square and the bars on its left and
+/// bottom edges, for a stroke `focus.width * px` wide, where `px` is one
+/// screen pixel in canvas units. The stroke is drawn in screen pixels, so
+/// below 100% zoom it is wider in canvas units, and the ring stands further
+/// out so the stroke still covers neither bar.
+pub(crate) fn xy_focus_ring(rect: Rect, px: f32, style: &Style) -> Rect {
+    let controls = &style.canvas.controls;
+    let area = xy_area(rect, style);
+    let stroke = style.chrome.focus.width * px;
+    let away = controls.xy_bar_away + controls.xy_bar * 0.5 + stroke;
+    let over = style.chrome.focus.gap * px + stroke;
+    Rect::new(
+        Point::new(area.x - away, area.y - over),
+        Size::new(area.width + 2.0 * away, area.height + over + away),
+    )
 }
 
 /// Centre of a knob's dial: in the top rows of its 3 × 3 cell.
@@ -1581,22 +1833,25 @@ pub fn knob_range_ring(rect: Rect, style: &Style) -> (Point, f32) {
     (knob_centre(rect, style), (reach.start() + reach.end()) * 0.5)
 }
 
-/// True for a toggle or a light in a cell as tall as a knob's, beside knobs
-/// (panels.md, A given size).
-pub(crate) fn beside_knobs(rect: Rect) -> bool {
-    rect.height >= 3.0 * GRID
+/// The middle of what a switch, a light, a list, or a number draws: level
+/// with the dials when its name is below it, and under its name otherwise
+/// (panels.md, Two kinds of row).
+fn named_centre(rect: Rect, name: NameSide, style: &Style) -> f32 {
+    let controls = &style.canvas.controls;
+    match name {
+        // Inset from the well's top, inside the face, not on its rim.
+        NameSide::OnFace => rect.y + style.chrome.space.row + controls.button_height / 2.0,
+        // Level with a step grid's row, or with a strip above it, the box is
+        // alone in its cell.
+        _ if rect.height < 2.5 * GRID => rect.center_y(),
+        NameSide::Below => knob_centre(rect, style).y,
+        NameSide::Above => rect.y + controls.box_inset[1] + controls.button_height / 2.0,
+    }
 }
 
-/// Centre of a light: in the top row of its 3 × 2 cell, or level with the
-/// dials beside it.
-pub(crate) fn light_centre(rect: Rect, style: &Style) -> Point {
-    if beside_knobs(rect) {
-        return knob_centre(rect, style);
-    }
-    Point::new(
-        rect.x + rect.width * 0.5,
-        rect.y + GRID * 0.5 + style.canvas.controls.light_drop,
-    )
+/// Centre of a light.
+pub(crate) fn light_centre(rect: Rect, name: NameSide, style: &Style) -> Point {
+    Point::new(rect.center_x(), named_centre(rect, name, style))
 }
 
 /// The bar of a meter: a narrow column in its 3 × 6 cell, above the label
@@ -1618,22 +1873,88 @@ pub(crate) fn meter_hold_centre(rect: Rect) -> Point {
 /// The height of the row that holds a meter's clip light.
 pub(crate) const CLIP_ROW: f32 = GRID;
 
-/// Meter level, from 0 to 1, for a decibel value (-60 dB to 0 dB).
-fn level_of_db(db: f32) -> f32 {
-    (db + 60.0) / 60.0
+/// A metering fader's slot: sunk, with the level after the fader rising
+/// from the bottom in the audio colour and a peak hold line in the text
+/// colour; dark, with no level, while the strip is not heard
+/// (module-faces.md, Levels).
+fn slot_meter_shapes(track: Rect, vertical: bool, meter: SlotMeter, style: &Style) -> Vec<Shape> {
+    let radius = style.canvas.controls.track_radius;
+    let mut shapes = vec![slot(track, radius, style)];
+    if !meter.heard {
+        shapes.push(Shape::new(
+            track,
+            radius,
+            style.slot_silenced(),
+            Color::TRANSPARENT,
+            0.0,
+        ));
+        return shapes;
+    }
+    let rms = meter.rms.clamp(0.0, 1.0);
+    if rms > 0.0 {
+        shapes.push(Shape::new(
+            fader_span(track, vertical, 0.0, rms),
+            radius,
+            style.slot_meter(),
+            Color::TRANSPARENT,
+            0.0,
+        ));
+    }
+    let peak = meter.peak.clamp(rms, 1.0);
+    if peak > 0.0 {
+        let width = style.canvas.controls.peak_line;
+        let line = if vertical {
+            let y = track.y + track.height * (1.0 - peak);
+            Rect::new(Point::new(track.x, y - width / 2.0), Size::new(track.width, width))
+        } else {
+            let x = track.x + track.width * peak;
+            Rect::new(Point::new(x - width / 2.0, track.y), Size::new(width, track.height))
+        };
+        let colour = if meter.over {
+            style.roles.warning_text
+        } else {
+            style.surfaces.text
+        };
+        shapes.push(Shape::new(line, 0.0, colour, Color::TRANSPARENT, 0.0));
+    }
+    shapes
 }
 
-/// Green below -12 dB, amber up to -3 dB, red above (panels.md, Meter
-/// widget).
-pub(crate) fn meter_colour(level: f32, style: &Style) -> Color {
-    let zone = if level < level_of_db(-12.0) {
-        MeterZone::Low
-    } else if level < level_of_db(-3.0) {
-        MeterZone::Middle
-    } else {
-        MeterZone::High
-    };
-    style.meter(zone)
+/// The keys of a Keys widget: white keys first, then the black keys over
+/// them, each held key in the amber of its own kind, and a dot at the foot
+/// of each latched key (panel-widgets.md, Keys). The gaps are the tile's
+/// colour showing between the keys, so a key has no edge.
+fn keys_shapes(rect: Rect, keys: Option<&crate::KeysValue>, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let surfaces = &style.surfaces;
+    let order = (0..crate::keys::KEYS)
+        .filter(|&key| !crate::keys::is_black(key))
+        .chain((0..crate::keys::KEYS).filter(|&key| crate::keys::is_black(key)));
+    let mut shapes = Vec::with_capacity(crate::keys::KEYS + 2);
+    for key in order {
+        let black = crate::keys::is_black(key);
+        let held = keys.is_some_and(|k| k.is_held(key));
+        let away = keys.is_some_and(|k| k.is_away(key));
+        let fill = match (black, held, away) {
+            (false, false, _) => surfaces.key_white,
+            (true, false, _) => surfaces.key_black,
+            (false, true, false) => surfaces.key_held_white,
+            (true, true, false) => surfaces.key_held_black,
+            (false, true, true) => surfaces.key_away_white,
+            (true, true, true) => surfaces.key_away_black,
+        };
+        let body = crate::keys::key_rect(rect, key, style);
+        shapes.push(Shape::new(body, controls.key_radius, fill, fill, 0.0));
+        if keys.is_some_and(|k| k.is_latched(key)) {
+            // Against the held fill: the light of a white key on a dark
+            // amber, the dark of a black key on a bright one.
+            let dot = if black { surfaces.key_black } else { surfaces.key_white };
+            let size = controls.key_dot;
+            let centre = Point::new(body.center_x(), body.y + body.height - size * 1.5);
+            shapes.push(circle(centre, size * 0.5, dot, dot, 0.0));
+        }
+    }
+    shapes
 }
 
 /// The keyboard focus ring of a control, and its corner radius: around the
@@ -1667,7 +1988,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         // it is clear of the tile's edge (panels.md, A given size).
         WidgetViewKind::Fader { vertical: true, .. } => {
             let drawn = fader_drawn(rect, true, style);
-            let width = drawn.width.min(2.0 * GRID);
+            let width = drawn.width.min(2.5 * GRID);
             (
                 Rect::new(
                     Point::new(drawn.center_x() - width * 0.5, drawn.y),
@@ -1677,49 +1998,78 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
             )
         }
         WidgetViewKind::Fader { vertical: false, .. } => (fader_drawn(rect, false, style), plain.radius),
-        WidgetViewKind::XyPad { .. } => (fader_drawn(rect, true, style), plain.radius),
-        WidgetViewKind::Range { vertical, .. } => (fader_drawn(rect, *vertical, style), plain.radius),
-        WidgetViewKind::Toggle => (toggle_track(rect, style).expand(round.gap), round.radius),
-        WidgetViewKind::Number { .. } => (number_box(rect, style).expand(boxed.gap), boxed.radius),
-        WidgetViewKind::Select { .. } => (select_box(rect, style).expand(boxed.gap), boxed.radius),
-        // The segments, below the caption row.
-        WidgetViewKind::Segmented { options, .. } => {
-            let first = segment_rect(rect, 0, options.len(), style);
-            let last = segment_rect(rect, options.len().saturating_sub(1), options.len(), style);
-            (
-                first.union(last).expand(controls.focus_segments.gap),
-                controls.focus_segments.radius,
-            )
-        }
+        // Round the square and the bars on its left and bottom edges, not
+        // the cell, which is wider. Over the square there is no bar, only
+        // the focus ring's own gap, so it is clear of what is above.
+        WidgetViewKind::XyPad { .. } => (xy_focus_ring(rect, 1.0, style), plain.radius),
+        WidgetViewKind::Range { vertical, .. } => (fader_drawn(range_cell(kind, rect, style), *vertical, style), plain.radius),
+        WidgetViewKind::Toggle { letter: Some(_), name } => (letter_button(rect, *name, style).expand(boxed.gap), boxed.radius),
+        WidgetViewKind::Toggle { name, .. } => (toggle_track(rect, *name, style).expand(round.gap), round.radius),
+        WidgetViewKind::Number { .. } => (number_area(kind, rect, style), boxed.radius),
+        WidgetViewKind::Select { .. } => (control_box(rect, kind.name_side(), style).expand(boxed.gap), boxed.radius),
         WidgetViewKind::Button => (button_body(rect, style).expand(round.gap), round.radius),
-        // The options, below the caption row.
-        WidgetViewKind::Radio { .. } => (
-            Rect::new(
-                Point::new(rect.x, rect.y + GRID),
-                Size::new(rect.width, rect.height - GRID),
-            )
-            .expand(plain.gap),
-            plain.radius,
-        ),
+        // Round the whole keyboard; the focused key has its own ring and
+        // bar inside (panel-widgets.md, Keys).
+        WidgetViewKind::Keys => (rect.expand(plain.gap), plain.radius),
         // Displays and notes never take focus.
-        WidgetViewKind::Light
+        WidgetViewKind::Light { .. }
+        | WidgetViewKind::Ring { .. }
         | WidgetViewKind::Readout { .. }
         | WidgetViewKind::Meter { .. }
         | WidgetViewKind::Scope { .. }
         | WidgetViewKind::LevelHistory
         | WidgetViewKind::Spectrum
-        | WidgetViewKind::XyScope
+        | WidgetViewKind::XyScope { .. }
         | WidgetViewKind::Shape { .. }
         | WidgetViewKind::Note { .. }
         // A curve is no focus stop, so it takes no ring.
         | WidgetViewKind::Curve(_) => (rect.expand(plain.gap), plain.radius),
-        // A step grid is a focus stop, but the overlay places its ring in
-        // screen pixels, wholly outside it (`overlay.rs`).
-        WidgetViewKind::Grid(_) => (rect.expand(plain.gap), plain.radius),
+        // A step grid and a crossing grid are focus stops, but the overlay
+        // places a ring in screen pixels, wholly outside it (`overlay.rs`).
+        WidgetViewKind::Grid(_) | WidgetViewKind::Crossings(_) => (rect.expand(plain.gap), plain.radius),
         // Inside its own area, so it never covers a port row or a control
         // (module-faces.md, A face as a focus stop). The overlay keeps the
         // inset in screen pixels.
         WidgetViewKind::Face(_) => (rect.expand(-crate::face::FOCUS_INSET), style.faces.well.radius),
+    }
+}
+
+/// MIDI learn's armed mark on a control that also has the focus ring, inside
+/// that ring, so the focus stays the outer mark (visual-system.md, Marks on
+/// controls).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ArmedInFocus {
+    /// A whole ring: its outer box and its corner radius.
+    Ring(Rect, f32),
+    /// A bar at each end of a list's or a number's box. Their text fills the
+    /// box's height and their caption stands close above it, so a second ring
+    /// would cover letters inside the focus ring or outside it.
+    Ends([Rect; 2]),
+}
+
+/// Where the armed mark goes inside the focus ring of a control, at `px`
+/// world units a screen pixel.
+pub fn armed_in_focus(kind: &WidgetViewKind, rect: Rect, style: &Style, px: f32) -> ArmedInFocus {
+    let (ring, radius) = focus_ring(kind, rect, style);
+    let focus = style.chrome.focus.width * px;
+    let inner = ring.expand(-focus);
+    match kind {
+        WidgetViewKind::Select { .. } | WidgetViewKind::Number { .. } => {
+            let width = style.canvas.learn_armed_width * px;
+            // In a symbol's cell the bars run down the symbol and end a
+            // little above its value's digits, so the value stays whole
+            // while it changes (designer, 2026-12-21).
+            let height = if matches!(kind, WidgetViewKind::Number { symbol: Some(_), .. }) {
+                let digits =
+                    symbol_value_centre(rect, style).y - loom_style::text::ABOVE_MIDDLE * crate::tile_text::LABEL_SIZE;
+                digits - style.canvas.controls.symbol_clear * px - inner.y
+            } else {
+                inner.height
+            };
+            let bar = |x: f32| Rect::new(Point::new(x, inner.y), Size::new(width, height));
+            ArmedInFocus::Ends([bar(inner.x), bar(inner.x + inner.width - width)])
+        }
+        _ => ArmedInFocus::Ring(inner, (radius - focus).max(0.0)),
     }
 }
 
@@ -1728,6 +2078,14 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
 pub(crate) fn fader_track(rect: Rect, vertical: bool, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
     let (width, inset) = (controls.track_width, controls.track_inset);
+    if is_short_bar(rect, vertical) {
+        // A pan bar: across the middle of its two rows, near their ends.
+        let inset = controls.pan_inset;
+        return Rect::new(
+            Point::new(rect.x + inset, rect.center_y() - width / 2.0),
+            Size::new(rect.width - 2.0 * inset, width),
+        );
+    }
     if vertical {
         Rect::new(
             Point::new(rect.center_x() - width / 2.0, rect.y + inset),
@@ -1739,6 +2097,12 @@ pub(crate) fn fader_track(rect: Rect, vertical: bool, style: &Style) -> Rect {
             Size::new(rect.width - 2.0 * inset, width),
         )
     }
+}
+
+/// True for a horizontal fader only two rows high, such as a mixer strip's
+/// pan bar, which has no caption row (module-faces.md, The Levels face).
+pub(crate) fn is_short_bar(rect: Rect, vertical: bool) -> bool {
+    !vertical && rect.height < 3.0 * GRID
 }
 
 /// The part of a track from position `low` to position `high`.
@@ -1766,6 +2130,8 @@ pub(crate) fn fader_handle(rect: Rect, vertical: bool, t: f32, style: &Style) ->
     };
     let [width, height] = if vertical {
         style.canvas.controls.upright_handle
+    } else if is_short_bar(rect, vertical) {
+        style.canvas.controls.pan_handle
     } else {
         style.canvas.controls.fader_handle
     };
@@ -2125,7 +2491,9 @@ impl RangeGrab {
 /// `None` for any other widget.
 pub fn part_bounds(kind: &WidgetViewKind, rect: Rect, position: f32, part: ControlPart, style: &Style) -> Option<Rect> {
     match kind {
-        WidgetViewKind::Range { vertical, .. } => Some(range_handle(rect, *vertical, position, style)),
+        WidgetViewKind::Range { vertical, .. } => {
+            Some(range_handle(range_cell(kind, rect, style), *vertical, position, style))
+        }
         WidgetViewKind::XyPad { .. } => {
             let area = xy_area(rect, style);
             let at = if part == ControlPart::Second {
@@ -2144,113 +2512,207 @@ pub fn part_bounds(kind: &WidgetViewKind, rect: Rect, position: f32, part: Contr
 
 /// An XY pad's square: above the caption row, with room at the left and at
 /// the bottom for the modulation bars.
-pub fn xy_area(rect: Rect, style: &Style) -> Rect {
-    let away = style.canvas.controls.xy_bar_away + style.canvas.controls.xy_bar;
-    let inset = style.canvas.controls.xy_inset;
-    let side = (rect.height - GRID - away - inset).min(rect.width - 2.0 * away);
-    Rect::new(
-        Point::new(rect.center_x() - side * 0.5, rect.y + inset),
-        Size::new(side, side),
-    )
-}
-
-/// The world point of the pad's point at these positions: `x` grows to the
-/// right, and `y` grows upward.
-pub(crate) fn xy_point(area: Rect, x: f32, y: f32) -> Point {
-    Point::new(area.x + area.width * x, area.y + area.height * (1.0 - y))
-}
-
-/// The positions of a world point on the pad, inside its square.
-pub(crate) fn xy_position(area: Rect, world: Point) -> (f32, f32) {
-    (
-        ((world.x - area.x) / area.width).clamp(0.0, 1.0),
-        (1.0 - (world.y - area.y) / area.height).clamp(0.0, 1.0),
-    )
-}
-
-/// The modulation bar of one axis, from position `low` to `high`: along the
-/// bottom edge for `x`, and along the left edge for `y`.
-fn xy_bar(area: Rect, part: ControlPart, low: f32, high: f32, style: &Style) -> Rect {
-    let width = style.canvas.controls.xy_bar;
-    if part == ControlPart::Second {
-        Rect::new(
-            Point::new(
-                area.x - style.canvas.controls.xy_bar_away - width * 0.5,
-                area.y + area.height * (1.0 - high),
-            ),
-            Size::new(width, area.height * (high - low)),
-        )
-    } else {
-        Rect::new(
-            Point::new(
-                area.x + area.width * low,
-                area.y + area.height + style.canvas.controls.xy_bar_away - width * 0.5,
-            ),
-            Size::new(area.width * (high - low), width),
-        )
-    }
-}
-
-/// The point at position `t` on one axis's bar. With `t` at 0.5, tests and
-/// scripts press here to drag depth.
-pub fn xy_edge_point(area: Rect, part: ControlPart, t: f32, style: &Style) -> Point {
-    if part == ControlPart::Second {
-        Point::new(
-            area.x - style.canvas.controls.xy_bar_away,
-            area.y + area.height * (1.0 - t),
-        )
-    } else {
-        Point::new(
-            area.x + area.width * t,
-            area.y + area.height + style.canvas.controls.xy_bar_away,
-        )
-    }
-}
-
-/// The axis whose modulation bar, or its place, is under `world`. There a
-/// drag changes depth, not the value.
-pub(crate) fn xy_bar_at(area: Rect, world: Point, style: &Style) -> Option<ControlPart> {
-    let beside = |distance: f32| {
-        let away = style.canvas.controls.xy_bar_away;
-        (away - BAR_REACH_ACROSS..=away + BAR_REACH_ACROSS).contains(&distance)
+/// The two arms of the L-shaped tick in corner `corner` of an XY pad's
+/// `area`, top left, top right, bottom left, then bottom right: a line
+/// `line` wide along each edge, from the corner inward (panel-widgets.md,
+/// XY pad).
+pub fn corner_tick(area: Rect, corner: usize, line: f32, style: &Style) -> [Rect; 2] {
+    let (length, inset) = (
+        style.canvas.controls.corner_tick,
+        style.canvas.controls.corner_tick_inset,
+    );
+    let left = area.x + inset;
+    let right = area.x + area.width - inset;
+    let top = area.y + inset;
+    let bottom = area.y + area.height - inset;
+    let (x, y) = match corner {
+        0 => (left, top),
+        1 => (right - line, top),
+        2 => (left, bottom - line),
+        _ => (right - line, bottom - line),
     };
-    let along_x = area.x - BAR_REACH_ALONG <= world.x && world.x <= area.x + area.width + BAR_REACH_ALONG;
-    let along_y = area.y - BAR_REACH_ALONG <= world.y && world.y <= area.y + area.height + BAR_REACH_ALONG;
-    if along_x && beside(world.y - (area.y + area.height)) {
-        Some(ControlPart::Main)
-    } else if along_y && beside(area.x - world.x) {
-        Some(ControlPart::Second)
+    // Each arm runs from the corner's own point into the pad.
+    let across_x = if corner.is_multiple_of(2) { x } else { right - length };
+    let down_y = if corner < 2 { y } else { bottom - length };
+    [
+        Rect::new(Point::new(across_x, y), Size::new(length, line)),
+        Rect::new(Point::new(x, down_y), Size::new(line, length)),
+    ]
+}
+
+/// The box of a list or a number, at the box height of the shared measures,
+/// on the side of its name `name` gives.
+pub(crate) fn control_box(rect: Rect, name: NameSide, style: &Style) -> Rect {
+    let controls = &style.canvas.controls;
+    let (side, height) = (controls.box_inset[0], controls.button_height);
+    // On a face, inset from the well's side as from its top.
+    let left = if name == NameSide::OnFace {
+        style.chrome.space.row
     } else {
-        None
+        side
+    };
+    Rect::new(
+        Point::new(rect.x + left, named_centre(rect, name, style) - height / 2.0),
+        Size::new(rect.width - left - side, height),
+    )
+}
+
+/// What a number draws in its cell, for its focus ring and its arrows: its
+/// box with the ring's gap, or a symbol's whole cell inside its well.
+fn number_area(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Rect {
+    let controls = &style.canvas.controls;
+    match kind {
+        WidgetViewKind::Number { symbol: Some(_), .. } => rect.expand(-controls.symbol_inset),
+        _ => control_box(rect, kind.name_side(), style).expand(controls.focus_box.gap),
     }
 }
 
-/// The axis whose edge is nearest `world`: the bottom edge for `x`, and the
-/// left edge for `y`. A dropped cable goes to it (panel-widgets.md, XY pad).
-pub(crate) fn xy_nearest_edge(area: Rect, world: Point) -> ControlPart {
-    let bottom = (area.y + area.height - world.y).abs();
-    let left = (world.x - area.x).abs();
-    if bottom <= left {
-        ControlPart::Main
-    } else {
-        ControlPart::Second
+/// True for the first symbol of a row of them that touch: it draws the one
+/// well they share.
+fn opens_symbols(widgets: &[WidgetView], index: usize) -> bool {
+    let at = &widgets[index];
+    !widgets
+        .iter()
+        .any(|w| is_symbol(w) && w.y == at.y && w.x + w.size().0 == at.x)
+}
+
+/// True for a symbol over a value that shows.
+fn is_symbol(widget: &WidgetView) -> bool {
+    !widget.hidden && matches!(widget.kind, WidgetViewKind::Number { symbol: Some(_), .. })
+}
+
+/// The well shared by the symbols that touch in a row, from the one at
+/// `index` on.
+fn symbol_well(module: &crate::scene::ModuleView, index: usize) -> Option<Rect> {
+    let widgets = &module.panel.widgets;
+    let mut well = module.widget_bounds(index)?;
+    let (mut end, y) = (widgets[index].x + widgets[index].size().0, widgets[index].y);
+    while let Some(next) = widgets.iter().position(|w| is_symbol(w) && w.y == y && w.x == end) {
+        well = well.union(module.widget_bounds(next)?);
+        end = widgets[next].x + widgets[next].size().0;
     }
+    // Inset at the top as at the sides, so a row of symbols under a face
+    // stands apart from it, as every other box does (panel-widgets.md, Number).
+    Some(Rect::new(
+        Point::new(well.x + style_side(), well.y + style_side()),
+        Size::new(well.width - 2.0 * style_side(), well.height - style_side()),
+    ))
 }
 
-/// The outline that shows which edge takes a dropped cable.
-pub(crate) fn xy_edge_ring(area: Rect, part: ControlPart, style: &Style) -> Rect {
-    xy_bar(area, part, 0.0, 1.0, style).expand(1.5)
+/// How far a box stands inside its cell: layout, so from the one definition.
+fn style_side() -> f32 {
+    loom_style::DARK.canvas.controls.box_inset[0]
 }
 
-/// How many screen pixels make an XY pad's full range: its square on screen,
-/// and at least 200 pixels, as for a fader.
-pub(crate) fn xy_throw(area: Rect, zoom: f32) -> f32 {
-    (area.width * zoom).max(MIN_THROW)
+/// A symbol's two lines in its cell: the whole shape, and the part its value
+/// changes over it (panel-widgets.md, Symbol over a value).
+fn symbol_lines(rect: Rect, symbol: &SymbolLines, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let [width, height] = controls.symbol;
+    let (left, top) = (rect.center_x() - width / 2.0, rect.y + controls.symbol_top);
+    let at = |[x, y]: [f32; 2]| Point::new(left + width * x, top + height * (1.0 - y));
+    let line = |points: &'static [[f32; 2]], colour: Color| {
+        points
+            .windows(2)
+            .map(move |ends| crate::face::phase_ring::segment(at(ends[0]), at(ends[1]), controls.symbol_line, colour))
+    };
+    line(symbol.rest, style.surfaces.control_edge)
+        .chain(line(symbol.lit, style.roles.value))
+        .collect()
 }
 
-/// A number's box, leaving a caption row above it.
+/// Where a symbol's lines are drawn in its cell, with the width of a line
+/// round them: what its name covers while it has the focus.
+pub(crate) fn symbol_area(rect: Rect, style: &Style) -> Rect {
+    let controls = &style.canvas.controls;
+    let [width, height] = controls.symbol;
+    Rect::new(
+        Point::new(rect.center_x() - width / 2.0, rect.y + controls.symbol_top),
+        Size::new(width, height),
+    )
+    .expand(controls.symbol_line)
+}
+
+/// The middle of a symbol's value text in its cell.
+pub(crate) fn symbol_value_centre(rect: Rect, style: &Style) -> Point {
+    Point::new(rect.center_x(), rect.y + style.canvas.controls.symbol_value)
+}
+
+/// The face of a button with a letter on it: the box height, inside its
+/// cell.
+pub(crate) fn letter_button(rect: Rect, name: NameSide, style: &Style) -> Rect {
+    control_box(rect, name, style)
+}
+
+/// A readout's box, leaving a caption row above it.
 pub(crate) fn number_box(rect: Rect, style: &Style) -> Rect {
     select_box(rect, style)
+}
+
+/// The thin track under a readout's text, which its strip fills.
+fn readout_track(rect: Rect, style: &Style) -> Rect {
+    let under = readout_box(rect, false, style);
+    let height = style.canvas.controls.readout_strip;
+    Rect::new(
+        Point::new(under.x, under.y + under.height - height),
+        Size::new(under.width, height),
+    )
+}
+
+/// A readout's strip (panel-widgets.md, Readout, Strip): `place`, 0 to 1,
+/// as a bar in the phase colour along the inside of the box's bottom edge,
+/// from the left. At 0 it draws nothing, so a cycle with no place to show
+/// (its module writes 0) shows no bar.
+pub fn readout_strip(rect: Rect, place: f32, style: &Style) -> Option<Shape> {
+    let place = if place.is_finite() { place.clamp(0.0, 1.0) } else { 0.0 };
+    if place <= 0.0 {
+        return None;
+    }
+    let track = readout_track(rect, style);
+    let width = (track.width * place).max(track.height);
+    Some(Shape::new(
+        Rect::new(track.position(), Size::new(width, track.height)),
+        track.height / 2.0,
+        style.roles.phase,
+        Color::TRANSPARENT,
+        0.0,
+    ))
+}
+
+/// A ring widget's marks in `rect` (panel-widgets.md, Ring): the track in
+/// the edge colour, the part of the cycle played in the phase colour, from
+/// the top clockwise, and the hand at the step playing, `step` counted from
+/// 1 out of `steps`. Step 0 plays nothing and draws the track alone. The
+/// circles go to `arcs`; the hand is returned.
+pub fn ring_shapes(rect: Rect, steps: u16, step: f32, style: &Style, arcs: &mut Vec<ArcShape>) -> Option<Shape> {
+    let [radius, width] = style.canvas.controls.cycle_ring;
+    let centre = rect.center();
+    let tau = std::f32::consts::TAU;
+    arcs.push(ArcShape::new(
+        centre,
+        radius,
+        width,
+        0.0,
+        tau,
+        style.surfaces.control_edge,
+    ));
+    if step < 1.0 || steps == 0 {
+        return None;
+    }
+    let place = ((step.round() - 1.0) / f32::from(steps)).clamp(0.0, 1.0);
+    if place > 0.0 {
+        arcs.push(ArcShape::new(
+            centre,
+            radius,
+            width,
+            0.0,
+            tau * place,
+            style.roles.phase,
+        ));
+    }
+    let hand = crate::face::phase_ring::polar(centre, radius, place);
+    let inner = crate::face::phase_ring::polar(centre, radius * 0.35, place);
+    Some(crate::face::phase_ring::segment(inner, hand, width, style.faces.now))
 }
 
 /// True for a select list that is drawn but opens for nobody: an app list
@@ -2261,7 +2723,22 @@ pub(crate) fn opens_nothing(widget: &WidgetView) -> bool {
     widget.inert || widget.app_list().is_some_and(|list| list.inert.is_some())
 }
 
-/// The closed select box, leaving a caption row above it.
+/// A readout's box: as a number box's, in the widget's first two rows. A
+/// status line takes the row under it (panel-widgets.md, Readout).
+pub(crate) fn readout_box(rect: Rect, status: bool, style: &Style) -> Rect {
+    let rows = if status {
+        Rect::new(rect.position(), Size::new(rect.width, rect.height - GRID))
+    } else {
+        rect
+    };
+    if status {
+        // With a status line it has no name above it, so it stands alone.
+        return control_box(rows, NameSide::Above, style);
+    }
+    number_box(rows, style)
+}
+
+/// A readout's box in its cell.
 pub(crate) fn select_box(rect: Rect, style: &Style) -> Rect {
     let [side, top] = style.canvas.controls.box_inset;
     Rect::new(
@@ -2273,95 +2750,119 @@ pub(crate) fn select_box(rect: Rect, style: &Style) -> Rect {
     )
 }
 
-/// The face of a button: its whole cell, with its caption on it
+/// The face of a button: the width of its cell, with its caption on it
 /// (panels.md, Panel layout, principle 10).
 pub(crate) fn button_body(rect: Rect, style: &Style) -> Rect {
-    let inset = style.canvas.controls.button_inset;
+    let (inset, height) = (style.canvas.controls.button_inset, style.canvas.controls.button_height);
+    let middle = named_centre(rect, NameSide::Above, style);
     Rect::new(
-        Point::new(rect.x + inset, rect.y + inset),
-        Size::new(rect.width - 2.0 * inset, rect.height - 2.0 * inset),
+        Point::new(rect.x + inset, middle - height / 2.0),
+        Size::new(rect.width - 2.0 * inset, height),
     )
 }
 
-/// The track of a toggle switch: in the top row of its 3 × 2 cell, or level
-/// with the dials beside it.
-fn toggle_track(rect: Rect, style: &Style) -> Rect {
-    let [left, top] = style.canvas.controls.toggle_inset;
+/// The track of a toggle switch, level with the rest of its row.
+pub(crate) fn toggle_track(rect: Rect, name: NameSide, style: &Style) -> Rect {
     let [width, height] = style.canvas.controls.toggle_track;
-    let top = if beside_knobs(rect) {
-        knob_centre(rect, style).y - height * 0.5
-    } else {
-        rect.y + top
+    // On a face its name stands to its left, so it keeps to the cell's
+    // right edge.
+    let x = match name {
+        NameSide::OnFace => rect.x + rect.width - style.chrome.space.row - width,
+        _ => rect.center_x() - width / 2.0,
     };
-    Rect::new(Point::new(rect.x + left, top), Size::new(width, height))
-}
-
-/// Centre of radio option `i`: two grid rows each, below the label row,
-/// so each option is a 24 px target at 100% zoom.
-pub(crate) fn radio_centre(rect: Rect, i: usize, style: &Style) -> Point {
-    Point::new(
-        rect.x + style.canvas.controls.radio_inset,
-        rect.y + GRID * (2.0 * i as f32 + 2.0),
-    )
-}
-
-/// The radio option under a world point, if any.
-/// Segment `index` of a segmented control with `count` segments: equal
-/// shares of the bottom row, with a 1-unit gap between them.
-pub(crate) fn segment_rect(rect: Rect, index: usize, count: usize, style: &Style) -> Rect {
-    let (inset, gap) = (style.canvas.controls.segment_inset, style.canvas.controls.segment_gap);
-    let count = count.max(1) as f32;
-    let width = (rect.width - 2.0 * inset) / count;
     Rect::new(
-        Point::new(rect.x + inset + width * index as f32, rect.y + GRID),
-        Size::new(width - gap, GRID - gap),
+        Point::new(x, named_centre(rect, name, style) - height / 2.0),
+        Size::new(width, height),
     )
 }
 
-/// Where option `index` of a radio or a segmented control is drawn: the
-/// option's row, or its segment. `None` for any other widget, and for an
-/// index past the last option. A screen reader's cursor goes here.
-pub fn option_bounds(kind: &WidgetViewKind, rect: Rect, index: usize, style: &Style) -> Option<Rect> {
-    match kind {
-        WidgetViewKind::Radio { options } if index < options.len() => Some(Rect::new(
-            Point::new(rect.x, rect.y + GRID * (2.0 * index as f32 + 1.0)),
-            Size::new(rect.width, 2.0 * GRID),
-        )),
-        WidgetViewKind::Segmented { options, .. } if index < options.len() => {
-            Some(segment_rect(rect, index, options.len(), style))
-        }
-        _ => None,
+/// A raised body, which a hand moves or presses, and the shadow under it
+/// (visual-system.md, Shared measures).
+pub(crate) fn raised(rect: Rect, radius: f32, fill: Color, style: &Style) -> [Shape; 2] {
+    let controls = &style.canvas.controls;
+    let under = &controls.cap_shadow;
+    let below = Rect::new(
+        Point::new(rect.x + under.offset_x, rect.y + under.offset_y),
+        rect.size(),
+    );
+    [
+        Shape::shadow(below, radius, under.colour, under.blur),
+        Shape::new(rect, radius, fill, Color::TRANSPARENT, 0.0).raised(controls.cap_shade, controls.cap_light),
+    ]
+}
+
+/// A sunk body, which is read or filled in: a box or a display.
+pub(crate) fn sunk(rect: Rect, radius: f32, style: &Style) -> Shape {
+    Shape::new(rect, radius, style.surfaces.well, Color::TRANSPARENT, 0.0).sunk(style.canvas.controls.well_shade)
+}
+
+/// A sunk slot, which a bar or a cap fills: a track or an empty cell.
+pub(crate) fn slot(rect: Rect, radius: f32, style: &Style) -> Shape {
+    Shape::new(rect, radius, style.surfaces.slot, Color::TRANSPARENT, 0.0).sunk(style.canvas.controls.well_shade)
+}
+
+/// The cap of a fader or a range: a raised body with a line across it at
+/// the value.
+fn cap(rect: Rect, vertical: bool, style: &Style) -> [Shape; 3] {
+    let controls = &style.canvas.controls;
+    let [thick, long] = controls.cap_line;
+    let size = if vertical {
+        Size::new(long, thick)
+    } else {
+        Size::new(thick, long)
+    };
+    let centre = rect.center();
+    let line = Rect::new(
+        Point::new(centre.x - size.width / 2.0, centre.y - size.height / 2.0),
+        size,
+    );
+    let [shadow, body] = raised(rect, controls.handle_radius, style.surfaces.cap, style);
+    [
+        shadow,
+        body,
+        Shape::new(line, thick / 2.0, style.surfaces.text, Color::TRANSPARENT, 0.0),
+    ]
+}
+
+/// How far a lit button's body sits below its resting body's centre: the
+/// body drops by the shadow's offset, and its lit face starts one more
+/// offset down. A label moves down by this while the button is on, so it
+/// stays centred in the box that is drawn, as an unlit button's is.
+pub(crate) fn button_label_drop(style: &Style) -> f32 {
+    style.canvas.controls.cap_shadow.offset_y * 1.5
+}
+
+/// A button's body: raised while it is off, and pressed in and lit while it
+/// is on, its label moved down with it ([`button_label_drop`]).
+pub(crate) fn button(rect: Rect, on: bool, style: &Style) -> Vec<Shape> {
+    let radius = style.canvas.controls.button_radius;
+    if on {
+        // Pressed in, so the state never rests on colour alone: the body
+        // moves down by its shadow's drop, where it rested on the tile, and
+        // the shadow falls inside along its top edge.
+        let drop = style.canvas.controls.cap_shadow.offset_y;
+        let pressed = Rect::new(Point::new(rect.x, rect.y + drop), rect.size());
+        let shade = Shape::new(
+            pressed,
+            radius,
+            style.canvas.controls.cap_shadow.colour,
+            Color::TRANSPARENT,
+            0.0,
+        );
+        let lit_rect = Rect::new(
+            Point::new(pressed.x, pressed.y + drop),
+            Size::new(pressed.width, pressed.height - drop),
+        );
+        let lit = Shape::new(lit_rect, radius, style.roles.value, Color::TRANSPARENT, 0.0);
+        vec![shade, lit.sunk(style.canvas.controls.well_shade)]
+    } else {
+        raised(rect, radius, style.surfaces.cap, style).to_vec()
     }
-}
-
-/// The centre of segment `index`, for tests and scripts that click it.
-pub fn segment_centre(rect: Rect, index: usize, count: usize, style: &Style) -> Point {
-    segment_rect(rect, index, count, style).center()
-}
-
-/// The segment of a segmented control under a world point, if any.
-/// Where a press takes segment `index` of a segmented control in `rect`:
-/// its whole column, the caption row included, so it is a 24 px target at
-/// 100% zoom though the segment drawn is shorter (visual-system.md, Module
-/// anatomy, Pointer targets).
-pub fn segment_target(rect: Rect, index: usize, count: usize, style: &Style) -> Rect {
-    let segment = segment_rect(rect, index, count, style).expand(SEGMENT_SLOP);
-    Rect::new(Point::new(segment.x, rect.y), Size::new(segment.width, rect.height))
-}
-
-pub(crate) fn segment_at(rect: Rect, count: usize, point: Point, style: &Style) -> Option<usize> {
-    (0..count).find(|&i| segment_target(rect, i, count, style).contains(point))
-}
-
-pub(crate) fn radio_option(rect: Rect, options: usize, point: Point) -> Option<usize> {
-    let rows = (point.y - rect.y) / GRID - 1.0;
-    let row = (rows / 2.0).floor() as isize;
-    (rows >= 0.0 && row >= 0 && (row as usize) < options).then_some(row as usize)
 }
 
 /// A knob's pointer at `angle`, clockwise from the top: a box
 /// `canvas.knob.pointer` wide from `pointer_from` out to the body's edge,
-/// turned to the angle, in the value orange.
+/// turned to the angle, in the text colour, so it reads on the raised body.
 pub(crate) fn knob_pointer(centre: Point, angle: f32, style: &Style) -> Shape {
     let knob = &style.canvas.knob;
     let length = knob.body - knob.pointer_from;
@@ -2371,7 +2872,7 @@ pub(crate) fn knob_pointer(centre: Point, angle: f32, style: &Style) -> Shape {
         Point::new(at.x - knob.pointer * 0.5, at.y - length * 0.5),
         Size::new(knob.pointer, length),
     );
-    Shape::new(rect, knob.pointer * 0.5, style.roles.value, Color::TRANSPARENT, 0.0).turned(angle)
+    Shape::new(rect, knob.pointer * 0.5, style.surfaces.text, Color::TRANSPARENT, 0.0).turned(angle)
 }
 
 fn circle(centre: Point, radius: f32, fill: Color, border: Color, border_width: f32) -> Shape {
@@ -2388,6 +2889,8 @@ fn circle(centre: Point, radius: f32, fill: Color, border: Color, border_width: 
 pub(crate) struct ValueDrag {
     /// True if movement along the screen's x axis counts. Otherwise y does.
     horizontal: bool,
+    /// True if movement along either axis counts: right and up both raise.
+    both: bool,
     /// Screen pixels for the full range.
     throw: f32,
 }
@@ -2396,6 +2899,7 @@ impl ValueDrag {
     /// A knob: up raises, and the full range is 200 pixels at any zoom.
     pub const KNOB: Self = Self {
         horizontal: false,
+        both: false,
         throw: MIN_THROW,
     };
 
@@ -2407,6 +2911,7 @@ impl ValueDrag {
         let length = if vertical { track.height } else { track.width };
         Self {
             horizontal: !vertical,
+            both: false,
             throw: (length * zoom).max(MIN_THROW),
         }
     }
@@ -2420,24 +2925,32 @@ impl ValueDrag {
     pub fn xy_axis(area: Rect, part: ControlPart, zoom: f32) -> Self {
         Self {
             horizontal: part != ControlPart::Second,
+            both: false,
             throw: xy_throw(area, zoom),
         }
     }
 
-    /// A number: up raises. A whole number takes `200 / steps` pixels per
+    /// A number: up or right raises. A whole number takes `200 / steps` pixels per
     /// value, and at least 4, so a small range feels like a knob and a large
     /// range never skips a value (panel-widgets.md, Number).
     pub fn number(steps: u32) -> Self {
         let steps = steps as f32;
         Self {
             horizontal: false,
+            both: true,
             throw: (steps * (MIN_THROW / steps.max(1.0)).max(MIN_PIXELS_PER_STEP)).max(MIN_THROW),
         }
     }
 
     /// Where a screen point lies along the drag, growing as the value does.
     pub fn along(&self, screen: Point) -> f32 {
-        if self.horizontal { screen.x } else { -screen.y }
+        if self.both {
+            screen.x - screen.y
+        } else if self.horizontal {
+            screen.x
+        } else {
+            -screen.y
+        }
     }
 
     /// A new position after the pointer moved `moved` pixels along the drag.
@@ -2484,7 +2997,8 @@ pub fn arrow_share(kind: &WidgetViewKind) -> Option<f32> {
         | WidgetViewKind::Fader { .. }
         | WidgetViewKind::Number { .. }
         | WidgetViewKind::XyPad { .. }
-        | WidgetViewKind::Range { .. } => Some(ARROW_SHARE),
+        | WidgetViewKind::Range { .. }
+        | WidgetViewKind::Crossings(_) => Some(ARROW_SHARE),
         _ => None,
     }
 }
@@ -2521,19 +3035,21 @@ pub fn arrow_step(
         WidgetViewKind::Knob { steps } | WidgetViewKind::Fader { steps, .. } | WidgetViewKind::Number { steps, .. } => {
             Some((knob_step(main, up, fine, *steps), second))
         }
-        WidgetViewKind::Toggle => Some((if up { 1.0 } else { 0.0 }, second)),
+        WidgetViewKind::Toggle { .. } => Some((if up { 1.0 } else { 0.0 }, second)),
         // A choice's position is the index of its option.
-        WidgetViewKind::Radio { options }
-        | WidgetViewKind::Select { options, .. }
-        | WidgetViewKind::Segmented { options, .. } => {
+        WidgetViewKind::Select { options, .. } => {
             let last = options.len().saturating_sub(1) as f32;
             Some(((main.round() + sign).clamp(0.0, last), second))
         }
         WidgetViewKind::XyPad { .. } => match part {
             ControlPart::Main => Some((knob_step(main, up, fine, 0), second)),
             ControlPart::Second => Some((main, knob_step(second, up, fine, 0))),
-            ControlPart::Both => None,
+            _ => None,
         },
+        // A crossing's level steps as a knob's; its mute takes no arrow.
+        WidgetViewKind::Crossings(_) => {
+            matches!(part, ControlPart::Level(_)).then(|| (knob_step(main, up, fine, 0), second))
+        }
         WidgetViewKind::Range { .. } => {
             let grab = match part {
                 ControlPart::Both => RangeGrab::Band,

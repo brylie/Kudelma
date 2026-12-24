@@ -1,6 +1,7 @@
 //! Reference renders of the pitch set's modules.
 
 use super::*;
+use loom_core::{input, output, param};
 
 /// Reference render for `loom.pitch.scale`: four scales on different roots,
 /// stepped by `next`, with one reset, and one reset on the same frame as a
@@ -9,16 +10,16 @@ use super::*;
 fn pitch_scale() {
     Harness::new(&pitch::SCALE)
         .frames(2_400)
-        .param("scales", 4.0)
-        .param("root2", 7.0)
-        .param("root3", 5.0)
-        .param("root4", 2.0)
+        .param(param!(pitch::SCALE, "scales"), 4.0)
+        .param(param!(pitch::SCALE, "root2"), 7.0)
+        .param(param!(pitch::SCALE, "root3"), 5.0)
+        .param(param!(pitch::SCALE, "root4"), 2.0)
         .input(
-            "clock",
+            input!(pitch::SCALE, "clock"),
             Signal::from_fn(|frame| trigger(frame >= 100 && frame % 200 < 10)),
         )
         .input(
-            "reset",
+            input!(pitch::SCALE, "reset"),
             Signal::from_fn(|frame| trigger([1_050, 2_000].contains(&frame))),
         )
         .check(reference!("pitch_scale"));
@@ -33,7 +34,7 @@ fn pitch_quantise() {
         .frames(4_800)
         .scale_tables(c_major_tables())
         .input(
-            "in",
+            input!(pitch::QUANTISE, "in"),
             Signal::from_fn(|frame| 0.1 * (std::f32::consts::TAU * frame as f32 / 4_800.0).sin()),
         )
         .check(reference!("pitch_quantise"));
@@ -45,19 +46,26 @@ fn pitch_quantise() {
 #[test]
 fn pitch_math() {
     Harness::new(&pitch::MATH)
-        .reference_outputs(&["pitch", "low", "high"])
+        .reference_outputs(&[
+            output!(pitch::MATH, "pitch"),
+            output!(pitch::MATH, "low"),
+            output!(pitch::MATH, "high"),
+        ])
         .frames(4_800)
         .scale_tables(c_major_tables())
-        .param("scale_steps", 2.0)
-        .param("ratio_top", 3.0)
-        .param("ratio_bottom", 2.0)
-        .param("octave", -1.0)
-        .param("spread", 50.0)
+        .param(param!(pitch::MATH, "scale_steps"), 2.0)
+        .param(param!(pitch::MATH, "ratio_top"), 3.0)
+        .param(param!(pitch::MATH, "ratio_bottom"), 2.0)
+        .param(param!(pitch::MATH, "octave"), -1.0)
+        .param(param!(pitch::MATH, "spread"), 50.0)
         .input(
-            "pitch",
+            input!(pitch::MATH, "pitch"),
             Signal::from_fn(|frame| 0.1 * (std::f32::consts::TAU * frame as f32 / 4_800.0).sin()),
         )
-        .input("add", Signal::from_fn(|frame| (frame / 1_200) as f32 / 120.0))
+        .input(
+            input!(pitch::MATH, "add"),
+            Signal::from_fn(|frame| (frame / 1_200) as f32 / 120.0),
+        )
         .check(reference!("pitch_math"));
 }
 
@@ -68,11 +76,14 @@ fn pitch_quantise_on_trigger() {
     Harness::new(&pitch::QUANTISE)
         .frames(4_800)
         .scale_tables(c_major_tables())
-        .param("mode", 1.0)
+        .param(param!(pitch::QUANTISE, "mode"), 1.0)
         .input(
-            "in",
+            input!(pitch::QUANTISE, "in"),
             Signal::from_fn(|frame| 0.1 * (std::f32::consts::TAU * frame as f32 / 4_800.0).sin()),
         )
-        .input("trigger", Signal::from_fn(|frame| trigger(frame % 300 < 10)))
+        .input(
+            input!(pitch::QUANTISE, "trigger"),
+            Signal::from_fn(|frame| trigger(frame % 300 < 10)),
+        )
         .check(reference!("pitch_quantise_on_trigger"));
 }

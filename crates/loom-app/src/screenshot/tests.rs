@@ -1,4 +1,5 @@
 use super::*;
+use loom_modules::{display, logic};
 
 /// The window at its default size, run and drawn as `--screenshot-window`
 /// draws it (`window_pixels`). `None` on a machine without a GPU adapter.
@@ -13,16 +14,16 @@ fn example_app(name: &str) -> crate::App {
     let mut args = crate::tests::app_args();
     args.patch = Some(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../examples/patches")
+            .join("../../patch-library/patches")
             .join(name),
     );
     crate::snapshot::headless(&args).expect("example patch")
 }
 
 /// A window image shows enabled buttons as enabled, also in a capture
-/// before the first redraw (#460). The toolbar also follows its button roles: no
-/// primary button while MIDI learn is off, and Panic in danger red
-/// (visual-system.md, Toolbar).
+/// before the first redraw (#460). The toolbar also follows its button roles:
+/// Add module is its one primary button, a mode that is off is not lit, and
+/// Panic is danger red (visual-system.md, Toolbar).
 #[test]
 fn window_images_draw_enabled_and_disabled_buttons_apart() {
     let app = example_app("subtractive.ron");
@@ -37,23 +38,30 @@ fn window_images_draw_enabled_and_disabled_buttons_apart() {
     let near = |got: [u8; 3], want: [i32; 3]| got.iter().zip(want).all(|(&g, w)| (i32::from(g) - w).abs() <= 3);
     // The same app laid out by the test harness, to find the buttons
     // by their text. A new patch has nothing to undo.
-    let mut ui = crate::ui_test::Ui::with_app(app);
+    let ui = crate::ui_test::Ui::with_app(app);
     assert!(ui.app().session.edits.history.undo_step().is_none());
     let width = crate::WINDOW.width as usize;
-    let mut fill = |label: &str| {
-        let text = ui.text(label).unwrap_or_else(|| panic!("no `{label}` button"));
-        // Inside the button's padding, left of its text.
-        let (x, y) = ((text.x - 4.0) as usize, text.center_y() as usize);
+    let fill = |name: &str| {
+        let button = ui
+            .runtime()
+            .bounds(&crate::toolbar::toolbar_id().with(name))
+            .unwrap_or_else(|| panic!("no `{name}` button"));
+        // Inside the button's padding, at its left end, half way down.
+        let (x, y) = ((button.x + 3.0) as usize, button.center_y() as usize);
         let at = (y * width + x) * 4;
         [pixels[at], pixels[at + 1], pixels[at + 2]]
     };
-    let new = fill("New");
-    let undo = fill("Undo");
-    assert_ne!(new, undo, "an enabled and a disabled button look the same");
-    for label in ["New", "Open", "Add module", "Redo", "MIDI learn", "Preferences"] {
-        assert!(!near(fill(label), rgb(crate::style::ACCENT)), "{label} is primary");
+    let file = fill("file");
+    let undo = fill("undo");
+    assert_ne!(file, undo, "an enabled and a disabled button look the same");
+    for name in ["file", "view", "redo", "midi_learn", "hold"] {
+        assert!(!near(fill(name), rgb(crate::style::ACCENT)), "{name} is primary");
     }
-    let panic = fill("Panic");
+    assert!(
+        near(fill("add_module"), rgb(crate::style::ACCENT)),
+        "Add module is primary"
+    );
+    let panic = fill("panic");
     assert!(
         near(panic, rgb(crate::style::DANGER.normal.fill.expect("danger is filled"))),
         "Panic is drawn {panic:?}, not danger red"
@@ -71,6 +79,8 @@ fn window_images_draw_enabled_and_disabled_buttons_apart() {
     let selected = || {
         let mut app = example_app("modulation.ron");
         app.session.selection.insert(4);
+        // The matrix is in the sidebar, which starts closed.
+        app.sidebar_open = true;
         app
     };
     let pixels = render_window(selected()).expect("the renderer used above");
@@ -124,8 +134,8 @@ fn a_window_drag_draws_over_the_inspector() {
 #[test]
 fn pointer_and_center_find_lights_and_meters() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap().0;
-    let meter = app.session.controller.add_module("loom.display.meter").unwrap().0;
+    let env = app.session.controller.add_module(&logic::MEMORY).unwrap().0;
+    let meter = app.session.controller.add_module(&display::METER).unwrap().0;
     app.commit();
     let named = |s: String| s.parse::<Named>().unwrap();
     let bounds = |module: u32, widget: usize| app.session.scene.module(module).unwrap().widget_bounds(widget).unwrap();
@@ -139,13 +149,13 @@ fn pointer_and_center_find_lights_and_meters() {
         .panel
         .widgets
         .iter()
-        .position(|w| w.binds("level"))
+        .position(|w| w.binds("state"))
         .unwrap();
     let point = find_point(
         &app.session.controller,
         &app.session.hierarchy,
         &app.session.scene,
-        &named(format!("{env}:level")),
+        &named(format!("{env}:state")),
     )
     .unwrap();
     assert_eq!(point, bounds(env, light).center());
@@ -240,6 +250,12 @@ fn parses_window_options() {
     assert!(parse(&["--select", "4"]).is_err());
     assert!(parse(&["--screenshot", "c.png", "--select", "4"]).is_err());
     assert!(parse(&["--dump-ui", "--select", "4"]).is_ok());
+    // --sidebar opens the sidebar, which the app starts with closed, and
+    // needs a picture or a dump too.
+    let args = parse(&["--screenshot-window", "o.png", "--sidebar"]).unwrap();
+    assert!(args.sidebar);
+    assert!(!parse(&["--screenshot-window", "o.png"]).unwrap().sidebar);
+    assert!(parse(&["--sidebar"]).is_err());
 }
 
 #[test]

@@ -16,6 +16,18 @@ pub(super) enum Set {
     Choice(&'static str),
 }
 
+/// Another module in a case's patch, out of the picture, for a module whose
+/// look depends on others, such as a Send and its Receives (routing.md,
+/// Send and receive).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Companion {
+    /// What it is, at its defaults.
+    pub(super) module: &'static ModuleDescriptor,
+    /// True to give it the lowest id, 0, before the pictured module's: the
+    /// Send that keeps a name two Sends share.
+    pub(super) first: bool,
+}
+
 /// One named cell.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Case {
@@ -30,6 +42,10 @@ pub(super) struct Case {
     pub(super) assigned: Option<&'static str>,
     /// The face handle with the keys, named by a parameter it moves.
     pub(super) focus: Option<&'static str>,
+    /// The panel control with the keys, named by its parameter.
+    pub(super) control: Option<&'static str>,
+    /// The parameter armed for MIDI learn, with learn mode on.
+    pub(super) armed: Option<&'static str>,
     /// The face handle under the pointer, named the same way, with its
     /// hover text.
     pub(super) hover: Option<&'static str>,
@@ -37,6 +53,15 @@ pub(super) struct Case {
     pub(super) held: Option<(&'static str, f32)>,
     /// The cell's zoom; `None` keeps the sheet's default for a case.
     pub(super) zoom: Option<f32>,
+    /// Other modules in the patch, drawn in no cell.
+    pub(super) companions: &'static [Companion],
+    /// True to play the case as the Driven cell is played, with its
+    /// sources cabled in, so a moving picture shows.
+    pub(super) driven: bool,
+    /// True to put a Scale and Tuning module playing C major in the
+    /// patch, and play the cell close up, for a module that follows the
+    /// patch scale.
+    pub(super) in_major: bool,
 }
 
 impl Case {
@@ -48,10 +73,33 @@ impl Case {
             tempo: None,
             assigned: None,
             focus: None,
+            control: None,
+            armed: None,
             hover: None,
             held: None,
             zoom: None,
+            companions: &[],
+            driven: false,
+            in_major: false,
         }
+    }
+
+    /// The case with these other modules in its patch.
+    const fn with(mut self, companions: &'static [Companion]) -> Self {
+        self.companions = companions;
+        self
+    }
+
+    /// The case played as the Driven cell is, its sources cabled in.
+    const fn driven(mut self) -> Self {
+        self.driven = true;
+        self
+    }
+
+    /// The case played in C major, from a Scale and Tuning module.
+    const fn in_major(mut self) -> Self {
+        self.in_major = true;
+        self
     }
 
     /// The case with `input` held at `value`.
@@ -89,10 +137,26 @@ impl Case {
         self.focus = Some(param);
         self
     }
+
+    /// The case with the keys on the panel control of `param`.
+    const fn control(mut self, param: &'static str) -> Self {
+        self.control = Some(param);
+        self
+    }
+
+    /// The case with learn mode on and `param` armed.
+    const fn armed(mut self, param: &'static str) -> Self {
+        self.armed = Some(param);
+        self
+    }
 }
 
 use Set::{Choice, Number};
 use loom_canvas::READABLE_ZOOM;
+use loom_core::ModuleDescriptor;
+use loom_modules::{
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, mix, note, route, seq, time, transport,
+};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -163,6 +227,13 @@ const ALL_PASS: &[Case] = &[
     Case::of("Feedback 0.95", &[("feedback", Number(0.95))]),
 ];
 
+/// Formant's case: the peaks with no gain, whose ticks still show where they
+/// will rise (module-faces.md, The curve's points).
+const FORMANT: &[Case] = &[Case::of(
+    "Peaks 3, Depth 0 dB",
+    &[("peaks", Number(3.0)), ("depth", Number(0.0))],
+)];
+
 /// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
 /// place, and Amount and Offset at their main use, upside down, flat, and
 /// pushed past 1, where the preview draws the part past 1 at its edge.
@@ -175,6 +246,9 @@ const LFO: &[Case] = &[
     ),
     Case::of("Flat at 0.25", &[("amount", Number(0.0)), ("offset", Number(0.25))]),
     Case::of("Past 1", &[("amount", Number(1.0)), ("offset", Number(0.5))]),
+    // The 4-unit boxes keep their units (designer, 2026-12-21).
+    Case::of("Rate 0.95 Hz focused", &[("rate", Number(0.95))]).control("rate"),
+    Case::of("Skew +100% focused", &[("skew", Number(1.0))]).control("skew"),
 ];
 
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
@@ -200,14 +274,343 @@ const NUMBER: &[Case] = &[
         .zoomed(READABLE_ZOOM),
 ];
 
-/// The cases of the module with this ID, in sheet order.
-pub(super) fn of(id: &str) -> &'static [Case] {
-    match id {
-        "loom.fx.delay" => DELAY,
-        "loom.fx.delay-line" => DELAY_LINE,
-        "loom.filter.all-pass" => ALL_PASS,
-        "loom.display.number" => NUMBER,
-        "loom.mod.lfo" => LFO,
-        _ => &[],
-    }
+/// Dynamics' cases: Auto make-up in the curve, under its cap, at it, and in
+/// Limit, where it does nothing (dynamics-eq-crossover.md, rules 17 to 20).
+const DYNAMICS: &[Case] = &[
+    Case::of(
+        "Auto make-up, -30 dB, 4:1: the curve meets the top right corner",
+        &[
+            ("make_up", Choice("Auto")),
+            ("threshold", Number(-30.0)),
+            ("ratio", Number(4.0)),
+        ],
+    ),
+    Case::of(
+        "Auto make-up, -60 dB, 20:1: held at +24 dB, short of the corner",
+        &[
+            ("make_up", Choice("Auto")),
+            ("threshold", Number(-60.0)),
+            ("ratio", Number(20.0)),
+            ("knee", Number(0.0)),
+        ],
+    ),
+    Case::of(
+        "Auto make-up in Limit: no make-up",
+        &[
+            ("make_up", Choice("Auto")),
+            ("mode", Choice("Limit")),
+            ("threshold", Number(-30.0)),
+        ],
+    ),
+];
+
+/// EQ's cases: the bell near the top of the range, where it keeps its shape
+/// (dynamics-eq-crossover.md, EQ rule 8).
+const EQ: &[Case] = &[
+    Case::of(
+        "Bell at 16 kHz, +12 dB, Q 1",
+        &[("mid_freq", Number(16_000.0)), ("mid_gain", Number(12.0))],
+    ),
+    Case::of(
+        "Bell at 16 kHz, -24 dB, Q 0.3",
+        &[
+            ("mid_freq", Number(16_000.0)),
+            ("mid_gain", Number(-24.0)),
+            ("mid_q", Number(0.3)),
+        ],
+    ),
+];
+
+/// A companion at its defaults, after the pictured module.
+const fn after(module: &'static ModuleDescriptor) -> Companion {
+    Companion { module, first: false }
+}
+
+/// Two Receives of the default name, which join a Send of it.
+const TWO_RECEIVES: &[Companion] = &[after(&route::RECEIVE), after(&route::RECEIVE)];
+
+/// A Send of the default name with the lowest id, which keeps the name.
+const SEND_FIRST: &[Companion] = &[Companion {
+    module: &route::SEND,
+    first: true,
+}];
+
+/// A Send of the default name, which a Receive of it joins.
+const ONE_SEND: &[Companion] = &[after(&route::SEND)];
+
+/// The Send's cases: joined, and its name kept by another Send. Its plain
+/// cells show it with no Receive (routing.md, Send and receive, rule 10).
+const SEND: &[Case] = &[
+    Case::of("Joined: two Receives of its name", &[]).with(TWO_RECEIVES),
+    Case::of("Another Send, placed first, uses its name", &[]).with(SEND_FIRST),
+];
+
+/// The Receive's case: joined. Its plain cells show it with no Send.
+const RECEIVE: &[Case] = &[Case::of("Joined: a Send of its name", &[]).with(ONE_SEND)];
+
+/// The Multi-Lane Sequencer's cases: rows of different lengths at half
+/// rate, played, so the rings and the grid show the rows drifting apart
+/// (p2-modules.md, Multi-lane sequencer).
+const LANES: &[Case] = &[Case::of(
+    "Driven, rows of 16, 5, 7 and 12 steps at ×½",
+    &[
+        ("steps2", Number(5.0)),
+        ("steps3", Number(7.0)),
+        ("steps4", Number(12.0)),
+        ("rate1", Choice("×½")),
+        ("rate2", Choice("×½")),
+        ("rate3", Choice("×½")),
+        ("rate4", Choice("×½")),
+    ],
+)
+.driven()];
+
+/// The modules with cases of their own, and their cases.
+const OWN: [(&ModuleDescriptor, &[Case]); 26] = [
+    (&env::ENVELOPE, ENVELOPE),
+    (&clock::CLOCK, NOTE_LENGTH),
+    (&note::HOLD, HOLD),
+    (&distort::drive::DRIVE, DRIVE),
+    (&dynamics::DYNAMICS, DYNAMICS),
+    (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
+    (&acoustic::BOWED_STRING, BOWED_STRING),
+    (&acoustic::STRING_SECTION, STRING_SECTION),
+    (&acoustic::DRUM, DRUM),
+    (&acoustic::CYMBAL, CYMBAL),
+    (&acoustic::SHAKER_AND_SCRAPER, SHAKER_AND_SCRAPER),
+    (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
+    (&gate::MARKOV, MARKOV),
+    (&eq::EQ, EQ),
+    (&fx::delay::DELAY, DELAY),
+    (&time::DELAY, DELAY_LINE),
+    (&time::ALLPASS, ALL_PASS),
+    (&display::NUMBER, NUMBER),
+    (&filter::formant::FORMANT, FORMANT),
+    (&lfo::LFO, LFO),
+    (&route::SEND, SEND),
+    (&route::RECEIVE, RECEIVE),
+    (&seq::LANES, LANES),
+    (&mix::MIXER, MIXER),
+    (&mix::STEREO_MIXER, MIXER),
+    (&transport::TRANSPORT, TRANSPORT),
+];
+
+/// The Transport's bar in the meters a player meets most, each part way
+/// through the bar at 300 BPM, so the past beats, the beat now, and the
+/// groups all show: 3/4 in single beats, 6/8 and 12/8 in threes, 7/8 in
+/// twos and a three (module-faces.md, The bar form; clock.md, The beats of
+/// a bar fall in groups).
+const TRANSPORT: &[Case] = &[
+    Case::of("3/4", &[("tempo", Number(300.0)), ("beats", Number(3.0))]),
+    Case::of(
+        "6/8, in two groups of three",
+        &[
+            ("tempo", Number(300.0)),
+            ("beats", Number(6.0)),
+            ("beat_unit", Choice("8")),
+        ],
+    ),
+    Case::of(
+        "7/8, in 2 + 2 + 3",
+        &[
+            ("tempo", Number(300.0)),
+            ("beats", Number(7.0)),
+            ("beat_unit", Choice("8")),
+        ],
+    ),
+    Case::of(
+        "12/8, in four groups of three",
+        &[
+            ("tempo", Number(300.0)),
+            ("beats", Number(12.0)),
+            ("beat_unit", Choice("8")),
+        ],
+    ),
+];
+
+/// The bodies that Bars and Bells rings with, each while it swings
+/// (module-faces.md, The body form).
+const BARS_AND_BELLS: &[Case] = &[
+    Case::of("Struck: tubular bells", &[("instrument", Choice("Tubular bells"))]).driven(),
+    Case::of("Struck: singing bowl", &[("instrument", Choice("Singing bowl"))]).driven(),
+    Case::of("Struck: kalimba", &[("instrument", Choice("Kalimba"))]).driven(),
+];
+
+/// The bow at both ends of its place and its weight, one without end, and the string
+/// that a hand plucks.
+const BOWED_STRING: &[Case] = &[
+    Case::of(
+        "Bowed: light, at the bridge",
+        &[("weight", Number(0.08)), ("position", Number(0.04))],
+    )
+    .driven(),
+    Case::of(
+        "Bowed: too hard, far from the bridge",
+        &[("weight", Number(1.5)), ("position", Number(0.25))],
+    )
+    .driven(),
+    Case::of("Bowed: an endless bow", &[("bow_length", Choice("Endless"))]).driven(),
+    Case::of("Pizzicato", &[("technique", Choice("Pizzicato"))]).driven(),
+];
+
+/// The fewest players, and the most at both ends of the bow's place.
+const STRING_SECTION: &[Case] = &[
+    Case::of("Two players", &[("players", Choice("2"))]).driven(),
+    Case::of(
+        "Twelve players, at the bridge",
+        &[("players", Choice("12")), ("position", Number(0.04))],
+    )
+    .driven(),
+    Case::of(
+        "Twelve players, far from the bridge",
+        &[("players", Choice("12")), ("position", Number(0.25))],
+    )
+    .driven(),
+];
+
+/// The skin struck at its rim and in its middle, the wires, a muffled bass
+/// drum, and the kick drum.
+const DRUM: &[Case] = &[
+    Case::of("Kick drum", &[("instrument", Choice("Kick drum"))]).driven(),
+    Case::of(
+        "Muffled bass drum",
+        &[("instrument", Choice("Bass drum")), ("damp", Number(0.5))],
+    )
+    .driven(),
+    Case::of(
+        "Struck: snare drum, ringing long",
+        &[("instrument", Choice("Snare drum")), ("ring", Number(3.0))],
+    )
+    .driven(),
+    Case::of("Struck: at the rim", &[("position", Number(0.05))]).driven(),
+    Case::of("Struck: in the middle", &[("position", Number(1.0))]).driven(),
+];
+
+/// The hi-hat closed, half open, and open.
+const CYMBAL: &[Case] = &[
+    Case::of("Closed", &[("pedal", Number(1.0))]).driven(),
+    Case::of("Half open", &[("pedal", Number(0.6))]).driven(),
+    Case::of("Open", &[("pedal", Number(0.0))]).driven(),
+];
+
+/// The fewest and the most beads, and the stick over close and wide notches.
+const SHAKER_AND_SCRAPER: &[Case] = &[
+    Case::of("Shaken: the fewest beads", &[("beads", Number(0.0))]).driven(),
+    Case::of("Shaken: the most beads", &[("beads", Number(1.0))]).driven(),
+    Case::of("Scraped", &[("instrument", Choice("Güiro"))]).driven(),
+    Case::of(
+        "Scraped: close notches",
+        &[("instrument", Choice("Güiro")), ("notches", Number(2.0))],
+    )
+    .driven(),
+];
+
+/// The string plucked in three ways, and the body behind it at both ends of its
+/// share.
+const PLUCKED_STRING: &[Case] = &[
+    Case::of("Plucked: koto", &[("instrument", Choice("Koto"))]).driven(),
+    Case::of("Plucked: no body", &[("body", Number(0.0))]).driven(),
+    Case::of("Plucked: the body alone", &[("body", Number(1.0))]).driven(),
+];
+
+/// Markov as a player meets it: in a seven-note scale, not the module
+/// view's twelve notes, so its face shows the register a melody uses.
+const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
+
+/// A mixer's strips muted, soloed, both, and turned down, each while it
+/// plays, so the slots' levels and dark slots show (module-faces.md, The
+/// Levels face).
+const MIXER: &[Case] = &[
+    Case::of("Driven: 4 muted", &[("mute4", Number(1.0))]).driven(),
+    Case::of("Driven: 2 soloed, the others dark", &[("solo2", Number(1.0))]).driven(),
+    Case::of(
+        "Driven: 2 soloed and muted, all dark",
+        &[("solo2", Number(1.0)), ("mute2", Number(1.0))],
+    )
+    .driven(),
+    Case::of(
+        "Driven: levels 1.0, 0.5, 0.1, 0",
+        &[
+            ("level2", Number(0.5)),
+            ("level3", Number(0.1)),
+            ("level4", Number(0.0)),
+        ],
+    )
+    .driven(),
+];
+
+/// The Envelope's modes, a loop, and its handles stacked at the extreme:
+/// every stage before the release as short as it goes and a 10 s
+/// release, so five handles meet at the left edge. Hovered there, the
+/// later handle in shape order wins the tie (module-faces.md, The contour
+/// form, Handles that meet).
+const ENVELOPE: &[Case] = &[
+    Case::of("Mode AD", &[("mode", Choice("AD"))]),
+    Case::of("Mode AR", &[("mode", Choice("AR"))]),
+    Case::of("Looping ADSR", &[("loop", Choice("On"))]),
+    Case::of("Delay and hold", &[("delay", Number(0.1)), ("hold", Number(0.1))]),
+    Case::of(
+        "Stacked: every stage short, release 10 s",
+        &[
+            ("delay", Number(0.0)),
+            ("attack", Number(0.0005)),
+            ("hold", Number(0.0)),
+            ("decay", Number(0.0005)),
+            ("release", Number(10.0)),
+        ],
+    ),
+    Case::of(
+        "Stacked, hovered: the later handle wins",
+        &[
+            ("delay", Number(0.0)),
+            ("attack", Number(0.0005)),
+            ("hold", Number(0.0)),
+            ("decay", Number(0.0005)),
+            ("release", Number(10.0)),
+        ],
+    )
+    .hovered("decay"),
+    Case::of("Playing", &[]).driven(),
+    Case::of(
+        "Attack 100 ms, armed for MIDI learn and focused",
+        &[("attack", Number(0.1))],
+    )
+    .armed("attack")
+    .control("attack"),
+];
+
+/// A note length's cases: a dotted length focused, which shows its short
+/// form "4 bars D" where the full name does not fit (panel-widgets.md,
+/// Number, Size).
+const NOTE_LENGTH: &[Case] = &[
+    Case::of("Note focused on 4 bars dotted", &[("note", Choice("4 bars dotted"))]).control("note"),
+    Case::of("Note focused on 4 bars triplet", &[("note", Choice("4 bars triplet"))]).control("note"),
+];
+
+/// Note Hold's cases: [`NOTE_LENGTH`]'s, with lengths set in notes, as its
+/// note knob shows only then.
+const HOLD: &[Case] = &[
+    Case::of(
+        "Note focused on 4 bars dotted",
+        &[("length_mode", Choice("Notes")), ("note", Choice("4 bars dotted"))],
+    )
+    .control("note"),
+    Case::of(
+        "Note focused on 4 bars triplet",
+        &[("length_mode", Choice("Notes")), ("note", Choice("4 bars triplet"))],
+    )
+    .control("note"),
+];
+
+/// Drive's cases: a knob armed for MIDI learn, to set beside a symbol cell
+/// armed on Envelope's sheet.
+const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
+    .armed("tone")
+    .control("tone")];
+
+/// The cases of this module, in sheet order.
+pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {
+    OWN.iter()
+        .find(|(own, _)| own.id == module.id)
+        .map_or(&[], |(_, cases)| cases)
 }

@@ -117,8 +117,10 @@ impl DisplayRange {
                     Some(rest) if !rest.contains(|c: char| matches!(c, '1'..='9')) => rest,
                     _ => number.as_str(),
                 };
+                // A negative number shows the true minus sign (U+2212).
+                let number = super::minus_signs(number);
                 if self.unit.is_empty() {
-                    number.to_string()
+                    number
                 } else {
                     format!("{number} {}", self.unit)
                 }
@@ -162,10 +164,30 @@ pub enum DisplayKind {
     /// else 0.0. The display table keeps a 1.0 until the UI reads it, so a
     /// one-sample trigger between two frames still lights the light.
     Trigger,
+    /// The latest value, as [`Level`](Self::Level), which each voice can
+    /// publish too, for a face that shows every voice
+    /// (`docs/design/telemetry.md`, Voice values). A module has at most one.
+    Voices,
 }
 
-/// Most display values one module can publish.
-pub const MAX_DISPLAYS: usize = 4;
+impl DisplayKind {
+    /// True for a latest value, which each block replaces: a
+    /// [`Level`](Self::Level), or [`Voices`](Self::Voices), which is a
+    /// level from voice 1 wherever one value is read. False for a latched
+    /// trigger.
+    pub const fn is_latest(self) -> bool {
+        matches!(self, Self::Level | Self::Voices)
+    }
+}
+
+/// Most voices whose values the engine stores for one module: the most a
+/// cable carries. A module with more counts the rest
+/// (`docs/design/telemetry.md`, Voice values).
+pub const MAX_VOICE_VALUES: usize = 16;
+
+/// Most display values one module can publish: enough for the multi-lane
+/// sequencer's four playing steps and its line-up place and length.
+pub const MAX_DISPLAYS: usize = 8;
 
 #[cfg(test)]
 mod tests;

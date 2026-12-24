@@ -9,7 +9,7 @@ Two changes fix this, and each works without the other:
 1. **A queue.** At most one test run at a time on the machine, across every worktree. A run that has to wait says who holds the slot. The run that holds it uses every core.
 2. **Selection.** `mise run check` runs only the tests of crates that the change can reach. A change to docs runs no Rust tests at all.
 
-The queue applies to the test runs of `mise run check`, `mise run test`, and `mise run coverage` on a contributor's machine. Selection applies to `mise run check` only. CI runs every test, with no queue, as it does now.
+The queue applies to the test runs of `mise run check`, `mise run test`, and `mise run coverage` on a contributor's machine. Selection applies to `mise run check` only. CI has no queue, and runs every test or, for a pull request that changes only docs, none ([below](#docs-only-pull-requests-in-ci)).
 
 ## The test step
 
@@ -72,7 +72,8 @@ While the script holds a slot, it sets `LOOM_TEST_SLOT_HELD=1` for its children.
 
 - `mise run check`: its test step, as above.
 - `mise run test`: its nextest run, through `python scripts/test_run.py --all` (`python`, because on Windows mise's Python may have no `python3` command). It builds first and selects nothing, so it runs every test, with every core while it holds the slot. Its doc tests (`mise run doctest`) run after it, outside the queue, because they are few and light.
-- `mise run coverage`: the `cargo llvm-cov nextest` line of its first half, `mise run coverage-tests`, through `python scripts/test_run.py queue -- COMMAND`. The instrumented build cannot be split from the run there, so this one waits before it builds. Agents do not run coverage locally (CI is the coverage gate), so this costs little. The second half, `mise run coverage-report`, only reads what the tests left, so it does not queue. `LOOM_COVERAGE_PARTITION` runs one part of the tests, as CI's Coverage shards do.
+- `mise run coverage`: the `cargo llvm-cov nextest` line of its first half, `mise run coverage-tests`, through `python scripts/test_run.py queue -- COMMAND`. The instrumented build cannot be split from the run there, so this one waits before it builds. Agents do not run coverage locally (CI is the coverage gate), so this costs little. The second half, `mise run coverage-report`, only reads what the tests left, so it does not queue. `LOOM_COVERAGE_PACKAGES` and `LOOM_COVERAGE_PARTITION` run one part of the tests, as CI's Coverage shards do.
+- `mise run sweeps`: the module sweeps alone, with no coverage, through the same `queue -- COMMAND`. It exists for CI, where the queue is off.
 - `mise run check-full` runs `coverage`, so it queues through it.
 
 `queue -- COMMAND` is the general form: it takes a slot, runs the command with the slot held, and frees it. Every task line stays a plain command, so it runs in cmd on Windows too, where the queue turns itself off.
@@ -87,15 +88,27 @@ If the base branch is missing or has no merge base with `HEAD`, every test runs.
 
 ### What a file reaches
 
-Each changed file falls in one of three classes. The first rule that matches wins.
+Each changed file falls in one of four classes. The first rule that matches wins.
 
-1. **Everything.** Files that any crate's build or tests may read, or that change how every crate builds: `Cargo.lock`, the root `Cargo.toml`, each crate's `Cargo.toml` (it can change the features of shared dependencies), `mise.toml`, `rust-toolchain` and `rust-toolchain.toml`, `.config/`, `.cargo/`, `examples/`, `docs/modules/`, and single files that a test reads: `docs/design/style-tokens.json`, `docs/design/audio-codecs.md`, and `.github/ISSUE_TEMPLATE/module.yml`. These run every test.
-2. **One crate.** A file under `crates/NAME/` belongs to that workspace member. It selects that crate and every crate that depends on it, through normal, dev, or build dependencies, as `cargo metadata` lists them.
-3. **Nothing.** Files no Rust test reads: `docs/`, `scripts/`, `site/`, `.github/` (but not what class 1 names), `.claude/`, `fuzz/`, the Markdown files at the root, `prek.toml`, `_typos.toml`, `rustfmt.toml`, `deny.toml`, `codecov.yml`, `skills-lock.json`, `.gitignore`, `LICENSE`, and `AI_POLICY.md`. Their own checks (typos, the script tests, the ADR checks) still run in `mise run check`.
+1. **Everything.** Files that many crates' builds or tests read, or that change how every crate builds: `Cargo.lock`, the root `Cargo.toml`, each crate's `Cargo.toml` (it can change the features of shared dependencies), `mise.toml`, `rust-toolchain` and `rust-toolchain.toml`, `.config/`, `.cargo/`, `examples/`, `patch-library/`, and `crates/loom-app/library/`. `RUN_ALL` in the script is the full list. These run every test.
+2. **Some crates.** Files outside the crates that only some crates read. Each selects the crates that read it and every crate that depends on them. `READ_BY` in the script is the full list, with the readers:
+   - `docs/modules/`, the module help pages: loom-app (its build embeds them), loom-cli (checks they are current), and loom-modules (two tests read their own page).
+   - `docs/design/style-tokens.json`, `CONTRIBUTING.md`, and `.github/ISSUE_TEMPLATE/module.yml`: loom-style.
+   - `docs/design/audio-codecs.md`: loom-codecs. `docs/design/port-and-parameter-text.md`: loom-core. `docs/dev/commands.md`: loom-app. `site/src/lib/featured.json`: loom-web.
+3. **One crate.** A file under `crates/NAME/` belongs to that workspace member. It selects that crate and every crate that depends on it, through normal, dev, or build dependencies, as `cargo metadata` lists them.
+4. **Nothing.** Files no Rust test reads: `docs/`, `scripts/`, `site/`, `.github/` (but not what classes 1 and 2 name), `.claude/`, `.agents/`, `fuzz/`, the Markdown files at the root (but not `CONTRIBUTING.md`), `prek.toml`, `_typos.toml`, `rustfmt.toml`, `deny.toml`, `codecov.yml`, `skills-lock.json`, `.gitignore`, `LICENSE`, and `AI_POLICY.md`. Their own checks (typos, the script tests, the ADR checks) still run in `mise run check`.
+
+Class 2 exists because a module change also changes its help page, and a style change the token export. In class 1 they would run every test for most changes (in the week to 2026-12-19, `docs/modules/README.md` alone was the reason for 145 full runs, and the token export for 125). As class 2, a help page runs 7 of 20 crates and the token export 5, and neither runs loom-lab, whose tests are among the slowest.
 
 Any other file runs everything. The list of files that select nothing is an allow list on purpose: a new kind of file outside `crates/` is tested in full until someone checks that no test reads it and adds it here.
 
-A test that reads another crate's files by path, not through a dependency, would be missed. Today none does: tests outside their own crate read only `examples/`, `docs/modules/`, and the single files above, which are in class 1. A new test that reads across crates must add the folder it reads to class 1.
+A test that reads another crate's files by path, not through a dependency, would be missed. So what such a test reads must be in class 1, or in class 2 with its crate as a reader. A test of the script looks for paths in the crates' source that lead to `docs/`, `site/`, `scripts/`, `.github/`, or a Markdown file at the root, and fails when one is in neither, or when class 2 lists it without the crate whose source names it. Another test checks that every reader in class 2 is a crate of the workspace, and the script runs every test when one is not. It cannot see a path that is built from parts, or a file at the root that is named without its path.
+
+### Docs-only pull requests in CI
+
+CI's first job, What changed, runs `python3 scripts/test_run.py --ci-jobs` on a pull request. It prints `rust=false` when every changed file is in `docs/`, `site/`, `.claude/`, or `.agents/`, is `LICENSE`, or is a Markdown file at the root, and none of them is in class 1 or 2. Then the jobs that build Rust are skipped, and CI success passes with Lint and policy alone. This list is shorter than class 4, because `scripts/` and `.github/` hold what those jobs run.
+
+A push to `main`, the weekly run, and a run by hand always run every job. So the full test suite still runs on each docs change once it is merged.
 
 ### What the output says
 
@@ -110,12 +123,13 @@ test selection: 4 of 14 crates (changed since the merge base with origin/main)
   LOOM_TEST_ALL=1 or `mise run check -- --all` runs every test.
 ```
 
-For a full run it names the first file that caused it (`examples/patches/sine.ron changed`), and for an empty one it says that only files no Rust test reads changed.
+For a full run it names the first file that caused it (`patch-library/patches/sine.ron changed`), and for an empty one it says that only files no Rust test reads changed.
 
 ## Devtel
 
-When devtel is on ([devtel](devtel.md)), the script records two spans as children of the current trace (`TRACEPARENT`), with service `tests`:
+When devtel is on ([devtel](devtel.md)), the script records these spans as children of the current trace (`TRACEPARENT`), with service `tests`:
 
+- `test build`, the build of the test binaries before the queue (step 2), with the same attributes as `test run` and an error when the build failed. With the queue off there is no separate build, so there is no such span.
 - `test queue wait`, from the moment the build finished until the slot was taken, or until the run was cancelled while waiting. Attributes: `loom.test.wait_ms`, `loom.test.slots`, `loom.test.holder` (the worktree that held the slot when the wait began).
 - `test run`, from the slot until the end of the run. Attributes: `loom.test.selection` (`all`, `some`, or `none`), `loom.test.crates`, `loom.test.reason`, `loom.test.threads`, and `process.exit.code`.
 
@@ -125,7 +139,7 @@ When devtel is on ([devtel](devtel.md)), the script records two spans as childre
 
 - Queueing builds. Builds already share sccache and half the cores.
 - Selecting tests inside a crate (by module or by file). Crates are the unit cargo and nextest already know.
-- Selection in CI, or in `mise run test`, `coverage`, and `check-full`.
+- Selecting crates in CI, or in `mise run test`, `coverage`, and `check-full`. CI only decides between every Rust job and none.
 - Queueing the doc tests and the other tasks that build or run code (`docs`, `wasm`, `bench`).
 - Windows support for the queue.
 

@@ -1,5 +1,7 @@
 use super::*;
 use crate::phase::{PHASE_TRIGGER, SCALE};
+use loom_core::ParamKey;
+use loom_core::param;
 use loom_core::testing::run;
 use loom_core::{ModuleConfig, ModuleRole};
 
@@ -148,7 +150,7 @@ fn one_step_wraps_on_every_trigger_after_the_first() {
 /// output is the one to use.
 #[test]
 fn two_steps_do_not_look_like_a_wrap() {
-    let through = |descriptor: &ModuleDescriptor, inputs: &[&[f32]], params: &[(&str, f32)]| {
+    let through = |descriptor: &ModuleDescriptor, inputs: &[&[f32]], params: &[(ParamKey, f32)]| {
         let ModuleRole::Dsp(create) = descriptor.role else {
             unreachable!()
         };
@@ -157,8 +159,9 @@ fn two_steps_do_not_look_like_a_wrap() {
             sample_rate: 48_000.0,
             max_block: frames,
         });
-        for &(name, value) in params {
-            module.set_param(descriptor.param_index(name).unwrap(), value);
+        for &(key, value) in params {
+            assert!(key.is_of(descriptor));
+            module.set_param(key.index(), value);
         }
         let mut out = vec![0.0; frames];
         let connected = vec![true; inputs.len()];
@@ -172,7 +175,7 @@ fn two_steps_do_not_look_like_a_wrap() {
     let fired = through(&PHASE_TRIGGER, &[&phase], &[]);
     assert!(frames(&fired[1..]).is_empty(), "{fired:?}");
     // Divided by 4, a counted wrap would lift the output past 0.125.
-    let scaled = through(&SCALE, &[&phase, &silent], &[("divide", 4.0)]);
+    let scaled = through(&SCALE, &[&phase, &silent], &[(param!(SCALE, "divide"), 4.0)]);
     assert!(scaled.iter().all(|&x| x <= 0.125), "{scaled:?}");
 }
 

@@ -7,6 +7,11 @@
 //! what lies behind an item (`ItemKinds`), so the two cannot come to
 //! different answers.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
+
 use super::{DesignedPanel, PanelKind};
 use crate::hierarchy::MEMBER_LID;
 use crate::level::known_module;
@@ -25,6 +30,26 @@ const DEEPEST: usize = 64;
 /// words takes when its module's panel shows it in no widget: room for
 /// "1/8 dotted, 375 ms", as the Delay's Echo time readout had.
 const TEXT_READOUT_WIDTH: u8 = 12;
+
+/// The readout an exposed face draws for a place counted from 1: the
+/// size of a module's own number readout.
+const NUMBER_READOUT: WidgetKind = WidgetKind::Readout {
+    width: 3,
+    height: 3,
+    text: None,
+    empty: None,
+    status: None,
+    strip: false,
+};
+
+/// True when `widget` is a face that stands for a place counted from 1,
+/// a lamp column's or a counter's step, not for a level or a trigger.
+fn shows_a_number(widget: &loom_core::Widget) -> bool {
+    matches!(
+        widget.face_spec().map(|face| face.draws),
+        Some(loom_core::FaceDraw::Lamps(_) | loom_core::FaceDraw::Bar(loom_core::BarDraw::Steps { .. }))
+    )
+}
 
 /// What is known about an exposed item, whatever surface it is on.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -88,7 +113,15 @@ impl ItemFacts {
                     .iter()
                     .find(|w| shown_item(descriptor, w).as_ref() == Some(item))
                 {
-                    facts.own = widget.kind;
+                    // A face that stands for a level or a trigger draws it
+                    // as a light where it is exposed; one that stands for a
+                    // place counted from 1, a lamp column's or a counter's
+                    // step, as a readout of the number.
+                    facts.own = match widget.kind {
+                        WidgetKind::Face { .. } if shows_a_number(widget) => NUMBER_READOUT,
+                        WidgetKind::Face { .. } => WidgetKind::Light,
+                        kind => kind,
+                    };
                 } else if let Some(text) = descriptor
                     .displays
                     .iter()
@@ -101,7 +134,11 @@ impl ItemFacts {
                     // the time (delay-effect.md, When the face is built).
                     facts.own = WidgetKind::Readout {
                         width: TEXT_READOUT_WIDTH,
+                        height: 2,
                         text: Some(text),
+                        empty: None,
+                        status: None,
+                        strip: false,
                     };
                 }
                 facts.trigger = item.kind == ItemKind::Display
@@ -119,16 +156,30 @@ impl ItemFacts {
     pub fn shown_as(&self, kind: PanelKind) -> Option<WidgetKind> {
         let shown = match kind {
             PanelKind::Knob => WidgetKind::Knob,
-            PanelKind::Fader => WidgetKind::Fader { vertical: true },
-            PanelKind::HorizontalFader => WidgetKind::Fader { vertical: false },
-            PanelKind::Number => WidgetKind::Number,
-            PanelKind::Toggle => WidgetKind::Toggle,
-            PanelKind::Radio => WidgetKind::Radio,
-            PanelKind::Select => WidgetKind::Select,
-            PanelKind::Segmented => match self.own {
-                WidgetKind::Segmented { .. } => self.own,
-                _ => WidgetKind::segmented(self.choices),
+            // A fader keeps its own meter, as a number keeps its symbol;
+            // a surface draws it as a plain fader.
+            PanelKind::Fader => match self.own {
+                WidgetKind::Fader { vertical: true, .. } => self.own,
+                _ => WidgetKind::Fader {
+                    vertical: true,
+                    meters: None,
+                },
             },
+            PanelKind::HorizontalFader => match self.own {
+                WidgetKind::Fader { vertical: false, .. } => self.own,
+                _ => WidgetKind::Fader {
+                    vertical: false,
+                    meters: None,
+                },
+            },
+            // A number keeps its own symbol; another control shown as a
+            // number has none.
+            PanelKind::Number => match self.own {
+                WidgetKind::Number { .. } => self.own,
+                _ => WidgetKind::Number { symbol: None },
+            },
+            PanelKind::Toggle => WidgetKind::Toggle,
+            PanelKind::Select => WidgetKind::Select,
             PanelKind::Button => match self.own {
                 WidgetKind::Button { .. } => self.own,
                 _ => return None,
@@ -136,7 +187,14 @@ impl ItemFacts {
             PanelKind::Light => WidgetKind::Light,
             PanelKind::Readout => match self.own {
                 WidgetKind::Readout { .. } => self.own,
-                _ => WidgetKind::Readout { width: 3, text: None },
+                _ => WidgetKind::Readout {
+                    width: 3,
+                    height: 2,
+                    text: None,
+                    empty: None,
+                    status: None,
+                    strip: false,
+                },
             },
             PanelKind::Meter => WidgetKind::Meter,
             PanelKind::Scope => WidgetKind::Scope,
@@ -149,17 +207,12 @@ impl ItemFacts {
     /// True when the item can be shown as `kind`, its own kind included.
     fn can_show(&self, kind: PanelKind) -> bool {
         match (self.item, &self.own) {
-            (ItemKind::Param, WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number) => matches!(
+            (ItemKind::Param, WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number { .. }) => matches!(
                 kind,
                 PanelKind::Knob | PanelKind::Fader | PanelKind::HorizontalFader | PanelKind::Number
             ),
-            (
-                ItemKind::Param,
-                WidgetKind::Toggle | WidgetKind::Radio | WidgetKind::Select | WidgetKind::Segmented { .. },
-            ) => match kind {
+            (ItemKind::Param, WidgetKind::Toggle | WidgetKind::Select) => match kind {
                 PanelKind::Toggle => self.switch,
-                PanelKind::Segmented => (2..=4).contains(&self.choices),
-                PanelKind::Radio => self.choices == 5,
                 PanelKind::Select => (1..=MAX_SELECT_VALUES).contains(&self.values),
                 _ => false,
             },
@@ -172,7 +225,7 @@ impl ItemFacts {
 
     /// How large the widget is, for the kind it is shown as.
     pub fn size(&self, shown: &WidgetKind) -> (u8, u8) {
-        shown.size(self.choices)
+        shown.size()
     }
 }
 
@@ -180,13 +233,11 @@ impl ItemFacts {
 pub fn kind_of(kind: &WidgetKind) -> PanelKind {
     match kind {
         WidgetKind::Knob => PanelKind::Knob,
-        WidgetKind::Fader { vertical: true } => PanelKind::Fader,
-        WidgetKind::Fader { vertical: false } => PanelKind::HorizontalFader,
-        WidgetKind::Number => PanelKind::Number,
+        WidgetKind::Fader { vertical: true, .. } => PanelKind::Fader,
+        WidgetKind::Fader { vertical: false, .. } => PanelKind::HorizontalFader,
+        WidgetKind::Number { .. } => PanelKind::Number,
         WidgetKind::Toggle => PanelKind::Toggle,
-        WidgetKind::Radio => PanelKind::Radio,
         WidgetKind::Select => PanelKind::Select,
-        WidgetKind::Segmented { .. } => PanelKind::Segmented,
         WidgetKind::Button { .. } => PanelKind::Button,
         WidgetKind::Light => PanelKind::Light,
         WidgetKind::Readout { .. } => PanelKind::Readout,
@@ -247,6 +298,7 @@ fn facts_within<K: ItemKinds>(kinds: &K, level: &K::Level, exposed: &Exposed, st
 pub(crate) fn member_entry(members: usize) -> Exposed {
     let count = members.max(1) as f32;
     Exposed {
+        hover: None,
         name: MEMBER_PARAM.to_string(),
         module: MEMBER_LID,
         item: ItemRef::param(MEMBER_PARAM),

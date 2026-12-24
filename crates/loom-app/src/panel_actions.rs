@@ -78,6 +78,8 @@ pub(crate) enum SetText {
         /// The parameter's index on it.
         index: usize,
     },
+    /// A modulation card's depth, in percent.
+    Depth(loom_core::AssignmentId),
     /// The low end of a MIDI mapping's range, beside its high end.
     MidiLow {
         /// The module.
@@ -100,8 +102,17 @@ pub(crate) enum SetText {
     SubPatchName(u32),
     /// The label of a module this version does not have.
     UnknownLabel(u32),
+    /// The text of a text slot (module-data.md, Text).
+    Text {
+        /// The module.
+        module: u32,
+        /// The slot's index on it.
+        index: usize,
+    },
     /// A new tag for the patch.
     Tag,
+    /// A field of one of the patch's credits, by the credit's key.
+    Credit(u32, crate::patch_info::credits::Field),
     /// The text of a row of the panel's item that is selected in Edit.
     PanelText(loom_patch::arrange::PanelPart, crate::pane::edit::inspect::Row),
 }
@@ -123,6 +134,10 @@ impl SetText {
                     module: *module,
                     index: *index,
                 }),
+            ],
+            Self::Depth(id) => vec![
+                Message::Inspector(Inspector::DepthText { id: *id, text }),
+                Message::Inspector(Inspector::DepthSubmit { id: *id }),
             ],
             Self::MidiLow { module, index, high } => vec![
                 Message::Learn(Learn::MidiRangeText {
@@ -162,11 +177,26 @@ impl SetText {
                 }),
                 Message::Inspector(Inspector::UnknownLabelApply { module: *module }),
             ],
+            Self::Text { module, index } => vec![
+                Message::Inspector(Inspector::TextDraft {
+                    module: *module,
+                    index: *index,
+                    value: text,
+                }),
+                Message::Inspector(Inspector::TextApply {
+                    module: *module,
+                    index: *index,
+                }),
+            ],
             Self::PanelText(part, row) => {
                 use crate::pane::edit::{Message as Edit, inspect::Field};
                 let part = part.clone();
                 vec![Message::PanelEdit(Edit::Field(*row, Field::Set { part, text }))]
             }
+            Self::Credit(key, field) => vec![
+                Message::PatchInfo(crate::patch_info::Message::CreditText(*key, *field, text)),
+                Message::PatchInfo(crate::patch_info::Message::CreditSubmit(*key)),
+            ],
             Self::Tag => vec![
                 Message::PatchInfo(crate::patch_info::Message::TagDraft(text)),
                 Message::PatchInfo(crate::patch_info::Message::TagSubmit),

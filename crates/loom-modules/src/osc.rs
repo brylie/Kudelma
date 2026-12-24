@@ -10,16 +10,36 @@
 //! [Phase modulation and FM](../../../docs/learn/phase-modulation.md)).
 
 use crate::own_phase::{
-    self, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, TUNING_KNOBS,
+    self, HardSync, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, SYNC_PORT,
 };
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
+use loom_dsp::hard_sync::Shape;
 use loom_dsp::noise::Colour;
+use loom_dsp::saw_table::SawTable;
 use loom_dsp::{noise, oscillator};
 use loom_rt::Smoothed;
+use std::sync::OnceLock;
+
+// The Wavetable oscillator. Its table slot holds built-in tables only, until
+// each audio file can state its rights (module-data.md, Built-in tables only).
+mod wavetable;
+pub use wavetable::WAVETABLE;
+
+// The still Waveform faces of Sine, Saw, Triangle, and Pulse.
+mod face;
+
+/// The saw every Saw and Pulse reads. The first call builds it, which
+/// allocates and can wait for another thread, so only a module's constructor
+/// calls this, on the control thread. The module keeps the reference, and the
+/// audio thread only reads through it.
+fn saw_table() -> &'static SawTable {
+    static TABLE: OnceLock<SawTable> = OnceLock::new();
+    TABLE.get_or_init(SawTable::new)
+}
 
 /// `loom.osc.sine`: a sine at its pitch, or shaped from a phase cable.
 pub static SINE: ModuleDescriptor = ModuleDescriptor {
@@ -28,13 +48,13 @@ pub static SINE: ModuleDescriptor = ModuleDescriptor {
     name: "Sine",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
+    description: "A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "Sine wave from -1 to 1.",
+        description: "Sine wave from -1 to 1. Under hard sync it can pass 1 by about 0.05.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -43,10 +63,11 @@ pub static SINE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| {
         Box::new(Sine {
             phase: PitchedPhase::new(config.sample_rate),
+            sync: HardSync::new(),
         })
     }),
-    panel: Panel::new(6, 3, &TUNING_KNOBS),
-    displays: &[],
+    panel: Panel::new(11, 7, &face::SINE_WIDGETS),
+    displays: face::NOTE_DISPLAYS,
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -55,6 +76,7 @@ pub static SINE: ModuleDescriptor = ModuleDescriptor {
 #[derive(Clone)]
 struct Sine {
     phase: PitchedPhase,
+    sync: HardSync,
 }
 
 impl Sine {
@@ -69,17 +91,33 @@ impl Module for Sine {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (phase_in, out) = own_phase::split(io, Self::PORTS);
+        if phase_in.syncing() || self.sync.fading() {
+            return self.sync.run(
+                &phase_in,
+                &mut self.phase,
+                out,
+                |_| Shape::Sine,
+                |_, p| oscillator::sine(p),
+            );
+        }
         for (i, out) in out.iter_mut().enumerate() {
             *out = oscillator::sine(phase_in.at(i, &mut self.phase));
         }
+        self.sync.rest();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
         Self::PORTS.set_param(&mut self.phase, index, value);
     }
 
+    /// Each voice's note, for the face (oscillators.md, Face).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.phase.pitch();
+    }
+
     fn reset(&mut self) {
         self.phase.reset();
+        self.sync.reset();
     }
 }
 
@@ -90,13 +128,13 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
     name: "Saw",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
+    description: "A sawtooth wave at the pitch, with every harmonic that fits, so high notes stay clean. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "Saw wave from -1 to 1.",
+        description: "Saw wave, about -1 to 1. It ripples beside its jump, up to about 1.2, more under Sync or fast Phase mod.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -105,11 +143,13 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| {
         Box::new(Saw {
             osc: oscillator::Saw::new(),
+            table: saw_table(),
             phase: PitchedPhase::new(config.sample_rate),
+            sync: HardSync::new(),
         })
     }),
-    panel: Panel::new(6, 3, &TUNING_KNOBS),
-    displays: &[],
+    panel: Panel::new(11, 7, &face::SAW_WIDGETS),
+    displays: face::NOTE_DISPLAYS,
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -118,11 +158,14 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
 #[derive(Clone)]
 struct Saw {
     osc: oscillator::Saw,
+    table: &'static SawTable,
     phase: PitchedPhase,
+    sync: HardSync,
 }
 
 impl Saw {
     const PORTS: OwnPhasePorts = OwnPhasePorts::of(&SAW);
+    const SHAPE: Shape = Shape::Saw;
 }
 
 impl Module for Saw {
@@ -133,18 +176,35 @@ impl Module for Saw {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (phase_in, out) = own_phase::split(io, Self::PORTS);
-        for (i, out) in out.iter_mut().enumerate() {
-            *out = self.osc.tick(phase_in.at(i, &mut self.phase));
+        if phase_in.syncing() || self.sync.fading() {
+            let (osc, table) = (&mut self.osc, self.table);
+            return self.sync.run(
+                &phase_in,
+                &mut self.phase,
+                out,
+                |_| Self::SHAPE,
+                |_, p| osc.tick(table, p),
+            );
         }
+        for (i, out) in out.iter_mut().enumerate() {
+            *out = self.osc.tick(self.table, phase_in.at(i, &mut self.phase));
+        }
+        self.sync.rest();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
         Self::PORTS.set_param(&mut self.phase, index, value);
     }
 
+    /// Each voice's note, for the face (oscillators.md, Face).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.phase.pitch();
+    }
+
     fn reset(&mut self) {
         self.osc.reset();
         self.phase.reset();
+        self.sync.reset();
     }
 }
 
@@ -155,13 +215,13 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
     name: "Pulse",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
+    description: "A pulse wave at the pitch, with a set width and every harmonic that fits, so high notes stay clean. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "Pulse wave from -1 to 1.",
+        description: "Pulse wave, about -1 to 1. It ripples beside its jumps, up to about 1.2, or 1.4 for a narrow pulse, more under Sync or fast Phase mod.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -184,7 +244,9 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| {
         Box::new(Pulse {
             osc: oscillator::Pulse::new(),
+            table: saw_table(),
             phase: PitchedPhase::new(config.sample_rate),
+            sync: HardSync::new(),
             width: Smoothed::new(
                 0.5,
                 config.sample_rate,
@@ -192,8 +254,8 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(9, 3, &[TUNING_KNOBS[0], TUNING_KNOBS[1], Widget::knob(6, 0, "width")]),
-    displays: &[],
+    panel: Panel::new(11, 7, &face::PULSE_WIDGETS).half_right(&[4]),
+    displays: face::NOTE_DISPLAYS,
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -202,13 +264,15 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
 #[derive(Clone)]
 struct Pulse {
     osc: oscillator::Pulse,
+    table: &'static SawTable,
     phase: PitchedPhase,
+    sync: HardSync,
     width: Smoothed,
 }
 
 impl Pulse {
     const PORTS: OwnPhasePorts = OwnPhasePorts::of(&PULSE);
-    const WIDTH: usize = PULSE.param_index("width").unwrap();
+    const WIDTH: usize = param_index!(PULSE, "width");
 }
 
 impl Module for Pulse {
@@ -220,10 +284,28 @@ impl Module for Pulse {
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let modulated = io.param(Self::WIDTH);
         let (phase_in, out) = own_phase::split(io, Self::PORTS);
+        if phase_in.syncing() || self.sync.fading() {
+            let (width, osc, table) = (&mut self.width, &mut self.osc, self.table);
+            let wave = |i| Shape::Pulse {
+                width: modulated.at_or(i, width.tick()).clamp(0.01, 0.99),
+            };
+            // `wave` above makes only pulses. A test fails on any other
+            // shape; a release build plays silence instead of panicking on
+            // the audio thread.
+            let plain = |shape: &Shape, p| {
+                debug_assert!(matches!(shape, Shape::Pulse { .. }), "Pulse reads a pulse");
+                match *shape {
+                    Shape::Pulse { width } => osc.tick(table, p, width),
+                    _ => 0.0,
+                }
+            };
+            return self.sync.run(&phase_in, &mut self.phase, out, wave, plain);
+        }
         for (i, out) in out.iter_mut().enumerate() {
             let width = modulated.at_or(i, self.width.tick()).clamp(0.01, 0.99);
-            *out = self.osc.tick(phase_in.at(i, &mut self.phase), width);
+            *out = self.osc.tick(self.table, phase_in.at(i, &mut self.phase), width);
         }
+        self.sync.rest();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -240,11 +322,17 @@ impl Module for Pulse {
         }
     }
 
+    /// Each voice's note, for the face (oscillators.md, Face).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.phase.pitch();
+    }
+
     fn reset(&mut self) {
         let target = self.width.target();
         self.width.reset(target);
         self.osc.reset(target.clamp(0.01, 0.99));
         self.phase.reset();
+        self.sync.reset();
     }
 }
 
@@ -255,13 +343,13 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
     name: "Triangle",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
+    description: "A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "Triangle wave from -1 to 1.",
+        description: "Triangle wave from -1 to 1. Under hard sync it can pass 1 by about 0.05.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -271,10 +359,11 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
         Box::new(Triangle {
             osc: oscillator::Triangle::new(),
             phase: PitchedPhase::new(config.sample_rate),
+            sync: HardSync::new(),
         })
     }),
-    panel: Panel::new(6, 3, &TUNING_KNOBS),
-    displays: &[],
+    panel: Panel::new(11, 7, &face::TRIANGLE_WIDGETS),
+    displays: face::NOTE_DISPLAYS,
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -284,10 +373,12 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
 struct Triangle {
     osc: oscillator::Triangle,
     phase: PitchedPhase,
+    sync: HardSync,
 }
 
 impl Triangle {
     const PORTS: OwnPhasePorts = OwnPhasePorts::of(&TRIANGLE);
+    const SHAPE: Shape = Shape::Triangle;
 }
 
 impl Module for Triangle {
@@ -298,18 +389,31 @@ impl Module for Triangle {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (phase_in, out) = own_phase::split(io, Self::PORTS);
+        if phase_in.syncing() || self.sync.fading() {
+            let osc = &mut self.osc;
+            return self
+                .sync
+                .run(&phase_in, &mut self.phase, out, |_| Self::SHAPE, |_, p| osc.tick(p));
+        }
         for (i, out) in out.iter_mut().enumerate() {
             *out = self.osc.tick(phase_in.at(i, &mut self.phase));
         }
+        self.sync.rest();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
         Self::PORTS.set_param(&mut self.phase, index, value);
     }
 
+    /// Each voice's note, for the face (oscillators.md, Face).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.phase.pitch();
+    }
+
     fn reset(&mut self) {
         self.osc.reset();
         self.phase.reset();
+        self.sync.reset();
     }
 }
 
@@ -355,7 +459,9 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
 .integer()
     .choices(&["White", "Pink", "Brown"])],
     role: ModuleRole::Dsp(|config: &ModuleConfig| Box::new(Noise::new(config.sample_rate))),
-    panel: Panel::new(6, 2, &[Widget::select(0, 0, "colour")]),
+    panel: Panel::new(6, 3, &[
+            Widget::select(0, 0, "colour"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
@@ -379,8 +485,8 @@ struct Noise {
 }
 
 impl Noise {
-    const SEED: usize = NOISE.param_index("seed").unwrap();
-    const COLOUR: usize = NOISE.param_index("colour").unwrap();
+    const SEED: usize = param_index!(NOISE, "seed");
+    const COLOUR: usize = param_index!(NOISE, "colour");
 
     fn new(sample_rate: f32) -> Self {
         Self {
@@ -503,6 +609,13 @@ impl Module for Noise {
     }
 }
 
+pub(crate) mod additive;
+pub(crate) mod modal;
+pub(crate) mod sweep;
+pub use additive::ADDITIVE;
+pub use modal::MODAL;
+pub use sweep::SWEEP;
+
 /// The modules of this set, in the order the registry lists them
 /// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
 /// nowhere else in the crate's lists. One per line, so two new modules
@@ -514,6 +627,10 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &PULSE,
     &TRIANGLE,
     &NOISE,
+    &WAVETABLE,
+    &SWEEP,
+    &MODAL,
+    &ADDITIVE,
 ];
 
 #[cfg(test)]

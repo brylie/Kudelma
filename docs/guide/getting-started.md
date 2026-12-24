@@ -10,15 +10,16 @@ LoomDSP is in early alpha. This guide covers the current source build. Check the
 
 ### Download (easiest)
 
-1. Open the [latest release](https://github.com/brylie/LoomDSP/releases/latest) and download the file for your computer: `macos-arm64` for Apple Silicon Macs, `macos-x86_64` for Intel Macs, `windows-x86_64` for Windows, or `linux-x86_64` for Linux.
-2. Extract it: unzip it, or on Linux unpack the `.tar.gz` file with `tar -xzf`.
-3. Open LoomDSP. These early alpha builds are not signed yet, so your system warns the first time:
-   - **macOS:** right-click `LoomDSP.app`, choose **Open**, then **Open** again. If macOS still refuses, allow it under System Settings, then Privacy & Security.
-   - **Windows:** double-click `loom-app.exe`. On the "Windows protected your PC" screen, choose **More info**, then **Run anyway**.
+1. Open the [releases page](https://github.com/brylie/LoomDSP/releases) and download the file for your computer: `macos-arm64` for Apple Silicon Macs, or `linux-x86_64` for Linux. There is no download yet for Intel Macs or Windows; build LoomDSP from source there.
+2. Install it:
+   - **macOS:** open the `.dmg` file. A window shows LoomDSP and your Applications folder. Drag LoomDSP onto Applications.
+   - **Linux:** unpack the `.tar.gz` file with `tar -xzf`.
+3. Open LoomDSP. On macOS, open it from Applications. The first time, macOS asks whether to open an app downloaded from the internet; choose **Open**. The release notes say whether a release is signed. If it is not, your system warns the first time:
+   - **macOS, unsigned:** open LoomDSP from Applications. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside LoomDSP. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
    - **Linux:** run `./loom-app` in a terminal. If it does not start, run `chmod +x loom-app` first.
-4. In the app, open `examples/patches/fm-feedback.ron` from the `examples` folder in the download.
+4. Get a patch to start from. Every patch is in the [patch library](https://brylie.github.io/LoomDSP/library/): download `fm-feedback.ron` and open it in the app. The Linux download also has them, in its `patch-library/patches` folder.
 
-Each download also has a `README.txt` with these steps. To check a download, compare its SHA-256 with the `SHA256SUMS.txt` file on the release page.
+The Linux download also has a `README.txt` with these steps. To check a download, compare its SHA-256 with the `SHA256SUMS.txt` file on the release page.
 
 ### Build from source
 
@@ -27,21 +28,21 @@ If there is no download for your system, or you want the newest changes, you nee
 ```sh
 git clone https://github.com/brylie/LoomDSP
 cd LoomDSP
-cargo run --release -p loom-app -- examples/patches/fm-feedback.ron
+cargo run --release -p loom-app -- patch-library/patches/fm-feedback.ron
 ```
 
 The first build takes a few minutes. Later builds are fast.
 
 On Linux, install the ALSA development package first (`libasound2-dev` on Debian and Ubuntu).
 
-Other example patches are in [`examples/patches`](../../examples/patches). Run the app without a file to start with Transport and space for your own modules.
+Other example patches are in [`patch-library/patches`](../../patch-library/patches). Run the app without a file to start with Transport and space for your own modules.
 
 ## Play a note
 
-The FM feedback example above plays while a note is held. Some other patches play on their own while Transport runs.
+The FM feedback example above plays while a note is held. Some other patches play on their own while Transport runs: open [Wandering in Key](../../patch-library/patches/wandering-in-key.ron) for one voice that stays in key, or [Drifting Bed](../../patch-library/patches/drifting-bed.ron) for a slow piece of four voices over a self-changing pulse.
 
 - **MIDI keyboard.** Connect it and play a note. The app listens to MIDI inputs by default. You can check the bottom bar and choose inputs in **Preferences**.
-- **No keyboard.** Click **Hold note** in the toolbar, then **Release note** to stop. Hold note sends an A3 note to the patch's MIDI Note modules. A new patch has only Transport, so open a playable example first.
+- **No keyboard.** Click **Hold note** in the toolbar. It lights while the note plays; click it again to stop. Hold note sends an A3 note to the patch's MIDI Note modules. A new patch has only Transport, so open a playable example first.
 
 ### If the patch is silent
 
@@ -54,8 +55,8 @@ The FM feedback example above plays while a note is held. Some other patches pla
 | Area | What it does |
 |---|---|
 | Canvas (centre) | Your patch: modules as tiles, connected by cables. |
-| Inspector (right) | Parameters, ports, and help for the selected module. The Matrix tab lists modulation assignments. |
-| Toolbar (top) | File name, New, Open, Save, Save As, add a module, hold a note. |
+| Sidebar (right) | Parameters, ports, and help for the selected module. The Matrix tab lists modulation assignments. It starts closed: open it with the sidebar icon at the toolbar's right end, or Cmd+I (Ctrl+I on Windows and Linux). |
+| Toolbar (top) | File name, the **File** and **View** menus, Undo and Redo, **Add module** in the middle, MIDI learn, Hold note, Panic, and the sidebar icon. |
 | Bottom bar | Frame rate, module and cable count, audio load, MIDI inputs, and messages. Hover a cut-off message to read all of it. |
 
 ## Patching
@@ -105,7 +106,7 @@ Click a numeric control and type an exact value. For example, click SVF Cutoff, 
 
 ### The front panel
 
-The controls a player needs can go on one panel. Select a module and press **Expose on front panel** on a row of the inspector. Then press **Panel** in the toolbar: the panel opens beside the canvas, and its knobs turn the modules' own. Open [`polysynth.ron`](../../examples/patches/polysynth.ron) and press **Panel** to see one with six knobs. Inside a sub-patch, the same button shows the panel of that sub-patch. See [the Panel pane](../design/panels.md#the-panel-pane).
+The controls a player needs can go on one panel. Select a module and press **Expose on front panel** on a row of the inspector. Then press **Panel** in the toolbar: the panel opens beside the canvas, and its knobs turn the modules' own. Open [`polysynth.ron`](../../patch-library/patches/polysynth.ron) and press **Panel** to see one with six knobs. Inside a sub-patch, the same button shows the panel of that sub-patch. See [the Panel pane](../design/panels.md#the-panel-pane).
 
 ### A filter's face
 
@@ -115,7 +116,7 @@ Other modules draw other faces. A number line (Add, Subtract, Divide, Clamp, Sca
 
 ## Follow modulation and open a sub-patch
 
-Open [`modulation.ron`](../../examples/patches/modulation.ron) and find the badge next to the LFO's output. Hover to see where the assignment goes, then click the badge to pin the dashed modulation line. Open **Matrix** to see the source, target, depth, and polarity. Escape clears the pin. To make an assignment of your own, drag an output directly onto a knob. See [modulation](../design/modulation.md#seeing-assignments).
+Open [`modulation.ron`](../../patch-library/patches/modulation.ron) and find the badge next to the LFO's output. Hover to see where the assignment goes, then click the badge to pin the dashed modulation line. Open **Matrix** to see the source, target, depth, and polarity. Escape clears the pin. To make an assignment of your own, drag an output directly onto a knob. See [modulation](../design/modulation.md#seeing-assignments).
 
 For a playable voice with its wiring tucked inside, add **Synth voice** from the module browser. Patch MIDI Note's Pitch, Gate, and Velocity to the voice, then patch its output into Audio Out. Play a note or use **Hold note**. Double-click the voice's title to see its parts. Use the breadcrumb to go back up. The tile's context menu can swap compatible parts such as its filter. See [built-in sub-patches](../design/sub-patches.md#built-in-abstractions-agreed-2026-11-14).
 
@@ -125,14 +126,14 @@ Open **Preferences** with Cmd+, (Ctrl+, on Windows and Linux) to choose audio an
 
 ## Saving
 
-**New**, **Open**, **Save**, and **Save As** (Ctrl or Cmd with N, O, S, and Shift+S) work on `.ron` patch files, including module positions. The window title shows the file name, with a `*` in front when you have unsaved changes. The app asks before it throws changes away.
+**New**, **Open**, **Save**, and **Save as** in the **File** menu (Ctrl or Cmd with N, O, S, and Shift+S) work on `.ron` patch files, including module positions. The window title shows the file name, with a `*` in front when you have unsaved changes, and the toolbar shows a ` •` after the name. The app asks before it throws changes away.
 
 Bundled examples open as untitled copies. **Save** asks where to write your copy. For your own patch, Save writes to the current file and **Save As** lets you choose a new path. Saving rewrites the [RON](../adr/0008-patch-format-ron.md) text and drops its comments. Keep the source example handy if you want to reread its wiring notes. See [file commands](../design/files.md#defaults-for-the-dialogs).
 
-**Recent** lists the last 10 patches. You can also drag a patch onto the window. On Wayland, use **Open** or **Recent**. Patch files are plain text, so you can read, edit, and keep them in git.
+**File › Open recent** lists the last 10 patches. You can also drag a patch onto the window. On Wayland, use **Open** or **Open recent**. Patch files are plain text, so you can read, edit, and keep them in git.
 
 ## Keep going
 
 - [Learn](../learn/README.md) explains the signals and techniques behind these patches.
 - [Module help](../modules/README.md) lists ports, parameters, and examples.
-- [Contributing](../../CONTRIBUTING.md) shows how to report a problem or add an example.
+- [Issues](https://github.com/brylie/LoomDSP/issues) is where to report a problem or ask for a module.

@@ -1,6 +1,8 @@
 //! Flattening of sub-patch modes (sub-patches.md, Modes; ADR-0040).
 
 use super::*;
+use loom_core::param;
+use loom_modules::structure;
 
 /// [`VOICE`] with `fields` added to the `voice` definition.
 fn voice_with(fields: &str) -> String {
@@ -356,7 +358,7 @@ fn a_select_reads_one_member_module() {
     let out = module(&flat, &[7, ADDED_STEP]);
     let trig = module(&flat, &[7, ADDED_STEP + 1]);
     assert_eq!(out.module.descriptor.kind(), SELECT_KIND);
-    let fade = out.module.descriptor.param_index("fade").unwrap();
+    let fade = param!(structure::modes::SELECT, "fade").index();
     // Member b's constant is a modulation signal: linear, so a value both
     // members share does not swell mid-fade.
     assert_eq!(out.module.params[fade], 1.0, "linear for modulation");

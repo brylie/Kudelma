@@ -1,4 +1,6 @@
 use super::*;
+use loom_core::{input, output, param};
+use loom_modules::{dynamics, filter, logic, math, test_modules};
 
 /// [`super::changed`], for entries that are not readouts.
 fn changed(last: &[Option<i32>], readings: &[f32], ranges: &[Option<DisplayRange>]) -> Option<Vec<Option<i32>>> {
@@ -63,7 +65,7 @@ fn a_change_is_measured_in_the_range_of_the_value() {
 /// value measures it as brightness, because that is what it draws.
 #[test]
 fn a_light_compares_brightness_and_a_meter_its_range() {
-    let d = &loom_modules::dynamics::DYNAMICS;
+    let d = &dynamics::DYNAMICS;
     let meter = range(d, &Widget::meter(0, 0, "reduction")).expect("a meter has a range");
     assert_eq!(meter.min, -36.0);
     assert_eq!(range(d, &Widget::light(0, 0, "reduction")), None);
@@ -312,7 +314,7 @@ fn a_module_back_with_new_text_lights_shows_its_reading_at_once() {
 /// Only a readout gets a readout range.
 #[test]
 fn only_a_readout_writes_its_value_as_text() {
-    let d = &loom_modules::test_modules::READOUT;
+    let d = &test_modules::READOUT;
     assert_eq!(
         readout(d, &Widget::readout(0, 0, 3, "count")).map(|r| r.max),
         Some(100.0)
@@ -322,18 +324,19 @@ fn only_a_readout_writes_its_value_as_text() {
 }
 
 /// Lights from a real engine, as `App::watched_lights` lists them: Clock
-/// Divide's trigger light, and the level lights of two envelopes.
+/// Divide's trigger light, and the level lights of two Memory modules.
 struct TestLights {
     trigger: Entry,
     levels: [Entry; 2],
 }
 
-/// An app with a Clock Divide and two envelopes on screen, and their lights.
+/// An app with a Clock Divide and two Memory modules on screen, and their
+/// lights.
 fn lights_on_screen() -> (crate::App, TestLights) {
     let mut app = crate::tests::app();
-    let divide = app.session.controller.add_module("loom.clock.divide").unwrap();
-    let first = app.session.controller.add_module("loom.mod.envelope").unwrap();
-    let second = app.session.controller.add_module("loom.mod.envelope").unwrap();
+    let divide = app.session.controller.add_module(&logic::DIVIDE).unwrap();
+    let first = app.session.controller.add_module(&logic::MEMORY).unwrap();
+    let second = app.session.controller.add_module(&logic::MEMORY).unwrap();
     app.commit();
     app.set_visible_displays(crate::canvas::View::Canvas, vec![divide.0, first.0, second.0]);
     let on = app.watched_lights().expect("lights on screen");
@@ -472,13 +475,24 @@ fn a_light_whose_source_changes_starts_again() {
 #[test]
 fn the_frames_read_shows_a_fired_trigger_lit() {
     let mut app = crate::tests::app();
-    let gate = app.session.controller.add_module("loom.math.constant").unwrap();
-    app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
-    let divide = app.session.controller.add_module("loom.clock.divide").unwrap();
-    app.session.controller.set_param_named(divide, "division", 1.0).unwrap();
+    let gate = app.session.controller.add_module(&math::CONSTANT).unwrap();
     app.session
         .controller
-        .connect_named(gate, "out", divide, "clock")
+        .set(gate, param!(math::CONSTANT, "value"), 1.0)
+        .unwrap();
+    let divide = app.session.controller.add_module(&logic::DIVIDE).unwrap();
+    app.session
+        .controller
+        .set(divide, param!(logic::DIVIDE, "division"), 1.0)
+        .unwrap();
+    app.session
+        .controller
+        .connect_ports(
+            gate,
+            output!(math::CONSTANT, "out"),
+            divide,
+            input!(logic::DIVIDE, "clock"),
+        )
         .unwrap();
     app.commit();
     let d = app.session.controller.graph().node(divide).unwrap().descriptor;
@@ -496,8 +510,8 @@ fn a_trigger_light_panned_away_comes_back_dark() {
     let mut ui = crate::ui_test::Ui::open("sine.ron");
     let (trigger, level) = {
         let app = ui.app_mut();
-        let divide = app.session.controller.add_module("loom.clock.divide").unwrap().0;
-        let env = app.session.controller.add_module("loom.mod.envelope").unwrap().0;
+        let divide = app.session.controller.add_module(&logic::DIVIDE).unwrap().0;
+        let env = app.session.controller.add_module(&logic::MEMORY).unwrap().0;
         app.session.positions.insert(divide, (600.0, 0.0));
         app.session.positions.insert(env, (600.0, 200.0));
         app.commit();
@@ -511,7 +525,7 @@ fn a_trigger_light_panned_away_comes_back_dark() {
                 .descriptor;
             d.panel.widgets.iter().position(|w| w.binds(name)).unwrap()
         };
-        ((divide, widget(divide, "fired"), 0), (env, widget(env, "level"), 0))
+        ((divide, widget(divide, "fired"), 0), (env, widget(env, "state"), 0))
     };
     ui.redraw();
     let show = |ui: &mut crate::ui_test::Ui, ids: Vec<u32>| {
@@ -544,7 +558,7 @@ fn a_late_reading_for_a_trigger_light_that_left_is_ignored() {
     let mut ui = crate::ui_test::Ui::open("sine.ron");
     let trigger = {
         let app = ui.app_mut();
-        let divide = app.session.controller.add_module("loom.clock.divide").unwrap().0;
+        let divide = app.session.controller.add_module(&logic::DIVIDE).unwrap().0;
         app.session.positions.insert(divide, (600.0, 0.0));
         app.commit();
         let d = app
@@ -725,7 +739,7 @@ fn with_reduced_motion_a_meter_keeps_its_ballistics() {
 #[test]
 fn with_reduced_motion_a_faces_read_sends_its_last_seconds_range() {
     let mut app = crate::tests::app();
-    let svf = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let svf = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     app.set_visible_displays(crate::canvas::View::Canvas, vec![svf.0]);
     let on = app.watched_lights().expect("the face's read");
@@ -764,7 +778,7 @@ fn with_reduced_motion_a_faces_read_sends_its_last_seconds_range() {
 #[test]
 fn full_motion_forgets_a_faces_last_second() {
     let mut app = crate::tests::app();
-    let svf = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let svf = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     app.set_visible_displays(crate::canvas::View::Canvas, vec![svf.0]);
     let face = app

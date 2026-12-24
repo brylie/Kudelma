@@ -7,7 +7,7 @@ use crate::fade::Fading;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, roles,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index, roles,
 };
 use loom_dsp::filter::butterworth::{Butterworth, Coefficients, Dampings, Response, section_dampings};
 use loom_rt::Smoothed;
@@ -108,15 +108,11 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
         .smooth(GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Slope::new(config))),
-    panel: Panel::new(
-        12,
-        5,
-        &[
-            Widget::select(0, 0, "response"),
-            Widget::select(6, 0, "slope"),
-            Widget::knob(4, 2, "cutoff"),
-        ],
-    )
+    panel: Panel::new(13, 6, &[
+            Widget::select(0, 0, "response").wide(7),
+            Widget::select(7, 0, "slope"),
+            Widget::knob(5, 3, "cutoff"),
+        ])
     .spoken(spoken_line),
     displays: &[],
     data: &[],
@@ -195,9 +191,9 @@ struct Slope {
 }
 
 impl Slope {
-    const RESPONSE: usize = SLOPE.param_index("response").unwrap();
-    const SLOPE: usize = SLOPE.param_index("slope").unwrap();
-    const CUTOFF: usize = SLOPE.param_index("cutoff").unwrap();
+    const RESPONSE: usize = param_index!(SLOPE, "response");
+    const SLOPE: usize = param_index!(SLOPE, "slope");
+    const CUTOFF: usize = param_index!(SLOPE, "cutoff");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = SLOPE.params;

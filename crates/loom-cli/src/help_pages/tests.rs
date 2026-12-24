@@ -1,5 +1,6 @@
 use super::*;
 use loom_core::PortDefault;
+use loom_modules::{filter, route, test_modules};
 use loom_test::TempDir;
 
 /// The committed folder of help pages.
@@ -165,7 +166,8 @@ fn an_unmarked_example_fails_the_page_checks() {
             .contains("mark the example")
     );
     assert!(page_example("no example").is_err());
-    let unmarked = "This is the example patch [Drums](../../examples/patches/drums.ron).\n\n```ron\nPatch()\n```\n";
+    let unmarked =
+        "This is the example patch [Drums](../../patch-library/patches/drums.ron).\n\n```ron\nPatch()\n```\n";
     assert!(stale_copy(unmarked, "Patch()\n").is_some());
 }
 
@@ -203,7 +205,7 @@ fn example_patches_in_pages_are_valid() {
 }
 
 /// The words that mark a help page's example as a copy of a shipped patch:
-/// "This is the example patch [Name](../../examples/patches/name.ron)."
+/// "This is the example patch [Name](../../patch-library/patches/name.ron)."
 const COPY_OF: &str = "This is the example patch [";
 
 /// The shipped patch a page's example copies, as a path from the
@@ -269,8 +271,8 @@ fn an_example_that_copies_a_shipped_patch_matches_it() {
 /// A copy that differs from its patch by one line is stale, and says where.
 #[test]
 fn a_stale_copy_of_a_shipped_patch_is_found() {
-    let notes = "This is the example patch [Drums](../../examples/patches/drums.ron).\n\n```ron example\nPatch(\n  a: 1,\n)\n```\n";
-    assert_eq!(copied_patch(notes), Some("examples/patches/drums.ron"));
+    let notes = "This is the example patch [Drums](../../patch-library/patches/drums.ron).\n\n```ron example\nPatch(\n  a: 1,\n)\n```\n";
+    assert_eq!(copied_patch(notes), Some("patch-library/patches/drums.ron"));
     assert_eq!(stale_copy(notes, "Patch(\n  a: 1,\n)\n"), None);
     assert_eq!(stale_copy(notes, "Patch(\n  a: 2,\n)\n").as_deref(), Some("line 2"));
     assert_eq!(copied_patch("```ron\nPatch()\n```\n"), None);
@@ -286,14 +288,14 @@ fn role_help_lists_ports_and_modules_with_reciprocal_links() {
     assert!(role_page.contains("| Optional |"));
     assert!(role_page.contains("| Required |"));
     assert!(role_page.contains("[SVF](loom.filter.multimode.md)"));
-    let filter = registry.resolve("loom.filter.multimode@2").unwrap();
+    let filter = &filter::SVF;
     assert!(page(filter).contains("[Filter](loom.role.filter.md)"));
 }
 
 /// A step grid reads as its slot and its lanes, in order.
 #[test]
 fn a_step_grid_names_its_slot_and_lanes() {
-    let d = &loom_modules::test_modules::SEQUENCE;
+    let d = &test_modules::SEQUENCE;
     assert_eq!(
         widget(d, &d.panel.widgets[1]),
         "Step grid: **Steps** (`pattern`), lanes Gate and value, Gate, Value, Chord"
@@ -304,11 +306,53 @@ fn a_step_grid_names_its_slot_and_lanes() {
     );
 }
 
+/// Every saved value in every help page's example patch lies within its
+/// parameter's range. The controller clamps a value outside it without a
+/// word, so an Amplifier `gain` of -12, written as if in dB, loads as 0 and
+/// the example plays silence.
+#[test]
+fn example_patch_values_are_in_range() {
+    let registry = loom_modules::registry();
+    let dir = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/modules"));
+    let mut wrong = Vec::new();
+    for d in registry.browsable() {
+        let path = dir.join(file_name(d));
+        let Some(text) = read_normalized(&path).ok().flatten() else {
+            continue;
+        };
+        let Some(notes) = notes_of(&text) else { continue };
+        let Ok(snippet) = page_example(&notes) else { continue };
+        let patch = loom_patch::Patch::from_ron(snippet).expect("checked by example_patches_in_pages_are_valid");
+        for module in &patch.modules {
+            let id = module.kind.split('@').next().unwrap_or(&module.kind);
+            let Some(descriptor) = loom_modules::ALL.iter().find(|m| m.id == id) else {
+                continue;
+            };
+            for (name, value) in &module.params {
+                let Some(spec) = descriptor.params.iter().find(|p| p.name == name) else {
+                    continue;
+                };
+                match spec.read_saved(value) {
+                    Err(problem) => wrong.push(format!("{}: {id}: {problem}", path.display())),
+                    Ok(value) if !(spec.min..=spec.max).contains(&value) => wrong.push(format!(
+                        "{}: {id} `{name}` is {value}, outside {} to {}",
+                        path.display(),
+                        spec.min,
+                        spec.max
+                    )),
+                    Ok(_) => {}
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// A curve reads as its slot, by its label and its name, and its two axis
 /// words.
 #[test]
 fn a_curve_names_its_slot_and_axis_words() {
-    let d = &loom_modules::test_modules::SEQUENCE;
+    let d = &test_modules::SEQUENCE;
     let on = |slot| {
         (d.panel.widgets.iter())
             .find(|w| matches!(w.kind, WidgetKind::Curve { .. }) && w.bind() == slot)
@@ -322,4 +366,26 @@ fn a_curve_names_its_slot_and_axis_words() {
         widget(d, on("shape")),
         "Curve: the points of **Shape** (`shape`), read as phase and level"
     );
+}
+
+/// A crossing grid reads as its rows of inputs and its columns of outputs,
+/// then a line for each cell with its level and its mute.
+#[test]
+fn a_crossing_grid_names_its_rows_columns_and_cells() {
+    let d = &route::MATRIX;
+    let text = widget(d, &d.panel.widgets[0]);
+    let mut lines = text.lines();
+    assert_eq!(
+        lines.next(),
+        Some(
+            "Crossing grid: a row for each input (**In 1** (`in1`), **In 2** (`in2`), **In 3** (`in3`), \
+             **In 4** (`in4`)) and a column for each output (**Out 1** (`out1`), **Out 2** (`out2`), \
+             **Out 3** (`out3`), **Out 4** (`out4`)). Each cell is one crossing's level and mute:"
+        )
+    );
+    assert_eq!(
+        lines.next(),
+        Some("  - Level: **In 1 to out 1** (`in1_to_out1`), mute **Mute in 1 to out 1** (`mute_in1_to_out1`)")
+    );
+    assert_eq!(lines.count(), 15, "a line for each of the 16 cells");
 }

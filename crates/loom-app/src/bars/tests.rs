@@ -1,4 +1,5 @@
 use super::*;
+use loom_modules::filter;
 use loom_ui_core::UiId;
 
 /// Every item's UI ID is `stats` and its name, and the fixed IDs of the
@@ -34,7 +35,7 @@ fn the_bar_follows_the_app() {
         patch(&app),
         format!("{}, 0 cables", super::counted(before, "module", "modules"))
     );
-    let _ = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let _ = app.session.controller.add_module(&filter::SVF).unwrap();
     assert_eq!(
         patch(&app),
         format!("{}, 0 cables", super::counted(before + 1, "module", "modules"))

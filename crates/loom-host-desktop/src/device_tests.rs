@@ -13,7 +13,8 @@
 
 use super::*;
 use loom_analysis::read_wav;
-use loom_core::{EngineConfig, OutputSafety, create_engine};
+use loom_core::{EngineConfig, OutputSafety, create_engine, input, output, param};
+use loom_modules::{io, math};
 use std::path::Path;
 
 /// The value of the environment variable `var`, or `None` after printing
@@ -362,10 +363,21 @@ fn a_manually_resumed_stream_fades_on_the_loopback() {
             ..EngineConfig::with_sample_rate(rate as f32)
         };
         let mut parts = create_engine(loom_modules::registry(), engine_config);
-        let constant = parts.controller.add_module("loom.math.constant").unwrap();
-        let out = parts.controller.add_module("loom.io.audio-out").unwrap();
-        parts.controller.set_param_named(constant, "value", 0.5).unwrap();
-        parts.controller.connect_named(constant, "out", out, "in").unwrap();
+        let constant = parts.controller.add_module(&math::CONSTANT).unwrap();
+        let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+        parts
+            .controller
+            .set(constant, param!(math::CONSTANT, "value"), 0.5)
+            .unwrap();
+        parts
+            .controller
+            .connect_ports(
+                constant,
+                output!(math::CONSTANT, "out"),
+                out,
+                input!(io::AUDIO_OUT, "in"),
+            )
+            .unwrap();
         parts.controller.commit().unwrap();
         let mut restart = parts.engine.restart_fade_sender();
         let stats = Arc::new(CallbackStats::default());
@@ -448,10 +460,21 @@ fn rate_switch_reports_startup_restarts() {
             ..EngineConfig::with_sample_rate(rate as f32)
         };
         let mut parts = create_engine(loom_modules::registry(), config);
-        let constant = parts.controller.add_module("loom.math.constant").unwrap();
-        let out = parts.controller.add_module("loom.io.audio-out").unwrap();
-        parts.controller.set_param_named(constant, "value", 0.5).unwrap();
-        parts.controller.connect_named(constant, "out", out, "in").unwrap();
+        let constant = parts.controller.add_module(&math::CONSTANT).unwrap();
+        let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+        parts
+            .controller
+            .set(constant, param!(math::CONSTANT, "value"), 0.5)
+            .unwrap();
+        parts
+            .controller
+            .connect_ports(
+                constant,
+                output!(math::CONSTANT, "out"),
+                out,
+                input!(io::AUDIO_OUT, "in"),
+            )
+            .unwrap();
         parts.controller.commit().unwrap();
         let audio = output.start(parts.engine).unwrap();
         std::thread::sleep(Duration::from_millis(300));
@@ -496,23 +519,36 @@ fn audio_input_receives_sound_from_a_loopback_device() {
         ..EngineConfig::with_sample_rate(48_000.0)
     };
     let mut source = create_engine(loom_modules::registry(), config);
-    let constant = source.controller.add_module("loom.math.constant").unwrap();
-    let output_module = source.controller.add_module("loom.io.audio-out").unwrap();
-    source.controller.set_param_named(constant, "value", 0.5).unwrap();
+    let constant = source.controller.add_module(&math::CONSTANT).unwrap();
+    let output_module = source.controller.add_module(&io::AUDIO_OUT).unwrap();
     source
         .controller
-        .connect_named(constant, "out", output_module, "in")
+        .set(constant, param!(math::CONSTANT, "value"), 0.5)
+        .unwrap();
+    source
+        .controller
+        .connect_ports(
+            constant,
+            output!(math::CONSTANT, "out"),
+            output_module,
+            input!(io::AUDIO_OUT, "in"),
+        )
         .unwrap();
     source.controller.commit().unwrap();
     let audio = output.start(source.engine).unwrap();
 
     let mut receiver = create_engine(loom_modules::registry(), config);
     receiver.controller.set_audio_input(Some(reader)).unwrap();
-    let input_module = receiver.controller.add_module("loom.io.audio-in").unwrap();
-    let receiver_output = receiver.controller.add_module("loom.io.audio-out").unwrap();
+    let input_module = receiver.controller.add_module(&io::AUDIO_IN).unwrap();
+    let receiver_output = receiver.controller.add_module(&io::AUDIO_OUT).unwrap();
     receiver
         .controller
-        .connect_named(input_module, "out", receiver_output, "in")
+        .connect_ports(
+            input_module,
+            output!(io::AUDIO_IN, "out"),
+            receiver_output,
+            input!(io::AUDIO_OUT, "in"),
+        )
         .unwrap();
     receiver.controller.commit().unwrap();
     let mut left = [0.0; 256];

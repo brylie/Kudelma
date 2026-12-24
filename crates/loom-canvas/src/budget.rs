@@ -258,6 +258,18 @@ pub(crate) enum Newest<'a> {
     Line(&'a crate::number_line::LineLive),
     /// A phase ring's live phases, drawn in the overlay.
     Ring(&'a crate::phase_ring::RingLive),
+    /// How far a body swings, drawn in the overlay.
+    Body(&'a crate::BodyLive),
+    /// Where a contour's voice is, drawn in the overlay.
+    Contour(&'a crate::ContourLive),
+    /// Where a bar face's transport is, drawn in the overlay.
+    Bar(&'a crate::BarLive),
+    /// How lit a lamp column's cells are, drawn in the overlay.
+    Lamps(&'a crate::LampsLive),
+    /// Where a taps face's running edge is, drawn in the overlay.
+    Taps(&'a crate::TapsLive),
+    /// Where a transfer face's input lands, drawn in the overlay.
+    Transfer(&'a crate::TransferLive),
 }
 
 /// A moving face's picture as drawn: what a [`Newest`] was when a tick let
@@ -270,11 +282,27 @@ pub(crate) enum Picture {
     Line(crate::number_line::LineLive),
     /// A phase ring's live phases.
     Ring(crate::phase_ring::RingLive),
+    /// How far a body swings.
+    Body(crate::BodyLive),
+    /// Where a contour's voice is.
+    Contour(crate::ContourLive),
+    /// Where a bar face's transport is.
+    Bar(crate::BarLive),
+    /// How lit a lamp column's cells are.
+    Lamps(crate::LampsLive),
+    /// Where a taps face's running edge is.
+    Taps(crate::TapsLive),
+    /// Where a transfer face's input lands.
+    Transfer(crate::TransferLive),
 }
 
 /// About how many shapes a ring's live marks build: two arcs of 48 pieces
 /// at most, the hands, the step, the lamp, and the handle.
 const RING_UNITS: u32 = 100;
+
+/// About how many shapes a swinging body builds: its band, the band's two
+/// edges, and the body again, of 48 pieces each, and its holds and handle.
+const BODY_UNITS: u32 = 220;
 
 impl Newest<'_> {
     /// This picture, owned, to keep as drawn.
@@ -283,6 +311,12 @@ impl Newest<'_> {
             Self::Trace(trace) => Picture::Trace(trace.clone()),
             Self::Line(line) => Picture::Line(line.clone()),
             Self::Ring(ring) => Picture::Ring(ring.clone()),
+            Self::Body(body) => Picture::Body(body.clone()),
+            Self::Contour(contour) => Picture::Contour(*contour),
+            Self::Bar(bar) => Picture::Bar(*bar),
+            Self::Lamps(lamps) => Picture::Lamps(*lamps),
+            Self::Taps(taps) => Picture::Taps(*taps),
+            Self::Transfer(transfer) => Picture::Transfer(*transfer),
         }
     }
 
@@ -292,6 +326,12 @@ impl Newest<'_> {
             (Self::Trace(a), Picture::Trace(b)) => a == b,
             (Self::Line(a), Picture::Line(b)) => a == b,
             (Self::Ring(a), Picture::Ring(b)) => a == b,
+            (Self::Body(a), Picture::Body(b)) => a == b,
+            (Self::Contour(a), Picture::Contour(b)) => a == b,
+            (Self::Bar(a), Picture::Bar(b)) => a == b,
+            (Self::Lamps(a), Picture::Lamps(b)) => a == b,
+            (Self::Taps(a), Picture::Taps(b)) => a == b,
+            (Self::Transfer(a), Picture::Transfer(b)) => a == b,
             _ => false,
         }
     }
@@ -303,6 +343,14 @@ impl Newest<'_> {
             Self::Trace(trace) => trace.units(),
             Self::Line(line) => u32::try_from(line.marks.len() * 3 + 1).unwrap_or(u32::MAX),
             Self::Ring(_) => RING_UNITS,
+            Self::Body(_) => BODY_UNITS,
+            // One dot.
+            Self::Contour(_) | Self::Taps(_) | Self::Transfer(_) => 1,
+            // The cells played, the fill, and its edge: a bar has at most
+            // 32 beats.
+            Self::Bar(_) => 34,
+            // One fill for each cell lit: a column has at most twelve.
+            Self::Lamps(_) => crate::MAX_LAMPS as u32,
         }
     }
 
@@ -372,6 +420,56 @@ impl MovingFaces {
     pub fn ring(&self, face: (u32, usize)) -> Option<&crate::phase_ring::RingLive> {
         match self.drawn.get(&face) {
             Some((Picture::Ring(ring), _)) => Some(ring),
+            _ => None,
+        }
+    }
+
+    /// Where `face`'s bar draws the transport, when the budget holds it.
+    pub fn bar(&self, face: (u32, usize)) -> Option<&crate::BarLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Bar(bar), _)) => Some(bar),
+            _ => None,
+        }
+    }
+
+    /// How lit `face`'s lamp column's cells are, when the budget holds it.
+    pub fn lamps(&self, face: (u32, usize)) -> Option<&crate::LampsLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Lamps(lamps), _)) => Some(lamps),
+            _ => None,
+        }
+    }
+
+    /// Where `face`'s taps face draws its running edge, when the budget
+    /// holds it.
+    pub fn taps(&self, face: (u32, usize)) -> Option<&crate::TapsLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Taps(taps), _)) => Some(taps),
+            _ => None,
+        }
+    }
+
+    /// Where `face`'s transfer face draws its input, when the budget holds
+    /// it.
+    pub fn transfer(&self, face: (u32, usize)) -> Option<&crate::TransferLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Transfer(transfer), _)) => Some(transfer),
+            _ => None,
+        }
+    }
+
+    /// The voice `face`'s contour draws, when the budget holds it.
+    pub fn contour(&self, face: (u32, usize)) -> Option<&crate::ContourLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Contour(contour), _)) => Some(contour),
+            _ => None,
+        }
+    }
+
+    /// The swing `face` draws, when the budget holds it.
+    pub fn body(&self, face: (u32, usize)) -> Option<&crate::BodyLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Body(body), _)) => Some(body),
             _ => None,
         }
     }

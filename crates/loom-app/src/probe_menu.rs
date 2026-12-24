@@ -2,8 +2,9 @@
 //! meter places that module next to it, already connected. Spec:
 //! `docs/design/panels.md`, Add scope and Add meter.
 
-use loom_canvas::{GRID, PortRef, tile_size};
+use loom_canvas::{GRID, PortRef};
 use loom_core::ModuleDescriptor;
+use loom_modules::display;
 use loom_ui_core::{Point, Rect, Size};
 
 /// Width of the menu.
@@ -34,8 +35,8 @@ impl Probe {
     /// The module kind it adds.
     pub fn id(self) -> &'static str {
         match self {
-            Self::Scope => "loom.display.scope",
-            Self::Meter => "loom.display.meter",
+            Self::Scope => display::SCOPE.id,
+            Self::Meter => display::METER.id,
         }
     }
 
@@ -93,7 +94,12 @@ impl ProbeMenu {
 /// of `tiles`.
 pub fn place(descriptor: &ModuleDescriptor, anchor: Point, tiles: &[Rect]) -> Point {
     let (width, height) = crate::scene::default_panel_size(descriptor);
-    let size: Size = tile_size(descriptor.inputs.len(), descriptor.outputs.len(), width, height);
+    let size: Size = loom_canvas::tile_size_of(
+        descriptor.inputs.len(),
+        descriptor.outputs.len(),
+        (width, height),
+        loom_canvas::beside_columns(descriptor.panel.beside_ports, descriptor.has_port_lamp(&[])),
+    );
     // The first input's centre, measured from the tile's top, as
     // `ModuleView::input_position` places it.
     let input = loom_canvas::HEADER + loom_canvas::ROW * 0.5;

@@ -5,25 +5,29 @@
 //! run its own phase while the input has no cable. A module that declares
 //! it and forgets the branch reads a constant 0 and plays silence, while its
 //! help page still says "own phase". The list comes from the registry, so a
-//! new module is checked without anyone adding it here. The Buffer Reader is
-//! added by its ID while it is a test module, with the shared test audio
-//! (buffer-reader.md, rule 22). It runs its own `Phasor` (rule 3, a departure
+//! new module is checked without anyone adding it here. The Buffer Reader and
+//! the Wavetable oscillator are added by their IDs while they are test
+//! modules, with the shared test audio and Basic (buffer-reader.md, rule 22). It runs its own `Phasor` (rule 3, a departure
 //! from ADR-0042 item 2), so it is checked for an own phase that moves and a
 //! cable that replaces it, and no check here matches it to a Phase module.
 
 use crate::common::slot_data;
+use loom_core::shared_names::own_phase::PHASE_MOD;
 use loom_core::testing::run_with_context;
-use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext};
+use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, SignalType};
+use loom_modules::sample;
 
 const RATE: f32 = 48_000.0;
-const FRAMES: usize = 4_800;
+/// One second, so a module that steps once per cycle of its own phase moves
+/// at its default rate (Iterated Map steps at 2 Hz).
+const FRAMES: usize = 48_000;
 
 /// Every registered DSP module with an input that defaults to its own phase,
 /// and the index of that input.
 fn own_phase_modules() -> Vec<(&'static ModuleDescriptor, usize)> {
     loom_modules::registry()
         .iter()
-        .chain(std::iter::once(&loom_modules::sample::READER))
+        .chain([&sample::READER, &loom_modules::osc::WAVETABLE])
         .filter(|d| d.role.factory().is_some())
         .filter_map(|d| {
             d.inputs
@@ -36,18 +40,20 @@ fn own_phase_modules() -> Vec<(&'static ModuleDescriptor, usize)> {
 
 /// The first output of `descriptor` over [`FRAMES`] frames, with `phase_in`
 /// on a cable of zeros when `cabled`.
-fn render(descriptor: &ModuleDescriptor, phase_in: usize, cabled: bool) -> Vec<f32> {
-    let zeros = [0.0; FRAMES];
+fn render(descriptor: &'static ModuleDescriptor, phase_in: usize, cabled: bool) -> Vec<f32> {
+    let zeros = vec![0.0; FRAMES];
     let cables: &[(usize, &[f32])] = if cabled { &[(phase_in, &zeros)] } else { &[] };
     render_with(descriptor, cables)
 }
 
 /// The first output of `descriptor` over [`FRAMES`] frames, with each
-/// `(input, signal)` of `cables` on a cable. Every other input has none: a
-/// `Value` input reads its value, and any other input reads zeros, what an
-/// own phase feeds, and what bar phase, beat phase, and the play gate read
-/// on the stopped transport `run` uses.
-fn render_with(descriptor: &ModuleDescriptor, cables: &[(usize, &[f32])]) -> Vec<f32> {
+/// `(input, signal)` of `cables` on a cable. Every other input has none: an
+/// audio input reads a 440 Hz sine, so an effect swept by its own phase,
+/// such as the Phaser, has a sound to move; another `Value` input reads its
+/// value, and any other input reads zeros, what an own phase feeds, and
+/// what bar phase, beat phase, and the play gate read on the stopped
+/// transport `run` uses.
+fn render_with(descriptor: &'static ModuleDescriptor, cables: &[(usize, &[f32])]) -> Vec<f32> {
     let Some(create) = descriptor.role.factory() else {
         unreachable!("filtered to DSP modules")
     };
@@ -60,6 +66,9 @@ fn render_with(descriptor: &ModuleDescriptor, cables: &[(usize, &[f32])]) -> Vec
         .inputs
         .iter()
         .map(|p| match p.default {
+            PortDefault::Value(_) if p.signal == SignalType::Audio => (0..FRAMES)
+                .map(|n| (0.5 * (core::f64::consts::TAU * 440.0 * n as f64 / f64::from(RATE)).sin()) as f32)
+                .collect(),
             PortDefault::Value(v) => vec![v; FRAMES],
             _ => vec![0.0; FRAMES],
         })
@@ -110,17 +119,21 @@ fn every_own_phase_module_runs_its_own_phase() {
 /// changes the output, and no cable plays the same as a cable of zeros
 /// ([ADR-0071](../../../docs/adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md)).
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: finds every module with the shared own-phase `phase_mod` input (ADR-0080)"
+)]
 fn every_pm_input_is_input_2_and_moves_the_wave() {
     let modules: Vec<&ModuleDescriptor> = loom_modules::registry()
         .iter()
-        .filter(|d| d.role.factory().is_some() && d.input_index("phase_mod").is_some())
+        .filter(|d| d.role.factory().is_some() && d.input_index(PHASE_MOD).is_some())
         .collect();
     assert!(modules.len() >= 4, "the four oscillators take phase_mod");
-    let zeros = [0.0; FRAMES];
-    let quarter = [0.25; FRAMES];
+    let zeros = vec![0.0; FRAMES];
+    let quarter = vec![0.25; FRAMES];
     let mut failed = Vec::new();
     for descriptor in modules {
-        let pm = descriptor.input_index("phase_mod").unwrap_or_default();
+        let pm = descriptor.input_index(PHASE_MOD).unwrap_or_default();
         if pm != 2 {
             failed.push(format!("{}: phase_mod is input {pm}, not 2", descriptor.id));
             continue;

@@ -6,7 +6,11 @@ use crate::common;
 use common::*;
 use loom_analysis::{max_step, peak};
 use loom_core::safety::{FADE_SECONDS, samples};
-use loom_core::{EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, PanicTrigger, ProbeKind, create_engine};
+use loom_core::{
+    EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, PanicTrigger, ProbeKind, create_engine, data_index,
+    input, output, param,
+};
+use loom_modules::{env, io, level, math, midi, osc, phase, sample, time};
 
 const BLOCKS: [usize; 3] = [1, 77, 512];
 
@@ -25,10 +29,10 @@ fn engine(mode: OutputSafety) -> EngineParts {
 }
 
 /// Patches `source`'s `out` into both sides of an Audio Out, and commits.
-fn play(parts: &mut EngineParts, source: ModuleId, port: &str) {
+fn play(parts: &mut EngineParts, source: ModuleId, port: loom_core::OutputKey) {
     let c = &mut parts.controller;
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(source, port, out, "in").unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(source, port, out, input!(io::AUDIO_OUT, "in")).unwrap();
     c.commit().unwrap();
 }
 
@@ -37,17 +41,32 @@ fn play(parts: &mut EngineParts, source: ModuleId, port: &str) {
 fn held_note(mode: OutputSafety) -> (EngineParts, ModuleId) {
     let mut parts = engine(mode);
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    let adsr = c.add_module("loom.mod.envelope").unwrap();
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let vca = c.add_module("loom.math.multiply").unwrap();
-    c.connect_named(note, "gate", adsr, "gate").unwrap();
-    c.connect_named(note, "pitch", phase, "pitch").unwrap();
-    c.connect_named(phase, "phase", sine, "phase").unwrap();
-    c.connect_named(sine, "out", vca, "a").unwrap();
-    c.connect_named(adsr, "out", vca, "b").unwrap();
-    play(&mut parts, vca, "out");
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let adsr = c.add_module(&env::ENVELOPE).unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let vca = c.add_module(&math::MUL).unwrap();
+    c.connect_ports(
+        note,
+        output!(midi::NOTE_IN, "gate"),
+        adsr,
+        input!(env::ENVELOPE, "gate"),
+    )
+    .unwrap();
+    c.connect_ports(
+        note,
+        output!(midi::NOTE_IN, "pitch"),
+        phase,
+        input!(phase::PHASE, "pitch"),
+    )
+    .unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), vca, input!(math::MUL, "a"))
+        .unwrap();
+    c.connect_ports(adsr, output!(env::ENVELOPE, "out"), vca, input!(math::MUL, "b"))
+        .unwrap();
+    play(&mut parts, vca, output!(math::MUL, "out"));
     assert!(parts.midi.send(MidiEvent::note_on(0, 0, 60, 100)));
     (parts, adsr)
 }
@@ -56,10 +75,11 @@ fn held_note(mode: OutputSafety) -> (EngineParts, ModuleId) {
 fn tone(mode: OutputSafety) -> EngineParts {
     let mut parts = engine(mode);
     let c = &mut parts.controller;
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(phase, "phase", sine, "phase").unwrap();
-    play(&mut parts, sine, "out");
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
+    play(&mut parts, sine, output!(osc::SINE, "out"));
     parts
 }
 
@@ -135,19 +155,29 @@ fn a_held_note_stops_without_a_click() {
 fn a_ringing_delay_is_cleared() {
     let mut parts = engine(OutputSafety::Off);
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    let adsr = c.add_module("loom.mod.envelope").unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
-    let delay = c.add_module("loom.fx.delay-line").unwrap();
-    let feedback = c.add_module("loom.level.factor-offset").unwrap();
-    c.connect_named(note, "gate", adsr, "gate").unwrap();
-    c.connect_named(adsr, "out", add, "a").unwrap();
-    c.connect_named(delay, "out", feedback, "in").unwrap();
-    c.set_param_named(feedback, "factor", 0.9).unwrap();
-    c.connect_named(feedback, "out", add, "b").unwrap();
-    c.connect_named(add, "out", delay, "in").unwrap();
-    c.set_param_named(delay, "time", 0.05).unwrap();
-    play(&mut parts, delay, "out");
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let adsr = c.add_module(&env::ENVELOPE).unwrap();
+    let add = c.add_module(&math::ADD).unwrap();
+    let delay = c.add_module(&time::DELAY).unwrap();
+    let feedback = c.add_module(&level::SCALE).unwrap();
+    c.connect_ports(
+        note,
+        output!(midi::NOTE_IN, "gate"),
+        adsr,
+        input!(env::ENVELOPE, "gate"),
+    )
+    .unwrap();
+    c.connect_ports(adsr, output!(env::ENVELOPE, "out"), add, input!(math::ADD, "a"))
+        .unwrap();
+    c.connect_ports(delay, output!(time::DELAY, "out"), feedback, input!(level::SCALE, "in"))
+        .unwrap();
+    c.set(feedback, param!(level::SCALE, "factor"), 0.9).unwrap();
+    c.connect_ports(feedback, output!(level::SCALE, "out"), add, input!(math::ADD, "b"))
+        .unwrap();
+    c.connect_ports(add, output!(math::ADD, "out"), delay, input!(time::DELAY, "in"))
+        .unwrap();
+    c.set(delay, param!(time::DELAY, "time"), 0.05).unwrap();
+    play(&mut parts, delay, output!(time::DELAY, "out"));
     assert!(parts.midi.send(MidiEvent::note_on(0, 0, 60, 100)));
     let at = 48_000;
     let out = render_around(&mut parts, at + 48_000, 128, 4_800, |parts| {
@@ -166,10 +196,10 @@ fn a_ringing_delay_is_cleared() {
 fn the_transport_keeps_running() {
     let render = |panic: bool| {
         let mut parts = engine(OutputSafety::Off);
-        let scale = parts.controller.add_module("loom.phase.ratio").unwrap();
-        let bar = parts.controller.output_ref(scale, "phase").unwrap();
+        let scale = parts.controller.add_module(&phase::SCALE).unwrap();
+        let bar = parts.controller.output(scale, output!(phase::SCALE, "phase")).unwrap();
         parts.controller.add_probe(bar, ProbeKind::Scope).unwrap();
-        play(&mut parts, scale, "phase");
+        play(&mut parts, scale, output!(phase::SCALE, "phase"));
         let mut bars = Vec::new();
         let at = 10_000;
         render_around(&mut parts, 30_000, 256, at, |parts| {
@@ -213,10 +243,10 @@ fn reader(mode: OutputSafety) -> EngineParts {
     };
     let mut parts = create_engine(registry_with_reader(), config);
     let c = &mut parts.controller;
-    let reader = c.add_module(loom_modules::sample::READER.id).unwrap();
-    let slot = loom_modules::sample::READER.data_index("audio").unwrap();
+    let reader = c.add_module(&sample::READER).unwrap();
+    let slot = data_index!(sample::READER, "audio");
     c.set_data(reader, slot, test_audio(1)).unwrap();
-    play(&mut parts, reader, "out");
+    play(&mut parts, reader, output!(sample::READER, "out"));
     parts
 }
 
@@ -243,9 +273,12 @@ fn panic_is_the_same_at_every_block_size() {
             .iter()
             .map(|&block| {
                 let (mut parts, _) = held_note(OutputSafety::LowLatency);
-                let phase = parts.controller.add_module("loom.phase.generator").unwrap();
-                let sine = parts.controller.add_module("loom.osc.sine").unwrap();
-                parts.controller.connect_named(phase, "phase", sine, "phase").unwrap();
+                let phase = parts.controller.add_module(&phase::PHASE).unwrap();
+                let sine = parts.controller.add_module(&osc::SINE).unwrap();
+                parts
+                    .controller
+                    .connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+                    .unwrap();
                 parts.controller.commit().unwrap();
                 render_panic(&mut parts, at + 4 * fade(), block, at)
             })

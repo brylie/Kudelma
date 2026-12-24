@@ -11,6 +11,7 @@
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamMapper, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::blend::{Law, MemberFade};
@@ -77,12 +78,12 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Delay::new(config))),
     panel: Panel::new(
-        9,
-        10,
+        11,
+        11,
         &[
-            Widget::face(0, 0, 9, 5, &taps::LINE_FACE),
-            Widget::select(1, 5, "quality"),
-            Widget::knob(3, 7, "time"),
+            Widget::face(0, 0, 11, 5, &taps::LINE_FACE),
+            Widget::select(2, 5, "quality").wide(7),
+            Widget::knob(4, 8, "time"),
         ],
     ),
     displays: &[time_now(2.0)],
@@ -150,6 +151,7 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .percent()
         .smooth(0.005),
         quality(
@@ -158,16 +160,12 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Allpass::new(config))),
-    panel: Panel::new(
-        9,
-        11,
-        &[
-            Widget::face(0, 0, 9, 6, &taps::PASS_FACE),
-            Widget::select(1, 6, "quality"),
-            Widget::knob(1, 8, "time"),
-            Widget::knob(5, 8, "feedback"),
-        ],
-    ),
+    panel: Panel::new(11, 11, &[
+            Widget::face(0, 0, 11, 5, &taps::PASS_FACE),
+            Widget::select(2, 5, "quality").wide(7),
+            Widget::knob(2, 8, "time"),
+            Widget::knob(6, 8, "feedback"),
+        ]),
     displays: &[time_now(0.2)],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
@@ -295,6 +293,12 @@ impl MappedKnob {
         self.value = value;
     }
 
+    /// Whether it is still on its way.
+    #[inline]
+    pub(crate) fn moves(&self) -> bool {
+        self.position.gliding().is_some()
+    }
+
     /// The value it is gliding through, or `None` at rest.
     pub(crate) fn gliding(&self) -> Option<f32> {
         self.position
@@ -328,8 +332,8 @@ struct Delay {
 }
 
 impl Delay {
-    const TIME: usize = DELAY.param_index("time").unwrap();
-    const QUALITY: usize = DELAY.param_index("quality").unwrap();
+    const TIME: usize = param_index!(DELAY, "time");
+    const QUALITY: usize = param_index!(DELAY, "quality");
 
     /// Creates a `Delay` with its buffer sized for `DELAY.params[Self::TIME].max`.
     fn new(config: &ModuleConfig) -> Self {
@@ -429,9 +433,9 @@ struct Allpass {
 }
 
 impl Allpass {
-    const TIME: usize = ALLPASS.param_index("time").unwrap();
-    const GAIN: usize = ALLPASS.param_index("feedback").unwrap();
-    const QUALITY: usize = ALLPASS.param_index("quality").unwrap();
+    const TIME: usize = param_index!(ALLPASS, "time");
+    const GAIN: usize = param_index!(ALLPASS, "feedback");
+    const QUALITY: usize = param_index!(ALLPASS, "quality");
 
     /// Creates an `Allpass` with its buffer sized for `ALLPASS.params[Self::TIME].max`.
     fn new(config: &ModuleConfig) -> Self {
@@ -482,7 +486,10 @@ impl Module for Allpass {
             let (from, to, mix) = quality_tick(&mut self.fade, self.quality);
             out[i] = self
                 .buffer
-                .tick_between(loom_dsp::guard(input[i]), raw_samples, gain, from, to, mix);
+                // Held at +60 dB as it enters, as the other long-ringing filters
+                // are, so a huge peak rings down from a normal size (delay.md,
+                // rule 12).
+                .tick_between(crate::filter::guard_ringing(input[i]), raw_samples, gain, from, to, mix);
             last = Some(raw_samples);
         }
         if let Some(raw_samples) = last {

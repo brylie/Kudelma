@@ -30,8 +30,11 @@ fn scene() -> Scene {
                     hidden: false,
                     exposed: false,
                     inert: false,
+                    unused: None,
                     given_size: None,
                     takes_modulation: true,
+                    level: false,
+                    joined: None,
                 }],
                 ..PanelView::default()
             },
@@ -64,7 +67,6 @@ fn a_frame_carries_the_camera_and_the_detail_the_zoom_shows() {
     let close = at_zoom(&model, 1.0).frame(&model, size, &FrameCache::default());
     assert_eq!(close.camera.origin, Point::new(3.0, 4.0));
     assert_eq!(close.camera.zoom, 1.0);
-    assert_eq!(close.cable_dim, loom_style::DARK.canvas.cable_dim);
     assert!(close.controls.is_some());
     assert!(close.traces.is_none(), "the model has no traces");
     assert!(close.bars.is_empty(), "text is drawn, so no bars stand in for it");
@@ -174,7 +176,7 @@ fn traces_rebuild_on_a_new_trace_and_on_a_change_of_detail() {
         "a zoom at the same detail keeps the traces"
     );
 
-    let middle = frame(&traces, 0.7).traces.expect("a flat line at the Reduced step");
+    let middle = frame(&traces, 0.6).traces.expect("a flat line at the Reduced step");
     assert!(!Arc::ptr_eq(&close, &middle), "the flat line is other data");
     assert!(frame(&traces, 0.2).traces.is_none(), "not drawn far out");
 
@@ -188,7 +190,7 @@ fn traces_rebuild_on_a_new_trace_and_on_a_change_of_detail() {
             ..Default::default()
         },
     );
-    let moved = frame(&traces, 0.7).traces.expect("still drawn");
+    let moved = frame(&traces, 0.6).traces.expect("still drawn");
     assert!(!Arc::ptr_eq(&middle, &moved), "a new trace rebuilds");
 }
 
@@ -206,6 +208,8 @@ fn restyle_scene() -> Scene {
     };
     let widget = |kind| WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
+        joined: None,
         kind,
         x: 0,
         y: 0,
@@ -214,6 +218,7 @@ fn restyle_scene() -> Scene {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
     };
     let tile = |id: u32, x: f32, kind| ModuleView {
@@ -259,6 +264,7 @@ fn restyle_scene() -> Scene {
         from: (1, 0),
         to: 2,
         widget: None,
+        cell: None,
         enabled: true,
     }])
 }
@@ -393,11 +399,11 @@ fn a_focus_move_rebuilds_only_what_its_step_draws() {
     };
 
     let cache = FrameCache::default();
-    let first = frame(1, 0.7, &cache);
-    let moved = frame(2, 0.7, &cache);
+    let first = frame(1, 0.6, &cache);
+    let moved = frame(2, 0.6, &cache);
     assert!(same(&first.controls, &moved.controls), "Reduced: the controls stay");
     assert!(!same(&first.traces, &moved.traces), "Reduced: the traces rebuild");
-    let again = frame(2, 0.7, &cache);
+    let again = frame(2, 0.6, &cache);
     assert!(same(&moved.controls, &again.controls) && same(&moved.traces, &again.traces));
 
     let cache = FrameCache::default();

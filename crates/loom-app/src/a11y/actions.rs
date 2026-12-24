@@ -57,9 +57,19 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     };
     match piece {
         Piece::Cell { lane, step } => return cell_events(module, index, detail, lane, step, request),
-        // A lane's group only holds its cells.
-        Piece::Lane(_) => return Vec::new(),
+        Piece::Lane(_) => return Vec::new(), // A lane's group only holds its cells.
         Piece::Bar => return bar_events(module, index, detail, request),
+        Piece::Crossing { cell, mute } => return crossing_events(module, index, detail, (cell, mute), request),
+        Piece::CurvePoint { .. } | Piece::CurveSegment(_) => {
+            return curve_events(module, index, detail, piece, request);
+        }
+        // The expand mark opens the widget's larger view.
+        Piece::Expand => {
+            return match request.action {
+                Action::Click => vec![CanvasEvent::OpenLarger { module, widget: index }],
+                _ => Vec::new(),
+            };
+        }
         _ => {}
     }
     let main = widget.position;
@@ -219,23 +229,83 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         (Action::SetValue, Piece::Second) if two_numbers => {
             set_sent(index, ControlPart::Second, detail.second.as_ref(), stops(true))
         }
-        (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Toggle) => {
+        (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Toggle { .. }) => {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
+        }
+        (Action::Click, Piece::Key(key)) if matches!(detail.kind, WidgetViewKind::Keys) => {
+            vec![CanvasEvent::KeyLatch {
+                module,
+                widget: index,
+                key: key as u8,
+            }]
         }
         (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Button) => {
             vec![CanvasEvent::ButtonPressed { module, widget: index }]
         }
         // A choice's position is the index of its option.
         (Action::Click, Piece::Option(option)) => match &detail.kind {
-            WidgetViewKind::Radio { options }
-            | WidgetViewKind::Segmented { options, .. }
-            | WidgetViewKind::Select { options, .. }
-                if option < options.len() && option != main.round() as usize =>
-            {
+            WidgetViewKind::Select { options, .. } if option < options.len() && option != main.round() as usize => {
                 set(ControlPart::Main, option as f32)
             }
             _ => Vec::new(),
         },
+        _ => Vec::new(),
+    }
+}
+
+/// The events for a screen reader's request on a crossing of a crossing
+/// grid: Click flips a mute; Increment and Decrement step a level as an
+/// arrow on its grabbed cell does, and SetValue sets it in its units. A
+/// level at its end sends nothing.
+fn crossing_events(
+    module: u32,
+    widget: usize,
+    detail: &super::tree::Detail,
+    (cell, mute): (usize, bool),
+    request: CanvasRequest<'_>,
+) -> Vec<CanvasEvent> {
+    let (Some(crossings), Ok(part)) = (&detail.crossings, u16::try_from(cell)) else {
+        return Vec::new();
+    };
+    let Some(state) = crossings.cells.cells.get(cell) else {
+        return Vec::new();
+    };
+    let set = |part, position| {
+        vec![CanvasEvent::SetControl {
+            module,
+            widget,
+            position,
+            part,
+        }]
+    };
+    match (request.action, mute) {
+        (Action::Click, true) => set(ControlPart::Mute(part), if state.muted { 0.0 } else { 1.0 }),
+        (Action::Increment | Action::Decrement, false) => {
+            let up = request.action == Action::Increment;
+            match arrow_step(&detail.kind, ControlPart::Level(part), state.position, 0.0, up, false) {
+                Some((next, _)) if next != state.position => set(ControlPart::Level(part), next),
+                _ => Vec::new(),
+            }
+        }
+        (Action::SetValue, false) => {
+            let Some(number) = request.number.filter(|v| !v.is_nan()).map(|v| v as f32) else {
+                return Vec::new();
+            };
+            vec![match &crossings.level {
+                Some(spec) => CanvasEvent::SetValue {
+                    module,
+                    widget,
+                    value: spec.clamp(number),
+                    part: ControlPart::Level(part),
+                },
+                None => CanvasEvent::SetControl {
+                    module,
+                    widget,
+                    position: number.clamp(0.0, 1.0),
+                    part: ControlPart::Level(part),
+                },
+            }]
+        }
         _ => Vec::new(),
     }
 }
@@ -303,10 +373,70 @@ fn cell_events(
     }]
 }
 
+/// The events for a screen reader's request on a curve's slider: the same
+/// [`CurveEdit`](loom_canvas::CurveEdit)s the keys send on a grabbed part,
+/// each sent at once (panel-widgets.md, Curve, Screen reader). Increment
+/// and Decrement step a point's value 1% and a bend 0.05, and SetValue sets
+/// it; the curve keeps a point between its neighbours. An end point's place
+/// across takes none, and a step at a value's end sends nothing.
+fn curve_events(
+    module: u32,
+    widget: usize,
+    detail: &super::tree::Detail,
+    piece: Piece,
+    request: CanvasRequest<'_>,
+) -> Vec<CanvasEvent> {
+    let Some(data) = &detail.curve else {
+        return Vec::new();
+    };
+    let up = request.action == Action::Increment;
+    let asked = |now: f32, step: f32, min: f32| match request.action {
+        Action::Increment | Action::Decrement => Some((now + if up { step } else { -step }).clamp(min, 1.0)),
+        Action::SetValue => request
+            .number
+            .filter(|number| !number.is_nan())
+            .map(|number| (number as f32).clamp(min, 1.0)),
+        _ => None,
+    };
+    let edit = match piece {
+        Piece::CurvePoint { point, level } => {
+            let Some(&[x, y]) = data.points.get(point) else {
+                return Vec::new();
+            };
+            let end = point == 0 || point + 1 == data.points.len();
+            if end && !level {
+                return Vec::new();
+            }
+            let now = if level { y } else { x };
+            let Some(to) = asked(now, loom_canvas::CURVE_POINT_STEP, 0.0).filter(|&to| to != now) else {
+                return Vec::new();
+            };
+            loom_canvas::CurveEdit::Move {
+                point,
+                to: if level { [x, to] } else { [to, y] },
+            }
+        }
+        Piece::CurveSegment(segment) => {
+            let now = data.bends.get(segment).copied().unwrap_or(0.0);
+            let Some(bend) = asked(now, loom_canvas::CURVE_BEND_STEP, -1.0).filter(|&bend| bend != now) else {
+                return Vec::new();
+            };
+            loom_canvas::CurveEdit::Bend { segment, bend }
+        }
+        _ => return Vec::new(),
+    };
+    vec![CanvasEvent::CurveEdit {
+        module,
+        widget,
+        edit,
+        moving: false,
+    }]
+}
+
 /// The scroll a screen reader asks of a step grid's scrollbar: Increment
 /// and Decrement move one step, ScrollRight and ScrollLeft a page of the
-/// steps the grid draws across, and SetValue shows the step it names, from
-/// 1, first. Each stops at the grid's ends, and a scroll that moves nothing
+/// steps the grid draws across, and SetValue shows the step it names, by
+/// the grid's own numbers, first. Each stops at the grid's ends, and a scroll that moves nothing
 /// sends nothing (panel-widgets.md, Step grid, Screen reader).
 fn bar_events(
     module: u32,
@@ -323,9 +453,9 @@ fn bar_events(
         Action::Decrement => first.saturating_sub(1),
         Action::ScrollRight => first.saturating_add(page),
         Action::ScrollLeft => first.saturating_sub(page),
-        // NaN names no step; a number below 1 shows the first.
+        // NaN names no step; a number below the first step's shows the first.
         Action::SetValue => match request.number.filter(|number| !number.is_nan()) {
-            Some(number) => (number.round().max(1.0) - 1.0).min(most as f64) as usize,
+            Some(number) => (number.round() - cells.data.number(0) as f64).clamp(0.0, most as f64) as usize,
             None => return Vec::new(),
         },
         _ => return Vec::new(),
@@ -351,6 +481,30 @@ pub(crate) fn joins_no_group(ids: &WidgetIds, id: &UiId) -> bool {
             .detail(module, widget)
             .is_some_and(|detail| matches!(detail.kind, WidgetViewKind::Select { app: Some(_), .. })),
         None => false,
+    }
+}
+
+/// What a context menu opens for: the module, its widget, the cell (a
+/// lane and step, or a row and column), and the curve point.
+pub(crate) type MenuTarget = (u32, Option<usize>, Option<(usize, usize)>, Option<usize>);
+
+/// What a screen reader's ShowContextMenu on `id` opens the menu for: the
+/// module, its widget, the cell, and the curve point. On a tile it is the
+/// tile's menu. On a step grid's cell, the menu has the cell's items first,
+/// as a right-click on it gives (panel-widgets.md, Step grid, Context
+/// menu), and so on a crossing's level or mute, as its row and column; a
+/// chord cell offers no menu. On a curve point's slider, it has the
+/// point's items first. `None` for a node with no menu.
+pub(crate) fn menu_target(ids: &WidgetIds, id: &UiId) -> Option<MenuTarget> {
+    if let Some(module) = super::tree::tile_of(id) {
+        return Some((module, None, None, None));
+    }
+    match ids.find_piece(id)? {
+        (module, widget, Piece::Whole) => Some((module, Some(widget), None, None)),
+        (module, widget, Piece::Cell { lane, step }) => Some((module, Some(widget), Some((lane, step)), None)),
+        (module, widget, Piece::Crossing { .. }) => Some((module, Some(widget), focus_cell(ids, id), None)),
+        (module, widget, Piece::CurvePoint { point, .. }) => Some((module, Some(widget), None, Some(point))),
+        _ => None,
     }
 }
 
@@ -390,6 +544,31 @@ pub(crate) fn select_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) -
 pub(crate) fn focus_cell(ids: &WidgetIds, id: &UiId) -> Option<(usize, usize)> {
     match ids.find_piece(id)? {
         (_, _, Piece::Cell { lane, step }) => Some((lane, step)),
+        // A crossing's row and column.
+        (module, widget, Piece::Crossing { cell, .. }) => match &ids.detail(module, widget)?.kind {
+            WidgetViewKind::Crossings(view) => Some(view.place(cell)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The key of a Keys widget a screen reader's Focus on `id` puts the
+/// keyboard on, from C, or `None` for any other node.
+pub(crate) fn focus_piano(ids: &WidgetIds, id: &UiId) -> Option<u8> {
+    match ids.find_piece(id)? {
+        (_, _, Piece::Key(key)) => u8::try_from(key).ok(),
+        _ => None,
+    }
+}
+
+/// The point or segment of a curve a screen reader's Focus on `id`
+/// selects, with true for a point's height slider, or `None` for any other
+/// node.
+pub(crate) fn focus_curve(ids: &WidgetIds, id: &UiId) -> Option<(loom_canvas::CurvePart, bool)> {
+    match ids.find_piece(id)? {
+        (_, _, Piece::CurvePoint { point, level }) => Some((loom_canvas::CurvePart::Point(point), level)),
+        (_, _, Piece::CurveSegment(segment)) => Some((loom_canvas::CurvePart::Segment(segment), false)),
         _ => None,
     }
 }

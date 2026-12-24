@@ -6,11 +6,14 @@
 use super::*;
 use loom_test::lists::{count, join};
 
+mod acoustic;
+mod chaos;
 mod clock;
 mod distort;
 mod dynamics;
 mod env;
 mod eq;
+mod field;
 mod filter;
 mod fx;
 mod gate;
@@ -18,25 +21,29 @@ mod lfo;
 mod logic;
 mod note;
 mod osc;
+mod pattern;
 mod phase;
 mod phys;
 mod pitch;
 mod rand;
-mod time;
 mod voice;
 
 /// The entries of [`EXCEPTIONS`]'s sets.
-pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &join::<_, { count(EXCEPTIONS_PARTS) }>(EXCEPTIONS_PARTS);
+pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &join::<_, { count(EXCEPTIONS_PARTS) }>(EXCEPTIONS_PARTS);
 
 /// The sets' parts of [`EXCEPTIONS`], one line each.
-const EXCEPTIONS_PARTS: &[&[(&str, &str, &str)]] = &[
+const EXCEPTIONS_PARTS: &[&[(loom_core::InputKey, &str)]] = &[
     // keep-sorted start
+    acoustic::EXCEPTIONS,
+    chaos::EXCEPTIONS,
     clock::EXCEPTIONS,
     distort::EXCEPTIONS,
     dynamics::EXCEPTIONS,
     env::EXCEPTIONS,
+    field::EXCEPTIONS,
     filter::EXCEPTIONS,
     fx::EXCEPTIONS,
+    gate::EXCEPTIONS,
     lfo::EXCEPTIONS,
     logic::EXCEPTIONS,
     note::EXCEPTIONS,
@@ -44,7 +51,6 @@ const EXCEPTIONS_PARTS: &[&[(&str, &str, &str)]] = &[
     phase::EXCEPTIONS,
     phys::EXCEPTIONS,
     rand::EXCEPTIONS,
-    time::EXCEPTIONS,
     voice::EXCEPTIONS,
     // keep-sorted end
 ];
@@ -75,12 +81,29 @@ const NOTE_SOURCES_HOLD_PARTS: &[&[(&str, Option<bool>)]] = &[
 /// ([`every_note_source_recovers_after_clean_notes`]), each with its reason:
 /// Note Repeat reads them at a note's rise, and the copies of a note that took
 /// the huge value go on past the next edge (a second at the defaults).
-pub(super) const FINITE_INPUTS: &[(&str, &str, &str)] = &join::<_, { count(FINITE_INPUTS_PARTS) }>(FINITE_INPUTS_PARTS);
+pub(super) const FINITE_INPUTS: &[(loom_core::InputKey, &str)] =
+    &join::<_, { count(FINITE_INPUTS_PARTS) }>(FINITE_INPUTS_PARTS);
 
 /// The sets' parts of [`FINITE_INPUTS`], one line each.
-const FINITE_INPUTS_PARTS: &[&[(&str, &str, &str)]] = &[
+const FINITE_INPUTS_PARTS: &[&[(loom_core::InputKey, &str)]] = &[
     // keep-sorted start
     note::FINITE_INPUTS,
+    // keep-sorted end
+];
+
+/// Inputs where a huge value rightly leaves a module large for longer than
+/// the harness's recovery window, so their runs only have to stay finite:
+/// `(input, reason)`. The harness checks each input of the module in
+/// turn, so an entry names a module with that one input. Each module here
+/// has its own test that it does come back (see the reason), and
+/// `every_finite_only_entry_is_needed` keeps the list honest.
+pub(super) const FINITE_ONLY: &[(loom_core::InputKey, &str)] =
+    &join::<_, { count(FINITE_ONLY_PARTS) }>(FINITE_ONLY_PARTS);
+
+/// The sets' parts of [`FINITE_ONLY`], one line each.
+const FINITE_ONLY_PARTS: &[&[(loom_core::InputKey, &str)]] = &[
+    // keep-sorted start
+    env::FINITE_ONLY,
     // keep-sorted end
 ];
 
@@ -95,19 +118,23 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] =
 /// The sets' parts of [`ALL_INPUT_EXCEPTIONS`], one line each.
 const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
     // keep-sorted start
+    acoustic::ALL_INPUT_EXCEPTIONS,
+    chaos::ALL_INPUT_EXCEPTIONS,
     distort::ALL_INPUT_EXCEPTIONS,
     dynamics::ALL_INPUT_EXCEPTIONS,
     env::ALL_INPUT_EXCEPTIONS,
     eq::ALL_INPUT_EXCEPTIONS,
+    field::ALL_INPUT_EXCEPTIONS,
     filter::ALL_INPUT_EXCEPTIONS,
     fx::ALL_INPUT_EXCEPTIONS,
     gate::ALL_INPUT_EXCEPTIONS,
     logic::ALL_INPUT_EXCEPTIONS,
+    osc::ALL_INPUT_EXCEPTIONS,
+    pattern::ALL_INPUT_EXCEPTIONS,
     phase::ALL_INPUT_EXCEPTIONS,
     phys::ALL_INPUT_EXCEPTIONS,
     pitch::ALL_INPUT_EXCEPTIONS,
     rand::ALL_INPUT_EXCEPTIONS,
-    time::ALL_INPUT_EXCEPTIONS,
     // keep-sorted end
 ];
 
@@ -119,11 +146,11 @@ const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
 /// busy inputs the next trigger or note replaces it, so it stays bounded there.
 /// Each entry names the setting it is about, as in [`AllInputException`];
 /// `None` is any setting.
-pub(super) const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(&str, f32)>)] =
+pub(super) const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(loom_core::ParamKey, f32)>)] =
     &join::<_, { count(HOLDS_UNTIL_NEXT_TRIGGER_PARTS) }>(HOLDS_UNTIL_NEXT_TRIGGER_PARTS);
 
 /// One entry of [`HOLDS_UNTIL_NEXT_TRIGGER`].
-type HoldsUntilNextTriggerEntry = (&'static str, Option<(&'static str, f32)>);
+type HoldsUntilNextTriggerEntry = (&'static str, Option<(loom_core::ParamKey, f32)>);
 
 /// The sets' parts of [`HOLDS_UNTIL_NEXT_TRIGGER`], one line each.
 const HOLDS_UNTIL_NEXT_TRIGGER_PARTS: &[&[HoldsUntilNextTriggerEntry]] = &[

@@ -9,6 +9,7 @@ use crate::inspector::ids;
 use crate::monitor::Update;
 use crate::ui_test::Ui;
 use loom_core::ModuleId;
+use loom_modules::filter;
 
 /// [`COMB_SLOT`] with a light, a meter, a scope, and a clock's trigger light
 /// on the comb's surface.
@@ -77,7 +78,7 @@ fn widget(app: &App, part: u32, name: &str) -> usize {
 
 /// Swaps the slot to the SVF, and plays past the fade.
 fn to_svf(app: &mut App, slot: u32) {
-    let to = SwapTarget::Module("loom.filter.multimode@2".to_string());
+    let to = SwapTarget::Module(filter::SVF.kind());
     let _ = app.send(Message::SwapSlot { slot, to });
     app.process(600);
     let _ = app.send(Message::Tick);
@@ -95,8 +96,8 @@ fn to_held_comb(app: &mut App, slot: u32) {
     app.process(600);
 }
 
-/// A slot's tile shows its part's displays live: the Envelope's light is
-/// watched when the canvas reports the slot's tile, and its reading shows on
+/// A slot's tile shows its part's displays live: the Envelope's face is
+/// watched when the canvas reports the slot's tile, and its dot shows on
 /// that tile.
 #[test]
 fn a_slots_tile_shows_its_parts_light() {
@@ -126,13 +127,21 @@ fn a_slots_tile_shows_its_parts_light() {
     let slot = app.session.hierarchy.slot_of_part(env);
     let slot = slot.unwrap_or_else(|| panic!("{}", app.alerts.status())).0;
     let _ = app.send(Message::Canvas(crate::CanvasEvent::VisibleDisplays(vec![slot])));
-    let watch = app.watched_lights().expect("the part's light is on screen");
+    let watch = app.watched_lights().expect("the part's face reads are on screen");
     app.process(4_800);
     let _ = app.send(Message::Lights(watch.read()));
-    let snapshot = app.ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == slot).expect("the slot's tile");
-    let light = tile.widgets.iter().find(|w| w.kind == "light").expect("its light");
-    assert!(light.position > 0.5, "the gate is held: {}", light.position);
+    // The Envelope shows its level as its face's dot.
+    let face = loom_modules::env::ENVELOPE
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.face_spec().is_some())
+        .unwrap();
+    let live = app.session.values.contour_live(slot, face).copied().unwrap_or_default();
+    assert!(live.any(), "the gate is held, so the slot's face has a dot");
+    // The slot's part is watched for each voice, not the slot's tile.
+    let watched: Vec<_> = app.session.controller.watched_voices().collect();
+    assert_eq!(watched, vec![env], "the part plays every voice it has");
 }
 
 /// The canvas reports the slot's tile once. After a swap, a swap to a held

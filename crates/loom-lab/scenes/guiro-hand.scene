@@ -1,0 +1,6 @@
+# A hand moves the stick of a guiro, with no keys: an LFO moves it, and a random source moves how far apart the notches are.
+instrument = guiro
+stroke = 0.7
+seconds = 8
+lfo = hand 1.1 0.7
+random = notches 2 0.3

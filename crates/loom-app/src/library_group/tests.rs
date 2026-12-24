@@ -546,6 +546,7 @@ fn both_saves_say_what_they_save() {
             at: Point::new(100.0, 100.0),
             area: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
             cell: None,
+            point: None,
             by_key: false,
         }));
         let menu = app.menu_model().expect("the tile menu is open");

@@ -7,7 +7,8 @@ use crate::pane::edit::inspect::{Field, ItemRow, ItemRows, Row};
 use crate::pane::edit::range::RangeError;
 use crate::pane::tests::go_inside;
 use crate::ui_test::announced::Listener;
-use loom_core::ModuleId;
+use loom_core::{ModuleId, param};
+use loom_modules::filter;
 use loom_patch::ModulePath;
 use loom_patch::arrange::PanelPart;
 
@@ -87,7 +88,7 @@ fn range(ui: &Ui, name: &str) -> Option<(f32, f32)> {
 fn cutoff(ui: &Ui) -> f32 {
     let graph = ui.app().session.controller.graph();
     let filter = graph.node(ModuleId(2)).expect("the filter");
-    filter.params[filter.descriptor.param_index("cutoff").expect("its cutoff")]
+    filter.params[param!(filter::SVF, "cutoff").index()]
 }
 
 /// A widget has the rows that apply to it, each with a field that is named,
@@ -702,7 +703,7 @@ fn a_range_reaches_every_copy() {
     let mut ui = open(&text);
     go_inside(&mut ui, 1);
     turn_on(&mut ui);
-    pick(&mut ui, "Attack, knob");
+    pick(&mut ui, "Attack, number");
     let item = {
         let session = &ui.app().session;
         let item = session
@@ -758,7 +759,7 @@ fn a_range_clears_an_outer_one() {
     let mut ui = open(&text);
     go_inside(&mut ui, 1);
     turn_on(&mut ui);
-    pick(&mut ui, "Attack, knob");
+    pick(&mut ui, "Attack, number");
     let id = field(&ui, Row::High);
     ui.a11y_set_value(&id, "0.5");
     assert_eq!(
@@ -784,7 +785,7 @@ fn an_untouched_end_is_read_when_the_range_is_taken() {
     );
     let mut ui = open(&text);
     turn_on(&mut ui);
-    pick(&mut ui, "Rise, knob");
+    pick(&mut ui, "Rise, number");
     assert_ne!(text_of(&ui, Row::High), "", "High has an end of its own");
     type_in(&mut ui, Row::Low, "1");
     let session = &mut ui.app_mut().session;
@@ -1169,7 +1170,7 @@ fn a_span_that_follows_the_mode_is_read_in_it() {
     let drive = patch(false)
         .replace(
             r#"PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0},"#,
-            r#"PatchModule(id: 2, kind: "loom.distort.drive@2", params: {"mode": 5.0},"#,
+            r#"PatchModule(id: 2, kind: "loom.distort.drive@2", params: {"mode": "Fuzz"},"#,
         )
         .replace(
             r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),"#,

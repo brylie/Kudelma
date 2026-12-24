@@ -20,6 +20,8 @@ const BOUNDS: Rect = Rect {
 fn widget(kind: WidgetViewKind, label: &str) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
+        joined: None,
         kind,
         x: 0,
         y: 0,
@@ -31,6 +33,7 @@ fn widget(kind: WidgetViewKind, label: &str) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
     }
 }
@@ -200,7 +203,7 @@ fn text_too_small_to_read_is_not_painted() {
             .collect::<Vec<_>>()
     };
     assert!(at(0.2).is_empty());
-    assert_eq!(at(0.6), ["Osc"]);
+    assert_eq!(at(0.5), ["Osc"]);
     assert!(at(0.7).len() > 1, "{:?}", at(0.7));
 }
 
@@ -281,6 +284,7 @@ fn a_focused_inert_knob_keeps_its_caption() {
 fn an_open_choice_list_paints_in_its_own_layer_over_the_tile_text() {
     let scene = scene(vec![widget(
         WidgetViewKind::Select {
+            name: crate::NameSide::Above,
             app: None,
             options: vec!["ADSR".into(), "AD".into()],
         },
@@ -306,13 +310,27 @@ fn an_open_choice_list_paints_in_its_own_layer_over_the_tile_text() {
 
     let recorder = painted(&model, &input);
     assert_eq!(kinds(&recorder, 0)[..tile_text], "T".repeat(tile_text));
-    assert_eq!(kinds(&recorder, tile_text), "BQQTTE", "box, highlight, text, text");
+    assert_eq!(
+        kinds(&recorder, tile_text),
+        "BQQTTTE",
+        "box, highlight, check mark, two names"
+    );
     assert_eq!(recorder.painted[tile_text], Painted::Begin(BOUNDS));
     let rows: Vec<_> = recorder.painted[tile_text..]
         .iter()
         .filter_map(Painted::as_text)
         .collect();
-    assert_eq!(rows, ["✓  ADSR", "    AD"]);
+    assert_eq!(rows, ["✓", "ADSR", "AD"]);
+    let left = |at: usize| match &recorder.painted[tile_text + at] {
+        Painted::Text { run, .. } => run.anchor.x,
+        _ => panic!("a text"),
+    };
+    assert_eq!(left(4), left(5), "both names start at one place");
+    assert!(left(3) < left(4), "the check mark has its own column");
+    let Painted::Quad(highlight) = &recorder.painted[tile_text + 2] else {
+        panic!("the highlight follows the box");
+    };
+    assert_eq!(highlight.border, loom_style::DARK.surfaces.control_edge);
     let Painted::Quad(list) = &recorder.painted[tile_text + 1] else {
         panic!("the box is first in the layer");
     };
@@ -558,6 +576,7 @@ fn the_typed_field_scrolls_to_the_caret() {
 fn an_open_list_hides_hover_text() {
     let scene = scene(vec![widget(
         WidgetViewKind::Select {
+            name: crate::NameSide::Above,
             app: None,
             options: vec!["ADSR".into(), "AD".into()],
         },
@@ -1361,4 +1380,80 @@ fn leaving_the_canvas_over_a_jacks_hidden_part_hides_its_text() {
     assert!(anchor.contains(outside), "the jack reaches past the view: {anchor:?}");
     send(&model, &mut input, moved(), world(outside));
     assert_eq!(input.hover_text_shown(), None);
+}
+
+/// A two-state button's letter is light while it stands up and dark while it
+/// is on, pressed in and filled with the value colour, so it keeps its
+/// contrast (WCAG 2.2, SC 1.4.3; panel-widgets.md, Toggle).
+#[test]
+fn a_lit_buttons_letter_is_dark() {
+    let kind = WidgetViewKind::Toggle {
+        letter: Some("M"),
+        name: crate::scene::NameSide::Above,
+    };
+    let scene = scene(vec![widget(kind, "Mute 1")]);
+    let selected = BTreeSet::new();
+    for (position, colour) in [
+        (0.0, loom_style::DARK.surfaces.text),
+        (1.0, loom_style::DARK.surfaces.canvas),
+    ] {
+        let mut values = PanelValues::new();
+        values.set(
+            1,
+            0,
+            WidgetValue {
+                position,
+                ..WidgetValue::default()
+            },
+        );
+        let model = CanvasModel::new(&scene, &selected).values(&values);
+        let recorder = painted(&model, &CanvasInput::default());
+        let letter = (recorder.painted.iter())
+            .find_map(|piece| match piece {
+                Painted::Text { text, run } if text == "M" => Some(run),
+                _ => None,
+            })
+            .expect("the letter");
+        assert_eq!(letter.colour, colour, "at {position}");
+    }
+}
+
+/// A lit button's body is pressed in, so its letter moves down with it by
+/// `button_label_drop` and stays centred in the box drawn, as at rest. Run,
+/// M, and S are lettered toggles (module designer, 2026-12-19).
+#[test]
+fn a_lit_buttons_letter_moves_down_with_its_body() {
+    let kind = WidgetViewKind::Toggle {
+        letter: Some("M"),
+        name: crate::scene::NameSide::Above,
+    };
+    let scene = scene(vec![widget(kind, "Mute 1")]);
+    let selected = BTreeSet::new();
+    let letter_y = |position: f32| {
+        let mut values = PanelValues::new();
+        values.set(
+            1,
+            0,
+            WidgetValue {
+                position,
+                ..WidgetValue::default()
+            },
+        );
+        let model = CanvasModel::new(&scene, &selected).values(&values);
+        let recorder = painted(&model, &CanvasInput::default());
+        (recorder.painted.iter())
+            .find_map(|piece| match piece {
+                Painted::Text { text, run } if text == "M" => Some(run.anchor.y),
+                _ => None,
+            })
+            .expect("the letter")
+    };
+    let zoom = CanvasInput::default().camera.zoom;
+    let drop = crate::controls::button_label_drop(&loom_style::DARK) * zoom;
+    assert!(drop > 0.0);
+    let (lit, rest) = (letter_y(1.0), letter_y(0.0));
+    assert!(
+        (lit - rest - drop).abs() < 1e-3,
+        "lit {lit}, at rest {rest}, drop {drop}"
+    );
 }

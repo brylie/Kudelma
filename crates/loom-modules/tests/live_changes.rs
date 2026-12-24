@@ -5,7 +5,7 @@
 use crate::common;
 
 use common::{busy_each, changed, dsp_modules};
-use loom_core::{ModuleDescriptor, TimeSignature, TransportSettings};
+use loom_core::{ModuleDescriptor, TimeSignature, TransportSettings, input, output, param};
 use loom_modules::{clock, level, lfo, mix, transport};
 use loom_test::{DEFAULT_SAMPLE_RATE, Harness, Signal};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -35,14 +35,14 @@ fn playing(tempo: f64) -> TransportSettings {
 fn check_every_parameter(inputs: impl Fn(Harness, &'static ModuleDescriptor) -> Harness) {
     let mut failed = Vec::new();
     for descriptor in dsp_modules() {
-        for spec in descriptor.params {
+        for key in descriptor.param_keys() {
             let harness = inputs(
                 Harness::new(descriptor).frames(FRAMES).transport(playing(130.0)),
                 descriptor,
             )
-            .param_at(change_at(), spec.name, changed(spec));
+            .param_at(change_at(), key, changed(key.spec()));
             if catch_unwind(AssertUnwindSafe(|| harness.check_block_sizes())).is_err() {
-                failed.push((descriptor.id, spec.name));
+                failed.push((descriptor.id, key.name()));
             }
         }
     }
@@ -108,14 +108,15 @@ fn every_transport_change_lands_on_its_frame_with_busy_inputs() {
 /// factor of 2 or an offset of 1 moves the output from 1 to 2.
 #[test]
 fn a_smoothed_parameter_glides_from_its_frame() {
-    for param in ["factor", "offset"] {
-        let target = if param == "factor" { 2.0 } else { 1.0 };
+    let factor = param!(level::SCALE, "factor");
+    for param in [factor, param!(level::SCALE, "offset")] {
+        let target = if param == factor { 2.0 } else { 1.0 };
         let render = Harness::new(&level::SCALE)
             .frames(FRAMES)
-            .input("in", Signal::constant(1.0))
+            .input(input!(level::SCALE, "in"), Signal::constant(1.0))
             .param_at(change_at(), param, target)
             .check_block_sizes();
-        let out = render.output("out");
+        let out = render.output(output!(level::SCALE, "out"));
         assert_eq!(out[CHANGE - 1], 1.0, "{param}: no change before the frame");
         let early = out[CHANGE + 8];
         assert!(early > 1.0 && early < 2.0, "{param}: it glides, not jumps: {early}");
@@ -132,12 +133,15 @@ fn a_pan_glides_from_its_frame_at_constant_power() {
     // A silent stereo pair on `in1` makes the output stereo.
     let render = Harness::new(&mix::STEREO_MIXER)
         .frames(FRAMES)
-        .stereo_input("in1", [Signal::constant(0.0), Signal::constant(0.0)])
-        .input("in2", Signal::constant(0.5))
-        .param_at(change_at(), "pan2", 1.0)
+        .stereo_input(
+            input!(mix::STEREO_MIXER, "in1"),
+            [Signal::constant(0.0), Signal::constant(0.0)],
+        )
+        .input(input!(mix::STEREO_MIXER, "in2"), Signal::constant(0.5))
+        .param_at(change_at(), param!(mix::STEREO_MIXER, "pan2"), 1.0)
         .check_block_sizes();
-    let left = render.voice_output("out", 0, 0);
-    let right = render.voice_output("out", 0, 1);
+    let left = render.voice_output(output!(mix::STEREO_MIXER, "out"), 0, 0);
+    let right = render.voice_output(output!(mix::STEREO_MIXER, "out"), 0, 1);
     let (from, to) = (0.5 * std::f32::consts::FRAC_1_SQRT_2, 0.5);
     assert!((right[CHANGE - 1] - from).abs() < 1e-6, "no change before the frame");
     let early = right[CHANGE + 24];
@@ -175,7 +179,7 @@ fn clock_follows_transport_changes() {
 fn a_synced_lfo_follows_a_tempo_change() {
     Harness::new(&lfo::LFO)
         .frames(FRAMES)
-        .param("sync", 1.0)
+        .param(param!(lfo::LFO, "sync"), 1.0)
         .transport(playing(130.0))
         .transport_at(change_at(), playing(90.0))
         .check_block_sizes();
@@ -184,7 +188,7 @@ fn a_synced_lfo_follows_a_tempo_change() {
 /// The frames where `harness` fires Transport's `jump` output.
 fn jumps(harness: &Harness) -> Vec<usize> {
     let render = harness.check_block_sizes();
-    let jump = render.output("jump");
+    let jump = render.output(output!(transport::TRANSPORT, "jump"));
     (0..jump.len()).filter(|&frame| jump[frame] > 0.5).collect()
 }
 

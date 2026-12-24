@@ -1,7 +1,8 @@
 use super::*;
 use crate::Message;
 use crate::ui_test::Ui;
-use loom_core::{Controller, EngineConfig, ModuleId, ParamRange};
+use loom_core::{Controller, EngineConfig, ModuleId, ParamRange, input, output, param};
+use loom_modules::{display, level, lfo, math, midi, phase, ui};
 use loom_ui_core::{Key, Modifiers};
 
 /// A controller with the built-in modules and nothing in it.
@@ -10,10 +11,14 @@ fn controller() -> Controller {
 }
 
 /// Adds `kind` with `params` set, and gives its id.
-fn add(c: &mut Controller, kind: &str, params: &[(&str, f32)]) -> ModuleId {
+fn add(
+    c: &mut Controller,
+    kind: &'static loom_core::ModuleDescriptor,
+    params: &[(loom_core::ParamKey, f32)],
+) -> ModuleId {
     let id = c.add_module(kind).unwrap();
-    for (name, value) in params {
-        c.set_param_named(id, name, *value).unwrap();
+    for &(key, value) in params {
+        c.set(id, key, value).unwrap();
     }
     id
 }
@@ -33,29 +38,31 @@ fn form_of(c: &Controller, id: ModuleId) -> LineForm {
 #[test]
 fn an_axis_is_the_ports_range_widened_to_zero_and_the_chosen_range() {
     let mut c = controller();
-    let add_id = add(&mut c, "loom.math.add", &[]);
+    let add_id = add(&mut c, &math::ADD, &[]);
     let node = c.graph().node(add_id).unwrap();
     assert_eq!(rulers(&form_of(&c, add_id), node)[0].range, [-1.0, 1.0]);
-    let constant = add(&mut c, "loom.math.constant", &[]);
-    c.set_range(constant, 0, ParamRange::new(-10.0, 10.0)).unwrap();
-    let node = c.graph().node(constant).unwrap();
-    assert_eq!(
-        rulers(&form_of(&c, constant), node)[0].range,
-        [-10.0, 10.0],
+    let scale = add(&mut c, &level::SCALE, &[]);
+    c.set_range(
+        scale,
+        param!(level::SCALE, "offset").index(),
+        ParamRange::new(-10.0, 10.0),
+    )
+    .unwrap();
+    let node = c.graph().node(scale).unwrap();
+    assert!(
+        rulers(&form_of(&c, scale), node)
+            .iter()
+            .any(|r| r.range == [-10.0, 10.0]),
         "the wide range"
     );
-    let level = add(&mut c, "loom.level.constant", &[]);
-    let node = c.graph().node(level).unwrap();
+    let macro_ = add(&mut c, &ui::MACRO, &[]);
+    let node = c.graph().node(macro_).unwrap();
     assert_eq!(
-        rulers(&form_of(&c, level), node)[0].range,
+        rulers(&form_of(&c, macro_), node)[0].range,
         [0.0, 1.0],
         "0 to 1, no switch"
     );
-    let pitch = add(&mut c, "loom.pitch.constant", &[]);
-    let node = c.graph().node(pitch).unwrap();
-    let ruler = rulers(&form_of(&c, pitch), node)[0];
-    assert_eq!((ruler.range, ruler.unit), ([-0.5, 0.5], RulerUnit::Pitch));
-    let wrap = add(&mut c, "loom.phase.wrap", &[]);
+    let wrap = add(&mut c, &phase::WRAP, &[]);
     let node = c.graph().node(wrap).unwrap();
     assert_eq!(
         rulers(&form_of(&c, wrap), node)[0].range,
@@ -70,13 +77,13 @@ fn an_axis_is_the_ports_range_widened_to_zero_and_the_chosen_range() {
 #[test]
 fn a_value_or_a_handle_past_the_axis_sits_at_its_end_with_an_arrow() {
     let mut c = controller();
-    let level = add(&mut c, "loom.level.constant", &[("level", 6.0)]);
-    let node = c.graph().node(level).unwrap();
+    let scale = add(&mut c, &level::SCALE, &[(param!(level::SCALE, "offset"), 6.0)]);
+    let node = c.graph().node(scale).unwrap();
     let d = node.descriptor;
-    let form = form_of(&c, level);
+    let form = form_of(&c, scale);
     let (_, handles) = picture(d, d.face().unwrap().1, &form, node);
-    assert_eq!(handles[0].x, 1.0, "+6 dB is past the 0 to 1 axis: at its end");
-    let add_id = add(&mut c, "loom.math.add", &[]);
+    assert_eq!(handles[0].x, 1.0, "an offset of 6 is past its axis: at its end");
+    let add_id = add(&mut c, &math::ADD, &[]);
     let node = c.graph().node(add_id).unwrap();
     let form = form_of(&c, add_id);
     for (out, end, at) in [(-1.5, End::Low, 0.0), (2.0, End::High, 1.0)] {
@@ -100,7 +107,7 @@ fn a_value_or_a_handle_past_the_axis_sits_at_its_end_with_an_arrow() {
 fn converts_output_ruler_is_the_image_of_its_input_ruler() {
     let mut c = controller();
     for mode in 0..4 {
-        let id = add(&mut c, "loom.math.convert", &[("mode", mode as f32)]);
+        let id = add(&mut c, &math::CONVERT, &[(param!(math::CONVERT, "mode"), mode as f32)]);
         let node = c.graph().node(id).unwrap();
         let form = form_of(&c, id);
         let LineForm::Convert { map, .. } = form else {
@@ -139,56 +146,46 @@ fn each_number_line_says_its_line() {
         parts.extend(live_words(d, &form, node, &now));
         parts.join(" ")
     };
-    let id = add(&mut c, "loom.math.add", &[]);
+    let id = add(&mut c, &math::ADD, &[]);
     assert_eq!(
         line(&c, id, &[0.64, -0.58], 0.06, None),
         "Add number line. A 0.64 plus B minus 0.58 equals 0.06."
     );
-    let id = add(&mut c, "loom.math.subtract", &[]);
+    let id = add(&mut c, &math::SUB, &[]);
     assert_eq!(
         line(&c, id, &[0.64, 0.2], 0.44, None),
         "Subtract number line. A 0.64 minus B 0.20 equals 0.44."
     );
-    let id = add(&mut c, "loom.math.divide", &[]);
+    let id = add(&mut c, &math::DIV, &[]);
     assert_eq!(
         line(&c, id, &[0.5, 0.25], 2.0, Some([(0.0, false), (0.0, false)])),
         "Divide number line. A 0.50 over B 0.25 equals 2.00. Guarded 0 times, clipped 0 times."
     );
-    let id = add(&mut c, "loom.level.clamp", &[("low", -0.5), ("high", 0.8)]);
-    assert_eq!(
-        line(&c, id, &[1.2], 0.8, None),
-        "Clamp number line. Low minus 0.50, high 0.80. In 1.20, out 0.80."
-    );
-    let id = add(&mut c, "loom.math.constant", &[("value", 0.3)]);
-    assert_eq!(line(&c, id, &[], 0.3, None), "Constant number line. Value 0.30.");
-    let id = add(&mut c, "loom.level.constant", &[("level", -6.0)]);
-    assert_eq!(
-        line(&c, id, &[], 0.5, None),
-        "Level Constant number line. Level minus 6.0 dB, out 0.50."
-    );
-    let id = add(&mut c, "loom.pitch.constant", &[("semitones", 7.0)]);
-    assert_eq!(
-        line(&c, id, &[], 0.058, None),
-        "Pitch Constant number line. Semitones 7, out 0.058."
-    );
-    let id = add(&mut c, "loom.control.macro", &[("value", 0.3)]);
+    let id = add(&mut c, &ui::MACRO, &[(param!(ui::MACRO, "value"), 0.3)]);
     assert_eq!(line(&c, id, &[], 0.3, None), "Macro number line. Value 0.30.");
-    let id = add(&mut c, "loom.level.factor-offset", &[("factor", 0.5), ("offset", 0.1)]);
+    let id = add(
+        &mut c,
+        &level::SCALE,
+        &[
+            (param!(level::SCALE, "factor"), 0.5),
+            (param!(level::SCALE, "offset"), 0.1),
+        ],
+    );
     assert_eq!(
         line(&c, id, &[0.4], 0.3, None),
         "Scale number line. Factor 0.50, offset 0.10. In 0.40, out 0.30."
     );
-    let id = add(&mut c, "loom.level.remap", &[]);
+    let id = add(&mut c, &level::REMAP, &[]);
     assert_eq!(
         line(&c, id, &[0.4], 0.7, None),
         "Remap number line. In low minus 1.00, in high 1.00, out low 0.00, out high 1.00. In 0.40, out 0.70."
     );
-    let id = add(&mut c, "loom.math.convert", &[("mode", 2.0)]);
+    let id = add(&mut c, &math::CONVERT, &[(param!(math::CONVERT, "mode"), 2.0)]);
     assert_eq!(
         line(&c, id, &[0.1], 523.25, None),
         "Convert number line, Pitch to Hz mode. In 0.100, out 523 Hz."
     );
-    let id = add(&mut c, "loom.phase.wrap", &[("mode", 1.0)]);
+    let id = add(&mut c, &phase::WRAP, &[(param!(phase::WRAP, "mode"), 1.0)]);
     assert_eq!(
         line(&c, id, &[1.37], 0.63, None),
         "Phase Wrap and Fold number line, Fold mode. In 1.37, output phase 0.63."
@@ -204,8 +201,13 @@ fn remaps_rulers_are_its_own_range_ends() {
     let mut c = controller();
     let id = add(
         &mut c,
-        "loom.level.remap",
-        &[("in_low", -0.5), ("in_high", 0.5), ("out_low", 1.0), ("out_high", 0.0)],
+        &level::REMAP,
+        &[
+            (param!(level::REMAP, "in_low"), -0.5),
+            (param!(level::REMAP, "in_high"), 0.5),
+            (param!(level::REMAP, "out_low"), 1.0),
+            (param!(level::REMAP, "out_high"), 0.0),
+        ],
     );
     let node = c.graph().node(id).unwrap();
     let form = form_of(&c, id);
@@ -230,8 +232,8 @@ fn remaps_rulers_are_its_own_range_ends() {
 #[test]
 fn scales_rulers_follow_the_offsets_chosen_range() {
     let mut c = controller();
-    let id = add(&mut c, "loom.level.factor-offset", &[]);
-    let offset = c.graph().node(id).unwrap().descriptor.param_index("offset").unwrap();
+    let id = add(&mut c, &level::SCALE, &[]);
+    let offset = param!(level::SCALE, "offset").index();
     let ranges = |c: &Controller| {
         let node = c.graph().node(id).unwrap();
         rulers(&form_of(c, id), node)
@@ -250,7 +252,7 @@ fn scales_rulers_follow_the_offsets_chosen_range() {
     assert!(picture.rulers[1].ticks.iter().any(|tick| !tick.label.is_empty()));
     c.set_range(id, offset, ParamRange::new(-1.0, 1.0)).unwrap();
     assert_eq!(ranges(&c), [[-1.0, 1.0]; 2], "back on the default range");
-    let factor = c.graph().node(id).unwrap().descriptor.param_index("factor").unwrap();
+    let factor = param!(level::SCALE, "factor").index();
     c.set_range(id, factor, ParamRange::new(-10.0, 10.0)).unwrap();
     assert_eq!(
         ranges(&c),
@@ -273,7 +275,8 @@ fn a_face_says_minus_and_never_minus_zero() {
 #[test]
 fn a_number_line_says_its_settings_with_and_without_a_reading() {
     let mut c = controller();
-    for (kind, setting) in [("loom.level.factor-offset", "offset"), ("loom.level.clamp", "low")] {
+    for setting in [param!(level::SCALE, "offset"), param!(level::SCALE, "factor")] {
+        let kind = setting.descriptor();
         let id = add(&mut c, kind, &[(setting, 0.1)]);
         let node = c.graph().node(id).unwrap();
         let form = form_of(&c, id);
@@ -286,12 +289,12 @@ fn a_number_line_says_its_settings_with_and_without_a_reading() {
             let mut parts = value(node.descriptor, node.descriptor.face().unwrap().1, &form, node, 0).parts;
             parts.extend(live_words(node.descriptor, &form, node, &now));
             let line = parts.join(" ").to_lowercase();
-            assert_eq!(line.matches(setting).count(), 1, "{kind}: {line}");
+            assert_eq!(line.matches(setting.name()).count(), 1, "{kind}: {line}");
             assert!(line.contains("0.10"), "{kind}: {line}");
         }
     }
     // Add has no setting, so with no reading it says only its name.
-    let id = add(&mut c, "loom.math.add", &[]);
+    let id = add(&mut c, &math::ADD, &[]);
     let node = c.graph().node(id).unwrap();
     let form = form_of(&c, id);
     let none = LineInputs {
@@ -331,11 +334,15 @@ fn a_count_at_the_cap_shows_a_plus() {
 /// counts one event. Gives the harness, Divide's id, its face's widget,
 /// and the Constant.
 fn divide_with_a_guard() -> (Ui, u32, usize, ModuleId) {
-    let mut ui = Ui::open("../dev/number-lines.ron");
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
+    // Module 5 of the example is the Divide.
     let divide = ModuleId(5);
     let app = ui.app_mut();
-    let zero = app.session.controller.add_module("loom.math.constant").unwrap();
-    app.session.controller.connect_named(zero, "out", divide, "b").unwrap();
+    let zero = app.session.controller.add_module(&math::CONSTANT).unwrap();
+    app.session
+        .controller
+        .connect_ports(zero, output!(math::CONSTANT, "out"), divide, input!(math::DIV, "b"))
+        .unwrap();
     app.commit();
     app.process(4_800);
     app.refresh_values();
@@ -346,7 +353,10 @@ fn divide_with_a_guard() -> (Ui, u32, usize, ModuleId) {
 fn guard_once(ui: &mut Ui, zero: ModuleId) {
     for value in [1.0, 0.0] {
         let app = ui.app_mut();
-        app.session.controller.set_param_named(zero, "value", value).unwrap();
+        app.session
+            .controller
+            .set(zero, param!(math::CONSTANT, "value"), value)
+            .unwrap();
         app.commit();
         app.process(4_800);
     }
@@ -522,12 +532,13 @@ fn a_reset_off_screen_keeps_the_modules_counts() {
 #[test]
 fn a_number_line_probes_its_output_and_its_inputs_sources() {
     let mut c = controller();
-    let lfo = add(&mut c, "loom.mod.lfo", &[]);
-    let add_id = add(&mut c, "loom.math.add", &[]);
-    c.connect_named(lfo, "out", add_id, "a").unwrap();
+    let lfo = add(&mut c, &lfo::LFO, &[]);
+    let add_id = add(&mut c, &math::ADD, &[]);
+    c.connect_ports(lfo, output!(lfo::LFO, "out"), add_id, input!(math::ADD, "a"))
+        .unwrap();
     let outputs = crate::scene::line_outputs(&c, &[add_id.0]);
-    let lfo_out = c.output_ref(lfo, "out").unwrap();
-    let add_out = c.output_ref(add_id, "out").unwrap();
+    let lfo_out = c.output(lfo, output!(lfo::LFO, "out")).unwrap();
+    let add_out = c.output(add_id, output!(math::ADD, "out")).unwrap();
     assert_eq!(
         outputs,
         [add_out, lfo_out],
@@ -545,13 +556,16 @@ fn a_number_line_probes_its_output_and_its_inputs_sources() {
 /// A face's probe and a meter's on one output are one probe.
 #[test]
 fn a_face_and_a_meter_on_one_output_share_a_probe() {
-    let mut ui = Ui::open("../dev/number-lines.ron");
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
     let app = ui.app_mut();
     let lfo = ModuleId(1);
-    let meter = app.session.controller.add_module("loom.display.meter").unwrap();
-    app.session.controller.connect_named(lfo, "out", meter, "in").unwrap();
+    let meter = app.session.controller.add_module(&display::METER).unwrap();
+    app.session
+        .controller
+        .connect_ports(lfo, output!(lfo::LFO, "out"), meter, input!(display::METER, "in"))
+        .unwrap();
     app.commit();
-    let output = app.session.controller.output_ref(lfo, "out").unwrap();
+    let output = app.session.controller.output(lfo, output!(lfo::LFO, "out")).unwrap();
     let ids: Vec<u32> = app.session.controller.graph().nodes().map(|(id, _)| id.0).collect();
     let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(ids)));
     let probes = ui
@@ -576,7 +590,7 @@ fn param(ui: &Ui, id: u32, name: &str) -> f32 {
 /// number line and the phase ring; ADR-0055).
 #[test]
 fn a_number_lines_handles_move_as_their_twins_arrows() {
-    let mut ui = Ui::open("../dev/number-lines.ron");
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
     let (scale, clamp) = (7, 6);
     ui.app_mut().session.selection = [scale].into_iter().collect();
     ui.app_mut().a11y.request_control(Some((scale, 0)));
@@ -616,13 +630,16 @@ fn a_number_lines_handles_move_as_their_twins_arrows() {
     assert_eq!(param(&ui, clamp, "high"), high, "High stays");
 }
 
+/// Scale's tile in the example patch of number lines.
+const SCALE_TILE: u32 = 7;
+
 /// The example patch of number lines at 100%, the Full step, where a
-/// handle takes a press, with the pointer over Clamp's face.
-fn clamp_at_full() -> (Ui, u32, crate::snapshot::Rect) {
-    let mut ui = Ui::open("../dev/number-lines.ron");
-    let clamp = 6;
+/// handle takes a press, with the pointer over Scale's face.
+fn scale_at_full() -> (Ui, u32, crate::snapshot::Rect) {
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
+    let scale = SCALE_TILE;
     let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == clamp).expect("Clamp's tile");
+    let tile = snapshot.tiles.iter().find(|t| t.id == scale).expect("Scale's tile");
     let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).expect("its face");
     let bounds = face.bounds.expect("the face's bounds");
     let centre = super::super::tests::on_screen(
@@ -640,55 +657,55 @@ fn clamp_at_full() -> (Ui, u32, crate::snapshot::Rect) {
     // held would expose the handle's parameter (panels.md, Expose by drag).
     ui.hold(Modifiers::NONE);
     assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
-    (ui, clamp, bounds)
+    (ui, scale, bounds)
 }
 
-/// A drag on one of Clamp's brackets moves its limit by its twin's
+/// A drag on Scale's handle moves its offset by its twin's
 /// mapping, and not the tile (module-faces.md, A face as a focus stop;
-/// headless `Ui` test on Clamp).
+/// headless `Ui` test on Scale).
 #[test]
-fn a_drag_on_clamps_bracket_moves_its_limit_and_not_the_tile() {
-    let (mut ui, clamp, _) = clamp_at_full();
+fn a_drag_on_scales_handle_moves_its_offset_and_not_the_tile() {
+    let (mut ui, scale, _) = scale_at_full();
     let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == clamp).unwrap();
+    let tile = snapshot.tiles.iter().find(|t| t.id == scale).unwrap();
     let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).unwrap();
-    let high = face.handles[1];
-    let centre = loom_ui_core::Point::new(high.x + high.width / 2.0, high.y + high.height / 2.0);
+    let handle = face.handles[0];
+    let centre = loom_ui_core::Point::new(handle.x + handle.width / 2.0, handle.y + handle.height / 2.0);
     let at = super::super::tests::on_screen(&mut ui, centre);
-    let place = ui.app().session.positions[&clamp];
-    let (low, before) = (param(&ui, clamp, "low"), param(&ui, clamp, "high"));
+    let place = ui.app().session.positions[&scale];
+    let (factor, before) = (param(&ui, scale, "factor"), param(&ui, scale, "offset"));
     ui.drag(at, loom_ui_core::Point::new(at.x - 30.0, at.y), 8);
-    assert!(param(&ui, clamp, "high") < before, "left lowers High");
-    assert_eq!(param(&ui, clamp, "low"), low, "Low stays");
-    assert_eq!(ui.app().session.positions[&clamp], place, "the tile stays");
+    assert!(param(&ui, scale, "offset") < before, "left lowers the offset");
+    assert_eq!(param(&ui, scale, "factor"), factor, "the factor stays");
+    assert_eq!(ui.app().session.positions[&scale], place, "the tile stays");
 }
 
-/// A drag on Clamp's face away from its brackets moves the tile and no
+/// A drag on Scale's face away from its handle moves the tile and no
 /// parameter.
 #[test]
-fn a_drag_on_clamps_face_away_from_the_brackets_moves_the_tile() {
-    let (mut ui, clamp, bounds) = clamp_at_full();
+fn a_drag_on_scales_face_away_from_the_handle_moves_the_tile() {
+    let (mut ui, scale, bounds) = scale_at_full();
     let before = ui
         .app()
         .session
         .controller
         .graph()
-        .node(ModuleId(clamp))
+        .node(ModuleId(scale))
         .unwrap()
         .params
         .clone();
-    let place = ui.app().session.positions[&clamp];
-    // The face's middle, between the brackets at -0.5 and 0.8, low down.
-    let world = loom_ui_core::Point::new(bounds.x + bounds.width * 0.55, bounds.y + bounds.height - 6.0);
+    let place = ui.app().session.positions[&scale];
+    // Near the face's left end, far from the offset's handle.
+    let world = loom_ui_core::Point::new(bounds.x + 6.0, bounds.y + 6.0);
     let from = super::super::tests::on_screen(&mut ui, world);
     ui.drag(from, loom_ui_core::Point::new(from.x + 60.0, from.y + 20.0), 8);
-    assert_ne!(ui.app().session.positions[&clamp], place, "the tile moved");
+    assert_ne!(ui.app().session.positions[&scale], place, "the tile moved");
     let after = &ui
         .app()
         .session
         .controller
         .graph()
-        .node(ModuleId(clamp))
+        .node(ModuleId(scale))
         .unwrap()
         .params;
     assert_eq!(&before, after, "no parameter moved");
@@ -702,27 +719,31 @@ fn a_drag_on_clamps_face_away_from_the_brackets_moves_the_tile() {
 fn with_reduced_motion_a_number_lines_dots_step_every_250_ms() {
     use crate::preferences::ReducedMotion;
     use std::time::{Duration, Instant};
-    let mut app = crate::ui_test::open_app("../dev/number-lines.ron");
+    let mut app = crate::ui_test::open_app("../../examples/dev/number-lines.ron");
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
         ReducedMotion::On,
     )));
     assert!(app.motion_reduced());
-    let clamp = ModuleId(6);
+    let scale = ModuleId(SCALE_TILE);
     let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
-        clamp.0,
+        scale.0,
     ])));
-    let output = app.session.controller.output_ref(clamp, "out").unwrap();
+    let output = app
+        .session
+        .controller
+        .output(scale, output!(level::SCALE, "out"))
+        .unwrap();
     let probe = app
         .session
         .engine
         .live
         .probe(output)
-        .expect("the face's probe on Clamp's out");
+        .expect("the face's probe on Scale's out");
     let dot_at = |app: &crate::App| {
         app.session
             .values
-            .line_live(clamp.0, 0)
+            .line_live(scale.0, 0)
             .and_then(|live| live.marks.iter().find(|mark| mark.main).map(|mark| mark.at))
     };
     let set = |app: &mut crate::App, last: f32| {
@@ -757,14 +778,19 @@ fn with_reduced_motion_a_number_lines_dots_step_every_250_ms() {
 /// review, item 5).
 #[test]
 fn a_moving_number_line_draws_and_rebuilds_no_control() {
-    let mut ui = Ui::open("../dev/number-lines.ron");
-    let clamp = ModuleId(6);
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
+    let scale = ModuleId(SCALE_TILE);
     let _ = ui
         .app_mut()
         .send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
-            clamp.0,
+            scale.0,
         ])));
-    let output = ui.app().session.controller.output_ref(clamp, "out").unwrap();
+    let output = ui
+        .app()
+        .session
+        .controller
+        .output(scale, output!(level::SCALE, "out"))
+        .unwrap();
     let probe = ui.app().session.engine.live.probe(output).expect("the face's probe");
     let set = |ui: &mut Ui, last: f32| {
         ui.app_mut().session.meter_levels.insert(
@@ -793,7 +819,7 @@ fn a_moving_number_line_draws_and_rebuilds_no_control() {
     // A step the app takes at a 250 ms boundary: new marks.
     let generation = ui.app().session.values.generation();
     ui.app_mut().session.values.set_line_live(
-        clamp.0,
+        scale.0,
         0,
         loom_canvas::LineLive {
             words: vec!["Stepped.".to_string()],
@@ -814,7 +840,7 @@ fn a_moving_number_line_draws_and_rebuilds_no_control() {
 #[test]
 fn a_nan_draws_no_mark_and_a_bad_hertz_ruler_places_safely() {
     let mut c = controller();
-    let add_id = add(&mut c, "loom.math.add", &[]);
+    let add_id = add(&mut c, &math::ADD, &[]);
     let node = c.graph().node(add_id).unwrap();
     let now = LineInputs {
         inputs: vec![Some(f32::NAN), Some(0.0)],
@@ -834,7 +860,7 @@ fn a_nan_draws_no_mark_and_a_bad_hertz_ruler_places_safely() {
 /// #947 fixes, item 5).
 #[test]
 fn a_polyphonic_number_line_says_voice_1() {
-    let mut ui = Ui::open("../dev/number-lines.ron");
+    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
     let add_id = ModuleId(3);
     let words = |ui: &Ui| {
         ui.app()
@@ -850,11 +876,14 @@ fn a_polyphonic_number_line_says_voice_1() {
         words(&ui)
     );
     let app = ui.app_mut();
-    let note = app.session.controller.add_module("loom.io.midi-note").unwrap();
-    app.session.controller.set_param_named(note, "voices", 3.0).unwrap();
+    let note = app.session.controller.add_module(&midi::NOTE_IN).unwrap();
     app.session
         .controller
-        .connect_named(note, "pitch", add_id, "a")
+        .set(note, param!(midi::NOTE_IN, "voices"), 3.0)
+        .unwrap();
+    app.session
+        .controller
+        .connect_ports(note, output!(midi::NOTE_IN, "pitch"), add_id, input!(math::ADD, "a"))
         .unwrap();
     app.commit();
     app.refresh_values();
@@ -868,7 +897,7 @@ fn a_polyphonic_number_line_says_voice_1() {
 #[test]
 fn wrap_labels_its_zones_one() {
     let mut c = controller();
-    let wrap = add(&mut c, "loom.phase.wrap", &[]);
+    let wrap = add(&mut c, &phase::WRAP, &[]);
     let node = c.graph().node(wrap).unwrap();
     let d = node.descriptor;
     let (picture, _) = picture(d, d.face().unwrap().1, &form_of(&c, wrap), node);
@@ -884,4 +913,39 @@ fn a_spoken_count_says_once_times_and_at_least() {
     assert_eq!(said_count(0.0, false), "0 times");
     assert_eq!(said_count(12_345.0, false), "12,345 times");
     assert_eq!(said_count(3.0, true), "at least 9,999,999 times");
+}
+
+/// Divide's counts read 0 before the engine reports any, so the room under
+/// its line is never empty, and follow the report once it comes.
+#[test]
+fn divides_counts_read_zero_before_a_report() {
+    let form = LineForm::Quotient {
+        a: "a",
+        b: "b",
+        output: "out",
+    };
+    assert_eq!(notes(&form, &LineInputs::default()), ["Guards 0   Clips 0"]);
+    let now = LineInputs {
+        counts: Some([(3.0, false), (9.0, true)]),
+        ..LineInputs::default()
+    };
+    assert_eq!(notes(&form, &now), ["Guards 3   Clips 9+"]);
+}
+
+/// Macro's axis follows its Range: 0 to 1 by default, and -1 to 1, centred
+/// on 0, on "-1 to 1", where the value reaches below 0 (ADR-0095).
+#[test]
+fn a_macros_axis_follows_its_range() {
+    let mut c = controller();
+    let id = add(&mut c, &ui::MACRO, &[]);
+    let node = c.graph().node(id).unwrap();
+    assert_eq!(rulers(&form_of(&c, id), node)[0].range, [0.0, 1.0]);
+    let id = add(
+        &mut c,
+        &ui::MACRO,
+        &[(param!(ui::MACRO, "range"), 1.0), (param!(ui::MACRO, "value"), -0.5)],
+    );
+    let node = c.graph().node(id).unwrap();
+    assert_eq!(rulers(&form_of(&c, id), node)[0].range, [-1.0, 1.0]);
+    assert_eq!(node.params[0], -0.5, "the value reaches below 0");
 }

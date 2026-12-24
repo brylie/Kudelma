@@ -81,3 +81,28 @@ fn there_is_one_count() {
         assert_eq!(app.audio_count().amounts, look, "{row}: the load");
     }
 }
+
+/// The open app counts the built-in tables as a patch that opens does: Basic
+/// once for any wavetable slot, and a chosen table once however many places
+/// play it (`docs/design/wavetables.md`, rule 27).
+#[test]
+fn the_app_counts_builtin_tables_as_opening_does() {
+    let (mut app, _) = app_with_module();
+    let slot = data_index!(test_modules::WAVETABLE, "wavetable");
+    let before = app.audio_count().amounts.originals;
+    for _ in 0..2 {
+        let module = app.session.controller.add_module(&test_modules::WAVETABLE).unwrap();
+        app.session
+            .controller
+            .set_data(module, slot, SlotData::Builtin(loom_core::Builtin::Harmonics))
+            .unwrap();
+    }
+    app.commit();
+    let now = app.audio_count().amounts.originals;
+    let mb = |bytes: u64| bytes as f64 / 1e6;
+    assert!((mb(now - before) - (6.3 + 0.4)).abs() < 0.05, "{}", mb(now - before));
+    let rate = app.session.controller.config().sample_rate;
+    let store = &app.session.audio.store;
+    let opened = store.count(app.current_patch(), app.session.controller.registry(), rate);
+    assert_eq!(opened.amounts.originals, now);
+}

@@ -9,6 +9,8 @@ import glob
 import io
 import json
 import os
+import pathlib
+import re
 import shutil
 import signal
 import subprocess
@@ -90,11 +92,22 @@ class ClassifyTests(unittest.TestCase):
             "mise.toml",
             "rust-toolchain.toml",
             ".config/nextest.toml",
-            "examples/patches/sine.ron",
-            "docs/modules/loom.osc.sine.md",
-            "docs/design/audio-codecs.md",
+            "patch-library/patches/sine.ron",
+            "examples/dev/blank-info.ron",
+            "crates/loom-app/library/Synth voice.ron",
         ]:
             self.assertEqual(test_run.classify(path, MEMBERS), ("all", None), path)
+
+    def test_files_some_crates_read_select_those_crates(self):
+        """Help pages, the token export, and the other files in READ_BY select their readers."""
+        self.assertEqual(
+            test_run.classify("docs/modules/loom.osc.sine.md", MEMBERS),
+            ("crates", ("loom-app", "loom-cli", "loom-modules", "loom-web")),
+        )
+        self.assertEqual(test_run.classify("docs/modules/README.md", MEMBERS)[0], "crates")
+        self.assertEqual(test_run.classify("docs/design/audio-codecs.md", MEMBERS), ("crates", ("loom-codecs",)))
+        self.assertEqual(test_run.classify("docs/design/style-tokens.json", MEMBERS), ("crates", ("loom-style",)))
+        self.assertEqual(test_run.classify("CONTRIBUTING.md", MEMBERS), ("crates", ("loom-style",)))
 
     def test_a_crate_file_selects_its_crate(self):
         """Any file under crates/NAME/ belongs to that member."""
@@ -121,6 +134,80 @@ class ClassifyTests(unittest.TestCase):
             self.assertEqual(test_run.classify(path, MEMBERS), ("all", None), path)
 
 
+# A string literal in a crate that names a file outside the crates: from the
+# crate's folder ("../../docs/x.md", "../../CONTRIBUTING.md") or from the root
+# of the repository ("docs/x.md"). A bare "README.md" is left out: it can be
+# in any folder.
+OUTSIDE = re.compile(
+    r'"(?:/?(?:\.\./){2,})?((?:docs|site|scripts|\.github|\.claude|\.agents)/[^"\s]*)"'
+    r'|"/?(?:\.\./){2,}([^"/\s]+\.md)"'
+)
+
+
+def paths_outside_the_crates(source):
+    """The files and folders outside the crates that a Rust source names."""
+    return {folder or root_file for folder, root_file in OUTSIDE.findall(source)}
+
+
+class DocsOnlyTests(unittest.TestCase):
+    """Which changes let CI skip the jobs that build Rust."""
+
+    def test_docs_skip_the_rust_jobs(self):
+        """Docs, skills, the site, and the Markdown files at the root build nothing."""
+        self.assertFalse(test_run.needs_rust_jobs(["docs/adr/0001-x.md", ".claude/skills/a/SKILL.md", ".agents/skills/a/SKILL.md", "AGENTS.md"]))
+
+    def test_anything_else_runs_them(self):
+        """Code, what the jobs themselves run, docs a test reads, and an unknown change."""
+        for path in ("crates/loom-core/README.md", "scripts/coverage_merge.py", ".github/workflows/ci.yml",
+                     "mise.toml", "docs/modules/loom.fx.delay.md", "CONTRIBUTING.md", "new-folder/x"):
+            self.assertTrue(test_run.needs_rust_jobs(["docs/adr/0001-x.md", path]), path)
+        self.assertTrue(test_run.needs_rust_jobs(None))
+        self.assertTrue(test_run.needs_rust_jobs([]))
+
+    def test_the_paths_that_a_source_names(self):
+        """Paths from the crate and from the root are found; other text is not."""
+        for source, found in (
+            ('include_str!("../../../docs/a.md")', {"docs/a.md"}),
+            ('concat!(env!("CARGO_MANIFEST_DIR"), "/../../CONTRIBUTING.md")', {"CONTRIBUTING.md"}),
+            ('root.join("docs/modules").join(name)', {"docs/modules"}),
+            ('const PATH: &str = "docs/design/a.json";', {"docs/design/a.json"}),
+            ('root.join(".agents/skills/a/SKILL.md")', {".agents/skills/a/SKILL.md"}),
+            ('root.join("README.md")', set()),
+            ('"see docs/a.md for more"', set()),
+            ('"../fixtures/a.md"', set()),
+        ):
+            self.assertEqual(paths_outside_the_crates(source), found, source)
+
+    def test_every_crate_that_reads_a_file_outside_the_crates_is_its_reader(self):
+        """A file outside the crates that a crate names selects that crate:
+        RUN_ALL lists it, or its READ_BY entry names the crate."""
+        root = pathlib.Path(__file__).resolve().parents[2]
+        readers = {}
+        for source in (root / "crates").rglob("*.rs"):
+            crate = source.relative_to(root / "crates").parts[0]
+            for path in paths_outside_the_crates(source.read_text(encoding="utf-8")):
+                readers.setdefault(path, set()).add(crate)
+        self.assertIn("docs/design/style-tokens.json", readers)
+        for path, crates in sorted(readers.items()):
+            if test_run.matches(path, test_run.RUN_ALL) or test_run.matches(path + "/", test_run.RUN_ALL):
+                continue
+            listed = test_run.read_by(path) or test_run.read_by(path + "/") or ()
+            for crate in sorted(crates):
+                self.assertIn(
+                    crate, listed,
+                    "%s reads %s: add it to READ_BY (or RUN_ALL) in scripts/test_run.py" % (crate, path),
+                )
+
+    def test_every_reader_in_the_table_is_a_crate(self):
+        """READ_BY names only crates that exist, by package name."""
+        root = pathlib.Path(__file__).resolve().parents[2]
+        for path, crates in test_run.READ_BY:
+            for crate in crates:
+                manifest = root / "crates" / crate / "Cargo.toml"
+                self.assertTrue(manifest.is_file(), "READ_BY names %s for %s" % (crate, path))
+                self.assertIn('name = "%s"' % crate, manifest.read_text(encoding="utf-8"))
+
+
 class SelectTests(unittest.TestCase):
     """The reverse closure and the selection built on it."""
 
@@ -145,6 +232,19 @@ class SelectTests(unittest.TestCase):
         self.assertEqual(sel.filterset(), "package(=loom-app)")
         self.assertIn("loom-dsp", sel.skip)
 
+    def test_a_file_some_crates_read_selects_them_and_their_dependents(self):
+        """A READ_BY file selects its readers and what depends on them, not every crate."""
+        with mock.patch.object(test_run, "READ_BY", (("docs/x.json", ("loom-core",)),)):
+            sel = test_run.select(["docs/x.json"], self.members, self.deps, self.names, "origin/main")
+        self.assertEqual((sel.kind, sel.run), ("some", ["loom-app", "loom-core", "loom-modules", "loom-test"]))
+        self.assertEqual(sel.skip, ["loom-dsp"])
+
+    def test_a_reader_that_is_no_member_runs_everything(self):
+        """A READ_BY entry that names a crate the workspace lacks trusts nothing."""
+        with mock.patch.object(test_run, "READ_BY", (("docs/x.json", ("loom-gone",)),)):
+            sel = test_run.select(["docs/x.json"], self.members, self.deps, self.names, "origin/main")
+        self.assertEqual(sel.kind, "all")
+
     def test_the_output_names_what_runs_and_what_is_skipped(self):
         """The changed crate is marked, the skipped ones listed, and the way to run all given."""
         sel = test_run.select(["crates/core/src/lib.rs", "docs/x.md"], self.members, self.deps, self.names, "origin/main")
@@ -156,9 +256,9 @@ class SelectTests(unittest.TestCase):
 
     def test_one_run_everything_file_wins(self):
         """The first run-everything file is named as the reason."""
-        sel = test_run.select(["crates/app/src/main.rs", "examples/patches/sine.ron"], self.members, self.deps, self.names, "b")
+        sel = test_run.select(["crates/app/src/main.rs", "patch-library/patches/sine.ron"], self.members, self.deps, self.names, "b")
         self.assertEqual(sel.kind, "all")
-        self.assertIn("examples/patches/sine.ron changed", sel.describe()[0])
+        self.assertIn("patch-library/patches/sine.ron changed", sel.describe()[0])
 
     def test_docs_only_runs_no_tests(self):
         """Only files no test reads: no Rust tests, and the output says so."""
@@ -472,6 +572,24 @@ class SpanTests(CleanEnv):
             if a["key"] == "service.name"
         }
         self.assertEqual(services, {"tests"})
+
+    @unittest.skipIf(test_run.fcntl is None, "the build before the queue needs flock")
+    def test_the_build_before_the_queue_is_recorded(self):
+        """The build of the test binaries gets a `test build` span, an error when it fails."""
+        os.environ["LOOM_DEVTEL"] = "1"
+        os.environ["LOOM_DEVTEL_DIR"] = os.path.join(self.dir, "devtel")
+        for build_code in (0, 3):
+            with mock.patch.object(test_run, "run_child", return_value=build_code), \
+                    mock.patch.object(test_run, "queued", return_value=0):
+                self.assertEqual(test_run.run_tests(True, []), build_code)
+        spans = []
+        for path in glob.glob(os.path.join(self.dir, "devtel", "spool", "*", "tests.jsonl")):
+            with open(path, encoding="utf-8") as file:
+                spans += [s for line in file for r in json.loads(line)["resourceSpans"]
+                          for ss in r["scopeSpans"] for s in ss["spans"]]
+        builds = [s for s in spans if s["name"] == "test build"]
+        self.assertEqual(len(builds), 2)
+        self.assertEqual([s.get("status", {}).get("code", 0) for s in builds], [0, 2])
 
 
 if __name__ == "__main__":

@@ -1,15 +1,15 @@
 //! The note set's entries in the lists of `normals.rs`.
 
+use loom_core::{InputKey, input};
+use loom_modules::note;
 /// The note set's part of [`super::SWITCHED`].
-pub(super) const SWITCHED: &[(&str, &str, &str)] = &[
+pub(super) const SWITCHED: &[(InputKey, &str)] = &[
     (
-        "loom.note.chord",
-        "phase",
+        input!(note::CHORD, "phase"),
         "Clock and Select modes read their own input while unplugged",
     ),
     (
-        "loom.note.arpeggiator",
-        "phase",
+        input!(note::ARPEGGIATOR, "phase"),
         "Clock mode steps on each clock while unplugged",
     ),
 ];

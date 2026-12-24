@@ -23,6 +23,7 @@ Three things answer this: **authors** (who made it), **tags** (what it is, for f
 ## Terms
 
 - **Author:** a person or group credited for a patch, as one line of text, for example `Ada Lovelace` or `The Drone Club`.
+- **Credit to:** credit to a real person or group whose published work an idea came from, kept apart from the authors because they did not make the patch. Its field and rules are in the [patch library](patch-library.md#the-credit-field) spec (ADR-0085).
 - **Tag:** a short word or phrase that describes a patch, for example `drone`, `fm`, `live-set`.
 - **Licence:** what others may do with the patch, written as an [SPDX](https://spdx.org/licenses/) licence expression, for example `CC-BY-SA-4.0`. SPDX is the standard list of short licence names that tools can read.
 - **Licence chooser:** a few plain questions whose answers pick a licence.
@@ -59,10 +60,29 @@ Patch info is shown in the inspector when no module is selected, under the patch
 | Field | Shown as | Edited with |
 |---|---|---|
 | Authors | One name per line, in credit order | A text box with one author per line. Empty lines are dropped. |
+| Credit to | A card for each credit, with its Name, Work, and Link, and the sentence it reads as ([Credit to](#credit-to)) | Three text fields in each card, **Remove**, and **Add credit** under the last card. |
 | Tags | Small chips | A text field: type a tag and press Enter or comma to add it. Leaving the field by any means adds what is typed too, except an overlay or a question that opens and takes the focus, which is not leaving: the field keeps its draft and gets the focus back when it closes. Escape drops it, as the inspector's value fields commit (Brylie's decision, 2026-11-25; [panel widgets](panel-widgets.md), Typing a value). Saving adds a tag still being typed, and a tag the rules refuse stops the save ([files](files.md#asking-before-losing-work)). Each chip has a remove button. |
-| Licence | The licence's short name and a one-line summary, with a link to the full text. "No licence stated" when empty. | A **Choose** button opens the licence chooser. An **Other** choice takes any SPDX expression. |
+| Licence | The licence's short name and a one-line summary, with a link to the full text. "No licence stated" when empty. | A **Choose** button opens the licence chooser. Its **Another licence…** answer takes any SPDX expression. |
 
 Under the fields, a line gives the patch's audio, as its limit counts it, against that limit: `Audio: 3.2 MB of 10 MB`. A patch with no audio has no such line. It counts and rounds as [module data](module-data.md#limits) says.
+
+### Credit to
+
+Under the authors, patch info shows and edits where the patch's idea came from ([the credit field](patch-library.md#the-credit-field), ADR-0085). Each credit is a card headed "Credit 1", "Credit 2", and so on, always open, with its three fields one under the other, the credit's sentence in small quiet text, and **Remove**. A credit with no name yet has no sentence.
+
+- **No credits:** one line says "The person whose idea this patch follows, such as the teacher of a tutorial.", above **Add credit**. It is also the button's description. It goes once there is a credit.
+- **Add credit** opens an empty card at the end, with the focus in its Name. The credit is in the patch once it has a name.
+- **A field commits** on Enter, and when the focus leaves it. The sentence follows then.
+- **Name** cannot be empty: "A credit needs a name."
+- **Link** takes only `http` and `https` addresses, by the same check as `loom library build`: "A link starts with https:// or http://." An address typed without its start, such as `video.example/watch`, gets `https://`.
+- **A refused field** keeps its text, with the warning outline and its reason, while the focus is anywhere in the credit. When the focus leaves the credit, the field goes back to what the patch has, and the status line says "The credit's name was not changed: a credit needs a name", or the same for the link. *Why:* only Remove takes a credit out of the patch, so an emptied field never does it by accident.
+- **A new credit with no name** goes when the focus leaves it, and the status line says "Credit not added: it needs a name". One with nothing typed goes without a notice.
+- **An overlay or a question** that takes the focus is not leaving, as for Tags. **Escape** drops the focused field's text and gives the keys back to the canvas. **Saving** commits what is typed, and a refused field stops the save ([files](files.md#asking-before-losing-work)).
+- **Remove** takes the credit out at once, and the status line says "Removed the credit to Ada Example". The focus goes to the Name of the next credit, else of the one before, else to **Add credit**. *Why a Name and not the next Remove:* a removal is no undo step, so a second Enter must remove nothing.
+- **What a file holds is kept.** A link of another kind, or a credit with no name, loads, shows with its warning, and is saved as written until the player changes it (rule 1). Such a link is never something to click.
+- **The link is text,** not underlined, since the app cannot open a web page yet.
+
+With a screen reader, each card is a group named "Credit 1, Ada Example", or "Credit 2, no name yet". Remove is named for its credit, "Remove credit to Ada Example", or "Remove credit 2" for one with no name. A refused field is marked invalid, with the reason as its description. The stops are in [UI layer](ui-layer.md), section 6, rule 3, Patch info's stops.
 
 ### Licence chooser
 
@@ -80,15 +100,17 @@ Two questions pick one of the six Creative Commons 4.0 licences. A third answer 
 
 Every licence except `CC0-1.0` requires credit to the authors, which is why the authors field matters. Each answer shows a one-sentence explanation in plain words, and the chooser links to the licence's own page. The app explains; it does not give legal advice.
 
-With a screen reader, the chooser is a dialog named by its title. Each question is a radio group whose answers carry their explanations as descriptions; **Other** is a radio button with its text field after it; it sits in a group of its own, which gives no node, so its name is heard once (see Keys below, and [UI layer](ui-layer.md), section 7, rule 29), and the field's text is typed, not used, since Enter there would use it. What the answers give is read as text, and **Use this licence** is disabled until they give a licence. Opened from Preferences, it hides Preferences until it closes ([UI layer](ui-layer.md), section 7, rule 27).
+**The questions are selects** (Brylie's rule: named choices are a select list, not radio buttons; the navigator's ruling for the chooser, 2026-12-19). Each shows its heading above it and, while it has no answer, "Choose an answer" in the quiet colour, since the chooser never answers for the player. Each answer's explanation is a second line under it in the open list, and the chosen answer's shows under the select ([UI layer](ui-layer.md), section 5, rule 18). The first question's last answer, under a rule in the list, is **Another licence…**: it leaves the guided path for any SPDX expression (designer, 2026-12-19). While it is chosen, a field shows under the select, with the visible label **Licence (SPDX)** and its note under it, the second question hides, and choosing it moves the focus into the field, as any choice that needs more input does. Empty, the field gives "No licence stated.", which is no error. Text that is no licence says so in words under the field: "Not a known licence: MITT". An expression the questions also give, such as `CC-BY-SA-4.0`, stays as typed: the select never jumps back to the guided answers while the player types.
+
+With a screen reader, the chooser is a dialog named by its title. Each question is a combo box named by its heading, with no value until it is answered, and the chosen answer's explanation as its description; each answer in the open list has its explanation as its description. The field is a text input named **Licence (SPDX)**, described by its error when it has one, otherwise by its note; its text is typed, not used, since Enter there would use it. What the answers give is read as text, and **Use this licence** is disabled until they give a licence. Opened from Preferences, it hides Preferences until it closes ([UI layer](ui-layer.md), section 7, rule 27).
 
 **Keys** (Brylie's standing rule of 2026-11-20 is to follow the WAI-ARIA default where there is doubt, here the APG's modal dialog pattern, keyboard interaction):
 
-- **Opening it** focuses the first question's group: its chosen answer, or its first when none is. That is the pattern's first focusable element. A screen reader's Click on **Choose** opens it the same way, so no field under it keeps the keys.
-- **Tab and Shift+Tab** move through the chooser and wrap at its ends: the first question, the second when it shows, **Other**, the Other field, Clear, Cancel, and **Use this licence**. **Other** is a radio in a group of its own, since a radio always sits in a group (UI layer, section 6, rule 9); the arrows do not choose it, Space does, and its field is the stop after it. Use is skipped while it is turned off ([UI layer](ui-layer.md), section 6, rule 2). The focus stays inside, as in the question: SC 2.1.2 allows it because Escape always leaves.
-- **In a question,** the arrows choose, and Space chooses the focused answer (UI layer, section 6, rule 9). Typing in the Other field chooses **Other**.
-- **Enter** in the Other field is Use when Use is on, as above. On a button, Enter is that button's. In a question it does nothing.
-- **Escape** closes the chooser, as Cancel does, from anywhere in it, the Other field included. The exception is while an input method is composing in the field: that Escape is the composition's.
+- **Opening it** focuses the first question's select. That is the pattern's first focusable element. A screen reader's Click on **Choose** opens it the same way, so no field under it keeps the keys.
+- **Tab and Shift+Tab** move through the chooser and wrap at its ends: the first question, the licence field while **Another licence…** is chosen, the second question when it shows, Clear, Cancel, and **Use this licence**. Use is skipped while it is turned off ([UI layer](ui-layer.md), section 6, rule 2). The focus stays inside, as in the question: SC 2.1.2 allows it because Escape always leaves.
+- **In a question,** the keys are a select's (UI layer, section 6, rule 12): Down, Up, Space, or Enter opens the list; in it the arrows move the highlight, Home and End go to the ends, Enter chooses, and Escape closes the list with no choice, back on the select. A choice waits for Enter, so moving through the list answers nothing (`escape_in_an_open_list_closes_only_the_list`).
+- **Enter** in the licence field is Use when Use is on, as above. On a button, Enter is that button's. In an open list it chooses and never uses the licence.
+- **Escape** closes the chooser, as Cancel does, from anywhere in it, the licence field included, except in an open list, where it closes the list. The exception is while an input method is composing in the field: that Escape is the composition's.
 - **The questions and what they give scroll** in the runtime's scroll container (UI layer, section 5, rule 12), between the title and the buttons, which stay in view. Focus moving to a part reveals it, and the wheel scrolls.
 - **Closing it** gives the focus back by UI layer, section 6, rule 4: to the field it opened from, or over Preferences to **Choose**, whatever had the focus when it opened, since a screen reader's Click may not move the focus first (the WAI-ARIA modal dialog pattern returns it to the opener).
 
@@ -99,6 +121,7 @@ The dialog is named by its title and has no description, since nothing stands be
 A sub-patch keeps the authors of the patch it came from ([sub-patches](sub-patches.md#library)). Inserting a library item copies its authors into the sub-patch's definition, and a copy of the tile keeps them.
 
 - Patch info shows an **Includes parts by** line: every author of every sub-patch in the patch, at any depth, who is not already in the patch's own authors, in the order first found. It is computed, not stored. *Why:* the patch's author list stays the player's own choice, and part credit appears and disappears with the parts.
+- A sub-patch keeps its **Credit to** list in the same way. After **Includes parts by**, patch info shows the line "Includes parts with credit to:" and then the [full sentence](patch-library.md#the-credit-field) of each credit of every sub-patch, at any depth, in the order first found. It is read only and computed. Repeats are left out, and so are credits the patch has itself: the same name, ignoring case, with the same work and link. *Why the full sentence:* "Includes parts by Ada Example" would say that they made a part, and they did not.
 - Editing inside a sub-patch does not change its authors. Select a sub-patch tile and edit the Authors box in its inspector to change its credit. The edit marks the patch unsaved. Typing makes one [undo step](undo.md#what-is-undoable) when the box loses focus, the selection changes, or Undo or Save is requested. Changing the stored authors of a linked sub-patch unlinks it so a library update cannot overwrite the edit. The status bar says the sub-patch is now a copy, and undo restores the link with the previous authors.
 - Clipboard copies of plain modules still carry no authors.
 
@@ -154,7 +177,7 @@ FR-SHARE-06, [#246](https://github.com/brylie/LoomDSP/issues/246).
 3. **Credit is kept when a patch changes hands.** Opening someone else's patch and saving it never removes an author. If the user's name is set and not in the list, the first Save after opening the patch offers once to add it at the end. Declining is remembered for that patch until it is opened again. *Why:* most licences here require credit to the original authors, and a remix should credit both.
 4. **Names only by default.** The app adds only the name from preferences, never an email address or other contact details. A user can type more, knowing the file is shared. *Why:* shared files spread; personal data in them is hard to take back.
 5. **Tags are lowercase words joined by hyphens.** Letters (in any script), digits, and single hyphens; no spaces; 1 to 32 characters; at most 20 tags per patch. Typed text is tidied: trimmed, lowercased, spaces and underscores become hyphens, other characters are dropped, and duplicates are removed. *Why:* one spelling per idea makes filters match (`Drone`, `drone ` and `drone` are one tag), and allowing every script keeps tags usable in any language.
-6. **A licence is an SPDX expression.** Usually a single identifier from the chooser. **Other** accepts any valid expression, such as `MIT` or `CC-BY-4.0 OR MIT`. *Why:* SPDX names are short, exact, and read by many tools, so a licence written once is understood everywhere.
+6. **A licence is an SPDX expression.** Usually a single identifier from the chooser. **Another licence…** accepts any valid expression, such as `MIT` or `CC-BY-4.0 OR MIT`. *Why:* SPDX names are short, exact, and read by many tools, so a licence written once is understood everywhere.
 7. **No licence unless the user chose one.** The app never fills in a licence by itself: only the user's default or the user's choice for this patch. *Why:* a licence is the author's legal decision (FR-NATIVE-09).
 8. **Filters match the tidied form.** Author filters ignore case; tag filters compare tidied tags. *Why:* the same tidying on both sides means a search finds what a person expects.
 9. **A licence filter matches only what is known to be allowed.** For an expression, `A OR B` allows something if either side does, because the person who receives it may pick either licence. `A AND B` allows it only if both sides do, because both apply. `A WITH exception` counts as `A`. A patch with no licence, or with an unrecognised licence, matches neither **Lets me change it** nor **Allows commercial use**; **No licence stated** matches only patches with no licence. Unknown counts as not allowed. *Why:* a filter that promises reuse must never show a patch whose terms forbid it or say nothing. Showing too few patches is safe; showing too many is not.
@@ -191,7 +214,7 @@ Settled on 2026-11-01 from the written leanings: the phase split above; patch in
 
 Points the spec left open, settled while building (M2). Each is small; say so in review if one should change.
 
-- **Root Patch info edits are not undo steps.** Authors, tags, and the licence change at once and mark the patch unsaved, but undo and redo do not cover them. The text fields have no undo of their own, so while one has focus the undo shortcuts do nothing, rather than undo a canvas edit behind it. Added to [undo: what is not undoable](undo.md#what-is-not-undoable).
+- **Root Patch info edits are not undo steps.** Authors, credits, tags, and the licence change at once and mark the patch unsaved, but undo and redo do not cover them. While one of the text fields has focus, a credit's included, the undo shortcuts undo and redo the typing in that field, and never a canvas edit behind it. Added to [undo: what is not undoable](undo.md#what-is-not-undoable).
 - **Author filter.** "Matches" means the author contains the typed text, ignoring case, so `ada` finds `Ada Lovelace`.
 - **Search** matches when every word typed is in the name, description, or tags, as the module browser does.
 - **Tags longer than 32 characters** are cut to 32 by tidying, not refused.
@@ -203,7 +226,7 @@ Points the spec left open, settled while building (M2). Each is small; say so in
 - **The library folder** is the `library` field of the preferences file. It has no control in the Preferences window yet. It is made the first time Save As, the browser, or Open with no folder to start in needs it. For a patch with no file, and for a copy of a bundled example, Save As starts in the last folder used in a dialog, or otherwise here, suggesting a free name from the patch name or the example's file name (`Name.ron`, then `Name 2.ron`). A patch saved outside this folder does not show in Your patches. A recovered copy still starts next to its file ([autosave](autosave.md)).
 - **"Your name"** is saved on Enter or when the Preferences window closes, so a New made with the window still open uses the name saved before.
 - **Deprecated SPDX identifiers**, such as `GPL-3.0` (now `GPL-3.0-only`), are read strictly: they show as "Unrecognised licence" and **Other** refuses them. Identifiers newer than the `spdx` crate's list do too, until the crate is updated.
-- **Browser rows** show tags as text joined by dots, not as chips, to keep rows one line high. The browser opens from a **Browse** toolbar button (the app has no menu bar) and Ctrl+Shift+O.
+- **Browser rows** show tags as text joined by dots, not as chips, to keep rows one line high. The browser opens from **File › Browse library** and Ctrl+Shift+O (Cmd+Shift+O on a Mac).
 - **The description** is kept on save but not shown or edited in patch info yet (#512).
 
 ## Open points

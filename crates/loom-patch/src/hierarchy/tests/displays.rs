@@ -192,7 +192,7 @@ fn a_parameter_and_a_display_of_one_name_are_two_items() {
         assert_eq!(items[0].0, left);
         assert_eq!(
             patch.subpatches["d"].modules[0].params.get("level"),
-            Some(&0.5),
+            Some(&loom_core::SavedValue::Number(0.5)),
             "the inner value stays"
         );
     }
@@ -285,6 +285,7 @@ fn a_slot_exposes_no_displays() {
     // filter with a meter.
     let key = hierarchy.instances[&path].key.clone();
     hierarchy.definitions.get_mut(&key).unwrap().exposed.push(Exposed {
+        hover: None,
         name: "Filter out".into(),
         module: 3,
         item: ItemRef::output("low_pass"),
@@ -472,4 +473,22 @@ fn a_deleted_member_leaves_no_stored_value() {
     let id = hierarchy.id_at(&path, member).unwrap();
     hierarchy.remove(controller.graph(), id);
     assert!(hierarchy.definitions[&key].defaults.keys().all(|(m, _)| *m != member));
+}
+
+/// A face that stands for a display offers it for exposure: the
+/// Transport's bar face its `beat`, the Counter's its `step`, the
+/// Envelope's contour its `level`; a face that stands for none offers
+/// nothing (module-faces.md, The bar form, Counting steps, and The contour
+/// form).
+#[test]
+fn a_face_stands_for_its_display() {
+    use loom_modules::{clock, env, logic, transport};
+    let face = |d: &'static loom_core::ModuleDescriptor| {
+        let widget = d.panel.widgets.iter().find(|w| w.face_spec().is_some()).unwrap();
+        crate::shown_item(d, widget)
+    };
+    assert_eq!(face(&transport::TRANSPORT), Some(ItemRef::display("beat")));
+    assert_eq!(face(&logic::COUNTER), Some(ItemRef::display("step")));
+    assert_eq!(face(&env::ENVELOPE), Some(ItemRef::display("level")));
+    assert_eq!(face(&clock::CLOCK), None);
 }

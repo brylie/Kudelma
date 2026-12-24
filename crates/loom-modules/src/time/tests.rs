@@ -1,4 +1,5 @@
 use super::*;
+use loom_core::param;
 use loom_core::testing::run;
 use std::f32::consts::TAU;
 
@@ -595,10 +596,13 @@ fn a_lines_time_now_reads_in_the_one_format() {
         let text = spec.text.expect("its words");
         let params: Vec<f32> = d.params.iter().map(|p| p.default).collect();
         let read = loom_core::PanelRead {
+            data: &[],
             displays: &[0.2],
             params: &params,
             tempo: 120.0,
             quarters_per_bar: 4.0,
+            inputs_cabled: 0,
+            link: None,
         };
         assert_eq!(text(&read), "200 ms", "{}", d.id);
     }
@@ -801,15 +805,15 @@ fn a_quality_change_crossfades_the_allpass() {
 /// default, and it takes no modulation (dsp-algorithms.md, Quality).
 #[test]
 fn quality_is_the_same_setting_on_both_lines() {
-    for descriptor in [&DELAY, &ALLPASS] {
-        let index = descriptor.param_index("quality").unwrap();
+    for key in [param!(DELAY, "quality"), param!(ALLPASS, "quality")] {
+        let (descriptor, index) = (key.descriptor(), key.index());
         let spec = &descriptor.params[index];
         assert_eq!(spec.options.choices, ["Standard", "High"]);
         assert_eq!(spec.default, 0.0);
         assert!(!spec.takes_modulation(), "{}", descriptor.id);
         let widget = descriptor.panel.widgets.iter().find(|w| w.binds("quality")).unwrap();
         assert_eq!(widget.kind, loom_core::WidgetKind::Select);
-        assert_eq!(widget.x, 1, "{}", descriptor.id);
+        assert_eq!(widget.x, 2, "{}", descriptor.id);
         let face = descriptor
             .panel
             .widgets

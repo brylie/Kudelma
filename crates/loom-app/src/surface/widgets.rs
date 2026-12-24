@@ -1,6 +1,11 @@
 //! The widgets of a tile and the items or parameters behind them, each
 //! found by the other.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
+
 use super::*;
 
 /// The place of a widget on its tile's panel, as the canvas counts them. On
@@ -47,6 +52,13 @@ pub struct ControlTarget {
     pub spec: ParamSpec,
 }
 
+/// The level, or with `mute` the mute, of cell `cell` of the crossing grid
+/// `w`.
+fn cell_param(d: &loom_core::ModuleDescriptor, w: &loom_core::Widget, cell: u16, mute: bool) -> Option<usize> {
+    let crossing = w.crossing_spec()?.cells.get(usize::from(cell))?;
+    d.param_index(if mute { crossing.mute } else { crossing.level })
+}
+
 /// The parameter the control `widget` of tile `tile` moves, or `None` when
 /// the tile or widget is gone, or `part` names no one parameter.
 /// [`ControlPart::Second`] is the second parameter of an XY pad or a range,
@@ -62,17 +74,25 @@ pub fn control_target(
     if let Some(node) = graph.node(ModuleId(tile)) {
         let d = node.descriptor;
         let w = d.panel.widgets.get(widget.0)?;
-        let index = match part {
+        // A crossing's level moves as a knob and its mute as a toggle
+        // (panel-widgets.md, Crossing grid).
+        // A crossing grid has no one value: only a cell's part names a
+        // parameter, so a gesture meant for one value does nothing there.
+        let crossings = w.crossing_spec().is_some();
+        let (index, kind) = match part {
+            ControlPart::Main | ControlPart::Second | ControlPart::Both if crossings => return None,
             // A button in momentary mode is bound to its hold, and
             // otherwise to its latch (clock.md, Button details).
-            ControlPart::Main => d.control_param(w, &node.params)?,
-            ControlPart::Second => d.param_index(w.second()?)?,
+            ControlPart::Main => (d.control_param(w, &node.params)?, w.kind),
+            ControlPart::Second => (d.param_index(w.second()?)?, w.kind),
             ControlPart::Both => return None,
+            ControlPart::Level(cell) => (cell_param(d, w, cell, false)?, WidgetKind::Knob),
+            ControlPart::Mute(cell) => (cell_param(d, w, cell, true)?, WidgetKind::Toggle),
         };
         return Some(ControlTarget {
             module: ModuleId(tile),
             index,
-            kind: w.kind,
+            kind,
             spec: node.control_spec(index)?,
         });
     }

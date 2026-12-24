@@ -3,6 +3,7 @@
 use super::*;
 use crate::flatten::{ADDED_STEP, COPY_STEP};
 use loom_core::{EngineConfig, EngineParts, create_engine};
+use loom_modules::osc;
 
 /// A patch with one sub-patch `voice` (pitch in, out out; a sine through a
 /// filter whose cutoff is exposed) as instance 7, and an LFO 11.
@@ -131,12 +132,12 @@ fn copies_follow_the_mode_the_count_and_edits_inside() {
     // A module added inside copy 0 reaches every copy.
     let level = ModulePath(vec![7]);
     let (_, added) = hierarchy.new_module(&level).unwrap();
-    controller.add_module_with_id(added, "loom.osc.saw@1").unwrap();
+    controller.add_module_with_id(added, &osc::SAW).unwrap();
     commit(&mut hierarchy, &mut controller);
     let saws = controller
         .graph()
         .nodes()
-        .filter(|(_, n)| n.descriptor.id == "loom.osc.saw")
+        .filter(|(_, n)| n.descriptor.id == osc::SAW.id)
         .count();
     assert_eq!(saws, 4);
     hierarchy.set_copies(instance, 2).unwrap();

@@ -39,6 +39,10 @@ pub const INPUT_KIND: &str = "loom.struct.input@1";
 /// The kind of a Patch output module (MT-STRUCT-02). Inside a definition
 /// it becomes one output port of the instance, named by its label.
 pub const OUTPUT_KIND: &str = "loom.struct.output@1";
+/// The one output port of a Patch input module.
+pub const INPUT_OUT: &str = "out";
+/// The one input port of a Patch output module.
+pub const OUTPUT_IN: &str = "in";
 
 /// The inside of a sub-patch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

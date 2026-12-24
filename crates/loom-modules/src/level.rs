@@ -2,11 +2,12 @@
 //!
 //! An amplifier makes a signal quieter or louder and never flips its sign.
 
-use crate::math::{DEFAULT_RANGE, LINE_COLUMNS, LINE_ROWS, TWO_LINE_ROWS, line_face};
+use crate::math;
+use crate::math::{DEFAULT_RANGE, line_face};
 use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, FaceSpec, Handle, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_rt::Smoothed;
 
@@ -86,7 +87,10 @@ pub static AMP: ModuleDescriptor = ModuleDescriptor {
         })
     }),
     // The list at the left end of the row of the knob it changes.
-    panel: Panel::new(9, 3, &[Widget::select(0, 0, "response"), Widget::knob(6, 0, "gain")]),
+    panel: Panel::new(10, 3, &[
+            Widget::select(0, 0, "response").wide(7),
+            Widget::knob(7, 0, "gain"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -99,8 +103,8 @@ struct Amp {
 }
 
 impl Amp {
-    const GAIN: usize = AMP.param_index("gain").unwrap();
-    const RESPONSE: usize = AMP.param_index("response").unwrap();
+    const GAIN: usize = param_index!(AMP, "gain");
+    const RESPONSE: usize = param_index!(AMP, "response");
 
     /// The factor for a level: 0 below zero, the chosen curve up to 1, and
     /// the level itself above 1 in both responses, so the exponential curve
@@ -188,6 +192,7 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
         unit: "dB",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .smooth(0.005)],
     role: ModuleRole::Dsp(|config| {
         Box::new(ConstantLevel {
@@ -198,29 +203,17 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
+    // One plain value beside the output, as on Constant (ADR-0094).
     panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 3,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &LEVEL_CONSTANT_FACE),
-            Widget::knob(4, LINE_ROWS, "level"),
-        ],
-    ),
+        crate::math::CONSTANT_COLUMNS,
+        3,
+        &[Widget::number(0, 0, "level").wide(crate::math::CONSTANT_COLUMNS)],
+    )
+    .beside_ports(),
     displays: &[],
     data: &[],
     roles: &[],
 };
-
-/// Level Constant's face: its output's dot at the linear level, which is
-/// the handle on its Level in dB. Above 0 dB the dot sits at the axis's
-/// end with an arrow (navigator, #947 plan, question 13).
-static LEVEL_CONSTANT_FACE: FaceSpec = line_face(
-    &[Handle::along("level")],
-    LineForm::Constant {
-        output: "out",
-        value: |params, _| loom_dsp::decibels::db_to_gain(params.first().copied().unwrap_or(0.0)),
-    },
-);
 
 #[derive(Clone)]
 struct ConstantLevel {
@@ -229,7 +222,7 @@ struct ConstantLevel {
 }
 
 impl ConstantLevel {
-    const LEVEL: usize = CONSTANT.param_index("level").unwrap();
+    const LEVEL: usize = param_index!(CONSTANT, "level");
 }
 
 impl Module for ConstantLevel {
@@ -300,7 +293,8 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE)
+        .signed()
+        .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
         .smooth(0.005),
         ParamSpec {
             name: "high",
@@ -312,7 +306,8 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE)
+        .signed()
+        .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
         .smooth(0.005),
     ],
     role: ModuleRole::Dsp(|config| {
@@ -329,28 +324,11 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 2,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &CLAMP_FACE),
-            Widget::range(2, LINE_ROWS, "low", "high", "Limits"),
-        ],
-    ),
+    panel: Panel::new(12, 3, &[Widget::range(0, 0, "low", "high", "Limits").wide(12)]),
     displays: &[],
     data: &[],
     roles: &[],
 };
-
-/// Clamp's face: its two limits as brackets, which are its handles, with
-/// the input's dot and the output's (module-faces.md, G25).
-static CLAMP_FACE: FaceSpec = line_face(
-    &[Handle::along("low"), Handle::along("high")],
-    LineForm::Limits {
-        input: "in",
-        output: "out",
-    },
-);
 
 /// Holds `x` between two limits, and never panics.
 ///
@@ -379,8 +357,8 @@ struct Clamp {
 }
 
 impl Clamp {
-    const LOW: usize = CLAMP.param_index("low").unwrap();
-    const HIGH: usize = CLAMP.param_index("high").unwrap();
+    const LOW: usize = param_index!(CLAMP, "low");
+    const HIGH: usize = param_index!(CLAMP, "high");
 }
 
 impl Module for Clamp {
@@ -478,6 +456,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .smooth(0.005)
         .ranges(SCALE_RANGES, DEFAULT_RANGE),
         ParamSpec {
@@ -490,6 +469,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .smooth(0.005)
         .ranges(SCALE_RANGES, DEFAULT_RANGE),
     ],
@@ -507,15 +487,11 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 3,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &SCALE_FACE),
-            Widget::knob(2, LINE_ROWS, "factor"),
-            Widget::knob(6, LINE_ROWS, "offset"),
-        ],
-    ),
+    panel: Panel::new(11, 6, &[
+            Widget::face(0, 0, 11, 3, &SCALE_FACE),
+            Widget::knob(2, 3, "factor"),
+            Widget::knob(6, 3, "offset"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -540,8 +516,8 @@ struct Scale {
 }
 
 impl Scale {
-    const FACTOR: usize = SCALE.param_index("factor").unwrap();
-    const OFFSET: usize = SCALE.param_index("offset").unwrap();
+    const FACTOR: usize = param_index!(SCALE, "factor");
+    const OFFSET: usize = param_index!(SCALE, "offset");
 }
 
 impl Module for Scale {
@@ -603,7 +579,8 @@ const fn range_end(name: &'static str, label: &'static str, description: &'stati
         unit: "",
         options: ParamOptions::DEFAULT,
     }
-    .ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE)
+    .ranges(math::WIDE_RANGES, math::DEFAULT_RANGE)
+    .signed()
     .smooth(0.005)
 }
 
@@ -651,27 +628,23 @@ pub static REMAP: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Remap::new(config.sample_rate))),
     panel: Panel::new(
-        REMAP_COLUMNS,
-        TWO_LINE_ROWS + 3,
+        17,
+        7,
         &[
-            Widget::face(0, 0, REMAP_COLUMNS, TWO_LINE_ROWS, &REMAP_FACE),
+            Widget::face(0, 0, 17, 4, &REMAP_FACE),
             // A 4-column cell for each knob, so "Out high" keeps clear of
             // the border, and a one-column gap between the In pair and
             // the Out pair (D3a look review, findings 1 and 6).
-            Widget::knob(0, TWO_LINE_ROWS, "in_low"),
-            Widget::knob(4, TWO_LINE_ROWS, "in_high"),
-            Widget::knob(9, TWO_LINE_ROWS, "out_low"),
-            Widget::knob(13, TWO_LINE_ROWS, "out_high"),
+            Widget::number(0, 4, "in_low").wide(4),
+            Widget::number(4, 4, "in_high").wide(4),
+            Widget::number(9, 4, "out_low").wide(4),
+            Widget::number(13, 4, "out_high").wide(4),
         ],
     ),
     displays: &[],
     data: &[],
     roles: &[],
 };
-
-/// Remap's width in grid units: four knobs in a row, each in a 4-column
-/// cell, with one column between the In pair and the Out pair.
-const REMAP_COLUMNS: u8 = 17;
 
 /// Remap's face: two rulers, each on its own range ends, the input above
 /// and the output below (module-faces.md, G26). It has no handles: the
@@ -716,10 +689,10 @@ struct Remap {
 }
 
 impl Remap {
-    const IN_LOW: usize = REMAP.param_index("in_low").unwrap();
-    const IN_HIGH: usize = REMAP.param_index("in_high").unwrap();
-    const OUT_LOW: usize = REMAP.param_index("out_low").unwrap();
-    const OUT_HIGH: usize = REMAP.param_index("out_high").unwrap();
+    const IN_LOW: usize = param_index!(REMAP, "in_low");
+    const IN_HIGH: usize = param_index!(REMAP, "in_high");
+    const OUT_LOW: usize = param_index!(REMAP, "out_low");
+    const OUT_HIGH: usize = param_index!(REMAP, "out_high");
 
     /// A Remap at its defaults.
     fn new(sample_rate: f32) -> Self {
@@ -857,10 +830,34 @@ pub static SLEW: ModuleDescriptor = ModuleDescriptor {
             slew: loom_dsp::slew::Slew::new(config.sample_rate),
         })
     }),
-    panel: Panel::new(6, 3, &[Widget::knob(0, 0, "rise"), Widget::knob(3, 0, "fall")]),
+    // The time trace across the tile, the two times centred under it
+    // (module-faces.md, The time trace).
+    panel: Panel::new(
+        11,
+        8,
+        &[
+            Widget::face(0, 0, 11, 5, &SLEW_FACE),
+            Widget::symbol(1, 5, "rise", crate::symbols::SYMBOL_RISE).wide(4),
+            Widget::symbol(6, 5, "fall", crate::symbols::SYMBOL_FALL).wide(4),
+        ],
+    ),
     displays: &[],
     data: &[],
     roles: &[],
+};
+
+/// Slew's time trace: the input faint, and the output bright, a step
+/// softened into a ramp (module-faces.md, The time trace).
+static SLEW_FACE: FaceSpec = FaceSpec {
+    kind: loom_core::FaceKind::TimeTrace,
+    handles: &[],
+    reads: &[],
+    mode: None,
+    draws: loom_core::FaceDraw::TimeTrace(loom_core::TraceDraw {
+        lines: &[loom_core::TraceLine::input("in"), loom_core::TraceLine::output("out")],
+        range: None,
+        marks: loom_core::no_marks,
+    }),
 };
 
 /// State for `loom.level.slew`: the rise and fall times, and the limiter.
@@ -876,8 +873,8 @@ struct Slew {
 }
 
 impl Slew {
-    const RISE: usize = SLEW.param_index("rise").unwrap();
-    const FALL: usize = SLEW.param_index("fall").unwrap();
+    const RISE: usize = param_index!(SLEW, "rise");
+    const FALL: usize = param_index!(SLEW, "fall");
 }
 
 impl Module for Slew {

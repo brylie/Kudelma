@@ -8,6 +8,8 @@
 
 use super::*;
 use crate::question::{self, Answer};
+use loom_core::param;
+use loom_modules::filter;
 use std::time::Duration;
 
 /// The patch the tests play with, and its filter: module 4, whose Cutoff
@@ -35,13 +37,15 @@ fn open_on_cutoff() -> Ui {
 /// The filter's cutoff, in Hz.
 fn cutoff(ui: &Ui) -> f32 {
     let node = ui.app().session.controller.graph().node(ModuleId(FILTER)).unwrap();
-    node.params[node.descriptor.param_index("cutoff").unwrap()]
+    node.params[param!(filter::SVF, "cutoff").index()]
 }
 
 /// The index of the cutoff parameter, for inspector messages.
 fn cutoff_index(ui: &Ui) -> usize {
+    let cutoff = param!(filter::SVF, "cutoff");
     let node = ui.app().session.controller.graph().node(ModuleId(FILTER)).unwrap();
-    node.descriptor.param_index("cutoff").unwrap()
+    assert!(cutoff.is_of(node.descriptor), "module {FILTER} is the SVF");
+    cutoff.index()
 }
 
 /// Turns the inspector's Cutoff slider, as a drag on it does, without
@@ -71,10 +75,10 @@ fn undo_before_the_deadline_takes_the_arrow_step() {
     let arrowed = cutoff(&ui);
     assert_ne!(arrowed, original, "the arrow moved the knob");
 
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert_eq!(cutoff(&ui), original, "Undo did not wait for the deadline");
     assert!(!ui.app().session.edits.gesture_open());
-    ui.click_text("Redo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("redo"));
     assert_eq!(cutoff(&ui), arrowed, "Redo did not wait either");
 }
 
@@ -92,9 +96,9 @@ fn an_inspector_edit_after_a_release_is_its_own_step() {
     ui.redraw_at(ui.now() + PAST_GROUP);
     assert_eq!(cutoff(&ui), 3_000.0);
 
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert_eq!(cutoff(&ui), arrowed, "the inspector edit came off alone");
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert_eq!(cutoff(&ui), original, "then the arrow edit");
 }
 
@@ -110,7 +114,7 @@ fn two_quick_arrows_are_one_step() {
     assert_eq!(steps(&ui), before + 1, "one step for both taps");
     assert!(!ui.app().session.edits.gesture_open(), "the deadline closed it");
 
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert_eq!(cutoff(&ui), original, "one Undo takes both taps");
 }
 
@@ -126,7 +130,7 @@ fn an_arrow_after_the_deadline_is_a_new_step() {
     ui.redraw_at(ui.now() + PAST_GROUP);
     assert_eq!(steps(&ui), before + 2, "a step for each tap");
 
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert_eq!(cutoff(&ui), first, "Undo takes only the second tap");
 }
 
@@ -139,7 +143,7 @@ fn an_arrow_right_after_undo_is_a_new_step() {
     let original = cutoff(&ui);
     let place = ui.app().session.positions[&FILTER];
     ui.tap(right(), Modifiers::NONE);
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert_eq!(cutoff(&ui), original);
 
     ui.tap(right(), Modifiers::NONE);
@@ -152,10 +156,10 @@ fn an_arrow_right_after_undo_is_a_new_step() {
     );
     ui.redraw_at(ui.now() + PAST_GROUP);
     assert!(!ui.app().session.edits.gesture_open());
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert_eq!(ui.app().session.positions[&FILTER], place, "Undo takes the move back");
     assert_eq!(cutoff(&ui), original, "and leaves the knob as it was");
-    ui.click_text("Redo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("redo"));
     assert_eq!(ui.app().session.positions[&FILTER], moved, "Redo brings back the move");
     assert_eq!(cutoff(&ui), original, "not the undone knob step");
 }
@@ -174,7 +178,7 @@ fn a_held_arrow_is_one_step() {
     ui.redraw_at(ui.now() + PAST_GROUP);
     assert!(cutoff(&ui) > original, "every repeat moved the knob");
     assert_eq!(steps(&ui), before + 1, "one step for the whole hold");
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert_eq!(cutoff(&ui), original);
 }
 
@@ -195,7 +199,7 @@ fn undo_is_disabled_while_an_arrow_is_held() {
 
     ui.key_up(right());
     assert!(ui.app().undo_hint().is_ok(), "a released group can be undone");
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert_eq!(cutoff(&ui), original);
 }
 
@@ -214,7 +218,7 @@ fn undo_and_redo_see_an_open_slider_gesture() {
     assert_eq!(ui.app().undo_hint().as_deref(), Ok("Undo: the slider edit"));
     assert_eq!(ui.app().redo_hint(), Err(crate::editing::HistoryBlock::Nothing));
 
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert_eq!(cutoff(&ui), original, "Undo closed the slider edit and took it");
     assert!(ui.app().redo_hint().is_ok(), "and the slider edit can come back");
 }
@@ -325,7 +329,7 @@ fn losing_focus_with_an_arrow_down_ends_the_group() {
     assert_ne!(cutoff(&ui), original, "the arrow moved the knob");
     assert!(!ui.app().session.edits.gesture_open(), "losing focus ended the group");
 
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert_eq!(cutoff(&ui), original);
 }
 
@@ -357,7 +361,7 @@ fn slide_after_replacing(mut ui: Ui, replace: impl FnOnce(&mut Ui)) {
 /// The path to the patch the tests open, to open it again.
 fn patch_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/patches")
+        .join("../../patch-library/patches")
         .join(PATCH)
 }
 
@@ -368,7 +372,7 @@ fn patch_path() -> PathBuf {
 fn a_new_patch_ignores_an_old_arrow_group() {
     let mut ui = open_on_cutoff();
     ui.tap(right(), Modifiers::NONE);
-    ui.click_text("Undo");
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     assert!(!ui.app().unsaved(), "Undo made the patch saved, so no question opens");
     slide_after_replacing(ui, |ui| {
         ui.app_mut().open_path(&patch_path());

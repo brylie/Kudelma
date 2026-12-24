@@ -21,7 +21,6 @@ const STYLE: TextStyle = TextStyle {
     size: 13.0,
     line_height: 1.25,
     weight: Weight::Regular,
-    tabular: false,
 };
 
 /// What the example app does.
@@ -66,7 +65,6 @@ impl App for Example {
                 size: 12.0,
                 line_height: 1.3,
                 weight: loom_ui_core::Weight::Regular,
-                tabular: false,
             },
             colour: loom_ui_core::Color::rgb(0.1, 0.1, 0.1),
             background: loom_ui_core::Color::rgb(0.95, 0.95, 0.95),

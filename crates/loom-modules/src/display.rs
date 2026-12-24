@@ -1,7 +1,9 @@
 //! Display modules: modules whose job is to show a signal on their panel
 //! (FR-LIB-17, ADR-0013).
 
+mod note_monitor;
 mod number;
+pub use note_monitor::{NO_CONTROLLERS, NO_NOTES, NONE_YET, NOTE_MONITOR};
 pub use number::NUMBER;
 
 use loom_core::{
@@ -180,13 +182,13 @@ pub static XY: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(PassTwo)),
     panel: Panel::new(
-        6,
+        11,
         11,
         &[
-            Widget::xy_scope(0, 0, "x", "y").captioned(""),
-            Widget::select(0, 6, "range"),
-            Widget::knob(0, 8, "window"),
-            Widget::toggle(3, 8, "rotate").beside_knobs(),
+            Widget::xy_scope(0, 0, "x", "y").captioned("").wide(11).high(8),
+            Widget::select(0, 8, "range").wide(5),
+            Widget::knob(5, 8, "window"),
+            Widget::toggle(8, 8, "rotate"),
         ],
     ),
     displays: &[],
@@ -274,7 +276,7 @@ pub static SPECTRUM: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Meter)),
-    panel: Panel::new(9, 5, &[Widget::face(0, 0, 9, 5, &SPECTRUM_FACE)]),
+    panel: Panel::new(11, 5, &[Widget::face(0, 0, 11, 5, &SPECTRUM_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -344,6 +346,8 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .signed()
+        .arc_from_minimum()
         .ranges(
             &[ParamRange::new(-1.0, 1.0), ParamRange::new(-10.0, 10.0)],
             ParamRange::new(-1.0, 1.0),
@@ -364,13 +368,13 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(Meter)),
     panel: Panel::new(
-        9,
+        11,
         8,
         &[
-            Widget::scope(0, 0, "out"),
+            Widget::scope(0, 0, "out").wide(11),
             Widget::knob(0, 5, "window"),
-            Widget::toggle(3, 5, "auto").beside_knobs(),
-            Widget::knob(6, 5, "threshold"),
+            Widget::toggle(4, 5, "auto"),
+            Widget::knob(8, 5, "threshold"),
         ],
     ),
     displays: &[],
@@ -386,6 +390,7 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &METER,
     &NUMBER,
+    &NOTE_MONITOR,
     &SCOPE,
     &SPECTRUM,
     &XY,

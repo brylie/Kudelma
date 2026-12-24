@@ -7,7 +7,7 @@ use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortIo, ProcessContext, TransportInfo, TriggerFlag, Widget,
+    ParamSpec, PortIo, ProcessContext, TransportInfo, TriggerFlag, Widget, param_index,
 };
 use std::num::NonZeroU32;
 use waiting::{Gate, Waiting};
@@ -123,23 +123,21 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         .shown_when("delay_mode", &[1]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Shaper::new(config))),
-    panel: Panel::new(
-        14,
-        9,
-        &[
-            Widget::select(2, 0, "length_mode"),
-            Widget::light(9, 0, "gate"),
+    panel: Panel::new(21, 6, &[
+            Widget::select(0, 0, "length_mode").wide(7),
+
             // One unit below the light, so its caption is clear of "Retrigger".
-            Widget::select(1, 3, "delay_mode"),
-            Widget::select(7, 3, "retrigger"),
+            Widget::select(7, 0, "delay_mode").wide(7),
+            Widget::select(14, 0, "retrigger").wide(7),
+
             // At most one knob of each pair shows, by its mode (ADR-0030), so
             // the tile can call both of the pair by the same short name.
-            Widget::knob(1, 6, "length"),
-            Widget::knob(4, 6, "note").captioned("Length"),
-            Widget::knob(7, 6, "delay"),
-            Widget::knob(10, 6, "delay_note").captioned("Delay"),
-        ],
-    ),
+            Widget::knob(2, 3, "length"),
+            Widget::knob(2, 3, "note").captioned("Length"),
+            Widget::knob(9, 3, "delay"),
+            Widget::knob(9, 3, "delay_note").captioned("Delay"),
+            Widget::light(16, 3, "gate"),
+        ]),
     displays: &[DisplaySpec {
         name: "gate",
         label: "Gate",
@@ -238,13 +236,13 @@ struct Shaper {
 }
 
 impl Shaper {
-    const LENGTH_MODE: usize = SHAPER.param_index("length_mode").unwrap();
-    const DELAY_MODE: usize = SHAPER.param_index("delay_mode").unwrap();
-    const RETRIGGER: usize = SHAPER.param_index("retrigger").unwrap();
-    const LENGTH: usize = SHAPER.param_index("length").unwrap();
-    const DELAY: usize = SHAPER.param_index("delay").unwrap();
-    const LENGTH_NOTE: usize = SHAPER.param_index("note").unwrap();
-    const DELAY_NOTE: usize = SHAPER.param_index("delay_note").unwrap();
+    const LENGTH_MODE: usize = param_index!(SHAPER, "length_mode");
+    const DELAY_MODE: usize = param_index!(SHAPER, "delay_mode");
+    const RETRIGGER: usize = param_index!(SHAPER, "retrigger");
+    const LENGTH: usize = param_index!(SHAPER, "length");
+    const DELAY: usize = param_index!(SHAPER, "delay");
+    const LENGTH_NOTE: usize = param_index!(SHAPER, "note");
+    const DELAY_NOTE: usize = param_index!(SHAPER, "delay_note");
 
     /// At the default settings, with no gate.
     fn new(config: &ModuleConfig) -> Self {

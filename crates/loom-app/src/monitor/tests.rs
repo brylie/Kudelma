@@ -1,4 +1,6 @@
 use super::*;
+use loom_core::output;
+use loom_modules::osc;
 use std::collections::HashSet;
 
 /// A running engine's meter reaches the subscription without an app
@@ -7,12 +9,12 @@ use std::collections::HashSet;
 fn telemetry_stream_reports_a_watched_meter() {
     use loom_core::{EngineConfig, ModuleId, ProbeKind, create_engine};
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/patches/sine.ron");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../patch-library/patches/sine.ron");
     crate::patch_file::load(path)
         .unwrap()
         .load_into(&mut parts.controller)
         .unwrap();
-    let output = parts.controller.output_ref(ModuleId(3), "out").unwrap();
+    let output = parts.controller.output(ModuleId(3), output!(osc::SINE, "out")).unwrap();
     let probe = parts.controller.add_probe(output, ProbeKind::Meter).unwrap();
     parts.controller.commit().unwrap();
     let mut left = [0.0; 512];
@@ -716,6 +718,7 @@ fn pair_chunk(probe: ProbeId, frame: u64, pair: impl Fn(u64) -> [f32; 2]) -> loo
     let mut chunk = loom_core::PairChunk {
         probe,
         frame,
+        kind: loom_core::PairKind::Ports,
         len: loom_core::PAIR_CHUNK as u32,
         values: [0.0; loom_core::PAIR_CHUNK * 2],
     };
@@ -734,6 +737,8 @@ fn xy_watch() -> WatchList {
                 settings: XyWant {
                     frames: 480,
                     range: 1.0,
+                    centre: 0.0,
+                    dots: false,
                     rotate: false,
                 },
                 drawn: Some(DrawnSize::new(120.0, 120.0)),
@@ -976,4 +981,108 @@ fn a_meter_only_probe_whose_last_moves_sends_nothing() {
         1,
         "a level step still sends"
     );
+}
+
+/// Runs a watcher over `calls` reads of a captured LFO, one read every
+/// 33 ms, each with a chunk of pairs of `wave` at 40 Hz, and gives the times
+/// a cycle went out.
+fn wave_sends(watch: &WatchList, calls: u64, wave: impl Fn(u64, f32) -> f32) -> Vec<Duration> {
+    let mut watcher = Watcher::default();
+    let start = Instant::now();
+    let mut sent = Vec::new();
+    let per_read = 1_600_u64;
+    for call in 0..calls {
+        let chunks: Vec<PairChunk> = (0..per_read / loom_core::PAIR_CHUNK as u64)
+            .map(|i| {
+                let first = call * per_read + i * loom_core::PAIR_CHUNK as u64;
+                pair_chunk(ProbeId(1), first, |n| {
+                    let phase = (n as f32 * 40.0 / 48_000.0).fract();
+                    [phase, wave(call, phase)]
+                })
+            })
+            .collect();
+        let now = start + Duration::from_millis(33 * call);
+        let mut update = Update {
+            xy: watcher.take_pairs(watch, chunks, 48_000.0),
+            ..Update::default()
+        };
+        update.waves = watcher.take_waves(watch);
+        watcher.hold_snapshots(watch, &mut update, now);
+        if !update.waves.is_empty() {
+            sent.push(now.duration_since(start));
+        }
+        watcher.sent(&update);
+    }
+    sent
+}
+
+/// A captured cycle goes out when it changes, and a steady one once
+/// (module-faces.md, The Waveform face, The captured cycle).
+#[test]
+fn a_captured_cycle_goes_out_when_it_changes() {
+    let watch = WatchList {
+        waves: HashSet::from([ProbeId(1)]),
+        ..WatchList::default()
+    };
+    let steady = wave_sends(&watch, 30, |_, p| (std::f32::consts::TAU * p).sin());
+    assert_eq!(steady.len(), 1, "a steady wave once: {steady:?}");
+    let growing = wave_sends(&watch, 30, |call, p| {
+        (call as f32 * 0.03) * (std::f32::consts::TAU * p).sin()
+    });
+    assert!(growing.len() > 20, "a changing wave every read: {growing:?}");
+    // Off screen, nothing.
+    assert!(wave_sends(&WatchList::default(), 10, |_, p| p).is_empty());
+}
+
+/// With reduced motion on, a changing captured cycle goes out at most once a
+/// second, as a scope's snapshot does (module-faces.md, The Waveform face,
+/// Reduced motion).
+#[test]
+fn with_reduced_motion_a_captured_cycle_goes_out_at_most_once_a_second() {
+    let watch = WatchList {
+        waves: HashSet::from([ProbeId(1)]),
+        reduced_motion: true,
+        ..WatchList::default()
+    };
+    let sent = wave_sends(&watch, 75, |call, p| {
+        (call as f32 * 0.01) * (std::f32::consts::TAU * p).sin()
+    });
+    assert!(
+        (2..=3).contains(&sent.len()),
+        "about once a second over 2.5 s: {sent:?}"
+    );
+    for pair in sent.windows(2) {
+        assert!(pair[1] - pair[0] >= Duration::from_secs(1), "a second apart: {sent:?}");
+    }
+}
+
+/// A captured cycle that is taken but not sent, as when reduced motion
+/// holds the update back or the channel is full, goes out with the next
+/// update; once sent, it is not sent again.
+#[test]
+fn a_captured_cycle_not_sent_goes_out_later() {
+    let watch = WatchList {
+        waves: HashSet::from([ProbeId(1)]),
+        ..WatchList::default()
+    };
+    let mut watcher = Watcher::default();
+    // Two and a half cycles at 40 Hz: one whole cycle between two wraps.
+    let chunks: Vec<PairChunk> = (0..3_000 / loom_core::PAIR_CHUNK as u64)
+        .map(|i| {
+            pair_chunk(ProbeId(1), i * loom_core::PAIR_CHUNK as u64, |n| {
+                let phase = (n as f32 * 40.0 / 48_000.0).fract();
+                [phase, phase]
+            })
+        })
+        .collect();
+    watcher.take_pairs(&watch, chunks, 48_000.0);
+    // Taken, then dropped unsent.
+    assert_eq!(watcher.take_waves(&watch).len(), 1);
+    let update = Update {
+        waves: watcher.take_waves(&watch),
+        ..Update::default()
+    };
+    assert_eq!(update.waves.len(), 1, "still pending after a drop");
+    watcher.sent(&update);
+    assert!(watcher.take_waves(&watch).is_empty(), "sent once");
 }

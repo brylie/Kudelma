@@ -1,4 +1,5 @@
 use super::*;
+use crate::fx;
 use loom_core::PanelRead;
 
 /// The index of a note name in the Notes list.
@@ -19,10 +20,13 @@ fn params(changes: &[(usize, f32)]) -> Vec<f32> {
 /// 120 BPM in 4/4.
 fn read<'a>(displays: &'a [f32], params: &'a [f32]) -> PanelRead<'a> {
     PanelRead {
+        data: &[],
         displays,
         params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        inputs_cabled: 0,
+        link: None,
     }
 }
 
@@ -143,10 +147,13 @@ fn analog_at_full_feedback_fades_slowly() {
 fn reverse_says_no_count() {
     let at_100_bpm = |displays: &[f32], params: &[f32]| {
         spoken_line(&PanelRead {
+            data: &[],
             displays,
             params,
             tempo: 100.0,
             quarters_per_bar: 4.0,
+            inputs_cabled: 0,
+            link: None,
         })
     };
     let half = params(&[(Delay::MODE, 4.0), (Delay::FEEDBACK, 0.5)]);
@@ -188,10 +195,13 @@ fn reverse_says_no_count() {
 fn shimmer_says_its_interval() {
     let at_100_bpm = |displays: &[f32], params: &[f32]| {
         spoken_line(&PanelRead {
+            data: &[],
             displays,
             params,
             tempo: 100.0,
             quarters_per_bar: 4.0,
+            inputs_cabled: 0,
+            link: None,
         })
     };
     let half = params(&[(Delay::MODE, 5.0), (Delay::FEEDBACK, 0.5)]);
@@ -226,12 +236,12 @@ fn shimmer_says_its_interval() {
 #[test]
 fn the_spoken_feedback_reads_as_the_knob_does() {
     for value in [0.055_f32, 0.125, 0.335, 0.005, 0.995] {
-        let knob = crate::fx::delay::DELAY.params[Delay::FEEDBACK].value_text(value);
+        let knob = fx::delay::DELAY.params[Delay::FEEDBACK].value_text(value);
         let line = spoken_line(&read(&[0.3, 0.0], &params(&[(Delay::FEEDBACK, value)])));
         assert!(
             line.contains(&format!("Feedback {knob}")),
             "{value}: {knob:?} in {line:?}"
         );
     }
-    assert_eq!(crate::fx::delay::DELAY.params[Delay::FEEDBACK].value_text(0.055), "5%");
+    assert_eq!(fx::delay::DELAY.params[Delay::FEEDBACK].value_text(0.055), "5%");
 }

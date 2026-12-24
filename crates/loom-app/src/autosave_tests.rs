@@ -9,6 +9,8 @@ mod restoring;
 use super::*;
 use crate::recovery::tests::sessions;
 use crate::recovery::{Choice, Orphan, Prompt};
+use loom_core::param_index;
+use loom_modules::filter;
 use loom_test::TempDir;
 use std::fs;
 use std::time::Duration;
@@ -69,7 +71,7 @@ struct Setup {
 impl Setup {
     fn new(label: &str) -> Self {
         let tmp = TempDir::new(label);
-        let example = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+        let example = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
         fs::copy(example, tmp.0.join("drone.ron")).unwrap();
         Self { tmp }
     }
@@ -324,7 +326,7 @@ fn restore_of_a_never_saved_patch_is_untitled() {
     let setup = Setup::new("untitled");
     let mut app = setup.boot(None, &mut Answer::new(Choice::NotNow));
     let dir = folder(&app);
-    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let filter = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     let t0 = Instant::now();
     app.autosave(t0);
@@ -518,9 +520,9 @@ fn autosave_copies_a_large_patch() {
         .controller
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == loom_modules::filter::SVF.id)
+        .find(|(_, node)| node.descriptor.id == filter::SVF.id)
         .expect("the generated patch has a filter");
-    let index = loom_modules::filter::SVF.param_index("cutoff").unwrap();
+    let index = param_index!(filter::SVF, "cutoff");
     let _ = app.send(Message::Inspector(crate::inspector::Message::ParamValue {
         module: filter.0,
         index,
@@ -681,7 +683,7 @@ fn a_copy_leaves_an_open_draft_out() {
         .modules
         .iter()
         .find(|m| m.id == 4)
-        .and_then(|m| m.params.get("resonance").copied());
+        .and_then(|m| m.params.get("resonance").and_then(loom_core::SavedValue::number));
     assert_eq!(resonance, Some(0.195737), "not the 0.5 being typed");
     assert!(app.session.value_draft.is_some(), "the draft is still open");
 }
@@ -754,6 +756,6 @@ fn focus_leaving_a_field_lets_autosave_copy_its_draft() {
         .modules
         .iter()
         .find(|m| m.id == 4)
-        .and_then(|m| m.params.get("resonance").copied());
+        .and_then(|m| m.params.get("resonance").and_then(loom_core::SavedValue::number));
     assert_eq!(resonance, Some(0.5), "the copy holds the committed draft");
 }

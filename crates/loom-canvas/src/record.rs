@@ -32,8 +32,6 @@ pub struct FrameRecord {
     pub camera: [f32; 3],
     /// The background colour.
     pub background: [f32; 4],
-    /// How far cables out of focus dim: their opacity.
-    pub cable_dim: f32,
     /// The lists.
     pub lists: Vec<RecordList>,
 }
@@ -113,10 +111,23 @@ impl CanvasFrame {
                 colours: SHAPE,
                 items: numbers(&data.shapes),
             });
+            // Listed only with a ring grid in view.
+            if !data.arcs.is_empty() {
+                lists.push(RecordList {
+                    name: "data.arcs",
+                    colours: ARC,
+                    items: numbers(&data.arcs),
+                });
+            }
             lists.push(RecordList {
                 name: "data.lines",
                 colours: SEGMENT,
                 items: numbers(&data.lines),
+            });
+            lists.push(RecordList {
+                name: "data.over",
+                colours: SHAPE,
+                items: numbers(&data.over),
             });
         }
         if let Some(traces) = &self.traces {
@@ -136,6 +147,13 @@ impl CanvasFrame {
             colours: CABLE,
             items: numbers(&self.overlay.cables),
         });
+        if !self.overlay.arcs.is_empty() {
+            lists.push(RecordList {
+                name: "overlay.arcs",
+                colours: ARC,
+                items: numbers(&self.overlay.arcs),
+            });
+        }
         lists.push(RecordList {
             name: "overlay.shapes",
             colours: SHAPE,
@@ -150,7 +168,6 @@ impl CanvasFrame {
         FrameRecord {
             camera: [self.camera.origin.x, self.camera.origin.y, self.camera.zoom],
             background: [background.r, background.g, background.b, background.a],
-            cable_dim: self.cable_dim,
             lists,
         }
     }

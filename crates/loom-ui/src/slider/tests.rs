@@ -280,11 +280,12 @@ fn a_press_on_the_track_jumps_then_drags() {
     let reports = sliding.press(&level(), slider, BOUNDS, over(0.25), false, None);
     assert_reports(&reports, &[(0.5, SlidePhase::Start), (0.25, SlidePhase::Move)]);
     assert!(sliding.drags());
-    let moved = sliding.moved(over(0.35), false).expect("a move");
+    let moved = sliding.moved(over(0.35), false).pop().expect("a move");
     assert!(near(moved.1, 0.35) && moved.2 == SlidePhase::Move);
     assert!(
         sliding
             .moved(Point::new(900.0, 300.0), false)
+            .pop()
             .is_some_and(|m| m.1 == 1.0)
     );
     let end = sliding.released().expect("an end");
@@ -318,12 +319,12 @@ fn shift_drags_ten_times_finer_from_where_it_went_down() {
         false,
         None,
     );
-    let moved = sliding.moved(over(0.6), false).expect("a move");
+    let moved = sliding.moved(over(0.6), false).pop().expect("a move");
     assert!(near(moved.1, 0.6));
     // Shift goes down here: 38.6 px further is 1%, not 10%.
-    let moved = sliding.moved(over(0.7), true).expect("a fine move");
+    let moved = sliding.moved(over(0.7), true).pop().expect("a fine move");
     assert!(near(moved.1, 0.61), "{}", moved.1);
-    let moved = sliding.moved(over(0.8), false).expect("full speed again");
+    let moved = sliding.moved(over(0.8), false).pop().expect("full speed again");
     assert!(near(moved.1, 0.71), "{}", moved.1);
 }
 
@@ -344,8 +345,8 @@ fn a_stepped_drag_lands_on_its_steps() {
     .drag(Drag::Step(0.25));
     let reports = sliding.press(&level(), slider, BOUNDS, over(0.3), false, None);
     assert_reports(&reports, &[(0.0, SlidePhase::Start), (0.25, SlidePhase::Move)]);
-    assert!(sliding.moved(over(0.32), false).is_none(), "still on 0.25");
-    assert!(sliding.moved(over(0.4), false).is_some_and(|m| m.1 == 0.5));
+    assert!(sliding.moved(over(0.32), false).is_empty(), "still on 0.25");
+    assert!(sliding.moved(over(0.4), false).pop().is_some_and(|m| m.1 == 0.5));
 }
 
 /// A second press soon after the first, near it, resets to the default as

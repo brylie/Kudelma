@@ -5,6 +5,9 @@ use crate::{CanvasInput, CanvasModel, FrameCache, PanelValues};
 use loom_style::DARK;
 use std::collections::BTreeSet;
 
+mod blocks;
+mod keys;
+
 /// True when the two lists hold the same shapes, byte for byte.
 fn same(a: &[Shape], b: &[Shape]) -> bool {
     bytemuck::cast_slice::<Shape, u8>(a) == bytemuck::cast_slice::<Shape, u8>(b)
@@ -21,8 +24,13 @@ fn lane(label: &str, form: LaneForm) -> GridLaneView {
 /// A grid of a gate lane and a value lane, 4 across.
 fn grid() -> GridView {
     GridView {
+        layout: Default::default(),
         lanes: vec![lane("Kick", LaneForm::Gates), lane("Level", LaneForm::Values)],
         across: 4,
+        steps: 4,
+        larger: false,
+        notes: crate::NoteSet::No,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     }
@@ -39,8 +47,11 @@ fn tile(id: u32, x: f32, grid: GridView) -> ModuleView {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: false,
+        level: false,
+        joined: None,
     };
     ModuleView {
         size: None,
@@ -85,20 +96,22 @@ fn data(first: bool) -> GridData {
 /// with more than one lane, and a scrollbar row only when it scrolls.
 #[test]
 fn a_grid_is_two_units_a_step_and_a_lane() {
-    assert_eq!(grid().size(), (LABEL_UNITS + 8, 5));
+    assert_eq!(grid().size(), (8, 5), "no column of names");
     let scrolling = GridView {
+        layout: Default::default(),
         scrolls: true,
         picker: false,
         ..grid()
     };
-    assert_eq!(scrolling.size(), (LABEL_UNITS + 8, 5 + BAR_UNITS));
+    assert_eq!(scrolling.size(), (8, 5 + BAR_UNITS));
     let alone = GridView {
+        layout: Default::default(),
         lanes: vec![lane("Kick", LaneForm::Gates)],
         ..grid()
     };
     assert_eq!(alone.size(), (8, 4), "one lane: no column, and a caption row");
     let module = tile(1, 0.0, grid());
-    assert_eq!(module.panel.widgets[1].size(), (LABEL_UNITS + 8, 5));
+    assert_eq!(module.panel.widgets[1].size(), (8, 5));
     assert!(!module.panel.widgets[1].is_control());
 }
 
@@ -142,39 +155,40 @@ fn no_two_stores_share_a_generation() {
 #[test]
 fn each_form_draws_its_cell_by_shape() {
     let style = &DARK;
-    let inner = Rect::new(Point::new(10.0, 20.0), Size::new(20.0, 20.0));
-    let (value, edge, none) = (style.roles.value, style.surfaces.control_edge, Color::TRANSPARENT);
-    let (radius, width) = (style.canvas.controls.cell_radius, style.canvas.controls.edge);
-    let frame = |fill, border| Shape::new(inner, radius, fill, border, width);
-    let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
+    let inner = Rect::new(Point::new(10.0, 20.0), Size::new(32.0, 32.0));
+    let (value, none) = (style.roles.value, Color::TRANSPARENT);
+    let (radius, width) = (style.canvas.controls.cell_radius, style.canvas.controls.body_edge);
+    let on_cell = Shape::new(inner, radius, value, value, width);
+    let empty = empty_cell(inner, style);
+    let half = Rect::new(Point::new(10.0, 36.0), Size::new(32.0, 16.0));
     let bar = |fill, border| Shape::new(half, radius, fill, border, width);
     let half_on = GridCell::new(true, 0.5);
     let strip = style.canvas.controls.cell_strip;
-    let base = Rect::new(Point::new(10.0, 40.0 - strip), Size::new(20.0, strip));
+    let base = Rect::new(Point::new(10.0, 52.0 - strip), Size::new(32.0, strip));
     let strip = |fill, border| Shape::new(base, radius, fill, border, width);
     let rise = |height: f32, fill| {
-        let rect = Rect::new(Point::new(10.0, 40.0 - height), Size::new(20.0, height));
+        let rect = Rect::new(Point::new(10.0, 52.0 - height), Size::new(32.0, height));
         Shape::new(rect, radius, fill, value, width)
     };
     let (line, hollow) = (width, 2.0 * style.canvas.controls.cell_strip);
     let cases = [
-        (LaneForm::Gates, on(), vec![frame(value, value)]),
-        (LaneForm::Gates, at(0.5), vec![frame(none, edge)]),
-        (LaneForm::Chords, on(), vec![frame(value, value)]),
-        (LaneForm::Chords, at(0.0), vec![frame(none, edge)]),
-        (LaneForm::Values, at(0.5), vec![frame(none, edge), bar(value, value)]),
-        (LaneForm::Values, at(0.0), vec![frame(none, edge)]),
-        (LaneForm::Values, at(0.01), vec![frame(none, edge), rise(line, value)]),
-        (LaneForm::Both, half_on, vec![frame(none, edge), bar(value, value)]),
-        (LaneForm::Both, at(0.5), vec![frame(none, edge), bar(none, value)]),
-        (LaneForm::Both, on(), vec![frame(none, edge), strip(value, value)]),
+        (LaneForm::Gates, on(), vec![on_cell]),
+        (LaneForm::Gates, at(0.5), vec![empty]),
+        (LaneForm::Chords, on(), vec![on_cell]),
+        (LaneForm::Chords, at(0.0), vec![empty]),
+        (LaneForm::Values, at(0.5), vec![empty, bar(value, value)]),
+        (LaneForm::Values, at(0.0), vec![empty]),
+        (LaneForm::Values, at(0.01), vec![empty, rise(line, value)]),
+        (LaneForm::Both, half_on, vec![empty, bar(value, value)]),
+        (LaneForm::Both, at(0.5), vec![empty, bar(none, value)]),
+        (LaneForm::Both, on(), vec![empty, strip(value, value)]),
         (
             LaneForm::Both,
             GridCell::new(true, 0.01),
-            vec![frame(none, edge), strip(value, value)],
+            vec![empty, strip(value, value)],
         ),
-        (LaneForm::Both, at(0.0), vec![frame(none, edge)]),
-        (LaneForm::Both, at(0.15), vec![frame(none, edge), rise(hollow, none)]),
+        (LaneForm::Both, at(0.0), vec![empty]),
+        (LaneForm::Both, at(0.15), vec![empty, rise(hollow, none)]),
     ];
     for (form, cell, shapes) in cases {
         assert!(
@@ -196,18 +210,27 @@ fn each_form_draws_its_cell_by_shape() {
 fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
     let style = &DARK;
     let controls = &style.canvas.controls;
-    let inner = Rect::new(Point::new(10.0, 20.0), Size::new(20.0, 20.0));
-    let (value, edge, none) = (style.roles.value, style.surfaces.control_edge, Color::TRANSPARENT);
-    let (radius, width) = (controls.cell_radius, controls.edge);
-    let frame = Shape::new(inner, radius, none, edge, width);
+    let inner = Rect::new(Point::new(10.0, 20.0), Size::new(32.0, 32.0));
+    let (value, none) = (style.roles.value, Color::TRANSPARENT);
+    let (radius, width) = (controls.cell_radius, controls.body_edge);
+    let frame = empty_cell(inner, style);
     let filled = |rect| Shape::new(rect, radius, value, value, width);
     let outlined = |rect| Shape::new(rect, radius, none, value, width);
-    let side = controls.cell_tick_side + 2.0 * width;
-    let band = Rect::new(Point::new(30.0 - width - side, 20.0 + width), Size::new(side, side));
+    let side = controls.cell_tick_side + 2.0 * controls.edge;
+    let band = Rect::new(
+        Point::new(42.0 - controls.body_edge - side, 20.0 + controls.body_edge),
+        Size::new(side, side),
+    );
     let tile = style.surfaces.tile;
     let tick = [
         Shape::new(band, 0.0, tile, tile, 0.0),
-        Shape::new(band.expand(-width), 0.0, controls.cell_tick, controls.cell_tick, 0.0),
+        Shape::new(
+            band.expand(-controls.edge),
+            0.0,
+            controls.cell_tick,
+            controls.cell_tick,
+            0.0,
+        ),
     ];
     let with_tick = |mut shapes: Vec<Shape>| {
         shapes.extend(tick);
@@ -219,19 +242,33 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
         accent: true,
         ..GridCell::OFF
     };
-    let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
-    let sliver = Rect::new(Point::new(10.0, 40.0 - width), Size::new(20.0, width));
+    let half = Rect::new(Point::new(10.0, 36.0), Size::new(32.0, 16.0));
+    let sliver = Rect::new(Point::new(10.0, 52.0 - width), Size::new(32.0, width));
+    let high = 2.0 * controls.cell_strip;
+    let least = Rect::new(Point::new(10.0, 52.0 - high), Size::new(32.0, high));
     let gap = controls.cell_segment_gap;
     let segments = |parts: u8, mark: &dyn Fn(Rect) -> Shape| {
-        let wide = (20.0 - gap * f32::from(parts - 1)) / f32::from(parts);
+        let wide = (32.0 - gap * f32::from(parts - 1)) / f32::from(parts);
         (0..parts)
             .map(|part| {
                 mark(Rect::new(
                     Point::new(10.0 + f32::from(part) * (wide + gap), 20.0),
-                    Size::new(wide, 20.0),
+                    Size::new(wide, 32.0),
                 ))
             })
             .collect::<Vec<_>>()
+    };
+    // An off gate's repeat: one outline, and a line between two parts, so
+    // the holes are all as wide.
+    let divided = |parts: u8| {
+        let hole = (32.0 - f32::from(parts + 1) * width) / f32::from(parts);
+        let mut shapes = vec![outlined(inner)];
+        shapes.extend((1..parts).map(|part| {
+            let x = 10.0 + f32::from(part) * (hole + width);
+            let line = Rect::new(Point::new(x, 20.0), Size::new(width, 32.0));
+            Shape::new(line, 0.0, value, value, 0.0)
+        }));
+        shapes
     };
     let with = |mut shapes: Vec<Shape>| {
         shapes.insert(0, frame);
@@ -283,10 +320,11 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
             },
             with_tick(vec![frame]),
         ),
-        (GridAttribute::Repeat, marked, with_tick(with(segments(4, &outlined)))),
+        (GridAttribute::Repeat, marked, with_tick(with(divided(4)))),
         (GridAttribute::Accent, marked, with_tick(vec![frame, outlined(inner)])),
-        // A chance of 0 is a sliver on the baseline, an edge line high:
-        // filled on an on gate, outlined on an off one, never the empty cell.
+        // A chance of 0 is a sliver on the baseline on an on gate, and on an
+        // off one a hollow bar two strips high, so its inside shows: never
+        // the empty cell.
         (
             GridAttribute::Chance,
             GridCell {
@@ -302,7 +340,7 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
                 chance: 0.0,
                 ..GridCell::OFF
             },
-            vec![frame, outlined(sliver)],
+            vec![frame, outlined(least)],
         ),
         // The Value view hides every attribute.
         (GridAttribute::Value, marked, with_tick(vec![frame])),
@@ -317,7 +355,10 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
     assert!(same(&values, &[frame, filled(inner)]));
     // A chord lane draws its chords in every view.
     let chord = cell_shapes(LaneForm::Chords, GridAttribute::Accent, on(), inner, style);
-    assert!(same(&chord, &[Shape::new(inner, radius, value, value, width)]));
+    assert!(same(
+        &chord,
+        &[Shape::new(inner, radius, value, value, controls.body_edge)]
+    ));
 }
 
 /// An off gate at a low value and an on gate at 0 differ in shape, not by
@@ -332,7 +373,7 @@ fn an_off_gate_at_a_low_value_is_not_an_on_gate_at_0() {
         style.roles.value,
         Color::TRANSPARENT,
         style.canvas.controls.cell_radius,
-        style.canvas.controls.edge,
+        style.canvas.controls.body_edge,
     );
     let rise = |height: f32, fill| {
         let rect = Rect::new(Point::new(0.0, 27.0 - height), Size::new(27.0, height));
@@ -355,7 +396,7 @@ fn a_bar_is_never_taller_than_its_cell() {
     let controls = &tall.canvas.controls;
     let value = tall.roles.value;
     for (cell, fill) in [(on(), value), (at(0.15), Color::TRANSPARENT)] {
-        let full = Shape::new(inner, controls.cell_radius, fill, value, controls.edge);
+        let full = Shape::new(inner, controls.cell_radius, fill, value, controls.body_edge);
         let shapes = cell_shapes(LaneForm::Both, GridAttribute::Value, cell, inner, &tall);
         assert!(same(&shapes[1..], &[full]), "{cell:?}");
     }
@@ -363,25 +404,28 @@ fn a_bar_is_never_taller_than_its_cell() {
 
 /// A lane draws only its drawn steps, and no more than fit across: the
 /// first lane's 3 cells and the second's 2, each a frame, with a bar under
-/// each value above 0 and nothing for the off gates.
+/// each value above 0 and a dot in each off gate.
 #[test]
 fn a_lane_draws_its_drawn_steps_only() {
     let rect = Rect::new(Point::new(0.0, 0.0), Size::new(11.0 * GRID, 5.0 * GRID));
-    let shapes = grid_picture(&grid(), &data(true), GridPlace::new(rect.position(), 0), &DARK);
-    assert_eq!(shapes.len(), 3 + 2 + 2);
+    let shapes = grid_picture(&grid(), &data(true), GridPlace::new(rect.position(), 0), &DARK).shapes;
+    // The off gate in the middle has its dot.
+    assert_eq!(shapes.len(), 3 + 1 + 2 + 2);
     let narrow = GridView { across: 1, ..grid() };
     assert_eq!(
-        grid_picture(&narrow, &data(true), GridPlace::new(rect.position(), 0), &DARK).len(),
+        grid_picture(&narrow, &data(true), GridPlace::new(rect.position(), 0), &DARK)
+            .shapes
+            .len(),
         1 + 2
     );
-    // The first cell sits under the marker row and right of the column of
-    // lane names, inset on each side.
+    // The first cell sits at the left edge, in the middle of its row, inset
+    // on each side.
     let inset = DARK.canvas.controls.cell_inset;
     let side = f32::from(CELL_UNITS) * GRID;
-    let names = f32::from(LABEL_UNITS) * GRID;
+    let pitch = grid().cell_rect(GridPlace::new(rect.position(), 0), 0, 0).width;
     let first = Rect::new(
-        Point::new(names + inset, GRID + inset),
-        Size::new(side - 2.0 * inset, side - 2.0 * inset),
+        Point::new(inset, GRID + (side - pitch) / 2.0 + inset),
+        Size::new(pitch - 2.0 * inset, pitch - 2.0 * inset),
     );
     let style = &DARK;
     let expected = Shape::new(
@@ -389,7 +433,7 @@ fn a_lane_draws_its_drawn_steps_only() {
         style.canvas.controls.cell_radius,
         style.roles.value,
         style.roles.value,
-        style.canvas.controls.edge,
+        style.canvas.controls.body_edge,
     );
     assert!(same(&shapes[..1], &[expected]));
 }
@@ -415,7 +459,7 @@ fn a_picture_is_built_only_when_its_grid_changes() {
     let before = builds();
     let frame = state.frame(&model, size, &cache);
     assert_eq!(builds() - before, 2);
-    assert_eq!(frame.data.as_ref().map(|d| d.shapes.len()), Some(2 * 7));
+    assert_eq!(frame.data.as_ref().map(|d| d.shapes.len()), Some(2 * 8));
     let before = (builds(), controls());
     let _ = state.frame(&model, size, &cache);
     state.camera.origin = Point::new(30.0, 10.0);
@@ -441,7 +485,10 @@ fn a_picture_is_built_only_when_its_grid_changes() {
     let _ = state.frame(&model, size, &cache);
     assert_eq!(builds(), before.0 + 1);
     assert_eq!(controls(), before.1 + 1);
-    let picture = grid_picture(&grid(), &data(false), GridPlace::new(Point::new(0.0, 0.0), 0), &DARK).len();
+    let picture = grid_picture(&grid(), &data(false), GridPlace::new(Point::new(0.0, 0.0), 0), &DARK)
+        .shapes
+        .len()
+        + crate::curve_view::expand_mark(Rect::new(Point::ORIGIN, Size::new(12.0, 12.0)), &DARK).len();
     assert_eq!(
         cache.built() - still,
         u32::try_from(picture).unwrap(),
@@ -459,17 +506,20 @@ fn a_picture_is_built_only_when_its_grid_changes() {
 #[test]
 fn a_lane_name_is_found_in_its_row_of_the_column() {
     let origin = Point::new(100.0, 50.0);
-    let in_row = |lane: f32| Point::new(origin.x + GRID, origin.y + GRID + (lane * 2.0 + 1.0) * GRID);
-    assert_eq!(grid().name_at(origin, in_row(0.0)), Some(0));
-    assert_eq!(grid().name_at(origin, in_row(1.0)), Some(1));
-    let cells = Point::new(origin.x + f32::from(LABEL_UNITS) * GRID + 1.0, in_row(0.0).y);
-    assert_eq!(grid().name_at(origin, cells), None, "the cells");
+    let view = grid().enlarged();
+    let in_row = |lane: f32| Point::new(origin.x + GRID, origin.y + 2.0 * GRID + (lane * 2.0 + 1.0) * GRID);
+    assert_eq!(view.name_at(origin, in_row(0.0)), Some((0, 0)));
+    assert_eq!(view.name_at(origin, in_row(1.0)), Some((1, 0)));
+    let cells = Point::new(view.lane_origin(origin, 0, 0).x + 1.0, in_row(0.0).y);
+    assert_eq!(view.name_at(origin, cells), None, "the cells");
     assert_eq!(
-        grid().name_at(origin, Point::new(in_row(0.0).x, origin.y + 1.0)),
+        view.name_at(origin, Point::new(in_row(0.0).x, origin.y + 1.0)),
         None,
         "the marker row"
     );
+    assert_eq!(grid().name_at(origin, in_row(0.0)), None, "no names on a tile");
     let alone = GridView {
+        layout: Default::default(),
         lanes: vec![lane("Kick", LaneForm::Gates)],
         ..grid()
     };
@@ -583,7 +633,11 @@ fn a_cell_is_found_by_its_square_and_only_where_drawn() {
         "past the lane's drawn steps"
     );
     let name = Point::new(origin.x + 1.0, centre(0, 0).y);
-    assert_eq!(view.cell_at(place, &data, name), None, "the column of lane names");
+    assert_eq!(
+        view.cell_at(place, &data, name),
+        Some((0, 0)),
+        "no column of names on a tile"
+    );
     let marker = Point::new(centre(0, 0).x, origin.y + GRID * 0.5);
     assert_eq!(view.cell_at(place, &data, marker), None, "the marker row");
     let below = Point::new(centre(1, 0).x, centre(1, 0).y + side);
@@ -613,113 +667,40 @@ fn a_drag_along_a_lane_stays_in_its_steps() {
     let origin = Point::new(0.0, 0.0);
     let place = GridPlace::new(origin, 0);
     let data = data(true);
-    let x = |lane: usize, step: usize| view.cell_rect(place, lane, step).center().x;
-    assert_eq!(view.step_along(place, &data, 0, x(0, 2)), Some(2));
-    assert_eq!(view.step_along(place, &data, 0, -100.0), Some(0), "left of the lane");
+    let x = |lane: usize, step: usize| Point::new(view.cell_rect(place, lane, step).center().x, 0.0);
+    let at = |x: f32| Point::new(x, 0.0);
+    assert_eq!(view.step_along(place, &data, (0, 0), x(0, 2)), Some(2));
     assert_eq!(
-        view.step_along(place, &data, 0, 1000.0),
+        view.step_along(place, &data, (0, 0), at(-100.0)),
+        Some(0),
+        "left of the lane"
+    );
+    assert_eq!(
+        view.step_along(place, &data, (0, 0), at(1000.0)),
         Some(2),
         "past its last drawn step"
     );
-    assert_eq!(view.step_along(place, &data, 1, 1000.0), Some(1));
+    assert_eq!(view.step_along(place, &data, (1, 0), at(1000.0)), Some(1));
     let empty = GridData {
         lanes: vec![vec![], vec![]],
         ..GridData::default()
     };
-    assert_eq!(view.step_along(place, &empty, 0, x(0, 0)), None);
+    assert_eq!(view.step_along(place, &empty, (0, 0), x(0, 0)), None);
     let cell = view.cell_rect(place, 1, 0);
     let inset = DARK.canvas.controls.cell_inset;
-    assert_eq!(view.value_at(place, 1, cell.y + inset, inset), 1.0);
-    assert_eq!(view.value_at(place, 1, cell.y + cell.height - inset, inset), 0.0);
-    assert!((view.value_at(place, 1, cell.center().y, inset) - 0.5).abs() < 1e-6);
-    assert_eq!(view.value_at(place, 1, cell.y - 50.0, inset), 1.0, "above the lane");
-    assert_eq!(view.value_at(place, 1, cell.y + 500.0, inset), 0.0, "below the lane");
-}
-
-/// A lane that draws fewer steps than its slot holds has a length mark in
-/// the gap after its last drawn cell: an upright line in the edge colour,
-/// with the gap, to the right edge of the cells, as its hover area. A lane
-/// at its full length, or one that fills the steps drawn across, has none.
-#[test]
-fn a_short_lane_has_a_length_mark_in_its_gap() {
-    let view = grid();
-    let origin = Point::new(0.0, 0.0);
-    let place = GridPlace::new(origin, 0);
-    let short = GridData {
-        steps: vec![4, 2],
-        ..data(true)
-    };
-    let side = f32::from(CELL_UNITS) * GRID;
-    let gap = view.mark_rect(place, &short, 0).expect("3 of 4 steps drawn");
-    assert_eq!(gap.x, view.cell_rect(place, 0, 3).x);
-    assert_eq!(gap.width, side);
-    assert_eq!(gap.height, side);
-    assert_eq!(view.mark_rect(place, &short, 1), None, "every step of the slot");
-    let wide = GridData {
-        steps: vec![16, 16],
-        ..data(true)
-    };
-    let narrow = GridView { across: 3, ..grid() };
-    assert_eq!(narrow.mark_rect(place, &wide, 0), None, "fills the steps across");
-    assert_eq!(view.mark_at(place, &short, gap.center()), Some(0));
-    assert_eq!(view.mark_at(place, &short, view.cell_rect(place, 0, 2).center()), None);
-    // The picture gains the line, in the edge colour, just past the gap's
-    // left edge.
-    let rect = Rect::new(origin, Size::new(11.0 * GRID, 5.0 * GRID));
-    let shapes = grid_picture(&view, &short, GridPlace::new(rect.position(), 0), &DARK);
-    assert_eq!(shapes.len(), 3 + 1 + 2 + 2);
-    let inset = DARK.canvas.controls.cell_inset;
-    let edge = DARK.surfaces.control_edge;
-    let line = Rect::new(
-        Point::new(gap.x + inset, gap.y + inset),
-        Size::new(DARK.canvas.controls.edge, side - 2.0 * inset),
-    );
-    assert!(same(&shapes[3..4], &[Shape::new(line, 0.0, edge, edge, 0.0)]));
-}
-
-/// A scrolled grid draws a lane's length mark where its gap is in view: a
-/// lane that draws 20 of 64 steps, on a grid 16 across, has no mark while
-/// its last cells fill the view, has it in the column of step 21 once that
-/// step is in view, and none once the view starts past it.
-#[test]
-fn a_scrolled_grid_draws_the_length_mark_in_view() {
-    let view = GridView { across: 16, ..grid() };
-    let lane = vec![GridCell::new(false, 0.0); 20];
-    let data = GridData {
-        lanes: vec![lane.clone(), lane],
-        steps: vec![64, 64],
-        ..GridData::default()
-    };
-    let origin = Point::new(0.0, 0.0);
-    let side = f32::from(CELL_UNITS) * GRID;
-    let column = |first: usize| {
-        let place = GridPlace::new(origin, first);
-        view.mark_rect(place, &data, 0).map(|gap| {
-            let start = view.cell_rect(place, 0, first).x;
-            ((gap.x - start) / side).round() as usize
-        })
-    };
-    assert_eq!(column(0), None, "steps 1 to 16 are all drawn");
-    assert_eq!(column(4), None, "steps 5 to 20 are all drawn");
-    assert_eq!(column(8), Some(12));
-    assert_eq!(column(16), Some(4));
-    assert_eq!(column(20), Some(0));
-    assert_eq!(column(21), None, "the gap is out of view");
-}
-
-/// The mark's words give the length, the value playing while it differs,
-/// the most, and the knob that sets it.
-#[test]
-fn the_length_words_name_the_knob() {
+    assert_eq!(view.value_at(place, (1, 0), cell.y + inset, inset), 1.0);
+    assert_eq!(view.value_at(place, (1, 0), cell.y + cell.height - inset, inset), 0.0);
+    assert!((view.value_at(place, (1, 0), cell.center().y, inset) - 0.5).abs() < 1e-6);
     assert_eq!(
-        length_words(12, None, 16, Some("Length")),
-        "Length: 12 steps. The most is 16. Set it with the Length knob."
+        view.value_at(place, (1, 0), cell.y - 50.0, inset),
+        1.0,
+        "above the lane"
     );
     assert_eq!(
-        length_words(12, Some(10), 16, None),
-        "Length: 12 steps, now 10. The most is 16."
+        view.value_at(place, (1, 0), cell.y + 500.0, inset),
+        0.0,
+        "below the lane"
     );
-    assert_eq!(length_words(1, Some(1), 16, None), "Length: 1 step. The most is 16.");
 }
 
 /// A scroll builds the scrolled grid's picture alone: no other grid's, no
@@ -729,6 +710,7 @@ fn the_length_words_name_the_knob() {
 #[test]
 fn a_scroll_builds_only_its_grid_s_picture() {
     let scrolling = GridView {
+        layout: Default::default(),
         scrolls: true,
         picker: false,
         ..grid()
@@ -736,7 +718,6 @@ fn a_scroll_builds_only_its_grid_s_picture() {
     let scene = Scene::new(vec![tile(1, 0.0, scrolling.clone()), tile(2, 400.0, scrolling)], vec![]);
     let long = GridData {
         lanes: vec![vec![on(); 12], vec![at(0.5); 12]],
-        steps: vec![12, 12],
         ..GridData::default()
     };
     let none = BTreeSet::new();
@@ -766,8 +747,8 @@ fn a_scroll_builds_only_its_grid_s_picture() {
     assert_eq!(scene.generation(), generation);
     // The scrolled picture draws steps 5 to 8, as the first grid draws 1
     // to 4: the same count of shapes, and the bar's thumb moved.
-    let first = grid_picture(&grid_with_bar(), &long, GridPlace::new(Point::ORIGIN, 0), &DARK);
-    let scrolled = grid_picture(&grid_with_bar(), &long, GridPlace::new(Point::ORIGIN, 4), &DARK);
+    let first = grid_picture(&grid_with_bar(), &long, GridPlace::new(Point::ORIGIN, 0), &DARK).shapes;
+    let scrolled = grid_picture(&grid_with_bar(), &long, GridPlace::new(Point::ORIGIN, 4), &DARK).shapes;
     assert_eq!(first.len(), scrolled.len());
     assert!(!same(&first, &scrolled));
     assert!(frame.data.is_some());
@@ -776,6 +757,7 @@ fn a_scroll_builds_only_its_grid_s_picture() {
 /// [`grid`] with a scrollbar.
 fn grid_with_bar() -> GridView {
     GridView {
+        layout: Default::default(),
         scrolls: true,
         picker: false,
         ..grid()
@@ -791,7 +773,6 @@ fn the_bar_shows_where_the_view_is() {
     let view = grid_with_bar();
     let long = GridData {
         lanes: vec![vec![on(); 12], vec![at(0.5); 12]],
-        steps: vec![12, 12],
         ..GridData::default()
     };
     let scroll = &DARK.chrome.scroll;
@@ -843,7 +824,6 @@ fn the_whole_bar_row_takes_the_pointer() {
     let view = grid_with_bar();
     let long = GridData {
         lanes: vec![vec![on(); 12], vec![at(0.5); 12]],
-        steps: vec![12, 12],
         ..GridData::default()
     };
     let scroll = &DARK.chrome.scroll;
@@ -871,8 +851,8 @@ fn the_whole_bar_row_takes_the_pointer() {
 }
 
 /// The scrollbar's end arrows are plain triangles: strips that narrow
-/// evenly to a tip, each no wider than the one behind it, inside the arrow's
-/// part of the row.
+/// evenly to a tip, each from the base and narrower than the last, inside
+/// the arrow's part of the row.
 #[test]
 fn the_bar_s_arrows_are_plain_triangles() {
     let base = DARK.canvas.controls.arrow[0];
@@ -890,14 +870,20 @@ fn the_bar_s_arrows_are_plain_triangles() {
         steps.iter().all(|step| (step - steps[0]).abs() < 1e-4),
         "an even slope: {steps:?}"
     );
-    // Each strip is centred across, and the strips run back to tip.
+    // Each strip is centred across, and each reaches nearer the tip.
     for pair in shapes.windows(2) {
         let [_, y, _, height] = pair[0].rect();
         assert!((y + height / 2.0 - centre.y).abs() < 1e-4);
-        assert!(pair[1].rect()[0] > pair[0].rect()[0], "Right points right");
+        let end = |r: [f32; 4]| r[0] + r[2];
+        assert!(end(pair[1].rect()) > end(pair[0].rect()), "Right points right");
     }
     let left = crate::controls::triangle(centre, crate::controls::Pointing::Left, base, &DARK);
     assert!(left[1].rect()[0] < left[0].rect()[0], "Left points left");
+    assert_eq!(
+        left[1].rect()[0] + left[1].rect()[2],
+        left[0].rect()[0] + left[0].rect()[2],
+        "from one base"
+    );
 }
 
 /// What a step grid draws to be read meets the mark floor, 3:1, on the
@@ -927,7 +913,6 @@ fn the_grid_s_marks_meet_the_mark_floor_on_the_tile() {
     let view = grid_with_bar();
     let long = GridData {
         lanes: vec![vec![on(); 12], vec![at(0.5); 12]],
-        steps: vec![12, 12],
         ..GridData::default()
     };
     let drawn = bar_shapes(&view, &long, GridPlace::new(Point::ORIGIN, 4), &DARK);
@@ -961,7 +946,6 @@ fn a_new_playing_step_moves_only_the_marks() {
         1,
         GridData {
             lanes: vec![vec![on(); 4], vec![at(0.5); 4]],
-            steps: vec![4, 4],
             ..GridData::default()
         },
     );
@@ -1006,6 +990,11 @@ fn a_new_playing_step_moves_only_the_marks() {
 #[test]
 fn the_selected_mark_follows_the_current_cell_and_builds_no_picture() {
     let chords = GridView {
+        steps: 8,
+        larger: false,
+        notes: crate::NoteSet::No,
+        names: crate::data_view::LABEL_UNITS,
+        layout: Default::default(),
         lanes: vec![lane("Chord", LaneForm::Chords)],
         across: 4,
         scrolls: false,
@@ -1058,4 +1047,361 @@ fn the_selected_mark_follows_the_current_cell_and_builds_no_picture() {
         "{first:?} then {third:?}"
     );
     assert_eq!(RenderCounts::this_thread().data_builds, builds, "no picture built");
+}
+
+/// A chord grid in a larger view whose Close has the keys draws neither the
+/// ring round it nor the one on its cell, and keeps the mark on the
+/// selected step: the lists edit that step whatever has the keys.
+#[test]
+fn the_selected_step_keeps_its_mark_while_the_keys_are_beside_it() {
+    let chords = GridView {
+        steps: 4,
+        larger: true,
+        notes: crate::NoteSet::No,
+        names: crate::data_view::LABEL_UNITS,
+        layout: Default::default(),
+        lanes: vec![lane("Chord", LaneForm::Chords)],
+        across: 4,
+        scrolls: false,
+        picker: true,
+    };
+    let scene = Scene::new(vec![tile(1, 0.0, chords)], vec![]);
+    let selected = BTreeSet::from([1]);
+    let mut views = DataViews::default();
+    views.set(
+        1,
+        1,
+        GridData {
+            lanes: vec![vec![at(0.0); 4]],
+            chord_marks: vec![vec![ChordMark::Empty; 4]],
+            ..GridData::default()
+        },
+    );
+    let drawn = |beside: bool| {
+        let model = CanvasModel::new(&scene, &selected)
+            .data(&views)
+            .in_larger_view()
+            .focus_policy(crate::CanvasFocusPolicy {
+                text_field_keys: beside,
+                ..crate::CanvasFocusPolicy::default()
+            });
+        let state = CanvasInput::still(
+            &model,
+            crate::Still {
+                focus: Some((1, 1)),
+                cell: Some((0, 2)),
+                ..crate::Still::default()
+            },
+            std::time::Instant::now(),
+        );
+        let frame = state.frame(&model, Size::new(800.0, 600.0), &FrameCache::default());
+        let count = |colour| {
+            let like = Shape::new(Rect::default(), 0.0, colour, colour, 1.0).border();
+            (frame.overlay.shapes.iter())
+                .filter(|shape| shape.border() == like)
+                .count()
+        };
+        let cell = count(DARK.canvas.part_focus_ring);
+        // A selected tile's own edge is in the selection colour too.
+        (count(DARK.roles.focus), cell > 0, count(DARK.roles.selection))
+    };
+    let (rings, cell, marks) = drawn(false);
+    assert_eq!((rings, cell), (1, true));
+    assert!(marks >= 1);
+    let without = {
+        let unmarked = CanvasModel::new(&scene, &selected).in_larger_view();
+        let frame = CanvasInput::default().frame(&unmarked, Size::new(800.0, 600.0), &FrameCache::default());
+        let like = Shape::new(Rect::default(), 0.0, DARK.roles.selection, DARK.roles.selection, 1.0).border();
+        (frame.overlay.shapes.iter())
+            .filter(|shape| shape.border() == like)
+            .count()
+    };
+    assert_eq!(marks, without + 1, "the step's mark");
+    assert_eq!(drawn(true), (0, false, marks), "the rings go, the mark stays");
+}
+
+/// Two gate lanes of 8 steps as rings.
+fn rings() -> GridView {
+    GridView {
+        layout: GridLayout::Ring,
+        lanes: vec![lane("Kick", LaneForm::Gates), lane("Hat", LaneForm::Gates)],
+        across: 8,
+        steps: 8,
+        larger: false,
+        notes: crate::NoteSet::No,
+        names: crate::data_view::LABEL_UNITS,
+        scrolls: false,
+        picker: false,
+    }
+}
+
+/// Every cell of `view`'s lanes, off, 8 to a lane.
+fn ring_data(view: &GridView) -> GridData {
+    GridData {
+        lanes: vec![vec![GridCell::new(false, 0.0); usize::from(view.across)]; view.lanes.len()],
+        ..GridData::default()
+    }
+}
+
+/// A ring grid's cells go clockwise from the top, the first lane outermost,
+/// each inside its ring's square and clear of its neighbours.
+#[test]
+fn a_ring_s_cells_go_clockwise_from_the_top() {
+    let view = rings();
+    let (width, height) = view.size();
+    assert_eq!(width, height, "two lanes, so no caption row");
+    assert_eq!(view.label_units(), 0);
+    let centre = view.ring_centre(Point::ORIGIN);
+    let half = f32::from(width) * GRID / 2.0;
+    assert_eq!(centre, Point::new(half, half));
+    assert!(view.ring_inner(0) > view.ring_inner(1), "the first lane outermost");
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let inset = DARK.canvas.controls.cell_inset;
+    let eighth = std::f32::consts::TAU / 8.0;
+    for lane in 0..2 {
+        for step in 0..8 {
+            let cell = view.sector(Point::ORIGIN, lane, step, inset);
+            let middle = cell.start + cell.sweep / 2.0;
+            assert!((middle - step as f32 * eighth).abs() < 1e-5, "{lane} {step}");
+            let next = view.sector(Point::ORIGIN, lane, step + 1, inset);
+            let gap = (next.start - cell.start - cell.sweep) * cell.middle();
+            assert!((gap - 2.0 * inset).abs() < 1e-3, "{lane} {step}: {gap}");
+            let (ring, bounds) = (view.ring_rect(Point::ORIGIN, lane), view.cell_rect(place, lane, step));
+            let inside = bounds.x >= ring.x - 1e-3
+                && bounds.y >= ring.y - 1e-3
+                && bounds.x + bounds.width <= ring.x + ring.width + 1e-3
+                && bounds.y + bounds.height <= ring.y + ring.height + 1e-3;
+            assert!(inside, "lane {lane} step {step} inside its ring's square");
+        }
+    }
+    let (outer, inner) = (
+        view.sector(Point::ORIGIN, 0, 0, inset),
+        view.sector(Point::ORIGIN, 1, 0, inset),
+    );
+    let strip = DARK.canvas.controls.cell_strip;
+    assert!(
+        outer.inner - inner.outer > strip,
+        "a playing strip clears the next ring"
+    );
+    assert!(outer.outer + strip <= half, "and stays inside the grid");
+    let one = GridView {
+        lanes: vec![lane("Kick", LaneForm::Gates)],
+        ..rings()
+    };
+    assert_eq!(one.size().1, one.size().0 + 1, "one lane has its caption's row");
+}
+
+/// A press anywhere in a step's share of its ring finds its cell, the gaps
+/// included, and a drag along a lane finds the step by its angle round the
+/// centre, wherever the pointer is.
+#[test]
+fn a_ring_finds_its_cells_by_place_and_by_angle() {
+    let view = rings();
+    let data = ring_data(&view);
+    let place = GridPlace::new(Point::new(30.0, 45.0), 0);
+    let centre = view.ring_centre(place.origin);
+    let at = |radius: f32, angle: f32| Point::new(centre.x + radius * angle.sin(), centre.y - radius * angle.cos());
+    for lane in 0..2 {
+        for step in 0..8 {
+            let slot = view.sector(place.origin, lane, step, 0.0);
+            for radius in [slot.inner - 2.9, slot.middle(), slot.outer + 2.9] {
+                for along in [0.01, 0.5, 0.99] {
+                    let point = at(radius, slot.start + along * slot.sweep);
+                    assert_eq!(
+                        view.cell_at(place, &data, point),
+                        Some((lane, step)),
+                        "{radius} {along}"
+                    );
+                    assert_eq!(view.step_along(place, &data, (1 - lane, 0), point), Some(step));
+                }
+            }
+        }
+    }
+    assert_eq!(view.cell_at(place, &data, centre), None, "the middle holds no cell");
+    let far_left = Point::new(centre.x - 1000.0, centre.y);
+    assert_eq!(
+        view.step_along(place, &data, (0, 0), far_left),
+        Some(6),
+        "a quarter back"
+    );
+    assert_eq!(view.beside(place, -1000.0), 0, "a ring never scrolls");
+}
+
+/// The lanes' names are stacked in the middle of the rings, the first lane's
+/// at the top, clear of the pointer at step 1, and the pointer finds them. A
+/// ring of one lane has its name in its caption instead.
+#[test]
+fn a_ring_s_names_stand_in_its_middle() {
+    let view = GridView {
+        lanes: ["Kick", "Snare", "Hat", "Clap"]
+            .map(|name| lane(name, LaneForm::Gates))
+            .into(),
+        ..rings()
+    };
+    let origin = Point::new(15.0, 30.0);
+    let centre = view.ring_centre(origin);
+    let hole = view.ring_inner(3) as f32;
+    let pointer = ring::first_step(&view, origin, &DARK);
+    let base = pointer
+        .iter()
+        .map(|s| s.rect()[1] + s.rect()[3])
+        .fold(f32::MIN, f32::max);
+    for lane in 0..4 {
+        let name = view.name_rect(origin, lane, 0);
+        assert_eq!(view.name_at(origin, name.center()), Some((lane, 0)));
+        assert!((name.center_x() - centre.x).abs() < 1e-3);
+        let (x, y) = (
+            name.width / 2.0,
+            (name.y - centre.y).abs().max((name.y + name.height - centre.y).abs()),
+        );
+        assert!(x.hypot(y) < hole, "lane {lane} inside the hole");
+        assert!(name.y >= base, "lane {lane} under the pointer");
+    }
+    let one = GridView {
+        lanes: vec![lane("Kick", LaneForm::Gates)],
+        ..rings()
+    };
+    assert_eq!(one.name_width(), 0.0);
+    assert_eq!(one.name_at(origin, one.ring_centre(origin)), None);
+}
+
+/// A sector's upright box reaches to where it crosses the right of the
+/// centre, not only to its corners, and trimming it never turns it over.
+#[test]
+fn a_sector_s_box_holds_its_curve() {
+    let quarter = std::f32::consts::FRAC_PI_2;
+    let sector = ring::Sector {
+        centre: Point::ORIGIN,
+        inner: 10.0,
+        outer: 20.0,
+        start: quarter / 2.0,
+        sweep: quarter,
+    };
+    let bounds = sector.bounds();
+    assert!((bounds.x + bounds.width - 20.0).abs() < 1e-4);
+    assert!((bounds.x - 10.0 * (quarter / 2.0).sin()).abs() < 1e-4);
+    let gone = sector.trim(100.0);
+    assert!(gone.sweep >= 0.0 && gone.outer >= gone.inner);
+}
+
+/// An off gate's repeat on a ring is one outline with a line between two
+/// parts, and every hole is as wide.
+#[test]
+fn an_off_repeat_on_a_ring_is_one_frame_with_dividers() {
+    let controls = &DARK.canvas.controls;
+    let view = rings();
+    let held = GridCell {
+        repeat: 4,
+        ..GridCell::OFF
+    };
+    let whole = view.sector(Point::ORIGIN, 1, 3, controls.cell_inset);
+    {
+        let body = whole;
+        let mut arcs = Vec::new();
+        ring::cell(held, GridAttribute::Repeat, body, &DARK, &mut arcs);
+        let line = controls.body_edge / body.middle();
+        let hole = (body.sweep - 5.0 * line) / 4.0;
+        let mut expected = vec![body.fill(DARK.surfaces.slot)];
+        expected.extend(body.frame(controls.body_edge, DARK.roles.value));
+        assert_eq!(arcs.len(), expected.len() + 3, "three dividers");
+        let bytes = |arcs: &[ArcShape]| bytemuck::cast_slice::<_, u8>(arcs).to_vec();
+        assert_eq!(bytes(&arcs[..5]), bytes(&expected));
+        for (part, arc) in (1u8..).zip(&arcs[5..]) {
+            let start = body.start + f32::from(part) * (hole + line);
+            assert!((arc.start() - start).abs() < 1e-5, "divider {part}");
+        }
+        assert!(
+            hole * body.middle() > 2.0 * controls.body_edge,
+            "the holes are wider than the lines"
+        );
+    }
+}
+
+/// A tile's step cell takes a press across its whole pitch and its lane's
+/// row: 36 × 40 px at 100%, over the 24 px of WCAG 2.2, SC 2.5.8, and at
+/// least a control's 32 px grip across (panel-widgets.md, Step grid).
+#[test]
+fn a_step_cell_is_a_large_enough_target() {
+    const ROW: f32 = CELL_UNITS as f32 * crate::GRID;
+    const { assert!(GROUPED_PITCH >= 32.0 && ROW >= 32.0) };
+}
+
+/// An empty step draws a round dot at its centre, `cell_dot` across in
+/// `control_edge` with no outline: an off gate at its default, a value at 0,
+/// and an empty chord step. A step that holds something, or a value lane in
+/// an attribute view, has none (panel-widgets.md, Step grid, Cells;
+/// ADR-0096).
+#[test]
+fn an_empty_step_has_a_dot() {
+    let style = &DARK;
+    let side = style.canvas.controls.cell_dot;
+    let dot = empty_dot(Point::new(26.0, 36.0), style);
+    let rect = Rect::new(Point::new(26.0 - side / 2.0, 36.0 - side / 2.0), Size::new(side, side));
+    let colour = style.surfaces.control_edge;
+    assert!(same(&[dot], &[Shape::new(rect, side / 2.0, colour, colour, 0.0)]));
+    let (value, chance) = (GridAttribute::Value, GridAttribute::Chance);
+    let half = GridCell { chance: 0.5, ..at(0.0) };
+    for (form, shows, cell, empty) in [
+        (LaneForm::Gates, value, at(0.0), true),
+        (LaneForm::Gates, value, on(), false),
+        (LaneForm::Chords, value, at(0.0), true),
+        (LaneForm::Values, value, at(0.0), true),
+        (LaneForm::Values, value, at(0.5), false),
+        (LaneForm::Both, value, at(0.0), true),
+        (LaneForm::Both, value, at(0.5), false),
+        (LaneForm::Both, value, on(), false),
+        (LaneForm::Gates, chance, at(0.0), true),
+        (LaneForm::Gates, chance, half, false),
+        (LaneForm::Gates, chance, on(), false),
+        (LaneForm::Values, chance, at(0.0), false),
+    ] {
+        assert_eq!(is_empty(form, shows, cell), empty, "{form:?} {shows:?} {cell:?}");
+    }
+}
+
+/// On a ring, each empty cell has its dot at the middle of its sector, and
+/// an on gate has none (ADR-0096).
+#[test]
+fn an_empty_ring_cell_has_a_dot() {
+    let view = rings();
+    let mut data = ring_data(&view);
+    data.lanes[0][3] = on();
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let arcs = ring::cells(&view, &data, place, &DARK);
+    let inset = DARK.canvas.controls.cell_inset;
+    let bytes = |arc: &crate::gpu::Arc| bytemuck::bytes_of(arc).to_vec();
+    let has = |lane, step| {
+        let dot = bytes(&ring::empty_dot(view.sector(Point::ORIGIN, lane, step, inset), &DARK));
+        arcs.iter().any(|arc| bytes(arc) == dot)
+    };
+    assert!(!has(0, 3), "an on gate has no dot");
+    for (lane, step) in [(0, 0), (0, 4), (1, 3), (1, 7)] {
+        assert!(has(lane, step), "lane {lane} step {step}");
+    }
+}
+
+/// A ring lane shorter than its ring draws its own steps in their places
+/// and nothing in the rest of its ring: no slot and no dot past its length,
+/// and every step it draws stays where it was (panel-widgets.md, Step grid,
+/// Cells).
+#[test]
+fn a_short_ring_lane_leaves_the_rest_of_its_ring_empty() {
+    let view = rings();
+    let mut data = ring_data(&view);
+    data.lanes[0].truncate(5);
+    let place = GridPlace::new(Point::ORIGIN, 0);
+    let arcs = ring::cells(&view, &data, place, &DARK);
+    let inset = DARK.canvas.controls.cell_inset;
+    let bytes = |arc: &crate::gpu::Arc| bytemuck::bytes_of(arc).to_vec();
+    let drawn = |lane, step| {
+        let slot = bytes(&view.sector(Point::ORIGIN, lane, step, inset).fill(DARK.surfaces.slot));
+        arcs.iter().any(|arc| bytes(arc) == slot)
+    };
+    for step in 0..5 {
+        assert!(drawn(0, step), "step {step} plays");
+    }
+    for step in 5..8 {
+        assert!(!drawn(0, step), "step {step} is past the length");
+        assert!(drawn(1, step), "the other lane keeps step {step}");
+    }
 }

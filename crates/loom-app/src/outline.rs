@@ -570,9 +570,25 @@ impl App {
     }
 
     /// Takes keyboard focus on behalf of a click or an accessibility action.
+    ///
+    /// A click on a row's mark (`<row>/mark`) also opens or closes the row,
+    /// and so does a click anywhere on a grouping row, such as Not heard,
+    /// which has nothing else to select (visual-system.md, The sidebar;
+    /// designer, 2026-12-19). The keys stay the tree's.
     pub(crate) fn outline_select(&mut self, id: &UiId) {
         let rows = self.outline_rows();
-        if let Some(index) = rows.iter().position(|row| &row.id == id) {
+        let on_mark = id.keys().last() == Some(&loom_ui_core::IdKey::from(panel::MARK));
+        let this = |row: &Row| {
+            &row.id == id || (on_mark && id.is_under(&row.id) && id.keys().len() == row.id.keys().len() + 1)
+        };
+        if let Some(index) = rows.iter().position(this) {
+            let row = &rows[index];
+            let grouping = row.target.is_none();
+            if let Some(open) = row.expanded
+                && (on_mark || grouping)
+            {
+                self.session.outline.set_expanded(row.id.clone(), !open);
+            }
             self.session.outline.select(&rows, index);
             self.focus_outline();
         }
@@ -637,6 +653,7 @@ impl App {
             }
         }
         if !outline && matches!(key, Key::Character(c) if c.eq_ignore_ascii_case(&'o')) && modifiers.none() {
+            self.open_sidebar();
             self.right_tab = crate::matrix::Tab::Outline;
             self.focus_outline();
             return true;
@@ -688,7 +705,7 @@ impl App {
             state.last_canvas = self.a11y.focus_in(View::Canvas);
         }
         state.close_jump();
-        let next = current.next(back, self.pane_open);
+        let next = current.next(back, self.pane_open, self.sidebar_open);
         state.active = false;
         state.inspector_action = None;
         // The pane's control lets go as the keys leave it.
@@ -750,9 +767,9 @@ impl App {
             let panel = crate::inspector::access::items(&self.inspector_model());
             let stops = inspector_stops(&panel);
             // The stop last focused, while it is still there and turned on:
-            // any part the runtime let take the focus, a selected radio
-            // too, which offers no click and so is in no list of stops
-            // (CodeRabbit on #900, #905).
+            // any part the runtime let take the focus, also one that
+            // offers no click and so is in no list of stops (CodeRabbit on
+            // #900, #905).
             let saved = self
                 .session
                 .outline
@@ -1096,6 +1113,8 @@ impl App {
             1 => self.jump_to(from, choices.remove(0).target, outline),
             _ => {
                 self.alerts.say(count(choices.len(), "connection"));
+                // The jump list shows in the sidebar.
+                self.open_sidebar();
                 self.session.outline.jump = Some(Jump {
                     from,
                     choices,
@@ -1198,16 +1217,17 @@ enum Region {
 
 impl Region {
     /// The region after this one, or before it with `back`, in reading
-    /// order, round the ends. A closed pane is passed over.
-    fn next(self, back: bool, pane: bool) -> Self {
+    /// order, round the ends. A closed pane, and a closed sidebar, are
+    /// passed over.
+    fn next(self, back: bool, pane: bool, column: bool) -> Self {
         let after = match (self, back) {
             (Self::Canvas, false) | (Self::Column, true) => Self::Pane,
             (Self::Pane, false) | (Self::Toolbar, true) => Self::Column,
             (Self::Column, false) | (Self::Canvas, true) => Self::Toolbar,
             (Self::Toolbar, false) | (Self::Pane, true) => Self::Canvas,
         };
-        if after == Self::Pane && !pane {
-            return after.next(back, pane);
+        if (after == Self::Pane && !pane) || (after == Self::Column && !column) {
+            return after.next(back, pane, column);
         }
         after
     }

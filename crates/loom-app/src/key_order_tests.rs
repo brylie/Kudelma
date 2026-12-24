@@ -7,6 +7,7 @@
 
 use crate::ui_test::{Ui, key_press};
 use crate::{FileAction, Message};
+use loom_modules::osc;
 use loom_ui_core::{Key, Modifiers};
 
 /// Cmd+. (Ctrl+. off a Mac), the panic key (panic.md).
@@ -34,7 +35,7 @@ fn modules(ui: &Ui) -> usize {
 fn asking() -> Ui {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     ui.send(Message::File(FileAction::Close));
@@ -209,10 +210,7 @@ fn step_6_a_shortcut_acts_unless_a_field_has_focus() {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().session.selection = [4].into_iter().collect();
     ui.redraw();
-    let field = ui.value_field(4, 0);
-    ui.move_to(field);
-    ui.press();
-    ui.release();
+    ui.open_value_field(4, 0);
     assert!(ui.text_field_focused(), "the value field has focus");
     let before = modules(&ui);
     ui.tap(Key::Character('d'), Modifiers::platform_shortcut());
@@ -256,7 +254,21 @@ fn step_6_a_shortcut_runs_in_its_keys_own_turn() {
         })
         .count()
         .min(1);
-    assert_eq!(ui.runtime().counts().turns, turns + 1 + reports as u64, "in one turn");
+    // A patch opened farther out than icons view's edge on the way in has
+    // icons view's map built again as background work, whose answer is a
+    // turn of its own (zoom-to-icons.md, rule 4).
+    let maps = log
+        .iter()
+        .filter(|message| matches!(message, Message::IconMap { .. }))
+        .count();
+    // The duplicate changes the level's structure once, so at most one map
+    // is built again; more would be a rebuild that should not happen.
+    assert!(maps <= 1, "{maps} maps built for one key");
+    assert_eq!(
+        ui.runtime().counts().turns,
+        turns + 1 + reports as u64 + maps as u64,
+        "in one turn"
+    );
 }
 
 /// Step 1: Panic is heard while an input method composes in a field,

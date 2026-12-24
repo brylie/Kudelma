@@ -16,7 +16,6 @@ const STYLE: TextStyle = TextStyle {
     size: 10.0,
     line_height: 1.5,
     weight: Weight::Regular,
-    tabular: false,
 };
 
 /// Spans cover the text from its start, and a span past its end is cut.

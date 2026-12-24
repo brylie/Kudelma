@@ -1,7 +1,8 @@
 use crate::inspector::Inspector;
 use crate::ui_test::Ui;
 use crate::{App, Loaded, Message, Source};
-use loom_core::{EngineConfig, ModuleId};
+use loom_core::{EngineConfig, ModuleId, input_index, param};
+use loom_modules::{display, filter, level, lfo, osc, pitch, structure, transport, ui};
 use loom_patch::{ModulePath, Patch};
 use loom_ui_core::{Key, Modifiers, Point};
 
@@ -37,7 +38,7 @@ const NESTED: &str = r#"Patch(
 )"#;
 
 /// The sine's phase input, which the clocked sub-patch feeds.
-const SINE_PHASE_IN: usize = loom_modules::osc::SINE.input_index("phase").unwrap();
+const SINE_PHASE_IN: usize = input_index!(osc::SINE, "phase");
 
 /// The app with [`NESTED`] open, no audio.
 fn nested_app() -> App {
@@ -97,11 +98,11 @@ fn the_top_level_shows_the_sub_patch_as_one_tile() {
     assert_eq!(voice.id, 2);
     assert_eq!(
         voice.inputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["pitch"]
+        ["Pitch"]
     );
     assert_eq!(
         voice.outputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["out"]
+        ["Out"]
     );
     assert!(!titles(&app).iter().any(|t| t == "Sine"));
     assert_eq!(snapshot.cables.len(), 2, "note to Voice, Voice to the output");
@@ -198,7 +199,7 @@ fn each_level_keeps_its_camera() {
 fn undo_of_an_edit_made_inside_moves_the_canvas_inside() {
     let mut app = nested_app();
     app.show_level(&voice());
-    let lfo = app.modules.iter().copied().find(|d| d.id == "loom.mod.lfo").unwrap();
+    let lfo = app.modules.iter().copied().find(|d| d.id == lfo::LFO.id).unwrap();
     app.add_module(lfo, Point::new(100.0, 300.0));
     let added = *app.session.selection.iter().next().expect("the new module is selected");
     assert_eq!(app.session.hierarchy.level_of(ModuleId(added)), voice());
@@ -227,8 +228,8 @@ fn the_inspector_shows_a_sub_patch_and_a_port() {
         Inspector::SubPatch(rows) => {
             assert_eq!(rows.id, 2);
             assert_eq!(rows.name, "Voice");
-            assert_eq!(rows.inputs, ["pitch"]);
-            assert_eq!(rows.outputs, ["out"]);
+            assert_eq!(rows.inputs, ["Pitch"]);
+            assert_eq!(rows.outputs, ["Out"]);
         }
         other => panic!("{other:?}"),
     }
@@ -263,9 +264,9 @@ const FLAT: &str = r#"Patch(
     metadata: Metadata(name: "Flat"),
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((195.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((390.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.io.audio-out@1", position: Some((585.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "loom.clock.transport@1", position: Some((0.0, 240.0))),
     ],
     cables: [
@@ -332,7 +333,7 @@ fn ctrl_g_makes_a_sub_patch_and_undo_brings_the_modules_back() {
     assert_eq!(graph_cables(ui.app()), before, "the sound did not change");
     assert_eq!(ui.app().current_patch().subpatches.len(), 1);
     // The tile stands where the members were.
-    assert_eq!(ui.app().session.positions[&tile.id], (195.0, 0.0));
+    assert_eq!(ui.app().session.positions[&tile.id], (200.0, 0.0));
 
     ui.app_mut().undo();
     assert!(ui.app().session.hierarchy.is_flat());
@@ -390,7 +391,7 @@ fn inside_a_sub_patch_the_transport_is_refused_and_a_patch_input_is_a_port() {
         .modules
         .iter()
         .copied()
-        .find(|d| d.id == "loom.clock.transport")
+        .find(|d| d.id == transport::TRANSPORT.id)
         .unwrap();
     app.add_module(transport, Point::new(0.0, 400.0));
     assert_eq!(app.ui_snapshot().status, super::NO_TRANSPORT_INSIDE);
@@ -400,7 +401,7 @@ fn inside_a_sub_patch_the_transport_is_refused_and_a_patch_input_is_a_port() {
         .modules
         .iter()
         .copied()
-        .find(|d| d.id == "loom.struct.input")
+        .find(|d| d.id == structure::INPUT.id)
         .unwrap();
     app.add_module(input, Point::new(0.0, 400.0));
     assert_eq!(
@@ -425,9 +426,19 @@ fn inside_a_sub_patch_the_transport_is_refused_and_a_patch_input_is_a_port() {
         .unwrap();
     assert_eq!(
         tile.inputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
-        ["pitch", "in"]
+        ["Pitch", "In"]
     );
     let definition = &app.current_patch().subpatches["voice"];
+    // The tile shows a capital first letter; the file keeps the IDs as
+    // written (sub-patches.md, Ports, rule 3).
+    let mut ids: Vec<&str> = definition
+        .modules
+        .iter()
+        .filter(|m| m.kind == loom_patch::INPUT_KIND)
+        .filter_map(|m| m.label.as_deref())
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["in", "pitch"]);
     assert_eq!(
         definition
             .modules
@@ -738,7 +749,7 @@ fn a_direct_cable_replaces_a_record_from_an_unfed_port() {
         .modules
         .iter()
         .copied()
-        .find(|d| d.id == "loom.struct.input")
+        .find(|d| d.id == structure::INPUT.id)
         .unwrap();
     app.add_module(input, Point::new(0.0, 400.0));
     let port = *app.session.selection.iter().next().unwrap();
@@ -763,7 +774,7 @@ fn a_direct_cable_replaces_a_record_from_an_unfed_port() {
     assert_eq!(app.ui_snapshot().cables.len(), 2, "the record is drawn all the same");
 
     // An LFO inside the Voice, cabled into the same input.
-    let lfo = app.modules.iter().copied().find(|d| d.id == "loom.mod.lfo").unwrap();
+    let lfo = app.modules.iter().copied().find(|d| d.id == lfo::LFO.id).unwrap();
     app.add_module(lfo, Point::new(0.0, 600.0));
     let lfo = *app.session.selection.iter().next().unwrap();
     app.canvas_event(CanvasEvent::Connect {
@@ -823,14 +834,13 @@ fn a_direct_cable_replaces_a_record_from_an_unfed_port() {
 /// The nested example open in the harness, with the filter's flat id and
 /// its cutoff index: the one parameter the Voice tile's surface shows.
 fn nested_example_ui() -> (Ui, ModuleId, usize) {
-    use loom_core::ModuleNames;
     let ui = Ui::open("nested-subtractive.ron");
     let graph = ui.app().session.controller.graph();
-    let (svf, node) = graph
+    let (svf, _) = graph
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
+        .find(|(_, n)| n.descriptor.id == filter::SVF.id)
         .expect("the filter two levels down");
-    let cutoff = node.parameter_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     (ui, svf, cutoff)
 }
 
@@ -914,7 +924,7 @@ fn surface_and_inner_controls_move_together_and_undo_as_one() {
 /// The nested example with the Filter's exposed cutoff range narrowed to
 /// 200 to 2000 Hz, inside the SVF's own 20 to 20000 Hz.
 fn narrowed_nested() -> App {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let text = std::fs::read_to_string(root.join("nested-subtractive.ron")).unwrap();
     app_with(&text.replace("range: Some((20.0, 20000.0))", "range: Some((200.0, 2000.0))"))
 }
@@ -925,14 +935,10 @@ fn narrowed_nested() -> App {
 /// saves what was heard (sub-patches.md, Exposing).
 #[test]
 fn an_exposed_range_clamps_writes_from_both_sides() {
-    use loom_core::ModuleNames;
     let mut ui = Ui::with_app(narrowed_nested());
     let graph = ui.app().session.controller.graph();
-    let (svf, node) = graph
-        .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
-        .unwrap();
-    let cutoff = node.parameter_index("cutoff").unwrap();
+    let (svf, node) = graph.nodes().find(|(_, n)| n.descriptor.id == filter::SVF.id).unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     let default = node.descriptor.params[cutoff].default;
     let target = ui
         .app()
@@ -1004,7 +1010,10 @@ fn an_exposed_range_clamps_writes_from_both_sides() {
     // The file saves what plays.
     let saved = ui.app().current_patch();
     let instance = saved.modules.iter().find(|m| m.id == 2).unwrap();
-    assert_eq!(instance.params.get("cutoff"), Some(&cutoff_of(&ui, svf, cutoff)));
+    assert_eq!(
+        instance.params.get("cutoff"),
+        Some(&loom_core::SavedValue::Number(cutoff_of(&ui, svf, cutoff)))
+    );
 }
 
 /// A sub-patch holding a Mixer, whose levels are faders inside.
@@ -1041,8 +1050,8 @@ fn exposing_a_fader_puts_a_fader_on_the_surface() {
     ui.app_mut().show_level(&inside);
     ui.app_mut().session.selection = [mixer.0].into_iter().collect();
     ui.redraw();
-    // The first row is the first level, and its button is the first Expose.
-    ui.click_text("Expose on Mix");
+    // The first row is the first level; its pin shows it on Mix.
+    ui.click_named("Show Level 1 on Mix");
     assert_eq!(ui.app().ui_snapshot().status, "Level 1 is exposed on Mix");
     assert_eq!(ui.app().ui_snapshot().undo.as_deref(), Some("expose Level 1"));
     let definition = ui.app().session.hierarchy.definition_of(ModuleId(1)).unwrap();
@@ -1059,7 +1068,8 @@ fn exposing_a_fader_puts_a_fader_on_the_surface() {
     let snapshot = ui.app().ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == mixer.0).unwrap();
     assert!(tile.widgets[level1].exposed);
-    assert!(ui.text("Unexpose on Mix").is_some());
+    let pin = ui.a11y_tree().node("Show Level 1 on Mix").toggled();
+    assert_eq!(pin, Some(accesskit::Toggled::True));
 
     ui.app_mut().show_level(&ModulePath::root());
     ui.redraw();
@@ -1110,21 +1120,13 @@ fn exposing_a_fader_puts_a_fader_on_the_surface() {
 /// retarget onto one (sub-patches.md, Editor model).
 #[test]
 fn a_modulation_reaches_inside_only_through_a_surface() {
-    use loom_core::ModuleNames;
     let (mut ui, svf, cutoff) = nested_example_ui();
     let app = ui.app_mut();
     let note_pitch = loom_core::OutputRef {
         module: ModuleId(1),
         port: 0,
     };
-    let resonance = app
-        .session
-        .controller
-        .graph()
-        .node(svf)
-        .unwrap()
-        .parameter_index("resonance")
-        .unwrap();
+    let resonance = param!(filter::SVF, "resonance").index();
     app.assign(note_pitch, svf, resonance);
     assert_eq!(app.ui_snapshot().status, super::NO_MODULATION_ACROSS);
     assert_eq!(app.session.controller.graph().assignments().count(), 0);
@@ -1223,14 +1225,10 @@ fn midi_learn_on_a_surface_control_maps_the_inner_parameter_within_its_range() {
     fn send_cc(midi: &loom_host_desktop::SharedMidi, value: u8) -> bool {
         loom_host_desktop::send_midi(midi, loom_core::MidiEvent::from_bytes(0, &[0xB0, 74, value]))
     }
-    use loom_core::ModuleNames;
     let mut app = narrowed_nested();
     let graph = app.session.controller.graph();
-    let (svf, node) = graph
-        .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
-        .unwrap();
-    let cutoff = node.parameter_index("cutoff").unwrap();
+    let (svf, _) = graph.nodes().find(|(_, n)| n.descriptor.id == filter::SVF.id).unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
 
     app.learn_message(crate::learn::Message::Toggle);
     app.canvas_event(loom_canvas::CanvasEvent::Learn { module: 2, widget: 0 });
@@ -1287,7 +1285,7 @@ fn midi_learn_on_a_surface_control_maps_the_inner_parameter_within_its_range() {
 /// speech, and both buttons fit in the column, so neither is cut off.
 #[test]
 fn same_named_exposure_buttons_name_their_level() {
-    let patch = include_str!("../../../../examples/patches/nested-subtractive.ron")
+    let patch = include_str!("../../../../patch-library/patches/nested-subtractive.ron")
         .replace("Metadata(name: \"Filter\")", "Metadata(name: \"Voice\")");
     let mut app = crate::tests::app_with_text(&patch);
     let outer = ModulePath::top(2);
@@ -1295,28 +1293,35 @@ fn same_named_exposure_buttons_name_their_level() {
     app.show_level(&outer);
     let mut ui = Ui::with_app(app);
     ui.send(Message::Canvas(loom_canvas::CanvasEvent::Select(vec![tile.0])));
-    for surface in ["Voice (this tile)", "Voice (outer)"] {
-        let label = format!("Unexpose on {surface}");
-        let bounds = ui.text(&label).unwrap_or_else(|| panic!("{label}"));
-        // The column keeps a margin at its right, so a label that reaches
+    // The tile's own surface has a ×, the outer one a pin, pressed in.
+    for label in ["Remove cutoff from Voice (this tile)", "Show cutoff on Voice (outer)"] {
+        let id = ui
+            .a11y_tree()
+            .node(label)
+            .ui_id()
+            .cloned()
+            .unwrap_or_else(|| panic!("{label}"));
+        if label.starts_with("Show") {
+            assert_eq!(ui.a11y_tree().node(label).toggled(), Some(accesskit::Toggled::True));
+        }
+        // The column keeps a margin at its right, so a pin that reaches
         // the window's edge was cut by the column's clip.
+        let bounds = ui.box_of(&id);
         let right = bounds.x + bounds.width;
         assert!(right < crate::ui_test::WINDOW.width - 1.0, "{label} is cut at {right}");
-        assert!(ui.a11y_tree().names().contains(&format!("{label}, exposed as cutoff")));
     }
 }
 
 /// The nested example's flat filter and its cutoff index.
 fn svf_cutoff(app: &App) -> (ModuleId, usize) {
-    use loom_core::ModuleNames;
-    let (svf, node) = app
+    let (svf, _) = app
         .session
         .controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
+        .find(|(_, n)| n.descriptor.id == filter::SVF.id)
         .unwrap();
-    (svf, node.parameter_index("cutoff").unwrap())
+    (svf, param!(filter::SVF, "cutoff").index())
 }
 
 /// Maps CC 74 on the filter's cutoff as a Pickup that waits, sends `value`,
@@ -1369,9 +1374,10 @@ fn cutoff_knob(app: &App) -> usize {
 }
 
 /// A waiting pickup's ghost mark sits at the hardware's value on every
-/// control that shows the parameter, each on its own scale: the surface
-/// knob and the sub-patch inspector row on the exposed 200 to 2000 Hz, the
-/// inner knob on 20 to 20 000 Hz (sub-patches.md, MIDI follows the range).
+/// knob that shows the parameter, each on its own scale: the surface knob
+/// on the exposed 200 to 2000 Hz, the inner knob on 20 to 20 000 Hz
+/// (sub-patches.md, MIDI follows the range). An inspector row's value box
+/// shows none (midi-learn.md, Seeing a waiting pickup).
 /// The ends are checked, because the middle lands near the middle of both.
 #[test]
 fn a_ghost_mark_sits_on_each_controls_own_scale() {
@@ -1385,16 +1391,6 @@ fn a_ghost_mark_sits_on_each_controls_own_scale() {
         );
         let knob = cutoff_knob(&app);
         assert!((ghost_on(&app, svf.0, knob) - inner).abs() < 1e-3, "CC {value} inside");
-
-        app.session.selection = [2].into_iter().collect();
-        let Inspector::SubPatch(rows) = app.inspector_model() else {
-            panic!("the sub-patch tile's inspector");
-        };
-        let ghost = rows.params[0].row.mapping_options.as_ref().and_then(|m| m.ghost);
-        assert!(
-            ghost.is_some_and(|g| (g - surface).abs() < 1e-3),
-            "CC {value} on the inspector row: {ghost:?}"
-        );
     }
 }
 
@@ -1402,7 +1398,7 @@ fn a_ghost_mark_sits_on_each_controls_own_scale() {
 /// the Voice's 500 to 1000 Hz, and the Filter's 200 to 2000 Hz inside it.
 #[test]
 fn each_nested_surface_marks_the_ghost_on_its_own_span() {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let text = std::fs::read_to_string(root.join("nested-subtractive.ron")).unwrap();
     let text = text
         .replace("range: Some((20.0, 20000.0))", "range: Some((200.0, 2000.0))")
@@ -1482,15 +1478,14 @@ fn the_range_note_names_the_span_midi_sweeps() {
             modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("amp"))],
         )"#,
     );
-    use loom_core::ModuleNames;
     let (inner, node) = app
         .session
         .controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.level.factor-offset")
+        .find(|(_, n)| n.descriptor.id == level::SCALE.id)
         .unwrap();
-    let gain = node.parameter_index("factor").unwrap();
+    let gain = param!(level::SCALE, "factor").index();
     let spec = node.descriptor.params[gain];
     let control = loom_core::MidiControl {
         channel: 0,
@@ -1505,8 +1500,8 @@ fn the_range_note_names_the_span_midi_sweeps() {
     let fine = spec.in_range(loom_core::ParamRange::new(-0.1, 0.1));
     let note = format!(
         "Low and High are a share of {} to {}, the range exposed on Amp.",
-        crate::param::format(&fine, -0.1),
-        crate::param::format(&fine, 0.1)
+        crate::param::range_end(&fine, -0.1),
+        crate::param::range_end(&fine, 0.1)
     );
     let inner = inspector_text(&mut app, inner.0);
     assert!(inner.contains(&note), "{note} in {inner}");
@@ -1519,7 +1514,7 @@ fn the_range_note_names_the_span_midi_sweeps() {
 #[test]
 fn the_range_note_names_the_surface_that_sets_the_span() {
     for (voice, named) in [("(500.0, 1000.0)", "Voice"), ("(1.0, 10.0)", "Filter")] {
-        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
         let text = std::fs::read_to_string(root.join("nested-subtractive.ron")).unwrap();
         let text = text
             .replace("range: Some((20.0, 20000.0))", "range: Some((200.0, 2000.0))")
@@ -1574,7 +1569,6 @@ fn renaming_a_sub_patch_in_the_inspector() {
 /// Expose on it. At the top level they offer Expose on the front panel.
 #[test]
 fn the_inspector_offers_expose_and_shows_surface_rows() {
-    use loom_core::ModuleNames;
     let (mut ui, svf, cutoff) = nested_example_ui();
     let app = ui.app_mut();
     let filter_tile = app.session.hierarchy.id_at(&ModulePath::top(2), 5).unwrap();
@@ -1610,14 +1604,7 @@ fn the_inspector_offers_expose_and_shows_surface_rows() {
     let filter = ModulePath::top(2).child(5);
     app.show_level(&filter);
     app.session.selection = [svf.0].into_iter().collect();
-    let resonance = app
-        .session
-        .controller
-        .graph()
-        .node(svf)
-        .unwrap()
-        .parameter_index("resonance")
-        .unwrap();
+    let resonance = param!(filter::SVF, "resonance").index();
     match app.inspector_model() {
         Inspector::Module(rows) => {
             let row = |index: usize| rows.params.iter().find(|p| p.index == index).unwrap().clone();
@@ -1665,7 +1652,7 @@ fn the_inspector_offers_expose_and_shows_surface_rows() {
 fn select_takes_a_sub_patch_tile() {
     let mut args = crate::tests::app_args();
     args.patch = Some(
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/nested-subtractive.ron"),
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/nested-subtractive.ron"),
     );
     args.no_audio = true;
     args.select = vec![2];
@@ -1682,7 +1669,7 @@ fn select_takes_a_sub_patch_tile() {
 /// through the Filter tile's surface. Returns the LFO's id.
 fn lfo_inside_voice(app: &mut App, svf: ModuleId, cutoff: usize) -> ModuleId {
     app.show_level(&voice());
-    let lfo = app.modules.iter().copied().find(|d| d.id == "loom.mod.lfo").unwrap();
+    let lfo = app.modules.iter().copied().find(|d| d.id == lfo::LFO.id).unwrap();
     app.add_module(lfo, Point::new(100.0, 300.0));
     let id = ModuleId(*app.session.selection.iter().next().expect("the new module is selected"));
     app.assign(loom_core::OutputRef { module: id, port: 0 }, svf, cutoff);
@@ -1735,7 +1722,6 @@ fn unexposing_on_an_outer_surface_keeps_assignments_still_exposed_below() {
 /// follows it, and the old id is gone.
 #[test]
 fn a_retarget_onto_an_inner_parameter_keeps_the_matrix_selection() {
-    use loom_core::ModuleNames;
     let (mut ui, svf, cutoff) = nested_example_ui();
     let app = ui.app_mut();
     let note_pitch = loom_core::OutputRef {
@@ -1745,14 +1731,7 @@ fn a_retarget_onto_an_inner_parameter_keeps_the_matrix_selection() {
     // First an outer assignment onto a top-level parameter, then an inner
     // one onto the cutoff, so the inner one has the higher id.
     let scope = ModuleId(11);
-    let window = app
-        .session
-        .controller
-        .graph()
-        .node(scope)
-        .unwrap()
-        .parameter_index("window")
-        .unwrap();
+    let window = param!(display::SCOPE, "window").index();
     app.assign(note_pitch, scope, window);
     let outer = app.session.controller.graph().assignments().next().unwrap().0;
     let lfo = lfo_inside_voice(app, svf, cutoff);
@@ -1880,12 +1859,12 @@ fn ctrl_enter_in_a_focused_field_opens_nothing() {
 #[test]
 fn an_exposed_button_plays_and_saves_like_the_inner_button() {
     for momentary in [false, true] {
-        let mode = u8::from(momentary);
+        let mode = if momentary { "Momentary" } else { "Toggle" };
         let text = format!(
             r#"Patch(version: 1, subpatches: {{
             "switch": SubPatch(metadata: Metadata(name: "Switch"),
                 exposed: [Exposed(name: "Gate", module: 1, param: "on")],
-                modules: [PatchModule(id: 1, kind: "loom.control.button@1", params: {{"mode": {mode}.0}})]),
+                modules: [PatchModule(id: 1, kind: "loom.control.button@1", params: {{"mode": "{mode}"}})]),
         }}, modules: [
             PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("switch"), position: Some((200.0, 0.0))),
             PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
@@ -1899,17 +1878,19 @@ fn an_exposed_button_plays_and_saves_like_the_inner_button() {
         ui.move_to(pos);
         let before = ui.app().current_patch();
         ui.press();
-        let value = |ui: &Ui, name| {
+        let value = |ui: &Ui, key: loom_core::ParamKey| {
             let node = ui.app().session.controller.graph().node(id).unwrap();
-            node.params[node.descriptor.param_index(name).unwrap()]
+            assert!(key.is_of(node.descriptor));
+            node.params[key.index()]
         };
-        assert_eq!(value(&ui, if momentary { "hold" } else { "on" }), 1.0);
+        let (hold, on) = (param!(ui::BUTTON, "hold"), param!(ui::BUTTON, "on"));
+        assert_eq!(value(&ui, if momentary { hold } else { on }), 1.0);
         if momentary {
             assert_eq!(ui.app().current_patch(), before);
         }
         ui.release();
-        assert_eq!(value(&ui, "hold"), 0.0);
-        assert_eq!(value(&ui, "on"), if momentary { 0.0 } else { 1.0 });
+        assert_eq!(value(&ui, hold), 0.0);
+        assert_eq!(value(&ui, on), if momentary { 0.0 } else { 1.0 });
         assert_eq!(ui.app().current_patch() == before, momentary);
     }
 }
@@ -1934,12 +1915,7 @@ fn a_refused_hierarchy_change_returns_what_the_line_says() {
 #[test]
 fn the_scale_module_is_one_per_patch_and_lives_at_the_top_level() {
     let mut app = nested_app();
-    let scale = app
-        .modules
-        .iter()
-        .copied()
-        .find(|d| d.id == "loom.pitch.scale")
-        .unwrap();
+    let scale = app.modules.iter().copied().find(|d| d.id == pitch::SCALE.id).unwrap();
     let scales = |app: &App| {
         app.session
             .controller
@@ -2006,9 +1982,9 @@ fn the_browser_leaves_out_what_adding_refuses() {
         .modules
         .iter()
         .copied()
-        .find(|d| d.id == "loom.pitch.scale")
+        .find(|d| d.id == pitch::SCALE.id)
         .unwrap();
-    let transport = loom_modules::transport::TRANSPORT.id;
+    let transport = transport::TRANSPORT.id;
     let top = listed(&mut ui);
     assert_eq!(top.len(), all - 1, "only the Transport is left out");
     assert!(!top.contains(&transport));
@@ -2025,7 +2001,6 @@ fn the_browser_leaves_out_what_adding_refuses() {
     assert!(!inside.contains(&scale.id) && !inside.contains(&transport));
 
     ui.app_mut().show_level(&ModulePath::root());
-    ui.app_mut()
-        .add_module(&loom_modules::transport::TRANSPORT, Point::new(0.0, 800.0));
+    ui.app_mut().add_module(&transport::TRANSPORT, Point::new(0.0, 800.0));
     assert_eq!(ui.app().ui_snapshot().status, "This patch already has a Transport.");
 }

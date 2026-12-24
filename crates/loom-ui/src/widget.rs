@@ -11,8 +11,8 @@
 //!   keys an element around it takes first. A select's keys come here.
 //!   True when it took the key.
 //! - `key(data, cx, press) -> bool`: a key while it has the focus, at the
-//!   later step, after activation. A radio's and a slider's keys come
-//!   here. True when it took the key.
+//!   later step, after activation. A slider's and a number box's keys
+//!   come here. True when it took the key.
 //! - `step(data, cx, up) -> bool`: a screen reader's Increment (`up`) or
 //!   Decrement. True when the kind takes these actions at all.
 //! - `press(data, cx, bounds, point) -> bool`: a left press on it. True
@@ -20,8 +20,8 @@
 //! - `grabs(data) -> bool`: true when a left press on it is always its
 //!   own, so it is never the start of a drag from a drag source.
 //! - `arrange(data) -> Arrange`: how it arranges the elements inside it,
-//!   a part every kind in the registry has: a select and a radio sit
-//!   beside their labels, and a radio group is a column of its radios.
+//!   a part every kind in the registry has: a select sits beside its
+//!   label.
 //! - `sample() -> data`: one of it, for the test that checks every kind.
 //!
 //! The registry in `kind.rs` names each kind once, with its data type and
@@ -36,8 +36,7 @@
 //!
 //! What a widget does not decide is here too: the order in which the
 //! runtime offers a key to a widget, a field, and a scroll container is
-//! the runtime's key route, not any one kind's, and which radio comes after
-//! another in a group is the focus order's (`window/order.rs`).
+//! the runtime's key route, not any one kind's.
 
 pub(crate) use crate::kind::Widget;
 use crate::select::{Open, Select, Typed};
@@ -52,8 +51,6 @@ pub(crate) struct KeyPress<'a> {
     pub(crate) key: Key,
     /// The modifiers held with it.
     pub(crate) modifiers: Modifiers,
-    /// True when the key is held and this press repeats it.
-    pub(crate) repeat: bool,
     /// The text it types, if any.
     pub(crate) text: Option<&'a str>,
 }
@@ -62,11 +59,7 @@ impl<'a> KeyPress<'a> {
     /// The press `event` is, if it is a key press.
     pub(crate) fn of(event: &'a loom_ui_core::Event) -> Option<Self> {
         let loom_ui_core::Event::Key(loom_ui_core::KeyEvent::Pressed {
-            key,
-            modifiers,
-            repeat,
-            text,
-            ..
+            key, modifiers, text, ..
         }) = event
         else {
             return None;
@@ -74,21 +67,9 @@ impl<'a> KeyPress<'a> {
         Some(Self {
             key: *key,
             modifiers: *modifiers,
-            repeat: *repeat,
             text: text.as_deref(),
         })
     }
-}
-
-/// The stops on either side of a focused element in its focus group, as
-/// the focus order has them: the radios of its radio group, wrapping at
-/// the ends.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct GroupSteps {
-    /// The stop after it.
-    pub(crate) next: UiId,
-    /// The stop before it.
-    pub(crate) back: UiId,
 }
 
 /// Whether an element hears an event: two facts, which each kind combines
@@ -136,10 +117,9 @@ pub(crate) enum Effect {
     Choose,
     /// Close the open list with no choice.
     Close,
-    /// Move the focus to this element, with the ring.
-    Focus(UiId),
-    /// Click this element, as a press and release on it would.
-    Click(UiId),
+    /// Ask the app to open this number box for typing, starting with this
+    /// text or holding its value (`App::typing`).
+    Type(UiId, Option<String>),
 }
 
 /// What a widget's parts may use and change while they run: the element's
@@ -157,8 +137,6 @@ pub(crate) struct Cx<'a> {
     pub(crate) gate: Gate,
     /// The widgets' lasting state.
     pub(crate) lasting: Lasting<'a>,
-    /// Its neighbours in its focus group, for a key; `None` outside one.
-    pub(crate) group: Option<GroupSteps>,
     /// What the runtime does after the part returns.
     pub(crate) effects: Vec<Effect>,
 }
@@ -172,7 +150,6 @@ impl<'a> Cx<'a> {
             shift,
             gate,
             lasting,
-            group: None,
             effects: Vec::new(),
         }
     }
@@ -236,12 +213,9 @@ pub(crate) use draws_only;
 
 impl<A: crate::App> crate::Panels<'_, A> {
     /// Carries out what a widget's part asked for, in order: a slider's
-    /// reports go to the app together, as one batch. Returns the element
-    /// the focus should move to, which is the runtime's to move.
-    #[must_use]
-    pub(crate) fn apply(&mut self, effects: Vec<Effect>) -> Option<UiId> {
+    /// reports go to the app together, as one batch.
+    pub(crate) fn apply(&mut self, effects: Vec<Effect>) {
         let mut slid = Vec::new();
-        let mut focus = None;
         for effect in effects {
             match effect {
                 Effect::Slid(report) => slid.push(report),
@@ -249,16 +223,14 @@ impl<A: crate::App> crate::Panels<'_, A> {
                 Effect::Highlight(index) => self.highlight_option(index),
                 Effect::Choose => self.choose_highlighted(),
                 Effect::Close => self.close_select(),
-                Effect::Click(id) => {
-                    if let Some(message) = self.app.clicked(&id) {
+                Effect::Type(id, start) => {
+                    if let Some(message) = self.app.typing(&id, start.as_deref()) {
                         self.waker.send(message);
                     }
                 }
-                Effect::Focus(id) => focus = Some(id),
             }
         }
         self.report_slid(slid);
-        focus
     }
 }
 

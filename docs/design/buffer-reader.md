@@ -232,7 +232,7 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
     - **Opening** a patch with unkept audio leaves the slot empty, says so in the row, on the tile, and in the status bar (Words), and keeps the markers and the width.
 
     *Why:* a player may use a sound they may not share; the patch can still be shared, without it, and the name lets them find the file again.
-18. **Rights.** The reader needs each audio file to state its own title, author, licence, and source, which [module data](module-data.md) does not hold yet (A4b). Until it does, no module a player can add has an audio slot (`no_shipped_module_has_an_audio_slot` stays), so the reader is registered with the test modules (`--test-modules`) and offered to players only once A4b lands. *Why:* a patch's licence never covers the audio in it, and a player must see what they may do with a sound before they share it.
+18. **Rights.** The reader needs each audio file to state its own title, author, licence, and source, which [module data](module-data.md) does not hold yet (A4b). Until it does, no module a player can add takes an audio file (`no_shipped_module_takes_an_audio_file` stays, and the shipped wavetable slots hold [built-in tables only](module-data.md#built-in-tables-only)), so the reader is registered with the test modules (`--test-modules`) and offered to players only once A4b lands. *Why:* a patch's licence never covers the audio in it, and a player must see what they may do with a sound before they share it.
 19. **Before a patch with audio opens,** the app looks at its files and refuses one past a limit, before the old patch goes ([before a patch opens](module-data.md#before-a-patch-opens)). Nothing about this is new for the reader.
 
 ### Tests
@@ -263,7 +263,7 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
 - [x] No allocation in `process`, and the tests of rule 22 pass with the reader in them. Tests: `every_module_never_allocates`, and the walks. `reset.rs`, `copy_state.rs`, and `normals.rs` put `start` at 25% and `end` at 75% and fail if the reader's output is constant. `own_phase.rs` keeps the default markers and checks that the own phase moves the output and that a phase cable replaces it. `param_glide.rs` walks `level`, the one parameter the engine glides.
 - [ ] A search for "sampler" and one for "sample" find the reader (The module). Waits for A4b.
 - [ ] The reader has a help page from `loom modules --markdown`. Waits for A4b.
-- [ ] An example patch, `examples/patches/loop-from-a-file.ron`, plays a loop rendered from one of our own patches, with how it was made in its credit, and wiring notes in its description and help page, and loads with the shipped registry. Waits for A4b.
+- [ ] An example patch, `patch-library/patches/loop-from-a-file.ron`, plays a loop rendered from one of our own patches, with how it was made in its credit, and wiring notes in its description and help page, and loads with the shipped registry. Waits for A4b.
 
 ## Out of scope
 

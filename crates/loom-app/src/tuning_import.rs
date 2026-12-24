@@ -4,8 +4,9 @@
 //! today: an import sets it and picks Imported, in one undo step.
 
 use crate::App;
-use loom_core::{DataKind, ImportedTuning, ModuleId, SlotData, text::is_hidden};
+use loom_core::{DataKind, ImportedTuning, ModuleId, SlotData, param, text::is_hidden};
 use loom_host_desktop::scala_file::{ScalaReadError, read_scala};
+use loom_modules::pitch;
 use loom_patch::data::name;
 use loom_theory::scala::{PitchError, ScalaError, ScalaFile, ScalaReason};
 use std::path::{Path, PathBuf};
@@ -158,10 +159,11 @@ impl App {
     /// choice, when `module` is the Scale and Tuning module.
     fn imported_choice(&self, module: ModuleId) -> Option<(usize, f32)> {
         let node = self.session.controller.graph().node(module)?;
-        (node.descriptor.id == loom_core::SCALE_MODULE)
-            .then(|| node.descriptor.param_index("tuning"))
-            .flatten()
-            .map(|param| (param, loom_modules::pitch::IMPORTED as f32))
+        let tuning = param!(pitch::SCALE, "tuning");
+        tuning
+            .is_of(node.descriptor)
+            .then(|| tuning.index())
+            .map(|param| (param, pitch::IMPORTED as f32))
     }
 
     /// The tuning data slot `index` of `module` holds, if any.

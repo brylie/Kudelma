@@ -114,6 +114,26 @@ pub(super) struct EngineValue {
 /// it. Until then each place plays the table it played before, or its
 /// built-in table when it played none (rule 14).
 impl Controller {
+    /// Whether wavetable slot `index` of `module` holds a table that it does
+    /// not play yet: its levels wait to be built, and the old table plays
+    /// meanwhile (rule 14). False for any other slot.
+    pub fn levels_wait(&self, module: ModuleId, index: usize) -> bool {
+        let Some(key) = self.table_key(module, index) else {
+            return false;
+        };
+        self.tables
+            .get(&(module, index))
+            .is_none_or(|playing| playing.key.as_ref() != Some(&key))
+    }
+
+    /// The table that wavetable slot `index` of `module` holds, or `None`
+    /// for any other slot.
+    pub fn table_key(&self, module: ModuleId, index: usize) -> Option<TableKey> {
+        let node = self.graph.node(module)?;
+        let (data, spec) = (node.data.get(index)?, node.descriptor.data.get(index)?);
+        is_wavetable(spec).then(|| TableKey::of(data, spec))
+    }
+
     /// The tables that some wavetable slot holds and does not play yet, each
     /// once. A place is listed until the engine has its levels, so a build
     /// whose levels never reached it, as when the command queue was full, is

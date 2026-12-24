@@ -11,6 +11,20 @@ fn view() -> CurveView {
         size: (9, 6),
         x_word: "time".into(),
         y_word: "level".into(),
+        snap: [0, 0],
+        signal: None,
+        expands: true,
+        quarters: false,
+    }
+}
+
+/// `view` playing `signal`, with no expand mark, so a test of the curve's
+/// own picture counts only the curve.
+fn bare(signal: Option<SignalRole>) -> CurveView {
+    CurveView {
+        signal,
+        expands: false,
+        ..view()
     }
 }
 
@@ -20,7 +34,9 @@ fn data(top: f32) -> CurveData {
     CurveData {
         points: vec![[0.0, 0.0], [0.5, 0.4], [0.5, top], [1.0, 0.0]],
         line: vec![[0.0, 0.0], [0.25, 0.3], [0.5, 0.4], [0.5, top], [1.0, 0.0]],
+        bends: vec![0.0; 4],
         words: String::new(),
+        flags: Vec::new(),
     }
 }
 
@@ -49,8 +65,11 @@ fn tile(id: u32, x: f32) -> ModuleView {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                unused: None,
                 given_size: None,
                 takes_modulation: false,
+                level: false,
+                joined: None,
             }],
             ..PanelView::default()
         },
@@ -64,7 +83,7 @@ fn a_layout_maps_the_curve_and_back() {
     let rect = Rect::new(Point::new(100.0, 40.0), Size::new(9.0 * GRID, 6.0 * GRID));
     let layout = CurveLayout::new(rect, &DARK);
     let plot = layout.plot();
-    assert!(plot.x > rect.x && plot.y > rect.y, "inside the widget");
+    assert!(plot.x >= rect.x && plot.y >= rect.y, "inside the widget");
     assert!(
         plot.y + plot.height <= rect.y + rect.height - GRID,
         "above the caption row"
@@ -86,15 +105,17 @@ fn a_layout_maps_the_curve_and_back() {
     assert_eq!(layout.to_curve(Point::new(1e4, 1e4)), [1.0, 0.0]);
 }
 
-/// The picture is a box and a dot on each point, and one piece of line
-/// between each two places of the line, from the first point to the last.
+/// The picture is a box under the line, one piece of line between each two
+/// places of the line, from the first point to the last, and a dot on each
+/// point over the line.
 #[test]
 fn a_picture_is_its_box_its_points_and_its_line() {
     let rect = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
     let layout = CurveLayout::new(rect, &DARK);
-    let picture = curve_picture(&data(1.0), &layout, &DARK);
-    assert_eq!(picture.shapes.len(), 1 + 4);
+    let picture = curve_picture(&data(1.0), &bare(None), &layout, &DARK);
+    assert_eq!(picture.shapes.len(), 1);
     assert_eq!(picture.lines.len(), 4);
+    assert_eq!(picture.over.len(), 4);
     assert_eq!(picture.len(), 9);
     let (start, _) = picture.lines[0].ends();
     let (_, end) = picture.lines[3].ends();
@@ -105,8 +126,8 @@ fn a_picture_is_its_box_its_points_and_its_line() {
     assert_eq!(from.x, to.x);
     assert!(to.y < from.y);
     // An empty curve draws its box alone.
-    let empty = curve_picture(&CurveData::default(), &layout, &DARK);
-    assert_eq!((empty.shapes.len(), empty.lines.len()), (1, 0));
+    let empty = curve_picture(&CurveData::default(), &bare(None), &layout, &DARK);
+    assert_eq!((empty.shapes.len(), empty.lines.len(), empty.over.len()), (1, 0, 0));
 }
 
 /// Points closer across than `curve_point_room` on average draw no dots,
@@ -117,18 +138,20 @@ fn close_points_draw_their_line_alone() {
     let many = CurveData {
         points: (0..64).map(|i| [i as f32 / 63.0, (i % 2) as f32]).collect(),
         line: (0..64).map(|i| [i as f32 / 63.0, (i % 2) as f32]).collect(),
+        bends: vec![0.0; 64],
         words: String::new(),
+        flags: Vec::new(),
     };
     let small = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
-    let picture = curve_picture(&many, &CurveLayout::new(small, &DARK), &DARK);
+    let picture = curve_picture(&many, &bare(None), &CurveLayout::new(small, &DARK), &DARK);
     assert_eq!(
-        (picture.shapes.len(), picture.lines.len()),
-        (1, 63),
+        (picture.shapes.len(), picture.lines.len(), picture.over.len()),
+        (1, 63, 0),
         "the box and the line"
     );
     let wide = Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 400.0));
-    let picture = curve_picture(&many, &CurveLayout::new(wide, &DARK), &DARK);
-    assert_eq!(picture.shapes.len(), 1 + 64, "the box and a dot on each point");
+    let picture = curve_picture(&many, &bare(None), &CurveLayout::new(wide, &DARK), &DARK);
+    assert_eq!(picture.over.len(), 64, "a dot on each point");
 }
 
 /// Rule 7: a curve's picture is built when its data changes, never per
@@ -154,7 +177,11 @@ fn a_curve_builds_only_when_its_data_changes() {
     let frame = state.frame(&model, size, &cache);
     assert_eq!(builds() - before, 2);
     let geometry = frame.data.as_ref().expect("data geometry");
-    assert_eq!((geometry.shapes.len(), geometry.lines.len()), (2 * 5, 2 * 4));
+    assert_eq!(
+        (geometry.shapes.len(), geometry.lines.len(), geometry.over.len()),
+        // Each curve's four pieces and its expand mark's six strokes.
+        (2, 2 * (4 + 6), 2 * 4)
+    );
     let before = builds();
     let _ = state.frame(&model, size, &cache);
     state.camera.origin = Point::new(30.0, 10.0);
@@ -173,16 +200,16 @@ fn a_curve_builds_only_when_its_data_changes() {
     assert!(views.curve(2, 0).is_none());
     let model = CanvasModel::new(&scene, &none).values(&values).data(&views);
     let frame = state.frame(&model, size, &cache);
-    assert_eq!(frame.data.as_ref().map(|d| d.lines.len()), Some(4));
+    assert_eq!(frame.data.as_ref().map(|d| d.lines.len()), Some(4 + 6));
 }
 
-/// A curve is no control and takes no modulation, the keyboard passes it
-/// by while it has nothing to edit, and it is the size its panel gives it.
+/// A curve is no control and takes no modulation, but the keyboard stops
+/// on it, since its keys edit it, and it is the size its panel gives it.
 #[test]
-fn a_curve_is_no_focus_stop_and_no_control() {
+fn a_curve_is_a_focus_stop_and_no_control() {
     let widget = &tile(1, 0.0).panel.widgets[0];
     assert!(!widget.is_control());
-    assert!(!widget.is_focus_stop());
+    assert!(widget.is_focus_stop());
     assert_eq!(widget.size(), (9, 6));
 }
 
@@ -198,6 +225,7 @@ fn a_curve_s_hover_text_says_its_words() {
         0,
         CurveData {
             words: "4 points, time 0.00 to 1.00".into(),
+            flags: Vec::new(),
             ..data(1.0)
         },
     );
@@ -213,4 +241,215 @@ fn a_curve_s_hover_text_says_its_words() {
         .hover_content(&CanvasInput::default(), crate::hover::HoverTarget::Control(1, 0))
         .expect("a curve has hover text");
     assert_eq!(value, None);
+}
+
+/// `data(1.0)` with these flags, each `(point, shape)`, counted as markers
+/// in order.
+fn flagged(flags: &[(usize, FlagShape)]) -> CurveData {
+    CurveData {
+        flags: (flags.iter().enumerate())
+            .map(|(marker, &(point, shape))| CurveFlag {
+                marker,
+                label: format!("Marker {marker}"),
+                point,
+                shape,
+            })
+            .collect(),
+        ..data(1.0)
+    }
+}
+
+/// The layout every flag test uses.
+fn flag_layout() -> CurveLayout {
+    CurveLayout::new(
+        Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID)),
+        &DARK,
+    )
+}
+
+/// A flag's foot stands `curve_flag_stem` above its point on a stem; a span's
+/// start is right of the stem and its end left of it, so the two share one
+/// stem back to back, and a square is right of it.
+#[test]
+fn flags_stand_on_stems_back_to_back() {
+    let layout = flag_layout();
+    let controls = &DARK.canvas.controls;
+    let data = flagged(&[(1, FlagShape::Starts), (1, FlagShape::Ends), (0, FlagShape::Point)]);
+    let places = flag_places(&data, &layout, &DARK);
+    let at = layout.to_world([0.5, 0.4]);
+    let foot = places[0].flag.y + places[0].flag.height;
+    assert!(
+        (foot - (at.y - controls.curve_flag_stem)).abs() < 1e-4,
+        "its foot a stem above"
+    );
+    assert!((places[0].stem.center_x() - at.x).abs() < 1e-4);
+    assert_eq!(
+        (places[0].flag.x, places[0].left),
+        (at.x, false),
+        "a start right of its stem"
+    );
+    assert_eq!(places[1].flag.x + places[1].flag.width, at.x, "an end left of it");
+    assert!(places[1].left);
+    assert_eq!(places[0].stem, places[1].stem, "one stem");
+    let first = layout.to_world([0.0, 0.0]);
+    assert_eq!(
+        (places[2].flag.x, places[2].left),
+        (first.x, false),
+        "a square right of its stem"
+    );
+}
+
+/// At the box's edges a flag moves to stay inside it: one on a point at
+/// the top hangs below it, clear of the dot, one with no room on its side
+/// goes to the other side, and a second flag on a side stands further out.
+#[test]
+fn flags_stay_inside_the_box() {
+    let layout = flag_layout();
+    let plot = layout.plot();
+    let controls = &DARK.canvas.controls;
+    let data = flagged(&[
+        (2, FlagShape::Point),
+        (3, FlagShape::Starts),
+        (3, FlagShape::Point),
+        (0, FlagShape::Ends),
+    ]);
+    let places = flag_places(&data, &layout, &DARK);
+    let top = layout.to_world([0.5, 1.0]);
+    assert!(places[0].flag.y > top.y, "below a point at the top");
+    assert!(
+        places[0].flag.y + places[0].flag.height - top.y >= controls.curve_flag_stem - 1e-4,
+        "a stem's length away from the dot"
+    );
+    let last = layout.to_world([1.0, 0.0]);
+    assert!(places[1].left, "a start on the last point goes left");
+    assert_eq!(places[1].flag.x + places[1].flag.width, last.x);
+    assert!(places[2].left, "so does a square");
+    assert!(
+        (places[2].flag.y - (places[1].flag.y - controls.curve_flag[1])).abs() < 1e-4,
+        "one flag higher than the first on its side"
+    );
+    let first = layout.to_world([0.0, 0.0]);
+    assert!(!places[3].left, "an end on the first point goes right");
+    assert_eq!(places[3].flag.x, first.x);
+    for place in &places {
+        let flag = place.flag;
+        assert!(flag.x >= plot.x && flag.y >= plot.y, "{flag:?}");
+        assert!(
+            flag.x + flag.width <= plot.x + plot.width && flag.y + flag.height <= plot.y + plot.height,
+            "{flag:?}"
+        );
+    }
+}
+
+/// A flag whose point the curve lacks has no place, and the others keep
+/// their own flag's index.
+#[test]
+fn a_flag_off_the_curve_has_no_place() {
+    let places = flag_places(
+        &flagged(&[(9, FlagShape::Point), (1, FlagShape::Point)]),
+        &flag_layout(),
+        &DARK,
+    );
+    assert_eq!(places.iter().map(|place| place.index).collect::<Vec<_>>(), vec![1]);
+}
+
+/// Each flag adds its stem and its flag to the picture: a square is one
+/// shape, a pennant a few strips.
+#[test]
+fn a_picture_draws_each_flag() {
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
+    let layout = CurveLayout::new(rect, &DARK);
+    let plain = curve_picture(&data(1.0), &bare(None), &layout, &DARK).over.len();
+    let data = flagged(&[(0, FlagShape::Point), (1, FlagShape::Starts), (1, FlagShape::Ends)]);
+    let flagged = curve_picture(&data, &bare(None), &layout, &DARK).over.len();
+    assert!(flagged >= plain + 3 * 2, "{plain} then {flagged}");
+}
+
+/// A curve that names the signal its module plays draws its line in that
+/// signal's colour and its points as square handles in the value colour;
+/// one that names none draws both in the text colour.
+#[test]
+fn a_curve_takes_its_colour_from_its_signal() {
+    use loom_ui::paint::packed;
+    let layout = flag_layout();
+    let played = curve_picture(&data(1.0), &bare(Some(SignalRole::Modulation)), &layout, &DARK);
+    assert!(
+        played
+            .lines
+            .iter()
+            .all(|line| line.colour() == packed(DARK.roles.modulation))
+    );
+    let points = &played.over;
+    assert_eq!(points.len(), 4);
+    assert!(points.iter().all(|point| point.fill() == packed(DARK.roles.value)));
+    // The edge is inside the square, so the fill is as wide as a dot.
+    let side = DARK.canvas.controls.curve_point + 2.0 * DARK.canvas.controls.handle_edge_width;
+    assert!(points.iter().all(|point| point.rect()[2] == side));
+    let plain = curve_picture(&data(1.0), &bare(None), &layout, &DARK);
+    assert!(
+        plain
+            .lines
+            .iter()
+            .all(|line| line.colour() == packed(DARK.surfaces.text))
+    );
+    assert!(
+        plain
+            .over
+            .iter()
+            .all(|point| point.fill() == packed(DARK.surfaces.text))
+    );
+}
+
+/// The expand mark is six strokes in a square at
+/// the right end of the caption row, under the box and lined up with its
+/// right edge; a larger view's layout has none (panel-widgets.md, Larger
+/// view).
+#[test]
+fn the_expand_mark_sits_under_the_box_at_its_right_end() {
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
+    let layout = CurveLayout::new(rect, &DARK);
+    let mark = layout.expand().expect("a tile's curve has a caption row");
+    let plot = layout.plot();
+    assert!(mark.y >= plot.y + plot.height, "the mark is under the box");
+    assert!((mark.x + mark.width - (plot.x + plot.width)).abs() < 1e-3);
+    assert!(mark.y + mark.height <= rect.y + rect.height);
+    let target = layout.expand_target(24.0).unwrap();
+    assert!((target.width - 24.0).abs() < 1e-3 && target.center().distance(mark.center()) < 1e-3);
+    let plain = curve_picture(&data(1.0), &bare(None), &layout, &DARK);
+    let marked = curve_picture(&data(1.0), &view(), &layout, &DARK);
+    assert_eq!(marked.lines.len(), plain.lines.len() + 6);
+    // Every stroke ends inside the mark's square.
+    assert!(marked.lines[plain.lines.len()..].iter().all(|line| {
+        let (from, to) = line.ends();
+        [from, to].iter().all(|end| {
+            end.x >= mark.x - 1e-3
+                && end.x <= mark.x + mark.width + 1e-3
+                && end.y >= mark.y - 1e-3
+                && end.y <= mark.y + mark.height + 1e-3
+        })
+    }));
+    assert!(CurveLayout::in_plot(plot, &DARK).expand().is_none());
+}
+
+/// A curve with its quarters draws six grid lines under its own line, at
+/// a quarter, a half, and three quarters each way, inside its box.
+#[test]
+fn a_curve_s_quarters_are_six_lines_under_it() {
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
+    let layout = CurveLayout::new(rect, &DARK);
+    let plain = curve_picture(&data(1.0), &bare(None), &layout, &DARK);
+    let quarters = CurveView {
+        quarters: true,
+        ..bare(None)
+    };
+    let gridded = curve_picture(&data(1.0), &quarters, &layout, &DARK);
+    assert_eq!(gridded.lines.len(), plain.lines.len() + 6);
+    // The grid first, so the curve's line is drawn over it.
+    assert_eq!(gridded.lines[6..], plain.lines[..]);
+    let (from, to) = gridded.lines[0].ends();
+    let middle = layout.to_world([0.25, 0.5]);
+    assert!(
+        (from.x - middle.x).abs() < 1e-3 && (to.x - middle.x).abs() < 1e-3,
+        "an upright line at a quarter"
+    );
 }

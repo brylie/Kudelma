@@ -2,6 +2,7 @@
 //! generation that moves on every move.
 
 use super::*;
+use loom_modules::test_modules;
 
 /// A grid has no current cell until one moves there; each grid keeps its
 /// own, and every move, back to the same cell too, moves the generation.
@@ -39,7 +40,7 @@ fn sequence() -> (crate::ui_test::Ui, usize) {
     ui.centre_on(1);
     ui.zoom_canvas(1.0);
     let _ = ui.redraw();
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     let grid = widgets.iter().position(|w| w.data_slot() == Some("pattern")).unwrap();
     (ui, grid)
 }

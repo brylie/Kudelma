@@ -229,7 +229,6 @@ pub(crate) fn paint_drop(marks: &DropMarks, painter: &mut dyn Painter) {
                 size: ghost.text,
                 line_height: style.type_scale.line_height,
                 weight: Weight::Regular,
-                tabular: false,
             },
             wrap: false,
             colour: style.surfaces.text,
@@ -239,6 +238,7 @@ pub(crate) fn paint_drop(marks: &DropMarks, painter: &mut dyn Painter) {
     if let Some(place) = &marks.place {
         painter.begin_layer(place.clip);
         let outline = Quad {
+            relief: Default::default(),
             rect: place.rect,
             fill: Color::TRANSPARENT,
             border: edge,
@@ -251,6 +251,7 @@ pub(crate) fn paint_drop(marks: &DropMarks, painter: &mut dyn Painter) {
         // outline never touches it.
         let half = edit.drop_ring / 2.0;
         painter.quad(Quad {
+            relief: Default::default(),
             rect: place.rect.expand(half),
             border: style.surfaces.tile,
             border_width: edit.drop + edit.drop_ring,

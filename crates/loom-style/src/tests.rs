@@ -28,6 +28,7 @@ fn the_walk_reaches_every_field_of_every_group() {
         ("type_scale", TypeScale::LEAVES),
         ("faces", Faces::LEAVES),
         ("icons", Icons::LEAVES),
+        ("picture", Picture::LEAVES),
     ];
     for (group, leaves) in expected {
         assert_eq!(walked.get(group).copied().unwrap_or(0), leaves, "{group}");
@@ -206,7 +207,7 @@ fn the_chromes_marks_are_strokes() {
             .map(|(_, kind, value)| (*kind, value.number().unwrap_or_default()))
             .unwrap_or_else(|| panic!("{want}"))
     };
-    for path in ["chrome.field.border", "chrome.check.border", "chrome.radio.ring"] {
+    for path in ["chrome.field.border", "chrome.check.border"] {
         let (kind, width) = token(path);
         assert_eq!(kind, Kind::Stroke, "{path}");
         assert!(width >= crate::floors::MARK_WIDTH, "{path}: {width}");
@@ -216,7 +217,7 @@ fn the_chromes_marks_are_strokes() {
 }
 
 /// The edge of the body of a canvas control a player operates (a number, a
-/// select, a toggle, a segment, a button, a radio, an XY pad) and the XY
+/// select, a toggle, a button, an XY pad) and the XY
 /// pad's live ring are marks, kind Stroke at the mark width or more, as
 /// the knob's ring is; a display box's edge only separates, and is a Rule
 /// (visual-system.md, Which lines are marks; E6).
@@ -258,7 +259,10 @@ fn icon_paths_use_only_lines_curves_and_arcs() {
             assert!(!stroke.is_empty() || !fill.is_empty(), "{path} draws something");
         }
     });
-    assert_eq!(seen, 12, "nine family icons, two triangles, and the drop arrow");
+    assert_eq!(
+        seen, 24,
+        "nine family icons, the question mark, two triangles, the drop arrow, the window's five button icons, Help, the submenu's mark, the Outline's open mark, Remove, and the two pins"
+    );
 }
 
 /// The icons are at least 3:1 on what they sit on: a family icon on the

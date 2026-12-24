@@ -71,22 +71,20 @@ Modules so far: phase generator, sine, band-limited saw, noise, state variable f
 
 ### Download
 
-Get the file for your computer from the [latest release](https://github.com/brylie/LoomDSP/releases/latest), extract it (unzip it, or unpack the `.tar.gz` on Linux), and open LoomDSP.
+Get the file for your computer from the [releases page](https://github.com/brylie/LoomDSP/releases).
 
 | System | File |
 |---|---|
-| macOS, Apple Silicon (M1 and newer) | `LoomDSP-...-macos-arm64.zip` |
-| macOS, Intel | `LoomDSP-...-macos-x86_64.zip` |
-| Windows | `LoomDSP-...-windows-x86_64.zip` |
+| macOS, Apple Silicon (M1 and newer) | `LoomDSP-...-macos-arm64.dmg` |
 | Linux | `LoomDSP-...-linux-x86_64.tar.gz` |
 
-These early alpha builds are not signed yet, so macOS and Windows warn the first time. Each download has a `README.txt` with the steps:
+There is no download yet for Intel Macs or Windows, so [build it yourself](#build-it-yourself) there.
 
-- **macOS:** right-click `LoomDSP.app`, choose **Open**, then **Open** again.
-- **Windows:** double-click `loom-app.exe`. On the "Windows protected your PC" screen, choose **More info**, then **Run anyway**.
-- **Linux:** run `./loom-app` in a terminal.
+- **macOS:** open the `.dmg` file. A window shows LoomDSP and your Applications folder: drag LoomDSP onto Applications, then open it from there. The first time, macOS asks whether to open an app from the internet; choose **Open**.
+- **macOS, unsigned build:** the release notes say whether a release is signed. If it is not, open LoomDSP from Applications. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside LoomDSP. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
+- **Linux:** unpack the `.tar.gz` file and run `./loom-app` in a terminal. Its `README.txt` has the same steps.
 
-Open `examples/patches/subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `examples/patches/polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
+Get a patch to start from: the Linux download has them in `patch-library/patches`, and every patch is in the [patch library](https://brylie.github.io/LoomDSP/library/). Open `subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
 
 ### Build it yourself
 
@@ -98,7 +96,7 @@ If there is no download for your system, or you want the newest changes, build L
 
 ```sh
 cd LoomDSP
-cargo run --release -p loom-app -- examples/patches/subtractive.ron
+cargo run --release -p loom-app -- patch-library/patches/subtractive.ron
 ```
 
 If you used the ZIP, type `cd LoomDSP-main` instead.
@@ -111,10 +109,10 @@ More things to try:
 
 ```sh
 # Feedback FM: an oscillator that modulates itself
-cargo run --release -p loom-app -- examples/patches/fm-feedback.ron
+cargo run --release -p loom-app -- patch-library/patches/fm-feedback.ron
 
 # An 8-voice polysynth: hold a chord on a MIDI keyboard
-cargo run --release -p loom-app -- examples/patches/polysynth.ron
+cargo run --release -p loom-app -- patch-library/patches/polysynth.ron
 
 # No keyboard? On macOS and Linux, make a virtual one, then type `on 60`, `on 64`, and `on 67`
 cargo run --release -p loom-cli -- midi-port "Loom Pad"
@@ -126,28 +124,25 @@ cargo run --release -p loom-app
 cargo run --release -p loom-cli -- modules
 
 # Play a patch from the terminal with your MIDI keyboard, or hold one note
-cargo run --release -p loom-cli -- play examples/patches/fm-feedback.ron --note 57
+cargo run --release -p loom-cli -- play patch-library/patches/fm-feedback.ron --note 57
 
 # Render three notes, one after another, to a WAV file
-cargo run --release -p loom-cli -- render examples/patches/subtractive.ron -o out.wav --note 48 --note 55 --note 60
+cargo run --release -p loom-cli -- render patch-library/patches/subtractive.ron -o out.wav --note 48 --note 55 --note 60
 
 # Show where the engine found feedback loops
-cargo run --release -p loom-cli -- check examples/patches/fm-feedback.ron
+cargo run --release -p loom-cli -- check patch-library/patches/fm-feedback.ron
 
 # Rewire the patch 20 times a second while it plays, and count dropouts
-cargo run --release -p loom-cli -- stress examples/patches/subtractive.ron --seconds 600
+cargo run --release -p loom-cli -- stress patch-library/patches/subtractive.ron --seconds 600
 ```
 
 ## Get involved
 
-You do not need to write code to help.
+LoomDSP does not accept pull requests from outside the project. The maintainer and the AI agents they direct write the code and docs ([why](CONTRIBUTING.md), [AI policy](AI_POLICY.md)). You can still help a lot:
 
 - **Try it and tell us.** Patch something, then open an [issue](https://github.com/brylie/LoomDSP/issues) with what felt good and what got in the way.
-- **Share a patch** or tell us which modules you want next.
-- **Improve the docs and explainers.** If something confused you, it will confuse the next person too.
-- **Write a module.** LoomDSP is built in Rust, and most [`good first issue`](https://github.com/brylie/LoomDSP/labels/good%20first%20issue) tasks are new modules, each with a spec and a test harness that checks it for you.
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started. AI-assisted contributions are welcome under our [AI contribution policy](AI_POLICY.md). During October, issues labelled [`hacktoberfest`](https://github.com/brylie/LoomDSP/labels/hacktoberfest) count for Hacktoberfest.
+- **Report a bug**, or a doc or explainer that confused you. It will confuse the next person too.
+- **Share a patch** or tell us which modules you want next, in an issue or in [Discussions](https://github.com/brylie/LoomDSP/discussions).
 
 ## Documentation
 
@@ -169,7 +164,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started. AI-assisted contribution
 | `crates/loom-modules` | Built-in modules, integration tests, and benchmarks. |
 | `crates/loom-patch` | RON patch format: load and save. |
 | `crates/loom-rt` | Small real-time helpers (denormal flushing, smoothing). Reusable outside LoomDSP. |
-| `crates/loom-analysis` | Measurements on recorded audio, for `loom analyze` and audio QA tests, and reading and writing WAV files. |
+| `crates/loom-analysis` | Measurements on recorded audio and on single notes, for `loom analyze`, audio QA tests, and the instrument lab, and reading and writing WAV files. |
 | `crates/loom-test` | The module test harness, for tests only. |
 | `crates/loom-midi` | Short MIDI messages and MIDI clock timing, with no device I/O. |
 | `crates/loom-codecs` | Audio file formats: FLAC, and reading WAV, in safe Rust with no dependencies ([ADR-0061](docs/adr/0061-our-own-audio-codecs.md)). |
@@ -179,7 +174,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started. AI-assisted contribution
 | `crates/loom-ui` | Our own UI layer: the runtime, layout, panels and widgets, focus, the accessibility tree, text painting, and the `winit` window shell ([UI layer spec](docs/design/ui-layer.md), [how it works](docs/learn/how-the-ui-layer-works.md)). |
 | `crates/loom-canvas` | The patch canvas: input and GPU drawing as plain code, hosted by `loom-ui` ([ADR-0010](docs/adr/0010-own-patch-canvas.md)). |
 | `crates/loom-app` | The desktop app: canvas, inspector, live audio and MIDI. |
-| `examples/patches` | Example patches. |
+| `crates/loom-lab` | The instrument lab, a developer tool to play, see, and measure a sound algorithm alone ([spec](docs/design/instrument-lab.md)). |
+| `patch-library/patches` | Example patches. |
 | `docs` | Guides, explainers, requirements, roadmap, ADRs, specifications, and benchmarks. |
 
 </details>
@@ -187,6 +183,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started. AI-assisted contribution
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE). Patches you create are yours, under any licence you choose.
+
+The interface is set in [Inter](https://github.com/rsms/inter) by the Inter Project Authors, bundled under the SIL Open Font License 1.1 ([crates/loom-ui/fonts/inter](crates/loom-ui/fonts/inter/README.md)).
 
 ## Contributors ✨
 
@@ -211,4 +209,4 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
 
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
-This project follows the [all-contributors](https://github.com/all-contributors/all-contributors) specification. Contributions of any kind welcome!
+This project follows the [all-contributors](https://github.com/all-contributors/all-contributors) specification.

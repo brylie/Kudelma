@@ -14,16 +14,19 @@ An algorithm is a plain struct that holds state. Usually `tick` processes one sa
 use loom_dsp::filter::svf::{Coefficients, Svf};
 use loom_dsp::oscillator::Saw;
 use loom_dsp::phase::Phasor;
+use loom_dsp::saw_table::SawTable;
 
 const SAMPLE_RATE: f32 = 48_000.0;
 
 let step = Phasor::step_for(110.0, SAMPLE_RATE);
 let coefficients = Coefficients::new(800.0, 0.5, SAMPLE_RATE);
+// The saw's band-limited levels. Build it once and share it.
+let table = SawTable::new();
 let (mut phasor, mut saw, mut filter) = (Phasor::new(), Saw::new(), Svf::new());
 
 let mut output = [0.0; 512];
 for sample in &mut output {
-    let wave = saw.tick(phasor.tick(step));
+    let wave = saw.tick(&table, phasor.tick(step));
     *sample = filter.tick(wave, coefficients).low;
 }
 assert!(output.iter().all(|sample| sample.is_finite()));

@@ -9,7 +9,7 @@
 
 use loom_core::{
     Channels, EngineConfig, EngineParts, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
-    Polarity, PortDefault, PortIo, PortSpec, ProcessContext, Registry, SignalType, create_engine,
+    Polarity, PortDefault, PortIo, PortSpec, ProcessContext, Registry, SignalType, create_engine, output,
 };
 use std::sync::Arc;
 
@@ -161,9 +161,9 @@ fn non_finite_sources_give_finite_parameters() {
             mut engine,
             ..
         } = create_engine(Arc::new(registry), config);
-        let bad = controller.add_module("test.bad").unwrap();
-        let watch = controller.add_module("test.watch").unwrap();
-        let source = controller.output_ref(bad, "out").unwrap();
+        let bad = controller.add_module(&BAD).unwrap();
+        let watch = controller.add_module(&WATCH).unwrap();
+        let source = controller.output(bad, output!(BAD, "out")).unwrap();
         controller.add_assignment(source, watch, 0, 0.5).unwrap();
         // Two assignments on one parameter: infinity plus minus infinity
         // is NaN.
@@ -205,10 +205,10 @@ fn setting_blends_from_a_non_finite_source_stay_finite() {
             mut engine,
             ..
         } = create_engine(Arc::new(registry), config);
-        let bad = controller.add_module("test.bad").unwrap();
-        let watch = controller.add_module("test.watch").unwrap();
-        let calm = controller.add_module("test.watch").unwrap();
-        let source = controller.output_ref(bad, "out").unwrap();
+        let bad = controller.add_module(&BAD).unwrap();
+        let watch = controller.add_module(&WATCH).unwrap();
+        let calm = controller.add_module(&WATCH).unwrap();
+        let source = controller.output(bad, output!(BAD, "out")).unwrap();
         let first = controller.add_assignment(source, watch, 0, 0.5).unwrap();
         let second = controller.add_assignment(source, watch, 1, 0.5).unwrap();
         controller.commit().unwrap();
@@ -231,7 +231,7 @@ fn setting_blends_from_a_non_finite_source_stay_finite() {
         play(&mut engine, 64);
         controller.set_assignment_enabled(second, true).unwrap();
         play(&mut engine, 512);
-        let calm = controller.output_ref(calm, "out").unwrap();
+        let calm = controller.output(calm, output!(WATCH, "out")).unwrap();
         controller.retarget_assignment(first, calm, watch, 0).unwrap();
         controller.commit().unwrap();
         play(&mut engine, 512);

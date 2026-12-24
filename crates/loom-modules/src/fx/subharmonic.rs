@@ -7,7 +7,7 @@ use loom_core::role::roles;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
     Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType,
-    Widget,
+    Widget, param_index,
 };
 use loom_dsp::subharmonic::{DIVISIONS, Subharmonic as Tracker};
 use loom_rt::Smoothed;
@@ -80,7 +80,10 @@ pub static SUBHARMONIC: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Subharmonic::new(config))),
     // A unit of margin each side, so the edge labels fit. Division is a
     // count, so a number tile, level with the knob's dial, as on the Delay.
-    panel: Panel::new(12, 3, &[Widget::number(1, 1, "division"), Widget::knob(8, 0, "mix")])
+    panel: Panel::new(7, 3, &[
+            Widget::number(0, 0, "division").wide(3),
+            Widget::knob(4, 0, "mix"),
+        ])
     .spoken(spoken_line),
     displays: &[DisplaySpec {
         name: "sub_frequency",
@@ -132,8 +135,8 @@ struct Subharmonic {
 }
 
 impl Subharmonic {
-    const DIVISION: usize = SUBHARMONIC.param_index("division").unwrap();
-    const MIX: usize = SUBHARMONIC.param_index("mix").unwrap();
+    const DIVISION: usize = param_index!(SUBHARMONIC, "division");
+    const MIX: usize = param_index!(SUBHARMONIC, "mix");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = SUBHARMONIC.params;

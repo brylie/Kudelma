@@ -1,6 +1,7 @@
 use super::*;
 use crate::{FlatIds, Hierarchy, ModulePath};
 use loom_core::{Controller, EngineConfig, EngineParts, ModuleId, create_engine};
+use loom_modules::{display, env, filter, voice};
 use std::path::PathBuf;
 
 /// The facts of parameter, display, or output `item` of the module `kind`.
@@ -19,9 +20,9 @@ fn load(patch: &Patch) -> (Controller, Hierarchy) {
 
 /// Every example patch that holds a sub-patch.
 fn examples() -> Vec<Patch> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut found = Vec::new();
-    for folder in ["patches", "dev"] {
+    for folder in ["patch-library/patches", "examples/dev"] {
         let folder = root.join(folder);
         let entries = std::fs::read_dir(&folder).unwrap_or_else(|e| panic!("{}: {e}", folder.display()));
         for entry in entries {
@@ -133,7 +134,10 @@ fn the_file_and_the_live_patch_agree_on_every_shape() {
         .collect();
     assert_eq!(
         facts["Cutoff"].own,
-        WidgetKind::Fader { vertical: true },
+        WidgetKind::Fader {
+            vertical: true,
+            meters: None
+        },
         "a nested item takes the widget it has on that surface"
     );
     assert_eq!(facts["Scope"].own, WidgetKind::Meter);
@@ -164,7 +168,7 @@ fn a_loop_of_definitions_ends() {
 /// group.
 #[test]
 fn a_number_shows_as_a_number() {
-    let cutoff = module("loom.filter.multimode", &ItemRef::param("cutoff"));
+    let cutoff = module(filter::SVF.id, &ItemRef::param("cutoff"));
     for kind in [
         PanelKind::Knob,
         PanelKind::Fader,
@@ -189,12 +193,12 @@ fn a_number_shows_as_a_number() {
 /// signal, and a trigger its light only.
 #[test]
 fn a_display_shows_as_a_display() {
-    let level = module("loom.mod.envelope", &ItemRef::display("level"));
+    let level = module(env::ENVELOPE.id, &ItemRef::display("level"));
     for kind in [PanelKind::Light, PanelKind::Readout, PanelKind::Meter] {
         assert!(level.shown_as(kind).is_some(), "{kind:?}");
     }
     assert_eq!(level.shown_as(PanelKind::Scope), None);
-    let scope = module("loom.display.scope", &ItemRef::output("out"));
+    let scope = module(display::SCOPE.id, &ItemRef::output("out"));
     assert_eq!(scope.own, WidgetKind::Scope);
     assert_eq!(scope.shown_as(PanelKind::Meter), Some(WidgetKind::Meter));
     assert_eq!(scope.shown_as(PanelKind::Light), None);
@@ -235,26 +239,18 @@ fn every_item_shows_as_its_own_widget() {
     }
 }
 
-/// Named choices show as a segmented control for two to four, as radio
-/// buttons for five, and as a select list for any number, whatever the
-/// module's own widget is, so a saved panel that names one of them keeps it.
+/// Named choices show as a select list for any number, never as a row of
+/// buttons (ui-layer.md, rule 9), whatever the module's own widget is.
 #[test]
-fn choices_show_as_the_widgets_their_number_allows() {
-    let offered = |facts: &ItemFacts| {
-        [PanelKind::Segmented, PanelKind::Radio, PanelKind::Select].map(|kind| facts.shown_as(kind).is_some())
-    };
-    let mut facts = module("loom.voice.merge", &ItemRef::param("mode"));
+fn choices_show_as_a_select_list() {
+    let mut facts = module(voice::MERGE.id, &ItemRef::param("mode"));
     assert_eq!(facts.choices, 5);
     assert_eq!(facts.own, WidgetKind::Select);
-    for (choices, expected) in [
-        (2, [true, false, true]),
-        (4, [true, false, true]),
-        (5, [false, true, true]),
-        (6, [false, false, true]),
-    ] {
+    for choices in [2, 4, 5, 6] {
         facts.choices = choices;
         facts.values = choices;
-        assert_eq!(offered(&facts), expected, "{choices} choices");
+        assert!(facts.shown_as(PanelKind::Select).is_some(), "{choices} choices");
+        assert!(facts.shown_as(PanelKind::Knob).is_none(), "{choices} choices");
     }
 }
 
@@ -295,9 +291,9 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
     const COUNT: u32 = 5_000;
     let mut many = crate::SubPatch::new("Many");
     for id in 1..=COUNT {
-        many.modules
-            .push(crate::PatchModule::new(id, "loom.filter.multimode@2"));
+        many.modules.push(crate::PatchModule::new(id, filter::SVF.kind()));
         many.exposed.push(Exposed {
+            hover: None,
             name: format!("Cutoff {id}"),
             module: id,
             item: ItemRef::param("cutoff"),
@@ -309,10 +305,24 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
     LOOKED.with(|looked| looked.set(0));
     let items = patch.item_facts(&loom_modules::registry(), "many");
     assert_eq!(items.len(), COUNT as usize);
-    assert_eq!(
-        items[4_999].1,
-        module("loom.filter.multimode", &ItemRef::param("cutoff"))
-    );
+    assert_eq!(items[4_999].1, module(filter::SVF.id, &ItemRef::param("cutoff")));
     let looked = LOOKED.with(std::cell::Cell::get);
     assert!(looked > 0 && looked < 4 * COUNT as usize, "{looked}");
+}
+
+/// A face that stands for a place counted from 1 shows it as a number
+/// readout where it is exposed: the Counter's `step` and Step Select's.
+/// One that stands for a level shows it as a light: the Envelope's
+/// `level` (module-faces.md, Counting steps, The lamp column).
+#[test]
+fn an_exposed_face_shows_a_step_as_a_number() {
+    use loom_modules::logic;
+    for (kind, name) in [(logic::COUNTER.id, "step"), (logic::STEP_SELECT.id, "step")] {
+        let facts = module(kind, &ItemRef::display(name));
+        assert_eq!(facts.own, NUMBER_READOUT, "{kind}");
+    }
+    assert_eq!(
+        module(env::ENVELOPE.id, &ItemRef::display("level")).own,
+        WidgetKind::Light
+    );
 }

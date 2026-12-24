@@ -102,3 +102,24 @@ pub fn rms(samples: &[f32]) -> f64 {
 pub fn harmonic_db(c: crate::fft::Complex, rms: f64) -> f64 {
     20.0 * (2f64.sqrt() * c.re.hypot(c.im) / rms).log10()
 }
+
+/// Every subnormal number in `state`, read from how it prints itself. A processor
+/// is slow with them, so an instrument that has died away holds none.
+pub fn subnormals(state: &impl std::fmt::Debug) -> Vec<String> {
+    format!("{state:?}")
+        .split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')))
+        .filter(|word| word.parse::<f32>().is_ok_and(f32::is_subnormal))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The level of `sound` near `hz`, in decibels, through a Hann window.
+pub(crate) fn level_at(rate: f32, sound: &[f32], hz: f32) -> f32 {
+    let turn = f64::from(core::f32::consts::TAU * hz / rate);
+    let (re, im) = sound.iter().enumerate().fold((0.0, 0.0), |(re, im), (i, x)| {
+        let window = 1.0 - (core::f64::consts::TAU * i as f64 / sound.len() as f64).cos();
+        let (sin, cos) = (turn * i as f64).sin_cos();
+        (re + f64::from(*x) * window * cos, im + f64::from(*x) * window * sin)
+    });
+    20.0 * re.hypot(im).log10() as f32
+}

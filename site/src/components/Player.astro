@@ -1,0 +1,172 @@
+---
+// Plays a patch with the LoomDSP engine in the page (docs/design/web-player.md).
+// Nothing is downloaded until Start. Without JavaScript, the panel says so.
+import Cover from "./Cover.astro";
+import { preview } from "../lib/preview.js";
+
+interface Props {
+  stem: string;
+  example?: boolean;
+  name: string;
+  /** Parameters of modules at the patch's top level, by the patch file's IDs. */
+  controls: { name: string; module: number; param: string }[];
+}
+const { stem, name, controls, example = false } = Astro.props;
+const path = `${example ? "examples" : "library/patches"}/${stem}.ron`;
+const base = import.meta.env.BASE_URL;
+const settings = preview(path, controls, example);
+---
+<div
+  class="player"
+  data-stem={example ? undefined : stem}
+  data-example={example ? stem : undefined}
+  data-controls={JSON.stringify(settings.map(({ module, param }) => ({ module, param })))}
+  role="group"
+  aria-label={`${name}, live`}>
+  <div class="transport">
+    <div>
+      <p class="patch-label">Live patch</p>
+      {example ? <strong>{name}</strong> : <a href={`${base}library/${stem}/`}>{name} <span aria-hidden="true">↗</span></a>}
+    </div>
+    <button type="button" class="button start" hidden><span>Start</span></button>
+  </div>
+  {example ? (
+    <a class="cover" href={`${base}examples/${stem}.svg`} target="_blank" rel="noopener">
+      <img src={`${base}examples/${stem}.svg`} alt={`Open the patch map for ${name} in a new tab`} loading="lazy" />
+      <canvas width="1200" height="180" aria-hidden="true"></canvas>
+    </a>
+  ) : <Cover stem={stem} name={name} eager />}
+  <div class="panel">
+    {settings.map(({ name, value, position }, index) => (
+      <div class="slider">
+        <label for={`turn-${index}`}>{name}</label>
+        <output for={`turn-${index}`}>{value}</output>
+        <input id={`turn-${index}`} type="range" min="0" max="1" step="0.01"
+          style={`--position: ${position * 100}%`} value={position} aria-valuetext={value} disabled>
+      </div>
+    ))}
+  </div>
+  <div class="playback">
+    <noscript>Live playback needs JavaScript.</noscript>
+    <p class="hint" role="status" hidden>Start loads the engine (about 1.3 MB).</p>
+    <a class="download" href={base + path} download>Download patch ↓</a>
+  </div>
+</div>
+
+<script>
+  import { scopeDisplay } from "../lib/scope";
+  import { fadeOut, LEVEL, open, output, type State } from "../lib/live";
+
+  for (const player of document.querySelectorAll<HTMLElement>(".player")) {
+    const { stem, example, controls } = player.dataset;
+    const button = player.querySelector<HTMLButtonElement>(".start")!;
+    const label = button.querySelector("span")!;
+    const sliders = [...player.querySelectorAll("input")];
+    const outputs = [...player.querySelectorAll("output")];
+    const status = player.querySelector<HTMLElement>("[role=status]")!;
+    const canvas = player.querySelector("canvas")!;
+    const display = scopeDisplay(canvas);
+    status.hidden = button.hidden = false;
+    let audio: AudioContext | null = null;
+    let node: AudioWorkletNode | null = null;
+    let level: GainNode | null = null;
+    let scope: AnalyserNode | null = null;
+    let playing = false;
+    /** The load under way. Another sound aborts it. */
+    let loading: AbortController | null = null;
+
+    const show = ({ index, position, value }: State, move: boolean) => {
+      const words = new TextDecoder().decode(value);
+      if (move) sliders[index].value = String(position);
+      sliders[index].style.setProperty("--position", `${sliders[index].valueAsNumber * 100}%`);
+      sliders[index].setAttribute("aria-valuetext", words);
+      outputs[index].textContent = words;
+    };
+
+    const set = (on: boolean) => {
+      playing = on;
+      player.classList.toggle("running", on);
+      display(on ? scope : null);
+      label.textContent = on ? "Stop" : "Start";
+      button.removeAttribute("aria-busy");
+    };
+
+    const close = () => {
+      loading?.abort();
+      loading = null;
+      node?.port.close();
+      void audio?.close();
+      audio = node = level = scope = null;
+      for (const slider of sliders) slider.disabled = true;
+    };
+
+    const fail = (reason: string) => {
+      console.error(`LoomDSP player: ${reason}`);
+      close();
+      set(false);
+      status.textContent = "Live playback failed. You can open this patch in LoomDSP.";
+    };
+
+    /** Loads everything and resolves when the patch is ready to sound. An
+        aborted load throws and changes nothing here. */
+    const load = async (context: AudioContext, signal: AbortSignal) => {
+      const live = await open(
+        context,
+        example ?? stem!,
+        JSON.parse(controls!),
+        signal,
+        (state) => show(state, false),
+        (reason) => playing && fail(reason),
+        Boolean(example),
+      );
+      ({ node, level } = live);
+      scope = new AnalyserNode(context, { fftSize: 2048 });
+      level.connect(scope).connect(context.destination);
+      live.states.forEach((state) => show(state, true));
+      for (const slider of sliders) slider.disabled = false;
+    };
+
+    const stop = () => {
+      if (loading) {
+        close();
+        set(false);
+        status.textContent = "Stopped before it had loaded.";
+        return;
+      }
+      if (!playing) return;
+      set(false);
+      status.textContent = "Stopped. Press Start to resume.";
+      fadeOut(audio!, level!, () => !playing && void audio?.suspend());
+    };
+
+    button.addEventListener("click", async () => {
+      if (loading || playing) return stop();
+      document.dispatchEvent(new CustomEvent("loom:sound"));
+      button.setAttribute("aria-busy", "true");
+      const attempt = new AbortController();
+      try {
+        // Made and started inside the click, or some browsers keep it silent.
+        audio ??= output();
+        void audio.resume();
+        if (!node) {
+          label.textContent = "Loading";
+          status.textContent = "Loading the engine and the patch.";
+          loading = attempt;
+          await load(audio, attempt.signal);
+          loading = null;
+        }
+        level!.gain.setTargetAtTime(LEVEL, audio.currentTime, 0.02);
+        set(true);
+        status.textContent = sliders.length ? "Playing. Turn the sliders." : "Playing.";
+      } catch (error) {
+        // Another sound took over while this one loaded, which is no fault.
+        if (!attempt.signal.aborted) fail(String(error));
+      }
+    });
+
+    sliders.forEach((slider, index) =>
+      slider.addEventListener("input", () => node?.port.postMessage({ index, position: slider.valueAsNumber })),
+    );
+    document.addEventListener("loom:sound", stop);
+  }
+</script>

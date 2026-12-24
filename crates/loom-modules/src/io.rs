@@ -1,6 +1,8 @@
 //! Modules the engine runs itself: the unit delay and the audio output.
 
-use loom_core::{Channels, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortSpec, SignalType};
+use loom_core::{
+    Channels, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortSpec, SignalType, output_index, param_index,
+};
 
 /// `loom.route.one-sample-delay`: delays its input by exactly one sample.
 ///
@@ -139,13 +141,13 @@ pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
         })
     }),
     panel: Panel::new(
-        10,
-        5,
+        14,
+        3,
         &[
-            loom_core::Widget::select(0, 0, "pair").wide(7),
-            loom_core::Widget::knob(2, 2, "gain"),
-            loom_core::Widget::toggle(7, 2, "mute").beside_knobs(),
-            loom_core::Widget::light(7, 0, "active"),
+            loom_core::Widget::select(0, 0, "pair").wide(5),
+            loom_core::Widget::light(5, 0, "active"),
+            loom_core::Widget::knob(8, 0, "gain"),
+            loom_core::Widget::toggle(11, 0, "mute").lettered("Mute").high(3),
         ],
     ),
     displays: &[loom_core::DisplaySpec {
@@ -171,10 +173,10 @@ struct AudioIn {
 }
 
 impl AudioIn {
-    const PAIR: usize = AUDIO_IN.param_index("pair").unwrap();
-    const GAIN: usize = AUDIO_IN.param_index("gain").unwrap();
-    const MUTE: usize = AUDIO_IN.param_index("mute").unwrap();
-    const OUT: usize = AUDIO_IN.output_index("out").unwrap();
+    const PAIR: usize = param_index!(AUDIO_IN, "pair");
+    const GAIN: usize = param_index!(AUDIO_IN, "gain");
+    const MUTE: usize = param_index!(AUDIO_IN, "mute");
+    const OUT: usize = output_index!(AUDIO_IN, "out");
 }
 
 impl loom_core::Module for AudioIn {

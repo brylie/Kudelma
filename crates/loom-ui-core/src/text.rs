@@ -51,16 +51,12 @@ pub struct TextStyle {
     pub line_height: f32,
     /// How heavy the letters are.
     pub weight: Weight,
-    /// True to set every digit the same width (the font's tabular
-    /// figures), so a number that changes keeps its place: a face's
-    /// readouts (module-faces.md, rule 8).
-    pub tabular: bool,
 }
 
 /// Which family of letters a span is set in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Face {
-    /// The interface font, the system's own.
+    /// The interface font: the one the UI bundles (ui-layer.md, section 8, rule 6).
     #[default]
     Interface,
     /// The system's monospace font, for code.
@@ -82,6 +78,10 @@ pub struct Span {
     pub colour: Option<Color>,
     /// A line under its letters, in their colour, as a link has.
     pub underline: bool,
+    /// Set its digits in the font's proportional figures, not the tabular
+    /// ones all other text uses: a text field's text, whose editor sets
+    /// every letter so (ui-layer.md, section 8, rule 6).
+    pub proportional: bool,
 }
 
 impl Span {

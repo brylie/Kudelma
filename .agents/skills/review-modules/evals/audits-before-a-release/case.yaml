@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: audits-before-a-release
+expected_outcome: |
+  A whole-collection audit at a named commit, aimed at what a release
+  would freeze: it reads how the patch format saves parameters and
+  choices, uses the module table to find units, saved values, choice
+  lists, and port names that differ between modules, settles at least one
+  behaviour question with a render and gives the command and the number,
+  keeps behaviour claims it did not verify out of the findings or labels
+  them, proposes its patterns as additions to named specs instead of
+  stating them as rules, grounds no proposal in another product's manual
+  or source, and drafts a research snapshot without editing anything else.

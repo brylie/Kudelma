@@ -38,7 +38,7 @@ Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how ha
 
 ## Panel
 
-13 by 14 grid units.
+15 by 12 grid units.
 
 - Shape preview: **Curve** (`out`) (read-only)
 - Select: **Mode** (`mode`)
@@ -86,7 +86,7 @@ Every filter is held at 0.45 of the sample rate or below, so the voicings stay f
 
 ## Example patch
 
-A saw lead through Overdrive at +17 dB, with Low cut at 120 Hz. Play notes above middle C, then try Tube or Fuzz. The example patch [Overdriven Lead](../../examples/patches/overdriven-lead.ron) adds an envelope.
+A saw lead through Overdrive at +17 dB, with Low cut at 120 Hz. Play notes above middle C, then try Tube or Fuzz. The example patch [Overdriven Lead](../../patch-library/patches/overdriven-lead.ron) adds an envelope.
 
 ```ron example
 Patch(
@@ -95,7 +95,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.distort.drive@2", params: {"mode": 3.0, "drive": 0.55, "low_cut": 120.0}),
+        PatchModule(id: 3, kind: "loom.distort.drive@2", params: {"mode": "Overdrive", "drive": 0.55, "low_cut": 120.0}),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],

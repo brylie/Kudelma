@@ -16,6 +16,20 @@ impl Controller {
             .map(|source| self.display_reader().read(source))
     }
 
+    /// Copies a module's read-out, as of the last block in which it changed,
+    /// into `words` (telemetry.md, Module read-outs). Returns true when it
+    /// is newer than the last call, so a face rebuilds its picture only
+    /// then. False, and `words` untouched, for a module with no read-out.
+    /// Never waits. Call it from one thread.
+    pub fn readout(&self, module: ModuleId, words: &mut [u32]) -> bool {
+        let Some(store) = self.readouts.get(&module) else {
+            return false;
+        };
+        let fresh = store.update();
+        store.read(words);
+        fresh
+    }
+
     /// The live value of a modulated parameter: the last frame of the
     /// latest block, as a position from 0 to 1, before any module input
     /// adds to it. `None` when the parameter is not modulated, has no cell
@@ -38,6 +52,72 @@ impl Controller {
     /// A handle that reads display values from any thread.
     pub fn display_reader(&self) -> DisplayReader {
         self.live.display_reader()
+    }
+
+    /// Starts or stops watching one display value from each voice of
+    /// `module`: its display of kind [`DisplayKind::Voices`]. The engine
+    /// publishes them from the next [`Controller::commit`] on; read them
+    /// with [`DisplayReader::voices`] (`docs/design/telemetry.md`, Voice
+    /// values). Watches are view state, as probes are: not saved, and gone
+    /// with the module. A module with no such display is refused.
+    ///
+    /// [`DisplayKind::Voices`]: crate::DisplayKind::Voices
+    pub fn watch_voices(&mut self, module: ModuleId, on: bool) -> Result<(), LoomError> {
+        let node = self.node(module)?;
+        if on && voices_display(node.descriptor).is_none() {
+            return Err(LoomError::NoVoiceValues(module));
+        }
+        let changed = if on {
+            self.voice_watched.insert(module)
+        } else {
+            self.voice_watched.remove(&module)
+        };
+        if changed {
+            self.mark_dirty();
+        }
+        Ok(())
+    }
+
+    /// The modules whose voice values are watched now.
+    pub fn watched_voices(&self) -> impl Iterator<Item = ModuleId> + '_ {
+        self.voice_watched.iter().copied()
+    }
+
+    /// Where `module`'s voice values live, for [`DisplayReader::voices`].
+    pub fn voice_source(&self, module: ModuleId) -> Option<crate::VoiceSource> {
+        let node = self.graph.nodes.get(&module)?;
+        voices_display(node.descriptor)?;
+        Some(crate::VoiceSource::new(node.slot?, module.0))
+    }
+
+    /// Lists each watched module's slot and its live voice copies in voice
+    /// order, first side only, in `schedule`, which was just compiled. A
+    /// copy counts while the schedule runs it, so a narrower width lists
+    /// fewer voices. A module the schedule does not run is left out.
+    pub(super) fn fill_voice_watch(&self, schedule: &mut crate::compile::Schedule) {
+        for &id in &self.voice_watched {
+            let Some(node) = self.graph.nodes.get(&id) else {
+                continue;
+            };
+            let (Some(slot), Some(display)) = (node.slot, voices_display(node.descriptor)) else {
+                continue;
+            };
+            let start = schedule.voice_slots.len() as u32;
+            for voice in 1.. {
+                let Some(&copy) = node.copy_slots.get(&(voice, 0)) else {
+                    break;
+                };
+                if schedule.copies.binary_search(&(slot as u32, copy as u32)).is_err() {
+                    break;
+                }
+                schedule.voice_slots.push(copy as u32);
+            }
+            schedule.voice_watch.push(crate::compile::VoiceWatch {
+                slot: slot as u32,
+                display: display as u8,
+                others: (start, schedule.voice_slots.len() as u32),
+            });
+        }
     }
 
     /// Starts watching an output port. The engine sends its telemetry from
@@ -86,7 +166,7 @@ impl Controller {
                 });
             }
         }
-        let id = self.probes.add_pair(PairProbe {
+        let id = self.probes.add_pair(PairProbe::Ports {
             x: x_output,
             y: y_output,
             y_input,
@@ -95,7 +175,21 @@ impl Controller {
         Ok(id)
     }
 
-    /// True if this probe is a paired probe that still exists.
+    /// Starts watching a module's own state as points, for an XY scope bound
+    /// to its state (`docs/design/telemetry.md`, State probes). The points
+    /// come from its first voice, as its display values do, and arrive as
+    /// [`PairChunk`](crate::PairChunk)s of kind
+    /// [`PairKind::State`](crate::PairKind::State).
+    ///
+    /// Remove it with [`Controller::remove_probe`].
+    pub fn add_state_probe(&mut self, module: ModuleId) -> Result<ProbeId, LoomError> {
+        self.node(module)?;
+        let id = self.probes.add_pair(PairProbe::State(module));
+        self.mark_dirty();
+        Ok(id)
+    }
+
+    /// True if this probe is a paired probe or a state probe that still exists.
     pub fn has_probe_pair(&self, id: ProbeId) -> bool {
         self.probes.pairs().contains_key(&id)
     }
@@ -171,8 +265,7 @@ impl Probes {
     pub(super) fn remove_on(&mut self, module: ModuleId) {
         self.watched
             .retain(|_, (target, _)| target.output().is_none_or(|from| from.module != module));
-        self.pairs
-            .retain(|_, pair| pair.x.module != module && pair.y.module != module);
+        self.pairs.retain(|_, pair| pair.modules().all(|m| m != module));
     }
 
     /// What a probe watches, and its kind.
@@ -245,3 +338,11 @@ fn live_key(module: ModuleId, param: usize) -> u64 {
 
 #[cfg(test)]
 mod tests;
+
+/// The index of `descriptor`'s display value for each voice, if it has one.
+fn voices_display(descriptor: &crate::ModuleDescriptor) -> Option<usize> {
+    descriptor
+        .displays
+        .iter()
+        .position(|d| d.kind == crate::DisplayKind::Voices)
+}

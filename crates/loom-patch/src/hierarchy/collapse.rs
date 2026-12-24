@@ -1,5 +1,10 @@
 //! Moves a selection into a new sub-patch or puts its contents back.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080)"
+)]
+
 use super::*;
 
 impl Hierarchy {
@@ -178,11 +183,11 @@ impl Hierarchy {
                     let value = self
                         .definition_at(&member)
                         .and_then(|d| d.exposed.iter().find(|e| e.name == name).cloned())
-                        .and_then(|e| self.exposed_value(graph, &member, &e));
+                        .and_then(|e| self.exposed_saved(graph, &member, &e));
                     (name, Stored { value, range: None })
                 } else {
                     let node = graph.node(assignment.target);
-                    let value = node.map(|n| n.descriptor.saved_values(&n.params)[assignment.param]);
+                    let value = node.and_then(|n| n.saved_param(&param));
                     let range = node.and_then(|n| stored_range(n, assignment.param));
                     (param.clone(), Stored { value, range })
                 };
@@ -193,6 +198,7 @@ impl Hierarchy {
                 let (lid, param) = self.slot_end_for_param(&instance_path, member.last(), &inner_param);
                 let tile = self.member_text(graph, &instance_path, lid);
                 let wanted = Exposed {
+                    hover: None,
                     name: label,
                     module: lid,
                     item: ItemRef::param(param),

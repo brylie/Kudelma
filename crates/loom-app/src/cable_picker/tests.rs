@@ -1,5 +1,7 @@
 use crate::files::fake;
 use crate::ui_test::Ui;
+use loom_core::param;
+use loom_modules::filter;
 use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers, Point};
 
@@ -49,7 +51,7 @@ fn keys_add_connect_edit_and_save_with_the_pointer_outside() {
     let id = loom_core::ModuleId(*ui.app().session.selection.first().unwrap());
     let value = |ui: &Ui| {
         let node = ui.app().session.controller.graph().node(id).unwrap();
-        node.params[node.descriptor.param_index("cutoff").unwrap()]
+        node.params[param!(filter::SVF, "cutoff").index()]
     };
     let before = value(&ui);
     // Enter lands on the face, whose handle Right moves as an arrow on the

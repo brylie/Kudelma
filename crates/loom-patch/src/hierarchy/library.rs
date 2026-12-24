@@ -125,7 +125,10 @@ impl Hierarchy {
     /// one a slot holds included, is settled first and noted (panels.md,
     /// Saved format), so this is the one way in for Insert, Swap, and Paste.
     /// The caller syncs and commits, and removes the added modules on a later refusal.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the one way in for Insert, Swap, and Paste; each argument is a part of the edit"
+    )]
     pub fn insert_definition(
         &mut self,
         controller: &mut Controller,

@@ -10,6 +10,11 @@
 //! graph as **transient** modules: not written to the file, not in an
 //! undo snapshot, and removed once every fade reports it is done.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080)"
+)]
+
 use super::*;
 use crate::data::{PatchData, each_in};
 use crate::resolve::resolve_data;
@@ -184,7 +189,7 @@ pub struct SlotState {
     /// The role values an empty slot keeps from the part that left it, by
     /// role name, which the next part takes (sub-patches.md, Empty slots).
     /// Empty while the slot holds a part.
-    pub values: BTreeMap<String, f32>,
+    pub values: BTreeMap<String, SavedValue>,
 }
 
 impl SlotState {

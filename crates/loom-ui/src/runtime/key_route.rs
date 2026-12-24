@@ -40,7 +40,7 @@ pub(crate) enum KeyStep {
     /// Enter and Space on a focused button, switch, or link (section 3,
     /// rule 4; step 3).
     Activate,
-    /// The focused widget's later keys: a radio's and a slider's (step 3).
+    /// The focused widget's later keys: a slider's and a number box's (step 3).
     Widget,
     /// A focused scroll container's scroll keys (section 5, rule 12;
     /// step 3).

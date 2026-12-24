@@ -1,6 +1,7 @@
 //! Voice split's outputs, checked at block sizes 1, 77, and 512 with the
 //! harness's bundle inputs (`docs/design/polyphony.md`, Voice split).
 
+use loom_core::{input, output, param};
 use loom_modules::voice::SPLIT;
 use loom_test::{Harness, Signal};
 
@@ -8,7 +9,16 @@ use loom_test::{Harness, Signal};
 const FRAMES: usize = 1_024;
 
 /// The output names, `out1` to `out8`.
-const OUTS: [&str; 8] = ["out1", "out2", "out3", "out4", "out5", "out6", "out7", "out8"];
+const OUTS: [loom_core::OutputKey; 8] = [
+    output!(SPLIT, "out1"),
+    output!(SPLIT, "out2"),
+    output!(SPLIT, "out3"),
+    output!(SPLIT, "out4"),
+    output!(SPLIT, "out5"),
+    output!(SPLIT, "out6"),
+    output!(SPLIT, "out7"),
+    output!(SPLIT, "out8"),
+];
 
 /// What zero-based voice `voice` of a test bundle plays on `frame`: a value
 /// that moves and differs per voice.
@@ -36,7 +46,12 @@ fn default() -> f32 {
 fn assert_carries(out: &[f32], k: usize, voice: Option<usize>) {
     for (frame, &value) in out.iter().enumerate() {
         let expected = voice.map_or(default(), |voice| voice_value(voice, frame));
-        assert_eq!(value.to_bits(), expected.to_bits(), "{} at frame {frame}", OUTS[k]);
+        assert_eq!(
+            value.to_bits(),
+            expected.to_bits(),
+            "{} at frame {frame}",
+            OUTS[k].name()
+        );
     }
 }
 
@@ -47,12 +62,12 @@ fn outputs_are_the_voices_from_first_on() {
     for (count, first) in [(8, 1), (8, 3), (12, 5), (3, 1), (16, 9)] {
         let render = Harness::new(&SPLIT)
             .frames(FRAMES)
-            .param("first", first as f32)
-            .bundle_input("in", bundle(count))
+            .param(param!(SPLIT, "first"), first as f32)
+            .bundle_input(input!(SPLIT, "in"), bundle(count))
             .check_block_sizes();
         for (k, name) in OUTS.iter().enumerate() {
             let voice = first - 1 + k;
-            assert_carries(render.output(name), k, (voice < count).then_some(voice));
+            assert_carries(render.output(*name), k, (voice < count).then_some(voice));
         }
     }
 }
@@ -64,12 +79,12 @@ fn a_mono_cable_gives_out1_only() {
     for first in [1.0, 2.0] {
         let render = Harness::new(&SPLIT)
             .frames(FRAMES)
-            .param("first", first)
-            .input("in", Signal::from_fn(|frame| voice_value(0, frame)))
+            .param(param!(SPLIT, "first"), first)
+            .input(input!(SPLIT, "in"), Signal::from_fn(|frame| voice_value(0, frame)))
             .check_block_sizes();
         for (k, name) in OUTS.iter().enumerate() {
             let voice = (first == 1.0 && k == 0).then_some(0);
-            assert_carries(render.output(name), k, voice);
+            assert_carries(render.output(*name), k, voice);
         }
     }
 }
@@ -79,7 +94,7 @@ fn a_mono_cable_gives_out1_only() {
 fn an_unpatched_input_gives_the_default_everywhere() {
     let render = Harness::new(&SPLIT).frames(FRAMES).check_block_sizes();
     for (k, name) in OUTS.iter().enumerate() {
-        assert_carries(render.output(name), k, None);
+        assert_carries(render.output(*name), k, None);
     }
 }
 
@@ -89,12 +104,12 @@ fn an_unpatched_input_gives_the_default_everywhere() {
 fn first_at_16_reads_the_last_voice() {
     let render = Harness::new(&SPLIT)
         .frames(FRAMES)
-        .param("first", 16.0)
-        .bundle_input("in", bundle(16))
+        .param(param!(SPLIT, "first"), 16.0)
+        .bundle_input(input!(SPLIT, "in"), bundle(16))
         .check_block_sizes();
-    assert_carries(render.output("out1"), 0, Some(15));
+    assert_carries(render.output(output!(SPLIT, "out1")), 0, Some(15));
     for (k, name) in OUTS.iter().enumerate().skip(1) {
-        assert_carries(render.output(name), k, None);
+        assert_carries(render.output(*name), k, None);
     }
 }
 
@@ -103,16 +118,20 @@ fn first_at_16_reads_the_last_voice() {
 fn a_change_of_first_lands_on_its_frame() {
     let render = Harness::new(&SPLIT)
         .frames(FRAMES)
-        .bundle_input("in", bundle(8))
-        .param_at(300.0 / 48_000.0, "first", 4.0)
+        .bundle_input(input!(SPLIT, "in"), bundle(8))
+        .param_at(300.0 / 48_000.0, param!(SPLIT, "first"), 4.0)
         .check_block_sizes();
-    let out = render.output("out1");
+    let out = render.output(output!(SPLIT, "out1"));
     assert_eq!(out[299], voice_value(0, 299));
     assert_eq!(out[300], voice_value(3, 300));
-    assert_eq!(render.output("out5")[299], voice_value(4, 299));
-    assert_eq!(render.output("out5")[300], voice_value(7, 300), "voice 8 is the last");
-    assert_eq!(render.output("out6")[299], voice_value(5, 299));
-    assert_eq!(render.output("out6")[300], default(), "past voice 8");
+    assert_eq!(render.output(output!(SPLIT, "out5"))[299], voice_value(4, 299));
+    assert_eq!(
+        render.output(output!(SPLIT, "out5"))[300],
+        voice_value(7, 300),
+        "voice 8 is the last"
+    );
+    assert_eq!(render.output(output!(SPLIT, "out6"))[299], voice_value(5, 299));
+    assert_eq!(render.output(output!(SPLIT, "out6"))[300], default(), "past voice 8");
 }
 
 /// A stereo bundle gives stereo outputs, each voice with both of its sides.
@@ -128,8 +147,8 @@ fn a_stereo_bundle_gives_stereo_outputs() {
         .collect();
     let render = Harness::new(&SPLIT)
         .frames(FRAMES)
-        .param("first", 2.0)
-        .stereo_bundle_input("in", sides)
+        .param(param!(SPLIT, "first"), 2.0)
+        .stereo_bundle_input(input!(SPLIT, "in"), sides)
         .check_block_sizes();
     for (k, name) in OUTS.iter().enumerate() {
         let voice = 1 + k;
@@ -139,8 +158,8 @@ fn a_stereo_bundle_gives_stereo_outputs() {
             } else {
                 (default(), default())
             };
-            assert_eq!(render.voice_output(name, 0, 0)[frame], left, "{name} left");
-            assert_eq!(render.voice_output(name, 0, 1)[frame], right, "{name} right");
+            assert_eq!(render.voice_output(*name, 0, 0)[frame], left, "{} left", name.name());
+            assert_eq!(render.voice_output(*name, 0, 1)[frame], right, "{} right", name.name());
         }
     }
 }
@@ -151,8 +170,8 @@ fn a_stereo_bundle_gives_stereo_outputs() {
 fn a_copy_plays_the_same() {
     let harness = Harness::new(&SPLIT)
         .frames(FRAMES)
-        .param("first", 3.0)
-        .bundle_input("in", bundle(8));
+        .param(param!(SPLIT, "first"), 3.0)
+        .bundle_input(input!(SPLIT, "in"), bundle(8));
     harness.check_copy_state(400);
     harness.check_reset();
 }

@@ -3,7 +3,7 @@
 Why a sine that modulates its own pitch is a clean, bright tone at low depth and harsh noise at high depth, and why modulating its phase instead stays tame. For players who turn a knob and hear the sound fall apart.
 
 - **Kind:** explainer.
-- **Used by:** [control ranges specification](../design/control-ranges.md), the example patch `examples/patches/fm-feedback.ron`.
+- **Used by:** [control ranges specification](../design/control-ranges.md), the example patch `patch-library/patches/fm-feedback.ron`.
 - **Related:** [Feedback loops and the unit delay](feedback-loops.md), [ADR-0002](../adr/0002-graph-execution-and-feedback.md), [ADR-0007](../adr/0007-polymorphic-signal-model.md), [Pitch at 0.1 per octave](pitch.md), [Phase modulation and FM](phase-modulation.md).
 - **Code:** `loom.osc.sine` (its own phase comes from the same code as `loom.phase.generator`), `loom.level.factor-offset`.
 

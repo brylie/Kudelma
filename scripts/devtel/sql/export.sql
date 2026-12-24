@@ -1,7 +1,7 @@
 -- Every span of each trace that had activity in the last $DAYS days, for
--- export as OTLP JSON. Whole traces, so a long session keeps its root span.
+-- export as OTLP JSON. $CI says whether CI runs are in it. Whole traces, so a long session keeps its root span.
 with recent as (
-  select distinct trace_id from devtel_spans where end_ts >= now() - to_days($DAYS)
+  select distinct trace_id from devtel_spans where end_ts >= now() - to_days($DAYS) and ($CI or service <> 'ci')
 )
 select service, trace_id, span_id, parent_span_id, name,
   (epoch_ns(start_ts))::varchar as start_ns, (epoch_ns(end_ts))::varchar as end_ns, error,

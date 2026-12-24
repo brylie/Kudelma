@@ -1,0 +1,18 @@
+{
+  "suppression_baseline": {
+    "loom-app": 46,
+    "loom-canvas": 4,
+    "loom-codecs": 17,
+    "loom-core": 70,
+    "loom-dsp": 2,
+    "loom-host-desktop": 3,
+    "loom-modules": 47,
+    "loom-patch": 34,
+    "loom-picture": 3,
+    "loom-rt": 2,
+    "loom-test": 1,
+    "loom-theory": 2,
+    "loom-ui": 8,
+    "loom-web": 1
+  }
+}

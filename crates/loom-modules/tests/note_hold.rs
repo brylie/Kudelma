@@ -1,9 +1,13 @@
 //! Note hold acceptance checks (#997). Spec: `docs/design/note-effects.md`,
 //! Note hold. Every harness test runs at block sizes 1, 77, and 512.
 
-use crate::common::{Played, played};
+use crate::common::{NoteOutputs, Played, note_outputs, played};
+use loom_core::{input, output, param};
 use loom_modules::note::HOLD;
 use loom_test::{Harness, Render, Signal};
+
+/// The note outputs of the module under test.
+const NOTES: NoteOutputs = note_outputs!(HOLD);
 
 /// A gate high from `on` up to, not including, `off`.
 fn gate(on: usize, off: usize) -> Signal {
@@ -28,7 +32,7 @@ fn pitch(semitones: i32) -> Signal {
 
 /// The notes played, as (start, end, semitones), in start order.
 fn notes(render: &Render) -> Vec<(usize, usize, i32)> {
-    played(render, 8)
+    played(render, 8, NOTES)
         .iter()
         .map(|note: &Played| (note.start, note.end, (note.pitch * 120.0).round() as i32))
         .collect()
@@ -38,9 +42,9 @@ fn notes(render: &Render) -> Vec<(usize, usize, i32)> {
 fn one_key(length_mode: f32, spans: &'static [(usize, usize)]) -> Harness {
     Harness::new(&HOLD)
         .frames(4_000)
-        .param("length_mode", length_mode)
-        .input("pitch", pitch(0))
-        .input("gate", gates(spans))
+        .param(param!(HOLD, "length_mode"), length_mode)
+        .input(input!(HOLD, "pitch"), pitch(0))
+        .input(input!(HOLD, "gate"), gates(spans))
 }
 
 /// From input, the default, plays each note as its key: the module passes
@@ -56,7 +60,7 @@ fn from_input_ends_each_note_with_its_key() {
 #[test]
 fn seconds_sets_every_length() {
     let render = one_key(1.0, &[(100, 150), (1_000, 3_000)])
-        .param("length", 0.01)
+        .param(param!(HOLD, "length"), 0.01)
         .check_block_sizes();
     assert_eq!(notes(&render), vec![(100, 580, 0), (1_000, 1_480, 0)]);
 }
@@ -67,7 +71,7 @@ fn seconds_sets_every_length() {
 fn notes_sets_the_length_at_the_tempo() {
     let render = one_key(2.0, &[(100, 150)])
         .frames(8_000)
-        .param("note", 18.0)
+        .param(param!(HOLD, "note"), 18.0)
         .check_block_sizes();
     assert_eq!(notes(&render), vec![(100, 6_100, 0)]);
 }
@@ -76,7 +80,7 @@ fn notes_sets_the_length_at_the_tempo() {
 #[test]
 fn scaled_doubles_each_note() {
     let render = one_key(3.0, &[(100, 400), (1_000, 1_100)])
-        .param("factor", 2.0)
+        .param(param!(HOLD, "factor"), 2.0)
         .check_block_sizes();
     assert_eq!(notes(&render), vec![(100, 700, 0), (1_000, 1_200, 0)]);
 }
@@ -87,9 +91,12 @@ fn scaled_doubles_each_note() {
 fn hold_keeps_notes_until_it_falls() {
     let render = Harness::new(&HOLD)
         .frames(4_000)
-        .bundle_input("pitch", vec![pitch(0), pitch(4), pitch(7)])
-        .bundle_input("gate", vec![gate(100, 300), gate(200, 500), gate(600, 3_000)])
-        .input("hold", gate(350, 2_000))
+        .bundle_input(input!(HOLD, "pitch"), vec![pitch(0), pitch(4), pitch(7)])
+        .bundle_input(
+            input!(HOLD, "gate"),
+            vec![gate(100, 300), gate(200, 500), gate(600, 3_000)],
+        )
+        .input(input!(HOLD, "hold"), gate(350, 2_000))
         .check_block_sizes();
     // C ends before hold rises; E and G go on until it falls, and G after.
     assert_eq!(notes(&render), vec![(100, 300, 0), (200, 2_000, 4), (600, 3_000, 7)]);
@@ -102,9 +109,12 @@ fn hold_keeps_notes_until_it_falls() {
 fn latch_keeps_a_chord_until_the_next_one() {
     let render = Harness::new(&HOLD)
         .frames(4_000)
-        .param("latch", 1.0)
-        .bundle_input("pitch", vec![pitch(0), pitch(4), pitch(9)])
-        .bundle_input("gate", vec![gate(100, 300), gate(200, 400), gate(1_500, 1_700)])
+        .param(param!(HOLD, "latch"), 1.0)
+        .bundle_input(input!(HOLD, "pitch"), vec![pitch(0), pitch(4), pitch(9)])
+        .bundle_input(
+            input!(HOLD, "gate"),
+            vec![gate(100, 300), gate(200, 400), gate(1_500, 1_700)],
+        )
         .check_block_sizes();
     let played = notes(&render);
     // C and E are a chord (E pressed while C was down), latched to 1,500.
@@ -118,8 +128,8 @@ fn latch_keeps_a_chord_until_the_next_one() {
 #[test]
 fn turning_latch_off_ends_the_latched_notes() {
     let render = one_key(0.0, &[(100, 300)])
-        .param("latch", 1.0)
-        .param_at(0.05, "latch", 0.0)
+        .param(param!(HOLD, "latch"), 1.0)
+        .param_at(0.05, param!(HOLD, "latch"), 0.0)
         .check_block_sizes();
     assert_eq!(notes(&render), vec![(100, 2_400, 0)]);
 }
@@ -130,9 +140,9 @@ fn turning_latch_off_ends_the_latched_notes() {
 fn a_held_pitch_pressed_again_retriggers_its_voice() {
     let render = one_key(1.0, &[(100, 150), (1_000, 1_050)])
         .frames(8_000)
-        .param("length", 0.1)
+        .param(param!(HOLD, "length"), 0.1)
         .check_block_sizes();
-    let played = played(&render, 8);
+    let played = played(&render, 8, NOTES);
     assert!(played.iter().all(|note| note.voice == played[0].voice), "{played:?}");
     // The first note is cut by the retrigger, which ends 0.1 s after it.
     assert_eq!(notes(&render), vec![(100, 1_000, 0), (1_001, 5_800, 0)]);
@@ -144,8 +154,8 @@ fn a_held_pitch_pressed_again_retriggers_its_voice() {
 fn a_second_key_on_a_pitch_takes_the_note() {
     let render = Harness::new(&HOLD)
         .frames(2_000)
-        .bundle_input("pitch", vec![pitch(0), pitch(0)])
-        .bundle_input("gate", vec![gate(100, 1_000), gate(500, 1_500)])
+        .bundle_input(input!(HOLD, "pitch"), vec![pitch(0), pitch(0)])
+        .bundle_input(input!(HOLD, "gate"), vec![gate(100, 1_000), gate(500, 1_500)])
         .check_block_sizes();
     // The second key retriggers the note, after its one-sample low.
     assert_eq!(notes(&render), vec![(100, 500, 0), (501, 1_500, 0)]);
@@ -155,9 +165,9 @@ fn a_second_key_on_a_pitch_takes_the_note() {
 #[test]
 fn hold_keeps_latched_notes_when_latch_turns_off() {
     let render = one_key(0.0, &[(100, 300)])
-        .param("latch", 1.0)
-        .param_at(0.02, "latch", 0.0)
-        .input("hold", gate(200, 2_000))
+        .param(param!(HOLD, "latch"), 1.0)
+        .param_at(0.02, param!(HOLD, "latch"), 0.0)
+        .input(input!(HOLD, "hold"), gate(200, 2_000))
         .check_block_sizes();
     assert_eq!(notes(&render), vec![(100, 2_000, 0)]);
 }
@@ -168,11 +178,11 @@ fn hold_keeps_latched_notes_when_latch_turns_off() {
 fn a_note_past_its_key_keeps_its_pressure_and_timbre() {
     let ramp = || Signal::from_fn(|f| f as f32 / 4_000.0);
     let render = one_key(1.0, &[(100, 300)])
-        .param("length", 0.05)
-        .input("pressure", ramp())
-        .input("timbre", ramp())
+        .param(param!(HOLD, "length"), 0.05)
+        .input(input!(HOLD, "pressure"), ramp())
+        .input(input!(HOLD, "timbre"), ramp())
         .check_block_sizes();
-    for output in ["pressure", "timbre"] {
+    for output in [output!(HOLD, "pressure"), output!(HOLD, "timbre")] {
         let values = render.voice_output(output, 0, 0);
         // The last frame the key was down, and every frame after.
         assert_eq!(values[299], 299.0 / 4_000.0);
@@ -184,6 +194,6 @@ fn a_note_past_its_key_keeps_its_pressure_and_timbre() {
 #[test]
 fn module_reset_returns_to_the_start() {
     one_key(1.0, &[(100, 300), (1_000, 1_100)])
-        .param("latch", 1.0)
+        .param(param!(HOLD, "latch"), 1.0)
         .check_reset();
 }

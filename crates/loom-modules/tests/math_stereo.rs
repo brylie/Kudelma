@@ -1,35 +1,59 @@
 //! The arithmetic modules keep a stereo cable's two sides apart: `a` and
 //! `b` run per channel (stereo.md, rule 4; audit A-06).
 
-use loom_core::{EngineConfig, ProbeKind, create_engine};
+use loom_core::{EngineConfig, InputKey, OutputKey, ProbeKind, create_engine, input, output, param};
+use loom_modules::{math, mix};
+
+/// The `a` and `b` inputs and the `out` output of an arithmetic module.
+#[derive(Clone, Copy)]
+struct Math {
+    a: InputKey,
+    b: InputKey,
+    out: OutputKey,
+}
+
+/// The [`Math`] keys of module `$d`.
+macro_rules! math {
+    ($d:path) => {
+        Math {
+            a: input!($d, "a"),
+            b: input!($d, "b"),
+            out: output!($d, "out"),
+        }
+    };
+}
 
 /// What `kind` gives on each side for `a` and `b`, each a mono value or a
 /// stereo pair from a Join, at block size `block`.
-fn sides(kind: &str, a: (f32, Option<f32>), b: (f32, Option<f32>), block: usize) -> [f32; 2] {
+fn sides(kind: Math, a: (f32, Option<f32>), b: (f32, Option<f32>), block: usize) -> [f32; 2] {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0));
     let c = &mut parts.controller;
-    let module = c.add_module(kind).unwrap();
-    for (port, (left, right)) in [("a", a), ("b", b)] {
-        let source = c.add_module("loom.math.constant").unwrap();
-        c.set_param_named(source, "value", left).unwrap();
+    let module = c.add_module(kind.a.descriptor()).unwrap();
+    for (port, (left, right)) in [(kind.a, a), (kind.b, b)] {
+        let source = c.add_module(&math::CONSTANT).unwrap();
+        c.set(source, param!(math::CONSTANT, "value"), left).unwrap();
         let Some(right) = right else {
-            c.connect_named(source, "out", module, port).unwrap();
+            c.connect_ports(source, output!(math::CONSTANT, "out"), module, port)
+                .unwrap();
             continue;
         };
-        let join = c.add_module("loom.mix.join").unwrap();
-        c.connect_named(source, "out", join, "left").unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        c.connect_ports(source, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
         // A right side of 0 is left unplugged: a left-only stereo cable.
         if right != 0.0 {
-            let other = c.add_module("loom.math.constant").unwrap();
-            c.set_param_named(other, "value", right).unwrap();
-            c.connect_named(other, "out", join, "right").unwrap();
+            let other = c.add_module(&math::CONSTANT).unwrap();
+            c.set(other, param!(math::CONSTANT, "value"), right).unwrap();
+            c.connect_ports(other, output!(math::CONSTANT, "out"), join, input!(mix::JOIN, "right"))
+                .unwrap();
         }
-        c.connect_named(join, "out", module, port).unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), module, port).unwrap();
     }
-    let split = c.add_module("loom.mix.split").unwrap();
-    c.connect_named(module, "out", split, "in").unwrap();
-    let probes = ["left", "right"].map(|side| {
-        let output = c.output_ref(split, side).unwrap();
+    let split = c.add_module(&mix::SPLIT).unwrap();
+    c.connect_ports(module, kind.out, split, input!(mix::SPLIT, "in"))
+        .unwrap();
+    let probes = [output!(mix::SPLIT, "left"), output!(mix::SPLIT, "right")].map(|side| {
+        let output = c.output(split, side).unwrap();
         c.add_probe(output, ProbeKind::Scope).unwrap()
     });
     c.commit().unwrap();
@@ -50,15 +74,16 @@ fn sides(kind: &str, a: (f32, Option<f32>), b: (f32, Option<f32>), block: usize)
 fn a_left_only_stereo_a_keeps_its_sides() {
     for block in [1, 77, 512] {
         for (kind, b) in [
-            ("loom.math.add", 0.0),
-            ("loom.math.subtract", 0.0),
-            ("loom.math.multiply", 1.0),
-            ("loom.math.divide", 1.0),
+            (math!(math::ADD), 0.0),
+            (math!(math::SUB), 0.0),
+            (math!(math::MUL), 1.0),
+            (math!(math::DIV), 1.0),
         ] {
             assert_eq!(
                 sides(kind, (0.5, Some(0.0)), (b, None), block),
                 [0.5, 0.0],
-                "{kind} at block {block}"
+                "{} at block {block}",
+                kind.a.descriptor().id
             );
         }
     }
@@ -68,11 +93,16 @@ fn a_left_only_stereo_a_keeps_its_sides() {
 #[test]
 fn a_stereo_b_keeps_its_sides() {
     for (kind, expected) in [
-        ("loom.math.add", [1.5, 0.75]),
-        ("loom.math.subtract", [0.5, 1.25]),
-        ("loom.math.multiply", [0.5, -0.25]),
-        ("loom.math.divide", [2.0, -4.0]),
+        (math!(math::ADD), [1.5, 0.75]),
+        (math!(math::SUB), [0.5, 1.25]),
+        (math!(math::MUL), [0.5, -0.25]),
+        (math!(math::DIV), [2.0, -4.0]),
     ] {
-        assert_eq!(sides(kind, (1.0, None), (0.5, Some(-0.25)), 77), expected, "{kind}");
+        assert_eq!(
+            sides(kind, (1.0, None), (0.5, Some(-0.25)), 77),
+            expected,
+            "{}",
+            kind.a.descriptor().id
+        );
     }
 }

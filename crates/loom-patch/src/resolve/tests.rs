@@ -1,4 +1,6 @@
 use super::*;
+use loom_core::param;
+use loom_modules::{level, osc, ui};
 
 fn patch(text: &str) -> Patch {
     Patch::from_ron(text).unwrap()
@@ -16,7 +18,7 @@ fn resolve(text: &str, options: ResolveOptions) -> Result<Vec<ResolvedModule>, R
 fn only_the_clipboard_accepts_a_kind_with_no_version() {
     let text = r#"Patch(version: 1, modules: [(id: 1, kind: "loom.osc.sine")])"#;
     let pasted = resolve(text, ResolveOptions::CLIPBOARD).unwrap();
-    assert_eq!(pasted[0].descriptor.id, "loom.osc.sine");
+    assert_eq!(pasted[0].descriptor.id, osc::SINE.id);
     assert!(pasted[0].unknown.is_none());
     let loaded = resolve(text, ResolveOptions::FILE).unwrap_err();
     assert!(
@@ -92,11 +94,10 @@ fn no_transient_parameter_offers_ranges() {
 /// A saved transient value is released, and loading does not set it.
 #[test]
 fn a_transient_value_is_released_and_not_set() {
-    let text =
-        r#"Patch(version: 1, modules: [(id: 7, kind: "loom.control.button@1", params: {"mode": 1.0, "hold": 1.0})])"#;
+    let text = r#"Patch(version: 1, modules: [(id: 7, kind: "loom.control.button@1", params: {"mode": "Momentary", "hold": 1.0})])"#;
     let module = &resolve(text, ResolveOptions::FILE).unwrap()[0];
-    let hold = module.descriptor.param_index("hold").unwrap();
-    let mode = module.descriptor.param_index("mode").unwrap();
+    let hold = param!(ui::BUTTON, "hold").index();
+    let mode = param!(ui::BUTTON, "mode").index();
     assert_eq!(module.params[hold], module.descriptor.params[hold].default);
     assert_eq!(module.params[mode], 1.0);
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
@@ -113,9 +114,9 @@ fn a_transient_value_is_released_and_not_set() {
 fn a_module_from_a_graph_adds_back_with_its_values_ranges_and_label() {
     let new_engine = || loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let mut from = new_engine();
-    let id = from.controller.add_module("loom.level.factor-offset").unwrap();
+    let id = from.controller.add_module(&level::SCALE).unwrap();
     let node = from.controller.graph().node(id).unwrap();
-    let offset = node.descriptor.param_index("offset").unwrap();
+    let offset = param!(level::SCALE, "offset").index();
     let wide = node.descriptor.params[offset]
         .options
         .ranges
@@ -141,7 +142,7 @@ fn a_module_from_a_graph_adds_back_with_its_values_ranges_and_label() {
 /// copying a whole example gives what opening it gives.
 #[test]
 fn file_and_clipboard_agree_on_every_example() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let registry = loom_modules::registry();
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();

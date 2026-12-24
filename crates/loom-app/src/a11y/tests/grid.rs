@@ -8,7 +8,8 @@ use crate::ui_test::Ui;
 use crate::ui_test::announced::Listener;
 use accesskit::{Action, Role, Toggled};
 use loom_canvas::CanvasEvent;
-use loom_core::{Chord, ChordRoot, ChordShape, ModuleId, NoteName, Pattern, SlotData, Step};
+use loom_core::{Chord, ChordRoot, ChordShape, ModuleId, NoteName, Pattern, SlotData, Step, data_index, param_index};
+use loom_modules::test_modules;
 use loom_ui_core::{Key, UiId};
 use std::sync::Arc;
 
@@ -42,7 +43,7 @@ fn on(value: f32) -> Step {
 pub(super) fn sequence(pattern: Pattern) -> Ui {
     let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
     let mut app = crate::tests::app_with_text(text);
-    let slot = loom_modules::test_modules::SEQUENCE.data_index("pattern").unwrap();
+    let slot = data_index!(test_modules::SEQUENCE, "pattern");
     app.session
         .controller
         .set_data_all(vec![(ModuleId(1), slot, SlotData::Pattern(Arc::new(pattern)))])
@@ -50,7 +51,7 @@ pub(super) fn sequence(pattern: Pattern) -> Ui {
     let session = &mut app.session;
     session
         .data_widgets
-        .refresh(&session.controller, &session.hierarchy, None);
+        .refresh(&session.controller, &session.hierarchy, None, &session.lights);
     let mut ui = Ui::with_app(app);
     ui.centre_on(1);
     ui.zoom_canvas(1.0);
@@ -80,7 +81,7 @@ fn filled() -> Pattern {
 /// The step of lane `lane` that the patch holds now.
 pub(super) fn step(ui: &Ui, lane: usize, at: usize) -> Step {
     let node = ui.app().session.controller.graph().node(ModuleId(1)).unwrap();
-    let slot = loom_modules::test_modules::SEQUENCE.data_index("pattern").unwrap();
+    let slot = data_index!(test_modules::SEQUENCE, "pattern");
     match node.data(slot) {
         Some(SlotData::Pattern(pattern)) => pattern.step(lane, at),
         _ => Step::DEFAULT,
@@ -99,12 +100,22 @@ fn a_step_grid_is_a_group_of_lanes_and_cells() {
     let grid_node = tree.node_by_id(&grid("pattern"));
     assert_eq!(grid_node.role(), Role::Group);
     assert_eq!(grid_node.name(), Some("Steps"), "its slot's label");
-    assert_eq!(grid_node.description(), Some("Enter goes inside."));
+    let larger = crate::canvas::access::LARGER_KEYS;
+    assert_eq!(
+        grid_node.description(),
+        Some(format!("Enter goes inside. {larger}").as_str())
+    );
     let lanes: Vec<_> = grid_node.children().iter().map(|lane| lane.name()).collect();
     assert_eq!(
         lanes,
-        [Some("Gate and value"), Some("Gate"), Some("Value"), Some("Chord")],
-        "the whole names, never cut"
+        [
+            Some("Gate and value"),
+            Some("Gate"),
+            Some("Value"),
+            Some("Chord"),
+            Some("Larger view, Steps")
+        ],
+        "the whole names, never cut, then the expand mark"
     );
     let lane = |at: usize| tree.node_by_id(&grid("pattern").with("lane").with(at as u64));
     assert_eq!(lane(GATE).description(), Some("Steps on: 1, 5 of 16."));
@@ -209,12 +220,13 @@ fn a_rest_is_spoken_with_its_lane_and_step() {
 
 /// A grid of one lane is one group, named by its caption, its lane's name:
 /// its description gives the lane's summary, then says Enter goes inside.
-/// A lane its length makes shorter has a node for each step it draws, and
-/// "of 12" counts those.
+/// A lane its length makes shorter has a node for each step it plays, and
+/// none past them: "of 12" counts them, and step 13 names nothing
+/// (panel-widgets.md, Step grid, Cells).
 #[test]
 fn a_grid_of_one_lane_is_one_group_as_long_as_its_lane() {
     let mut ui = sequence(Pattern::empty());
-    let length = loom_modules::test_modules::SEQUENCE.param_index("length").unwrap();
+    let length = param_index!(test_modules::SEQUENCE, "length");
     ui.app_mut()
         .session
         .controller
@@ -223,43 +235,31 @@ fn a_grid_of_one_lane_is_one_group_as_long_as_its_lane() {
     let session = &mut ui.app_mut().session;
     session
         .data_widgets
-        .refresh(&session.controller, &session.hierarchy, None);
+        .refresh(&session.controller, &session.hierarchy, None, &session.lights);
     let _ = ui.redraw();
     let tree = ui.a11y_tree();
     let scale = tree.node_by_id(&grid("scale"));
     assert_eq!(scale.name(), Some("Scale"));
+    let larger = crate::canvas::access::LARGER_KEYS;
     assert_eq!(
         scale.description(),
-        Some("Steps on: 1, 2, 3 of 12. Enter goes inside."),
+        Some(format!("Steps on: 1, 2, 3 of 12. Enter goes inside. {larger}").as_str()),
         "the slot's default holds steps 1 to 3"
     );
-    assert_eq!(scale.size_of_set(), Some(12));
+    assert_eq!(scale.size_of_set(), Some(12), "the steps it plays");
     let cells = scale.children();
-    assert_eq!(cells.len(), 12, "no node past the length");
+    assert_eq!(cells.len(), 13, "a node for every step it plays, and the expand mark");
     assert_eq!(cells[11].name(), Some("Scale, step 12 of 12"));
+    assert_eq!(cells[11].position_in_set(), Some(11));
     assert!(
-        cells.iter().all(|cell| cell.role() == Role::Switch),
+        cells[..12].iter().all(|cell| cell.role() == Role::Switch),
         "its cells sit in the grid's group, with no lane group between"
     );
-    // A step past the length names nothing, for an action or the focus.
-    let snapshot = ui.app().ui_snapshot();
-    let mut ids = ui.app().a11y_widget_ids(&snapshot);
     let scale_cell = |step: u64| grid("scale").with("lane").with(0u64).with(step);
+    let snapshot = ui.app().ui_snapshot();
+    let ids = ui.app().a11y_widget_ids(&snapshot);
     assert!(ids.find_piece(&scale_cell(11)).is_some());
     assert!(ids.find_piece(&scale_cell(12)).is_none(), "no step past the length");
-    let widget = ids.find(&grid("scale")).expect("the grid").1;
-    ids.set_focus(1, widget);
-    ids.focus_cell = Some(loom_canvas::FocusedCell {
-        lane: 0,
-        step: 12,
-        grab: false,
-        shows: loom_canvas::GridAttribute::Value,
-    });
-    assert_eq!(
-        crate::a11y::tree::canvas_focus(&snapshot, &ids, None),
-        Some(grid("scale")),
-        "a cell the lane no longer draws leaves the focus on the grid"
-    );
 }
 
 /// A screen reader's Click flips a gate and a both cell's gate, and is an

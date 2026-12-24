@@ -120,21 +120,62 @@ impl Controller {
         Ok(parts)
     }
 
+    /// Adds a module of type `descriptor`, which must be the descriptor this
+    /// controller's registry holds under its ID (ADR-0080). Returns its new
+    /// ID. Fails with [`LoomError::UnregisteredDescriptor`] for any other
+    /// descriptor, and with [`LoomError::ModuleIdOutOfRange`] once the next
+    /// free ID would pass [`ModuleId::MAX`].
+    pub fn add_module(&mut self, descriptor: &'static ModuleDescriptor) -> Result<ModuleId, LoomError> {
+        let id = ModuleId(self.next_id);
+        self.add_module_with_id(id, descriptor)?;
+        Ok(id)
+    }
+
+    /// Adds a module of type `descriptor` with a specific ID, for example
+    /// when loading a patch. `descriptor` must be the one this controller's
+    /// registry holds under its ID (ADR-0080), else
+    /// [`LoomError::UnregisteredDescriptor`]. Fails with
+    /// [`LoomError::ModuleIdOutOfRange`] for an ID above [`ModuleId::MAX`],
+    /// and with [`LoomError::DuplicateModuleId`] for one already in use.
+    pub fn add_module_with_id(&mut self, id: ModuleId, descriptor: &'static ModuleDescriptor) -> Result<(), LoomError> {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "edge: the ID comes from the descriptor, not from outside (ADR-0080)"
+        )]
+        let registered = self.registry.get(descriptor.id);
+        if !registered.is_some_and(|registered| std::ptr::eq(registered, descriptor)) {
+            return Err(LoomError::UnregisteredDescriptor(descriptor.id));
+        }
+        self.add_descriptor(id, descriptor)
+    }
+
     /// Adds a module by kind (`"id@version"` or `"id"`). Returns its new ID.
     /// Fails with [`LoomError::ModuleIdOutOfRange`] once the next free ID
     /// would pass [`ModuleId::MAX`].
-    pub fn add_module(&mut self, kind: &str) -> Result<ModuleId, LoomError> {
+    ///
+    /// An edge (ADR-0080): for a kind that comes from outside the program,
+    /// such as the control channel. Code names a module with
+    /// [`add_module`](Self::add_module) and its descriptor.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the by-name API, for names read from a patch file (ADR-0080)"
+    )]
+    pub fn add_module_by_kind(&mut self, kind: &str) -> Result<ModuleId, LoomError> {
         let descriptor = self.registry.resolve(kind)?;
         let id = ModuleId(self.next_id);
         self.add_descriptor(id, descriptor)?;
         Ok(id)
     }
 
-    /// Adds a module with a specific ID, for example when loading a patch.
-    /// Fails with [`LoomError::ModuleIdOutOfRange`] for an ID above
-    /// [`ModuleId::MAX`], and with [`LoomError::DuplicateModuleId`] for one
-    /// already in use.
-    pub fn add_module_with_id(&mut self, id: ModuleId, kind: &str) -> Result<(), LoomError> {
+    /// Adds a module by kind with a specific ID, as
+    /// [`add_module_with_id`](Self::add_module_with_id) does by descriptor.
+    ///
+    /// An edge (ADR-0080): for a kind read from a patch file.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the by-name API, for names read from a patch file (ADR-0080)"
+    )]
+    pub fn add_module_by_kind_with_id(&mut self, id: ModuleId, kind: &str) -> Result<(), LoomError> {
         let descriptor = self.registry.resolve(kind)?;
         self.add_descriptor(id, descriptor)
     }
@@ -158,6 +199,20 @@ impl Controller {
         Ok(id)
     }
 
+    /// Keeps `value` as parameter `name` of the placeholder `id`, as a file
+    /// that gave it would. Nothing reads it, so nothing is compiled.
+    /// Returns false if the module is absent or is not a placeholder.
+    pub fn set_unknown_param(&mut self, id: ModuleId, name: &str, value: crate::SavedValue) -> bool {
+        let Some(unknown) = self.graph.nodes.get_mut(&id).and_then(|node| node.unknown.as_mut()) else {
+            return false;
+        };
+        if !unknown.parameters.iter().any(|known| known == name) {
+            unknown.parameters.push(name.to_string());
+        }
+        unknown.params.insert(name.to_string(), value);
+        true
+    }
+
     /// Sets a module's label. An empty label is stored as no label;
     /// any other is kept exactly as given, spaces included, so a file's
     /// label saves back unchanged (clipboard.md, rule 9). Every path that
@@ -169,6 +224,23 @@ impl Controller {
             return false;
         };
         node.label = label.filter(|label| !label.is_empty());
+        true
+    }
+
+    /// Sets the level of the patch a module is on: the ids of the instances
+    /// it is inside, empty at the top level. A named link joins a Send and
+    /// a Receive of one scope only (ADR-0083), so a change on a Send or a
+    /// Receive needs a commit. Returns false if the module is absent.
+    pub fn set_scope(&mut self, id: ModuleId, scope: &[u32]) -> bool {
+        let Some(node) = self.graph.nodes.get_mut(&id) else {
+            return false;
+        };
+        if node.scope != scope {
+            node.scope = scope.to_vec();
+            if node.descriptor.role.link().is_some() {
+                self.dirty = true;
+            }
+        }
         true
     }
 
@@ -221,6 +293,7 @@ impl Controller {
                         .filter(|(_, d)| d.kind == crate::descriptor::DisplayKind::Trigger)
                         .fold(0, |mask, (i, _)| mask | (1 << i)),
                     data: descriptor.data.iter().map(crate::SlotData::played_default).collect(),
+                    readout: self.make_readout(id, descriptor),
                 };
                 self.slots.hold(slot, fresh);
                 Some(slot)
@@ -255,8 +328,10 @@ impl Controller {
             .assignments
             .retain(|_, assignment| assignment.source.module != id && assignment.target != id);
         self.probes.remove_on(id);
+        self.voice_watched.remove(&id);
         self.graph.midi_mappings.retain(|_, mapping| mapping.target != id);
         self.tables.retain(|&(module, _), _| module != id);
+        self.readouts.remove(&id);
         if let Some(slot) = node.slot {
             self.slots.release(slot);
         }
@@ -265,6 +340,20 @@ impl Controller {
         }
         self.mark_dirty();
         Ok(())
+    }
+
+    /// A read-out store for a module whose face names one, kept here and
+    /// handed to the engine with the module (telemetry.md, Module
+    /// read-outs). None for every other module.
+    fn make_readout(&mut self, id: ModuleId, descriptor: &ModuleDescriptor) -> Option<Arc<crate::ReadoutStore>> {
+        let words = descriptor.readout_words();
+        if words == 0 {
+            self.readouts.remove(&id);
+            return None;
+        }
+        let store = Arc::new(crate::ReadoutStore::new(words));
+        self.readouts.insert(id, Arc::clone(&store));
+        Some(store)
     }
 
     /// How many more modules that run DSP the engine can take now. Undo

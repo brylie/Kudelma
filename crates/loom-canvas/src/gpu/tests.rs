@@ -212,8 +212,11 @@ fn only_a_small_title_leaves_a_bar() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                unused: None,
                 given_size: None,
                 takes_modulation: true,
+                level: false,
+                joined: None,
             }],
             ..crate::scene::PanelView::default()
         },
@@ -309,8 +312,9 @@ fn installed_cable_widths_and_delay_dash_share_the_gpu_instance() {
         };
         let installed = Cable::installed(Point::ORIGIN, Point::new(100.0, 0.0), &cable, &loom_style::DARK);
         let widths = loom_style::DARK.canvas.cable;
-        assert_eq!(installed.params, [widths.width * scale, 1.0, widths.min * scale, 0.0]);
-        assert_eq!(installed.focused().params[..3], installed.params[..3]);
+        assert_eq!(installed.params, [widths.width * scale, 1.0, widths.min * scale, 1.0]);
+        assert_eq!(installed.resting(0.5).params[..3], installed.params[..3]);
+        assert_eq!((installed.opacity(), installed.resting(0.5).opacity()), (1.0, 0.5));
     }
 }
 
@@ -388,7 +392,7 @@ fn the_grid_takes_its_dots_from_the_style() {
     let style = loom_style::DARK;
     let grid = GridDots::of(&style);
     assert_eq!(grid.colour, packed(style.surfaces.canvas_dot));
-    assert_eq!(grid.dots[..3], [30.0, 0.9, 8.0], "two grid units apart");
+    assert_eq!(grid.dots[..3], [40.0, 1.2, 8.0], "two grid units apart");
     let mut other = style.clone();
     other.canvas.grid_dot_spacing = 32.0;
     assert_ne!(GridDots::of(&other), grid);
@@ -797,4 +801,39 @@ fn a_jacks_size_does_not_follow_a_restyle() {
     let restyled = big.jack_boxes(PortShape::Circle, centre, Color::WHITE, false, Color::BLACK);
     assert_ne!(dark[0].rect, restyled[0].rect, "the restyle would have moved it");
     assert_eq!(drawn[0].border_width(), 3.0, "the outline's width is look");
+}
+
+/// With more contrast a known tile gets its solid outline back, and an
+/// unknown tile does not, so its dashed edge still says it is unknown
+/// (visual-system.md, Surfaces; ADR-0093).
+#[test]
+fn more_contrast_never_hides_an_unknown_tiles_dashes() {
+    let module = |id, x, unknown| ModuleView {
+        size: None,
+        unknown,
+        voices: 1,
+        id,
+        title: String::new(),
+        hover: crate::scene::HoverText::default(),
+        icon: None,
+        position: Point::new(x, 0.0),
+        inputs: vec![port()],
+        outputs: vec![port()],
+        panel: crate::scene::PanelView::default(),
+    };
+    let scene = Scene::new(vec![module(1, 0.0, false), module(2, 400.0, true)], Vec::new());
+    let style = loom_style::more_contrast();
+    let geometry = Geometry::build(&scene, style);
+    let bounds: Vec<_> = scene.modules().iter().map(|m| m.bounds()).collect();
+    let body = |b: &Rect| {
+        (geometry.shapes.iter())
+            .rfind(|s| s.rect() == [b.x, b.y, b.width, b.height])
+            .expect("the tile's body")
+    };
+    assert!(body(&bounds[0]).border_width() > 0.0, "a known tile's outline");
+    assert_eq!(
+        body(&bounds[1]).border_width(),
+        0.0,
+        "no solid outline on an unknown tile"
+    );
 }

@@ -1,0 +1,35 @@
+{
+  "gallery": [
+    "lorenz-pad",
+    "pendulum-bells",
+    "markov-strings",
+    "kalimba-machine",
+    "mandelbrot-kit",
+    "listening-voices"
+  ],
+  "player": {
+    "stem": "drifting-bed",
+    "controls": [
+      {
+        "name": "Brightness",
+        "module": 11,
+        "param": "cutoff"
+      },
+      {
+        "name": "Arpeggio",
+        "module": 19,
+        "param": "gain"
+      },
+      {
+        "name": "Drone",
+        "module": 36,
+        "param": "gain"
+      },
+      {
+        "name": "Space",
+        "module": 37,
+        "param": "mix"
+      }
+    ]
+  }
+}

@@ -29,14 +29,18 @@ fn scene() -> Scene {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: false,
+        level: false,
+        joined: None,
     };
     let lane = |label: &str, form| GridLaneView {
         label: label.into(),
         form,
     };
     let grid = GridView {
+        layout: Default::default(),
         lanes: vec![
             lane("Gate", LaneForm::Gates),
             lane("Level", LaneForm::Values),
@@ -44,6 +48,10 @@ fn scene() -> Scene {
             lane("Chord", LaneForm::Chords),
         ],
         across: 4,
+        steps: 4,
+        larger: false,
+        notes: crate::NoteSet::No,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };
@@ -291,7 +299,7 @@ fn alt_draws_a_line_across_the_lane() {
     let now = Instant::now();
     let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
     let inset = canvas.style.canvas.controls.cell_inset;
-    let height = |at: Point| view.value_at(place, BOTH, at.y, inset);
+    let height = |at: Point| view.value_at(place, (BOTH, 0), at.y, inset);
     let start = cell(&canvas, BOTH, 3, Vector::new(0.0, -6.0));
     assert_eq!(
         grid_events(press(&canvas, &mut state, start, now)),
@@ -435,8 +443,9 @@ fn a_press_on_a_chord_or_off_the_cells_does_nothing() {
     let canvas = CanvasModel::new(&scene, &selected).data(&views);
     let now = Instant::now();
     let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let names = view.name_rect(place.origin, GATE).center();
-    for at in [cell(&canvas, CHORD, 0, STILL), names] {
+    let over = view.cell_rect(place, GATE, 0);
+    let off = Point::new(over.center_x(), place.origin.y + 2.0);
+    for at in [cell(&canvas, CHORD, 0, STILL), off] {
         let mut state = state();
         let mut events = press(&canvas, &mut state, at, now);
         events.extend(drag(&canvas, &mut state, at + Vector::new(60.0, 60.0), now));
@@ -514,49 +523,6 @@ fn a_cell_hovers_with_what_it_holds() {
     );
 }
 
-/// A lane's name in the column hovers as the lane, and the gap after a
-/// short lane's last cell hovers with the length mark's words: the app's,
-/// or the length and the most without them.
-#[test]
-fn a_lane_name_and_a_length_mark_hover() {
-    let scene = scene();
-    let selected = BTreeSet::new();
-    let mut data = views().grid(TILE, GRID_WIDGET).unwrap().clone();
-    data.lanes[GATE].truncate(3);
-    data.steps = vec![16, 4, 4, 4];
-    let mut views = DataViews::default();
-    views.set(TILE, GRID_WIDGET, data);
-    let canvas = CanvasModel::new(&scene, &selected).data(&views);
-    let (view, place, data) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let name = view.name_rect(place.origin, VALUE).center();
-    let gap = view.mark_rect(place, data, GATE).unwrap().center();
-    assert_eq!(
-        hover_words(&canvas, name).unwrap(),
-        ("Level".to_owned(), None, HoverTarget::Lane(TILE, GRID_WIDGET, VALUE))
-    );
-    assert_eq!(
-        hover_words(&canvas, gap).unwrap(),
-        (
-            "Gate".to_owned(),
-            Some("Length: 3 steps. The most is 16.".to_owned()),
-            HoverTarget::Mark(TILE, GRID_WIDGET, GATE)
-        )
-    );
-    let mut values = PanelValues::new();
-    let mark = crate::LengthMark {
-        length: 3,
-        now: Some(2),
-        most: 16,
-        knob: None,
-    };
-    values.set_grid_mark(TILE, GRID_WIDGET, GATE, Some(mark));
-    let canvas = canvas.values(&values);
-    assert_eq!(
-        hover_words(&canvas, gap).unwrap().1.unwrap(),
-        "Length: 3 steps, now 2. The most is 16."
-    );
-}
-
 /// The hints the canvas reported among `events`.
 fn hints(events: &[CanvasEvent]) -> Vec<Option<&'static str>> {
     events
@@ -594,8 +560,9 @@ fn a_cell_says_what_a_press_does() {
     assert_eq!(over(&mut state, BOTH, 2), [Some(BOTH_HINT)]);
     assert_eq!(over(&mut state, CHORD, 3), [Some(CHORD_HINT)]);
     let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let name = view.name_rect(place.origin, GATE).center();
-    assert_eq!(event(&mut state, PointerEvent::Moved, name), [None]);
+    let over_cells = view.cell_rect(place, GATE, 0);
+    let beside = Point::new(over_cells.center_x(), place.origin.y + 2.0);
+    assert_eq!(event(&mut state, PointerEvent::Moved, beside), [None]);
     assert_eq!(over(&mut state, GATE, 0), [Some(GATE_HINT)]);
     let at = cell(&canvas, GATE, 0, Vector::ZERO);
     let pressed = event(&mut state, PointerEvent::Pressed(PointerButton::Left), at);
@@ -922,10 +889,11 @@ fn a_drag_stays_inside_a_lane_made_shorter() {
     assert_eq!((from.0, to.0), (1, 0));
 }
 
-/// A cell the pointer rests on that a shorter lane no longer draws hovers
-/// as what is there now, the length mark's gap, not as the old cell.
+/// A cell the pointer rests on that a shorter lane no longer draws is no
+/// longer a cell: the row ends at its length, so nothing past it hovers as
+/// a step (panel-widgets.md, Step grid, Cells).
 #[test]
-fn a_cell_a_shorter_lane_hides_hovers_as_its_mark() {
+fn a_cell_past_a_new_length_no_longer_hovers() {
     let (scene, selected) = (scene(), BTreeSet::new());
     let full = views();
     let canvas = CanvasModel::new(&scene, &selected).data(&full);
@@ -939,13 +907,45 @@ fn a_cell_a_shorter_lane_hides_hovers_as_its_mark() {
     );
     let mut data = full.grid(TILE, GRID_WIDGET).unwrap().clone();
     data.lanes[GATE].truncate(3);
-    data.steps = vec![16, 4, 4, 4];
     let mut short = DataViews::default();
     short.set(TILE, GRID_WIDGET, data);
     let shorter = CanvasModel::new(&scene, &selected).data(&short);
-    let target = shorter.hover_target(&state);
-    assert_eq!(target, Some(HoverTarget::Mark(TILE, GRID_WIDGET, GATE)));
-    assert!(shorter.hover_content(&state, target.unwrap()).is_some());
+    assert_ne!(
+        shorter.hover_target(&state),
+        Some(HoverTarget::Cell(TILE, GRID_WIDGET, GATE, 3))
+    );
+}
+
+/// A paint dragged on past a short lane's last step stops there: the steps
+/// past its length are not drawn, so no edit reaches them and they keep what
+/// they hold.
+#[test]
+fn a_paint_past_a_short_lane_stops_at_its_last_step() {
+    let (scene, selected) = (scene(), BTreeSet::new());
+    let full = views();
+    let wide = CanvasModel::new(&scene, &selected).data(&full);
+    // Where step 3 is drawn while the lane is whole: past the short lane.
+    let past = cell(&wide, GATE, 3, STILL) + Vector::new(40.0, 0.0);
+    let mut data = full.grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.lanes[GATE].truncate(2);
+    let mut short = DataViews::default();
+    short.set(TILE, GRID_WIDGET, data);
+    let canvas = CanvasModel::new(&scene, &selected).data(&short);
+    let mut state = state();
+    let now = Instant::now();
+    press(&canvas, &mut state, cell(&canvas, GATE, 0, STILL), now);
+    assert_eq!(
+        grid_events(drag(&canvas, &mut state, past, now)),
+        [edit(
+            GridEdit::Set {
+                lane: GATE,
+                steps: 0..=1,
+                on: false
+            },
+            true
+        )],
+        "the run ends at step 2, the lane's last"
+    );
 }
 
 /// The grid's cells, as [`views`] gives them, showing `shows`: the second
@@ -1077,4 +1077,109 @@ fn a_gesture_keeps_the_view_it_began_in() {
         )),
         "{edits:?}"
     );
+}
+
+/// A tile whose panel is one gate lane of 8 steps, drawn as a ring.
+fn ring_scene() -> Scene {
+    let mut scene = scene();
+    let grid = GridView {
+        layout: crate::GridLayout::Ring,
+        lanes: vec![GridLaneView {
+            label: "Gate".into(),
+            form: LaneForm::Gates,
+        }],
+        across: 8,
+        steps: 8,
+        larger: false,
+        notes: crate::NoteSet::No,
+        names: crate::data_view::LABEL_UNITS,
+        scrolls: false,
+        picker: false,
+    };
+    let mut tile = scene.module(TILE).unwrap().clone();
+    tile.panel.widgets[GRID_WIDGET].kind = WidgetViewKind::Grid(Box::new(grid));
+    tile.panel.height = 16;
+    scene = Scene::new(vec![tile], Vec::new());
+    scene
+}
+
+/// The ring's 8 cells, all off.
+fn ring_views() -> DataViews {
+    let mut views = DataViews::default();
+    views.set(
+        TILE,
+        GRID_WIDGET,
+        GridData {
+            lanes: vec![vec![GridCell::new(false, 0.0); 8]],
+            ..GridData::default()
+        },
+    );
+    views
+}
+
+/// A drag round a ring paints the shorter way between its steps, so a run
+/// across the top paints the lane's end and its start, never the whole
+/// lane between them (panel-widgets.md, Step grid, Layouts).
+#[test]
+fn a_paint_round_a_ring_takes_the_shorter_way() {
+    let (scene, views, selected) = (ring_scene(), ring_views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let set = |steps: std::ops::RangeInclusive<usize>| {
+        edit(
+            GridEdit::Set {
+                lane: GATE,
+                steps,
+                on: true,
+            },
+            true,
+        )
+    };
+    let first = press(&canvas, &mut state, cell(&canvas, GATE, 7, STILL), now);
+    assert_eq!(grid_events(first)[0], pressed(GATE, 7, false));
+    let over_the_top = drag(&canvas, &mut state, cell(&canvas, GATE, 0, STILL), now);
+    assert_eq!(grid_events(over_the_top), [set(7..=7), set(0..=0)]);
+    let on = drag(&canvas, &mut state, cell(&canvas, GATE, 2, STILL), now);
+    assert_eq!(grid_events(on), [set(0..=2)], "the short way, not over the top");
+    let back = drag(&canvas, &mut state, cell(&canvas, GATE, 7, STILL), now);
+    assert_eq!(grid_events(back), [set(7..=7), set(0..=2)], "back over the top");
+}
+
+/// A paint on piano keys takes each key the pointer passes and none
+/// between: from C to E along the lower keys, C sharp and E flat stay
+/// (panel-widgets.md, Step grid, Layouts, Keys).
+#[test]
+fn a_paint_over_keys_takes_only_the_keys_it_passes() {
+    let mut tile = ring_scene().module(TILE).unwrap().clone();
+    if let WidgetViewKind::Grid(view) = &mut tile.panel.widgets[GRID_WIDGET].kind {
+        view.layout = crate::GridLayout::Keys;
+        (view.across, view.steps) = (12, 12);
+    }
+    let (scene, selected) = (Scene::new(vec![tile], Vec::new()), BTreeSet::new());
+    let mut views = DataViews::default();
+    let data = GridData {
+        lanes: vec![vec![GridCell::new(false, 0.0); 12]],
+        ..GridData::default()
+    };
+    views.set(TILE, GRID_WIDGET, data);
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let set = |key: usize| {
+        edit(
+            GridEdit::Set {
+                lane: GATE,
+                steps: key..=key,
+                on: true,
+            },
+            true,
+        )
+    };
+    let first = press(&canvas, &mut state, cell(&canvas, GATE, 0, STILL), now);
+    assert_eq!(grid_events(first)[0], pressed(GATE, 0, false));
+    let along = drag(&canvas, &mut state, cell(&canvas, GATE, 4, STILL), now);
+    assert_eq!(grid_events(along), [set(2), set(4)], "D and E, in one fast move");
+    let up = drag(&canvas, &mut state, cell(&canvas, GATE, 3, STILL), now);
+    assert_eq!(grid_events(up), [set(3)], "E flat, over them");
 }

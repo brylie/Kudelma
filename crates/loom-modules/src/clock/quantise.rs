@@ -7,7 +7,8 @@ use crate::gate::{gate_input, gate_output};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, input_index,
+    param_index,
 };
 
 /// The most grid points in one cycle of the phase.
@@ -82,16 +83,12 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Quantise::new())),
-    panel: Panel::new(
-        12,
-        5,
-        &[
+    panel: Panel::new(13, 3, &[
             Widget::select(0, 0, "source"),
-            Widget::number(6, 0, "steps").wide(6),
-            Widget::light(3, 2, "waiting"),
-            Widget::light(6, 2, "fired"),
-        ],
-    ),
+            Widget::number(6, 0, "steps").wide(4),
+            Widget::light(10, 0, "waiting"),
+            Widget::light(0, 0, "fired").beside("trigger"),
+        ]),
     displays: &[
         DisplaySpec {
             name: "waiting",
@@ -137,9 +134,9 @@ struct Quantise {
 }
 
 impl Quantise {
-    const SOURCE: usize = QUANTISE.param_index("source").unwrap();
-    const STEPS: usize = QUANTISE.param_index("steps").unwrap();
-    const PHASE_IN: usize = QUANTISE.input_index("phase").unwrap();
+    const SOURCE: usize = param_index!(QUANTISE, "source");
+    const STEPS: usize = param_index!(QUANTISE, "steps");
+    const PHASE_IN: usize = input_index!(QUANTISE, "phase");
 
     /// A module with every parameter at its default, holding nothing.
     fn new() -> Self {

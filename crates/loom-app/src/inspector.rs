@@ -3,12 +3,18 @@
 //! 4d), and [`crate::App::ui_snapshot`] reads the same model, so a test of
 //! the snapshot checks what the user sees.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
+
 use crate::modulation::{self, PolarityChoice};
 use crate::{App, param};
 use loom_core::{
     AssignmentId, MidiEncoding, MidiMappingOptions, MidiMode, ModuleDescriptor, ModuleId, OutputRef, ParamSpec,
     SlotData,
 };
+use loom_modules::sample;
 use loom_patch::{ItemKind, ItemRef};
 use loom_ui_core::UiId;
 use serde::Serialize;
@@ -31,8 +37,23 @@ pub(crate) enum Message {
     ParamValue { module: u32, index: usize, value: f32 },
     /// Text typed in a value field (panel-widgets.md, Typing a value).
     ValueText { module: u32, index: usize, text: String },
+    /// A value box asked to be typed in: `start` is the character a key
+    /// typed on it, or `None` for Enter or a still click, which open it
+    /// holding its value.
+    ValueOpen {
+        module: u32,
+        index: usize,
+        start: Option<String>,
+    },
     /// Enter in a value field.
     ValueSubmit { module: u32, index: usize },
+    /// A modulation card's depth box asked to be typed in, as `ValueOpen`
+    /// for a value: starting with `start`, or holding the depth.
+    DepthOpen { id: AssignmentId, start: Option<String> },
+    /// The text in a card's open depth box, as typed.
+    DepthText { id: AssignmentId, text: String },
+    /// Enter in a card's open depth box.
+    DepthSubmit { id: AssignmentId },
     /// Escape with a draft in a value field: it is dropped.
     ValueDraftClear,
     /// A choice name was picked: value `min + choice` of the parameter, as one
@@ -47,6 +68,10 @@ pub(crate) enum Message {
     UnknownLabelDraft { module: u32, value: String },
     /// Apply the placeholder label as one undo step.
     UnknownLabelApply { module: u32 },
+    /// Edit the text in slot `index` without changing the patch yet.
+    TextDraft { module: u32, index: usize, value: String },
+    /// Apply the typed text as one undo step (module-data.md, Text).
+    TextApply { module: u32, index: usize },
     /// The eligible parameter currently under an output drag.
     DropRow(Option<(u32, usize)>),
     /// Puts a parameter on the enclosing sub-patch's surface: parameter
@@ -301,7 +326,21 @@ pub struct ExposureRow {
 }
 
 impl ExposureRow {
-    /// The action label shared by the inspector and its accessibility tree.
+    /// The pin's name for the row's `item`: "Show Cutoff on the panel" at
+    /// the top, "Show Cutoff on Voice" inside a sub-patch, the same whether
+    /// it is pressed or not, as a toggle's name is (visual-system.md, The
+    /// inspector, Pins).
+    pub(crate) fn pin_name(&self, item: &str) -> String {
+        let surface = if self.surface == FRONT_PANEL_NAME {
+            "the panel"
+        } else {
+            self.surface.as_str()
+        };
+        format!("Show {item} on {surface}")
+    }
+
+    /// The canvas menu's words for it: "Expose on Voice", "Unexpose on
+    /// front panel".
     pub(crate) fn button_label(&self) -> String {
         let verb = if self.name.is_some() { "Unexpose" } else { "Expose" };
         format!("{verb} on {}", self.surface)
@@ -328,8 +367,8 @@ pub struct UnknownRows {
     pub kind: String,
     /// The saved label or its unapplied inspector draft.
     pub label: String,
-    /// Saved parameter values.
-    pub params: Vec<(String, f32)>,
+    /// Saved parameter values: a number, or the name of a choice.
+    pub params: Vec<(String, String)>,
     /// Existing modulation and MIDI links.
     pub links: Vec<UnknownLink>,
 }
@@ -367,6 +406,8 @@ pub struct ModuleRows {
     /// One row per data slot that holds an imported tuning, after the audio
     /// slots (scale-and-tuning.md, Import).
     pub tunings: Vec<TuningRow>,
+    /// One row per text slot, after the tunings (module-data.md, Text).
+    pub text_slots: Vec<TextRow>,
     /// Under the audio slots, the patch's audio files against their limit:
     /// `Patch audio: 3 MB of 10 MB`, also at 0 MB. `None` with no audio slot
     /// (module-data.md, Limits).
@@ -407,6 +448,9 @@ pub struct BufferRow {
     /// True while audio the player picked loads: the button then does
     /// nothing.
     pub loading: bool,
+    /// The Table and Frame length lists of a wavetable slot
+    /// (`docs/design/wavetables.md`, In the inspector).
+    pub table: Option<crate::audio_data::TableRow>,
 }
 
 /// One tuning slot of a module: what it holds, **Import Scala file**, and
@@ -430,6 +474,22 @@ pub struct TuningRow {
     pub holds: bool,
 }
 
+/// One text slot of a module: its field and **Apply**.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TextRow {
+    /// The slot's place in the descriptor.
+    pub index: usize,
+    /// Its name, which its UI ID is made from.
+    pub name: &'static str,
+    /// Its label.
+    pub label: &'static str,
+    /// What it is for, shown in hover text.
+    pub description: &'static str,
+    /// The text the field shows: the draft while one is typed, else the
+    /// slot's text.
+    pub text: String,
+}
+
 /// One port shown in the inspector.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PortRow {
@@ -439,7 +499,7 @@ pub struct PortRow {
     pub label: &'static str,
     /// Port description and nominal range, shown in hover text.
     pub description: String,
-    /// Signal kind and nominal range, such as "audio, -1 to 1", shown on
+    /// Signal kind and nominal range, such as "audio, −1 to 1", shown on
     /// the port's line.
     pub details: String,
     /// Where it connects, in the canvas hover's words: "From Saw Out.",
@@ -517,8 +577,9 @@ pub(crate) fn jack_colour(role: loom_style::SignalRole, raised: bool) -> loom_ui
 pub struct ParamRow {
     pub index: usize,
     pub label: &'static str,
-    /// Hover text on the label.
-    pub description: &'static str,
+    /// Hover text on the label: the parameter's description, or on a
+    /// sub-patch tile the exposed control's own hover text.
+    pub description: std::borrow::Cow<'static, str>,
     /// The name in patch files, under the description, when it differs
     /// from the label.
     pub name: Option<String>,
@@ -529,7 +590,7 @@ pub struct ParamRow {
     pub field: Option<ValueField>,
     /// The MIDI control mapped to it.
     pub mapping: Option<String>,
-    /// The mapping's mode, range, and ghost mark.
+    /// The mapping's mode and range.
     pub mapping_options: Option<MappingRow>,
     /// The **Range** selector, for a parameter that offers ranges.
     pub range: Option<RangeRow>,
@@ -578,9 +639,6 @@ pub struct MappingRow {
     pub invert: bool,
     /// Whether the rows are open.
     pub open: bool,
-    /// Where a waiting pickup's hardware stands, from 0 to 1, while its
-    /// ghost mark shows on this row's slider. `None` on a row with no slider.
-    pub ghost: Option<f32>,
     /// A friendly note when a sub-patch surface narrows what MIDI sweeps:
     /// the range and the surface that gives it (sub-patches.md, MIDI follows
     /// the range). `None` for a parameter no surface narrows.
@@ -597,6 +655,9 @@ pub struct MappingRow {
 pub struct ValueField {
     /// The draft being typed, or else the value as text.
     pub text: String,
+    /// A draft is being typed: the row shows the text field in its value
+    /// box's place (panel-widgets.md, Typing a value).
+    pub editing: bool,
     /// Why the draft is not a value, if it is not.
     pub error: Option<String>,
 }
@@ -660,6 +721,12 @@ pub enum ParamMode {
         control: ParamControl,
         /// One per assignment, in engine order.
         assignments: Vec<AssignmentRow>,
+        /// How far the assignments that are on can move it, as positions
+        /// `(low, high)` with `low < high`: the range a tile's arc shows,
+        /// drawn as the bar under the value box (visual-system.md, The
+        /// inspector, Modulation). `None` with no assignment on, or a range
+        /// of no length.
+        reach: Option<(f32, f32)>,
     },
 }
 
@@ -717,6 +784,9 @@ pub struct AssignmentRow {
     #[serde(skip)]
     pub polarities: [PolarityChoice; 3],
     pub enabled: bool,
+    /// The depth box's open field while it is typed in: the text and why
+    /// it is not a depth yet. `None` shows the box.
+    pub typing: Option<ValueField>,
 }
 
 /// One output in the **Add modulation** list.
@@ -757,7 +827,7 @@ impl App {
     fn midi_clock_owns(&self, node: &loom_core::Node, spec: &ParamSpec) -> bool {
         node.descriptor.role.is_transport()
             && self.session.controller.follows_midi_clock()
-            && matches!(spec.name, "tempo" | "run" | "reset")
+            && crate::MIDI_CLOCK_OWNS.iter().any(|key| key.name() == spec.name)
     }
 
     /// The parent of a slot's parameter rows, keyed by its current part so
@@ -834,6 +904,54 @@ impl App {
         })
     }
 
+    /// **Apply** or Enter in a text field: the typed text replaces the
+    /// slot's, as one undo step, and the draft is dropped. The text is a
+    /// label: nothing reads it as code (module-data.md, Text).
+    fn apply_text(&mut self, module: u32, index: usize) {
+        let Some(text) = self.session.gestures.text_draft(module, index).map(str::to_string) else {
+            return;
+        };
+        let graph = self.session.controller.graph();
+        let Some(node) = graph.node(ModuleId(module)) else {
+            return;
+        };
+        self.session.gestures.clear_text();
+        // What the field showed before: the slot's text, or the declared
+        // default while the slot is at its default.
+        let declared = match node.descriptor.data.get(index).map(|spec| spec.default) {
+            Some(loom_core::DataDefault::Text(text)) => text,
+            _ => "",
+        };
+        let shown = node.data(index).and_then(loom_core::SlotData::text).unwrap_or(declared);
+        if shown == text {
+            return;
+        }
+        // A Send's Receives take its new name with it, in the same undo
+        // step, so the links hold (routing.md, Send and receive, rule 9).
+        let followers = graph.receives_of(ModuleId(module));
+        let value = loom_core::SlotData::Text(text.into());
+        let sent = if followers.is_empty() || index != 0 {
+            self.set_module_data(ModuleId(module), index, value)
+        } else {
+            // Each with its stack copies, as `set_module_data` does.
+            let hierarchy = &self.session.hierarchy;
+            let changes = std::iter::once(ModuleId(module))
+                .chain(followers)
+                .flat_map(|id| std::iter::once(id).chain(hierarchy.copies_of(id).iter().map(|&(copy, _)| copy)))
+                .map(|id| (id, index, value.clone()))
+                .collect();
+            let mut sent = Ok(());
+            self.edit(|app| sent = app.session.controller.set_data_all(changes));
+            sent
+        };
+        match sent {
+            // The tile's readout reads the text, and no display value
+            // changes with it, so the scene is built again now.
+            Ok(()) => self.refresh(),
+            Err(error) => self.alerts.warn(error.to_string()),
+        }
+    }
+
     /// Handles a message from the inspector. A submitted value also moves
     /// focus, as an effect.
     pub(crate) fn inspector_message(&mut self, message: Message) {
@@ -850,6 +968,10 @@ impl App {
                     });
                 }
             }
+            Message::TextDraft { module, index, value } => {
+                self.session.gestures.draft_text(module, index, value);
+            }
+            Message::TextApply { module, index } => self.apply_text(module, index),
             Message::DropRow(row) => {
                 let allowed = !self.session.learn.is_on();
                 self.session.gestures.hover_row(row, allowed);
@@ -916,6 +1038,10 @@ impl App {
                 }
             }
             Message::ValueText { module, index, text } => self.type_value_draft(module, index, text),
+            Message::ValueOpen { module, index, start } => self.open_value(module, index, start),
+            Message::DepthOpen { id, start } => self.open_depth(id, start),
+            Message::DepthText { id, text } => self.type_depth_draft(id, text),
+            Message::DepthSubmit { id } => self.submit_depth_draft(id),
             Message::ValueDraftClear => self.clear_value_draft(),
             Message::Range { module, index, range } => self.set_range(module, index, range),
             Message::FullRange { module, index } => self.set_full_range(module, index),
@@ -967,12 +1093,14 @@ impl App {
         let stored = *node.params.get(index)?;
         let clock = self.midi_clock_owns(node, spec);
         let value = match spec.name {
-            "tempo" if clock => self
+            name if clock && name == crate::TRANSPORT_TEMPO.name() => self
                 .session
                 .controller
                 .rendered_tempo()
                 .map_or(stored, |tempo| (tempo * 10.0).round() as f32 / 10.0),
-            "run" if clock => f32::from(crate::transport_running(&self.session.controller).unwrap_or(false)),
+            name if clock && name == crate::TRANSPORT_RUN.name() => {
+                f32::from(crate::transport_running(&self.session.controller).unwrap_or(false))
+            }
             _ => spec.effective_choice(stored),
         };
         let range = (show_range && !spec.options.ranges.is_empty()).then(|| range_row(node, index));
@@ -992,18 +1120,6 @@ impl App {
                 range_error: draft.and_then(|d| d.error.clone()),
                 invert: m.options.invert,
                 open: self.session.learn.options_open((id, index)),
-                // Only a slider has a travel to mark, and a learn
-                // mode row has no slider (midi-learn.md, Mapping modes).
-                // The mark sits on this row's scale: the knob's, or the
-                // exposed range on a sub-patch row.
-                ghost: self
-                    .session
-                    .learn
-                    .ghosts()
-                    .shown()
-                    .get(&(id, index))
-                    .map(|&value| spec.normalize(value).clamp(0.0, 1.0))
-                    .filter(|_| spec.options.choices.is_empty() && !self.session.learn.is_on()),
                 range_note: self.range_note(id, index, m.options.mode),
                 options: m.options,
             }
@@ -1021,41 +1137,24 @@ impl App {
             };
             ParamMode::Learn { armed, detail }
         } else {
+            let reaches: Vec<_> = modulation::on_param(graph, ModuleId(id), index)
+                .iter()
+                .filter_map(|(_, a)| modulation::reach(graph, a))
+                .collect();
+            let reach = reaches
+                .iter()
+                .any(|r| r.enabled)
+                .then(|| modulation::range_positions(spec, value, &reaches))
+                .filter(|(low, high)| high > low);
             ParamMode::Edit {
                 position: spec.normalize(value),
                 step: param::slider_step(spec),
                 control: ParamControl::of(spec, value),
                 assignments: self.assignment_rows(names, id, index),
+                reach,
             }
         };
-        // A cable that overrides the mode leaves the mode, and what it
-        // names, unused (ADR-0066).
-        let cabled = |input| {
-            graph
-                .source_of(loom_core::InputRef {
-                    module: ModuleId(id),
-                    port: input,
-                })
-                .is_some()
-        };
-        let by_cable = d.cable_unused_text(d.params[index].name, cabled);
-        let unused = by_cable.or_else(|| {
-            (!d.is_shown(index, &node.params)).then(|| {
-                let mode = spec.options.shown_when.and_then(|w| d.param_index(w.param));
-                match mode.map(|m| (&d.params[m], d.effective_value(m, &node.params))) {
-                    Some((mode, value)) => match mode.choice_name(value) {
-                        Some(choice) => format!("Not used in {choice}"),
-                        // An on and off switch, such as Scope's Auto.
-                        None => format!(
-                            "Not used while {} is {}",
-                            mode.label,
-                            if value >= 0.5 { "on" } else { "off" }
-                        ),
-                    },
-                    None => "Not used in this mode".to_string(),
-                }
-            })
-        });
+        let unused = unused_text(graph, ModuleId(id), index);
         // The field keeps the value's precision for typing.
         let shown = param::format_exact(spec, value);
         let field = (matches!(mode, ParamMode::Edit { .. }) && spec.options.choices.is_empty()).then(|| {
@@ -1063,14 +1162,16 @@ impl App {
                 .session
                 .value_draft
                 .as_ref()
-                .filter(|d| d.module == id && d.index == index)
+                .filter(|d| d.value() == Some((id, index)))
             {
                 Some(value) => ValueField {
                     text: value.draft.text.clone(),
+                    editing: true,
                     error: value.draft.error().map(str::to_string),
                 },
                 None => ValueField {
                     text: shown.clone(),
+                    editing: false,
                     error: None,
                 },
             }
@@ -1078,7 +1179,7 @@ impl App {
         Some(ParamRow {
             index,
             label: spec.label,
-            description: spec.description,
+            description: spec.description.into(),
             name: hover.name,
             unused,
             field,
@@ -1142,8 +1243,8 @@ impl App {
         };
         let span = format!(
             "{} to {}",
-            crate::param::format(&spec, swept.min),
-            crate::param::format(&spec, swept.max)
+            crate::param::range_end(&spec, swept.min),
+            crate::param::range_end(&spec, swept.max)
         );
         Some(match mode {
             MidiMode::Relative(_) => format!("Each step is a share of {span}, the range exposed on {name}."),
@@ -1239,6 +1340,24 @@ impl App {
             .collect()
     }
 
+    /// The value of the parameter row whose choices show or hide the
+    /// selected module's data slot that holds `focused`, or `None` when no
+    /// mode shows it. A parameter's row is never hidden in the inspector,
+    /// only marked as not used, so only a slot's row can go.
+    fn mode_hiding(&self, focused: &UiId) -> Option<UiId> {
+        let mut selected = self.session.selection.iter();
+        let (Some(&tile), None) = (selected.next(), selected.next()) else {
+            return None;
+        };
+        let descriptor = self.session.controller.graph().node(ModuleId(tile))?.descriptor;
+        let data = ids::part(&ids::panel(tile), "data");
+        let mode = descriptor.data.iter().find_map(|slot| {
+            let when = slot.shown_when?;
+            focused.is_under(&data.clone().with(slot.name)).then_some(when.param)
+        })?;
+        Some(ids::part(&ids::row(tile, ids::Kind::Param, mode), "value"))
+    }
+
     /// Runs `change`, and gives the focus a place when `change` takes the
     /// inspector's part that had it away. For a surface row it is the
     /// Unexpose button of the next row, else of the one before. With no row
@@ -1261,6 +1380,19 @@ impl App {
         let before = self.own_rows();
         change(self);
         if has(self, &focused) {
+            return;
+        }
+        // A wavetable's Frame length list that goes leaves the focus on its
+        // Table list (wavetables.md, Accessibility).
+        if let Some(table) = ids::table_beside(&focused).filter(|table| has(self, table)) {
+            self.effect(loom_ui::Effects::focus(table));
+            return;
+        }
+        // A slot that its module's mode hides gives the focus to the mode's
+        // list, as the LFO's Table row gives it to Shape (wavetables.md,
+        // Accessibility).
+        if let Some(mode) = self.mode_hiding(&focused).filter(|mode| has(self, mode)) {
+            self.effect(loom_ui::Effects::focus(mode));
             return;
         }
         let place = before.iter().position(|row| focused.is_under(row));
@@ -1486,6 +1618,13 @@ impl App {
                     .filter_map(|(item, exposed)| {
                         let index = item.0;
                         let target = crate::surface::item_target(graph, hierarchy, ModuleId(id), item)?;
+                        // A transient parameter, such as a momentary
+                        // button's hold, has no row here either: it is
+                        // played on its panel widget only
+                        // (transient-params.md).
+                        if target.spec.is_transient() {
+                            return None;
+                        }
                         let member = loom_patch::Hierarchy::is_member_entry(exposed);
                         let mut exposure = self.exposure_row(id, index, &exposed.name);
                         let outer = exposure.as_mut().filter(|_| !member);
@@ -1495,6 +1634,9 @@ impl App {
                         // On this tile the row is the exposed item,
                         // not the inner module's parameter.
                         row.ui = ids::row(id, ids::Kind::Exposed, &exposed.name);
+                        if let Some(hover) = &exposed.hover {
+                            row.description = hover.clone().into();
+                        }
                         let label = if member {
                             member_label(hierarchy, ModuleId(id), row_value(graph, target.module, target.index))
                         } else {
@@ -1526,8 +1668,15 @@ impl App {
                     authors: hierarchy
                         .definition_of(ModuleId(id))
                         .map_or_else(Vec::new, |d| d.metadata.authors.clone()),
-                    inputs: inputs.into_iter().map(|(_, name)| name).collect(),
-                    outputs: outputs.into_iter().map(|(_, name)| name).collect(),
+                    // Shown as the tile shows them, with a capital first letter.
+                    inputs: inputs
+                        .iter()
+                        .map(|(_, name)| crate::chord_words::capitalised(name))
+                        .collect(),
+                    outputs: outputs
+                        .iter()
+                        .map(|(_, name)| crate::chord_words::capitalised(name))
+                        .collect(),
                     params,
                     mode: hierarchy.modes_of(ModuleId(id)).map(|m| m.mode).unwrap_or_default(),
                     members: hierarchy
@@ -1598,7 +1747,13 @@ impl App {
                 params: unknown
                     .params
                     .iter()
-                    .map(|(name, value)| (name.clone(), *value))
+                    .map(|(name, value)| {
+                        let text = match value {
+                            loom_core::SavedValue::Number(number) => number.to_string(),
+                            loom_core::SavedValue::Choice(choice) => choice.clone(),
+                        };
+                        (name.clone(), text)
+                    })
                     .collect(),
                 links,
             });
@@ -1624,6 +1779,7 @@ impl App {
             .collect();
         let buffers = self.buffer_rows(node, ModuleId(id));
         let tunings = self.tuning_rows(node);
+        let text_slots = self.text_rows(id, node);
         let patch_audio = (!buffers.is_empty()).then(|| format!("Patch audio: {}", self.audio_amount().1));
         Inspector::Module(ModuleRows {
             id,
@@ -1648,7 +1804,7 @@ impl App {
                 .map(|(port, p)| (false, port, p))
                 .chain(d.outputs.iter().enumerate().map(|(port, p)| (true, port, p)))
                 .map(|(output, port, p)| {
-                    let (min, max) = p.nominal_range();
+                    let [min, max] = <[f32; 2]>::from(p.range_at(d, &node.params)).map(loom_core::shown_number);
                     let module = ModuleId(id);
                     let source = if output {
                         Some(loom_core::OutputRef { module, port })
@@ -1695,6 +1851,7 @@ impl App {
             params,
             buffers,
             tunings,
+            text_slots,
             patch_audio,
             drives: self.drives(&names, id),
             add: None,
@@ -1702,17 +1859,24 @@ impl App {
     }
 
     /// The audio slots of a module. A slot that is never saved is the
-    /// module's own, and has no row.
+    /// module's own, and has no row, and a slot that its module's mode does
+    /// not use is hidden (ADR-0030), as the LFO's table is on shapes 0 to 4.
     fn buffer_rows(&self, node: &loom_core::Node, id: ModuleId) -> Vec<BufferRow> {
         let slots = node.descriptor.data.iter().enumerate();
         let rate = self.session.controller.config().sample_rate;
         slots
             .filter(|(_, spec)| spec.saved)
+            .filter(|&(index, _)| node.descriptor.is_slot_shown(index, &node.params))
             .filter_map(|(index, spec)| {
                 let data = node.data(index)?;
                 let limits = spec.buffer()?;
                 let (text, loading) = self.session.audio.row(id, index, data, limits, rate);
                 let text = with_left_channel(text, node.descriptor, data, row_plays(loading, data, limits, rate));
+                // A table's own words, once nothing is loading into it.
+                let text = match loading {
+                    false => self.table_words(id, index, data).unwrap_or(text),
+                    true => text,
+                };
                 Some(BufferRow {
                     index,
                     name: spec.name,
@@ -1720,6 +1884,35 @@ impl App {
                     description: spec.description,
                     text,
                     loading,
+                    table: self.table_row(id, index, data),
+                })
+            })
+            .collect()
+    }
+
+    /// The text slots of module `id`, with the draft being typed.
+    fn text_rows(&self, id: u32, node: &loom_core::Node) -> Vec<TextRow> {
+        let slots = node.descriptor.data.iter().enumerate();
+        slots
+            .filter_map(|(index, spec)| {
+                let loom_core::DataKind::Text(_) = spec.kind else {
+                    return None;
+                };
+                let saved = node.data(index).and_then(loom_core::SlotData::text);
+                let draft = self.session.gestures.text_draft(id, index);
+                // At its default the slot holds nothing, and shows the text
+                // its descriptor declares.
+                let declared = match spec.default {
+                    loom_core::DataDefault::Text(text) => text,
+                    _ => "",
+                };
+                let text = draft.or(saved).unwrap_or(declared).to_string();
+                Some(TextRow {
+                    index,
+                    name: spec.name,
+                    label: spec.label,
+                    description: spec.description,
+                    text,
                 })
             })
             .collect()
@@ -1784,6 +1977,16 @@ impl App {
                     polarity: PolarityChoice::of(a.polarity, own),
                     polarities: PolarityChoice::options(own),
                     enabled: a.enabled,
+                    typing: self
+                        .session
+                        .value_draft
+                        .as_ref()
+                        .filter(|draft| draft.depth() == Some(id))
+                        .map(|draft| ValueField {
+                            text: draft.draft.text.clone(),
+                            editing: true,
+                            error: draft.draft.error().map(str::to_string),
+                        }),
                 }
             })
             .collect()
@@ -1864,7 +2067,7 @@ fn row_plays(loading: bool, data: &SlotData, limits: &loom_core::BufferSpec, rat
 /// a row that is loading names the new file, and a silent one plays nothing.
 fn with_left_channel(text: String, descriptor: &ModuleDescriptor, data: &SlotData, plays: bool) -> String {
     let stereo = matches!(data, SlotData::Buffer(buffer) if buffer.channels() > 1);
-    if descriptor.id == loom_modules::sample::READER.id && stereo && plays {
+    if descriptor.id == sample::READER.id && stereo && plays {
         format!("{text}, left channel plays")
     } else {
         text
@@ -1951,3 +2154,45 @@ fn surface_names(hierarchy: &loom_patch::Hierarchy, id: ModuleId, outer: Option<
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[cfg(test)]
+mod link_tests;
+
+/// Why parameter `index` of module `id` does nothing now, as the inspector
+/// and a sub-patch's surface say it: "Not used in AD" while the module's
+/// mode does not use it, or the reason a cable that overrides the mode
+/// gives (ADR-0066). `None` while it is in use.
+pub(crate) fn unused_text(graph: &loom_core::Graph, id: ModuleId, index: usize) -> Option<String> {
+    let node = graph.node(id)?;
+    let d = node.descriptor;
+    let spec = d.params.get(index)?;
+    // A cable that overrides the mode leaves the mode, and what it
+    // names, unused (ADR-0066).
+    let cabled = |input| {
+        graph
+            .source_of(loom_core::InputRef {
+                module: id,
+                port: input,
+            })
+            .is_some()
+    };
+    let by_cable = d.cable_unused_text(spec.name, cabled);
+    by_cable.or_else(|| {
+        (!d.is_shown(index, &node.params)).then(|| {
+            let mode = spec.options.shown_when.and_then(|w| d.param_index(w.param));
+            match mode.map(|m| (&d.params[m], d.effective_value(m, &node.params))) {
+                Some((mode, value)) => match mode.choice_name(value) {
+                    Some(choice) => format!("Not used in {choice}"),
+                    // An on and off switch, such as Scope's Auto.
+                    None => format!(
+                        "Not used while {} is {}",
+                        mode.label,
+                        if value >= 0.5 { "on" } else { "off" }
+                    ),
+                },
+                None => "Not used in this mode".to_string(),
+            }
+        })
+    })
+}

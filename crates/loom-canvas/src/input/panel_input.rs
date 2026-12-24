@@ -170,15 +170,30 @@ impl CanvasModel<'_> {
         let rect = self.scene.module(module).and_then(|m| m.widget_bounds(widget));
         match (self.widget_kind(module, widget), rect) {
             (Some(WidgetViewKind::XyPad { .. }), Some(rect)) => xy_nearest_edge(xy_area(rect, self.style), world),
-            (Some(WidgetViewKind::Range { vertical, .. }), Some(rect)) => {
+            (Some(kind @ WidgetViewKind::Range { vertical, .. }), Some(rect)) => {
+                let rect = range_cell(kind, rect, self.style);
                 let (low, high) = (
                     self.part_position(module, widget, ControlPart::Main),
                     self.part_position(module, widget, ControlPart::Second),
                 );
                 range_nearest(rect, *vertical, low, high, world, self.style)
             }
+            // On a crossing grid, the level of the cell under it
+            // (panel-widgets.md, Crossing grid).
+            (Some(WidgetViewKind::Crossings(_)), Some(_)) => self
+                .crossing_under(module, widget, world)
+                .and_then(|cell| u16::try_from(cell).ok())
+                .map_or(ControlPart::Main, ControlPart::Level),
             _ => ControlPart::Main,
         }
+    }
+
+    /// True when a cable dropped at `world` on `widget` would land on no
+    /// value: between the cells of a crossing grid, which takes a drop
+    /// only on a cell (panel-widgets.md, Crossing grid).
+    pub(super) fn drop_misses(&self, module: u32, widget: usize, world: Point) -> bool {
+        matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Crossings(_)))
+            && !matches!(self.drop_part(module, widget, world), ControlPart::Level(_))
     }
 
     /// What a double-click at `world` resets: both values of an XY pad, one or
@@ -187,8 +202,8 @@ impl CanvasModel<'_> {
     pub(super) fn reset_part(&self, module: u32, widget: usize, world: Point) -> Option<ControlPart> {
         match self.widget_kind(module, widget) {
             Some(WidgetViewKind::XyPad { .. }) => Some(ControlPart::Both),
-            Some(WidgetViewKind::Range { vertical, .. }) => {
-                let rect = self.scene.module(module)?.widget_bounds(widget)?;
+            Some(kind @ WidgetViewKind::Range { vertical, .. }) => {
+                let rect = range_cell(kind, self.scene.module(module)?.widget_bounds(widget)?, self.style);
                 let low = self.part_position(module, widget, ControlPart::Main);
                 let high = self.part_position(module, widget, ControlPart::Second);
                 RangeGrab::at(rect, *vertical, low, high, world, self.style).map(RangeGrab::reset)
@@ -320,8 +335,8 @@ impl CanvasModel<'_> {
             (Some(WidgetViewKind::Fader { vertical, .. }), Some(rect)) => {
                 ValueDrag::fader(rect, *vertical, zoom, self.style)
             }
-            (Some(WidgetViewKind::Range { vertical, .. }), Some(rect)) => {
-                ValueDrag::range(rect, *vertical, zoom, self.style)
+            (Some(kind @ WidgetViewKind::Range { vertical, .. }), Some(rect)) => {
+                ValueDrag::range(range_cell(kind, rect, self.style), *vertical, zoom, self.style)
             }
             (Some(WidgetViewKind::Number { steps, .. }), _) => ValueDrag::number(*steps),
             _ => ValueDrag::KNOB,
@@ -347,7 +362,9 @@ impl CanvasModel<'_> {
                 crate::controls::on_fader_bar(rect, *vertical, world, self.style).then_some(ControlPart::Main)
             }
             WidgetViewKind::XyPad { .. } => xy_bar_at(xy_area(rect, self.style), world, self.style),
-            WidgetViewKind::Range { vertical, .. } => range_bar_at(rect, *vertical, world, self.style),
+            kind @ WidgetViewKind::Range { vertical, .. } => {
+                range_bar_at(range_cell(kind, rect, self.style), *vertical, world, self.style)
+            }
             _ => None,
         }?;
         let mark = self.values?.part_mark(module, widget, part);
@@ -368,7 +385,7 @@ impl CanvasModel<'_> {
             .key_holds
             .iter()
             .flatten()
-            .any(|hold| hold.module == module && hold.widget == widget)
+            .any(|hold| hold.piano.is_none() && hold.module == module && hold.widget == widget)
     }
 
     /// True when the pointer is still down on this button.
@@ -390,6 +407,10 @@ impl CanvasModel<'_> {
             if !Self::key_holds_button(state, module, widget) {
                 self.emit(out, CanvasEvent::ButtonReleased { module, widget });
             }
+        }
+        if let Interaction::Playing { module, widget, key } = state.interaction {
+            state.interaction = Interaction::Idle;
+            self.emit(out, CanvasEvent::KeyUp { module, widget, key });
         }
     }
 
@@ -429,7 +450,12 @@ impl CanvasModel<'_> {
         self.release_button_key(state, key, out);
         self.emit(out, CanvasEvent::ButtonPressed { module, widget });
         if let Some(slot) = state.key_holds.iter_mut().find(|slot| slot.is_none()) {
-            *slot = Some(KeyHold { key, module, widget });
+            *slot = Some(KeyHold {
+                key,
+                module,
+                widget,
+                piano: None,
+            });
         }
     }
 
@@ -445,6 +471,13 @@ impl CanvasModel<'_> {
         let Some(hold) = state.key_holds[index].take() else {
             return;
         };
+        if let Some(key) = hold.piano {
+            let (module, widget) = (hold.module, hold.widget);
+            self.emit(out, CanvasEvent::KeyUp { module, widget, key });
+            out.redraw();
+            out.take();
+            return;
+        }
         let still_held = Self::key_holds_button(state, hold.module, hold.widget)
             || Self::pointer_holds_button(state, hold.module, hold.widget);
         if !still_held {
@@ -467,6 +500,13 @@ impl CanvasModel<'_> {
         let mut reported = [(0_u32, 0_usize); 2];
         let mut count = 0;
         for hold in holds.into_iter().flatten() {
+            if let Some(key) = hold.piano {
+                let (module, widget) = (hold.module, hold.widget);
+                self.emit(out, CanvasEvent::KeyUp { module, widget, key });
+                out.redraw();
+                out.take();
+                continue;
+            }
             if reported[..count].contains(&(hold.module, hold.widget))
                 || Self::pointer_holds_button(state, hold.module, hold.widget)
             {
@@ -511,6 +551,25 @@ impl CanvasModel<'_> {
     }
 
     /// Sets one value of a control.
+    /// The keys of a composite widget with an inside: a step grid, a
+    /// crossing grid, or a curve. Returns true when one took the key.
+    fn inside_keys(&self, state: &mut CanvasInput, press: KeyPress<'_>, now: Instant, out: &mut Reaction) -> bool {
+        let handled = self.grid_keys(state, press, now, out)
+            || self.crossing_keys(state, press, now, out)
+            || self.curve_keys(state, press, now, out);
+        // A key inside a crossing grid gives the hover text to the focused
+        // cell, until the pointer moves: one cell is described at a time
+        // (panel-widgets.md, Crossing grid, Hover text).
+        if handled
+            && state.focus.grid_cell().is_some()
+            && let Some((module, widget)) = state.focus.control()
+            && self.crossings_of(module, widget).is_some()
+        {
+            state.focus_first = true;
+        }
+        handled
+    }
+
     pub(super) fn set_part(&self, out: &mut Reaction, module: u32, widget: usize, part: ControlPart, position: f32) {
         self.emit(
             out,
@@ -634,7 +693,16 @@ impl CanvasModel<'_> {
             out.take();
             return true;
         }
-        if self.grid_keys(state, press, now, out) {
+        if self.keys_keys(state, press, out) {
+            out.redraw();
+            out.take();
+            return true;
+        }
+        if self.open_larger_key(state, press, out) {
+            out.take();
+            return true;
+        }
+        if self.inside_keys(state, press, now, out) {
             out.redraw();
             out.take();
             return true;
@@ -714,6 +782,10 @@ impl CanvasModel<'_> {
                 }
                 true
             }
+            // A larger view's one widget keeps the keys: the Escape that
+            // nothing inside it used goes on to the app, which closes the
+            // view (panel-widgets.md, The editor host).
+            Key::Escape if !command && self.larger => false,
             Key::Escape if !command && state.focus.control().is_some() => {
                 state.focus.clear();
                 // In MIDI learn mode, Escape also ends the mode, so the app
@@ -771,6 +843,24 @@ impl CanvasModel<'_> {
                     }) =>
             {
                 false
+            }
+            // A spin button's own keys (panel-widgets.md, Number).
+            ref named @ (Key::Home
+            | Key::End
+            | Key::PageUp
+            | Key::PageDown
+            | Key::Up
+            | Key::Down
+            | Key::Left
+            | Key::Right)
+                if !modifiers.alt
+                    && let Some((module, widget, next)) = self.spin_key(state, named, command) =>
+            {
+                self.arrow_step(now, out);
+                if next != self.position(module, widget) {
+                    self.set_control(out, module, widget, next);
+                }
+                true
             }
             named @ (Key::Up | Key::Right | Key::Down | Key::Left) => {
                 // Alt and Down opens a focused, closed select list, as the
@@ -900,7 +990,7 @@ impl CanvasModel<'_> {
                         .widget_kind(module, widget)
                         .is_some_and(WidgetViewKind::is_one_number);
                     match self.widget_kind(module, widget) {
-                        Some(WidgetViewKind::Toggle) => {
+                        Some(WidgetViewKind::Toggle { .. }) => {
                             self.set_control(out, module, widget, if position > 0.5 { 0.0 } else { 1.0 })
                         }
                         // A repeated key must not press again. The first press is
@@ -908,10 +998,6 @@ impl CanvasModel<'_> {
                         Some(WidgetViewKind::Button) if repeat => {}
                         Some(WidgetViewKind::Button) => {
                             self.press_button_key(state, named, module, widget, out);
-                        }
-                        Some(WidgetViewKind::Radio { options } | WidgetViewKind::Segmented { options, .. }) => {
-                            let next = (position.round() as usize + 1) % options.len().max(1);
-                            self.set_control(out, module, widget, next as f32);
                         }
                         Some(WidgetViewKind::Select { .. }) if !repeat => self.open_select(state, module, widget),
                         // Keep an accidental Space on a focused control away from Run.

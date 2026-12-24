@@ -16,8 +16,8 @@
 
 use crate::camera::Camera;
 use crate::controls::{
-    PanelValues, RangeGrab, ValueDrag, arrow_step, focus_ring, radio_option, range_bar_at, range_handle, range_nearest,
-    range_track, select_box, xy_area, xy_bar_at, xy_edge_ring, xy_nearest_edge, xy_position, xy_throw,
+    ArmedInFocus, PanelValues, RangeGrab, ValueDrag, armed_in_focus, arrow_step, focus_ring, range_bar_at, range_cell,
+    range_handle, range_nearest, range_part, xy_area, xy_bar_at, xy_edge_ring, xy_nearest_edge, xy_position, xy_throw,
 };
 use crate::draft::{DraftSubmit, TypedDraft};
 use crate::gpu::{Cable, Overlay};
@@ -38,6 +38,11 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
+mod crossing_input;
+mod crossing_keys;
+mod curve_input;
+mod curve_keys;
+mod drag_cancel;
 mod event;
 mod expose_hint;
 mod face_input;
@@ -48,6 +53,8 @@ mod grid_keys;
 mod grid_scroll;
 mod handle;
 mod hover_text;
+mod icons;
+mod keys_input;
 mod map;
 mod overlay;
 mod paint;
@@ -56,20 +63,32 @@ mod panel_edit;
 mod panel_host;
 mod panel_input;
 mod select_popup;
+mod spin_keys;
 mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
-pub use event::{BrowserPlacement, CanvasEvent, ControlPart, FocusedCell, GridEdit};
+pub use crossing_keys::{
+    GRAB_HINT as CROSSING_GRAB_HINT, KEYS_HINT as CROSSING_KEYS_HINT, LEARN_HINT as CROSSING_LEARN_HINT,
+    POINTER_HINT as CROSSING_HINT,
+};
+pub use curve_input::CurvePart;
+pub use curve_keys::{
+    CURVE_BEND_STEP, CURVE_POINT_STEP, POINT_GRAB_HINT, POINT_KEYS_HINT, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
+};
+pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, GridEdit};
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use grid_input::{
-    BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, VALUE_HINT,
-    VALUE_SCROLL_HINT,
+    BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, KEYS_LEARN_HINT,
+    VALUE_HINT, VALUE_SCROLL_HINT,
 };
 pub use grid_keys::{
     BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,
 };
 pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP, SCROLLS_TAIL, THUMB_HOVER};
+pub use icons::{
+    BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,
+};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
@@ -168,6 +187,13 @@ pub struct CanvasModel<'a> {
     /// lane and step: a screen reader's Focus on a cell (panel-widgets.md,
     /// Step grid, Screen reader).
     focus_cell: Option<(usize, usize)>,
+    /// The key a focus request puts the keyboard on inside a Keys widget,
+    /// from C: a screen reader's Focus on a key (panel-widgets.md, Keys).
+    focus_piano: Option<u8>,
+    /// The part of a curve a focus request selects: a screen reader's
+    /// Focus on a point's or a segment's slider (panel-widgets.md, Curve,
+    /// Screen reader).
+    focus_curve: Option<CurvePart>,
     /// True when the focus request opens the typed field on its cell:
     /// the cell menu's "Set value…" (panel-widgets.md, Step grid, Context
     /// menu).
@@ -179,6 +205,9 @@ pub struct CanvasModel<'a> {
     level_camera: Option<Camera>,
     animate: bool,
     pub(crate) learn: Option<&'a LearnView>,
+    /// The words a level with no modules shows, centred. See
+    /// [`CanvasModel::empty_hint`].
+    pub(crate) empty_hint: Option<&'a str>,
     /// The row selected in the modulation matrix, without changing the pin.
     matrix_line: Option<crate::scene::ModulationView>,
     /// Who else in the window has the keys. See [`CanvasFocusPolicy`].
@@ -208,6 +237,10 @@ pub struct CanvasModel<'a> {
     /// The zoom a panel scene is shown at, which only the host sets
     /// (panels.md, The Panel pane).
     panel_zoom: f32,
+    /// True for a larger view: its curves and step grids draw no corner
+    /// mark, and Ctrl+Enter on one opens nothing (panel-widgets.md, Larger
+    /// view). See [`CanvasModel::in_larger_view`].
+    larger: bool,
     /// What a panel shows of its items, and whether it is edited
     /// (panels.md, Edit).
     panel_edit: Option<&'a PanelEdit>,
@@ -219,6 +252,9 @@ pub struct CanvasModel<'a> {
     /// Whether a drag with the key would expose something new. See
     /// [`CanvasModel::expose_check`].
     expose_check: Option<ExposeCheck<'a>>,
+    /// Icons view's map of the level on screen, when the app has worked it
+    /// out (zoom-to-icons.md).
+    icons: Option<&'a IconMap>,
 }
 
 /// Everything a [`CanvasModel`] gives the canvas to show, as one value a
@@ -258,6 +294,8 @@ pub struct DrawKey {
     level: (u64, Option<Camera>),
     animate: bool,
     learn: Option<LearnView>,
+    /// Whether the empty level's hint shows.
+    empty_hint: bool,
     matrix_line: Option<crate::scene::ModulationView>,
     focus_policy: CanvasFocusPolicy,
     edit_group: EditGroupView,
@@ -271,8 +309,10 @@ pub struct DrawKey {
     display_scale: f32,
     reduced_motion: bool,
     panel_zoom: f32,
+    larger: bool,
     panel_edit: Option<PanelEdit>,
     expose_tip: Option<String>,
+    icons: Option<u64>,
 }
 
 /// The view a framing uses in place of fitting the whole scene. See
@@ -319,6 +359,10 @@ pub struct Still {
     /// With the focus on a step grid, the cell the keyboard is on, as
     /// (lane, step), as after Enter. It must be in view.
     pub cell: Option<(usize, usize)>,
+    /// With the focus on a curve, the point or segment selected inside
+    /// it, as after Enter and the arrows. Its mark shows on a selected
+    /// tile.
+    pub curve: Option<CurvePart>,
     /// Where the pointer is, in world coordinates. What is under it draws
     /// as hovered: the port ring, the cables and modulation lines in focus,
     /// and, during a wiring drag, the loose cable end and the drop
@@ -365,6 +409,9 @@ pub struct CanvasView {
     pub bounds: Rect,
     /// The current camera.
     pub camera: Camera,
+    /// Icons view's camera, over the icon map's pixels, while icons view
+    /// is shown (zoom-to-icons.md).
+    pub icons: Option<Camera>,
 }
 
 /// What the pointer is on and what it does, as the canvas sees it. The
@@ -500,10 +547,16 @@ impl PointerDrag {
             Interaction::Resizing { module, .. } => Self::Resize(*module),
             Interaction::Turning { module, widget, .. }
             | Interaction::Grid { module, widget, .. }
+            | Interaction::Curve { module, widget, .. }
             | Interaction::Pad { module, widget, .. }
             | Interaction::Handle { module, widget, .. }
-            | Interaction::Range { module, widget, .. } => Self::Knob(*module, *widget),
-            Interaction::Holding { module, widget } => Self::Button(*module, *widget),
+            | Interaction::Range { module, widget, .. }
+            | Interaction::Crossing(crossing_input::CrossingPress { module, widget, .. }) => {
+                Self::Knob(*module, *widget)
+            }
+            Interaction::Holding { module, widget } | Interaction::Playing { module, widget, .. } => {
+                Self::Button(*module, *widget)
+            }
             Interaction::Wiring { from, pulled } => Self::Wire {
                 from: *from,
                 pulled: *pulled,
@@ -528,6 +581,16 @@ impl CanvasView {
         let a = self.to_window(Point::new(world.x, world.y));
         let b = self.to_window(Point::new(world.x + world.width, world.y + world.height));
         Rect::new(a, Size::new(b.x - a.x, b.y - a.y))
+    }
+
+    /// A rectangle of the icon map in window coordinates, while icons view
+    /// is shown: where an icon is, for a screen reader's cursor.
+    pub fn icon_to_window(&self, map: Rect) -> Option<Rect> {
+        let camera = self.icons?;
+        let a = camera.to_screen(Point::new(map.x, map.y));
+        let b = camera.to_screen(Point::new(map.x + map.width, map.y + map.height));
+        let at = Point::new(self.bounds.x + a.x, self.bounds.y + a.y);
+        Some(Rect::new(at, Size::new(b.x - a.x, b.y - a.y)))
     }
 }
 
@@ -554,18 +617,21 @@ impl<'a> CanvasModel<'a> {
             current: None,
             newest: None,
             activity: Vec::new(),
-            style: &loom_style::DARK,
+            style: loom_style::dark(),
             style_key: dark_key(),
             frame_key: 0,
             browser_key: 0,
             focus_request: (0, None),
             focus_handle: None,
             focus_cell: None,
+            focus_piano: None,
+            focus_curve: None,
             focus_typing: false,
             level_key: 0,
             level_camera: None,
             animate: false,
             learn: None,
+            empty_hint: None,
             matrix_line: None,
             focus_policy: CanvasFocusPolicy::default(),
             edit_group: EditGroupView::Closed,
@@ -581,9 +647,11 @@ impl<'a> CanvasModel<'a> {
             display_scale: 1.0,
             reduced_motion: false,
             panel_zoom: 1.0,
+            larger: false,
             panel_edit: None,
             expose_tip: None,
             expose_check: None,
+            icons: None,
         }
     }
 
@@ -616,11 +684,14 @@ impl<'a> CanvasModel<'a> {
             focus_request,
             focus_handle: _,
             focus_cell: _,
+            focus_piano: _,
+            focus_curve: _,
             focus_typing: _,
             level_key,
             level_camera,
             animate,
             learn,
+            empty_hint,
             matrix_line,
             focus_policy,
             edit_group,
@@ -636,9 +707,11 @@ impl<'a> CanvasModel<'a> {
             display_scale,
             reduced_motion,
             panel_zoom,
+            larger,
             panel_edit,
             expose_tip,
             expose_check: _,
+            icons,
         } = self;
         DrawKey {
             scene: (scene.generation(), scene.overlay_generation(), scene.lists_generation()),
@@ -659,6 +732,7 @@ impl<'a> CanvasModel<'a> {
             level: (*level_key, *level_camera),
             animate: *animate,
             learn: learn.cloned(),
+            empty_hint: empty_hint.is_some(),
             matrix_line: matrix_line.clone(),
             focus_policy: *focus_policy,
             edit_group: *edit_group,
@@ -672,8 +746,10 @@ impl<'a> CanvasModel<'a> {
             display_scale: *display_scale,
             reduced_motion: *reduced_motion,
             panel_zoom: *panel_zoom,
+            larger: *larger,
             panel_edit: panel_edit.cloned(),
             expose_tip: expose_tip.map(str::to_string),
+            icons: icons.map(|map| map.key),
         }
     }
 
@@ -695,6 +771,14 @@ impl<'a> CanvasModel<'a> {
         {
             return Hit::Handle { module, widget, handle };
         }
+        // The keys take the pointer where a tile draws its controls, as a
+        // step grid does.
+        if let Hit::Module(module) = hit
+            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            && let Some((widget, key)) = self.key_at(module, world)
+        {
+            return Hit::Key { module, widget, key };
+        }
         // A step grid is drawn, and so takes the pointer, where a tile draws
         // its controls.
         if let Hit::Module(module) = hit
@@ -702,6 +786,14 @@ impl<'a> CanvasModel<'a> {
             && let Some((widget, cell)) = self.grid_at(module, world)
         {
             return Hit::Grid { module, widget, cell };
+        }
+        // A curve too: its points and line are edited, and a press on its
+        // empty space adds a point or moves the tile.
+        if let Hit::Module(module) | Hit::Widget { module, .. } = hit
+            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            && let Some((widget, part)) = self.curve_at(module, world)
+        {
+            return Hit::Curve { module, widget, part };
         }
         hit
     }
@@ -737,19 +829,13 @@ impl<'a> CanvasModel<'a> {
                         .and_then(|newest| newest.get(module.id, widget))
                         .map(crate::budget::Newest::Trace)
                 } else {
-                    match value.map(|v| &v.picture) {
-                        Some(crate::face::FacePicture::NumberLine(_)) => self
-                            .values
-                            .and_then(|v| v.line_live(module.id, widget))
-                            .map(crate::budget::Newest::Line),
-                        Some(crate::face::FacePicture::PhaseRing(_)) => self
-                            .values
-                            .and_then(|v| v.ring_live(module.id, widget))
-                            .map(crate::budget::Newest::Ring),
-                        Some(crate::face::FacePicture::Response | crate::face::FacePicture::Taps(_)) | None => {
-                            continue;
-                        }
-                    }
+                    // A face with no live marks, as a response curve, takes
+                    // no part.
+                    let marks = value.and_then(|v| self.values?.newest_marks(&v.picture, module.id, widget));
+                    let Some(marks) = marks else {
+                        continue;
+                    };
+                    marks
                 };
                 faces.push(crate::budget::MovingFace {
                     face: (module.id, widget),
@@ -790,6 +876,15 @@ impl<'a> CanvasModel<'a> {
     /// scene.
     pub fn opening(mut self, opening: Opening) -> Self {
         self.opening = Some(opening);
+        self
+    }
+
+    /// The words an empty level shows, centred on the canvas, in body text
+    /// in `chrome.quiet`: what to do first. The app gives them while the
+    /// level holds nothing the player added (visual-system.md, The empty
+    /// patch).
+    pub fn empty_hint(mut self, hint: Option<&'a str>) -> Self {
+        self.empty_hint = hint;
         self
     }
 
@@ -954,10 +1049,16 @@ impl<'a> CanvasModel<'a> {
     }
 
     /// Sets the style definition the canvas reads its colours from. The
-    /// default is [`loom_style::DARK`].
+    /// default is [`loom_style::dark`].
+    ///
+    /// The style the model already has keeps its fingerprint. *Why:* the app
+    /// sets the style on every model it builds, several in each turn, and the
+    /// fingerprint reads every token.
     pub fn style(mut self, style: &'a Style) -> Self {
-        self.style = style;
-        self.style_key = style.fingerprint();
+        if !std::ptr::eq(self.style, style) {
+            self.style = style;
+            self.style_key = style.fingerprint();
+        }
         self
     }
 
@@ -1018,6 +1119,19 @@ impl<'a> CanvasModel<'a> {
         self
     }
 
+    /// The key the focus request puts the keyboard on, from C, when its
+    /// control is a Keys widget.
+    pub fn focus_piano(mut self, key: Option<u8>) -> Self {
+        self.focus_piano = key;
+        self
+    }
+
+    /// The part of a curve the focus request selects inside it.
+    pub fn focus_curve(mut self, part: Option<CurvePart>) -> Self {
+        self.focus_curve = part;
+        self
+    }
+
     /// True when the focus request's cell opens the typed field on it, a
     /// value or both cell only: the cell menu's "Set value…".
     pub fn focus_typing(mut self, typing: bool) -> Self {
@@ -1069,11 +1183,32 @@ impl<'a> CanvasModel<'a> {
         self
     }
 
+    /// Icons view's map of the level on screen (zoom-to-icons.md). The
+    /// canvas goes to icons view past the Reduced step only while it has
+    /// one, so an app gives it once the zoom is under [`tiles_edge`].
+    pub fn icons(mut self, map: Option<&'a IconMap>) -> Self {
+        self.icons = map;
+        self
+    }
+
     /// The zoom to show a panel scene at ([`Scene::panel`]). It does nothing
     /// on a patch's canvas, whose zoom is the player's.
     pub fn panel_zoom(mut self, zoom: f32) -> Self {
         self.panel_zoom = zoom;
         self
+    }
+
+    /// Marks the view as a larger view of one widget (panel-widgets.md,
+    /// Larger view): its widget draws no corner mark, and Ctrl+Enter on it
+    /// opens nothing.
+    pub fn in_larger_view(mut self) -> Self {
+        self.larger = true;
+        self
+    }
+
+    /// True for a larger view. See [`Self::in_larger_view`].
+    pub fn is_larger_view(&self) -> bool {
+        self.larger
     }
 
     /// True while motion is reduced.
@@ -1155,7 +1290,24 @@ impl<'a> CanvasModel<'a> {
         // A list that changed while open closes before the event acts, so
         // a pick never lands on rows the player did not see.
         self.sync_popup(state, out);
+        // The keys and the pointer something else owns stay with it in
+        // icons view too: the shared checks in `handle` run first, and the
+        // icons never see the event.
+        let owned_elsewhere = self.keys_elsewhere(event)
+            || (!self.focus_policy.interactive && matches!(event, Some(Event::Key(_) | Event::Pointer(_))));
+        if state.icons.is_some() && owned_elsewhere {
+            self.handle(state, event, pointer, bounds, now, out);
+            return;
+        }
+        if self.icons_event(state, event, pointer, bounds, now, out) {
+            return;
+        }
         self.handle(state, event, pointer, bounds, now, out);
+        let over = pointer.filter(|at| bounds.contains(*at));
+        self.follow_icons(state, relative(over, bounds), bounds, now, out);
+        if state.icons.is_some() {
+            return;
+        }
         self.sync_hover_text(state, now, out);
         self.sync_expose_hint(state, now, out);
         self.sync_grid_hint(state, out);
@@ -1259,6 +1411,7 @@ impl<'a> CanvasModel<'a> {
                 },
             );
         }
+        state.forget_cut_crossing();
         if matches!(
             state.interaction,
             Interaction::Moving { .. }
@@ -1267,6 +1420,7 @@ impl<'a> CanvasModel<'a> {
                 | Interaction::Pad { .. }
                 | Interaction::Handle { .. }
                 | Interaction::Range { .. }
+                | Interaction::Crossing(_)
                 | Interaction::Wiring { .. }
                 | Interaction::Depth { .. }
         ) {
@@ -1434,6 +1588,28 @@ enum Interaction {
     /// A step grid's scrollbar is pressed: an arrow, the track, or the
     /// thumb (panel-widgets.md, Step grid, Scrolling).
     GridBar(grid_scroll::BarPress),
+    /// A crossing grid's cell is pressed: a click flips its mute, a drag
+    /// moves its level (panel-widgets.md, Crossing grid, Pointer).
+    Crossing(crossing_input::CrossingPress),
+    /// A curve's point or segment is pressed: the curve's drag, from the
+    /// press to the release (panel-widgets.md, Curve, Pointer).
+    Curve {
+        module: u32,
+        /// The curve's index in the module's panel widgets.
+        widget: usize,
+        /// What the press was on.
+        part: curve_input::CurvePart,
+        /// Where the press was, on screen.
+        start: Point,
+        /// Where the pointer was at the last move, on screen.
+        last: Point,
+        /// True once the pointer has gone past the click slop.
+        moved: bool,
+        /// True once the curve's gesture has started, at its first edit.
+        pressed: bool,
+        /// What the drag does.
+        drag: curve_input::CurveDrag,
+    },
     /// A face's handle is dragged: each axis, `along` then `across`, moves
     /// its knob twin's position through the knob's throw
     /// (module-faces.md, How a handle moves).
@@ -1446,6 +1622,9 @@ enum Interaction {
         /// Each axis's twin, the piece of it the axis moves, and its
         /// position now.
         axes: HandleAxes,
+        /// True for a falling level handle, whose value rises as the
+        /// pointer moves down (module-faces.md, The level form).
+        falls: bool,
         /// For a handle on a choice: where the pointer is along the axis,
         /// and the choices' places (module-faces.md, A choice as a
         /// handle's twin).
@@ -1459,6 +1638,10 @@ enum Interaction {
         /// Where the pointer was along the drag at the last move.
         last: f32,
         position: f32,
+        /// Where a press on a number began, while it may still be a click
+        /// that opens the number for typing. `None` once it has moved, and
+        /// on every other control (panel-widgets.md, Number).
+        still: Option<Point>,
     },
     /// The thumb of a panel's scrollbar is dragged.
     Scrolling {
@@ -1471,6 +1654,10 @@ enum Interaction {
     /// is, so a release always follows the press. The tile does not move.
     /// The app decides whether that release changes a parameter.
     Holding { module: u32, widget: usize },
+    /// The pointer holds one key of a Keys widget. Dragging onto another
+    /// key moves the hold there; pointer up lets go (panel-widgets.md,
+    /// Keys).
+    Playing { module: u32, widget: usize, key: u8 },
     Wiring {
         from: PortRef,
         /// True when the drag began by pulling a cable off an input. Then a
@@ -1556,13 +1743,20 @@ impl Interaction {
             Self::Resizing { .. } => Cursor::ResizeDiagonal,
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
             Self::Scrolling { .. } | Self::GridBar(_) => Cursor::Default,
-            Self::Holding { .. } => Cursor::Pointer,
+            Self::Holding { .. } | Self::Playing { .. } => Cursor::Pointer,
+            // A cell's level goes up and down; a click is a press.
+            Self::Crossing(press) => [Cursor::Pointer, Cursor::ResizeVertical][usize::from(press.moved)],
             // A value's drag goes up and down, as a fader's; painting and
             // drawing follow the pointer across the cells.
             Self::Grid { drag, moved, .. } => match drag {
                 grid_input::GridDrag::Value { drag, .. } => drag_cursor(drag),
                 grid_input::GridDrag::Both { drag, .. } if *moved => drag_cursor(drag),
                 _ => Cursor::Pointer,
+            },
+            // A bend goes up and down; a point follows the pointer.
+            Self::Curve { drag, .. } => match drag {
+                curve_input::CurveDrag::Bend { .. } => Cursor::ResizeVertical,
+                _ => Cursor::Crosshair,
             },
             Self::Pad { .. } | Self::Handle { .. } | Self::Wiring { .. } | Self::Selecting { .. } => Cursor::Crosshair,
             Self::Idle => return None,
@@ -1577,6 +1771,12 @@ enum ChoiceClick {
     Open(u32, usize),
     /// A press on a meter's clip light, which clears it on release.
     ClearClip(u32, usize),
+    /// A press on a curve's empty space, at `x` across the curve, which
+    /// adds a point there on release (panel-widgets.md, Curve, Pointer).
+    CurveAdd(u32, usize, f32),
+    /// A press on a curve's expand mark, which opens its larger view on
+    /// release (panel-widgets.md, Larger view).
+    OpenLarger(u32, usize),
 }
 
 /// The choice list that is open above the canvas, for the focused control.
@@ -1647,6 +1847,8 @@ pub struct CanvasInput {
     /// The last click on a step grid's cell, so a second press on it can be
     /// a double-click.
     last_grid_click: Option<grid_input::GridClick>,
+    /// The last click on a curve, so a second press can be a double-click.
+    last_curve_click: Option<curve_input::CurveClick>,
     /// The scrolls of step grids this reaction made, by tile and widget,
     /// which the app has not given back yet: later steps of the same
     /// reaction see them. Cleared at the start of each.
@@ -1662,6 +1864,15 @@ pub struct CanvasInput {
     /// scrolls into view; a view that moved under a cell that stayed takes
     /// the cell along (`grid_scroll.rs`).
     revealed_cell: Option<(u32, usize, usize, usize)>,
+    /// The keys' cell the larger view last looked at: the tile, the grid,
+    /// the lane, and the step (`show_larger_cell`).
+    larger_cell: Option<(u32, usize, usize, usize)>,
+    /// The larger view's size and zoom when it last looked, so a change of
+    /// either shows the keys' cell again.
+    larger_room: Option<(Size, f32)>,
+    /// True when this reaction must show the keys' cell in the larger view
+    /// even if it stayed: a key the grid took, or a focus request.
+    show_cell: bool,
     /// The last press on empty canvas, in screen coordinates, for
     /// double-click.
     last_empty_click: Option<(Instant, Point)>,
@@ -1675,6 +1886,11 @@ pub struct CanvasInput {
     browser_key: Option<u64>,
     /// The focus request key last seen.
     focus_key: Option<u64>,
+    /// True for a view that opened for one control: the focus request
+    /// standing when it first looks is applied, where any other view only
+    /// notes it, as one made before it was there. See
+    /// [`CanvasInput::taking_the_standing_focus`].
+    takes_standing_focus: bool,
     /// The selection as of the last redraw, to notice one that changed
     /// from outside the canvas.
     selection_seen: Option<Vec<u32>>,
@@ -1684,6 +1900,9 @@ pub struct CanvasInput {
     /// other key is still down on it. Replacing a key's hold releases the
     /// button that key was holding, when nothing else is holding it.
     key_holds: [Option<KeyHold>; 2],
+    /// The key of each Keys widget last pressed or moved to, so Tab lands
+    /// on it again (panel-widgets.md, Keys). Keyed by module and widget.
+    keys_last: std::collections::BTreeMap<(u32, usize), u8>,
     /// Modules with lights on screen, as last reported.
     reported_lights: Option<Vec<u32>>,
     /// Modules with controls on screen, as last reported.
@@ -1699,6 +1918,10 @@ pub struct CanvasInput {
     panel_edit: panel_edit::EditState,
     /// The moving faces' pictures under the frame budget (`budget.rs`).
     pub(crate) faces: crate::budget::MovingFaces,
+    /// Icons view, while it is shown (zoom-to-icons.md).
+    icons: Option<icons::IconsView>,
+    /// The move from icons view back to tiles, while it runs.
+    leaving: Option<icons::Leaving>,
     /// The time of the last event, for a tick due at once.
     last_now: Option<Instant>,
     /// The held shortcut key and the expose hint it shows (`expose_hint.rs`).
@@ -1729,6 +1952,14 @@ pub struct Moment {
 }
 
 impl CanvasInput {
+    /// A canvas for a view that opens for one control, such as a larger
+    /// view of a curve: the focus request standing when it first looks is
+    /// applied, as the one it opened for (panel-widgets.md, Larger view).
+    pub fn taking_the_standing_focus(mut self) -> Self {
+        self.takes_standing_focus = true;
+        self
+    }
+
     /// Handles one event and says what it led to.
     pub fn handle(&mut self, model: &CanvasModel<'_>, event: &Event, moment: Moment) -> Reaction {
         self.run(model, Some(event), moment)
@@ -1762,7 +1993,15 @@ impl CanvasInput {
             return;
         }
         self.revealed = target;
-        let Some((module, widget)) = target.filter(|_| self.keyed) else {
+        if self.icons.is_some() {
+            if let Some((module, _)) = target.filter(|_| self.keyed) {
+                model.reveal_in_icons(self, module, bounds, out);
+            }
+            return;
+        }
+        // The larger view has one widget, and shows its cell instead
+        // (`show_larger_cell`).
+        let Some((module, widget)) = target.filter(|_| self.keyed && !model.larger) else {
             return;
         };
         let Some(tile) = model.scene.module(module) else {
@@ -1834,6 +2073,8 @@ impl CanvasInput {
         let before = self.focus.control();
         let handle_before = self.focus.face_handle().map(|face| face.handle);
         let cell_before = self.focus.grid_cell();
+        let key_before = self.focus.piano_key();
+        let curve_before = self.focus.curve_part();
         self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
@@ -1844,13 +2085,30 @@ impl CanvasInput {
             Some(Event::Key(KeyEvent::Pressed { .. })) => self.keyed = true,
             _ => {}
         }
+        // A key the larger view's grid took shows its cell and its focus
+        // ring, which a press leaves off.
+        if model.larger
+            && matches!(event, Some(Event::Key(KeyEvent::Pressed { .. })))
+            && out.taken
+            && !matches!(self.interaction, Interaction::Grid { .. })
+            && self.focus.grid_cell().is_some()
+        {
+            self.show_cell = true;
+            if self.focus.tab_control().is_none() {
+                self.focus.keyed();
+                out.redraw();
+            }
+        }
         self.reveal_focus(model, moment.bounds, &mut out);
+        model.show_larger_cell(self, moment.bounds.size(), &mut out);
         self.last_now = Some(moment.now);
         self.tick_faces(model, moment.now, &mut out);
         // Whatever moved the focus, the app hears of it once, here.
         let after = self.focus.control();
         let handle_after = self.focus.face_handle().map(|face| face.handle);
         let cell_after = self.focus.grid_cell();
+        let key_after = self.focus.piano_key();
+        let curve_after = self.focus.curve_part();
         // The keys on a cell make it the grid's current cell, however they
         // got there: a key, or a screen reader's Focus.
         if let (Some((module, widget)), Some(cell)) = (after, cell_after)
@@ -1874,11 +2132,14 @@ impl CanvasInput {
             .map_or(crate::GridAttribute::Value, |(module, widget)| {
                 model.grid_shows(module, widget)
             });
+        let crossing =
+            (self.focus.control()).is_some_and(|(module, widget)| model.crossings_of(module, widget).is_some());
         let cell = cell_after.map(|cell| FocusedCell {
             lane: cell.lane,
             step: cell.step,
             grab: cell.grab,
             shows,
+            crossing,
         });
         if after != before {
             out.emit(CanvasEvent::FocusChanged(after));
@@ -1888,6 +2149,16 @@ impl CanvasInput {
             if cell.is_some() {
                 out.emit(CanvasEvent::CellFocused(cell));
             }
+            if key_after.is_some() {
+                out.emit(CanvasEvent::KeyFocused(key_after));
+            }
+            if curve_after.is_some() {
+                out.emit(CanvasEvent::CurveFocused(curve_after.map(FocusedCurve::from)));
+            }
+        } else if key_after != key_before {
+            out.emit(CanvasEvent::KeyFocused(key_after));
+        } else if curve_after != curve_before {
+            out.emit(CanvasEvent::CurveFocused(curve_after.map(FocusedCurve::from)));
         } else if handle_after != handle_before {
             out.emit(CanvasEvent::HandleFocused(handle_after));
         } else if cell_after != cell_before {
@@ -1999,10 +2270,17 @@ impl CanvasInput {
             .flatten();
         let hint = self.expose_hint.due().filter(|_| model.expose_tip.is_some());
         let grid = CanvasModel::grid_due(self);
-        [edit_group, self.hover_text.due(), faces, hint, grid]
-            .into_iter()
-            .flatten()
-            .min()
+        [
+            edit_group,
+            self.hover_text.due(),
+            faces,
+            hint,
+            grid,
+            self.icons_due(model),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     /// Notes the canvas's last frame: how long the shell measured it took
@@ -2070,6 +2348,7 @@ impl CanvasInput {
         CanvasView {
             bounds,
             camera: self.camera,
+            icons: self.icons.as_ref().map(|icons| icons.camera),
         }
     }
 
@@ -2121,10 +2400,13 @@ impl CanvasInput {
     }
 
     /// The control whose value shows in place of its label: the one being
-    /// turned, or else the one with keyboard focus.
+    /// turned, the box twin of a face handle being dragged, so the box the
+    /// hand moves lights with it (module-faces.md, The contour form,
+    /// Handles), or else the one with keyboard focus.
     fn value_shown(&self) -> Option<(u32, usize)> {
         match self.interaction {
             Interaction::Turning { module, widget, .. } => Some((module, widget)),
+            Interaction::Handle { module, axes, .. } => axes.iter().flatten().next().map(|(twin, ..)| (module, *twin)),
             _ => self.focus.control(),
         }
     }
@@ -2149,12 +2431,14 @@ impl CanvasInput {
     }
 }
 
-/// One key holding one button down.
+/// One key holding one button, or one key of a Keys widget, down.
 #[derive(Clone, Copy)]
 struct KeyHold {
     key: Key,
     module: u32,
     widget: usize,
+    /// The key of a Keys widget it plays, from C, or `None` for a button.
+    piano: Option<u8>,
 }
 
 /// True when a press at `screen` is the second click of a double-click
@@ -2305,7 +2589,7 @@ fn visible_lights(scene: &Scene, camera: &Camera, size: Size, full: Option<u32>)
         .modules()
         .iter()
         .filter(|m| tile_detail(camera.zoom, m.id, full) != Detail::HeaderAndJacks)
-        .filter(|m| m.panel.widgets.iter().any(|w| !w.is_control()) && m.bounds().intersects(visible))
+        .filter(|m| m.panel.widgets.iter().any(|w| w.reads_live()) && m.bounds().intersects(visible))
         .map(|m| m.id)
         .collect()
 }

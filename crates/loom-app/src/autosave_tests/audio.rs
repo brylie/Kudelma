@@ -6,6 +6,7 @@ use crate::dialogs::fake::{HeldWork, hold_work};
 use crate::recovery::tests::sessions;
 use loom_core::ModuleId;
 use loom_host_desktop::audio_file::{FILES, Limit, size_text};
+use loom_modules::{filter, test_modules};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -37,7 +38,7 @@ pub(super) fn kick(dir: &Path) -> PathBuf {
 pub(super) fn add_audio(app: &mut App, dir: &Path) {
     app.session
         .controller
-        .add_module_with_id(ModuleId(6), "test.data")
+        .add_module_with_id(ModuleId(6), &test_modules::DATA)
         .unwrap();
     app.commit();
     app.audio_chosen(ModuleId(6), 0, kick(dir));
@@ -114,7 +115,7 @@ fn a_front_panel_comes_back_with_the_audio() {
     let mut app = boot(&tmp, None, Choice::NotNow);
     add_audio(&mut app, &tmp);
     app.edit(|app| {
-        let svf = app.session.controller.add_module("loom.filter.multimode").unwrap();
+        let svf = app.session.controller.add_module(&filter::SVF).unwrap();
         app.commit();
         app.expose(svf.0, 0);
     });
@@ -135,7 +136,7 @@ fn not_now_keeps_audio_the_song_later_loses() {
     let tmp = TempDir::new("recover-later");
     let path = song(&tmp);
     let mut app = boot(&tmp, Some(path.clone()), Choice::NotNow);
-    app.session.controller.add_module("loom.filter.multimode").unwrap();
+    app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     keep(&mut app);
     drop(app);
@@ -161,7 +162,7 @@ fn audio_is_written_once() {
     let dir = keep(&mut app);
     let file = dir.join("patch.audio/a-6-audio.1.flac");
     let first = recovery::Stamp::of(&file).unwrap();
-    app.session.controller.add_module("loom.filter.multimode").unwrap();
+    app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     keep(&mut app);
     assert_eq!(recovery::Stamp::of(&file), Some(first));
@@ -170,7 +171,7 @@ fn audio_is_written_once() {
     assert!(app.write_to(tmp.join("Song.ron")));
     keep(&mut app);
     assert_eq!(listing(&dir), ["lock", "patch.audio"]);
-    app.session.controller.add_module("loom.filter.multimode").unwrap();
+    app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     keep(&mut app);
     assert_eq!(recovery::Stamp::of(&file), Some(first));
@@ -190,7 +191,7 @@ fn the_next_patch_takes_the_audio_s_place() {
     add_audio(&mut app, &tmp);
     let dir = keep(&mut app);
     assert!(app.replace_with_empty_patch());
-    app.session.controller.add_module("loom.filter.multimode").unwrap();
+    app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     keep(&mut app);
     assert_eq!(listing(&dir), ["info.ron", "lock", "patch.ron"]);
@@ -238,7 +239,7 @@ fn a_copy_without_audio_never_costs_the_song_its_own() {
     let file = tmp.join("Song.audio/a-6-audio.1.flac");
     let samples = fs::read(&file).unwrap();
     let crashed = crash_without_audio(&tmp, &path, |app| {
-        app.session.controller.add_module("loom.filter.multimode").unwrap();
+        app.session.controller.add_module(&filter::SVF).unwrap();
         app.commit();
     });
     let copy = fs::read_to_string(crashed.join("patch.ron")).unwrap();
@@ -285,7 +286,7 @@ fn a_whole_copy_may_clean_up() {
         let mut app = boot(&tmp, Some(path.clone()), Choice::NotNow);
         app.session
             .controller
-            .add_module_with_id(ModuleId(7), "test.data")
+            .add_module_with_id(ModuleId(7), &test_modules::DATA)
             .unwrap();
         app.commit();
         app.audio_chosen(ModuleId(7), 0, kick(&tmp));
@@ -311,7 +312,7 @@ pub(super) fn crash_with_audio(tmp: &Path) -> PathBuf {
     let mut app = boot(tmp, Some(path), Choice::NotNow);
     app.session
         .controller
-        .add_module_with_id(ModuleId(7), "test.data")
+        .add_module_with_id(ModuleId(7), &test_modules::DATA)
         .unwrap();
     app.commit();
     app.audio_chosen(ModuleId(7), 0, kick(tmp));
@@ -519,7 +520,7 @@ fn a_save_of_another_patch_keeps_the_only_copy() {
     keep(&mut app);
     assert!(app.write_to(tmp.join("Song.ron")));
     assert!(app.replace_with_empty_patch());
-    app.session.controller.add_module("loom.filter.multimode").unwrap();
+    app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     keep(&mut app);
     assert!(app.write_to(tmp.join("Other.ron")));
@@ -562,7 +563,7 @@ fn a_save_that_leaves_audio_behind_deletes_nothing() {
     let file = tmp.join("Song.audio/a-6-audio.1.flac");
     let samples = fs::read(&file).unwrap();
     let mut app = boot(&tmp, Some(path.clone()), Choice::NotNow);
-    app.session.controller.add_module("loom.filter.multimode").unwrap();
+    app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     let crashed = keep(&mut app);
     drop(app);
@@ -623,7 +624,7 @@ fn restored_audio_is_copied_once() {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(dir.join("patch.audio"), fs::Permissions::from_mode(0o555)).unwrap();
     }
-    app.session.controller.add_module("loom.filter.multimode").unwrap();
+    app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     keep(&mut app);
     #[cfg(unix)]
@@ -653,7 +654,7 @@ fn a_copy_without_room_for_audio_says_so_once() {
     let line = "Autosave could not write all of the audio. Save to keep it.";
     assert!(app.alerts.status().ends_with(line), "{}", app.alerts.status());
     app.alerts.say("");
-    app.session.controller.add_module("loom.filter.multimode").unwrap();
+    app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     keep(&mut app);
     assert!(!app.alerts.status().contains(line), "{}", app.alerts.status());
@@ -685,7 +686,7 @@ fn autosave_keeps_no_audio_in_memory() {
     let tmp = TempDir::new("recover-memory");
     let path = song(&tmp);
     let mut app = boot(&tmp, Some(path), Choice::NotNow);
-    app.session.controller.add_module("loom.filter.multimode").unwrap();
+    app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     keep(&mut app);
     let audio = {

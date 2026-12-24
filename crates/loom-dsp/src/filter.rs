@@ -17,6 +17,7 @@ pub mod eq;
 pub mod hilbert;
 pub mod ladder;
 pub mod one_pole;
+pub mod phaser;
 pub mod svf;
 pub mod tone;
 

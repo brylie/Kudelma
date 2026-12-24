@@ -8,7 +8,10 @@ use super::*;
 /// dragged), and the live value while an assignment is on, as
 /// `scene::update_panel_values` does for module controls. Live positions come
 /// from `source`.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "reads each source of a panel value; a struct would hold borrows only for this call"
+)]
 pub fn surface_values(
     values: &mut PanelValues,
     controller: &Controller,
@@ -54,7 +57,7 @@ pub fn surface_values(
                 Some((dragged_key, reach)) if *dragged_key == key => std::slice::from_ref(reach),
                 _ => all,
             };
-            let live = (target.kind.has_range() && all.iter().any(|r| r.enabled))
+            let live = (target.kind.shows_reach() && all.iter().any(|r| r.enabled))
                 .then(|| source.position(controller, target.module, target.index))
                 .flatten();
             let widget_value = WidgetValue {
@@ -63,6 +66,7 @@ pub fn surface_values(
                 modulation: crate::modulation::mark(target.kind, &target.spec, value, assigned),
                 live,
                 beyond: beyond(&target.spec, value),
+                origin: crate::scene::arc_origin(&target.spec),
                 ..WidgetValue::default()
             };
             // A sub-patch part's surface is drawn on its slot's tile too.

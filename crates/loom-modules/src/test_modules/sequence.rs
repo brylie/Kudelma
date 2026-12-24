@@ -1,10 +1,10 @@
 //! `test.sequence`: reads curves, patterns, and notes.
 
 use loom_core::{
-    Channels, ChordRoot, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec, DisplayFormat,
-    DisplayKind, DisplayRange, DisplaySpec, FillsRole, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor,
-    ModuleRole, NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, roles,
+    Channels, ChordRoot, CurveMarker, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec,
+    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FillsRole, GridLane, GridSpec, LaneKind, Module,
+    ModuleDescriptor, ModuleRole, NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault,
+    PortIo, PortSpec, ProcessContext, SignalType, Widget, data_index, input_index, output_index, roles,
 };
 
 /// Steps in each pattern slot of [`SEQUENCE`] but the Rows slot, and the
@@ -19,7 +19,7 @@ const ROWS_STEPS: usize = 64;
 ///
 /// | Slot | Holds |
 /// |---|---|
-/// | `curve` | a curve with a `hold` marker |
+/// | `curve` | a curve with a `hold` marker and a `start` and `end` span |
 /// | `shape` | a curve that wraps, and starts as a triangle |
 /// | `pattern` | a lane of gates and values with attributes, a gate lane, a value lane, and a chord lane |
 /// | `scale` | a gate lane with no attributes, and the first 3 steps on in a new module |
@@ -85,7 +85,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
-    panel: Panel::new(37, 46, &WIDGETS),
+    panel: Panel::new(64, 46, &WIDGETS),
     displays: &DISPLAYS,
     data: &[
         // The curves' slots have labels apart from their IDs too, so a
@@ -97,7 +97,11 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
                 DataKind::Curve(CurveSpec {
                     wrap: false,
                     odd: false,
-                    markers: &["hold"],
+                    markers: &[
+                        CurveMarker::new("hold", "Hold"),
+                        CurveMarker::new("start", "Start").starts(),
+                        CurveMarker::new("end", "End").ends(),
+                    ],
                 }),
                 DataDefault::Empty,
             )
@@ -177,57 +181,66 @@ static WIDGETS: [Widget; 7] = [
     Widget::grid_show(1, 0, "pattern"),
     Widget::grid(1, 3, "pattern", &PATTERN_GRID),
     Widget::grid(1, 12, "scale", &SCALE_GRID),
-    Widget::knob(33, 13, "length"),
+    Widget::knob(60, 13, "length"),
     Widget::grid(1, 17, "length", &ROWS_GRID),
     Widget::curve(1, 37, "curve", &TIME_CURVE),
     Widget::curve(19, 37, "shape", &PHASE_CURVE),
 ];
 
-/// The curve of `curve`, read over time.
-static TIME_CURVE: CurveWidget = CurveWidget::new(17, 8, "time", "level");
+/// The curve of `curve`, read over time, with its live position at the
+/// display value `read`.
+static TIME_CURVE: CurveWidget = CurveWidget::new(17, 8, "time", "level").position("read");
 
 /// The curve of `shape`, a cycle read by phase.
 static PHASE_CURVE: CurveWidget = CurveWidget::new(17, 8, "phase", "level");
 
-/// The display values of [`SEQUENCE`]: the step `pattern` plays.
-static DISPLAYS: [DisplaySpec; 1] = [DisplaySpec {
-    name: "pattern",
-    label: "Playing step",
-    description: "The step the first lane of the pattern plays, counted from 1; 0 before the first.",
-    kind: DisplayKind::Level,
-    range: DisplayRange {
-        min: 0.0,
-        max: STEPS as f32,
-        unit: "",
-        format: DisplayFormat::Number { decimals: 0 },
+/// The display values of [`SEQUENCE`]: the step `pattern` plays, and where
+/// `read` reads the curves.
+static DISPLAYS: [DisplaySpec; 2] = [
+    DisplaySpec {
+        name: "pattern",
+        label: "Playing step",
+        description: "The step the first lane of the pattern plays, counted from 1; 0 before the first.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: STEPS as f32,
+            unit: "",
+            format: DisplayFormat::Number { decimals: 0 },
+        },
+        text: None,
     },
-    text: None,
-}];
+    DisplaySpec {
+        name: "read",
+        label: "Read at",
+        description: "Where the curves are read, from 0 to 1.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    },
+];
 
 /// The grid of `pattern`. The first lane's name is longer than its column,
 /// so it is cut, and it plays the step of the display value `pattern`.
-static PATTERN_GRID: GridSpec = GridSpec {
-    lanes: &[
+static PATTERN_GRID: GridSpec = GridSpec::new(
+    &[
         GridLane::new("Gate and value").playing("pattern"),
         GridLane::new("Gate"),
         GridLane::new("Value"),
         GridLane::new("Chord"),
     ],
-    across: STEPS as u8,
-};
+    STEPS as u8,
+);
 
 /// The grid of `scale`.
-static SCALE_GRID: GridSpec = GridSpec {
-    lanes: &[GridLane::new("Scale").length("length")],
-    across: STEPS as u8,
-};
+static SCALE_GRID: GridSpec = GridSpec::new(&[GridLane::new("Scale").length("length")], STEPS as u8);
 
 /// The grid of the Rows slot, `length`: eight gate lanes drawn 16 steps
 /// across, the most a grid draws, so a test can measure the largest grid's
 /// nodes. Its slot holds 64 steps, so it scrolls, with its bar in the two
 /// rows under its lanes.
-static ROWS_GRID: GridSpec = GridSpec {
-    lanes: &[
+static ROWS_GRID: GridSpec = GridSpec::new(
+    &[
         GridLane::new("Row 1"),
         GridLane::new("Row 2"),
         GridLane::new("Row 3"),
@@ -237,8 +250,8 @@ static ROWS_GRID: GridSpec = GridSpec {
         GridLane::new("Row 7"),
         GridLane::new("Row 8"),
     ],
-    across: STEPS as u8,
-};
+    STEPS as u8,
+);
 
 /// An output of [`SEQUENCE`].
 const fn output(name: &'static str) -> PortSpec {
@@ -262,6 +275,7 @@ const fn slot(name: &'static str, kind: DataKind, default: DataDefault) -> DataS
         kind,
         saved: true,
         default,
+        shown_when: None,
     }
 }
 
@@ -275,20 +289,22 @@ struct Sequence {
     /// The step the last frame read, for the display value `pattern`:
     /// `None` before the first frame.
     step: Option<usize>,
+    /// Where the last frame read the curves, for the display value `read`.
+    read: f32,
 }
 
 impl Sequence {
-    const POSITION_IN: usize = SEQUENCE.input_index("position").unwrap();
-    const BEAT_IN: usize = SEQUENCE.input_index("beat").unwrap();
-    const OUT: usize = SEQUENCE.output_index("out").unwrap();
-    const STEPS_OUT: usize = SEQUENCE.output_index("steps").unwrap();
-    const CHORD_OUT: usize = SEQUENCE.output_index("chord").unwrap();
-    const NOTES_OUT: usize = SEQUENCE.output_index("notes").unwrap();
-    const CURVE: usize = SEQUENCE.data_index("curve").unwrap();
-    const SHAPE: usize = SEQUENCE.data_index("shape").unwrap();
-    const PATTERN: usize = SEQUENCE.data_index("pattern").unwrap();
-    const SCALE: usize = SEQUENCE.data_index("scale").unwrap();
-    const CLIP: usize = SEQUENCE.data_index("clip").unwrap();
+    const POSITION_IN: usize = input_index!(SEQUENCE, "position");
+    const BEAT_IN: usize = input_index!(SEQUENCE, "beat");
+    const OUT: usize = output_index!(SEQUENCE, "out");
+    const STEPS_OUT: usize = output_index!(SEQUENCE, "steps");
+    const CHORD_OUT: usize = output_index!(SEQUENCE, "chord");
+    const NOTES_OUT: usize = output_index!(SEQUENCE, "notes");
+    const CURVE: usize = data_index!(SEQUENCE, "curve");
+    const SHAPE: usize = data_index!(SEQUENCE, "shape");
+    const PATTERN: usize = data_index!(SEQUENCE, "pattern");
+    const SCALE: usize = data_index!(SEQUENCE, "scale");
+    const CLIP: usize = data_index!(SEQUENCE, "clip");
 }
 
 impl Module for Sequence {
@@ -300,6 +316,7 @@ impl Module for Sequence {
         for frame in 0..io.frames() {
             let position = io.input(Self::POSITION_IN)[frame].clamp(0.0, 1.0);
             io.output(Self::OUT)[frame] = curve.value_at(position) + shape.value_at(position) + hold;
+            self.read = position;
 
             let step = ((position * STEPS as f32) as usize).min(STEPS - 1);
             let one = |lane| {
@@ -346,11 +363,13 @@ impl Module for Sequence {
         // Counted from 1, so 0 says nothing plays yet (panel-widgets.md,
         // Step grid, Playing step).
         values[0] = self.step.map_or(0.0, |step| (step + 1) as f32);
+        values[1] = self.read;
     }
 
     fn reset(&mut self) {
         self.player.reset();
         self.step = None;
+        self.read = 0.0;
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -359,6 +378,7 @@ impl Module for Sequence {
         };
         self.player.clone_from(&other.player);
         self.step = other.step;
+        self.read = other.read;
         true
     }
 }

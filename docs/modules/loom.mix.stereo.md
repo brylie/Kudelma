@@ -30,10 +30,10 @@ Adds four signals into a stereo mix, each with its own level, mute, and pan, whi
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Level 1** (`level1`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
-| **Level 2** (`level2`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
-| **Level 3** (`level3`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
-| **Level 4** (`level4`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
+| **Level 1** (`level1`) | 0 to 2 (shown as −∞ to +6.0 dB), fader taper | 0.0 dB | How loud this input is in the mix. |
+| **Level 2** (`level2`) | 0 to 2 (shown as −∞ to +6.0 dB), fader taper | 0.0 dB | How loud this input is in the mix. |
+| **Level 3** (`level3`) | 0 to 2 (shown as −∞ to +6.0 dB), fader taper | 0.0 dB | How loud this input is in the mix. |
+| **Level 4** (`level4`) | 0 to 2 (shown as −∞ to +6.0 dB), fader taper | 0.0 dB | How loud this input is in the mix. |
 | **Mute 1** (`mute1`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
 | **Mute 2** (`mute2`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
 | **Mute 3** (`mute3`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
@@ -42,11 +42,19 @@ Adds four signals into a stereo mix, each with its own level, mute, and pan, whi
 | **Pan 2** (`pan2`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
 | **Pan 3** (`pan3`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
 | **Pan 4** (`pan4`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
+| **Solo 1** (`solo1`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
+| **Solo 2** (`solo2`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
+| **Solo 3** (`solo3`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
+| **Solo 4** (`solo4`) | Off or On | Off | While any input is soloed, only soloed inputs are heard. Mute still wins. Fades over 5 ms, as a mute does. |
 
 ## Panel
 
-12 by 11 grid units.
+15 by 14 grid units.
 
+- Fader: **Pan 1** (`pan1`)
+- Fader: **Pan 2** (`pan2`)
+- Fader: **Pan 3** (`pan3`)
+- Fader: **Pan 4** (`pan4`)
 - Fader: **Level 1** (`level1`)
 - Fader: **Level 2** (`level2`)
 - Fader: **Level 3** (`level3`)
@@ -55,10 +63,11 @@ Adds four signals into a stereo mix, each with its own level, mute, and pan, whi
 - Toggle: **Mute 2** (`mute2`)
 - Toggle: **Mute 3** (`mute3`)
 - Toggle: **Mute 4** (`mute4`)
-- Knob: **Pan 1** (`pan1`)
-- Knob: **Pan 2** (`pan2`)
-- Knob: **Pan 3** (`pan3`)
-- Knob: **Pan 4** (`pan4`)
+- Toggle: **Solo 1** (`solo1`)
+- Toggle: **Solo 2** (`solo2`)
+- Toggle: **Solo 3** (`solo3`)
+- Toggle: **Solo 4** (`solo4`)
+- Level meter: **Out** (`out`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -72,7 +81,7 @@ A stereo input is balanced instead. A stereo source already has its own stereo i
 
 ## Example patch
 
-Places three drums across the stereo field: the kick centred and raised 3 dB, the snare a little left, and the hat to the right. This is the example patch [Panned Drums](../../examples/patches/panned-drums.ron).
+Places three drums across the stereo field: the kick centred and raised 3 dB, the snare a little left, and the hat to the right. This is the example patch [Panned Drums](../../patch-library/patches/panned-drums.ron).
 
 ```ron example
 // A drum loop placed across the stereo field by the Stereo Mixer.
@@ -93,34 +102,36 @@ Patch(
     metadata: Metadata(
         name: "Panned Drums",
         description: "A synthesised drum loop placed across the stereo field by the Stereo Mixer: the kick in the centre, the snare a little left, and the hat to the right.",
+        authors: ["LoomDSP contributors"],
         tags: ["drums", "stereo", "mixing"],
         license: "CC0-1.0",
+        self_playing: true,
     ),
     modules: [
         // The patch transport: 120 BPM, 4/4, running.
-        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 1500.0))),
+        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 1460.0))),
         // Kick: every beat.
-        PatchModule(id: 2, kind: "loom.gate.euclidean@1", label: Some("Kick"), params: {"hits": 4.0}, position: Some((0.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", label: Some("Kick level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((480.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.mod.envelope@1", label: Some("Kick pitch"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((480.0, -500.0))),
-        PatchModule(id: 5, kind: "loom.osc.sine@1", params: {"octave": -2.0}, position: Some((960.0, -500.0))),
-        PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Kick amp"), params: {"gain": 0.7}, position: Some((1440.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.gate.euclidean@1", label: Some("Kick"), params: {"hits": 4.0}, position: Some((0.0, -300.0))),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", label: Some("Kick level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((360.0, -300.0))),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", label: Some("Kick pitch"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((360.0, -680.0))),
+        PatchModule(id: 5, kind: "loom.osc.sine@1", params: {"octave": -2.0}, position: Some((880.0, -680.0))),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Kick amp"), params: {"gain": 0.7}, position: Some((1180.0, -300.0))),
         // Snare: beats 2 and 4.
-        PatchModule(id: 7, kind: "loom.gate.euclidean@1", label: Some("Snare"), params: {"hits": 2.0, "rotation": 4.0}, position: Some((0.0, 500.0))),
-        PatchModule(id: 8, kind: "loom.mod.envelope@1", label: Some("Snare level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.14, "curve": 0.6}, position: Some((480.0, 500.0))),
-        PatchModule(id: 9, kind: "loom.osc.noise@1", params: {"seed": 7.0}, position: Some((960.0, 500.0))),
-        PatchModule(id: 10, kind: "loom.filter.multimode@2", label: Some("Snare tone"), params: {"cutoff": 1800.0, "resonance": 0.0923772}, position: Some((1440.0, 500.0))),
-        PatchModule(id: 11, kind: "loom.level.amplifier@1", label: Some("Snare amp"), params: {"gain": 0.6}, position: Some((1920.0, 500.0))),
+        PatchModule(id: 7, kind: "loom.gate.euclidean@1", label: Some("Snare"), params: {"hits": 2.0, "rotation": 4.0}, position: Some((0.0, 280.0))),
+        PatchModule(id: 8, kind: "loom.mod.envelope@1", label: Some("Snare level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.14, "curve": 0.6}, position: Some((360.0, 280.0))),
+        PatchModule(id: 9, kind: "loom.osc.noise@1", params: {"seed": 7.0}, position: Some((880.0, 280.0))),
+        PatchModule(id: 10, kind: "loom.filter.multimode@2", label: Some("Snare tone"), params: {"cutoff": 1800.0, "resonance": 0.0923772}, position: Some((1180.0, 280.0))),
+        PatchModule(id: 11, kind: "loom.level.amplifier@1", label: Some("Snare amp"), params: {"gain": 0.6}, position: Some((1500.0, 280.0))),
         // Hat: the offbeat eighths.
-        PatchModule(id: 12, kind: "loom.gate.euclidean@1", label: Some("Hat"), params: {"hits": 4.0, "rotation": 2.0}, position: Some((0.0, 1000.0))),
-        PatchModule(id: 13, kind: "loom.mod.envelope@1", label: Some("Hat level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.04, "curve": 0.6}, position: Some((480.0, 1000.0))),
-        PatchModule(id: 14, kind: "loom.osc.noise@1", params: {"seed": 11.0}, position: Some((960.0, 1000.0))),
-        PatchModule(id: 15, kind: "loom.filter.multimode@2", label: Some("Hat tone"), params: {"cutoff": 7000.0, "resonance": 0.0479128}, position: Some((1440.0, 1000.0))),
-        PatchModule(id: 16, kind: "loom.level.amplifier@1", label: Some("Hat amp"), params: {"gain": 0.35}, position: Some((1920.0, 1000.0))),
+        PatchModule(id: 12, kind: "loom.gate.euclidean@1", label: Some("Hat"), params: {"hits": 4.0, "rotation": 2.0}, position: Some((0.0, 880.0))),
+        PatchModule(id: 13, kind: "loom.mod.envelope@1", label: Some("Hat level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.04, "curve": 0.6}, position: Some((360.0, 880.0))),
+        PatchModule(id: 14, kind: "loom.osc.noise@1", params: {"seed": 11.0}, position: Some((880.0, 880.0))),
+        PatchModule(id: 15, kind: "loom.filter.multimode@2", label: Some("Hat tone"), params: {"cutoff": 7000.0, "resonance": 0.0479128}, position: Some((1180.0, 880.0))),
+        PatchModule(id: 16, kind: "loom.level.amplifier@1", label: Some("Hat amp"), params: {"gain": 0.35}, position: Some((1500.0, 880.0))),
         // The mix: the kick centred at +3 dB, the snare 30% left, the hat
         // 60% right.
-        PatchModule(id: 17, kind: "loom.mix.stereo@1", params: {"level1": 1.41, "pan2": -0.3, "pan3": 0.6}, position: Some((2400.0, 500.0))),
-        PatchModule(id: 18, kind: "loom.io.audio-out@1", position: Some((2880.0, 500.0))),
+        PatchModule(id: 17, kind: "loom.mix.stereo@1", params: {"level1": 1.41, "pan2": -0.3, "pan3": 0.6}, position: Some((1800.0, 280.0))),
+        PatchModule(id: 18, kind: "loom.io.audio-out@1", position: Some((2140.0, 280.0))),
     ],
     cables: [
         PatchCable(from: (2, "trigger"), to: (3, "gate")),

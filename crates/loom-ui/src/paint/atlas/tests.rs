@@ -23,7 +23,6 @@ fn painted(text: &str, at: Point) -> Option<PaintList> {
         size: 12.0,
         line_height: 1.2,
         weight: Weight::Regular,
-        tabular: false,
     };
     let mut list = PaintList::new(ALL);
     let mut painter = ListPainter::new(&canvas, &mut list);
@@ -176,32 +175,44 @@ fn a_full_page_frees_what_the_frame_did_not_use() {
     ) else {
         return;
     };
-    // The smallest page that holds one alphabet at scale 2. Its sides are
-    // found, not fixed, because glyph sizes differ from font to font.
-    let side = (16..=1024)
+    // The smallest page that holds one alphabet at scale 2, and the
+    // smallest that, once one frame used the first alphabet, holds the
+    // second in the next frame though it cannot hold both in one. Their
+    // sides are found, not fixed, because glyph sizes, and how the packer
+    // fits them in the room a freed alphabet leaves, differ from font to
+    // font.
+    let holds_one = |side: u32| {
+        let mut atlas = Atlas::sized(side, side);
+        atlas.begin_frame();
+        place_all(&mut atlas, &first, 2.0).is_ok()
+    };
+    let frees_for_the_next = |side: u32| {
+        let mut both = Atlas::sized(side, side);
+        both.begin_frame();
+        let one_frame_is_full =
+            place_all(&mut both, &first, 2.0).is_ok() && place_all(&mut both, &second, 2.0) == Err(Full);
+        let mut atlas = Atlas::sized(side, side);
+        atlas.begin_frame();
+        let first_fits = place_all(&mut atlas, &first, 2.0).is_ok();
+        atlas.begin_frame();
+        one_frame_is_full && first_fits && place_all(&mut atlas, &second, 2.0).is_ok()
+    };
+    let least = (16..=1024)
         .step_by(8)
-        .find(|&side| {
-            let mut atlas = Atlas::sized(side, side);
-            atlas.begin_frame();
-            place_all(&mut atlas, &first, 2.0).is_ok()
-        })
+        .find(|&side| holds_one(side))
         .expect("a page that holds one alphabet");
+    let side = (least..=1024)
+        .step_by(8)
+        .find(|&side| frees_for_the_next(side))
+        .expect("a page that frees one alphabet for the next");
     let mut atlas = Atlas::sized(side, side);
     atlas.begin_frame();
     place_all(&mut atlas, &first, 2.0).unwrap();
-    let mut both = Atlas::sized(side, side);
-    both.begin_frame();
-    place_all(&mut both, &first, 2.0).unwrap();
-    assert_eq!(
-        place_all(&mut both, &second, 2.0),
-        Err(Full),
-        "one frame cannot hold both"
-    );
     atlas.begin_frame();
     place_all(&mut atlas, &second, 2.0).expect("the first alphabet's glyphs are freed");
     assert!(atlas.len() < 52);
 
-    let mut tiny = Atlas::sized(side - 8, side - 8);
+    let mut tiny = Atlas::sized(least - 8, least - 8);
     tiny.begin_frame();
     assert_eq!(place_all(&mut tiny, &first, 2.0), Err(Full));
 }

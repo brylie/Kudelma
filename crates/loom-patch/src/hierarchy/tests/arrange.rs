@@ -156,7 +156,7 @@ fn a_change_that_moves_nothing_changes_nothing() {
 #[test]
 fn the_first_change_makes_a_panel_designed() {
     let text = DESIGNED
-        .split("            panel: Some(Panel(\n                size: (20, 12)")
+        .split("            panel: Some(Panel(\n                size: (20, 14)")
         .next()
         .unwrap();
     let rest = DESIGNED.split_once("        \"env\": SubPatch(").unwrap().1;

@@ -98,3 +98,41 @@ fn crossfade_ends_are_one_side() {
         assert!((crossfade_value(law, 1.0, 0.8, -0.3) + 0.3).abs() < 1e-6);
     }
 }
+
+/// A Pan's `pan` jack value that is not finite is left out, so the knob
+/// alone places the sound (stereo.md, the stereo tool, Pan).
+#[test]
+fn a_pan_jack_that_is_not_finite_is_left_out() {
+    let place = |jack: f32| {
+        let mut m = make(&PAN, &[(pan::Pan::PAN, 0.5)]);
+        let mut out = [0.0f32; 4];
+        run(
+            m.as_mut(),
+            RATE,
+            &[&[1.0; 4], &[jack; 4]],
+            &[true, true],
+            &mut [&mut out],
+            &[],
+        );
+        out[3]
+    };
+    let knob_alone = place(0.0);
+    assert!(knob_alone > 0.0 && knob_alone < 1.0);
+    for jack in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        assert_eq!(place(jack), knob_alone, "{jack}");
+    }
+}
+
+/// Width saves 0 to 2 and shows a percent through the one shared percent
+/// path: 1 reads "100%", and typing "200%" or "200" sets 2
+/// (port-and-parameter-text.md, Levels and saved values, rule 1).
+#[test]
+fn width_shows_and_takes_a_percent() {
+    let spec = &WIDTH.params[0];
+    assert_eq!(spec.name, "width");
+    assert_eq!(spec.value_text(1.0), "100%");
+    assert_eq!(spec.value_text(2.0), "200%");
+    assert_eq!(spec.value_text(0.0), "0%");
+    assert_eq!(spec.parse_value_text("200%"), Ok(2.0));
+    assert_eq!(spec.parse_value_text("200"), Ok(2.0));
+}

@@ -35,6 +35,11 @@
 //! allocates the buffers and resolves every index into a pointer. Steps work
 //! with buffer indices, so only the last one touches memory.
 
+#![expect(
+    clippy::expect_used,
+    reason = "control thread (ADR-0001): a broken invariant here is a bug to stop on, and no audio runs on this thread"
+)]
+
 use crate::descriptor::{Channels, ModuleRole, ParamMapper, ParamSpec, Polarity, PortDefault};
 use crate::graph::{AssignmentId, Graph, InputRef, ModuleId, Node, OutputRef};
 use crate::midi_map::{MidiMapOp, MidiMappingId};
@@ -65,7 +70,7 @@ pub(crate) use order::{partner, partners};
 use order::{reaches_a_root, tarjan};
 pub(crate) use schedule::{
     AssignmentRuntime, AssignmentSettings, DownmixKind, DownmixOp, ModSource, ModuleOp, OutputOp, PairOp, ParamFill,
-    ProbeOp, Read, Schedule, Step, Tap, TransportBuffers,
+    ProbeOp, Read, Schedule, Step, Tap, TransportBuffers, VoiceWatch,
 };
 use steps::{Plan, StepSpec, successors};
 
@@ -408,12 +413,15 @@ pub(crate) fn compile_with_fades(
         .values()
         .filter_map(|(target, _)| target.output())
         .map(|from| from.module)
-        .chain(pairs.values().flat_map(|pair| [pair.x.module, pair.y.module]))
+        .chain(pairs.values().flat_map(|pair| pair.modules()))
         .collect();
     let pairs: BTreeMap<ProbeId, (PairProbe, bool)> = pairs
         .iter()
         .map(|(&id, &pair)| {
-            let y_empty = pair.y_input.is_some_and(|input| graph.source_of(input).is_none());
+            let y_empty = match pair {
+                PairProbe::Ports { y_input, .. } => y_input.is_some_and(|input| graph.source_of(input).is_none()),
+                PairProbe::State(_) => false,
+            };
             (id, (pair, y_empty))
         })
         .collect();

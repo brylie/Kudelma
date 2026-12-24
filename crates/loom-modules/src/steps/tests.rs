@@ -348,3 +348,59 @@ fn read_values_pick_sources() {
     assert_eq!(Source::from_value(2.0), Source::Select);
     assert_eq!(Source::from_value(9.0), Source::Phase);
 }
+
+/// Clock mode after time on a cable goes on from the cable's count, not
+/// from the clocks counted before the cable, and Clock mode after Select
+/// starts again at step 0.
+#[test]
+fn clock_mode_forgets_its_clocks_on_another_source() {
+    let clock = |clock| Input {
+        source: Source::Clock,
+        clock,
+        ..rest()
+    };
+    let mut lane = Lane::new(Enter::OnCount, 8, 4);
+    let mut inputs: Vec<Input> = (0..5).flat_map(|_| [clock(1.0), clock(0.0)]).collect();
+    // The cable lands the count on 3, below the 4 the clocks reached.
+    let mut plugged = cable(&[0.9]);
+    plugged[0].source = Source::Clock;
+    inputs.extend(plugged);
+    inputs.push(clock(1.0));
+    let entered = lane.run(inputs);
+    assert_eq!(entered.last(), Some(&(11, 4)), "{entered:?}");
+
+    let mut lane = Lane::new(Enter::OnCount, 8, 4);
+    let select = Input {
+        source: Source::Select,
+        select: 0.6,
+        ..rest()
+    };
+    let inputs = [clock(1.0), clock(0.0), clock(1.0), select, clock(0.0), clock(1.0)];
+    assert_eq!(lane.run(inputs), [(0, 0), (2, 1), (3, 4), (5, 0)]);
+}
+
+/// A lane at ×2 moves on every half step of the shared count and meets a
+/// lane at ×1 on each of its steps; a lane at ×½ moves on every second
+/// shared step.
+#[test]
+fn a_rate_moves_on_the_shared_count() {
+    let run = |rate: Rate| {
+        let mut reader = StepReader::new();
+        let mut lane = LaneEntry::new(Enter::OnStep);
+        let places = [0.0, 0.2, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5];
+        places
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &bars)| {
+                let frame = reader.frame(Input { bars, ..rest() });
+                lane.frame_at(&frame, 16, 2, rate).map(|step| (i, step))
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(run(Rate::ONE), [(0, 0), (3, 1), (5, 2), (7, 3)]);
+    assert_eq!(
+        run(Rate::from_value(4.0)),
+        [(0, 0), (2, 1), (3, 2), (4, 3), (5, 4), (6, 5), (7, 6)]
+    );
+    assert_eq!(run(Rate::from_value(2.0)), [(0, 0), (5, 1)]);
+}

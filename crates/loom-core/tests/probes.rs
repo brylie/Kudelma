@@ -46,7 +46,7 @@ fn readings(parts: &mut loom_core::EngineParts, frames: usize, block: usize) -> 
 fn a_meter_readings_last_is_the_blocks_last_sample() {
     for block in [1, 77, 512] {
         let mut parts = engine(512);
-        let follower = parts.controller.add_module("test.follower").unwrap();
+        let follower = parts.controller.add_module(&FOLLOWER).unwrap();
         let output = OutputRef {
             module: follower,
             port: CTX_BAR,
@@ -121,7 +121,7 @@ fn a_probe_on_a_transport_phase_reads_it_with_no_input_reading_it() {
 #[test]
 fn a_bar_phase_probe_reads_what_an_unpatched_input_reads() {
     let mut parts = engine(128);
-    let follower = parts.controller.add_module("test.follower").unwrap();
+    let follower = parts.controller.add_module(&FOLLOWER).unwrap();
     let probe = parts
         .controller
         .add_probe(ProbeTarget::BarPhase, ProbeKind::Meter)

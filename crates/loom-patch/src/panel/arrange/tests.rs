@@ -1,5 +1,7 @@
 use super::*;
 use crate::{Exposed, ItemRef, Patch, PatchModule, SubPatch};
+use loom_core::ModuleDescriptor;
+use loom_modules::{env, filter};
 
 /// What a test puts on a panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,11 +16,11 @@ pub(super) enum What {
 
 impl What {
     /// The module and the item it is of.
-    fn item(self) -> (&'static str, ItemRef) {
+    fn item(self) -> (&'static ModuleDescriptor, ItemRef) {
         match self {
-            Self::Knob => ("loom.filter.multimode@2", ItemRef::param("cutoff")),
-            Self::Light => ("loom.mod.envelope@1", ItemRef::display("level")),
-            Self::Meter => ("loom.filter.multimode@2", ItemRef::output("low_pass")),
+            Self::Knob => (&filter::SVF, ItemRef::param("cutoff")),
+            Self::Light => (&env::ENVELOPE, ItemRef::display("level")),
+            Self::Meter => (&filter::SVF, ItemRef::output("low_pass")),
         }
     }
 }
@@ -29,8 +31,9 @@ pub(super) fn facts(items: &[(String, What)]) -> Vec<PanelItem> {
     for (index, (name, what)) in items.iter().enumerate() {
         let id = index as u32 + 1;
         let (kind, item) = what.item();
-        definition.modules.push(PatchModule::new(id, kind));
+        definition.modules.push(PatchModule::new(id, kind.kind()));
         definition.exposed.push(Exposed {
+            hover: None,
             name: name.clone(),
             module: id,
             item,
@@ -115,9 +118,9 @@ fn show_as_keeps_the_corner_where_there_is_room() {
         (at(&there, "a"), there.widget("a").unwrap().kind),
         ((0, 0), PanelKind::Fader)
     );
-    // A fader is 2 by 6, and c is four rows below b.
+    // A fader is 3 by 8, and c is four rows below b, so b goes beside it.
     let beside = done(&panel, &[], show("b", PanelKind::Fader)).panel;
-    assert_eq!(at(&beside, "b"), (10, 8));
+    assert_eq!(at(&beside, "b"), (7, 10));
     assert_eq!(at(&beside, "c"), (10, 14), "the other stays");
     assert_eq!(
         refused(&panel, &[], show("a", PanelKind::Meter)),
@@ -336,9 +339,9 @@ fn one_too_many() -> Arranging {
         ("low", What::Knob),
     ];
     let panel = r#"Panel(size: (64, 67), widgets: [
-        Widget(kind: Meter, at: (0, 0), bind: "top", size: Some((64, 58))),
-        Widget(kind: Meter, at: (3, 58), bind: "side", size: Some((61, 6))),
-        Widget(kind: Light, at: (0, 60), bind: "l"),
+        Widget(kind: Meter, at: (0, 0), bind: "top", size: Some((64, 57))),
+        Widget(kind: Meter, at: (3, 57), bind: "side", size: Some((61, 7))),
+        Widget(kind: Light, at: (0, 59), bind: "l"),
         Widget(kind: Knob, at: (0, 64), bind: "low"),
     ])"#;
     arranging(&items, panel)
@@ -357,7 +360,7 @@ fn a_freed_place_takes_the_widget_below() {
     let nowhere = refused(&panel, &[widget("low")], Change::Drag((0, -3)));
     assert_eq!(nowhere, "No room there. Nothing moved.");
     let freed = done(&panel, &[widget("l")], Change::Drag((0, -1)));
-    assert_eq!(at(&freed.panel, "l"), (0, 59));
+    assert_eq!(at(&freed.panel, "l"), (0, 58));
     assert_eq!(at(&freed.panel, "low"), (0, 61));
     assert_eq!(freed.moved, BTreeSet::from(["low".to_string()]));
     assert_eq!(freed.panel.size, (64, 64), "nothing is below row 64 any more");
@@ -373,8 +376,8 @@ fn a_freed_place_takes_the_widget_below() {
 fn a_settle_never_puts_a_widget_in_a_moved_frame() {
     let mut panel = one_too_many().panel().clone();
     panel.frames.push(crate::panel::PanelFrame {
-        at: (0, 57),
-        size: (3, 8),
+        at: (0, 56),
+        size: (3, 9),
         title: Some("Box".to_string()),
         ..Default::default()
     });
@@ -418,7 +421,7 @@ fn show_as_never_goes_off_the_panel() {
     let fader = |panel: &Arranging| panel.change(&[], &Change::ShowAs("a".to_string(), PanelKind::Fader));
     let panel = knobs(&[(0, 61)]);
     let shown = fader(&panel).expect("there is room");
-    assert_eq!(at(&shown.panel, "a"), (0, 58));
+    assert_eq!(at(&shown.panel, "a"), (0, 56));
     assert!(shown.moved.is_empty(), "nothing else moved");
     let full = arranging(
         &[("a", What::Knob), ("m", What::Meter)],

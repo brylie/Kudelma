@@ -8,7 +8,7 @@ use loom_core::scale::ScaleView;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::blend::{Law, MemberFade};
 use loom_dsp::filter::svf::{Coefficients, Svf};
@@ -145,17 +145,13 @@ pub static BANK: ModuleDescriptor = ModuleDescriptor {
     // A unit of margin each side, so the edge labels fit. Bands is a count,
     // so a number tile: one row down, its box stands level with the knobs'
     // dials, as on the Delay.
-    panel: Panel::new(
-        19,
-        5,
-        &[
-            Widget::select(6, 0, "tuning"),
-            Widget::knob(1, 2, "frequency"),
-            Widget::knob(5, 2, "spacing"),
-            Widget::knob(9, 2, "resonance"),
-            Widget::number(13, 3, "bands"),
-        ],
-    )
+    panel: Panel::new(15, 6, &[
+            Widget::select(4, 0, "tuning").wide(7),
+            Widget::knob(0, 3, "frequency"),
+            Widget::knob(4, 3, "spacing"),
+            Widget::knob(8, 3, "resonance"),
+            Widget::number(12, 3, "bands").wide(3),
+        ])
     .spoken(spoken_line),
     displays: &[],
     data: &[],
@@ -300,7 +296,10 @@ impl Bands {
     /// One frame of the bands for `x`: the sum of each band's band-pass
     /// times its damping, so each peaks at its level (rule 36). A band at
     /// or above `highest_hz` is silent and cleared (rule 37).
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "per-frame values on the audio path, passed by value so nothing is built per frame"
+    )]
     fn tick(
         &mut self,
         x: f32,
@@ -372,11 +371,11 @@ struct Bank {
 }
 
 impl Bank {
-    const TUNING: usize = BANK.param_index("tuning").unwrap();
-    const FREQUENCY: usize = BANK.param_index("frequency").unwrap();
-    const SPACING: usize = BANK.param_index("spacing").unwrap();
-    const BANDS: usize = BANK.param_index("bands").unwrap();
-    const RESONANCE: usize = BANK.param_index("resonance").unwrap();
+    const TUNING: usize = param_index!(BANK, "tuning");
+    const FREQUENCY: usize = param_index!(BANK, "frequency");
+    const SPACING: usize = param_index!(BANK, "spacing");
+    const BANDS: usize = param_index!(BANK, "bands");
+    const RESONANCE: usize = param_index!(BANK, "resonance");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = BANK.params;
@@ -402,7 +401,10 @@ impl Bank {
     }
 
     /// One frame of the bands of `tuning`, before the level.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "per-frame values on the audio path, passed by value so nothing is built per frame"
+    )]
     fn run(
         &mut self,
         ctx: &ProcessContext<'_>,

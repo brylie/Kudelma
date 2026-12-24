@@ -48,13 +48,13 @@ Plays the held notes one at a time, in a pattern, at a rate.
 
 ## Panel
 
-18 by 8 grid units.
+18 by 9 grid units.
 
 - Select: **Pattern** (`pattern`)
-- Select: **Source** (`read`)
-- Select: **Mode** (`mode`)
-- Number: **Division** (`division`)
 - Number: **Octaves** (`octaves`)
+- Select: **Mode** (`mode`)
+- Select: **Source** (`read`)
+- Number: **Division** (`division`)
 - Number: **Voices** (`voices`)
 - Number: **Seed** (`seed`)
 - Knob: **Gate length** (`gate_length`)
@@ -84,8 +84,8 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
         PatchModule(id: 2, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 3, kind: "loom.note.hold@1", params: {"latch": 1}),
-        PatchModule(id: 4, kind: "loom.note.arpeggiator@1", params: {"pattern": 2, "octaves": 2, "gate_length": 0.4}),
+        PatchModule(id: 3, kind: "loom.note.hold@1", params: {"latch": "On"}),
+        PatchModule(id: 4, kind: "loom.note.arpeggiator@1", params: {"pattern": "Up and down", "octaves": 2, "gate_length": 0.4}),
         PatchModule(id: 5, kind: "loom.osc.saw@1"),
         PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"attack": 0.002, "decay": 0.15, "sustain": 0.3, "release": 0.1}),
         PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),

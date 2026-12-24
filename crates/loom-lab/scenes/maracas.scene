@@ -1,0 +1,19 @@
+# A maraca keeps time on the keys. The key down is one stroke, and the key up is the lighter one back.
+instrument = maracas
+seconds = 4.5
+note = 0.0 0.1 220 1
+note = 0.2 0.1 220 0.35
+note = 0.4 0.1 220 0.6
+note = 0.6 0.1 220 0.35
+note = 0.8 0.1 220 0.9
+note = 1.0 0.1 220 0.35
+note = 1.2 0.1 220 0.6
+note = 1.4 0.1 220 0.4
+note = 1.6 0.1 220 1
+note = 1.8 0.1 220 0.35
+note = 2.0 0.1 220 0.6
+note = 2.2 0.1 220 0.35
+note = 2.4 0.1 220 0.9
+note = 2.6 0.1 220 0.35
+note = 2.8 0.1 220 0.6
+note = 3.0 0.1 220 0.5

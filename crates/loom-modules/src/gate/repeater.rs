@@ -5,7 +5,7 @@ use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortIo, ProcessContext, TriggerFlag, Widget,
+    ParamSpec, PortIo, ProcessContext, TriggerFlag, Widget, param_index,
 };
 
 /// The index of the default note length, 1/16, in [`NOTE_LENGTHS`].
@@ -134,21 +134,18 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
         .percent(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Repeater::new(config))),
-    panel: Panel::new(
-        14,
-        9,
-        &[
-            Widget::select(2, 0, "mode"),
-            Widget::light(9, 0, "fired"),
-            Widget::select(1, 3, "time_mode"),
-            Widget::number(8, 3, "count"),
+    panel: Panel::new(14, 6, &[
+            Widget::select(0, 0, "mode").wide(7),
+            Widget::select(7, 0, "time_mode").wide(7),
+
             // At most one of the pair shows, by its mode (ADR-0030), so both
             // carry the same short caption.
-            Widget::knob(1, 6, "time"),
-            Widget::knob(4, 6, "note").captioned("Time"),
-            Widget::knob(9, 6, "width"),
-        ],
-    ),
+            Widget::knob(1, 3, "time"),
+            Widget::knob(1, 3, "note").captioned("Time"),
+            Widget::number(5, 3, "count").wide(3),
+            Widget::knob(9, 3, "width"),
+            Widget::light(0, 0, "fired").beside("trigger"),
+        ]),
     displays: &[DisplaySpec {
         name: "fired",
         label: "Fired",
@@ -227,12 +224,12 @@ struct Settings {
 }
 
 impl Repeater {
-    const MODE: usize = REPEATER.param_index("mode").unwrap();
-    const TIME_MODE: usize = REPEATER.param_index("time_mode").unwrap();
-    const TIME: usize = REPEATER.param_index("time").unwrap();
-    const NOTE: usize = REPEATER.param_index("note").unwrap();
-    const COUNT: usize = REPEATER.param_index("count").unwrap();
-    const WIDTH: usize = REPEATER.param_index("width").unwrap();
+    const MODE: usize = param_index!(REPEATER, "mode");
+    const TIME_MODE: usize = param_index!(REPEATER, "time_mode");
+    const TIME: usize = param_index!(REPEATER, "time");
+    const NOTE: usize = param_index!(REPEATER, "note");
+    const COUNT: usize = param_index!(REPEATER, "count");
+    const WIDTH: usize = param_index!(REPEATER, "width");
 
     /// At the default settings, with no repeats.
     fn new(config: &ModuleConfig) -> Self {

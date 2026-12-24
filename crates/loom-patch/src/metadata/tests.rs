@@ -19,7 +19,7 @@ const WITH_METADATA: &str = r#"Patch(
 #[test]
 fn a_patch_without_metadata_writes_no_new_fields() {
     let text = Patch::new("Plain").to_ron().unwrap();
-    for field in ["authors", "tags", "license"] {
+    for field in ["authors", "credit_to", "tags", "license", "self_playing", "featured"] {
         assert!(!text.contains(field), "{field} in {text}");
     }
     assert_eq!(Patch::from_ron(&text).unwrap(), Patch::new("Plain"));
@@ -36,6 +36,18 @@ fn metadata_survives_load_and_save_exactly() {
     let text = patch.to_ron().unwrap();
     assert!(text.contains(r#"license: "CC-BY-SA-4.0""#), "{text}");
     assert_eq!(Patch::from_ron(&text).unwrap(), patch);
+}
+
+/// Acceptance: the two play flags are off when a file leaves them out, and
+/// survive load and save (patch-library.md, The play flags).
+#[test]
+fn the_play_flags_survive_load_and_save() {
+    let text = r"Patch(version: 1, metadata: Metadata(self_playing: true, featured: true))";
+    let patch = Patch::from_ron(text).unwrap();
+    assert!(patch.metadata.self_playing && patch.metadata.featured);
+    assert_eq!(Patch::from_ron(&patch.to_ron().unwrap()).unwrap(), patch);
+    let plain = Patch::from_ron("Patch(version: 1)").unwrap().metadata;
+    assert!(!plain.self_playing && !plain.featured);
 }
 
 /// Acceptance: a licence that is not SPDX loads, reads as unrecognised,
@@ -202,6 +214,7 @@ fn browser_filters_combine() {
         authors: vec!["Ada Lovelace".into()],
         tags: vec!["Drone".into(), "fm".into()],
         license: Some("CC-BY-4.0".into()),
+        ..Metadata::default()
     };
     let bass = Metadata {
         name: "Bass".into(),
@@ -248,6 +261,7 @@ fn prepared_matching_agrees_with_the_filter() {
             authors: vec!["Ada Lovelace".into()],
             tags: vec!["Drone".into(), " FM ".into()],
             license: Some("CC-BY-NC-4.0".into()),
+            ..Metadata::default()
         },
         Metadata {
             name: "Bass".into(),
@@ -300,4 +314,116 @@ fn prepared_matching_agrees_with_the_filter() {
     assert!(filters[4].matches(&patches[1]));
     assert!(!filters[4].matches(&patches[0]));
     assert_eq!(Prepared::of(&patches[0]).tags(), ["drone", "fm"]);
+}
+
+/// A patch that credits two people, one with a work and a link and one
+/// with only a name, as the patch library spec shows the field.
+const WITH_CREDITS: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Drifting drone",
+        authors: ["LoomDSP contributors"],
+        credit_to: [
+            Credit(
+                name: "Ada Example",
+                work: "Patches that tune themselves",
+                url: "https://video.example/watch/abc123",
+            ),
+            Credit(name: "Sam Example"),
+        ],
+        license: "CC0-1.0",
+    ),
+    modules: [(id: 1, kind: "loom.osc.sine@1")],
+)
+"#;
+
+/// Acceptance: a `credit_to` list keeps every field exactly through load
+/// and save, a missing work or link stays missing, and the credits stay
+/// apart from the authors (patch-library.md, ADR-0085).
+#[test]
+fn credits_survive_load_and_save_exactly() {
+    let patch = Patch::from_ron(WITH_CREDITS).unwrap();
+    let credits = &patch.metadata.credit_to;
+    assert_eq!(credits.len(), 2);
+    assert_eq!(credits[0].name, "Ada Example");
+    assert_eq!(credits[0].work, "Patches that tune themselves");
+    assert_eq!(credits[0].url, "https://video.example/watch/abc123");
+    assert_eq!(
+        credits[1],
+        Credit {
+            name: "Sam Example".into(),
+            ..Credit::default()
+        }
+    );
+    assert_eq!(
+        patch.metadata.authors,
+        ["LoomDSP contributors"],
+        "credits are not authors"
+    );
+    let text = patch.to_ron().unwrap();
+    assert!(
+        !text.contains(r#"work: """#) && !text.contains(r#"url: """#),
+        "no empty work or link: {text}"
+    );
+    assert_eq!(Patch::from_ron(&text).unwrap(), patch);
+    assert_eq!(
+        Metadata::from_ron(WITH_CREDITS).unwrap(),
+        patch.metadata,
+        "the browser reads them too"
+    );
+}
+
+/// The credit sentence always says the person did not make the patch and
+/// does not endorse LoomDSP, with the work when there is one
+/// (patch-library.md, rule 3).
+#[test]
+fn a_credit_says_where_the_idea_came_from_and_that_it_is_not_endorsement() {
+    let with_work = Credit {
+        name: " Ada Example ".into(),
+        work: "Patches that tune themselves".into(),
+        url: "https://video.example/watch/abc123".into(),
+    };
+    assert_eq!(
+        with_work.sentence(),
+        "Idea from Patches that tune themselves by Ada Example. Ada Example did not make this patch and does not endorse LoomDSP."
+    );
+    let name_only = Credit {
+        name: "Sam Example".into(),
+        ..Credit::default()
+    };
+    assert_eq!(
+        name_only.sentence(),
+        "Idea from Sam Example. Sam Example did not make this patch and does not endorse LoomDSP."
+    );
+}
+
+/// A link typed without its start gets `https://`, and only http and https
+/// addresses pass (patch-metadata.md, Patch info).
+#[test]
+fn a_typed_link_is_tidied_or_refused() {
+    for (typed, link) in [
+        ("", ""),
+        ("  ", ""),
+        (" https://video.example/watch?v=1 ", "https://video.example/watch?v=1"),
+        ("http://ada.example", "http://ada.example"),
+        ("video.example/watch", "https://video.example/watch"),
+        ("video.example:8080/a:b", "https://video.example:8080/a:b"),
+    ] {
+        assert_eq!(tidy_link(typed).as_deref(), Some(link), "{typed:?}");
+    }
+    for bad in [
+        "javascript:alert(1.0)",
+        "mailto:ada@video.example",
+        "ada@video.example",
+        "file:///home/a.b",
+        "ftp://video.example",
+        "https://",
+        "https://two words.example",
+        "my video",
+        "video",
+        ".example",
+        "video.example:/a",
+    ] {
+        assert_eq!(tidy_link(bad), None, "{bad:?}");
+    }
 }

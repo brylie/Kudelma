@@ -6,7 +6,7 @@
 //! Longer notes and an example patch go below [`MARKER`]; regenerating keeps
 //! everything after it.
 
-use loom_core::{ModuleDescriptor, PortSpec, Registry, RoleDescriptor, Widget, WidgetKind};
+use loom_core::{CrossingSpec, ModuleDescriptor, PortSpec, Registry, RoleDescriptor, Widget, WidgetKind};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io;
@@ -375,6 +375,45 @@ fn port_name(p: &PortSpec) -> String {
     name(p.label, p.name)
 }
 
+/// A data slot's label and stable name, or the bare name when the module
+/// has no slot by that name.
+fn slot(d: &ModuleDescriptor, bound: &str) -> String {
+    d.data
+        .iter()
+        .find(|s| s.name == bound)
+        .map_or_else(|| format!("`{bound}`"), |s| name(s.label, s.name))
+}
+
+/// A crossing grid, in words: a row for each input and a column for each
+/// output, then a line for each cell with its level and its mute, named by
+/// `param`. The site reads the "Level" lines to give the module's live
+/// example a slider for each level (`site/src/lib/guide.js`).
+fn crossings(d: &ModuleDescriptor, spec: &CrossingSpec, param: &dyn Fn(&str) -> String) -> String {
+    let ports = |ports: &[PortSpec], names: &[&str]| -> String {
+        let labels: Vec<String> = names
+            .iter()
+            .map(|&bound| {
+                ports
+                    .iter()
+                    .find(|p| p.name == bound)
+                    .map_or_else(|| format!("`{bound}`"), port_name)
+            })
+            .collect();
+        labels.join(", ")
+    };
+    let cells: String = spec
+        .cells
+        .iter()
+        .map(|cell| format!("\n  - Level: {}, mute {}", param(cell.level), param(cell.mute)))
+        .collect();
+    format!(
+        "Crossing grid: a row for each input ({}) and a column for each output ({}). \
+         Each cell is one crossing's level and mute:{cells}",
+        ports(d.inputs, spec.rows),
+        ports(d.outputs, spec.columns),
+    )
+}
+
 /// One panel widget, in words.
 fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
     let param = |bind: &str| {
@@ -386,26 +425,23 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
     match w.kind {
         WidgetKind::Knob => format!("Knob: {}", param(w.bind())),
         WidgetKind::Fader { .. } => format!("Fader: {}", param(w.bind())),
-        WidgetKind::Number => format!("Number: {}", param(w.bind())),
-        WidgetKind::XyPad { y } => format!("XY pad: {}, {}", param(w.bind()), param(y)),
+        WidgetKind::Number { .. } => format!("Number: {}", param(w.bind())),
+        WidgetKind::XyPad { y, .. } => format!("XY pad: {}, {}", param(w.bind()), param(y)),
         WidgetKind::Range { high, .. } => format!("Range: {} to {}", param(w.bind()), param(high)),
         WidgetKind::Toggle => format!("Toggle: {}", param(w.bind())),
-        WidgetKind::Radio => {
-            let choices = d
-                .params
-                .iter()
-                .find(|p| p.name == w.bind())
-                .map_or(&[][..], |p| p.options.choices);
-            format!("Radio buttons: {} ({})", param(w.bind()), cell(&choices.join(", ")))
-        }
         WidgetKind::Select => format!("Select: {}", param(w.bind())),
-        WidgetKind::Segmented { .. } => format!("Segmented control: {}", param(w.bind())),
         WidgetKind::Button { mode: "", hold } => format!("Button: {} (momentary)", param(hold)),
         WidgetKind::Button { mode, hold } => format!(
             "Button: {} (toggle), {} (momentary), chosen by {}",
             param(w.bind()),
             param(hold),
             param(mode)
+        ),
+        // The keys: one octave, the octave it plays, and the holds that are
+        // never saved (panel-widgets.md, Keys).
+        WidgetKind::Keys { octave } => format!(
+            "Keys: one octave, C to B, at {}; each key holds one of 12 parameters that are never saved",
+            param(octave)
         ),
         WidgetKind::Light => {
             let light = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(
@@ -420,6 +456,16 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
                 |v| format!("{}: {}", name(v.label, v.name), cell(v.description)),
             );
             format!("Readout: {display}")
+        }
+        WidgetKind::Ring { steps } => {
+            // The length goes with the name, as the description is a whole
+            // sentence.
+            let of = param(steps);
+            let display = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(
+                || format!("`{}`, out of {of}", w.bind()),
+                |v| format!("{}, out of {of}: {}", name(v.label, v.name), cell(v.description)),
+            );
+            format!("Ring: {display}")
         }
         WidgetKind::Meter if d.meter_display(w).is_some() => {
             let display = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(
@@ -449,7 +495,8 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             };
             format!("{display}: {output}")
         }
-        WidgetKind::XyScope { y } => {
+        WidgetKind::XyScope { state: true, .. } => "XY scope: the system's own state".to_string(),
+        WidgetKind::XyScope { y, .. } => {
             let output = |bound: &str| {
                 d.outputs
                     .iter()
@@ -461,21 +508,16 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
         WidgetKind::Shape { label, .. } => format!("Shape preview: {} (read-only)", name(label, w.bind())),
         // A step grid: its slot, and its lanes in order.
         WidgetKind::Grid { spec } => {
-            let slot = d
-                .data
-                .iter()
-                .find(|s| s.name == w.bind())
-                .map_or_else(|| format!("`{}`", w.bind()), |s| name(s.label, s.name));
+            let slot = slot(d, w.bind());
             let lanes: Vec<&str> = spec.lanes.iter().map(|lane| lane.label).collect();
             format!("Step grid: {slot}, lanes {}", cell(&lanes.join(", ")))
         }
+        // A crossing grid: its rows of inputs, its columns of outputs, and
+        // each cell's level and mute, which the parameter table lists.
+        WidgetKind::Crossings { spec } => crossings(d, spec, &param),
         // A curve: its slot, and what its axes mean.
         WidgetKind::Curve { spec } => {
-            let slot = d
-                .data
-                .iter()
-                .find(|s| s.name == w.bind())
-                .map_or_else(|| format!("`{}`", w.bind()), |s| name(s.label, s.name));
+            let slot = slot(d, w.bind());
             format!(
                 "Curve: the points of {slot}, read as {} and {}",
                 spec.x_word, spec.y_word
@@ -483,21 +525,13 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
         }
         // An attribute picker: the grid it serves, by its slot.
         WidgetKind::GridShow => {
-            let slot = d
-                .data
-                .iter()
-                .find(|s| s.name == w.bind())
-                .map_or_else(|| format!("`{}`", w.bind()), |s| name(s.label, s.name));
+            let slot = slot(d, w.bind());
             format!("Attribute picker: what the step grid on {slot} shows (Value, Chance, Repeat, Accent)")
         }
         // A chord list: the field it edits, of the chord in its grid's
         // current cell.
         WidgetKind::ChordField { field } => {
-            let slot = d
-                .data
-                .iter()
-                .find(|s| s.name == w.bind())
-                .map_or_else(|| format!("`{}`", w.bind()), |s| name(s.label, s.name));
+            let slot = slot(d, w.bind());
             format!(
                 "{} list: the {} of the chord in the current cell of the step grid on {slot}",
                 field.label(),

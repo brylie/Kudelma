@@ -1,56 +1,63 @@
-# ADR-0082: Chord makes one chord; the key and the sequence live elsewhere
+# ADR-0082: Chord makes one chord, and Chord Sequencer plays a row of them
 
 - **Status:** Accepted
-- **Date:** 2026-12-12
+- **Date:** 2026-12-24
 - **Related requirements:** FR-LIB-13, FR-LIB-29, FR-VOICE-01, UC10
-- **Builds on:** [ADR-0017](0017-primitives-traits-and-abstractions.md) (small modules do one job each), [ADR-0072](0072-math-modules-are-single-purpose.md) (math modules are single-purpose), and [ADR-0081](0081-a-module-does-its-job-once.md) (a module does its job once)
-- **Related decisions:** [ADR-0033](0033-one-scale-and-tuning-per-patch.md) (one scale and tuning per patch), [ADR-0038](0038-notes-travel-as-per-voice-signals.md) (notes travel as per-voice signals), [ADR-0043](0043-unpatched-means-normalled.md) (unpatched means normalled), [ADR-0067](0067-music-theory-lives-in-loom-theory.md) (music theory lives in `loom-theory`)
+- **Builds on:** [ADR-0017](0017-primitives-traits-and-abstractions.md) (small modules do one job each) and [ADR-0081](0081-a-module-does-its-job-once.md) (a module does its job once)
+- **Related decisions:** [ADR-0033](0033-one-scale-and-tuning-per-patch.md) (one scale and tuning per patch), [ADR-0038](0038-notes-travel-as-per-voice-signals.md) (notes travel as per-voice signals), [ADR-0067](0067-music-theory-lives-in-loom-theory.md) (music theory lives in `loom-theory`), [ADR-0075](0075-one-set-of-rules-for-module-ids-categories-and-names.md) (module IDs and names), [ADR-0097](0097-versions-and-what-a-release-promises.md) (what may change before 1.0)
 - **Evidence:** [Chord module: UX review and a proposal to make it one chord](../research/2026-12-12-chord-module-ux-review.md)
 - **Specification:** [Chord](../design/p2-modules.md#chord-mt-note-02), to be rewritten from this decision
 
 ## Context
 
-The Chord module (`loom.note.chord`, MT-NOTE-02) does four jobs on one tile:
+The Chord module (`loom.note.chord`, MT-NOTE-02) plays a progression: a lane of up to 64 chords, read by phase, clock, or select. Its name says one chord. A player who looks for one chord finds a sequencer, and a player who looks for a chord sequencer does not find this module. The [review](../research/2026-12-12-chord-module-ux-review.md) also found that its cells hide each chord's length, its shape, and the key a scale step counts from.
 
-- It voices a chord: a root and a shape, with inversion and spread.
-- It reads the key: a root or a shape can count steps of the patch scale.
-- It sequences: a lane of up to 64 chords, read by phase, clock, or select, with its own division and step count.
-- It allocates voices: it is a note source, with `voices`, `mode`, and five note outputs.
+On 2026-12-12 Brylie chose to make Chord one chord, and to leave sequencing to other modules such as a Selector. That version of this ADR never reached `main`.
 
-The review found that the tile shows none of the relations a player needs. A scale-step chord reads as a bare number, with no key and no shape. A chord that does not fit its cell loses its shape. Every cell is one step wide, however long the chord plays. The key a scale step counts from is named nowhere in the app.
-
-On 2026-12-12 Brylie set the direction: Chord should specify one chord, its root and its voicing, and nothing else. It does not care about the key; the root is the key. Its output is a polyphonic pitch signal, one voice per chord note. Other modules, or abstractions made from them, sequence chords.
+On 2026-12-24, in the module design audit, Brylie asked for both a Chord and a chord sequencer, and for the present module to have another name, "chord sequence or something like that". The reason is voice leading: how each note of one chord moves to a note of the next. With single chords, the player has to work out every inversion by hand. A sequencer can work it out, because it knows the chords on both sides.
 
 ## Options considered
 
-1. **Keep Chord and fix its cells.** Show shapes and lengths, and name the key. Nothing breaks. The tile keeps four jobs, and its sequencer and allocator copy the Multi-lane sequencer and Voice assigner.
-2. **Split it in two: a voicer, and a progression module with a lane.** Each is smaller. But the progression module still holds the key and the timing, and is designed before the primitives it needs exist.
-3. **One chord per module.** Chord voices one chord. Following the key is a second module. Sequencing comes from existing modules now, and from a later abstraction.
+1. **Keep one module named Chord, and fix its cells.** Nothing breaks. The name still says one chord, and there is no small module for one.
+2. **One chord per module, sequenced by a Selector.** This was the choice of 2026-12-12. Each part is small. But a Chord does not know which chord came before it, so nothing in the patch can choose a smooth voicing. Up to eight chords fit one Selector, and a progression is spread over many tiles.
+3. **Two modules: one for a single chord, one for a row of them.** The present module keeps its lane and takes a name that says so. A new, small module makes one chord. Two modules then turn a root and a shape into notes, so that code has to be shared.
 
 ## Decision
 
-Option 3. Brylie accepted the five recommendations of the review on 2026-12-12.
+Option 3.
 
-1. **Chord voices one chord.** It takes a root (a `root` pitch input, normalled to a `root` note and `octave`), a shape (the interval shapes of today), an inversion, a drop voicing (None, Drop 2, Drop 3, Drop 2 and 4), and a spread. Its output is `pitch`, with the lowest note on voice 1. It does not read the patch scale, and it has no lane, no timing, and no note allocation.
-2. **Chord is not a note source.** It makes pitch values, as Pitch math does. A player turns them into notes with a gate, straight into an oscillator and an envelope, or through a Voice assigner.
-3. **Its width is fixed at its widest shape, with an `active` gate.** The `pitch` output is always as wide as the largest shape the module offers, four voices today. A second output, `active`, is high on the voices that hold a note and low on the spare ones. *Why:* the width is fixed when the patch compiles, so a width that followed the shape would stop the shape from being modulated, and a triad beside a seventh would pad its spare voice with middle C.
-4. **A held chord changes legato.** When a new chord arrives while the gate stays high, a shared note on the same voice keeps ringing, and a moved note changes pitch with no new attack. Striking a voice again when its pitch changes is a job of its own, for a separate per-voice module that serves any pitch source. *Why:* voices sorted by pitch keep a shared note on its voice whenever a smooth voicing keeps it in the same place, and a strike on change is useful well beyond Chord.
-5. **Chords that follow the key are a second module, Scale chord.** It takes a step of the patch scale and builds the chord from the scale's own notes, so its quality follows the key: step 2 of C major is D minor, and of D major is E minor. It gives the same `pitch` and `active` outputs, with the same voicing controls, and its tile names the key and the step. *Why:* UC10 asks for a chord written as a scale step that follows a key change, which a chord of fixed intervals cannot do. A separate module keeps Chord free of the key, as asked, and gives each kind of chord a name that says how it behaves.
-6. **Chord moves to the pitch category,** as `loom.pitch.chord`, since it no longer plays notes. During the early alpha this needs no alias (AGENTS.md, Project stage).
+1. **The present module stays a sequencer and is renamed.** It keeps its lane, its timing, and its place as a note source with its own voices. A chord in the lane can still be written by name or as a step of the patch scale.
+2. **Voice leading between the chords of a lane is this module's job.** The player can always set a chord's inversion by hand instead.
+3. **Chord is a new module that makes one chord:** a root, a shape, and a voicing. It has no lane and no timing, does not read the key, and gives out pitches, not notes.
+4. **Both build their chords with the same code in `loom-theory`,** so a chord has the same notes in both.
 
-The words used from here on: a **fixed-shape chord** is a root plus fixed intervals, the same in every key (Chord). A **diatonic chord** is built from the notes of the key, so its quality changes with the key (Scale chord).
+*Why the sequencer is not a set of copies:* [ADR-0081](0081-a-module-does-its-job-once.md) allows a module with several parts where the parts work together in a way copies cannot. Here each chord's voicing depends on the chord before it.
 
 ## Consequences
 
-- **Chord sequencing has no design yet.** Several Chords into a Selector in Step or Select mode, with `fade` at 0, step through a progression, because a Selector runs once per voice on a polyphonic cable. That is enough for the library item. A Selector in Random mode scrambles a chord, since each voice draws its own number, and a Shift Register delays a chord rather than choosing one. A proper way to write and play a progression, with chord lengths, roman numerals in the patch key, and a player-friendly editor, is open and needs its own design before anything is built.
-- **The Chord sequencer library item** (MT-SEQ-07) becomes an abstraction: Chords, a Selector at fade 0 stepped by the Transport's bar trigger, and the play gate masked by `active`, into a Voice assigner.
-- **Breaking.** The chord lane (`Chords`), the chord picker, its words, the step grid's chord cells, the example patch, the library item, the reference render, and every test that names `loom.note.chord` change or go in the pull request that replaces the module. The [review](../research/2026-12-12-chord-module-ux-review.md#what-breaks) lists them. The patch format stays at version 1.
-- **UC10 changes:** its chord steps use Chord and Scale chord, and its step 2 (shared notes keep sounding) holds through the legato rule of item 4.
-- **New catalogue entries:** Scale chord, and the per-voice strike on a pitch change.
-- **`loom-theory` keeps its chord code** and gains drop voicings, with tests against published theory (ADR-0067).
-- **A key name is needed.** Scale chord, and any later roman numerals, must name the key on the tile. Scale and Tuning names none today. This is worth doing first, and serves Pitch math and the quantiser too.
-- **The `level`, `velocity`, `pressure`, and `timbre` ports go,** and with them Chord's exception to the voice count's default of 1 (polyphony, rule 12), since Chord no longer has a voice count.
+- **The names say what the modules do.** A search for "chord" finds both, and the player picks by the number of chords.
+- **Smooth progressions need less theory.** A newcomer can write chord names and hear them connect.
+- **Voicing follows the row, not what played last.** A chord is voiced from the one before it in the lane. So a jump, a loop, or a phase that runs backward gives the same notes each time (determinism, AGENTS.md hard rule 3). *The cost:* a change to one chord can change the voicing of those after it.
+- **The rename breaks patches.** The built-in library item, six patches in the patch library, the website's listening list, the reference render, and the tests that name `loom.note.chord` change in the same pull request. It lists the break for the release notes, or ships a migration if that is cheap.
+- **The lane, its file format, and its picker stay.** The version of 2026-12-12 removed them.
+- **Showing the key becomes more useful.** A scale step means little until the player can see which key it counts from. Scale and Tuning names no key today.
+- **A map of related chords can feed the sequencer later.** The Tonnetz ([#1039](https://github.com/brylie/LoomDSP/issues/1039)) finds chords that share notes. It is a separate module with its own design.
+- **Splitting a chord into parts is separate.** Taking out the bass or an inner note is useful for any chord, also one played on a keyboard, so it does not belong to the sequencer.
+
+## Left for the specification
+
+These points are open. Each has a recommendation, and none is agreed yet.
+
+| Question | Recommendation |
+|---|---|
+| Name and ID of the sequencer | **Chord Sequencer**, `loom.seq.chord`. It matches Multi-Lane Sequencer, and the Sequencer category is for modules that step through stored values. |
+| What happens to the library item "Chord sequencer" (MT-SEQ-07)? | It goes, because its name would be the module's. Its four chords stay in the example patch. |
+| Is voice leading on by default? | On for a new module. A patch from before the change keeps the inversions it was saved with. |
+| Where does a loop start? | The first chord is the anchor, in its own inversion, and each later chord follows from the one before. The step from the last chord back to the first is not smoothed, because a circle has no first chord to begin from. |
+| What stops the chords from drifting up or down? | A range that the notes stay in. |
+| How does Chord give out its notes? | As accepted on 2026-12-12: one pitch cable, always as wide as the largest shape, with a second output that is high on the voices in use. A held chord changes with no new attack. Its ID is `loom.pitch.chord`. |
+| Is a separate Scale chord module still needed? | Not now. The sequencer keeps scale steps, which is what UC10 asks for. |
 
 ## Prior art
 
-Tonal harmony writes a chord as a root and a quality, and builds diatonic chords by stacking every other note of a scale (E. Aldwell, C. Schachter, and A. Cadwallader, *Harmony and Voice Leading*, 5th edition, 2019; S. Kostka, D. Payne, and B. Almén, *Tonal Harmony*, 8th edition, 2018). Drop voicings are a standard arranging practice. Modular systems commonly build chords from a root voltage and interval offsets, and leave the sequencing to a separate sequencer. We take the ideas, not any product's design ([ADR-0018](0018-clean-room-module-development.md)).
+Tonal harmony writes a chord as a root and a quality, and teaches voice leading as keeping common tones and moving the other voices by small steps (E. Aldwell, C. Schachter, and A. Cadwallader, *Harmony and Voice Leading*, 5th edition, 2019). We take the ideas, not any product's design ([ADR-0018](0018-clean-room-module-development.md)).

@@ -1,7 +1,7 @@
 //! The built-in Vibrato (MT-MOD-04; sub-patches.md, Built-in abstractions):
 //! nothing moves until the delay after a note has passed, then the wobble
 //! fades in to its full width, which Amount and the depth input set. The
-//! Vibrato is the one in `examples/patches/vibrato.ron`, which a test in
+//! Vibrato is the one in `patch-library/patches/vibrato.ron`, which a test in
 //! `loom-app` keeps equal to the built-in file.
 
 use crate::common;
@@ -33,7 +33,7 @@ fn vibrato_out(wheel: bool, amount: Option<f32>) -> Vec<f32> {
     });
     if let Some(amount) = amount {
         let tile = patch.modules.iter_mut().find(|m| m.id == 3).unwrap();
-        tile.params.insert("amount".into(), amount);
+        tile.params.insert("amount".into(), amount.into());
     }
     play(&patch)
 }

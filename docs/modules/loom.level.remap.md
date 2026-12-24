@@ -37,10 +37,10 @@ Maps a range of input values onto a range of output values; with the defaults it
 17 by 7 grid units.
 
 - Number line face
-- Knob: **In low** (`in_low`)
-- Knob: **In high** (`in_high`)
-- Knob: **Out low** (`out_low`)
-- Knob: **Out high** (`out_high`)
+- Number: **In low** (`in_low`)
+- Number: **In high** (`in_high`)
+- Number: **Out low** (`out_low`)
+- Number: **Out high** (`out_high`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

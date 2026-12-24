@@ -7,7 +7,7 @@ use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, Widget,
+    PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, TraceDraw, TraceLine, Widget, param_index,
 };
 
 /// The grid columns a number line face takes: the tile's own minimum, so
@@ -15,9 +15,9 @@ use loom_core::{
 pub(crate) const LINE_COLUMNS: u8 = 11;
 /// The grid rows of a number line with one axis.
 pub(crate) const LINE_ROWS: u8 = 3;
-/// The grid rows of a number line with two rulers, or with counts under it.
-pub(crate) const TWO_LINE_ROWS: u8 = 4;
-
+/// Width of the one plain value on Constant, Level Constant, and Pitch
+/// Constant, in grid units: room for the widest, "-60.0 dB" and "-46.50 st".
+pub(crate) const CONSTANT_COLUMNS: u8 = 6;
 /// A number line face's spec: no mode and no read, by default.
 pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> FaceSpec {
     FaceSpec {
@@ -94,11 +94,7 @@ pub static ADD: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(Add)),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &ADD_FACE)],
-    ),
+    panel: Panel::new(11, 3, &[Widget::face(0, 0, 11, 3, &ADD_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -172,12 +168,32 @@ pub static MUL: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(Mul)),
-    // Its ports only, until its time trace face is built (p1-modules.md,
-    // Arithmetic).
-    panel: Panel::EMPTY,
+    // The time trace fills the tile: it has no parameters, and the face
+    // shows B shaping A, which its ports cannot (module-faces.md, The time
+    // trace).
+    panel: Panel::new(11, 5, &[Widget::face(0, 0, 11, 5, &MUL_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],
+};
+
+/// Multiply's time trace: A faint, B dashed on the same scale, and their
+/// product bright, each an envelope band at audio rate, so the shape B
+/// cuts into A shows over time (module-faces.md, The time trace).
+static MUL_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::TimeTrace,
+    handles: &[],
+    reads: &[],
+    mode: None,
+    draws: FaceDraw::TimeTrace(TraceDraw {
+        lines: &[
+            TraceLine::input("a"),
+            TraceLine::threshold("b"),
+            TraceLine::output("out"),
+        ],
+        range: None,
+        marks: loom_core::no_marks,
+    }),
 };
 
 /// Stateless: each output sample depends only on the inputs at that sample.
@@ -235,11 +251,7 @@ pub static SUB: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(Sub)),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &SUB_FACE)],
-    ),
+    panel: Panel::new(11, 3, &[Widget::face(0, 0, 11, 3, &SUB_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -317,11 +329,7 @@ pub static DIV: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::<Div>::default()),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        TWO_LINE_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, TWO_LINE_ROWS, &DIV_FACE)],
-    ),
+    panel: Panel::new(11, 4, &[Widget::face(0, 0, 11, 4, &DIV_FACE)]),
     displays: &[
         DisplaySpec {
             name: "guards",
@@ -466,6 +474,7 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
         unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .smooth(0.005)
     .ranges(WIDE_RANGES, DEFAULT_RANGE)],
     role: ModuleRole::Dsp(|config: &ModuleConfig| {
@@ -477,27 +486,18 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
+    // One plain value beside the output: drag it, click to type, and its
+    // modulation shows as a bar (ADR-0094).
     panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 3,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &CONSTANT_FACE),
-            Widget::knob(4, LINE_ROWS, "value"),
-        ],
-    ),
+        CONSTANT_COLUMNS,
+        3,
+        &[Widget::number(0, 0, "value").wide(CONSTANT_COLUMNS)],
+    )
+    .beside_ports(),
     displays: &[],
     data: &[],
     roles: &[],
 };
-
-/// Constant's face: its output's dot, which is the handle on its Value.
-static CONSTANT_FACE: FaceSpec = line_face(
-    &[Handle::along("value")],
-    LineForm::Constant {
-        output: "out",
-        value: |params, _| params.first().copied().unwrap_or(0.0),
-    },
-);
 
 #[derive(Clone)]
 struct Constant {
@@ -505,7 +505,7 @@ struct Constant {
 }
 
 impl Constant {
-    const VALUE: usize = CONSTANT.param_index("value").unwrap();
+    const VALUE: usize = param_index!(CONSTANT, "value");
 }
 
 impl Module for Constant {
@@ -594,11 +594,11 @@ pub static CONVERT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Convert { mode: 0 })),
     // The list under its face.
     panel: Panel::new(
-        LINE_COLUMNS,
-        TWO_LINE_ROWS + 2,
+        11,
+        6,
         &[
-            Widget::face(0, 0, LINE_COLUMNS, TWO_LINE_ROWS, &CONVERT_FACE),
-            Widget::select(2, TWO_LINE_ROWS, "mode").wide(7),
+            Widget::face(0, 0, 11, 3, &CONVERT_FACE),
+            Widget::select(2, 3, "mode").wide(7),
         ],
     ),
     displays: &[],
@@ -663,7 +663,7 @@ struct Convert {
 }
 
 impl Convert {
-    const MODE: usize = CONVERT.param_index("mode").unwrap();
+    const MODE: usize = param_index!(CONVERT, "mode");
 
     /// Converts one value in the current mode.
     fn convert(&self, x: f32) -> f32 {
@@ -714,6 +714,8 @@ pub static PITCH_CONSTANT: ModuleDescriptor = ModuleDescriptor {
         unit: "st",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
+    .arc_from_minimum()
     .smooth(0.005)],
     role: ModuleRole::Dsp(|config| {
         Box::new(PitchConstant {
@@ -724,28 +726,17 @@ pub static PITCH_CONSTANT: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
+    // One plain value beside the output, as on Constant (ADR-0094).
     panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 3,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &PITCH_CONSTANT_FACE),
-            Widget::knob(4, LINE_ROWS, "semitones"),
-        ],
-    ),
+        CONSTANT_COLUMNS,
+        3,
+        &[Widget::number(0, 0, "semitones").wide(CONSTANT_COLUMNS)],
+    )
+    .beside_ports(),
     displays: &[],
     data: &[],
     roles: &[],
 };
-
-/// Pitch Constant's face: its output's dot on the pitch axis, which is the
-/// handle on its Semitones; 12 semitones are 0.1 (ADR-0007).
-static PITCH_CONSTANT_FACE: FaceSpec = line_face(
-    &[Handle::along("semitones")],
-    LineForm::Constant {
-        output: "out",
-        value: |params, _| params.first().copied().unwrap_or(0.0) / 120.0,
-    },
-);
 
 #[derive(Clone)]
 struct PitchConstant {
@@ -753,7 +744,7 @@ struct PitchConstant {
 }
 
 impl PitchConstant {
-    const SEMITONES: usize = PITCH_CONSTANT.param_index("semitones").unwrap();
+    const SEMITONES: usize = param_index!(PITCH_CONSTANT, "semitones");
 }
 
 impl Module for PitchConstant {

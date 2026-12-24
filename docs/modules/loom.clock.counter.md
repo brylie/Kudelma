@@ -33,10 +33,10 @@ Moves one step on each trigger and starts again after the last, and after a rese
 
 ## Panel
 
-12 by 2 grid units.
+12 by 7 grid units.
 
+- Bar face
 - Number: **Steps** (`steps`)
-- Readout: **Step** (`step`): The step it is on, counted from 1.
 - Light: **Wrap** (`wrapped`): Flashes each time it starts again.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -46,6 +46,8 @@ Moves one step on each trigger and starts again after the last, and after a rese
 Use it to move through steps with triggers: bars, the ends of loops, or presses of a button. **Phase** says which step it is on, so anything that reads a phase can follow it: [Step Select](loom.gate.step-select.md) for one gate per step, or a pattern that reads a phase.
 
 **Wrap** fires when it starts again. Patch it into another Counter to count rounds, or into whatever should happen after N times.
+
+In a piece that plays itself, a Counter makes the sections. Count bars, and let Wrap flip a [Memory](loom.logic.memory.md) every 8 bars to bring a voice in and take it out again, or count beats and let Wrap ask for a new chord every 4. [Drifting Bed](../../patch-library/patches/drifting-bed.ron) does both.
 
 ## The first trigger plays step 1
 

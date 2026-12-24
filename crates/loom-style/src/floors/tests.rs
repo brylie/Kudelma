@@ -152,7 +152,7 @@ fn the_focus_ring_holds_its_floor() {
     assert_eq!(focus_ring(&thin).len(), 2);
 }
 
-/// No text size of the type scale is under 11 px; a smaller one fails, and
+/// No text size of the type scale is under 12 px; a smaller one fails, and
 /// the line height, a ratio, is not a size.
 #[test]
 fn the_type_scale_holds() {
@@ -160,10 +160,10 @@ fn the_type_scale_holds() {
     assert_eq!(DARK.type_scale.small, TEXT_SIZE);
     let mut small = DARK;
     small.type_scale.small = 10.0;
-    assert_eq!(text_size(&small), ["type_scale.small: 10 px, under 11"]);
+    assert_eq!(text_size(&small), ["type_scale.small: 10 px, under 12"]);
     let mut label = DARK;
     label.canvas.text.label = 9.0;
-    assert_eq!(text_size(&label), ["canvas.text.label: 9 px, under 11"]);
+    assert_eq!(text_size(&label), ["canvas.text.label: 9 px, under 12"]);
 }
 
 /// A port row is at least 26 px, and a shorter one fails.
@@ -275,7 +275,7 @@ fn the_surfaces_are_as_measured() {
     let near = |got: f32, want: f32| (got - want).abs() < 0.01;
     assert!(near(contrast_ratio(s.tile_edge, s.tile), 3.28));
     assert!(near(contrast_ratio(s.tile_edge, s.canvas), 4.03));
-    assert!(near(contrast_ratio(s.face_well, s.tile), 1.13));
+    assert!(near(contrast_ratio(s.face_well, s.tile), 1.20));
     assert!(near(contrast_ratio(s.knob_body, s.tile), 1.06));
     assert!(near(contrast_ratio(s.canvas_dot, s.canvas), 1.17), "the designer's dot");
     assert_eq!(s.canvas_dot, hex(0x262B32));
@@ -480,5 +480,29 @@ fn the_taps_stems_are_told_apart_in_every_vision() {
     for vision in Vision::ALL {
         let d = vision.delta_e(first, faded);
         assert!(d >= ROLES_APART, "{vision:?}: ΔE {d:.1}");
+    }
+}
+
+/// What identifies a control holds 3:1 or more (WCAG 2.2, SC 1.4.11;
+/// ADR-0093): a knob's pointer on its body, the rest of a knob's arc and
+/// of a fader's or a range's track on the tile, the value on the tile, an
+/// empty step's dot on its slot, and a list's down mark and a number's
+/// arrows on their box.
+#[test]
+fn what_identifies_a_control_holds_three_to_one() {
+    let ratio = crate::measure::contrast_ratio;
+    let s = &DARK.surfaces;
+    let marks = [
+        ("knob pointer on its body", ratio(s.text, s.cap)),
+        (
+            "rest of a knob's arc or a track, on the tile",
+            ratio(s.tile_edge, s.tile),
+        ),
+        ("value on the tile", ratio(DARK.roles.value, s.tile)),
+        ("an empty step's dot on its slot", ratio(s.control_edge, s.slot)),
+        ("down mark and arrows on their box", ratio(s.text_dim, s.well)),
+    ];
+    for (mark, ratio) in marks {
+        assert!(ratio >= 3.0, "{mark}: {ratio}");
     }
 }

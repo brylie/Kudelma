@@ -57,8 +57,8 @@ fn the_octave_grid_has_nine_lines() {
 /// a focus stop).
 #[test]
 fn a_handle_at_the_end_of_its_axis_keeps_its_ring_inside() {
-    assert_eq!(HANDLE_MARGIN, 11.0);
-    let rect = Rect::new(Point::new(100.0, 50.0), Size::new(120.0, 90.0));
+    assert_eq!(HANDLE_MARGIN, 12.625);
+    let rect = Rect::new(Point::new(100.0, 50.0), Size::new(160.0, 120.0));
     let layout = FaceLayout::curve(rect, 1);
     let ring_reach = DARK.chrome.focus.gap + DARK.chrome.focus.width;
     for place in [
@@ -97,7 +97,7 @@ fn a_handle_at_the_end_of_its_axis_keeps_its_ring_inside() {
 /// centre (visual-system.md, the floors).
 #[test]
 fn a_handles_target_is_24_px() {
-    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(120.0, 90.0)), 0);
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(160.0, 120.0)), 0);
     let place = HandlePlace {
         x: 0.5,
         y: 0.5,
@@ -126,7 +126,7 @@ fn a_faces_layout_does_not_follow_a_restyle() {
         "the restyle would move it"
     );
     assert_ne!(restyled.face_handle_margin(), DARK.face_handle_margin());
-    let rect = Rect::new(Point::ORIGIN, Size::new(120.0, 90.0));
+    let rect = Rect::new(Point::ORIGIN, Size::new(160.0, 120.0));
     let face = FaceView {
         archetype: crate::face::Archetype::ResponseCurve,
         width: 8,
@@ -289,7 +289,7 @@ fn svf() -> (Rect, FaceView) {
         measured: false,
         name: "SVF response curve".into(),
     };
-    (Rect::new(Point::ORIGIN, Size::new(165.0, 135.0)), face)
+    (Rect::new(Point::ORIGIN, Size::new(220.0, 180.0)), face)
 }
 
 /// The flat response of output `output`, at `height` up the axis.
@@ -310,7 +310,7 @@ fn the_legend_has_a_fixed_slot_for_each_output_under_the_graph() {
     let (rect, face) = svf();
     let layout = FaceLayout::new(rect, &face);
     assert_eq!(face.legend_rows(), 2);
-    assert_eq!(layout.plot.height, 53.0, "SVF's graph, as before the legend");
+    assert_eq!(layout.plot.height, 74.75, "SVF's graph");
     let (area, readouts) = (layout.legend.unwrap(), layout.readouts.unwrap());
     assert!(layout.plot.y + layout.plot.height <= area.y, "under the graph");
     assert_eq!(area.y + area.height, readouts.y, "over the readouts");
@@ -621,7 +621,7 @@ fn a_lone_response_and_the_thicker_line_keep_the_line_style() {
     let dots = lines_of(2);
     assert!(!dots.is_empty() && dots.iter().all(|(from, to)| from == to), "{dots:?}");
     assert_eq!(dots[0].0.x, layout.plot.x, "from the graph's left edge");
-    let thick = emphasis(&layout, &flat(2, 0.5), &DARK);
+    let thick = emphasis(&layout, &FaceValue::default(), &flat(2, 0.5), &DARK);
     assert_eq!(thick.len(), dots.len(), "a thicker dot over each dot");
     assert!(thick.iter().all(|dot| dot.rect()[2] == DARK.faces.curve.focus_width));
 }
@@ -824,7 +824,7 @@ fn no_part_of_a_taps_face_is_white() {
     let rect = Rect::new(Point::ORIGIN, Size::new(360.0, 90.0));
     for signed in [false, true] {
         let face = FaceView {
-            archetype: crate::face::Archetype::Taps(signed),
+            archetype: crate::face::Archetype::Taps { signed, band: 0 },
             width: 24,
             height: 6,
             handles: vec![HandleView::default(); 3],
@@ -859,6 +859,9 @@ fn no_part_of_a_taps_face_is_white() {
             hollow: Some(1),
             past: vec![None, None, Some(End::High)],
             first_echo: 0,
+            tail: None,
+            floor: None,
+            live: Vec::new(),
         };
         let place = |x: f32, y: f32| HandlePlace { x, y, shown: true };
         let value = FaceValue {
@@ -881,4 +884,50 @@ fn no_part_of_a_taps_face_is_white() {
             );
         }
     }
+}
+
+/// Formant's ticks: one at each place, whole, under the foot of the plot and
+/// over the readouts, in `text_dim`. The handle's centre line at the middle
+/// peak ends above its tick, so the tick reads apart from it. None at the
+/// Reduced step, which draws the main mark only (module-faces.md, The
+/// curve's points).
+#[test]
+fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
+    let (rect, face) = svf();
+    let value = FaceValue {
+        curves: vec![flat(0, 0.5)],
+        handles: vec![HandlePlace {
+            x: 0.5,
+            y: 0.5,
+            shown: true,
+        }],
+        ticks: vec![0.25, 0.5, 0.75],
+        ..FaceValue::default()
+    };
+    let ticks = |full| {
+        let (shapes, ..) = picture(rect, &face, &value, &[], full, &DARK);
+        shapes
+            .into_iter()
+            .filter(|shape| shape.fill() == loom_ui::paint::packed(DARK.surfaces.text_dim))
+            .map(|shape| shape.rect())
+            .collect::<Vec<_>>()
+    };
+    let layout = FaceLayout::drawn(rect, &face, true, false);
+    let drawn = ticks(true);
+    assert_eq!(drawn.len(), 3);
+    let foot = layout.plot.y + layout.plot.height;
+    for (&[x, y, width, height], place) in drawn.iter().zip([0.25, 0.5, 0.75]) {
+        assert!((x + width * 0.5 - layout.at(place, 0.0).x).abs() < 1e-3, "{x}");
+        assert!((y - foot - DARK.faces.line.tick_gap).abs() < 1e-3, "{y} under {foot}");
+        assert_eq!(height, DARK.faces.line.tick);
+        assert!(y + height <= layout.readouts.unwrap().y, "{y} over the readouts");
+    }
+    // Nothing the handle draws reaches the middle tick.
+    let (_, _, over) = picture(rect, &face, &value, &[], true, &DARK);
+    assert!(over.len() > 1, "the centre line's dashes and the disc");
+    for mark in over {
+        let [_, y, _, height] = mark.rect();
+        assert!(y + height <= foot + 1e-3, "{y} + {height} past {foot}");
+    }
+    assert!(ticks(false).is_empty());
 }

@@ -95,6 +95,16 @@ pub enum PortRange {
     Signal,
     /// Use an explicit finite, increasing span.
     Span(f32, f32),
+    /// One span for each choice of parameter `param` on the same module,
+    /// a graph-shaping choice whose default is its first (ADR-0095). The
+    /// registry checks it. Read it with [`PortSpec::range_at`]; without a
+    /// module's values it gives the first choice's span.
+    PerChoice {
+        /// The choice parameter's name.
+        param: &'static str,
+        /// The span for each choice, by index from 0.
+        spans: &'static [(f32, f32)],
+    },
 }
 
 /// What a port does with stereo (ADR-0020).
@@ -128,6 +138,14 @@ impl PortSpec {
     pub const fn nominal_range(&self) -> (f32, f32) {
         match self.range {
             PortRange::Span(min, max) => (min, max),
+            // The first choice is the default (the registry checks it).
+            PortRange::PerChoice { spans, .. } => {
+                if spans.is_empty() {
+                    (-1.0, 1.0)
+                } else {
+                    spans[0]
+                }
+            }
             PortRange::Signal => match self.signal {
                 SignalType::Audio | SignalType::Modulation => (-1.0, 1.0),
                 SignalType::Pitch => (-0.5, 0.5),
@@ -139,6 +157,32 @@ impl PortSpec {
     /// Derives the modulation polarity from the nominal range.
     pub const fn polarity(&self) -> Polarity {
         if self.nominal_range().0 >= 0.0 {
+            Polarity::Unipolar
+        } else {
+            Polarity::Bipolar
+        }
+    }
+
+    /// The nominal range at a module's held `values`, the parameters of
+    /// `descriptor`, which owns this port: the held choice's span for a
+    /// [`PortRange::PerChoice`] (ADR-0095), otherwise
+    /// [`nominal_range`](Self::nominal_range). A value missing from
+    /// `values` counts as its default.
+    pub fn range_at(&self, descriptor: &crate::ModuleDescriptor, values: &[f32]) -> (f32, f32) {
+        match self.range {
+            PortRange::PerChoice { param, spans } => descriptor
+                .param_index(param)
+                .and_then(|choice| spans.get(descriptor.held_choice(choice, values)))
+                .copied()
+                .unwrap_or_else(|| self.nominal_range()),
+            _ => self.nominal_range(),
+        }
+    }
+
+    /// The modulation polarity at a module's held `values`, from
+    /// [`range_at`](Self::range_at).
+    pub fn polarity_at(&self, descriptor: &crate::ModuleDescriptor, values: &[f32]) -> Polarity {
+        if self.range_at(descriptor, values).0 >= 0.0 {
             Polarity::Unipolar
         } else {
             Polarity::Bipolar

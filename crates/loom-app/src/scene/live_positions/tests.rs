@@ -2,23 +2,25 @@
 
 use super::*;
 use crate::motion::STEP;
-use loom_core::{EngineConfig, EngineParts};
+use loom_core::{EngineConfig, EngineParts, output, param};
+use loom_modules::{filter, math};
 
 /// An engine with a Constant on an SVF's resonance, run once, with the
 /// Constant, the SVF, and the parameter.
 fn modulated() -> (EngineParts, ModuleId, ModuleId, usize) {
     let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let source = c.add_module("loom.math.constant").unwrap();
-    let svf = c.add_module("loom.filter.multimode").unwrap();
-    c.add_assignment_named(source, "out", svf, "resonance", 0.5).unwrap();
-    let param = c
-        .graph()
-        .node(svf)
-        .unwrap()
-        .descriptor
-        .param_index("resonance")
-        .unwrap();
+    let source = c.add_module(&math::CONSTANT).unwrap();
+    let svf = c.add_module(&filter::SVF).unwrap();
+    c.assign(
+        source,
+        output!(math::CONSTANT, "out"),
+        svf,
+        param!(filter::SVF, "resonance"),
+        0.5,
+    )
+    .unwrap();
+    let param = param!(filter::SVF, "resonance").index();
     c.commit().unwrap();
     run(&mut parts);
     (parts, source, svf, param)
@@ -34,7 +36,10 @@ fn run(parts: &mut EngineParts) {
 
 /// Sets the Constant, plays, and gives the position the engine then has.
 fn moved_to(parts: &mut EngineParts, source: ModuleId, svf: ModuleId, param: usize, value: f32) -> f32 {
-    parts.controller.set_param_named(source, "value", value).unwrap();
+    parts
+        .controller
+        .set(source, param!(math::CONSTANT, "value"), value)
+        .unwrap();
     run(parts);
     parts.controller.modulated(svf, param).unwrap()
 }

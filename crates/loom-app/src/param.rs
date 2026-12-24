@@ -51,10 +51,57 @@ const MAX_DIGITS: usize = 6;
 /// (`ParamSpec::in_range`, as `Node::spec` gives it). A linear parameter
 /// on a span under 0.1 shows 4 decimals; otherwise the value's size picks
 /// them, as it always has (control-ranges.md, Showing the value).
+///
+/// A negative number shows the minus sign (U+2212), never a hyphen, so
+/// beside a digit of one width it does not stand apart and read as a dash
+/// ([`with_minus_signs`]).
+///
+/// A signed parameter shows its sign at 0 and above too, "+0.00"
+/// ([`with_sign`]).
 pub fn format(spec: &ParamSpec, value: f32) -> String {
+    with_sign(spec, with_minus_signs(&format_text(spec, value)))
+}
+
+/// `text` with a plus before it when the parameter is signed and the text
+/// starts with a digit, so a bipolar value reads "+0.50" and "+0.00" beside
+/// "−0.50" (module-faces.md, rule 8; `ParamSpec::signed`). Text that starts
+/// with a sign or a word keeps it, and a value that cannot be negative
+/// never shows a plus. A share of a narrower range on a front panel, "10%",
+/// is a place from 0% to 100% and takes no sign. `ParamSpec::read_value_text`
+/// reads the plus back.
+pub(crate) fn with_sign(spec: &ParamSpec, text: String) -> String {
+    let signed = spec.options.signed && !spec.options.share_of_range;
+    if signed && text.starts_with(|c: char| c.is_ascii_digit()) {
+        format!("+{text}")
+    } else {
+        text
+    }
+}
+
+/// A range's end as [`format()`] shows it, but with no plus: a range in
+/// words reads "−1.00 to 1.00", since a range does not move and "+1" at its
+/// end reads oddly (designer, 2026-12-21; panel-widgets.md, Number).
+pub fn range_end(spec: &ParamSpec, value: f32) -> String {
+    let mut unsigned = *spec;
+    unsigned.options.signed = false;
+    format(&unsigned, value)
+}
+
+/// [`format()`] before its hyphens become minus signs.
+fn format_text(spec: &ParamSpec, value: f32) -> String {
+    // A note reads as its name, "E4", and 0 may read as a word, "All"
+    // (`ParamSpec::reads_as_note`, `ParamSpec::reads_zero_as`).
+    if spec.options.note_name || (spec.options.zero_word.is_some() && value == 0.0) {
+        return spec.value_text(value);
+    }
     // A value with a centre reads in its words, "Dark 40%" (delay-effect.md,
     // rule 18). The value field still holds the number, so typing edits it.
     if spec.options.centred.is_some() {
+        return spec.value_text(value);
+    }
+    // A mix with a named middle reads in its words, "70% ring"
+    // (`ParamSpec::mix_words`; shapers.md, Ring Modulator).
+    if spec.options.mix_words.is_some() {
         return spec.value_text(value);
     }
     // A 0-to-1 value that is a gain reads in whole dB, "+9 dB"
@@ -80,7 +127,28 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
     if is_seconds(spec) {
         return loom_core::seconds_text(f64::from(value), seconds_step(spec));
     }
-    format_exact(spec, value)
+    format_digits(spec, value, shown_digits(spec, value))
+}
+
+/// The decimals a value shows on a tile: those of its parameter's larger
+/// bound, and at least enough that one 1% step of the span changes the
+/// text, so every value of one parameter reads alike: Remap's "+0.00"
+/// beside "+1.00" on -1 to 1 (control-ranges.md, The rule). A whole number,
+/// a span under [`FINE_SPAN`], and a bad span keep [`digits`]. The typed
+/// field keeps every digit ([`format_exact`]).
+fn shown_digits(spec: &ParamSpec, value: f32) -> usize {
+    let digits = digits(spec, value);
+    let span = f64::from(spec.max) - f64::from(spec.min);
+    let linear = matches!(spec.options.mapping, ParamMapping::Linear);
+    let typed = spec.options.typed_digits.is_some();
+    if spec.options.integer || typed || !linear || !span.is_finite() || span < FINE_SPAN {
+        return digits;
+    }
+    let bound = spec.min.abs().max(spec.max.abs());
+    // In f64 and with a little room, so a step of exactly 0.01 or 0.1 is
+    // not pushed one decimal finer by rounding.
+    let needed = (-(span / 100.0).log10() - 1e-9).ceil().max(0.0) as usize;
+    size_digits(bound).max(needed).min(digits)
 }
 
 /// Whether a parameter is a time in seconds, with no names or words of its
@@ -116,7 +184,7 @@ fn is_short_db(spec: &ParamSpec) -> bool {
 /// decibels shows (`ParamSpec::value_text`). `None` for a parameter that is
 /// no level.
 fn db_text(spec: &ParamSpec, value: f32) -> Option<String> {
-    if matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
+    if spec.options.mapping.reads_in_decibels() {
         let text = spec.value_text(value);
         // A gain of 1 comes with no sign.
         return Some(match text.starts_with(|c: char| c.is_ascii_digit()) {
@@ -175,16 +243,28 @@ fn hz_rounded(hz: f32) -> f32 {
 /// text a player edits is the value, not its rounding. A share of a
 /// narrower range is in whole percents (panels.md, Values on the front
 /// panel).
+///
+/// A negative number shows the minus sign, as [`format()`] does, and
+/// `ParamSpec::read_value_text` reads it back.
 pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
+    with_sign(spec, with_minus_signs(&exact_text(spec, value)))
+}
+
+/// [`format_exact`] before its hyphens become minus signs.
+fn exact_text(spec: &ParamSpec, value: f32) -> String {
     // Only a parameter with names is asked, because naming clamps the
     // value, and a clamp to bounds that are not a span would panic.
     if let Some(name) = Some(spec)
         .filter(|spec| !spec.options.choices.is_empty())
         .and_then(|spec| spec.choice_name(value))
     {
-        return name.to_string();
+        return shown_name(name);
     }
-    if spec.reads_as_percent() || matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
+    if spec.reads_as_percent()
+        || spec.options.mapping.reads_in_decibels()
+        || spec.options.note_name
+        || (spec.options.zero_word.is_some() && value == 0.0)
+    {
         return spec.value_text(value);
     }
     // A time keeps every digit it has, so the field holds the value and not
@@ -211,11 +291,52 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     if let Some(one) = spec.options.whole_one {
         return spec.whole_text(one, (value * 10.0).round() / 10.0);
     }
-    let digits = digits(spec, value);
+    format_digits(spec, value, digits(spec, value))
+}
+
+/// A choice's name as the screen shows it, with [`with_minus_signs`]: "-1
+/// to 1" reads "−1 to 1". The patch file keeps the name as written
+/// (ADR-0092).
+pub(crate) fn shown_name(name: &str) -> String {
+    with_minus_signs(name)
+}
+
+/// `text` with each hyphen before a digit as the minus sign
+/// ([`loom_core::minus_signs`]). A hyphen inside a word, as in "Low-pass",
+/// stays.
+pub(crate) fn with_minus_signs(text: &str) -> String {
+    loom_core::minus_signs(text)
+}
+
+/// The plain number `value` with `digits` decimals and the spec's unit,
+/// for a parameter with no names, words, or format of its own.
+fn format_digits(spec: &ParamSpec, value: f32, digits: usize) -> String {
+    if let Some(name) = Some(spec)
+        .filter(|spec| !spec.options.choices.is_empty())
+        .and_then(|spec| spec.choice_name(value))
+    {
+        return shown_name(name);
+    }
+    if spec.reads_as_percent()
+        || spec.options.mapping.reads_in_decibels()
+        || spec.options.note_name
+        || (spec.options.zero_word.is_some() && value == 0.0)
+        || is_seconds(spec)
+        || spec.db_span().is_some()
+        || spec.options.whole_one.is_some()
+    {
+        return exact_text(spec, value);
+    }
+    let number = format!("{value:.digits$}");
+    // A value just below 0 rounds to 0, never "-0".
+    let number = match number.strip_prefix('-') {
+        Some(rest) if rest.parse::<f64>().is_ok_and(|n| n == 0.0) => rest.to_string(),
+        _ => number,
+    };
     if spec.unit.is_empty() {
-        format!("{value:.digits$}")
+        number
     } else {
-        format!("{value:.digits$} {}", spec.unit)
+        format!("{number} {}", spec.unit)
     }
 }
 
@@ -241,7 +362,7 @@ fn seconds_exact(value: f32) -> String {
 /// The number a screen reader reports in parameter units. Use the same
 /// rounding as the widget, except for decibels, which display a different unit.
 pub(crate) fn spoken_value(spec: &ParamSpec, value: f32) -> f64 {
-    if matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
+    if spec.options.mapping.reads_in_decibels() {
         // A gain has no unit to round to. Six digits drop the last bits that a
         // position loses, so 0.25 is never read out as 0.25000003.
         return format!("{value:.5e}").parse().expect("formatted float");
@@ -278,6 +399,9 @@ pub(crate) fn decimal(value: f32) -> f64 {
 fn digits(spec: &ParamSpec, value: f32) -> usize {
     if spec.options.integer {
         return 0;
+    }
+    if let Some(typed) = spec.options.typed_digits {
+        return usize::from(typed).min(MAX_DIGITS);
     }
     let floor = size_digits(value);
     let span = f64::from(spec.max) - f64::from(spec.min);

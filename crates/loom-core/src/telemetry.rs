@@ -136,16 +136,34 @@ impl ScopeChunk {
     }
 }
 
-/// Consecutive frames of a paired probe: `x` and `y` interleaved, so both
-/// values of a frame always come from the same block, the same chunk, and the
-/// same push (`docs/design/telemetry.md`, Paired probes).
+/// What a [`PairChunk`] holds, and how to find a gap between two chunks
+/// (`docs/design/telemetry.md`, Paired probes and State probes).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairKind {
+    /// One pair per engine frame from two outputs, starting at the chunk's
+    /// `frame`. A gap in frames means chunks were dropped.
+    Ports,
+    /// Points of a module's own state, as many as it made. `first` counts
+    /// the probe's points from when it started, so a gap in it means points
+    /// or chunks were dropped.
+    State {
+        /// The number of the chunk's first point.
+        first: u64,
+    },
+}
+
+/// Consecutive pairs of a paired probe or a state probe: `x` and `y`
+/// interleaved, so both values of a pair always come from the same block, the
+/// same chunk, and the same push (`docs/design/telemetry.md`, Paired probes).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PairChunk {
     /// The probe.
     pub probe: ProbeId,
-    /// Engine frame of the first pair, counted from engine start. A gap
-    /// between chunks of the same probe means chunks were dropped.
+    /// Engine frame of the first pair, counted from engine start. For a state
+    /// probe, the first frame of the block that made the points.
     pub frame: u64,
+    /// Pairs from two outputs, or points of a module's state.
+    pub kind: PairKind,
     /// Number of valid frames.
     pub len: u32,
     /// `x` then `y` for each frame. Only the first `len` frames are valid.
@@ -159,16 +177,34 @@ impl PairChunk {
     }
 }
 
-/// What a paired probe reads (`docs/design/telemetry.md`, Paired probes).
+/// What a paired probe reads: two outputs, or a module's own state, never
+/// both (`docs/design/telemetry.md`, Paired probes and State probes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct PairProbe {
-    /// The output drawn across.
-    pub x: OutputRef,
-    /// The output drawn up.
-    pub y: OutputRef,
-    /// The input that feeds `y`. With no cable in it and a stereo `x`, the
-    /// pair reads the two sides of `x`.
-    pub y_input: Option<InputRef>,
+pub(crate) enum PairProbe {
+    /// Two outputs, one pair per frame.
+    Ports {
+        /// The output drawn across.
+        x: OutputRef,
+        /// The output drawn up.
+        y: OutputRef,
+        /// The input that feeds `y`. With no cable in it and a stereo `x`,
+        /// the pair reads the two sides of `x`.
+        y_input: Option<InputRef>,
+    },
+    /// The points of a module's state ([`Module::state_points`](crate::Module::state_points)),
+    /// from its first voice.
+    State(crate::ModuleId),
+}
+
+impl PairProbe {
+    /// The modules the probe reads, which stay scheduled while it lives.
+    pub fn modules(self) -> impl Iterator<Item = crate::ModuleId> {
+        let (a, b) = match self {
+            Self::Ports { x, y, .. } => (x.module, Some(y.module)),
+            Self::State(module) => (module, None),
+        };
+        std::iter::once(a).chain(b)
+    }
 }
 
 /// Reads telemetry on the control thread. Returned by

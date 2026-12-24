@@ -36,7 +36,7 @@ Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on t
 
 ## Panel
 
-19 by 5 grid units.
+15 by 6 grid units.
 
 - Select: **Tuning** (`tuning`)
 - Knob: **Frequency** (`frequency`)
@@ -77,7 +77,7 @@ Patch(
             ]),
         }),
         PatchModule(id: 2, kind: "loom.osc.noise@1"),
-        PatchModule(id: 3, kind: "loom.filter.bank@1", params: {"tuning": 2, "frequency": 110, "bands": 8, "resonance": 0.5}),
+        PatchModule(id: 3, kind: "loom.filter.bank@1", params: {"tuning": "Scale", "frequency": 110, "bands": 8, "resonance": 0.5}),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 2}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],

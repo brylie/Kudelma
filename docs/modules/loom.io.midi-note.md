@@ -33,12 +33,12 @@ Allocates MIDI notes to voices, with pitch bend, pressure, and timbre.
 |---|---|---|---|
 | **Voices** (`voices`) | 1 to 16, whole numbers | 1 | Number of simultaneous voices. |
 | **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Legato | How notes steal voices, or how a single voice articulates notes. |
-| **Channel** (`channel`) | 0 to 16, whole numbers | 0 | The MIDI channel to listen to, from 1 to 16. 0 listens to all. |
+| **Channel** (`channel`) | 0 to 16 (shown as All to 16), whole numbers | All | The MIDI channel to listen to, from 1 to 16. 0 listens to all. |
 | **Bend range** (`bend_range`) | 0 to 48 st, whole numbers | 2 st | How far a full pitch bend moves the pitch. |
 
 ## Panel
 
-9 by 4 grid units.
+12 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Number: **Voices** (`voices`)
@@ -83,6 +83,6 @@ Patch(
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [Triggers and gates](../learn/triggers-and-gates.md)
-- [Sine patch](../../examples/patches/sine.ron)
-- [Polysynth patch](../../examples/patches/polysynth.ron)
+- [Sine patch](../../patch-library/patches/sine.ron)
+- [Polysynth patch](../../patch-library/patches/polysynth.ron)
 - [Voice Assigner](loom.voice.assign.md)

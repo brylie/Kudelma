@@ -3,7 +3,7 @@
 When the modulator is a sine, phase modulation and linear frequency modulation with a matching index sound the same. What differs is that phase modulation does not detune the carrier as the depth grows, as exponential FM through Pitch does. This explainer shows why, what the depth means, and where the sound starts to alias. It is for players who want an FM tone, and for developers who wonder why LoomDSP's oscillators have a `phase_mod` input and not a linear FM input.
 
 - **Kind:** explainer.
-- **Used by:** [oscillators specification](../design/oscillators.md#phase-modulation), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), the example patch `examples/patches/phase-mod.ron`.
+- **Used by:** [oscillators specification](../design/oscillators.md#phase-modulation), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), the example patch `patch-library/patches/phase-mod.ron`.
 - **Related:** [Phase and cycles](phase-and-cycles.md), [Why feedback FM turns to noise](feedback-fm.md), [Pitch at 0.1 per octave](pitch.md).
 - **Code:** `PM_PORT` and `shift` in [`own_phase.rs`](../../crates/loom-modules/src/own_phase.rs), and the oscillators `loom.osc.sine`, `saw`, `pulse`, and `triangle` in [`osc.rs`](../../crates/loom-modules/src/osc.rs).
 
@@ -88,9 +88,9 @@ There is also a hard limit on the speed of the read position. A sine `phase_mod`
 
 These shapes have harmonics, and harmonic k of the carrier is phase-modulated k times as deeply: a shift of A cycles is k·A cycles of the k-th harmonic. So they alias at smaller depths than Sine.
 
-Their sharp edges are smoothed from the step between this sample's phase and the last one ([oscillators](../design/oscillators.md), rule 7). With `phase_mod`, that is the step of the phase after `phase_mod`, so an edge is smoothed at the speed the wave is really read, forward or backward. Where the read position turns back within one step of an edge, the step for that sample is wrong, and the correction can be off by up to 1 for one sample. The output stays within -1 to 1.
+Saw and Pulse read a table that holds only the harmonics that fit at the wave's speed. At very low speeds they play the plain shape, jumps and all, where the little that folds back is quiet. Triangle has corners and no jumps, so it is the plain shape with each corner rounded a little, which lowers the harmonics that fold back but does not remove them all. Each of the three takes its speed from the step between this sample's phase and the last one ([oscillators](../design/oscillators.md), rule 7). With `phase_mod`, that is the step of the phase after `phase_mod`, so it is the speed the wave is really read at, forward or backward. A fast part of the sweep of a Saw or Pulse plays fewer harmonics, and a slow part more. Where the read position turns back within one sample, the step is too small for that sample, and a little more folds back.
 
-LoomDSP does not oversample the oscillators. A smaller depth or a lower modulator keeps the sidebands below half the sample rate.
+This limits the wave's own harmonics, not the sidebands that the modulation makes. The oscillators do not run faster than the sample rate to catch those. A smaller depth or a lower modulator keeps the sidebands below half the sample rate.
 
 ## Plugging a cable into `phase_mod`
 
@@ -100,7 +100,7 @@ One case can click once. A Phase output wraps from 1 back to 0, which is no jump
 
 ## Two patches
 
-**A ratio-locked pair** (`examples/patches/phase-mod.ron`). One Phase runs at the note's pitch. It drives the carrier Sine's `phase` directly, and the modulator Sine's `phase` through Phase Scale ×2, so the modulator runs at exactly twice the carrier. The modulator goes through a Scale, labelled "PM depth", into the carrier's `phase_mod`. Turn PM depth up for a brighter tone: 0.1 is mellow and reed-like, 0.3 bright, 1 harsh.
+**A ratio-locked pair** (`patch-library/patches/phase-mod.ron`). One Phase runs at the note's pitch. It drives the carrier Sine's `phase` directly, and the modulator Sine's `phase` through Phase Scale ×2, so the modulator runs at exactly twice the carrier. The modulator goes through a Scale, labelled "PM depth", into the carrier's `phase_mod`. Turn PM depth up for a brighter tone: 0.1 is mellow and reed-like, 0.3 bright, 1 harsh.
 
 *Why Phase Scale:* two oscillators tuned an octave apart are only close to 2:1, because a pitch of 0.1 cannot be held exactly in an `f32`. They drift apart very slowly. Phase Scale is exact. This is also why `phase_mod` adds to a phase cable, not only to the oscillator's own phase.
 

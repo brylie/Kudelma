@@ -1,5 +1,6 @@
 use super::*;
-use loom_core::{EngineConfig, MidiControl, create_engine};
+use loom_core::{EngineConfig, MidiControl, create_engine, param};
+use loom_modules::filter;
 
 const CC74: MidiControl = MidiControl {
     channel: 0,
@@ -10,10 +11,10 @@ const CC74: MidiControl = MidiControl {
 fn labels_follow_mappings_and_the_armed_control() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let controller = &mut parts.controller;
-    let filter = controller.add_module("loom.filter.multimode").unwrap();
+    let filter = controller.add_module(&filter::SVF).unwrap();
     let d = controller.graph().node(filter).unwrap().descriptor;
-    let cutoff = d.param_index("cutoff").unwrap();
-    let resonance = d.param_index("resonance").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
+    let resonance = param!(filter::SVF, "resonance").index();
     let widget_of = |param: usize| {
         d.panel
             .widgets
@@ -41,9 +42,13 @@ fn labels_follow_mappings_and_the_armed_control() {
 fn the_status_names_the_parameter_a_control_left() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let controller = &mut parts.controller;
-    let filter = controller.add_module("loom.filter.multimode").unwrap();
-    controller.map_midi_named(CC74, filter, "cutoff").unwrap();
-    let (_, removed) = controller.map_midi_named(CC74, filter, "resonance").unwrap();
+    let filter = controller.add_module(&filter::SVF).unwrap();
+    controller
+        .map_midi_param(CC74, filter, param!(filter::SVF, "cutoff"))
+        .unwrap();
+    let (_, removed) = controller
+        .map_midi_param(CC74, filter, param!(filter::SVF, "resonance"))
+        .unwrap();
     let (_, mapping) = controller.graph().midi_mapping_on(CC74).unwrap();
     let status = mapped_status(controller, &loom_patch::Hierarchy::default(), *mapping, &removed);
     assert!(status.starts_with("Mapped CC 74 · ch 1 to "), "{status}");
@@ -52,7 +57,11 @@ fn the_status_names_the_parameter_a_control_left() {
 
     // A new mapping on a free control says nothing about a move.
     let (_, removed) = controller
-        .map_midi_named(MidiControl { controller: 71, ..CC74 }, filter, "cutoff")
+        .map_midi_param(
+            MidiControl { controller: 71, ..CC74 },
+            filter,
+            param!(filter::SVF, "cutoff"),
+        )
         .unwrap();
     let (_, mapping) = controller.graph().midi_mapping_of(filter, 0).unwrap();
     let status = mapped_status(controller, &loom_patch::Hierarchy::default(), *mapping, &removed);
@@ -83,14 +92,8 @@ fn stopping_learn_mode_disarms_and_hides_the_view() {
 fn a_removed_module_disarms_its_parameter() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let controller = &mut parts.controller;
-    let filter = controller.add_module("loom.filter.multimode").unwrap();
-    let cutoff = controller
-        .graph()
-        .node(filter)
-        .unwrap()
-        .descriptor
-        .param_index("cutoff")
-        .unwrap();
+    let filter = controller.add_module(&filter::SVF).unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     let mut learn = Learn::default();
     learn.start();
     learn.arm((filter.0, cutoff), None);

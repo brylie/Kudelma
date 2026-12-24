@@ -18,6 +18,11 @@
 //! through the [`Library`] trait: the desktop app reads its library folder,
 //! a test passes a map, and the command line passes [`NoLibrary`].
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
+
 use crate::flatten::port_name;
 use crate::{
     DataIssue, Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchData,
@@ -31,9 +36,9 @@ use std::path::Path;
 /// from a dropped module's cables are placed on it. Repeated here because
 /// the UI crates are desktop only and this crate builds for the web; a test
 /// in `loom-app` checks the two are equal.
-pub const GRID: f32 = 15.0;
+pub const GRID: f32 = 20.0;
 /// A tile's width in world units, as `loom_canvas::TILE_WIDTH`.
-pub const TILE_WIDTH: f32 = 165.0;
+pub const TILE_WIDTH: f32 = 220.0;
 
 /// Why a library item could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -216,7 +221,7 @@ impl SubPatch {
                     id
                 });
                 definition.cables.push(PatchCable {
-                    from: (port, "out".to_string()),
+                    from: (port, crate::subpatch::INPUT_OUT.to_string()),
                     to: cable.to.clone(),
                 });
             }
@@ -230,7 +235,7 @@ impl SubPatch {
                     made.push(name);
                     definition.cables.push(PatchCable {
                         from: source.clone(),
-                        to: (id, "in".to_string()),
+                        to: (id, crate::subpatch::OUTPUT_IN.to_string()),
                     });
                     id
                 })
@@ -408,6 +413,7 @@ fn expose(definition: &mut SubPatch, registry: &Registry, target: &(u32, String)
         .unwrap_or_else(|| target.1.clone());
     let name = unique_name(&label, |name| definition.exposed.iter().any(|e| e.name == name));
     definition.exposed.push(Exposed {
+        hover: None,
         name,
         module: target.0,
         item: ItemRef::param(&target.1),

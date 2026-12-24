@@ -2,8 +2,13 @@
 //! descriptor, and its points and line from the node's curve, read with
 //! [`Curve::value_at`] so the canvas draws the bend the module plays.
 
-use loom_canvas::{CurveData, CurveView};
-use loom_core::{Curve, CurveWidget, Node, SlotData, Widget, WidgetKind};
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
+
+use loom_canvas::{CurveData, CurveFlag, CurveView, FlagShape};
+use loom_core::{Curve, CurveSpec, CurveWidget, DataKind, MarkerFlag, Node, SlotData, Widget, WidgetKind};
 use std::sync::Arc;
 
 /// How far, as a part of the unit square, the middle of a drawn piece of
@@ -20,12 +25,33 @@ const MOST_SPLITS: u32 = 10;
 /// (panel-widgets.md, Curve, Screen reader).
 const LISTED: usize = 8;
 
-/// The canvas view of a curve widget with `spec`.
-pub(crate) fn curve_view(spec: &CurveWidget) -> CurveView {
+/// The canvas view of a curve widget with `spec`, on a module whose
+/// outputs are `outputs`: its colour is the signal of the output it names.
+pub(crate) fn curve_view(spec: &CurveWidget, outputs: &[loom_core::PortSpec]) -> CurveView {
     CurveView {
+        expands: true,
+        quarters: false,
+        signal: spec
+            .signal_of
+            .and_then(|name| outputs.iter().find(|port| port.name == name))
+            .map(|port| crate::scene::signal_role(port.signal)),
         size: spec.size(),
         x_word: spec.x_word.to_owned(),
         y_word: spec.y_word.to_owned(),
+        snap: snap_steps(spec.snap, loom_core::TimeSignature::FOUR_FOUR),
+    }
+}
+
+/// How many steps a dragged point snaps to, across and up, for `snap` in a
+/// patch whose bar is `signature` (panel-widgets.md, Curve, Snap).
+pub(crate) fn snap_steps(snap: loom_core::CurveSnap, signature: loom_core::TimeSignature) -> [u16; 2] {
+    let even = u16::from(loom_core::CURVE_SNAP);
+    match snap {
+        loom_core::CurveSnap::Even(steps) => [u16::from(steps); 2],
+        loom_core::CurveSnap::Beats => {
+            let beats = u16::try_from(signature.numerator).unwrap_or(u16::MAX);
+            [beats.saturating_mul(4), even]
+        }
     }
 }
 
@@ -59,10 +85,47 @@ pub(super) fn shown(node: &Node, widget: &Widget, source: &CurveSource) -> Curve
         WidgetKind::Curve { spec } => (spec.x_word, spec.y_word),
         _ => ("x", "y"),
     };
-    match source.curve.as_deref() {
-        Some(curve) => curve_data(curve, x_word, y_word),
-        None => curve_data(&default_curve(node, widget), x_word, y_word),
+    let default;
+    let curve = match source.curve.as_deref() {
+        Some(curve) => curve,
+        None => {
+            default = default_curve(node, widget);
+            &default
+        }
+    };
+    let spec = widget
+        .data_slot()
+        .and_then(|name| node.descriptor.data_index(name))
+        .and_then(|index| match &node.descriptor.data[index].kind {
+            DataKind::Curve(spec) => Some(spec),
+            _ => None,
+        });
+    CurveData {
+        flags: spec.map_or_else(Vec::new, |spec| flags_of(curve, spec)),
+        ..curve_data(curve, x_word, y_word)
     }
+}
+
+/// The flags of `curve`'s markers, in the order the slot `spec` declares
+/// them, each with its label and its shape (panel-widgets.md, Curve,
+/// Markers). A marker the curve does not hold has no flag.
+pub(crate) fn flags_of(curve: &Curve, spec: &CurveSpec) -> Vec<CurveFlag> {
+    spec.markers
+        .iter()
+        .enumerate()
+        .filter_map(|(index, marker)| {
+            Some(CurveFlag {
+                marker: index,
+                label: marker.label.to_owned(),
+                point: curve.marker(marker.id)?,
+                shape: match marker.flag {
+                    MarkerFlag::Point => FlagShape::Point,
+                    MarkerFlag::Starts => FlagShape::Starts,
+                    MarkerFlag::Ends => FlagShape::Ends,
+                },
+            })
+        })
+        .collect()
 }
 
 /// What `curve` draws and says, read in its axis words `x_word` and
@@ -85,11 +148,14 @@ pub(crate) fn curve_data(curve: &Curve, x_word: &str, y_word: &str) -> CurveData
             split(curve, [point.x, point.y], [next.x, next.y], MOST_SPLITS, &mut line);
         }
     }
+    let bends = points.iter().map(|p| p.bend).collect();
     let points: Vec<[f32; 2]> = points.iter().map(|p| [p.x, p.y]).collect();
     CurveData {
+        bends,
         words: curve_words(x_word, y_word, &points),
         points,
         line,
+        flags: Vec::new(),
     }
 }
 
@@ -109,6 +175,14 @@ fn split(curve: &Curve, from: [f32; 2], to: [f32; 2], left: u32, line: &mut Vec<
     split(curve, from, middle, left - 1, line);
     line.push(middle);
     split(curve, middle, to, left - 1, line);
+}
+
+/// What a screen reader says of point `index` of `count`, at `at`, in the
+/// curve's axis words: "point 3 of 7, time 0.25, level 0.80". The larger
+/// view's readout says the same.
+pub(crate) fn point_words(index: usize, count: usize, x_word: &str, y_word: &str, at: [f32; 2]) -> String {
+    let [x, y] = at;
+    format!("point {} of {count}, {x_word} {x:.2}, {y_word} {y:.2}", index + 1)
 }
 
 /// What a screen reader and the hover text say of a curve of `points`, in
@@ -135,7 +209,7 @@ pub(crate) fn curve_words(x_word: &str, y_word: &str, points: &[[f32; 2]]) -> St
     );
     if count <= LISTED {
         let listed: Vec<String> = (points.iter().enumerate())
-            .map(|(i, [x, y])| format!("point {} of {count}, {x_word} {x:.2}, {y_word} {y:.2}", i + 1))
+            .map(|(i, &at)| point_words(i, count, x_word, y_word, at))
             .collect();
         words.push_str(": ");
         words.push_str(&listed.join("; "));
@@ -155,11 +229,12 @@ pub(super) struct CurveSource {
 
 impl CurveSource {
     /// What the curve widget `widget` of `node`, module `module`, comes
-    /// from now.
-    pub(super) fn of(module: u32, node: &Node, widget: &Widget) -> Self {
+    /// from now: `newest`, an edit the engine does not have yet, which the
+    /// curve shows at once, or the slot's own curve.
+    pub(super) fn of(module: u32, node: &Node, widget: &Widget, newest: Option<&Arc<Curve>>) -> Self {
         Self {
             module,
-            curve: slot_curve(node, widget),
+            curve: newest.cloned().or_else(|| slot_curve(node, widget)),
         }
     }
 }

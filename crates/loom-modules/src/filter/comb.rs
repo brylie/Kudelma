@@ -7,7 +7,7 @@ use super::tuned_hz;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::blend::{Law, MemberFade};
 use loom_dsp::filter::comb::{Comb as CombLine, Form, Settings};
@@ -50,6 +50,15 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
             label: "Frequency",
             signal: SignalType::Pitch,
             description: "Moves the frequency as pitch: each +0.1 raises it one octave. A note's pitch here tunes the comb to the note.",
+            default: PortDefault::Value(0.0),
+            range: PortRange::Signal,
+            channels: Channels::Downmix,
+        },
+        PortSpec {
+            name: "feedback",
+            label: "Feedback",
+            signal: SignalType::Modulation,
+            description: "Adds to Feedback, as a share: +0.1 adds 10 points. Peaks only.",
             default: PortDefault::Value(0.0),
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -99,6 +108,7 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+.signed()
         .percent()
         .smooth(GLIDE_SECONDS)
         .shown_when("form", PEAKS),
@@ -130,17 +140,13 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Comb::new(config))),
     // A unit of margin each side, so the edge knobs' labels fit.
-    panel: Panel::new(
-        13,
-        5,
-        &[
-            Widget::select(3, 0, "form"),
-            Widget::knob(1, 2, "frequency"),
-            Widget::knob(5, 2, "feedback"),
-            Widget::knob(5, 2, "depth"),
-            Widget::knob(9, 2, "damping"),
-        ],
-    )
+    panel: Panel::new(11, 6, &[
+            Widget::select(2, 0, "form").wide(7),
+            Widget::knob(0, 3, "frequency"),
+            Widget::knob(4, 3, "feedback"),
+            Widget::knob(4, 3, "depth"),
+            Widget::knob(8, 3, "damping"),
+        ])
     .spoken(spoken_line),
     displays: &[],
     data: &[],
@@ -188,11 +194,11 @@ struct Comb {
 }
 
 impl Comb {
-    const FORM: usize = COMB.param_index("form").unwrap();
-    const FREQUENCY: usize = COMB.param_index("frequency").unwrap();
-    const FEEDBACK: usize = COMB.param_index("feedback").unwrap();
-    const DEPTH: usize = COMB.param_index("depth").unwrap();
-    const DAMPING: usize = COMB.param_index("damping").unwrap();
+    const FORM: usize = param_index!(COMB, "form");
+    const FREQUENCY: usize = param_index!(COMB, "frequency");
+    const FEEDBACK: usize = param_index!(COMB, "feedback");
+    const DEPTH: usize = param_index!(COMB, "depth");
+    const DAMPING: usize = param_index!(COMB, "damping");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = COMB.params;
@@ -251,15 +257,21 @@ impl Module for Comb {
             io.param(Self::DEPTH),
             io.param(Self::DAMPING),
         );
-        // `split` binds by position: `in`, `frequency`, then `out`.
-        let ([input, frequency_in], [out]) = io.split::<2, 1>();
+        // `split` binds by position: `in`, `frequency`, `feedback`, then
+        // `out`.
+        let ([input, frequency_in, feedback_in], [out]) = io.split::<3, 1>();
         for i in 0..input.len() {
             let x = loom_dsp::guard(input[i]);
             let frequency = frequency_p.map_or(i, self.frequency.tick(), pitch::from_hz);
             // The line's shortest delay is three samples, so the comb tunes
             // no higher than a third of the sample rate (rule 17).
             let hz = tuned_hz(frequency + frequency_in[i], self.sample_rate).clamp(LOWEST_HZ, self.sample_rate / 3.0);
-            let feedback = share(feedback_p.at_or(i, self.feedback.tick()), -1.0, 1.0, 0.0);
+            let feedback = share(
+                feedback_p.at_or(i, self.feedback.tick()) + loom_dsp::guard(feedback_in[i]),
+                -1.0,
+                1.0,
+                0.0,
+            );
             let depth = share(depth_p.at_or(i, self.depth.tick()), 0.0, 1.0, 0.0);
             let damping = share(damping_p.at_or(i, self.damping.tick()), 0.0, 1.0, 0.0);
             let target = usize::from(is_notches(form_p.at_or(i, self.form)));

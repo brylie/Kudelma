@@ -136,6 +136,7 @@ impl Timer {
             | Message::Graphics(_)
             | Message::GridReset { .. }
             | Message::GridSetValue { .. }
+            | Message::CrossingMenu { .. }
             | Message::HelpExample
             | Message::HelpLink(_)
             | Message::HoldNote
@@ -162,16 +163,23 @@ impl Timer {
             | Message::OpenBrowser
             | Message::OpenLevel(_)
             | Message::OpenRecent
+            | Message::BarMenu(_)
             | Message::OpenTile(_)
             | Message::OutlineKey { .. }
             | Message::OutlineRow(_)
             | Message::Pane(_)
+            | Message::Larger(_)
+            | Message::CloseLarger
+            | Message::OpenLarger { .. }
+            | Message::LargerWidget
+            | Message::LargerLane(_)
             | Message::PaneMenu(_)
             | Message::PanelEdit(_)
             | Message::Panic
             | Message::Pasted { .. }
             | Message::PatchInfo(_)
             | Message::Patches(_)
+            | Message::IconMap { .. }
             | Message::Preferences(_)
             | Message::PressedOutside { .. }
             | Message::ProbeMenu(_)
@@ -194,8 +202,10 @@ impl Timer {
             | Message::StartWatching
             | Message::SwapSlot { .. }
             | Message::SystemMotion
+            | Message::SystemContrast
             | Message::Telemetry(_)
             | Message::TogglePane
+            | Message::ToggleSidebar
             | Message::ToolbarFocus(_)
             | Message::ToolbarMeasured(_)
             | Message::Tuning(_)
@@ -381,13 +391,20 @@ impl App {
             at,
             message: Message::ReadingDone,
         });
+        // A build is said once it has run a while (wavetables.md, Words).
+        let build = self.build_deadline().map(|at| loom_ui::Deadline {
+            at,
+            message: Message::AudioData(crate::audio_data::Message::BuildDue),
+        });
         // The first of those due at once wins.
         let due = [
             self.recovery_deadline(),
             timer,
             reading,
+            build,
             self.check_deadline(),
             self.quit_deadline(),
+            self.submenu_deadline(),
         ];
         due.into_iter().flatten().min_by_key(|deadline| deadline.at)
     }

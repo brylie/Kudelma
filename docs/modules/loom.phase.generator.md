@@ -36,8 +36,8 @@ A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators o
 11 by 7 grid units.
 
 - Phase ring face
+- Number: **Octave** (`octave`)
 - Knob: **Tune** (`tune`)
-- Knob: **Octave** (`octave`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

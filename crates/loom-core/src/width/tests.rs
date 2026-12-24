@@ -117,6 +117,7 @@ fn add(graph: &mut Graph, id: u32, descriptor: &'static ModuleDescriptor) -> Mod
             } else {
                 BTreeMap::new()
             },
+            scope: Vec::new(),
         },
     );
     id

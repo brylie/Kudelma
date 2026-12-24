@@ -1,0 +1,89 @@
+name: Fuzz
+
+# Runs every fuzz target for a few minutes each, once a week and by hand
+# (docs/dev/fuzzing.md). It is a workflow of its own, not a step of CI:
+# cargo-fuzz needs a nightly compiler and its own build, which would add many
+# minutes to every pull request. Pull requests are guarded by the stable
+# regression tests instead, which replay every input that once broke a
+# target.
+
+on:
+  schedule:
+    - cron: "41 5 * * 2"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Minutes for each target, 1 to 25"
+        default: "5"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The fuzz targets have their own lockfile, which the main deny check
+  # never reads.
+  licences:
+    name: Fuzz licences
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - name: Licences, bans, and sources
+        run: mise run fuzz-deny
+
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - patch_loader
+          - scala_parse
+          - flac_read
+          - wav_read
+          - flac_round_trip
+          - engine_graph
+          - engine_rules
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - name: Fuzz
+        # The step stops in time to keep what was found: at most 25 minutes of
+        # fuzzing, after the build, inside the job's 45.
+        timeout-minutes: 38
+        env:
+          MINUTES: ${{ inputs.minutes || '5' }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          case $MINUTES in
+            '' | *[!0-9]*) echo "minutes must be a whole number: $MINUTES" >&2; exit 2 ;;
+          esac
+          if [ "$MINUTES" -lt 1 ] || [ "$MINUTES" -gt 25 ]; then
+            echo "minutes must be 1 to 25: $MINUTES" >&2
+            exit 2
+          fi
+          mise run fuzz "$TARGET" --minutes "$MINUTES"
+      - name: Fail on a found input
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          if [ -n "$(ls -A "fuzz/artifacts/$TARGET" 2>/dev/null)" ]; then
+            ls -l "fuzz/artifacts/$TARGET"
+            exit 1
+          fi
+      - name: Keep what was found
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore

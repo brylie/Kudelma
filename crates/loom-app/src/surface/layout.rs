@@ -1,6 +1,12 @@
 //! Where the widgets of a surface go on its tile, and what each looks like.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080)"
+)]
+
 use super::*;
+use loom_canvas::NameSide;
 
 impl App {
     /// [`control_target`] for the open patch.
@@ -86,14 +92,30 @@ fn surface_widget(
         .as_ref()
         .is_some_and(|target| loom_core::control_takes_modulation(&kind, &target.spec));
     let kind = match kind {
-        WidgetKind::Light => WidgetViewKind::Light,
-        WidgetKind::Readout { width, .. } => WidgetViewKind::Readout { width },
+        // An exposed light has no jack beside it: it is an ordinary light.
+        WidgetKind::Light => WidgetViewKind::Light {
+            name: NameSide::Above,
+            beside: None,
+        },
+        WidgetKind::Readout {
+            width,
+            height,
+            status,
+            strip,
+            ..
+        } => WidgetViewKind::Readout {
+            width,
+            height,
+            status: status.is_some(),
+            strip,
+        },
         WidgetKind::Scope => WidgetViewKind::Scope {
             signal: shown_signal(graph, hierarchy, instance, item),
         },
         WidgetKind::Meter => WidgetViewKind::Meter {
             zero: display.map_or(0.0, |display| display.range.zero()),
             clips: exposed.item.kind == ItemKind::Output,
+            strip: false,
         },
         kind => view_kind(kind, target.as_ref().map(|t| &t.spec)),
     };
@@ -104,6 +126,17 @@ fn surface_widget(
         kind,
         WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope { .. }
     );
+    // On a designed panel a control the inner mode does not use is
+    // dimmed, still editable, and says why (panels.md, Designed panels, A
+    // control the mode does not use).
+    let unused = target
+        .as_ref()
+        .filter(|_| hierarchy.panel_of(instance).is_some())
+        .and_then(|target| crate::inspector::unused_text(graph, target.module, target.index));
+    let description = match &unused {
+        Some(why) => format!("{why}. {description}"),
+        None => description,
+    };
     WidgetView {
         label: if captioned { exposed.name.clone() } else { String::new() },
         kind,
@@ -119,8 +152,11 @@ fn surface_widget(
         hidden: false,
         exposed: further.is_some(),
         inert: empty.is_some(),
+        unused,
         given_size: None,
         takes_modulation,
+        level: false,
+        joined: None,
     }
 }
 
@@ -206,6 +242,7 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
         labels,
         frames,
         designed: true,
+        ..PanelView::default()
     }
 }
 
@@ -250,36 +287,41 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
     let steps = spec
         .filter(|spec| spec.options.integer)
         .map_or(0, |spec| (spec.max - spec.min) as u32);
-    let choices = || {
-        spec.map_or_else(Vec::new, |spec| {
-            spec.options.choices.iter().map(ToString::to_string).collect()
-        })
-    };
     match kind {
         WidgetKind::Knob => WidgetViewKind::Knob { steps },
-        WidgetKind::Fader { vertical } => WidgetViewKind::Fader { vertical, steps },
-        WidgetKind::Number => WidgetViewKind::Number {
+        WidgetKind::Fader { vertical, .. } => WidgetViewKind::Fader { vertical, steps },
+        WidgetKind::Number { symbol } => WidgetViewKind::Number {
             steps,
             key_step: spec
                 .and_then(|spec| Some(spec.options.key_step? / (spec.max - spec.min)))
                 .unwrap_or(0.0),
+            symbol: symbol.map(|symbol| loom_canvas::SymbolLines {
+                rest: symbol.rest,
+                lit: symbol.lit,
+            }),
+            name: NameSide::Above,
         },
         WidgetKind::Button { .. } => WidgetViewKind::Button,
-        WidgetKind::Toggle => WidgetViewKind::Toggle,
-        WidgetKind::Radio => WidgetViewKind::Radio { options: choices() },
+        WidgetKind::Toggle => WidgetViewKind::Toggle {
+            letter: None,
+            name: NameSide::Above,
+        },
         WidgetKind::Select => WidgetViewKind::Select {
             app: None,
-            options: spec.map_or_else(Vec::new, ParamSpec::value_names),
-        },
-        WidgetKind::Segmented { width } => WidgetViewKind::Segmented {
-            options: choices(),
-            width,
+            options: spec.map_or_else(Vec::new, |spec| {
+                spec.value_names()
+                    .iter()
+                    .map(|name| crate::param::shown_name(name))
+                    .collect()
+            }),
+            name: NameSide::Above,
         },
         _ => WidgetViewKind::Knob { steps },
     }
 }
 
-/// The description a surface widget shows, and what it stands for: the
+/// The description a surface widget shows (the exposed control's own hover
+/// text, or else the inner item's), and what it stands for: the
 /// member's name and the label of its parameter, display value, or output,
 /// such as "Filter › Cutoff", naming the nested sub-patch and its surface
 /// item when the member is one.
@@ -297,9 +339,13 @@ fn inner_text(
             .map(|(id, param)| (id, ItemRef::param(param))),
         None => hierarchy.exposed_display(instance, item),
     };
-    let description = behind
-        .and_then(|(id, item)| Some(item_text(graph.node(id)?.descriptor, &item)?.1))
-        .unwrap_or_default();
+    // The exposed control's own hover text wins over the inner item's.
+    let description = match &exposed.hover {
+        Some(hover) => hover.as_str(),
+        None => behind
+            .and_then(|(id, item)| Some(item_text(graph.node(id)?.descriptor, &item)?.1))
+            .unwrap_or_default(),
+    };
     let unnamed = || (format!("module {}", exposed.module), exposed.item.name.clone());
     let (member, label) = match hierarchy.ids().get(&path.child(exposed.module)) {
         Some(id) if hierarchy.definition_of(id).is_some() => {

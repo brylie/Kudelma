@@ -565,12 +565,16 @@ impl FieldState {
         fonts: &mut FontContext,
         layouts: &mut LayoutContext<()>,
     ) {
-        let lines_changed = lines != self.lines;
-        if lines_changed {
+        // A text area wraps at its width, and a single-line field keeps
+        // its text on one line. The editor's wrap width follows a change
+        // of either: a new kind of field, or a text area's new width.
+        let wrap_at = match lines {
+            Lines::Many => Some(width),
+            Lines::One => None,
+        };
+        if lines != self.lines || (wrap_at.is_some() && width != self.width) {
             self.lines = lines;
-            // A single-line field lays its text out on one line; a
-            // multi-line field wraps it to its width.
-            self.editor.set_width((lines == Lines::Many).then_some(width));
+            self.editor.set_width(wrap_at);
         }
         if style != self.style {
             self.style = style;
@@ -584,9 +588,6 @@ impl FieldState {
         if self.committed() != text {
             self.editor.set_text(text);
             self.forget_steps();
-        }
-        if lines == Lines::Many && !lines_changed && width != self.width {
-            self.editor.set_width(Some(width));
         }
         self.width = width;
         self.editor.refresh_layout(fonts, layouts);

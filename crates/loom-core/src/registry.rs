@@ -92,6 +92,60 @@ impl Registry {
         }) {
             return Err(invalid("a port range must have finite, increasing bounds"));
         }
+        // A port range or value bounds that follow a choice (ADR-0095).
+        let follows = |param: &str, count: usize, what: &str| -> Result<(), LoomError> {
+            let choice = descriptor
+                .params
+                .iter()
+                .find(|p| p.name == param)
+                .ok_or_else(|| invalid(&format!("{what} follows `{param}`, which the module does not have")))?;
+            if !choice.options.shapes_graph || choice.options.choices.is_empty() || choice.default != choice.min {
+                return Err(invalid(&format!(
+                    "{what} follows `{param}`, which must be a graph-shaping choice whose default is its first"
+                )));
+            }
+            if choice.options.choices.len() != count {
+                return Err(invalid(&format!("{what} needs one span for each choice of `{param}`")));
+            }
+            Ok(())
+        };
+        let increasing = |&(min, max): &(f32, f32)| min.is_finite() && max.is_finite() && min < max;
+        for port in descriptor.inputs.iter().chain(descriptor.outputs) {
+            if let crate::PortRange::PerChoice { param, spans } = port.range {
+                follows(param, spans.len(), &format!("port `{}`", port.name))?;
+                if !spans.iter().all(increasing) {
+                    return Err(invalid("a port range must have finite, increasing bounds"));
+                }
+            }
+        }
+        for param in descriptor.params {
+            if let Some(crate::BoundsPerChoice { param: choice, spans }) = param.options.bounds {
+                follows(choice, spans.len(), &format!("parameter `{}`", param.name))?;
+                // A choice with bounds of its own would resolve through
+                // itself, so a chain or a loop is refused.
+                if descriptor
+                    .params
+                    .iter()
+                    .any(|other| other.name == choice && other.options.bounds.is_some())
+                {
+                    return Err(invalid(&format!(
+                        "parameter `{}` follows `{choice}`, whose own bounds follow a choice",
+                        param.name
+                    )));
+                }
+                if !spans.iter().all(|span| {
+                    increasing(span)
+                        && span.0 >= param.min
+                        && span.1 <= param.max
+                        && (span.0..=span.1).contains(&param.default)
+                }) {
+                    return Err(invalid(&format!(
+                        "parameter `{}`: each span must increase, lie inside its min and max, and hold its default",
+                        param.name
+                    )));
+                }
+            }
+        }
         if descriptor
             .inputs
             .iter()
@@ -131,6 +185,20 @@ impl Registry {
                 }
                 if param.min.is_nan() || param.min <= 0.0 {
                     return Err(invalid("a logarithmic parameter needs a minimum above 0"));
+                }
+            }
+            if param.options.mapping == ParamMapping::Fader {
+                if param.options.integer {
+                    return Err(invalid("a whole-number parameter cannot be on a fader taper"));
+                }
+                if param.min != 0.0 {
+                    return Err(invalid("a parameter on a fader taper needs a minimum of 0"));
+                }
+                if param.max.is_nan() || param.max <= 1.0 {
+                    return Err(invalid("a parameter on a fader taper needs a maximum above 1"));
+                }
+                if !param.options.ranges.is_empty() {
+                    return Err(invalid("a parameter on a fader taper cannot have control ranges"));
                 }
             }
             if let ParamMapping::Decibels { floor } = param.options.mapping {
@@ -199,7 +267,7 @@ impl Registry {
         }
         if descriptor.outputs.iter().any(|port| port.channels == Channels::Voices)
             && !descriptor.params.iter().any(|param| {
-                param.name == "voices"
+                param.name == crate::shared_names::VOICES
                     && param.options.integer
                     && param.options.shapes_graph
                     && param.min == 1.0
@@ -289,9 +357,12 @@ impl Registry {
             if self.transport().is_some() {
                 return Err(invalid("only one Transport type can be registered"));
             }
-            if descriptor.input_index("run") != Some(run_input)
-                || descriptor.inputs[run_input].signal != crate::SignalType::Gate
-            {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "edge: the Transport role's run input, on any Transport type (ADR-0080)"
+            )]
+            let run = descriptor.input_index(crate::shared_names::RUN);
+            if run != Some(run_input) || descriptor.inputs[run_input].signal != crate::SignalType::Gate {
                 return Err(invalid("the Transport needs a Run gate input at the declared index"));
             }
         }
@@ -305,6 +376,23 @@ impl Registry {
                     || !descriptor.outputs.is_empty() =>
             {
                 return Err(invalid("an audio output needs one stereo input and no outputs"));
+            }
+            ModuleRole::Link { end, .. } => {
+                let (inputs, outputs) = match end {
+                    crate::LinkEnd::Send => (1, 0),
+                    crate::LinkEnd::Receive => (0, 1),
+                };
+                if descriptor.inputs.len() != inputs || descriptor.outputs.len() != outputs {
+                    return Err(invalid(
+                        "a Send needs one input and no outputs, and a Receive no inputs and one output",
+                    ));
+                }
+                if !matches!(
+                    descriptor.data.first().map(|slot| slot.kind),
+                    Some(crate::DataKind::Text(_))
+                ) {
+                    return Err(invalid("a link's first data slot must be a text slot, its name"));
+                }
             }
             _ => {}
         }
@@ -322,17 +410,20 @@ impl Registry {
                 port.name
             )));
         }
-        // Only DSP modules have a `Module` instance, so only they can read
-        // parameters or publish display values. On any other role they would
-        // be accepted and then silently do nothing.
-        let has_params_or_displays = !descriptor.params.is_empty() || !descriptor.displays.is_empty();
-        if descriptor.role.factory().is_none() && has_params_or_displays {
-            return Err(invalid("only DSP modules can have parameters or display values"));
-        }
-        // Data slots (module-data.md): the engine gives a module's data to its
-        // instance, so only a DSP module can have any.
-        if descriptor.role.factory().is_none() && !descriptor.data.is_empty() {
-            return Err(invalid("only DSP modules can have data slots"));
+        // A role with no factory (a unit delay, an audio output) is run by
+        // the engine itself, with no instance. Parameters, display values
+        // and data slots all reach a module through its instance, so on
+        // such a role they would load and then do nothing.
+        if descriptor.role.factory().is_none() {
+            if !descriptor.params.is_empty() || !descriptor.displays.is_empty() {
+                return Err(invalid(
+                    "a module the engine runs itself takes no parameters and shows no display values",
+                ));
+            }
+            // Data slots (module-data.md).
+            if !descriptor.data.is_empty() {
+                return Err(invalid("only DSP modules can have data slots"));
+            }
         }
         if descriptor.data.len() > crate::MAX_DATA_SLOTS {
             return Err(invalid("too many data slots"));
@@ -456,6 +547,10 @@ impl Registry {
     /// Identifies a Transport by its registered role, regardless of the
     /// file version. The built-in ID remains reserved even in a registry
     /// without the module, for patch-wide placeholder checks.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: resolves a module ID read from saved data (ADR-0080)"
+    )]
     pub fn is_transport_kind(&self, kind: &str) -> bool {
         let id = kind.split('@').next().unwrap_or(kind);
         self.get(id).map_or(id == crate::TRANSPORT_MODULE, |descriptor| {
@@ -467,6 +562,10 @@ impl Registry {
     /// regardless of the file version (`docs/design/scale-and-tuning.md`).
     /// The built-in ID remains reserved even in a registry without the
     /// module, as the Transport's does.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: resolves a module ID read from saved data (ADR-0080)"
+    )]
     pub fn is_scale_kind(&self, kind: &str) -> bool {
         let id = kind.split('@').next().unwrap_or(kind);
         self.get(id)
@@ -502,6 +601,10 @@ impl Registry {
     /// A patch saved with an older version still resolves (migrations are
     /// the patch loader's job). A newer version than the registry knows is
     /// an error.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: resolves a module ID read from saved data (ADR-0080)"
+    )]
     pub fn resolve(&self, kind: &str) -> Result<&'static ModuleDescriptor, LoomError> {
         let parsed = ModuleKind::parse(kind)?;
         let descriptor = self

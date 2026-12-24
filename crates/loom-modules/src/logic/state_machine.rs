@@ -6,6 +6,7 @@ use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    output_index, param_index,
 };
 use loom_dsp::phase::fraction;
 
@@ -171,15 +172,17 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
         transition("state8_event4", "State 8, event 4", 0.0),
     ],
     role: ModuleRole::Dsp(|_| Box::new(StateMachine::new())),
+    // The lamps beside the gates show the state, so it has no readout.
     panel: Panel::new(
-        12,
-        2,
+        6,
+        3,
         &[
-            Widget::number(0, 0, "states"),
-            Widget::readout(6, 0, 3, "state"),
-            Widget::light(9, 0, "changed"),
+            Widget::face(0, 0, 0, 0, &STATE_MACHINE_FACE),
+            Widget::number(0, 0, "states").wide(6),
+            Widget::light(0, 0, "changed").beside("changed"),
         ],
-    ),
+    )
+    .beside_ports(),
     displays: &[
         DisplaySpec {
             name: "state",
@@ -207,6 +210,26 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// State Machine's face: a lamp beside each gate, lit for the state it is
+/// in (module-faces.md, The lamp column). Its place comes from the gates,
+/// not from the panel grid, so it declares no size there.
+static STATE_MACHINE_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
+    kind: loom_core::FaceKind::Lamps,
+    handles: &[],
+    reads: &["state"],
+    mode: None,
+    draws: loom_core::FaceDraw::Lamps(loom_core::LampsDraw {
+        outputs: true,
+        first: 0,
+        cells: loom_core::LampCells::Count("states"),
+        lit: loom_core::LampLit::Port("state"),
+        fade: None,
+        noun: "states",
+        words: loom_core::LampWords::Numbered("State"),
+        off: None,
+    }),
+};
+
 /// State for `loom.logic.state-machine`.
 #[derive(Clone)]
 struct StateMachine {
@@ -222,10 +245,10 @@ struct StateMachine {
 }
 
 impl StateMachine {
-    const STATES: usize = STATE_MACHINE.param_index("states").unwrap();
-    const FIRST_MOVE: usize = STATE_MACHINE.param_index("state1_event1").unwrap();
-    const STATE_OUT: usize = STATE_MACHINE.output_index("state").unwrap();
-    const CHANGED: usize = STATE_MACHINE.output_index("changed").unwrap();
+    const STATES: usize = param_index!(STATE_MACHINE, "states");
+    const FIRST_MOVE: usize = param_index!(STATE_MACHINE, "state1_event1");
+    const STATE_OUT: usize = output_index!(STATE_MACHINE, "state");
+    const CHANGED: usize = output_index!(STATE_MACHINE, "changed");
 
     /// In State 1, with the default moves.
     fn new() -> Self {

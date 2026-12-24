@@ -3,8 +3,14 @@
 //! screen the telemetry watches. The watcher threads are in `watching.rs`,
 //! and the timers and frames are deadlines (`timers.rs`).
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
+
 use crate::{App, FileAction, Message, lights};
-use loom_core::ModuleId;
+use loom_core::{ModuleId, display};
+use loom_modules::pitch;
 use loom_ui_core::{Event, Key, KeyEvent};
 
 /// A light to watch before its source is known: its key, the module and
@@ -30,7 +36,7 @@ fn text_lights(id: u32, d: &loom_core::ModuleDescriptor) -> Vec<Wanted> {
         .iter()
         .enumerate()
         .take(loom_core::MAX_DISPLAYS)
-        .filter(|(_, spec)| spec.kind == loom_core::DisplayKind::Level)
+        .filter(|(_, spec)| spec.kind.is_latest())
         .map(|(index, spec)| {
             (
                 (id, lights::TEXTS, index),
@@ -39,6 +45,22 @@ fn text_lights(id: u32, d: &loom_core::ModuleDescriptor) -> Vec<Wanted> {
                 Some(spec.range),
                 false,
             )
+        })
+        .collect()
+}
+
+/// What a turning crossing grid reads, under its own widget `index`: its
+/// rotation, the one a fade leaves, and the mix, each compared as a
+/// readout is (panel-widgets.md, Crossing grid, Rotation).
+fn turn_reads(id: u32, index: usize, turns: loom_core::Turns, d: &loom_core::ModuleDescriptor) -> Vec<Wanted> {
+    turns
+        .names()
+        .iter()
+        .enumerate()
+        .filter_map(|(read, name)| {
+            let display = d.display_index(name)?;
+            let range = d.displays[display].range;
+            Some(((id, index, read), (ModuleId(id), display), None, Some(range), false))
         })
         .collect()
 }
@@ -96,18 +118,24 @@ impl App {
                 let d = node.descriptor;
                 let widgets = d.panel.widgets.iter().enumerate();
                 let lights = widgets.flat_map(move |(index, w)| {
-                    // A face reads each display value it shows, under its
-                    // own widget and the read's index (module-faces.md, A
-                    // face as a panel widget). A value changes by any
-                    // amount, so it is compared as a readout is, exactly,
-                    // at most every 100 ms. A response curve's read and a
-                    // taps face's are their bands (The band).
+                    // A face reads each display value it shows, under its own widget and the
+                    // read's index (module-faces.md, A face as a panel widget). A value changes
+                    // by any amount, so it is compared as a readout is, exactly, at most every
+                    // 100 ms. A response curve's read and a taps face's are their bands (The band).
                     if let Some(face) = w.face_spec() {
                         let band = match face.draws {
                             loom_core::FaceDraw::ResponseCurve { .. } | loom_core::FaceDraw::Taps { .. } => true,
                             loom_core::FaceDraw::Measured { .. }
                             | loom_core::FaceDraw::NumberLine { .. }
-                            | loom_core::FaceDraw::PhaseRing { .. } => false,
+                            | loom_core::FaceDraw::PhaseRing { .. }
+                            | loom_core::FaceDraw::Chain { .. }
+                            | loom_core::FaceDraw::Body { .. }
+                            | loom_core::FaceDraw::Contour(_)
+                            | loom_core::FaceDraw::Bar(_)
+                            | loom_core::FaceDraw::Lamps(_)
+                            | loom_core::FaceDraw::Transfer(_)
+                            | loom_core::FaceDraw::Waveform(_)
+                            | loom_core::FaceDraw::TimeTrace(_) => false,
                         };
                         return face
                             .reads
@@ -118,16 +146,50 @@ impl App {
                                 // A trigger, as Phase Trigger's lamp reads,
                                 // fades and holds as a trigger light does.
                                 let spec = &d.displays[display];
-                                let readout = (spec.kind != loom_core::DisplayKind::Trigger).then_some(spec.range);
-                                Some(((id, index, read), (module, display), None, readout, band))
+                                let swings = swings(face.draws, name);
+                                // A taps face's band is its time; its edge
+                                // is no band.
+                                let band = band && !swings;
+                                let readout =
+                                    (spec.kind != loom_core::DisplayKind::Trigger && !swings).then_some(spec.range);
+                                let range = in_own_range(face.draws).then_some(spec.range);
+                                Some(((id, index, read), (module, display), range, readout, band))
                             })
+                            // A contour face also reads its place from each
+                            // voice, and the count, as lights from
+                            // `VOICE_READS` on (telemetry.md, Voice values).
+                            .chain(
+                                crate::faces::contour::voice_reads(face, d)
+                                    .into_iter()
+                                    .flat_map(|display| {
+                                        let range = Some(d.displays[display].range);
+                                        (0..=loom_core::MAX_VOICE_VALUES).map(move |voice| {
+                                            let read = crate::faces::contour::VOICE_READS + voice;
+                                            ((id, index, read), (module, display), range, None, false)
+                                        })
+                                    }),
+                            )
                             .collect::<Vec<_>>();
+                    }
+                    if let Some(turns) = w.crossing_spec().and_then(|spec| spec.turns) {
+                        return turn_reads(id, index, turns, d);
                     }
                     // A step grid reads each lane's playing step, under
                     // its own widget and the lane's index, compared by
                     // whole steps (panel-widgets.md, Step grid, Playing
                     // step).
                     if let loom_core::WidgetKind::Grid { spec } = w.kind {
+                        // One that draws one lane at a time reads which.
+                        // The same entry as `chord_scale_light`'s.
+                        if let Some(choice) = spec.one_of {
+                            return (d.display_index(choice.display))
+                                .map(|display| {
+                                    let range = Some(d.displays[display].range);
+                                    ((id, index, 0), (module, display), range, None, false)
+                                })
+                                .into_iter()
+                                .collect::<Vec<_>>();
+                        }
                         return spec
                             .lanes
                             .iter()
@@ -137,6 +199,19 @@ impl App {
                                 let range = Some(d.displays[display].range);
                                 Some(((id, index, lane), (module, display), range, None, false))
                             })
+                            .collect::<Vec<_>>();
+                    }
+                    // A curve reads its live position, a display value
+                    // from 0 to 1, under its own widget, as a light at its
+                    // brightness is read: 256 steps, and while motion is
+                    // reduced at most once a quarter second
+                    // (panel-widgets.md, Curve, Live position).
+                    if let loom_core::WidgetKind::Curve { spec } = w.kind {
+                        return spec
+                            .position
+                            .and_then(|name| d.display_index(name))
+                            .map(|display| ((id, index, 0), (module, display), None, None, false))
+                            .into_iter()
                             .collect::<Vec<_>>();
                     }
                     // A data widget's name is its slot's, which may also
@@ -169,10 +244,35 @@ impl App {
             .chain(self.chord_scale_light())
             .filter_map(|(light, (module, display), range, readout, face)| {
                 let source = self.session.controller.display_source(module, display)?;
+                // A contour face's voice lights read one voice each.
+                let source = match light.2.checked_sub(crate::faces::contour::VOICE_READS) {
+                    Some(voice) if light.1 != lights::TEXTS => source.voice(voice)?,
+                    _ => source,
+                };
                 let playing = graph
                     .node(module)
                     .and_then(|node| node.descriptor.panel.widgets.get(light.1))
-                    .is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
+                    .is_some_and(|w| {
+                        // A contour's place and its voices step as a
+                        // playing step does (module-faces.md, One voice),
+                        // and so do a lamp column's lit port and a crossing
+                        // grid's turn (panel-widgets.md, Crossing grid).
+                        let contour = w.face_spec().is_some_and(|face| {
+                            matches!(
+                                face.draws,
+                                loom_core::FaceDraw::Contour(_)
+                                    | loom_core::FaceDraw::Bar(_)
+                                    | loom_core::FaceDraw::Lamps(_)
+                            )
+                        });
+                        contour
+                            || matches!(
+                                w.kind,
+                                loom_core::WidgetKind::Grid { .. }
+                                    | loom_core::WidgetKind::Ring { .. }
+                                    | loom_core::WidgetKind::Crossings { .. }
+                            )
+                    });
                 Some(lights::Entry {
                     light,
                     source,
@@ -194,12 +294,12 @@ impl App {
         })
     }
 
-    /// The patch's Scale module's `active` readout, watched wherever its
+    /// The patch's Scale module's `active` display, watched wherever its
     /// tile is while any Chord has chord lists: the Root list offers the
     /// active scale's steps, so a scale switched by a cable reaches the
     /// lists even with the Scale module off screen and nothing else moving
     /// (p2-modules.md, The chord picker). On screen, it is the same light
-    /// as the readout's own, so it is watched once.
+    /// as its grid's own, so it is watched once.
     fn chord_scale_light(&self) -> Option<Wanted> {
         let graph = self.session.controller.graph();
         let lists = graph
@@ -210,16 +310,14 @@ impl App {
         }
         let id = graph.scale_module()?;
         let d = graph.node(id)?.descriptor;
-        let display = d.display_index("active")?;
-        let (index, w) =
-            (d.panel.widgets.iter().enumerate()).find(|(_, w)| w.reads_display() && w.bind() == "active")?;
-        Some((
-            (id.0, index, 0),
-            (id, display),
-            lights::range(d, w),
-            lights::readout(d, w),
-            false,
-        ))
+        let active = display!(pitch::SCALE, "active");
+        let display = active.is_of(d).then(|| active.index())?;
+        let index = d.panel.widgets.iter().position(|w| match w.kind {
+            loom_core::WidgetKind::Grid { spec } => (spec.one_of).is_some_and(|choice| choice.display == active.name()),
+            _ => false,
+        })?;
+        let range = Some(d.displays[display].range);
+        Some(((id.0, index, 0), (id, display), range, None, false))
     }
 
     /// The trigger lights on the watched list now.
@@ -439,8 +537,39 @@ pub(crate) fn window_message(event: &loom_ui::WindowEvent) -> Option<Message> {
         // The update reads the new setting from its context; the message
         // only runs one, so the canvas and Preferences follow it.
         loom_ui::WindowEvent::Motion(_) => Some(Message::SystemMotion),
+        loom_ui::WindowEvent::Contrast(_) => Some(Message::SystemContrast),
         _ => None,
     }
+}
+
+/// True for a face's read that moves all the time, so it is read as a
+/// light's brightness is, by steps, which reduced motion holds for 250 ms:
+/// a body's swing, its wires, and the hand; a contour's voice; the bar's
+/// place, as the transport moves through it; a taps face's running edge;
+/// a transfer face's level and reduction, which its dot follows; and a
+/// waveform's phase.
+fn swings(draws: loom_core::FaceDraw, name: &str) -> bool {
+    match draws {
+        loom_core::FaceDraw::Body {
+            swing, rattle, moves, ..
+        } => swing == name || rattle == Some(name) || moves == Some(name),
+        loom_core::FaceDraw::Contour(draw) => draw.place == name,
+        loom_core::FaceDraw::Bar(draw) => draw.place() == Some(name),
+        loom_core::FaceDraw::Taps { edge, .. } => edge == Some(name),
+        loom_core::FaceDraw::Transfer(draw) => draw.level == name || draw.reduction == name,
+        loom_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),
+        _ => false,
+    }
+}
+
+/// True for a face whose reads are compared in their own range, by steps:
+/// a contour's place and a bar's place run past 1 (a bar's by steps of its
+/// unit range, 1/256 of a bar), and a transfer face's levels are in dB.
+fn in_own_range(draws: loom_core::FaceDraw) -> bool {
+    matches!(
+        draws,
+        loom_core::FaceDraw::Contour(_) | loom_core::FaceDraw::Bar(_) | loom_core::FaceDraw::Transfer(_)
+    )
 }
 
 #[cfg(test)]

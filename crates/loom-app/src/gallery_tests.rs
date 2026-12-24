@@ -29,6 +29,8 @@ use crate::preferences::{Preferences, ReducedMotion};
 use crate::ui_test::Ui;
 use crate::{App, Args};
 use loom_canvas::FrameRecord;
+use loom_core::data_index;
+use loom_modules::{note, test_modules};
 use loom_style::DARK;
 use loom_style::measure::Vision;
 use loom_test::TempDir;
@@ -322,7 +324,6 @@ fn frame_lines(view: &str, record: &FrameRecord, lines: &mut Vec<String>) {
     lines.push(format!("{view}.camera {x} {y} {zoom}"));
     let [r, g, b, a] = record.background;
     lines.push(format!("{view}.background {}", hex(Color { r, g, b, a })));
-    lines.push(format!("{view}.cable_dim {}", record.cable_dim));
     for list in &record.lists {
         for item in &list.items {
             let mut line = format!("{view}.{}", list.name);
@@ -529,8 +530,9 @@ fn file_text(name: &str, lines: &[String]) -> String {
 const FILTER: u32 = 2;
 
 /// Each role, with the name its gallery button carries.
-const ROLES: [(crate::style::Role, &str); 4] = [
+const ROLES: [(crate::style::Role, &str); 5] = [
     (crate::style::Role::Primary, "Primary"),
+    (crate::style::Role::Lit, "Lit"),
     (crate::style::Role::Secondary, "Secondary"),
     (crate::style::Role::Danger, "Danger"),
     (crate::style::Role::Plain, "Plain"),
@@ -570,6 +572,7 @@ fn buttons(view: &mut loom_ui::View) {
         Element::column(ROLES.map(|(role, name)| {
             let off: &'static str = match name {
                 "Primary" => "Primary off",
+                "Lit" => "Lit off",
                 "Secondary" => "Secondary off",
                 "Danger" => "Danger off",
                 _ => "Plain off",
@@ -664,7 +667,7 @@ fn step_grid(g: &mut Gallery, zoom: f32) -> Recording {
 /// grid, Playing step). Step 4 is an off gate, step 1 an on gate, filled.
 fn playing_step(g: &mut Gallery, step: f32, zoom: f32) -> Recording {
     let id = sequence_grid(g, zoom);
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     let grid = widgets
         .iter()
         .position(|w| w.data_slot() == Some("pattern"))
@@ -684,9 +687,7 @@ fn playing_step(g: &mut Gallery, step: f32, zoom: f32) -> Recording {
 fn attribute_grid(g: &mut Gallery, shows: loom_canvas::GridAttribute, zoom: f32) -> Recording {
     use loom_core::{ModuleId, Pattern, SlotData, Step};
     let id = sequence_grid(g, zoom);
-    let slot = loom_modules::test_modules::SEQUENCE
-        .data_index("pattern")
-        .expect("the slot");
+    let slot = data_index!(test_modules::SEQUENCE, "pattern");
     let app = g.ui.app_mut();
     let Some(SlotData::Pattern(pattern)) = app
         .session
@@ -715,12 +716,44 @@ fn attribute_grid(g: &mut Gallery, shows: loom_canvas::GridAttribute, zoom: f32)
             SlotData::Pattern(std::sync::Arc::new(marked)),
         )])
         .expect("the pattern");
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     let picker = widgets
         .iter()
         .position(|w| w.shows_grid() == Some("pattern"))
         .expect("the picker");
     app.pick_app_list(id, picker, shows.index(), 0);
+    app.refresh_values();
+    let _ = g.ui.redraw();
+    record(g)
+}
+
+/// [`step_grid`] at `zoom`, with its one-lane Scale grid, 12 steps long,
+/// holding gates on at steps 1, 2, 3, 13, and 15: the row ends at step 12,
+/// and the two past it draw nothing and keep their data
+/// (panel-widgets.md, Step grid, Cells).
+fn short_grid(g: &mut Gallery, zoom: f32) -> Recording {
+    use loom_core::{ModuleId, Pattern, SlotData, Step};
+    let id = sequence_grid(g, zoom);
+    let slot = data_index!(test_modules::SEQUENCE, "scale");
+    let app = g.ui.app_mut();
+    // A slot at its default holds nothing and plays its default.
+    let SlotData::Pattern(pattern) = SlotData::played_default(&test_modules::SEQUENCE.data[slot]) else {
+        panic!("the scale");
+    };
+    let on = |p: Pattern, at| {
+        let step = Step {
+            on: true,
+            ..p.step(0, at)
+        };
+        p.with_step(0, at, step)
+    };
+    let kept = on((*pattern).clone(), 12)
+        .and_then(|p| on(p, 14))
+        .expect("a pattern that fits the slot");
+    app.session
+        .controller
+        .set_data_all(vec![(ModuleId(id), slot, SlotData::Pattern(std::sync::Arc::new(kept)))])
+        .expect("the pattern");
     app.refresh_values();
     let _ = g.ui.redraw();
     record(g)
@@ -770,7 +803,7 @@ fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
     let id = app
         .session
         .controller
-        .add_module("test.sequence")
+        .add_module(&test_modules::SEQUENCE)
         .expect("the test modules");
     // Clear of the patch's transport tile.
     app.session.positions.insert(id.0, (600.0, 0.0));
@@ -803,9 +836,7 @@ fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
         .try_fold(Pattern::empty(), |p, (lane, at, s)| p.with_step(lane, at, s))
         .and_then(|p| p.with_chord(3, 1, Some(chord.into())))
         .expect("a pattern that fits the slot");
-    let slot = loom_modules::test_modules::SEQUENCE
-        .data_index("pattern")
-        .expect("the slot");
+    let slot = data_index!(test_modules::SEQUENCE, "pattern");
     app.session
         .controller
         .set_data_all(vec![(id, slot, SlotData::Pattern(std::sync::Arc::new(pattern)))])
@@ -821,14 +852,14 @@ fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
 fn chord_grid(g: &mut Gallery, entries: &[(usize, loom_core::ChordEntry)], zoom: f32) -> Recording {
     use loom_core::{Pattern, SlotData};
     let app = g.ui.app_mut();
-    let id = app.session.controller.add_module("loom.note.chord").expect("Chord");
+    let id = app.session.controller.add_module(&note::CHORD).expect("Chord");
     // Clear of the patch's transport tile.
     app.session.positions.insert(id.0, (600.0, 0.0));
     app.commit();
     let pattern = (entries.iter())
         .try_fold(Pattern::empty(), |p, &(step, entry)| p.with_chord(0, step, Some(entry)))
         .expect("a pattern that fits the slot");
-    let slot = loom_modules::note::CHORD.data_index("chords").expect("the slot");
+    let slot = data_index!(note::CHORD, "chords");
     app.session
         .controller
         .set_data_all(vec![(id, slot, SlotData::Pattern(std::sync::Arc::new(pattern)))])
@@ -951,6 +982,17 @@ fn views() -> Vec<View> {
             },
         },
         View {
+            name: "mute",
+            shows: &["two-state buttons standing up and pressed in"],
+            patch: Some("gallery-mute.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                look(g, Point::new(-20.0, -20.0), 1.0);
+                record(g)
+            },
+        },
+        View {
             name: "detail-full",
             shows: &["detail: full"],
             patch: Some("gallery-three.ron"),
@@ -970,11 +1012,14 @@ fn views() -> Vec<View> {
             },
         },
         View {
-            name: "detail-jacks",
-            shows: &["detail: header and jacks"],
+            // Past the Reduced step the patch canvas shows icons view, which
+            // takes the header-and-jacks step's place (zoom-to-icons.md).
+            // Motion is reduced so the change is whole at once.
+            name: "icons",
+            shows: &["detail: icons view"],
             patch: Some("gallery-three.ron"),
             test_modules: false,
-            reduced: false,
+            reduced: true,
             build: |g| detail(g, DARK.detail_zooms().reduced * 0.8),
         },
         View {
@@ -1047,10 +1092,17 @@ fn views() -> Vec<View> {
                 g.ui.app_mut().session.selection = [FILTER].into_iter().collect();
                 let _ = g.ui.redraw();
                 let mut tabs = 0;
+                // Tab to the first value box, then Enter opens its field,
+                // holding the value, all of it selected.
                 while !g.ui.text_field_focused() {
-                    let _ = g.ui.tap(Key::Tab, Modifiers::NONE);
+                    let on_box = g.ui.runtime().focused().is_some_and(|part| {
+                        part.is_under(&loom_ui_core::UiId::panel("inspector")) && part.to_string().ends_with("/value")
+                    });
+                    let key = if on_box { Key::Enter } else { Key::Tab };
+                    let _ = g.ui.tap(key, Modifiers::NONE);
+                    let _ = g.ui.redraw();
                     tabs += 1;
-                    assert!(tabs < 100, "Tab reaches an inspector field");
+                    assert!(tabs < 100, "Tab reaches an inspector value box");
                 }
                 record(g)
             },
@@ -1112,6 +1164,51 @@ fn views() -> Vec<View> {
             build: |g| {
                 three(g);
                 g.ui.app_mut().session.selection = [FILTER].into_iter().collect();
+                let _ = g.ui.redraw();
+                record(g)
+            },
+        },
+        View {
+            name: "outline",
+            shows: &["the Outline tab: 32 px rows, the current row raised with a line at its left"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                three(g);
+                g.ui.app_mut().session.selection = [FILTER].into_iter().collect();
+                g.ui.send(crate::Message::Matrix(crate::matrix::Event::Tab(
+                    crate::matrix::Tab::Outline,
+                )));
+                let _ = g.ui.redraw();
+                record(g)
+            },
+        },
+        View {
+            name: "matrix",
+            shows: &["the Matrix tab: cards with no outline and sunk cells, the chosen one with a line at its left"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                three(g);
+                let lfo = loom_core::OutputRef {
+                    module: loom_core::ModuleId(1),
+                    port: 0,
+                };
+                g.ui.app_mut().edit(|app| {
+                    let controller = &mut app.session.controller;
+                    let cutoff = loom_core::param_index!(loom_modules::filter::SVF, "cutoff");
+                    let gain = loom_core::param_index!(loom_modules::level::AMP, "gain");
+                    for (module, param, depth) in [(FILTER, cutoff, 0.4), (3, gain, -0.25)] {
+                        let module = loom_core::ModuleId(module);
+                        controller.add_assignment(lfo, module, param, depth).unwrap();
+                    }
+                    app.commit();
+                });
+                g.ui.send(crate::Message::Matrix(crate::matrix::Event::Tab(
+                    crate::matrix::Tab::Matrix,
+                )));
                 let _ = g.ui.redraw();
                 record(g)
             },
@@ -1263,6 +1360,17 @@ fn views() -> Vec<View> {
             test_modules: true,
             reduced: false,
             build: |g| step_grid(g, 1.0),
+        },
+        View {
+            name: "step-grid-short",
+            shows: &[
+                "a one-lane grid 12 steps long draws 12 cells and nothing after them, in a tile as wide as at 16",
+                "gates on at steps 13 and 15 are kept and not drawn",
+            ],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| short_grid(g, 1.0),
         },
         View {
             name: "chord-cells",
@@ -1504,6 +1612,86 @@ fn views() -> Vec<View> {
             },
         },
         View {
+            name: "file-menu",
+            shows: &["the File menu"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                let _ = g.ui.click_at(&crate::toolbar::toolbar_id().with("file"));
+                let _ = g.ui.redraw();
+                assert!(g.ui.app().overlays.bar_menu().is_some(), "the File menu is open");
+                record(g)
+            },
+        },
+        View {
+            name: "file-recent",
+            shows: &[
+                "File with its Open recent submenu beside it, from the pointer",
+                "folders from \"~\", one cut in its middle, and a missing patch dimmed",
+            ],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                // The repository stands for the home folder, so the rows read
+                // the same on every machine.
+                let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../..")
+                    .canonicalize()
+                    .expect("the repository");
+                let patches = home.join("patch-library/patches");
+                let deep = home.join("sketches/two-thousand-twenty-six/winter/long-evening-drones/second-takes");
+                let recent = &mut g.ui.app_mut().rig.recent;
+                recent.set_home(Some(home.clone()));
+                recent.remember(&deep.join("Lost tape.ron")).expect("in memory");
+                for name in ["chaos-groove.ron", "auto-pan.ron", "analog-taps.ron"] {
+                    recent.remember(&patches.join(name)).expect("in memory");
+                }
+                let _ = g.ui.click_at(&crate::toolbar::toolbar_id().with("file"));
+                let _ = g.ui.redraw();
+                let _ = g.ui.click_at(&crate::menus::open_recent_id());
+                let _ = g.ui.redraw();
+                assert!(g.ui.app().overlays.submenu().is_some(), "the submenu is open");
+                record(g)
+            },
+        },
+        // The whole window as the app starts: the first thing a player sees
+        // (designer, 2026-12-19). The sidebar is closed, as it is at every
+        // start, and the new patch shows its hint (visual-system.md, The
+        // empty patch).
+        View {
+            name: "start",
+            shows: &["the window as the app starts"],
+            patch: None,
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                // The harness opens the sidebar for the other views; the app
+                // starts with it closed.
+                if g.ui.app().sidebar_open {
+                    g.ui.send(crate::Message::ToggleSidebar);
+                    let _ = g.ui.redraw();
+                }
+                assert!(!g.ui.app().sidebar_open, "the sidebar is closed");
+                assert!(g.ui.app().level_is_new(), "a new patch");
+                record(g)
+            },
+        },
+        View {
+            name: "view-menu",
+            shows: &["the View menu"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                let _ = g.ui.click_at(&crate::toolbar::toolbar_id().with("view"));
+                let _ = g.ui.redraw();
+                assert!(g.ui.app().overlays.bar_menu().is_some(), "the View menu is open");
+                record(g)
+            },
+        },
+        View {
             name: "panel-meter",
             shows: &["the meter that a highlighted menu item names"],
             patch: Some("gallery-edit.ron"),
@@ -1524,12 +1712,14 @@ fn views() -> Vec<View> {
         let _ = role;
         let hovered: (&'static str, fn(&mut Gallery) -> Recording) = match name {
             "Primary" => ("buttons-primary-hovered", |g| button_in(g, "Primary", false)),
+            "Lit" => ("buttons-lit-hovered", |g| button_in(g, "Lit", false)),
             "Secondary" => ("buttons-secondary-hovered", |g| button_in(g, "Secondary", false)),
             "Danger" => ("buttons-danger-hovered", |g| button_in(g, "Danger", false)),
             _ => ("buttons-plain-hovered", |g| button_in(g, "Plain", false)),
         };
         let pressed: (&'static str, fn(&mut Gallery) -> Recording) = match name {
             "Primary" => ("buttons-primary-pressed", |g| button_in(g, "Primary", true)),
+            "Lit" => ("buttons-lit-pressed", |g| button_in(g, "Lit", true)),
             "Secondary" => ("buttons-secondary-pressed", |g| button_in(g, "Secondary", true)),
             "Danger" => ("buttons-danger-pressed", |g| button_in(g, "Danger", true)),
             _ => ("buttons-plain-pressed", |g| button_in(g, "Plain", true)),
@@ -1559,6 +1749,14 @@ fn views() -> Vec<View> {
         reduced: false,
         build: |g| restore_question(g, crate::style::WINDOW_MIN),
     });
+    views.push(View {
+        name: "question-focus",
+        shows: &["the focus ring on a question's safe answer"],
+        patch: None,
+        test_modules: false,
+        reduced: false,
+        build: question_focus,
+    });
     views
 }
 
@@ -1578,6 +1776,33 @@ fn restore_question(g: &mut Gallery, size: loom_ui_core::Size) -> Recording {
     record(g)
 }
 
+/// Closes an untitled patch with a change, so the app asks whether to save
+/// it, by its own route: the question takes the focus to its safe answer,
+/// with a ring (ui-layer.md, section 6, rule 4). A question put up by hand,
+/// as [`restore_question`] does, is dropped by the next update, so that view
+/// shows no focus.
+fn question_focus(g: &mut Gallery) -> Recording {
+    g.ui.app_mut().edit(|app| {
+        app.session
+            .controller
+            .add_module(&loom_modules::osc::SINE)
+            .expect("a sine added");
+        app.commit();
+    });
+    g.ui.send(crate::Message::File(crate::FileAction::Close));
+    let _ = g.ui.redraw();
+    let save =
+        g.ui.app()
+            .overlays
+            .question
+            .as_ref()
+            .map(crate::question::Question::highlighted_id);
+    let save = save.expect("the save question is open");
+    let ring = g.ui.runtime().focus_ring().map(|(id, _)| id);
+    assert_eq!(ring, Some(save), "the ring on the safe answer");
+    record(g)
+}
+
 /// Builds and records `view`.
 fn draw(view: &View) -> Recording {
     let mut g = open(view.patch, view.test_modules, view.reduced);
@@ -1589,13 +1814,20 @@ fn draw(view: &View) -> Recording {
 /// selection or caret, is placed by a font's measure, so a run on one
 /// machine catches what would move on another (visual-system.md, How CI
 /// compares the gallery; #949, the Windows and Linux runs of #968).
+///
+/// The two draws in one process also show that each view records the same
+/// twice: a view that hangs on the wall clock, a thread's timing, or a
+/// map's order differs between them. When they differ, a third draw with
+/// the interface font tells the two faults apart.
 fn no_view_reads_a_font(part: usize) {
     let mut failed = Vec::new();
     for view in views_in_part(part) {
         let interface = draw(&view).lines;
         let mut g = open_with(view.patch, view.test_modules, view.reduced, true);
         let monospace = (view.build)(&mut g).lines;
-        if interface != monospace {
+        if interface != monospace && draw(&view).lines != interface {
+            failed.push(format!("{}: records differently each time", view.name));
+        } else if interface != monospace {
             let at = interface.iter().zip(&monospace).position(|(a, b)| a != b);
             let line = at.map_or_else(
                 || format!("{} lines, {} in monospace", interface.len(), monospace.len()),
@@ -1755,7 +1987,7 @@ fn a_fields_selection_takes_the_fixed_measure() {
     let Some(Painted::Quad(selection)) = painted.get(start + 1) else {
         panic!("the selection's box first in the field's layer");
     };
-    let Some(Painted::Text { text, run }) = painted.get(start + 2) else {
+    let Some(Painted::Text { text, run } | Painted::Spans { text, run, .. }) = painted.get(start + 2) else {
         panic!("the field's text after its selection");
     };
     assert_eq!(selection.fill, crate::style::SELECTION);
@@ -1766,45 +1998,6 @@ fn a_fields_selection_takes_the_fixed_measure() {
         measured,
         "it covers the text, by the fixed measure"
     );
-}
-
-/// Each view records the same twice, so no view hangs on the wall clock,
-/// a thread's timing, or a map's order.
-fn views_record_the_same_twice(part: usize) {
-    for view in views_in_part(part) {
-        assert_eq!(draw(&view).lines, draw(&view).lines, "{}", view.name);
-    }
-}
-
-/// [`views_record_the_same_twice`] in parts.
-mod every_gallery_view_records_the_same_twice {
-    use super::*;
-
-    const _: () = assert!(GALLERY_PARTS == 4, "one test per part");
-
-    /// The first part of the views.
-    #[test]
-    fn part_1() {
-        views_record_the_same_twice(0);
-    }
-
-    /// The second part of the views.
-    #[test]
-    fn part_2() {
-        views_record_the_same_twice(1);
-    }
-
-    /// The third part of the views.
-    #[test]
-    fn part_3() {
-        views_record_the_same_twice(2);
-    }
-
-    /// The fourth part of the views.
-    #[test]
-    fn part_4() {
-        views_record_the_same_twice(3);
-    }
 }
 
 /// The jacks view, with the filter's tile, and so its jacks, moved by `by`
@@ -2028,9 +2221,12 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "reduced motion: number line",
         "reduced motion: phase ring",
         "a preview's live shape",
+        "the File menu",
+        "the View menu",
+        "two-state buttons standing up and pressed in",
         "detail: full",
         "detail: reduced",
-        "detail: header and jacks",
+        "detail: icons view",
         "jacks: hollow and filled",
         "jacks: activity ring",
         "jacks: hovered row",
@@ -2055,6 +2251,8 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "the meter that a highlighted menu item names",
         "a step grid with every form of cell",
         "a step grid of one lane, with its caption",
+        "the window as the app starts",
+        "the focus ring on a question's safe answer",
     ];
     let views = views();
     for need in required {

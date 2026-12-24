@@ -1,5 +1,6 @@
 use super::*;
-use loom_core::{EngineConfig, OutputSafety, create_engine};
+use loom_core::{EngineConfig, OutputSafety, create_engine, input, output};
+use loom_modules::{io, midi};
 
 /// A note played on a virtual controller reaches the engine through
 /// `connect_midi_input`, and closing the connection releases it.
@@ -12,9 +13,10 @@ fn closing_a_real_input_releases_its_held_notes() {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(note, "gate", out, "in").unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(note, output!(midi::NOTE_IN, "gate"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let mut gate = || {
         let (mut left, mut right) = (vec![0.0; 256], vec![0.0; 256]);

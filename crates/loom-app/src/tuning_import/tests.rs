@@ -4,6 +4,8 @@ use crate::tests::app_args;
 use crate::ui_test::Ui;
 use crate::{FileAction, Message as AppMessage};
 use loom_core::scale::Tuning;
+use loom_core::{data_index, input, output, param, param_index};
+use loom_modules::{math, pitch};
 use loom_test::TempDir;
 use loom_ui_core::UiId;
 
@@ -26,7 +28,7 @@ fn scala(dir: &TempDir, file: &str, text: &str) -> PathBuf {
 /// undo.
 fn app_with_scale() -> (App, ModuleId) {
     let mut app = App::new(app_args());
-    let module = app.session.controller.add_module(loom_core::SCALE_MODULE).unwrap();
+    let module = app.session.controller.add_module(&pitch::SCALE).unwrap();
     app.commit();
     app.session.edits.history.clear();
     app.session.edits.history.mark_saved();
@@ -37,12 +39,12 @@ fn app_with_scale() -> (App, ModuleId) {
 
 /// The `tuning` slot's index.
 fn slot() -> usize {
-    loom_modules::pitch::SCALE.data_index("tuning").unwrap()
+    data_index!(pitch::SCALE, "tuning")
 }
 
 /// The `tuning` parameter's index.
 fn choice() -> usize {
-    loom_modules::pitch::SCALE.param_index("tuning").unwrap()
+    param_index!(pitch::SCALE, "tuning")
 }
 
 /// The tuning the patch plays now: the tables the controller builds for the
@@ -60,11 +62,18 @@ fn played(app: &App, module: ModuleId) -> Tuning {
 /// engine plays, not what the graph says. Gives the probe.
 fn quantiser_heard(app: &mut App) -> loom_core::ProbeId {
     let c = &mut app.session.controller;
-    let constant = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(constant, "value", (70.0 / 12_000.0) as f32).unwrap();
-    let quantiser = c.add_module("loom.pitch.quantise").unwrap();
-    c.connect_named(constant, "out", quantiser, "in").unwrap();
-    let out = c.output_ref(quantiser, "out").unwrap();
+    let constant = c.add_module(&math::CONSTANT).unwrap();
+    c.set(constant, param!(math::CONSTANT, "value"), (70.0 / 12_000.0) as f32)
+        .unwrap();
+    let quantiser = c.add_module(&pitch::QUANTISE).unwrap();
+    c.connect_ports(
+        constant,
+        output!(math::CONSTANT, "out"),
+        quantiser,
+        input!(pitch::QUANTISE, "in"),
+    )
+    .unwrap();
+    let out = c.output(quantiser, output!(pitch::QUANTISE, "out")).unwrap();
     let probe = c.add_probe(out, loom_core::ProbeKind::Meter).unwrap();
     app.commit();
     probe
@@ -110,7 +119,7 @@ fn an_import_is_one_undo_step() {
     assert_eq!(fake::asked().len(), 1, "one dialog");
     let imported = app.module_tuning(module).expect("imported").clone();
     assert_eq!(imported.name(), "19 equal");
-    assert_eq!(chosen(&app, module), loom_modules::pitch::IMPORTED as f32);
+    assert_eq!(chosen(&app, module), pitch::IMPORTED as f32);
     assert_eq!(played(&app, module), imported.tuning());
     assert_eq!(played(&app, module).count(), 19);
     assert_eq!(app.alerts.status(), "Imported \"19 equal\": 19 notes.");
@@ -236,7 +245,7 @@ fn clear_is_one_undo_step() {
         index: slot(),
     }));
     assert!(app.module_tuning(module).is_none());
-    assert_eq!(chosen(&app, module), loom_modules::pitch::IMPORTED as f32);
+    assert_eq!(chosen(&app, module), pitch::IMPORTED as f32);
     assert_eq!(played(&app, module), Tuning::EQUAL_12);
     assert_eq!(app.alerts.status(), "Cleared \"19 equal\". Imported plays 12 equal.");
     assert_eq!(heard(&mut app, probe), twelve);
@@ -268,7 +277,7 @@ fn a_cancel_changes_nothing() {
 #[test]
 fn imported_with_none_says_what_plays() {
     let (mut app, module) = app_with_scale();
-    app.set_param(module.0, choice(), loom_modules::pitch::IMPORTED as f32);
+    app.set_param(module.0, choice(), pitch::IMPORTED as f32);
     assert_eq!(app.alerts.status(), NONE_YET);
     assert_eq!(played(&app, module), Tuning::EQUAL_12);
     assert_eq!(
@@ -342,8 +351,7 @@ fn the_row_and_its_buttons_reach_a_screen_reader() {
     );
 
     assert_eq!(select_words(&mut ui, module), None, "12 equal says nothing more");
-    ui.app_mut()
-        .set_param(module.0, choice(), loom_modules::pitch::IMPORTED as f32);
+    ui.app_mut().set_param(module.0, choice(), pitch::IMPORTED as f32);
     ui.redraw();
     assert_eq!(select_words(&mut ui, module).as_deref(), Some("Imported, none yet"));
 
@@ -381,4 +389,124 @@ fn the_row_and_its_buttons_reach_a_screen_reader() {
         row_words(&mut ui, &panel),
         "Tuning file: BP cents, 2 notes, period 1901.955 cents"
     );
+}
+
+/// Importing a tuning, clearing it, and undoing an import lay out an open
+/// keys grid again, on the tile and in its larger view, though no parameter
+/// moves. The keys on a note the new tuning does not have go to the last one
+/// it has.
+#[test]
+fn a_keys_grid_follows_the_imported_tuning() {
+    use loom_canvas::{GridLayout, WidgetViewKind};
+    use loom_ui_core::Key;
+    let dir = TempDir::new("tuning-keys");
+    let pitches: String = (1..=53)
+        .map(|k| format!("{:.6}\n", 1200.0 * f64::from(k) / 53.0))
+        .collect();
+    let file = scala(&dir, "53.scl", &format!("53 equal\n53\n{pitches}"));
+    let (mut app, module) = app_with_scale();
+    let keys = app
+        .session
+        .controller
+        .add_module(&loom_modules::test_modules::KEYS)
+        .unwrap()
+        .0;
+    app.commit();
+    app.set_param(module.0, choice(), pitch::IMPORTED as f32);
+    let mut ui = Ui::with_app(app);
+    ui.centre_on(keys);
+    let _ = ui.redraw();
+    // The layout, its notes, and the notes the data holds, on the tile and
+    // in the larger view while it is open.
+    let shown = |ui: &Ui| {
+        let session = &ui.app().session;
+        let of = |scene: &loom_canvas::Scene, view| {
+            let tile = scene.module(keys)?;
+            let WidgetViewKind::Grid(grid) = &tile.panel.widgets[0].kind else {
+                panic!("the keys");
+            };
+            let data = session.data_widgets.views_in(view).grid(keys, 0).expect("cells");
+            assert_eq!(data.notes.as_ref().map(|notes| notes.names.len()), Some(data.drawn(0)));
+            Some((grid.layout, grid.steps, data.drawn(0)))
+        };
+        let tile = of(&session.scene, crate::canvas::View::Canvas);
+        (tile, of(&session.larger.scene, crate::canvas::View::Larger))
+    };
+    let twelve = Some((GridLayout::Keys, 12, 12));
+    let fifty_three = Some((GridLayout::NoteRow, 53, 53));
+    assert_eq!(shown(&ui), (twelve, None));
+    import(ui.app_mut(), module, &file);
+    let _ = ui.redraw();
+    assert_eq!(shown(&ui), (fifty_three, None));
+
+    // The keys go to the last note, which the clear takes away.
+    let grid = crate::a11y::tree::tile_id(keys).with("grid").with("scale");
+    let cell = |grid: &UiId, note: u64| grid.clone().with("lane").with(0_u64).with(note);
+    ui.a11y_action(&cell(&grid, 0), accesskit::Action::Focus);
+    let _ = ui.redraw();
+    let _ = ui.key_down(Key::End, false);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.data_widgets.views().first(keys, 0), 46);
+    let _ = ui.app_mut().send(AppMessage::Tuning(Message::Clear {
+        module: module.0,
+        index: slot(),
+    }));
+    let _ = ui.redraw();
+    let _ = ui.redraw();
+    assert_eq!(shown(&ui), (twelve, None));
+    assert_eq!(ui.app().session.data_widgets.views().first(keys, 0), 0);
+
+    // The same in an open larger view, whose dialog covers Clear: an undo
+    // takes the tuning away.
+    import(ui.app_mut(), module, &file);
+    let _ = ui.redraw();
+    ui.a11y_action(&grid.clone().with("expand"), accesskit::Action::Click);
+    let _ = ui.redraw();
+    let _ = ui.redraw();
+    assert_eq!(shown(&ui), (fifty_three, Some((GridLayout::Rows, 53, 53))));
+    let _ = ui.key_down(Key::End, false);
+    let _ = ui.redraw();
+    let _ = ui.app_mut().send(AppMessage::Undo);
+    let _ = ui.redraw();
+    let _ = ui.redraw();
+    assert_eq!(shown(&ui), (twelve, twelve));
+    let inside = crate::larger::body_id()
+        .with(u64::from(keys))
+        .with("grid")
+        .with("scale");
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&cell(&inside, 11)));
+}
+
+/// Clearing a tuning counts the scale again for what else is on screen: the
+/// Root list of a Chord offers a scale step for each note the patch plays
+/// now, with no step of the tuning that is gone.
+#[test]
+fn a_clear_counts_a_chord_s_scale_again() {
+    let dir = TempDir::new("tuning-chord");
+    let pitches: String = (1..=5).map(|k| format!("{:.1}\n", 240.0 * f64::from(k))).collect();
+    let file = scala(&dir, "5.scl", &format!("5 equal\n5\n{pitches}"));
+    let (mut app, module) = app_with_scale();
+    let chord = app.session.controller.add_module(&loom_modules::note::CHORD).unwrap();
+    app.commit();
+    // The Chord's own scale, which has every note in.
+    app.set_param(chord.0, param_index!(loom_modules::note::CHORD, "scale"), 1.0);
+    let root = (loom_modules::note::CHORD.panel.widgets.iter())
+        .position(|w| matches!(w.picks_chord(), Some((_, loom_core::ChordField::Root))))
+        .expect("a Root list");
+    let offered = |app: &App| {
+        let list = app.session.scene.module(chord.0).expect("the tile");
+        let loom_canvas::WidgetViewKind::Select { options, .. } = &list.panel.widgets[root].kind else {
+            panic!("a list");
+        };
+        let steps = options.iter().filter(|choice| choice.starts_with("Scale step"));
+        steps.count()
+    };
+    import(&mut app, module, &file);
+    assert_eq!(offered(&app), 5);
+    let _ = app.send(AppMessage::Tuning(Message::Clear {
+        module: module.0,
+        index: slot(),
+    }));
+    let twelve = 12.min(usize::from(loom_core::ChordRoot::MAX_DEGREE));
+    assert_eq!(offered(&app), twelve);
 }

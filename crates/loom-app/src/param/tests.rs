@@ -1,4 +1,5 @@
 use super::*;
+use loom_modules::{distort, level, mix};
 
 /// A parameter for test descriptors.
 const fn param(name: &'static str, min: f32, max: f32, default: f32, unit: &'static str) -> loom_core::ParamSpec {
@@ -55,7 +56,8 @@ fn formats_with_units() {
         "1000 Hz",
         "a value field keeps its precision"
     );
-    assert_eq!(format(&GAIN, 0.25), "0.250");
+    assert_eq!(format(&GAIN, 0.25), "0.25", "a span of 20 needs no third decimal");
+    assert_eq!(format_exact(&GAIN, 0.25), "0.250", "the typed field keeps its digits");
 }
 
 /// The UI's text for the Mixer's levels is what the spec shows, because this
@@ -63,10 +65,7 @@ fn formats_with_units() {
 /// mapping).
 #[test]
 fn the_mixer_levels_read_in_decibels() {
-    let mixer = loom_modules::ALL
-        .iter()
-        .find(|descriptor| descriptor.id == "loom.mix.mixer")
-        .expect("the Mixer is built in");
+    let mixer = &mix::MIXER;
     let level = mixer.params.iter().find(|spec| spec.name == "level1").expect("level1");
     assert_eq!(format(level, 1.0), "+0.0 dB");
     assert_eq!(format(level, 0.5), "−6.0 dB");
@@ -90,7 +89,7 @@ fn a_level_shows_one_decimal_and_its_sign() {
         assert_eq!(format(&gain, value), text);
         assert_eq!(crate::faces::value_words(&gain, value), text, "a face says the same");
     }
-    assert_eq!(format_exact(&gain, -0.938), "-0.938 dB");
+    assert_eq!(format_exact(&gain, -0.938), "\u{2212}0.938 dB");
     assert_eq!(spoken_value(&gain, -0.938), -0.9);
     let knee = param("knee", 0.0, 24.0, 6.0, "dB");
     assert_eq!(format(&knee, 6.0), "6.0 dB", "it is never negative");
@@ -140,7 +139,7 @@ fn a_fine_range_shows_four_decimals() {
     let fine = GAIN.in_range(FINE);
     assert_eq!(format(&fine, 0.0004), "0.0004");
     assert_eq!(format(&fine, 0.00041), "0.0004");
-    assert_eq!(format(&fine, -0.01), "-0.0100");
+    assert_eq!(format(&fine, -0.01), "\u{2212}0.0100");
     assert_eq!(
         format(&param("drift", -10.0, 10.0, 0.0, "st").in_range(FINE), 0.0004),
         "0.0004 st"
@@ -150,13 +149,18 @@ fn a_fine_range_shows_four_decimals() {
     assert_eq!(format(&finer, 0.0004), "0.0004");
 }
 
-/// Scale's factor on its finest range shows a depth of 0.002 as itself
+/// Scale's factor on its finest range shows a depth of 0.002 as itself,
+/// with its sign
 /// (control-ranges.md, Showing the value; ADR-0072).
 #[test]
 fn scales_fine_range_shows_a_small_depth() {
     let factor = scale_factor();
     assert_eq!(factor.options.ranges[0], FINE, "the finest range comes first");
-    assert_eq!(format(&factor.in_range(FINE), 0.002), "0.0020");
+    assert_eq!(
+        format(&factor.in_range(FINE), 0.002),
+        "+0.0020",
+        "signed, as a bipolar value"
+    );
 }
 
 /// Scale's factor, which offers every control range from -0.01 to 0.01 up
@@ -164,7 +168,7 @@ fn scales_fine_range_shows_a_small_depth() {
 fn scale_factor() -> &'static loom_core::ParamSpec {
     loom_modules::ALL
         .iter()
-        .find(|descriptor| descriptor.id == "loom.level.factor-offset")
+        .find(|descriptor| descriptor.id == level::SCALE.id)
         .and_then(|scale| scale.params.iter().find(|spec| spec.name == "factor"))
         .expect("Scale's factor")
 }
@@ -186,19 +190,28 @@ fn every_one_percent_step_changes_the_text() {
     }
 }
 
-/// Every span of 0.1 or more keeps today's text: 0 to 1 shows "1.00", and
-/// -0.1 to 0.1 shows 3 decimals.
+/// A value shows the decimals of its parameter's larger bound, and at
+/// least enough for a 1% step of the span, so every value of one parameter
+/// reads alike: 0 to 1 and -1 to 1 show 2 decimals, -0.1 to 0.1 shows 3.
 #[test]
-fn other_ranges_keep_todays_text() {
+fn a_parameters_values_read_alike() {
     let unit = GAIN.in_range(loom_core::ParamRange::new(0.0, 1.0));
     assert_eq!(format(&unit, 1.0), "1.00");
-    assert_eq!(format(&unit, 0.25), "0.250");
+    assert_eq!(format(&unit, 0.25), "0.25");
+    let both = GAIN.in_range(loom_core::ParamRange::new(-1.0, 1.0));
+    assert_eq!(format(&both, 0.0), "0.00", "as on Remap, beside 1.00");
+    assert_eq!(format(&both, -0.5), "\u{2212}0.50");
     let tenth = GAIN.in_range(loom_core::ParamRange::new(-0.1, 0.1));
     assert_eq!(format(&tenth, 0.05), "0.050");
     assert_eq!(format(&tenth, 0.0004), "0.000");
     let wide = GAIN.in_range(loom_core::ParamRange::new(-10.0, 10.0));
     assert_eq!(format(&wide, 5.0), "5.00");
-    assert_eq!(format(&GAIN, 0.0004), "0.000", "the full range too");
+    assert_eq!(format(&wide, 0.0), "0.00");
+    assert_eq!(format(&GAIN, 0.0004), "0.00", "the full range too");
+    let hertz = param("rate", 0.0, 1000.0, 1.0, "");
+    assert_eq!(format(&hertz, 440.0), "440");
+    assert_eq!(format(&hertz, 5.0), "5");
+    assert_eq!(format_exact(&hertz, 5.0), "5.00", "the typed field keeps its digits");
 }
 
 /// A whole number shows no decimals on any range, fine or not.
@@ -244,7 +257,10 @@ fn odd_spans_give_a_short_string() {
         let spec = ParamSpec { min, max, ..GAIN };
         for value in [0.0, 0.0004, 0.5, -0.5, f32::NAN] {
             let text = format(&spec, value);
-            assert!(!text.is_empty() && text.len() <= 8, "{min} to {max}, {value}: {text:?}");
+            assert!(
+                !text.is_empty() && text.chars().count() <= 8,
+                "{min} to {max}, {value}: {text:?}"
+            );
         }
     }
     let subnormal = ParamSpec {
@@ -328,7 +344,7 @@ fn a_centred_knob_shows_its_words() {
     assert_eq!(format(&spec, -0.4), "Dark 40%");
     assert_eq!(format(&spec, 0.0), "Flat");
     assert_eq!(format(&spec, 0.4), "Thin 40%");
-    assert_eq!(format_exact(&spec, -0.4), "-0.400");
+    assert_eq!(format_exact(&spec, -0.4), "\u{2212}0.400");
 }
 
 /// A time reads in the one format for seconds on a knob, keeps every digit
@@ -392,7 +408,7 @@ fn every_time_steps_and_types_back() {
 /// within one dB step (shapers.md, Parameters).
 #[test]
 fn a_drive_in_db_types_and_reads_back_in_db() {
-    let spec = &loom_modules::distort::shaper::SHAPER.params[1];
+    let spec = &distort::shaper::SHAPER.params[1];
     assert_eq!(spec.name, "drive");
     assert_eq!(format(spec, 0.25), "+9 dB");
     assert_eq!(format_exact(spec, 0.25), "+9 dB");
@@ -409,7 +425,7 @@ fn a_drive_in_db_types_and_reads_back_in_db() {
 /// Bit Reducer).
 #[test]
 fn bits_read_whole_and_type_in_tenths() {
-    let spec = &loom_modules::distort::reducer::REDUCER.params[0];
+    let spec = &distort::reducer::REDUCER.params[0];
     assert_eq!(spec.name, "bits");
     assert_eq!(format(spec, 8.0), "8 bits");
     assert_eq!(format(spec, 7.6), "8 bits");
@@ -422,4 +438,142 @@ fn bits_read_whole_and_type_in_tenths() {
         let back = spec.parse_value_text(&format_exact(spec, value)).unwrap();
         assert!((back - value).abs() < 1e-5, "{value} read back as {back}");
     }
+}
+
+/// A value just below 0 rounds to "0", never "-0", as an octave of -0.4
+/// would on a sheet's widest-text cell.
+#[test]
+fn a_value_just_below_zero_reads_as_zero() {
+    let octave = param("octave", -4.0, 4.0, 0.0, "").integer();
+    assert_eq!(format(&octave, -0.4), "0");
+    assert_eq!(format(&octave, -1.0), "\u{2212}1");
+    assert!(!format(&GAIN, -0.0001).starts_with('-'));
+}
+
+/// A coefficient typed from a book shows its 4 decimals on the tile as in
+/// the field, so the tile confirms what was typed: Biquad's "-1.8227".
+#[test]
+fn a_typed_coefficient_shows_its_digits() {
+    let spec = param("back1", -2.0, 2.0, 0.0, "").typed(4);
+    assert_eq!(format(&spec, -1.8227), "\u{2212}1.8227");
+    assert_eq!(format(&spec, 1.0), "1.0000");
+    assert_eq!(format_exact(&spec, -1.8227), "\u{2212}1.8227");
+}
+
+/// A choice's name shows a minus sign before a digit, and keeps a hyphen
+/// inside a word: "-1 to 1" reads "−1 to 1", "ping-pong" stays.
+#[test]
+fn a_choice_shows_a_minus_sign() {
+    assert_eq!(shown_name("-1 to 1"), "\u{2212}1 to 1");
+    assert_eq!(shown_name("0 to 1"), "0 to 1");
+    assert_eq!(shown_name("-10 to -1"), "\u{2212}10 to \u{2212}1");
+    assert_eq!(shown_name("ping-pong"), "ping-pong");
+    assert_eq!(shown_name("x-1"), "x-1");
+}
+
+/// A negative value shows the minus sign (U+2212), never a hyphen, so it
+/// does not stand apart from a digit of one width and read as a dash: the
+/// Envelope's curve at its minimum reads "−1.00". The field's exact text
+/// uses it too and types back to the value, and a screen reader still gets
+/// the negative number (ui-layer.md, section 8, rule 6).
+#[test]
+fn a_negative_value_uses_the_minus_sign() {
+    let curve = param("curve", -1.0, 1.0, 0.0, "");
+    let shown = format(&curve, -1.0);
+    assert_eq!(shown, "\u{2212}1.00");
+    assert!(!shown.contains('-'), "{shown:?}");
+    let exact = format_exact(&curve, -0.25);
+    assert_eq!(exact, "\u{2212}0.250");
+    assert_eq!(curve.read_value_text(&exact), Ok(-0.25));
+    assert_eq!(curve.read_value_text(&shown), Ok(-1.0));
+    let position = curve.normalize(-1.0);
+    assert_eq!(SliderNumber::parameter(&curve, position, None).value, -1.0);
+}
+
+/// A bipolar value shows its sign at every value, so 0 reads "+0.00"
+/// beside "+0.50" and "−0.50" and a crossing of zero never hides
+/// (module-faces.md, rule 8). A value just below 0 rounds to "+0.00",
+/// never "−0.00". The field shows the plus too and types back.
+#[test]
+fn a_bipolar_value_shows_its_sign() {
+    let offset = param("offset", -1.0, 1.0, 0.0, "").signed();
+    assert_eq!(format(&offset, 0.5), "+0.50");
+    assert_eq!(format(&offset, 0.0), "+0.00");
+    assert_eq!(format(&offset, -0.0001), "+0.00");
+    assert_eq!(format(&offset, -0.5), "\u{2212}0.50");
+    for value in [-1.0, -0.25, 0.0, 0.25, 1.0] {
+        let exact = format_exact(&offset, value);
+        assert!(!exact.starts_with(|c: char| c.is_ascii_digit()), "{exact:?}");
+        assert_eq!(offset.read_value_text(&exact), Ok(value), "{exact:?}");
+    }
+    let semitones = param("shift", -24.0, 24.0, 0.0, "st").integer().signed();
+    assert_eq!(format(&semitones, 0.0), "+0 st");
+    assert_eq!(format(&semitones, 7.0), "+7 st");
+    assert_eq!(format(&semitones, -7.0), "\u{2212}7 st");
+    assert_eq!(semitones.read_value_text("+7 st"), Ok(7.0));
+}
+
+/// A bipolar share reads as a signed percent, "+40%", "+0%", "−40%", and
+/// types back.
+#[test]
+fn a_bipolar_percent_shows_its_sign() {
+    let amount = param("amount", -1.0, 1.0, 0.0, "").percent().signed();
+    assert_eq!(format(&amount, 0.4), "+40%");
+    assert_eq!(format(&amount, 0.0), "+0%");
+    assert_eq!(format(&amount, -0.4), "\u{2212}40%");
+    for value in [-0.4, 0.0, 0.4] {
+        let exact = format_exact(&amount, value);
+        assert_eq!(amount.read_value_text(&exact), Ok(value), "{exact:?}");
+    }
+}
+
+/// A value that cannot be negative never shows a plus: "0.50", "0.00".
+#[test]
+fn a_unipolar_value_shows_no_plus() {
+    let depth = param("depth", 0.0, 1.0, 0.0, "");
+    assert_eq!(format(&depth, 0.5), "0.50");
+    assert_eq!(format(&depth, 0.0), "0.00");
+    assert_eq!(format_exact(&depth, 0.5), "0.500");
+    let share = param("share", 0.0, 1.0, 0.0, "").percent();
+    assert_eq!(format(&share, 0.0), "0%");
+    assert_eq!(format(&share, 0.4), "40%");
+}
+
+/// A signed level keeps its one sign, never "++": "+0.0 dB", "+3.0 dB".
+#[test]
+fn a_signed_level_has_one_sign() {
+    let trim = param("trim", -24.0, 24.0, 0.0, "dB").signed();
+    assert_eq!(format(&trim, 0.0), "+0.0 dB");
+    assert_eq!(format(&trim, 3.0), "+3.0 dB");
+    assert_eq!(format(&trim, -3.0), "\u{2212}3.0 dB");
+}
+
+/// Every signed parameter of every built-in module, on its own range and
+/// on each control range it offers, shows a sign at its ends and at 0, and
+/// the field's text types back to the very value (module-faces.md, rule 8).
+#[test]
+fn every_signed_value_types_back() {
+    for descriptor in loom_modules::ALL {
+        for param in descriptor.params.iter().filter(|param| param.options.signed) {
+            let ranges = param.options.ranges.iter().map(|&range| param.in_range(range));
+            for spec in std::iter::once(*param).chain(ranges) {
+                for value in [spec.min, 0.0, spec.max].into_iter().filter(|&v| spec.clamp(v) == v) {
+                    let id = format!("{}.{} on {} to {}", descriptor.id, param.name, spec.min, spec.max);
+                    let shown = format(&spec, value);
+                    assert!(!shown.starts_with(|c: char| c.is_ascii_digit()), "{id}: {shown:?}");
+                    let exact = format_exact(&spec, value);
+                    assert_eq!(spec.read_value_text(&exact), Ok(value), "{id}: {exact:?}");
+                }
+            }
+        }
+    }
+}
+
+/// A signed parameter keeps its plus on a control range that does not run
+/// below 0, such as Scale's factor on 0 to 1: the parameter is bipolar, so
+/// its text reads alike on every range it offers.
+#[test]
+fn a_signed_value_keeps_its_plus_on_a_unipolar_range() {
+    let factor = scale_factor().in_range(loom_core::ParamRange::new(0.0, 1.0));
+    assert_eq!(format(&factor, 0.5), "+0.50");
 }

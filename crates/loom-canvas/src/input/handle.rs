@@ -29,6 +29,11 @@ impl CanvasModel<'_> {
                 step,
                 grab: false,
             }));
+        if let Some(part) = still.curve {
+            state
+                .focus
+                .set_curve_part(Some(focus::CurveFocus { part, grab: false }));
+        }
         if still.open
             && let Some((module, widget)) = still.focus
             && matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Select { .. }))
@@ -66,6 +71,24 @@ impl CanvasModel<'_> {
         state
     }
 
+    /// True when `event` is a key that something outside the canvas owns:
+    /// the cable jump list, the matrix, or a text field (the app's focus
+    /// policy). The canvas, in tiles or in icons view, leaves it alone.
+    pub(super) fn keys_elsewhere(&self, event: Option<&Event>) -> bool {
+        match event {
+            Some(Event::Key(KeyEvent::Pressed { key, modifiers, .. })) => {
+                (self.focus_policy.jump_keyboard
+                    && *modifiers == Modifiers::NONE
+                    && matches!(key, Key::Up | Key::Down | Key::Enter | Key::Escape))
+                    || (self.focus_policy.matrix_keyboard && !modifiers.shortcut())
+                    || (self.focus_policy.text_field_keys
+                        && (!matches!(key, Key::Tab)
+                            || self.focus_policy.text_field_keeps_tab[usize::from(modifiers.shift)]))
+            }
+            _ => false,
+        }
+    }
+
     /// Handles one event: everything but hover text.
     pub(super) fn handle(
         &self,
@@ -80,19 +103,7 @@ impl CanvasModel<'_> {
         let screen = relative(pointer, bounds);
         self.follow_view(state, bounds.size(), out);
 
-        let keys_elsewhere = match event {
-            Some(Event::Key(KeyEvent::Pressed { key, modifiers, .. })) => {
-                (self.focus_policy.jump_keyboard
-                    && *modifiers == Modifiers::NONE
-                    && matches!(key, Key::Up | Key::Down | Key::Enter | Key::Escape))
-                    || (self.focus_policy.matrix_keyboard && !modifiers.shortcut())
-                    || (self.focus_policy.text_field_keys
-                        && (!matches!(key, Key::Tab)
-                            || self.focus_policy.text_field_keeps_tab[usize::from(modifiers.shift)]))
-            }
-            _ => false,
-        };
-        if keys_elsewhere {
+        if self.keys_elsewhere(event) {
             self.leave_keys(state, out);
             return;
         }
@@ -158,17 +169,9 @@ impl CanvasModel<'_> {
         }
 
         match event {
-            Event::Key(KeyEvent::Pressed { key: Key::Escape, .. })
-                if matches!(state.interaction, Interaction::Grid { .. }) =>
-            {
-                // Escape during a grid's drag cancels it: the app puts the
-                // cells back as they were at the press (SC 2.5.2).
-                if let Interaction::Grid { module, widget, .. } = std::mem::take(&mut state.interaction) {
-                    self.emit(out, CanvasEvent::GridCancel { module, widget });
-                }
-                state.last_grid_click = None;
-                out.redraw();
-                out.take();
+            // Escape during a value drag puts it back (SC 2.5.2).
+            Event::Key(KeyEvent::Pressed { key: Key::Escape, .. }) if state.interaction.cancels_back() => {
+                self.cancel_drag(state, out);
             }
             Event::Key(KeyEvent::Pressed { key: Key::Escape, .. })
                 if matches!(
@@ -233,11 +236,13 @@ impl CanvasModel<'_> {
                 }
                 let new_level = state.level_key != Some(self.level_key);
                 if (new_frame || new_level) && bounds.width > 0.0 {
-                    // A grid's press held on a patch's canvas ends as a drag
-                    // cut off, so no edit reaches a module of the new patch
-                    // or level with the same ID. A panel's ends in
-                    // `leave_panel`.
-                    if !self.is_panel() && matches!(state.interaction, Interaction::Grid { .. }) {
+                    // A grid's or a crossing grid's press held on a patch's
+                    // canvas ends as a drag cut off, so no edit reaches a
+                    // module of the new patch or level with the same ID. A
+                    // panel's ends in `leave_panel`.
+                    if !self.is_panel()
+                        && matches!(state.interaction, Interaction::Grid { .. } | Interaction::Crossing(_))
+                    {
                         self.end_gestures(state, out);
                     }
                     self.leave_panel(state, new_frame, out);
@@ -294,7 +299,10 @@ impl CanvasModel<'_> {
                     // so a request made while waiting still lands.
                     state.focus_key.get_or_insert(focus_key);
                 } else if self.focus_policy.interactive
-                    && state.focus_key.replace(focus_key).is_some_and(|key| key != focus_key)
+                    && state
+                        .focus_key
+                        .replace(focus_key)
+                        .map_or(std::mem::take(&mut state.takes_standing_focus), |key| key != focus_key)
                 {
                     match focus_control {
                         Some((module, widget)) => {
@@ -317,6 +325,13 @@ impl CanvasModel<'_> {
                                 }
                                 // A Focus on a cell of a step grid puts
                                 // the keys inside on that cell.
+                                // A Focus on a curve's point or segment
+                                // selects it.
+                                if let Some(part) = self.focus_curve {
+                                    state
+                                        .focus
+                                        .set_curve_part(Some(super::focus::CurveFocus { part, grab: false }));
+                                }
                                 if let Some((lane, step)) = self.focus_cell {
                                     state.focus.set_grid_cell(Some(super::focus::GridFocus {
                                         lane,
@@ -329,9 +344,16 @@ impl CanvasModel<'_> {
                                         self.open_cell_field(state, (module, widget), (lane, step));
                                     }
                                 }
+                                // A Focus on a key of a Keys widget puts
+                                // the keyboard on that key.
+                                if let Some(key) = self.focus_piano {
+                                    state.focus.set_piano_key(key);
+                                    state.keys_last.insert((module, widget), key);
+                                }
                                 // Asked for from outside, as a key moves
                                 // it: the camera shows it.
                                 state.keyed = true;
+                                state.show_cell = true;
                                 out.redraw();
                             }
                         }
@@ -388,6 +410,14 @@ impl CanvasModel<'_> {
             }
             Event::Key(KeyEvent::ModifiersChanged(modifiers)) => {
                 state.set_modifiers(*modifiers, now);
+                // A point's drag shows the snap grid while the key is held.
+                if let Interaction::Curve {
+                    drag: super::curve_input::CurveDrag::Point { .. },
+                    ..
+                } = state.interaction
+                {
+                    out.redraw();
+                }
             }
             Event::Key(KeyEvent::Pressed {
                 key,
@@ -412,7 +442,12 @@ impl CanvasModel<'_> {
             // A panel alone takes a paste and does nothing with it, so the
             // key never goes on to the patch's canvas. Every other key is
             // left for the window.
-            Event::Key(KeyEvent::Pressed { key, modifiers, .. }) if self.is_panel() => {
+            // A panel alone has no tile menu, except a larger view's menu of
+            // the point or cell its keys are on (panel-widgets.md, Larger
+            // view), which the arm below opens.
+            Event::Key(KeyEvent::Pressed { key, modifiers, .. })
+                if self.is_panel() && !(self.larger && key.opens_menu(*modifiers)) =>
+            {
                 if modifiers.shortcut() && matches!(key, Key::Character(c) if c.eq_ignore_ascii_case(&'v')) {
                     out.take();
                 }
@@ -465,7 +500,11 @@ impl CanvasModel<'_> {
             Event::Key(KeyEvent::Pressed { key, modifiers, .. }) if let Some(zoom) = zoom_key(key, *modifiers) => {
                 match zoom {
                     ZoomKey::Frame => {
-                        if let Some(world) = self.scene.bounds() {
+                        // A patch that does not fit at the Reduced step is
+                        // shown in icons view (zoom-to-icons.md).
+                        if !self.frame_into_icons(state, bounds, now, out)
+                            && let Some(world) = self.scene.bounds()
+                        {
                             state.camera.frame(world, bounds.size());
                         }
                     }
@@ -681,8 +720,13 @@ impl CanvasModel<'_> {
                         drag,
                         last,
                         position,
+                        still,
                     } => {
-                        let along = drag.along(screen);
+                        // A click's small shake must not change a number.
+                        if still.is_some_and(|start| start.distance(screen) > CLICK_SLOP) {
+                            *still = None;
+                        }
+                        let along = if still.is_some() { *last } else { drag.along(screen) };
                         let next = drag.moved(*position, along - *last, state.modifiers.shift);
                         *last = along;
                         if next != *position {
@@ -697,23 +741,13 @@ impl CanvasModel<'_> {
                         }
                     }
                     Interaction::Grid { .. } => self.drag_grid(state, screen, now, out),
+                    Interaction::Curve { .. } => self.drag_curve(state, screen, out),
+                    Interaction::Crossing(_) => self.drag_crossing(state, screen, out),
                     Interaction::GridBar(_) => {
                         let world = state.camera.to_world(screen);
                         self.drag_bar(state, world, out);
                     }
-                    Interaction::Handle {
-                        module,
-                        last,
-                        axes,
-                        choice,
-                        ..
-                    } => {
-                        let moved = screen - *last;
-                        *last = screen;
-                        let module = *module;
-                        let pointer = state.camera.to_world(screen);
-                        self.drag_handle(module, (axes, choice), (moved, pointer), state.modifiers.shift, out);
-                    }
+                    Interaction::Handle { .. } => self.move_handle(state, screen, out),
                     Interaction::Pad {
                         module,
                         widget,
@@ -774,6 +808,10 @@ impl CanvasModel<'_> {
                         }
                     }
                     Interaction::Holding { .. } | Interaction::Scrolling { .. } | Interaction::Idle => {}
+                    Interaction::Playing { .. } => {
+                        let world = state.camera.to_world(screen);
+                        self.drag_key(state, world, out);
+                    }
                     Interaction::Wiring { from, pulled } => {
                         if from.output && !*pulled && !state.outside_window {
                             let at = match hover {
@@ -810,9 +848,11 @@ impl CanvasModel<'_> {
                     && matches!(
                         state.interaction,
                         Interaction::Holding { .. }
+                            | Interaction::Playing { .. }
                             | Interaction::Expose { .. }
                             | Interaction::Grid { .. }
                             | Interaction::GridBar(_)
+                            | Interaction::Crossing(_)
                     )
                 {
                     return;
@@ -829,6 +869,7 @@ impl CanvasModel<'_> {
                     interaction,
                     Interaction::Moving { .. }
                         | Interaction::Resizing { .. }
+                        | Interaction::Crossing(_)
                         | Interaction::Turning { .. }
                         | Interaction::Pad { .. }
                         | Interaction::Handle { .. }
@@ -853,6 +894,8 @@ impl CanvasModel<'_> {
                     // arrow stops repeating.
                     Interaction::GridBar(_) => {}
                     grid @ Interaction::Grid { .. } => self.release_grid(state, grid, now, out),
+                    curve @ Interaction::Curve { .. } => self.release_curve(state, curve, now, out),
+                    Interaction::Crossing(press) => self.release_crossing(press, out),
                     Interaction::Resizing {
                         module,
                         original,
@@ -886,7 +929,9 @@ impl CanvasModel<'_> {
                                 }
                             }
                             Some(Hit::Widget { module, widget })
-                                if !pulled && self.takes_assignment(from, module, widget) =>
+                                if !pulled
+                                    && self.takes_assignment(from, module, widget)
+                                    && !world.is_some_and(|w| self.drop_misses(module, widget, w)) =>
                             {
                                 self.emit(
                                     out,
@@ -936,11 +981,28 @@ impl CanvasModel<'_> {
                         ChoiceClick::ClearClip(module, widget) => {
                             self.emit(out, CanvasEvent::ClearClip { module, widget });
                         }
+                        ChoiceClick::CurveAdd(module, widget, x) => {
+                            self.click_curve_space(state, (module, widget, x), screen, now, out);
+                        }
+                        ChoiceClick::OpenLarger(module, widget) => {
+                            self.emit(out, CanvasEvent::OpenLarger { module, widget });
+                        }
                     },
+                    // A number is its own field: a click that did not move
+                    // opens it for typing (panel-widgets.md, Number).
+                    Interaction::Turning {
+                        module,
+                        widget,
+                        still: Some(_),
+                        ..
+                    } if *button == PointerButton::Left => self.open_shown_value(state, module, widget),
                     Interaction::Holding { module, widget } => {
                         if !Self::key_holds_button(state, module, widget) {
                             self.emit(out, CanvasEvent::ButtonReleased { module, widget });
                         }
+                    }
+                    Interaction::Playing { module, widget, key } => {
+                        self.emit(out, CanvasEvent::KeyUp { module, widget, key });
                     }
                     // A right-click that did not move: on empty canvas it
                     // opens the module browser there, as a double-click does
@@ -1143,8 +1205,11 @@ impl CanvasModel<'_> {
             );
             return;
         }
-        if !matches!(hit, Hit::Widget { .. } | Hit::Handle { .. } | Hit::Grid { .. }) {
-            state.focus.clear();
+        if !matches!(
+            hit,
+            Hit::Widget { .. } | Hit::Handle { .. } | Hit::Grid { .. } | Hit::Key { .. } | Hit::Curve { .. }
+        ) {
+            self.press_off_cells(state);
             if self.is_panel() {
                 self.press_panel(state, world, screen, now, out);
                 return;
@@ -1157,6 +1222,10 @@ impl CanvasModel<'_> {
             Hit::Grid { module, widget, cell } => {
                 self.press_grid(state, (module, widget, cell), screen, now, out);
             }
+            Hit::Key { module, widget, key } => self.press_key(state, (module, widget, key), out),
+            Hit::Curve { module, widget, part } => {
+                self.press_curve(state, (module, widget, part), screen, now, out);
+            }
             Hit::Widget { module, widget }
                 if self.learn.is_some()
                     && self.learns(module, widget)
@@ -1167,6 +1236,9 @@ impl CanvasModel<'_> {
                 // Enter acts on it next, not on a control focused earlier.
                 state.focus.set(module, widget, false);
                 self.emit(out, CanvasEvent::Learn { module, widget });
+            }
+            Hit::Widget { module, widget } if self.crossings_of(module, widget).is_some() => {
+                self.press_crossing(state, (module, widget), screen, now, out);
             }
             Hit::Badge(port) => {
                 // A click pins this output's lines, or unpins them. Only one
@@ -1206,12 +1278,12 @@ impl CanvasModel<'_> {
                 }
                 let position = self.position(module, widget);
                 let click = match self.widget_kind(module, widget) {
-                    Some(WidgetViewKind::Range { vertical, .. }) => {
+                    Some(kind @ WidgetViewKind::Range { vertical, .. }) => {
                         let vertical = *vertical;
                         let bounds = self.scene.module(module).and_then(|m| m.widget_bounds(widget));
+                        let bounds = bounds.map(|rect| range_cell(kind, rect, self.style));
                         let high = self.part_position(module, widget, ControlPart::Second);
-                        let grab =
-                            bounds.and_then(|rect| RangeGrab::at(rect, vertical, position, high, world, self.style));
+                        let grab = bounds.and_then(|r| RangeGrab::at(r, vertical, position, high, world, self.style));
                         if let (Some(grab), Some(rect)) = (grab, bounds) {
                             let drag = ValueDrag::range(rect, vertical, state.camera.zoom, self.style);
                             self.begin(
@@ -1271,26 +1343,16 @@ impl CanvasModel<'_> {
                                 drag,
                                 last: drag.along(screen),
                                 position,
+                                still: matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Number { .. }))
+                                    .then_some(screen),
                             },
                             out,
                         );
                         return;
                     }
-                    Some(WidgetViewKind::Toggle) => {
+                    Some(WidgetViewKind::Toggle { .. }) => {
                         Some(ChoiceClick::Set(module, widget, if position > 0.5 { 0.0 } else { 1.0 }))
                     }
-                    Some(WidgetViewKind::Radio { options }) => self
-                        .scene
-                        .module(module)
-                        .and_then(|m| m.widget_bounds(widget))
-                        .and_then(|rect| radio_option(rect, options.len(), world))
-                        .map(|option| ChoiceClick::Set(module, widget, option as f32)),
-                    Some(WidgetViewKind::Segmented { options, .. }) => self
-                        .scene
-                        .module(module)
-                        .and_then(|m| m.widget_bounds(widget))
-                        .and_then(|rect| crate::controls::segment_at(rect, options.len(), world, self.style))
-                        .map(|option| ChoiceClick::Set(module, widget, option as f32)),
                     Some(WidgetViewKind::Select { .. }) => Some(ChoiceClick::Open(module, widget)),
                     _ => None,
                 };
@@ -1483,7 +1545,7 @@ impl CanvasModel<'_> {
         match self.opening {
             Some(Opening::At { zoom, centre }) => {
                 let zoom = zoom
-                    .unwrap_or(DARK.detail_zooms().full)
+                    .unwrap_or(crate::DEFAULT_ZOOM)
                     .clamp(crate::MIN_ZOOM, crate::MAX_ZOOM);
                 let centre = centre.unwrap_or(world.center());
                 state.camera = Camera {
@@ -1513,20 +1575,29 @@ impl CanvasModel<'_> {
         let Some(tile) = module.and_then(|module| self.scene.module(module)) else {
             return false;
         };
-        // Inside a step grid, the menu is the focused cell's, at the cell,
-        // as a right-click on it gives; a chord cell has no items of its
-        // own (panel-widgets.md, Step grid, Context menu).
-        let cell = control
-            .zip(state.focus.grid_cell())
-            .and_then(|((module, widget), cell)| {
-                let form = self.lane_form(module, widget, cell.lane)?;
-                let (view, origin, _) = self.grid_parts(module, widget)?;
-                (form != crate::LaneForm::Chords)
-                    .then(|| ((cell.lane, cell.step), view.cell_rect(origin, cell.lane, cell.step)))
+        // Inside a step grid or a crossing grid, the menu is the focused
+        // cell's, at the cell, as a right-click on it gives.
+        let cell = control.and_then(|control| self.menu_cell(state, control));
+        // Inside a curve, the menu is the selected point's, at the point.
+        let point = control
+            .zip(state.focus.curve_part())
+            .and_then(|((module, widget), focus)| {
+                let crate::input::CurvePart::Point(point) = focus.part else {
+                    return None;
+                };
+                let (_, layout, data) = self.curve_parts(module, widget)?;
+                Some((point, layout.to_world(*data.points.get(point)?)))
             });
-        let corner = state
-            .camera
-            .to_screen(cell.map_or(tile.position, |(_, rect)| rect.position()));
+        // A larger view has one widget and no tile: only a point's or a
+        // cell's menu opens there.
+        if self.larger && cell.is_none() && point.is_none() {
+            return false;
+        }
+        let corner = state.camera.to_screen(
+            cell.map(|(_, rect)| rect.position())
+                .or(point.map(|(_, at)| at))
+                .unwrap_or(tile.position),
+        );
         self.emit(
             out,
             CanvasEvent::TileMenu {
@@ -1535,6 +1606,7 @@ impl CanvasModel<'_> {
                 at: Point::new(bounds.x + corner.x, bounds.y + corner.y),
                 area: bounds,
                 cell: cell.map(|(cell, _)| cell),
+                point: point.map(|(point, _)| point),
                 by_key: true,
             },
         );
@@ -1564,7 +1636,8 @@ impl CanvasModel<'_> {
         bounds: Rect,
         out: &mut Reaction,
     ) {
-        let (output, anchor) = match self.hit(state, world) {
+        let hit = self.hit(state, world);
+        let (output, anchor) = match hit {
             Hit::Port(port) if port.output => match self.scene.port_position(port) {
                 Some(position) => (port, position),
                 None => return,
@@ -1580,10 +1653,17 @@ impl CanvasModel<'_> {
                 ),
                 None => return,
             },
-            // On a control, or a display (which the tile takes for a drag),
-            // the menu is for that widget too (panels.md, Canvas context
-            // menu).
-            Hit::Widget { module, widget } => {
+            // On a control, a display (which the tile takes for a drag), or
+            // a curve, the menu is for that widget too (panels.md, Canvas
+            // context menu).
+            Hit::Widget { module, widget } | Hit::Curve { module, widget, .. } => {
+                let point = match hit {
+                    Hit::Curve {
+                        part: crate::input::CurvePart::Point(point),
+                        ..
+                    } => Some(point),
+                    _ => None,
+                };
                 self.emit(
                     out,
                     CanvasEvent::TileMenu {
@@ -1591,7 +1671,8 @@ impl CanvasModel<'_> {
                         widget: Some(widget),
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
-                        cell: None,
+                        cell: self.crossing_menu_cell(module, widget, world),
+                        point,
                         by_key: false,
                     },
                 );
@@ -1614,6 +1695,7 @@ impl CanvasModel<'_> {
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
                         cell,
+                        point: None,
                         by_key: false,
                     },
                 );
@@ -1628,6 +1710,7 @@ impl CanvasModel<'_> {
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
                         cell: None,
+                        point: None,
                         by_key: false,
                     },
                 );

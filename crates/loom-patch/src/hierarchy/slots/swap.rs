@@ -1,5 +1,10 @@
 //! Replaces a slot part and preserves the role values between swaps.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
+
 use super::*;
 
 impl Hierarchy {
@@ -130,7 +135,7 @@ impl Hierarchy {
 
     /// The role values of the slot's current part, by role name: what
     /// carries across a swap.
-    fn role_values(&self, graph: &Graph, slot_path: &ModulePath) -> BTreeMap<String, f32> {
+    fn role_values(&self, graph: &Graph, slot_path: &ModulePath) -> BTreeMap<String, SavedValue> {
         let mut values = BTreeMap::new();
         let Some(state) = self.slots.get(slot_path) else {
             return values;
@@ -144,13 +149,9 @@ impl Hierarchy {
                 continue;
             };
             let Some(node) = graph.node(id) else { continue };
-            let Some(index) = node.parameter_index(&own) else {
-                continue;
-            };
-            values.insert(
-                param.name.to_string(),
-                node.descriptor.saved_values(&node.params)[index],
-            );
+            if let Some(value) = node.saved_param(&own) {
+                values.insert(param.name.to_string(), value);
+            }
         }
         values
     }
@@ -195,7 +196,7 @@ impl Hierarchy {
         let values = node.descriptor.saved_values(&node.params);
         let mut held = Held::default();
         for (index, spec) in node.descriptor.params.iter().enumerate() {
-            held.params.insert(spec.name.to_string(), values[index]);
+            held.params.insert(spec.name.to_string(), spec.saved(values[index]));
             if let Some(range) = stored_range(node, index) {
                 held.ranges.insert(spec.name.to_string(), range);
             }
@@ -286,7 +287,7 @@ impl Hierarchy {
             }
             None => self.new_module(&level)?,
         };
-        controller.add_module_with_id(new_id, kind)?;
+        controller.add_module_with_id(new_id, descriptor)?;
         let mut added = vec![new_id];
         if let Some(held) = &restore {
             // Ranges before values, so a range never clamps a value the
@@ -296,8 +297,8 @@ impl Hierarchy {
                     let _ = controller.set_range(new_id, index, ParamRange::new(min, max));
                 }
             }
-            for (name, &value) in &held.params {
-                let _ = controller.set_param_named(new_id, name, value);
+            for (name, value) in &held.params {
+                set_saved(controller, new_id, name, value);
             }
             // The new module is not in the engine yet, so its data needs no
             // room in the queue.
@@ -308,9 +309,7 @@ impl Hierarchy {
         }
         for (role_name, value) in &old_values {
             let own = fills.own_param(role_name);
-            if descriptor.param_index(&own).is_some() {
-                let _ = controller.set_param_named(new_id, &own, *value);
-            }
+            set_saved(controller, new_id, &own, value);
         }
         {
             let record = self.slots.get_mut(&slot_path).expect("checked above");
@@ -392,7 +391,10 @@ impl Hierarchy {
     /// Returns a slot, patch, or engine error. The slot and graph may have
     /// changed before the error. Use a candidate hierarchy and undo graph
     /// changes if the edit is refused, before committing.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each argument is a part of the swap the caller chose"
+    )]
     pub fn swap_to_subpatch_at(
         &mut self,
         controller: &mut Controller,
@@ -449,14 +451,14 @@ impl Hierarchy {
         // every write does (sub-patches.md, Exposing).
         for (role_name, value) in &old_values {
             if let Some((id, own)) = self.slot_param_target_for_part(&new_path, role_name)
-                && let Some(index) = controller.graph().node(id).and_then(|n| n.parameter_index(&own))
+                && let Some((index, value)) = playable(controller, id, &own, value)
             {
                 // Each level's range in turn, outer first, as a save and an
                 // open clamp it.
                 let mut items = self.surface_items(&new_path).iter();
                 let value = items
                     .find(|item| item.name == *role_name)
-                    .map_or(*value, |item| self.clamp_through(&new_path, item, *value));
+                    .map_or(value, |item| self.clamp_through(&new_path, item, value));
                 let _ = controller.set_param(id, index, value);
             }
         }
@@ -571,9 +573,8 @@ impl Hierarchy {
                 }
                 if let Some(exposed) = definition.exposed.iter().find(|e| e.name == *name)
                     && let Some((id, param)) = self.resolve_exposed(&new_path, exposed)
-                    && let Some(index) = controller.graph().node(id).and_then(|n| n.parameter_index(&param))
                 {
-                    let _ = controller.set_param(id, index, *value);
+                    set_saved(controller, id, &param, value);
                 }
             }
         }
@@ -789,5 +790,22 @@ impl Hierarchy {
             }
         }
         removed.into_iter().filter(|id| !fades.contains(id)).collect()
+    }
+}
+
+/// The index of parameter `name` of `module`, and the number `value` is on it.
+/// `None` when the module lacks the parameter, or the value does not fit it: a
+/// part without that choice keeps its own.
+fn playable(controller: &Controller, module: ModuleId, name: &str, value: &SavedValue) -> Option<(usize, f32)> {
+    let node = controller.graph().node(module)?;
+    let index = node.parameter_index(name)?;
+    let spec = node.descriptor.params.get(index)?;
+    Some((index, spec.read_saved(value).ok()?))
+}
+
+/// Sets parameter `name` of `module` to a saved value, where it fits.
+fn set_saved(controller: &mut Controller, module: ModuleId, name: &str, value: &SavedValue) {
+    if let Some((index, value)) = playable(controller, module, name, value) {
+        let _ = controller.set_param(module, index, value);
     }
 }

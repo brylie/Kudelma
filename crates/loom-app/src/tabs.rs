@@ -14,7 +14,7 @@ use crate::matrix::{Event, Tab};
 use crate::style;
 use crate::{App, Message};
 use loom_ui::access::{Access, Action, Role, States};
-use loom_ui::{Align, Element, Layer, Length, Looks, Padding, StateLook, View};
+use loom_ui::{Element, Layer, Length, Looks, Padding, StateLook, View};
 use loom_ui_core::{Color, Key, KeyEvent, Modifiers, UiId};
 
 /// The tabs in the order they show, with their labels.
@@ -69,12 +69,11 @@ struct Panel {
     looks: TabLooks,
 }
 
-/// The colours of the tabs (visual-system.md, Tabs): the open one filled and bordered, the others quiet text that
-/// fills under the pointer.
+/// The colours of the tabs (visual-system.md, The sidebar): the open one's
+/// name and its line under it in the text colour, the others quiet text
+/// that brightens under the pointer. No tab has a fill or an outline.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct TabLooks {
-    fill: Color,
-    border: Color,
     text: Color,
     quiet: Color,
 }
@@ -82,14 +81,12 @@ struct TabLooks {
 impl App {
     /// Adds the tabs' panel to the runtime's view.
     pub(crate) fn tabs_panel(&self, view: &mut View) {
+        if !self.sidebar_open {
+            return;
+        }
         let panel = Panel {
             open: self.right_tab,
             looks: TabLooks {
-                fill: crate::style::RAISED,
-                // The open tab's edge marks it at 3:1 or more against the
-                // panel (WCAG 2.2, SC 1.4.11; #463): its fill and its
-                // brighter title alone are under 2:1 against a closed tab.
-                border: crate::style::FIELD_EDGE,
                 text: crate::style::TEXT,
                 quiet: crate::style::QUIET,
             },
@@ -100,7 +97,7 @@ impl App {
     /// The tabs' one focus stop, the open tab, while nothing is open over
     /// the canvas.
     pub(crate) fn tabs_stops(&self) -> Vec<UiId> {
-        if self.input_owner() == crate::input_owner::InputOwner::Canvas {
+        if self.sidebar_open && self.input_owner() == crate::input_owner::InputOwner::Canvas {
             vec![tab_id(self.right_tab)]
         } else {
             Vec::new()
@@ -181,46 +178,54 @@ pub(crate) fn content_id() -> UiId {
 fn build(panel: &Panel) -> Element {
     let tabs = TABS.iter().map(|(tab, label)| one(panel, *tab, label));
     Element::row(tabs)
-        .spacing(style::SPACE_SMALL)
-        .padding(Padding::symmetric(style::SPACE_GAP, style::SPACE_ROW))
-        .align_y(Align::Center)
+        .padding(Padding::symmetric(0.0, style::SIDEBAR_MARGIN - style::SPACE_ROW))
         .width(Length::FILL)
         .height(Length::FILL)
         .panel_node(Access::new(Role::TabList, "Right panel"))
 }
 
-/// One tab: the open one filled, bordered, and the one focus stop.
+/// One tab: its name, and a line under it while it is open, which marks it
+/// at more than 3:1 against the sidebar (WCAG 2.2, SC 1.4.11) with no fill
+/// and no outline. Only the open tab is a focus stop.
 fn one(panel: &Panel, tab: Tab, label: &str) -> Element {
     let open = tab == panel.open;
     let looks = panel.looks;
-    let text = if open { looks.text } else { looks.quiet };
-    let resting = StateLook {
-        background: open.then_some(looks.fill),
+    let state = |text: Color| StateLook {
+        shadow: None,
+        relief: Default::default(),
+        background: None,
         text: Some(text),
+        quiet: None,
     };
-    let lit = StateLook {
-        background: Some(looks.fill),
-        text: Some(text),
-    };
+    let resting = state(if open { looks.text } else { looks.quiet });
+    let lit = state(looks.text);
     let access = Access::new(Role::Tab, label).action(Action::Click).states(States {
         selected: open,
         ..States::default()
     });
     // The open tab controls its panel.
     let access = if open { access.controlling(content_id()) } else { access };
-    let element = Element::text(label, style::CONTROL_TEXT)
-        .padding(Padding::symmetric(style::SPACE_SMALL, style::SPACE_GROUP))
-        .radius(style::TAB_RADIUS)
-        .border(style::TAB_BORDER, if open { looks.border } else { Color::TRANSPARENT })
-        .looks(Looks {
-            normal: resting,
-            hovered: lit,
-            pressed: lit,
-            off: resting,
-        })
-        .key(key(tab))
-        .takes_first(TAB_KEYS)
-        .access(access);
+    let line = Element::space(Length::FILL, Length::Fixed(style::TAB_UNDERLINE)).background(if open {
+        looks.text
+    } else {
+        Color::TRANSPARENT
+    });
+    let element = Element::column([
+        Element::space(Length::Fixed(0.0), Length::FILL),
+        Element::text(label, style::CONTROL_TEXT).padding(Padding::symmetric(0.0, style::SPACE_ROW)),
+        Element::space(Length::Fixed(0.0), Length::FILL),
+        line,
+    ])
+    .height(Length::FILL)
+    .looks(Looks {
+        normal: resting,
+        hovered: lit,
+        pressed: lit,
+        off: resting,
+    })
+    .key(key(tab))
+    .takes_first(TAB_KEYS)
+    .access(access);
     if open { element.focusable() } else { element }
 }
 

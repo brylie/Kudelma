@@ -11,18 +11,17 @@
 use crate::common;
 
 use common::*;
-use loom_core::{EngineParts, ModuleId, ProbeId, ProbeKind};
+use loom_core::{EngineParts, ModuleId, ProbeId, ProbeKind, display, input, output, param};
+use loom_modules::{display, env, filter, level, logic, midi, phase};
 
 /// A light sits beside what it reports, never just above a knob: no
 /// built-in panel has a light in the column of a knob right below it, at
-/// most a row between, where the two read as one control. Envelope's Level
-/// light shares the rows of the shape it reports (panels.md, Panel layout,
-/// rule 4; panel-widgets.md, Read-only shape preview).
+/// most a row between, where the two read as one control (panels.md, Panel
+/// layout, rule 4).
 ///
 /// The criterion first said no light may sit anywhere in a knob's column
-/// above it. That cannot hold for Envelope: its five knobs, each three
-/// columns wide, fill all 15 columns at row 7, so every place above them
-/// is in some knob's column. The rule is about a light directly above a
+/// above it. That could not hold for a panel whose knobs fill every
+/// column of their row, as Envelope's once did. The rule is about a light directly above a
 /// knob reading as one control with it, so it checks just above (Brylie
 /// accepted the wording, 2026-11-30).
 #[test]
@@ -47,60 +46,68 @@ fn no_light_sits_above_a_knob() {
             }
         }
     }
-    let envelope = loom_modules::ALL
-        .iter()
-        .find(|d| d.id == "loom.mod.envelope")
-        .expect("Envelope");
-    let widgets = envelope.panel.widgets;
-    let shape = widgets
-        .iter()
-        .find(|w| matches!(w.kind, WidgetKind::Shape { .. }))
-        .expect("its shape");
-    let light = widgets.iter().find(|w| w.kind == WidgetKind::Light).expect("its light");
-    let (shape_width, shape_height) = envelope.widget_size(shape);
-    assert!(
-        light.y >= shape.y && light.y < shape.y + shape_height,
-        "in the shape's rows"
-    );
-    assert_eq!(light.x, shape.x + shape_width, "beside the shape, at its end");
 }
 
-/// Built-in tiles use knobs for single continuous values. A read-only shape
-/// or a named choice does not change that input grammar. Only the controls
-/// with a task for another widget differ: tempo, mixer levels, a crossfade, and
-/// two ends of a range (panel-widgets.md, Which modules use which widget).
+/// Built-in tiles use a knob for a continuous value that is played, and a
+/// number for one that is set to an exact amount. A read-only shape or a
+/// named choice does not change that input grammar. Only the controls with
+/// a task for another widget differ: tempo, mixer levels and pans, a crossfade, the
+/// point of an XY pad, and two ends of a range (panel-widgets.md, Which modules use which widget).
 #[test]
-fn continuous_panel_controls_are_knobs() {
-    let task = |id: &str, name: &str| {
-        matches!(
-            (id, name),
-            ("loom.clock.transport", "tempo")
-                | (
-                    "loom.mix.mixer" | "loom.mix.stereo",
-                    "level1" | "level2" | "level3" | "level4"
-                )
-                | ("loom.mix.crossfade", "mix")
-                | ("loom.mod.random" | "loom.level.clamp", "low")
-                | ("loom.note.filter", "lowest_note" | "lowest_velocity")
-        )
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from each descriptor's own panel and face data (ADR-0080)"
+)]
+fn continuous_panel_controls_are_knobs_or_numbers() {
+    use loom_modules::{mix, note, rand, transport, ui};
+    let tasks = [
+        param!(transport::TRANSPORT, "tempo"),
+        param!(mix::MIXER, "level1"),
+        param!(mix::MIXER, "level2"),
+        param!(mix::MIXER, "level3"),
+        param!(mix::MIXER, "level4"),
+        param!(mix::STEREO_MIXER, "level1"),
+        param!(mix::STEREO_MIXER, "level2"),
+        param!(mix::STEREO_MIXER, "level3"),
+        param!(mix::STEREO_MIXER, "level4"),
+        param!(mix::STEREO_MIXER, "pan1"),
+        param!(mix::STEREO_MIXER, "pan2"),
+        param!(mix::STEREO_MIXER, "pan3"),
+        param!(mix::STEREO_MIXER, "pan4"),
+        param!(mix::CROSSFADE, "mix"),
+        param!(rand::RANDOM, "low"),
+        param!(level::CLAMP, "low"),
+        param!(note::FILTER, "lowest_note"),
+        param!(note::FILTER, "lowest_velocity"),
+        param!(ui::XY_PAD, "x"),
+    ];
+    let task = |descriptor: &loom_core::ModuleDescriptor, name: &str| {
+        tasks.iter().any(|key| key.is_of(descriptor) && key.name() == name)
     };
     for descriptor in loom_modules::ALL {
         for widget in descriptor.panel.widgets.iter().filter(|widget| widget.is_control()) {
             let param = &descriptor.params[descriptor.param_index(widget.bind()).unwrap()];
-            if !param.options.integer && !task(descriptor.id, widget.bind()) {
-                assert_eq!(
-                    widget.kind,
-                    loom_core::WidgetKind::Knob,
-                    "{}.{}",
+            if !param.options.integer && !task(descriptor, widget.bind()) {
+                assert!(
+                    // A crossing grid's cell holds a level, as a knob does
+                    // (panel-widgets.md, Crossing grid).
+                    matches!(
+                        widget.kind,
+                        loom_core::WidgetKind::Knob
+                            | loom_core::WidgetKind::Number { .. }
+                            | loom_core::WidgetKind::Crossings { .. }
+                    ),
+                    "{}.{} is {:?}",
                     descriptor.id,
-                    widget.bind()
+                    widget.bind(),
+                    widget.kind
                 );
             }
         }
     }
 }
 
-/// Module IDs in `examples/patches/subtractive.ron`.
+/// Module IDs in `patch-library/patches/subtractive.ron`.
 const MIDI_NOTE: ModuleId = ModuleId(1);
 const FILTER: ModuleId = ModuleId(4);
 const FILTER_ENVELOPE: ModuleId = ModuleId(5);
@@ -126,7 +133,14 @@ fn note() -> [Note; 1] {
 fn midi_note_gate_light_follows_the_held_note() {
     for block in BLOCKS {
         let mut parts = load("subtractive.ron");
-        let gate = watch(&mut parts, FRAMES, block, &note(), MIDI_NOTE, "gate");
+        let gate = watch(
+            &mut parts,
+            FRAMES,
+            block,
+            &note(),
+            MIDI_NOTE,
+            display!(midi::NOTE_IN, "gate"),
+        );
         assert_eq!(at(&gate, 0.05), 0.0, "block {block}: dark before the note");
         assert_eq!(at(&gate, 0.5), 1.0, "block {block}: lit while the note is held");
         assert_eq!(at(&gate, 1.5), 0.0, "block {block}: dark after the note");
@@ -139,7 +153,14 @@ fn envelope_lights_follow_their_levels() {
     for (envelope, sustain) in [(AMP_ENVELOPE, 0.7), (FILTER_ENVELOPE, 0.2)] {
         for block in BLOCKS {
             let mut parts = load("subtractive.ron");
-            let level = watch(&mut parts, FRAMES, block, &note(), envelope, "level");
+            let level = watch(
+                &mut parts,
+                FRAMES,
+                block,
+                &note(),
+                envelope,
+                display!(env::ENVELOPE, "level"),
+            );
             let at = |seconds| at(&level, seconds);
             let case = format!("{envelope:?}, block {block}");
             assert_eq!(at(0.05), 0.0, "{case}: dark before the note");
@@ -168,10 +189,13 @@ fn envelope_lights_follow_their_levels() {
 
 /// Adds a Level Meter fed from `output` of `module`, and a meter probe on
 /// its output, as the app does for a meter on screen.
-fn add_level_meter(parts: &mut EngineParts, module: ModuleId, output: &str) -> ProbeId {
-    let meter = parts.controller.add_module("loom.display.meter").unwrap();
-    parts.controller.connect_named(module, output, meter, "in").unwrap();
-    let out = parts.controller.output_ref(meter, "out").unwrap();
+fn add_level_meter(parts: &mut EngineParts, module: ModuleId, output: loom_core::OutputKey) -> ProbeId {
+    let meter = parts.controller.add_module(&display::METER).unwrap();
+    parts
+        .controller
+        .connect_ports(module, output, meter, input!(display::METER, "in"))
+        .unwrap();
+    let out = parts.controller.output(meter, output!(display::METER, "out")).unwrap();
     let probe = parts.controller.add_probe(out, ProbeKind::Meter).unwrap();
     parts.controller.commit().unwrap();
     probe
@@ -181,7 +205,7 @@ fn add_level_meter(parts: &mut EngineParts, module: ModuleId, output: &str) -> P
 fn a_level_meter_after_the_vca_rises_with_a_note_and_falls_after_it() {
     for block in BLOCKS {
         let mut parts = load("subtractive.ron");
-        let probe = add_level_meter(&mut parts, VCA, "out");
+        let probe = add_level_meter(&mut parts, VCA, output!(level::AMP, "out"));
         let readings = meter_readings(&mut parts, FRAMES, block, &note());
         let level = |from, to| level_between(&readings, probe, from, to);
 
@@ -204,7 +228,7 @@ fn a_level_meter_on_the_filter_output_shows_the_drone() {
     // This is correct, and it is why issue #92's check moved after the VCA.
     for block in BLOCKS {
         let mut parts = load("subtractive.ron");
-        let probe = add_level_meter(&mut parts, FILTER, "low_pass");
+        let probe = add_level_meter(&mut parts, FILTER, output!(filter::SVF, "low_pass"));
         let readings = meter_readings(&mut parts, FRAMES, block, &note());
         let level = |from, to| level_between(&readings, probe, from, to);
         // About -5 dB RMS before, during, and after the note.
@@ -224,12 +248,24 @@ fn trigger_lights() -> (EngineParts, ModuleId, ModuleId) {
         loom_core::EngineConfig::with_sample_rate(SAMPLE_RATE),
     );
     let c = &mut parts.controller;
-    let note = c.add_module("loom.io.midi-note").unwrap();
-    let divide = c.add_module("loom.clock.divide").unwrap();
-    let phase = c.add_module("loom.phase.trigger").unwrap();
-    c.set_param_named(divide, "division", 1.0).unwrap();
-    c.connect_named(note, "gate", divide, "clock").unwrap();
-    c.connect_named(note, "gate", phase, "phase").unwrap();
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let divide = c.add_module(&logic::DIVIDE).unwrap();
+    let phase = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    c.set(divide, param!(logic::DIVIDE, "division"), 1.0).unwrap();
+    c.connect_ports(
+        note,
+        output!(midi::NOTE_IN, "gate"),
+        divide,
+        input!(logic::DIVIDE, "clock"),
+    )
+    .unwrap();
+    c.connect_ports(
+        note,
+        output!(midi::NOTE_IN, "gate"),
+        phase,
+        input!(phase::PHASE_TRIGGER, "phase"),
+    )
+    .unwrap();
     c.commit().unwrap();
     (parts, divide, phase)
 }
@@ -250,7 +286,14 @@ fn lit(trace: &Trace) -> Vec<f32> {
 fn one_sample_triggers_light_trigger_lights() {
     for block in BLOCKS {
         let (mut parts, divide, _) = trigger_lights();
-        let fired = watch(&mut parts, FRAMES, block, &note(), divide, "fired");
+        let fired = watch(
+            &mut parts,
+            FRAMES,
+            block,
+            &note(),
+            divide,
+            display!(logic::DIVIDE, "fired"),
+        );
         let seen = lit(&fired);
         assert_eq!(seen.len(), 1, "block {block}: {seen:?}");
         assert!(
@@ -259,7 +302,14 @@ fn one_sample_triggers_light_trigger_lights() {
         );
 
         let (mut parts, _, phase) = trigger_lights();
-        let fired = watch(&mut parts, FRAMES, block, &note(), phase, "fired");
+        let fired = watch(
+            &mut parts,
+            FRAMES,
+            block,
+            &note(),
+            phase,
+            display!(phase::PHASE_TRIGGER, "fired"),
+        );
         // The first frame reads phase 0, which counts as a wrap. Then the
         // gate's rise and fall.
         let seen = lit(&fired);

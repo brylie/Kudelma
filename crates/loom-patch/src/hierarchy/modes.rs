@@ -12,6 +12,11 @@
 //! The mode edits here change only the overlay, as collapse and dissolve
 //! do: the caller syncs and commits.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
+
 use super::*;
 use crate::flatten::{ADDED_STEP, Added, Flat, MEMBER_STEP};
 
@@ -369,11 +374,11 @@ impl Hierarchy {
             .expect("an instance has a definition")
             .clone();
         // The surface's values, read before anything moves.
-        let values: Vec<(String, Option<f32>)> = outer
+        let values: Vec<(String, Option<SavedValue>)> = outer
             .exposed
             .iter()
             .filter(|e| e.param().is_some())
-            .map(|e| (e.name.clone(), self.exposed_value(graph, path, e)))
+            .map(|e| (e.name.clone(), self.exposed_saved(graph, path, e)))
             .collect();
         let member_lid = self.next_level_id(path);
         let member_path = path.child(member_lid);
@@ -422,6 +427,7 @@ impl Hierarchy {
             .exposed
             .iter()
             .map(|e| Exposed {
+                hover: e.hover.clone(),
                 name: e.name.clone(),
                 module: member_lid,
                 item: e.outward(),
@@ -486,6 +492,7 @@ impl Hierarchy {
             .filter_map(|e| {
                 let through = inner.exposed.iter().find(|i| i.is_outward(&e.item))?;
                 Some(Exposed {
+                    hover: e.hover.clone().or_else(|| through.hover.clone()),
                     name: e.name.clone(),
                     module: through.module,
                     item: through.item.clone(),

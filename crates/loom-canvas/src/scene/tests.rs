@@ -1,4 +1,5 @@
 use super::*;
+use loom_style::tile::PADDING;
 
 fn port(label: &str) -> PortView {
     PortView {
@@ -37,8 +38,11 @@ fn knob(x: u8, y: u8) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
+        joined: None,
     }
 }
 
@@ -49,6 +53,8 @@ fn knob(x: u8, y: u8) -> WidgetView {
 fn a_meter_does_not_grow_over_a_widget() {
     let widget = |kind, x, y| WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
+        joined: None,
         kind,
         x,
         y,
@@ -57,6 +63,7 @@ fn a_meter_does_not_grow_over_a_widget() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
     };
     let mut m = module(1, 0.0, 0.0);
@@ -68,11 +75,12 @@ fn a_meter_does_not_grow_over_a_widget() {
                 WidgetViewKind::Meter {
                     zero: 0.0,
                     clips: false,
+                    strip: false,
                 },
                 0,
                 0,
             ),
-            widget(WidgetViewKind::Toggle, 0, 6),
+            widget(WidgetViewKind::TOGGLE, 0, 6),
         ],
         ..PanelView::default()
     };
@@ -90,7 +98,7 @@ fn a_meter_does_not_grow_over_a_widget() {
     m.size = None;
     m.panel.width = 6;
     m.panel.height = 6;
-    m.panel.widgets[1] = widget(WidgetViewKind::Toggle, 3, 0);
+    m.panel.widgets[1] = widget(WidgetViewKind::TOGGLE, 3, 0);
     let meter = m.widget_bounds(0).unwrap();
     let initial = m.bounds();
     m.size = Some((40, 40));
@@ -101,7 +109,7 @@ fn a_meter_does_not_grow_over_a_widget() {
     // Past the corner, growing both ways would reach the toggle: it grows down.
     m.size = None;
     m.panel.height = 8;
-    m.panel.widgets[1] = widget(WidgetViewKind::Toggle, 3, 6);
+    m.panel.widgets[1] = widget(WidgetViewKind::TOGGLE, 3, 6);
     let meter = m.widget_bounds(0).unwrap();
     let toggle = m.widget_bounds(1).unwrap();
     let initial = m.bounds();
@@ -145,8 +153,11 @@ fn a_growing_scope_moves_the_controls_below_it_down() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                unused: None,
                 given_size: None,
                 takes_modulation: false,
+                level: false,
+                joined: None,
             },
             knob(0, 8),
         ],
@@ -189,8 +200,11 @@ fn growable_tiles_use_saved_dimensions() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                unused: None,
                 given_size: None,
                 takes_modulation: false,
+                level: false,
+                joined: None,
             },
         ],
         ..PanelView::default()
@@ -227,19 +241,19 @@ fn panels_widen_and_heighten_tiles() {
         widgets: vec![knob(0, 0), knob(3, 0)],
         ..PanelView::default()
     };
-    // The panel takes the tile's full width.
-    assert_eq!(m.width(), 14.0 * GRID);
+    // The panel, and half a unit on each side of it.
+    assert_eq!(m.width(), 15.0 * GRID);
     // Under the header and the two port rows.
     assert!(m.height() >= HEADER + 2.0 * ROW + 8.0 * GRID);
     assert_eq!(m.height() % GRID, 0.0);
     // Outputs move to the new right edge.
-    assert_eq!(m.output_position(0).x, 14.0 * GRID);
-    // The panel starts at the tile's left edge, under the port rows.
+    assert_eq!(m.output_position(0).x, 15.0 * GRID);
+    // The panel starts half a unit in, under the port rows.
     let first = m.widget_bounds(0).unwrap();
-    assert_eq!(first.x, 0.0);
+    assert_eq!(first.x, 0.5 * GRID);
     assert!(first.y > m.input_position(1).y + ROW * 0.5);
     assert_eq!(first.width, 3.0 * GRID);
-    assert_eq!(m.widget_bounds(1).unwrap().x, 3.0 * GRID);
+    assert_eq!(m.widget_bounds(1).unwrap().x, 3.5 * GRID);
 }
 
 #[test]
@@ -264,7 +278,7 @@ fn controls_take_the_press_and_lights_do_not() {
         widgets: vec![
             knob(0, 0),
             WidgetView {
-                kind: WidgetViewKind::Light,
+                kind: WidgetViewKind::LIGHT,
                 x: 3,
                 y: 0,
                 label: "l".into(),
@@ -272,8 +286,11 @@ fn controls_take_the_press_and_lights_do_not() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                unused: None,
                 given_size: None,
                 takes_modulation: false,
+                level: false,
+                joined: None,
             },
         ],
         ..PanelView::default()
@@ -321,7 +338,7 @@ fn height_snaps_to_grid() {
 
 #[test]
 fn hits_ports_before_tiles() {
-    let scene = Scene::new(vec![module(1, 0.0, 0.0), module(2, 300.0, 0.0)], Vec::new());
+    let scene = Scene::new(vec![module(1, 0.0, 0.0), module(2, 400.0, 0.0)], Vec::new());
     let m = scene.module(1).unwrap();
     let input = m.input_position(1);
     assert_eq!(
@@ -342,7 +359,7 @@ fn hits_ports_before_tiles() {
         })
     );
     assert_eq!(scene.hit(Point::new(60.0, 10.0), PORT_HIT_RADIUS), Hit::Module(1));
-    assert_eq!(scene.hit(Point::new(200.0, 10.0), PORT_HIT_RADIUS), Hit::Nothing);
+    assert_eq!(scene.hit(Point::new(320.0, 10.0), PORT_HIT_RADIUS), Hit::Nothing);
 }
 
 #[test]
@@ -396,7 +413,7 @@ fn distant_cable_hit_testing_includes_the_minimum_pixel_stroke() {
     );
     let from = scene.module(1).unwrap().output_position(0);
     let to = scene.module(2).unwrap().input_position(0);
-    let point = Point::new((from.x + to.x) / 2.0, (from.y + to.y) / 2.0 + 25.0);
+    let point = Point::new((from.x + to.x) / 2.0, (from.y + to.y) / 2.0 + 28.0);
     let radius = TILE_WIDTH * 0.25;
     assert_eq!(
         scene.hit_at_scale(point, radius, 0.05, crate::Steps::default(), &DARK.canvas.cable),
@@ -417,7 +434,7 @@ fn box_selection() {
 
 #[test]
 fn snapping() {
-    assert_eq!(snap(Point::new(16.0, -8.0)), Point::new(15.0, -15.0));
+    assert_eq!(snap(Point::new(16.0, -8.0)), Point::new(20.0, 0.0));
 }
 
 /// A tile with two outputs, the second driving 12 assignments.
@@ -535,6 +552,8 @@ fn tile_with(kind: WidgetViewKind, width: u8, height: u8) -> ModuleView {
         height,
         widgets: vec![WidgetView {
             takes_modulation: crate::scene::tests::takes_modulation(&kind),
+            level: false,
+            joined: None,
             kind,
             x: 0,
             y: 0,
@@ -543,6 +562,7 @@ fn tile_with(kind: WidgetViewKind, width: u8, height: u8) -> ModuleView {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: None,
         }],
         ..PanelView::default()
@@ -552,7 +572,15 @@ fn tile_with(kind: WidgetViewKind, width: u8, height: u8) -> ModuleView {
 
 /// A tile with one meter, with or without a clip light.
 fn meter_module(clips: bool) -> ModuleView {
-    tile_with(WidgetViewKind::Meter { zero: 0.0, clips }, 3, 6)
+    tile_with(
+        WidgetViewKind::Meter {
+            zero: 0.0,
+            clips,
+            strip: false,
+        },
+        3,
+        6,
+    )
 }
 
 /// A press in a meter's top row finds its clip light, and a press lower down
@@ -582,7 +610,9 @@ fn every_growing_display_takes_the_room() {
         },
         WidgetViewKind::LevelHistory,
         WidgetViewKind::Spectrum,
-        WidgetViewKind::XyScope,
+        WidgetViewKind::XyScope {
+            signal: loom_style::SignalRole::Audio,
+        },
     ] {
         let mut tile = tile_with(kind.clone(), 9, 6);
         assert!(tile.is_growable(), "{kind:?}");
@@ -603,11 +633,13 @@ fn a_widget_below_any_trace_display_moves_down() {
         },
         WidgetViewKind::LevelHistory,
         WidgetViewKind::Spectrum,
-        WidgetViewKind::XyScope,
+        WidgetViewKind::XyScope {
+            signal: loom_style::SignalRole::Audio,
+        },
     ] {
         let mut tile = tile_with(kind.clone(), 9, 9);
         tile.panel.widgets.push(WidgetView {
-            kind: WidgetViewKind::Toggle,
+            kind: WidgetViewKind::TOGGLE,
             x: 0,
             y: 6,
             label: String::new(),
@@ -615,8 +647,11 @@ fn a_widget_below_any_trace_display_moves_down() {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: None,
             takes_modulation: true,
+            level: false,
+            joined: None,
         });
         tile.size = Some((40, 40));
         let display = tile.widget_bounds(0).unwrap();
@@ -639,8 +674,11 @@ fn stacked_displays_never_cover_each_other() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: false,
+        level: false,
+        joined: None,
     });
     tile.size = Some((40, 60));
     let upper = tile.widget_bounds(0).unwrap();
@@ -655,6 +693,8 @@ fn stacked_displays_never_cover_each_other() {
 fn placed(kind: WidgetViewKind, x: u8, y: u8) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
+        joined: None,
         kind,
         x,
         y,
@@ -663,6 +703,7 @@ fn placed(kind: WidgetViewKind, x: u8, y: u8) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
     }
 }
@@ -835,6 +876,7 @@ fn a_meter_moved_by_a_display_keeps_that_size() {
     let meter = || WidgetViewKind::Meter {
         zero: 0.0,
         clips: false,
+        strip: false,
     };
     let mut right = tile_of(
         12,
@@ -895,11 +937,25 @@ fn mixed_displays_never_overlap_after_a_resize() {
                 10,
                 0,
             ),
-            placed(WidgetViewKind::XyScope, 10, 7),
-            placed(WidgetViewKind::Meter { zero: 0.0, clips: true }, 16, 7),
+            placed(
+                WidgetViewKind::XyScope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                10,
+                7,
+            ),
+            placed(
+                WidgetViewKind::Meter {
+                    zero: 0.0,
+                    clips: true,
+                    strip: false,
+                },
+                16,
+                7,
+            ),
             knob(19, 0),
             knob(0, 12),
-            placed(WidgetViewKind::Toggle, 3, 13),
+            placed(WidgetViewKind::TOGGLE, 3, 12),
         ],
     );
     assert_laid_out(&tile);
@@ -913,9 +969,15 @@ fn mixed_displays_never_overlap_after_a_resize() {
 /// them (`docs/design/panels.md`, Resizable tiles).
 #[test]
 fn a_growing_xy_scope_moves_what_is_below_it() {
-    let mut tile = tile_with(WidgetViewKind::XyScope, 6, 11);
+    let mut tile = tile_with(
+        WidgetViewKind::XyScope {
+            signal: loom_style::SignalRole::Audio,
+        },
+        6,
+        11,
+    );
     tile.panel.widgets.push(WidgetView {
-        kind: WidgetViewKind::Toggle,
+        kind: WidgetViewKind::TOGGLE,
         x: 0,
         y: 8,
         label: String::new(),
@@ -923,8 +985,11 @@ fn a_growing_xy_scope_moves_what_is_below_it() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
+        joined: None,
     });
     let before = tile.widget_bounds(1).unwrap().y;
     tile.size = Some((40, 40));
@@ -1062,7 +1127,7 @@ fn a_badge_gives_way_to_the_output_above_it() {
     let target = scene.badge_target(1, 1).unwrap();
     let row = m.port_row(true, 0);
     let pill = scene.badge_bounds(1, 1).unwrap();
-    let on_row = Point::new(target.x + 1.0, row.y + row.height - 1.0);
+    let on_row = Point::new(target.x + 1.0, target.y + 1.0);
     assert!(target.contains(on_row) && row.contains(on_row) && !pill.contains(on_row));
     assert_eq!(scene.hit(on_row, PORT_HIT_RADIUS), Hit::Port(above));
     assert_eq!(scene.hit(pill.center(), PORT_HIT_RADIUS), Hit::Badge(own));
@@ -1125,8 +1190,11 @@ fn a_designed_panel_does_not_grow() {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: Some((14, 7)),
             takes_modulation: false,
+            level: false,
+            joined: None,
         }],
         labels: vec![LabelView {
             x: 2,
@@ -1146,6 +1214,7 @@ fn a_designed_panel_does_not_grow() {
             widgets: 1..1,
         }],
         designed: true,
+        ..PanelView::default()
     };
     let initial = m.bounds();
     m.size = Some((60, 60));
@@ -1208,10 +1277,8 @@ pub(crate) fn takes_modulation(kind: &WidgetViewKind) -> bool {
             | WidgetViewKind::XyPad { .. }
             | WidgetViewKind::Range { .. }
             | WidgetViewKind::Number { .. }
-            | WidgetViewKind::Toggle
-            | WidgetViewKind::Radio { .. }
+            | WidgetViewKind::Toggle { .. }
             | WidgetViewKind::Select { .. }
-            | WidgetViewKind::Segmented { .. }
     )
 }
 
@@ -1221,6 +1288,8 @@ pub(crate) fn takes_modulation(kind: &WidgetViewKind) -> bool {
 fn a_drop_follows_what_the_app_set() {
     let widget = |kind| WidgetView {
         takes_modulation: takes_modulation(&kind),
+        level: false,
+        joined: None,
         kind,
         x: 0,
         y: 0,
@@ -1229,14 +1298,135 @@ fn a_drop_follows_what_the_app_set() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
     };
     let mut knob = widget(WidgetViewKind::Knob { steps: 0 });
     assert!(knob.accepts_modulation());
     knob.takes_modulation = false;
     assert!(!knob.accepts_modulation(), "a schedule edit's knob, say");
-    let mut light = widget(WidgetViewKind::Light);
+    let mut light = widget(WidgetViewKind::LIGHT);
     assert!(!light.accepts_modulation());
     light.takes_modulation = true;
     assert!(light.accepts_modulation());
+}
+
+/// A module of one input and six outputs whose 10 × 4 panel stands beside
+/// the ports, with a knob at its right edge.
+fn beside_ports() -> ModuleView {
+    let mut m = module(1, 0.0, 0.0);
+    m.inputs = vec![port("in")];
+    m.outputs = (1..=6).map(|n| port(&format!("{n} gate"))).collect();
+    m.panel = PanelView {
+        width: 10,
+        height: 4,
+        widgets: vec![knob(0, 0), knob(7, 0)],
+        beside_ports: true,
+        bands: None,
+        ..PanelView::default()
+    };
+    m
+}
+
+/// Beside the ports, the panel starts under the inputs alone, and the tile
+/// is the panel and one label column wide (panels.md, Beside the ports).
+#[test]
+fn a_panel_beside_the_ports_starts_under_the_inputs() {
+    let m = beside_ports();
+    assert_eq!(m.width(), f32::from(10 + BESIDE_COLUMNS) * GRID + GRID);
+    assert_eq!(m.panel_origin(), Point::new(0.5 * GRID, HEADER + ROW + PANEL_TOP));
+    // As tall as the taller of the output column and the inputs and panel.
+    let least = HEADER + (6.0 * ROW).max(ROW + PANEL_TOP + 4.0 * GRID) + PADDING;
+    assert_eq!(m.height(), (least / GRID).ceil() * GRID);
+    // The outputs keep their rows down the right edge.
+    assert_eq!(m.output_position(0).x, m.width());
+    assert_eq!(m.output_position(5).y, m.output_position(0).y + 5.0 * ROW);
+}
+
+/// No widget meets the output column, so every output row and its label
+/// stay whole, and a press finds the port on its row and the knob on the
+/// knob (panels.md, Beside the ports).
+#[test]
+fn no_widget_meets_the_output_column() {
+    let m = beside_ports();
+    let column = m.width() - m.output_column();
+    for index in 0..m.panel.widgets.len() {
+        let bounds = m.widget_bounds(index).unwrap();
+        assert!(bounds.x + bounds.width <= column, "widget {index} at {bounds:?}");
+        for output in 0..m.outputs.len() {
+            let row = m.port_row(true, output);
+            assert!(!row.intersects(bounds), "widget {index} meets output {output}");
+        }
+    }
+    let knob = m.widget_bounds(1).unwrap().center();
+    let output = m.output_position(2);
+    let scene = Scene::new(vec![m], Vec::new());
+    assert_eq!(scene.hit(knob, PORT_HIT_RADIUS), Hit::Widget { module: 1, widget: 1 });
+    assert_eq!(
+        scene.hit(output, PORT_HIT_RADIUS),
+        Hit::Port(PortRef {
+            module: 1,
+            output: true,
+            index: 2
+        })
+    );
+}
+
+mod half_growth;
+
+/// The distance between two points.
+fn dist(a: Point, b: Point) -> f32 {
+    let d = a - b;
+    (d.x * d.x + d.y * d.y).sqrt()
+}
+
+/// A tile with a lamp beside its output's jack.
+fn lamped(id: u32) -> ModuleView {
+    let mut m = module(id, 0.0, 0.0);
+    m.panel.widgets.push(WidgetView {
+        kind: WidgetViewKind::Light {
+            name: NameSide::Above,
+            beside: Some(0),
+        },
+        given_size: Some((0, 0)),
+        takes_modulation: false,
+        ..knob(0, 0)
+    });
+    m
+}
+
+/// Where a jack's hit disc and its lamp's pointer target overlap, the
+/// press goes to the jack, as the lamp does nothing when pressed. Off the
+/// disc, a press on the lamp belongs to the tile, not to its port's row
+/// (module-faces.md, A lamp beside one jack, Hover and click).
+#[test]
+fn the_jack_wins_over_its_lamp() {
+    use PortShape::{Circle, Diamond, PhaseRing, Pill, Square};
+    let mut overlaps = 0;
+    for shape in [Circle, Diamond, Pill, Square, PhaseRing] {
+        let mut tile = lamped(1);
+        tile.outputs[0].shape = shape;
+        let scene = Scene::new(vec![tile], Vec::new());
+        let m = scene.module(1).unwrap();
+        let jack = m.output_position(0);
+        let lamp = m.port_lamp_bounds(0);
+        let out = Hit::Port(PortRef {
+            module: 1,
+            output: true,
+            index: 0,
+        });
+        // A point on both the lamp and the jack's disc takes the jack. They
+        // meet by a sliver, and only for some shapes, as each shape's label
+        // starts at its own distance from the jack.
+        let overlap = Point::new(jack.x - PORT_HIT_RADIUS + 0.1, jack.y);
+        if lamp.contains(overlap) {
+            overlaps += 1;
+            assert!(dist(overlap, jack) <= PORT_HIT_RADIUS);
+            assert_eq!(scene.hit(overlap, PORT_HIT_RADIUS), out, "{shape:?}");
+        }
+        // The rest of the lamp is the tile's.
+        assert!(dist(lamp.center(), jack) > PORT_HIT_RADIUS);
+        assert_eq!(scene.hit(lamp.center(), PORT_HIT_RADIUS), Hit::Module(1), "{shape:?}");
+    }
+    assert!(overlaps > 0, "no shape's disc meets its lamp");
 }

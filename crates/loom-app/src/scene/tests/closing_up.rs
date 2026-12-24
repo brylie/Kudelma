@@ -1,6 +1,8 @@
 //! How a tile closes up hidden controls and resizes, and patches without overlap.
 
 use super::*;
+use loom_core::param_index;
+use loom_modules::{distort, env, midi, test_modules};
 
 #[test]
 fn every_built_in_panel_reaches_the_canvas() {
@@ -15,21 +17,21 @@ fn every_built_in_panel_reaches_the_canvas() {
 }
 
 /// Envelope in AD mode hides Sustain and Release, and in AR Hold, Decay,
-/// Sustain, and Loop: the tile keeps its size, and the knobs left close
+/// Sustain, and Loop: the tile keeps its size, and the boxes left close
 /// up, centred in their row (ADR-0030). In ADSR mode all of them show
 /// where they were declared.
 #[test]
 fn a_mode_hides_the_controls_it_does_not_use() {
-    let d = &loom_modules::env::ENVELOPE;
+    let d = &env::ENVELOPE;
     let mut values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
     let adsr = panel_for(d, &values);
     assert!(adsr.widgets.iter().all(|w| !w.hidden));
     // The row the knobs are declared on.
-    let row = adsr.widgets.iter().find(|w| w.label == "Attack").unwrap().y;
+    let row = adsr.widgets.iter().find(|w| w.hover_title() == "Attack").unwrap().y;
     let knob_row = |panel: &PanelView| -> (Vec<String>, Vec<u8>) {
         let shown: Vec<_> = panel.widgets.iter().filter(|w| w.y == row && !w.hidden).collect();
         (
-            shown.iter().map(|w| w.label.clone()).collect(),
+            shown.iter().map(|w| w.hover_title().to_owned()).collect(),
             shown.iter().map(|w| w.x).collect(),
         )
     };
@@ -38,11 +40,11 @@ fn a_mode_hides_the_controls_it_does_not_use() {
             .widgets
             .iter()
             .filter(|w| w.hidden)
-            .map(|w| w.label.clone())
+            .map(|w| w.hover_title().to_owned())
             .collect()
     };
 
-    values[d.param_index("mode").unwrap()] = 1.0;
+    values[param_index!(env::ENVELOPE, "mode")] = 1.0;
     let ad = panel_for(d, &values);
     assert_eq!((ad.width, ad.height), (adsr.width, adsr.height), "same size");
     // Fifteen units of knobs, centred in the row's twenty-one.
@@ -55,7 +57,7 @@ fn a_mode_hides_the_controls_it_does_not_use() {
     );
     assert_eq!(hidden(&ad), ["Sustain", "Release"]);
 
-    values[d.param_index("mode").unwrap()] = 2.0;
+    values[param_index!(env::ENVELOPE, "mode")] = 2.0;
     let ar = panel_for(d, &values);
     assert_eq!((ar.width, ar.height), (adsr.width, adsr.height), "same size");
     assert_eq!(
@@ -63,11 +65,11 @@ fn a_mode_hides_the_controls_it_does_not_use() {
         ["Delay", "Attack", "Release", "Curve"].map(String::from).to_vec()
     );
     assert_eq!(hidden(&ar), ["Loop", "Hold", "Decay", "Sustain"]);
-    // With Loop hidden, Mode is centred alone in its row: six units in the
-    // twenty-one. Its caption stays clear of Shape's, which the text test
-    // checks.
-    let mode = ar.widgets.iter().find(|w| w.label == "Mode").unwrap();
-    assert_eq!(mode.x, 7);
+    // With Loop hidden, Mode stays the face's title at its top left: the
+    // face and its title band do not close up (module-faces.md, The
+    // contour form).
+    let mode = ar.widgets.iter().find(|w| w.hover_title() == "Mode").unwrap();
+    assert_eq!((mode.x, mode.y), (0, 0));
 }
 
 /// Rows that only hidden widgets used are removed, so the panel gets
@@ -83,8 +85,11 @@ fn hiding_a_whole_row_shortens_the_panel() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
+        joined: None,
     };
     let mut panel = PanelView {
         width: 6,
@@ -95,6 +100,47 @@ fn hiding_a_whole_row_shortens_the_panel() {
     close_up(&mut panel, &[false, true, true, false]);
     assert_eq!((panel.width, panel.height), (6, 6));
     assert_eq!((panel.widgets[3].x, panel.widgets[3].y), (0, 3), "D moved up");
+}
+
+/// A row moved half a unit right keeps its shift when the rows above it
+/// close up, and a row that moves up onto its old number does not gain it.
+#[test]
+fn a_half_unit_row_moves_up_with_its_widgets() {
+    let knob = |x, y, label: &str| WidgetView {
+        kind: WidgetViewKind::Knob { steps: 0 },
+        x,
+        y,
+        label: label.into(),
+        hover: HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+        unused: None,
+        given_size: None,
+        takes_modulation: true,
+        level: false,
+        joined: None,
+    };
+    let mut panel = PanelView {
+        width: 6,
+        height: 9,
+        widgets: vec![knob(0, 0, "A"), knob(0, 3, "B"), knob(0, 6, "C")],
+        half_right: vec![3],
+        ..PanelView::default()
+    };
+    close_up(&mut panel, &[true, false, false]);
+    assert_eq!((panel.widgets[1].y, panel.widgets[2].y), (0, 3), "B and C moved up");
+    assert_eq!(panel.half_right, [0], "B keeps its half unit, and C does not gain one");
+    // A half-unit row whose widgets all hide goes with them.
+    let mut panel = PanelView {
+        width: 6,
+        height: 6,
+        widgets: vec![knob(0, 0, "A"), knob(0, 3, "B")],
+        half_right: vec![3],
+        ..PanelView::default()
+    };
+    close_up(&mut panel, &[false, true]);
+    assert!(panel.half_right.is_empty());
 }
 
 /// A row that loses a widget keeps the spacing it had between its widgets,
@@ -111,8 +157,11 @@ fn a_row_closes_up_keeping_its_spacing() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
+        joined: None,
     };
     // A row of four knobs 1 unit apart, and one of three touching.
     let mut panel = PanelView {
@@ -149,14 +198,19 @@ fn a_number_beside_knobs_closes_up_with_them() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
+        joined: None,
     };
     let knob = |x| widget(WidgetViewKind::Knob { steps: 0 }, x, 2);
     let number = widget(
         WidgetViewKind::Number {
             steps: 15,
             key_step: 0.0,
+            symbol: None,
+            name: loom_canvas::NameSide::Above,
         },
         13,
         3,
@@ -187,8 +241,11 @@ fn a_shared_place_keeps_the_rows_spacing() {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
         takes_modulation: true,
+        level: false,
+        joined: None,
     };
     // Change and Interval share the place at 5.
     let mut panel = PanelView {
@@ -202,12 +259,12 @@ fn a_shared_place_keeps_the_rows_spacing() {
     assert_eq!((x(2) - x(0), x(3) - x(2)), (4, 4), "1 unit kept between the knobs");
 }
 
-/// `examples/dev/all-modules.ron` holds every built-in module once, and
+/// The all-modules patch holds every built-in module once, and
 /// lays out with no tile over another, so panel changes can be checked
 /// side by side (panels.md, Panel layout).
 #[test]
 fn the_all_modules_patch_has_every_module_without_overlap() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/dev/all-modules.ron");
+    let (_dir, path) = crate::all_modules_tests::all_modules_file();
     let app = crate::App::new(crate::Args {
         patch: Some(path),
         ..crate::tests::app_args()
@@ -237,7 +294,7 @@ fn the_all_modules_patch_has_every_module_without_overlap() {
 /// its size (shapers.md, Shaper panel).
 #[test]
 fn the_shaper_closes_up_without_harmonic() {
-    let d = &loom_modules::distort::shaper::SHAPER;
+    let d = &distort::shaper::SHAPER;
     let place = |panel: &PanelView, name: &str| {
         let i = d
             .panel
@@ -249,32 +306,32 @@ fn the_shaper_closes_up_without_harmonic() {
         (w.hidden, w.x, w.y)
     };
     let mut values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-    let curve = d.param_index("curve").unwrap();
+    let curve = param_index!(distort::shaper::SHAPER, "curve");
     for c in 0..6 {
         values[curve] = c as f32;
         let panel = panel_for(d, &values);
-        assert_eq!((panel.width, panel.height), (14, 14));
+        assert_eq!((panel.width, panel.height), (15, 12));
         assert!(place(&panel, "harmonic").0, "curve {c}");
         assert_eq!(place(&panel, "curve"), (false, 2, 6), "curve {c}");
-        assert_eq!(place(&panel, "match"), (false, 8, 6), "curve {c}");
-        assert_eq!(place(&panel, "mix"), (false, 3, 11), "curve {c}");
-        assert_eq!(place(&panel, "output"), (false, 7, 11), "curve {c}");
+        assert_eq!(place(&panel, "match"), (false, 9, 6), "curve {c}");
+        assert_eq!(place(&panel, "mix"), (false, 9, 9), "curve {c}");
+        assert_eq!(place(&panel, "output"), (false, 12, 9), "curve {c}");
     }
     values[curve] = 6.0;
     let panel = panel_for(d, &values);
-    assert_eq!((panel.width, panel.height), (14, 14));
+    assert_eq!((panel.width, panel.height), (15, 12));
     assert_eq!(place(&panel, "curve"), (false, 0, 6));
-    assert_eq!(place(&panel, "harmonic"), (false, 6, 6));
-    assert_eq!(place(&panel, "match"), (false, 11, 6));
-    assert_eq!(place(&panel, "mix"), (false, 3, 11));
-    assert_eq!(place(&panel, "output"), (false, 7, 11));
+    assert_eq!(place(&panel, "harmonic"), (false, 7, 6));
+    assert_eq!(place(&panel, "match"), (false, 12, 6));
+    assert_eq!(place(&panel, "mix"), (false, 9, 9));
+    assert_eq!(place(&panel, "output"), (false, 12, 9));
 }
 
 /// A display drawn in a frame has no caption, even with no `captioned("")`,
 /// because the frame fills the widget. Its hover text keeps the label.
 #[test]
 fn framed_displays_have_no_caption() {
-    let d = &loom_modules::test_modules::PANEL;
+    let d = &test_modules::PANEL;
     let panel = panel_view(d);
     for (widget, view) in d.panel.widgets.iter().zip(&panel.widgets) {
         if matches!(
@@ -290,9 +347,9 @@ fn framed_displays_have_no_caption() {
 /// Count changes rebuild the offered choices without renumbering stored mode values.
 #[test]
 fn note_mode_choices_follow_voice_count() {
-    let descriptor = &loom_modules::midi::NOTE_IN;
+    let descriptor = &midi::NOTE_IN;
     let mut values: Vec<_> = descriptor.params.iter().map(|p| p.default).collect();
-    let voices = descriptor.param_index("voices").unwrap();
+    let voices = param_index!(midi::NOTE_IN, "voices");
     let choices = |values: &[f32]| {
         let panel = panel_for(descriptor, values);
         let WidgetViewKind::Select { options, .. } = &panel.widgets[0].kind else {
@@ -303,7 +360,7 @@ fn note_mode_choices_follow_voice_count() {
     assert_eq!(choices(&values), ["Legato", "Retrigger"]);
     values[voices] = 8.0;
     assert_eq!(choices(&values), ["Oldest", "Quietest"]);
-    let mode = descriptor.param_index("mode").unwrap();
+    let mode = param_index!(midi::NOTE_IN, "mode");
     assert_eq!(
         descriptor.params[mode].options.choices,
         &["Oldest", "Quietest", "Legato", "Retrigger"]
@@ -316,12 +373,37 @@ fn note_mode_choices_follow_voice_count() {
 /// or beside one (panels.md, Resizable tiles).
 #[test]
 fn every_built_in_panel_lays_out_as_before_when_resized() {
-    let kinds: Vec<&str> = loom_modules::registry().browsable().map(|d| d.id).collect();
+    let kinds: Vec<&'static loom_core::ModuleDescriptor> = loom_modules::registry().browsable().collect();
     for size in [(64, 20), (20, 64), (64, 64)] {
         let (scene, ids) = resized_tiles(&kinds, size);
         for (kind, id) in kinds.iter().zip(ids) {
             let tile = scene.module(id).unwrap();
             for index in 0..tile.panel.widgets.len() {
+                // A lamp column stands on its ports' rows, not on the panel
+                // grid, so the grid's rule does not place it: it stays a
+                // cell wide, or a key wide, beside its ports
+                // (module-faces.md, The lamp column).
+                let lamps = match &tile.panel.widgets[index].kind {
+                    loom_canvas::WidgetViewKind::Face(face) => match face.archetype {
+                        loom_canvas::Archetype::Lamps { keys, .. } => Some(keys),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                // A lamp beside a jack stands on its port's row, as wide as
+                // the least pointer target (module-faces.md, A lamp beside
+                // one jack).
+                if let loom_canvas::WidgetViewKind::Light { beside: Some(_), .. } = tile.panel.widgets[index].kind {
+                    let rect = tile.widget_bounds(index).expect("a lamp beside a jack has bounds");
+                    assert_eq!(rect.width, loom_canvas::TARGET, "{kind} at {size:?}");
+                    continue;
+                }
+                if let Some(keys) = lamps {
+                    let rect = tile.widget_bounds(index).expect("a lamp column has bounds");
+                    let width = loom_canvas::lamp_cell_width(keys, &loom_style::DARK);
+                    assert_eq!(rect.width, width, "{kind} at {size:?}");
+                    continue;
+                }
                 assert_eq!(
                     tile.widget_bounds(index),
                     bounds_before_637(tile, index),
@@ -341,7 +423,7 @@ fn every_built_in_panel_lays_out_as_before_when_resized() {
 #[test]
 fn the_test_panel_widened_grows_only_its_far_edge_displays() {
     use loom_canvas::{GRID, WidgetViewKind};
-    let (scene, ids) = resized_tiles(&["test.panel"], (64, 64));
+    let (scene, ids) = resized_tiles(&[&test_modules::PANEL], (64, 64));
     let tile = scene.module(ids[0]).unwrap();
     let extra = tile.bounds().size() - tile.minimum_size();
     assert!(extra.width > 0.0 && extra.height > 0.0);
@@ -361,7 +443,9 @@ fn the_test_panel_widened_grows_only_its_far_edge_displays() {
         signal: loom_style::SignalRole::Audio,
     });
     assert_eq!((scope.width, scope.height), declared(size), "the scope keeps its size");
-    let (size, xy) = find(WidgetViewKind::XyScope);
+    let (size, xy) = find(WidgetViewKind::XyScope {
+        signal: loom_style::SignalRole::Audio,
+    });
     let (w, h) = declared(size);
     assert_eq!(
         (xy.width, xy.height),
@@ -388,7 +472,7 @@ fn the_test_panel_widened_grows_only_its_far_edge_displays() {
 fn no_tracked_patch_has_overlapping_tiles() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
-    for dir in ["examples/patches", "examples/dev", "crates/loom-app/library"] {
+    for dir in ["patch-library/patches", "examples/dev", "crates/loom-app/library"] {
         for entry in std::fs::read_dir(root.join(dir)).expect("a patch folder") {
             let path = entry.expect("an entry").path();
             if path.extension().is_some_and(|e| e == "ron") {
@@ -439,4 +523,41 @@ fn no_tracked_patch_has_overlapping_tiles() {
         }
     }
     assert!(overlaps.is_empty(), "{}", overlaps.join("\n"));
+}
+
+/// The size `loom-core` gives a panel, for code that draws no widgets, is
+/// the one the app's closed-up panel has, for every module at every
+/// combination of its mode values.
+#[test]
+fn the_descriptor_gives_the_size_of_the_closed_up_panel() {
+    let mut smaller = 0;
+    for d in loom_modules::registry().iter() {
+        for values in mode_values(d) {
+            let panel = panel_for(d, &values);
+            let size = d.panel_size(&values);
+            assert_eq!(size, (panel.width, panel.height), "{} at {values:?}", d.id);
+            smaller += usize::from(size != (d.panel.width, d.panel.height));
+        }
+    }
+    assert!(smaller > 0, "some panel closes up");
+}
+
+/// A row that closes up keeps the room its layout left before a long
+/// caption: on Bars and Bells, a Marimba hides Beats, and Position still
+/// stands a unit clear of Hardness, so their names do not run together
+/// (panels.md, A shared place).
+#[test]
+fn a_closed_row_keeps_room_for_a_long_caption() {
+    let d = &loom_modules::acoustic::BARS_AND_BELLS;
+    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let panel = panel_for(d, &values);
+    let at = |name: &str| {
+        panel
+            .widgets
+            .iter()
+            .find(|w| w.hover_title() == name && !w.hidden)
+            .unwrap()
+    };
+    let (hardness, position) = (at("Hardness"), at("Position"));
+    assert_eq!(position.x, hardness.x + 4, "a unit of room between the knobs");
 }

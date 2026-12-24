@@ -110,8 +110,37 @@ impl Controller {
         Ok(())
     }
 
+    /// Maps a hardware control to parameter `param` of `target`, by typed
+    /// key (ADR-0080), with the default options.
+    pub fn map_midi_param(
+        &mut self,
+        control: MidiControl,
+        target: ModuleId,
+        param: ParamKey,
+    ) -> Result<(MidiMappingId, Vec<MidiMapping>), LoomError> {
+        self.map_midi_param_with(control, target, param, MidiMappingOptions::DEFAULT)
+    }
+
+    /// Maps a hardware control to parameter `param` of `target`, by typed
+    /// key (ADR-0080).
+    pub fn map_midi_param_with(
+        &mut self,
+        control: MidiControl,
+        target: ModuleId,
+        param: ParamKey,
+        options: MidiMappingOptions,
+    ) -> Result<(MidiMappingId, Vec<MidiMapping>), LoomError> {
+        let param = self.param(target, param)?;
+        self.map_midi_with(control, target, param, options)
+    }
+
     /// Maps a hardware control to a parameter by name, with the default
-    /// options.
+    /// options. An edge (ADR-0080); code uses
+    /// [`map_midi_param`](Self::map_midi_param).
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the by-name API, for names read from a patch file (ADR-0080)"
+    )]
     pub fn map_midi_named(
         &mut self,
         control: MidiControl,
@@ -122,6 +151,10 @@ impl Controller {
     }
 
     /// Maps a hardware control to a parameter by name.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: the by-name API, for names read from a patch file (ADR-0080)"
+    )]
     pub fn map_midi_named_with(
         &mut self,
         control: MidiControl,

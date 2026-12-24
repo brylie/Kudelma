@@ -1,5 +1,10 @@
 //! Edits surface parameters and follows them down to their targets.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080)"
+)]
+
 use super::*;
 use loom_core::{ModuleDescriptor, Widget, WidgetKind};
 
@@ -36,12 +41,27 @@ pub fn shown_item(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<Item
         WidgetKind::Light | WidgetKind::Readout { .. } => Some(ItemRef::display(widget.bind())),
         WidgetKind::Meter if descriptor.meter_display(widget).is_some() => Some(ItemRef::display(widget.bind())),
         WidgetKind::Meter | WidgetKind::Scope => Some(ItemRef::output(widget.bind())),
+        // A contour face stands for its module's level display, which it
+        // shows as its dots, and a bar face for the display its cells show:
+        // the Transport's beat, or a counter's step. So each can still be
+        // exposed (module-faces.md, The contour form, The level; The bar
+        // form; Counting steps).
+        WidgetKind::Face { .. } => match widget.face_spec()?.draws {
+            loom_core::FaceDraw::Contour(draw) => draw.level.map(ItemRef::display),
+            loom_core::FaceDraw::Bar(draw) => draw.shown().map(ItemRef::display),
+            // A lamp column stands for the display of the port in use, as
+            // Step Select's `step` (module-faces.md, The lamp column).
+            loom_core::FaceDraw::Lamps(draw) => Some(ItemRef::display(draw.lit.display())),
+            _ => None,
+        },
+        // A ring draws its step out of its module's length parameter, which
+        // a surface does not carry, so it is not exposed, as no control is.
         _ => None,
     }
 }
 
 /// A module's type ID, also for one this build does not have.
-fn node_kind(node: &loom_core::Node) -> &str {
+pub(super) fn node_kind(node: &loom_core::Node) -> &str {
     let unknown = node.unknown.as_ref().map(|unknown| unknown.kind.as_str());
     unknown.unwrap_or(node.descriptor.id)
 }
@@ -145,13 +165,26 @@ impl Hierarchy {
         let (id, param) = self.resolve_exposed(instance, exposed)?;
         let node = graph.node(id)?;
         let value = match &node.unknown {
-            Some(unknown) => *unknown.params.get(&param)?,
+            Some(unknown) => unknown.params.get(&param)?.number()?,
             None => {
                 let index = node.parameter_index(&param)?;
                 node.descriptor.saved_values(&node.params)[index]
             }
         };
         Some(self.clamp_through(instance, exposed, value))
+    }
+
+    /// [`Hierarchy::exposed_value`] as the file holds it: a choice by its
+    /// name, and what an unknown module was loaded with as it was.
+    pub fn exposed_saved(&self, graph: &Graph, instance: &ModulePath, exposed: &Exposed) -> Option<SavedValue> {
+        let (id, param) = self.resolve_exposed(instance, exposed)?;
+        let node = graph.node(id)?;
+        let value = self.exposed_value(graph, instance, exposed);
+        match (value, node.parameter_index(&param)) {
+            (Some(value), Some(index)) if node.unknown.is_none() => Some(node.descriptor.params[index].saved(value)),
+            (Some(value), _) => Some(SavedValue::Number(value)),
+            (None, _) => node.saved_param(&param),
+        }
     }
 
     /// `value` clamped to each level's range on the way in to `exposed` of
@@ -287,6 +320,7 @@ impl Hierarchy {
             self.check_room(graph, level, member, item)?;
             let tile = self.member_text(graph, level, member);
             let wanted = Exposed {
+                hover: None,
                 name: label,
                 module: member,
                 item: item.clone(),
@@ -329,7 +363,7 @@ impl Hierarchy {
             else {
                 return Err(format!("{} exposes no `{param}`", definition.metadata.name));
             };
-            let value = self.exposed_value(graph, &path, &through);
+            let value = self.exposed_saved(graph, &path, &through);
             (param.to_string(), Stored { value, range: None })
         } else if let Some(slot) = self.slots.get(&path) {
             let Some(role_param) = slot.role.param(param) else {
@@ -341,7 +375,7 @@ impl Hierarchy {
                     let index = node.and_then(|n| n.parameter_index(&own));
                     match (node, index) {
                         (Some(node), Some(index)) => Stored {
-                            value: Some(node.descriptor.saved_values(&node.params)[index]),
+                            value: node.saved_param(&own),
                             range: stored_range(node, index),
                         },
                         _ => Stored::default(),
@@ -358,13 +392,13 @@ impl Hierarchy {
             };
             match &node.unknown {
                 Some(unknown) => {
-                    let Some(&value) = unknown.params.get(param) else {
+                    let Some(value) = unknown.params.get(param) else {
                         return Err(format!("{} has no parameter `{param}`", unknown.kind));
                     };
                     (
                         param.to_string(),
                         Stored {
-                            value: Some(value),
+                            value: Some(value.clone()),
                             range: None,
                         },
                     )
@@ -380,7 +414,7 @@ impl Hierarchy {
                     (
                         spec.label.to_string(),
                         Stored {
-                            value: Some(node.descriptor.saved_values(&node.params)[index]),
+                            value: node.saved_param(param),
                             range: stored_range(node, index),
                         },
                     )
@@ -391,6 +425,7 @@ impl Hierarchy {
         self.check_room(graph, level, member, &item)?;
         let tile = self.member_text(graph, level, member);
         let wanted = Exposed {
+            hover: None,
             name: label,
             module: member,
             item,
@@ -414,29 +449,7 @@ impl Hierarchy {
     pub(super) fn member_text(&self, graph: &Graph, level: &ModulePath, member: u32) -> Option<String> {
         let id = self.ids.get(&level.child(member))?;
         self.tile_name(id)
-            .or_else(|| Some(self.module_text(graph, id, &self.hidden())))
-    }
-
-    /// The name a module's tile shows: its type's, and its number on the
-    /// level where more than one of the type shows there. `hidden` is
-    /// [`Hierarchy::hidden`].
-    pub fn module_text(&self, graph: &Graph, module: ModuleId, hidden: &Hidden<'_>) -> String {
-        let Some(node) = graph.node(module) else {
-            return module.0.to_string();
-        };
-        let kind = node_kind(node);
-        let level = self.level_of(module);
-        let another = graph.nodes().any(|(id, other)| {
-            id != module && node_kind(other) == kind && !hidden.contains(id) && self.level_of(id) == level
-        });
-        let name = node.unknown.as_ref().map_or(node.descriptor.name, |unknown| {
-            node.label.as_deref().unwrap_or(&unknown.kind)
-        });
-        if another {
-            format!("{name} {}", self.path_of(module).last())
-        } else {
-            name.to_string()
-        }
+            .or_else(|| Some(super::ModuleNumbers::new(graph, self).name(id)))
     }
 
     /// Refuses one more item on a designed panel that is full. An item that

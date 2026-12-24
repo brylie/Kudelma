@@ -35,7 +35,7 @@ A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and t
 
 | Parameter | Label | Range | Default | Mapping and notes |
 |---|---|---|---|---|
-| `speed` | Speed | 1 7/8, 3 3/4, 7 1/2, 15, 30 ips | 15 ips | Choice, a select list. Choices are saved by number in this order. Value text "15 ips". Moves the loss, the head bump, and the hiss ([rule 8](#speed)) |
+| `speed` | Speed | 1 7/8, 3 3/4, 7 1/2, 15, 30 ips | 15 ips | Choice, a select list. [Choices go by name](port-and-parameter-text.md#choices-go-by-name). Value text "15 ips". Moves the loss, the head bump, and the hiss ([rule 8](#speed)) |
 | `drive` | Drive | 0 to 1 | 0 | Linear. A gain from 0 to +24 dB, even in dB: `g = 10^(24 × drive / 20)`. Value text in whole dB, "+12 dB" at 0.5. Smoothed 10 ms |
 | `match` | Match | 0 Off, 1 On | On | Toggle. Drive's static match for its Tape mode ([rule 4](#saturation)) |
 | `wow` | Wow | 0 to 1, shown as 0 to 100% | 0 | Linear. The amount moves toward it at a set rate ([rule 11](#wow-and-flutter)) |

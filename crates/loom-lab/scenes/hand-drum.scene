@@ -1,0 +1,37 @@
+# A drum played with the hands.
+# First from a keyboard alone, soft and loud. Then an LFO and a random source move it.
+instrument = hand-drum
+seconds = 9.8
+note = 0.0 0.1 349.23 0.9
+note = 0.16 0.1 349.23 0.3
+note = 0.32 0.1 349.23 0.5
+note = 0.48 0.1 349.23 0.6
+note = 0.64 0.1 349.23 1.0
+note = 0.8 0.1 349.23 0.3
+note = 0.96 0.1 349.23 0.7
+note = 1.12 0.1 349.23 0.7
+note = 1.28 0.1 349.23 0.9
+note = 1.44 0.1 349.23 0.3
+note = 1.6 0.1 349.23 0.5
+note = 1.76 0.1 349.23 0.6
+note = 1.92 0.1 349.23 1.0
+note = 2.24 0.1 349.23 0.8
+note = 2.4 0.1 349.23 0.6
+instrument = hand-drum
+lfo = place 1 0.8
+random = hardness 4 0.5
+note = 4.9 0.1 349.23 0.9
+note = 5.06 0.1 349.23 0.3
+note = 5.22 0.1 349.23 0.5
+note = 5.38 0.1 349.23 0.6
+note = 5.54 0.1 349.23 1.0
+note = 5.7 0.1 349.23 0.3
+note = 5.86 0.1 349.23 0.7
+note = 6.02 0.1 349.23 0.7
+note = 6.18 0.1 349.23 0.9
+note = 6.34 0.1 349.23 0.3
+note = 6.5 0.1 349.23 0.5
+note = 6.66 0.1 349.23 0.6
+note = 6.82 0.1 349.23 1.0
+note = 7.14 0.1 349.23 0.8
+note = 7.3 0.1 349.23 0.6

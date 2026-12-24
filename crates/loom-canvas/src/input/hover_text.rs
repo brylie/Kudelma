@@ -113,6 +113,14 @@ impl CanvasModel<'_> {
             // too.
             Some(Hit::Port(port)) => Some(HoverTarget::Port(port)),
             Some(Hit::Handle { module, widget, handle }) => Some(HoverTarget::Handle(module, widget, handle)),
+            // A crossing grid's cell has its crossing's text; between cells
+            // there is none.
+            Some(Hit::Widget { module, widget }) if self.crossings_of(module, widget).is_some() => {
+                let (view, _) = self.crossings_of(module, widget)?;
+                let cell = self.crossing_under(module, widget, state.cursor?)?;
+                let (row, column) = view.place(cell);
+                Some(HoverTarget::Cell(module, widget, row, column))
+            }
             Some(Hit::Widget { module, widget }) if self.is_control(module, widget) => {
                 // Each edge of an XY pad has its parameter's hover text.
                 let second = state
@@ -153,11 +161,18 @@ impl CanvasModel<'_> {
                     .or(display)
                     .or(title)
             }),
+            // A curve takes the pointer ahead of its tile, and has its own
+            // text, its summary in its axis words. A port label painted over
+            // it hovers as the port.
+            Some(Hit::Curve { module, widget, .. }) => state
+                .cursor
+                .and_then(|world| tile_text::port_label_at(self.scene, self.style, world).map(HoverTarget::Port))
+                .or(Some(HoverTarget::Control(module, widget))),
             // A step grid takes the pointer ahead of its tile. A lane's name
             // in its column gives the whole name, which the column may cut;
-            // a cell gives what it holds; the gap with a lane's length mark
-            // gives the length; elsewhere the grid has its own text. A port
-            // label painted over it hovers as the port.
+            // a cell gives what it holds; the scroll bar's thumb gives its
+            // own text; elsewhere the grid has its own text. A port label
+            // painted over it hovers as the port.
             Some(Hit::Grid { module, widget, .. }) => state.cursor.and_then(|world| {
                 let label = tile_text::port_label_at(self.scene, self.style, world).map(HoverTarget::Port);
                 let tile = self.scene.module(module);
@@ -168,13 +183,9 @@ impl CanvasModel<'_> {
                     view.name_at(m.widget_bounds(widget)?.position(), world)
                 });
                 let parts = self.grid_parts(module, widget);
-                let mark = || {
-                    let (view, origin, data) = parts?;
-                    view.mark_at(origin, data, world)
-                };
                 // The hit was found before the lane's length may have
                 // moved, so the cell is found again in what the grid draws
-                // now: a cell past the new end is the length mark's gap.
+                // now.
                 let cell = parts.and_then(|(view, origin, data)| view.cell_at(origin, data, world));
                 let thumb = || {
                     (self.bar_part_at(module, widget, world) == Some(crate::data_view::BarPart::Thumb))
@@ -183,8 +194,7 @@ impl CanvasModel<'_> {
                 let part = match cell {
                     Some((lane, step)) => Some(HoverTarget::Cell(module, widget, lane, step)),
                     None => name
-                        .map(|lane| HoverTarget::Lane(module, widget, lane))
-                        .or_else(|| mark().map(|lane| HoverTarget::Mark(module, widget, lane)))
+                        .map(|(lane, block)| HoverTarget::Lane(module, widget, lane, block))
                         .or_else(thumb),
                 };
                 let own = self
@@ -248,12 +258,29 @@ impl CanvasModel<'_> {
         match state.hover {
             Some(Hit::Port(_) | Hit::Badge(_)) => Cursor::Pointer,
             Some(Hit::Handle { .. }) => Cursor::Crosshair,
+            // A curve's point moves every way, a segment bends up and down,
+            // a marker's flag moves across, and empty space in it moves the
+            // tile.
+            Some(Hit::Curve { part, .. }) => match part {
+                crate::input::CurvePart::Point(_) => Cursor::Crosshair,
+                crate::input::CurvePart::Flag(_) => Cursor::ResizeHorizontal,
+                crate::input::CurvePart::Segment(_) => Cursor::ResizeVertical,
+                crate::input::CurvePart::Space if !self.is_panel() => Cursor::Grab,
+                crate::input::CurvePart::Space => Cursor::default(),
+                crate::input::CurvePart::Expand => Cursor::Pointer,
+            },
             Some(Hit::Widget { module, widget }) => match self.widget_kind(module, widget) {
                 Some(WidgetViewKind::XyPad { .. }) => Cursor::Crosshair,
                 Some(WidgetViewKind::Range { .. }) => drag_cursor(&self.value_drag(module, widget, state.camera.zoom)),
                 Some(kind) if kind.is_one_number() => drag_cursor(&self.value_drag(module, widget, state.camera.zoom)),
                 _ => Cursor::Pointer,
             },
+            // A grid's expand mark is a button.
+            Some(Hit::Grid {
+                module,
+                widget,
+                cell: None,
+            }) if state.cursor.is_some_and(|world| self.expands_at(module, widget, world)) => Cursor::Pointer,
             Some(Hit::Module(_)) if !self.is_panel() => Cursor::Grab,
             _ => Cursor::default(),
         }
@@ -284,7 +311,7 @@ impl CanvasModel<'_> {
     }
 
     /// The mapping of one value of a widget that binds two, in learn mode.
-    fn part_label(&self, module: u32, widget: usize, part: ControlPart) -> Option<&str> {
+    pub(super) fn part_label(&self, module: u32, widget: usize, part: ControlPart) -> Option<&str> {
         self.learn?.part_labels.get(&(module, widget, part)).map(String::as_str)
     }
 
@@ -429,7 +456,7 @@ impl CanvasModel<'_> {
                 let header = Rect::new(tile.position(), Size::new(tile.width, HEADER));
                 Some((&module.title, &module.hover, None, header))
             }
-            HoverTarget::Lane(id, widget, lane) => {
+            HoverTarget::Lane(id, widget, lane, block) => {
                 let module = self.scene.module(id)?;
                 let view = module.panel.widgets.get(widget)?;
                 let WidgetViewKind::Grid(grid) = &view.kind else {
@@ -440,55 +467,13 @@ impl CanvasModel<'_> {
                     &grid.lanes.get(lane)?.label,
                     &view.hover,
                     None,
-                    grid.name_rect(origin, lane),
+                    grid.name_rect(origin, lane, block),
                 ))
             }
-            HoverTarget::Cell(id, widget, lane, step) => {
-                let (view, origin, data) = self.grid_parts(id, widget)?;
-                let hover = &self.scene.module(id)?.panel.widgets.get(widget)?.hover;
-                let lane_view = view.lanes.get(lane)?;
-                let cells = data.lanes.get(lane)?;
-                let cell = cells.get(step)?;
-                let value = super::cell_value_text(cell.value);
-                let gate = if cell.on { "on" } else { "off" };
-                // An attribute view says the attribute; the Value view says
-                // what the cell holds.
-                let holds = match (data.shows.words(lane_view.form, *cell), lane_view.form) {
-                    (Some(words), _) => words,
-                    (None, LaneForm::Gates) => gate.to_owned(),
-                    (None, LaneForm::Values) => value,
-                    (None, LaneForm::Both) => format!("{gate}, {value}"),
-                    (None, LaneForm::Chords) => data
-                        .chords
-                        .get(lane)
-                        .and_then(|chords| chords.get(step)?.clone())
-                        .unwrap_or_else(|| "no chord".to_owned()),
-                };
-                let words = format!("Step {} of {}, {holds}", step + 1, cells.len());
-                Some((
-                    &lane_view.label,
-                    hover,
-                    Some(Cow::from(words)),
-                    view.cell_rect(origin, lane, step),
-                ))
+            HoverTarget::Cell(id, widget, row, column) if self.crossings_of(id, widget).is_some() => {
+                self.crossing_hover(id, widget, row, column)
             }
-            HoverTarget::Mark(id, widget, lane) => {
-                let (view, origin, data) = self.grid_parts(id, widget)?;
-                let hover = &self.scene.module(id)?.panel.widgets.get(widget)?.hover;
-                let gap = view.mark_rect(origin, data, lane)?;
-                // The app writes the whole words, with the value playing;
-                // without them the length and the most still show.
-                let words = match self.values.and_then(|values| values.grid_mark(id, widget, lane)) {
-                    Some(words) => Cow::from(words),
-                    None => Cow::from(crate::data_view::length_words(
-                        data.lanes.get(lane)?.len(),
-                        None,
-                        *data.steps.get(lane)?,
-                        None,
-                    )),
-                };
-                Some((&view.lanes.get(lane)?.label, hover, Some(words), gap))
-            }
+            HoverTarget::Cell(id, widget, lane, step) => self.cell_hover(id, widget, lane, step),
             HoverTarget::Grip(id) => {
                 let grip = crate::scene::grip_target(self.scene.module(id)?)?;
                 Some((crate::hover::GRIP_TEXT, &crate::hover::GRIP_HOVER, None, grip))
@@ -506,6 +491,54 @@ impl CanvasModel<'_> {
                 ))
             }
         }
+    }
+
+    /// A step grid cell's hover text: its lane's whole name, and what the
+    /// cell holds, as its step and the lane's length, or as its note.
+    fn cell_hover(
+        &self,
+        id: u32,
+        widget: usize,
+        lane: usize,
+        step: usize,
+    ) -> Option<(&str, &HoverText, Option<Cow<'_, str>>, Rect)> {
+        let (view, origin, data) = self.grid_parts(id, widget)?;
+        let hover = &self.scene.module(id)?.panel.widgets.get(widget)?.hover;
+        let lane_view = view.lanes.get(lane)?;
+        let cells = data.lanes.get(lane)?;
+        let cell = cells.get(step)?;
+        let value = super::cell_value_text(cell.value);
+        let gate = if cell.on { "on" } else { "off" };
+        // An attribute view says the attribute; the Value view says
+        // what the cell holds.
+        let holds = match (data.shows.words(lane_view.form, *cell), lane_view.form) {
+            (Some(words), _) => words,
+            (None, LaneForm::Gates) => gate.to_owned(),
+            (None, LaneForm::Values) => value,
+            (None, LaneForm::Both) => format!("{gate}, {value}"),
+            (None, LaneForm::Chords) => data
+                .chords
+                .get(lane)
+                .and_then(|chords| chords.get(step)?.clone())
+                .unwrap_or_else(|| "no chord".to_owned()),
+        };
+        // A note says its name, and that it is the root.
+        let words = if let Some(notes) = &data.notes {
+            let name = notes.names.get(step).map_or("", String::as_str);
+            if notes.root == Some(step) {
+                format!("{name}, {holds}, {}", crate::ROOT_WORD)
+            } else {
+                format!("{name}, {holds}")
+            }
+        } else {
+            format!("Step {} of {}, {holds}", data.number(step), data.drawn(lane))
+        };
+        Some((
+            data.lane_name(&lane_view.label),
+            hover,
+            Some(Cow::from(words)),
+            view.cell_rect(origin, lane, step),
+        ))
     }
 }
 

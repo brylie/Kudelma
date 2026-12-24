@@ -33,7 +33,7 @@ Blends two signals. Equal power keeps the loudness of audio steady; linear is ex
 
 ## Panel
 
-6 by 4 grid units.
+11 by 6 grid units.
 
 - Select: **Law** (`law`)
 - Fader: **Mix** (`mix`)
@@ -58,7 +58,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.phase.generator@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.osc.pulse@1", params: {"width": 0.2}),
-        PatchModule(id: 4, kind: "loom.mix.crossfade@1", params: {"mix": 0.5, "law": 0}),
+        PatchModule(id: 4, kind: "loom.mix.crossfade@1", params: {"mix": 0.5, "law": "Equal power"}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [

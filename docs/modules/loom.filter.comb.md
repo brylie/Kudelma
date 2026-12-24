@@ -17,6 +17,7 @@ A short tuned delay that boosts or cuts a series of harmonics; with feedback nea
 |---|---|---|---|
 | **In** (`in`) | audio | 0 | The audio to filter. Noise or a short click makes a plucked tone. |
 | **Frequency** (`frequency`) | pitch | 0 | Moves the frequency as pitch: each +0.1 raises it one octave. A note's pitch here tunes the comb to the note. |
+| **Feedback** (`feedback`) | modulation | 0 | Adds to Feedback, as a share: +0.1 adds 10 points. Peaks only. |
 
 ## Outputs
 
@@ -30,13 +31,13 @@ A short tuned delay that boosts or cuts a series of harmonics; with feedback nea
 |---|---|---|---|
 | **Form** (`form`) | Peaks or Notches | Peaks | Peaks boosts the harmonics of the frequency. Notches cuts between them. |
 | **Frequency** (`frequency`) | 20 to 5000 Hz, logarithmic | 220 Hz | The fundamental of the harmonic series. |
-| **Feedback** (`feedback`) | -1 to 1 (shown as -100% to 100%) | 90% | Peaks only. How strongly the echo is fed back. Near 100% it rings; below 0 the peaks move to the odd harmonics an octave down. |
+| **Feedback** (`feedback`) | -1 to 1 (shown as −100% to 100%) | 90% | Peaks only. How strongly the echo is fed back. Near 100% it rings; below 0 the peaks move to the odd harmonics an octave down. |
 | **Depth** (`depth`) | 0 to 1 (shown as 0% to 100%) | 100% | Notches only. How deep the notches are. At 100% they reach silence. |
 | **Damping** (`damping`) | 0 to 1 (shown as 0% to 100%) | 0% | Darkens the echo, so the high harmonics fade first, as on a plucked string. |
 
 ## Panel
 
-13 by 5 grid units.
+11 by 6 grid units.
 
 - Select: **Form** (`form`)
 - Knob: **Frequency** (`frequency`)
@@ -67,7 +68,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.noise@1"),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.02}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.02}),
         PatchModule(id: 4, kind: "loom.level.amplifier@1"),
         PatchModule(id: 5, kind: "loom.filter.comb@1", params: {"frequency": 261.6, "feedback": 0.99, "damping": 0.4}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),

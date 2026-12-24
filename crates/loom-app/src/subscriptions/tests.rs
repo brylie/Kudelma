@@ -2,6 +2,8 @@
 //! (`subscriptions.rs`).
 
 use super::*;
+use loom_core::param;
+use loom_modules::{filter, osc};
 
 /// The close request becomes the app's close, so the window stays open
 /// until the app has asked about unsaved work (files.md). It comes as the
@@ -20,7 +22,7 @@ fn the_close_request_is_the_apps_close() {
 fn a_close_request_with_changes_asks_first() {
     let mut app = crate::tests::app();
     app.edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     let _ = crate::files::fake::asked();
@@ -121,15 +123,7 @@ fn a_live_dot_moves_only_while_its_knob_is_shown() {
             filter,
         ])));
     let app = ui.app();
-    let cutoff = app
-        .session
-        .controller
-        .graph()
-        .node(loom_core::ModuleId(filter))
-        .unwrap()
-        .descriptor
-        .param_index("cutoff")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     let now = app.session.controller.modulated(loom_core::ModuleId(filter), cutoff);
     assert!(now.is_some());
     assert_eq!(

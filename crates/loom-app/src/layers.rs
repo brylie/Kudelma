@@ -83,7 +83,8 @@ impl Layers<App> for AppLayers {
     /// does.
     fn report(&mut self, parts: Parts<'_, App>) -> Report {
         // The window's minimum width follows the toolbar's widest set as
-        // this typesetter measures it, since system fonts differ
+        // this typesetter measures it, since the labels' widths follow
+        // their words
         // (visual-system.md, Toolbar, the window's minimum size).
         if !self.measured {
             self.measured = true;

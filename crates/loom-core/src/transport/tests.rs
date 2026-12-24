@@ -204,3 +204,32 @@ fn the_bar_number_and_phase_agree() {
     };
     assert_eq!(held.bar_at(0), (1, 1.0_f32.next_down()));
 }
+
+/// The beat groups follow the rule in clock.md: simple meters in single
+/// beats, compound eighths and sixteenths in 3s, odd ones in 2s with a 3
+/// at the end.
+#[test]
+fn beat_groups_follow_the_rule() {
+    let starts = |n: u32, d: u32| -> Vec<u32> {
+        let sig = TimeSignature::new(n, d);
+        (0..n).filter(|&b| sig.starts_group(b)).collect()
+    };
+    assert_eq!(starts(4, 4), [0, 1, 2, 3]);
+    assert_eq!(starts(3, 4), [0, 1, 2]);
+    assert_eq!(starts(2, 2), [0, 1]);
+    assert_eq!(starts(6, 8), [0, 3]);
+    assert_eq!(starts(9, 8), [0, 3, 6]);
+    assert_eq!(starts(12, 8), [0, 3, 6, 9]);
+    assert_eq!(starts(5, 8), [0, 2]);
+    assert_eq!(starts(7, 8), [0, 2, 4]);
+    assert_eq!(starts(11, 8), [0, 2, 4, 6, 8]);
+    assert_eq!(starts(4, 8), [0, 1, 2, 3]);
+    assert_eq!(starts(3, 8), [0, 1, 2]);
+    // A sixteenth pulse groups as an eighth does.
+    assert_eq!(starts(6, 16), [0, 3]);
+    assert_eq!(starts(12, 16), [0, 3, 6, 9]);
+    assert_eq!(starts(7, 16), [0, 2, 4]);
+    assert_eq!(starts(15, 8), [0, 3, 6, 9, 12]);
+    assert_eq!(starts(32, 4), (0..32).collect::<Vec<_>>());
+    assert_eq!(starts(1, 8), [0]);
+}

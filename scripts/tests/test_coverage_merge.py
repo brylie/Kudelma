@@ -9,7 +9,7 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, SCRIPTS)
-sys.path.insert(0, os.path.join(os.path.dirname(SCRIPTS), ".claude", "skills", "review-tests", "scripts"))
+sys.path.insert(0, os.path.join(os.path.dirname(SCRIPTS), ".agents", "skills", "review-tests", "scripts"))
 import coverage_merge
 import measure_tests
 
@@ -155,6 +155,27 @@ class Merge(unittest.TestCase):
     def test_a_shard_with_other_lines_fails(self):
         other = SHARD_B.replace("DA:4,0", "DA:5,0")
         self.assertEqual(self.run_merge(self.write("a", SHARD_A), self.write("b", other), minimum=0), 1)
+
+    def test_groups_that_built_different_crates_are_united(self):
+        # `rest` did not build the tests of crate a: it lists fewer of its
+        # lines, and a file of its own.
+        rest = f"SF:{ROOT}/crates/a/src/lib.rs\nFN:4,g\nFNDA:3,g\nDA:4,3\nend_of_record\n"
+        rest += f"SF:{ROOT}/crates/c/src/lib.rs\nDA:7,0\nend_of_record\n"
+        a, b, c = self.write("a", SHARD_A), self.write("b", SHARD_B), self.write("c", rest)
+        self.assertEqual(self.run_merge(f"one={a}", f"one={b}", f"rest={c}", shards=3), 0)
+        files = coverage_merge.read_lcov(self.out("lcov.info"))
+        self.assertEqual(files[f"{ROOT}/crates/a/src/lib.rs"]["lines"], {1: 3, 2: 5, 4: 3})
+        self.assertEqual(files[f"{ROOT}/crates/a/src/lib.rs"]["functions"], {"f": [1, 3], "g": [4, 3]})
+        self.assertEqual(files[f"{ROOT}/crates/b/src/lib.rs"]["lines"], {10: 1, 11: 0})
+        self.assertEqual(files[f"{ROOT}/crates/c/src/lib.rs"]["lines"], {7: 0})
+
+    def test_shards_of_one_group_must_still_agree(self):
+        other = self.write("b", SHARD_B.replace("DA:4,0", "DA:5,0"))
+        self.assertEqual(self.run_merge(f"one={self.write('a', SHARD_A)}", f"one={other}", minimum=0), 1)
+
+    def test_a_group_with_an_empty_report_fails(self):
+        empty = self.write("b", "")
+        self.assertEqual(self.run_merge(f"one={self.write('a', SHARD_A)}", f"rest={empty}", minimum=0), 1)
 
     def test_the_merged_lcov_reads_back_the_same(self):
         self.run_merge(self.write("a", SHARD_A), self.write("b", SHARD_B))

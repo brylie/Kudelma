@@ -1,0 +1,22 @@
+# The violin, the viola, the cello, and the double bass each climb their own open strings, or near them.
+instrument = violin
+seconds = 22
+note = 0.00 1.1 196.0 0.8
+note = 1.20 1.1 293.66 0.8
+note = 2.40 1.1 440.0 0.8
+note = 3.60 1.1 659.26 0.8
+instrument = viola
+note = 5.20 1.1 130.81 0.8
+note = 6.40 1.1 196.0 0.8
+note = 7.60 1.1 293.66 0.8
+note = 8.80 1.1 440.0 0.8
+instrument = cello
+note = 10.40 1.1 65.41 0.8
+note = 11.60 1.1 98.0 0.8
+note = 12.80 1.1 146.83 0.8
+note = 14.00 1.1 220.0 0.8
+instrument = double-bass
+note = 15.60 1.1 41.2 0.8
+note = 16.80 1.1 55.0 0.8
+note = 18.00 1.1 73.42 0.8
+note = 19.20 1.1 98.0 0.8

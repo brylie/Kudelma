@@ -1,6 +1,7 @@
 use super::*;
 use crate::devices::fake::{Fake, Shared};
-use loom_core::{EngineConfig, EngineParts, OutputSafety, create_engine};
+use loom_core::{EngineConfig, EngineParts, OutputSafety, create_engine, input, output};
+use loom_modules::io;
 use std::rc::Rc;
 
 /// A session with a fake host and a real engine that nothing plays, so a
@@ -401,9 +402,11 @@ fn a_full_queue_closes_the_new_stream_and_retries() {
 fn a_full_queue_does_not_stop_a_close() {
     let mut bench = Bench::new(&["Mic"]);
     let controller = &mut bench.parts.controller;
-    let input = controller.add_module("loom.io.audio-in").unwrap();
-    let output = controller.add_module("loom.io.audio-out").unwrap();
-    controller.connect_named(input, "out", output, "in").unwrap();
+    let input = controller.add_module(&io::AUDIO_IN).unwrap();
+    let output = controller.add_module(&io::AUDIO_OUT).unwrap();
+    controller
+        .connect_ports(input, output!(io::AUDIO_IN, "out"), output, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     controller.commit().unwrap();
     bench.sync();
     bench.drain_queue();

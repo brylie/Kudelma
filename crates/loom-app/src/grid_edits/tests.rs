@@ -6,7 +6,8 @@ use super::*;
 use crate::Message;
 use crate::edits::ArrowEvent;
 use loom_canvas::CanvasEvent;
-use loom_core::{EngineConfig, create_engine};
+use loom_core::{EngineConfig, create_engine, data_index, param, param_index};
+use loom_modules::test_modules;
 use std::collections::BTreeMap;
 
 /// The slot of `test.sequence` that its first grid shows.
@@ -240,7 +241,7 @@ fn sequence_app(capacity: usize) -> (App, ModuleId, loom_host_desktop::Tape) {
     let mut app = crate::tests::app_with_engine(config);
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let mut parts = create_engine(crate::registry(true), config);
-    let module = parts.controller.add_module("test.sequence").unwrap();
+    let module = parts.controller.add_module(&test_modules::SEQUENCE).unwrap();
     parts.controller.commit().unwrap();
     parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
     let tape = crate::tests::start_stepped_engine(&mut app, parts);
@@ -420,15 +421,7 @@ fn a_click_on_another_cell_is_a_step_of_its_own() {
 #[test]
 fn a_slider_inside_the_window_is_its_own_step() {
     let (mut app, module, _tape) = sequence_app(64);
-    let length = app
-        .session
-        .controller
-        .graph()
-        .node(module)
-        .unwrap()
-        .descriptor
-        .param_index("length")
-        .unwrap();
+    let length = param!(test_modules::SEQUENCE, "length").index();
     click_gate(&mut app, module, 3, false);
     app.start_slider_edit();
     app.set_param(module.0, length, 8.0);
@@ -637,8 +630,7 @@ fn a_refusal_keeps_the_line_through_the_moves_after_it() {
     let at = |step| loom_canvas::FocusedCell {
         lane: VALUE,
         step,
-        grab: false,
-        shows: loom_canvas::GridAttribute::Value,
+        ..Default::default()
     };
     canvas_update(&mut app, CanvasEvent::CellFocused(Some(at(1))));
     assert_eq!(app.alerts.status(), loom_canvas::VALUE_KEYS_HINT);
@@ -750,7 +742,7 @@ fn new_clears_the_busy_line() {
     // so this engine is idle; an idle engine drains at the end of each
     // turn, so the wait is set up by hand.
     let mut app = crate::tests::app_with_engine(EngineConfig::default());
-    let module = app.session.controller.add_module("test.sequence").unwrap();
+    let module = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     assert!(app.commit());
     app.session.grid.unsent = Some(Unsent {
         refused: Some((app.command_drains(), app.clock.now())),
@@ -780,6 +772,78 @@ fn cell_point(ui: &mut crate::ui_test::Ui, module: u32, lane: usize, step: usize
         )
         .center();
     ui.canvas().to_window(centre)
+}
+
+/// Through the window's own events, the keys stop at a lane's last step:
+/// Right on step 12 of 12 stays there, so Space flips step 12 and not the
+/// hidden step 13. A lane that shrinks under the focus moves it back to its
+/// new last step (panel-widgets.md, Step grid, Cells; APG Grid).
+#[test]
+fn the_keys_stop_at_a_lane_s_length() {
+    use loom_ui_core::Key;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    let scale = test_modules::SEQUENCE
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.data_slot() == Some("scale"))
+        .expect("the Scale grid");
+    let slot = data_index!(test_modules::SEQUENCE, "scale");
+    let on = |ui: &crate::ui_test::Ui, step| match ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(1))
+        .unwrap()
+        .data(slot)
+    {
+        Some(SlotData::Pattern(pattern)) => pattern.step(0, step).on,
+        _ => false,
+    };
+    let shown = |ui: &crate::ui_test::Ui| {
+        ui.app()
+            .session
+            .data_widgets
+            .views()
+            .grid(1, scale)
+            .cloned()
+            .expect("the grid")
+    };
+    assert_eq!(shown(&ui).drawn(0), 12, "a length of 12 draws 12");
+    let cell = |step: u64| {
+        crate::a11y::tree::tile_id(1)
+            .with("grid")
+            .with("scale")
+            .with("lane")
+            .with(0u64)
+            .with(step)
+    };
+    let (was_12, was_13) = (on(&ui, 11), on(&ui, 12));
+    ui.a11y_action(&cell(11), accesskit::Action::Focus);
+    let _ = ui.redraw();
+    ui.tap(Key::Right, loom_ui_core::Modifiers::NONE);
+    ui.tap(Key::Space, loom_ui_core::Modifiers::NONE);
+    assert_ne!(on(&ui, 11), was_12, "Space flips step 12");
+    assert_eq!(on(&ui, 12), was_13, "the hidden step 13 is unchanged");
+    // The lane shrinks to 8 under the focus: Space flips its step 8.
+    let length = param_index!(test_modules::SEQUENCE, "length");
+    ui.app_mut()
+        .session
+        .controller
+        .set_param(ModuleId(1), length, 8.0)
+        .unwrap();
+    let session = &mut ui.app_mut().session;
+    session
+        .data_widgets
+        .refresh(&session.controller, &session.hierarchy, None, &session.lights);
+    let _ = ui.redraw();
+    let was_8 = on(&ui, 7);
+    ui.tap(Key::Space, loom_ui_core::Modifiers::NONE);
+    assert_ne!(on(&ui, 7), was_8, "the focus moved back to step 8");
 }
 
 /// Through the window's own events, a double-click on a gate cell is one
@@ -886,7 +950,8 @@ fn a_cell_s_menu_resets_it() {
     right_click(&mut ui, at);
     let menu = ui.app().menu_model().expect("the tile menu");
     assert_eq!(menu.items[0].label, crate::menus::RESET_CELL);
-    assert!(menu.items[1].parted, "a line before the tile's items");
+    assert_eq!(menu.items[1].label, crate::menus::OPEN_LARGER);
+    assert!(menu.items[2].parted, "a line before the tile's items");
     ui.send(menu.items[0].message.clone().expect("it acts"));
     assert!(!pattern(ui.app(), ModuleId(1)).step(GATE, 2).on, "reset");
     assert_eq!(ui.app().session.edits.history.len(), 2, "one step");
@@ -932,9 +997,16 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     let value = cell_point(&mut ui, 1, VALUE, 3);
     right_click(&mut ui, value);
     let menu = ui.app().menu_model().expect("the tile menu");
-    let labels: Vec<_> = menu.items.iter().take(2).map(|item| item.label.as_str()).collect();
-    assert_eq!(labels, [crate::menus::SET_CELL, crate::menus::RESET_CELL]);
-    assert!(menu.items[2].parted, "a line before the tile's items");
+    let labels: Vec<_> = menu.items.iter().take(3).map(|item| item.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            crate::menus::SET_CELL,
+            crate::menus::RESET_CELL,
+            crate::menus::OPEN_LARGER
+        ]
+    );
+    assert!(menu.items[3].parted, "a line before the tile's items");
     ui.send(menu.items[0].message.clone().expect("it acts"));
     assert!(ui.app().overlays.tile_menu().is_none(), "the menu closed");
     let _ = ui.redraw();
@@ -960,7 +1032,11 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     assert_eq!(lane.len(), 16, "its lane keeps every step");
     assert_eq!(lane[3], cell_id.clone().with("field"), "in its cell's place");
     assert_eq!(lane[2], lane_id.clone().with(2_u64));
-    assert_eq!(tree.node_by_id(&grid_id).children().len(), 4, "every lane stays");
+    assert_eq!(
+        tree.node_by_id(&grid_id).children().len(),
+        5,
+        "every lane stays, and the expand mark"
+    );
 
     // The snapshot checks the text as the cell does.
     let _ = ui.typewrite("x");
@@ -1098,7 +1174,7 @@ fn a_new_engine_takes_a_waiting_pattern() {
     );
     let fake = std::rc::Rc::new(fake);
     let mut app = crate::settings::tests::start(crate::settings::tests::args(&dir), &fake);
-    let module = app.session.controller.add_module("test.sequence").unwrap();
+    let module = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     assert!(app.commit());
     hold_waiting(&mut app, module, 2);
     let generation = app.generation;
@@ -1191,7 +1267,7 @@ fn an_idle_engine_takes_a_waiting_pattern_in_the_same_turn() {
         command_capacity: 4,
         ..EngineConfig::default()
     });
-    let module = app.session.controller.add_module("test.sequence").unwrap();
+    let module = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     assert!(app.commit());
     press(&mut app, cell(module, GATE, 2), false);
     // Each turn ends with a drain, so the queue is filled after the press.
@@ -1283,15 +1359,7 @@ fn escape_before_the_first_frame_draws_the_cells_back() {
 #[test]
 fn a_menu_reset_ends_an_open_slider_step() {
     let (mut app, module, _tape) = sequence_app(64);
-    let length = app
-        .session
-        .controller
-        .graph()
-        .node(module)
-        .unwrap()
-        .descriptor
-        .param_index("length")
-        .unwrap();
+    let length = param!(test_modules::SEQUENCE, "length").index();
     click_gate(&mut app, module, 3, false);
     window_ends(&mut app);
     app.start_slider_edit();
@@ -1341,7 +1409,7 @@ fn an_idle_engine_after_a_lost_device_takes_a_waiting_pattern() {
     );
     let fake = std::rc::Rc::new(fake);
     let mut app = crate::settings::tests::start(crate::settings::tests::args(&dir), &fake);
-    let module = app.session.controller.add_module("test.sequence").unwrap();
+    let module = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
     assert!(app.commit());
     fill_queue(&mut app);
     hold_waiting(&mut app, module, 2);

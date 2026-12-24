@@ -4,9 +4,9 @@
 
 use loom_core::{
     Buffer, Builtin, EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, SlotData, TableKey, builtin_levels,
-    create_engine,
+    create_engine, data, data_index, input, output, param,
 };
-use loom_modules::{register_all, test_modules};
+use loom_modules::{io, math, mix, register_all, test_modules};
 use std::sync::Arc;
 
 /// Longer than the output's fade-in.
@@ -26,25 +26,37 @@ fn engine(config: EngineConfig) -> EngineParts {
     )
 }
 
-/// The index of `test.data`'s wavetable slot.
+/// The index of `test.wavetable`'s wavetable slot.
 fn slot() -> usize {
-    test_modules::DATA.data_index("wavetable").unwrap()
+    data_index!(test_modules::WAVETABLE, "wavetable")
 }
 
 /// Where each reader reads, as phase and as frame: a quarter cycle into a
 /// quarter of the table, where Basic and Harmonics differ and neither is 0.
 const POSITION: f32 = 0.25;
 
-/// `test.data`'s `table` into the audio output, read at [`POSITION`],
+/// `test.wavetable`'s `table` into the audio output, read at [`POSITION`],
 /// committed, with the levels of its built-in table built.
 fn add_reader(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let reader = c.add_module("test.data").unwrap();
-    let position = c.add_module("loom.math.constant").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(position, "value", POSITION).unwrap();
-    c.connect_named(position, "out", reader, "position").unwrap();
-    c.connect_named(reader, "table", out, "in").unwrap();
+    let reader = c.add_module(&test_modules::WAVETABLE).unwrap();
+    let position = c.add_module(&math::CONSTANT).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(position, param!(math::CONSTANT, "value"), POSITION).unwrap();
+    c.connect_ports(
+        position,
+        output!(math::CONSTANT, "out"),
+        reader,
+        input!(test_modules::WAVETABLE, "position"),
+    )
+    .unwrap();
+    c.connect_ports(
+        reader,
+        output!(test_modules::WAVETABLE, "table"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     c.build_levels_now().unwrap();
     reader
@@ -241,12 +253,30 @@ fn a_builtin_table_is_asked_for_until_it_plays() {
 
     // A stereo cable into the position makes a right-side copy.
     let c = &mut parts.controller;
-    let position = c.add_module("loom.math.constant").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    c.set_param_named(position, "value", POSITION).unwrap();
-    c.connect_named(position, "out", join, "left").unwrap();
-    c.connect_named(position, "out", join, "right").unwrap();
-    c.connect_named(join, "out", reader, "position").unwrap();
+    let position = c.add_module(&math::CONSTANT).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    c.set(position, param!(math::CONSTANT, "value"), POSITION).unwrap();
+    c.connect_ports(
+        position,
+        output!(math::CONSTANT, "out"),
+        join,
+        input!(mix::JOIN, "left"),
+    )
+    .unwrap();
+    c.connect_ports(
+        position,
+        output!(math::CONSTANT, "out"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
+    c.connect_ports(
+        join,
+        output!(mix::JOIN, "out"),
+        reader,
+        input!(test_modules::WAVETABLE, "position"),
+    )
+    .unwrap();
     c.commit().unwrap();
     assert_eq!(c.levels_to_build(), [key], "the copy does not take the place's table");
     assert_eq!(
@@ -281,15 +311,22 @@ fn a_table_with_its_levels_is_refused() {
 #[test]
 fn the_harness_builds_the_levels() {
     let harness = || {
-        loom_test::Harness::new(&test_modules::DATA)
-            .frames(SETTLE)
-            .input("position", loom_test::Signal::constant(POSITION))
+        loom_test::Harness::new(&test_modules::WAVETABLE).frames(SETTLE).input(
+            input!(test_modules::WAVETABLE, "position"),
+            loom_test::Signal::constant(POSITION),
+        )
     };
     let basic = harness().render();
     let harmonics = harness()
-        .data("wavetable", SlotData::Builtin(Builtin::Harmonics))
+        .data(
+            data!(test_modules::WAVETABLE, "wavetable"),
+            SlotData::Builtin(Builtin::Harmonics),
+        )
         .render();
-    let (basic, harmonics) = (basic.output("table")[0], harmonics.output("table")[0]);
+    let (basic, harmonics) = (
+        basic.output(output!(test_modules::WAVETABLE, "table"))[0],
+        harmonics.output(output!(test_modules::WAVETABLE, "table"))[0],
+    );
     assert!(
         basic.abs() > 0.1 && (harmonics - basic).abs() > 0.1,
         "{basic} then {harmonics}"
@@ -306,15 +343,39 @@ fn the_harness_builds_the_levels() {
 fn a_copy_plays_what_its_module_plays_before_any_build() {
     let mut parts = engine(EngineConfig::default());
     let c = &mut parts.controller;
-    let reader = c.add_module("test.data").unwrap();
-    let position = c.add_module("loom.math.constant").unwrap();
-    let join = c.add_module("loom.mix.join").unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(position, "value", POSITION).unwrap();
-    c.connect_named(position, "out", join, "left").unwrap();
-    c.connect_named(position, "out", join, "right").unwrap();
-    c.connect_named(join, "out", reader, "position").unwrap();
-    c.connect_named(reader, "table", out, "in").unwrap();
+    let reader = c.add_module(&test_modules::WAVETABLE).unwrap();
+    let position = c.add_module(&math::CONSTANT).unwrap();
+    let join = c.add_module(&mix::JOIN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(position, param!(math::CONSTANT, "value"), POSITION).unwrap();
+    c.connect_ports(
+        position,
+        output!(math::CONSTANT, "out"),
+        join,
+        input!(mix::JOIN, "left"),
+    )
+    .unwrap();
+    c.connect_ports(
+        position,
+        output!(math::CONSTANT, "out"),
+        join,
+        input!(mix::JOIN, "right"),
+    )
+    .unwrap();
+    c.connect_ports(
+        join,
+        output!(mix::JOIN, "out"),
+        reader,
+        input!(test_modules::WAVETABLE, "position"),
+    )
+    .unwrap();
+    c.connect_ports(
+        reader,
+        output!(test_modules::WAVETABLE, "table"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     TableKey::Builtin(Builtin::Basic).build(&|| false).unwrap();
     c.commit().unwrap();
     let (left, right) = sides(&mut parts, SETTLE);
@@ -325,4 +386,96 @@ fn a_copy_plays_what_its_module_plays_before_any_build() {
     let (left, right) = sides(&mut parts, 512);
     assert!(left.abs() > 0.1, "Basic plays: {left}");
     assert_eq!(left, right);
+}
+
+/// The Wavetable oscillator gives the same output at block sizes 1, 77, and
+/// 512 with `position` modulated at audio rate, and through a table's swap
+/// and its ramp (`docs/design/wavetables.md`, the Sound criteria).
+#[test]
+fn the_oscillator_is_block_size_invariant_with_modulation_and_a_swap() {
+    use loom_modules::osc;
+    let table = data_index!(osc::WAVETABLE, "table");
+    let run = |block: usize| {
+        let mut parts = engine(EngineConfig::default());
+        let c = &mut parts.controller;
+        let wave = c.add_module(&osc::WAVETABLE).unwrap();
+        let modulator = c.add_module(&osc::SINE).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(modulator, param!(osc::SINE, "octave"), 3.0).unwrap();
+        c.assign(
+            modulator,
+            output!(osc::SINE, "out"),
+            wave,
+            param!(osc::WAVETABLE, "position"),
+            0.5,
+        )
+        .unwrap();
+        c.set(wave, param!(osc::WAVETABLE, "position"), 0.5).unwrap();
+        c.set_data(wave, table, SlotData::Builtin(Builtin::Harmonics)).unwrap();
+        c.connect_ports(wave, output!(osc::WAVETABLE, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.commit().unwrap();
+        c.build_levels_now().unwrap();
+        let mut heard = blocks(&mut parts, 4_096, block);
+        // A swap, ramped over 5 ms from the held output.
+        let c = &mut parts.controller;
+        c.set_data(wave, table, SlotData::Builtin(Builtin::PulseWidth)).unwrap();
+        c.build_levels_now().unwrap();
+        heard.extend(blocks(&mut parts, 2_048, block));
+        heard
+    };
+    let one = run(1);
+    assert!(one.iter().any(|v| v.abs() > 0.1), "it plays");
+    for block in [77, 512] {
+        let other = run(block);
+        let same = one.iter().zip(&other).all(|(a, b)| a.to_bits() == b.to_bits());
+        assert!(same, "blocks of {block} differ from blocks of 1");
+    }
+}
+
+/// The left side of `frames` frames, in blocks of `block`.
+fn blocks(parts: &mut EngineParts, frames: usize, block: usize) -> Vec<f32> {
+    let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
+    for (l, r) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
+        parts.engine.process(l, r);
+    }
+    left
+}
+
+/// The LFO's Wavetable shape gives the same output at block sizes 1, 77,
+/// and 512 with `shape` modulated across Wavetable both ways, so its
+/// readers rest and start again on the same frames
+/// (`docs/design/wavetables.md`, The LFO's Wavetable shape).
+#[test]
+fn the_lfo_is_block_size_invariant_with_its_shape_modulated() {
+    use loom_modules::lfo::{self, LFO};
+    let table = data_index!(LFO, "table");
+    let run = |block: usize| {
+        let mut parts = engine(EngineConfig::default());
+        let c = &mut parts.controller;
+        let wave = c.add_module(&LFO).unwrap();
+        let modulator = c.add_module(&lfo::LFO).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(modulator, param!(lfo::LFO, "rate"), 23.0).unwrap();
+        c.set(wave, param!(LFO, "rate"), 40.0).unwrap();
+        c.set(wave, param!(LFO, "shape"), 4.0).unwrap();
+        c.set(wave, param!(LFO, "position"), 0.37).unwrap();
+        c.assign(modulator, output!(lfo::LFO, "out"), wave, param!(LFO, "shape"), 0.5)
+            .unwrap();
+        c.set_data(wave, table, SlotData::Builtin(Builtin::Harmonics)).unwrap();
+        c.connect_ports(wave, output!(LFO, "out90"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.commit().unwrap();
+        c.build_levels_now().unwrap();
+        blocks(&mut parts, 12_000, block)
+    };
+    let one = run(1);
+    let square = one.iter().filter(|v| v.abs() == 1.0).count();
+    let table = one.iter().filter(|v| v.abs() > 0.05 && v.abs() < 0.95).count();
+    assert!(square > 100 && table > 100, "it plays both shapes: {square} {table}");
+    for block in [77, 512] {
+        let other = run(block);
+        let same = one.iter().zip(&other).all(|(a, b)| a.to_bits() == b.to_bits());
+        assert!(same, "blocks of {block} differ from blocks of 1");
+    }
 }

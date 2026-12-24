@@ -71,7 +71,7 @@ Values use the same spelling as the `--output-safety` flag. *Why:* one name for 
 
 A missing field takes its default. *Why:* a file written by this version stays valid when a later version adds fields, and a hand-written file can hold only the field the player cares about.
 
-The **Show signal activity on ports** checkbox saves `show_activity`. Changing it updates the running engine's probes without rebuilding the engine. Future engines use the saved choice. See [Signal activity on ports](panels.md#signal-activity-on-ports).
+The **Show signal activity on ports** switch saves `show_activity`. Changing it updates the running engine's probes without rebuilding the engine. Future engines use the saved choice. See [Signal activity on ports](panels.md#signal-activity-on-ports).
 
 The **Reduced motion** list saves `reduced_motion` ([Reduced motion](#reduced-motion)). A value the app does not know falls back to `FollowSystem`, as [Reading the file](#reading-the-file) says for any field, with the same note, as `patch_map` gives today: `Preferences: unknown reduced_motion <value>. Using FollowSystem.` *Why:* Follow system is the default, and it gives a player who set reduced motion for their whole computer what they asked for.
 
@@ -118,16 +118,16 @@ If the player changes the setting in the Preferences window during a run started
 
 | How to open it | |
 |---|---|
-| Toolbar | A **Preferences** button, at the right end of the toolbar. |
+| Toolbar | **Preferences…**, the last item of the File menu, with its shortcut beside it. |
 | Shortcut | Cmd+, on macOS, Ctrl+, on Windows and Linux. Works anywhere in the window. |
 
 It opens as a modal panel over the canvas, like the app's other dialogs. Esc or a **Close** button closes it. Audio keeps playing while it is open.
 
 The panel has two sections: Output safety, described here, and [Audio and MIDI devices](#audio-and-midi-devices). A **New patches** section at the end holds **Your name** (saved on Enter or when the window closes) and the **Licence** default, with a **Choose** button that opens the [licence chooser](patch-metadata.md#licence-chooser).
 
-**Output safety.** Three choices, one selected:
+**Output safety.** A select under the section's heading, the width of the lists below, with three choices. Each has a line that says what it does: the open list shows it under each choice, as a menu item's second line, and the chosen choice's line shows under the closed select in the quiet colour, so the reason a choice is safe is never hidden. *Why a select:* named choices are a compact select list, not radio rows (Brylie's rule for named choices; the navigator's and the designer's ruling for this window, 2026-12-19).
 
-| Choice | Line under it |
+| Choice | Its line |
 |---|---|
 | Low latency (default) | Catches accidents. No added latency. May distort briefly when it acts. |
 | Clean | Transparent limiting. Adds 2 ms of latency. |
@@ -135,11 +135,11 @@ The panel has two sections: Output safety, described here, and [Audio and MIDI d
 
 When the effective value comes from the command-line flag, a line under the section says: `Set by --output-safety for this run.` The selected choice shows the effective value.
 
-**Patch map** chooses when the canvas shows its overview. Auto, the default, shows it when the level extends beyond the view. Always keeps it visible. Hidden hides it. The Map button and M cycle the same saved choice. See [Canvas accessibility](canvas-accessibility.md#8-the-map).
+**Patch map** chooses when the canvas shows its overview. Auto, the default, shows it when the level extends beyond the view. Always keeps it visible. Hidden hides it. The View menu's three map items set the same saved choice, and M cycles it. See [Canvas accessibility](canvas-accessibility.md#8-the-map).
 
 **Reduced motion** is a list under Patch map: Follow system (the default), On, and Off ([Reduced motion](#reduced-motion)).
 
-**With a screen reader:** the window is a dialog named "Preferences", with its parts in screen order. Output safety is a radio group whose answers carry their lines as descriptions; the seven lists (device, sample rate, buffer size, audio input, patch map, reduced motion, and clock source) are combo boxes that say their chosen option and step one option at a time with Increment and Decrement; each MIDI input is a check box named by its port. **Your name** is a text field; a screen reader's new text is kept as typed text is, and saved on Enter or when the window closes, as a browser's text field does, where a screen reader's new value is input and the change comes on leaving. The lists offer Expand and Collapse too, and open as by keyboard. After a list's step fails, the next step goes on from the option that failed, so a device that cannot be used never blocks the ones after it ([UI layer](ui-layer.md), section 7, rules 15 and 27).
+**With a screen reader:** the window is a dialog named "Preferences", with its parts in screen order. Output safety is a combo box whose chosen mode's line is its description, and whose options carry their lines as descriptions too; the seven lists (device, sample rate, buffer size, audio input, patch map, reduced motion, and clock source) are combo boxes that say their chosen option and step one option at a time with Increment and Decrement; each MIDI input is a switch named by its port, and so is each **Send clock**, named "Send clock to" and the output. **Your name** is a text field; a screen reader's new text is kept as typed text is, and saved on Enter or when the window closes, as a browser's text field does, where a screen reader's new value is input and the change comes on leaving. The lists offer Expand and Collapse too, and open as by keyboard. After a list's step fails, the next step goes on from the option that failed, so a device that cannot be used never blocks the ones after it ([UI layer](ui-layer.md), section 7, rules 15 and 27).
 
 A choice applies as soon as it is clicked. There is no Apply or OK button. *Why:* the player hears the change at once and can compare modes while a patch plays. One setting does not need a two-step form.
 
@@ -147,13 +147,13 @@ A choice applies as soon as it is clicked. There is no Apply or OK button. *Why:
 
 **Status:** Implemented (`settings/panel.rs`). The criteria below are tests in `settings/panel/tests.rs`.
 
-The window is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal)](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)). Its parts are the runtime's elements: a radio group for output safety, a check box for each switch, a select for each list ([UI layer](ui-layer.md), section 5, rules 16 to 18), a field for **Your name**, buttons, and one scroll container for everything under the title row.
+The window is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal)](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)). Its parts are the runtime's elements: a select for output safety, a switch for each setting that is on or off ([visual system, Switches](visual-system.md#switches)), a select for each list ([UI layer](ui-layer.md), section 5, rules 16 to 18), a field for **Your name**, buttons, and one scroll container for everything under the title row.
 
 - **Focus on open** goes to **Close**, the first stop, which is the APG's default, with `Effects::focus_as_input`: a ring when the window was opened from the keyboard (Cmd+,), none when from the pointer, as in [help](help-pages.md#keys-links-and-focus). The body scrolls from **Close** (`Element::scrolls_from`, [UI layer](ui-layer.md), section 5, rule 12), so Up, Down, Page Up, Page Down, Home, and End read on from there before the first Tab. *Why not the dialog itself:* focus must be on a stop, and with nothing focused the scroll keys reached nothing, which help found (#880).
-- **Tab** and Shift+Tab move through the stops in reading order and stay inside the dialog, wrapping at the ends: **Close**; the output safety group, as one stop on its chosen mode; **Show signal activity on ports**; **Patch map**; **Reduced motion**; **Device** and **Refresh**; **Sample rate**; **Buffer size**; the audio input list when it shows; **Clock source**; each MIDI input's check box; each **Send clock** check box; **Learn** (or **Cancel**) and **Clear**; **Your name**; **Choose**. A turned-off control is no stop: **Clear** with no trigger set, or a list with no options ([UI layer](ui-layer.md), section 6, rule 2).
-- **Output safety** follows the radio group pattern ([APG Radio Group](https://www.w3.org/WAI/ARIA/apg/patterns/radio/); UI layer, section 6, rule 9): the arrows move to the next or previous mode and choose it, wrapping at the ends, and Space chooses the focused one. Each choice applies at once, as a click does, with the 10 ms dip of [Changing the mode at run time](#changing-the-mode-at-run-time). So Down from Clean, or Up from Low latency, chooses Off. *Why kept* (Brylie's decision, 2026-11-24): a radio group whose arrows only move the focus is a departure keyboard and screen reader users would not expect, the dip never clicks, and the engine still clips the output to -1 to 1 in Off.
+- **Tab** and Shift+Tab move through the stops in reading order and stay inside the dialog, wrapping at the ends: **Close**; **Output safety**; **Show signal activity on ports**; **Patch map**; **Reduced motion**; **Device** and **Refresh**; **Sample rate**; **Buffer size**; the audio input list when it shows; **Clock source**; each MIDI input's switch; each **Send clock** switch; **Learn** (or **Cancel**) and **Clear**; **Your name**; **Choose**. A turned-off control is no stop: **Clear** with no trigger set, or a list with no options ([UI layer](ui-layer.md), section 6, rule 2).
+- **Output safety** is a select like the lists below (the select-only combobox pattern, UI layer, section 6, rule 12): Down, Up, Space, or Enter opens it on the chosen mode, the arrows move the highlight and stop at the ends, and Enter chooses. A choice applies at once, with the 10 ms dip of [Changing the mode at run time](#changing-the-mode-at-run-time); the engine still clips the output to -1 to 1 in Off. *Why a choice waits for Enter:* moving through the open list changes nothing, so a player reading the lines never turns protection off by passing over Off.
 - **The lists** follow the select-only combobox pattern (UI layer, section 6, rule 12). A choice applies when it is made, as a click does: Enter, Space, or Tab on a highlighted device starts the new stream at once, and moving the highlight changes nothing. After a list's choice fails (a device that cannot be opened), its list opens with the failed option highlighted, and a screen reader's Increment and Decrement step from it, so a device that fails never blocks the ones after it. The app gives that list the failed option as its step's start (`Select::steps_from`, UI layer, section 5, rule 18), from the model's `Picks::failed`, and the reason stays a line under the lists (`preferences/body/note/audio-error`), so a reader in the window hears the failure that the status line, hidden under it, also shows (UI layer, section 7, rule 27).
-- **Check boxes** toggle with Space ([APG Checkbox](https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/)).
+- **Switches** toggle with Space ([APG Switch](https://www.w3.org/WAI/ARIA/apg/patterns/switch/)).
 - **Your name** is a single-line field. Enter saves it, as closing the window does. Its own keys are the field's (UI layer, section 6, rule 6). Cmd+, still closes the window from it, saving the name, since it is one of the window's own shortcuts.
 - **Escape** closes an open list first, then the window, saving the name, as **Close** does. Focus returns to what had it before the window opened, if it is still a stop; otherwise to the first stop of its panel, or to the canvas (UI layer, section 6, rule 4).
 - **A press on the backdrop does nothing.** It does not close the window, as today. A press there, or on the box between parts, leaves the focus where it was, so Tab goes on from the user's place ([UI layer](ui-layer.md), section 6, rule 3: over an overlay, a press on no stop keeps the focus). *Why:* the window holds choices that restart the audio, and a stray click beside it should not throw away a half-typed name or close it while the player reaches for a control.
@@ -227,7 +227,7 @@ Tests point `--preferences` (or the loading function behind it) at a temporary f
 - [x] Given a folder that cannot be written, when the player picks Clean, then the engine runs Clean and the status bar says the change applies until quit.
 - [x] Given the default paths, then on each OS the path matches the table in Where the file lives. (Unit test of the path function, with the environment variables set by the test.)
 - [x] Opening the window focuses Close, with a ring only when opened by keyboard; Down and Page Down from Close scroll the body; Tab and Shift+Tab cycle the stops in the order of [Keys and focus](#keys-and-focus) and stay inside (test).
-- [x] Down on the output safety group chooses the next mode, saves it, and the engine runs it; Up on Low latency chooses Off (test).
+- [x] The output safety select opens with Down and chooses with Enter; the choice is saved and the engine runs it, and the list stops at Off, the last (`the_safety_select_chooses_off_included`). Its node is a combo box with the chosen mode's line as its description (`preferences_is_a_dialog_of_named_parts`).
 - [x] A list opened by keyboard and closed with Enter chooses its highlighted option; Escape closes it with no choice, and a second Escape closes the window (test).
 - [x] After a device fails to open, its list opens on the failed device, Increment steps from it, and the reason shows under the lists (test, through the `devices::Host` fake, never a real device's name).
 - [x] Escape and Cmd+, from **Your name** save the typed name and close the window; focus returns to what had it (test).
@@ -305,11 +305,11 @@ The device list is read when the window opens, and again from a **Refresh** butt
 
 **MIDI inputs**
 
-One row per MIDI input, with a check box: checked is on. Under them: `New MIDI inputs are on until you turn them off.` An input that is in `midi.off` but not plugged in now is not listed. It stays in the file.
+One row per MIDI input, with a switch: on is on. Under them: `New MIDI inputs are on until you turn them off.` An input that is in `midi.off` but not plugged in now is not listed. It stays in the file.
 
 With no MIDI inputs: `No MIDI inputs found.`
 
-**Clock source** offers Internal and the open MIDI inputs. Under the MIDI inputs, each MIDI output has a **Send clock** check box. The rig remembers these choices even when a device is absent. See [MIDI clock](clock.md#midi-clock) for transport and reconnection rules.
+**Clock source** offers Internal and the open MIDI inputs. Under the MIDI inputs, each MIDI output has a **Send clock** switch. The rig remembers these choices even when a device is absent. See [MIDI clock](clock.md#midi-clock) for transport and reconnection rules.
 
 There is no channel filter here. *Why:* the MIDI Note module already has a Channel parameter, and a MIDI learn mapping matches one channel ([midi-learn.md](midi-learn.md), rule 5). A second filter on the input would be a second place to look when a note does not play.
 
@@ -439,5 +439,5 @@ Each is settled as it was built. All follow the leaning the draft gave, except t
 - **Unknown fields are dropped on write during the early alpha.** A newer app's settings are lost if an older app writes the file. Once there is a release, unknown fields are kept. *Why:* until then nobody runs two versions, and keeping fields needs code we do not need yet.
 - **No confirmation before choosing Off.** The line under Off says what it does, and the change is easy to undo. A confirmation would get in the way of the CV-hardware player, who is the reason Off exists.
 - **Two app instances: the last one to write wins.** Each reads the file at start. Settings change rarely, and the file is never half-written.
-- **Toolbar: a text button.** It becomes a gear icon when the app has icons.
+- **In the File menu, not on the bar.** Preferences is opened rarely, so it waits in the File menu with its key, where desktop apps keep it ([Toolbar](visual-system.md#toolbar)).
 - **Panic (#25) and device recovery (FR-APP-04) need nothing here.** They build engines with the effective value, like any other rebuild.

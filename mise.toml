@@ -11,12 +11,23 @@
 # `mise run <task>`. `mise run check` is the local check, and
 # `mise run check-full` runs everything CI runs, coverage included.
 
+# The rust tool's `mr_boxington` option needs this mise or newer.
+min_version = "2026.9.2"
+
 [tools]
 # clippy and rustfmt for the lint and format checks, llvm-tools for coverage,
-# and the WebAssembly target for the portability check (hard rule 6).
+# the WebAssembly target for the portability check (hard rule 6), and the
+# WASI one for the same-bits check, which runs tests under WebAssembly.
 # `minimum_release_age = "0s"` lets CI use a new Rust release on release day
 # instead of holding `latest` on the previous one for 24 hours.
-rust = { version = "latest", components = "clippy,rustfmt,llvm-tools-preview", targets = "wasm32-unknown-unknown", minimum_release_age = "0s" }
+rust = { version = "latest", components = "clippy,rustfmt,llvm-tools", targets = "wasm32-unknown-unknown,wasm32-wasip1", minimum_release_age = "0s", mr_boxington = true }
+# A compile cache and build scheduler shared by every checkout on a machine:
+# plain `cargo` runs through it (the rust tool's `mr_boxington` option above,
+# which needs mise 2026.9.2 or newer, hence `min_version`). It restores crates
+# that another worktree already compiled, runs at most one compiler per core
+# across all builds, and keeps the store and the worktrees' targets within one
+# disk budget (docs/dev/build-performance.md). A command-line tool only (MIT).
+mr-boxington = "2.4.0"
 # Line coverage, for the coverage check and the CI uploads.
 "aqua:taiki-e/cargo-llvm-cov" = "latest"
 # Test runner for the coverage check; writes the JUnit report for Codecov.
@@ -38,25 +49,55 @@ python = "3.13.11"
 # same dependencies (scripts/rustc-wrapper.sh). A command-line tool only,
 # never linked into the crates (Apache-2.0).
 "aqua:mozilla/sccache" = "latest"
+# Runs the same-bits tests built for WebAssembly (`same-bits` below). A
+# command-line tool only, never linked into the crates (Apache-2.0 with the
+# LLVM exception, a permissive licence).
+"aqua:bytecodealliance/wasmtime" = "51.0.2"
 # Structural code search and file outlines for agents and people
-# (AGENTS.md, "Reading code"). A command-line tool only (MIT).
+# (AGENTS.md, "Reading code"), and the `names` check (ADR-0080). A
+# command-line tool only (MIT).
 "aqua:ast-grep/ast-grep" = "latest"
 # Keeps marked lists sorted (CONTRIBUTING.md, Lists Git can merge): the
 # hook sorts them, CI fails on an unsorted one. Not in the aqua registry,
 # so it comes from the GitHub releases, at an exact version. A
 # command-line tool only (Apache-2.0).
 "github:google/keep-sorted" = "0.11.1"
+# Checks the GitHub workflows, with shellcheck on their scripts, before a
+# release workflow change is pushed (docs/dev/releasing.md). A command-line
+# tool only (MIT).
+"aqua:rhysd/actionlint" = "latest"
+# Hands the macOS signing names to the packaging script from the macOS
+# keychain, by the names in fnox.toml (docs/dev/releasing.md, ADR-0097).
+# A command-line tool only (MIT).
+fnox = "latest"
+# Policies as code for the quality harness (docs/dev/quality-harness.md):
+# Conftest runs the Rego rules in policy/ over the JSON that the collectors
+# in scripts/collect/ write, and jq shapes that JSON. Command-line tools
+# only, never linked into the crates. OPA evaluates the same rules to write
+# a tightened baseline. Conftest and OPA are Apache-2.0, jq is MIT.
+"aqua:open-policy-agent/conftest" = "0.71.1"
+"aqua:open-policy-agent/opa" = "1.23.3"
+"aqua:jqlang/jq" = "1.8.1"
 
 [env]
 # Minimum line coverage, in percent. It must match the "Restrict code
 # coverage" rule of the main branch ruleset on GitHub, so the local check
 # fails exactly when the pull request would be blocked.
 LOOM_COVERAGE_MIN = "80"
+# The module sweeps: the tests that run every module through bad, huge, reset,
+# and copied input. One list, so CI's Module sweeps job runs exactly the tests
+# its Coverage tests shards leave out, and no test falls between them.
+LOOM_SWEEPS = "binary_id(loom-modules::integration) & test(/^(copy_state|extreme|non_finite|reset)::/)"
 # Local development telemetry (docs/dev/devtel.md). The tools it runs with
 # `mise exec`. DuckDB comes from GitHub releases, because the aqua registry
 # entry in older mise versions does not match DuckDB 2's file names.
 LOOM_DEVTEL_DUCKDB = "github:duckdb/duckdb@2.0.1"
 LOOM_DEVTEL_VIEWER = "github:CtrlSpice/otel-desktop-viewer@0.8.0"
+# mr-boxington (the rust tool's `mr_boxington` option) defers to a Cargo
+# rustc-wrapper. scripts/setup-worktree-target.sh sets one, to refuse a
+# worktree that borrows another checkout's config, so mbx runs inside it
+# instead, and the wrapper hands its compiles straight to mbx.
+MBX_WRAP_EXISTING_WRAPPER = "1"
 
 [tasks.fmt]
 description = "Check formatting (cargo fmt --all fixes it)"
@@ -107,14 +148,26 @@ description = "Run every test with line coverage, and write no report (coverage-
 # LOOM_COVERAGE_PARTITION runs one part of the tests, as nextest's
 # `--partition` takes it (`slice:2/4` is the second of four parts). CI sets it
 # for each coverage shard. Unset, every test runs.
+# LOOM_COVERAGE_PACKAGES says which crates to build and test, as cargo's own
+# arguments (`-p loom-modules`). CI sets it for each coverage shard. Unset, it
+# is the whole workspace.
+# LOOM_COVERAGE_SKIP_SWEEPS=1 leaves out the module sweeps (LOOM_SWEEPS). CI
+# sets it, and runs them without coverage in a job of their own.
 run = [
   # A mise template, not a shell `if`, so the line runs in any shell,
   # including cmd on Windows.
   '''cargo llvm-cov clean{% if get_env(name="LOOM_COVERAGE_CLEAN", default="all") == "workspace" %} --workspace{% endif %}''',
   # The test run waits in the machine-wide test queue (docs/dev/test-runs.md),
   # build included, since llvm-cov builds and runs in one command. Off in CI.
-  """python scripts/test_run.py queue -- cargo llvm-cov nextest --workspace --profile ci --no-report{% if get_env(name="LOOM_COVERAGE_PARTITION", default="") != "" %} --partition {{ get_env(name="LOOM_COVERAGE_PARTITION") }}{% endif %}""",
+  """python scripts/test_run.py queue -- cargo llvm-cov nextest {{ get_env(name="LOOM_COVERAGE_PACKAGES", default="--workspace") }} --profile ci --no-report{% if get_env(name="LOOM_COVERAGE_PARTITION", default="") != "" %} --partition {{ get_env(name="LOOM_COVERAGE_PARTITION") }}{% endif %}{% if get_env(name="LOOM_COVERAGE_SKIP_SWEEPS", default="") == "1" %} -E "not ({{ env.LOOM_SWEEPS }})"{% endif %}""",
 ]
+
+[tasks.sweeps]
+description = "Run the module sweeps alone, with no coverage (CI's Module sweeps job)"
+# The sweeps render audio one frame at a time. Counting every line makes that
+# several times slower, and the other tests already reach nearly the same
+# lines. Debug assertions stay on, as in every test build.
+run = """python scripts/test_run.py queue -- cargo nextest run -p loom-modules --test integration --profile ci -E "{{ env.LOOM_SWEEPS }}\""""
 
 [tasks.coverage-report]
 description = "Report the line coverage of the last coverage-tests run, and fail under LOOM_COVERAGE_MIN"
@@ -131,8 +184,8 @@ run = '''cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' --lco
 [tasks.coverage-merge]
 description = "Merge lcov reports into target/coverage (lcov, Cobertura, a per-file table), and fail under LOOM_COVERAGE_MIN"
 # scripts/coverage_merge.py says how it merges and counts. It fails if the
-# reports list different files or lines, so a partial shard cannot lower
-# the total quietly. LOOM_COVERAGE_SHARDS, when set, is the number of
+# reports of one group of shards list different files or lines, so a partial
+# shard cannot lower the total quietly. LOOM_COVERAGE_SHARDS, when set, is the number of
 # reports it must get. The lcov file goes to Codecov, the Cobertura file to
 # GitHub's code coverage.
 # The lcov files are the task's arguments (`mise run coverage-merge A B`):
@@ -159,11 +212,24 @@ run = [
 ]
 
 [tasks.wasm]
-description = "Build the engine crates, the audio codecs, music theory, and the style definition for WebAssembly (hard rule 6, ADR-0054, ADR-0061, ADR-0067)"
+description = "Build the engine crates, the audio codecs, music theory, the style definition, the instrument lab, and the web player for WebAssembly (hard rule 6, ADR-0054, ADR-0061, ADR-0067, ADR-0089)"
 # Warnings as errors, as in CI. This target is built only here, so the flag
 # does not cause rebuilds of the native build.
 env = { RUSTFLAGS = "-D warnings" }
-run = "cargo build --target wasm32-unknown-unknown -p loom-rt -p loom-dsp -p loom-theory -p loom-midi -p loom-codecs -p loom-core -p loom-modules -p loom-patch -p loom-style"
+run = "cargo build --target wasm32-unknown-unknown -p loom-rt -p loom-dsp -p loom-theory -p loom-midi -p loom-codecs -p loom-core -p loom-modules -p loom-patch -p loom-style -p loom-picture -p loom-analysis -p loom-lab -p loom-web --lib"
+
+[tasks.same-bits]
+description = "Run the golden bits of the exact functions, the decibel conversions, the pitch conversions, and the parameter mappings under WebAssembly, so they are the same bits there as on a native target (dsp-algorithms.md)"
+# Built for WASI, so the test harness can print and exit, and run by wasmtime.
+# Natively these files run with every other test. CI and `check-full` run
+# this; `check` does not, because a cold build for wasm32-wasip1 in every
+# worktree costs too much on a shared machine.
+env = { RUSTFLAGS = "-D warnings", CARGO_TARGET_WASM32_WASIP1_RUNNER = "wasmtime" }
+run = "cargo test --target wasm32-wasip1 -p loom-dsp -p loom-core --test integration same_bits::"
+
+[tasks.lab]
+description = "Serve the instrument lab: play, see, and measure a sound algorithm in the browser; it builds again when the source changes (docs/design/instrument-lab.md)"
+run = "cargo run --release -p loom-lab -- serve"
 
 [tasks.msrv]
 description = "Check that the workspace still builds with the minimum Rust version"
@@ -189,9 +255,37 @@ run = "cargo deny check bans licenses sources"
 description = "Check the dependencies against the RustSec advisories"
 run = "cargo deny check advisories"
 
+# Fuzzing (docs/dev/fuzzing.md). cargo-fuzz (MIT OR Apache-2.0) is a tool of
+# these tasks only, so `mise install` and CI never build it. It needs a
+# nightly compiler, which rustup adds beside the default and never makes the
+# default.
+[tasks.fuzz]
+description = "Run one fuzz target, gently: nice, 2 processes (docs/dev/fuzzing.md)"
+usage = '''
+arg "<target>" help="patch_loader, scala_parse, flac_read, wav_read, flac_round_trip, engine_graph, or engine_rules"
+flag "--minutes <minutes>" default="10" help="How long to run"
+flag "--jobs <jobs>" default="2" help="How many processes"
+'''
+tools = { "cargo:cargo-fuzz" = "0.13.2" }
+run = [
+    "rustup toolchain install nightly --profile minimal --no-self-update",
+    "scripts/fuzz.sh ${usage_target} ${usage_minutes} ${usage_jobs}",
+]
+
+[tasks.fuzz-deny]
+description = "Check the licences of the fuzz targets' dependencies (ADR-0006)"
+run = "cargo deny --manifest-path fuzz/Cargo.toml check bans licenses sources"
+
 [tasks.typos]
 description = "Check spelling"
 run = "typos"
+
+[tasks.names]
+description = "Check that code names modules, ports, and parameters through their descriptors (ADR-0080)"
+# The ast-grep rules in .config/ast-grep/rules: no module ID string outside
+# the edges, no string literal passed to a name lookup outside tests, and no
+# lock, sleep, or I/O in the engine crates (realtime-blocking).
+run = "ast-grep scan"
 
 [tasks.keep-sorted]
 description = "Check that every keep-sorted block is sorted (scripts/keep-sorted.sh fix sorts them)"
@@ -241,9 +335,24 @@ run = "cargo test -p loom-ui --no-default-features"
 description = "Test worktree target ownership, orphan pruning, and the sweep of stale build output"
 run = ["sh scripts/test-worktree-targets.sh", "sh scripts/test-sweep-targets.sh"]
 
+[tasks.workflows]
+description = "Check the release workflow with actionlint (docs/dev/releasing.md)"
+# Only the release workflow for now: it runs with write access and is rarely
+# run, so a mistake there shows late. Not part of `check`.
+run = "actionlint .github/workflows/release.yml"
+
+[tasks.package-macos-signed]
+description = "Build, sign, notarise, and pack the macOS download on the maintainer's Mac, with the names from fnox.toml (docs/dev/releasing.md)"
+# fnox reads LOOM_SIGN_IDENTITY and LOOM_NOTARY_PROFILE from the keychain and
+# runs the packaging script with them set. It stops if either is missing.
+run = [
+  "cargo build --release -p loom-app -p loom-cli",
+  "fnox exec --if-missing error -- sh scripts/package-release.sh macos arm64",
+]
+
 [tasks.metrics]
 description = "Measure the workspace for an architecture review: sizes, complexity, churn, rule checks, seams; writes target/metrics.md"
-# The architecture review skill (.claude/skills/review-architecture) reads the
+# The architecture review skill (.agents/skills/review-architecture) reads the
 # same report. Informational: CI uploads it and does not fail on it.
 # rust-code-analysis-cli gives cognitive and cyclomatic complexity per
 # function from a real parser. It is a tool of this task only, not of the
@@ -251,15 +360,24 @@ description = "Measure the workspace for an architecture review: sizes, complexi
 # tree-sitter grammars from C, minutes on a cache miss). A command-line tool
 # only, never linked into the crates (MPL-2.0).
 tools = { "cargo:rust-code-analysis-cli" = "latest" }
-run = ["mkdir -p target", "python3 .claude/skills/review-architecture/scripts/measure.py > target/metrics.md", "sed -n '1,40p' target/metrics.md"]
+run = ["mkdir -p target", "python3 .agents/skills/review-architecture/scripts/measure.py > target/metrics.md", "sed -n '1,40p' target/metrics.md"]
 
 [tasks.test-health]
 description = "Measure the test suite for a test health review: CI per-test times and coverage, load, sleeps, leaks, devtel trends (add --probe for the cost per test process)"
-# The test health review skill (.claude/skills/review-tests) reads this report.
+# The test health review skill (.agents/skills/review-tests) reads this report.
 # It reads coverage from CI's `coverage` artifact and never runs coverage
 # here. Extra arguments go to the script (`mise run test-health -- --probe`).
 # Informational only: no check or CI job runs it.
-run = "python3 .claude/skills/review-tests/scripts/measure_tests.py"
+run = "python3 .agents/skills/review-tests/scripts/measure_tests.py"
+
+[tasks.module-table]
+description = "Flatten the module help pages into one table for a module design audit: names, units, choices, ports, words, and patch use across every module"
+# The module audit skill (.agents/skills/review-modules) reads this report.
+# It reads docs/modules and the patches and builds nothing. Extra arguments
+# go to the script (`mise run module-table -- --loom PATH --full`); with
+# `--loom` it also checks that the pages are current and runs `loom check`
+# on every patch. Informational only: no check or CI job runs it.
+run = "python3 .agents/skills/review-modules/scripts/module_table.py"
 
 [tasks.help-pages]
 description = "Regenerate the module help pages in docs/modules from the descriptors"
@@ -269,10 +387,10 @@ run = "cargo run -p loom-cli -- modules --markdown docs/modules"
 
 [tasks.all-modules-patch]
 description = "Write examples/dev/all-modules.ron from the registry: every built-in module, one row per set"
-# A test (`all_modules_patch_is_current` in loom-app) fails while it is out
-# of date. A merge conflict in it is fixed by running this, not by hand.
-run = "cargo test -p loom-app all_modules_patch_is_current"
-env = { LOOM_UPDATE_ALL_MODULES = "1" }
+# Git ignores the file, so it never conflicts: write it again after adding
+# a module. Tests build the same patch in memory.
+run = "cargo test -p loom-app write_all_modules_patch"
+env = { LOOM_WRITE_ALL_MODULES = "1" }
 
 [tasks.module-sheets]
 description = "Draw every module's states as one PNG file each, in target/module-sheets (needs a GPU)"
@@ -297,7 +415,7 @@ description = "The local check: the quick checks through prek (fmt, clippy, typo
 # up (LOOM_TEST_THREADS overrides it). `devtel-test` and `test-run-test` run here
 # only: they test local development tooling (docs/dev/devtel.md), and CI
 # never runs this task.
-depends = ["quick-checks", "portable", "devtel-test", "test-run-test"]
+depends = ["quick-checks", "portable", "policy", "devtel-test", "test-run-test"]
 run = "python3 scripts/test_run.py"
 
 [tasks.quick-checks]
@@ -324,7 +442,7 @@ run = "python3 scripts/devtel/devtel.py reuse-clear"
 description = "Run everything CI runs (all but msrv), coverage included"
 # coverage runs every test except doc tests, so `test` is not listed again;
 # `doctest` covers the rest.
-depends = ["fmt", "clippy", "typos", "adr-status", "test-placement", "portable", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "coverage", "doctest"]
+depends = ["fmt", "clippy", "names", "typos", "adr-status", "test-placement", "portable", "policy", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "same-bits", "coverage", "doctest"]
 
 [tasks.devtel-report]
 description = "Print the development efficiency report: time by kind of work, re-runs, loops, models, commits"
@@ -341,6 +459,19 @@ raw = true
 description = "Copy new Claude Code transcripts and spool files into the devtel archive"
 run = "python3 scripts/devtel/devtel.py import"
 
+[tasks.devtel-ci-import]
+description = "Read new GitHub Actions runs through gh into the devtel archive (the only devtel task that uses the network)"
+usage = 'flag "--days <days>" default="14" help="How many days back"'
+run = "python3 scripts/devtel/devtel.py ci-import --days ${usage_days}"
+
+[tasks.devtel-ci-report]
+description = "Print how long CI takes: runs, jobs, steps, the weekly trend, and the slowest tests"
+usage = """
+flag "--days <days>" default="14" help="How many days back"
+flag "--branch <branch>" default="" help="Only the runs of this branch"
+"""
+run = 'python3 scripts/devtel/devtel.py ci-report --days ${usage_days} --branch "${usage_branch}"'
+
 [tasks.reference-report]
 description = "List the reference renders that are not bit-identical to this machine's render (rewrites nothing)"
 run = "python scripts/reference_report.py"
@@ -352,3 +483,36 @@ run = "python3 -m unittest discover -s scripts/tests -v"
 [tasks.devtel-test]
 description = "Test the development telemetry scripts"
 run = "python3 -m unittest discover -s scripts/devtel/tests -v"
+
+[tasks.policy]
+description = "Run the quality harness on every file: suppressions, sizes, pull request size, crate layering, and protected files (docs/dev/quality-harness.md)"
+# Collectors write JSON and Conftest runs the Rego policies in policy/ over
+# it. Needs no build. policy-test first tests the harness itself.
+depends = ["policy-test"]
+run = "sh scripts/harness.sh ci"
+
+[tasks.policy-test]
+description = "Test the harness itself: the policies, the ast-grep rules, the collectors, and the Claude Code adapter"
+run = [
+    "sh scripts/harness.sh verify",
+    "ast-grep test --skip-snapshot-tests",
+    "sh scripts/test-collectors.sh",
+    "sh scripts/test-hook-check.sh",
+]
+
+[tasks.ratchet-tighten]
+description = "Lower the suppression and size baselines to today's numbers; never raises one (docs/dev/quality-harness.md)"
+run = "sh scripts/harness.sh tighten"
+
+[tasks.ratchet-report]
+description = "Say how many files are under each warning level, for the schedule in .config/harness/limits.yaml"
+run = "sh scripts/harness.sh report"
+
+[tasks.edit-check]
+description = "The agent's check after it edits one file: format it, scan it, and run the size and suppression policies on it, with no build"
+usage = 'arg "<file>" help="The file the agent edited"'
+run = 'sh scripts/harness.sh edit "${usage_file}"'
+
+[tasks.stop-check]
+description = "The agent's check when it stops: the quick checks that need no build, and every policy on the branch's changes"
+run = "sh scripts/harness.sh stop"

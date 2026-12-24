@@ -11,6 +11,11 @@
 //! of them in one step, with no per-edit inverse to keep in step with the
 //! controller.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names saved in a patch, a clipboard, or an undo step (ADR-0080)"
+)]
+
 use loom_canvas::CanvasEvent;
 use loom_core::{
     Assignment, AssignmentId, Buffer, ButtonMode, Controller, InputRef, LoomError, MidiControl, MidiMappingOptions,
@@ -336,7 +341,11 @@ pub fn is_edit(controller: &Controller, hierarchy: &loom_patch::Hierarchy, event
         | CanvasEvent::SetControl { .. }
         | CanvasEvent::SetValue { .. }
         | CanvasEvent::TypedValue { .. }
-        | CanvasEvent::ResetControl { .. } => true,
+        | CanvasEvent::TypedPart { .. }
+        | CanvasEvent::ResetControl { .. }
+        // Up and Down change a Keys widget's octave, one undo step each. Its
+        // keys are gestures and make none (panel-widgets.md, Keys).
+        | CanvasEvent::KeysOctave { .. } => true,
         // Space flips the Transport's Run toggle, an edit like a click.
         CanvasEvent::ToggleRun => controller.transport_module().is_some(),
         CanvasEvent::ButtonPressed { module, widget }
@@ -582,6 +591,17 @@ fn name(step: &Step, hierarchy: &Hierarchy) -> String {
             && let Some(index) = (0..new.data.len()).find(|&index| new.changes_data(old, index))
         {
             let (name, spec) = (new.descriptor.name, &new.descriptor.data[index]);
+            // A wavetable slot: a built-in table, or the same audio in new
+            // frames, is no file loaded (wavetables.md, In the inspector).
+            if spec.buffer().is_some_and(|limits| limits.wavetable) {
+                match (old.data.get(index), new.data.get(index)) {
+                    (_, Some(SlotData::Builtin(_))) => return format!("change table of {name}"),
+                    (Some(SlotData::Buffer(old)), Some(SlotData::Buffer(new))) if old.same_source(new) => {
+                        return format!("change frame length of {name}");
+                    }
+                    _ => {}
+                }
+            }
             return match spec.buffer() {
                 Some(_) => format!("load audio file into {name}"),
                 None => format!("change {name} {}", spec.label),
@@ -914,7 +934,10 @@ pub(crate) fn apply_removals(
 /// swaps' fades carried over. With `deferred`, a module the step removes
 /// is put there instead of being removed, so a step refused after this can
 /// still be taken back; the caller syncs without it and removes it.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "an undo step writes to each part of the app state it names"
+)]
 pub(crate) fn apply_rest(
     step: &Step,
     forward: bool,
@@ -1022,7 +1045,7 @@ pub(crate) fn apply_rest(
             if let Some(unknown) = &state.unknown {
                 controller.add_unknown_with_id(ModuleId(id), unknown.clone())?;
             } else {
-                controller.add_module_with_id(ModuleId(id), &state.descriptor.kind())?;
+                controller.add_module_with_id(ModuleId(id), state.descriptor)?;
             }
         }
         controller.set_label(ModuleId(id), state.label.clone());

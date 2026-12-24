@@ -33,6 +33,7 @@ use loom_patch::{Hierarchy, Tile};
 pub fn display_word(kind: &WidgetKind) -> &'static str {
     match kind {
         WidgetKind::Light => "light",
+        WidgetKind::Ring { .. } => "ring",
         WidgetKind::Readout { .. } => "readout",
         WidgetKind::Meter => "meter",
         WidgetKind::Scope => "scope",
@@ -159,8 +160,15 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
         let face = (name == crate::surface::FACE)
             .then(|| widgets.iter().position(|w| w.face_spec().is_some()))
             .flatten();
-        face.or_else(|| widgets.iter().position(|w| w.reads_display() && w.binds(name)))
-            .map(|index| Part::Display(module, index))
+        // A Keys widget is found by its first key's name, as it is named;
+        // it binds no one name (`Widget::binds`).
+        let keys = |w: &loom_core::Widget| matches!(w.kind, WidgetKind::Keys { .. }) && w.bind() == name;
+        face.or_else(|| {
+            widgets
+                .iter()
+                .position(|w| (w.reads_display() && w.binds(name)) || keys(w))
+        })
+        .map(|index| Part::Display(module, index))
     };
     if let Some(name) = name.strip_prefix(DISPLAY_PREFIX) {
         return kinded_display(name, widgets.len(), |index, plain| {
@@ -363,7 +371,7 @@ fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -
 
 /// The port named `name` facing `output` on a tile that is not a graph
 /// module: one of a sub-patch tile's ports, or a port tile's one port.
-fn tile_port(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str, output: bool) -> Option<Part> {
+pub(crate) fn tile_port(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str, output: bool) -> Option<Part> {
     let id = ModuleId(module);
     let index = match hierarchy.tile(graph, id)? {
         Tile::Instance(_) => {

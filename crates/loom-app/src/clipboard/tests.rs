@@ -1,6 +1,9 @@
 use super::*;
-use loom_core::{EngineConfig, EngineParts, LoomError, MidiControl, create_engine};
+use loom_core::{EngineConfig, EngineParts, LoomError, MidiControl, create_engine, input, output, param};
 use loom_core::{OutputRef, ParamRange};
+use loom_modules::{io, level, mix, osc, phase};
+
+mod choices;
 
 fn parts() -> EngineParts {
     create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0))
@@ -21,19 +24,35 @@ fn ids(list: &[ModuleId]) -> BTreeSet<u32> {
 /// A voice: phase into a sine into an Amplifier, whose gain two oscillators
 /// modulate. Returns (phase, sine, lfo phase, lfo a, lfo b, Amplifier).
 fn voice(c: &mut Controller) -> [ModuleId; 6] {
-    let phase = c.add_module("loom.phase.generator").unwrap();
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let lfo_phase = c.add_module("loom.phase.generator").unwrap();
-    c.set_param_named(lfo_phase, "tune", 3.0).unwrap();
-    let lfo_a = c.add_module("loom.osc.sine").unwrap();
-    let lfo_b = c.add_module("loom.osc.saw").unwrap();
-    let vca = c.add_module("loom.level.amplifier").unwrap();
-    c.connect_named(phase, "phase", sine, "phase").unwrap();
-    c.connect_named(sine, "out", vca, "in").unwrap();
-    c.connect_named(lfo_phase, "phase", lfo_a, "phase").unwrap();
-    c.connect_named(lfo_phase, "phase", lfo_b, "phase").unwrap();
-    c.add_assignment_named(lfo_a, "out", vca, "gain", 0.3).unwrap();
-    c.add_assignment_named(lfo_b, "out", vca, "gain", 0.2).unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let lfo_phase = c.add_module(&phase::PHASE).unwrap();
+    c.set(lfo_phase, param!(phase::PHASE, "tune"), 3.0).unwrap();
+    let lfo_a = c.add_module(&osc::SINE).unwrap();
+    let lfo_b = c.add_module(&osc::SAW).unwrap();
+    let vca = c.add_module(&level::AMP).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), vca, input!(level::AMP, "in"))
+        .unwrap();
+    c.connect_ports(
+        lfo_phase,
+        output!(phase::PHASE, "phase"),
+        lfo_a,
+        input!(osc::SINE, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        lfo_phase,
+        output!(phase::PHASE, "phase"),
+        lfo_b,
+        input!(osc::SAW, "phase"),
+    )
+    .unwrap();
+    c.assign(lfo_a, output!(osc::SINE, "out"), vca, param!(level::AMP, "gain"), 0.3)
+        .unwrap();
+    c.assign(lfo_b, output!(osc::SAW, "out"), vca, param!(level::AMP, "gain"), 0.2)
+        .unwrap();
     [phase, sine, lfo_phase, lfo_a, lfo_b, vca]
 }
 
@@ -70,7 +89,7 @@ fn copy_writes_a_versioned_patch_with_inside_cables_and_assignments_only() {
     let copied: Vec<u32> = patch.modules.iter().map(|m| m.id).collect();
     assert_eq!(copied, vec![sine.0, lfo_phase.0, lfo_a.0, vca.0]);
     let lfo = patch.modules.iter().find(|m| m.id == lfo_phase.0).unwrap();
-    assert_eq!(lfo.params.get("tune"), Some(&3.0));
+    assert_eq!(lfo.params.get("tune"), Some(&loom_core::SavedValue::Number(3.0)));
     assert_eq!(lfo.position, Some((lfo_phase.0 as f32 * 240.0, 96.0)));
     // The cable from the outside phase and the assignment from the outside
     // oscillator are dropped.
@@ -131,8 +150,9 @@ fn paste_adds_new_ids_with_values_cables_and_assignments_in_order() {
 fn duplicate_keeps_incoming_links_and_drops_outgoing_ones() {
     let mut c = parts().controller;
     let [phase, sine, _, lfo_a, lfo_b, vca] = voice(&mut c);
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(vca, "out", out, "in").unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(vca, output!(level::AMP, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
     c.commit().unwrap();
     let mut positions = spread(&c);
     let original_cables: Vec<_> = c.graph().cables().collect();
@@ -231,11 +251,15 @@ fn a_duplicated_voice_sounds_like_one_built_by_hand() {
         let c = &mut by_hand.controller;
         let first = voice(c);
         let second = voice(c);
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        let join = c.add_module("loom.mix.join").unwrap();
-        c.connect_named(join, "out", out, "in").unwrap();
-        c.connect_named(first[5], "out", join, "left").unwrap();
-        c.connect_named(second[5], "out", join, "right").unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        // The voice's last module is its Amplifier.
+        c.connect_ports(first[5], output!(level::AMP, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(second[5], output!(level::AMP, "out"), join, input!(mix::JOIN, "right"))
+            .unwrap();
         c.commit().unwrap();
         let expected = render(&mut by_hand, block);
 
@@ -253,11 +277,19 @@ fn a_duplicated_voice_sounds_like_one_built_by_hand() {
             true,
         );
         let new = add_flat(&group, c, &mut positions, (0.0, 0.0)).unwrap();
-        let out = c.add_module("loom.io.audio-out").unwrap();
-        let join = c.add_module("loom.mix.join").unwrap();
-        c.connect_named(join, "out", out, "in").unwrap();
-        c.connect_named(first[5], "out", join, "left").unwrap();
-        c.connect_named(ModuleId(new[5]), "out", join, "right").unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        let join = c.add_module(&mix::JOIN).unwrap();
+        c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.connect_ports(first[5], output!(level::AMP, "out"), join, input!(mix::JOIN, "left"))
+            .unwrap();
+        c.connect_ports(
+            ModuleId(new[5]),
+            output!(level::AMP, "out"),
+            join,
+            input!(mix::JOIN, "right"),
+        )
+        .unwrap();
         c.commit().unwrap();
         assert_eq!(render(&mut duplicated, block), expected, "block size {block}");
     }
@@ -318,6 +350,8 @@ fn paste_refuses_text_it_cannot_add_whole() {
     assert!(refuse("Patch(version: 99, modules: [(id: 1, kind: \"loom.osc.sine\")])").contains("newer"));
     let unknown = refuse("Patch(version: 1, modules: [(id: 1, kind: \"loom.none.such\")])");
     assert!(
+        // Kept as text (ADR-0080): a module that does not exist, on purpose.
+        // ast-grep-ignore: module-id-literal
         unknown.contains("invalid") && unknown.contains("loom.none.such"),
         "{unknown}"
     );
@@ -336,7 +370,7 @@ fn copy_and_paste_unknown_module_keeps_unconnected_ports() {
     let id = ModuleId(71);
     let unknown = loom_core::UnknownModule {
         kind: "future.effect@4".into(),
-        params: BTreeMap::from([("gain".into(), 0.7)]),
+        params: BTreeMap::from([("gain".into(), loom_core::SavedValue::Number(0.7))]),
         ranges: BTreeMap::from([("gain".into(), (0.0, 2.0))]),
         data: Default::default(),
         inputs: vec!["audio".into(), "gate".into()],
@@ -371,6 +405,10 @@ fn copy_and_paste_unknown_module_keeps_unconnected_ports() {
 
 /// Copied links keep their named endpoints when unused ports precede them.
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: an unknown module has no descriptor, so its ports and parameters go by name (ADR-0080)"
+)]
 fn copy_unknown_module_remaps_named_links() {
     let mut c = parts().controller;
     let unknown = ModuleId(71);
@@ -387,7 +425,7 @@ fn copy_unknown_module_remaps_named_links() {
         },
     )
     .unwrap();
-    let phase = c.add_module("loom.phase.generator").unwrap();
+    let phase = c.add_module(&phase::PHASE).unwrap();
     c.connect_named(phase, "phase", unknown, "in").unwrap();
     c.add_assignment_named(unknown, "out", phase, "tune", 0.5).unwrap();
     c.add_assignment_named(phase, "phase", unknown, "amount", 0.25).unwrap();
@@ -424,8 +462,8 @@ fn a_group_too_big_for_the_patch_is_refused_before_anything_is_added() {
     let mut config = EngineConfig::with_sample_rate(48_000.0);
     config.max_modules = 3;
     let mut c = create_engine(loom_modules::registry(), config).controller;
-    let a = c.add_module("loom.osc.sine").unwrap();
-    let b = c.add_module("loom.osc.saw").unwrap();
+    let a = c.add_module(&osc::SINE).unwrap();
+    let b = c.add_module(&osc::SAW).unwrap();
     c.commit().unwrap();
     let group = Group::from_selection(
         c.graph(),
@@ -453,12 +491,24 @@ fn a_paste_larger_than_the_command_queue_goes_in_over_several_commits() {
     let mut parts = create_engine(loom_modules::registry(), config);
     let mut positions = BTreeMap::new();
     let mut voice_ids = Vec::new();
-    for kind in ["loom.phase.generator", "loom.osc.sine", "loom.level.amplifier"] {
+    for kind in [&phase::PHASE, &osc::SINE, &level::AMP] {
         voice_ids.push(parts.controller.add_module(kind).unwrap());
     }
     let c = &mut parts.controller;
-    c.connect_named(voice_ids[0], "phase", voice_ids[1], "phase").unwrap();
-    c.connect_named(voice_ids[1], "out", voice_ids[2], "in").unwrap();
+    c.connect_ports(
+        voice_ids[0],
+        output!(phase::PHASE, "phase"),
+        voice_ids[1],
+        input!(osc::SINE, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        voice_ids[1],
+        output!(osc::SINE, "out"),
+        voice_ids[2],
+        input!(level::AMP, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     parts.engine.process(&mut [0.0; 16], &mut [0.0; 16]);
     let c = &mut parts.controller;
@@ -491,7 +541,7 @@ fn a_paste_larger_than_the_command_queue_goes_in_over_several_commits() {
 #[test]
 fn copy_and_paste_keep_control_ranges() {
     let mut c = parts().controller;
-    let scale = c.add_module("loom.level.factor-offset").unwrap();
+    let scale = c.add_module(&level::SCALE).unwrap();
     c.set_range(scale, 0, ParamRange::new(-5.0, 5.0)).unwrap();
     c.set_param(scale, 0, 4.0).unwrap();
     let mut positions = spread(&c);
@@ -517,8 +567,8 @@ fn copy_and_paste_keep_control_ranges() {
 #[test]
 fn copy_paste_and_duplicate_keep_a_known_module_label() {
     let mut c = parts().controller;
-    let sine = c.add_module("loom.osc.sine").unwrap();
-    let plain = c.add_module("loom.osc.sine").unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let plain = c.add_module(&osc::SINE).unwrap();
     c.set_label(sine, Some(" Lead ".into()));
     c.commit().unwrap();
     let mut positions = spread(&c);
@@ -659,7 +709,7 @@ fn a_sub_patch_tile_copies_with_its_definition_and_pastes_back_whole() {
         "a copy of a linked tile is linked to the same file"
     );
     let tile = copied.modules.iter().find(|m| m.is_instance()).unwrap();
-    assert_eq!(tile.params["gain"], 0.25);
+    assert_eq!(tile.params["gain"], loom_core::SavedValue::Number(0.25));
     assert_eq!(
         copied.cables.len(),
         1,
@@ -732,12 +782,14 @@ fn a_sub_patch_tile_copies_with_its_definition_and_pastes_back_whole() {
 fn a_refused_slot_paste_keeps_existing_midi_mappings() {
     let mut engine = parts();
     let controller = &mut engine.controller;
-    let amp = controller.add_module("loom.level.amplifier@1").unwrap();
+    let amp = controller.add_module(&level::AMP).unwrap();
     let control = MidiControl {
         channel: 0,
         controller: 74,
     };
-    controller.map_midi_named(control, amp, "gain").unwrap();
+    controller
+        .map_midi_param(control, amp, param!(level::AMP, "gain"))
+        .unwrap();
     let before: Vec<_> = controller
         .graph()
         .midi_mappings()

@@ -1,16 +1,17 @@
 # Contributing to LoomDSP
 
-Thank you for helping. This guide explains how to build, test, and send changes.
+This guide explains how to build, test, and send changes. The maintainer and the AI agent sessions they direct use it every day.
+
+**LoomDSP does not accept pull requests from outside the project.** Since 2026-12-19, the maintainer and the agents they direct write all of its code and docs, while the design is still changing fast. Please do not open a pull request. Issues are still welcome: tell us about a bug, what felt good, what got in the way, or which modules you want next. Ideas and questions are welcome in [Discussions](https://github.com/brylie/LoomDSP/discussions). You are free to fork the project under its licence.
 
 ## Before you start
 
-- Look for an issue first. If none exists, open one and describe what you want to change.
+- Look for an issue first. If none exists, open one and describe the change.
 - Issues reference requirement IDs from [docs/product/requirements.md](docs/product/requirements.md), for example `FR-MIDI-02`. Mention the ID in your pull request too. This links code to the reason it exists.
 - New features start with a [specification](docs/design/README.md#spec-first): what the user sees, the rules, acceptance criteria, and what is out of scope. Agree on the spec, then build to it, and update it in the same pull request when the code teaches you something.
 - Big design changes need an [ADR](docs/adr/README.md) first. The ADR records the decision only, and it merges only once it is decided (Accepted, Deferred, Rejected, or Superseded), not while it is Proposed. Details that will change (ports, parameters, examples) go in a [design specification](docs/design/README.md), which you update with the code. See [kinds of documents](docs/README.md#kinds-of-documents).
-- AI-assisted contributions are welcome. Read the [AI contribution policy](AI_POLICY.md).
 
-Good starting points: issues labelled [`good first issue`](https://github.com/brylie/LoomDSP/labels/good%20first%20issue) or [`help wanted`](https://github.com/brylie/LoomDSP/labels/help%20wanted). New modules are often a good first contribution: they are small, self-contained, and easy to test. Pick an issue without `needs spec agreed`: the others still have open questions ([ready to build](docs/design/README.md#ready-to-build)). The current phase's work is in the [M3 milestone](https://github.com/brylie/LoomDSP/milestone/3), roughly in priority order.
+Pick an issue without `needs spec agreed`: the others still have open questions ([ready to build](docs/design/README.md#ready-to-build)). The current phase's work is in the [M3 milestone](https://github.com/brylie/LoomDSP/milestone/3), roughly in priority order.
 
 To understand the code first, read [docs/dev/architecture.md](docs/dev/architecture.md). To run the checks that need audio or MIDI hardware, see [docs/dev/test-devices.md](docs/dev/test-devices.md).
 
@@ -21,10 +22,9 @@ To understand the code first, read [docs/dev/architecture.md](docs/dev/architect
 | Type | `feature`, `bug`, `docs`, `research`, `adr`, `chore` |
 | Area | `area:engine`, `area:modules`, `area:ui`, `area:midi`, `area:crates`, `area:infra`, `area:export` |
 | Priority | `must`, `should`, `could` (same as the requirement priority) |
-| Newcomers | `good first issue`, `help wanted`, `hacktoberfest` |
 | Readiness | `needs spec agreed`: not ready to build yet (see [Ready to build](docs/design/README.md#ready-to-build)) |
 
-Comment on an issue before you start, so two people do not do the same work.
+Assign yourself to an issue before you start, so two sessions do not do the same work.
 
 ## Build and test
 
@@ -49,9 +49,11 @@ To let worktrees build at the same time, choose an existing directory on a drive
 scripts/setup-worktree-target.sh /path/to/target-root
 ```
 
-For an external drive, create the target root on that drive first and keep it mounted while Cargo runs. The command writes an ignored `.cargo/config.toml` that points to a unique, stable folder under the chosen root. It also marks that folder as managed by this repository. Cargo uses it for normal builds and `mise` tasks. Run `cargo clean` in a live worktree to remove its build output, then rerun the setup command to restore the marker before building again. Other worktrees continue using their existing Cargo settings until you run the command there.
+`mise install` also installs mr-boxington (mbx), and mise runs every Cargo command through it. mbx keeps one store of compiled work for the machine, so a worktree reuses what another worktree already built, the workspace's own crates included. Where nothing stops it, the setup command lets mbx manage the worktree's target too: the store and every target go in a folder named `mbx` beside the target root, under one budget, and a target that no build used for a day is emptied. The setup command keeps a target of the worktree's own, as below, when `LOOM_MBX=0` is set, on Windows, or when a Cargo config the worktree inherits sets `target-dir`; it then warns and names that config. [Build performance](docs/dev/build-performance.md) has the details and the numbers.
 
-The local config takes precedence over a shared global target directory. If your global Cargo config (`~/.cargo/config.toml`) sets `build.target-dir`, every worktree that never ran the script shares that one folder, so run the script before the first build. Without a global setting, each worktree uses its own `target` folder. Keep the folder the script gives you, for incremental builds. Do not set `CARGO_TARGET_DIR` or pass `--target-dir` for individual commands: each new folder can use 5 GB or more.
+For an external drive, create the target root on that drive first and keep it mounted while Cargo runs. Without mbx, the command writes an ignored `.cargo/config.toml` that points to a unique, stable folder under the chosen root. It also marks that folder as managed by this repository. Cargo uses it for normal builds and `mise` tasks. Run `cargo clean` in a live worktree to remove its build output, then rerun the setup command to restore the marker before building again. Other worktrees continue using their existing Cargo settings until you run the command there.
+
+The local config takes precedence over a shared global target directory. If your global Cargo config (`~/.cargo/config.toml`) sets `build.target-dir`, every worktree that never ran the script shares that one folder, so run the script before the first build. A worktree inside the main checkout's folder (such as `.claude/worktrees/`) that never ran the script reads the main checkout's `.cargo/config.toml`, because Cargo reads config from parent folders too, and so builds in the main checkout's target folder. There Cargo can take another tree's build as fresh, so a test binary runs without your new modules. `scripts/rustc-wrapper.sh` stops such a build and prints the commands that set the worktree up. Without a global setting, each worktree uses its own `target` folder. Keep the folder the script gives you, for incremental builds. Do not set `CARGO_TARGET_DIR` or pass `--target-dir` for individual commands: each new folder can use 5 GB or more.
 
 The script also sets `[build] jobs` to half the cores, rounded up, so several agents building on one machine leave each other room (`mise run check` runs the tests on every core while it holds the test queue's slot, and on half of them with the queue off). It routes every build through sccache (`scripts/rustc-wrapper.sh`), one compile cache for the machine, so a new worktree reuses the others' builds of the dependencies. Run the script again after `mise install` upgrades sccache. To leave the desktop responsive while agents build, start long builds and checks with `nice`, for example `nice -n 10 mise run check`.
 
@@ -59,10 +61,10 @@ Run `scripts/setup-worktree-target.sh /path/to/target-root --all` to configure a
 
 ```sh
 scripts/worktree-targets.sh /path/to/target-root          # list sizes and show what could be pruned
-scripts/worktree-targets.sh /path/to/target-root --prune  # delete marked targets of removed worktrees
+scripts/worktree-targets.sh /path/to/target-root --prune  # delete marked targets that no worktree uses
 ```
 
-The first command is a dry-run and changes nothing. The prune command checks the ownership marker and worktree status again before each deletion. It renames a target to `.deleting-<key>` before it removes it, so a prune cut off partway leaves a folder that says what it is: the dry run lists it as `would finish`, and the next prune removes the rest. It never deletes active, unmarked, or unrelated directories. Targets created before the marker was added are adopted when setup runs again in their live worktree. Old targets whose worktree is already gone show as `unknown`; review those paths manually before removing them. Do not assume a hash-shaped folder belongs to this tool.
+The first command is a dry-run and changes nothing. A target is in use while the Cargo config of its worktree, or of any registered worktree, still names it. A worktree that is still on disk but now builds elsewhere, for example because mbx took its target over, leaves its old target unused, so the prune removes it. The prune command checks the ownership marker and the configs again before each deletion, and keeps a target in which a build holds Cargo's lock (`busy`). It renames a target to `.deleting-<key>` before it removes it, so a prune cut off partway leaves a folder that says what it is: the dry run lists it as `would finish`, and the next prune removes the rest. It never deletes active, unmarked, or unrelated directories. Targets created before the marker was added are adopted when setup runs again in their live worktree. Old targets whose worktree is already gone show as `unknown`; review those paths manually before removing them. Do not assume a hash-shaped folder belongs to this tool.
 
 A live target also grows over time, for two reasons:
 
@@ -190,7 +192,7 @@ Many pull requests add to the same lists: the module registry, test exception li
 - **One item per line.** `rustfmt.toml` sets `short_array_element_width_threshold = 0`, so an array that does not fit on one line has one element per line, never several short items packed on a line. Two additions on different lines merge cleanly.
 - **Sorted, not appended.** A list of names whose order means nothing stays sorted, so two pull requests insert at different places instead of both at the end. Mark it for [keep-sorted](https://github.com/google/keep-sorted): a comment line with the words keep-sorted and start just above the list, and one with keep-sorted and end just below it, in any language (`// ...` in Rust and RON, `<!-- ... -->` in Markdown). The commit hook sorts marked lists in place, and CI fails on an unsorted one (`mise run keep-sorted`; `sh scripts/keep-sorted.sh fix` sorts them). A comment line goes with the item below it, so give each item its own comment, not one comment above a group.
 - **Lists by set.** A list that holds entries for many modules, such as the registry or an exception list, is split into one slice per module set, kept next to that set, and joined in one place with one line per set. A new module then touches only its own set's files. Where order means something, as in the registry, the set split keeps edits apart instead of sorting.
-- **Generated, not edited.** A file that can be written from the code, such as the help pages, their index, `examples/dev/all-modules.ron`, the ADR index (`sh scripts/adr-index.sh fix`), and the module catalogue's summary (`sh scripts/catalogue-summary.sh fix`), is written by a command and checked by a test or CI. A conflict in it is fixed by writing it again, never by hand.
+- **Generated, not edited.** A file that can be written from the code, such as the help pages, their index, the ADR index (`sh scripts/adr-index.sh fix`), and the module catalogue's summary (`sh scripts/catalogue-summary.sh fix`), is written by a command and checked by a test or CI. A conflict in it is fixed by writing it again, never by hand. A generated file that only people look at, such as `examples/dev/all-modules.ron`, is not committed at all: tests build it in memory, and `mise run all-modules-patch` writes it when you want to open it.
 - **One file per category** for long documents that every module adds to, such as the [module catalogue](docs/product/module-catalogue.md): an entry goes in its category's file, and the page links them.
 - **Keys, not shared numbers.** A random module takes its streams from its own key, made from its ID ([P2 modules](docs/design/p2-modules.md), rule 1), never from a numbering space that every random module shares.
 - **Trailing commas** on every line of a vertical list, so adding an item changes one line, not the one before it too. rustfmt does this for Rust.
@@ -202,13 +204,13 @@ Why: during M3, nearly every module pull request conflicted with every other one
 
 ### Test speed and health
 
-nextest runs every test in a process of its own, so setup that runs once per process is paid once per test. CI cannot show every cost: its runners start with an empty temp folder, so a test that gets slower as a machine fills up looks fine there. `mise run test-health` measures the suite: CI's per-test times, coverage per crate and file from CI's report, sleeps, ignored tests, and how long agents wait on tests each week. Add `-- --probe` to time one test process per binary here, user against kernel time, with the shared temp folder and with an empty one. It prints the load beside each number, because times taken on a busy machine do not compare. The `review-tests` agent skill (`.claude/skills/review-tests`) turns the numbers into a dated research snapshot in `docs/research/`. Run it about once a month, and after a large change to the test setup. The `speed-up-tests` skill (`.claude/skills/speed-up-tests`) is the fixing half: it profiles a slow test, fixes the cause or splits it into parts that run side by side, shows with a mutant that it still fails, and measures before and after. The `review-ci` skill (`.claude/skills/review-ci`) looks at the CI jobs themselves: it times a run from push to the last job, finds the critical path, and lists what each job costs and what it catches that no other job does.
+nextest runs every test in a process of its own, so setup that runs once per process is paid once per test. CI cannot show every cost: its runners start with an empty temp folder, so a test that gets slower as a machine fills up looks fine there. `mise run test-health` measures the suite: CI's per-test times, coverage per crate and file from CI's report, sleeps, ignored tests, and how long agents wait on tests each week. Add `-- --probe` to time one test process per binary here, user against kernel time, with the shared temp folder and with an empty one. It prints the load beside each number, because times taken on a busy machine do not compare. The `review-tests` agent skill (`.agents/skills/review-tests`) turns the numbers into a dated research snapshot in `docs/research/`. Run it about once a month, and after a large change to the test setup. The `speed-up-tests` skill (`.agents/skills/speed-up-tests`) is the fixing half: it profiles a slow test, fixes the cause or splits it into parts that run side by side, shows with a mutant that it still fails, and measures before and after. The `review-ci` skill (`.agents/skills/review-ci`) looks at the CI jobs themselves: it times a run from push to the last job, finds the critical path, and lists what each job costs and what it catches that no other job does.
 
 Run the desktop app and the command-line tool:
 
 ```sh
-cargo run --release -p loom-app -- examples/patches/fm-feedback.ron
-cargo run --release -p loom-cli -- play examples/patches/subtractive.ron
+cargo run --release -p loom-app -- patch-library/patches/fm-feedback.ron
+cargo run --release -p loom-cli -- play patch-library/patches/subtractive.ron
 ```
 
 ### Git hooks (recommended)
@@ -224,7 +226,7 @@ prek install    # installs the pre-commit, pre-push, and post-* hooks
 | Every commit and push (a few seconds) | Whitespace, line endings, TOML/YAML syntax, large files, private keys, `cargo fmt`, `mise run clippy`, `typos` on the changed files, ADR status lines, tests in their own files, every integration test file built, and no direct commits to `main` |
 | By hand (manual stage) | `mise run coverage` (every test, and the coverage minimum), `mise run doctest` (examples in the API docs, which coverage does not run), `mise run docs`, `mise run wasm`, `mise run deny` |
 
-The quick checks run again before push, because commits made by a rebase or a merge never ran the commit hooks. The slow checks (coverage, doc tests, docs, the WebAssembly build, and cargo-deny) do not run on push: CI checks every one of them on the pull request, and `mise run check-full` runs them all locally. Why: several agent sessions on one machine each ran the full check and then ran it again in the push hook, and parallel full checks starve the CPU.
+The quick checks run again before push, because commits made by a rebase or a merge never ran the commit hooks. The slow checks (coverage, doc tests, docs, the WebAssembly build, the same bits under WebAssembly, and cargo-deny) do not run on push: CI checks every one of them on the pull request, and `mise run check-full` runs them all locally. Why: several agent sessions on one machine each ran the full check and then ran it again in the push hook, and parallel full checks starve the CPU.
 
 The `post-commit`, `post-checkout`, `post-merge`, and `post-rewrite` hooks, and one hook before push, only record git events for the [development telemetry](docs/dev/devtel.md), in the background. They never fail. Each check runs through `scripts/devtel/run.sh`, which records how long it took and otherwise runs it unchanged.
 
@@ -240,24 +242,28 @@ Every pull request runs these checks. All must pass before merging: the main bra
 
 Checks that share their setup run as steps of one job, each step also after a failed one, so one push shows every failure. **Lint and policy** runs Format, Spelling, Sorted lists, Catalogue summary, ADR status, Test placement, Portable crates, Worktree target scripts, Licences, and Security advisories; it builds nothing. **Build checks** runs Clippy, Docs, WebAssembly, UI runtime without a toolkit, and MSRV, with one cache.
 
-CI tests on Linux only during the early alpha, to keep each run near 10 minutes. The macOS and Windows test jobs come back before the first release build. Until then, the macOS-only paths (Metal drawing, reduced motion through objc2-app-kit, CoreMIDI and CoreAudio) are tested only by `mise run check` on a Mac, and the Windows-only paths not at all. The shards test the pull request's head commit, not the merge commit, and the ruleset does not require a branch to be up to date with `main`. So two pull requests that pass alone can break `main` together. Every push to `main` runs the full suite, so that shows there at once; if it happens, turn on "Require branches to be up to date before merging" in the ruleset. The weekly run also writes the code metrics report for the architecture review (`mise run metrics`).
+A pull request that changes only docs skips every job that builds Rust, and CI success passes with Lint and policy alone ([how it decides](docs/dev/test-runs.md#docs-only-pull-requests-in-ci)). Every job runs after the merge, on `main`.
+
+CI tests on Linux only during the early alpha, to keep each run near 10 minutes. The macOS test job comes back at 1.0.0; until then, the maintainer's `mise run check` on a Mac covers macOS before each release (ADR-0097). The Windows test job comes back with a Windows download. Until then, the macOS-only paths (Metal drawing, reduced motion through objc2-app-kit, CoreMIDI and CoreAudio) are tested only by `mise run check` on a Mac, and the Windows-only paths not at all. The shards test the pull request's head commit, not the merge commit, and the ruleset does not require a branch to be up to date with `main`. So two pull requests that pass alone can break `main` together. Every push to `main` runs the full suite, so that shows there at once; if it happens, turn on "Require branches to be up to date before merging" in the ruleset. The weekly run also writes the code metrics report for the architecture review (`mise run metrics`). It has its own concurrency group, so a merge to `main` does not cancel it.
 
 | Check | What it checks | Run it locally |
 |---|---|---|
 | Format | `rustfmt` style | `mise run fmt` |
 | Clippy | Lint groups set in the workspace `Cargo.toml`: correctness, suspicious, complexity, perf, style, cargo | `mise run clippy` |
-| Coverage tests (1/4 to 4/4) | All tests on Linux, run with [nextest](https://nexte.st) with line coverage, in four shards side by side (`--partition slice:K/4`). Each writes its lcov report, also after a failed test | `mise run coverage-tests` with `LOOM_COVERAGE_PARTITION=slice:1/4`, then `mise run coverage-lcov` |
-| Coverage | Merges the shards' reports (`scripts/coverage_merge.py`), fails under the minimum or when a shard's report is missing or differs, and sends coverage and test results to Codecov, also after a failed test, and coverage to GitHub when every shard passed | `mise run coverage` (one run, no shards) |
+| Coverage tests (modules, app, rest) | All tests on Linux but the module sweeps, run with [nextest](https://nexte.st) with line coverage, in five shards side by side. Each shard builds only the crates it tests: `modules` is `loom-modules`, `app` is `loom-app`, `loom-canvas`, and `loom-ui`, and `rest` is every other crate. `modules` and `app` have two shards each (`--partition slice:K/2`). Each writes its lcov report, also after a failed test | `mise run coverage-tests` with `LOOM_COVERAGE_PACKAGES="-p loom-modules"`, `LOOM_COVERAGE_PARTITION=slice:1/2`, and `LOOM_COVERAGE_SKIP_SWEEPS=1`, then `mise run coverage-lcov` |
+| Module sweeps | The tests that run every module through bad, huge, reset, and copied input (`LOOM_SWEEPS` in `mise.toml`), without line coverage, because counting lines makes them several times slower | `mise run sweeps` |
+| Coverage | Merges the shards' reports (`scripts/coverage_merge.py`), fails under the minimum or when a shard's report is missing or differs from another of its group, and sends coverage and test results to Codecov, also after a failed test, and coverage to GitHub when every shard passed | `mise run coverage` (one run, no shards) |
 | Doc tests and benchmarks | The doc tests, and the benchmarks build | `mise run doctest`, `cargo bench -p loom-modules -p loom-codecs --no-run` |
 | Docs | API docs build without warnings | `mise run docs` |
 | MSRV | Still builds with Rust 1.100 | `mise run msrv` |
 | WebAssembly | Engine crates, the audio codecs, and the style definition build for `wasm32-unknown-unknown` | `mise run wasm` |
+| Same bits under WebAssembly | The golden bits of the exact functions, the decibel and pitch conversions, and the parameter mappings (the `same_bits` modules of the integration tests of `loom-dsp` and `loom-core`) pass when built for `wasm32-wasip1` and run by wasmtime. `mise run check` leaves it out, because a cold build for `wasm32-wasip1` in every worktree costs too much on a shared machine; `check-full` runs it | `mise run same-bits` |
 | Licences | Only permissive licences, no banned crates, only crates.io as a source | `mise run deny-policy` |
 | Security advisories | No dependency has a RustSec advisory. On a pull request, only when it changes `Cargo.toml`, `Cargo.lock`, or `deny.toml`; always on `main` and in the weekly run | `mise run deny-advisories` |
 | Spelling | Typos in code and docs | `mise run typos` |
 | Portable crates | The portable crates use no files, processes, threads, or clocks (hard rule 6) | `mise run portable` |
 | Worktree target scripts | The tests of the scripts that prune and sweep worktree build output, with stand-ins for macOS tools | `mise run worktree-targets` |
-| ADR status | Every ADR has one allowed status that matches the index, and none is Proposed. Agent instruction files (`AGENTS.md`, `CLAUDE.md`, and the skills under `.claude/`) cite no superseded or missing ADR | `mise run adr-status` |
+| ADR status | Every ADR has one allowed status that matches the index, and none is Proposed. Agent instruction files (`AGENTS.md`, `CLAUDE.md`, and the skills under `.agents/` and `.claude/`) cite no superseded or missing ADR | `mise run adr-status` |
 | Sorted lists | Every keep-sorted block is sorted ([Lists Git can merge](#lists-git-can-merge)) | `mise run keep-sorted` |
 | Catalogue summary | The module catalogue's summary matches its category files | `mise run catalogue-summary` |
 | Test placement | Tests are in their own files, not inline in code modules, and every integration test file is built, in one binary per crate ([Where tests live](#where-tests-live)) | `mise run test-placement` |
@@ -284,7 +290,7 @@ Besides "CI success", the main branch ruleset has a coverage gate from [GitHub C
 
 - The Coverage job itself fails under 80%, so the minimum holds even when the upload does not happen. *Open point:* GitHub Code Quality is only on GitHub Team and Enterprise Cloud plans. On this repository's plan the upload returns "404 Not Found", so the step only warns, and the "1 point below `main`" rule and the pull request comment do not work yet.
 - CI enforces the minimum: the Coverage job runs on every pull request and fails under it. `mise run check` does not measure coverage, because an instrumented build of the workspace costs far more CPU than the plain test run. `mise run coverage`, or `mise run check-full`, checks the minimum on your machine when you want it before pushing. It starts with `cargo llvm-cov clean`, because test binaries that older trees left in a reused target folder would otherwise count as unrun code and lower the total. CI sets `LOOM_COVERAGE_CLEAN=workspace`, which cleans only the workspace's own builds: its cache holds dependency builds only, so it has no old test binaries, and a full clean would rebuild every dependency. The minimum is `LOOM_COVERAGE_MIN` in `mise.toml`. It must stay equal to the ruleset's value.
-- The task is two steps: `mise run coverage-tests` runs the tests, and `mise run coverage-report` writes the reports and checks the minimum. The report step is two tasks: `coverage-lcov` writes the run's lcov report, and `coverage-merge` merges lcov reports into `target/coverage` and checks the minimum. CI runs the tests in four shards, each with `LOOM_COVERAGE_PARTITION` and `coverage-lcov`, and the Coverage job runs `coverage-merge` on their four reports. A line counts as covered when any shard ran it, as in one run. The shards write their report after a failed test too, so Codecov still gets it and posts its statuses. The failed test still fails its shard, and GitHub gets the report only when every shard passed (doc tests are not measured), so a failed run on `main` never becomes the baseline.
+- The task is two steps: `mise run coverage-tests` runs the tests, and `mise run coverage-report` writes the reports and checks the minimum. The report step is two tasks: `coverage-lcov` writes the run's lcov report, and `coverage-merge` merges lcov reports into `target/coverage` and checks the minimum. CI runs the tests in five shards, each with `LOOM_COVERAGE_PACKAGES`, `LOOM_COVERAGE_PARTITION`, and `coverage-lcov`, and the Coverage job runs `coverage-merge` on their reports. Shards of one group must list the same files and lines. Groups build different crates, so the merge takes every line that any group lists. The shards leave out the module sweeps (`LOOM_COVERAGE_SKIP_SWEEPS=1`), which the Module sweeps job runs without coverage, so CI's total can be a little lower than that of `mise run coverage`, which runs every test. A line counts as covered when any shard ran it, as in one run. The shards write their report after a failed test too, so Codecov still gets it and posts its statuses. The failed test still fails its shard, and GitHub gets the report only when every shard passed (doc tests are not measured), so a failed run on `main` never becomes the baseline.
 - The total counts each line with code once, as Codecov and GitHub count it. `cargo llvm-cov report` prints a different TOTAL, from llvm's own line summary, which counts some lines more than once; on 8 December 2026 it was 0.4 points lower.
 - The "no more than 1 point below `main`" rule is checked only on GitHub, because it needs the coverage of `main` to compare with. If your change adds code, add tests for it in the same pull request.
 - Code that needs audio or MIDI hardware cannot be reached by tests. Keep it thin, and put the logic it calls where tests can reach it, as the app does with the `devices::Host` trait.
@@ -297,18 +303,7 @@ Dependabot opens weekly pull requests for dependency updates.
 
 ### Fuzzing
 
-`fuzz/` holds [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) targets. `patch_loader` (#44) reads random input as a patch, loads it into an engine with every built-in module, and plays a few buffers. Any input must give an error or a working engine, never a panic or a hang. `scala_parse` reads random bytes as a Scala `.scl` file: every file must give an error or a tuning that holds 1 to 64 notes, never a panic. cargo-fuzz needs a nightly compiler, so `fuzz/` is its own workspace, CI does not run it, and the engine crates still build on stable and for WebAssembly.
-
-```sh
-rustup toolchain install nightly --profile minimal
-cargo install cargo-fuzz
-cd fuzz
-mkdir -p corpus/patch_loader && cp ../examples/patches/*.ron corpus/patch_loader/
-cargo +nightly fuzz run patch_loader -- -max_total_time=300 -dict=patch.dict
-cargo +nightly fuzz run scala_parse -- -max_total_time=120
-```
-
-Run `patch_loader` after a change to the patch format, the loader, or the controller, and `scala_parse` after a change to `loom-theory`'s `scala` reader. When it finds an input that breaks the loader, fix the cause, then copy the input from `fuzz/artifacts/` into `crates/loom-patch/tests/malformed/` with a comment that says what it found. `crates/loom-patch/tests/malformed.rs` loads every file there, plus edge cases and seeded random changes of the example patches, on stable in every CI job.
+`fuzz/` holds the fuzz targets: patches, audio files, tunings, and the engine with live edits. They need a nightly compiler, so `fuzz/` is a workspace of its own and pull request CI does not run them. Run one with `mise run fuzz <target>` after a change to what it reads. [Fuzzing](docs/dev/fuzzing.md) lists the targets and says how to turn a crash into a test.
 
 ## Rules for audio code
 
@@ -318,7 +313,7 @@ The audio thread has a hard deadline. At 48 kHz with 128-frame buffers, each buf
 - take a lock or wait on another thread,
 - make system calls (no printing, logging, or file access).
 
-Why: each of these can take an unpredictable amount of time, and one late buffer is an audible dropout. The test `crates/loom-modules/tests/no_alloc.rs` aborts if the audio path allocates. It runs every module in `loom_modules::ALL`. An abort stops the whole test binary, so no test result names the module: run `LOOM_TRACE_NO_ALLOC=1 cargo test -p loom-modules --test no_alloc`, and the last module ID it prints is the one that allocated.
+Why: each of these can take an unpredictable amount of time, and one late buffer is an audible dropout. The engine crates deny `unwrap`, `expect`, `panic!`, and printing outside tests, and the `realtime-blocking` ast-grep rule bans locks, sleeps, and I/O in their sources ([quality harness](docs/dev/quality-harness.md#the-real-time-bans)). Code on the control thread, or a check that runs when the crate builds, opts out with `#[expect(lint, reason = "...")]`. On the audio thread, a broken invariant falls back to silence or skips the event instead of panicking. The test `crates/loom-modules/tests/no_alloc.rs` aborts if the audio path allocates, and on Linux it also fails on a read or write system call, a sleep, or a wait on a held lock (`loom_test::assert_no_blocking`). It runs every module in `loom_modules::ALL`. An abort stops the whole test binary, so no test result names the module: run `LOOM_TRACE_NO_ALLOC=1 cargo test -p loom-modules --test no_alloc`, and the last module ID it prints is the one that allocated.
 
 Modules must also give the same output whether they process 1 frame or 128 frames at a time. Inside feedback loops the engine calls them one frame at a time (ADR-0002). The test `output_does_not_depend_on_host_buffer_size` checks this for whole patches, and the module test harness checks it for each module.
 
@@ -330,7 +325,7 @@ Start from the module's entry in the [module catalogue](docs/product/module-cata
 
 - **Its anatomy:** header, ports, face, controls, in that order; which ports, with their signal types, and which controls.
 - **Its face archetype,** chosen as [module faces](docs/design/module-faces.md#choosing-a-face-for-a-new-module) says, or "none yet" with the archetype it will take.
-- **Its traits and family,** from its catalogue entry; the family gives its icon.
+- **Its traits and family,** from its catalogue entry; the family gives the icon in its header, and the module needs a drawing of its own for pictures of patches.
 - **Its spoken line, written first:** what a screen reader hears from its face, name first.
 - **Every handle's keyboard path:** its knob twin and its keys, which are the twin's.
 - **Its reduced-motion form:** what steps, and what becomes a still picture or text.
@@ -340,7 +335,7 @@ Why: the spoken line, the keys, and the reduced-motion form are the parts a modu
 
 1. Add a `static` `ModuleDescriptor` and a struct implementing `Module` in `crates/loom-modules/src/`. If it has an algorithm useful outside a patch, such as a filter or a compressor, write that in `crates/loom-dsp` first, using the [checklist in its specification](docs/design/dsp-algorithms.md#adding-an-algorithm), and keep ports, parameter mapping, smoothing, and guards in the module (ADR-0035). Music theory it needs, such as a scale step or a chord, goes in `crates/loom-theory` ([theory catalogue](docs/product/theory-catalogue.md), ADR-0067). An algorithm in `loom-dsp` has tests against its theory and cites its sources. A wave shaper driven by a phase follows the band-limiting rules in [Two layers for band-limited shapes](docs/design/dsp-algorithms.md#two-layers-for-band-limited-shapes).
 2. Add it to its set's `MODULES` in the set's file, such as `crates/loom-modules/src/filter.rs`. `lib.rs` joins the sets into `ALL`, one line per set; touch that line only for a new set ([Lists Git can merge](#lists-git-can-merge)).
-3. Give it a stable, namespaced ID (`loom.<slug>.<name>`, with the slug of its category from the [table of categories](docs/design/port-and-parameter-text.md#module-ids-and-categories)) and version 1. Never rename a released ID, port, or parameter. Add a new version instead. During the early alpha nothing is released, so renames are allowed when they improve the design ([AGENTS.md](AGENTS.md#project-stage-early-alpha)).
+3. Give it a stable, namespaced ID (`loom.<slug>.<name>`, with the slug of its category from the [table of categories](docs/design/port-and-parameter-text.md#module-ids-and-categories)) and version 1. Never rename a released ID, port, or parameter. Add a new version instead. Before 1.0.0, renames are allowed when they improve the design ([AGENTS.md](AGENTS.md#project-stage-before-10)).
 4. Write each port and parameter as a struct literal, with a short `label` and a one-sentence `description`. These are text for people, not IDs, so you can reword them later. The crate does not compile if one is empty ([port and parameter text](docs/design/port-and-parameter-text.md)).
 
    ```rust
@@ -381,8 +376,8 @@ Why: the spoken line, the keys, and the reduced-motion form are the parts a modu
 
    ```rust
    impl Svf {
-       const CUTOFF: usize = SVF.param_index("cutoff").unwrap();
-       const CUTOFF_IN: usize = SVF.input_index("cutoff").unwrap();
+       const CUTOFF: usize = param_index!(SVF, "cutoff");
+       const CUTOFF_IN: usize = input_index!(SVF, "cutoff");
    }
    ```
 
@@ -390,9 +385,9 @@ Why: the spoken line, the keys, and the reduced-motion form are the parts a modu
 
    One binding is still positional: `io.split::<N, M>()` gives the ports in descriptor order, and the names in its pattern are only names. Keep them the same as the port names, and when you reorder ports, reorder every `split` pattern of that module by hand. Nothing checks this: swapping the `a` and `b` inputs of Subtract without its pattern would compute `b - a`.
 7. To read the transport inside `process`, use `ctx.transport()`. Take the position at frame `i` with `TransportInfo::position_at(i)`, or use `beat_phase_at(i)` and `bar_phase_at(i)`. Do not add a step per frame to the position yourself: it rounds differently at different block sizes, and the module would break block-size invariance. A module whose `scale` setting is Patch reads `ctx.tuning()` and `ctx.scale_at(i)`; one set to Own reads `ctx.own_scale(&scale)` ([following the scale](docs/design/scale-and-tuning.md#following-the-scale)).
-8. Give it a panel: a `Panel` in its descriptor with a knob for each parameter a performer would turn, and lights for display values. The registry refuses a panel that does not fit (see [module panels on tiles](docs/design/panels.md#module-panels-on-tiles-m1)).
+8. Give it a panel: a `Panel` in its descriptor with a knob for each parameter a performer would turn, and lights for display values. The registry refuses a panel that does not fit (see [module panels on tiles](docs/design/panels.md#module-panels-on-tiles-m1)). Draw its icon, which pictures of patches show: one file, `crates/loom-style/icons/<module ID>.svg`, with no version in its name, in the form [module icons](docs/design/visual-system.md#module-icons) gives. It shows what the module does and looks like no other module's. A file in another form stops the build, and a test fails for a module with no icon or with another's.
 9. Add a reference test to its set's file in `crates/loom-modules/tests/reference/`, such as `filter_set.rs`, with the [module test harness](docs/design/module-test-harness.md) (`loom-test`). It checks that block size does not change the output and compares with a short reference render. Create the file with `LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration reference::`, listen to it, and commit it. Reviewers can listen to it too. The harness renders at block sizes 1, 77, and 512. A test that compares exact output values sets output safety Off and plays past the fade-in, so it checks the module and not the limiter. For smaller checks, write unit tests with `loom_core::testing::run`. Once the module is in `loom_modules::ALL`, `tests/no_alloc.rs` checks that its `process` never allocates, `tests/non_finite.rs` checks that a NaN or infinite input does not stay in its state: replace a non-finite input with a safe value, or clear the state, rather than keep it. `tests/reset.rs` checks that `reset()` clears the state and snaps parameter smoothing to its targets, `tests/copy_state.rs` checks that a module with state hands all of it over in `Module::copy_state_from` (stereo spec, rules 25 to 27, ADR-0022), and `tests/param_glide.rs` checks that a module that smooths a continuous parameter reports its glide in `Module::param_glide` ([modulation](docs/design/modulation.md)). For a module whose fields are plain values, derive `Clone` and call `loom_core::copy_state(self, other)`; copy buffers into the ones the module already has, never allocate.
-10. Generate its help page with `mise run help-pages` (or `cargo run -p loom-cli -- modules --markdown docs/modules`), and commit the new page in [`docs/modules/`](docs/modules/README.md). Write longer notes and an example patch below the marker line at the end of the page; regenerating keeps them. Fence the example with the info string `ron example` (` ```ron example `), the one marker the app and the tests read ([help pages, rule 8](docs/design/help-pages.md)). A test fails while a page is out of date, so run it again whenever you change a descriptor ([help pages](docs/design/help-pages.md)). Then write the all-modules patch again with `mise run all-modules-patch`, so `examples/dev/all-modules.ron` holds the new module. An entry the module needs in a test's exception list goes in its set's file in that test's `lists/` folder, such as `crates/loom-modules/tests/extreme/lists/filter.rs`.
+10. Generate its help page with `mise run help-pages` (or `cargo run -p loom-cli -- modules --markdown docs/modules`), and commit the new page in [`docs/modules/`](docs/modules/README.md). Write longer notes and an example patch below the marker line at the end of the page; regenerating keeps them. Fence the example with the info string `ron example` (` ```ron example `), the one marker the app and the tests read ([help pages, rule 8](docs/design/help-pages.md)). A test fails while a page is out of date, so run it again whenever you change a descriptor ([help pages](docs/design/help-pages.md)). The all-modules patch picks up the new module by itself: its tests build it from the registry. An entry the module needs in a test's exception list goes in its set's file in that test's `lists/` folder, such as `crates/loom-modules/tests/extreme/lists/filter.rs`.
 11. Run the full test suite, then try the module in the app: `cargo run --release -p loom-app`, press **A** with the pointer over the canvas (or click **Add module** in the toolbar), type part of its name, and press Enter ([module browser](docs/design/module-browser.md)).
 12. Look at it alone. `cargo run --release -p loom-app -- --module loom.filter.multimode --module-sheet /tmp/svf.png` (with your module's ID) draws its states in one picture (needs a GPU): each zoom, focus, the extremes, modulation, signals, and colour vision. Check that no text is cut, nothing overlaps, and each state looks finished, and attach the picture to the pull request. [Looking at one module](docs/dev/module-view.md) says what to look for, and what to check by hand.
 
@@ -425,13 +420,14 @@ Only permissively licensed dependencies are allowed (MIT, Apache-2.0, BSD, ISC, 
 
 ## Pull requests
 
-- Keep them focused: one change per pull request.
+- One feature or fix per pull request, reviewed as it grows. Open it as ready once the check passes (see below); an early draft is only for a long feature that wants early comments. Split work only into parts that do not depend on each other, and avoid stacked pull requests ([how work becomes pull requests](docs/dev/pull-requests.md)). Over 2,500 code lines or 50 files, the pull request job warns: check whether a part stands alone (a spec, a refactor, an unrelated fix) and can go first. Over 8,000 lines or 150 files it fails, unless the pull request has the `large-ok` label and the description says why the change is mechanical, such as a rename ([quality harness](docs/dev/quality-harness.md#pull-request-title-and-size)).
+- **Title.** Main is squash-only, so the title becomes the one commit on `main`. Write it as a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) message: `type(scope): summary`, for example `fix(app): keep focus on the knob after undo`. Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`. The scope is optional: a crate or area, such as `dsp`, `core`, `modules`, `app`, `patch`, `ui`, or `harness`. Mark a breaking change with `!` after the type or scope (`feat(patch)!: ...`), or a `BREAKING CHANGE:` line in the description. During 0.x a break is allowed but must be marked. The "Title and size" check fails on any other title, and sets the label (`feat`, `fix`, `perf`, `docs`, `breaking`) that groups the release notes. Commits on the branch are squashed away, so their messages are free.
 - Include tests.
 - Add `///` doc comments to new structs, functions, and tests.
 - Before you ask for review, run `mise run check` once, from the start, on the exact tree you push. Do not also run `prek run --all-files` by hand: the check runs it. Then commit with `git add -A` (or `git commit -a`), so the hook sees the same tree and reuses the passes ([check reuse](docs/dev/check-reuse.md)). Never skip a hook with `--no-verify`; fix the cause instead.
-- Push the branch to a draft pull request and read CI there. CI is the coverage gate ([Coverage gate](#coverage-gate)), so the local check builds no coverage. Mark the pull request ready when CI is green.
+- When the check passes, push the branch and open the pull request as ready for review, so CodeRabbit reviews it while CI runs ([how work becomes pull requests](docs/dev/pull-requests.md)). CI is the coverage gate ([Coverage gate](#coverage-gate)), so the local check builds no coverage. Fix what CI or the review finds in the same pull request.
 - For a feature, link its specification and say which acceptance criteria the change meets. If the change differs from the spec, update the spec in the same pull request.
-- Explain what changed and why, in plain language.
+- Explain what changed and why, in plain language. List the breaking changes this pull request makes, if any.
 - If you changed a module descriptor's text, ports, or parameters, run `mise run help-pages` and commit the pages in `docs/modules/`. A test fails while they are out of date.
 - CI must pass.
 
@@ -441,4 +437,4 @@ Short, direct sentences. Plain words. Explain the reason behind a rule, not only
 
 ## Licence
 
-By contributing, you agree that your contribution is licensed under Apache-2.0.
+LoomDSP is licensed under Apache-2.0. Code and docs added to it are under the same licence.

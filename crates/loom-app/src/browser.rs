@@ -30,6 +30,12 @@ const HEADING_HEIGHT: f32 = crate::style::PANELS.browser_heading;
 const ROWS: usize = 10;
 /// Height of the area for the highlighted module's description.
 const DESCRIPTION_HEIGHT: f32 = crate::style::PANELS.browser_description;
+/// Height of the description inside that area: what the ID line under it
+/// and the space between leave. The description clips to it, so the ID
+/// always shows, whatever font wraps the description.
+const ABOUT_TEXT_HEIGHT: f32 = DESCRIPTION_HEIGHT
+    - crate::style::SMALL_TEXT.size * crate::style::SMALL_TEXT.line_height
+    - crate::style::SPACE_TIGHT;
 /// The room inside the panel, around its parts.
 const PADDING: f32 = crate::style::SPACE_ROW;
 /// The room between the panel's parts.
@@ -1033,16 +1039,32 @@ pub fn search_library(items: &[LibraryItem], query: &str) -> Vec<usize> {
     found
 }
 
-/// How well a name fits the query: 2 if it starts with it, 1 if one of its
-/// words does, 0 otherwise.
+/// How well a name fits the query, best first: 4 if the name begins with
+/// the query as whole words ("phase" in "Phase" or "Phase Mirror"), 3 if
+/// the query is whole words later in the name, 2 if the name only starts
+/// with it ("phase" in "Phaser"), 1 if one of its words starts with it, 0
+/// otherwise (module-browser.md).
 fn rank(name: &str, query: &str) -> u8 {
     let name = name.to_lowercase();
-    if name.starts_with(query) {
-        2
-    } else if name.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(query)) {
-        1
-    } else {
-        0
+    if query.is_empty() {
+        return 0;
+    }
+    let boundary = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+    let mut whole = None;
+    for (at, _) in name.match_indices(query) {
+        let before = name[..at].chars().next_back();
+        let after = name[at + query.len()..].chars().next();
+        if boundary(before) && boundary(after) {
+            whole = Some(at);
+            break;
+        }
+    }
+    match whole {
+        Some(0) => 4,
+        Some(_) => 3,
+        None if name.starts_with(query) => 2,
+        None if name.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(query)) => 1,
+        None => 0,
     }
 }
 

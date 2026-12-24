@@ -2,12 +2,12 @@
 //! with no display.
 
 use super::{
-    BACKEND_READ_LIMIT, Backend, Clipboard, Desktop, MAX_STUCK_READS, Native, READS_BEFORE_RETRY, Reader, System,
-    WAYLAND_READ_LIMIT, answer, text_of,
+    Answer, BACKEND_READ_LIMIT, Backend, Clipboard, Desktop, MAX_STUCK_READS, Native, READS_BEFORE_RETRY, Reader,
+    System, WAYLAND_READ_LIMIT, answer, text_of,
 };
 use crate::effect::{ClipboardText, ClipboardWritten};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc;
+use std::sync::mpsc::{self, RecvTimeoutError, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -38,14 +38,18 @@ impl Backend for Fake {
     }
 }
 
-/// How long a test waits for the thread before it fails.
-const WAIT: Duration = Duration::from_secs(5);
+/// How long a test waits for the thread before it fails. It only stops a
+/// test that hangs, so it is far longer than any busy machine needs: no
+/// test decides whether a read was late by the clock (see [`until_held`]).
+const WAIT: Duration = Duration::from_secs(60);
 
-/// The limit on one read in the tests that hold a read: each held read
-/// waits it out, so it is a quarter of [`BACKEND_READ_LIMIT`]. It is still
-/// long enough for a read that answers at once to answer on a loaded
-/// machine.
-const READ_LIMIT: Duration = Duration::from_millis(250);
+/// A clipboard over the backends `open` makes, whose thread waits up to
+/// [`WAIT`] for each read. *Why:* a test must never see a read that answers
+/// at once come back late because the machine is busy, as it could within
+/// the app's [`BACKEND_READ_LIMIT`].
+fn clipboard<B: Backend>(open: impl FnMut() -> B + Send + 'static) -> Clipboard {
+    Clipboard::with_wait(open, |answer: &Answer<B>| answer.recv_timeout(WAIT))
+}
 
 /// A read, answered on the clipboard's thread.
 fn read(clipboard: &Clipboard) -> ClipboardText {
@@ -61,7 +65,7 @@ fn read(clipboard: &Clipboard) -> ClipboardText {
 #[test]
 fn a_write_then_a_read_run_in_order() {
     let fake = Fake::default();
-    let clipboard = Clipboard::new(move || fake.clone());
+    let clipboard = clipboard(move || fake.clone());
     assert_eq!(read(&clipboard), ClipboardText::Empty);
     clipboard.write("osc".to_owned(), |_| {});
     assert_eq!(read(&clipboard), ClipboardText::Text("osc".to_owned()));
@@ -81,7 +85,7 @@ fn write(clipboard: &Clipboard, text: &str) -> ClipboardWritten {
 #[test]
 fn a_write_answers_accepted_or_refused() {
     let fake = Fake::default();
-    let clipboard = Clipboard::new({
+    let clipboard = clipboard({
         let fake = fake.clone();
         move || fake.clone()
     });
@@ -100,7 +104,7 @@ fn a_write_answers_accepted_or_refused() {
 fn a_refused_read_is_not_empty() {
     let fake = Fake::default();
     *fake.refuse.lock().unwrap() = true;
-    let clipboard = Clipboard::new(move || fake.clone());
+    let clipboard = clipboard(move || fake.clone());
     clipboard.write("osc".to_owned(), |_| {});
     assert_eq!(read(&clipboard), ClipboardText::Refused);
 }
@@ -109,7 +113,7 @@ fn a_refused_read_is_not_empty() {
 #[test]
 fn clones_share_the_clipboard() {
     let fake = Fake::default();
-    let clipboard = Clipboard::new(move || fake.clone());
+    let clipboard = clipboard(move || fake.clone());
     let other = clipboard.clone();
     other.write("filter".to_owned(), |_| {});
     assert_eq!(read(&clipboard), ClipboardText::Text("filter".to_owned()));
@@ -157,7 +161,7 @@ impl Backend for Broken {
 #[test]
 fn a_backend_that_fails_hard_answers_refused_and_the_thread_goes_on() {
     let mut first = true;
-    let clipboard = Clipboard::new(move || Broken {
+    let clipboard = clipboard(move || Broken {
         first: std::mem::take(&mut first),
     });
     assert_eq!(read(&clipboard), ClipboardText::Refused);
@@ -172,6 +176,8 @@ struct Shared {
     text: Mutex<Option<String>>,
     log: Mutex<Vec<String>>,
     holds: Mutex<std::collections::VecDeque<mpsc::Receiver<()>>>,
+    /// How many reads have been held so far.
+    held: AtomicUsize,
     opened: AtomicUsize,
 }
 
@@ -193,6 +199,7 @@ impl Backend for Handle {
         self.shared.log.lock().unwrap().push(format!("read {}", self.id));
         let hold = self.shared.holds.lock().unwrap().pop_front();
         if let Some(hold) = hold {
+            self.shared.held.fetch_add(1, Ordering::SeqCst);
             let _ = hold.recv();
         }
         ClipboardText::from_text(self.shared.text.lock().unwrap().clone())
@@ -219,17 +226,48 @@ fn hold_next(shared: &Shared) -> mpsc::Sender<()> {
     release
 }
 
+/// A wait for one read's helper over `shared` that knows, not guesses,
+/// when a read is late: it gives the answer once the helper sends it, and
+/// says `Timeout` once the helper's read is held. *Why:* a wait on the
+/// clock can call a read that answers at once late on a busy machine, and
+/// then the test fails for no fault of the code.
+fn until_held(
+    shared: &Arc<Shared>,
+) -> impl FnMut(&Answer<Handle>) -> Result<(ClipboardText, Handle), RecvTimeoutError> + Send + use<> {
+    let shared = Arc::clone(shared);
+    let mut seen = shared.held.load(Ordering::SeqCst);
+    move |answer| {
+        let deadline = std::time::Instant::now() + WAIT;
+        loop {
+            match answer.try_recv() {
+                Ok(answered) => return Ok(answered),
+                Err(TryRecvError::Disconnected) => return Err(RecvTimeoutError::Disconnected),
+                Err(TryRecvError::Empty) => {}
+            }
+            if shared.held.load(Ordering::SeqCst) > seen {
+                seen += 1;
+                return Err(RecvTimeoutError::Timeout);
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the read neither answered nor was held"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+}
+
 /// A clipboard over `shared`, whose first read is held until the returned
-/// sender sends or goes, and whose reads wait at most [`READ_LIMIT`].
+/// sender sends or goes. A held read is late, and every other read answers.
 fn held(shared: &Arc<Shared>) -> (Clipboard, mpsc::Sender<()>) {
     let release = hold_next(shared);
     let opener = Arc::clone(shared);
-    let clipboard = Clipboard::with_read_limit(
+    let clipboard = Clipboard::with_wait(
         move || Handle {
             id: opener.opened.fetch_add(1, Ordering::SeqCst),
             shared: Arc::clone(&opener),
         },
-        READ_LIMIT,
+        until_held(shared),
     );
     (clipboard, release)
 }
@@ -257,11 +295,7 @@ fn a_stuck_read_keeps_the_handle_that_wrote() {
     let shared = Arc::new(Shared::default());
     let (clipboard, release) = held(&shared);
     clipboard.write("osc".to_owned(), |_| {});
-    assert_eq!(
-        read(&clipboard),
-        ClipboardText::Refused,
-        "within the limit, {READ_LIMIT:?}"
-    );
+    assert_eq!(read(&clipboard), ClipboardText::Refused, "the read is held, so late");
     assert_eq!(
         shared.log(),
         ["write 0", "read 1"],
@@ -291,7 +325,7 @@ fn a_late_read_hands_its_handle_back() {
     };
     let mut reader = Reader::default();
     assert_eq!(
-        reader.read(&mut open, Duration::from_millis(1)),
+        reader.read(&mut open, &mut until_held(&shared)),
         ClipboardText::Refused,
         "held, so late"
     );
@@ -303,7 +337,10 @@ fn a_late_read_hands_its_handle_back() {
         std::thread::yield_now();
     }
     *shared.text.lock().unwrap() = Some("osc".to_owned());
-    assert_eq!(reader.read(&mut open, WAIT), ClipboardText::Text("osc".to_owned()));
+    assert_eq!(
+        reader.read(&mut open, &mut |answer: &Answer<Handle>| answer.recv_timeout(WAIT)),
+        ClipboardText::Text("osc".to_owned())
+    );
     assert_eq!(shared.opened.load(Ordering::SeqCst), 1, "the same handle, used again");
     assert!(reader.stuck.is_empty());
 }
@@ -315,11 +352,9 @@ fn reads_against_a_stuck_clipboard_hold_one_helper() {
     let shared = Arc::new(Shared::default());
     let (clipboard, _release) = held(&shared);
     assert_eq!(read(&clipboard), ClipboardText::Refused);
-    let started = std::time::Instant::now();
     assert_eq!(read(&clipboard), ClipboardText::Refused);
     assert_eq!(read(&clipboard), ClipboardText::Refused);
-    let waited = started.elapsed();
-    assert!(waited < READ_LIMIT, "at once, with no wait: {waited:?}");
+    assert_eq!(shared.log(), ["read 0"], "at once, with no new helper");
     clipboard.write("later".to_owned(), |_| {});
     assert_eq!(read(&clipboard), ClipboardText::Refused, "still held");
     assert_eq!(shared.log(), ["read 0", "write 1"], "one read reached a backend");
@@ -366,12 +401,9 @@ fn no_more_than_the_limit_of_reads_are_stuck_at_once() {
             assert_eq!(read(&clipboard), ClipboardText::Refused);
         }
     }
-    let started = std::time::Instant::now();
     for _ in 0..5 {
         assert_eq!(read(&clipboard), ClipboardText::Refused);
     }
-    let waited = started.elapsed();
-    assert!(waited < READ_LIMIT, "at once, with no new helper: {waited:?}");
     assert_eq!(reads(&shared), MAX_STUCK_READS, "one helper each, no more");
 }
 
@@ -516,7 +548,10 @@ fn a_read_that_ends_in_time_leaves_nothing_stuck() {
         }
     };
     for _ in 0..READS_BEFORE_RETRY + 2 {
-        assert_eq!(reader.read(&mut open, WAIT), ClipboardText::Refused);
+        assert_eq!(
+            reader.read(&mut open, &mut |answer: &Answer<Bounded>| answer.recv_timeout(WAIT)),
+            ClipboardText::Refused
+        );
     }
     assert!(reader.stuck.is_empty(), "no read was left stuck");
     assert_eq!(

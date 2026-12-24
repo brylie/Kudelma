@@ -21,7 +21,7 @@ fn selector(params: &[(usize, f32)]) -> Box<dyn Module> {
 
 /// Input `n` of eight holds `n + 1`, so the output names the picked input, from 1.
 fn numbered(frames: usize) -> Vec<Vec<f32>> {
-    (0..INPUTS).map(|n| vec![(n + 1) as f32; frames]).collect()
+    (0..picker::PLACES).map(|n| vec![(n + 1) as f32; frames]).collect()
 }
 
 /// The module's output, with `step`, `select`, and `reset` on those inputs.
@@ -217,7 +217,7 @@ fn a_fade_never_jumps() {
         vec![-1.0; frames],
         vec![0.5; frames],
     ];
-    signals.extend((4..INPUTS).map(|_| vec![0.0; frames]));
+    signals.extend((4..picker::PLACES).map(|_| vec![0.0; frames]));
     let out = process(m.as_mut(), &signals, &step, &vec![0.0; frames], &vec![0.0; frames]);
 
     let moved = |range: std::ops::Range<usize>| {
@@ -245,7 +245,7 @@ fn fast_switches_keep_the_level() {
     let mut m = selector(&[(Selector::FADE, 0.1), (Selector::COUNT, 3.0)]);
     let frames = 4_000;
     let step = edges(frames, &[0, 500, 1_000, 1_500, 2_000]);
-    let same = vec![vec![0.5; frames]; INPUTS];
+    let same = vec![vec![0.5; frames]; picker::PLACES];
     let out = process(m.as_mut(), &same, &step, &vec![0.0; frames], &vec![0.0; frames]);
     assert!(out.iter().all(|&value| (value - 0.5).abs() < 1e-5), "{:?}", &out[..4]);
 }
@@ -268,7 +268,7 @@ fn the_largest_inputs_stay_finite_in_a_fade() {
     for (fade, frames) in [(0.005, 480), (1.0, 96_000)] {
         for value in [f32::MAX, -f32::MAX] {
             let mut m = selector(&[(Selector::FADE, fade), (Selector::COUNT, 2.0)]);
-            let signals = vec![vec![value; frames]; INPUTS];
+            let signals = vec![vec![value; frames]; picker::PLACES];
             let (mut step, silent) = (vec![0.0; frames], vec![0.0; frames]);
             step[0] = 1.0;
             step[2] = 1.0;

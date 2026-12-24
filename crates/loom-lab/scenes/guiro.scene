@@ -1,0 +1,10 @@
+# A guiro is scraped on the keys: long, short, short.
+instrument = guiro
+stroke = 0.7
+seconds = 3.88
+note = 0.0 0.3 220 0.9
+note = 0.68 0.3 220 0.7
+note = 1.02 0.3 220 0.7
+note = 1.36 0.3 220 1
+note = 2.04 0.3 220 0.7
+note = 2.38 0.3 220 0.8

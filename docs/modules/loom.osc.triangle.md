@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.
+A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.
 
 | | |
 |---|---|
@@ -19,12 +19,13 @@ A triangle wave at the pitch, with few harmonics and smoothed corners for clean 
 | **Pitch** (`pitch`) | pitch | 0 | Sets the frequency. 0 is middle C, and +0.1 is one octave up. Ignored while a phase cable is connected. |
 | **Phase** (`phase`) | phase | own phase | Position in the wave, from 0 to 1. With no cable, the oscillator runs its own phase at the pitch. A cable replaces it. |
 | **Phase mod** (`phase_mod`) | modulation | 0 | Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. Unlike Pitch, a smooth modulator, such as a sine, keeps the pitch. |
+| **Sync** (`sync`) | phase | 0 | Hard sync. Patch another Phase here: each time it wraps, the wave starts its cycle again. The tone takes that phase's pitch, and this oscillator's own pitch shapes it. While a cable is in, the wave plays two samples late. Ignored while Phase has a cable: put Phase Reset in that phase's path instead. |
 
 ## Outputs
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | audio | bipolar | Triangle wave from -1 to 1. |
+| **Out** (`out`) | audio | bipolar | Triangle wave from -1 to 1. Under hard sync it can pass 1 by about 0.05. |
 
 ## Parameters
 
@@ -35,10 +36,11 @@ A triangle wave at the pitch, with few harmonics and smoothed corners for clean 
 
 ## Panel
 
-6 by 3 grid units.
+11 by 7 grid units.
 
+- Waveform face
 - Knob: **Tune** (`tune`)
-- Knob: **Octave** (`octave`)
+- Number: **Octave** (`octave`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -47,6 +49,8 @@ A triangle wave at the pitch, with few harmonics and smoothed corners for clean 
 Use Triangle for a soft tone with few harmonics, between a sine and a square. It suits gentle leads and flute-like sounds.
 
 Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one Phase between several oscillators to keep them in step, or bend the phase first for a new wave. Its corners are smoothed, so high notes stay clean. To brighten the tone with a modulator, patch it into Phase mod: it moves where the wave is read, and a smooth modulator, such as a sine, keeps the pitch.
+
+For hard sync, patch a second Phase into Sync. Each time that phase wraps, the wave starts its cycle again, so the tone takes that phase's pitch, and this oscillator's own pitch, Tune, and Octave move a bright edge through it: sweep Tune for the classic sync sound. The restarts are filtered, so very little aliases. While a Sync cable is in, the wave plays two samples late (42 microseconds at 48 kHz), which the filter needs. Mixed with a copy that is not synced, the two cancel a little near 12 kHz. Sync restarts only the oscillator's own phase: with a cable in Phase, Sync does nothing, so put Phase Reset in that phase's path instead.
 
 ## Example patch
 
@@ -71,5 +75,5 @@ Patch(
 - [Oscillators](../design/oscillators.md)
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Phase modulation and FM](../learn/phase-modulation.md)
-- [The Phase Mod example patch](../../examples/patches/phase-mod.ron)
+- [The Phase Mod example patch](../../patch-library/patches/phase-mod.ron)
 - [Sine](loom.osc.sine.md)

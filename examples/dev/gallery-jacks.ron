@@ -12,12 +12,12 @@ Patch(
     ),
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((330.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((660.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}, position: Some((990.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.mod.lfo@1", position: Some((0.0, 360.0))),
-        PatchModule(id: 7, kind: "loom.mod.envelope@1", position: Some((330.0, 360.0))),
-        PatchModule(id: 6, kind: "loom.clock.transport@1", position: Some((0.0, 1500.0))),
+        PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((460.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((880.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}, position: Some((1280.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.mod.lfo@1", position: Some((0.0, 440.0))),
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", position: Some((460.0, 440.0))),
+        PatchModule(id: 6, kind: "loom.clock.transport@1", position: Some((0.0, 1720.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),

@@ -4,7 +4,7 @@
 //! build also panics at the first one that breaks it, when it is laid out;
 //! this test checks the same in a release build.
 
-#[allow(dead_code, reason = "the example's own program is not run here")]
+#[expect(dead_code, reason = "the example's own program is not run here")]
 #[path = "../examples/focus.rs"]
 mod focus;
 

@@ -3,6 +3,8 @@ use crate::files::fake::{self, Asked};
 use crate::tests::{app, app_args};
 use crate::ui_test::Ui;
 use crate::{App, FileAction, Message as AppMessage};
+use loom_core::param;
+use loom_modules::{filter, osc};
 use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 
@@ -10,7 +12,7 @@ use loom_ui_core::{Key, Modifiers};
 fn changed() -> Ui {
     let mut app = app();
     app.edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     assert!(app.unsaved());
@@ -185,7 +187,7 @@ fn a_failed_save_stays_and_says_why() {
 fn a_question_that_replaces_another_takes_the_focus() {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     // The patch's own file is now a folder, so the save cannot write it.
@@ -480,7 +482,7 @@ fn rows_still_reach_a_browser_under_the_question() {
     let _ = app.rig.store.save(preferences);
     let _ = app.send(AppMessage::File(FileAction::Browse));
     app.edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     let _ = app.send(AppMessage::File(FileAction::Close));
@@ -602,20 +604,14 @@ fn a_draft_is_in_the_file_the_questions_save_writes() {
     let mut ui = changed();
     let mut filter = loom_core::ModuleId(0);
     ui.app_mut().edit(|app| {
-        filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
+        filter = app.session.controller.add_module(&filter::SVF).unwrap();
         app.commit();
     });
     let module = filter.0;
     ui.send(AppMessage::Canvas(loom_canvas::CanvasEvent::Select(vec![module])));
     let _ = ui.redraw();
-    let index = {
-        let node = ui.app().session.controller.graph().node(filter).unwrap();
-        loom_core::ModuleNames::parameter_index(node, "cutoff").unwrap()
-    };
-    let at = ui.value_field(module, index);
-    let _ = ui.move_to(at);
-    let _ = ui.press();
-    let _ = ui.release();
+    let index = { param!(filter::SVF, "cutoff").index() };
+    ui.open_value_field(module, index);
     let _ = ui.typewrite("1234");
     assert!(ui.app().session.value_draft.is_some());
     ui.send(AppMessage::File(FileAction::Close));
@@ -629,7 +625,7 @@ fn a_draft_is_in_the_file_the_questions_save_writes() {
         .expect("the module is saved")
         .params
         .get("cutoff")
-        .copied()
+        .and_then(loom_core::SavedValue::number)
         .expect("a typed cutoff is saved");
     assert!((cutoff - 1234.0).abs() < 1.0, "the value draft is saved: {cutoff}");
     assert!(ui.app().quit, "the close went on");
@@ -643,7 +639,7 @@ fn a_draft_is_in_the_file_the_questions_save_writes() {
 fn a_question_holds_presses_on_the_toolbar_and_the_canvas() {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     ui.send(AppMessage::File(FileAction::Close));
@@ -678,14 +674,14 @@ fn a_question_holds_presses_on_the_toolbar_and_the_canvas() {
         .expect("a tile outside the question");
     let selection = ui.app().ui_snapshot().selection;
 
-    let mut heard = ui.click_text("Open");
+    let mut heard = ui.click_text("File");
     heard.extend(ui.move_to(at));
     heard.extend(ui.press());
     heard.extend(ui.release());
     assert!(
         !heard
             .iter()
-            .any(|m| matches!(m, AppMessage::File(_) | AppMessage::Canvas(_))),
+            .any(|m| matches!(m, AppMessage::BarMenu(_) | AppMessage::Canvas(_))),
         "nothing below the question heard the presses: {heard:?}"
     );
     assert_eq!(ui.app().ui_snapshot().selection, selection);

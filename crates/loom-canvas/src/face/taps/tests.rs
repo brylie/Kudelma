@@ -14,7 +14,7 @@ fn view() -> FaceView {
 /// A taps face's view, signed when `signed` is true, as the All-Pass's is.
 fn view_of(signed: bool) -> FaceView {
     FaceView {
-        archetype: Archetype::Taps(signed),
+        archetype: Archetype::Taps { signed, band: 0 },
         width: 9,
         height: 5,
         handles: Vec::new(),
@@ -28,7 +28,7 @@ fn view_of(signed: bool) -> FaceView {
 
 /// The Delay Line's face at 100% zoom: 9 by 5 units.
 fn delay_line_rect() -> Rect {
-    Rect::new(Point::new(0.0, 0.0), Size::new(135.0, 75.0))
+    Rect::new(Point::new(0.0, 0.0), Size::new(180.0, 100.0))
 }
 
 /// The Delay Line's picture: one stem at 200 ms on 0.1 ms to 2 s.
@@ -73,24 +73,27 @@ fn drawn(
 }
 
 /// The plot keeps a row under the axis for its ticks and their labels,
-/// above the readouts, and a face under 120 by 64 leaves its readouts out
+/// above the readouts, and a face under 160 by 86 leaves its readouts out
 /// (module-faces.md, The taps face, Readouts).
 #[test]
 fn a_taps_face_keeps_a_label_row_and_drops_its_readouts_when_small() {
     let layout = FaceLayout::new(delay_line_rect(), &view());
-    let row = layout.readouts.expect("135 by 75 shows its readouts");
+    let row = layout.readouts.expect("180 by 100 shows its readouts");
     assert!(
         axis_y(&layout) + LABEL_BAND <= row.y + 0.01,
         "the labels lie above the readouts"
     );
     assert!(layout.fits);
-    let small = Rect::new(Point::new(0.0, 0.0), Size::new(120.0, 56.0));
+    let small = Rect::new(Point::new(0.0, 0.0), Size::new(160.0, 75.0));
     let layout = FaceLayout::new(small, &view());
-    assert!(layout.fits, "120 by 56 is the smallest a taps face draws");
-    assert_eq!(layout.readouts, None, "under 120 by 64 the readouts go");
-    let smaller = Rect::new(Point::new(0.0, 0.0), Size::new(120.0, 55.0));
+    assert!(layout.fits, "160 by 75 is the smallest a taps face draws");
+    assert_eq!(layout.readouts, None, "under 160 by 86 the readouts go");
+    let smaller = Rect::new(Point::new(0.0, 0.0), Size::new(160.0, 74.0));
     assert!(!FaceLayout::new(smaller, &view()).fits);
-    assert_eq!(Archetype::Taps(false).min_size(), DARK.faces.min.taps);
+    assert_eq!(
+        Archetype::Taps { signed: false, band: 0 }.min_size(),
+        DARK.faces.min.taps
+    );
 }
 
 /// A handle stays one handle radius inside the plot, top and bottom: at
@@ -539,4 +542,176 @@ fn an_alternating_all_pass_merges_into_a_line_above_its_axis() {
         let (from, to) = line.ends();
         from.y <= axis && to.y <= axis
     }));
+}
+
+/// A Reverb-like picture: one early stem and a tail falling from 0.3 to
+/// 0.9 across the axis, bright for its first half.
+fn with_tail() -> EchoPicture {
+    EchoPicture {
+        tail: Some(EchoTail {
+            points: vec![[0.3, 1.0], [0.6, 0.5], [0.9, 0.0]],
+            bright: 0.5,
+        }),
+        ..delay_line()
+    }
+}
+
+/// The tail is part of the still picture: one line piece per pair of
+/// points, the first in the audio colour and the last faded toward the dim
+/// token, as Damping dims the tail (reverb.md, The taps face).
+#[test]
+fn the_tail_fades_from_bright_to_dim() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let (_, plain, _) = drawn(&layout, &delay_line(), &[], &[], true);
+    let (_, lines, _) = drawn(&layout, &with_tail(), &[], &[], true);
+    assert_eq!(lines.len(), plain.len() + 2);
+    let audio = loom_ui::paint::packed(DARK.signal(loom_style::SignalRole::Audio));
+    assert!(lines.iter().any(|line| line.colour() == audio));
+    assert!(
+        lines
+            .iter()
+            .all(|line| line.colour() != loom_ui::paint::packed(DARK.surfaces.text))
+    );
+}
+
+/// The fade is measured along the drawn line, not in time: the time axis
+/// is a log scale, so a fade in time would crowd into the last few px.
+/// Points even in time crowd to the right on a log axis; with half the
+/// tail bright, a piece 40% of the way in time is already past half the
+/// drawn length, so it is dimmed.
+#[test]
+fn the_fade_runs_along_the_drawn_tail() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let last = 19.0_f32;
+    let points = (0..20)
+        .map(|i| {
+            let share = i as f32 / last;
+            [0.3 + 0.6 * (1.0 + 9.0 * share).log10(), 1.0 - share]
+        })
+        .collect();
+    let picture = EchoPicture {
+        tail: Some(EchoTail { points, bright: 0.5 }),
+        ..delay_line()
+    };
+    let (_, lines, _) = drawn(&layout, &picture, &[], &[], true);
+    let tail = &lines[lines.len() - 19..];
+    let audio = loom_ui::paint::packed(DARK.signal(loom_style::SignalRole::Audio));
+    assert_eq!(tail[0].colour(), audio);
+    assert_ne!(tail[7].colour(), audio, "40% of the time is past half the line");
+    let dim = loom_ui::paint::packed(DARK.surfaces.text_dim);
+    assert_eq!(tail[tail.len() - 1].colour(), dim, "the damped end is dim");
+    assert_eq!(tail[tail.len() / 2 + 3].colour(), dim, "past the short fade, dim");
+}
+
+/// The running edge is one white dot on the tail while it runs, and
+/// nothing while it rests or when the face has no tail.
+#[test]
+fn the_edge_is_one_dot_on_the_tail_while_it_runs() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let picture = with_tail();
+    assert!(marks(&layout, &picture, &TapsLive::default(), &DARK).is_empty());
+    let running = TapsLive {
+        edge: Some(0.5),
+        ..TapsLive::default()
+    };
+    assert!(marks(&layout, &delay_line(), &running, &DARK).is_empty());
+    let shapes = marks(&layout, &picture, &running, &DARK);
+    assert_eq!(shapes.len(), 1);
+    assert_eq!(shapes[0].fill(), loom_ui::paint::packed(DARK.faces.now));
+    let [x, _, width, _] = shapes[0].rect();
+    let middle = layout.at(0.6, 0.0).x;
+    assert!((x + width * 0.5 - middle).abs() < 1e-3, "halfway along the tail");
+}
+
+/// With reduced motion the edge does not run: while sound comes in, the
+/// tail's first tenth is lit white, by a few still dots on the line; at
+/// rest nothing is drawn and the face asks for no frames.
+#[test]
+fn with_reduced_motion_the_tails_start_glows_still() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let picture = with_tail();
+    let glow = TapsLive { edge: None, glow: true };
+    assert!(glow.shows());
+    assert!(!TapsLive::default().shows(), "at rest");
+    let shapes = marks(&layout, &picture, &glow, &DARK);
+    assert!(shapes.len() > 2, "{}", shapes.len());
+    // Joined: each dot overlaps the next, so they read as one segment.
+    for pair in shapes.windows(2) {
+        let ([a, ay, w, _], [b, by, _, _]) = (pair[0].rect(), pair[1].rect());
+        assert!(((b - a).powi(2) + (by - ay).powi(2)).sqrt() < w, "a gap");
+    }
+    let now = loom_ui::paint::packed(DARK.faces.now);
+    assert!(shapes.iter().all(|shape| shape.fill() == now));
+    let start = layout.at(0.3, 0.0).x;
+    let [x, _, width, _] = shapes[0].rect();
+    assert!((x + width * 0.5 - start).abs() < 1e-3, "from the tail's start");
+}
+
+/// A face with a title band shows its line as text when its plot would be
+/// shorter than `faces.min.band_plot`, even above its kind's minimum size:
+/// the band and the readouts take the room a plot needs (module-faces.md,
+/// The title band). Prints the least height that keeps the picture at the
+/// least width, for the minimum sizes table.
+#[test]
+fn a_banded_face_too_short_for_its_plot_shows_text() {
+    let view = FaceView {
+        archetype: Archetype::Taps { signed: false, band: 2 },
+        ..view()
+    };
+    let at = |height: f32| FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(160.0, height)), &view);
+    assert!(!at(140.0).fits, "160 by 140 leaves too short a plot");
+    assert!(at(400.0).fits);
+    let least = (100..400).map(|h| h as f32).find(|h| at(*h).fits).unwrap();
+    assert!(at(least).plot.height >= loom_style::DARK.faces.min.band_plot);
+    println!("least banded taps height at 160 wide: {least}");
+}
+
+/// A taps face with no band, the Reverb's since its Mode moved under it,
+/// draws its picture at 160 by 80, its smallest size with readouts left
+/// out, where the band once left too short a plot (module-faces.md, The
+/// band; module designer, 2026-12-21).
+#[test]
+fn a_face_without_a_band_draws_its_picture_at_160_by_80() {
+    let view = FaceView {
+        readout_rows: 1,
+        ..view()
+    };
+    let layout = FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(160.0, 80.0)), &view);
+    assert!(layout.fits, "{layout:?}");
+    assert!(layout.plot.height > 0.0);
+}
+
+/// A face whose heights are in dB says so with its floor's label, at the
+/// plot's bottom left, just above the axis; a face without one draws none.
+#[test]
+fn a_face_in_db_labels_its_floor() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    assert!(
+        labels(&layout, &delay_line())
+            .iter()
+            .all(|(text, _, _)| !text.contains("dB"))
+    );
+    let picture = EchoPicture {
+        floor: Some("\u{2212}60 dB".to_string()),
+        ..with_tail()
+    };
+    let shown = labels(&layout, &picture);
+    let (_, at, side) = shown.iter().find(|(text, _, _)| *text == "\u{2212}60 dB").unwrap();
+    assert_eq!(*side, Side::Start);
+    assert!(at.y < layout.at(0.0, 0.0).y, "above the axis");
+    assert!(
+        at.x >= layout.plot.x && at.x < layout.plot.x + 12.0,
+        "at the plot's left"
+    );
+    // A tap standing under it leaves the label out.
+    let mut under = picture.clone();
+    under.stems.insert(
+        0,
+        EchoStem {
+            at: 0.01,
+            level: 0.8,
+            ..EchoStem::default()
+        },
+    );
+    assert!(labels(&layout, &under).iter().all(|(text, _, _)| !text.contains("dB")));
 }

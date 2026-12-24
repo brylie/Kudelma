@@ -12,7 +12,7 @@ use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::decibels::db_to_gain;
@@ -166,20 +166,16 @@ pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Drive::new(config))),
     // The Shaper's grid, so the two read as one family: Low cut takes
     // Bias's place (Drive panel).
-    panel: Panel::new(
-        13,
-        14,
-        &[
-            Widget::shape(0, 0, 13, "out", "Curve", |params, x, _| shape_preview(params, x)).decoration(),
-            Widget::select(1, 6, "mode").wide(8),
-            Widget::toggle(9, 6, "match"),
-            Widget::knob(1, 8, "drive"),
-            Widget::knob(5, 8, "low_cut"),
-            Widget::knob(9, 8, "tone"),
-            Widget::knob(3, 11, "mix"),
-            Widget::knob(7, 11, "output"),
-        ],
-    )
+    panel: Panel::new(15, 12, &[
+            Widget::shape(0, 0, 15, "out", "Curve", |params, x, _| shape_preview(params, x)).decoration(),
+            Widget::select(0, 6, "mode").wide(7),
+            Widget::toggle(12, 6, "match"),
+            Widget::knob(0, 9, "drive"),
+            Widget::knob(3, 9, "low_cut"),
+            Widget::knob(6, 9, "tone"),
+            Widget::knob(9, 9, "mix"),
+            Widget::knob(12, 9, "output"),
+        ])
     .spoken(spoken_line),
     displays: &[],
     data: &[],
@@ -355,13 +351,13 @@ struct Drive {
 }
 
 impl Drive {
-    const MODE: usize = DRIVE.param_index("mode").unwrap();
-    const DRIVE: usize = DRIVE.param_index("drive").unwrap();
-    const LOWCUT: usize = DRIVE.param_index("low_cut").unwrap();
-    const TONE: usize = DRIVE.param_index("tone").unwrap();
-    const MATCH: usize = DRIVE.param_index("match").unwrap();
-    const MIX: usize = DRIVE.param_index("mix").unwrap();
-    const OUTPUT: usize = DRIVE.param_index("output").unwrap();
+    const MODE: usize = param_index!(DRIVE, "mode");
+    const DRIVE: usize = param_index!(DRIVE, "drive");
+    const LOWCUT: usize = param_index!(DRIVE, "low_cut");
+    const TONE: usize = param_index!(DRIVE, "tone");
+    const MATCH: usize = param_index!(DRIVE, "match");
+    const MIX: usize = param_index!(DRIVE, "mix");
+    const OUTPUT: usize = param_index!(DRIVE, "output");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = DRIVE.params;

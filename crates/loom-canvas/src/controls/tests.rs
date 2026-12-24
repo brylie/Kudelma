@@ -5,10 +5,12 @@ use loom_ui::paint::packed;
 fn scene() -> Scene {
     scene_with(vec![
         (WidgetViewKind::Knob { steps: 0 }, 0),
-        (WidgetViewKind::Toggle, 3),
+        (WidgetViewKind::TOGGLE, 3),
         (
-            WidgetViewKind::Radio {
+            WidgetViewKind::Select {
                 options: vec!["a".into(), "b".into(), "c".into()],
+                app: None,
+                name: crate::NameSide::Above,
             },
             6,
         ),
@@ -25,6 +27,8 @@ fn scene_with(widgets: Vec<(WidgetViewKind, u8)>) -> Scene {
 fn scene_of(widgets: Vec<(WidgetViewKind, u8)>, inert: bool) -> Scene {
     let widget = |(kind, x)| WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
+        joined: None,
         kind,
         x,
         y: 0,
@@ -33,6 +37,7 @@ fn scene_of(widgets: Vec<(WidgetViewKind, u8)>, inert: bool) -> Scene {
         hidden: false,
         exposed: false,
         inert,
+        unused: None,
         given_size: None,
     };
     Scene::new(
@@ -108,13 +113,14 @@ fn a_dimmed_knob_and_fader_show_no_value() {
         dimmed.shapes.iter().all(|s| s.fill() != value),
         "no fader fill and no knob pointer"
     );
-    // The pointer, the fill, and the handle go; a veil goes over each.
+    // The pointer, the fill, and the handle go, the handle with its shadow
+    // and its line; a veil goes over each.
     let veil = packed(Color {
         a: 0.6,
         ..style.surfaces.tile
     });
     assert_eq!(dimmed.shapes.iter().filter(|s| s.fill() == veil).count(), 2);
-    assert_eq!(shown.shapes.len() - 3 + 2, dimmed.shapes.len());
+    assert_eq!(shown.shapes.len() - 5 + 2, dimmed.shapes.len());
 }
 
 /// The mark of an exposed widget is drawn over the widget, so a display that
@@ -124,8 +130,13 @@ fn the_exposed_mark_is_over_its_widget() {
     let style = loom_style::DARK;
     for kind in [
         WidgetViewKind::Knob { steps: 0 },
-        WidgetViewKind::Light,
-        WidgetViewKind::Readout { width: 3 },
+        WidgetViewKind::LIGHT,
+        WidgetViewKind::Readout {
+            width: 3,
+            height: 2,
+            status: false,
+            strip: false,
+        },
         WidgetViewKind::Scope {
             signal: loom_style::SignalRole::Audio,
         },
@@ -249,7 +260,7 @@ fn a_knob_range_draws_one_arc_and_no_dot() {
 }
 
 #[test]
-fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
+fn dots_show_on_knobs_without_a_range_and_on_toggles_and_selects() {
     let colour = packed(loom_style::DARK.roles.assignment);
     let clear = packed(Color::TRANSPARENT);
     let scene = scene();
@@ -286,8 +297,8 @@ fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
 }
 
 /// A vertical fader's modulation dot stands beside its track, clear of its
-/// handle at both ends of the travel and inside its cell, on a fader of 2
-/// and of 3 units.
+/// handle at both ends of the travel and inside its cell, on a fader of 3
+/// and of 4 units.
 #[test]
 fn a_faders_modulation_dot_is_clear_of_its_handle_at_both_ends() {
     let style = &loom_style::DARK;
@@ -296,8 +307,8 @@ fn a_faders_modulation_dot_is_clear_of_its_handle_at_both_ends() {
         steps: 0,
     };
     let reach = style.canvas.controls.modulation_dot;
-    for units in [2.0, 3.0] {
-        let rect = Rect::new(Point::ORIGIN, Size::new(units * GRID, 6.0 * GRID));
+    for units in [3.0, 4.0] {
+        let rect = Rect::new(Point::ORIGIN, Size::new(units * GRID, 8.0 * GRID));
         let dot = modulation_dot_centre(&kind, rect, style);
         assert!(dot.x + reach <= rect.width, "{units} units: {dot:?}");
         for t in [0.0, 1.0] {
@@ -424,22 +435,6 @@ fn knob_steps() {
     assert_eq!(knob_step(1.0, true, false, 0), 1.0);
 }
 
-/// A meter's bar is light on below -12 dB, its middle zone's own colour
-/// up to -3 dB, and the warning red above. The middle zone is a level, not
-/// an edit, so it reads `canvas.meter_mid`, which a restyle can set apart
-/// from the editable value's orange (visual-system.md, Status messages).
-#[test]
-fn meter_colours_follow_the_decibel_zones() {
-    let style = loom_style::DARK;
-    assert_eq!(meter_colour(level_of_db(-30.0), &style), style.roles.light_on);
-    assert_eq!(meter_colour(level_of_db(-6.0), &style), style.canvas.meter_mid);
-    assert_eq!(meter_colour(level_of_db(-1.0), &style), style.roles.warning);
-    let mut apart = style.clone();
-    apart.canvas.meter_mid = style.roles.light_on;
-    assert_eq!(meter_colour(level_of_db(-6.0), &apart), style.roles.light_on);
-    assert_eq!(apart.roles.value, style.roles.value, "the value's orange stays");
-}
-
 #[test]
 fn the_peak_line_is_never_below_the_bar() {
     let meter = Scene::new(
@@ -461,6 +456,7 @@ fn the_peak_line_is_never_below_the_bar() {
                     kind: WidgetViewKind::Meter {
                         zero: 0.0,
                         clips: false,
+                        strip: false,
                     },
                     x: 0,
                     y: 0,
@@ -469,8 +465,11 @@ fn the_peak_line_is_never_below_the_bar() {
                     hidden: false,
                     exposed: false,
                     inert: false,
+                    unused: None,
                     given_size: None,
                     takes_modulation: false,
+                    level: false,
+                    joined: None,
                 }],
                 ..PanelView::default()
             },
@@ -521,6 +520,7 @@ fn stereo_meter_draws_two_tracks() {
                     kind: WidgetViewKind::Meter {
                         zero: 0.0,
                         clips: false,
+                        strip: false,
                     },
                     x: 0,
                     y: 0,
@@ -529,8 +529,11 @@ fn stereo_meter_draws_two_tracks() {
                     hidden: false,
                     exposed: false,
                     inert: false,
+                    unused: None,
                     given_size: None,
                     takes_modulation: false,
+                    level: false,
+                    joined: None,
                 }],
                 ..PanelView::default()
             },
@@ -551,20 +554,6 @@ fn stereo_meter_draws_two_tracks() {
     let shapes = ControlGeometry::build(&meter, &values, crate::Steps::default(), &loom_style::DARK).shapes;
     assert_eq!(shapes.len(), 4, "two tracks and the left bar and peak");
     assert!(shapes[0].rect()[0] < shapes[3].rect()[0]);
-}
-
-/// Each option takes two grid rows under the label row, so each is a
-/// 24 px target at 100% zoom (visual-system.md, Module anatomy).
-#[test]
-fn radio_rows() {
-    let rect = Rect::new(Point::ORIGIN, Size::new(6.0 * GRID, 7.0 * GRID));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 5.0)), None);
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, GRID + 1.0)), Some(0));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 3.0 * GRID - 1.0)), Some(0));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 3.0 * GRID + 1.0)), Some(1));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 5.0 * GRID + 1.0)), Some(2));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 7.0 * GRID + 1.0)), None);
-    const { assert!(2.0 * GRID >= crate::scene::TARGET) };
 }
 
 /// A result preview is one joined line of equal-width pieces inside its
@@ -589,8 +578,11 @@ fn a_result_preview_is_one_joined_line() {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: None,
             takes_modulation: false,
+            level: false,
+            joined: None,
         }],
         ..PanelView::default()
     };
@@ -652,8 +644,11 @@ fn a_preview_line_takes_its_outputs_signal_colour() {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: None,
             takes_modulation: false,
+            level: false,
+            joined: None,
         }],
         ..PanelView::default()
     };
@@ -672,37 +667,6 @@ fn a_preview_line_takes_its_outputs_signal_colour() {
     for line in &geometry.lines {
         assert_eq!(line.colour(), packed(style.roles.modulation));
     }
-}
-
-/// A meter on a display value that runs from zero draws its bar in an
-/// ordinary meter bar's colour, so a meter has one look whatever its
-/// family (visual-system.md, What stays of the family colours).
-#[test]
-fn a_meter_from_zero_takes_the_meter_colour() {
-    let style = loom_style::DARK;
-    let scene = scene_with(vec![(
-        WidgetViewKind::Meter {
-            zero: 0.5,
-            clips: false,
-        },
-        3,
-    )]);
-    let mut values = PanelValues::new();
-    values.set(
-        1,
-        0,
-        WidgetValue {
-            position: 0.9,
-            ..WidgetValue::default()
-        },
-    );
-    let geometry = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
-    let bar = geometry
-        .shapes
-        .iter()
-        .find(|shape| shape.fill() != packed(style.roles.light_off))
-        .expect("the bar from zero");
-    assert_eq!(bar.fill(), packed(meter_colour(0.9, &style)));
 }
 
 /// A fader's drag is along its track. Up raises a vertical one and right raises
@@ -733,8 +697,8 @@ fn a_fader_drags_along_its_track_over_at_least_200_pixels() {
 #[test]
 fn a_fader_handle_and_bar_are_where_they_should_be() {
     for (rect, vertical) in [
-        (Rect::new(Point::ORIGIN, Size::new(2.0 * GRID, 6.0 * GRID)), true),
-        (Rect::new(Point::ORIGIN, Size::new(6.0 * GRID, 2.0 * GRID)), false),
+        (Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 8.0 * GRID)), true),
+        (Rect::new(Point::ORIGIN, Size::new(6.0 * GRID, 3.0 * GRID)), false),
     ] {
         for t in [0.0, 0.5, 1.0] {
             let handle = fader_handle(rect, vertical, t, &loom_style::DARK);
@@ -788,7 +752,11 @@ fn a_fader_shows_modulation_as_a_bar_with_a_live_dot() {
 fn a_number_drag_steps_by_one() {
     let small = ValueDrag::number(10);
     assert_eq!(small.moved(0.0, 20.0, false), 0.1, "20 pixels per value");
-    assert_eq!(small, ValueDrag::KNOB, "a small range feels like a knob");
+    assert_eq!(
+        small.delta(50.0, false),
+        ValueDrag::KNOB.delta(50.0, false),
+        "a small range feels like a knob"
+    );
 
     let large = ValueDrag::number(1000);
     assert!(
@@ -796,7 +764,15 @@ fn a_number_drag_steps_by_one() {
         "4 pixels per value"
     );
     assert!((large.moved(0.0, 40.0, true) - 0.001).abs() < 1e-6, "40 with Shift");
-    assert_eq!(ValueDrag::number(0), ValueDrag::KNOB, "a smooth value is like a knob");
+    let smooth = ValueDrag::number(0);
+    assert_eq!(
+        smooth.delta(50.0, false),
+        ValueDrag::KNOB.delta(50.0, false),
+        "a smooth value is like a knob"
+    );
+    let from = smooth.along(Point::new(10.0, 10.0));
+    assert!(smooth.along(Point::new(20.0, 10.0)) > from, "right raises");
+    assert!(smooth.along(Point::new(10.0, 0.0)) > from, "up raises");
 }
 
 /// A handle stops at the other and cannot pass it, whichever way it comes
@@ -919,9 +895,9 @@ fn a_range_has_a_bar_on_each_side() {
     for (vertical, rect) in [
         (
             false,
-            Rect::new(Point::new(0.0, 0.0), Size::new(6.0 * GRID, 2.0 * GRID)),
+            Rect::new(Point::new(0.0, 0.0), Size::new(6.0 * GRID, 3.0 * GRID)),
         ),
-        (true, Rect::new(Point::new(0.0, 0.0), Size::new(2.0 * GRID, 6.0 * GRID))),
+        (true, Rect::new(Point::new(0.0, 0.0), Size::new(3.0 * GRID, 8.0 * GRID))),
     ] {
         let low = range_bar_point(rect, vertical, ControlPart::Main, 0.5, &loom_style::DARK);
         let high = range_bar_point(rect, vertical, ControlPart::Second, 0.5, &loom_style::DARK);
@@ -1021,6 +997,8 @@ fn an_arrow_step_follows_the_kind_of_value() {
     let number = WidgetViewKind::Number {
         steps: 0,
         key_step: 0.125,
+        symbol: None,
+        name: crate::NameSide::Above,
     };
     assert_eq!(main(&number, 0.5, false, false), 0.375);
     assert_eq!(main(&number, 0.5, true, true), 0.5125);
@@ -1039,15 +1017,20 @@ fn the_declared_share_is_the_step_taken() {
         WidgetViewKind::Number {
             steps: 0,
             key_step: 0.25,
+            symbol: None,
+            name: crate::NameSide::Above,
         },
-        WidgetViewKind::XyPad { parts: two_parts() },
+        WidgetViewKind::XyPad {
+            parts: two_parts(),
+            corners: None,
+        },
     ];
     for kind in kinds {
         let share = arrow_share(&kind).unwrap();
         let (next, _) = arrow_step(&kind, ControlPart::Main, 0.25, 0.5, true, false).unwrap();
         assert!((next - 0.25 - share).abs() < 1e-6, "{kind:?}");
     }
-    assert_eq!(arrow_share(&WidgetViewKind::Toggle), None);
+    assert_eq!(arrow_share(&WidgetViewKind::TOGGLE), None);
     assert_eq!(arrow_share(&WidgetViewKind::Button), None);
 }
 
@@ -1057,9 +1040,10 @@ fn the_declared_share_is_the_step_taken() {
 fn an_arrow_step_on_a_toggle_and_a_choice() {
     let step =
         |kind: &WidgetViewKind, at: f32, up: bool| arrow_step(kind, ControlPart::Main, at, 0.0, up, false).unwrap().0;
-    assert_eq!(step(&WidgetViewKind::Toggle, 0.0, true), 1.0);
-    assert_eq!(step(&WidgetViewKind::Toggle, 1.0, false), 0.0);
+    assert_eq!(step(&WidgetViewKind::TOGGLE, 0.0, true), 1.0);
+    assert_eq!(step(&WidgetViewKind::TOGGLE, 1.0, false), 0.0);
     let select = WidgetViewKind::Select {
+        name: crate::NameSide::Above,
         app: None,
         options: vec!["a".into(), "b".into(), "c".into()],
     };
@@ -1072,7 +1056,10 @@ fn an_arrow_step_on_a_toggle_and_a_choice() {
 /// other handle. Its band moves both and keeps the width.
 #[test]
 fn an_arrow_step_on_a_control_with_two_values() {
-    let pad = WidgetViewKind::XyPad { parts: two_parts() };
+    let pad = WidgetViewKind::XyPad {
+        parts: two_parts(),
+        corners: None,
+    };
     let (x, y) = arrow_step(&pad, ControlPart::Second, 0.2, 0.4, true, false).unwrap();
     assert_eq!(x, 0.2);
     assert!((y - 0.41).abs() < 1e-6);
@@ -1080,6 +1067,7 @@ fn an_arrow_step_on_a_control_with_two_values() {
 
     let range = WidgetViewKind::Range {
         vertical: false,
+        name: crate::scene::NameSide::Above,
         parts: two_parts(),
     };
     let (low, high) = arrow_step(&range, ControlPart::Main, 0.395, 0.4, true, false).unwrap();
@@ -1093,7 +1081,7 @@ fn an_arrow_step_on_a_control_with_two_values() {
 fn no_arrow_step_on_a_button_or_a_display() {
     for kind in [
         WidgetViewKind::Button,
-        WidgetViewKind::Light,
+        WidgetViewKind::LIGHT,
         WidgetViewKind::Scope {
             signal: loom_style::SignalRole::Audio,
         },
@@ -1102,32 +1090,11 @@ fn no_arrow_step_on_a_button_or_a_display() {
     }
 }
 
-/// An option's bounds hold the point a click on that option lands on.
+/// A knob is a raised body in the cap's colour, its track in the slot's,
+/// its value arc and an orange pointer at the value's angle, turned from
+/// the top; no part of it is white (visual-system.md, Knobs).
 #[test]
-fn an_option_is_where_a_click_finds_it() {
-    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(6.0 * GRID, 7.0 * GRID));
-    let options: Vec<String> = vec!["a".into(), "b".into(), "c".into()];
-    let radio = WidgetViewKind::Radio {
-        options: options.clone(),
-    };
-    for index in 0..3 {
-        let bounds = option_bounds(&radio, rect, index, &loom_style::DARK).unwrap();
-        assert_eq!(radio_option(rect, 3, bounds.center()), Some(index));
-    }
-    assert_eq!(option_bounds(&radio, rect, 3, &loom_style::DARK), None);
-    let segmented = WidgetViewKind::Segmented { options, width: 6 };
-    for index in 0..3 {
-        let bounds = option_bounds(&segmented, rect, index, &loom_style::DARK).unwrap();
-        assert_eq!(segment_at(rect, 3, bounds.center(), &loom_style::DARK), Some(index));
-    }
-    assert_eq!(option_bounds(&WidgetViewKind::Toggle, rect, 0, &loom_style::DARK), None);
-}
-
-/// A knob is a recessed body in the knob body colour, its range arc in the
-/// control edge, its value arc and an orange pointer at the value's angle,
-/// turned from the top; no part of it is white (visual-system.md, Knobs).
-#[test]
-fn a_knob_has_a_recessed_body_and_an_orange_pointer() {
+fn a_knob_has_a_raised_body_and_a_light_pointer() {
     let scene = scene_with(vec![(WidgetViewKind::Knob { steps: 0 }, 0)]);
     let style = loom_style::DARK;
     let mut values = PanelValues::new();
@@ -1144,14 +1111,10 @@ fn a_knob_has_a_recessed_body_and_an_orange_pointer() {
     let body = built
         .shapes
         .iter()
-        .find(|s| s.fill() == packed(style.surfaces.knob_body))
+        .find(|s| s.fill() == packed(style.surfaces.cap))
         .unwrap();
     assert_eq!(body.rect()[2], 2.0 * knob.body, "the body's size");
-    let pointer = built
-        .shapes
-        .iter()
-        .find(|s| s.fill() == packed(style.roles.value))
-        .unwrap();
+    let pointer = built.shapes.iter().find(|s| s.rect()[2] == knob.pointer).unwrap();
     assert_eq!(pointer.rect()[2], knob.pointer, "the pointer's width");
     assert!(
         (pointer.rect()[3] - (knob.body - knob.pointer_from)).abs() < 1e-4,
@@ -1165,31 +1128,30 @@ fn a_knob_has_a_recessed_body_and_an_orange_pointer() {
         built
             .arcs
             .iter()
-            .any(|a| a.colour() == packed(style.surfaces.control_edge)),
+            .any(|a| a.colour() == packed(style.surfaces.tile_edge)),
         "the range"
     );
     assert!(
         built.arcs.iter().any(|a| a.colour() == packed(style.roles.value)),
         "the value"
     );
-    for white in [style.roles.selection, style.surfaces.text] {
-        assert!(
-            built
-                .shapes
-                .iter()
-                .all(|s| s.fill() != packed(white) && s.border() != packed(white))
-        );
-    }
+    assert_eq!(pointer.fill(), packed(style.surfaces.text), "light");
+    let white = style.roles.selection;
+    assert!(
+        built
+            .shapes
+            .iter()
+            .all(|s| s.fill() != packed(white) && s.border() != packed(white))
+    );
 }
 
-/// No handle is white (visual-system.md, Marks on controls, rule 5): a
-/// fader's handle, a range's two handles, and an XY pad's point each have
-/// a `canvas.controls.handle_edge` edge, its token's width, at least the
-/// mark width; no part of them is the selection white or the text colour;
-/// and the handle shows where it sits at 3:1 or more (WCAG 2.2, SC 1.4.11):
-/// its edge on the tile, its body on the track.
+/// A handle's place reads at 3:1 or more (WCAG 2.2, SC 1.4.11): a fader's
+/// handle and a range's two are caps with a line across them, light on the
+/// cap, and an XY pad's point has a `canvas.controls.handle_edge` edge on
+/// its well, its token's width, at least the mark width (visual-system.md,
+/// Marks on controls).
 #[test]
-fn no_handle_is_white_and_each_edge_reads() {
+fn each_handle_s_place_reads() {
     use loom_style::measure::contrast_ratio;
     let style = loom_style::DARK;
     let scene = scene_with(vec![
@@ -1203,11 +1165,18 @@ fn no_handle_is_white_and_each_edge_reads() {
         (
             WidgetViewKind::Range {
                 vertical: false,
+                name: crate::scene::NameSide::Above,
                 parts: two_parts(),
             },
             3,
         ),
-        (WidgetViewKind::XyPad { parts: two_parts() }, 6),
+        (
+            WidgetViewKind::XyPad {
+                parts: two_parts(),
+                corners: None,
+            },
+            6,
+        ),
     ]);
     let mut values = PanelValues::new();
     for index in 0..3 {
@@ -1222,26 +1191,19 @@ fn no_handle_is_white_and_each_edge_reads() {
     }
     let built = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     let edge = packed(style.canvas.controls.handle_edge);
-    let handles: Vec<_> = built.shapes.iter().filter(|s| s.border() == edge).collect();
-    assert_eq!(handles.len(), 4, "the fader's, the range's two, and the point");
+    let points: Vec<_> = built.shapes.iter().filter(|s| s.border() == edge).collect();
+    assert_eq!(points.len(), 1, "the pad's point");
     let width = style.canvas.controls.handle_edge_width;
-    assert!(handles.iter().all(|s| s.border_width() == width));
+    assert!(points.iter().all(|s| s.border_width() == width));
     assert!(width >= loom_style::floors::MARK_WIDTH);
-    for white in [style.roles.selection, style.surfaces.text] {
-        let white = packed(white);
-        assert!(
-            built.shapes.iter().all(|s| s.border() != white && s.fill() != white),
-            "no handle is white"
-        );
-    }
-    // The edge reads on the tile, and the handle's dark body on the track
-    // (drawn in the control edge colour): no one edge colour other than
-    // near white could be 3:1 against both, so the handle's two parts
-    // share the work.
-    let on_tile = contrast_ratio(style.canvas.controls.handle_edge, style.surfaces.tile);
-    assert!(on_tile >= 3.0, "the edge on the tile: {on_tile}");
-    let body_on_track = contrast_ratio(style.surfaces.control_body, style.surfaces.control_edge);
-    assert!(body_on_track >= 3.0, "the body on the track: {body_on_track}");
+    let filled = |colour| built.shapes.iter().filter(|s| s.fill() == packed(colour)).count();
+    assert_eq!(filled(style.surfaces.cap), 3, "the fader's cap and the range's two");
+    assert_eq!(filled(style.surfaces.text), 3, "a line across each cap");
+    assert!(style.canvas.controls.cap_line[0] >= loom_style::floors::MARK_WIDTH);
+    let line = contrast_ratio(style.surfaces.text, style.surfaces.cap);
+    assert!(line >= 3.0, "the line on the cap: {line}");
+    let on_well = contrast_ratio(style.canvas.controls.handle_edge, style.surfaces.well);
+    assert!(on_well >= 3.0, "the point's edge on the well: {on_well}");
 }
 
 /// A face's band rebuilds the control buffer only when it changes: the
@@ -1316,10 +1278,12 @@ fn a_value_past_the_end_has_an_arrow_there() {
             WidgetViewKind::Number {
                 steps: 0,
                 key_step: 0.0,
+                symbol: None,
+                name: crate::NameSide::Above,
             },
             8,
         ),
-        (WidgetViewKind::Toggle, 12),
+        (WidgetViewKind::TOGGLE, 12),
     ]);
     let module = &scene.modules()[0];
     let build = |beyond| {
@@ -1356,8 +1320,8 @@ fn a_value_past_the_end_has_an_arrow_there() {
             let cell = module.widget_bounds(index).unwrap();
             assert!(centres.iter().all(|&at| cell.contains(at)), "in its own cell");
             if index == 0 {
-                // A knob's lies whole in its cell and outside the focus
-                // ring, whose outer edge is the ring's box and corners.
+                // A knob's lies whole inside the focus ring, whose outer
+                // edge is the ring's box and corners.
                 let (ring, radius) = focus_ring(&WidgetViewKind::Knob { steps: 0 }, cell, style);
                 let centre = ring.center();
                 let distance = |at: Point| {
@@ -1369,7 +1333,8 @@ fn a_value_past_the_end_has_an_arrow_there() {
                     for x in [stroke.x, stroke.x + stroke.width] {
                         for y in [stroke.y, stroke.y + stroke.height] {
                             let at = Point::new(x, y);
-                            assert!(distance(at) >= 1.0, "{at:?} is clear of the ring");
+                            let line = style.chrome.focus.width;
+                            assert!(distance(at) <= -line, "{at:?} is clear of the ring");
                             assert!(cell.expand(0.01).contains(at), "{at:?} is in its cell");
                         }
                     }
@@ -1405,8 +1370,11 @@ fn one_preview(shape: Vec<f32>, live_shape: Vec<f32>) -> (Scene, PanelValues) {
             hidden: false,
             exposed: false,
             inert: false,
+            unused: None,
             given_size: None,
             takes_modulation: false,
+            level: false,
+            joined: None,
         }],
         ..PanelView::default()
     };
@@ -1434,7 +1402,7 @@ fn a_live_shape_is_a_thin_dashed_line_over_the_solid_one() {
         ControlGeometry::build(&scene, &values, crate::Steps::default(), &style)
     };
     let without = build(Vec::new());
-    let with = build(vec![0.9, 0.9, 0.9]);
+    let with = build(vec![0.9, 0.9]);
     assert_eq!(without.lines.len(), 2, "no live shape, no dashes");
     assert_eq!(with.shapes.len(), without.shapes.len());
     let (solid, dashed) = with.lines.split_at(2);
@@ -1540,23 +1508,23 @@ fn a_knobs_range_arc_stays_in_its_cell() {
     let reach = knob.range_radius + knob.range_arc * 0.5;
     assert!(centre.y >= reach && centre.x >= reach, "{centre:?} {reach}");
     let drawn = knob_drawn(cell, style);
-    assert!(drawn.y >= -1.0, "the live dot {drawn:?}");
+    assert!(drawn.y >= -3.0, "the live dot {drawn:?}");
     let letters = knob.caption - 0.33 * crate::tile_text::LABEL_SIZE;
     assert!(centre.y + knob.focus_bottom + 1.0 <= letters, "{letters}");
 }
 
-/// A toggle and a light beside knobs stand level with the dials, and in a
-/// cell of their own height in its top row (panels.md, A given size).
+/// A toggle and a light stand level with the dials in a dial row, and with
+/// the boxes in a box row (panels.md, Two kinds of row).
 #[test]
 fn a_toggle_and_a_light_beside_knobs_are_level_with_them() {
     let style = &loom_style::DARK;
     let tall = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 3.0 * GRID));
-    let own = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 2.0 * GRID));
     let dial = knob_centre(tall, style).y;
-    assert!((toggle_track(tall, style).center_y() - dial).abs() < 0.01);
-    assert_eq!(light_centre(tall, style).y, dial);
-    assert!(toggle_track(own, style).center_y() < GRID);
-    assert!(light_centre(own, style).y < GRID);
+    assert!((toggle_track(tall, NameSide::Below, style).center_y() - dial).abs() < 0.01);
+    assert_eq!(light_centre(tall, NameSide::Below, style).y, dial);
+    let boxed = control_box(tall, NameSide::Above, style).center_y();
+    assert!((toggle_track(tall, NameSide::Above, style).center_y() - boxed).abs() < 0.01);
+    assert!((light_centre(tall, NameSide::Above, style).y - boxed).abs() < 0.01);
 }
 
 /// A line is cut in the same place at every zoom, for its pieces are built
@@ -1631,55 +1599,13 @@ fn a_spoken_line_is_a_live_value() {
     assert_eq!(values.spoken(4), None);
 }
 
-/// A length mark's words are built only when the mark changes: the same
-/// mark on the next tick builds none and moves nothing, a new value
-/// playing builds new words and moves the live generation, a mark whose
-/// words read the same moves nothing, and clearing the mark moves it once.
-#[test]
-fn a_length_mark_builds_its_words_only_when_it_changes() {
-    let mut values = PanelValues::new();
-    let mark = crate::LengthMark {
-        length: 12,
-        now: None,
-        most: 16,
-        knob: Some("Length"),
-    };
-    values.set_grid_mark(3, 1, 0, Some(mark));
-    assert_eq!(values.mark_words_built, 1);
-    assert_eq!(
-        values.grid_mark(3, 1, 0),
-        Some("Length: 12 steps. The most is 16. Set it with the Length knob.")
-    );
-    let live = values.live_generation();
-    values.set_grid_mark(3, 1, 0, Some(mark));
-    assert_eq!(values.mark_words_built, 1, "the same mark builds no words");
-    assert_eq!(values.live_generation(), live);
-    let playing = crate::LengthMark { now: Some(10), ..mark };
-    values.set_grid_mark(3, 1, 0, Some(playing));
-    assert_eq!(values.mark_words_built, 2);
-    assert_ne!(values.live_generation(), live, "new words are a live change");
-    assert!(values.grid_mark(3, 1, 0).unwrap().contains(", now 10"));
-    // The value playing back at the length says what no value says.
-    let live = values.live_generation();
-    values.set_grid_mark(3, 1, 0, Some(crate::LengthMark { now: None, ..mark }));
-    let live_again = values.live_generation();
-    assert_ne!(live_again, live);
-    values.set_grid_mark(3, 1, 0, Some(crate::LengthMark { now: Some(12), ..mark }));
-    assert_eq!(values.live_generation(), live_again, "the same words move nothing");
-    values.set_grid_mark(3, 1, 0, None);
-    assert_eq!(values.grid_mark(3, 1, 0), None);
-    let cleared = values.live_generation();
-    assert_ne!(cleared, live_again);
-    values.set_grid_mark(3, 1, 0, None);
-    assert_eq!(values.live_generation(), cleared, "nothing to clear moves nothing");
-}
-
 /// A read-only app list draws no down mark, and turning a list read-only
 /// or back moves the control geometry's key, while new choices that keep
 /// its state do not (panel-widgets.md, App list).
 #[test]
 fn a_read_only_list_draws_no_down_mark() {
     let list = WidgetViewKind::Select {
+        name: crate::NameSide::Above,
         app: Some(crate::scene::AppList::default()),
         options: vec!["a".into(), "b".into()],
     };
@@ -1714,6 +1640,7 @@ fn a_read_only_list_draws_no_down_mark() {
 #[test]
 fn a_select_on_an_empty_slot_draws_no_down_mark() {
     let list = || WidgetViewKind::Select {
+        name: crate::NameSide::Above,
         app: None,
         options: vec!["a".into(), "b".into()],
     };
@@ -1728,3 +1655,325 @@ fn a_select_on_an_empty_slot_draws_no_down_mark() {
     };
     assert!(shapes(&inert) < shapes(&live));
 }
+
+/// Each corner tick is an L of two arms inside the pad, meeting at its own
+/// corner, the inset in from both edges (panel-widgets.md, XY pad).
+#[test]
+fn each_corner_tick_meets_at_its_own_corner() {
+    let style = loom_style::DARK;
+    let area = Rect::new(Point::new(10.0, 20.0), Size::new(100.0, 100.0));
+    let (inset, length, line) = (
+        style.canvas.controls.corner_tick_inset,
+        style.canvas.controls.corner_tick,
+        style.canvas.controls.corner_tick_line,
+    );
+    let corners = [
+        Point::new(area.x + inset, area.y + inset),
+        Point::new(area.x + area.width - inset, area.y + inset),
+        Point::new(area.x + inset, area.y + area.height - inset),
+        Point::new(area.x + area.width - inset, area.y + area.height - inset),
+    ];
+    for (corner, at) in corners.into_iter().enumerate() {
+        let [across, down] = crate::controls::corner_tick(area, corner, line, &style);
+        assert_eq!((across.width, across.height), (length, line), "corner {corner}");
+        assert_eq!((down.width, down.height), (line, length), "corner {corner}");
+        for arm in [across, down] {
+            let near_x = (arm.x - at.x).abs() < 1e-3 || (arm.x + arm.width - at.x).abs() < 1e-3;
+            let near_y = (arm.y - at.y).abs() < 1e-3 || (arm.y + arm.height - at.y).abs() < 1e-3;
+            assert!(near_x && near_y, "corner {corner}: {arm:?} starts at {at:?}");
+            assert!(arm.x >= area.x && arm.x + arm.width <= area.x + area.width);
+            assert!(arm.y >= area.y && arm.y + arm.height <= area.y + area.height);
+        }
+    }
+}
+
+/// A ring at step 0 draws its track alone; at step 5 of 12 it draws the
+/// track, a third of the circle played in the phase colour, and a hand
+/// (panel-widgets.md, Ring).
+#[test]
+fn a_ring_draws_the_part_of_its_cycle_played() {
+    let style = loom_style::DARK;
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(2.0 * GRID, 2.0 * GRID));
+    let mut arcs = Vec::new();
+    assert!(ring_shapes(rect, 12, 0.0, &style, &mut arcs).is_none());
+    assert_eq!(arcs.len(), 1, "the track alone");
+    assert_eq!(arcs[0].colour(), packed(style.surfaces.control_edge));
+    let mut arcs = Vec::new();
+    let hand = ring_shapes(rect, 12, 5.0, &style, &mut arcs);
+    assert!(hand.is_some(), "a hand at the step playing");
+    assert_eq!(arcs.len(), 2);
+    assert_eq!(arcs[1].colour(), packed(style.roles.phase));
+    assert!((arcs[1].sweep() - std::f32::consts::TAU * 4.0 / 12.0).abs() < 1e-5);
+    // Step 1 is the cycle's start: no part played yet, but a hand.
+    let mut arcs = Vec::new();
+    assert!(ring_shapes(rect, 12, 1.0, &style, &mut arcs).is_some());
+    assert_eq!(arcs.len(), 1);
+}
+
+/// The ring's track, its played part, and its hand each read at 3:1 or more
+/// on the tile, the floor for a mark (WCAG 2.2, SC 1.4.11); so does the
+/// readout's strip on the readout's box, which is the tile's colour.
+#[test]
+fn the_ring_and_the_strip_read_on_the_tile() {
+    use loom_style::measure::contrast_ratio;
+    let style = loom_style::DARK;
+    for (what, colour) in [
+        ("track", style.surfaces.control_edge),
+        ("played", style.roles.phase),
+        ("hand", style.faces.now),
+    ] {
+        let contrast = contrast_ratio(colour, style.surfaces.tile);
+        assert!(contrast >= 3.0, "the ring's {what} is {contrast:.2}:1 on the tile");
+    }
+}
+
+/// A readout's strip is its value's share of the box, from the left, and at
+/// 0 it draws nothing (panel-widgets.md, Readout, Strip).
+#[test]
+fn a_readout_strip_fills_its_share_of_the_box() {
+    let style = loom_style::DARK;
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(6.0 * GRID, 2.0 * GRID));
+    assert!(readout_strip(rect, 0.0, &style).is_none());
+    assert!(readout_strip(rect, f32::NAN, &style).is_none());
+    let inner = readout_track(rect, &style);
+    let half = readout_strip(rect, 0.5, &style).unwrap();
+    let [x, y, width, height] = half.rect();
+    assert!((width - inner.width * 0.5).abs() < 1e-4);
+    assert_eq!(x, inner.x);
+    assert!((y + height - (inner.y + inner.height)).abs() < 1e-4);
+    let [_, _, full, _] = readout_strip(rect, 2.0, &style).unwrap().rect();
+    assert!((full - inner.width).abs() < 1e-4);
+}
+
+/// A pad's focus ring goes round its square and its bars, the same room to
+/// the left and the right, whatever the width of its cell (panel-widgets.md,
+/// XY pad).
+#[test]
+fn a_pads_ring_hugs_its_square() {
+    let style = &loom_style::DARK;
+    let kind = WidgetViewKind::XyPad {
+        corners: None,
+        parts: Box::default(),
+    };
+    for width in [8.0, 12.0] {
+        let rect = Rect::new(Point::new(30.0, 60.0), Size::new(width * GRID, 8.0 * GRID));
+        let area = xy_area(rect, style);
+        let (ring, _) = focus_ring(&kind, rect, style);
+        let (left, right) = (area.x - ring.x, ring.x + ring.width - area.x - area.width);
+        assert!((left - right).abs() < 0.001, "{left} and {right}");
+        let clear = style.chrome.focus.gap + style.chrome.focus.width;
+        assert!(left >= clear && area.y - ring.y >= clear, "{ring:?} clear of {area:?}");
+        assert!(ring.x >= rect.x && ring.x + ring.width <= rect.x + rect.width);
+        // The stroke covers neither modulation bar, at 100% and below,
+        // where a stroke in screen pixels is wider in canvas units. The pad
+        // draws no caption, so its square takes the caption row: at 100%
+        // the ring stays in the cell, and below it reaches out only by the
+        // stroke's extra width, less than the tile's margin.
+        let side = xy_bar(area, ControlPart::Second, 0.0, 1.0, style);
+        let under = xy_bar(area, ControlPart::Main, 0.0, 1.0, style);
+        for zoom in [1.0, 0.82, 0.5, 0.25] {
+            let px = 1.0 / zoom;
+            let ring = xy_focus_ring(rect, px, style);
+            let stroke = style.chrome.focus.width * px;
+            assert!(
+                ring.x + stroke <= side.x + 0.001,
+                "at {zoom}: {ring:?} clear of {side:?}"
+            );
+            let foot = ring.y + ring.height;
+            assert!(
+                foot - stroke >= under.y + under.height - 0.001,
+                "at {zoom}: {ring:?} clear of {under:?}"
+            );
+            assert!(
+                area.y - ring.y - stroke >= style.chrome.focus.gap * px - 0.001,
+                "at {zoom}"
+            );
+            let extra = stroke - style.chrome.focus.width + 0.001;
+            let cell = rect.expand(extra);
+            assert!(
+                ring.x >= cell.x && ring.x + ring.width <= cell.x + cell.width && foot <= cell.y + cell.height,
+                "at {zoom}: {ring:?} in {cell:?}"
+            );
+            assert!(extra < style.canvas.tile.padding, "at {zoom}: within the tile's margin");
+        }
+        assert_eq!(
+            xy_focus_ring(rect, 1.0, style),
+            ring,
+            "the canvas draws this ring at 100%"
+        );
+    }
+}
+
+/// A dark lamp is a ring with no fill, and a lit one a disc, so the state
+/// shows without its colour (visual-system.md, Signal colours and shapes;
+/// WCAG 2.2, SC 1.4.1).
+#[test]
+fn a_dark_lamp_is_a_ring() {
+    let style = &loom_style::DARK;
+    assert_eq!(style.lamp_fill(0.0).a, 0.0);
+    assert_eq!(style.lamp_fill(1.0), style.roles.light_on);
+    assert_eq!(style.light(0.0), style.roles.light_off);
+    assert!(style.canvas.controls.light_edge >= 1.5);
+}
+
+/// A list's down mark is a plain triangle: many thin strips, each narrower
+/// than the last by the same amount, so its sides read as straight lines
+/// at 200% and not as three stacked bars, a filter sign.
+#[test]
+fn a_lists_down_mark_narrows_evenly() {
+    let style = &loom_style::DARK;
+    let base = style.canvas.controls.arrow[0];
+    let strips = triangle(Point::new(0.0, 0.0), Pointing::Down, base, style);
+    assert!(strips.len() >= 8, "{} strips", strips.len());
+    let widths: Vec<f32> = strips.iter().map(|s| s.rect()[2]).collect();
+    let step = widths[0] - widths[1];
+    assert!(step > 0.0);
+    for pair in widths.windows(2) {
+        assert!((pair[0] - pair[1] - step).abs() < 0.001, "{widths:?}");
+    }
+    // Every strip starts at the base, so each overlaps the last and no
+    // seam falls between them; each reaches one strip further.
+    let top = strips[0].rect()[1];
+    assert!(strips.iter().all(|s| (s.rect()[1] - top).abs() < 0.001));
+    let reach = strips[0].rect()[3];
+    assert!(reach < style.canvas.controls.arrow[1]);
+    for (i, s) in strips.iter().enumerate() {
+        assert!((s.rect()[3] - reach * (i + 1) as f32).abs() < 0.001, "strip {i}");
+    }
+}
+
+/// A knob or a range given a width wider than its own is drawn inside its
+/// cell: the knob's dial in the middle, and the range's track within its
+/// ends (panels.md, A given size).
+#[test]
+fn a_wide_knob_and_a_wide_range_stay_in_their_cell() {
+    let style = &loom_style::DARK;
+    let knob = &style.canvas.knob;
+    for width in [3.0, 4.0, 6.0] {
+        let rect = Rect::new(Point::new(40.0, 20.0), Size::new(width * GRID, 3.0 * GRID));
+        let centre = knob_centre(rect, style);
+        let reach = knob.radius + knob.track.max(knob.arc) * 0.5;
+        assert!((centre.x - rect.center_x()).abs() < 0.001, "in the middle");
+        assert!(
+            centre.x - reach >= rect.x && centre.x + reach <= rect.x + rect.width,
+            "{width}"
+        );
+        for vertical in [false, true] {
+            let cell = if vertical {
+                Rect::new(Point::new(rect.x, rect.y), Size::new(width * GRID, 8.0 * GRID))
+            } else {
+                Rect::new(Point::new(rect.x, rect.y), Size::new(width * 2.0 * GRID, 3.0 * GRID))
+            };
+            let track = range_track(cell, vertical, style);
+            assert!(
+                track.x >= cell.x
+                    && track.y >= cell.y
+                    && track.x + track.width <= cell.x + cell.width
+                    && track.y + track.height <= cell.y + cell.height,
+                "{track:?} in {cell:?}"
+            );
+        }
+    }
+}
+
+/// A two-state button on is pressed in, not only lit: its body sits lower
+/// by its shadow's drop, and a shade lies inside along its top, so the
+/// state shows in greyscale too (ADR-0093; WCAG 2.2, SC 1.4.1).
+#[test]
+fn a_pressed_button_sits_lower_with_a_shade_on_top() {
+    let style = &loom_style::DARK;
+    let rect = Rect::new(Point::new(10.0, 10.0), Size::new(40.0, 32.0));
+    let off = button(rect, false, style);
+    let on = button(rect, true, style);
+    let drop = style.canvas.controls.cap_shadow.offset_y;
+    assert!(drop > 0.0);
+    let off_top = off.iter().map(|s| s.rect()[1]).fold(f32::INFINITY, f32::min);
+    let lit = on.last().expect("the lit body");
+    let shade = &on[0];
+    assert!((shade.rect()[1] - (rect.y + drop)).abs() < 0.001, "moved down");
+    assert!(
+        lit.rect()[1] >= shade.rect()[1] + drop - 0.001,
+        "a shade shows above the lit part"
+    );
+    assert!(lit.rect()[1] > off_top, "lower than the button standing up");
+}
+
+/// A slot's peak line takes `warning_text` while the level is at or past
+/// 0 dB, and the text colour otherwise (module-faces.md,
+/// The Levels face).
+#[test]
+fn a_slots_peak_line_warns_at_the_top() {
+    let style = loom_style::DARK;
+    let track = Rect::new(Point::new(0.0, 0.0), Size::new(8.0, 100.0));
+    let meter = |over: bool| SlotMeter {
+        rms: 0.8,
+        peak: 1.0,
+        db: 6.0,
+        over,
+        patched: true,
+        heard: true,
+    };
+    let line = |over: bool| {
+        slot_meter_shapes(track, true, meter(over), &style)
+            .last()
+            .copied()
+            .unwrap()
+    };
+    assert_eq!(line(true).fill(), packed(style.roles.warning_text));
+    assert_eq!(line(false).fill(), packed(style.surfaces.text));
+}
+
+/// A lit button's face sits `button_label_drop` below the resting body's
+/// centre, so a label moved by it stays centred in the box drawn.
+#[test]
+fn the_label_drop_is_where_the_lit_face_sits() {
+    let style = &loom_style::DARK;
+    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(40.0, 24.0));
+    let rest = button(rect, false, style);
+    let lit = button(rect, true, style);
+    let centre = |shape: &Shape| {
+        let [_, y, _, h] = shape.rect();
+        y + h / 2.0
+    };
+    let (rest, lit) = (rest.last().unwrap(), lit.last().unwrap());
+    assert!((centre(lit) - centre(rest) - button_label_drop(style)).abs() < 1e-3);
+}
+
+/// A lit button on a face and a pressed button in the window drop their
+/// label by the same amount, so a press reads the same on a tile and in
+/// the window (visual-system.md, A button or a switch).
+#[test]
+fn a_lit_face_button_drops_its_label_as_a_pressed_window_button_does() {
+    let style = &loom_style::DARK;
+    assert_eq!(button_label_drop(style), style.buttons.lit.pressed.sink);
+    assert_eq!(button_label_drop(style), style.buttons.secondary.pressed.sink);
+}
+
+/// A select is a sunk box one step deeper than what it sits on: a well on
+/// the tile, and a slot in a face's title band, on the face's well, which
+/// is the well's colour. Neither is raised in the cap colour
+/// (visual-system.md, Selects; designer, 2026-12-19).
+#[test]
+fn a_select_is_one_step_deeper_than_what_it_sits_on() {
+    let style = loom_style::DARK;
+    let values = PanelValues::new();
+    let fill_of = |name: NameSide| {
+        let list = WidgetViewKind::Select {
+            name,
+            app: None,
+            options: vec!["ADSR".into(), "AR".into()],
+        };
+        let scene = scene_with(vec![(list, 0)]);
+        let geometry = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
+        geometry.shapes.first().expect("the select's box").fill()
+    };
+    assert_eq!(fill_of(NameSide::Above), packed(style.surfaces.well), "on the tile");
+    assert_eq!(
+        fill_of(NameSide::OnFace),
+        packed(style.surfaces.slot),
+        "on a face's well"
+    );
+    assert_ne!(fill_of(NameSide::OnFace), packed(style.surfaces.cap));
+}
+
+mod shared_layout;

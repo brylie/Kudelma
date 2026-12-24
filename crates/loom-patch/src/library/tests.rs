@@ -1,6 +1,7 @@
 use super::*;
 use crate::{FlatIds, Hierarchy, SUBPATCH_KIND};
 use loom_core::{EngineConfig, EngineParts, create_engine};
+use loom_modules::{lfo, osc, transport};
 
 /// The registry every test resolves with.
 fn registry() -> std::sync::Arc<Registry> {
@@ -240,7 +241,7 @@ fn a_patch_wide_module_with_no_cables_leaves_no_port() {
     let mut file = patch(VOICE);
     file.modules.push(PatchModule {
         id: 9,
-        kind: "loom.clock.transport@1".to_string(),
+        kind: transport::TRANSPORT.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -324,14 +325,17 @@ fn refresh_replaces_a_differing_copy_and_keeps_exposed_values_by_name() {
     let voice = &linked.subpatches["voice"];
     assert_eq!(voice.library.as_deref(), Some("Voices/Voice.ron"));
     assert_eq!(
-        voice.modules[3].params["gain"], 0.5,
+        voice.modules[3].params["gain"],
+        loom_core::SavedValue::Number(0.5),
         "the file's copy replaced the stored one"
     );
     assert_eq!(voice.exposed.len(), 1);
     let instance = linked.modules.iter().find(|m| m.id == 2).unwrap();
     assert_eq!(
         instance.params,
-        [("gain".to_string(), 0.25)].into_iter().collect(),
+        [("gain".to_string(), loom_core::SavedValue::Number(0.25))]
+            .into_iter()
+            .collect(),
         "the value kept by name, the one whose name is gone dropped"
     );
     let (controller, hierarchy) = loads(&linked);
@@ -480,7 +484,7 @@ fn refresh_drops_a_transport_the_file_gained_with_a_note() {
     let mut voice = patch(VOICE);
     voice.modules.push(PatchModule {
         id: 9,
-        kind: "loom.clock.transport@1".to_string(),
+        kind: transport::TRANSPORT.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -535,7 +539,7 @@ fn refresh_gives_the_file_s_nested_definitions_free_keys() {
     let mut other = SubPatch::new("Other");
     other.modules.push(PatchModule {
         id: 1,
-        kind: "loom.osc.sine@1".to_string(),
+        kind: osc::SINE.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -668,10 +672,12 @@ fn a_link_loop_keeps_the_stored_copy_with_a_note_naming_the_loop() {
 /// version; nothing else is.
 #[test]
 fn patch_wide_kinds() {
-    assert!(is_patch_wide(&registry(), "loom.clock.transport@1"));
+    assert!(is_patch_wide(&registry(), &transport::TRANSPORT.kind()));
+    // Kept as text (ADR-0080): a version no module has, on purpose.
+    // ast-grep-ignore: module-id-literal
     assert!(is_patch_wide(&registry(), "loom.clock.transport@7"));
     assert!(is_patch_wide(&registry(), SCALE_MODULE));
-    assert!(!is_patch_wide(&registry(), "loom.osc.sine@1"));
+    assert!(!is_patch_wide(&registry(), &osc::SINE.kind()));
     assert!(!is_patch_wide(&registry(), INPUT_KIND));
     assert!(!patch(VOICE).has_links());
     assert!(patch(LINKED).has_links());
@@ -687,7 +693,7 @@ fn refresh_drops_what_names_a_port_or_exposed_name_the_file_no_longer_has() {
     let mut linked = patch(LINKED);
     linked.modules.push(PatchModule {
         id: 5,
-        kind: "loom.mod.lfo@1".to_string(),
+        kind: lfo::LFO.kind(),
         subpatch: None,
         slot: None,
         label: None,

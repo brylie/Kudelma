@@ -4,6 +4,8 @@ use super::*;
 use crate::WidgetValue;
 use crate::scene::{CableView, ModuleView, PanelView, PortShape, PortView, WidgetView};
 
+mod range_below;
+
 /// Shift alone.
 const SHIFT: Modifiers = Modifiers {
     shift: true,
@@ -39,7 +41,8 @@ fn command() -> Modifiers {
     if LOGO.shortcut() { LOGO } else { CTRL }
 }
 
-fn module(id: u32, x: f32) -> ModuleView {
+/// A plain tile, `id`, at `x` on the top edge, for a canvas test.
+pub(crate) fn module(id: u32, x: f32) -> ModuleView {
     let port = || PortView {
         label: "p".into(),
         hover: crate::scene::HoverText::default(),
@@ -75,6 +78,8 @@ fn body(module: &ModuleView) -> Point {
 fn widget(kind: WidgetViewKind, x: u8) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
+        level: false,
+        joined: None,
         kind,
         x,
         y: 0,
@@ -83,6 +88,7 @@ fn widget(kind: WidgetViewKind, x: u8) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        unused: None,
         given_size: None,
     }
 }
@@ -94,8 +100,8 @@ fn panel() -> PanelView {
         height: 3,
         widgets: vec![
             widget(WidgetViewKind::Knob { steps: 0 }, 0),
-            widget(WidgetViewKind::Light, 3),
-            widget(WidgetViewKind::Toggle, 6),
+            widget(WidgetViewKind::LIGHT, 3),
+            widget(WidgetViewKind::TOGGLE, 6),
         ],
         ..PanelView::default()
     }
@@ -180,8 +186,10 @@ fn tab_moves_focus_over_controls_and_skips_lights() {
 fn detail_follows_the_steps_edges() {
     assert_eq!(detail(1.0), Detail::Full);
     assert_eq!(detail(DEFAULT_ZOOM), Detail::Full);
-    assert_eq!(detail(DEFAULT_ZOOM.next_down()), Detail::Reduced);
-    assert_eq!(detail(DEFAULT_ZOOM / ZOOM_STEP), Detail::Reduced);
+    assert_eq!(detail(DEFAULT_ZOOM / ZOOM_STEP), Detail::Full);
+    let full = loom_style::DARK.detail_zooms().full;
+    assert_eq!(detail(full), Detail::Full);
+    assert_eq!(detail(full.next_down()), Detail::Reduced);
     assert_eq!(detail(READABLE_ZOOM), Detail::Reduced);
     assert_eq!(detail(READABLE_ZOOM.next_down()), Detail::HeaderAndJacks);
     assert_eq!(detail(0.3), Detail::HeaderAndJacks);
@@ -282,6 +290,37 @@ fn a_control_focused_by_keyboard_has_a_ring_clear_of_its_caption() {
         ..CanvasInput::default()
     };
     assert_eq!(canvas.overlay(&clicked, &LinesCache::default()).shapes.len(), unfocused);
+}
+
+/// While another part of a larger view's dialog has the keys, its widget
+/// draws no focus ring, and draws it again when they come back. A view that
+/// is not a larger one keeps its ring beside a focused text field.
+#[test]
+fn a_larger_view_draws_no_ring_while_the_keys_are_beside_it() {
+    let mut m = module(1, 0.0);
+    m.panel = panel();
+    let scene = Scene::new(vec![m], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let tabbed = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    let rings = |larger: bool, beside: bool| {
+        let model = CanvasModel::new(&scene, &selected).focus_policy(CanvasFocusPolicy {
+            text_field_keys: beside,
+            ..CanvasFocusPolicy::default()
+        });
+        let model = if larger { model.in_larger_view() } else { model };
+        let overlay = model.overlay(&tabbed, &LinesCache::default());
+        let focus = loom_style::DARK.roles.focus;
+        let focus = [focus.r, focus.g, focus.b];
+        (overlay.shapes.iter())
+            .filter(|shape| shape.border()[..3] == focus)
+            .count()
+    };
+    assert_eq!(rings(true, false), 1);
+    assert_eq!(rings(true, true), 0);
+    assert_eq!(rings(false, true), 1);
 }
 
 /// Keyboard focus left on a control that went inert, such as one bound
@@ -418,8 +457,13 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
         form: LaneForm::Gates,
     };
     let grid = GridView {
+        layout: Default::default(),
         lanes: vec![lane("A lane with a long name"), lane("B")],
         across: 4,
+        steps: 4,
+        larger: true,
+        notes: crate::NoteSet::No,
+        names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
     };
@@ -432,7 +476,7 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
     };
     assert!(m.panel.widgets[0].hover.description.is_empty(), "no text of its own");
     let origin = m.widget_bounds(0).unwrap().position();
-    let name = grid.name_rect(origin, 0).center();
+    let name = grid.name_rect(origin, 0, 0).center();
     let scene = Scene::new(vec![m], Vec::new());
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
@@ -445,7 +489,7 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
         cursor: Some(name),
         ..CanvasInput::default()
     };
-    assert_eq!(canvas.hover_target(&state), Some(HoverTarget::Lane(1, 0, 0)));
+    assert_eq!(canvas.hover_target(&state), Some(HoverTarget::Lane(1, 0, 0, 0)));
 }
 
 /// A port label is painted over a light, so its hover wins there.
@@ -498,6 +542,7 @@ fn a_light_shows_its_description_and_value() {
             WidgetViewKind::Meter {
                 zero: 0.0,
                 clips: false,
+                strip: false,
             },
             0,
         )],
@@ -601,6 +646,7 @@ fn no_hover_text_during_a_drag() {
             drag: ValueDrag::KNOB,
             last: 0.0,
             position: 0.5,
+            still: None,
         },
         Interaction::Moving {
             ids: vec![1],
@@ -672,7 +718,7 @@ fn cable(from: u32, to: u32) -> CableView {
 /// 2 focuses both.
 fn chain() -> Scene {
     Scene::new(
-        vec![module(1, 0.0), module(2, 200.0), module(3, 400.0)],
+        vec![module(1, 0.0), module(2, 300.0), module(3, 600.0)],
         vec![cable(1, 2), cable(2, 3)],
     )
 }
@@ -823,6 +869,7 @@ fn select_popup_preserves_choice_and_tile_gestures() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                name: crate::NameSide::Above,
                 app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
@@ -906,6 +953,7 @@ fn a_read_only_list_says_why_in_its_hover_text() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    name: crate::NameSide::Above,
                     app: Some(crate::AppList {
                         inert,
                         ..crate::AppList::default()
@@ -953,6 +1001,7 @@ fn the_shortcut_arrows_go_to_the_ends_of_an_open_list() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    name: crate::NameSide::Above,
                     app,
                     options: vec!["a".into(), "b".into(), "c".into(), "d".into()],
                 },
@@ -1018,6 +1067,7 @@ fn select_popup_keyboard_choices_are_explicit() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                name: crate::NameSide::Above,
                 app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
@@ -1070,6 +1120,7 @@ fn hiding_the_focused_select_closes_it_and_uses_up_the_key() {
     let mut view = module(1, 0.0);
     let mut select = widget(
         WidgetViewKind::Select {
+            name: crate::NameSide::Above,
             app: None,
             options: vec!["ADSR".into(), "AD".into()],
         },
@@ -1185,6 +1236,7 @@ fn stale_select_popup_passes_the_pointer_to_normal_handling() {
 #[test]
 fn select_popup_commits_to_its_own_widget_and_closes_with_no_edit() {
     let select = || WidgetViewKind::Select {
+        name: crate::NameSide::Above,
         app: None,
         options: vec!["ADSR".into(), "AD".into()],
     };
@@ -1246,6 +1298,7 @@ fn long_list(count: usize) -> Scene {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                name: crate::NameSide::Above,
                 app: None,
                 options: (0..count).map(|i| format!("c{i}")).collect(),
             },
@@ -1417,6 +1470,7 @@ fn typing_in_an_open_list_jumps_to_the_next_match() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                name: crate::NameSide::Above,
                 app: None,
                 options: vec!["Sine".into(), "Saw".into(), "Tri".into(), "1/16".into()],
             },
@@ -1589,7 +1643,7 @@ fn a_fader_takes_the_keys_of_a_knob() {
     assert_eq!(focusable(&scene.module(1).unwrap().panel), [0]);
     assert_eq!(
         scene.module(1).unwrap().panel.widgets[0].size(),
-        (2, 6),
+        (3, 8),
         "a vertical fader is tall"
     );
 }
@@ -1730,6 +1784,74 @@ fn no_typed_field_opens_during_a_drag() {
     };
     type_text(&canvas, &mut state, "5", at);
     assert!(state.focus.typed().is_none());
+}
+
+/// A number is its own field: a click that stays still opens it for typing,
+/// a drag changes it and opens nothing, and the second press of a
+/// double-click resets it and leaves no field open. A click on a knob opens
+/// nothing (panel-widgets.md, Number).
+#[test]
+fn a_still_click_on_a_number_opens_it_for_typing() {
+    let (scene, values) = typed_scene();
+    let number = WidgetViewKind::Number {
+        steps: 0,
+        key_step: 0.0,
+        symbol: None,
+        name: crate::NameSide::Above,
+    };
+    let selected = BTreeSet::new();
+    let at = scene.module(1).unwrap().widget_bounds(0).unwrap().center();
+    let shaken = Point::new(at.x + 2.0, at.y);
+    let moved = Event::Pointer(PointerEvent::Moved);
+    let up = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = CanvasInput::default();
+    drive(&canvas, &mut state, &click(PointerButton::Left), at);
+    drive(&canvas, &mut state, &up, at);
+    assert!(state.focus.typed().is_none(), "a knob opens nothing");
+
+    let mut view = scene.module(1).unwrap().clone();
+    view.panel.widgets[0].kind = number;
+    let scene = Scene::new(vec![view], Vec::new());
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let start = Instant::now();
+    let mut state = CanvasInput::default();
+    let press = |state: &mut CanvasInput, event: &Event, at, after| {
+        drive_at(&canvas, state, Some(event), at, start + Duration::from_millis(after))
+    };
+    press(&mut state, &click(PointerButton::Left), at, 0);
+    let events = press(&mut state, &moved, shaken, 10);
+    assert!(
+        !events.iter().any(|e| matches!(e, CanvasEvent::SetControl { .. })),
+        "{events:?}"
+    );
+    press(&mut state, &up, shaken, 20);
+    assert_eq!(state.focus.typed().unwrap().draft.text, "128.0 BPM");
+
+    let events = press(&mut state, &click(PointerButton::Left), at, 60);
+    assert!(
+        events.iter().any(|e| matches!(e, CanvasEvent::ResetControl { .. })),
+        "{events:?}"
+    );
+    press(&mut state, &up, at, 80);
+    assert!(state.focus.typed().is_none(), "a double-click resets and types nothing");
+
+    press(&mut state, &click(PointerButton::Left), at, 2000);
+    let right = Point::new(at.x + 20.0, at.y);
+    let events = press(&mut state, &moved, right, 2010);
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, CanvasEvent::SetControl { position, .. } if *position > 0.5)),
+        "right is more: {events:?}"
+    );
+    press(&mut state, &moved, at, 2020);
+    press(&mut state, &up, at, 2030);
+    assert!(
+        state.focus.typed().is_none(),
+        "a drag back to its start is still a drag"
+    );
 }
 
 /// The reason for bad text goes below the field, above it at the canvas's
@@ -2316,6 +2438,7 @@ fn losing_the_window_releases_a_hold() {
                 key: Key::Space,
                 module: 1,
                 widget: 0,
+                piano: None,
             }),
             None,
         ],
@@ -2911,22 +3034,24 @@ fn learn_outlines_cover_only_visible_tiles() {
         panel: panel(),
         ..module(2, 5_000.0)
     };
-    let scene = Scene::new(vec![near, far], Vec::new());
+    let alone = Scene::new(vec![near.clone()], Vec::new());
+    let both = Scene::new(vec![near, far], Vec::new());
     let none = BTreeSet::new();
     let learn = LearnView::default();
-    let canvas = learning(&scene, &none, &learn);
-    let plain = canvas
-        .overlay(&CanvasInput::default(), &LinesCache::default())
-        .shapes
-        .len();
-    let view = Rect::new(Point::new(-50.0, -50.0), Size::new(800.0, 600.0));
-    // Two controls (a knob and a toggle) on the one visible tile.
-    assert_eq!(
-        canvas
+    let marks = |scene: &Scene, view: Rect| {
+        learning(scene, &none, &learn)
             .overlay_in(&CanvasInput::default(), &LinesCache::default(), view)
             .shapes
-            .len(),
-        plain + 2
+            .len()
+    };
+    let near_view = Rect::new(Point::new(-50.0, -50.0), Size::new(800.0, 600.0));
+    let wide_view = Rect::new(Point::new(-50.0, -50.0), Size::new(8_000.0, 600.0));
+    let one_tile = marks(&alone, near_view);
+    assert!(one_tile > 0, "the visible tile's controls are marked");
+    assert_eq!(marks(&both, near_view), one_tile, "the far tile adds no mark");
+    assert!(
+        marks(&both, wide_view) > one_tile,
+        "in view, the far tile is marked too"
     );
 }
 
@@ -3049,6 +3174,7 @@ fn modulated_scene() -> (Scene, PanelValues) {
         from: (1, 0),
         to: 2,
         widget: Some(0),
+        cell: None,
         enabled: true,
     }]);
     let mut values = PanelValues::new();
@@ -3064,19 +3190,24 @@ fn modulated_scene() -> (Scene, PanelValues) {
     (scene, values)
 }
 
-/// The first line of hover text is the label, or the title of a widget that
-/// draws no label, such as a meter with a peak readout.
+/// The first line of hover text is the widget's title where it has one,
+/// such as a meter with a peak readout or a fader captioned "1" whose full
+/// name is "Level 1", else its label.
 #[test]
 fn hover_text_starts_with_the_title_of_what_draws_no_label() {
     let mut m = module(1, 0.0);
-    let meter = WidgetViewKind::Meter { zero: 0.0, clips: true };
+    let meter = WidgetViewKind::Meter {
+        zero: 0.0,
+        clips: true,
+        strip: false,
+    };
     m.panel = PanelView {
         width: 3,
         height: 6,
         widgets: vec![widget(meter, 0)],
         ..PanelView::default()
     };
-    for (label, first) in [("", "Echo level"), ("Level", "Level")] {
+    for (label, first) in [("", "Echo level"), ("1", "Echo level"), ("Level", "Echo level")] {
         m.panel.widgets[0].label = label.to_string();
         m.panel.widgets[0].hover = HoverText::new("Out", "The signal.", "out").titled("Echo level");
         let scene = Scene::new(vec![m.clone()], Vec::new());
@@ -3087,6 +3218,15 @@ fn hover_text_starts_with_the_title_of_what_draws_no_label() {
             .unwrap();
         assert_eq!((line, hover.name.as_deref()), (first, None));
     }
+    m.panel.widgets[0].label = "Level".to_string();
+    m.panel.widgets[0].hover = HoverText::new("Level", "The signal.", "level");
+    let scene = Scene::new(vec![m.clone()], Vec::new());
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let (line, ..) = canvas
+        .hover_content(&CanvasInput::default(), HoverTarget::Control(1, 0))
+        .unwrap();
+    assert_eq!(line, "Level", "with no title, the label");
 }
 
 /// #249: an output's hover text is placed above its badge as well as
@@ -3141,12 +3281,13 @@ fn a_still_opens_a_focused_select_list() {
         widgets: vec![
             widget(
                 WidgetViewKind::Select {
+                    name: crate::NameSide::Above,
                     app: None,
                     options: vec!["ADSR".into(), "AD".into()],
                 },
                 0,
             ),
-            widget(WidgetViewKind::Toggle, 6),
+            widget(WidgetViewKind::TOGGLE, 6),
         ],
         ..PanelView::default()
     };
@@ -3589,6 +3730,7 @@ fn matrix_line_preserves_pinned_and_hovered_lines() {
             from: (3, 0),
             to: 2,
             widget: Some(0),
+            cell: None,
             enabled: true,
         },
     ]);
@@ -4087,7 +4229,13 @@ fn hover_text_follows_the_part_under_the_pointer() {
     pad.panel = PanelView {
         width: 6,
         height: 6,
-        widgets: vec![widget(WidgetViewKind::XyPad { parts: parts() }, 0)],
+        widgets: vec![widget(
+            WidgetViewKind::XyPad {
+                parts: parts(),
+                corners: None,
+            },
+            0,
+        )],
         ..PanelView::default()
     };
     let mut range = module(2, 600.0);
@@ -4097,6 +4245,7 @@ fn hover_text_follows_the_part_under_the_pointer() {
         widgets: vec![widget(
             WidgetViewKind::Range {
                 vertical: false,
+                name: crate::scene::NameSide::Above,
                 parts: parts(),
             },
             0,
@@ -4154,6 +4303,7 @@ fn hiding_a_range_ends_the_inside() {
         let mut range = widget(
             WidgetViewKind::Range {
                 vertical: false,
+                name: crate::scene::NameSide::Above,
                 parts: Box::default(),
             },
             0,
@@ -4210,7 +4360,13 @@ fn a_focused_xy_pad_does_not_use_space() {
     pad.panel = PanelView {
         width: 6,
         height: 6,
-        widgets: vec![widget(WidgetViewKind::XyPad { parts: Box::default() }, 0)],
+        widgets: vec![widget(
+            WidgetViewKind::XyPad {
+                parts: Box::default(),
+                corners: None,
+            },
+            0,
+        )],
         ..PanelView::default()
     };
     let scene = Scene::new(vec![pad], Vec::new());
@@ -4564,6 +4720,7 @@ fn a_world_rect_in_the_window() {
     let view = CanvasView {
         bounds: Rect::new(Point::new(100.0, 50.0), Size::new(800.0, 600.0)),
         camera: Camera::default(),
+        icons: None,
     };
     let world = Rect::new(Point::new(10.0, 20.0), Size::new(30.0, 40.0));
     let found = view.rect_to_window(world);
@@ -4881,6 +5038,7 @@ fn focus_left_by_the_selection_is_dropped_once_an_open_list_closes() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                name: crate::NameSide::Above,
                 app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
@@ -5076,39 +5234,52 @@ fn the_map_rebuilds_its_marks_when_only_its_graph_changes() {
     assert_eq!(paint(&MapGraph::default(), 2), 0);
 }
 
-/// The map's miniature tiles take the tile colour with its edge, the same
-/// for every family: no family has a colour (visual-system.md, What stays
-/// of the family colours).
+/// The map's miniature tiles take the tile colour, the same for every
+/// family: no family has a colour (visual-system.md, What stays of the
+/// family colours). The map is a sunk well, and neither it nor its tiles
+/// have an outline, until the system asks for more contrast: then both
+/// take their edge, as a tile does (canvas-accessibility.md, The map). The
+/// view rectangle keeps its 2 px frame in `chrome.text` in both.
 #[test]
-fn the_maps_tiles_take_the_tile_colour_and_its_edge() {
+fn the_maps_tiles_take_the_tile_colour_and_its_edge_only_with_more_contrast() {
     use loom_ui::paint::testing::{Painted, Recorder};
-    let style = loom_style::DARK;
-    let scene = Scene::new(vec![module(1, 0.0), module(2, 300.0)], Vec::new());
-    let selection = BTreeSet::new();
-    let state = CanvasInput::default();
-    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
-    let graph = MapGraph::default();
-    let mut recorder = Recorder::default();
-    let mut model = CanvasModel::new(&scene, &selection);
-    model.map = Some(MapView {
-        graph: &graph,
-        generation: 1,
-        auto: false,
-        text_size: 12.0,
-    });
-    model.paint_map(&state, bounds, &mut recorder);
-    let tiles: Vec<_> = recorder
-        .painted
-        .iter()
-        .filter_map(|piece| match piece {
-            Painted::Quad(quad) if quad.fill == style.surfaces.tile => Some(*quad),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(tiles.len(), 2, "one per tile");
-    for tile in tiles {
-        assert_eq!(tile.border, style.surfaces.tile_edge);
-        assert_eq!(tile.border_width, style.canvas.map.tile_edge);
+    for (style, edged) in [(&loom_style::DARK, false), (loom_style::more_contrast(), true)] {
+        let scene = Scene::new(vec![module(1, 0.0), module(2, 300.0)], Vec::new());
+        let selection = BTreeSet::new();
+        let state = CanvasInput::default();
+        let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+        let graph = MapGraph::default();
+        let mut recorder = Recorder::default();
+        let mut model = CanvasModel::new(&scene, &selection).style(style);
+        model.map = Some(MapView {
+            graph: &graph,
+            generation: 1,
+            auto: false,
+            text_size: 12.0,
+        });
+        model.paint_map(&state, bounds, &mut recorder);
+        let quads: Vec<_> = recorder
+            .painted
+            .iter()
+            .filter_map(|piece| match piece {
+                Painted::Quad(quad) => Some(*quad),
+                _ => None,
+            })
+            .collect();
+        let well = quads.first().expect("the map's well");
+        assert_eq!(well.fill, style.surfaces.face_well);
+        assert!(well.relief.sink > 0.0, "the well is sunk");
+        let edge = |width: f32| if edged { width } else { 0.0 };
+        assert_eq!(well.border_width, edge(style.canvas.map.border), "the well's edge");
+        let tiles: Vec<_> = quads.iter().filter(|quad| quad.fill == style.surfaces.tile).collect();
+        assert_eq!(tiles.len(), 2, "one per tile");
+        for tile in tiles {
+            assert_eq!(tile.border, style.surfaces.tile_edge);
+            assert_eq!(tile.border_width, edge(style.canvas.map.tile_edge));
+        }
+        let view = quads.last().expect("the view rectangle");
+        assert_eq!(view.border, style.chrome.text);
+        assert_eq!(view.border_width, 2.0);
     }
 }
 
@@ -5347,7 +5518,7 @@ fn reveal_event(
 /// Revealing the focus).
 #[test]
 fn a_focus_request_off_screen_reveals_the_tile() {
-    let mut far = module(2, 1000.0);
+    let mut far = module(2, 3000.0);
     far.panel = panel();
     let mut near = module(3, 0.0);
     near.panel = panel();
@@ -5490,7 +5661,7 @@ fn a_restyled_knob_draws_and_hits_its_range_arc_together() {
         },
     );
     let mut wide = loom_style::DARK;
-    wide.canvas.knob.range_radius = 19.0;
+    wide.canvas.knob.range_radius = 28.0;
     let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
     let centre = crate::controls::knob_centre(rect, &loom_style::DARK);
 
@@ -5505,14 +5676,14 @@ fn a_restyled_knob_draws_and_hits_its_range_arc_together() {
     let d = Point::new(x + w * 0.5, y + h * 0.5) - centre;
     let from_centre = d.x.hypot(d.y);
     assert!(
-        (from_centre - 19.0).abs() < 1e-3,
+        (from_centre - 28.0).abs() < 1e-3,
         "the live dot is on the new arc: {from_centre}"
     );
 
     // Just outside the new arc: inside its hit band, and past the dark
     // theme's.
     let none = BTreeSet::new();
-    let past = Point::new(centre.x + 21.0, centre.y);
+    let past = Point::new(centre.x + 30.5, centre.y);
     let restyled = CanvasModel::new(&scene, &none).values(&values).style(&wide);
     let dark = CanvasModel::new(&scene, &none).values(&values);
     assert_eq!(
@@ -5704,7 +5875,7 @@ fn the_grip_takes_its_corner_but_not_a_control_there() {
             ),
             WidgetView {
                 y: 5,
-                ..widget(WidgetViewKind::Toggle, 6)
+                ..widget(WidgetViewKind::TOGGLE, 6)
             },
         ],
         ..PanelView::default()
@@ -5752,7 +5923,7 @@ fn a_hover_on_the_grip_shows_its_mark_and_text_but_not_on_a_control_there() {
             ),
             WidgetView {
                 y: 5,
-                ..widget(WidgetViewKind::Toggle, 6)
+                ..widget(WidgetViewKind::TOGGLE, 6)
             },
         ],
         ..PanelView::default()
@@ -5960,7 +6131,7 @@ fn an_opening_frames_at_the_default_zoom_or_the_one_asked() {
         zoom: None,
         centre: None,
     }));
-    assert_eq!(camera.zoom, loom_style::DARK.detail_zooms().full);
+    assert_eq!(camera.zoom, crate::DEFAULT_ZOOM);
     let centre = camera.to_world(Point::new(400.0, 300.0));
     assert!((centre.x - world.center().x).abs() < 0.01 && (centre.y - world.center().y).abs() < 0.01);
     let camera = opened(CanvasModel::new(&scene, &none).opening(Opening::At {
@@ -6667,6 +6838,7 @@ fn a_press_with_the_shortcut_key_moves_the_keys_as_a_plain_press_does() {
             widget(
                 WidgetViewKind::Range {
                     vertical: false,
+                    name: crate::scene::NameSide::Above,
                     parts: Box::default(),
                 },
                 0,
@@ -6849,6 +7021,7 @@ fn a_press_in_learn_mode_arms_no_app_list() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    name: crate::NameSide::Above,
                     app,
                     options: vec!["Value".into(), "Chance".into()],
                 },
@@ -6880,4 +7053,30 @@ fn a_press_in_learn_mode_arms_no_app_list() {
         }))),
         "an app list arms nothing"
     );
+}
+
+/// A model keeps the dark style's fingerprint when it is given that style
+/// again, and takes the fingerprint of any other style it is given, also
+/// back to the dark one. So a cached build is redrawn when the style really
+/// changes, and no model reads every token for nothing.
+#[test]
+fn a_model_takes_the_fingerprint_of_the_style_it_is_given() {
+    let scene = Scene::new(Vec::new(), Vec::new());
+    let selection = BTreeSet::new();
+    let dark = loom_style::dark();
+    let mut other = loom_style::DARK;
+    other.canvas.grid_dot_spacing += 1.0;
+    let key = |model: &CanvasModel<'_>| model.styled().key();
+    let model = CanvasModel::new(&scene, &selection);
+    assert!(
+        std::ptr::eq(model.drawn_style(), dark),
+        "the default is the shared dark style"
+    );
+    assert_eq!(key(&model), dark.fingerprint());
+    let model = model.style(dark);
+    assert_eq!(key(&model), dark.fingerprint());
+    let model = model.style(&other);
+    assert_eq!(key(&model), other.fingerprint());
+    assert_ne!(key(&model), dark.fingerprint());
+    assert_eq!(key(&model.style(dark)), dark.fingerprint());
 }

@@ -1,7 +1,7 @@
 use super::*;
 
 mod lists;
-use lists::{ROWS_OFF_CENTRE, VALUES_CUT};
+use lists::ROWS_OFF_CENTRE;
 
 mod closing_up;
 mod displays;
@@ -74,12 +74,12 @@ fn tile_of(d: &'static loom_core::ModuleDescriptor, values: &[f32]) -> ModuleVie
         inputs: d
             .inputs
             .iter()
-            .map(|spec| port_view(spec, loom_core::Width::MONO))
+            .map(|spec| port_view(spec, d, &[], loom_core::Width::MONO))
             .collect(),
         outputs: d
             .outputs
             .iter()
-            .map(|spec| port_view(spec, loom_core::Width::MONO))
+            .map(|spec| port_view(spec, d, &[], loom_core::Width::MONO))
             .collect(),
         panel: panel_for(d, values),
     }
@@ -103,7 +103,7 @@ fn default_and_eight_voices(d: &loom_core::ModuleDescriptor) -> Vec<Vec<f32>> {
 /// with letters such as p, and below it without, as a share of the text
 /// size. Measured from drawn text on macOS ("Equal power" at 400%), rounded
 /// outward.
-const LETTERS: (f32, f32, f32) = (0.33, 0.57, 0.42);
+const LETTERS: (f32, f32, f32) = (loom_style::text::ABOVE_MIDDLE, 0.57, 0.42);
 
 /// True when the band a ring draws, `width` inward from a rounded rectangle,
 /// meets `letters`, read at points a quarter of a unit apart.
@@ -149,12 +149,10 @@ fn default_and_every_mode(d: &loom_core::ModuleDescriptor) -> Vec<Vec<f32>> {
     all
 }
 
-/// One caption of a tile: its widget and where its line stands.
+/// One caption of a tile: the widget it names.
 struct Caption {
     /// The widget it names.
     widget: usize,
-    /// Its line.
-    line: loom_ui_core::Rect,
 }
 
 /// Every caption of a tile.
@@ -162,10 +160,7 @@ fn captions_of(tile: &ModuleView) -> Vec<Caption> {
     let mut captions = Vec::new();
     loom_canvas::for_each_tile_text(tile, &loom_style::DARK, |item| {
         if let loom_canvas::TextKind::Caption(widget) = item.kind {
-            captions.push(Caption {
-                widget,
-                line: item.bounds(),
-            });
+            captions.push(Caption { widget });
         }
     });
     captions
@@ -178,23 +173,30 @@ fn check_values(
     tile: &ModuleView,
     index: usize,
     spec: &loom_core::ParamSpec,
-    captions: &[Caption],
     cut: &mut std::collections::BTreeSet<(&'static str, &'static str)>,
 ) -> usize {
     let style = &loom_style::DARK;
     let mut whole = 0;
+    let mut ports = Vec::new();
+    loom_canvas::for_each_tile_text(tile, style, |item| {
+        if matches!(item.kind, loom_canvas::TextKind::Port(_)) {
+            ports.push((item.bounds(), ()));
+        }
+    });
     loom_canvas::for_each_tile_text(tile, style, |item| {
         if item.kind != loom_canvas::TextKind::Caption(index) {
             return;
         }
-        let own = item.bounds();
         for step in 0..=200u8 {
             let value = spec.clamp(spec.denormalize(f32::from(step) / 200.0));
             let ranged = spec
                 .load_range(None, value)
                 .map_or(*spec, |(range, _)| spec.in_range(range));
             let text = crate::param::format(&ranged, value);
-            if item.fit_value(tile, style, &text) != text {
+            // A unit that does not fit is left out; a digit never is.
+            let text = item.fit_value(tile, style, &text);
+            // A cut keeps the digits, "Da… 100", so look for the mark.
+            if text.contains('…') {
                 cut.insert((d.id, spec.name));
                 continue;
             }
@@ -202,14 +204,52 @@ fn check_values(
             let half = loom_canvas::text_width(&text, item.size) * 0.5;
             assert!(x - half >= 2.5 && x + half <= tile.width() - 2.5, "{}: {text}", d.id);
             assert!((x - item.anchor.x).abs() <= 4.0, "{}: {text} moves far", d.id);
-            let beside =
-                |c: &&Caption| c.widget != index && c.line.y < own.y + own.height && own.y < c.line.y + c.line.height;
-            for other in captions.iter().filter(beside) {
+            // Its plate may cover the captions beside it, but stays inside
+            // the tile and meets no port label and no other control's focus
+            // ring (designer, 2026-12-21).
+            let plate = item.value_plate(tile, style, &text);
+            let inside = tile.bounds().expand(-style.canvas.tile.edge);
+            assert!(
+                plate.x >= inside.x && plate.x + plate.width <= inside.x + inside.width,
+                "{} {}: {text}'s plate {plate:?} leaves the tile",
+                d.id,
+                spec.name
+            );
+            for (port, _) in ports.iter() {
                 assert!(
-                    x + half <= other.line.x || other.line.x + other.line.width <= x - half,
-                    "{} {}: {text} meets a caption",
+                    !plate.intersects(*port),
+                    "{} {}: {text}'s plate covers a port label",
                     d.id,
                     spec.name
+                );
+            }
+            for (other, widget) in tile.panel.widgets.iter().enumerate() {
+                if other == index || widget.hidden || !widget.is_control() {
+                    continue;
+                }
+                let Some(cell) = tile.widget_bounds(other) else {
+                    continue;
+                };
+                // The plate's room past the text, that is: the text itself
+                // keeps at least its own cell, as before the plate.
+                let (ring, _) = loom_canvas::focus_ring(&widget.kind, cell, style);
+                let pads = [
+                    loom_ui_core::Rect {
+                        width: x - half - plate.x,
+                        ..plate
+                    },
+                    loom_ui_core::Rect {
+                        x: x + half,
+                        width: plate.x + plate.width - x - half,
+                        ..plate
+                    },
+                ];
+                assert!(
+                    pads.iter().all(|pad| pad.width <= 0.01 || !pad.intersects(ring)),
+                    "{} {}: {text}'s plate meets {}'s focus ring",
+                    d.id,
+                    spec.name,
+                    widget.label
                 );
             }
             whole += 1;
@@ -225,7 +265,7 @@ fn check_values(
 /// number there cannot sit under a knob, which is 3 rows high, so it is
 /// beside them.
 fn row_of(panel: &loom_core::Panel, widget: &loom_core::Widget) -> u8 {
-    let beside_knobs = widget.kind == WidgetKind::Number
+    let beside_knobs = matches!(widget.kind, WidgetKind::Number { .. })
         && panel
             .widgets
             .iter()
@@ -298,11 +338,22 @@ fn bounds_before_637(tile: &ModuleView, index: usize) -> Option<loom_ui_core::Re
     } else {
         Size::ZERO
     };
+    // A control right of the display moves with its edge, beside it or not.
+    let moved = !widget.kind.draws_a_trace()
+        && (0..widgets.len())
+            .filter(|&i| !widgets[i].hidden && widgets[i].kind.draws_a_trace())
+            .any(|i| widget.x >= widgets[i].x + widgets[i].size().0);
     let pushed = lowest.is_some_and(|d| widget.y >= widgets[d].y + widgets[d].size().1);
     let origin = tile.panel_origin();
+    // A row half a unit right stands there under either rule (panels.md, Half a unit).
+    let half = if tile.panel.half_right.contains(&widget.y) {
+        GRID * 0.5
+    } else {
+        0.0
+    };
     Some(Rect::new(
         Point::new(
-            origin.x + f32::from(widget.x) * GRID,
+            origin.x + f32::from(widget.x) * GRID + half + if moved { extra.width } else { 0.0 },
             origin.y + f32::from(widget.y) * GRID + if pushed { extra.height } else { 0.0 },
         ),
         Size::new(f32::from(w) * GRID + grow.width, f32::from(h) * GRID + grow.height),
@@ -312,10 +363,10 @@ fn bounds_before_637(tile: &ModuleView, index: usize) -> Option<loom_ui_core::Re
 /// A scene with one tile of each kind in `kinds`, every one resized to
 /// `size` grid units, or its minimum if that is larger. Returns the scene
 /// and the module IDs, in order.
-fn resized_tiles(kinds: &[&str], size: (u8, u8)) -> (Scene, Vec<u32>) {
+fn resized_tiles(kinds: &[&'static loom_core::ModuleDescriptor], size: (u8, u8)) -> (Scene, Vec<u32>) {
     let mut parts = loom_core::create_engine(crate::registry(true), loom_core::EngineConfig::default());
     let c = &mut parts.controller;
-    let ids: Vec<u32> = kinds.iter().map(|kind| c.add_module(kind).unwrap().0).collect();
+    let ids: Vec<u32> = kinds.iter().map(|&kind| c.add_module(kind).unwrap().0).collect();
     c.commit().unwrap();
     let sizes = ids.iter().map(|&id| (id, size)).collect();
     (build_flat(c, &BTreeMap::new(), &sizes), ids)
@@ -369,22 +420,45 @@ fn targets_of(scene: &loom_canvas::Scene, m: &loom_canvas::ModuleView) -> Vec<Ta
                     );
                 }
             }
-            K::Radio { options } => {
-                for (o, option) in options.iter().enumerate() {
-                    let hit = loom_canvas::option_bounds(&w.kind, rect, o, style).expect("an option");
-                    add(format!("{} option {option}", w.label), hit);
-                }
-            }
-            K::Segmented { options, .. } => {
-                for (o, option) in options.iter().enumerate() {
-                    add(
-                        format!("{} segment {option}", w.label),
-                        loom_canvas::segment_target(rect, o, options.len(), style),
-                    );
-                }
-            }
             _ => add(format!("{} control", w.label), rect),
         }
     }
     out
+}
+
+/// A row is a row of knobs only while a knob in it shows: Drum's Instrument
+/// list names itself below, level with Snares and Tension, on a snare drum,
+/// and above, as in a row of boxes, on a tom, which hides them (panels.md,
+/// rule 3).
+#[test]
+fn a_row_without_its_knobs_names_its_boxes_above() {
+    let d = &loom_modules::acoustic::DRUM;
+    let side = |instrument: f32| {
+        let mut values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        values[d.param_index("instrument").expect("instrument")] = instrument;
+        let panel = panel_for(d, &values);
+        let list = panel
+            .widgets
+            .iter()
+            .find(|w| w.label == "Instrument")
+            .expect("the list");
+        list.kind.name_side()
+    };
+    assert_eq!(side(3.0), loom_canvas::NameSide::Below, "a snare drum shows its knobs");
+    assert_eq!(side(1.0), loom_canvas::NameSide::Above, "a tom hides them");
+}
+
+/// A horizontal range in a row of dials names itself below, level with
+/// their names: Random's Range beside Walk and Glide. A range in a row with
+/// no dial keeps its name above, as Note Filter's (panels.md, rule 3;
+/// panel-widgets.md, Range).
+#[test]
+fn a_range_in_a_row_of_dials_names_itself_below() {
+    let side = |d: &ModuleDescriptor, label: &str| {
+        let panel = panel_view(d);
+        let range = panel.widgets.iter().find(|w| w.label == label).expect(label);
+        range.kind.name_side()
+    };
+    assert_eq!(side(&loom_modules::rand::RANDOM, "Range"), loom_canvas::NameSide::Below);
+    assert_eq!(side(&loom_modules::note::FILTER, "Notes"), loom_canvas::NameSide::Above);
 }

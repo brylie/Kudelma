@@ -42,6 +42,8 @@ pub(crate) struct SeenBy {
     pub(crate) canvas: Seen,
     /// What the Panel pane shows, while it is open.
     pub(crate) pane: Option<Seen>,
+    /// What the larger view shows, while it is open.
+    pub(crate) larger: Option<Seen>,
 }
 
 impl SeenBy {
@@ -50,6 +52,7 @@ impl SeenBy {
         match view {
             View::Canvas => &mut self.canvas,
             View::Pane => self.pane.get_or_insert_default(),
+            View::Larger => self.larger.get_or_insert_default(),
         }
     }
 
@@ -57,26 +60,46 @@ impl SeenBy {
     /// views never show the same tile: a surface's tile is in the level
     /// around it, and the front panel's is in none.
     pub(crate) fn displays(&self) -> Cow<'_, [u32]> {
-        match &self.pane {
-            Some(pane) if !pane.displays.is_empty() => {
-                Cow::Owned(self.canvas.displays.iter().chain(&pane.displays).copied().collect())
-            }
-            _ => Cow::Borrowed(&self.canvas.displays),
+        let others = [&self.pane, &self.larger];
+        let others: Vec<&Seen> = others
+            .into_iter()
+            .flatten()
+            .filter(|seen| !seen.displays.is_empty())
+            .collect();
+        if others.is_empty() {
+            return Cow::Borrowed(&self.canvas.displays);
         }
+        let mut all = self.canvas.displays.clone();
+        for seen in others {
+            all.extend(
+                seen.displays
+                    .iter()
+                    .filter(|id| !all.contains(id))
+                    .copied()
+                    .collect::<Vec<_>>(),
+            );
+        }
+        Cow::Owned(all)
     }
 
     /// The tiles whose controls are on screen in any view, or `None` while
     /// one of them has not said.
     pub(crate) fn controls(&self) -> Option<Cow<'_, BTreeSet<u32>>> {
         let canvas = self.canvas.controls.as_ref()?;
-        match &self.pane {
-            Some(pane) => Some(Cow::Owned(canvas | pane.controls.as_ref()?)),
-            None => Some(Cow::Borrowed(canvas)),
+        let others = [&self.pane, &self.larger];
+        let mut all = Cow::Borrowed(canvas);
+        for seen in others.into_iter().flatten() {
+            all = Cow::Owned(&*all | seen.controls.as_ref()?);
         }
+        Some(all)
     }
 
     /// True while any view draws full scope traces.
     pub(crate) fn full_traces(&self) -> bool {
-        self.canvas.full_traces || self.pane.as_ref().is_some_and(|pane| pane.full_traces)
+        self.canvas.full_traces
+            || [&self.pane, &self.larger]
+                .into_iter()
+                .flatten()
+                .any(|seen| seen.full_traces)
     }
 }

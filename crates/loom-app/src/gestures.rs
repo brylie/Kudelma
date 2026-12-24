@@ -79,6 +79,14 @@ pub struct Gestures {
     depth_drag: Option<Option<AssignmentId>>,
     /// Unapplied label text for a placeholder module.
     label_draft: Option<(u32, String)>,
+    /// Unapplied text of a text slot: the module, the slot, and the text
+    /// (module-data.md, Text).
+    text_draft: Option<(u32, usize, String)>,
+    /// During a drag, the span each contour face's axis had when the drag
+    /// first moved one of its parameters, by (module, face widget), so the
+    /// axis holds still under the pointer until the drag ends
+    /// (module-faces.md, The contour form).
+    contour_axes: std::collections::BTreeMap<(u32, usize), f32>,
 }
 
 impl Gestures {
@@ -196,6 +204,24 @@ impl Gestures {
         self.depth_drag = Some(target);
     }
 
+    /// Holds contour face `face`'s axis at `seconds`, unless the drag holds
+    /// it already.
+    pub fn hold_axis(&mut self, face: (u32, usize), seconds: f32) {
+        self.contour_axes.entry(face).or_insert(seconds);
+    }
+
+    /// Every axis a drag holds, by (module, face widget).
+    pub fn held_axes(&self) -> &std::collections::BTreeMap<(u32, usize), f32> {
+        &self.contour_axes
+    }
+
+    /// Lets every held axis go. Returns true if any was held.
+    pub fn end_axes(&mut self) -> bool {
+        let held = !self.contour_axes.is_empty();
+        self.contour_axes.clear();
+        held
+    }
+
     /// Ends an arc drag. Returns true if one was in progress.
     pub fn end_depth(&mut self) -> bool {
         self.depth_drag.take().is_some()
@@ -226,6 +252,24 @@ impl Gestures {
     /// Drops an unapplied label, as undo does.
     pub fn clear_label(&mut self) {
         self.label_draft = None;
+    }
+
+    /// Notes the text typed into slot `index` of `module`, not yet applied.
+    pub fn draft_text(&mut self, module: u32, index: usize, value: String) {
+        self.text_draft = Some((module, index, value));
+    }
+
+    /// The text being typed into slot `index` of `module`, if any.
+    pub fn text_draft(&self, module: u32, index: usize) -> Option<&str> {
+        self.text_draft
+            .as_ref()
+            .filter(|(id, slot, _)| (*id, *slot) == (module, index))
+            .map(|(_, _, value)| value.as_str())
+    }
+
+    /// Drops an unapplied text, as Escape and undo do.
+    pub fn clear_text(&mut self) {
+        self.text_draft = None;
     }
 }
 

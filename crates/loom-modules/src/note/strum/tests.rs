@@ -2,7 +2,7 @@
 
 use super::{STRUM, Strum};
 use loom_core::testing::{BundleLayout, run_bundles};
-use loom_core::{Module, ModuleConfig, ProcessContext, Width};
+use loom_core::{Module, ModuleConfig, ProcessContext, Width, param_index};
 
 /// Frames in [`starts`]: past the last start at the top `time`.
 const FRAMES: usize = 30_000;
@@ -18,7 +18,7 @@ fn starts(time: f32) -> Vec<usize> {
         sample_rate: 48_000.0,
         max_block: FRAMES,
     });
-    strum.set_param(STRUM.param_index("voices").unwrap(), VOICES as f32);
+    strum.set_param(param_index!(STRUM, "voices"), VOICES as f32);
     strum.set_param(Strum::TIME, time);
     let note = Width { voices: 3, sides: 1 };
     let inputs = BundleLayout::new(STRUM.inputs.iter().map(|_| note).collect());

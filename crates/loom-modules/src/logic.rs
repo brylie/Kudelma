@@ -7,18 +7,23 @@
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
 };
+use loom_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceFrom, TraceLine, TraceMark};
 
+mod bits;
 mod counter;
 pub(crate) mod shift_register;
 mod state_machine;
 mod step_select;
+mod value_stack;
 
+pub use bits::{FROM_BITS, TO_BITS};
 pub use counter::COUNTER;
 pub use shift_register::SHIFT_REGISTER;
 pub use state_machine::STATE_MACHINE;
 pub use step_select::STEP_SELECT;
+pub use value_stack::VALUE_STACK;
 
 /// `loom.clock.divide`: fires on the first trigger after a reset, then on
 /// every Nth.
@@ -90,15 +95,11 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Divide::new())),
-    panel: Panel::new(
-        13,
-        2,
-        &[
-            Widget::number(0, 0, "division"),
-            Widget::number(5, 0, "offset"),
-            Widget::light(10, 0, "fired"),
-        ],
-    ),
+    panel: Panel::new(6, 3, &[
+            Widget::number(0, 0, "division").wide(3),
+            Widget::number(3, 0, "offset").wide(3),
+            Widget::light(0, 0, "fired").beside("trigger"),
+        ]),
     displays: &[DisplaySpec {
         name: "fired",
         label: "Fired",
@@ -125,8 +126,8 @@ struct Divide {
 }
 
 impl Divide {
-    const DIVISION: usize = DIVIDE.param_index("division").unwrap();
-    const OFFSET: usize = DIVIDE.param_index("offset").unwrap();
+    const DIVISION: usize = param_index!(DIVIDE, "division");
+    const OFFSET: usize = param_index!(DIVIDE, "offset");
 
     fn new() -> Self {
         Self {
@@ -287,21 +288,73 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
         .shown_when("mode", &[Compare::WINDOW_MODE as u32]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Compare::new())),
-    panel: Panel::new(
-        14,
-        3,
-        &[
-            Widget::select(0, 0, "mode"),
+    panel: Panel::new(13, 9, &[
+            // The time trace across the tile, the controls under it
+            // (module-faces.md, The time trace).
+            Widget::face(0, 0, 13, 6, &COMPARE_FACE),
+            Widget::select(0, 6, "mode"),
+
             // A 4-column cell for each knob, so the Hysteresis and Width
             // captions keep apart (D3a look review, finding 8).
-            Widget::knob(6, 0, "hysteresis"),
-            Widget::knob(10, 0, "width"),
-        ],
-    ),
+            Widget::knob(6, 6, "hysteresis").wide(4),
+            Widget::knob(10, 6, "width"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],
 };
+
+/// Compare's time trace: A bright, as the signal it is about, B dashed as
+/// the threshold A is measured against, the gate lit in the lane under them, and the bands its mode
+/// tests filled round B (module-faces.md, The time trace).
+static COMPARE_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::TimeTrace,
+    handles: &[],
+    reads: &[],
+    mode: Some("mode"),
+    draws: FaceDraw::TimeTrace(TraceDraw {
+        lines: &[
+            TraceLine::subject("a"),
+            TraceLine::threshold("b"),
+            TraceLine::lane(TraceFrom::Output("gate")),
+        ],
+        range: None,
+        marks: compare_marks,
+    }),
+};
+
+/// Compare's marks, each following B (line 1). Window draws its band, B
+/// plus and minus Width, filled with dashed edges. Hysteresis draws the hold
+/// zone where a test that is high stays high, with no edge: under B for
+/// Above and Rises, over it for Below and Falls, and past the band on both
+/// sides for Equal and Window. Equal's own band is far too narrow to draw
+/// (p1-modules.md, Compare).
+fn compare_marks(params: &[f32]) -> Vec<TraceMark> {
+    let mode = params[Compare::MODE].round() as u8;
+    let h = params[Compare::HYSTERESIS].max(0.0);
+    let width = params[Compare::WIDTH].max(0.0);
+    let mut marks = Vec::new();
+    match mode {
+        Compare::WINDOW_MODE => {
+            marks.extend([
+                TraceMark::zone(1, -width, width),
+                TraceMark::edge(1, width),
+                TraceMark::edge(1, -width),
+            ]);
+            if h > 0.0 {
+                marks.extend([
+                    TraceMark::zone(1, width, width + h),
+                    TraceMark::zone(1, -width - h, -width),
+                ]);
+            }
+        }
+        Compare::ABOVE_MODE | Compare::RISES_MODE if h > 0.0 => marks.push(TraceMark::zone(1, -h, 0.0)),
+        Compare::BELOW_MODE | Compare::LAST_MODE if h > 0.0 => marks.push(TraceMark::zone(1, 0.0, h)),
+        Compare::EQUAL_MODE if h > 0.0 => marks.push(TraceMark::zone(1, -h, h)),
+        _ => {}
+    }
+    marks
+}
 
 /// State for `loom.logic.compare`: the settings, and the four tests, each
 /// with its own hysteresis, kept on every frame in every mode, so a mode
@@ -321,9 +374,9 @@ struct Compare {
 }
 
 impl Compare {
-    const MODE: usize = COMPARE.param_index("mode").unwrap();
-    const HYSTERESIS: usize = COMPARE.param_index("hysteresis").unwrap();
-    const WIDTH: usize = COMPARE.param_index("width").unwrap();
+    const MODE: usize = param_index!(COMPARE, "mode");
+    const HYSTERESIS: usize = param_index!(COMPARE, "hysteresis");
+    const WIDTH: usize = param_index!(COMPARE, "width");
     /// The modes, as their choice values.
     const ABOVE_MODE: u8 = 0;
     const BELOW_MODE: u8 = 1;
@@ -477,7 +530,11 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
             gates: [GateReader::new(); 4],
         })
     }),
-    panel: Panel::new(9, 2, &[Widget::select(0, 0, "mode"), Widget::toggle(6, 0, "invert")]),
+    panel: Panel::new(
+        8,
+        3,
+        &[Widget::select(0, 0, "mode").wide(5), Widget::toggle(5, 0, "invert")],
+    ),
     displays: &[],
     data: &[],
     roles: &[],
@@ -494,8 +551,8 @@ struct Logic {
 }
 
 impl Logic {
-    const OP: usize = LOGIC.param_index("mode").unwrap();
-    const INVERT: usize = LOGIC.param_index("invert").unwrap();
+    const OP: usize = param_index!(LOGIC, "mode");
+    const INVERT: usize = param_index!(LOGIC, "invert");
 }
 
 impl Module for Logic {
@@ -599,7 +656,11 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
     .integer()
     .choices(&["Set/Reset", "Toggle", "Data"])],
     role: ModuleRole::Dsp(|_| Box::new(Memory::default())),
-    panel: Panel::new(9, 2, &[Widget::select(0, 0, "mode"), Widget::light(6, 0, "state")]),
+    panel: Panel::new(
+        6,
+        3,
+        &[Widget::select(0, 0, "mode"), Widget::light(0, 0, "state").beside("out")],
+    ),
     displays: &[DisplaySpec {
         name: "state",
         label: "State",
@@ -623,7 +684,7 @@ struct Memory {
 }
 
 impl Memory {
-    const MODE: usize = MEMORY.param_index("mode").unwrap();
+    const MODE: usize = param_index!(MEMORY, "mode");
 }
 
 impl Module for Memory {
@@ -683,6 +744,9 @@ pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &STEP_SELECT,
     &SHIFT_REGISTER,
     &STATE_MACHINE,
+    &VALUE_STACK,
+    &TO_BITS,
+    &FROM_BITS,
 ];
 
 #[cfg(test)]
@@ -690,6 +754,12 @@ mod tests;
 
 #[cfg(test)]
 mod gate_tests;
+
+#[cfg(test)]
+mod value_stack_tests;
+
+#[cfg(test)]
+mod bits_tests;
 
 #[cfg(test)]
 mod compare_tests;

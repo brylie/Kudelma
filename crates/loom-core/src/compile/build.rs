@@ -103,6 +103,7 @@ impl<'l, 'a> Builder<'l, 'a> {
         self.schedule.output_fades = (output_fades, self.schedule.cable_fades.len() as u32);
         self.schedule.probes = self.probes(probes);
         self.schedule.pairs = self.pairs(pairs);
+        self.schedule.states = self.states(pairs);
         self.schedule.sources = self.sources();
 
         let fills = &self.schedule.fills;
@@ -787,8 +788,11 @@ impl<'l, 'a> Builder<'l, 'a> {
         pairs
             .iter()
             .filter_map(|(&id, &(pair, y_empty))| {
-                let (x, x_right) = side(pair.x)?;
-                let (y, y_right) = side(pair.y)?;
+                let PairProbe::Ports { x, y, .. } = pair else {
+                    return None;
+                };
+                let (x, x_right) = side(x)?;
+                let (y, y_right) = side(y)?;
                 Some(match x_right {
                     Some(right) if y_empty => PairOp {
                         id,
@@ -804,6 +808,27 @@ impl<'l, 'a> Builder<'l, 'a> {
                         y,
                         y_right,
                     },
+                })
+            })
+            .collect()
+    }
+
+    /// The state probes on modules that run, each with the slot of the
+    /// module's first voice, the one its display values come from.
+    fn states(&self, pairs: &BTreeMap<ProbeId, (PairProbe, bool)>) -> Vec<super::schedule::StateOp> {
+        let layout = self.layout;
+        pairs
+            .iter()
+            .filter_map(|(&id, &(pair, _))| {
+                let PairProbe::State(module) = pair else {
+                    return None;
+                };
+                let v = *layout.index_of.get(&module)?;
+                let slot = layout.nodes[v].slot?;
+                Some(super::schedule::StateOp {
+                    id,
+                    slot: slot as u32,
+                    next: 0,
                 })
             })
             .collect()

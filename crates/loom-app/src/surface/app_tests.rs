@@ -7,7 +7,8 @@ use crate::monitor::Update;
 use crate::targets::{self, Part};
 use crate::ui_test::Ui;
 use crate::{App, CanvasEvent, Loaded, Message, Source};
-use loom_core::{EngineConfig, ModuleId};
+use loom_core::{EngineConfig, ModuleId, input, param};
+use loom_modules::{display, env, fx, math, test_modules, transport};
 use loom_patch::ModulePath;
 use loom_style::SignalRole;
 
@@ -103,14 +104,21 @@ fn a_surface_light_shows_the_inner_value() {
     let (env, clock) = (at(&app, &[1, 2]), at(&app, &[1, 6]));
     let outside = shown(&app, kit, "Level");
     assert!(outside.position > 0.5, "the gate is held: {}", outside.position);
+    // The envelope's face stands for its Level display; the surface's
+    // light reads that display itself.
+    let c = &app.session.controller;
+    let index = loom_core::display_index!(env::ENVELOPE, "level");
+    let level = c.display_source(ModuleId(env), index).expect("the level display");
+    assert_eq!(outside.position, c.display_reader().read(level));
+    // A light's words are its name and its value, as the inner light's
+    // were before the face stood for it.
+    assert!(outside.text.starts_with("Level"), "{}", outside.text);
     let light = |module: u32| {
         let node = app.session.controller.graph().node(ModuleId(module)).unwrap();
         let widgets = node.descriptor.panel.widgets;
         let index = widgets.iter().position(|w| w.kind == loom_core::WidgetKind::Light);
         app.session.values.get(module, index.unwrap()).unwrap().clone()
     };
-    assert_eq!(outside.position, light(env).position);
-    assert_eq!(outside.text, light(env).text);
     assert_eq!(shown(&app, kit, "Fired").position, 1.0, "the clock fired in the run");
     assert_eq!(light(clock).position, 1.0, "both lights on one trigger flash");
 }
@@ -129,7 +137,7 @@ fn a_surface_meter_and_scope_show_the_inner_signal() {
     );
     assert!(outside.position > 0.0, "the constant reads on the meter");
     assert_eq!(outside.position, inside.position);
-    assert_eq!((outside.hold.as_str(), inside.hold.as_str()), ("-2.5 dB", "-2.5 dB"));
+    assert_eq!((outside.hold.as_str(), inside.hold.as_str()), ("−2.5 dB", "−2.5 dB"));
     let trace = |tile: u32, index: usize| app.session.traces.get(tile, index).cloned();
     let wave = trace(kit, widget(&app, kit, "Wave"));
     assert!(wave.is_some(), "the scope on the surface has a trace");
@@ -235,7 +243,11 @@ fn a_surface_scope_has_the_signal_of_the_scope_inside() {
 
     // Pulled out, the cable gives its signal to neither.
     let scope = ModuleId(at(&app, &[1, 5]));
-    let input = app.session.controller.input_ref(scope, "in").unwrap();
+    let input = app
+        .session
+        .controller
+        .input(scope, input!(display::SCOPE, "in"))
+        .unwrap();
     app.session.controller.disconnect(input).unwrap();
     assert_eq!(scope_signals(&scene_at(&app, &[]), tile)[2], Audio);
     assert_eq!(scope_signals(&scene_at(&app, &[1]), scope.0), [Audio]);
@@ -262,7 +274,9 @@ fn a_front_panel_scope_has_the_signal_of_its_scope() {
     let pane = |ui: &crate::ui_test::Ui| scope_signals(&ui.app().session.pane.scene, front);
     let tile = |ui: &crate::ui_test::Ui| scope_signals(&ui.app().session.scene, 2);
     assert_eq!((pane(&ui), tile(&ui)), (vec![Gate], vec![Gate]));
-    let input = (ui.app().session.controller).input_ref(ModuleId(2), "in").unwrap();
+    let input = (ui.app().session.controller)
+        .input(ModuleId(2), input!(display::SCOPE, "in"))
+        .unwrap();
     ui.app_mut().edit(|app| {
         app.session.controller.disconnect(input).unwrap();
         app.commit();
@@ -277,7 +291,7 @@ fn a_front_panel_scope_has_the_signal_of_its_scope() {
 #[test]
 fn a_surface_readout_shows_the_inner_number() {
     let text = KIT
-        .replace("loom.display.meter@1", "test.readout@1")
+        .replace(&display::METER.kind(), &test_modules::READOUT.kind())
         .replace("PatchCable(from: (1, \"out\"), to: (3, \"in\")),", "")
         .replace(
             "output: \"out\"),\n                Exposed(name: \"Attack\"",
@@ -298,7 +312,7 @@ fn a_surface_readout_shows_the_inner_number() {
 #[test]
 fn a_surface_readout_keeps_its_own_text() {
     let text = KIT
-        .replace("loom.display.meter@1", "loom.fx.delay@2")
+        .replace(&display::METER.kind(), &fx::delay::DELAY.kind())
         .replace("PatchCable(from: (1, \"out\"), to: (3, \"in\")),", "")
         .replace(
             "output: \"out\"),\n                Exposed(name: \"Attack\"",
@@ -318,7 +332,7 @@ fn a_surface_readout_keeps_its_own_text() {
 #[test]
 fn a_surface_says_the_delays_hold_in_its_own_words() {
     let text = KIT
-        .replace("loom.display.meter@1", "loom.fx.delay@2")
+        .replace(&display::METER.kind(), &fx::delay::DELAY.kind())
         .replace("PatchCable(from: (1, \"out\"), to: (3, \"in\")),", "")
         .replace(
             "output: \"out\"),\n                Exposed(name: \"Attack\"",
@@ -326,16 +340,22 @@ fn a_surface_says_the_delays_hold_in_its_own_words() {
         );
     let mut app = app_of(&text);
     let delay = loom_core::ModuleId(at(&app, &[1, 3]));
-    let spec = loom_modules::ALL.iter().find(|d| d.id == "loom.fx.delay").unwrap();
+    let spec = &fx::delay::DELAY;
     assert!(spec.displays[0].text.is_some(), "the Echo time has its own words");
     let note = spec.params.iter().find(|p| p.name == "note").unwrap();
     let bar = note.options.choices.iter().position(|&name| name == "1 bar").unwrap();
     // The patch's Transport sets the tempo.
     let transport = loom_core::ModuleId(at(&app, &[2]));
     let controller = &mut app.session.controller;
-    controller.set_param_named(delay, "time_mode", 1.0).unwrap();
-    controller.set_param_named(delay, "note", bar as f32).unwrap();
-    controller.set_param_named(transport, "tempo", 20.0).unwrap();
+    controller
+        .set(delay, param!(fx::delay::DELAY, "time_mode"), 1.0)
+        .unwrap();
+    controller
+        .set(delay, param!(fx::delay::DELAY, "note"), bar as f32)
+        .unwrap();
+    controller
+        .set(transport, param!(transport::TRANSPORT, "tempo"), 20.0)
+        .unwrap();
     controller.commit().unwrap();
     app.run_engine(4_800);
     let kit = at(&app, &[1]);
@@ -372,7 +392,7 @@ fn a_display_shows_through_levels_and_stacks() {
     let rack = at(&app, &[1]);
     assert!(shown(&app, rack, "Deep").position > 0.5);
     let meter = shown(&app, rack, "Deep meter");
-    assert_eq!(meter.hold, "-2.5 dB", "one copy's level, not the sum of three");
+    assert_eq!(meter.hold, "−2.5 dB", "one copy's level, not the sum of three");
     assert_eq!(shown(&app, at(&app, &[1, 7]), "Meter").hold, meter.hold);
 }
 
@@ -683,17 +703,20 @@ fn a_display_is_exposed_from_its_row() {
     assert_eq!(items(&ui), 5);
     let light = |ui: &Ui| {
         let panel = &ui.app().session.scene.module(env).expect("drawn").panel;
+        // The face stands for the Level light, so it says it is exposed.
         let light = panel
             .widgets
             .iter()
-            .find(|w| w.kind == loom_canvas::WidgetViewKind::Light);
-        let light = light.expect("the envelope's light");
+            .find(|w| matches!(w.kind, loom_canvas::WidgetViewKind::Face(_)));
+        let light = light.expect("the envelope's face");
         (light.exposed, light.hover.note.clone())
     };
     assert_eq!(light(&ui), (true, Some("Exposed as Level".to_string())));
     let tree = ui.a11y_tree();
     let name = tree.node_by_id(&id).name().map(str::to_string);
-    assert_eq!(name.as_deref(), Some("Unexpose on Kit, exposed as Level"));
+    // The pin keeps its name, pressed in now (visual-system.md, Pins).
+    assert_eq!(name.as_deref(), Some("Show Level on Kit"));
+    assert_eq!(tree.node_by_id(&id).toggled(), Some(accesskit::Toggled::True));
     press(&mut ui, &id);
     assert_eq!(items(&ui), 4);
     assert_eq!(light(&ui), (false, None));
@@ -712,9 +735,7 @@ fn an_exposed_light_follows_the_inner_light() {
     press(&mut ui, &button(env, "display", "level"));
     ui.send(Message::OpenLevel(ModulePath::root()));
     let light = |ui: &mut Ui, value: f32| {
-        let graph = ui.app().session.controller.graph();
-        let descriptor = graph.node(ModuleId(gate)).unwrap().descriptor;
-        let index = descriptor.param_index("value").unwrap();
+        let index = param!(math::CONSTANT, "value").index();
         ui.app_mut().set_param(gate, index, value);
         ui.app_mut().run_engine(4 * 48_000);
         let _ = ui.redraw();
@@ -945,7 +966,7 @@ fn a_slots_display_says_why_it_cannot_be_exposed() {
         Some(reason),
         "the words its hover text shows"
     );
-    let name = format!("Expose on Kit. {reason}");
+    let name = format!("Show {} on Kit. {reason}", row.label);
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&id);
     assert_eq!(node.name(), Some(name.as_str()));
@@ -1034,8 +1055,7 @@ fn a_full_panel_grows_for_an_edit_and_refuses_expose() {
     let kit = at(ui.app(), &[1]);
     let height = |ui: &Ui| ui.app().session.hierarchy.panel_of(ModuleId(kit)).unwrap().size.1;
     let before = height(&ui);
-    let decay = ui.app().session.controller.graph().node(ModuleId(envelope)).unwrap();
-    let index = decay.descriptor.param_index("decay").unwrap();
+    let index = param!(env::ENVELOPE, "decay").index();
     ui.app_mut().expose(envelope, index);
     assert_eq!(ui.app().alerts.status(), "Cannot expose: The panel is full");
     assert_eq!(height(&ui), before, "Expose never grows it");
@@ -1139,7 +1159,7 @@ fn a_screen_reader_reads_a_surfaces_displays() {
     let kit = at(ui.app(), &[1]);
     for (name, says) in [
         ("Level", "Level: 0.70"),
-        ("Meter", "Out: -2.5 dB"),
+        ("Meter", "Out: \u{2212}2.5 dB"),
         ("Wave", "Lowest -1.00, highest 1.00"),
         ("Fired", "Fired: lit"),
     ] {

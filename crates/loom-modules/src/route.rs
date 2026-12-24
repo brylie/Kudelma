@@ -1,28 +1,47 @@
-//! Picking between signals (FR-LIB-30). Spec: `docs/design/p2-modules.md`.
+//! Picking between signals (FR-LIB-30). Specs: `docs/design/p2-modules.md`
+//! (Selector) and `docs/design/routing.md` (Distributor, Mute).
 
-use crate::rand::{Streams, seed_from, seed_param};
-use loom_core::signal::{EdgeDetector, hold_finite};
+use crate::rand::{Streams, seed_param};
+use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
-use loom_dsp::random::Rng;
+use picker::{Picker, PickerBlock, PickerParams};
 
-/// The most inputs Selector has.
-const INPUTS: usize = 8;
+mod distributor;
+mod link;
+mod matrix;
+mod mute;
+mod picker;
+mod ramp;
+
+pub use distributor::DISTRIBUTOR;
+pub use link::{RECEIVE, SEND};
+pub use matrix::MATRIX;
+pub use mute::MUTE;
 
 /// One signal input of Selector.
-const fn signal_input(name: &'static str, label: &'static str) -> PortSpec {
+const fn signal_input(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
         label,
         signal: SignalType::Audio,
-        description: "A signal to pick.",
+        description,
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
     }
 }
+
+/// Selector's lamp column, beside its eight signal inputs.
+const SELECTOR_FACE: loom_core::FaceSpec = picker::face(false, 0, "inputs", "passes");
+
+/// Selector's display values, for its lamp column.
+const SELECTOR_DISPLAYS: [loom_core::DisplaySpec; 3] = picker::displays(
+    "The input in use, counted from 1.",
+    "The input a fade leaves, counted from 1; 0 when no fade runs.",
+);
 
 /// `loom.route.selector` (MT-ROUTE-01): picks one of up to eight inputs.
 pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
@@ -33,14 +52,14 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
     family: loom_core::Family::LevelAndRouting,
     description: "Picks one of up to eight inputs: the next on a trigger, the one a value points at, or one at random.",
     inputs: &[
-        signal_input("in1", "In 1"),
-        signal_input("in2", "In 2"),
-        signal_input("in3", "In 3"),
-        signal_input("in4", "In 4"),
-        signal_input("in5", "In 5"),
-        signal_input("in6", "In 6"),
-        signal_input("in7", "In 7"),
-        signal_input("in8", "In 8"),
+        signal_input("in1", "In 1", "A signal to pick."),
+        signal_input("in2", "In 2", "A signal to pick."),
+        signal_input("in3", "In 3", "A signal to pick. In use while Count is 3 or more."),
+        signal_input("in4", "In 4", "A signal to pick. In use while Count is 4 or more."),
+        signal_input("in5", "In 5", "A signal to pick. In use while Count is 5 or more."),
+        signal_input("in6", "In 6", "A signal to pick. In use while Count is 6 or more."),
+        signal_input("in7", "In 7", "A signal to pick. In use while Count is 7 or more."),
+        signal_input("in8", "In 8", "A signal to pick. In use while Count is 8."),
         // These three downmix, so both sides of a stereo signal make the same
         // picks (ADR-0036).
         PortSpec {
@@ -132,16 +151,13 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the sequence of random picks. The same seed gives the same picks."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Selector::new(config))),
-    panel: Panel::new(
-        14,
-        3,
-        &[
+    panel: Panel::new(12, 3, &[
+            Widget::face(0, 0, 0, 0, &SELECTOR_FACE),
             Widget::select(0, 0, "mode"),
-            Widget::number(6, 0, "count"),
-            Widget::knob(11, 0, "fade"),
-        ],
-    ),
-    displays: &[],
+            Widget::number(6, 0, "count").wide(3),
+            Widget::knob(9, 0, "fade"),
+        ]),
+    displays: &SELECTOR_DISPLAYS,
     data: &[],
     roles: &[],
 };
@@ -149,106 +165,35 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
 /// Selector's streams: one lane, its picks.
 pub(crate) const SELECTOR_STREAMS: Streams = Streams::of(&SELECTOR, 1);
 
-/// How Selector picks.
-#[derive(Clone, Copy, PartialEq)]
-enum Mode {
-    Step,
-    Select,
-    Random,
-}
+/// The Distributor's streams: one lane, its picks. Its own key keeps its
+/// picks apart from Selector's at the same seed (p2-modules.md, rule 1).
+pub(crate) const DISTRIBUTOR_STREAMS: Streams = Streams::of(&DISTRIBUTOR, 1);
 
-impl Mode {
-    /// The mode a value of the `mode` parameter names.
-    fn from_value(value: f32) -> Self {
-        match value.round() as i32 {
-            1 => Self::Select,
-            2 => Self::Random,
-            _ => Self::Step,
-        }
-    }
-}
-
-/// State for `loom.route.selector`.
+/// State for `loom.route.selector`: the shared picker, whose places are the
+/// inputs.
 #[derive(Clone)]
 struct Selector {
-    mode: Mode,
-    count: usize,
-    fade: f32,
-    allow_repeats: bool,
-    /// The knob's base seed. Only `set_param` writes it.
-    seed: u32,
-    /// The seed the stream last started from: the modulated seed while an
-    /// assignment is active, otherwise the base.
-    active: u32,
-    rng: Rng,
-    /// Voice identity; stereo sides deliberately share a stream.
-    voice: usize,
-    /// The input chosen now, from 0.
-    current: usize,
-    /// True after a start or a reset, until the next `step`, which stays on
-    /// input 1 in Step mode, so a clock that arrives after a reset plays it.
-    waiting: bool,
-    gains: [f32; INPUTS],
-    step: EdgeDetector,
-    reset: EdgeDetector,
-    sample_rate: f32,
+    picker: Picker,
 }
 
 impl Selector {
-    const MODE: usize = SELECTOR.param_index("mode").unwrap();
-    const COUNT: usize = SELECTOR.param_index("count").unwrap();
-    const FADE: usize = SELECTOR.param_index("fade").unwrap();
-    const REPEATS: usize = SELECTOR.param_index("repeats").unwrap();
-    const SEED: usize = SELECTOR.param_index("seed").unwrap();
+    const MODE: usize = param_index!(SELECTOR, "mode");
+    const COUNT: usize = param_index!(SELECTOR, "count");
+    const FADE: usize = param_index!(SELECTOR, "fade");
+    const REPEATS: usize = param_index!(SELECTOR, "repeats");
+    const SEED: usize = param_index!(SELECTOR, "seed");
+    const PARAMS: PickerParams = PickerParams {
+        mode: Self::MODE,
+        count: Self::COUNT,
+        fade: Self::FADE,
+        repeats: Self::REPEATS,
+        seed: Self::SEED,
+    };
 
     /// A module with every parameter at its default, on input 1.
     fn new(config: &ModuleConfig) -> Self {
         Self {
-            mode: Mode::Step,
-            count: 4,
-            fade: 0.005,
-            allow_repeats: false,
-            seed: 1,
-            active: 1,
-            rng: Self::stream_from(1, 0),
-            voice: 0,
-            current: 0,
-            waiting: true,
-            gains: Self::on_input_one(),
-            step: EdgeDetector::new(),
-            reset: EdgeDetector::new(),
-            sample_rate: config.sample_rate,
-        }
-    }
-
-    /// Gains with only input 1 sounding.
-    fn on_input_one() -> [f32; INPUTS] {
-        let mut gains = [0.0; INPUTS];
-        gains[0] = 1.0;
-        gains
-    }
-
-    /// The random stream for `seed`. The stereo channel stays out of it, so both
-    /// sides of a stereo signal make the same picks (ADR-0036).
-    fn stream_from(seed: u32, voice: usize) -> Rng {
-        SELECTOR_STREAMS.rng(seed, voice * 2, 0)
-    }
-
-    /// A count from a value of the `count` parameter.
-    fn count_from(value: f32) -> usize {
-        value.round().clamp(2.0, INPUTS as f32) as usize
-    }
-
-    /// A random input of the first `count`. Avoid takes one number from one
-    /// fewer choices and steps over the current input, so it uses one draw per
-    /// pick and can never repeat.
-    fn pick(&mut self, count: usize, allow_repeats: bool) -> usize {
-        let draw = self.rng.draw();
-        if allow_repeats {
-            (draw * count as f32) as usize
-        } else {
-            let pick = (draw * (count - 1) as f32) as usize;
-            if pick >= self.current { pick + 1 } else { pick }
+            picker: Picker::new(Self::PARAMS, &SELECTOR_STREAMS, config.sample_rate),
         }
     }
 }
@@ -261,65 +206,25 @@ impl Module for Selector {
     }
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        if self.voice != ctx.voice() - 1 {
-            self.voice = ctx.voice() - 1;
-            self.rng = Self::stream_from(self.active, self.voice);
-        }
-        let (mode_param, count_param) = (io.param(Self::MODE), io.param(Self::COUNT));
-        let (fade_param, repeats_param) = (io.param(Self::FADE), io.param(Self::REPEATS));
-        let seed_param = io.param(Self::SEED);
+        self.picker.set_voice(ctx.voice() - 1);
+        let block = PickerBlock {
+            mode: io.param(Self::MODE),
+            count: io.param(Self::COUNT),
+            fade: io.param(Self::FADE),
+            repeats: io.param(Self::REPEATS),
+            seed: io.param(Self::SEED),
+        };
         let ([in1, in2, in3, in4, in5, in6, in7, in8, step, select, reset], [out]) = io.split::<11, 1>();
         let inputs = [in1, in2, in3, in4, in5, in6, in7, in8];
         for i in 0..out.len() {
-            let next = seed_param.map_or(i, self.seed, seed_from);
-            if next != self.active {
-                self.active = next;
-                self.rng = Self::stream_from(next, self.voice);
-            }
-            let mode = mode_param.map_or(i, self.mode, Mode::from_value);
-            let count = count_param.map_or(i, self.count, Self::count_from);
-            // A reset comes before a step on the same frame, so the step is the
-            // one that finds the wait, or takes the first random pick.
-            if self.reset.rising(reset[i]) {
-                self.rng = Self::stream_from(self.active, self.voice);
-                self.current = 0;
-                self.waiting = true;
-            }
-            // Before the step, so a step on the frame `count` drops goes from the
-            // last input now in use.
-            self.current = self.current.min(count - 1);
-            if self.step.rising(step[i]) {
-                match mode {
-                    Mode::Step if self.waiting => self.waiting = false,
-                    Mode::Step => self.current = (self.current + 1) % count,
-                    Mode::Random => {
-                        self.waiting = false;
-                        let allow = repeats_param.map_or(i, self.allow_repeats, |v| v >= 0.5);
-                        self.current = self.pick(count, allow);
-                    }
-                    Mode::Select => {}
-                }
-            }
-            // `clamp` passes NaN, and a bad value holds the current input.
-            if mode == Mode::Select && select[i].is_finite() {
-                self.current = (select[i].clamp(0.0, 1.0) * count as f32) as usize;
-            }
-            self.current = self.current.min(count - 1);
-
-            let frames = fade_param.at_or(i, self.fade) * self.sample_rate;
-            let most = if frames > 1.0 { 1.0 / frames } else { 1.0 };
-            let mut total = 0.0;
-            for (input, gain) in self.gains.iter_mut().enumerate() {
-                let target = if input == self.current { 1.0 } else { 0.0 };
-                *gain += (target - *gain).clamp(-most, most);
-                total += *gain;
-            }
+            self.picker.frame(&block, i, step[i], select[i], reset[i]);
+            let total = self.picker.total;
             // Sharing out each gain first keeps large inputs from overflowing
             // on the way, and an input at gain 0 is skipped, so an infinite one
             // not in use cannot make NaN. The shares can round to a sum just above
             // 1, so a sum of finite inputs is held at the largest finite value.
             let (mut sum, mut finite) = (0.0f32, true);
-            for (gain, input) in self.gains.iter().zip(&inputs) {
+            for (gain, input) in self.picker.gains.iter().zip(&inputs) {
                 if *gain > 0.0 {
                     sum += input[i] * (gain / total);
                     finite &= input[i].is_finite();
@@ -330,28 +235,16 @@ impl Module for Selector {
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        match index {
-            Self::MODE => self.mode = Mode::from_value(value),
-            Self::COUNT => self.count = Self::count_from(value),
-            Self::FADE => self.fade = value,
-            Self::REPEATS => self.allow_repeats = value >= 0.5,
-            Self::SEED => {
-                self.seed = seed_from(value);
-                self.active = self.seed;
-                self.rng = Self::stream_from(self.seed, self.voice);
-            }
-            _ => {}
-        }
+        self.picker.set_param(index, value);
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        self.picker.displays(values);
     }
 
     /// Back to input 1 and the start of the picks.
     fn reset(&mut self) {
-        self.step.reset();
-        self.reset.reset();
-        self.current = 0;
-        self.waiting = true;
-        self.gains = Self::on_input_one();
-        self.rng = Self::stream_from(self.active, self.voice);
+        self.picker.reset();
     }
 }
 
@@ -362,7 +255,21 @@ impl Module for Selector {
 #[rustfmt::skip]
 pub(crate) static MODULES: &[&loom_core::ModuleDescriptor] = &[
     &SELECTOR,
+    &DISTRIBUTOR,
+    &MUTE,
+    &MATRIX,
+    &SEND,
+    &RECEIVE,
 ];
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod distributor_tests;
+
+#[cfg(test)]
+mod mute_tests;
+
+#[cfg(test)]
+mod matrix_tests;

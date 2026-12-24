@@ -7,8 +7,8 @@
 use crate::{App, Args};
 use loom_canvas::{DEFAULT_ZOOM, Opening, Scene};
 use loom_core::{DataDefault, ModuleDescriptor, Registry};
-use loom_modules::test_modules;
 use loom_modules::transport::TRANSPORT;
+use loom_modules::{midi, test_modules};
 use loom_patch::{ModulePath, Patch, PatchBuffer, PatchData, PatchModule};
 use loom_ui_core::Point;
 use std::sync::Arc;
@@ -55,7 +55,7 @@ impl Options {
             };
         }
         let descriptor = self.descriptor(args.test_modules)?;
-        let plays_a_note = descriptor.is_some_and(|descriptor| descriptor.id == loom_modules::midi::NOTE_IN.id);
+        let plays_a_note = descriptor.is_some_and(|descriptor| descriptor.id == midi::NOTE_IN.id);
         if plays_a_note && self.drive && args.hold_note {
             return Err("--drive already plays MIDI Note: leave out --hold-note".to_owned());
         }
@@ -108,6 +108,10 @@ pub(crate) fn opening_at(opening: Option<Opening>, level: &ModulePath) -> Option
 
 /// Finds a module by its ID, with or without its version. The error says
 /// why a module cannot open.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: the module ID comes from the command line (ADR-0080)"
+)]
 pub(crate) fn find(id: &str, test_modules: bool) -> Result<&'static ModuleDescriptor, String> {
     // Every module the app knows, also the test modules, so an ID that needs
     // a flag can say so.
@@ -170,10 +174,12 @@ impl App {
         }
     }
 
-    /// Sends a module the MIDI message it reads, if it reads MIDI.
+    /// Sends a module the MIDI messages it reads, if it reads MIDI.
     pub(crate) fn play_midi_to(&self, descriptor: &ModuleDescriptor) {
-        if let (Some(event), Some(midi)) = (sources::midi(descriptor), &self.rig.midi.input) {
-            loom_host_desktop::send_midi(midi, event);
+        if let Some(midi) = &self.rig.midi.input {
+            for event in sources::midi(descriptor) {
+                loom_host_desktop::send_midi(midi, event);
+            }
         }
     }
 }

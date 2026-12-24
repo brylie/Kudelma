@@ -96,6 +96,20 @@ fn the_inspector_shows_what_was_selected_last() {
     assert_eq!(rows(&ui).0, "the canvas's");
 }
 
+/// Enter on an item opens a closed sidebar on the Inspector tab, with the
+/// keys in the item's field.
+#[test]
+fn enter_opens_a_closed_sidebar() {
+    let mut ui = arranged();
+    tab_to(&mut ui, "Voice one, label");
+    ui.send(crate::Message::ToggleSidebar);
+    let _ = ui.redraw();
+    assert!(!ui.app().sidebar_open);
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert!(ui.app().sidebar_open);
+    assert_eq!(ui.focused_field(), Some(field(&mut ui)), "the field has the keys");
+}
+
 /// A label's text is typed in its field, as one step, and Enter goes back to
 /// the item. The item keeps its selection under its new name.
 #[test]
@@ -278,7 +292,7 @@ fn typing_inside(text: &str) -> Ui {
 #[test]
 fn undo_takes_a_typed_text_first() {
     let toolbar: fn(&mut Ui, &str) = |ui, name| {
-        let _ = ui.click_text(name);
+        let _ = ui.click_at(&crate::toolbar::toolbar_id().with(name.to_lowercase().as_str()));
         let _ = ui.redraw();
     };
     let channel: fn(&mut Ui, &str) = |ui, name| {
@@ -328,13 +342,13 @@ fn redo_takes_a_typed_text_first() {
 fn undo_with_nothing_new_typed() {
     let mut ui = typing_inside(" ");
     assert_eq!(ui.app().undo_hint().as_deref(), Ok("Undo: edit label"));
-    let _ = ui.click_text("Undo");
+    let _ = ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     let _ = ui.redraw();
     assert_eq!(next(&ui).0.as_deref(), Some("delete SVF"), "nothing else is undone");
     assert_eq!(status(&ui), "A label needs text. Kept \"Voice one\".");
     let mut ui = typing_inside("Voice one");
     assert!(ui.app().undo_hint().is_ok_and(|hint| hint != "Undo: edit label"));
-    let _ = ui.click_text("Undo");
+    let _ = ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     let _ = ui.redraw();
     assert_eq!(next(&ui).0, None);
 }

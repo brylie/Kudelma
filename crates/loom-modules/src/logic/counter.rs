@@ -5,6 +5,7 @@ use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    param_index,
 };
 use loom_dsp::phase::fraction;
 
@@ -71,13 +72,15 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Counter::new())),
+    // The face counts the steps, so the step has no readout; the number of
+    // steps and the wrap light stand under it.
     panel: Panel::new(
         12,
-        2,
+        7,
         &[
-            Widget::number(0, 0, "steps"),
-            Widget::readout(6, 0, 3, "step"),
-            Widget::light(9, 0, "wrapped"),
+            Widget::face(0, 0, 12, 4, &COUNTER_FACE),
+            Widget::number(4, 4, "steps").wide(4),
+            Widget::light(0, 0, "wrapped").beside("wrap"),
         ],
     ),
     displays: &[
@@ -107,6 +110,19 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Counter's face: its steps as a bar in rows of 16, the step now filled
+/// (module-faces.md, Counting steps).
+const COUNTER_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
+    kind: loom_core::FaceKind::Bar,
+    handles: &[],
+    reads: &["step"],
+    mode: None,
+    draws: loom_core::FaceDraw::Bar(loom_core::BarDraw::Steps {
+        step: "step",
+        steps: "steps",
+    }),
+};
+
 /// State for `loom.clock.counter`.
 #[derive(Clone)]
 struct Counter {
@@ -127,7 +143,7 @@ struct Counter {
 }
 
 impl Counter {
-    const STEPS: usize = COUNTER.param_index("steps").unwrap();
+    const STEPS: usize = param_index!(COUNTER, "steps");
 
     fn new() -> Self {
         Self {

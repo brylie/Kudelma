@@ -23,6 +23,7 @@
 
 use crate::ui_test::{A11yNode, Ui};
 use crate::{FileAction, Message};
+use loom_modules::osc;
 use loom_ui_core::{Key, Modifiers, Point, UiId};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -396,6 +397,7 @@ const VIEWS: &[View] = &[
             at: Point::new(100.0, 100.0),
             area: loom_ui_core::Rect::new(Point::ORIGIN, loom_ui_core::Size::new(800.0, 600.0)),
             cell: None,
+            point: None,
             by_key: false,
         }));
         ui
@@ -404,7 +406,7 @@ const VIEWS: &[View] = &[
     ("15-question", || {
         let mut ui = Ui::open("subtractive.ron");
         ui.app_mut().edit(|app| {
-            app.session.controller.add_module("loom.osc.sine").unwrap();
+            app.session.controller.add_module(&osc::SINE).unwrap();
             app.commit();
         });
         ui.send(Message::File(FileAction::Close));
@@ -564,10 +566,7 @@ fn open_chooser(ui: &mut Ui) {
 /// The filter's first value field open, its text all selected.
 fn value_field_selected() -> Ui {
     let mut ui = with_filter_selected();
-    let at = ui.value_field(4, 0);
-    ui.move_to(at);
-    ui.press();
-    ui.release();
+    ui.open_value_field(4, 0);
     ui.tap(Key::Character('a'), Modifiers::platform_shortcut());
     ui
 }

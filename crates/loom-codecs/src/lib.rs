@@ -22,19 +22,17 @@
     clippy::print_stderr,
     clippy::dbg_macro
 )]
+// Tests may index, unwrap, and panic: `allow-*-in-tests` in this crate's
+// clippy.toml.
 #![cfg_attr(
     test,
-    allow(
-        clippy::indexing_slicing,
+    expect(
         clippy::arithmetic_side_effects,
         clippy::integer_division,
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::panic,
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         clippy::cast_possible_wrap,
-        reason = "a test may panic, and its numbers are its own"
+        reason = "a test's numbers are its own"
     )
 )]
 
@@ -48,12 +46,11 @@ mod crc;
 // of the crate.
 #[cfg(test)]
 #[path = "../tests/support/build.rs"]
-#[allow(dead_code, reason = "the integration tests use the rest of it")]
+#[expect(dead_code, reason = "the integration tests use the rest of it")]
 mod build;
 #[cfg(test)]
 #[path = "../tests/support/mutate.rs"]
 mod mutate;
 #[cfg(test)]
 #[path = "../tests/support/signals.rs"]
-#[allow(dead_code, reason = "the integration tests use the rest of it")]
 mod signals;

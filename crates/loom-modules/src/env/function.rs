@@ -6,7 +6,7 @@ use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::envelope::{fall, power};
 use loom_dsp::slew::Slew;
@@ -152,7 +152,8 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+.signed(),
         ParamSpec {
             name: "after",
             label: "After",
@@ -168,7 +169,7 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "loop",
             label: "Loop",
-            description: "Starts a new rise whenever nothing runs, so the level cycles between the input and 1.",
+            description: "Starts a new rise whenever nothing runs, so the level cycles between the input and 1. An assignment on Rise and Fall makes each cycle a different length.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -179,23 +180,20 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(FunctionGenerator::new(config))),
-    panel: Panel::new(
-        15,
-        12,
-        &[
-            Widget::shape(0, 0, 15, "out", "Shape", |params, x, _| preview(params, x)),
-            Widget::select(0, 6, "time_mode"),
-            Widget::select(6, 6, "after"),
-            Widget::toggle(12, 6, "loop"),
+    panel: Panel::new(17, 12, &[
+            Widget::shape(0, 0, 17, "out", "Shape", |params, x, _| preview(params, x)),
+            Widget::select(0, 6, "time_mode").wide(7),
+            Widget::select(7, 6, "after").wide(7),
+            Widget::toggle(14, 6, "loop"),
+
             // In Notes the two note lists take the place of the two knobs
             // (ADR-0030: a control a mode does not use is hidden).
-            Widget::knob(0, 9, "rise"),
-            Widget::knob(3, 9, "fall"),
-            Widget::select(0, 9, "rise_note"),
-            Widget::select(6, 9, "fall_note"),
-            Widget::knob(12, 9, "curve"),
-        ],
-    )
+            Widget::symbol(0, 9, "rise", crate::symbols::SYMBOL_RISE).wide(7),
+            Widget::symbol(7, 9, "fall", crate::symbols::SYMBOL_FALL).wide(7),
+            Widget::select(0, 9, "rise_note").wide(7),
+            Widget::select(7, 9, "fall_note").wide(7),
+            Widget::symbol(14, 9, "curve", crate::symbols::SYMBOL_CURVE),
+        ])
     .spoken(spoken_line),
     displays: &[DisplaySpec {
         name: "stage",
@@ -322,14 +320,14 @@ struct FunctionGenerator {
 }
 
 impl FunctionGenerator {
-    const RISE: usize = FUNCTION_GENERATOR.param_index("rise").unwrap();
-    const FALL: usize = FUNCTION_GENERATOR.param_index("fall").unwrap();
-    const RISE_NOTE: usize = FUNCTION_GENERATOR.param_index("rise_note").unwrap();
-    const FALL_NOTE: usize = FUNCTION_GENERATOR.param_index("fall_note").unwrap();
-    const TIME_MODE: usize = FUNCTION_GENERATOR.param_index("time_mode").unwrap();
-    const CURVE: usize = FUNCTION_GENERATOR.param_index("curve").unwrap();
-    const AFTER: usize = FUNCTION_GENERATOR.param_index("after").unwrap();
-    const LOOP: usize = FUNCTION_GENERATOR.param_index("loop").unwrap();
+    const RISE: usize = param_index!(FUNCTION_GENERATOR, "rise");
+    const FALL: usize = param_index!(FUNCTION_GENERATOR, "fall");
+    const RISE_NOTE: usize = param_index!(FUNCTION_GENERATOR, "rise_note");
+    const FALL_NOTE: usize = param_index!(FUNCTION_GENERATOR, "fall_note");
+    const TIME_MODE: usize = param_index!(FUNCTION_GENERATOR, "time_mode");
+    const CURVE: usize = param_index!(FUNCTION_GENERATOR, "curve");
+    const AFTER: usize = param_index!(FUNCTION_GENERATOR, "after");
+    const LOOP: usize = param_index!(FUNCTION_GENERATOR, "loop");
 
     /// An idle generator at 0 with the default parameters.
     fn new(config: &ModuleConfig) -> Self {

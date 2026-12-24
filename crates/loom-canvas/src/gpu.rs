@@ -83,6 +83,12 @@ impl Arc {
         self.angles[1]
     }
 
+    /// The angle it starts at, in radians clockwise from the top.
+    #[cfg(test)]
+    pub fn start(&self) -> f32 {
+        self.angles[0]
+    }
+
     /// The colour, packed as the GPU reads it.
     #[cfg(test)]
     pub fn colour(&self) -> [f32; 4] {
@@ -107,7 +113,7 @@ impl Cable {
         Self {
             ends: [from.x, from.y, to.x, to.y],
             colour: packed(colour),
-            params: [cable.width, if dashed { 1.0 } else { 0.0 }, cable.min, 0.0],
+            params: [cable.width, if dashed { 1.0 } else { 0.0 }, cable.min, 1.0],
         }
     }
 
@@ -162,9 +168,16 @@ impl Cable {
         (self.params[0], self.params[2])
     }
 
-    /// Draws the cable at full opacity, in front of the tiles.
-    pub fn focused(mut self) -> Self {
-        self.params[3] = 1.0;
+    /// The opacity.
+    #[cfg(test)]
+    pub fn opacity(&self) -> f32 {
+        self.params[3]
+    }
+
+    /// Draws the cable at `opacity`: at rest, behind the tiles
+    /// (`Style::cable_rest`).
+    pub(crate) fn resting(mut self, opacity: f32) -> Self {
+        self.params[3] = opacity;
         self
     }
 }
@@ -306,6 +319,7 @@ impl Geometry {
         let (style, style_key) = (styled.style(), styled.key());
         stats::count(Counter::SceneBuilds);
         let mut cables = Vec::with_capacity(scene.cables().len());
+        let rests = loom_style::SignalRole::ALL.map(|role| (role, style.cable_rest(role)));
         for cable in scene.cables() {
             let (Some(from), Some(to)) = (
                 scene.module(cable.from.0).filter(|m| cable.from.1 < m.outputs.len()),
@@ -313,12 +327,19 @@ impl Geometry {
             ) else {
                 continue;
             };
-            cables.push(Cable::installed(
-                from.output_position(cable.from.1),
-                to.input_position(cable.to.1),
-                cable,
-                style,
-            ));
+            let rest = rests
+                .iter()
+                .find(|(role, _)| *role == cable.signal)
+                .map_or(1.0, |r| r.1);
+            cables.push(
+                Cable::installed(
+                    from.output_position(cable.from.1),
+                    to.input_position(cable.to.1),
+                    cable,
+                    style,
+                )
+                .resting(rest),
+            );
         }
 
         let patched = scene.patched_ports();
@@ -346,17 +367,20 @@ impl Geometry {
                 shadow.colour,
                 shadow.blur,
             ));
-            shapes.push(Shape::new(
-                bounds,
-                tile.radius,
-                style.surfaces.tile,
-                if module.unknown {
-                    Color::TRANSPARENT
-                } else {
-                    style.surfaces.tile_edge
-                },
-                tile.edge,
-            ));
+            // The light along the top edge, with the shadow, lifts the tile
+            // off the canvas (visual-system.md, Surfaces).
+            let light = if module.unknown { 0.0 } else { tile.light };
+            // The outline comes back only when the system asks for more
+            // contrast (`loom_style::more_contrast`; ADR-0093). An unknown
+            // tile's dashed edge is its outline, so a solid one never hides
+            // it.
+            let (outline, outline_width) = if tile.outline > 0.0 && !module.unknown {
+                (style.surfaces.tile_edge, tile.edge)
+            } else {
+                (Color::TRANSPARENT, 0.0)
+            };
+            shapes
+                .push(Shape::new(bounds, tile.radius, style.surfaces.tile, outline, outline_width).raised(0.0, light));
             if module.unknown {
                 let dash: f32 = 6.0;
                 let mut x = 0.0;
@@ -413,6 +437,8 @@ impl Geometry {
                 );
                 shapes.push(Shape::new(lower, 0.0, fill, Color::TRANSPARENT, 0.0));
             }
+
+            shapes.extend(crate::bands::shapes(module, style));
 
             let module_ports = module
                 .inputs
@@ -566,6 +592,8 @@ pub struct Overlay {
     /// Cables in front of the tiles: those of selected and hovered modules,
     /// and the one being dragged.
     pub cables: Vec<Cable>,
+    /// Marks on a ring grid's cells, under the shapes.
+    pub arcs: Vec<Arc>,
     /// Shapes (outlines, highlights).
     pub shapes: Vec<Shape>,
 }
@@ -587,8 +615,6 @@ pub struct CanvasFrame {
     /// this frame draws: clock marks and title bars ([`Geometry::bars`]).
     pub(crate) bars: Vec<std::ops::Range<u32>>,
     pub(crate) camera: Camera,
-    /// Opacity of cables that are not in focus.
-    pub(crate) cable_dim: f32,
     /// Text and floating boxes painted over the scene, in the host's
     /// logical pixels. Empty until the host paints into it.
     pub(crate) paint: PaintList,
@@ -648,8 +674,7 @@ struct Globals {
     size: [f32; 2],
     zoom: f32,
     scale: f32,
-    cable_dim: f32,
-    pad: f32,
+    pad: [f32; 2],
 }
 
 /// What [`CanvasRenderer::draw`] draws, kept from the frame last prepared.
@@ -690,6 +715,7 @@ pub struct CanvasRenderer {
     scene_cables: InstanceBuffer,
     scene_shapes: InstanceBuffer,
     overlay_cables: InstanceBuffer,
+    overlay_arcs: InstanceBuffer,
     overlay_shapes: InstanceBuffer,
     control_arcs: InstanceBuffer,
     control_shapes: InstanceBuffer,
@@ -704,8 +730,12 @@ pub struct CanvasRenderer {
     trace_fills: InstanceBuffer,
     /// Step grids' cells: the one buffer a changed pattern uploads.
     data_shapes: InstanceBuffer,
+    /// Ring grids' cells: uploaded with the other grids'.
+    data_arcs: InstanceBuffer,
     /// Curves' lines: uploaded with the step grids' cells.
     data_lines: InstanceBuffer,
+    /// Curves' points and flags, over their lines: uploaded with them.
+    data_over: InstanceBuffer,
     /// The background's one instance, and what it last held, so a frame
     /// with the same place and colour uploads nothing.
     background: InstanceBuffer,
@@ -719,7 +749,7 @@ pub struct CanvasRenderer {
     data_uploaded: Option<BuildKey>,
     /// The overlay last uploaded, as bytes: cables, then shapes. A frame
     /// whose overlay is the same uploads nothing.
-    overlay_uploaded: (Vec<u8>, Vec<u8>),
+    overlay_uploaded: (Vec<u8>, Vec<u8>, Vec<u8>),
     tiles: u32,
     markers: u32,
     plan: DrawPlan,
@@ -874,6 +904,7 @@ impl CanvasRenderer {
             scene_cables: InstanceBuffer::new(device, "loom-canvas scene cables"),
             scene_shapes: InstanceBuffer::new(device, "loom-canvas scene shapes"),
             overlay_cables: InstanceBuffer::new(device, "loom-canvas overlay cables"),
+            overlay_arcs: InstanceBuffer::new(device, "loom-canvas overlay arcs"),
             overlay_shapes: InstanceBuffer::new(device, "loom-canvas overlay shapes"),
             control_arcs: InstanceBuffer::new(device, "loom-canvas control arcs"),
             control_shapes: InstanceBuffer::new(device, "loom-canvas control shapes"),
@@ -882,7 +913,9 @@ impl CanvasRenderer {
             trace_segments: InstanceBuffer::new(device, "loom-canvas trace segments"),
             trace_fills: InstanceBuffer::new(device, "loom-canvas trace fills"),
             data_shapes: InstanceBuffer::new(device, "loom-canvas step grids"),
+            data_arcs: InstanceBuffer::new(device, "loom-canvas ring grids"),
             data_lines: InstanceBuffer::new(device, "loom-canvas curve lines"),
+            data_over: InstanceBuffer::new(device, "loom-canvas curve points"),
             background: InstanceBuffer::new(device, "loom-canvas background"),
             background_uploaded: None,
             grid_dots: InstanceBuffer::new(device, "loom-canvas grid"),
@@ -891,7 +924,7 @@ impl CanvasRenderer {
             controls_uploaded: None,
             traces_uploaded: None,
             data_uploaded: None,
-            overlay_uploaded: (Vec::new(), Vec::new()),
+            overlay_uploaded: (Vec::new(), Vec::new(), Vec::new()),
             tiles: 0,
             markers: 0,
             plan: DrawPlan::default(),
@@ -926,8 +959,7 @@ impl CanvasRenderer {
             size: [target.size.width.max(1.0), target.size.height.max(1.0)],
             zoom: frame.camera.zoom,
             scale: target.scale,
-            cable_dim: frame.cable_dim,
-            pad: 0.0,
+            pad: [0.0; 2],
         };
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
         stats::frame();
@@ -986,14 +1018,17 @@ impl CanvasRenderer {
             && take_data_upload(&mut self.data_uploaded, data.key)
         {
             self.data_shapes.upload(device, queue, &data.shapes);
+            self.data_arcs.upload(device, queue, &data.arcs);
             self.data_lines.upload(device, queue, &data.lines);
+            self.data_over.upload(device, queue, &data.over);
         }
         // The overlay is built every frame, but often does not change: a
         // live dot moving under still modulation lines changes only the
         // controls.
         let cables: &[u8] = bytemuck::cast_slice(&frame.overlay.cables);
         let shapes: &[u8] = bytemuck::cast_slice(&frame.overlay.shapes);
-        if self.overlay_uploaded.0 != cables || self.overlay_uploaded.1 != shapes {
+        let arcs: &[u8] = bytemuck::cast_slice(&frame.overlay.arcs);
+        if self.overlay_uploaded.0 != cables || self.overlay_uploaded.1 != shapes || self.overlay_uploaded.2 != arcs {
             stats::count(Counter::OverlayUploads);
         }
         if self.overlay_uploaded.0 != cables {
@@ -1003,6 +1038,10 @@ impl CanvasRenderer {
         if self.overlay_uploaded.1 != shapes {
             self.overlay_shapes.upload(device, queue, &frame.overlay.shapes);
             self.overlay_uploaded.1 = shapes.to_vec();
+        }
+        if self.overlay_uploaded.2 != arcs {
+            self.overlay_arcs.upload(device, queue, &frame.overlay.arcs);
+            self.overlay_uploaded.2 = arcs.to_vec();
         }
         self.plan = DrawPlan {
             bars: frame.bars.clone(),
@@ -1060,10 +1099,15 @@ impl CanvasRenderer {
         } else {
             (0, 0)
         };
-        let (data, data_lines) = if plan.data {
-            (self.data_shapes.len(), self.data_lines.len())
+        let (data, data_arcs, data_lines, data_over) = if plan.data {
+            (
+                self.data_shapes.len(),
+                self.data_arcs.len(),
+                self.data_lines.len(),
+                self.data_over.len(),
+            )
         } else {
-            (0, 0)
+            (0, 0, 0, 0)
         };
         let bars = plan.bars.iter().map(|bars| {
             (
@@ -1097,9 +1141,12 @@ impl CanvasRenderer {
             (&self.traces, &self.control_lines, 4, 0..lines),
             (&self.shapes, &self.control_over, 4, 0..over),
             (&self.shapes, &self.data_shapes, 4, 0..data),
+            (&self.arcs, &self.data_arcs, 4, 0..data_arcs),
             (&self.traces, &self.data_lines, 4, 0..data_lines),
+            (&self.shapes, &self.data_over, 4, 0..data_over),
             (&self.shapes, &self.trace_fills, 4, 0..fills),
             (&self.traces, &self.trace_segments, 4, 0..traces),
+            (&self.arcs, &self.overlay_arcs, 4, 0..self.overlay_arcs.len()),
             (&self.shapes, &self.overlay_shapes, 4, 0..self.overlay_shapes.len()),
         ]);
         for (render, buffer, vertices, instances) in layers {
@@ -1129,8 +1176,7 @@ impl CanvasRenderer {
             size: [target.size.width.max(1.0), target.size.height.max(1.0)],
             zoom,
             scale: target.scale,
-            cable_dim: 1.0,
-            pad: 0.0,
+            pad: [0.0; 2],
         };
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
         let bytes = bytemuck::bytes_of(&cable);

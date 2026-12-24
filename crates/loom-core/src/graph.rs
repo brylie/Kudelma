@@ -14,7 +14,7 @@ pub struct UnknownModule {
     /// Original versioned module kind.
     pub kind: String,
     /// Original parameter values, preserved even when they are defaults.
-    pub params: BTreeMap<String, f32>,
+    pub params: BTreeMap<String, crate::SavedValue>,
     /// Original selected ranges, preserved without interpretation.
     pub ranges: BTreeMap<String, (f32, f32)>,
     /// Original data by slot name, as the patch's own text. Nothing here
@@ -146,7 +146,7 @@ pub struct Assignment {
 }
 
 /// A module in the graph.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Node {
     /// The module type.
     pub descriptor: &'static ModuleDescriptor,
@@ -180,6 +180,11 @@ pub struct Node {
     /// Extra engine slots keyed by zero-based voice and stereo side.
     /// The original instance is (0, 0); the controller prepares the rest.
     pub(crate) copy_slots: BTreeMap<(usize, usize), usize>,
+    /// The level of the patch the module is on: the ids of the instances
+    /// it is inside, from the top. Empty at the top level. A named link
+    /// joins a Send and a Receive of one scope only (ADR-0083). Set with
+    /// [`Controller::set_scope`](crate::Controller::set_scope).
+    pub(crate) scope: Vec<u32>,
 }
 
 impl crate::ModuleNames for Node {
@@ -224,6 +229,7 @@ impl Node {
             raw_data: BTreeMap::new(),
             slot,
             copy_slots: BTreeMap::new(),
+            scope: Vec::new(),
             ranges: descriptor.params.iter().map(ParamSpec::default_range).collect(),
             limits: vec![None; descriptor.params.len()],
         }
@@ -232,6 +238,33 @@ impl Node {
     /// The data in slot `index`, if the module declares one.
     pub fn data(&self, index: usize) -> Option<&crate::SlotData> {
         self.data.get(index)
+    }
+
+    /// The level of the patch the module is on (ADR-0083): the ids of the
+    /// instances it is inside. Empty at the top level.
+    pub fn scope(&self) -> &[u32] {
+        &self.scope
+    }
+
+    /// The name of a Send or a Receive: its name slot's text, or the text
+    /// its descriptor declares while the slot is at its default. `None`
+    /// for another module, and for an empty name (ADR-0083).
+    pub fn link_name(&self) -> Option<&str> {
+        self.descriptor.role.link()?;
+        let spec = self.descriptor.data.first()?;
+        let name = match self.data.first() {
+            Some(crate::SlotData::Text(text)) => text,
+            _ => match spec.default {
+                crate::DataDefault::Text(text) => text,
+                _ => "",
+            },
+        };
+        (!name.is_empty()).then_some(name)
+    }
+
+    /// Every slot's current data, in the descriptor's order.
+    pub fn all_data(&self) -> &[crate::SlotData] {
+        &self.data
     }
 
     /// The selected control range of parameter `index`, if it offers ranges.
@@ -244,7 +277,14 @@ impl Node {
     /// if it has one (control-ranges.md, rule 4). `None` if there is no
     /// such parameter.
     pub fn spec(&self, index: usize) -> Option<ParamSpec> {
-        let spec = self.descriptor.spec_at(index, &self.params)?;
+        self.spec_held(index, &self.params)
+    }
+
+    /// Parameter `index` as [`Node::spec`] gives it, at `values` in place of
+    /// the held ones: for a group of changes that sets a choice and a value
+    /// whose bounds follow it together, as a patch load does (ADR-0095).
+    pub fn spec_held(&self, index: usize, values: &[f32]) -> Option<ParamSpec> {
+        let spec = self.descriptor.spec_at(index, values)?;
         Some(match self.range(index) {
             Some(range) => spec.in_range(range),
             None => spec,
@@ -282,7 +322,7 @@ impl Node {
 
 /// Modules, cables, modulation assignments, and MIDI mappings. Each input has
 /// at most one cable.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Graph {
     pub(crate) nodes: BTreeMap<ModuleId, Node>,
     /// Cables, keyed by the input they feed.
@@ -308,6 +348,18 @@ impl Graph {
             .iter()
             .find(|(_, node)| node.descriptor.role.is_scale())
             .map(|(&id, _)| id)
+    }
+
+    /// The patch's tuning and scales, from the stored values of its
+    /// [`Self::scale_module`], or [`ScaleTables::DEFAULT`](crate::ScaleTables::DEFAULT)
+    /// when it has none. Builds them, so it is for the control thread.
+    pub fn scale_tables(&self) -> crate::ScaleTables {
+        let node = self.scale_module().and_then(|id| self.nodes.get(&id));
+        node.and_then(|node| {
+            let (_, build) = node.descriptor.role.scale()?;
+            Some(build(&node.params, &node.data))
+        })
+        .unwrap_or_default()
     }
 
     /// The parameters that follow the mapping on `module`'s parameter

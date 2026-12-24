@@ -239,6 +239,25 @@ impl PaintList {
     }
 }
 
+/// The top that puts the middle of a one-line `layout` on `centre`, from the
+/// font's own ascent and descent. `None` for more lines, or no glyphs.
+///
+/// The layout rounds its baseline to a whole logical pixel, before the
+/// display's scale. At a small size that is up to a pixel off the middle of
+/// the letters, so text in a low box drifted to its edge as the canvas
+/// zoomed out. The glyphs still sit on a whole physical pixel (`atlas.rs`).
+fn centred_line_top(layout: &super::typesetter::TextLayout, centre: f32) -> Option<f32> {
+    let mut lines = layout.lines();
+    let line = lines.next().filter(|_| lines.next().is_none())?;
+    line.items().find_map(|item| match item {
+        PositionedLayoutItem::GlyphRun(glyphs) => {
+            let font = glyphs.run().font_metrics();
+            Some(centre + (font.ascent - font.descent) / 2.0 - glyphs.baseline())
+        }
+        PositionedLayoutItem::InlineBox(_) => None,
+    })
+}
+
 /// Paints into a [`PaintList`], setting text with a [`Typesetter`].
 ///
 /// It borrows the text only inside each call, never across one, so a
@@ -275,7 +294,7 @@ impl Painter for ListPainter<'_> {
         };
         let top = match run.vertical {
             Vertical::Top => run.anchor.y,
-            Vertical::Center => run.anchor.y - size.height / 2.0,
+            Vertical::Center => centred_line_top(layout, run.anchor.y).unwrap_or(run.anchor.y - size.height / 2.0),
         };
         let mut underlines = Vec::new();
         for line in layout.lines() {

@@ -200,7 +200,22 @@ impl CanvasModel<'_> {
 
     /// The part of the world a panel scene scrolls over ([`panel_room`]).
     pub(super) fn panel_room(&self, zoom: f32) -> Option<Rect> {
+        if let Some(grid) = self.larger_grid() {
+            return Some(grid.expand(self.style.canvas.panel_edit.larger_margin / zoom));
+        }
         panel_room(self.scene, self.style, self.edits_panel(), zoom)
+    }
+
+    /// Where the grid of a larger view is, in world units: it sets the
+    /// view's own size. `None` for a curve, which fills the view, and
+    /// outside the larger view.
+    pub(super) fn larger_grid(&self) -> Option<Rect> {
+        let tile = self.scene.modules().first().filter(|_| self.larger)?;
+        let shown = tile.panel.widgets.iter().position(|widget| !widget.hidden)?;
+        match &tile.panel.widgets[shown].kind {
+            WidgetViewKind::Grid(view) if view.larger => tile.widget_bounds(shown),
+            _ => None,
+        }
     }
 
     /// Where the panel's grip is, while it is edited ([`panel_grip`]).

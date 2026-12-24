@@ -325,7 +325,7 @@ fn a_screen_readers_focus_on_an_item_closes_the_jump_list() {
     }));
     let _ = ui.redraw();
     assert!(ui.app().session.outline.has_jump(), "the jump list is open");
-    ui.a11y_action(&crate::pane::button_id(), Action::Click);
+    ui.send(Message::TogglePane);
     let _ = ui.redraw();
     ui.a11y_action(&edit_id(), Action::Click);
     let _ = ui.redraw();

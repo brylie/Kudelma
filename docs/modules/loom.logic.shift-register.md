@@ -17,7 +17,7 @@ Passes gates or values down a chain of stages on each clock, and adds the first 
 |---|---|---|---|
 | **In** (`in`) | modulation | 0 | When Source is Input, the value stage 1 takes on each clock: read as a gate in Gates mode. Not used when Source is Loop. |
 | **Clock** (`clock`) | gate | 0 | Each rising edge moves every stage one step down the chain. |
-| **Reset** (`reset`) | gate | 0 | A rising edge fills the stages again from the seed and restarts the random sequence. |
+| **Reset** (`reset`) | gate | 0 | A rising edge fills the stages again, from the seed, or with the input in Input mode, and restarts the random sequence. |
 
 ## Outputs
 
@@ -45,13 +45,13 @@ Passes gates or values down a chain of stages on each clock, and adds the first 
 
 ## Panel
 
-12 by 9 grid units.
+17 by 5 grid units.
 
+- Readout: **Stages** (`stages`): Stages 1 to 8: as bits, stage 1 first, in Gates mode, and as the stepped value in Values mode.
 - Select: **Mode** (`mode`)
 - Select: **Source** (`source`)
 - Number: **Length** (`length`)
 - Knob: **Change** (`change`)
-- Readout: **Stages** (`stages`): Stages 1 to 8: as bits, stage 1 first, in Gates mode, and as the stepped value in Values mode.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -59,7 +59,7 @@ Passes gates or values down a chain of stages on each clock, and adds the first 
 
 Use Shift Register for patterns that repeat and slowly change. When Source is Loop, the last stage of the loop, set by Length, feeds the first again, so with Change at 0 the first Length stages repeat for ever. Turn Change up a little and the pattern changes now and then as it comes round; at 100% in Gates mode it inverts each time round. When Source is Input, stage 1 takes the input on each clock, so each output is the input one clock later than the one before it.
 
-In Gates mode each stage is high or low; Stepped reads the first eight stages as one number, which makes a stepped melody from a gate pattern. In Values mode each stage holds a value: the seed and the changes on the way round give values from 0 to 1, and Source set to Input takes the input as it is. The stages start from the seed, so a loop plays from the first clock, and Reset starts them again.
+In Gates mode each stage is high or low; Stepped reads the first eight stages as one number, which makes a stepped melody from a gate pattern. In Values mode each stage holds a value: the seed and the changes on the way round give values from 0 to 1, and Source set to Input takes the input as it is. In Loop the stages start from the seed, so a loop plays from the first clock. In Input mode they start with the input's value, so a line passed along starts with its own notes. Reset starts them again either way.
 
 ## Example patch
 
@@ -71,11 +71,11 @@ Patch(
     metadata: Metadata(name: "Slowly Changing Loop"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 2, kind: "loom.clock.clock@2", params: {"note": 15}),
+        PatchModule(id: 2, kind: "loom.clock.clock@2", params: {"note": "1/8"}),
         PatchModule(id: 3, kind: "loom.logic.shift-register@1", params: {"change": 0.1}),
         PatchModule(id: 4, kind: "loom.level.factor-offset@1", params: {"factor": 0.1}),
         PatchModule(id: 5, kind: "loom.osc.saw@1"),
-        PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.005, "decay": 0.15}),
+        PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.15}),
         PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],

@@ -94,7 +94,7 @@ fn select_and_shape_panel_bindings_are_checked() {
     static NOT_WHOLE: [ParamSpec; 1] = [param("mode", 0.0, 1.0, 0.0, "")];
     static VALID: [Widget; 2] = [
         Widget::shape(0, 0, 6, "out", "Result", sample),
-        Widget::select(0, 5, "mode"),
+        Widget::select(0, 6, "mode"),
     ];
     static BAD_SHAPE: [Widget; 1] = [Widget::shape(0, 0, 0, "out", "Result", sample)];
 
@@ -109,16 +109,16 @@ fn select_and_shape_panel_bindings_are_checked() {
         outputs: &OUTPUT,
         params,
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
-        panel: Panel::new(6, 7, widgets),
+        panel: Panel::new(6, 9, widgets),
         displays: &[],
         data: &[],
         roles: &[],
     };
     let valid = descriptor(&VALID, &PARAMS);
     assert!(valid.check_panel().is_ok());
-    assert_eq!(valid.widget_size(&VALID[0]), (6, 5));
-    assert_eq!(valid.widget_size(&VALID[1]), (6, 2));
-    assert_eq!(Widget::select(0, 5, "mode"), VALID[1]);
+    assert_eq!(valid.widget_size(&VALID[0]), (6, 6));
+    assert_eq!(valid.widget_size(&VALID[1]), (6, 3));
+    assert_eq!(Widget::select(0, 6, "mode"), VALID[1]);
     assert_eq!(Widget::shape(0, 0, 6, "out", "Result", sample), VALID[0]);
 
     assert!(
@@ -154,7 +154,7 @@ fn a_select_list_needs_a_whole_number_with_at_most_128_values() {
         let params: &'static [ParamSpec] = Box::leak(Box::new([param]));
         let descriptor = ModuleDescriptor {
             params,
-            panel: Panel::new(6, 2, &SELECT),
+            panel: Panel::new(6, 3, &SELECT),
             ..NAMED
         };
         descriptor.check_panel().map_err(|error| error.to_string())
@@ -178,11 +178,11 @@ fn a_fader_needs_a_parameter_and_room() {
         panel: Panel::new(width, height, widgets),
         ..NAMED
     };
-    assert!(descriptor(&TALL, 2, 6).check_panel().is_ok());
-    assert!(descriptor(&WIDE, 6, 2).check_panel().is_ok());
-    assert!(descriptor(&TALL, 2, 5).check_panel().unwrap_err().contains("outside"));
-    assert!(descriptor(&WIDE, 5, 2).check_panel().unwrap_err().contains("outside"));
-    assert!(descriptor(&MISSING, 2, 6).check_panel().is_err());
+    assert!(descriptor(&TALL, 3, 8).check_panel().is_ok());
+    assert!(descriptor(&WIDE, 6, 3).check_panel().is_ok());
+    assert!(descriptor(&TALL, 3, 7).check_panel().unwrap_err().contains("outside"));
+    assert!(descriptor(&WIDE, 5, 3).check_panel().unwrap_err().contains("outside"));
+    assert!(descriptor(&MISSING, 3, 8).check_panel().is_err());
 }
 
 /// An XY pad needs two different parameters that exist and hide together, and
@@ -292,12 +292,12 @@ fn a_range_needs_parameters_that_share_a_track() {
         }
         .check_panel()
     };
-    assert!(check(&GOOD, 6, 2).is_ok());
-    assert!(check(&TALL, 2, 6).is_ok());
-    assert!(check(&RANGES, 6, 2).is_ok());
-    assert!(check(&GOOD, 5, 2).unwrap_err().contains("outside"));
+    assert!(check(&GOOD, 6, 3).is_ok());
+    assert!(check(&TALL, 3, 8).is_ok());
+    assert!(check(&RANGES, 6, 3).is_ok());
+    assert!(check(&GOOD, 5, 3).unwrap_err().contains("outside"));
     for bad in [&WIDER, &CURVED, &LISTS] {
-        assert!(check(bad, 6, 2).unwrap_err().contains("same range"));
+        assert!(check(bad, 6, 3).unwrap_err().contains("same range"));
     }
 }
 
@@ -308,6 +308,118 @@ fn a_button_binds_only_its_own_parameter() {
     let button = Widget::button(0, 0, "gate", "held", "mode");
     assert!(button.binds("gate") && !button.binds("held") && !button.binds("mode"));
     assert_eq!(button.params().collect::<Vec<_>>(), ["gate"]);
+}
+
+/// The display values the ring and strip tests read: a step count and a
+/// trigger.
+static STEP_DISPLAYS: [DisplaySpec; 2] = [
+    DisplaySpec {
+        name: "step",
+        label: "Step",
+        description: "The step playing, from 1.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: 64.0,
+            unit: "",
+            format: crate::DisplayFormat::Number { decimals: 0 },
+        },
+        text: None,
+    },
+    DisplaySpec {
+        name: "hit",
+        label: "Hit",
+        description: "A trigger.",
+        kind: DisplayKind::Trigger,
+        range: DisplayRange::UNIT,
+        text: None,
+    },
+];
+
+/// A whole-number length and a free amount, for the ring tests.
+static RING_PARAMS: [ParamSpec; 2] = [param("steps", 1.0, 64.0, 16.0, "").integer(), GAIN];
+
+/// A ring needs a display value that counts (not a trigger) and a
+/// whole-number length parameter, and it is a 2 × 2 display, not a control
+/// (panel-widgets.md, Ring).
+#[test]
+fn a_ring_needs_a_counted_step_and_a_whole_number_length() {
+    static GOOD: [Widget; 1] = [Widget::ring(0, 0, "step", "steps")];
+    static TRIGGER: [Widget; 1] = [Widget::ring(0, 0, "hit", "steps")];
+    static FREE: [Widget; 1] = [Widget::ring(0, 0, "step", "gain")];
+    static NONE: [Widget; 1] = [Widget::ring(0, 0, "step", "nothing")];
+    let descriptor = |widgets| ModuleDescriptor {
+        displays: &STEP_DISPLAYS,
+        params: &RING_PARAMS,
+        panel: Panel::new(4, 4, widgets),
+        ..NAMED
+    };
+    assert!(descriptor(&GOOD).check_panel().is_ok());
+    assert!(!GOOD[0].is_control(), "a ring is a display");
+    assert_eq!(GOOD[0].kind.size(), (2, 2));
+    for widgets in [&TRIGGER[..], &FREE[..], &NONE[..]] {
+        let error = descriptor(widgets).check_panel().unwrap_err();
+        assert!(error.contains("a ring needs"), "{error}");
+    }
+}
+
+/// A readout's strip draws a place from 0 to 1, so the registry refuses it
+/// on a display value of another range (panel-widgets.md, Readout, Strip).
+#[test]
+fn a_readout_strip_needs_a_display_from_0_to_1() {
+    static UNIT: [DisplaySpec; 1] = [DisplaySpec {
+        name: "place",
+        label: "Place",
+        description: "A place in a cycle.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    }];
+    static ON_UNIT: [Widget; 1] = [Widget::readout(0, 0, 6, "place").strip()];
+    static ON_STEP: [Widget; 1] = [Widget::readout(0, 0, 6, "step").strip()];
+    let with = |displays, widgets| ModuleDescriptor {
+        displays,
+        panel: Panel::new(6, 3, widgets),
+        ..NAMED
+    };
+    assert!(with(&UNIT, &ON_UNIT).check_panel().is_ok());
+    let error = with(&STEP_DISPLAYS, &ON_STEP).check_panel().unwrap_err();
+    assert!(error.contains("strip"), "{error}");
+    // Only a readout takes a strip.
+    assert_eq!(Widget::knob(0, 0, "gain").strip().kind, WidgetKind::Knob);
+}
+
+/// Only a number or a select list stands level with a grid's cells
+/// (panels.md, Level with a grid's rows).
+#[test]
+fn only_a_number_or_a_select_list_stands_level_with_cells() {
+    static NUMBER: [Widget; 1] = [Widget::number(0, 0, "gain").level_with_cells()];
+    static KNOB: [Widget; 1] = [Widget::knob(0, 0, "gain").level_with_cells()];
+    let with = |widgets, width| ModuleDescriptor {
+        panel: Panel::new(width, 3, widgets),
+        ..NAMED
+    };
+    assert!(with(&NUMBER, 5).check_panel().is_ok());
+    let error = with(&KNOB, 3).check_panel().unwrap_err();
+    assert!(error.contains("level with a grid's cells"), "{error}");
+}
+
+/// A panel beside the ports needs more outputs than inputs, so the output
+/// column has rows the inputs do not (panels.md, Beside the ports).
+#[test]
+fn a_panel_beside_the_ports_needs_more_outputs_than_inputs() {
+    static GAIN_KNOB: [Widget; 1] = [Widget::knob(0, 0, "gain")];
+    static ONE: [PortSpec; 1] = [NAMED.inputs[0]];
+    let panel = Panel::new(3, 3, &GAIN_KNOB).beside_ports();
+    let even = ModuleDescriptor { panel, ..NAMED };
+    let error = even.check_panel().unwrap_err();
+    assert!(error.contains("more outputs than inputs"), "{error}");
+    let more = ModuleDescriptor {
+        inputs: &ONE,
+        panel,
+        ..NAMED
+    };
+    assert!(more.check_panel().is_ok());
 }
 
 /// The registry refuses a readout with no display value, on a trigger, or of
@@ -332,26 +444,34 @@ fn a_readout_needs_a_level_display_and_a_known_width() {
             text: None,
         },
     ];
-    static GOOD: [Widget; 2] = [Widget::readout(0, 0, 3, "level"), Widget::readout(0, 2, 6, "level")];
+    static GOOD: [Widget; 2] = [Widget::readout(0, 0, 3, "level"), Widget::readout(0, 3, 6, "level")];
     static MISSING: [Widget; 1] = [Widget::readout(0, 0, 3, "nothing")];
     static TRIGGER: [Widget; 1] = [Widget::readout(0, 0, 3, "hit")];
     static WIDTH: [Widget; 1] = [Widget::readout(0, 0, 4, "level")];
     // 12 units is only for a readout whose module forms its text.
     static WIDE: [Widget; 1] = [Widget::readout(0, 0, 12, "level")];
     static WIDE_TEXT: [Widget; 1] = [Widget::readout_text(0, 0, 12, "level", |_| String::new())];
+    // A readout with its own text may fill a well, 15 wide and 5 tall.
+    static WELL: [Widget; 1] = [Widget::readout_text(0, 0, 15, "level", |_| String::new()).tall(5)];
+    static FLAT: [Widget; 1] = [Widget::readout(0, 0, 3, "level").tall(0)];
+    static ONE_ROW: [Widget; 1] = [Widget::readout(0, 0, 3, "level").tall(1)];
     let descriptor = |widgets| ModuleDescriptor {
         displays: &LEVEL,
-        panel: Panel::new(12, 4, widgets),
+        panel: Panel::new(15, 6, widgets),
         ..NAMED
     };
     assert!(descriptor(&GOOD).check_panel().is_ok());
     assert!(descriptor(&WIDE_TEXT).check_panel().is_ok());
+    assert!(descriptor(&WELL).check_panel().is_ok());
+    assert_eq!(WELL[0].kind.size(), (15, 5), "the text box fills the well");
     assert!(!GOOD[0].is_control(), "a readout is a display");
     for (widgets, why) in [
         (&MISSING[..], "needs a display value"),
         (&TRIGGER[..], "cannot show a trigger"),
         (&WIDTH[..], "3 or 6"),
-        (&WIDE[..], "or 12 with its own text"),
+        (&WIDE[..], "or more with its own text"),
+        (&FLAT[..], "at least 2 grid rows tall"),
+        (&ONE_ROW[..], "at least 2 grid rows tall"),
     ] {
         let error = descriptor(widgets).check_panel().unwrap_err();
         assert!(error.contains(why) && error.contains("Readout"), "{error}");
@@ -428,6 +548,28 @@ fn an_xy_scope_needs_two_outputs_of_its_module() {
     }
 }
 
+/// A scope of the module's state binds no output, and keeps its own window,
+/// so one scope never reads ports and state both (panel-widgets.md, XY
+/// scope, A module's state).
+#[test]
+fn a_state_scope_binds_no_output() {
+    static STATE: [Widget; 1] = [Widget::xy_state(0, 0).dots()];
+    static WITH_TRAIL: [Widget; 1] = [Widget::xy_state(0, 0).trail_cycles("rate", 4)];
+    static WITH_OUTPUT: [Widget; 1] = [Widget {
+        bind: "out",
+        ..Widget::xy_state(0, 0)
+    }];
+    let descriptor = |widgets| ModuleDescriptor {
+        panel: Panel::new(6, 6, widgets),
+        ..NAMED
+    };
+    assert!(descriptor(&STATE).check_panel().is_ok());
+    for bad in [&WITH_TRAIL, &WITH_OUTPUT] {
+        let problem = descriptor(bad).check_panel().unwrap_err();
+        assert!(problem.contains("binds no output"), "{problem}");
+    }
+}
+
 /// Each widget builder sets its kind, place, and names. The registry only
 /// calls them in `const` panels, which run at compile time, so this test is
 /// where they run as code.
@@ -442,19 +584,23 @@ fn widget_builders_set_kind_place_and_names() {
     assert!(matches!(one(Widget::knob(1, 2, "p"), "p").kind, K::Knob));
     assert!(matches!(
         one(Widget::fader(1, 2, "p"), "p").kind,
-        K::Fader { vertical: true }
+        K::Fader {
+            vertical: true,
+            meters: None
+        }
     ));
     assert!(matches!(
         one(Widget::fader_horizontal(1, 2, "p"), "p").kind,
-        K::Fader { vertical: false }
+        K::Fader {
+            vertical: false,
+            meters: None
+        }
     ));
-    assert!(matches!(one(Widget::number(1, 2, "p"), "p").kind, K::Number));
-    assert!(matches!(one(Widget::toggle(1, 2, "p"), "p").kind, K::Toggle));
-    assert!(matches!(one(Widget::radio(1, 2, "p"), "p").kind, K::Radio));
     assert!(matches!(
-        one(Widget::segmented(1, 2, 3, "p"), "p").kind,
-        K::Segmented { width: 3 }
+        one(Widget::number(1, 2, "p"), "p").kind,
+        K::Number { symbol: None }
     ));
+    assert!(matches!(one(Widget::toggle(1, 2, "p"), "p").kind, K::Toggle));
     assert!(matches!(one(Widget::scope(1, 2, "out"), "out").kind, K::Scope));
     assert!(matches!(one(Widget::spectrum(1, 2, "out"), "out").kind, K::Spectrum));
     assert!(matches!(
@@ -463,7 +609,13 @@ fn widget_builders_set_kind_place_and_names() {
     ));
     assert!(matches!(
         one(Widget::xy_scope(1, 2, "l", "r"), "l").kind,
-        K::XyScope { y: "r" }
+        K::XyScope {
+            y: "r",
+            trail: None,
+            unipolar: false,
+            dots: false,
+            state: false
+        }
     ));
     assert!(matches!(
         one(Widget::momentary(1, 2, "go"), "go").kind,
@@ -515,6 +667,8 @@ static FACE: FaceSpec = FaceSpec {
         magnitude: flat,
         range_db: [-48.0, 24.0],
         every_response: false,
+        peaks: None,
+        line: None,
     },
 };
 
@@ -661,6 +815,8 @@ fn the_registry_refuses_each_bad_face() {
             magnitude: flat,
             range_db: [-48.0, 24.0],
             every_response: false,
+            peaks: None,
+            line: None,
         },
         ..FACE
     };
@@ -677,6 +833,8 @@ fn the_registry_refuses_each_bad_face() {
             magnitude: flat,
             range_db: [-48.0, 24.0],
             every_response: false,
+            peaks: None,
+            line: None,
         },
         ..FACE
     };
@@ -733,7 +891,7 @@ fn the_registry_refuses_each_bad_face() {
         reads: &[],
         mode: None,
         draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Limits {
+            form: crate::LineForm::Remap {
                 input: "nothing",
                 output: "low",
             },
@@ -743,7 +901,7 @@ fn the_registry_refuses_each_bad_face() {
     line_refused(&NO_INPUT_PANEL, "input `nothing`: no such input");
     static NO_OUTPUT: FaceSpec = FaceSpec {
         draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Limits {
+            form: crate::LineForm::Remap {
                 input: "in",
                 output: "nothing",
             },
@@ -755,7 +913,7 @@ fn the_registry_refuses_each_bad_face() {
     static ACROSS: FaceSpec = FaceSpec {
         handles: &[Handle::both("gain", "cutoff")],
         draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Limits {
+            form: crate::LineForm::Remap {
                 input: "in",
                 output: "low",
             },
@@ -842,10 +1000,10 @@ fn a_handle_twin_may_be_a_fader_a_number_or_a_range_piece() {
     static TWINS: [Widget; 3] = [
         Widget::face(0, 0, 8, 4, &FACE),
         Widget::fader_horizontal(0, 4, "cutoff"),
-        Widget::number(0, 6, "gain"),
+        Widget::number(0, 7, "gain"),
     ];
     let module = ModuleDescriptor {
-        panel: Panel::new(8, 8, &TWINS),
+        panel: Panel::new(8, 10, &TWINS),
         ..NAMED
     };
     assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
@@ -863,14 +1021,14 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
         match kind {
             WidgetKind::Knob
             | WidgetKind::Fader { .. }
-            | WidgetKind::Number
+            | WidgetKind::Number { .. }
             | WidgetKind::Toggle
-            | WidgetKind::Radio
             | WidgetKind::Select
-            | WidgetKind::Segmented { .. }
             | WidgetKind::XyPad { .. }
-            | WidgetKind::Range { .. } => true,
+            | WidgetKind::Range { .. }
+            | WidgetKind::Crossings { .. } => true,
             WidgetKind::Light
+            | WidgetKind::Ring { .. }
             | WidgetKind::Readout { .. }
             | WidgetKind::Meter
             | WidgetKind::Scope
@@ -883,43 +1041,55 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::Curve { .. }
             | WidgetKind::GridShow
             | WidgetKind::ChordField { .. }
-            | WidgetKind::Button { .. } => false,
+            | WidgetKind::Button { .. }
+            | WidgetKind::Keys { .. } => false,
         }
     }
     fn sample(_: &[f32], x: f32, _: f32) -> f32 {
         x
     }
-    static GRID: GridSpec = GridSpec {
-        lanes: &[GridLane::new("Kick")],
-        across: 4,
-    };
+    static GRID: GridSpec = GridSpec::new(&[GridLane::new("Kick")], 4);
     static CURVE: crate::CurveWidget = crate::CurveWidget::new(9, 6, "time", "level");
     // A face needs a face description of its own; its arm above still
     // makes it choose.
     for kind in [
         WidgetKind::Knob,
-        WidgetKind::Fader { vertical: true },
-        WidgetKind::Number,
+        WidgetKind::Fader {
+            vertical: true,
+            meters: None,
+        },
+        WidgetKind::Number { symbol: None },
         WidgetKind::Toggle,
-        WidgetKind::Radio,
         WidgetKind::Select,
         WidgetKind::GridShow,
         WidgetKind::ChordField {
             field: crate::ChordField::Root,
         },
-        WidgetKind::Segmented { width: 6 },
-        WidgetKind::XyPad { y: "y" },
+        WidgetKind::XyPad { y: "y", corners: None },
         WidgetKind::Range {
             high: "high",
             vertical: false,
         },
         WidgetKind::Light,
-        WidgetKind::Readout { width: 3, text: None },
+        WidgetKind::Readout {
+            width: 3,
+            height: 2,
+            text: None,
+            empty: None,
+            status: None,
+            strip: false,
+        },
         WidgetKind::Meter,
         WidgetKind::Scope,
         WidgetKind::LevelHistory,
         WidgetKind::Spectrum,
-        WidgetKind::XyScope { y: "y" },
+        WidgetKind::XyScope {
+            y: "y",
+            trail: None,
+            unipolar: false,
+            dots: false,
+            state: false,
+        },
         WidgetKind::Shape {
             width: 6,
             label: "Shape",
@@ -930,6 +1100,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             mode: "mode",
             hold: "hold",
         },
+        WidgetKind::Keys { octave: "octave" },
         WidgetKind::Grid { spec: &GRID },
         WidgetKind::Curve { spec: &CURVE },
     ] {
@@ -1023,222 +1194,329 @@ fn a_picker_and_a_chord_list_equal_themselves() {
     assert_ne!(WidgetKind::GridShow, WidgetKind::Select);
 }
 
-/// A taps face's time for the registry tests: one second, never held.
-fn one_second(_: &[f32], _: crate::Tempo, _: f64) -> (f64, bool) {
-    (1.0, false)
+/// An XY scope's trail is its cycles over the rate, held from 20 ms to 60 s,
+/// and a rate that is not a positive number gives the longest window.
+#[test]
+fn an_xy_trail_is_held_in_its_window() {
+    let trail = XyTrail {
+        rate: "rate",
+        cycles: 16,
+    };
+    assert_eq!(trail.seconds(0.5), 32.0);
+    assert_eq!(trail.seconds(0.01), XY_LONGEST_TRAIL);
+    assert_eq!(trail.seconds(10_000.0), XY_SHORTEST_TRAIL);
+    assert_eq!(trail.seconds(0.0), XY_LONGEST_TRAIL);
+    assert_eq!(trail.seconds(f32::NAN), XY_LONGEST_TRAIL);
+    let widget = Widget::xy_scope(0, 0, "x", "y").trail_cycles("rate", 16);
+    assert_eq!(
+        widget.kind,
+        WidgetKind::XyScope {
+            y: "y",
+            trail: Some(trail),
+            unipolar: false,
+            dots: false,
+            state: false
+        }
+    );
 }
 
-/// A taps face's picture for the registry tests: nothing.
-fn no_stems(_: &[f32], _: crate::Tempo, _: f64) -> crate::TapsPicture {
-    crate::TapsPicture::default()
+/// Twelve transient whole-number holds from 0 to 1, named `key1` on.
+const fn hold(name: &'static str) -> ParamSpec {
+    param(name, 0.0, 1.0, 0.0, "").integer().transient()
 }
 
-/// A choice's place for the registry tests: its index in seconds.
-fn by_index(_: &[f32], _: crate::Tempo, index: usize) -> f64 {
-    index as f64
-}
-
-/// A taps face's line for the registry tests.
-fn no_words(_: &PanelRead<'_>) -> String {
-    String::new()
-}
-
-/// The parameters of a module with a taps face: a time, a choice of note,
-/// and a level.
-static TAPS_PARAMS: [ParamSpec; 3] = [
-    param("time", 0.001, 2.0, 0.5, "s"),
-    param("note", 0.0, 1.0, 0.0, "").integer().choices(&["1/4", "1/8"]),
-    param("feedback", 0.0, 100.0, 50.0, "%"),
+/// The parameters of a module with a Keys widget: an octave, then 12 holds.
+static KEY_PARAMS: [ParamSpec; 13] = [
+    param("octave", -4.0, 4.0, 0.0, "").integer(),
+    hold("key1"),
+    hold("key2"),
+    hold("key3"),
+    hold("key4"),
+    hold("key5"),
+    hold("key6"),
+    hold("key7"),
+    hold("key8"),
+    hold("key9"),
+    hold("key10"),
+    hold("key11"),
+    hold("key12"),
 ];
 
-/// The display a taps face reads: the time the module uses now.
-static TIME_NOW: [DisplaySpec; 1] = [DisplaySpec {
-    name: "time_now",
-    label: "Time now",
-    description: "The time read now.",
-    kind: DisplayKind::Level,
-    range: DisplayRange::UNIT,
-    text: None,
-}];
-
-/// [`TAPS`] with its Note handle as a level handle, which the registry
-/// refuses.
-static LEVEL_NOTE: FaceSpec = FaceSpec {
-    handles: &[Handle::along("time"), Handle::level("note"), Handle::level("feedback")],
-    ..TAPS
-};
-
-/// A taps face with a time, a placed choice, and a level handle.
-static TAPS: FaceSpec = FaceSpec {
-    kind: FaceKind::Taps,
-    handles: &[Handle::along("time"), Handle::along("note"), Handle::level("feedback")],
-    reads: &["time_now"],
-    mode: None,
-    draws: FaceDraw::Taps {
-        time: one_second,
-        stems: no_stems,
-        line: no_words,
-        axis: [0.001, 10.0],
-        beats: false,
-        signed: false,
-        choice_place: Some(by_index),
-    },
-};
-
-/// A taps face's handles: a time in seconds, a choice it places, and a
-/// level, each with one axis. A select twins the choice (module-faces.md,
-/// The taps face, and A choice as a handle's twin).
-#[test]
-fn a_taps_face_takes_a_time_a_placed_choice_and_a_level() {
-    static PANEL: [Widget; 4] = [
-        Widget::face(0, 0, 9, 5, &TAPS),
-        Widget::knob(0, 5, "time"),
-        Widget::select(3, 5, "note"),
-        Widget::knob(0, 8, "feedback"),
-    ];
-    let module = ModuleDescriptor {
-        params: &TAPS_PARAMS,
-        displays: &TIME_NOW,
-        panel: Panel::new(9, 11, &PANEL),
+/// A Keys widget on a module with `params`, binding `first` and `octave`.
+fn keys_module(params: &'static [ParamSpec], first: &'static str, octave: &'static str) -> ModuleDescriptor {
+    let widgets: &'static [Widget] = Box::leak(Box::new([Widget::keys(0, 0, first, octave)]));
+    ModuleDescriptor {
+        params,
+        panel: Panel::new(14, 5, widgets),
         ..NAMED
-    };
+    }
+}
+
+/// A Keys widget binds 12 holds in a run and an octave: the registry takes
+/// it, and finds their indexes. It is no control, so nothing learns,
+/// modulates, or exposes its holds (panel-widgets.md, Keys).
+#[test]
+fn a_keys_widget_binds_twelve_holds_and_an_octave() {
+    let module = keys_module(&KEY_PARAMS, "key1", "octave");
     assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
-    assert!(PANEL[2].is_twin_of("note"));
-    assert!(TAPS.handles[2].level && !TAPS.handles[0].level);
-    assert_eq!(FaceKind::Taps.words(), "taps");
+    let widget = &module.panel.widgets[0];
+    assert_eq!(module.keys_params(widget), Some((1..13, 0)));
+    assert!(!widget.is_control());
+    assert!(!widget.binds("key1") && !widget.binds("octave"));
+    assert_eq!(widget.kind.size(), (14, 5));
+    assert!(module.keys_params(&Widget::knob(0, 0, "octave")).is_none());
 }
 
-/// The registry refuses each kind of bad taps face, with a message that
-/// names it (module-faces.md, The registry checks it).
+/// The registry refuses a Keys widget whose holds are too few, not
+/// transient, or not 0 to 1, or whose octave is missing, not a whole
+/// number, or transient.
 #[test]
-fn the_registry_refuses_each_bad_taps_face() {
-    let refused = |face: &'static FaceSpec, displays: &'static [DisplaySpec], expected: &str| {
-        // One panel per face: the widgets borrow it for 'static.
-        let widgets: &'static [Widget] = Box::leak(Box::new([
-            Widget::face(0, 0, 9, 5, face),
-            Widget::knob(0, 5, "time"),
-            Widget::select(3, 5, "note"),
-            Widget::knob(0, 8, "feedback"),
-        ]));
-        let module = ModuleDescriptor {
-            params: &TAPS_PARAMS,
-            displays,
-            panel: Panel::new(9, 11, widgets),
-            ..NAMED
-        };
-        let error = module.check_panel().unwrap_err();
-        assert!(error.contains("panel widget `face` (taps)"), "{error}");
-        assert!(error.contains(expected), "expected {expected:?} in {error}");
+fn the_registry_refuses_a_keys_widget_that_does_not_fit() {
+    let refused = |module: ModuleDescriptor, why: &str| {
+        let problem = module.check_panel().expect_err(why);
+        assert!(problem.contains("(keys)"), "{why}: {problem}");
     };
-    // An axis with its ends swapped, one at zero, and one not finite.
-    for axis in [[10.0, 0.001], [0.0, 10.0], [0.001, f32::INFINITY]] {
-        let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
-            draws: FaceDraw::Taps {
-                time: one_second,
-                stems: no_stems,
-                line: no_words,
-                axis,
-                beats: false,
-                signed: false,
-                choice_place: Some(by_index),
-            },
-            ..TAPS
-        }));
-        refused(face, &TIME_NOW, "two positive ends");
-    }
-    // No `time_now` read.
-    static NO_READ: FaceSpec = FaceSpec { reads: &[], ..TAPS };
-    refused(&NO_READ, &TIME_NOW, "reads `time_now`");
-    // A level handle with a second axis.
-    static LEVEL_ACROSS: FaceSpec = FaceSpec {
-        handles: &[Handle {
-            along: "feedback",
-            across: Some("time"),
-            level: true,
-        }],
-        ..TAPS
+    refused(keys_module(&KEY_PARAMS, "key2", "octave"), "only 11 holds from key2");
+    refused(keys_module(&KEY_PARAMS, "nothing", "octave"), "no first key");
+    refused(keys_module(&KEY_PARAMS, "key1", "nothing"), "no octave");
+    refused(keys_module(&KEY_PARAMS, "key1", "key1"), "a transient octave");
+    static SAVED: [ParamSpec; 13] = {
+        let mut params = KEY_PARAMS;
+        params[5] = param("key5", 0.0, 1.0, 0.0, "").integer();
+        params
     };
-    refused(&LEVEL_ACROSS, &TIME_NOW, "a level handle moves up and down only");
-    // A time handle with a second axis.
-    static TIME_ACROSS: FaceSpec = FaceSpec {
-        handles: &[Handle::both("time", "feedback")],
-        ..TAPS
+    refused(keys_module(&SAVED, "key1", "octave"), "a saved hold");
+    static WIDE: [ParamSpec; 13] = {
+        let mut params = KEY_PARAMS;
+        params[12] = param("key12", 0.0, 2.0, 0.0, "").integer().transient();
+        params
     };
-    refused(&TIME_ACROSS, &TIME_NOW, "handles have one axis");
-    // A handle along something that is no time, choice, or level.
-    static PERCENT: FaceSpec = FaceSpec {
-        handles: &[Handle::along("feedback")],
-        ..TAPS
+    refused(keys_module(&WIDE, "key1", "octave"), "a hold up to 2");
+    static SMOOTH: [ParamSpec; 13] = {
+        let mut params = KEY_PARAMS;
+        params[0] = param("octave", -4.0, 4.0, 0.0, "");
+        params
     };
-    refused(&PERCENT, &TIME_NOW, "a time in seconds, a placed choice, or a level");
-    // A choice handle with nothing to place it.
-    static UNPLACED: FaceSpec = FaceSpec {
-        draws: FaceDraw::Taps {
-            time: one_second,
-            stems: no_stems,
-            line: no_words,
-            axis: [0.001, 10.0],
-            beats: false,
-            signed: false,
-            choice_place: None,
-        },
-        ..TAPS
-    };
-    refused(&UNPLACED, &TIME_NOW, "gives each choice a place");
-    // A face that places choices, with no handle on one.
-    static NO_CHOICE: FaceSpec = FaceSpec {
-        handles: &[Handle::along("time"), Handle::level("feedback")],
-        ..TAPS
-    };
-    refused(&NO_CHOICE, &TIME_NOW, "no handle is on a choice");
-    // A choice handle with a knob twin, and with none.
-    for twin in [Widget::knob(3, 5, "note"), Widget::knob(3, 5, "time")] {
-        let widgets: &'static [Widget] = Box::leak(Box::new([
-            Widget::face(0, 0, 9, 5, &TAPS),
-            Widget::knob(0, 5, "time"),
-            twin,
-            Widget::knob(0, 8, "feedback"),
-        ]));
-        let module = ModuleDescriptor {
-            params: &TAPS_PARAMS,
-            displays: &TIME_NOW,
-            panel: Panel::new(9, 11, widgets),
-            ..NAMED
-        };
-        let error = module.check_panel().unwrap_err();
-        assert!(error.contains("a choice's twin is a select"), "{error}");
-    }
-    // A choice handle with its select and a knob on it too, the knob first:
-    // the knob would be its twin, so the panel is refused.
-    let widgets: &'static [Widget] = Box::leak(Box::new([
-        Widget::face(0, 0, 9, 5, &TAPS),
-        Widget::knob(0, 5, "time"),
-        Widget::knob(3, 5, "note"),
-        Widget::select(5, 5, "note"),
-        Widget::knob(0, 8, "feedback"),
-    ]));
-    let module = ModuleDescriptor {
-        params: &TAPS_PARAMS,
-        displays: &TIME_NOW,
-        panel: Panel::new(9, 11, widgets),
-        ..NAMED
-    };
-    let error = module.check_panel().unwrap_err();
-    assert!(error.contains("its select alone"), "{error}");
-    // A choice as a level handle: it would move up and down, never to its
-    // place, so the face is refused.
-    let widgets: &'static [Widget] = Box::leak(Box::new([
-        Widget::face(0, 0, 9, 5, &LEVEL_NOTE),
-        Widget::knob(0, 5, "time"),
-        Widget::select(3, 5, "note"),
-        Widget::knob(0, 8, "feedback"),
-    ]));
-    let module = ModuleDescriptor {
-        params: &TAPS_PARAMS,
-        displays: &TIME_NOW,
-        panel: Panel::new(9, 11, widgets),
-        ..NAMED
-    };
-    let error = module.check_panel().unwrap_err();
-    assert!(error.contains("never a level handle"), "{error}");
+    refused(keys_module(&SMOOTH, "key1", "octave"), "a smooth octave");
 }
+
+/// A body face glows with a parameter that its module has, and two faces that glow
+/// with different ones are not the same.
+#[test]
+fn a_body_glows_with_a_parameter_it_has() {
+    const fn display(name: &'static str) -> DisplaySpec {
+        DisplaySpec {
+            name,
+            label: "Swing",
+            description: "How it moves.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        }
+    }
+    static READS: [DisplaySpec; 2] = [display("swing"), display("rings")];
+    const fn body(glow: &'static str) -> FaceSpec {
+        FaceSpec {
+            kind: FaceKind::Body,
+            handles: &[],
+            reads: &["swing", "rings"],
+            draws: FaceDraw::Body {
+                shape: |_| crate::BodyShape::String,
+                place: |_| 0.5,
+                glow: Some(glow),
+                swing: "swing",
+                rings: "rings",
+                rattle: None,
+                moves: None,
+                words: |_| crate::BodyWords::Time("Rings"),
+            },
+            ..FACE
+        }
+    }
+    static HAS: FaceSpec = body("gain");
+    static LACKS: FaceSpec = body("nothing");
+    static HAS_PANEL: [Widget; 2] = [Widget::face(0, 0, 8, 4, &HAS), Widget::knob(0, 4, "gain")];
+    static LACKS_PANEL: [Widget; 2] = [Widget::face(0, 0, 8, 4, &LACKS), Widget::knob(0, 4, "gain")];
+    static GAINS: [ParamSpec; 1] = [GAIN];
+    let check = |widgets: &'static [Widget]| {
+        ModuleDescriptor {
+            params: &GAINS,
+            panel: Panel::new(15, 7, widgets),
+            displays: &READS,
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&HAS_PANEL), Ok(()));
+    let error = check(&LACKS_PANEL).unwrap_err();
+    assert!(error.contains("glows with `nothing`: no such parameter"), "{error}");
+    assert!(HAS.draws == HAS.draws && HAS.draws != LACKS.draws);
+}
+
+/// An empty contour, for the title band tests.
+fn no_contour(_: &[f32]) -> crate::descriptor::Contour {
+    crate::descriptor::Contour::new(1.0)
+}
+
+/// A contour face with a title band three units tall, and no handles.
+static BANDED: FaceSpec = FaceSpec {
+    kind: FaceKind::Contour,
+    handles: &[],
+    reads: &["place"],
+    mode: None,
+    draws: FaceDraw::Contour(crate::descriptor::ContourDraw {
+        contour: no_contour,
+        parts: &[],
+        place: "place",
+        band: 3,
+        level: None,
+    }),
+};
+
+/// A control may stand in a contour face's title band, and nowhere else on
+/// a face: below the band, half out of it, or on a face with no band, the
+/// registry refuses it (module-faces.md, The contour form).
+#[test]
+fn a_control_stands_on_a_face_only_in_its_title_band() {
+    static PLACE: [DisplaySpec; 1] = [DisplaySpec {
+        name: "place",
+        label: "Place",
+        description: "Where the contour is.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    }];
+    let check = |widgets: &'static [Widget]| {
+        ModuleDescriptor {
+            params: &[GAIN, CUTOFF],
+            panel: Panel::new(15, 9, widgets),
+            displays: &PLACE,
+            ..NAMED
+        }
+        .check_panel()
+    };
+    static IN_BAND: [Widget; 3] = [
+        Widget::knob(0, 0, "gain"),
+        Widget::face(0, 0, 15, 6, &BANDED),
+        Widget::knob(12, 0, "cutoff"),
+    ];
+    assert_eq!(check(&IN_BAND), Ok(()));
+    // Refused, by the overlap or by the reading order, naming the control.
+    let refused = |widgets: &'static [Widget]| {
+        let error = check(widgets).unwrap_err();
+        assert!(
+            error.contains("overlaps `face`") || error.contains("control `gain` sits above or beside the face"),
+            "{error}"
+        );
+    };
+    static BELOW: [Widget; 2] = [Widget::face(0, 0, 15, 6, &BANDED), Widget::knob(0, 3, "gain")];
+    refused(&BELOW);
+    static ACROSS: [Widget; 2] = [Widget::face(0, 0, 15, 6, &BANDED), Widget::knob(0, 1, "gain")];
+    refused(&ACROSS);
+    static NO_BAND: [Widget; 3] = [
+        Widget::face(0, 0, 15, 6, &FACE),
+        Widget::knob(0, 0, "gain"),
+        Widget::knob(3, 6, "cutoff"),
+    ];
+    refused(&NO_BAND);
+}
+
+/// A bar face that reads its `place` and `running` and stands for a
+/// trigger display.
+static BAR: FaceSpec = FaceSpec {
+    kind: FaceKind::Bar,
+    handles: &[],
+    reads: &["place", "running"],
+    mode: None,
+    draws: FaceDraw::Bar(crate::descriptor::BarDraw::Transport {
+        place: "place",
+        running: "running",
+        beat: Some("beat"),
+    }),
+};
+
+/// The registry takes a bar face that reads what it draws and stands for
+/// a trigger display, and refuses one that does not read its place, or
+/// that stands for a level (module-faces.md, The bar form).
+#[test]
+fn a_bar_face_reads_its_place_and_stands_for_a_trigger() {
+    /// One test display value.
+    const fn spec(name: &'static str, kind: DisplayKind) -> DisplaySpec {
+        DisplaySpec {
+            name,
+            label: name,
+            description: "A test value.",
+            kind,
+            range: DisplayRange::UNIT,
+            text: None,
+        }
+    }
+    /// The Transport's three display values; `beat` of the given kind.
+    const fn displays(beat: DisplayKind) -> [DisplaySpec; 3] {
+        [
+            spec("place", DisplayKind::Level),
+            spec("running", DisplayKind::Level),
+            spec("beat", beat),
+        ]
+    }
+    static TRIGGER: [DisplaySpec; 3] = displays(DisplayKind::Trigger);
+    static LEVEL: [DisplaySpec; 3] = displays(DisplayKind::Level);
+    static ON_BAR: [Widget; 1] = [Widget::face(0, 0, 12, 4, &BAR)];
+    static ON_BLIND: [Widget; 1] = [Widget::face(0, 0, 12, 4, &BLIND)];
+    static BLIND: FaceSpec = FaceSpec {
+        reads: &["running"],
+        ..BAR
+    };
+    let check = |widgets: &'static [Widget], displays: &'static [DisplaySpec]| {
+        ModuleDescriptor {
+            panel: Panel::new(12, 4, widgets),
+            displays,
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&ON_BAR, &TRIGGER), Ok(()));
+    let error = check(&ON_BAR, &LEVEL).unwrap_err();
+    assert!(error.contains("must be a trigger display"), "{error}");
+    let error = check(&ON_BLIND, &TRIGGER).unwrap_err();
+    assert!(error.contains("so it must read it"), "{error}");
+}
+
+/// A joined box is a number or a select list followed by one just to its
+/// right, as tall, with no caption; the registry refuses any other pair
+/// (panel-widgets.md, Joined boxes).
+#[test]
+fn a_joined_box_needs_its_partner_beside_it() {
+    let check = |widgets: &'static [Widget]| {
+        ModuleDescriptor {
+            params: &[GAIN, CUTOFF],
+            panel: Panel::new(8, 3, widgets),
+            ..NAMED
+        }
+        .check_panel()
+    };
+    static JOINED: [Widget; 2] = [
+        Widget::number(0, 0, "gain").captioned("Both").joined("/").wide(4),
+        Widget::number(4, 0, "cutoff").captioned("").wide(4),
+    ];
+    assert_eq!(check(&JOINED), Ok(()));
+    static CAPTIONED: [Widget; 2] = [
+        Widget::number(0, 0, "gain").joined("/").wide(4),
+        Widget::number(4, 0, "cutoff").wide(4),
+    ];
+    static APART: [Widget; 2] = [
+        Widget::number(0, 0, "gain").joined("/").wide(3),
+        Widget::number(4, 0, "cutoff").captioned("").wide(4),
+    ];
+    static ALONE: [Widget; 1] = [Widget::number(0, 0, "gain").joined("/").wide(4)];
+    static KNOB: [Widget; 2] = [
+        Widget::knob(0, 0, "gain").joined("/"),
+        Widget::number(3, 0, "cutoff").captioned("").wide(4),
+    ];
+    for widgets in [&CAPTIONED[..], &APART[..], &ALONE[..], &KNOB[..]] {
+        let error = check(widgets).unwrap_err();
+        assert!(error.contains("a joined box"), "{error}");
+    }
+}
+
+mod taps_faces;

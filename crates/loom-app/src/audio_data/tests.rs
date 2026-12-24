@@ -1,10 +1,13 @@
 mod amount;
+mod builds;
 mod clipboard;
 mod drawn;
 mod encoded;
+mod lfo;
 mod messages;
 mod one_count;
 mod rate;
+mod table;
 mod undo;
 
 use super::*;
@@ -13,7 +16,9 @@ use crate::files::fake;
 use crate::tests::app_args;
 use crate::ui_test::Ui;
 use crate::{Message as AppMessage, Source};
+use loom_core::{data_index, param};
 use loom_host_desktop::audio_file::{Limit, Limits};
+use loom_modules::{filter, test_modules};
 use loom_test::TempDir;
 use loom_ui::Effect;
 use loom_ui_core::Key;
@@ -45,7 +50,7 @@ fn app() -> App {
 /// The app with one `test.data`, saved in memory: nothing to undo.
 pub(crate) fn app_with_module() -> (App, ModuleId) {
     let mut app = app();
-    let module = app.session.controller.add_module("test.data").unwrap();
+    let module = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     app.session.edits.history.clear();
     app.session.edits.history.mark_saved();
@@ -177,8 +182,10 @@ fn a_load_is_one_step() {
 /// A wavetable's row counts frames of its own length, not the slot's.
 #[test]
 fn a_wavetable_row_counts_its_own_frames() {
-    let (mut app, module) = app_with_module();
-    let slot = loom_modules::test_modules::DATA.data_index("wavetable").unwrap();
+    let (mut app, _) = app_with_module();
+    let module = app.session.controller.add_module(&test_modules::WAVETABLE).unwrap();
+    app.commit();
+    let slot = data_index!(test_modules::WAVETABLE, "wavetable");
     let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(Some(1_024));
     app.session
         .controller
@@ -186,6 +193,30 @@ fn a_wavetable_row_counts_its_own_frames() {
         .unwrap();
     let rows = rows(&mut app, module);
     assert!(rows.contains(&("4 frames, mono".to_string(), false)), "{rows:?}");
+}
+
+/// A table put in a wavetable slot has its levels built off the UI thread,
+/// and then plays them; a slot at its default plays Basic, which the app built
+/// for it (`docs/design/wavetables.md`, rules 13, 14, and 22).
+#[test]
+fn a_new_table_has_its_levels_built() {
+    let (mut app, _) = app_with_module();
+    let module = app.session.controller.add_module(&test_modules::WAVETABLE).unwrap();
+    app.commit();
+    let _ = app.send(AppMessage::Tick);
+    assert!(app.session.controller.levels_to_build().is_empty(), "Basic plays");
+    let slot = data_index!(test_modules::WAVETABLE, "wavetable");
+    let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(Some(2_048));
+    app.session
+        .controller
+        .set_data(module, slot, SlotData::Buffer(Arc::new(audio)))
+        .unwrap();
+    assert_eq!(app.session.controller.levels_to_build().len(), 1);
+    let _ = app.send(AppMessage::Tick);
+    assert!(app.session.controller.levels_to_build().is_empty(), "the table plays");
+    assert!(
+        app.session.audio.job.is_none() && app.session.audio.unbuilt.is_empty() && app.session.audio.builds.is_empty()
+    );
 }
 
 /// What was changed on the way in is said: a cut, a mix to mono, and samples
@@ -309,7 +340,7 @@ fn edits_go_on_while_a_file_loads() {
     load(&mut app, module, 0, &kick(&dir));
     assert_eq!(fake::asked(), [], "one load per slot at a time");
     app.edit(|app| {
-        app.session.controller.add_module("test.data").unwrap();
+        app.session.controller.add_module(&test_modules::DATA).unwrap();
         app.commit();
     });
     assert_eq!(undo_name(&app).unwrap(), "add Test Data");
@@ -462,7 +493,7 @@ fn the_inspector_row_loads_audio() {
         path: dir.join("snare.wav"),
         module,
         index: 0,
-        descriptor: &loom_modules::test_modules::DATA,
+        descriptor: &test_modules::DATA,
     });
     ui.app_mut().session.edits.start_gesture();
     ui.app_mut().session.audio.arrived = Some(Box::new(Arrived {
@@ -480,6 +511,7 @@ fn the_inspector_row_loads_audio() {
                 max_seconds: 1.0,
                 frame_length: None,
                 wavetable: false,
+                files: true,
             },
             memory: 0,
         },
@@ -536,7 +568,7 @@ fn audio_that_loads_is_no_change_to_autosave() {
         app.replace(Source::File(&path));
         if edited {
             app.edit(|app| {
-                app.session.controller.add_module("test.data").unwrap();
+                app.session.controller.add_module(&test_modules::DATA).unwrap();
                 app.commit();
             });
         }
@@ -552,9 +584,7 @@ fn audio_that_loads_is_no_change_to_autosave() {
 fn with_front_panel(path: &Path, exposed: &str, panel: &str) {
     let text = std::fs::read_to_string(path).unwrap();
     let mut patch = loom_patch::Patch::from_ron(&text).unwrap();
-    patch
-        .modules
-        .push(loom_patch::PatchModule::new(2, "loom.filter.multimode@2"));
+    patch.modules.push(loom_patch::PatchModule::new(2, filter::SVF.kind()));
     patch.exposed = ron::from_str(exposed).unwrap();
     patch.panel = Some(ron::from_str(panel).unwrap());
     std::fs::write(path, patch.to_ron().unwrap()).unwrap();
@@ -588,8 +618,7 @@ fn a_front_panel_and_audio_do_not_touch_each_other() {
     assert!(!app.unsaved());
 
     // One more item on the panel, then other audio: two steps.
-    let svf = app.session.controller.graph().node(ModuleId(2)).unwrap();
-    let resonance = svf.descriptor.param_index("resonance").unwrap();
+    let resonance = param!(filter::SVF, "resonance").index();
     app.expose(2, resonance);
     assert_eq!(front_panel(&app).len(), 2, "{}", app.alerts.status());
     load(&mut app, ModuleId(6), 0, &kick(&dir));
@@ -707,7 +736,7 @@ fn a_refused_file_is_tried_once() {
     let arrived = Arrived {
         session: app.session.id,
         job,
-        result: Ok(empty),
+        result: Ok(Done::loaded(empty)),
     };
     let next = held_work(&mut app, AppMessage::AudioData(Message::Arrived(Box::new(arrived))));
     assert!(next.is_empty(), "it is not tried again");
@@ -813,7 +842,7 @@ fn stepped_app(capacity: usize) -> (App, ModuleId, loom_host_desktop::Tape) {
     };
     let mut app = crate::tests::app_with_engine(config);
     let mut parts = create_engine(crate::registry(true), config);
-    let module = parts.controller.add_module("test.data").unwrap();
+    let module = parts.controller.add_module(&test_modules::DATA).unwrap();
     parts.controller.commit().unwrap();
     parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
     let tape = crate::tests::start_stepped_engine(&mut app, parts);
@@ -851,7 +880,7 @@ fn a_patch_s_audio_is_counted_by_place() {
     let one = app.audio_count().amounts;
     assert_eq!((one.originals, one.places), (460_800, 1));
     assert!(one.files > 0 && one.converted == 0);
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     let held = SlotData::Buffer(Arc::clone(&audio));
     app.session.controller.set_data(other, 0, held).unwrap();
     assert_eq!(app.audio_count().amounts, one.plus(one));
@@ -863,7 +892,7 @@ fn a_patch_s_audio_is_counted_by_place() {
 fn a_full_patch_refuses_more_audio() {
     let dir = TempDir::new("audio-full");
     let (mut app, module) = app_with_module();
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     load(&mut app, module, 0, &kick(&dir));
     let bytes = app.audio_count().amounts.files;
@@ -920,7 +949,7 @@ fn a_patch_saved_at_its_limit_opens_whole() {
     let mut app = app();
     hold_at_most(&mut app, 2 * 460_800);
     let modules: Vec<ModuleId> = (0..3)
-        .map(|_| app.session.controller.add_module("test.data").unwrap())
+        .map(|_| app.session.controller.add_module(&test_modules::DATA).unwrap())
         .collect();
     app.commit();
     for &module in &modules {
@@ -984,7 +1013,7 @@ pub(crate) fn saved_song(dir: &Path, name: &str) -> PathBuf {
     let mut app = app();
     app.session
         .controller
-        .add_module_with_id(ModuleId(6), "test.data")
+        .add_module_with_id(ModuleId(6), &test_modules::DATA)
         .unwrap();
     app.commit();
     load(&mut app, ModuleId(6), 0, &kick(dir));

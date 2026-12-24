@@ -52,6 +52,16 @@ impl Color {
     pub const fn rgba8(r: u8, g: u8, b: u8, a: f32) -> Self {
         Self::rgba(channel(r), channel(g), channel(b), a)
     }
+
+    /// This colour at `share` of its opacity, from 0 (clear) to 1 (as it
+    /// is): for something that fades in or out.
+    #[must_use]
+    pub const fn faded(self, share: f32) -> Self {
+        Self {
+            a: self.a * share,
+            ..self
+        }
+    }
 }
 
 /// An 8-bit channel as a fraction of full: 0 gives 0.0 and 255 gives 1.0.

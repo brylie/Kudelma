@@ -1,5 +1,10 @@
 //! The lights, readouts, meters, and scopes of a tile, and what each reads.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
+
 use super::*;
 
 /// A display on a tile, with the module it reads.
@@ -152,7 +157,7 @@ pub(super) fn front_limit_of(hierarchy: &Hierarchy, tile: ModuleId, name: &str, 
     let (min, max) = hierarchy.exposed_target(surface, item)?.range?;
     let cuts = min > spec.min || max < spec.max;
     cuts.then(|| {
-        let text = |value| crate::param::format(spec, value);
+        let text = |value| crate::param::range_end(spec, value);
         format!("{} to {}", text(min), text(max))
     })
 }
@@ -268,9 +273,9 @@ pub fn surface_display<'a>(
         WidgetKind::Light => Widget::light(0, 0, name),
         // A readout keeps the module's own text, as on its own tile
         // (panel-widgets.md, Readout).
-        WidgetKind::Readout { width, .. } => match own_readout_text(d, name) {
-            Some(text) => Widget::readout_text(0, 0, width, name, text),
-            None => Widget::readout(0, 0, width, name),
+        WidgetKind::Readout { width, height, .. } => match own_readout_text(d, name) {
+            Some(text) => Widget::readout_text(0, 0, width, name, text).tall(height),
+            None => Widget::readout(0, 0, width, name).tall(height),
         },
         WidgetKind::Meter => Widget::meter(0, 0, name),
         WidgetKind::Scope => Widget::scope(0, 0, name),

@@ -102,9 +102,20 @@ pub(crate) struct PatchSession {
     /// input. When the cable goes, the Run toggle takes the state the input
     /// left (clock.md, Starting and stopping).
     pub(crate) run_driven: bool,
+    /// The patch shows one module on purpose: the module view's
+    /// (`--module`) or a module sheet's. Its canvas never says how to add a
+    /// module (`App::level_is_new`). A new patch is a new session, so it
+    /// starts false.
+    pub(crate) one_module: bool,
     pub(crate) scene: Scene,
+    /// Icons view's map of the level on screen, while one is wanted
+    /// (zoom-to-icons.md).
+    pub(crate) icons: crate::canvas::icons::Icons,
     /// The Panel pane's panel, and what is held in it.
     pub(crate) pane: crate::pane::Pane,
+    /// The larger view of a curve or a step grid, and its scene
+    /// (panel-widgets.md, Larger view).
+    pub(crate) larger: crate::larger::Larger,
     /// The buttons held down now.
     pub(crate) holds: Vec<crate::holds::Hold>,
     pub(crate) patch_map: crate::patch_map::PatchMap,
@@ -139,6 +150,9 @@ pub(crate) struct PatchSession {
     /// The live positions taken at the last 250 ms boundary, while motion is
     /// reduced (module-faces.md, Reduced motion). Empty in full motion.
     pub(crate) held_positions: scene::HeldPositions,
+    /// The cycle each capturing waveform face last received, as it draws
+    /// it, by (module, widget) (`wave_capture.rs`).
+    pub(crate) wave_captures: BTreeMap<(u32, usize), Vec<[f32; 2]>>,
     /// Latest level of each meter probe.
     pub(crate) meter_levels: std::collections::HashMap<ProbeId, crate::live::Level>,
     /// Each meter's clip light and peak hold. By widget, not by probe, because
@@ -156,6 +170,8 @@ pub(crate) struct PatchSession {
     pub(crate) line_lasts: BTreeMap<loom_core::OutputRef, f32>,
     /// The 250 ms boundaries those steps fall on.
     pub(crate) line_step: crate::motion::Gate,
+    /// The 250 ms boundaries the time traces' live words are said on.
+    pub(crate) trace_words: crate::motion::Gate,
     /// The tempo the taps faces draw at, which a live change moves at most
     /// every 100 ms (module-faces.md, The taps face, Drawing).
     pub(crate) face_tempo: crate::faces::FaceTempo,
@@ -314,6 +330,7 @@ impl PatchSession {
             level: ModulePath::root(),
             cameras: BTreeMap::new(),
             level_key: 0,
+            icons: crate::canvas::icons::Icons::default(),
             retry_commit: None,
             grid: crate::grid_edits::GridSend::default(),
             clipboard_write: None,
@@ -332,8 +349,10 @@ impl PatchSession {
             learn: learn::Learn::default(),
             matrix: matrix::State::default(),
             run_driven,
+            one_module: false,
             scene,
             pane: crate::pane::Pane::default(),
+            larger: crate::larger::Larger::default(),
             holds: Vec::new(),
             patch_map,
             outline: crate::outline::State::default(),
@@ -346,11 +365,13 @@ impl PatchSession {
             face_ranges: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
             held_positions: scene::HeldPositions::default(),
+            wave_captures: BTreeMap::new(),
             meter_levels: std::collections::HashMap::new(),
             clip_holds: clip::ClipHolds::default(),
             count_resets: BTreeMap::new(),
             line_lasts: BTreeMap::new(),
             line_step: crate::motion::Gate::default(),
+            trace_words: crate::motion::Gate::default(),
             face_tempo: crate::faces::FaceTempo::default(),
             ring_steps: crate::faces::phase_ring::RingSteps::default(),
             traces: loom_canvas::ScopeTraces::new(),
@@ -362,11 +383,7 @@ impl PatchSession {
             engine: EngineLink {
                 stream: stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
                 monitor: monitor::Monitor::new(telemetry, sample_rate, generation),
-                live: {
-                    let mut live = Live::showing_activity();
-                    live.set_activity(rig.store.saved().show_activity);
-                    live
-                },
+                live: Live::with_activity(rig.store.saved().show_activity),
                 midi,
                 holding: false,
                 control_seen: None,
@@ -402,16 +419,16 @@ impl PatchSession {
         self.grid_cells.get(tile, widget)
     }
 
-    /// Adds a module of `kind` to the shown level, with its id from the
+    /// Adds a module of type `descriptor` to the shown level, with its id from the
     /// hierarchy's table: the only way the app gives out a module id
     /// (ADR-0039, invariant 1). The caller places it and commits.
-    pub(crate) fn new_module(&mut self, kind: &str) -> Result<ModuleId, String> {
+    pub(crate) fn new_module(&mut self, descriptor: &'static loom_core::ModuleDescriptor) -> Result<ModuleId, String> {
         // A module added straight to the controller (tests, generated
         // patches) is a top-level module the table must know first.
         self.hierarchy.adopt(self.controller.graph());
         let (_, id) = self.hierarchy.new_module(&self.level).map_err(|e| e.to_string())?;
         self.controller
-            .add_module_with_id(id, kind)
+            .add_module_with_id(id, descriptor)
             .map_err(|e| e.to_string())?;
         Ok(id)
     }

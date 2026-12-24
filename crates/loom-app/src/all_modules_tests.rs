@@ -1,22 +1,22 @@
-//! `examples/dev/all-modules.ron` is written from the registry, never by
-//! hand (CONTRIBUTING.md, Lists Git can merge). It holds every built-in
-//! module the browser offers, once, set by set in
+//! The all-modules patch is built from the registry, never by hand. It
+//! holds every built-in module the browser offers, once, set by set in
 //! [`loom_modules::MODULE_SETS`] order, with no tile over another, so panel
 //! layouts can be checked side by side (panels.md, Panel layout).
 //!
-//! The check fails while the file is out of date. Write it again with
-//! `mise run all-modules-patch`, which runs this check with
-//! `LOOM_UPDATE_ALL_MODULES=1`. A merge conflict in the file is fixed the
-//! same way.
+//! The patch is not committed, because every new module changed it and
+//! parallel pull requests kept conflicting there. Tests build it in memory
+//! with [`all_modules_file`]. `mise run all-modules-patch` writes it to
+//! `examples/dev/all-modules.ron`, which Git ignores, to open in the app.
 
 use loom_canvas::GRID;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-/// Set to 1 to write the patch on purpose.
-const UPDATE: &str = "LOOM_UPDATE_ALL_MODULES";
+/// Set to 1 to write the patch to [`PATH`].
+const WRITE: &str = "LOOM_WRITE_ALL_MODULES";
 
-/// The patch, from the crate's folder.
+/// Where `mise run all-modules-patch` writes the patch, from the crate's
+/// folder. Git ignores it.
 const PATH: &str = "../../examples/dev/all-modules.ron";
 
 /// The room between two tiles, in grid units.
@@ -39,8 +39,8 @@ fn patch_text(positions: &[(f32, f32)]) -> String {
     let mut text = String::from(
         "// Every built-in module on a grid, with no cables, to check panel layouts\n\
          // side by side (panels.md, Panel layout). Written by `mise run\n\
-         // all-modules-patch` from the registry, one row per module set: do not\n\
-         // edit it by hand. Render it with:\n\
+         // all-modules-patch` from the registry, one row per module set. Git\n\
+         // ignores it: write it again after adding a module. Render it with:\n\
          //   cargo run --release -p loom-app -- examples/dev/all-modules.ron --screenshot /tmp/all.png\n\
          Patch(\n    version: 1,\n    metadata: Metadata(name: \"All modules\"),\n    modules: [\n",
     );
@@ -116,18 +116,24 @@ fn all_modules_patch() -> String {
     patch_text(&positions)
 }
 
-/// The committed patch is the one the registry writes.
+/// The patch written to a new temporary folder, for a test that opens it
+/// in the app. The folder goes away when the returned [`loom_test::TempDir`]
+/// drops, so keep it alive while the app reads the file.
+pub(crate) fn all_modules_file() -> (loom_test::TempDir, std::path::PathBuf) {
+    let dir = loom_test::TempDir::new("all-modules-patch");
+    let path = dir.path().join("all-modules.ron");
+    std::fs::write(&path, all_modules_patch()).unwrap();
+    (dir, path)
+}
+
+/// With `LOOM_WRITE_ALL_MODULES=1`, writes the patch to [`PATH`] for
+/// `mise run all-modules-patch`. Otherwise it only builds the patch, which
+/// the scene and layout tests open through [`all_modules_file`].
 #[test]
-fn all_modules_patch_is_current() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(PATH);
+fn write_all_modules_patch() {
     let made = all_modules_patch();
-    if std::env::var(UPDATE).is_ok_and(|v| v == "1") {
+    if std::env::var(WRITE).is_ok_and(|v| v == "1") {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(PATH);
         std::fs::write(&path, &made).unwrap();
-        return;
     }
-    let committed = std::fs::read_to_string(&path).unwrap_or_default();
-    assert!(
-        committed.replace("\r\n", "\n") == made,
-        "examples/dev/all-modules.ron is out of date: run `mise run all-modules-patch`"
-    );
 }

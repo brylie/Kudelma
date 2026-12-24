@@ -1,5 +1,10 @@
 //! Makes, dissolves, and removes slots.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: the sub-patch hierarchy resolves the port and parameter names its files and edits hold (ADR-0080)"
+)]
+
 use super::*;
 
 impl Hierarchy {

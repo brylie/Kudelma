@@ -38,7 +38,7 @@ Takes the voices of a bundle out on separate outputs, from voice First on. For t
 
 ## Panel
 
-5 by 2 grid units.
+5 by 3 grid units.
 
 - Number: **First** (`first`)
 

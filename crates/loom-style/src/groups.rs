@@ -8,6 +8,7 @@ mod canvas;
 mod chrome;
 mod faces;
 mod icons;
+mod picture;
 mod roles;
 mod surfaces;
 mod swatches;
@@ -15,18 +16,19 @@ mod type_scale;
 
 pub use buttons::{ButtonRole, ButtonState, Buttons};
 pub use canvas::{
-    Badge, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusShape, Hover, Jack, Knob, Map, ModulationLines,
-    PanelEdit, Ring, RowHover, SelectPopup, Selection, Tile, TraceLines, TypedField,
+    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusShape, Hover, Jack, Knob, Map,
+    ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Tile, TraceLines, TypedField,
 };
 pub use chrome::{
-    Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Panels, Radii, Radio, Scroll, Select, Shadow, Slider,
-    Space, Stats, Toolbar, Window,
+    Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Menu, Panels, Radii, Scroll, Select, Shadow, Sidebar,
+    Slider, Space, Stats, Toolbar, Window,
 };
 pub use faces::{
-    CurveLines, CutoffLine, FaceCurve, FaceHandle, FaceLegend, FaceLine, FaceMinimums, FaceRing, FaceTaps, FaceWell,
-    Faces,
+    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceKeys, FaceLamp,
+    FaceLegend, FaceLine, FaceMinimums, FaceRing, FaceTaps, FaceTrace, FaceWell, Faces,
 };
 pub use icons::Icons;
+pub use picture::Picture;
 pub use roles::Roles;
 pub use surfaces::Surfaces;
 pub use swatches::{SwatchBase, Swatches};

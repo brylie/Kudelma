@@ -1,0 +1,45 @@
+// Use the same engine for static readouts and live playback. Build-time reads
+// run synchronously. Each open replaces the patch and its control indices.
+import { readFileSync } from "node:fs";
+
+const engine = new WebAssembly.Module(readFileSync("public/player/loom_web.wasm"));
+const loom = new WebAssembly.Instance(engine).exports;
+
+/** Open a patch and expose the same operations as the audio worklet. */
+export function inspect(patch, example = false) {
+  const write = (bytes) => {
+    const start = loom.web_text(bytes.length);
+    new Uint8Array(loom.memory.buffer, start, bytes.length).set(bytes);
+    return bytes.length;
+  };
+  const read = (size) => Buffer.from(loom.memory.buffer, loom.web_text(0), size).toString();
+  const open = example ? loom.web_open_example : loom.web_open;
+  const refused = open(write(patch), 48000);
+  if (refused) throw new Error(read(refused));
+  return {
+    control(module, param) {
+      const id = loom.web_control(module, write(Buffer.from(param)));
+      if (id === -1 && !example) throw new Error(`Missing ${param} on module ${module}`);
+      return id;
+    },
+    position: loom.web_position,
+    value: (id) => read(loom.web_value(id)),
+    run() {
+      const at = loom.web_run();
+      return new Float32Array(loom.memory.buffer, at, 256);
+    },
+  };
+}
+
+/** The exact slider positions and formatted values saved in the patch. */
+export function preview(path, controls, example = false) {
+  const patch = inspect(readFileSync(`public/${path}`), example);
+  const settings = [];
+  for (const control of controls) {
+    const id = patch.control(control.module, control.param);
+    if (id === -1) continue;
+    settings.push({ ...control, position: patch.position(id), value: patch.value(id) });
+    if (example && settings.length === 4) break;
+  }
+  return settings;
+}

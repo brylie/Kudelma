@@ -32,7 +32,8 @@ use loom_core::signal::GateReader;
 use loom_core::{
     Channels, ChordEntry, ChordField, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange,
     DisplaySpec, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
-    PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, data_index, input_index,
+    output_index, param_index,
 };
 use loom_dsp::voice::{Allocator, MAX_VOICES, Note, NoteId};
 use loom_theory::chord::{self, MAX_NOTES, Pitches, Voicing};
@@ -204,10 +205,13 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
                 4.0,
                 0.0,
             )
-        },
+        }
+        .signed(),
         whole(
             "inversion",
-            "Inversion",
+            // Not "Inversion": the step's own list has that name, and this
+            // one turns every step set to Module setting.
+            "Invert all",
             "How many of the lowest notes move up an octave, for steps set to Module setting.",
             0.0,
             3.0,
@@ -240,29 +244,27 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(ChordPlayer::new())),
     // Counts are Numbers (module audit A-30), in the three columns of the
     // row above; Octave, an amount, is a knob. The chords grid is below.
-    panel: Panel::new(
-        18,
-        18,
-        &[
-            Widget::select(0, 0, "read"),
-            Widget::select(6, 0, "mode"),
-            Widget::number(12, 0, "voices").wide(6),
-            Widget::number(0, 2, "division").wide(6),
-            Widget::number(6, 2, "steps").wide(6),
-            Widget::number(12, 2, "inversion").wide(6),
-            Widget::number(0, 4, "spread").wide(6),
-            Widget::knob(8, 4, "octave"),
-            Widget::light(14, 4, "gate").beside_knobs(),
+    panel: Panel::new(18, 18, &[
+
             // A unit of room above it keeps the grid's focus ring off the
             // knob row (panel-widgets.md, Step grid, Size).
-            Widget::grid(1, 8, "chords", &CHORDS_GRID),
+            Widget::grid(1, 0, "chords", &CHORDS_GRID),
+
             // The chord lists edit the grid's current cell, after it in Tab
             // order (p2-modules.md, The chord picker).
-            Widget::chord_field(0, 14, "chords", ChordField::Root).wide(9),
-            Widget::chord_field(9, 14, "chords", ChordField::Shape).wide(9),
-            Widget::chord_field(0, 16, "chords", ChordField::Inversion).wide(18),
-        ],
-    ),
+            Widget::chord_field(0, 6, "chords", ChordField::Root).wide(9),
+            Widget::chord_field(9, 6, "chords", ChordField::Shape).wide(9),
+            Widget::chord_field(0, 9, "chords", ChordField::Inversion).wide(15),
+            Widget::light(15, 9, "gate"),
+            Widget::select(0, 12, "read"),
+            Widget::number(6, 12, "division").wide(4),
+            Widget::number(10, 12, "steps").wide(4),
+            Widget::number(14, 12, "voices").wide(4),
+            Widget::number(0, 15, "octave").wide(4),
+            Widget::number(4, 15, "inversion").wide(4),
+            Widget::number(8, 15, "spread").wide(4),
+            Widget::select(12, 15, "mode"),
+        ]),
     displays: &[
         DisplaySpec {
             name: "step",
@@ -303,6 +305,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
             }),
             saved: true,
             default: DataDefault::Empty,
+            shown_when: None,
         },
         own_scale_slot(
             "The module's own scale, used when Scale is Own, with one cell per step of the tuning and every note on to start.",
@@ -315,10 +318,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
 /// says, 8 steps across, so the default 4 steps and the library item's 8
 /// show whole on a tile as wide as the others, and the 64 steps the slot
 /// holds scroll.
-static CHORDS_GRID: GridSpec = GridSpec {
-    lanes: &[GridLane::new("Chords").length("steps").playing("step")],
-    across: 8,
-};
+static CHORDS_GRID: GridSpec = GridSpec::new(&[GridLane::new("Chords").length("steps").playing("step")], 8);
 
 /// The `gate` display's value when the lane has no entry.
 const GATE_EMPTY: f32 = -2.0;
@@ -366,29 +366,29 @@ struct ChordPlayer {
 }
 
 impl ChordPlayer {
-    const PHASE_IN: usize = CHORD.input_index("phase").unwrap();
-    const CLOCK_IN: usize = CHORD.input_index("clock").unwrap();
-    const RESET_IN: usize = CHORD.input_index("reset").unwrap();
-    const SELECT_IN: usize = CHORD.input_index("select").unwrap();
-    const GATE_IN: usize = CHORD.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = CHORD.input_index("velocity").unwrap();
-    const LEVEL_IN: usize = CHORD.input_index("level").unwrap();
-    const PITCH_OUT: usize = CHORD.output_index("pitch").unwrap();
-    const GATE_OUT: usize = CHORD.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = CHORD.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = CHORD.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = CHORD.output_index("timbre").unwrap();
-    const READ: usize = CHORD.param_index("read").unwrap();
-    const DIVISION: usize = CHORD.param_index("division").unwrap();
-    const STEPS: usize = CHORD.param_index("steps").unwrap();
-    const OCTAVE: usize = CHORD.param_index("octave").unwrap();
-    const INVERSION: usize = CHORD.param_index("inversion").unwrap();
-    const SPREAD: usize = CHORD.param_index("spread").unwrap();
-    const MODE: usize = CHORD.param_index("mode").unwrap();
-    const SCALE: usize = CHORD.param_index("scale").unwrap();
-    const ROOT: usize = CHORD.param_index("root").unwrap();
-    const CHORDS_DATA: usize = CHORD.data_index("chords").unwrap();
-    const SCALE_DATA: usize = CHORD.data_index("scale").unwrap();
+    const PHASE_IN: usize = input_index!(CHORD, "phase");
+    const CLOCK_IN: usize = input_index!(CHORD, "clock");
+    const RESET_IN: usize = input_index!(CHORD, "reset");
+    const SELECT_IN: usize = input_index!(CHORD, "select");
+    const GATE_IN: usize = input_index!(CHORD, "gate");
+    const VELOCITY_IN: usize = input_index!(CHORD, "velocity");
+    const LEVEL_IN: usize = input_index!(CHORD, "level");
+    const PITCH_OUT: usize = output_index!(CHORD, "pitch");
+    const GATE_OUT: usize = output_index!(CHORD, "gate");
+    const VELOCITY_OUT: usize = output_index!(CHORD, "velocity");
+    const PRESSURE_OUT: usize = output_index!(CHORD, "pressure");
+    const TIMBRE_OUT: usize = output_index!(CHORD, "timbre");
+    const READ: usize = param_index!(CHORD, "read");
+    const DIVISION: usize = param_index!(CHORD, "division");
+    const STEPS: usize = param_index!(CHORD, "steps");
+    const OCTAVE: usize = param_index!(CHORD, "octave");
+    const INVERSION: usize = param_index!(CHORD, "inversion");
+    const SPREAD: usize = param_index!(CHORD, "spread");
+    const MODE: usize = param_index!(CHORD, "mode");
+    const SCALE: usize = param_index!(CHORD, "scale");
+    const ROOT: usize = param_index!(CHORD, "root");
+    const CHORDS_DATA: usize = data_index!(CHORD, "chords");
+    const SCALE_DATA: usize = data_index!(CHORD, "scale");
     /// What a non-finite `select` or `velocity` reads: the port default
     /// (ADR-0043), never a literal.
     const SELECT_DEFAULT: f32 = Self::port_default(Self::SELECT_IN);
@@ -418,6 +418,10 @@ impl ChordPlayer {
     }
 
     /// An input's fixed-value default.
+    #[expect(
+        clippy::panic,
+        reason = "every caller is a constant, so a default that is not a fixed value stops the build"
+    )]
     const fn port_default(port: usize) -> f32 {
         match CHORD.inputs[port].default {
             PortDefault::Value(value) => value,

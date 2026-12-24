@@ -37,21 +37,21 @@ A rise to 1 and a fall back to its input, started by a trigger or looped, that s
 | **Time mode** (`time_mode`) | Seconds or Notes | Seconds | Whether the rise and fall are set in seconds or as notes at the tempo. |
 | **Curve** (`curve`) | -1 to 1 | 0 | Bends the rise and the fall. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow. |
 | **After** (`after`) | Fall or Hold | Fall | What follows the top: Fall goes back to the input; Hold stays at 1 while Hold is chosen. |
-| **Loop** (`loop`) | Off or On | Off | Starts a new rise whenever nothing runs, so the level cycles between the input and 1. |
+| **Loop** (`loop`) | Off or On | Off | Starts a new rise whenever nothing runs, so the level cycles between the input and 1. An assignment on Rise and Fall makes each cycle a different length. |
 
 ## Panel
 
-15 by 12 grid units.
+17 by 12 grid units.
 
 - Shape preview: **Shape** (`out`) (read-only)
 - Select: **Time mode** (`time_mode`)
 - Select: **After** (`after`)
 - Toggle: **Loop** (`loop`)
-- Knob: **Rise** (`rise`)
-- Knob: **Fall** (`fall`)
+- Number: **Rise** (`rise`)
+- Number: **Fall** (`fall`)
 - Select: **Rise note** (`rise_note`)
 - Select: **Fall note** (`fall_note`)
-- Knob: **Curve** (`curve`)
+- Number: **Curve** (`curve`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

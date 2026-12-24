@@ -1,0 +1,43 @@
+# Which crate may depend on which (policy/layering.rego,
+# docs/dev/architecture.md#crates). Brylie edits this by hand. Agents never
+# edit this file: a new dependency of an engine crate is a person's choice.
+layers:
+  # The crates of the UI layer.
+  ui:
+    - loom-app
+    - loom-canvas
+    - loom-picture
+    - loom-style
+    - loom-ui
+    - loom-ui-core
+  # The engine and everything it is built from never depend on the UI
+  # (AGENTS.md: "The engine crates never depend on the UI crates").
+  engine:
+    - loom-analysis
+    - loom-codecs
+    - loom-core
+    - loom-dsp
+    - loom-host-desktop
+    - loom-lab
+    - loom-midi
+    - loom-modules
+    - loom-patch
+    - loom-rt
+    - loom-test
+    - loom-theory
+    - loom-web
+  # Everything each portable crate may depend on, outside dev-dependencies
+  # (hard rules 4 and 6, ADR-0006). A new one needs a person: check its
+  # licence and that it builds for WebAssembly with no threads, files, or
+  # clocks.
+  portable:
+    loom-codecs: []
+    loom-core: [loom-dsp, loom-midi, loom-rt, loom-theory, rtrb, thiserror]
+    loom-dsp: []
+    loom-midi: []
+    loom-modules: [loom-core, loom-dsp, loom-rt, loom-theory]
+    loom-patch: [loom-core, loom-dsp, ron, serde, spdx, thiserror]
+    loom-picture: [loom-core, loom-patch, loom-style, loom-ui-core]
+    loom-rt: []
+    loom-theory: []
+    loom-web: [loom-core, loom-modules, loom-patch]

@@ -4,8 +4,9 @@
 //! `reset()` once before it goes to the engine. Paste, duplicate, undo of a
 //! delete, and loading a patch all add modules this way.
 
-use loom_core::{EngineConfig, EngineParts, OutputSafety, ProbeKind, create_engine};
+use loom_core::{EngineConfig, EngineParts, OutputSafety, ProbeKind, create_engine, input, output, param};
 use loom_modules::filter::SVF;
+use loom_modules::{filter, io, level, math, osc};
 use loom_test::{Harness, Signal};
 
 const SAMPLE_RATE: f32 = 48_000.0;
@@ -42,25 +43,31 @@ fn run(parts: &mut EngineParts, frames: usize, block: usize) {
 /// to `value`, added after the engine has played for a while, as a paste
 /// would add it. Returns what output `output` of the new module played
 /// from its first frame, in host buffers of `block` frames.
-fn added_while_playing(kind: &str, param: &str, value: f32, port: &str, output: &str, block: usize) -> Vec<f32> {
+fn added_while_playing(
+    param: loom_core::ParamKey,
+    value: f32,
+    port: loom_core::InputKey,
+    output: loom_core::OutputKey,
+    block: usize,
+) -> Vec<f32> {
     let mut parts = engine();
     // Something plays first, so the new modules join a running engine.
-    let running = parts.controller.add_module("loom.osc.sine").unwrap();
-    let speaker = parts.controller.add_module("loom.io.audio-out").unwrap();
-    let out = parts.controller.output_ref(running, "out").unwrap();
-    let left = parts.controller.input_ref(speaker, "in").unwrap();
+    let running = parts.controller.add_module(&osc::SINE).unwrap();
+    let speaker = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+    let out = parts.controller.output(running, output!(osc::SINE, "out")).unwrap();
+    let left = parts.controller.input(speaker, input!(io::AUDIO_OUT, "in")).unwrap();
     parts.controller.connect(out, left).unwrap();
     parts.controller.commit().unwrap();
     run(&mut parts, 4_800, block);
 
     let c = &mut parts.controller;
-    let constant = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(constant, "value", 0.5).unwrap();
-    let module = c.add_module(kind).unwrap();
+    let constant = c.add_module(&math::CONSTANT).unwrap();
+    c.set(constant, param!(math::CONSTANT, "value"), 0.5).unwrap();
+    let module = c.add_module(param.descriptor()).unwrap();
     // `set_params`, as paste and undo set a module's values.
     // Ranges first, as paste sets them, so the range does not clamp the value.
     let descriptor = c.graph().node(module).unwrap().descriptor;
-    let index = descriptor.param_index(param).unwrap();
+    let index = c.param(module, param).unwrap();
     if let Some(&range) = descriptor.params[index]
         .options
         .ranges
@@ -70,11 +77,11 @@ fn added_while_playing(kind: &str, param: &str, value: f32, port: &str, output: 
         c.set_range(module, index, range).unwrap();
     }
     c.set_params(module, &[(index, value)]).unwrap();
-    let from = c.output_ref(constant, "out").unwrap();
-    let to = c.input_ref(module, port).unwrap();
+    let from = c.output(constant, output!(math::CONSTANT, "out")).unwrap();
+    let to = c.input(module, port).unwrap();
     c.connect(from, to).unwrap();
     let probe = c
-        .add_probe(c.output_ref(module, output).unwrap(), ProbeKind::Scope)
+        .add_probe(c.output(module, output).unwrap(), ProbeKind::Scope)
         .unwrap();
     c.commit().unwrap();
     run(&mut parts, FRAMES, block);
@@ -93,7 +100,13 @@ fn added_while_playing(kind: &str, param: &str, value: f32, port: &str, output: 
 #[test]
 fn a_new_scale_starts_at_its_factor() {
     for block in BLOCKS {
-        let out = added_while_playing("loom.level.factor-offset", "factor", 3.0, "in", "out", block);
+        let out = added_while_playing(
+            param!(level::SCALE, "factor"),
+            3.0,
+            input!(level::SCALE, "in"),
+            output!(level::SCALE, "out"),
+            block,
+        );
         assert!(out.iter().all(|&x| x == 1.5), "block {block}: {:?}", &out[..8]);
     }
 }
@@ -105,11 +118,17 @@ fn a_new_scale_starts_at_its_factor() {
 fn a_new_svf_starts_at_its_cutoff() {
     let settled = Harness::new(&SVF)
         .frames(FRAMES)
-        .param("cutoff", 200.0)
-        .input("in", Signal::constant(0.5))
+        .param(param!(SVF, "cutoff"), 200.0)
+        .input(input!(SVF, "in"), Signal::constant(0.5))
         .render();
     for block in BLOCKS {
-        let out = added_while_playing("loom.filter.multimode", "cutoff", 200.0, "in", "low_pass", block);
-        assert_eq!(out, settled.output("low_pass"), "block {block}");
+        let out = added_while_playing(
+            param!(filter::SVF, "cutoff"),
+            200.0,
+            input!(filter::SVF, "in"),
+            output!(filter::SVF, "low_pass"),
+            block,
+        );
+        assert_eq!(out, settled.output(output!(SVF, "low_pass")), "block {block}");
     }
 }

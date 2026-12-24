@@ -51,19 +51,19 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 
 ## Panel
 
-20 by 8 grid units.
+18 by 9 grid units.
 
 - Select: **Pattern** (`pattern`)
 - Select: **Time mode** (`time_mode`)
 - Select: **Mode** (`mode`)
+- Number: **Repeats** (`repeats`)
+- Number: **Scale steps** (`scale_steps`)
+- Number: **Voices** (`voices`)
 - Knob: **Time** (`time`)
 - Knob: **Note length** (`note`)
 - Knob: **Velocity** (`velocity`)
 - Knob: **Ratio** (`ratio`)
 - Knob: **Gate length** (`gate_length`)
-- Number: **Repeats** (`repeats`)
-- Number: **Scale steps** (`scale_steps`)
-- Number: **Voices** (`voices`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -87,7 +87,7 @@ Patch(
     metadata: Metadata(name: "Bouncing notes"),
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 2, kind: "loom.note.repeat@1", params: {"pattern": 2, "time": 0.3, "repeats": 8, "ratio": 0.75, "velocity": 0.8, "scale_steps": 1, "gate_length": 0.3}),
+        PatchModule(id: 2, kind: "loom.note.repeat@1", params: {"pattern": "Bounce", "time": 0.3, "repeats": 8, "ratio": 0.75, "velocity": 0.8, "scale_steps": 1, "gate_length": 0.3}),
         PatchModule(id: 3, kind: "loom.osc.sine@1"),
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"attack": 0.002, "decay": 0.2, "sustain": 0.0, "release": 0.1}),
         PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),

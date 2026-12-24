@@ -34,7 +34,7 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 
 ### Modes
 
-`mode` is a select list. Choices are saved by number, so modes are listed in the order they are built, and a later mode never moves an earlier one.
+`mode` is a select list. [Choices go by name](port-and-parameter-text.md#choices-go-by-name), so a patch keeps its mode wherever a later one goes in the list.
 
 | # | Mode | What each repeat does | Built in |
 |---|---|---|---|

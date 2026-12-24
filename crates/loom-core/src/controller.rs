@@ -25,8 +25,15 @@
 //! functions, stay in this file, because a child module cannot see its
 //! siblings' private items. Why: ADR-0034.
 
+#![expect(
+    clippy::expect_used,
+    reason = "control thread (ADR-0001): a broken invariant here is a bug to stop on, and no audio runs on this thread"
+)]
+
 use crate::compile::{CompileReport, FadeKey, Fades, Wiring, compile_with_fades};
-use crate::descriptor::{ModuleConfig, ModuleDescriptor, ParamRange, Polarity};
+use crate::descriptor::{
+    DisplayKey, InputKey, ModuleConfig, ModuleDescriptor, OutputKey, ParamKey, ParamRange, Polarity,
+};
 use crate::display::{DisplayReader, DisplaySource, DisplayTable};
 use crate::engine::{Command, Engine, EngineConfig, EngineStats, Garbage};
 use crate::error::LoomError;
@@ -106,6 +113,7 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
         midi: MidiSync::new(midi_feedback),
         midi_releases: midi_releases.clone(),
         probes: Probes::new(),
+        voice_watched: BTreeSet::new(),
         live: LiveValues::new(displays, live, config.max_live_values),
         next_id: 1,
         next_assignment: 1,
@@ -120,6 +128,7 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
         panic_request,
         cable_fades: CableFades::default(),
         tables: BTreeMap::new(),
+        readouts: BTreeMap::new(),
     };
     EngineParts {
         controller,
@@ -190,6 +199,10 @@ struct Fresh {
     triggers: u8,
     /// One value per data slot, handed to the engine with the module.
     data: Box<[crate::SlotData]>,
+    /// The store its face reads, for a module whose face names a read-out;
+    /// the controller keeps another handle to it (telemetry.md, Module
+    /// read-outs). None for every copy: voice 1 is the module's own slot.
+    readout: Option<Arc<crate::ReadoutStore>>,
 }
 
 /// Edits the graph and keeps the engine in sync.
@@ -214,6 +227,9 @@ pub struct Controller {
     midi_releases: Arc<crate::midi::releases::Releases>,
     /// The ports the UI watches.
     probes: Probes,
+    /// The modules whose voice values a face on screen watches
+    /// (telemetry.md, Voice values). View state, as probes are.
+    voice_watched: BTreeSet<ModuleId>,
     /// Display values and live modulated values from the engine.
     live: LiveValues,
     next_id: u32,
@@ -238,6 +254,9 @@ pub struct Controller {
     /// made from. It keeps each place's levels while the graph holds the
     /// table alone, and lets places that hold one table share one build.
     tables: BTreeMap<(ModuleId, usize), wavetables::Playing>,
+    /// The read-out store of each module whose face names one; the engine
+    /// holds the other handle (telemetry.md, Module read-outs).
+    readouts: BTreeMap<ModuleId, Arc<crate::ReadoutStore>>,
 }
 
 /// What the last schedule sent was compiled from, and the fades that may
@@ -362,7 +381,8 @@ impl Controller {
     /// side)`. The commit starts and stops these; [`Controller::slots_needed`]
     /// counts the first.
     fn copy_plan(&self) -> CopyPlan {
-        let widths = width::infer(&self.graph);
+        // Widths follow the cables the compiler sees, links joined (ADR-0083).
+        let widths = width::infer(&crate::link::wired(&self.graph));
         let mut plan = CopyPlan::default();
         for (&id, node) in &self.graph.nodes {
             if node.descriptor.role.factory().is_none() {
@@ -434,6 +454,11 @@ impl Controller {
         // What the graph holds per mapping. With a screen edit on its way,
         // every control change so far is older than the graph's value.
         let synced = self.midi.synced(&self.graph);
+        // The graph with its named links joined as cables: what the
+        // compiler, the fades, and the widths see (ADR-0083). Made after
+        // the copies above, which it holds.
+        let wired = crate::link::wired(&self.graph);
+        let (probes, pairs) = crate::link::watched(&self.graph, self.probes.as_map(), self.probes.pairs());
         // Swap fades that leave with this edit and had finished: a cable
         // moved off one onto its new part switches (rule 9).
         let reader = self.display_reader();
@@ -443,7 +468,7 @@ impl Controller {
             .as_ref()
             .map(|wiring| {
                 wiring
-                    .leaving_fades(&self.graph)
+                    .leaving_fades(&wired)
                     .into_iter()
                     .filter(|&(_, source)| reader.read(source) >= 0.5)
                     .map(|(id, _)| id)
@@ -452,8 +477,8 @@ impl Controller {
             .unwrap_or_default();
         let generation = self.cable_fades.generation + 1;
         let (mut schedule, mut report, wiring) = compile_with_fades(
-            &self.graph,
-            (self.probes.as_map(), self.probes.pairs(), &synced),
+            &wired,
+            (&probes, &pairs, &synced),
             self.config.sample_rate,
             self.config.max_block,
             Fades {
@@ -486,6 +511,7 @@ impl Controller {
             }
         }
         schedule.generation = generation;
+        self.fill_voice_watch(&mut schedule);
         let fading = schedule.fade_keys();
         // Live value cells, kept from the last compile where the parameter
         // is still modulated.
@@ -573,6 +599,7 @@ impl Controller {
                 displays: 0,
                 triggers: 0,
                 data,
+                readout: None,
             },
         )
     }
@@ -596,6 +623,7 @@ impl Controller {
                 displays: fresh.displays,
                 triggers: fresh.triggers,
                 data: fresh.data,
+                readout: fresh.readout,
             })
             .is_ok();
         debug_assert!(pushed, "capacity was checked before sending the module");
@@ -618,6 +646,23 @@ impl Controller {
         self.graph.nodes.get(&id).ok_or(LoomError::UnknownModule(id))
     }
 
+    /// Checks that `module` is of type `key`, the descriptor a typed key was
+    /// looked up on (ADR-0080). Descriptors are statics, so the same type
+    /// is the same address.
+    fn check_key(&self, module: ModuleId, key: &'static ModuleDescriptor, what: &'static str) -> Result<(), LoomError> {
+        let descriptor = self.node(module)?.descriptor;
+        if std::ptr::eq(descriptor, key) {
+            Ok(())
+        } else {
+            Err(LoomError::WrongModuleType {
+                module,
+                module_kind: descriptor.id,
+                key: key.id,
+                what,
+            })
+        }
+    }
+
     fn check_output(&self, output: OutputRef) -> Result<(), LoomError> {
         let node = self.node(output.module)?;
         if output.port >= node.output_count() {
@@ -630,7 +675,26 @@ impl Controller {
         Ok(())
     }
 
-    /// Resolves a named parameter on a graph module.
+    /// The index of parameter `key` of `module`, checked to be of the
+    /// module's type (ADR-0080).
+    pub fn param(&self, module: ModuleId, key: ParamKey) -> Result<usize, LoomError> {
+        self.check_key(module, key.descriptor(), "parameter")?;
+        Ok(key.index())
+    }
+
+    /// The index of display `key` of `module`, checked to be of the
+    /// module's type (ADR-0080).
+    pub fn display_slot(&self, module: ModuleId, key: DisplayKey) -> Result<usize, LoomError> {
+        self.check_key(module, key.descriptor(), "display")?;
+        Ok(key.index())
+    }
+
+    /// Resolves a named parameter on a graph module. An edge (ADR-0080);
+    /// code uses [`param`](Self::param).
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "edge: looks up a name the caller read from data (ADR-0080)"
+    )]
     pub fn param_index(&self, module: ModuleId, name: &str) -> Result<usize, LoomError> {
         let node = self.node(module)?;
         node.parameter_index(name).ok_or_else(|| LoomError::NoSuchParam {

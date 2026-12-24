@@ -1,5 +1,10 @@
 //! Rebuilds the editor hierarchy and its layout from a loaded patch.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
+
 use super::*;
 
 impl Hierarchy {
@@ -157,7 +162,7 @@ impl Hierarchy {
                             slot.values
                                 .iter()
                                 .filter(|(name, _)| role.params.iter().any(|p| p.name == name.as_str()))
-                                .map(|(name, value)| (name.clone(), *value))
+                                .map(|(name, value)| (name.clone(), value.clone()))
                                 .collect()
                         } else {
                             BTreeMap::new()

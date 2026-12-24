@@ -10,18 +10,25 @@ use crate::places::Places;
 use crate::{App, Message};
 use accesskit::{Action, ActionData, Node, NodeId, Role, TreeId, TreeUpdate};
 use loom_canvas::{CanvasEvent, ControlPart};
-use loom_core::ModuleNames as _;
+use loom_core::{data_index, input, output, param};
+use loom_modules::{clock, display, distort, eq, filter, fx, gate, io, lfo, mix, osc, test_modules, transport, ui};
 
 mod announced;
+mod curve;
+mod empty_canvas;
 mod grid;
 mod grid_attributes;
 mod grid_scroll;
+mod keys;
+mod keys_grid;
+mod ring;
+mod scale_list;
 mod tab_walk;
 
 /// An app with one filter, its module ID, and the panel index of its Cutoff knob.
 fn app_with_filter() -> (App, u32, usize) {
     let mut app = crate::tests::app();
-    let id = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let id = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     let snapshot = app.ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == id.0).unwrap();
@@ -443,7 +450,7 @@ fn tree_shows_tiles_and_controls() {
 #[test]
 fn the_shaper_s_drive_reads_in_db_everywhere() {
     let mut app = crate::tests::app();
-    let shaper = app.session.controller.add_module("loom.distort.shaper").unwrap();
+    let shaper = app.session.controller.add_module(&distort::shaper::SHAPER).unwrap();
     app.commit();
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(shaper.0)));
     let crate::inspector::Inspector::Module(rows) = app.inspector_model() else {
@@ -470,12 +477,12 @@ fn the_shaper_s_drive_reads_in_db_everywhere() {
 #[test]
 fn drive_s_drive_reads_in_its_mode_s_span_everywhere() {
     let mut app = crate::tests::app();
-    let drive = app.session.controller.add_module("loom.distort.drive").unwrap();
+    let drive = app.session.controller.add_module(&distort::drive::DRIVE).unwrap();
     app.commit();
     let descriptor = app.session.controller.graph().node(drive).unwrap().descriptor;
     let (mode, index) = (
-        descriptor.param_index("mode").unwrap(),
-        descriptor.param_index("drive").unwrap(),
+        param!(distort::drive::DRIVE, "mode").index(),
+        param!(distort::drive::DRIVE, "drive").index(),
     );
     app.set_param(drive.0, mode, 5.0);
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(drive.0)));
@@ -555,6 +562,39 @@ fn app_with_every_widget() -> App {
     })
 }
 
+/// A number of whole steps is one spin button: named in full, though its
+/// row draws no name, with its value and range, stepped by Increment and
+/// Decrement, and with no nodes for its arrows (panel-widgets.md, Number).
+#[test]
+fn a_number_of_whole_steps_is_one_spin_button() {
+    let patch = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/polymeter.ron");
+    let mut ui = crate::ui_test::Ui::with_app(App::new(crate::Args {
+        patch: Some(patch),
+        ..crate::tests::app_args()
+    }));
+    // The patch's Multi-Lane Sequencer.
+    let module = 2;
+    let widget = loom_modules::seq::LANES
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.binds("steps1"))
+        .unwrap();
+    let update = tree(&mut ui);
+    let found = node(&update, widget_node(&mut ui, module, widget));
+    assert_eq!(found.role(), Role::SpinButton);
+    assert_eq!(found.label(), Some("Steps 1"));
+    assert_eq!(found.numeric_value(), Some(16.0));
+    assert_eq!(
+        (found.min_numeric_value(), found.max_numeric_value()),
+        (Some(1.0), Some(64.0))
+    );
+    for action in [Action::Increment, Action::Decrement, Action::SetValue] {
+        assert!(found.supports_action(action));
+    }
+    assert!(found.children().is_empty(), "the arrows have no nodes");
+}
+
 /// The first visible widget drawn as `kind` that has a node: its tile and
 /// its panel index.
 fn first_of(app: &App, kind: &str) -> (u32, usize) {
@@ -602,11 +642,9 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
     let roles = [
         ("knob", Role::Slider),
         ("fader", Role::Slider),
-        ("number", Role::Slider),
+        ("number", Role::SpinButton),
         ("toggle", Role::Switch),
         ("button", Role::Button),
-        ("radio", Role::RadioGroup),
-        ("segmented", Role::RadioGroup),
         ("select", Role::ComboBox),
         ("xy_pad", Role::Group),
         ("range", Role::Group),
@@ -645,21 +683,6 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
                 assert_eq!(found.is_expanded(), Some(false), "its list is closed");
                 assert!(found.children().is_empty(), "a closed list gives no options");
             }
-            "radio" | "segmented" => {
-                let options = found.children();
-                assert!(options.len() > 1);
-                let chosen = options
-                    .iter()
-                    .filter(|option| node(&update, **option).toggled() == Some(accesskit::Toggled::True))
-                    .count();
-                assert_eq!(chosen, 1, "one option is chosen");
-                for option in options {
-                    let option = node(&update, *option);
-                    assert_eq!(option.role(), Role::RadioButton);
-                    assert!(option.label().is_some_and(|name| !name.is_empty()));
-                    assert!(option.supports_action(Action::Click));
-                }
-            }
             "xy_pad" | "range" => {
                 let values = found.children();
                 assert_eq!(values.len(), 2, "{kind}: one slider per value");
@@ -672,7 +695,7 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
                     assert!(value.supports_action(Action::Increment), "{kind}");
                 }
             }
-            // At rest its text is "below -60 dB": words, so no number.
+            // At rest its text is "below −60 dB": words, so no number.
             "meter" => {
                 assert_eq!(found.numeric_value(), None);
                 assert!(found.description().is_some_and(|text| text.contains("below")));
@@ -740,7 +763,10 @@ fn a_widget_without_a_detail_or_a_parameter() {
             limit: None,
             resets_clip: false,
             grid: None,
+            curve: None,
             about: None,
+            keys: None,
+            crossings: None,
         },
     );
     assert_eq!(tree::piece_id(&id, &kind, tree::Piece::Whole), id);
@@ -845,12 +871,12 @@ fn hidden_widgets_are_left_out() {
 #[test]
 fn gate_shapers_hidden_times_are_not_reached() {
     let mut app = crate::tests::app();
-    let shaper = app.session.controller.add_module("loom.gate.shaper").unwrap();
+    let shaper = app.session.controller.add_module(&gate::SHAPER).unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
     let _ = ui.a11y_update();
     let index = |bind: &str| {
-        loom_modules::gate::SHAPER
+        gate::SHAPER
             .panel
             .widgets
             .iter()
@@ -933,7 +959,7 @@ fn a_short_caption_is_not_a_controls_whole_name() {
     assert_eq!(whole_name(String::new(), "Mute 1"), "", "no caption at all");
 
     let mut app = crate::tests::app();
-    app.session.controller.add_module("loom.mix.mixer").unwrap();
+    app.session.controller.add_module(&mix::MIXER).unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
     let names = ui.a11y_tree().names();
@@ -943,6 +969,13 @@ fn a_short_caption_is_not_a_controls_whole_name() {
     let mutes: Vec<_> = names.iter().filter(|name| name.starts_with("Mute ")).collect();
     assert_eq!(mutes, ["Mute 1", "Mute 2", "Mute 3", "Mute 4"]);
     assert!(!names.iter().any(|name| name.starts_with("mute")), "{names:?}");
+    assert!(!names.iter().any(|name| name == "M"), "never its letter: {names:?}");
+    // A mute is a toggle button, a button with a pressed state, never a
+    // switch (APG, Button pattern, toggle button; ADR-0093).
+    let tree = ui.a11y_tree();
+    let mute = tree.node("Mute 1");
+    assert_eq!(mute.role(), accesskit::Role::Button);
+    assert_eq!(mute.toggled(), Some(accesskit::Toggled::False));
 }
 
 /// The Stereo Mixer's pan knobs, captioned "Pan", and its mutes, with no
@@ -951,7 +984,7 @@ fn a_short_caption_is_not_a_controls_whole_name() {
 #[test]
 fn the_stereo_mixers_pans_and_mutes_name_their_strip() {
     let mut app = crate::tests::app();
-    app.session.controller.add_module("loom.mix.stereo").unwrap();
+    app.session.controller.add_module(&mix::STEREO_MIXER).unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
     let names = ui.a11y_tree().names();
@@ -1035,11 +1068,7 @@ fn node_ids_are_stable_across_builds() {
     let root = ui.node_of(&window_id());
     let cutoff = widget_node(&mut ui, module, knob);
 
-    ui.app_mut()
-        .session
-        .controller
-        .add_module("loom.filter.multimode")
-        .unwrap();
+    ui.app_mut().session.controller.add_module(&filter::SVF).unwrap();
     ui.app_mut().commit();
     let update = tree(&mut ui);
 
@@ -1363,7 +1392,10 @@ fn set_value_on_a_tile_keeps_the_exact_number() {
 }
 
 /// One module in the harness, its tile's control `label`, and the node of it.
-fn ui_with_control(kind: &str, label: &str) -> (crate::ui_test::Ui, u32, usize, NodeId) {
+fn ui_with_control(
+    kind: &'static loom_core::ModuleDescriptor,
+    label: &str,
+) -> (crate::ui_test::Ui, u32, usize, NodeId) {
     let mut app = crate::tests::app();
     let module = app.session.controller.add_module(kind).unwrap().0;
     app.commit();
@@ -1385,8 +1417,8 @@ fn ui_with_control(kind: &str, label: &str) -> (crate::ui_test::Ui, u32, usize, 
 /// (ui-layer.md, section 7, rules 3 and 4).
 #[test]
 fn a_value_cut_on_the_tile_is_whole_for_a_screen_reader() {
-    let (mut ui, _, _, rate) = ui_with_control("loom.clock.clock", "Note");
-    let names = loom_modules::clock::CLOCK.params[0].options.choices;
+    let (mut ui, _, _, rate) = ui_with_control(&clock::CLOCK, "Note");
+    let names = clock::CLOCK.params[0].options.choices;
     let triplet = names.iter().position(|name| *name == "1/32 triplet").unwrap();
     let set = request(Action::SetValue, rate, Some(ActionData::NumericValue(triplet as f64)));
     let now = ui.now();
@@ -1404,7 +1436,8 @@ fn a_value_cut_on_the_tile_is_whole_for_a_screen_reader() {
 /// field shows it exactly (rule 5; control-ranges.md, Showing the value).
 #[test]
 fn a_level_is_spoken_as_its_tile_shows_it() {
-    let (mut ui, module, widget, gain) = ui_with_control("loom.filter.eq", "Low gain");
+    // The first of the three "Gain" captions is the low band's.
+    let (mut ui, module, widget, gain) = ui_with_control(&eq::EQ, "Gain");
     let set = request(Action::SetValue, gain, Some(ActionData::NumericValue(-0.938)));
     let now = ui.now();
     act_at(&mut ui, set, now);
@@ -1422,7 +1455,7 @@ fn a_level_is_spoken_as_its_tile_shows_it() {
     let graph = ui.app().session.controller.graph();
     let stored = graph.node(loom_core::ModuleId(module)).unwrap().params[target.index];
     assert_eq!(stored, -0.938);
-    assert_eq!(crate::param::format_exact(&target.spec, stored), "-0.938 dB");
+    assert_eq!(crate::param::format_exact(&target.spec, stored), "\u{2212}0.938 dB");
 }
 
 /// SetValue at the ends of a range, at the default, and on each side of a whole
@@ -1431,7 +1464,7 @@ fn a_level_is_spoken_as_its_tile_shows_it() {
 #[test]
 fn set_value_is_exact_at_the_ends_and_on_whole_numbers() {
     let mut app = app_with_every_widget();
-    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let filter = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     let (mut logarithmic, mut whole) = (0, 0);
     let tiles = app.ui_snapshot().tiles;
@@ -1547,30 +1580,6 @@ fn increment_and_decrement_take_the_arrow_keys_step() {
             assert_eq!(bare_events(&app, &request(action, target, None)), expected, "{kind}");
         }
     }
-}
-
-/// A click on a radio option chooses it, and a click on the chosen one
-/// does nothing.
-#[test]
-fn click_on_an_option_chooses_it() {
-    let mut app = app_with_every_widget();
-    let (module, radio) = first_of(&app, "radio");
-    let chosen = position(&app, module, radio).round() as usize;
-    let other = if chosen == 0 { 1 } else { 0 };
-    let option = piece_node(&mut app, module, radio, tree::Piece::Option(other));
-    assert_eq!(
-        bare_events(&app, &request(Action::Click, option, None)),
-        vec![CanvasEvent::SetControl {
-            module,
-            widget: radio,
-            position: other as f32,
-            part: ControlPart::Main,
-        }]
-    );
-    let same = piece_node(&mut app, module, radio, tree::Piece::Option(chosen));
-    assert!(bare_events(&app, &request(Action::Click, same, None)).is_empty());
-    let whole = bare_widget_node(&app, module, radio);
-    assert!(bare_events(&app, &request(Action::Click, whole, None)).is_empty());
 }
 
 /// Each value of an XY pad and of a range is its own slider. Increment
@@ -1739,23 +1748,20 @@ fn set_value_is_exact_on_an_xy_pad_and_a_face_axis() {
         assert_eq!(stored(&app, module, pad, ControlPart::Main), level);
     }
 
-    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
+    let filter = app.session.controller.add_module(&filter::SVF).unwrap();
     app.commit();
     let tile = app.ui_snapshot().tiles.into_iter().find(|t| t.id == filter.0).unwrap();
     let face = tile.widgets.iter().position(|w| !w.handles.is_empty()).unwrap();
-    let descriptor = app.session.controller.graph().node(filter).unwrap().descriptor;
-    let param = |app: &App, name: &str| {
-        let index = descriptor.param_index(name).unwrap();
-        app.session.controller.graph().node(filter).unwrap().params[index]
-    };
+    let param =
+        |app: &App, key: loom_core::ParamKey| app.session.controller.graph().node(filter).unwrap().params[key.index()];
     let cutoff = piece_node(&mut app, filter.0, face, tree::Piece::Axis(0));
     let resonance = piece_node(&mut app, filter.0, face, tree::Piece::Axis(1));
     for hz in EXACT_HZ {
         set_number(&mut app, cutoff, f64::from(hz));
-        assert_eq!(param(&app, "cutoff"), hz);
+        assert_eq!(param(&app, param!(filter::SVF, "cutoff")), hz);
         let amount = hz / 13_000.0;
         set_number(&mut app, resonance, f64::from(amount));
-        assert_eq!(param(&app, "resonance"), amount);
+        assert_eq!(param(&app, param!(filter::SVF, "resonance")), amount);
     }
 }
 
@@ -1782,13 +1788,7 @@ fn focus_does_not_change_the_selection() {
 #[test]
 fn click_on_a_tile_selects_it() {
     let (mut ui, module, knob) = ui_with_filter();
-    let other = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.filter.multimode")
-        .unwrap()
-        .0;
+    let other = ui.app_mut().session.controller.add_module(&filter::SVF).unwrap().0;
     ui.app_mut().commit();
     let update = tree(&mut ui);
     let tile = ui.node_of(&tile_id(module));
@@ -1863,7 +1863,7 @@ fn hidden_widgets_ignore_actions() {
 fn actions_wait_while_a_panel_owns_input() {
     let (mut app, module, knob) = app_with_filter();
     let cutoff = bare_widget_node(&app, module, knob);
-    app.overlays.open(crate::overlays::Overlay::RecentList(Vec::new()));
+    app.overlays.open_file_with_recent(Vec::new());
     assert!(!app.no_overlay(), "the recent list owns input");
     let before = position(&app, module, knob);
     let _ = app.send(bare_action(request(Action::Increment, cutoff, None)));
@@ -2064,13 +2064,7 @@ fn a_moved_live_dot_does_not_build_nodes_sooner() {
 #[test]
 fn a_new_scale_factor_resends_bounds() {
     let (mut ui, module, knob) = ui_with_filter();
-    let scope = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.display.scope")
-        .unwrap()
-        .0;
+    let scope = ui.app_mut().session.controller.add_module(&display::SCOPE).unwrap().0;
     ui.app_mut().commit();
     ui.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![scope])));
     let size = |ui: &crate::ui_test::Ui| {
@@ -2152,7 +2146,7 @@ fn focus_is_reported_on_the_focused_control() {
 fn controls_offer_focus_and_displays_do_not() {
     let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
     let update = tree(&mut ui);
-    for kind in ["knob", "toggle", "button", "select", "radio", "xy_pad"] {
+    for kind in ["knob", "toggle", "button", "select", "xy_pad"] {
         let (module, index) = first_of(ui.app(), kind);
         let found = node(&update, widget_node(&mut ui, module, index));
         assert!(found.supports_action(Action::Focus), "{kind}");
@@ -2243,9 +2237,7 @@ fn tiles_below_a_panel_are_hidden_and_keep_their_values() {
     ui.send(Message::Canvas(CanvasEvent::FocusChanged(Some((module, knob)))));
     let _ = sent(&mut ui);
 
-    ui.app_mut()
-        .overlays
-        .open(crate::overlays::Overlay::RecentList(Vec::new()));
+    ui.app_mut().overlays.open_file_with_recent(Vec::new());
     // The patch changes behind the panel, as MIDI or a script can do.
     ui.app_mut().set_param(module, 0, 0.5);
     ui.send(Message::Canvas(CanvasEvent::SetControl {
@@ -2260,15 +2252,15 @@ fn tiles_below_a_panel_are_hidden_and_keep_their_values() {
     assert!(node(&whole, tile).is_hidden());
     assert_eq!(
         whole.focus,
-        ui.node_of(&crate::menus::recent_id()),
-        "no focus inside a hidden tile: it is on the open list"
+        ui.node_of(&crate::toolbar::menu::menu_id(crate::toolbar::BarMenu::File)),
+        "no focus inside a hidden tile: it is on the open menu"
     );
     let sent_now: Vec<NodeId> = changes.iter().flat_map(sent_ids).collect();
     assert!(sent_now.contains(&tile), "the tile is sent, hidden");
     assert!(!sent_now.contains(&cutoff), "the knob keeps the value last sent");
 
-    // Escape closes the list, as a screen reader user would.
-    ui.send(Message::Recent(crate::recent::Message::Close));
+    // Escape closes the menu, as a screen reader user would.
+    ui.send(Message::CloseTileMenu);
     let changes = sent(&mut ui);
     let whole = ui.take_sent_trees().pop().expect("the whole tree is sent");
     assert!(!node(&whole, tile).is_hidden());
@@ -2400,7 +2392,7 @@ fn a_meter_reports_the_number_its_text_shows() {
 fn focus_on_a_control_selects_its_tile_and_arrow_keys_reach_it() {
     use loom_ui_core::Key;
     let (mut app, module, knob) = app_with_filter();
-    let other = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
+    let other = app.session.controller.add_module(&filter::SVF).unwrap().0;
     app.commit();
     let _ = app.send(Message::Canvas(CanvasEvent::Select(vec![other])));
     let mut ui = crate::ui_test::Ui::with_app(app);
@@ -2493,7 +2485,8 @@ fn a_range_handle_stops_on_its_own_side() {
 }
 
 /// A Click that changes nothing, such as one on the option already
-/// chosen, still ends an open undo group, as a pointer press does. A
+/// chosen in an open list, still ends an open undo group, as a pointer
+/// press does. A
 /// request for a node that is gone ends nothing.
 #[test]
 fn a_click_that_changes_nothing_ends_the_group() {
@@ -2501,8 +2494,11 @@ fn a_click_that_changes_nothing_ends_the_group() {
     let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
     let _ = tree(&mut ui);
     let (module, knob) = first_of(ui.app(), "knob");
-    let (radio_module, radio) = first_of(ui.app(), "radio");
+    let (list_module, list) = first_of(ui.app(), "select");
     let now = std::time::Instant::now();
+    // The list opens first: opening it is no edit, but ends a group.
+    let list_node = widget_node(&mut ui, list_module, list);
+    let _ = act_at(&mut ui, request(Action::Expand, list_node, None), now);
     let knob_node = widget_node(&mut ui, module, knob);
     let steps = ui.app().session.edits.history.len();
 
@@ -2518,8 +2514,8 @@ fn a_click_that_changes_nothing_ends_the_group() {
     assert!(!act_at(&mut ui, gone, now));
     assert_ne!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
 
-    let chosen = position(ui.app(), radio_module, radio).round() as usize;
-    let option = ui.node_of(&piece_ui_id(ui.app(), radio_module, radio, tree::Piece::Option(chosen)));
+    let chosen = position(ui.app(), list_module, list).round() as usize;
+    let option = ui.node_of(&piece_ui_id(ui.app(), list_module, list, tree::Piece::Option(chosen)));
     assert!(!act_at(&mut ui, request(Action::Click, option, None), now));
     assert_eq!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
     assert_eq!(
@@ -2600,13 +2596,7 @@ fn a_focused_field_does_not_rebuild_the_tree_in_a_loop() {
 #[test]
 fn a_click_on_another_tile_drops_focus_from_the_first() {
     let (mut ui, module, knob) = ui_with_filter();
-    let other = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.filter.multimode")
-        .unwrap()
-        .0;
+    let other = ui.app_mut().session.controller.add_module(&filter::SVF).unwrap().0;
     ui.app_mut().commit();
     let _ = ui.redraw();
     let _ = tree(&mut ui);
@@ -2748,9 +2738,7 @@ fn tabs_are_told_by_their_ids() {
 fn frame_nodes_are_hidden_below_a_panel() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     let add = ui.node_of(&crate::toolbar::toolbar_id().with("add_module"));
-    ui.app_mut()
-        .overlays
-        .open(crate::overlays::Overlay::RecentList(Vec::new()));
+    ui.app_mut().overlays.open_file_with_recent(Vec::new());
     ui.redraw();
     assert!(!ui.app().no_overlay());
     ui.read_runtime_nodes();
@@ -2786,6 +2774,7 @@ fn with_each_panel() -> Vec<(crate::input_owner::InputOwner, crate::ui_test::Ui)
                 module,
                 widget: None,
                 cell: None,
+                point: None,
                 at,
             }))
         }),
@@ -2799,7 +2788,7 @@ fn with_each_panel() -> Vec<(crate::input_owner::InputOwner, crate::ui_test::Ui)
             let menu = crate::probe_menu::ProbeMenu::open(output, at, at, area);
             app.overlays.open(Overlay::Menu(ContextMenu::Probe(menu)));
         }),
-        open(&|app, _| app.overlays.open(Overlay::RecentList(Vec::new()))),
+        open(&|app, _| app.overlays.open_file_with_recent(Vec::new())),
         open(&|app, _| {
             let _ = app.send(Message::Preferences(crate::settings::Message::Open));
         }),
@@ -2827,7 +2816,6 @@ fn with_each_panel() -> Vec<(crate::input_owner::InputOwner, crate::ui_test::Ui)
         InputOwner::Canvas,
         InputOwner::TileMenu,
         InputOwner::ProbeMenu,
-        InputOwner::RecentList,
         InputOwner::Preferences,
         InputOwner::Patches,
         InputOwner::Help,
@@ -3028,15 +3016,7 @@ fn an_inspector_slider_steps_as_its_own_arrow_key_and_groups() {
         "the runtime's slider is a stop and offers Focus (rule 22, from row 4d)"
     );
 
-    let index = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(ModuleId(module))
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let index = param!(filter::SVF, "cutoff").index();
     let position = |app: &App| {
         let node = app.session.controller.graph().node(ModuleId(module)).unwrap();
         spec.normalize(node.params[index])
@@ -3088,34 +3068,28 @@ fn an_inspector_slider_steps_as_its_own_arrow_key_and_groups() {
     assert!((value - 1000.0).abs() < 1.0, "{value}");
 }
 
-/// A row's value field takes text as typing and Enter would, offers Focus,
-/// and is reported as focused while it has keyboard focus.
+/// A row's value box takes text as typing and Enter would, offers Focus,
+/// and is reported as focused while it has keyboard focus: a continuous
+/// parameter's box is a slider that still takes a typed value
+/// (panel-widgets.md, Typing a value, Inspector).
 #[test]
 fn an_inspector_field_takes_text_and_focus() {
     let (app, module, _) = app_with_filter();
     let mut ui = crate::ui_test::Ui::with_app(app);
     let (_, update, _) = inspector_of(&mut ui, &[module]);
     let row = crate::inspector::ids::row(module, crate::inspector::ids::Kind::Param, "cutoff");
-    let field_id = crate::inspector::ids::part(&row, "field");
+    let field_id = crate::inspector::ids::part(&row, "value");
     let field = ui.node_of(&field_id);
     let found = node(&update, field);
-    assert_eq!(found.role(), Role::TextInput);
-    assert!(found.label().is_some_and(|name| name.contains("value")));
+    assert_eq!(found.role(), Role::Slider);
+    assert!(found.label().is_some_and(|name| name.contains("Cutoff")));
     assert!(found.supports_action(Action::Focus) && found.supports_action(Action::SetValue));
 
     let _ = reader(
         &mut ui,
         request(Action::SetValue, field, Some(ActionData::Value("640".into()))),
     );
-    let index = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(ModuleId(module))
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let index = param!(filter::SVF, "cutoff").index();
     let value = ui
         .app()
         .session
@@ -3128,7 +3102,10 @@ fn an_inspector_field_takes_text_and_focus() {
 
     // Focus moves keyboard focus to the field, and the tree says so.
     let _ = reader(&mut ui, request(Action::Focus, field, None));
-    assert_eq!(ui.focused_field(), ui.app().value_field_part(module, index));
+    assert_eq!(
+        ui.runtime().focused().cloned(),
+        ui.app().value_field_part(module, index)
+    );
     assert_eq!(
         ui.app().focus,
         ui.app().value_field_part(module, index),
@@ -3144,7 +3121,7 @@ fn an_inspector_field_takes_text_and_focus() {
 fn an_inspector_option_click_chooses_it() {
     use crate::inspector::ids::{Kind, part, row};
     let mut app = App::new(crate::tests::app_args());
-    let button = app.session.controller.add_module("loom.control.button").unwrap();
+    let button = app.session.controller.add_module(&ui::BUTTON).unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
     let _ = inspector_of(&mut ui, &[button.0]);
@@ -3171,17 +3148,17 @@ fn an_inspector_option_click_chooses_it() {
 fn an_off_and_on_parameter_is_a_switch_in_the_inspector() {
     use crate::inspector::ids::{Kind, part, row};
     let mut app = App::new(crate::tests::app_args());
-    let dynamics = app.session.controller.add_module("loom.fx.dynamics").unwrap();
-    let eq = app.session.controller.add_module("loom.filter.eq").unwrap();
+    let envelope = app.session.controller.add_module(&loom_modules::env::ENVELOPE).unwrap();
+    let eq = app.session.controller.add_module(&eq::EQ).unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
-    let _ = inspector_of(&mut ui, &[dynamics.0]);
-    let switch = part(&row(dynamics.0, Kind::Param, "match"), "value");
+    let _ = inspector_of(&mut ui, &[envelope.0]);
+    let switch = part(&row(envelope.0, Kind::Param, "loop"), "value");
     let before = {
         let tree = ui.a11y_tree();
         let node = tree.node_by_id(&switch);
         assert_eq!(node.role(), accesskit::Role::Switch);
-        assert_eq!(node.name(), Some("Match"));
+        assert_eq!(node.name(), Some("Loop"));
         node.toggled()
     };
     ui.a11y_action(&switch, Action::Click);
@@ -3203,13 +3180,7 @@ fn inspector_node_ids_survive_other_modules_and_are_dropped_when_gone() {
     let _ = inspector_of(&mut ui, &[module]);
     let number = ui.node_of(&row).0;
 
-    let other = ui
-        .app_mut()
-        .session
-        .controller
-        .add_module("loom.filter.multimode")
-        .unwrap()
-        .0;
+    let other = ui.app_mut().session.controller.add_module(&filter::SVF).unwrap().0;
     ui.app_mut().commit();
     let _ = inspector_of(&mut ui, &[module]);
     assert_eq!(ui.node_of(&row).0, number, "another module came");
@@ -3285,7 +3256,7 @@ fn a_covered_field_is_not_focused() {
     let mut ui = crate::ui_test::Ui::with_app(app);
     let _ = inspector_of(&mut ui, &[module]);
     let row = crate::inspector::ids::row(module, crate::inspector::ids::Kind::Param, "cutoff");
-    let field = ui.node_of(&crate::inspector::ids::part(&row, "field"));
+    let field = ui.node_of(&crate::inspector::ids::part(&row, "value"));
     let _ = reader(&mut ui, request(Action::Focus, field, None));
     ui.read_runtime_nodes();
     assert_eq!(ui.a11y_update().focus, field, "focused while open");
@@ -3303,15 +3274,10 @@ fn a_covered_field_is_not_focused() {
 #[test]
 fn a_drives_line_keeps_its_node_when_one_before_it_goes() {
     let (mut app, filter, _) = app_with_filter();
-    let lfo = app.session.controller.add_module("loom.mod.lfo").unwrap();
+    let lfo = app.session.controller.add_module(&lfo::LFO).unwrap();
     app.commit();
-    let graph = app.session.controller.graph();
-    let cutoff = graph.node(ModuleId(filter)).unwrap().parameter_index("cutoff").unwrap();
-    let resonance = graph
-        .node(ModuleId(filter))
-        .unwrap()
-        .parameter_index("resonance")
-        .unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
+    let resonance = param!(filter::SVF, "resonance").index();
     let out = loom_core::OutputRef { module: lfo, port: 0 };
     let first = app
         .session
@@ -3357,15 +3323,7 @@ fn a_drives_line_keeps_its_node_when_one_before_it_goes() {
 fn the_inspector_slider_steps_as_the_tile_knob() {
     let (mut ui, module, knob) = ui_with_filter();
     let _ = inspector_of(&mut ui, &[module]);
-    let index = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(ModuleId(module))
-        .unwrap()
-        .parameter_index("cutoff")
-        .unwrap();
+    let index = param!(filter::SVF, "cutoff").index();
     let spec = ui
         .app()
         .control_target(module, crate::surface::WidgetIndex(knob), ControlPart::Main)
@@ -3628,38 +3586,28 @@ fn matrix_node_ids_survive_other_rows_and_are_dropped_when_gone() {
 #[test]
 fn a_screen_reader_target_choice_follows_a_renumbered_row_inside_a_sub_patch() {
     use crate::matrix::{Column, Event, Tab, access};
-    use loom_core::ModuleNames as _;
     use loom_patch::ModulePath;
     let mut ui = crate::ui_test::Ui::open("nested-subtractive.ron");
     let (svf, cutoff) = {
         let graph = ui.app().session.controller.graph();
-        let (svf, node) = graph
+        let (svf, _) = graph
             .nodes()
-            .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
+            .find(|(_, n)| n.descriptor.id == filter::SVF.id)
             .expect("the filter two levels down");
-        (svf, node.parameter_index("cutoff").unwrap())
+        (svf, param!(filter::SVF, "cutoff").index())
     };
     let note_pitch = loom_core::OutputRef {
         module: ModuleId(1),
         port: 0,
     };
     let scope = ModuleId(11);
-    let window = {
-        let graph = ui.app().session.controller.graph();
-        graph.node(scope).unwrap().parameter_index("window").unwrap()
-    };
+    let window = param!(display::SCOPE, "window").index();
     ui.app_mut().assign(note_pitch, scope, window);
     let outer = ui.app().session.controller.graph().assignments().next().unwrap().0;
     // An LFO inside the Voice onto the same cutoff, so the inner
     // assignment comes first in the file's order.
     ui.app_mut().show_level(&ModulePath::top(2));
-    let lfo = ui
-        .app()
-        .modules
-        .iter()
-        .copied()
-        .find(|d| d.id == "loom.mod.lfo")
-        .unwrap();
+    let lfo = ui.app().modules.iter().copied().find(|d| d.id == lfo::LFO.id).unwrap();
     ui.app_mut().add_module(lfo, Point::new(100.0, 300.0));
     let inner = ModuleId(
         *ui.app()
@@ -3819,6 +3767,7 @@ fn with_each_small_overlay() -> Vec<(&'static str, crate::ui_test::Ui)> {
                     module: 4,
                     widget: None,
                     cell: None,
+                    point: None,
                     at,
                 }))
             }),
@@ -3840,7 +3789,7 @@ fn with_each_small_overlay() -> Vec<(&'static str, crate::ui_test::Ui)> {
             "recent",
             open(&|app| {
                 let rows = rows(app);
-                app.overlays.open(Overlay::RecentList(rows));
+                app.overlays.open_file_with_recent(rows);
             }),
         ),
         (
@@ -3973,7 +3922,7 @@ fn the_question_reports_its_highlight_and_takes_a_screen_reader_answer() {
     // Opened as the app opens it, so it takes the focus to its safe
     // answer (row 3b): New with a change not saved.
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     ui.send(Message::File(crate::FileAction::New));
@@ -4012,7 +3961,7 @@ fn the_question_has_focus_over_a_focused_outline_row() {
         "a row has the panel's focus"
     );
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.controller.add_module(&osc::SINE).unwrap();
         app.commit();
     });
     ui.send(Message::File(crate::FileAction::New));
@@ -4042,7 +3991,7 @@ fn a_covered_runtime_menu_is_not_reported_and_refuses_a_click() {
                 ui.app_mut().overlays.help = Some(crate::help::Help::shortcuts());
             } else {
                 ui.app_mut().edit(|app| {
-                    app.session.controller.add_module("loom.osc.sine").unwrap();
+                    app.session.controller.add_module(&osc::SINE).unwrap();
                     app.commit();
                 });
                 ui.send(Message::File(crate::FileAction::New));
@@ -4079,6 +4028,7 @@ fn only_the_overlay_that_owns_the_input_is_reported() {
     ui.app_mut().overlays.open(Overlay::Menu(ContextMenu::Tile {
         widget: None,
         cell: None,
+        point: None,
         module: 4,
         at: Point::new(300.0, 300.0),
     }));
@@ -4182,6 +4132,7 @@ fn a_menu_opened_by_key_starts_on_its_first_item() {
             at: Point::new(100.0, 100.0),
             area: Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 600.0)),
             cell: None,
+            point: None,
             by_key,
         }));
         let _ = ui.redraw();
@@ -4240,10 +4191,7 @@ fn focus_on_a_knob_takes_the_keys_from_the_matrix() {
         .and_then(|tile| tile.widgets.iter().position(|w| w.label.eq_ignore_ascii_case("cutoff")))
         .expect("the filter's Cutoff knob");
     let target = widget_node(&mut ui, filter, knob);
-    let index = {
-        let node = ui.app().session.controller.graph().node(ModuleId(filter)).unwrap();
-        loom_core::ModuleNames::parameter_index(node, "cutoff").unwrap()
-    };
+    let index = { param!(filter::SVF, "cutoff").index() };
     let cutoff = |app: &App| app.session.controller.graph().node(ModuleId(filter)).unwrap().params[index];
     let before = cutoff(ui.app());
 
@@ -4269,10 +4217,7 @@ fn focus_on_a_knob_closes_a_text_field_as_a_press_does() {
     let mut ui = crate::ui_test::Ui::with_app(app);
     ui.send(Message::Canvas(CanvasEvent::Select(vec![module])));
     let _ = ui.redraw();
-    let index = {
-        let node = ui.app().session.controller.graph().node(ModuleId(module)).unwrap();
-        loom_core::ModuleNames::parameter_index(node, "cutoff").unwrap()
-    };
+    let index = { param!(filter::SVF, "cutoff").index() };
     let field = ui.value_field(module, index);
     let _ = ui.move_to(field);
     let _ = ui.press();
@@ -4375,7 +4320,7 @@ fn every_inspector_state_is_reported_with_named_parts() {
             missing,
             loom_core::UnknownModule {
                 kind: "future.effect@1".into(),
-                params: std::collections::BTreeMap::from([("amount".into(), 0.5)]),
+                params: std::collections::BTreeMap::from([("amount".into(), loom_core::SavedValue::Number(0.5))]),
                 ranges: std::collections::BTreeMap::new(),
                 data: Default::default(),
                 inputs: vec!["in".into()],
@@ -4393,20 +4338,17 @@ fn every_inspector_state_is_reported_with_named_parts() {
 
     // A mapped parameter, and the sources offered while adding a modulation.
     let mut ui = crate::ui_test::Ui::open("modulation.ron");
-    let cutoff = {
-        let node = ui.app().session.controller.graph().node(ModuleId(4)).unwrap();
-        node.parameter_index("cutoff").unwrap()
-    };
+    let cutoff = { param!(filter::SVF, "cutoff").index() };
     ui.app_mut()
         .session
         .controller
-        .map_midi_named(
+        .map_midi_param(
             loom_core::MidiControl {
                 channel: 0,
                 controller: 74,
             },
             ModuleId(4),
-            "cutoff",
+            param!(filter::SVF, "cutoff"),
         )
         .unwrap();
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
@@ -4451,7 +4393,7 @@ fn every_inspector_state_is_reported_with_named_parts() {
         .controller
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.filter.multimode")
+        .find(|(_, node)| node.descriptor.id == filter::SVF.id)
         .map(|(id, _)| id)
         .expect("a filter inside the sub-patches");
     let level = ui.app().session.hierarchy.level_of(svf);
@@ -4880,16 +4822,15 @@ fn the_chooser_over_preferences_hides_it_until_it_closes() {
     assert!(!tree.has_part_under(&preferences_id()), "only the chooser");
     assert_eq!(
         tree.focused().ui_id(),
-        Some(&question_id("changes").with("yes")),
+        Some(&question_id("changes")),
         "the first question has the focus"
     );
     let before = ui.app().rig.store.saved().show_activity;
     let _ = reader(&mut ui, request(Action::Click, activity, None));
     assert_eq!(ui.app().rig.store.saved().show_activity, before, "Preferences is inert");
 
-    for part in [question_id("changes").with("give-up"), button_id("use")] {
-        ui.a11y_action(&part, Action::Click);
-    }
+    choose_in_chooser(&mut ui, "changes", 3);
+    ui.a11y_action(&button_id("use"), Action::Click);
     assert!(ui.app().overlays.chooser.is_none(), "Use closed it");
     assert!(ui.app().rig.store.saved().licence.is_some(), "the default is set");
     let tree = ui.a11y_tree();
@@ -4902,13 +4843,31 @@ fn the_chooser_over_preferences_hides_it_until_it_closes() {
     assert_ne!(tree.node_by_id(&part_id("licence")).value(), Some("No default"));
 }
 
+/// Chooses answer `index` of the licence chooser's question `question`
+/// from its select: Focus, then Down opens the list, on the chosen answer
+/// if any, Home goes to the first, Down moves the highlight, and Enter
+/// chooses.
+fn choose_in_chooser(ui: &mut crate::ui_test::Ui, question: &str, index: usize) {
+    use loom_ui_core::{Key, Modifiers};
+    ui.a11y_action(&crate::licence_chooser::panel::question_id(question), Action::Focus);
+    for key in std::iter::once(Key::Down)
+        .chain(std::iter::once(Key::Home))
+        .chain(std::iter::repeat_n(Key::Down, index))
+    {
+        ui.tap(key, Modifiers::NONE);
+        let _ = ui.redraw();
+    }
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+}
+
 /// The chooser opened from the patch's details sets the patch's licence
 /// and marks the patch unsaved. Patch details are not undo steps
 /// (patch-metadata.md), and a default licence is a preference, so neither
 /// adds one.
 #[test]
 fn a_licence_from_the_chooser_adds_no_undo_step() {
-    use crate::licence_chooser::panel::{button_id, question_id};
+    use crate::licence_chooser::panel::button_id;
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     let before = ui.app().session.document.info().license.clone();
     let steps = ui.app().session.edits.history.len();
@@ -4916,13 +4875,9 @@ fn a_licence_from_the_chooser_adds_no_undo_step() {
         .app_mut()
         .send(Message::PatchInfo(crate::patch_info::Message::ChooseLicence));
     let _ = ui.redraw();
-    for part in [
-        question_id("changes").with("no"),
-        question_id("commercial").with("yes"),
-        button_id("use"),
-    ] {
-        ui.a11y_action(&part, Action::Click);
-    }
+    choose_in_chooser(&mut ui, "changes", 2);
+    choose_in_chooser(&mut ui, "commercial", 0);
+    ui.a11y_action(&button_id("use"), Action::Click);
     assert_ne!(ui.app().session.document.info().license, before, "the licence is set");
     assert!(ui.app().session.document.info_unsaved());
     assert_eq!(ui.app().session.edits.history.len(), steps, "no undo step");
@@ -5097,16 +5052,22 @@ fn an_inert_control_keeps_the_role_of_its_kind() {
     use loom_ui::access::Role;
     let role = crate::canvas::access::control_role;
     assert_eq!(role(&WidgetViewKind::Knob { steps: 0 }), Role::Slider);
-    assert_eq!(role(&WidgetViewKind::Toggle), Role::Switch);
+    assert_eq!(
+        role(&WidgetViewKind::Toggle {
+            letter: None,
+            name: loom_canvas::NameSide::Above
+        }),
+        Role::Switch
+    );
     assert_eq!(role(&WidgetViewKind::Button), Role::Button);
     assert_eq!(
         role(&WidgetViewKind::Select {
+            name: loom_canvas::NameSide::Above,
             options: Vec::new(),
             app: None
         }),
         Role::ComboBox
     );
-    assert_eq!(role(&WidgetViewKind::Radio { options: Vec::new() }), Role::RadioGroup);
 }
 
 /// A screen reader that starts takes the window's scale, so the first
@@ -5197,24 +5158,21 @@ fn the_delays_face_says_its_line_and_its_tile_does_not() {
     );
 }
 
-/// The Reverb's tile, whose face is not built yet either, says its spoken
-/// line after its neighbours, and its decorative Tail preview is no node
-/// (reverb.md, Panel).
+/// The Reverb's face says its settings and that it shows the left side,
+/// and its tile still names its neighbours (reverb.md, Panel; module-faces.md,
+/// The taps face, Stereo).
 #[test]
-fn a_reverb_tile_says_its_spoken_line_after_its_neighbours() {
+fn a_reverb_face_says_its_settings_and_the_side_it_shows() {
     let mut ui = crate::ui_test::Ui::open("hall-pluck.ron");
     let tree_update = ui.a11y_update();
     let reverb = ui.node_of(&tile_id(9));
     let words = node(&tree_update, reverb).description().unwrap().to_string();
-    let spoken = "Reverb, Hall. Decay 3.5 s, pre-delay 30.0 ms, size 70%.";
-    assert!(words.ends_with(spoken), "{words}");
-    let line = words.find(spoken).expect("the spoken line is in the description");
-    assert!(line > 0, "the neighbours come first: {words}");
-    assert!(words[..line].contains("Amplifier"), "{words}");
-    assert!(
-        !tree_update.nodes.iter().any(|(_, n)| n.label() == Some("Tail")),
-        "the decorative preview is no node"
-    );
+    assert!(words.contains("Amplifier"), "the neighbours: {words}");
+    let tree = ui.a11y_tree();
+    let face = tree.node("Reverb taps, Hall mode");
+    let said = face.description().expect("a description").to_string();
+    assert!(said.contains("Decay 3.5 s, pre-delay 30.0 ms, size 70%."), "{said}");
+    assert!(said.contains("Left side shown."), "{said}");
 }
 
 /// The Bit Reducer's tile, whose face is not built yet, says its spoken
@@ -5233,6 +5191,25 @@ fn a_bit_reducer_tile_says_its_spoken_line_after_its_neighbours() {
     assert!(words[..line].contains("Mixer"), "{words}");
 }
 
+/// The Ring Modulator's tile, whose face is not built yet, says its
+/// spoken line after its neighbours: the mix in words, then its own sine
+/// (shapers.md, rule 34).
+#[test]
+fn a_ring_modulator_tile_says_its_spoken_line_after_its_neighbours() {
+    let mut ui = crate::ui_test::Ui::open("ring-pad.ron");
+    let tree_update = ui.a11y_update();
+    for (id, spoken) in [
+        (4, "Ring Modulator, AM mix. Own sine 5 Hz."),
+        (5, "Ring Modulator, 40% ring mix. Own sine 740 Hz."),
+    ] {
+        let ring = ui.node_of(&tile_id(id));
+        let words = node(&tree_update, ring).description().unwrap().to_string();
+        assert!(words.ends_with(spoken), "{words}");
+        let line = words.find(spoken).expect("the spoken line is in the description");
+        assert!(line > 0, "the neighbours come first: {words}");
+    }
+}
+
 /// A cabled module with nothing on its panel says its neighbours first,
 /// then what it is, and never its name twice (module-faces.md, A module
 /// with nothing to show; canvas-accessibility.md, rule 19).
@@ -5240,17 +5217,16 @@ fn a_bit_reducer_tile_says_its_spoken_line_after_its_neighbours() {
 fn an_empty_panels_tile_says_its_neighbours_then_what_it_is() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    let delay1 = c.add_module("loom.route.one-sample-delay").unwrap();
-    c.connect_named(lfo, "out", delay1, "in").unwrap();
+    let lfo = c.add_module(&lfo::LFO).unwrap();
+    let delay1 = c.add_module(&io::UNIT_DELAY).unwrap();
+    c.connect_ports(lfo, output!(lfo::LFO, "out"), delay1, input!(io::UNIT_DELAY, "in"))
+        .unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
     let tree = ui.a11y_tree();
     let tile = tree.node_by_id(&tile_id(delay1.0));
     let words = tile.description().expect("a description").to_string();
-    let about = words
-        .find(loom_modules::io::UNIT_DELAY.description)
-        .expect("what it is");
+    let about = words.find(io::UNIT_DELAY.description).expect("what it is");
     let neighbour = words.find("LFO").expect("its neighbour");
     assert!(neighbour < about, "the neighbours come first: {words}");
     let name = tile.name().expect("its name").to_string();
@@ -5300,7 +5276,7 @@ fn the_delays_face_says_a_new_note_at_once() {
         .controller
         .graph()
         .node(loom_core::ModuleId(7))
-        .and_then(|node| node.descriptor.param_index("note"))
+        .map(|_| param!(fx::delay::DELAY, "note").index())
         .expect("the Delay's note");
     // "1/4", a quarter note: 625 ms at 96 BPM.
     ui.app_mut().set_param(7, note, 12.0);
@@ -5600,6 +5576,7 @@ fn tab_under_the_tile_menu_moves_no_focus_below_it() {
         at: Point::new(100.0, 100.0),
         area: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
         cell: None,
+        point: None,
         by_key: false,
     }));
     ui.redraw();
@@ -5682,7 +5659,7 @@ fn a_focus_effect_on_a_canvas_part_lands_on_it() {
     ui.redraw();
     assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&port));
 
-    let toolbar = crate::toolbar::toolbar_id().with("new");
+    let toolbar = crate::toolbar::toolbar_id().with("file");
     ui.send(Message::ToolbarFocus(Some(toolbar.clone())));
     ui.send(Message::ToolbarFocus(Some(tile_id(3))));
     ui.redraw();
@@ -5974,7 +5951,7 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .find(|(text, _)| text.starts_with("SVF"))
         .map(|(_, rect)| rect)
         .expect("the outline lists the SVF");
     ui.move_to(row.center());
@@ -6009,7 +5986,7 @@ fn select_svf_then_press_its_outline_row(ui: &mut crate::ui_test::Ui) {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .find(|(text, _)| text.starts_with("SVF"))
         .map(|(_, rect)| rect)
         .expect("the outline lists the SVF");
     ui.move_to(row.center());
@@ -6145,7 +6122,7 @@ fn a_press_after_escape_from_the_outline_keeps_a_paste_ringless() {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .find(|(text, _)| text.starts_with("SVF"))
         .map(|(_, rect)| rect)
         .expect("the outline lists the SVF");
     ui.move_to(row.center());
@@ -6238,7 +6215,7 @@ fn enter_on_an_outline_row_with_no_controls_shows_the_ring() {
     let row = ui
         .painted_texts(loom_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with(&format!("▸ {title}")))
+        .find(|(text, _)| text.starts_with(title.as_str()))
         .map(|(_, rect)| rect)
         .expect("the outline lists the tile");
     ui.move_to(row.center());
@@ -6358,9 +6335,9 @@ fn a_poly_tile_says_its_voices() {
 #[test]
 fn a_step_grid_is_named_by_its_slots_label_or_its_caption() {
     let mut app = crate::tests::app();
-    let id = app.session.controller.add_module("test.sequence").unwrap().0;
+    let id = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap().0;
     app.commit();
-    let descriptor = &loom_modules::test_modules::SEQUENCE;
+    let descriptor = &test_modules::SEQUENCE;
     let on = |slot| {
         descriptor
             .panel
@@ -6369,7 +6346,7 @@ fn a_step_grid_is_named_by_its_slots_label_or_its_caption() {
             .position(|w| w.data_slot() == Some(slot))
             .unwrap()
     };
-    let pattern = &descriptor.data[descriptor.data_index("pattern").unwrap()];
+    let pattern = &descriptor.data[data_index!(test_modules::SEQUENCE, "pattern")];
     assert_ne!(pattern.label, pattern.name, "a label that differs from the ID");
     let snapshot = app.ui_snapshot();
     let ids = app.a11y_widget_ids(&snapshot);
@@ -6389,9 +6366,9 @@ fn a_step_grid_is_named_by_its_slots_label_or_its_caption() {
 #[test]
 fn a_curve_reads_its_points_in_its_axis_words() {
     let mut app = crate::tests::app();
-    let id = app.session.controller.add_module("test.sequence").unwrap();
-    let descriptor = &loom_modules::test_modules::SEQUENCE;
-    let slot = descriptor.data_index("curve").unwrap();
+    let id = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap();
+    let descriptor = &test_modules::SEQUENCE;
+    let slot = data_index!(test_modules::SEQUENCE, "curve");
     let places = [0.0, 0.1, 0.25, 0.25, 0.5, 0.75, 1.0];
     let points = places
         .iter()
@@ -6433,18 +6410,22 @@ fn a_curve_reads_its_points_in_its_axis_words() {
     let ids = app.a11y_widget_ids(&snapshot);
     let update = canvas_update(&mut app, &snapshot, &ids);
     let node = node(&update, bare_widget_node(&app, id.0, index));
-    // A picture until it has something to edit, so no Tab stop.
-    assert_eq!(node.role(), Role::Image);
-    assert!(!node.supports_action(Action::Focus), "no Tab stop");
+    // A group the keys edit, so a Tab stop (panel-widgets.md, Curve,
+    // Screen reader).
+    assert_eq!(node.role(), Role::Group);
+    assert!(node.supports_action(Action::Focus), "a Tab stop");
     assert_eq!(node.label(), Some("Curve"), "its slot's label, not its name");
-    assert_eq!(node.description(), Some(widget.text.as_str()));
+    // Its summary, then the keys that open its larger view.
+    let description = node.description().expect("a description");
+    assert!(description.starts_with(widget.text.as_str()), "{description}");
+    assert!(description.ends_with("opens a larger view."), "{description}");
 }
 
 /// The Delay's face description in tape-echo.ron, read each 33 ms frame
 /// for two seconds while an LFO at 8 Hz moves `param` on `module`, with
 /// `notes` choosing its time mode: each change, in ms from the start, with
 /// the words, and the readout's words for its time at that frame.
-fn delay_words_under_lfo(module: u32, param: &str, notes: bool) -> Vec<(u64, String, String)> {
+fn delay_words_under_lfo(module: u32, param: loom_core::ParamKey, notes: bool) -> Vec<(u64, String, String)> {
     use std::time::Duration;
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
     ui.reader_starts();
@@ -6452,15 +6433,19 @@ fn delay_words_under_lfo(module: u32, param: &str, notes: bool) -> Vec<(u64, Str
         let app = ui.app_mut();
         let c = &mut app.session.controller;
         let delay = loom_core::ModuleId(7);
-        c.set_param_named(delay, "time_mode", if notes { 1.0 } else { 0.0 })
-            .unwrap();
-        let lfo = c.add_module("loom.mod.lfo").unwrap();
-        c.set_param_named(lfo, "rate", 8.0).unwrap();
-        c.add_assignment_named(lfo, "out", loom_core::ModuleId(module), param, 0.2)
+        c.set(
+            delay,
+            param!(fx::delay::DELAY, "time_mode"),
+            if notes { 1.0 } else { 0.0 },
+        )
+        .unwrap();
+        let lfo = c.add_module(&lfo::LFO).unwrap();
+        c.set(lfo, param!(lfo::LFO, "rate"), 8.0).unwrap();
+        c.assign(lfo, output!(lfo::LFO, "out"), loom_core::ModuleId(module), param, 0.2)
             .unwrap();
         app.commit();
     }
-    let index = loom_modules::fx::delay::DELAY
+    let index = fx::delay::DELAY
         .panel
         .widgets
         .iter()
@@ -6508,7 +6493,10 @@ fn readout_time(readout: &str) -> &str {
 /// The taps face, Acceptance criteria; `ui.a11y_tree()` test).
 #[test]
 fn the_delays_line_follows_a_ramp_and_an_assignment_at_most_every_250_ms() {
-    for (module, param, notes) in [(7, "time", false), (1, "tempo", true)] {
+    for (module, param, notes) in [
+        (7, param!(fx::delay::DELAY, "time"), false),
+        (1, param!(transport::TRANSPORT, "tempo"), true),
+    ] {
         let changes = delay_words_under_lfo(module, param, notes);
         let at: Vec<u64> = changes.iter().map(|(ms, ..)| *ms).collect();
         assert!(changes.len() >= 3, "{param}: the line moves: {at:?}");
@@ -6526,10 +6514,12 @@ fn the_delays_line_follows_a_ramp_and_an_assignment_at_most_every_250_ms() {
     }
 }
 
-/// Every built face's node is in the tree at every zoom step, the header
-/// and jacks step included, with its name and a description; and the
-/// 1-Sample Delay's tile node has its name and description (module-faces.md,
-/// The taps face, Acceptance criteria; one table-driven tree test).
+/// Every built face's node is in the tree at every zoom step that draws
+/// tiles, with its name and a description; and the 1-Sample Delay's tile
+/// node has its name and description at every zoom, icons view included,
+/// where it is the module's icon (module-faces.md, The taps face,
+/// Acceptance criteria; zoom-to-icons.md, rule 18; one table-driven tree
+/// test).
 #[test]
 fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
     let mut app = crate::tests::app();
@@ -6540,18 +6530,14 @@ fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
         let c = &mut app.session.controller;
         let id = match c.transport_module().filter(|_| d.role.is_transport()) {
             Some(transport) => transport,
-            None => c.add_module(d.id).unwrap(),
+            None => c.add_module(d).unwrap(),
         };
         let node = app.session.controller.graph().node(id).unwrap();
         let (index, _) = node.descriptor.face().unwrap();
         let (w, h) = d.widget_size(&d.panel.widgets[index]);
         faces.push(crate::faces::view(d, face, w, h, &node.params).name);
     }
-    let delay1 = app
-        .session
-        .controller
-        .add_module("loom.route.one-sample-delay")
-        .unwrap();
+    let delay1 = app.session.controller.add_module(&io::UNIT_DELAY).unwrap();
     app.commit();
     assert!(faces.len() >= 29, "{} faces", faces.len());
     let mut ui = crate::ui_test::Ui::with_app(app);
@@ -6559,8 +6545,15 @@ fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
     let zooms = loom_style::DARK.detail_zooms();
     for zoom in [zooms.full, zooms.reduced, zooms.reduced * 0.8] {
         ui.zoom_canvas(zoom);
+        let _ = ui.wake_after(loom_canvas::ICONS_MOVE * 2);
+        let icons = ui.app().session.icons.shown;
+        assert_eq!(
+            icons,
+            zoom < zooms.reduced,
+            "icons view only past the Reduced step at {zoom}"
+        );
         let tree = ui.a11y_tree();
-        for name in &faces {
+        for name in faces.iter().filter(|_| !icons) {
             let node = tree.node(name);
             assert!(
                 node.description().is_some_and(|words| !words.is_empty()),
@@ -6574,9 +6567,58 @@ fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
         );
         assert!(
             tile.description()
-                .is_some_and(|words| words.contains(loom_modules::io::UNIT_DELAY.description)),
+                .is_some_and(|words| words.contains(io::UNIT_DELAY.description)),
             "the 1-Sample Delay says what it is at {zoom}: {:?}",
             tile.description()
         );
     }
+}
+
+/// A Mixer strip with no cable keeps its controls in the tree, quietly under
+/// the veil, and its fader says "Not patched"; a patched strip is not veiled
+/// and says its signal. With a solo on, the tile says which channel
+/// (module-faces.md, The Levels face).
+#[test]
+fn an_unpatched_mixer_strip_is_veiled_and_still_reachable() {
+    let mut app = crate::tests::app();
+    let c = &mut app.session.controller;
+    let source = c.add_module(&osc::SINE).unwrap();
+    let mixer = c.add_module(&mix::MIXER).unwrap();
+    c.connect_ports(source, output!(osc::SINE, "out"), mixer, input!(mix::MIXER, "in1"))
+        .unwrap();
+    c.set(mixer, param!(mix::MIXER, "solo2"), 1.0).unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    ui.app_mut().refresh_values();
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == mixer.0).expect("the mixer");
+    let widget = |param: &str| {
+        let index = mix::MIXER
+            .panel
+            .widgets
+            .iter()
+            .position(|w| w.binds(param))
+            .expect("a widget");
+        &tile.widgets[index]
+    };
+    assert!(!widget("level1").quiet, "a patched strip is not veiled");
+    assert!(!widget("mute1").quiet);
+    assert!(widget("level2").quiet, "an unpatched strip is veiled");
+    assert!(widget("mute2").quiet);
+    assert!(widget("solo2").quiet);
+    assert_eq!(widget("level2").slot.as_deref(), Some("Not patched"));
+    assert_eq!(widget("level1").slot.as_deref(), Some("Not heard"), "solo 2 is on");
+    let tree = ui.a11y_tree();
+    for name in ["Level 2", "Mute 2", "Solo 2"] {
+        assert!(tree.names().iter().any(|n| n == name), "{name} stays reachable");
+    }
+    assert!(
+        tree.node("Level 2")
+            .description()
+            .is_some_and(|d| d.contains("Not patched"))
+    );
+    let solo = tree.node("Solo 2");
+    assert_eq!(solo.role(), accesskit::Role::Button);
+    assert_eq!(solo.toggled(), Some(accesskit::Toggled::True));
+    assert!(tile.spoken.as_deref() == Some("Channel 2 soloed."), "{:?}", tile.spoken);
 }

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data:">
+<title>Sound map · Private acoustic review</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172e32;--muted:#4e6266;--rule:#d8e0de;--model:#006d65;--record:#aa451a;--navy:#12383a}
+body{margin:auto;max-width:1260px;padding:24px;background:#f4f6f3;color:var(--ink);font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+small,.small{font-size:.875rem;color:var(--muted)}
+.kicker{font-size:.76rem;letter-spacing:.13em;font-weight:700;color:var(--model);text-transform:uppercase}
+h1,h2,p{margin:0}
+h1{font-size:clamp(1.9rem,4vw,2.7rem);line-height:1.13;letter-spacing:-.04em}
+h2{font-size:1.15rem;letter-spacing:-.015em}
+header,.toolbar,.row,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.toolbar,.between{justify-content:space-between}
+header{margin-bottom:20px}
+.toolbar{padding:10px 0;border-top:1px solid var(--rule)}
+button,select{font:inherit;font-weight:550;min-height:40px;padding:6px 13px;border-radius:9px;border:1px solid #b5c6c4;background:white;color:var(--ink);cursor:pointer}
+button:hover,select:hover{background:#e5efeb}
+button[aria-pressed=true],button.primary{background:var(--navy);color:white;border-color:var(--navy)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #9f4619;outline-offset:3px}
+#pitches,.compact{gap:5px}
+.layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(330px,1fr);gap:14px}
+.panel{padding:18px;border:1px solid var(--rule);background:white;border-radius:16px;min-width:0}
+.legend{font-size:.88rem;margin:6px 0;min-height:22px}
+#hover{font-size:.8rem}
+.model{color:var(--model)}
+.ref{color:var(--record)}
+#plot{width:100%;height:clamp(322px,40vh,438px);display:block;touch-action:manipulation}
+svg text{font:13px system-ui;fill:var(--muted)}
+svg .label{font-weight:700;fill:var(--record);paint-order:stroke;stroke:white;stroke-width:4px}
+svg .axis{font-weight:600;fill:var(--ink)}
+svg .point{cursor:pointer}
+svg .number{font-size:12px;fill:white;font-weight:700;pointer-events:none}
+svg .point:hover{stroke:#172e32;stroke-width:2}
+#listening{border-top:4px solid var(--navy);display:flex;flex-direction:column;gap:12px}
+#listening.masked{grid-column:1/-1;width:min(100%,560px);margin:auto}
+#summary{font-size:1.02rem;font-weight:600}
+#actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#actions button{min-height:48px}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:right;border-bottom:1px solid var(--rule);padding:6px 0}
+th:first-child{text-align:left}
+#nearest{margin-top:5px}
+#nearest button{font-size:.87rem;padding:4px 8px}
+#settings{margin-top:14px}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(123px,1fr));gap:7px;margin-top:12px}
+#grid button{text-align:left;line-height:1.4;padding:9px 10px}
+#grid span{display:block;font-size:.8rem;margin-bottom:3px}
+details{margin-top:15px;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:650}
+details p{margin:10px 0 0}
+#identity{font-family:monospace;font-size:.83rem}
+footer{margin-top:15px;overflow-wrap:anywhere}
+@media(max-width:850px){.layout{grid-template-columns:1fr}#plot{height:320px}body{padding:12px}.panel{padding:12px}#grid{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}}
+@media(max-width:480px){body{font-size:15px;padding:8px}#plot{height:285px}.toolbar{gap:8px}.panel{padding:10px}#pitches button{padding:6px 10px}#grid{grid-template-columns:1fr 1fr}.legend{gap:8px}svg text{font-size:11px}svg .number{font-size:11px}#hover{display:none}}
+</style>
+</head>
+<body>
+<header>
+<div><div class="kicker">Acoustic review · Private</div><h1>Sound map</h1></div>
+<label>Collection <select id="family"></select></label>
+</header>
+<nav class="toolbar" aria-label="Map controls">
+<div class="row"><strong>Pitch</strong><div class="row" role="group" aria-label="Show pitches" id="pitches"></div></div>
+<label id="microphone">Recording <select id="channel"><option value="0">Left mic</option><option value="1">Right mic</option></select></label>
+</nav>
+<main>
+<div class="layout">
+<section class="panel" id="chart">
+<div class="row between"><h2 id="heading"></h2>
+<div class="row compact" role="group" aria-label="Map axes">
+<button id="sound" aria-pressed="true">Sound</button>
+<button id="physical" aria-pressed="false">Controls</button>
+</div></div>
+<div class="legend"><strong class="ref" id="reference"></strong><strong class="model" id="models"></strong><small id="hover"></small></div>
+<p class="small" id="window"></p>
+<svg id="plot" role="img" aria-labelledby="heading" aria-describedby="hint"></svg>
+<p class="small" id="hint">Select a point to play it. For overlapping points, choose a pitch and use the numbered settings below. The ring marks the selection. The dotted line links the pair.</p>
+</section>
+<section class="panel" id="listening">
+<div class="row between"><h2 id="pitch"></h2><span class="kicker" id="split"></span></div>
+<p id="summary"></p>
+<div id="actions"><button id="real" class="ref"></button><button id="render" class="primary"></button></div>
+<div class="row compact">
+<button id="stop">Stop</button><button id="again">Replay</button><button id="blind">Shuffle A/B</button>
+</div>
+<p role="status" id="status" class="small">Start quietly. Select a sound to listen.</p>
+<div id="comparison">
+<table><thead><tr><th>Level · dB</th><th id="aLabel"></th><th>Setting</th></tr></thead><tbody id="metrics"></tbody></table>
+<p class="small" id="limited"></p>
+</div>
+<div id="near"><strong>Closest in sound coordinates</strong>
+<div class="row compact" id="nearest"></div>
+<p class="small">Distance from the reference in the Sound view, in dB. Listen for differences the map misses.</p></div>
+</section>
+</div>
+<section class="panel" id="settings">
+<div class="row between"><h2 id="controls"></h2><span class="small">Change pitch to keep the same setting. Choose a tile to hear it.</span></div>
+<div id="grid"></div>
+</section>
+<details class="panel" id="method">
+<summary>How to read this map · Source and playback</summary>
+<p id="description"></p><p id="provenance"></p><p id="identity"></p>
+</details>
+</main>
+<footer class="small" id="credit"></footer>

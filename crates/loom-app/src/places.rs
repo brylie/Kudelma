@@ -15,6 +15,9 @@ pub(crate) struct Places {
     pub canvas: Option<CanvasView>,
     /// The Panel pane's controls and how they are placed, while it is open.
     pub pane: Option<CanvasView>,
+    /// The larger view's body and how its widget is placed, while it is
+    /// open.
+    pub larger: Option<CanvasView>,
     /// The value editor drawn over a tile, if open.
     pub typed: Option<CanvasTyped>,
     /// The part a search looked for by its UI ID is in the layout but
@@ -26,10 +29,16 @@ pub(crate) struct Places {
 impl Places {
     /// The canvas, the Panel pane, and the open typed field, read from their
     /// elements.
-    pub(crate) fn live(canvas: Option<CanvasView>, pane: Option<CanvasView>, typed: Option<CanvasTyped>) -> Self {
+    pub(crate) fn live(
+        canvas: Option<CanvasView>,
+        pane: Option<CanvasView>,
+        larger: Option<CanvasView>,
+        typed: Option<CanvasTyped>,
+    ) -> Self {
         Self {
             canvas,
             pane,
+            larger,
             typed,
             scrolled_out: false,
         }
@@ -40,6 +49,7 @@ impl Places {
         match view {
             crate::canvas::View::Canvas => self.canvas,
             crate::canvas::View::Pane => self.pane,
+            crate::canvas::View::Larger => self.larger,
         }
     }
 }

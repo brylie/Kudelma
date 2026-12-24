@@ -225,13 +225,15 @@ impl CanvasModel<'_> {
     /// The check for text typed on `widget` of `module`: why it is not a
     /// value, if it is not. Only the app knows the parameter, so it is the
     /// app's check (see [`CanvasModel::typed_check`]). On a step grid's
-    /// `cell` it is the canvas's own: a number ([`cell_value`]).
+    /// `cell` it is the canvas's own: a number ([`cell_value`]). A crossing
+    /// grid's cell takes a level, which the app checks.
     pub(super) fn draft_check(
         &self,
         module: u32,
         widget: usize,
         cell: bool,
     ) -> impl Fn(&str) -> Result<(), String> + '_ {
+        let cell = cell && self.crossings_of(module, widget).is_none();
         move |text| {
             if cell {
                 return cell_field_value(self.grid_shows(module, widget), text)
@@ -254,6 +256,17 @@ impl CanvasModel<'_> {
         (module, widget): (u32, usize),
         (lane, step): (usize, usize),
     ) {
+        // A crossing's field takes its level, in its knob's words
+        // (panel-widgets.md, Crossing grid, Context menu).
+        if let Some((view, _)) = self.crossings_of(module, widget) {
+            let cell = u16::try_from(view.cell(lane, step)).unwrap_or(u16::MAX);
+            let Some(shown) = self.crossing_cell(module, widget, cell) else {
+                return;
+            };
+            let field = TypedField::opened(shown.text.clone(), self.draft_check(module, widget, true));
+            state.focus.open_typing(field.on_cell((lane, step)));
+            return;
+        }
         if !matches!(
             self.lane_form(module, widget, lane),
             Some(LaneForm::Values | LaneForm::Both)
@@ -275,6 +288,9 @@ impl CanvasModel<'_> {
         let field = state.focus.typed()?;
         let (module, widget) = state.focus.control()?;
         let rect = match field.cell {
+            Some((row, column)) if let Some((view, _)) = self.crossings_of(module, widget) => {
+                self.crossing_rect(module, widget, view.cell(row, column))?
+            }
             Some((lane, step)) => {
                 let (view, origin, _) = self.grid_parts(module, widget)?;
                 view.cell_rect(origin, lane, step)
@@ -285,6 +301,19 @@ impl CanvasModel<'_> {
         let x = (centre.x - FIELD_WIDTH_PX * 0.5).clamp(0.0, (bounds.width - FIELD_WIDTH_PX).max(0.0));
         let y = (centre.y - FIELD_HEIGHT_PX * 0.5).clamp(0.0, (bounds.height - FIELD_HEIGHT_PX).max(0.0));
         Some(Rect::new(Point::new(x, y), Size::new(FIELD_WIDTH_PX, FIELD_HEIGHT_PX)))
+    }
+
+    /// Opens the field on the focused control, holding its value, selected:
+    /// Enter on any one-number control, and a click on a number. The focus
+    /// must be on the control already.
+    pub(super) fn open_shown_value(&self, state: &mut CanvasInput, module: u32, widget: usize) {
+        let shown = self
+            .values
+            .and_then(|values| values.get(module, widget))
+            .map_or_else(String::new, |value| value.text.clone());
+        state
+            .focus
+            .open_typing(TypedField::opened(shown, self.draft_check(module, widget, false)));
     }
 
     /// Opens the field if this key starts one on the focused control: Enter,
@@ -323,13 +352,7 @@ impl CanvasModel<'_> {
         if matches!(*key, Key::Enter) {
             // A held Enter must not open the field again after a commit.
             if !repeat {
-                let shown = self
-                    .values
-                    .and_then(|values| values.get(module, widget))
-                    .map_or_else(String::new, |value| value.text.clone());
-                state
-                    .focus
-                    .open_typing(TypedField::opened(shown, self.draft_check(module, widget, false)));
+                self.open_shown_value(state, module, widget);
             }
             return true;
         }
@@ -345,7 +368,9 @@ impl CanvasModel<'_> {
     }
 
     /// A key while the field is open. It takes every key, so none acts behind
-    /// it, except Tab, which closes the field and then moves focus as usual.
+    /// it, except Tab, which closes the field and then moves focus as usual,
+    /// and the keys that step, which close a field nothing was typed in and
+    /// then step the control, as a spin button's do.
     /// The panic shortcut still works: it listens whatever has the keys.
     /// Returns true if the field used the key.
     pub(super) fn typed_field_key(
@@ -365,6 +390,12 @@ impl CanvasModel<'_> {
         };
         match *key {
             Key::Tab => return false,
+            Key::Up | Key::Down | Key::PageUp | Key::PageDown
+                if field.cell.is_none() && field.unchanged.as_ref() == Some(&field.draft.text) =>
+            {
+                out.redraw();
+                return false;
+            }
             Key::Escape => {}
             Key::Enter if repeat => state.focus.open_typing(field),
             Key::Enter => match field.draft.submit(field.unchanged.as_deref()) {
@@ -372,6 +403,21 @@ impl CanvasModel<'_> {
                 DraftSubmit::Unchanged => {}
                 DraftSubmit::Blocked => state.focus.open_typing(field),
                 DraftSubmit::Commit => match field.cell {
+                    // A crossing's level, which the app reads.
+                    Some((row, column)) if let Some((view, _)) = self.crossings_of(module, widget) => {
+                        let cell = u16::try_from(view.cell(row, column)).unwrap_or(u16::MAX);
+                        self.end_edit_group(out, true);
+                        let (part, text) = (ControlPart::Level(cell), field.draft.text);
+                        self.emit(
+                            out,
+                            CanvasEvent::TypedPart {
+                                module,
+                                widget,
+                                part,
+                                text,
+                            },
+                        );
+                    }
                     // A cell's value is one step of its own
                     // (panel-widgets.md, Step grid, Context menu).
                     Some((lane, step)) => {

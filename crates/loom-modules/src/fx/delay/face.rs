@@ -154,6 +154,8 @@ pub(super) static DELAY_FACE: FaceSpec = FaceSpec {
         beats: true,
         signed: false,
         choice_place: Some(note_place),
+        band: 0,
+        edge: None,
     },
 };
 

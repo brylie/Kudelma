@@ -1,11 +1,12 @@
 //! `loom-app --dump-ui`: prints what the UI shows as JSON and exits, with
 //! no window, audio, or MIDI.
 
+use loom_modules::filter;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn dump(args: &[&str]) -> Output {
-    let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     dump_of(&patch, args)
 }
 
@@ -83,7 +84,7 @@ fn frames_run_the_engine_first() {
         serde_json::Value::Null,
         "the engine has not run"
     );
-    assert_eq!(widget(&still, 2, "Level")["position"], 0.0);
+    assert_eq!(widget_of_kind(&still, 2, "light")["position"], 0.0);
     assert_eq!(widget_of_kind(&still, 4, "meter")["position"], 0.0);
 
     let ran = json_of(&dump_of(&patch, &["--frames", "4800"]));
@@ -93,8 +94,8 @@ fn frames_run_the_engine_first() {
         live > knob["position"].as_f64().unwrap(),
         "a positive source raises the cutoff: {knob}"
     );
-    let level = widget(&ran, 2, "Level")["position"].as_f64().unwrap();
-    assert!(level > 0.5, "the gate is held: {level}");
+    let level = widget_of_kind(&ran, 2, "light")["position"].as_f64().unwrap();
+    assert!(level > 0.5, "the Memory is set: {level}");
     // A steady 0.6 is -4.4 dB, which a meter from -60 dB to 0 dB shows at
     // about 0.926.
     let meter = widget_of_kind(&ran, 4, "meter");
@@ -105,7 +106,7 @@ fn frames_run_the_engine_first() {
 
 #[test]
 fn frames_needs_dump_ui_or_screenshot_window() {
-    let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
+    let patch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron");
     let result = Command::new(env!("CARGO_BIN_EXE_loom-app"))
         .arg(patch)
         .args(["--frames", "10", "--screenshot", "/dev/null"])
@@ -119,7 +120,7 @@ fn frames_needs_dump_ui_or_screenshot_window() {
 fn prints_open_module_help() {
     let json = json_of(&dump(&["--select", "4", "--show-help"]));
     let help = &json["help"];
-    assert_eq!(help["id"], "loom.filter.multimode");
+    assert_eq!(help["id"], filter::SVF.id);
     assert!(help["inputs"].as_array().is_some_and(|inputs| !inputs.is_empty()));
     assert!(
         help["notes"]

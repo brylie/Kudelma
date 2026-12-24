@@ -32,8 +32,9 @@ Takes the input's value on a trigger and holds it. With noise on the input, it m
 
 ## Panel
 
-6 by 2 grid units.
+11 by 9 grid units.
 
+- Time trace face
 - Select: **Mode** (`mode`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -53,9 +54,9 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Random Arpeggiator"),
     modules: [
-        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 6, "shape": 4}),
+        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 6, "shape": "Square"}),
         PatchModule(id: 2, kind: "loom.osc.noise@1"),
-        PatchModule(id: 3, kind: "loom.mod.sample-hold@1", params: {"mode": 0}),
+        PatchModule(id: 3, kind: "loom.mod.sample-hold@1", params: {"mode": "Sample"}),
         PatchModule(id: 4, kind: "loom.level.factor-offset@1", params: {"factor": 0.1}),
         PatchModule(id: 5, kind: "loom.osc.sine@1"),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),

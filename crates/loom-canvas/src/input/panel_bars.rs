@@ -66,16 +66,44 @@ struct Bar {
 
 impl CanvasModel<'_> {
     /// The part of `bounds` a panel shows in: beside the gutters of its
-    /// scrollbars. All of it on a patch's canvas.
+    /// scrollbars. All of it on a patch's canvas, and in a larger view that
+    /// fits. A larger view's grid with more blocks than fit has the gutter
+    /// at the right alone, as it scrolls down only (panel-widgets.md, Step
+    /// grid, In the larger view).
     pub(super) fn panel_view(&self, bounds: Rect) -> Rect {
+        let gutter = self.style.scroll_gutter();
+        if self.larger {
+            let right = if self.larger_scrolls(bounds) { gutter } else { 0.0 };
+            return Rect::new(
+                bounds.position(),
+                Size::new((bounds.width - right).max(0.0), bounds.height),
+            );
+        }
         if !self.is_panel() {
             return bounds;
         }
-        let gutter = self.style.scroll_gutter();
         Rect::new(
             bounds.position(),
             Size::new((bounds.width - gutter).max(0.0), (bounds.height - gutter).max(0.0)),
         )
+    }
+
+    /// Whether the larger view at `bounds` holds a grid taller than itself.
+    fn larger_scrolls(&self, bounds: Rect) -> bool {
+        self.larger_grid().is_some()
+            && self
+                .panel_room(self.panel_zoom)
+                .is_some_and(|room| room.height * self.panel_zoom > bounds.height + 0.5)
+    }
+
+    /// The bars the panel at `bounds` has: both on a panel alone, and the
+    /// one at the right in a larger view that scrolls.
+    fn axes(&self, bounds: Rect) -> &'static [Axis] {
+        match (self.larger, self.larger_scrolls(bounds)) {
+            (false, _) => &Axis::BOTH,
+            (true, true) => &[Axis::Down],
+            (true, false) => &[],
+        }
     }
 
     /// The gutter of `axis` on a panel at `bounds`. The corner the two meet
@@ -226,8 +254,9 @@ impl CanvasModel<'_> {
 
     /// A press at `at`, in a panel's gutters.
     fn press_bar(&self, state: &mut CanvasInput, at: Point, bounds: Rect, out: &mut Reaction) {
-        let bars = Axis::BOTH.map(|axis| (axis, self.bar(state.camera, bounds, axis)));
-        for (axis, bar) in bars {
+        let camera = state.camera;
+        for &axis in self.axes(bounds) {
+            let bar = self.bar(camera, bounds, axis);
             let Some(bar) = bar.filter(|bar| bar.gutter.contains(at)) else {
                 continue;
             };
@@ -266,6 +295,9 @@ impl CanvasModel<'_> {
         modifiers: Modifiers,
         out: &mut Reaction,
     ) -> bool {
+        if self.larger {
+            return false;
+        }
         let step = ARROW_STEP * if modifiers.shift { ARROW_LEAP } else { 1.0 };
         let (axis, by) = match key {
             Key::Left => (Axis::Across, -step),
@@ -289,11 +321,12 @@ impl CanvasModel<'_> {
     /// Paints a panel's gutters over what the panel drew under them, and the
     /// thumbs.
     pub(super) fn paint_bars(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn TextPainter) {
-        if !self.is_panel() {
+        if !self.is_panel() || self.axes(bounds).is_empty() {
             return;
         }
         let view = self.panel_view(bounds);
         let strip = |x: f32, y: f32, width: f32, height: f32| Quad {
+            relief: Default::default(),
             angle: 0.0,
             rect: Rect::new(Point::new(x, y), Size::new(width, height)),
             fill: self.style.surfaces.tile,
@@ -305,11 +338,9 @@ impl CanvasModel<'_> {
         painter.begin_layer(bounds);
         painter.quad(strip(right, bounds.y, bounds.x + bounds.width - right, bounds.height));
         painter.quad(strip(bounds.x, bottom, view.width, bounds.y + bounds.height - bottom));
-        for bar in Axis::BOTH
-            .into_iter()
-            .filter_map(|axis| self.bar(state.camera, bounds, axis))
-        {
+        for bar in (self.axes(bounds).iter()).filter_map(|&axis| self.bar(state.camera, bounds, axis)) {
             painter.quad(Quad {
+                relief: Default::default(),
                 fill: self.style.chrome.quiet,
                 border: self.style.chrome.quiet,
                 radius: self.style.chrome.scroll.radius,

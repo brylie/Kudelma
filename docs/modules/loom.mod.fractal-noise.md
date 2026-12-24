@@ -33,7 +33,7 @@ Smooth random curves in layers, each twice as fast and half as tall as the last.
 
 ## Panel
 
-8 by 3 grid units.
+6 by 3 grid units.
 
 - Knob: **Rate** (`rate`)
 - Number: **Layers** (`layers`)

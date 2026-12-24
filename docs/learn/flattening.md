@@ -8,7 +8,7 @@ A sub-patch is a group of modules shown as one tile. The player sees a box with 
 
 ## Start from a real patch
 
-[`examples/patches/nested-subtractive.ron`](../../examples/patches/nested-subtractive.ron) is the subtractive example built as three levels. The top patch holds a MIDI note input, a **Voice** sub-patch, the audio output, the transport, and a scope. The Voice holds a saw, a **Filter** sub-patch, an amplitude envelope, and a VCA. The Filter holds the state variable filter, its envelope, and a scaler.
+[`patch-library/patches/nested-subtractive.ron`](../../patch-library/patches/nested-subtractive.ron) is the subtractive example built as three levels. The top patch holds a MIDI note input, a **Voice** sub-patch, the audio output, the transport, and a scope. The Voice holds a saw, a **Filter** sub-patch, an amplitude envelope, and a VCA. The Filter holds the state variable filter, its envelope, and a scaler.
 
 Each level is written once in the file, in a `subpatches` table, and used by an instance:
 
@@ -36,7 +36,7 @@ Three things to notice. The Patch input and Patch output modules are ordinary en
 
 ## What the engine gets
 
-Before the patch is applied to the engine, `loom-patch` flattens it. The result is a plain graph of ten modules, the same ten as `examples/patches/subtractive.ron`:
+Before the patch is applied to the engine, `loom-patch` flattens it. The result is a plain graph of ten modules, the same ten as `patch-library/patches/subtractive.ron`:
 
 | Flat id | Path | Module |
 |---|---|---|

@@ -5,29 +5,11 @@
 
 use loom_test::lists::{count, join};
 
-mod clock;
 mod env;
-mod gate;
-mod io;
-mod midi;
-mod note;
-mod voice;
-
-/// The controls whose longest values are cut in their caption's place while
-/// they have the focus: a Clock note length's dotted and triplet names, which
-/// Gate Shaper's two note knobs, Note Repeat's note knob, and Repeater's note
-/// knob share. The value field and the inspector show them whole. An octave is
-/// a whole number, so its value fits.
-pub(super) const VALUES_CUT: &[(&str, &str)] = &join::<_, { count(VALUES_CUT_PARTS) }>(VALUES_CUT_PARTS);
-
-/// The sets' parts of [`VALUES_CUT`], one line each.
-const VALUES_CUT_PARTS: &[&[(&str, &str)]] = &[
-    // keep-sorted start
-    clock::VALUES_CUT,
-    gate::VALUES_CUT,
-    note::VALUES_CUT,
-    // keep-sorted end
-];
+mod filter;
+mod mix;
+mod pattern;
+mod seq;
 
 /// The rows that are not centred, each with its reason: they keep the columns
 /// of the row over them, or centring would make two captions touch. Module
@@ -38,9 +20,9 @@ pub(super) const ROWS_OFF_CENTRE: &[(&str, u8)] = &join::<_, { count(ROWS_OFF_CE
 const ROWS_OFF_CENTRE_PARTS: &[&[(&str, u8)]] = &[
     // keep-sorted start
     env::ROWS_OFF_CENTRE,
-    io::ROWS_OFF_CENTRE,
-    midi::ROWS_OFF_CENTRE,
-    note::ROWS_OFF_CENTRE,
-    voice::ROWS_OFF_CENTRE,
+    filter::ROWS_OFF_CENTRE,
+    mix::ROWS_OFF_CENTRE,
+    pattern::ROWS_OFF_CENTRE,
+    seq::ROWS_OFF_CENTRE,
     // keep-sorted end
 ];

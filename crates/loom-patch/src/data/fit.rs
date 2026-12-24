@@ -1,6 +1,11 @@
 //! Cutting the data of a patch to the slots it is in, and what the player is
 //! told about it (`docs/design/module-data.md`, In the patch file).
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
+
 use super::{DataPlace, PatchData, name};
 use crate::{Patch, PatchModule};
 use loom_core::{Cut, DataKind, DataSlotSpec, Lane, Registry, SlotData};
@@ -33,6 +38,9 @@ enum Problem {
         /// The slot holds audio.
         audio: bool,
     },
+    /// It names an audio file, and the slot holds built-in tables only, so it
+    /// is kept as text (`docs/design/module-data.md`, Built-in tables only).
+    NoFiles,
 }
 
 impl DataIssue {
@@ -66,6 +74,10 @@ impl fmt::Display for DataIssue {
             Problem::NotShown { audio: true } => {
                 f.write_str(": this version cannot read it, and loading audio here replaces it")
             }
+            Problem::NoFiles => f.write_str(
+                ": this version loads no audio file here until audio files can state their rights. \
+                 It plays its built-in table, and saving keeps the file's name",
+            ),
         }
     }
 }
@@ -123,8 +135,14 @@ fn fit(entry: &mut PatchData, spec: Option<&DataSlotSpec>, room: &mut usize) -> 
     }
     let not_shown = spec.and_then(|spec| {
         let kept = !matches!(entry, PatchData::Refused(_)) && entry.slot_value(spec).is_none();
-        kept.then_some(Problem::NotShown {
-            audio: matches!(spec.kind, DataKind::Buffer(_)),
+        let no_files = spec.buffer().is_some_and(|limits| !limits.files)
+            && matches!(entry, PatchData::Buffer(buffer) if !buffer.file.is_empty() || buffer.audio.is_some());
+        kept.then_some(if no_files {
+            Problem::NoFiles
+        } else {
+            Problem::NotShown {
+                audio: matches!(spec.kind, DataKind::Buffer(_)),
+            }
         })
     });
     // Said once.

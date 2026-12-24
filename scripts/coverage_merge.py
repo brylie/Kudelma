@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Merge the line coverage of one or more lcov reports, and check it.
 
-    python scripts/coverage_merge.py --min 80 --out target [--shards N] LCOV...
+    python scripts/coverage_merge.py --min 80 --out target [--shards N] [GROUP=]LCOV...
 
 Each LCOV file is the lcov report of one run of the tests (`mise run
 coverage-lcov`). CI runs the tests in shards, each with a part of the tests
 (the Coverage jobs in .github/workflows/ci.yml); locally there is one file.
 
-Every shard builds the same test binaries, so every report lists the same
-files, lines, and functions; only the hit counts differ. The script checks
-that, so a missing or partial shard fails instead of lowering the total
-quietly. With `--shards N` it also checks that there are exactly N files.
+The shards of one group build the same test binaries, so their reports list
+the same files, lines, and functions; only the hit counts differ. The script
+checks that, so a partial shard fails instead of lowering the total quietly.
+Shards of different groups test different crates, so their reports may
+differ: the merged report has every line that any group lists. Reports with
+no `GROUP=` are one group. Each report must hold lines, and with `--shards N`
+there must be exactly N files, so a missing shard fails too.
 A line or a function is covered when any shard ran it, as in one unsharded
 run: the hits of the shards add up.
 
@@ -118,6 +121,35 @@ def merge(reports):
     return merged
 
 
+def merge_groups(groups):
+    """Merges the merged reports of groups that built different crates. A line
+    or function that any group lists is in the result, and its hits add up."""
+    merged = {}
+    for files in groups:
+        for name, record in files.items():
+            into = merged.setdefault(name, {"lines": {}, "functions": {}})
+            for at, hits in record["lines"].items():
+                into["lines"][at] = into["lines"].get(at, 0) + hits
+            for function, (at, hits) in record["functions"].items():
+                known = into["functions"].setdefault(function, [at, 0])
+                known[0] = min(known[0], at)
+                known[1] += hits
+    return merged
+
+
+def read_groups(arguments):
+    """Reads the reports, each `GROUP=path` or a path alone, and merges them,
+    first in each group and then the groups."""
+    groups = {}
+    for argument in arguments:
+        group, path = argument.split("=", 1) if "=" in argument else ("", argument)
+        files = read_lcov(path)
+        if len(arguments) > 1 and not any(record["lines"] for record in files.values()):
+            raise MergeError(f"{path} holds no lines with code")
+        groups.setdefault(group, []).append((path, files))
+    return merge_groups([merge(reports) for reports in groups.values()])
+
+
 def totals(lines):
     """Returns (lines with code, lines run) of one file's {line: hits}."""
     return len(lines), sum(1 for hits in lines.values() if hits > 0)
@@ -220,7 +252,7 @@ def summary(files, root):
 def main(argv=None):
     """Merges, writes, and checks; returns the exit status."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("lcov", nargs="+", help="the lcov report of each shard")
+    parser.add_argument("lcov", nargs="+", help="the lcov report of each shard, as GROUP=path when the shards test different crates")
     parser.add_argument("--min", type=float, required=True, help="minimum line coverage, in percent")
     parser.add_argument("--out", required=True, help="folder for the merged reports")
     parser.add_argument("--shards", type=int, help="fail unless there are exactly this many reports")
@@ -229,7 +261,7 @@ def main(argv=None):
     try:
         if args.shards is not None and len(args.lcov) != args.shards:
             raise MergeError(f"{len(args.lcov)} reports, but {args.shards} shards")
-        files = merge([(path, read_lcov(path)) for path in args.lcov])
+        files = read_groups(args.lcov)
     except MergeError as error:
         print(f"coverage_merge: {error}", file=sys.stderr)
         return 1

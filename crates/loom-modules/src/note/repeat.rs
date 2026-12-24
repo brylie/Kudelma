@@ -20,7 +20,7 @@ use loom_core::scale::Scale;
 use loom_core::signal::hold_finite;
 use loom_core::{
     Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    ProcessContext, Widget,
+    ProcessContext, Widget, data_index, input_index, output_index, param_index,
 };
 use loom_dsp::voice::{MAX_VOICES, Note, NoteId};
 use pending::{Added, Event, Pending};
@@ -122,7 +122,8 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
             -7.0,
             7.0,
             0.0,
-        ),
+        )
+        .signed(),
         ParamSpec {
             name: "gate_length",
             label: "Gate length",
@@ -139,24 +140,21 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
         mode_param(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Repeat::new(config))),
-    panel: Panel::new(
-        20,
-        8,
-        &[
-            Widget::select(1, 0, "pattern"),
-            Widget::select(7, 0, "time_mode"),
-            Widget::select(13, 0, "mode"),
+    panel: Panel::new(18, 9, &[
+            Widget::select(0, 0, "pattern"),
+            Widget::select(6, 0, "time_mode"),
+            Widget::select(12, 0, "mode"),
+            Widget::number(0, 3, "repeats").wide(6),
+            Widget::number(6, 3, "scale_steps").wide(6),
+            Widget::number(12, 3, "voices").wide(6),
+
             // At most one of the two time knobs shows, by the mode (ADR-0030).
-            Widget::knob(0, 2, "time"),
-            Widget::knob(4, 2, "note").captioned("Time"),
-            Widget::knob(8, 2, "velocity"),
-            Widget::knob(12, 2, "ratio"),
-            Widget::knob(16, 2, "gate_length"),
-            Widget::number(1, 6, "repeats").wide(6),
-            Widget::number(7, 6, "scale_steps").wide(6),
-            Widget::number(13, 6, "voices").wide(6),
-        ],
-    ),
+            Widget::knob(0, 6, "time"),
+            Widget::knob(0, 6, "note").captioned("Time"),
+            Widget::knob(5, 6, "velocity"),
+            Widget::knob(10, 6, "ratio"),
+            Widget::knob(15, 6, "gate_length"),
+        ]),
     displays: &[],
     data: &[own_scale_slot(
         "The module's own scale, used when Scale is Own, with one cell per step of the tuning and every note on to start.",
@@ -236,29 +234,29 @@ struct Repeat {
 }
 
 impl Repeat {
-    const PITCH_IN: usize = REPEAT.input_index("pitch").unwrap();
-    const GATE_IN: usize = REPEAT.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = REPEAT.input_index("velocity").unwrap();
-    const PRESSURE_IN: usize = REPEAT.input_index("pressure").unwrap();
-    const TIMBRE_IN: usize = REPEAT.input_index("timbre").unwrap();
-    const LEVEL_IN: usize = REPEAT.input_index("level").unwrap();
-    const PITCH_OUT: usize = REPEAT.output_index("pitch").unwrap();
-    const GATE_OUT: usize = REPEAT.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = REPEAT.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = REPEAT.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = REPEAT.output_index("timbre").unwrap();
-    const PATTERN: usize = REPEAT.param_index("pattern").unwrap();
-    const TIME_MODE: usize = REPEAT.param_index("time_mode").unwrap();
-    const TIME: usize = REPEAT.param_index("time").unwrap();
-    const NOTE: usize = REPEAT.param_index("note").unwrap();
-    const REPEATS: usize = REPEAT.param_index("repeats").unwrap();
-    const VELOCITY: usize = REPEAT.param_index("velocity").unwrap();
-    const RATIO: usize = REPEAT.param_index("ratio").unwrap();
-    const SCALE_STEPS: usize = REPEAT.param_index("scale_steps").unwrap();
-    const GATE_LENGTH: usize = REPEAT.param_index("gate_length").unwrap();
-    const SCALE: usize = REPEAT.param_index("scale").unwrap();
-    const MODE: usize = REPEAT.param_index("mode").unwrap();
-    const SCALE_DATA: usize = REPEAT.data_index("scale").unwrap();
+    const PITCH_IN: usize = input_index!(REPEAT, "pitch");
+    const GATE_IN: usize = input_index!(REPEAT, "gate");
+    const VELOCITY_IN: usize = input_index!(REPEAT, "velocity");
+    const PRESSURE_IN: usize = input_index!(REPEAT, "pressure");
+    const TIMBRE_IN: usize = input_index!(REPEAT, "timbre");
+    const LEVEL_IN: usize = input_index!(REPEAT, "level");
+    const PITCH_OUT: usize = output_index!(REPEAT, "pitch");
+    const GATE_OUT: usize = output_index!(REPEAT, "gate");
+    const VELOCITY_OUT: usize = output_index!(REPEAT, "velocity");
+    const PRESSURE_OUT: usize = output_index!(REPEAT, "pressure");
+    const TIMBRE_OUT: usize = output_index!(REPEAT, "timbre");
+    const PATTERN: usize = param_index!(REPEAT, "pattern");
+    const TIME_MODE: usize = param_index!(REPEAT, "time_mode");
+    const TIME: usize = param_index!(REPEAT, "time");
+    const NOTE: usize = param_index!(REPEAT, "note");
+    const REPEATS: usize = param_index!(REPEAT, "repeats");
+    const VELOCITY: usize = param_index!(REPEAT, "velocity");
+    const RATIO: usize = param_index!(REPEAT, "ratio");
+    const SCALE_STEPS: usize = param_index!(REPEAT, "scale_steps");
+    const GATE_LENGTH: usize = param_index!(REPEAT, "gate_length");
+    const SCALE: usize = param_index!(REPEAT, "scale");
+    const MODE: usize = param_index!(REPEAT, "mode");
+    const SCALE_DATA: usize = data_index!(REPEAT, "scale");
     /// The note inputs.
     const NOTE_INPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_IN,
@@ -284,6 +282,10 @@ impl Repeat {
     };
 
     /// An input's fixed-value default.
+    #[expect(
+        clippy::panic,
+        reason = "every caller is a constant, so a default that is not a fixed value stops the build"
+    )]
     const fn port_default(port: usize) -> f32 {
         match REPEAT.inputs[port].default {
             PortDefault::Value(value) => value,

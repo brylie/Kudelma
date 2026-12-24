@@ -6,7 +6,7 @@ use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, output_index, param_index,
 };
 use loom_dsp::random::Rng;
 
@@ -78,7 +78,7 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
         gate_input(
             "reset",
             "Reset",
-            "A rising edge fills the stages again from the seed and restarts the random sequence.",
+            "A rising edge fills the stages again, from the seed, or with the input in Input mode, and restarts the random sequence.",
         ),
     ],
     outputs: &[
@@ -147,17 +147,13 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the starting stages and the changes. The same seed gives the same pattern."),
     ],
     role: ModuleRole::Dsp(|_| Box::new(ShiftRegister::new())),
-    panel: Panel::new(
-        12,
-        9,
-        &[
-            Widget::select(0, 0, "mode"),
-            Widget::select(6, 0, "source"),
-            Widget::number(1, 3, "length"),
-            Widget::knob(7, 3, "change"),
-            Widget::readout_text(0, 7, 12, "stages", stages_text),
-        ],
-    ),
+    panel: Panel::new(17, 5, &[
+            Widget::readout_text(0, 0, 17, "stages", stages_text).high(2),
+            Widget::select(0, 2, "mode"),
+            Widget::select(6, 2, "source").wide(5),
+            Widget::number(11, 2, "length").wide(3),
+            Widget::knob(14, 2, "change"),
+        ]).beside_ports(),
     displays: &[DisplaySpec {
         name: "stages",
         label: "Stages",
@@ -191,6 +187,10 @@ struct ShiftRegister {
     /// state copy, until the copy runs and learns its own channel.
     channel: Option<usize>,
     rng: Rng,
+    /// The stages were just filled from the seed: at the start, on a reset,
+    /// or for a new seed. In Input mode the next frame fills them with the
+    /// input's value instead.
+    refilled: bool,
     clock: EdgeDetector,
     reset_in: EdgeDetector,
     /// Reads `in` as a gate in Gates mode (ADR-0068).
@@ -198,12 +198,12 @@ struct ShiftRegister {
 }
 
 impl ShiftRegister {
-    const MODE: usize = SHIFT_REGISTER.param_index("mode").unwrap();
-    const SOURCE: usize = SHIFT_REGISTER.param_index("source").unwrap();
-    const LENGTH: usize = SHIFT_REGISTER.param_index("length").unwrap();
-    const CHANGE: usize = SHIFT_REGISTER.param_index("change").unwrap();
-    const SEED: usize = SHIFT_REGISTER.param_index("seed").unwrap();
-    const STEPPED: usize = SHIFT_REGISTER.output_index("stepped").unwrap();
+    const MODE: usize = param_index!(SHIFT_REGISTER, "mode");
+    const SOURCE: usize = param_index!(SHIFT_REGISTER, "source");
+    const LENGTH: usize = param_index!(SHIFT_REGISTER, "length");
+    const CHANGE: usize = param_index!(SHIFT_REGISTER, "change");
+    const SEED: usize = param_index!(SHIFT_REGISTER, "seed");
+    const STEPPED: usize = output_index!(SHIFT_REGISTER, "stepped");
 
     /// At the default settings, with the stages filled from seed 1.
     fn new() -> Self {
@@ -218,6 +218,7 @@ impl ShiftRegister {
             active: 1,
             channel: Some(0),
             rng: SHIFT_REGISTER_STREAMS.rng(1, 0, 0),
+            refilled: false,
             clock: EdgeDetector::new(),
             reset_in: EdgeDetector::new(),
             gate: GateReader::new(),
@@ -239,6 +240,7 @@ impl ShiftRegister {
             let draw = self.rng.draw();
             *stage = if values { draw } else { gate_value(draw >= 0.5) };
         }
+        self.refilled = true;
     }
 
     /// The loop's length as a whole number of stages, 1 to [`STAGES`].
@@ -331,8 +333,15 @@ impl Module for ShiftRegister {
             if self.reset_in.rising(reset[i]) {
                 self.restart(values);
             }
+            let from_input = source.map_or(i, self.input, |v| v >= 0.5);
+            if std::mem::take(&mut self.refilled) && from_input {
+                // In Input mode the stages are a delay line of the input,
+                // so they start with what the input gives, not seeded values.
+                let fill = if values { input[i] } else { gate_value(gate) };
+                self.stages = [fill; STAGES];
+            }
             if self.clock.rising(clock[i]) {
-                let first = if source.map_or(i, self.input, |v| v >= 0.5) {
+                let first = if from_input {
                     if values { input[i] } else { gate_value(gate) }
                 } else {
                     let length = Self::length(length.at_or(i, self.length));

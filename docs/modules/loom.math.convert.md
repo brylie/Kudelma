@@ -52,7 +52,7 @@ Patch(
     metadata: Metadata(name: "dB to level"),
     modules: [
         PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": -6}),
-        PatchModule(id: 2, kind: "loom.math.convert@1", params: {"mode": 0}),
+        PatchModule(id: 2, kind: "loom.math.convert@1", params: {"mode": "dB to level"}),
         PatchModule(id: 3, kind: "loom.osc.sine@1"),
         PatchModule(id: 4, kind: "loom.level.amplifier@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),

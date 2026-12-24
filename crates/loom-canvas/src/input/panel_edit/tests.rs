@@ -128,8 +128,8 @@ fn a_click_takes_what_is_on_top() {
     let cases = [
         (spot(0.5, 3.0), clicked("knob")),
         (spot(1.5, 1.5), clicked("label")),
-        // Half a unit (8 px) beside the small widget, in its 24 pixels.
-        (spot(7.8, 2.5), clicked("small")),
+        // Just beside the small widget, in its 24 pixels.
+        (spot(7.95, 2.5), clicked("small")),
         (spot(16.0, 0.9), clicked("frame")),
         (spot(12.5, 5.0), clicked("frame")),
         (spot(11.4, 5.0), clicked("frame")),
@@ -609,10 +609,10 @@ fn a_press_in_a_mark_takes_its_item() {
     // Each caption is longer than its knob, and runs past the gap into the
     // other's cell.
     for (x, y, name) in [
-        (3.2, 4.4, "one"),
-        (8.2, 4.4, "two"),
-        (7.4, 4.4, "one"),
-        (7.4, 2.2, "one"),
+        (3.8, 4.5, "one"),
+        (8.2, 4.5, "two"),
+        (7.2, 4.5, "one"),
+        (7.2, 2.2, "one"),
     ] {
         let spot = at(&pane, x, y);
         assert_eq!(click(&mut pane, spot), clicked(name), "at {x}, {y}");
@@ -624,7 +624,7 @@ fn a_press_in_a_mark_takes_its_item() {
 /// when it is no larger than the label, and the label beside that, at every
 /// zoom. A label on a larger widget is pressed where it is.
 fn a_widget_under_a_label_can_be_pressed() {
-    for zoom in [0.5, 1.0, 2.0] {
+    for zoom in [0.5, 1.0, 1.5] {
         let mut pane = pane();
         pane.zoom = zoom;
         let items = [

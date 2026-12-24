@@ -36,7 +36,7 @@ Holds a trigger or a gate until the next grid point, so a launch lands on time. 
 
 ## Panel
 
-12 by 5 grid units.
+13 by 3 grid units.
 
 - Select: **Source** (`source`)
 - Number: **Steps** (`steps`)
@@ -61,9 +61,9 @@ Patch(
     metadata: Metadata(name: "Launch on the Beat"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 7, kind: "loom.mod.lfo@1", params: {"rate": 1.3, "shape": 4}),
+        PatchModule(id: 7, kind: "loom.mod.lfo@1", params: {"rate": 1.3, "shape": "Square"}),
         PatchModule(id: 2, kind: "loom.clock.quantise@1", params: {"steps": 4}),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.08}),
         PatchModule(id: 4, kind: "loom.osc.noise@1"),
         PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),

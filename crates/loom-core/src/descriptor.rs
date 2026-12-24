@@ -1,10 +1,20 @@
 //! Static module descriptions.
 
+#![expect(
+    clippy::panic,
+    reason = "a descriptor is checked when it builds or loads, before any audio runs; a bad one stops the build"
+)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: checks and reads a descriptor's own panel and face data (ADR-0080)"
+)]
+
 mod category;
 mod data;
 mod display;
 mod face;
 mod format;
+mod key;
 mod lint;
 mod panel;
 mod param;
@@ -13,25 +23,33 @@ mod reference;
 mod seconds;
 
 pub use category::{CATEGORIES, Category, category_by_slug};
-pub(crate) use data::WAVETABLE_FRAME_LENGTHS;
 pub use data::{
-    BufferSpec, CurveSpec, DataDefault, DataKind, DataSlotSpec, LaneKind, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS,
-    MAX_MARKERS, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, PatternSpec,
+    BufferSpec, CurveMarker, CurveSpec, DataDefault, DataKind, DataSlotSpec, LaneKind, MAX_BUFFER_SECONDS,
+    MAX_DATA_SLOTS, MAX_MARKERS, MAX_TABLE_FRAMES, MAX_TEXT_CHARS, MAX_WAVETABLE_SAMPLES, MarkerFlag, PatternSpec,
+    TextSpec, WAVETABLE_FRAME, builtin_level_samples, wavetable_default_length, wavetable_frames,
+    wavetable_length_choices, wavetable_length_problem, wavetable_level_samples,
 };
-pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
+pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
-    ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit,
-    Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
+    BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis, ContourDraw,
+    ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LampCells, LampLit, LampWords, LampsDraw,
+    LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, ResponsePeaks, RingForm, Ruler, RulerUnit, Stem,
+    StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine,
+    TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, WaveCapture, WaveformDraw, no_marks,
 };
-pub use format::{decibel_text, number_text, percent_points, percent_text};
+pub use format::{decibel_text, minus_signs, note_text, number_text, percent_points, percent_text, shown_number};
+pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
-    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, ChordField, CurveWidget, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS,
-    MAX_SELECT_VALUES, Panel, PanelRead, PanelText, Widget, WidgetKind, control_takes_modulation,
+    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, CURVE_SNAP, ChordField, Crossing, CrossingSpec, CurveSnap,
+    CurveWidget, GridLane, GridLayout, GridSpec, KEYS_IN_WIDGET, LabelSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS,
+    MAX_SELECT_VALUES, OutputBands, Panel, PanelRead, PanelSpan, PanelStatus, PanelText, PortSymbol, StatusLine,
+    Symbol, Turns, Widget, WidgetKind, XY_LONGEST_TRAIL, XY_SHORTEST_TRAIL, XyTrail, closed_lines,
+    control_takes_modulation,
 };
 pub use param::{
-    Centred, CountChoices, DbSpan, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec,
-    ShownWhen, TIME_FLOOR, Unplugged,
+    BoundsPerChoice, Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions,
+    ParamRange, ParamSpec, ShownWhen, TIME_FLOOR, Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 pub use reference::{ExampleError, ParamRef, PortRef, Reference, example_in};
@@ -78,20 +96,43 @@ pub enum ModuleRole {
     },
     /// A one-sample delay, handled by the engine itself. It can break
     /// feedback loops without adding extra delay (ADR-0002).
-    /// Must have exactly one input and one output, and no parameters or
-    /// display values.
+    /// It has one input and one output. With no instance of its own, it
+    /// takes no parameters, display values, or data slots.
     UnitDelay,
     /// Sends its two inputs (left, right) to the engine output.
-    /// Must have exactly two inputs and no outputs, and no parameters or
-    /// display values.
+    /// It has one stereo input and no outputs, and like the unit delay
+    /// no parameters, display values, or data slots.
     AudioOutput,
+    /// One end of a named link, a Send or a Receive (ADR-0083). The control
+    /// thread joins the two ends as a cable before it compiles the graph, so
+    /// neither runs while joined. An unjoined Receive runs, and outputs 0.
+    /// Its first data slot is a text slot that holds the link's name.
+    Link {
+        /// Creates the module, for a Receive that runs unjoined.
+        create: ModuleFactory,
+        /// Which end it is.
+        end: LinkEnd,
+    },
+}
+
+/// Which end of a named link a module is (ADR-0083).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkEnd {
+    /// Takes a signal at its one input, and has no outputs.
+    Send,
+    /// Gives the signal of the Send of its name at its one output, and has
+    /// no inputs.
+    Receive,
 }
 
 impl ModuleRole {
     /// The factory for a role implemented by a module instance.
     pub const fn factory(self) -> Option<ModuleFactory> {
         match self {
-            Self::Dsp(create) | Self::Transport { create, .. } | Self::Scale { create, .. } => Some(create),
+            Self::Dsp(create)
+            | Self::Transport { create, .. }
+            | Self::Scale { create, .. }
+            | Self::Link { create, .. } => Some(create),
             Self::UnitDelay | Self::AudioOutput => None,
         }
     }
@@ -100,6 +141,14 @@ impl ModuleRole {
     pub const fn transport_run_input(self) -> Option<usize> {
         match self {
             Self::Transport { run_input, .. } => Some(run_input),
+            _ => None,
+        }
+    }
+
+    /// Which end of a named link this is, for a Send or a Receive.
+    pub const fn link(self) -> Option<LinkEnd> {
+        match self {
+            Self::Link { end, .. } => Some(end),
             _ => None,
         }
     }
@@ -132,6 +181,7 @@ impl std::fmt::Debug for ModuleRole {
             ModuleRole::Scale { .. } => f.write_str("Scale"),
             ModuleRole::UnitDelay => f.write_str("UnitDelay"),
             ModuleRole::AudioOutput => f.write_str("AudioOutput"),
+            ModuleRole::Link { end, .. } => write!(f, "Link({end:?})"),
         }
     }
 }
@@ -244,7 +294,27 @@ pub struct ModuleDescriptor {
     pub roles: &'static [crate::role::FillsRole],
 }
 
+/// Shows the module ID, for messages.
+impl core::fmt::Display for ModuleDescriptor {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.pad(self.id)
+    }
+}
+
 impl ModuleDescriptor {
+    /// How many words its read-out has: what its face names, and 0 for a
+    /// module whose face reads none (telemetry.md, Module read-outs).
+    pub fn readout_words(&self) -> usize {
+        self.panel
+            .widgets
+            .iter()
+            .find_map(|widget| match widget.face_spec()?.draws {
+                FaceDraw::Chain { words, .. } => Some(words),
+                _ => None,
+            })
+            .unwrap_or(0)
+    }
+
     /// Index of the input with this name.
     ///
     /// A `const fn`, so a module can name its ports by looking them up in
@@ -304,16 +374,31 @@ impl ModuleDescriptor {
     /// defaults. It follows the stored values, not a modulated choice, as
     /// every control shows its stored value.
     pub fn spec_at(&self, index: usize, values: &[f32]) -> Option<ParamSpec> {
-        let spec = *self.params.get(index)?;
+        let mut spec = *self.params.get(index)?;
+        // Bounds that follow a choice (ADR-0095), such as Macro's Value.
+        if let Some(BoundsPerChoice { param, spans }) = spec.options.bounds {
+            let choice = self
+                .param_index(param)
+                .map_or(0, |choice| self.held_choice(choice, values));
+            if let Some(&(min, max)) = spans.get(choice).or(spans.last()) {
+                spec = spec.in_range(ParamRange { min, max });
+            }
+        }
         let Some(DbSpan::PerChoice { param, spans }) = spec.options.db_span else {
             return Some(spec);
         };
-        let held = self.param_index(param).map_or(0.0, |choice| {
-            (self.effective_value(choice, values) - self.params[choice].min).round()
-        });
-        let choice = if held > 0.0 { held as usize } else { 0 };
+        let choice = self
+            .param_index(param)
+            .map_or(0, |choice| self.held_choice(choice, values));
         let span = spans.get(choice).or(spans.last()).copied()?;
         Some(spec.with_db_span(span))
+    }
+
+    /// The index of the choice that parameter `choice` holds in `values`,
+    /// from 0. A value missing from `values` counts as its default.
+    pub fn held_choice(&self, choice: usize, values: &[f32]) -> usize {
+        let held = (self.effective_value(choice, values) - self.params[choice].min).round();
+        if held > 0.0 { held as usize } else { 0 }
     }
 
     /// The range of parameter `index` at the module's defaults, as a help
@@ -322,6 +407,28 @@ impl ModuleDescriptor {
     /// Overdrive)" (shapers.md, rule 41).
     pub fn range_text_at_defaults(&self, index: usize) -> Option<String> {
         let range = self.spec_at(index, &[])?.range_text();
+        // Bounds that follow a choice name the others: `0 to 1, or -1 to 1
+        // on "-1 to 1"` (ADR-0095).
+        if let Some(BoundsPerChoice { param, spans }) = self.params[index].options.bounds
+            && let Some(choice) = self.param_index(param).map(|choice| &self.params[choice])
+        {
+            let first = self.params[index].in_range(ParamRange {
+                min: spans.first()?.0,
+                max: spans.first()?.1,
+            });
+            let others: Vec<String> = spans
+                .iter()
+                .zip(choice.options.choices)
+                .skip(1)
+                .map(|(&(min, max), name)| {
+                    format!("{} on \"{name}\"", first.in_range(ParamRange { min, max }).range_text())
+                })
+                .collect();
+            if others.is_empty() {
+                return Some(first.range_text());
+            }
+            return Some(format!("{}, or {}", first.range_text(), others.join(", or ")));
+        }
         let Some(DbSpan::PerChoice { param, .. }) = self.params[index].options.db_span else {
             return Some(range);
         };
@@ -355,7 +462,19 @@ impl ModuleDescriptor {
     /// (ADR-0030): always, unless it is `shown_when` a choice that is not
     /// the current one.
     pub fn is_shown(&self, index: usize, values: &[f32]) -> bool {
-        let Some(when) = self.params.get(index).and_then(|p| p.options.shown_when) else {
+        self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
+    }
+
+    /// True when data slot `index` shows its row and its controls for these
+    /// values (ADR-0030), as [`ModuleDescriptor::is_shown`] is for a
+    /// parameter. A hidden slot still holds its data, and its audio counts.
+    pub fn is_slot_shown(&self, index: usize, values: &[f32]) -> bool {
+        self.holds(self.data.get(index).and_then(|slot| slot.shown_when), values)
+    }
+
+    /// True when `when` holds for these values, or there is no `when`.
+    fn holds(&self, when: Option<ShownWhen>, values: &[f32]) -> bool {
+        let Some(when) = when else {
             return true;
         };
         let Some(mode) = self.param_index(when.param) else {
@@ -367,9 +486,10 @@ impl ModuleDescriptor {
     }
 
     /// What unconnected input `input` plays now, in words that follow
-    /// "Not connected, ": "reads bar phase" from the input's default, or the
+    /// "Not connected, ": "reads bar phase" from the input's default, the
     /// words the current choice of a mode parameter gives, such as "runs at
-    /// the rate" (ADR-0066). It follows the stored values, not a
+    /// the rate" (ADR-0066), or the words of a parameter with no choices
+    /// that sets the source, such as "plays its own sine" (ADR-0078). It follows the stored values, not a
     /// modulated mode.
     pub fn unplugged_text(&self, input: usize, values: &[f32]) -> String {
         let Some(spec) = self.inputs.get(input) else {
@@ -377,7 +497,13 @@ impl ModuleDescriptor {
         };
         let plays = self.params.iter().enumerate().find_map(|(index, param)| {
             let unplugged = param.options.unplugged.filter(|u| u.input == spec.name)?;
-            let choice = param.clamp(self.effective_value(index, values)) - param.min;
+            // A parameter with no choices sets the source: one entry
+            // (ADR-0078).
+            let choice = if param.options.choices.is_empty() {
+                0.0
+            } else {
+                param.clamp(self.effective_value(index, values)) - param.min
+            };
             let plays = unplugged.plays.get(choice.round().max(0.0) as usize)?;
             (!plays.is_empty()).then_some(*plays)
         });
@@ -388,21 +514,22 @@ impl ModuleDescriptor {
     }
 
     /// What a cable in input `input` does, in words that follow
-    /// "Connected, ", when a mode parameter picks what the input plays
-    /// unplugged: the cable drives the module in every mode (ADR-0066).
-    /// `None` for any other input.
+    /// "Connected, ", when a parameter says what the input plays
+    /// unplugged: "drives the module in every mode" for a mode
+    /// (ADR-0066), or the parameter's own words, such as "replaces the own
+    /// sine" (ADR-0078). `None` for any other input.
     pub fn cabled_text(&self, input: usize) -> Option<&'static str> {
         let spec = self.inputs.get(input)?;
         self.params
             .iter()
-            .any(|p| p.options.unplugged.is_some_and(|u| u.input == spec.name))
-            .then_some("drives the module in every mode")
+            .find_map(|p| p.options.unplugged.filter(|u| u.input == spec.name))
+            .map(|u| u.cabled)
     }
 
     /// "Not used while a phase cable is connected" for the input or
-    /// parameter `name` that a cable leaves unused: a mode parameter that
-    /// says what an input plays unplugged, and each name it lists as
-    /// unused, while `cabled` says that input has a cable (ADR-0066).
+    /// parameter `name` that a cable leaves unused: a parameter that says
+    /// what an input plays unplugged, and each name it lists as unused,
+    /// while `cabled` says that input has a cable (ADR-0066, ADR-0078).
     /// `cabled` takes the input's index.
     pub fn cable_unused_text(&self, name: &str, cabled: impl Fn(usize) -> bool) -> Option<String> {
         self.params.iter().find_map(|p| {

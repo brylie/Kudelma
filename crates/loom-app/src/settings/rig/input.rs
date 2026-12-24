@@ -5,6 +5,7 @@ use crate::App;
 use crate::devices;
 use crate::input_session::Demand;
 use crate::preferences::InputChoice;
+use loom_modules::io;
 
 impl Rig {
     /// The input that would be used for this run, without opening a stream.
@@ -43,7 +44,7 @@ impl App {
                 .controller
                 .graph()
                 .nodes()
-                .any(|(_, node)| node.descriptor.id == loom_modules::io::AUDIO_IN.id)
+                .any(|(_, node)| node.descriptor.id == io::AUDIO_IN.id)
     }
 
     /// Keeps the input stream in step with the patch and the current output.

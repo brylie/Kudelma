@@ -6,6 +6,7 @@ use super::test_support::with_follow_budget;
 use super::*;
 use crate::Patch;
 use crate::hierarchy::tests::load;
+use loom_modules::{filter, io, osc};
 
 /// A sine into `slots` empty Effect slots in a row, into the output, and
 /// the id of the last slot.
@@ -91,13 +92,13 @@ fn a_long_chain_is_answered_for_every_end_in_linear_time() {
     let sine = controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.osc.sine")
+        .find(|(_, n)| n.descriptor.id == osc::SINE.id)
         .unwrap()
         .0;
     let out = controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.io.audio-out")
+        .find(|(_, n)| n.descriptor.id == io::AUDIO_OUT.id)
         .unwrap()
         .0;
     let behind = Behind::new(&hierarchy, graph);
@@ -220,8 +221,8 @@ fn a_loop_with_two_ways_out_keeps_an_input_it_reaches() {
     let root = ModulePath::root();
     let node = |kind: &str| graph.nodes().find(|(_, n)| n.descriptor.id == kind).unwrap().0;
     let (output, svf) = (
-        (node("loom.io.audio-out"), "in".to_string()),
-        (node("loom.filter.multimode"), "in".to_string()),
+        (node(io::AUDIO_OUT.id), "in".to_string()),
+        (node(filter::SVF.id), "in".to_string()),
     );
     let plain = |id: u32| {
         hierarchy
@@ -289,7 +290,7 @@ fn a_ring_with_one_way_out_follows_each_input_once() {
     let graph = controller.graph();
     let output = graph
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.io.audio-out")
+        .find(|(_, n)| n.descriptor.id == io::AUDIO_OUT.id)
         .unwrap()
         .0;
     let root = ModulePath::root();

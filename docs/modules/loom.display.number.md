@@ -31,10 +31,10 @@ A readout that shows its input as a number: a value, a pitch as a note or in Hz,
 
 ## Panel
 
-6 by 4 grid units.
+7 by 5 grid units.
 
-- Select: **Show as** (`show`)
 - Readout: **Value** (`value`): The input's value, in the unit Show as picks. It reads Not connected when no cable reaches it.
+- Select: **Show as** (`show`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -56,7 +56,7 @@ Patch(
     metadata: Metadata(name: "Note Readout"),
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 2, kind: "loom.display.number@1", params: {"show": 1}),
+        PatchModule(id: 2, kind: "loom.display.number@1", params: {"show": "Note"}),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "in")),

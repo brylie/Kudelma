@@ -32,8 +32,11 @@ pub fn is_panic_key(key: &Key, modifiers: Modifiers) -> bool {
 impl App {
     /// Runs panic: the engine fades out, releases every note, resets every
     /// module, and fades back in. The Hold note button lets go too, since
-    /// its note is released.
+    /// its note is released, and so does every latched key.
     pub(crate) fn panic(&mut self) {
+        // A latched key lets go, so its note does not start again after
+        // the reset (panel-widgets.md, Keys).
+        self.unlatch_every_key();
         self.session.controller.panic();
         self.session.engine.holding = false;
         // A panic resets every module, Divide's counts with them, so a kept

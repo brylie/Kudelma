@@ -1,4 +1,4 @@
-//! Patch metadata: authors, tags, and a licence, and the filters that find
+//! Patch metadata: authors, credits, tags, and a licence, and the filters that find
 //! patches by them. Spec: `docs/design/patch-metadata.md`.
 //!
 //! Everything here is plain data and text rules, so the app, the command
@@ -28,6 +28,11 @@ pub struct Metadata {
     /// Who made it, in credit order (rule 2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub authors: Vec<String>,
+    /// Who the idea came from, apart from the authors: people who did not
+    /// make this patch (ADR-0085, docs/design/patch-library.md, The credit
+    /// field).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub credit_to: Vec<Credit>,
     /// What it is, for finding it (rule 5).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
@@ -39,6 +44,90 @@ pub struct Metadata {
         deserialize_with = "deserialize_licence"
     )]
     pub license: Option<String>,
+    /// The patch makes sound with nobody playing it. Its author says so;
+    /// nothing checks it (patch-library.md, The play flags).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub self_playing: bool,
+    /// A library patch chosen by hand to play on the website
+    /// (patch-library.md, The play flags). Nothing else reads it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub featured: bool,
+}
+
+/// One credit for where a patch's idea came from: a real person or group,
+/// and the published work of theirs it came from (ADR-0085). It is not
+/// authorship: they did not make the patch.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename = "Credit")]
+pub struct Credit {
+    /// The person or group, as they publish under it. Required.
+    #[serde(default)]
+    pub name: String,
+    /// The title of the published work the idea came from, as its maker
+    /// titled it. Empty when not given.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub work: String,
+    /// A link to that work, on a channel its maker runs. Empty when not
+    /// given.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub url: String,
+}
+
+impl Credit {
+    /// Whether the two are one credit: the same work and link, and the same
+    /// name, ignoring case, as authors are compared.
+    pub fn same_as(&self, other: &Self) -> bool {
+        self.name.to_lowercase() == other.name.to_lowercase() && self.work == other.work && self.url == other.url
+    }
+
+    /// The credit as the site and the app show it, always with the line
+    /// that the person did not make the patch and does not endorse LoomDSP
+    /// (patch-library.md, rule 3): "Idea from *work* by *name*. *name* did
+    /// not make this patch and does not endorse LoomDSP." With no work, the
+    /// first sentence is "Idea from *name*." The link is not part of the
+    /// text; a view that shows it links the work, or the name with no work.
+    pub fn sentence(&self) -> String {
+        let name = self.name.trim();
+        let work = self.work.trim();
+        let source = if work.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{work} by {name}")
+        };
+        format!("Idea from {source}. {name} did not make this patch and does not endorse LoomDSP.")
+    }
+}
+
+/// True when `url` is an http or https link with something after the
+/// scheme. Nothing else is a link a credit may have: a file is written by
+/// others, so a `javascript:` or `file:` address in one never opens.
+pub fn link_is_valid(url: &str) -> bool {
+    ["https://", "http://"].iter().any(|scheme| {
+        url.strip_prefix(scheme)
+            .is_some_and(|rest| !rest.is_empty() && !rest.contains(char::is_whitespace))
+    })
+}
+
+/// Typed text as a credit's link: trimmed, and with `https://` put before
+/// an address typed without its start, as `video.example/watch`. Empty text
+/// is no link. `None` for text that is no http or https link.
+pub fn tidy_link(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.is_empty() || link_is_valid(text) {
+        return Some(text.to_owned());
+    }
+    // Only a host name, with a port if it has one, may start it, so
+    // `mailto:ada@video.example` and `file:///a.b` are not made links.
+    let host = text.split(['/', '?', '#']).next().unwrap_or_default();
+    let (name, port) = host.split_once(':').unwrap_or((host, "0"));
+    let is_host = name.contains('.')
+        && name
+            .split('.')
+            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '-'))
+        && !port.is_empty()
+        && port.bytes().all(|b| b.is_ascii_digit());
+    let link = format!("https://{text}");
+    (is_host && link_is_valid(&link)).then_some(link)
 }
 
 /// The head of a patch file: the one field the browser reads.

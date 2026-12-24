@@ -1,4 +1,5 @@
 use super::*;
+use loom_core::param_index;
 use loom_core::testing::run;
 
 const RATE: f32 = 48_000.0;
@@ -12,7 +13,7 @@ fn lfo(params: [f32; 4], phase_in: &[f32], block: usize) -> [Vec<f32>; 3] {
 }
 
 /// An LFO with the given parameters, as the `Controller` starts one.
-fn made(params: [f32; 4], block: usize) -> Box<dyn Module> {
+pub(super) fn made(params: [f32; 4], block: usize) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = LFO.role else {
         unreachable!()
     };
@@ -38,7 +39,13 @@ fn play(m: &mut dyn Module, phase_in: &[f32], cabled: bool, block: usize) -> [Ve
 /// Runs `m` over `phase_in` and `reset_in`, with or without a cable in
 /// `phase`, in blocks of `block` frames. Returns every output: `out`,
 /// `out90`, `out180`, `out270`, and `phase`.
-fn play_all(m: &mut dyn Module, phase_in: &[f32], reset_in: &[f32], cabled: bool, block: usize) -> [Vec<f32>; 5] {
+pub(super) fn play_all(
+    m: &mut dyn Module,
+    phase_in: &[f32],
+    reset_in: &[f32],
+    cabled: bool,
+    block: usize,
+) -> [Vec<f32>; 5] {
     let frames = phase_in.len();
     let mut outs: [Vec<f32>; 5] = std::array::from_fn(|_| vec![0.0; frames]);
     for start in (0..frames).step_by(block) {
@@ -102,7 +109,7 @@ fn a_pulled_cable_runs_on_from_the_last_phase() {
     let mut m = made([1.0, 48.0, 1.0, 1.0], 16);
     let [_, _, phase] = play(m.as_mut(), &[0.4; 16], false, 16);
     assert_eq!(phase[15], 0.4, "synced to the bar phase");
-    m.set_param(LFO.param_index("sync").unwrap(), 0.0);
+    m.set_param(param_index!(LFO, "sync"), 0.0);
     let [_, _, phase] = play(m.as_mut(), &[0.9; 2], false, 16);
     assert_eq!(phase[0], 0.4, "Free starts where Synced left it");
     assert!((phase[1] - 0.401).abs() < 1e-6, "{}", phase[1]);
@@ -306,7 +313,7 @@ fn the_defaults_give_the_wave() {
     for (output, offset) in outs[..4].iter().zip(Lfo::OFFSETS) {
         for (value, phase) in output.iter().zip(&outs[4]) {
             let ahead = f64::from(*phase) + offset;
-            let wave = Lfo::wave(0, ahead - ahead.floor());
+            let wave = Lfo::wave(0, ahead - ahead.floor(), 0.5);
             assert!((value - wave).abs() < 1e-6, "{value} {wave}");
         }
     }

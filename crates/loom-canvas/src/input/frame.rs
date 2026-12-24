@@ -25,10 +25,12 @@ pub struct FrameCache {
     /// The units the last frame built: the instances and segments it
     /// rebuilt, not those it kept from an earlier frame, for the frame
     /// budget (`budget.rs`).
-    built: std::cell::Cell<u32>,
+    pub(super) built: std::cell::Cell<u32>,
     /// The canvas's text and its layouts. Borrowed only inside each call
     /// that sets text (`loom_ui::paint::ListPainter`).
     text: RefCell<Typesetter>,
+    /// Icons view's squares and lines (zoom-to-icons.md).
+    pub(super) icons: RefCell<Option<Arc<Geometry>>>,
 }
 
 impl FrameCache {
@@ -46,6 +48,9 @@ impl CanvasInput {
     /// the overlay, and the camera. Give it to
     /// [`CanvasRenderer::prepare`](crate::CanvasRenderer::prepare).
     pub fn frame(&self, model: &CanvasModel<'_>, size: Size, cache: &FrameCache) -> CanvasFrame {
+        if let Some(frame) = model.icons_frame(self, size, cache) {
+            return frame;
+        }
         let camera = self.camera;
         let mut built = 0_usize;
 
@@ -141,7 +146,7 @@ impl CanvasInput {
         let bars = geometry.bars(steps.zoom, titles, steps.full);
         let overlay = model.overlay_in(self, &cache.lines, camera.visible(size));
         // The overlay is built every frame.
-        built += overlay.cables.len() + overlay.shapes.len();
+        built += overlay.cables.len() + overlay.arcs.len() + overlay.shapes.len();
         cache.built.set(u32::try_from(built).unwrap_or(u32::MAX));
 
         CanvasFrame {
@@ -152,10 +157,6 @@ impl CanvasInput {
             overlay,
             bars,
             camera,
-            // Cables out of focus dim by the style's opacity. It never
-            // changes with hover or selection, so moving the pointer only
-            // changes the cables it points at, never the whole patch.
-            cable_dim: model.style.canvas.cable_dim,
             paint: PaintList::default(),
             // A panel lies on its own card's colour, with no grid.
             background: if model.is_panel() {

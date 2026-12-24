@@ -23,7 +23,6 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Out** (`out`) | modulation | bipolar | A random value. It starts in the middle of the range. |
-| **Out 2** (`out2`) | modulation | bipolar | A second random value, independent of the first. |
 
 ## Parameters
 
@@ -39,8 +38,9 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 
 ## Panel
 
-12 by 5 grid units.
+12 by 12 grid units.
 
+- Time trace face
 - Select: **Mode** (`mode`)
 - Select: **Distribution** (`distribution`)
 - Range: **Low** (`low`) to **High** (`high`)
@@ -53,7 +53,7 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 
 **Step** picks a new value on each trigger, for a part that jumps. **Walk** moves a little from the last value, for a part that wanders. **Step** sets the largest move of a walk, as a fraction of the range.
 
-**Out** and **Out 2** are unrelated, so one clock can drive a pitch and a level that do not follow each other. To send one value to several places, drag several cables from one output.
+For two values that do not follow each other, such as a pitch and a level, patch the same trigger into two Randoms. A Random you add, duplicate, or paste starts on a **Seed** that no other Random in the patch uses, so the two differ. Two Randoms set to the same seed play the same values. To send one value to several places, drag several cables from one output.
 
 Turn up **Glide** to slide to each new value instead of jumping. Put a bar clock on **Reset** to make a phrase repeat. In Walk mode a reset also returns to the middle at once, so the same walk replays.
 
@@ -69,7 +69,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
         PatchModule(id: 2, kind: "loom.phase.ratio@1", params: {"multiply": 4}),
         PatchModule(id: 3, kind: "loom.phase.trigger@1"),
-        PatchModule(id: 4, kind: "loom.mod.random@1", params: {"mode": 1, "low": -0.2, "high": 0.2, "walk_size": 0.3, "glide": 0.05}),
+        PatchModule(id: 4, kind: "loom.mod.random@1", params: {"mode": "Walk", "low": -0.2, "high": 0.2, "walk_size": 0.3, "glide": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.sine@1"),
         PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),

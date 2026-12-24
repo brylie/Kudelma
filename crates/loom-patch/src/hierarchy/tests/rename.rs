@@ -4,6 +4,8 @@ use super::panels::{DESIGNED, settled};
 use super::*;
 use crate::slot::tests::SLOT_FILE;
 use crate::{Mode, RenameRefusal, clean_name};
+use loom_core::param;
+use loom_modules::filter;
 
 /// The Voice's path.
 fn voice() -> ModulePath {
@@ -62,18 +64,18 @@ fn with_front() -> (Controller, Hierarchy) {
         )
         .replace(
             r#"            panel: Some(Panel(
-                size: (20, 12),"#,
+                size: (20, 14),"#,
             r#"            mode: Stack,
             copies: 2,
             spread: {"Cutoff": 0.5},
             midi: [PatchMidiMapping(channel: 1, controller: 20, target: (3, "cutoff"))],
             panel: Some(Panel(
-                size: (20, 12),"#,
+                size: (20, 14),"#,
         );
     assert!(text.contains("controller: 20"));
     let (mut controller, mut hierarchy) = load_text(&text);
     let svf = hierarchy.id_at(&voice(), 3).unwrap();
-    let cutoff = controller.graph().node(svf).unwrap().parameter_index("cutoff").unwrap();
+    let cutoff = param!(filter::SVF, "cutoff").index();
     controller.set_param(svf, cutoff, 640.0).unwrap();
     settled(&mut hierarchy, &mut controller);
     (controller, hierarchy)
@@ -101,7 +103,11 @@ fn a_rename_takes_everything_that_names_the_item_with_it() {
     assert_eq!(after.exposed[0].name, "Voice cutoff", "the outer name is its own");
     assert_eq!(after.exposed[0].item, ItemRef::param("Tone"));
     assert_eq!(after.panel, before.panel, "and so is the outer panel");
-    assert_eq!(after.modules[0].params.get("Tone"), Some(&640.0), "the value");
+    assert_eq!(
+        after.modules[0].params.get("Tone"),
+        Some(&loom_core::SavedValue::Number(640.0)),
+        "the value"
+    );
     assert!(!after.modules[0].params.contains_key("Cutoff"));
     assert_eq!(after.subpatches["voice"].midi, before.subpatches["voice"].midi);
     let target = hierarchy.exposed_target(FRONT_PANEL, ItemIndex(0)).unwrap();
@@ -460,6 +466,7 @@ fn a_display_with_a_roles_name_is_renamed() {
         items.retain(|item| item.name != "resonance");
         let module = items[0].module;
         items.push(Exposed {
+            hover: None,
             name: "resonance".into(),
             module,
             item: ItemRef::output("out"),

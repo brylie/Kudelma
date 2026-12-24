@@ -1,12 +1,17 @@
 use super::*;
+use loom_core::{input, output};
+use loom_modules::{display, filter, logic, note, test_modules};
 
-/// A patch with an envelope, whose light is `level`, and a Level Meter
+/// A patch with a Memory, whose light is `state`, and a Level Meter
 /// on its output, whose meter shares the name `out` with the output.
 fn patch() -> (crate::App, u32, u32) {
     let mut app = crate::App::new(crate::tests::app_args());
-    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
-    let meter = app.session.controller.add_module("loom.display.meter").unwrap();
-    app.session.controller.connect_named(env, "out", meter, "in").unwrap();
+    let env = app.session.controller.add_module(&logic::MEMORY).unwrap();
+    let meter = app.session.controller.add_module(&display::METER).unwrap();
+    app.session
+        .controller
+        .connect_ports(env, output!(logic::MEMORY, "out"), meter, input!(display::METER, "in"))
+        .unwrap();
     app.commit();
     (app, env.0, meter.0)
 }
@@ -19,14 +24,14 @@ fn names_find_parameters_ports_then_lights_and_meters() {
     let (app, env, meter) = patch();
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
-    assert!(matches!(find(graph, h, env, "attack"), Ok(Part::Control(..))));
+    assert!(matches!(find(graph, h, env, "mode"), Ok(Part::Control(..))));
     assert!(matches!(
-        find(graph, h, env, "gate"),
+        find(graph, h, env, "a"),
         Ok(Part::Port(PortRef { output: false, .. }))
     ));
-    let light = find(graph, h, env, "level").unwrap();
+    let light = find(graph, h, env, "state").unwrap();
     assert!(matches!(light, Part::Display(..)));
-    assert_eq!(name(graph, h, light), Some(format!("{env}:level")));
+    assert_eq!(name(graph, h, light), Some(format!("{env}:state")));
 
     let out = find(graph, h, meter, "out").unwrap();
     assert!(matches!(out, Part::Port(PortRef { output: true, .. })), "{out:?}");
@@ -53,8 +58,8 @@ fn names_find_parameters_ports_then_lights_and_meters() {
         error.contains("no control, port, light, meter, or data widget `nonsense`"),
         "{error}"
     );
-    let error = find(graph, h, env, "display:attack").unwrap_err();
-    assert!(error.contains("no display `attack`"), "{error}");
+    let error = find(graph, h, env, "display:mode").unwrap_err();
+    assert!(error.contains("no display `mode`"), "{error}");
 
     let badge = find(graph, h, env, "badge:out").unwrap();
     assert!(matches!(badge, Part::Badge(PortRef { output: true, .. })));
@@ -65,7 +70,7 @@ fn names_find_parameters_ports_then_lights_and_meters() {
             .unwrap_err()
             .contains("no badge")
     );
-    assert!(find(graph, h, env, "badge:gate").is_err(), "inputs have no badge");
+    assert!(find(graph, h, env, "badge:a").is_err(), "inputs have no badge");
 }
 
 /// Every port, control, light, meter, and badge of every module has a
@@ -77,7 +82,7 @@ fn every_part_of_every_module_round_trips_through_its_name() {
     let mut app = crate::App::new(crate::tests::app_args());
     for descriptor in loom_modules::ALL {
         // A new patch has its one Transport already.
-        let id = match app.session.controller.add_module(descriptor.id) {
+        let id = match app.session.controller.add_module(descriptor) {
             Err(loom_core::LoomError::SecondTransport(existing)) => existing.0,
             added => added.unwrap().0,
         };
@@ -124,10 +129,10 @@ fn every_part_of_every_module_round_trips_through_its_name() {
 #[test]
 fn a_data_widget_shares_its_name_and_round_trips() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let seq = app.session.controller.add_module("test.sequence").unwrap().0;
+    let seq = app.session.controller.add_module(&test_modules::SEQUENCE).unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
-    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let widgets = test_modules::SEQUENCE.panel.widgets;
     let grid = |slot: &str| widgets.iter().position(|w| w.data_slot() == Some(slot)).unwrap();
     let rows = Part::Data(seq, grid("length"));
     assert!(
@@ -169,7 +174,7 @@ fn a_data_widget_shares_its_name_and_round_trips() {
 #[test]
 fn prefixes_and_errors() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let svf = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
+    let svf = app.session.controller.add_module(&filter::SVF).unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
     assert!(matches!(find(graph, h, svf, "cutoff"), Ok(Part::Control(..))));
@@ -259,7 +264,7 @@ fn param_and_exposed_prefixes_name_one_kind() {
     assert!(error.contains("exposes no `nonsense`"), "{error}");
 
     let mut app = crate::App::new(crate::tests::app_args());
-    let svf = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
+    let svf = app.session.controller.add_module(&filter::SVF).unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
     assert_eq!(find(graph, h, svf, "param:cutoff"), find(graph, h, svf, "cutoff"));
@@ -292,12 +297,31 @@ fn a_kinded_name_counts_only_a_number_at_the_end() {
 fn every_display_kind_has_its_word() {
     let kinds = [
         (WidgetKind::Light, "light"),
-        (WidgetKind::Readout { width: 3, text: None }, "readout"),
+        (
+            WidgetKind::Readout {
+                width: 3,
+                height: 2,
+                text: None,
+                empty: None,
+                status: None,
+                strip: false,
+            },
+            "readout",
+        ),
         (WidgetKind::Meter, "meter"),
         (WidgetKind::Scope, "scope"),
         (WidgetKind::LevelHistory, "level_history"),
         (WidgetKind::Spectrum, "spectrum"),
-        (WidgetKind::XyScope { y: "y" }, "xy_scope"),
+        (
+            WidgetKind::XyScope {
+                y: "y",
+                trail: None,
+                unipolar: false,
+                dots: false,
+                state: false,
+            },
+            "xy_scope",
+        ),
         (WidgetKind::Knob, "control"),
     ];
     for (kind, word) in kinds {
@@ -310,10 +334,10 @@ fn every_display_kind_has_its_word() {
 #[test]
 fn a_chord_list_is_named_by_its_field_and_slot() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let chord = app.session.controller.add_module("loom.note.chord").unwrap().0;
+    let chord = app.session.controller.add_module(&note::CHORD).unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
-    let widgets = loom_modules::note::CHORD.panel.widgets;
+    let widgets = note::CHORD.panel.widgets;
     for field in loom_core::ChordField::ALL {
         let index = widgets
             .iter()

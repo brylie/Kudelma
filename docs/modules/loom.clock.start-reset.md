@@ -35,9 +35,10 @@ Turns a run gate and a reset into start, stop, and reset triggers for many modul
 
 ## Panel
 
-12 by 4 grid units.
+5 by 3 grid units.
 
-- Knob: **Delay** (`delay`)
+- Number: **Delay** (`delay`)
+- Light: **Run** (`run`): Lit while the run output is high.
 - Light: **Start** (`started`): Flashes on each start.
 - Light: **Stop** (`stopped`): Flashes on each stop.
 - Light: **Reset** (`reset`): Flashes on each reset.
@@ -65,7 +66,7 @@ Patch(
         PatchModule(id: 7, kind: "loom.clock.start-reset@1", params: {"delay": 0.5}),
         PatchModule(id: 8, kind: "loom.clock.clock@2"),
         PatchModule(id: 2, kind: "loom.clock.divide@1", params: {"division": 3}),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.08}),
         PatchModule(id: 4, kind: "loom.osc.noise@1"),
         PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),

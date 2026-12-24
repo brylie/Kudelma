@@ -6,6 +6,11 @@
 //! modules, cables, assignments, and mappings. Both [`Patch`] and a
 //! definition give a [`LevelRef`], so those rules live here once.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
+)]
+
 use crate::{Patch, PatchCable, PatchError, PatchMidiMapping, PatchModulation, PatchModule};
 use loom_core::{LoomError, ModuleDescriptor, ModuleKind, Registry, UnknownModule};
 

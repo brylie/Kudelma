@@ -6,9 +6,13 @@
 
 use crate::common;
 
-use common::{WRAP_FRAME, choice_failures, dsp_modules, in_part, in_parts, playing_short_bar};
-use loom_core::ModuleDescriptor;
-use loom_modules::time;
+use common::transport_readers::follows_transport;
+use common::{
+    WRAP_FRAME, assert_parts_hold_each_case_once, choice_options, dsp_modules, in_part, in_parts, playing_short_bar,
+    setting_failure, settings,
+};
+use loom_core::{ModuleDescriptor, ParamKey, input, output, param};
+use loom_modules::{time, voice};
 use loom_test::{Harness, Signal};
 
 /// Long enough for the default delay time (0.2 s) to pass after the bad
@@ -29,24 +33,36 @@ fn playing(descriptor: &'static ModuleDescriptor) -> Harness {
 /// The check's busy signal on every input. All inputs move together, so each
 /// rising edge falls inside the bad frames.
 fn on_busy_inputs(harness: Harness, descriptor: &'static ModuleDescriptor) -> Harness {
-    descriptor.inputs.iter().fold(harness, |harness, port| {
-        harness.input(port.name, Signal::non_finite_busy())
-    })
+    descriptor
+        .input_keys()
+        .fold(harness, |harness, port| harness.input(port, Signal::non_finite_busy()))
 }
 
-/// Runs the check on a harness for every DSP module of part `part` of
-/// `ALL` ([`in_part`]) and panics with one message per failing option,
-/// naming the setting and module.
+/// Every run of a sweep: each DSP module in each of its settings
+/// ([`settings`]). With `playing`, only the modules that follow the
+/// transport: any other renders as it does stopped, which the stopped sweeps
+/// check (module-test-harness.md, "Playing runs").
+fn cases(playing: bool) -> impl Iterator<Item = (&'static ModuleDescriptor, Option<(ParamKey, f32)>)> {
+    dsp_modules()
+        .filter(move |descriptor| !playing || follows_transport(descriptor))
+        .flat_map(|descriptor| settings(descriptor, |spec| spec.default).map(move |option| (descriptor, option)))
+}
+
+/// Runs the check on a harness for every case ([`cases`]) of part `part`
+/// ([`in_part`]) and panics with one message per failing one, naming the
+/// setting and module. *Why split by setting and not only by module:* Note
+/// Hold and Note Repeat have about 30 settings each, and took two thirds of
+/// a playing sweep's time between them.
 ///
 /// Unit delays and audio outputs are left out: the engine runs them, not
 /// `process`. A unit delay holds one sample, and the engine turns NaN into
 /// silence at the final output.
-fn check_all(part: usize, build: impl Fn(&'static ModuleDescriptor) -> Harness) {
-    let failed: Vec<String> = in_part(dsp_modules(), part)
-        .flat_map(|descriptor| {
-            choice_failures(
+fn check_all(part: usize, playing: bool, build: impl Fn(&'static ModuleDescriptor) -> Harness) {
+    let failed: Vec<String> = in_part(cases(playing), part)
+        .filter_map(|(descriptor, option)| {
+            setting_failure(
                 descriptor,
-                |spec| spec.default,
+                option,
                 || build(descriptor),
                 Harness::check_non_finite_recovery,
             )
@@ -59,6 +75,30 @@ fn check_all(part: usize, build: impl Fn(&'static ModuleDescriptor) -> Harness) 
     );
 }
 
+/// The sweeps' parts together run every DSP module, and playing every one
+/// that follows the transport, at its defaults and in each option of each
+/// choice parameter, each once.
+#[test]
+fn the_parts_hold_every_module_and_setting() {
+    for playing in [false, true] {
+        assert_parts_hold_each_case_once(|| {
+            cases(playing).map(|(descriptor, option)| {
+                let setting = option.map(|(key, value)| format!("{} = {value}", key.name()));
+                format!("{} {setting:?}", descriptor.id)
+            })
+        });
+        for descriptor in dsp_modules() {
+            let runs = cases(playing).filter(|(case, _)| case.id == descriptor.id).count();
+            let wanted = if playing && !follows_transport(descriptor) {
+                0
+            } else {
+                1 + choice_options(descriptor, |spec| spec.default).len()
+            };
+            assert_eq!(runs, wanted, "{}, playing {playing}", descriptor.id);
+        }
+    }
+}
+
 /// Port defaults keep the bar phase moving while a different input is bad.
 /// Do not use the busy signal here: its edges align only with the default start.
 fn on_wrap(descriptor: &'static ModuleDescriptor) -> Harness {
@@ -68,7 +108,7 @@ fn on_wrap(descriptor: &'static ModuleDescriptor) -> Harness {
 in_parts!(
     /// Every choice on port defaults, with bad values spanning the bar wrap.
     every_module_recovers_on_the_bar_wrap,
-    |part| check_all(part, on_wrap)
+    |part| check_all(part, true, on_wrap)
 );
 
 mod wrap;
@@ -76,13 +116,13 @@ mod wrap;
 in_parts!(
     /// Every DSP module, with each input on its port default.
     every_module_recovers_with_default_inputs,
-    |part| check_all(part, |descriptor| Harness::new(descriptor).seconds(SECONDS))
+    |part| check_all(part, false, |descriptor| Harness::new(descriptor).seconds(SECONDS))
 );
 
 in_parts!(
     /// Every DSP module, with each input on a busy signal.
     every_module_recovers_with_busy_inputs,
-    |part| check_all(part, |descriptor| {
+    |part| check_all(part, false, |descriptor| {
         on_busy_inputs(Harness::new(descriptor).seconds(SECONDS), descriptor)
     })
 );
@@ -92,14 +132,14 @@ in_parts!(
     /// transport. Only here do modules that follow the bar through a port
     /// default see it move.
     every_module_recovers_with_default_inputs_when_playing,
-    |part| check_all(part, playing)
+    |part| check_all(part, true, playing)
 );
 
 in_parts!(
     /// Every DSP module, with each input on a busy signal, on a playing
     /// transport.
     every_module_recovers_with_busy_inputs_when_playing,
-    |part| check_all(part, |descriptor| on_busy_inputs(playing(descriptor), descriptor))
+    |part| check_all(part, true, |descriptor| on_busy_inputs(playing(descriptor), descriptor))
 );
 
 /// The delay lines with short times, so a bad value kept in the line would
@@ -108,14 +148,14 @@ in_parts!(
 fn delay_lines_do_not_keep_bad_values() {
     Harness::new(&time::DELAY)
         .seconds(SECONDS)
-        .param("time", 0.01)
-        .input("in", Signal::non_finite_busy())
+        .param(param!(time::DELAY, "time"), 0.01)
+        .input(input!(time::DELAY, "in"), Signal::non_finite_busy())
         .check_non_finite_recovery();
     Harness::new(&time::ALLPASS)
         .seconds(SECONDS)
-        .param("time", 0.001)
-        .param("feedback", 0.9)
-        .input("in", Signal::non_finite_busy())
+        .param(param!(time::ALLPASS, "time"), 0.001)
+        .param(param!(time::ALLPASS, "feedback"), 0.9)
+        .input(input!(time::ALLPASS, "in"), Signal::non_finite_busy())
         .check_non_finite_recovery();
 }
 
@@ -127,17 +167,19 @@ fn delay_lines_do_not_keep_bad_values() {
 #[test]
 fn voice_assigner_unison_survives_non_finite_values() {
     for (value, voices) in [(f32::NAN, 1), (f32::NEG_INFINITY, 1), (f32::INFINITY, 4)] {
-        let render = Harness::new(&loom_modules::voice::ASSIGN)
+        let render = Harness::new(&voice::ASSIGN)
             .frames(1024)
-            .param("voices", 8.0)
-            .param("mode", 0.0)
-            .param_clamped("unison", value)
+            .param(param!(voice::ASSIGN, "voices"), 8.0)
+            .param(param!(voice::ASSIGN, "mode"), 0.0)
+            .param_clamped(param!(voice::ASSIGN, "unison"), value)
             .input(
-                "gate",
+                input!(voice::ASSIGN, "gate"),
                 Signal::from_fn(|f| if (100..400).contains(&f) { 1.0 } else { 0.0 }),
             )
             .check_block_sizes();
-        let sounding = (0..8).filter(|&v| render.voice_output("gate", v, 0)[200] > 0.5).count();
+        let sounding = (0..8)
+            .filter(|&v| render.voice_output(output!(voice::ASSIGN, "gate"), v, 0)[200] > 0.5)
+            .count();
         assert_eq!(sounding, voices, "unison {value}");
     }
 }

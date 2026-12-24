@@ -4,19 +4,6 @@
 //! ramp drive any shaper, and lets users bend time (sync, phase distortion,
 //! step indexing) before it becomes sound.
 
-use crate::math::{LINE_COLUMNS, LINE_ROWS};
-
-/// The grid rows of a phase ring with one ring: 60 px at 100%, over its
-/// 48 px minimum (module-faces.md, A face on a tile).
-pub(crate) const RING_ONE_ROWS: u8 = 4;
-/// The grid rows of a phase ring with two rings: 75 px, over its 72 px
-/// minimum.
-pub(crate) const RING_TWO_ROWS: u8 = 5;
-
-/// The grid rows of Euclidean Rhythm's ring of steps: 90 px, so up to 32
-/// step marks fit round it.
-pub(crate) const RING_STEP_ROWS: u8 = 6;
-
 /// A phase ring face's spec: no read and no mode, by default.
 pub(crate) const fn ring_face(handles: &'static [loom_core::Handle], form: RingForm) -> FaceSpec {
     FaceSpec {
@@ -32,7 +19,7 @@ use loom_core::signal::{EdgeDetector, WrapDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LineForm, Module, ModuleConfig,
     ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
-    RingForm, SignalType, TriggerFlag, Widget,
+    RingForm, SignalType, TriggerFlag, Widget, input_index, param_index,
 };
 use loom_dsp::phase::wrap;
 use loom_rt::Smoothed;
@@ -89,12 +76,12 @@ pub static PHASE: ModuleDescriptor = ModuleDescriptor {
     params: &[TUNE_PARAM, OCTAVE_PARAM],
     role: ModuleRole::Dsp(|config| Box::new(Phase::new(config))),
     panel: Panel::new(
-        LINE_COLUMNS,
-        RING_ONE_ROWS + 3,
+        11,
+        7,
         &[
-            Widget::face(0, 0, LINE_COLUMNS, RING_ONE_ROWS, &PHASE_FACE),
-            Widget::knob(2, RING_ONE_ROWS, "tune"),
-            Widget::knob(6, RING_ONE_ROWS, "octave"),
+            Widget::face(0, 0, 11, 4, &PHASE_FACE),
+            Widget::number(1, 4, "octave").wide(4),
+            Widget::knob(6, 4, "tune"),
         ],
     ),
     displays: &[],
@@ -121,8 +108,8 @@ struct Phase {
 }
 
 impl Phase {
-    const TUNE: usize = PHASE.param_index("tune").unwrap();
-    const OCTAVE: usize = PHASE.param_index("octave").unwrap();
+    const TUNE: usize = param_index!(PHASE, "tune");
+    const OCTAVE: usize = param_index!(PHASE, "octave");
 
     fn new(config: &ModuleConfig) -> Self {
         Self {
@@ -180,7 +167,7 @@ pub static PHASE_TRIGGER: ModuleDescriptor = ModuleDescriptor {
         name: "phase",
         label: "Phase",
         signal: SignalType::Phase,
-        description: "The phase to watch. Each wrap fires a trigger. With no cable, it follows the bar.",
+        description: "The phase to watch. Each wrap fires a trigger. Unpatched, it reads the bar phase, so it fires at each bar start while the transport runs.",
         default: PortDefault::BarPhase,
         range: loom_core::PortRange::Signal,
         channels: Channels::Downmix,
@@ -203,11 +190,7 @@ pub static PHASE_TRIGGER: ModuleDescriptor = ModuleDescriptor {
     }),
     // The face's lamp shows a firing, so the panel has no light of its
     // own (navigator, #947 plan, question 12).
-    panel: Panel::new(
-        LINE_COLUMNS,
-        RING_ONE_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, RING_ONE_ROWS, &TRIGGER_FACE)],
-    ),
+    panel: Panel::new(11, 4, &[Widget::face(0, 0, 11, 4, &TRIGGER_FACE)]),
     displays: &[DisplaySpec {
         name: "fired",
         label: "Fired",
@@ -233,13 +216,16 @@ static TRIGGER_FACE: FaceSpec = FaceSpec {
     )
 };
 
-const TRIGGER_PHASE_IN: usize = PHASE_TRIGGER.input_index("phase").unwrap();
-
 #[derive(Clone)]
 struct PhaseTrigger {
     wrap: WrapDetector,
     /// Whether the output fired since the light last read it.
     fired: TriggerFlag,
+}
+
+impl PhaseTrigger {
+    /// The `phase` input.
+    const PHASE_IN: usize = input_index!(PHASE_TRIGGER, "phase");
 }
 
 impl Module for PhaseTrigger {
@@ -249,15 +235,19 @@ impl Module for PhaseTrigger {
     }
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let follows_bar = io.uses_default(TRIGGER_PHASE_IN);
-        let transport = ctx.transport();
-        let active = !follows_bar || transport.playing();
-        if follows_bar && (!active || transport.jumped()) {
+        // Unpatched, the input is the bar phase (clock.md). That phase only
+        // means something while the transport runs: stopped, the trigger
+        // stays low and watches nothing, and a stop or a jump makes the
+        // next frame a fresh start, as for the Transport's bar trigger.
+        let on_the_bar = io.uses_default(Self::PHASE_IN);
+        let clock = ctx.transport();
+        let held_low = on_the_bar && !clock.playing();
+        if held_low || (on_the_bar && clock.jumped()) {
             self.wrap.reset();
         }
         let ([phase], [out]) = io.split::<1, 1>();
         for (out, &p) in out.iter_mut().zip(phase) {
-            let fired = active && self.wrap.wrapped(p);
+            let fired = !held_low && self.wrap.wrapped(p);
             self.fired.record(fired);
             *out = trigger(fired);
         }
@@ -313,11 +303,11 @@ pub static WRAP: ModuleDescriptor = ModuleDescriptor {
     .choices(&["Wrap", "Fold"])],
     role: ModuleRole::Dsp(|_| Box::new(Wrap { fold: false })),
     panel: Panel::new(
-        LINE_COLUMNS,
-        LINE_ROWS + 2,
+        11,
+        6,
         &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &WRAP_FACE),
-            Widget::select(2, LINE_ROWS, "mode").wide(7),
+            Widget::face(0, 0, 11, 3, &WRAP_FACE),
+            Widget::select(3, 3, "mode").wide(5),
         ],
     ),
     displays: &[],
@@ -348,7 +338,7 @@ struct Wrap {
 }
 
 impl Wrap {
-    const MODE: usize = WRAP.param_index("mode").unwrap();
+    const MODE: usize = param_index!(WRAP, "mode");
 
     /// A triangle fold into `[0, 1]`: 1 stays 1, 1.25 comes back to 0.75.
     fn fold(x: f32) -> f32 {
@@ -450,12 +440,12 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(PhaseScale::new())),
     panel: Panel::new(
-        LINE_COLUMNS,
-        RING_TWO_ROWS + 2,
+        11,
+        8,
         &[
-            Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &SCALE_FACE),
-            Widget::number(0, RING_TWO_ROWS, "multiply"),
-            Widget::number(6, RING_TWO_ROWS, "divide"),
+            Widget::face(0, 0, 11, 5, &SCALE_FACE),
+            Widget::number(1, 5, "multiply").wide(4),
+            Widget::number(6, 5, "divide").wide(4),
         ],
     ),
     displays: &[],
@@ -487,9 +477,9 @@ struct PhaseScale {
 }
 
 impl PhaseScale {
-    const PHASE_IN: usize = SCALE.input_index("phase").unwrap();
-    const MULTIPLY: usize = SCALE.param_index("multiply").unwrap();
-    const DIVIDE: usize = SCALE.param_index("divide").unwrap();
+    const PHASE_IN: usize = input_index!(SCALE, "phase");
+    const MULTIPLY: usize = param_index!(SCALE, "multiply");
+    const DIVIDE: usize = param_index!(SCALE, "divide");
 
     fn new() -> Self {
         Self {
@@ -623,11 +613,7 @@ pub static RESET: ModuleDescriptor = ModuleDescriptor {
             edge: EdgeDetector::new(),
         })
     }),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        RING_TWO_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &RESET_FACE)],
-    ),
+    panel: Panel::new(11, 5, &[Widget::face(0, 0, 11, 5, &RESET_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -732,6 +718,7 @@ pub static SHIFT: ModuleDescriptor = ModuleDescriptor {
         unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .signed()
     .smooth(0.005)],
     role: ModuleRole::Dsp(|config| {
         Box::new(PhaseShift {
@@ -743,12 +730,9 @@ pub static SHIFT: ModuleDescriptor = ModuleDescriptor {
         })
     }),
     panel: Panel::new(
-        LINE_COLUMNS,
-        RING_TWO_ROWS + 3,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &SHIFT_FACE),
-            Widget::knob(4, RING_TWO_ROWS, "offset"),
-        ],
+        11,
+        8,
+        &[Widget::face(0, 0, 11, 5, &SHIFT_FACE), Widget::knob(4, 5, "offset")],
     ),
     displays: &[],
     data: &[],
@@ -773,7 +757,7 @@ struct PhaseShift {
 }
 
 impl PhaseShift {
-    const OFFSET: usize = SHIFT.param_index("offset").unwrap();
+    const OFFSET: usize = param_index!(SHIFT, "offset");
 }
 
 impl Module for PhaseShift {
@@ -841,11 +825,7 @@ pub static REVERSE: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(PhaseReverse)),
-    panel: Panel::new(
-        LINE_COLUMNS,
-        RING_TWO_ROWS,
-        &[Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &REVERSE_FACE)],
-    ),
+    panel: Panel::new(11, 5, &[Widget::face(0, 0, 11, 5, &REVERSE_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],

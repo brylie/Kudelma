@@ -142,7 +142,7 @@ spool as (
   select s.trace_id, s.span_id, s.parent_span_id, s.name, s.service,
     to_timestamp(s.start_ns::double / 1e9) as start_ts, to_timestamp(s.end_ns::double / 1e9) as end_ts,
     s.error, nullif(s.attributes['gen_ai.conversation.id'], '') as session_id, null::varchar as agent_id,
-    case when s.service = 'git' then 'git event' when s.attributes['loom.devtel.in_git_hook'] = 'true' then 'hook'
+    case when s.service = 'ci' then 'ci' when s.service = 'git' then 'git event' when s.attributes['loom.devtel.in_git_hook'] = 'true' then 'hook'
       else 'check' end as category,
     s.attributes
   from spool_spans s
@@ -307,3 +307,92 @@ select session_id, agent_id, normalized as command, max(in_window) as times_in_t
   count(*) as times_in_session, round(sum(epoch_ms(end_ts) - epoch_ms(start_ts)) / 60000.0, 1) as minutes,
   min(start_ts) as first_ts
 from windowed group by all having max(in_window) >= 3;
+
+-- GitHub Actions runs, from `mise run devtel-ci-import` (ci.py). One row per
+-- attempt of a run: creation to the end of its last job. `partial` marks an
+-- attempt that ran only some jobs again.
+create or replace view devtel_ci_runs as
+select trace_id, attributes['cicd.pipeline.run.id'] as run_id, attributes['loom.ci.attempt']::integer as attempt,
+  attributes['loom.ci.event'] as event, attributes['vcs.ref.head.name'] as branch,
+  attributes['vcs.ref.head.revision'] as revision, attributes['vcs.change.id']::integer as pr_number,
+  attributes['cicd.pipeline.result'] as result, attributes['loom.ci.partial'] = 'true' as partial,
+  attributes['cicd.pipeline.run.url.full'] as url,
+  to_timestamp(start_ns::double / 1e9) as start_ts, to_timestamp(end_ns::double / 1e9) as end_ts,
+  (end_ns - start_ns)::double / 6e10 as minutes
+from spool_spans where service = 'ci' and attributes['loom.ci.kind'] = 'run';
+
+-- One row per CI job that ran. `job` leaves out the shard number. The
+-- processor is known only for jobs that print it.
+create or replace view devtel_ci_jobs as
+select trace_id, span_id as job_span_id, name, attributes['loom.ci.job'] as job,
+  attributes['cicd.pipeline.task.run.result'] as result, attributes['loom.ci.cpu'] as cpu,
+  attributes['loom.ci.queue_ms']::bigint / 1000.0 as queue_s,
+  to_timestamp(start_ns::double / 1e9) as start_ts, to_timestamp(end_ns::double / 1e9) as end_ts,
+  (end_ns - start_ns)::double / 1e9 as seconds
+from spool_spans where service = 'ci' and attributes['loom.ci.kind'] = 'job';
+
+-- One row per step of a CI job, and per test build and test run inside one
+-- (`kind`), read from the job's log.
+create or replace view devtel_ci_steps as
+select trace_id, parent_span_id as job_span_id, span_id, attributes['loom.ci.kind'] as kind, name as step,
+  attributes['loom.ci.tests']::integer as tests, attributes['loom.ci.tests_failed']::integer as tests_failed,
+  to_timestamp(start_ns::double / 1e9) as start_ts, to_timestamp(end_ns::double / 1e9) as end_ts,
+  (end_ns - start_ns)::double / 1e9 as seconds
+from spool_spans where service = 'ci' and attributes['loom.ci.kind'] in ('step', 'test build', 'test run');
+
+-- One row per test that took 10 seconds or more in a CI run.
+create or replace view devtel_ci_tests as
+select trace_id, attributes['loom.ci.test_binary'] as test_binary, name as test,
+  attributes['test.case.result.status'] as status,
+  to_timestamp(end_ns::double / 1e9) as end_ts, (end_ns - start_ns)::double / 1e9 as seconds
+from spool_spans where service = 'ci' and attributes['loom.ci.kind'] = 'test';
+
+-- One row per day: how mbx's compile store did (docs/dev/build-performance.md),
+-- beside the test builds, the test queue, and the test runs of `mise run
+-- check`. mbx gives totals since its store began, recorded at each import
+-- ("mbx stats"), so a day's numbers are the change from the snapshot before.
+-- The first snapshot is the baseline, and a store that began again (a new
+-- `since`) counts from zero. A day with no snapshot shows no mbx numbers.
+create or replace view devtel_mbx_daily as
+with snaps as (
+  select to_timestamp(start_ns::double / 1e9) as ts,
+    attributes['loom.mbx.since']::bigint as since,
+    attributes['loom.mbx.builds']::bigint as builds,
+    attributes['loom.mbx.hits']::bigint as hits,
+    attributes['loom.mbx.misses']::bigint as misses,
+    attributes['loom.mbx.unconsulted']::bigint as unconsulted,
+    attributes['loom.mbx.bypasses']::bigint as bypasses,
+    attributes['loom.mbx.compiler_ms_avoided']::bigint as compiler_ms_avoided
+  from spool_spans where service = 'builds' and name = 'mbx stats'
+),
+changes as (
+  select ts,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then builds - lag(builds) over w else builds end as builds,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then hits - lag(hits) over w else hits end as hits,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then misses - lag(misses) over w else misses end as misses,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then unconsulted - lag(unconsulted) over w else unconsulted end as unconsulted,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then bypasses - lag(bypasses) over w else bypasses end as bypasses,
+    case when lag(since) over w is null then 0 when lag(since) over w = since then compiler_ms_avoided - lag(compiler_ms_avoided) over w else compiler_ms_avoided end as compiler_ms_avoided
+  from snaps window w as (order by ts)
+),
+mbx as (
+  select ts::date as day, sum(builds) as builds, sum(hits) as hits, sum(misses) as misses,
+    sum(unconsulted) as not_looked_up, sum(bypasses) as bypassed, sum(compiler_ms_avoided) as compiler_ms_avoided
+  from changes group by 1
+),
+tests as (
+  select to_timestamp(start_ns::double / 1e9)::date as day,
+    count(*) filter (where name = 'test build') as test_builds,
+    median(end_ns - start_ns) filter (where name = 'test build') / 1e9 as build_median_s,
+    sum(coalesce(attributes['loom.test.wait_ms']::bigint, (end_ns - start_ns) // 1000000))
+      filter (where name = 'test queue wait') / 60000.0 as queue_wait_min,
+    count(*) filter (where name = 'test run') as test_runs,
+    median(end_ns - start_ns) filter (where name = 'test run') / 1e9 as run_median_s
+  from spool_spans where service = 'tests' group by 1
+)
+select coalesce(mbx.day, tests.day) as day,
+  mbx.builds, mbx.hits, mbx.misses, mbx.not_looked_up, mbx.bypassed,
+  100.0 * mbx.hits / nullif(mbx.hits + mbx.misses + mbx.not_looked_up, 0) as hit_pct,
+  mbx.compiler_ms_avoided / 60000.0 as compiler_min_avoided,
+  tests.test_builds, tests.build_median_s, tests.queue_wait_min, tests.test_runs, tests.run_median_s
+from mbx full outer join tests on mbx.day = tests.day;

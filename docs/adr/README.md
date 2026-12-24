@@ -79,7 +79,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0024](0024-widgets-follow-the-kind-of-value.md) | Widgets follow the kind of value, and structured data has shared kinds | Accepted |
 | [0025](0025-one-design-language-and-derived-panels.md) | One design language, and panels derived from the declaration | Accepted |
 | [0026](0026-browser-demo-feasibility.md) | A browser demo waits for a spike; pre-rendered audio examples come first | Accepted |
-| [0027](0027-prebuilt-release-downloads.md) | Prebuilt release downloads from a tagged GitHub Actions build | Accepted |
+| [0027](0027-prebuilt-release-downloads.md) | Prebuilt release downloads from a tagged GitHub Actions build (platform list and unsigned builds superseded by ADR-0097) | Accepted |
 | [0028](0028-app-accessibility-waits-for-iced.md) | App accessibility waits for AccessKit support in Iced | Superseded by ADR-0041 |
 | [0029](0029-module-families-and-a-shared-palette.md) | Module families and a shared palette (family header colours superseded by ADR-0052) | Accepted |
 | [0030](0030-panels-hide-controls-a-mode-does-not-use.md) | Panels hide the controls a mode does not use | Accepted |
@@ -105,7 +105,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0050](0050-a-machine-wide-queue-for-test-runs.md) | A machine-wide queue for the test runs of the local check | Accepted |
 | [0051](0051-the-local-check-tests-only-what-a-change-can-reach.md) | The local check tests only the crates a change can reach | Accepted |
 | [0052](0052-signal-colour-and-shape.md) | Signal colour and shape (one Consequences line superseded by ADR-0054) | Accepted |
-| [0053](0053-module-anatomy-and-face-archetypes.md) | Module anatomy and face archetypes (the sentence on a handle's arrow step superseded by ADR-0055; the header's family word by ADR-0056) | Accepted |
+| [0053](0053-module-anatomy-and-face-archetypes.md) | Module anatomy and face archetypes (the sentence on a handle's arrow step superseded by ADR-0055; the header's family word by ADR-0056; the Curve module's docked editor by ADR-0079) | Accepted |
 | [0054](0054-one-style-definition-in-its-own-crate.md) | One style definition in its own crate (the canvas's layout read from the model superseded by ADR-0057) | Accepted |
 | [0055](0055-a-face-handle-steps-as-its-knob-twin.md) | A face handle steps as its knob twin | Accepted |
 | [0056](0056-the-header-shows-no-family-word.md) | The header shows no family word | Accepted |
@@ -118,7 +118,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0063](0063-audio-in-a-patch-is-flac.md) | Audio in a patch is FLAC, 16 or 24 bits for now | Accepted |
 | [0064](0064-audio-in-a-patch-has-hard-limits.md) | Audio in a patch has hard limits | Accepted |
 | [0065](0065-wavetables-are-band-limited-by-levels-built-at-load.md) | Wavetables are band-limited by levels built at load | Accepted |
-| [0066](0066-a-patched-phase-cable-always-wins.md) | A patched phase cable always wins | Accepted |
+| [0066](0066-a-patched-phase-cable-always-wins.md) | A patched phase cable always wins (decision 5 refined by ADR-0078) | Accepted |
 | [0067](0067-music-theory-lives-in-loom-theory.md) | Music theory lives in `loom-theory` | Accepted |
 | [0068](0068-gate-inputs-switch-with-hysteresis.md) | Gate inputs switch with hysteresis | Accepted |
 | [0069](0069-a-buffer-reader-owns-its-audio.md) | A buffer reader owns its audio | Accepted |
@@ -130,6 +130,25 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0075](0075-one-set-of-rules-for-module-ids-categories-and-names.md) | One set of rules for module IDs, categories, and names | Accepted |
 | [0076](0076-level-names-saved-values-and-parameter-jacks.md) | Level names, saved values, and parameter jacks | Accepted |
 | [0077](0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | A module's lanes over song time, edited in a dock along the bottom | Accepted |
+| [0078](0078-a-parameter-with-no-choices-can-say-what-an-input-plays-unplugged.md) | A parameter with no choices can say what an input plays unplugged | Accepted |
+| [0079](0079-data-editors-live-in-an-editor-host-with-two-placements.md) | Data editors live in an editor host with two placements | Accepted |
+| [0080](0080-code-names-modules-ports-and-parameters-through-their-descriptors.md) | Code names modules, ports, and parameters through their descriptors | Accepted |
 | [0081](0081-a-module-does-its-job-once.md) | A module does its job once; more come from copies or a sub-patch | Accepted |
-| [0082](0082-chord-makes-one-chord.md) | Chord makes one chord; the key and the sequence live elsewhere | Accepted |
+| [0082](0082-chord-makes-one-chord.md) | Chord makes one chord, and Chord Sequencer plays a row of them | Accepted |
+| [0083](0083-send-and-receive-are-cables-resolved-when-the-graph-compiles.md) | Send and receive are cables resolved when the graph compiles | Accepted |
+| [0084](0084-the-patch-library-is-served-as-static-files-from-the-project-site.md) | The patch library is served as static files from the project site | Accepted |
+| [0085](0085-a-patch-credits-where-its-idea-came-from-never-as-author.md) | A patch credits where its idea came from, never as author | Accepted |
+| [0086](0086-no-module-evaluates-typed-formulas-or-code.md) | No module evaluates typed formulas or code | Accepted |
+| [0087](0087-build-from-published-methods-free-of-known-patents.md) | Build from published methods that are free of known patents | Accepted |
+| [0088](0088-each-module-has-an-icon-in-a-file-of-its-own.md) | Each module has an icon, in a file of its own | Accepted |
+| [0089](0089-the-website-plays-a-patch-with-the-real-engine.md) | The website plays a patch with the real engine, before any web editor | Accepted |
+| [0090](0090-a-synced-wave-plays-two-samples-late.md) | A synced wave is made faster, filtered, and plays two samples late | Accepted |
+| [0091](0091-a-docs-only-pull-request-skips-the-rust-jobs.md) | A pull request that changes only docs skips the Rust jobs | Accepted |
+| [0092](0092-a-patch-file-names-a-choice.md) | A patch file names a choice, and never gives its place in the list | Accepted |
+| [0093](0093-controls-share-one-set-of-measures.md) | Controls share one set of measures, and modules stand on the canvas (which control a played or modulated parameter gets superseded by ADR-0094; the empty step without a mark superseded by ADR-0096) | Accepted |
+| [0094](0094-a-plain-value-may-be-played-and-modulated.md) | A plain value may be played and modulated too | Accepted |
+| [0095](0095-a-port-range-may-follow-a-choice.md) | A port's range may follow a choice on its own module | Accepted |
+| [0096](0096-an-empty-step-shows-a-faint-dot.md) | An empty step shows a faint dot | Accepted |
+| [0097](0097-versions-and-what-a-release-promises.md) | Versions, release candidates, and what a release promises | Accepted |
+| [0098](0098-the-interface-is-set-in-a-bundled-font.md) | The interface is set in a bundled font | Accepted |
 <!-- adr-index end -->

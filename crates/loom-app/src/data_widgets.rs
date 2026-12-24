@@ -7,18 +7,23 @@
 //! its slot's pattern or a length parameter's base value. The canvas then
 //! keeps each grid's picture until those cells change.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
+
 use loom_canvas::{DataViews, GridCell, GridData, GridLaneView, GridView, LaneForm};
 use loom_core::{Controller, DataKind, GridSpec, LaneKind, ModuleDescriptor, Node, Pattern, SlotData, Widget};
 use loom_patch::Hierarchy;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 mod curves;
 mod pickers;
 mod playing;
-pub(crate) use curves::curve_view;
+pub(crate) use curves::{curve_view, point_words, snap_steps};
 pub(crate) use pickers::{picker_view, picker_words};
-pub(crate) use playing::fill_playing;
+pub(crate) use playing::{fill_playing, fill_positions};
 
 #[cfg(test)]
 mod tests;
@@ -27,9 +32,7 @@ mod tests;
 // so the two must agree on its units: the canvas takes plain data and does
 // not depend on loom-core, so each has its own constants.
 const _: () = assert!(
-    loom_canvas::CELL_UNITS == loom_core::CELL_UNITS
-        && loom_canvas::LABEL_UNITS == loom_core::LABEL_UNITS
-        && loom_canvas::BAR_UNITS == loom_core::BAR_UNITS,
+    loom_canvas::CELL_UNITS == loom_core::CELL_UNITS && loom_canvas::BAR_UNITS == loom_core::BAR_UNITS,
     "the canvas and the panel description size a step grid alike"
 );
 
@@ -52,13 +55,106 @@ fn lane_kinds(d: &ModuleDescriptor, widget: &Widget) -> &'static [LaneKind] {
     }
 }
 
+/// How many steps the pattern slot of the step grid `widget` of `d` holds.
+fn slot_steps(d: &ModuleDescriptor, widget: &Widget) -> u8 {
+    let slot = widget.data_slot().and_then(|name| d.data_index(name));
+    match slot.map(|index| d.data[index].kind) {
+        Some(DataKind::Pattern(pattern)) => u8::try_from(pattern.steps).unwrap_or(u8::MAX),
+        _ => 0,
+    }
+}
+
+/// What a step grid draws: how many cells it shows across at once, and how
+/// many each lane has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Cells {
+    across: u8,
+    steps: u8,
+    /// The first lane of the slot it draws: the one lane a grid that shows
+    /// one at a time draws now, and 0 on any other.
+    lane: usize,
+    /// How many of the slot's lanes are in use on such a grid, and 0 on any
+    /// other.
+    in_use: usize,
+}
+
+impl Cells {
+    /// What the step grid `widget`, `spec`, of `d` draws on a tile, in a
+    /// patch whose tuning has `tuning_steps` steps. A keys grid has a cell for
+    /// each of those, not for each its slot holds (panel-widgets.md, Step
+    /// grid, Layouts, Keys).
+    fn of(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec, tuning_steps: usize) -> Self {
+        let held = slot_steps(d, widget);
+        if spec.layout != loom_core::GridLayout::Keys {
+            return Self {
+                across: spec.across,
+                steps: held,
+                lane: 0,
+                in_use: 0,
+            };
+        }
+        let steps = u8::try_from(tuning_steps).unwrap_or(u8::MAX).min(held);
+        let across = if steps == spec.across {
+            steps
+        } else {
+            steps.min(loom_canvas::NOTES_ACROSS)
+        };
+        Self {
+            across,
+            steps,
+            lane: 0,
+            in_use: 0,
+        }
+    }
+
+    /// The same cells of the slot's lane `lane`, of `in_use`, held to the
+    /// last lane in use.
+    fn showing(self, lane: usize, in_use: usize) -> Self {
+        Self {
+            lane: lane.min(in_use.saturating_sub(1)),
+            in_use,
+            ..self
+        }
+    }
+
+    /// The lanes of `spec` these cells draw.
+    fn lanes<'a>(&self, spec: &'a GridSpec) -> &'a [loom_core::GridLane] {
+        if spec.one_of.is_some() {
+            spec.lanes.get(self.lane..=self.lane).unwrap_or_default()
+        } else {
+            spec.lanes
+        }
+    }
+
+    /// The name of the one lane these cells draw of several in use, "Scale
+    /// 2", or nothing where the lane's own label says it.
+    fn name(&self, spec: &GridSpec) -> String {
+        match self.lanes(spec) {
+            [lane] if self.in_use > 1 => format!("{} {}", lane.label, self.lane + 1),
+            _ => String::new(),
+        }
+    }
+
+    /// The same cells as the larger view draws them: all at once.
+    fn larger(self) -> Self {
+        Self {
+            across: self.steps,
+            ..self
+        }
+    }
+}
+
 /// The canvas view of the step grid `widget`, `spec`, on `d`'s panel: each
 /// lane's name and what it holds, the steps across, and whether it scrolls.
-pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec) -> GridView {
+/// `tuning_steps` is how many steps the patch's tuning has, which lays out a
+/// keys grid.
+pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec, tuning_steps: usize) -> GridView {
     let kinds = lane_kinds(d, widget);
+    let cells = Cells::of(d, widget, spec, tuning_steps);
+    let notes = spec.layout == loom_core::GridLayout::Keys;
     GridView {
-        lanes: spec
-            .lanes
+        lanes: cells
+            .lanes(spec)
             .iter()
             .zip(kinds)
             .map(|(lane, kind)| GridLaneView {
@@ -66,8 +162,22 @@ pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec) 
                 form: form(*kind),
             })
             .collect(),
-        across: spec.across,
-        scrolls: d.grid_scrolls(widget),
+        across: cells.across,
+        steps: cells.steps,
+        larger: false,
+        names: loom_canvas::LABEL_UNITS,
+        layout: match spec.layout {
+            loom_core::GridLayout::Rows => loom_canvas::GridLayout::Rows,
+            loom_core::GridLayout::Ring => loom_canvas::GridLayout::Ring,
+            loom_core::GridLayout::Keys if cells.steps == spec.across => loom_canvas::GridLayout::Keys,
+            loom_core::GridLayout::Keys => loom_canvas::GridLayout::NoteRow,
+        },
+        notes: match spec.lanes {
+            [lane, ..] if notes && lane.root.is_some() => loom_canvas::NoteSet::Rooted,
+            _ if notes => loom_canvas::NoteSet::Plain,
+            _ => loom_canvas::NoteSet::No,
+        },
+        scrolls: d.grid_scrolls(widget) || (notes && cells.across < cells.steps),
         picker: d.panel.widgets.iter().any(|w| {
             w.picks_chord()
                 .is_some_and(|(slot, _)| Some(slot) == widget.data_slot())
@@ -86,25 +196,38 @@ fn shown_pattern(node: &Node, index: usize, newest: Option<&Arc<Pattern>>) -> Op
     }
 }
 
-/// The newest pattern of one slot, while the engine does not have it: the
-/// module, the slot, and the pattern.
-pub(crate) type Newest<'a> = Option<(loom_core::ModuleId, usize, &'a Arc<Pattern>)>;
+/// The newest pattern or curve of one slot, while the engine does not have
+/// it: the module, the slot, and the data.
+pub(crate) type Newest<'a> = Option<(loom_core::ModuleId, usize, &'a SlotData)>;
 
 /// The newest pattern for slot `index` of module `module`, if `newest` is
-/// of that slot.
+/// a pattern of that slot.
 fn newest_of<'a>(newest: Newest<'a>, module: u32, index: usize) -> Option<&'a Arc<Pattern>> {
-    newest
-        .filter(|&(id, slot, _)| id.0 == module && slot == index)
-        .map(|(_, _, pattern)| pattern)
+    match newest.filter(|&(id, slot, _)| id.0 == module && slot == index)? {
+        (_, _, SlotData::Pattern(pattern)) => Some(pattern),
+        _ => None,
+    }
 }
 
-/// The pattern a step grid shows, its slot's lane kinds and steps, and
-/// each lane's drawn length: what its cells and its chord words come from.
+/// The newest curve for slot `index` of module `module`, if `newest` is a
+/// curve of that slot.
+fn newest_curve_of<'a>(newest: Newest<'a>, module: u32, index: usize) -> Option<&'a Arc<loom_core::Curve>> {
+    match newest.filter(|&(id, slot, _)| id.0 == module && slot == index)? {
+        (_, _, SlotData::Curve(curve)) => Some(curve),
+        _ => None,
+    }
+}
+
+/// The pattern a step grid shows, its slot's lane kinds, each
+/// lane's played length, and how many cells every lane draws: what its
+/// cells and its chord words come from.
 struct Shown {
     pattern: Arc<Pattern>,
     kinds: &'static [LaneKind],
-    steps: usize,
     lengths: Vec<usize>,
+    drawn: usize,
+    /// The slot's lane the first of these draws.
+    lane: usize,
 }
 
 impl Shown {
@@ -113,7 +236,8 @@ impl Shown {
     /// from 1 to the steps its slot holds; a modulated length moves no
     /// cells. `newest` is a press's pattern that the engine does not have
     /// yet, which the grid shows at once. `None` for a grid on no pattern.
-    fn of(node: &Node, widget: &Widget, spec: &GridSpec, newest: Option<&Arc<Pattern>>) -> Option<Self> {
+    /// `cells` is what the grid draws, on its tile or in the larger view.
+    fn of(node: &Node, widget: &Widget, spec: &GridSpec, cells: Cells, newest: Option<&Arc<Pattern>>) -> Option<Self> {
         let d = node.descriptor;
         let index = widget.data_slot().and_then(|name| d.data_index(name))?;
         let DataKind::Pattern(slot) = d.data[index].kind else {
@@ -126,22 +250,25 @@ impl Shown {
                 SlotData::Pattern(pattern) => pattern,
                 _ => Arc::new(Pattern::empty()),
             });
-        let lengths = spec
-            .lanes
+        let steps = usize::from(cells.steps);
+        let lengths: Vec<usize> = cells
+            .lanes(spec)
             .iter()
             .map(|shown| {
                 shown
                     .length
                     .and_then(|name| d.param_index(name))
                     .and_then(|p| node.params.get(p))
-                    .map_or(slot.steps, |&value| (value.round().max(1.0) as usize).min(slot.steps))
+                    .map_or(steps, |&value| (value.round().max(1.0) as usize).min(steps))
             })
             .collect();
+        let drawn = drawn_steps(cells.across, &lengths, steps);
         Some(Self {
             pattern,
             kinds: slot.lanes,
-            steps: slot.steps,
             lengths,
+            drawn,
+            lane: cells.lane,
         })
     }
 
@@ -156,7 +283,7 @@ impl Shown {
             .zip(self.kinds)
             .enumerate()
             .map(|(lane, (&length, kind))| match kind {
-                LaneKind::Chords => (0..length)
+                LaneKind::Chords => (0..length.min(self.drawn))
                     .map(|step| match self.pattern.chord(lane, step) {
                         Some(loom_core::ChordEntry::Rest) => ChordMark::Rest,
                         Some(loom_core::ChordEntry::Chord(chord)) if !chord.is_unknown() => {
@@ -188,7 +315,7 @@ impl Shown {
             .zip(self.kinds)
             .enumerate()
             .map(|(lane, (&length, kind))| match kind {
-                LaneKind::Chords => (0..length)
+                LaneKind::Chords => (0..length.min(self.drawn))
                     .map(|step| Some(crate::chord_words::cell_words(&self.pattern, lane, step, length, form)))
                     .collect(),
                 _ => Vec::new(),
@@ -197,12 +324,33 @@ impl Shown {
     }
 }
 
+/// How many cells every lane of a grid draws: the larger of its steps
+/// `across` and its longest lane's played length, and no more than its
+/// slot holds, so lanes of 5 and 16 steps both draw 16 cells
+/// (panel-widgets.md, Step grid, Cells).
+fn drawn_steps(across: u8, lengths: &[usize], steps: usize) -> usize {
+    lengths
+        .iter()
+        .copied()
+        .chain([usize::from(across)])
+        .max()
+        .unwrap_or(0)
+        .min(steps)
+}
+
 /// What the step grid `widget`, `spec`, of `node` shows now: each lane's
-/// cells up to its drawn length ([`Shown::of`]), and its chords in words
+/// cells, as many as every lane draws, and its played length ([`Shown::of`]), and its chords in words
 /// for the hover text. `newest` is a press's pattern that the engine does
 /// not have yet, which the grid shows at once.
-pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: Option<&Arc<Pattern>>) -> GridData {
-    let Some(shown) = Shown::of(node, widget, spec, newest) else {
+/// `cells` is as for [`Shown::of`].
+pub(crate) fn grid_data(
+    node: &Node,
+    widget: &Widget,
+    spec: &GridSpec,
+    cells: Cells,
+    newest: Option<&Arc<Pattern>>,
+) -> GridData {
+    let Some(shown) = Shown::of(node, widget, spec, cells, newest) else {
         return GridData::default();
     };
     let pattern = &shown.pattern;
@@ -212,7 +360,7 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
         .zip(shown.kinds)
         .enumerate()
         .map(|(lane, (&length, kind))| {
-            (0..length)
+            (0..length.min(shown.drawn))
                 .map(|step| match kind {
                     // A Rest is not filled, so it never reads as a chord
                     // (panel-widgets.md, Step grid, Chord lanes).
@@ -221,7 +369,7 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
                         0.0,
                     ),
                     _ => {
-                        let step = pattern.step(lane, step);
+                        let step = pattern.step(shown.lane + lane, step);
                         GridCell {
                             on: step.on,
                             value: step.value,
@@ -235,12 +383,82 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
         })
         .collect();
     GridData {
-        steps: vec![shown.steps; shown.lengths.len().min(shown.kinds.len())],
         lanes,
         chords: shown.chords(crate::chord_words::Form::Written),
         chord_marks: shown.chord_marks(),
         // The Value view: `DataWidgets::refresh` gives the grid's own.
         shows: loom_canvas::GridAttribute::Value,
+        notes: (spec.layout == loom_core::GridLayout::Keys).then(|| notes(node, spec, cells)),
+    }
+}
+
+/// The cell that is the root of a keys grid that draws `cells`, at the base
+/// value of the parameter that says it, held to the last cell as the module
+/// holds it (panel-widgets.md, Step grid, Layouts, Keys).
+fn root(node: &Node, spec: &GridSpec, cells: Cells) -> Option<usize> {
+    let name = cells.lanes(spec).first()?.root?;
+    let value = node.params.get(node.descriptor.param_index(name)?)?;
+    Some((value.round().max(0.0) as usize).min(usize::from(cells.steps).saturating_sub(1)))
+}
+
+/// What the larger view's list calls each of the first `in_use` sets that
+/// the keys grid `widget` of `node` can show: the set and its root, "Scale
+/// 3, root Eb", then the same for a screen reader, "Scale 3, root E flat".
+/// In a tuning of other than 12 steps the root is its control's number.
+pub(crate) fn set_choices(
+    node: &Node,
+    widget: usize,
+    in_use: usize,
+    tuning_steps: usize,
+) -> (Vec<String>, Vec<String>) {
+    let Some(loom_core::WidgetKind::Grid { spec }) = node.descriptor.panel.widgets.get(widget).map(|w| w.kind) else {
+        return Default::default();
+    };
+    let twelve = tuning_steps == usize::from(spec.across);
+    let cells = Cells::of(
+        node.descriptor,
+        &node.descriptor.panel.widgets[widget],
+        spec,
+        tuning_steps,
+    );
+    (0..in_use)
+        .map(|lane| {
+            let cells = cells.showing(lane, in_use);
+            let name = cells.name(spec);
+            let Some(root) = root(node, spec, cells) else {
+                return (name.clone(), name);
+            };
+            match crate::chord_words::ROOT_NAMES.get(root).filter(|_| twelve) {
+                Some(note) => (
+                    format!("{name}, root {note}"),
+                    format!("{name}, root {}", crate::chord_words::spoken_name(note)),
+                ),
+                None => (format!("{name}, root {root}"), format!("{name}, root {root}")),
+            }
+        })
+        .unzip()
+}
+
+/// The names of the notes a keys grid draws, its [`root`], and which of
+/// several sets it shows: note names for a tuning of 12, and each step's
+/// number for any other.
+fn notes(node: &Node, spec: &GridSpec, cells: Cells) -> loom_canvas::GridNotes {
+    let steps = cells.steps;
+    let numbered = steps != spec.across;
+    let names = if numbered {
+        (0..usize::from(steps))
+            .map(|step| format!("Step {} of the tuning", loom_canvas::step_number(step, true)))
+            .collect()
+    } else {
+        (crate::chord_words::ROOT_NAMES.into_iter())
+            .map(crate::chord_words::spoken_name)
+            .collect()
+    };
+    loom_canvas::GridNotes {
+        names,
+        numbered,
+        root: root(node, spec, cells),
+        name: cells.name(spec),
     }
 }
 
@@ -250,68 +468,16 @@ fn spoken_chords(
     node: &Node,
     widget: &Widget,
     spec: &GridSpec,
+    cells: Cells,
     newest: Option<&Arc<Pattern>>,
 ) -> Vec<Vec<Option<String>>> {
-    Shown::of(node, widget, spec, newest).map_or_else(Vec::new, |shown| shown.chords(crate::chord_words::Form::Spoken))
-}
-
-/// Writes the words of every step grid lane's length mark into `values`,
-/// under the tile that draws the grid, and clears a lane's that has no
-/// mark: the length the grid draws, the value playing while a modulation
-/// moves it, the most the slot holds, and the knob that sets it
-/// (panel-widgets.md, Step grid, Length mark). They are a live value, so a
-/// modulated length rebuilds no grid; the hover text reads them.
-pub(crate) fn fill_marks(values: &mut loom_canvas::PanelValues, controller: &Controller, hierarchy: &Hierarchy) {
-    for (id, node) in controller.graph().nodes() {
-        let d = node.descriptor;
-        for (index, widget) in d.panel.widgets.iter().enumerate() {
-            let loom_core::WidgetKind::Grid { spec } = widget.kind else {
-                continue;
-            };
-            let Some(DataKind::Pattern(slot)) = widget
-                .data_slot()
-                .and_then(|name| d.data_index(name))
-                .map(|i| d.data[i].kind)
-            else {
-                continue;
-            };
-            let tile = crate::surface::drawn_tile(hierarchy, id.0);
-            for (lane, shown) in spec.lanes.iter().enumerate() {
-                let mark = shown.length.and_then(|name| {
-                    let p = d.param_index(name)?;
-                    let steps = |value: f32| (value.round().max(1.0) as usize).min(slot.steps);
-                    let length = steps(*node.params.get(p)?);
-                    // A lane that draws every step has no mark. On a grid that
-                    // scrolls, the canvas draws it while its gap is in view.
-                    if length >= slot.steps {
-                        return None;
-                    }
-                    // The live value is a position on the parameter's range.
-                    let now = controller
-                        .modulated(id, p)
-                        .and_then(|position| Some(steps(node.control_spec(p)?.denormalize(position))));
-                    let knob = d
-                        .panel
-                        .widgets
-                        .iter()
-                        .any(|w| w.kind.has_range() && w.binds(name))
-                        .then_some(d.params[p].label);
-                    Some(loom_canvas::LengthMark {
-                        length,
-                        now,
-                        most: slot.steps,
-                        knob,
-                    })
-                });
-                values.set_grid_mark(tile, index, lane, mark);
-            }
-        }
-    }
+    Shown::of(node, widget, spec, cells, newest)
+        .map_or_else(Vec::new, |shown| shown.chords(crate::chord_words::Form::Spoken))
 }
 
 /// What a step grid's cells are worked out from: the module, its slot's
 /// pattern, held so that it is never freed while kept, or none at the
-/// slot's default, and each lane's length parameter's base value. A grid
+/// slot's default, each lane's length parameter's base value, and its root. A grid
 /// is kept by the tile that draws it, and a slot's tile keeps its ID when
 /// the slot takes another part, so the source names the module: two parts
 /// at their defaults would otherwise compare equal.
@@ -320,6 +486,10 @@ struct GridSource {
     module: u32,
     pattern: Option<Arc<Pattern>>,
     lengths: Vec<Option<u32>>,
+    /// What the grid draws, which moves with the patch's tuning.
+    cells: Cells,
+    /// The root a keys grid marks, which moves with no edit of the pattern.
+    root: Option<usize>,
     /// What the grid shows, so a pick works its cells out again.
     shows: loom_canvas::GridAttribute,
 }
@@ -331,7 +501,12 @@ impl PartialEq for GridSource {
             (None, None) => true,
             _ => false,
         };
-        self.module == other.module && same_pattern && self.lengths == other.lengths && self.shows == other.shows
+        self.module == other.module
+            && same_pattern
+            && self.lengths == other.lengths
+            && self.cells == other.cells
+            && self.root == other.root
+            && self.shows == other.shows
     }
 }
 
@@ -341,7 +516,7 @@ impl GridSource {
     fn of(
         module: u32,
         node: &Node,
-        (widget, spec): (&Widget, &GridSpec),
+        (widget, spec, cells): (&Widget, &GridSpec, Cells),
         newest: Newest<'_>,
         shows: loom_canvas::GridAttribute,
     ) -> Self {
@@ -362,9 +537,46 @@ impl GridSource {
             module,
             pattern,
             lengths,
+            cells,
+            root: root(node, spec, cells),
             shows,
         }
     }
+}
+
+/// The lane of its slot a grid showed as a press on it began.
+#[derive(Debug, Clone, Copy)]
+struct HeldLane {
+    /// The grid, by tile and widget.
+    grid: (u32, usize),
+    /// The lane.
+    lane: usize,
+    /// True until the press ends.
+    down: bool,
+}
+
+/// Which lane of its slot is active on the step grid `spec`, widget `index`
+/// of module `module`, and how many are in use, for a grid that draws one at
+/// a time. The light thread's reading says it, which reduced motion slows as
+/// it does a playing step, and the display itself before the first reading.
+/// It counts from 1, and 0, before the engine has run, is the first lane.
+fn lane_choice(
+    controller: &Controller,
+    (module, node): (loom_core::ModuleId, &Node),
+    index: usize,
+    spec: &GridSpec,
+    lights: &BTreeMap<crate::lights::Light, f32>,
+) -> Option<(usize, usize)> {
+    let choice = spec.one_of?;
+    let d = node.descriptor;
+    let reading = lights.get(&(module.0, index, 0)).copied().or_else(|| {
+        let display = d.display_index(choice.display)?;
+        controller.display(module, display)
+    });
+    let count = d.param_index(choice.count).and_then(|p| node.params.get(p))?;
+    let in_use = (count.round().max(1.0) as usize).min(spec.lanes.len());
+    let active = reading.and_then(playing::step_of).unwrap_or(0).min(in_use - 1);
+    Some((active, in_use))
 }
 
 /// The cells of every step grid, for the canvas, and what each grid's cells
@@ -385,6 +597,24 @@ pub(crate) struct DataWidgets {
     /// What each step grid shows, as its attribute picker chose, where
     /// that is not Value (panel-widgets.md, Step grid, Step attributes).
     shows: HashMap<(u32, usize), loom_canvas::GridAttribute>,
+    /// The grid its larger view shows, by tile and widget, while one is
+    /// open.
+    larger: Option<(u32, usize)>,
+    /// That grid's cells with every step of its slot, which the tile may
+    /// not draw, so the tile keeps its own cells and its own scroll.
+    larger_views: DataViews,
+    /// That grid's chords as a screen reader says them.
+    larger_spoken: Vec<Vec<Option<String>>>,
+    /// What that grid's cells were worked out from.
+    larger_source: Option<GridSource>,
+    /// The lane the larger view shows, of a grid that shows one of its
+    /// slot's lanes at a time: the active one as it opened, then the one its
+    /// list picked. `None` until the grid is first worked out there.
+    larger_lane: Option<usize>,
+    /// The lane the grid under a press showed as the press began, by tile
+    /// and widget. The grid draws it, and the press edits it, until the
+    /// release, whatever becomes active meanwhile.
+    held: Option<HeldLane>,
     /// How many times a grid's cells were worked out, for tests.
     builds: u64,
 }
@@ -394,13 +624,53 @@ impl DataWidgets {
     /// `hierarchy`.
     pub(crate) fn new(controller: &Controller, hierarchy: &Hierarchy) -> Self {
         let mut widgets = Self::default();
-        widgets.refresh(controller, hierarchy, None);
+        widgets.refresh(controller, hierarchy, None, &BTreeMap::new());
         widgets
     }
 
     /// The cells of every step grid, for the canvas.
     pub(crate) fn views(&self) -> &DataViews {
         &self.views
+    }
+
+    /// The data of every step grid and curve as `view` draws it: in the
+    /// larger view of a grid, that grid's whole slot.
+    pub(crate) fn views_in(&self, view: crate::canvas::View) -> &DataViews {
+        if view == crate::canvas::View::Larger && self.larger.is_some() {
+            &self.larger_views
+        } else {
+            &self.views
+        }
+    }
+
+    /// The step grid `widget` on `tile` as `view` draws it, for a screen
+    /// reader: its cells, its spoken chords, and its first step in view.
+    pub(crate) fn cells_in(&self, view: crate::canvas::View, tile: u32, widget: usize) -> crate::a11y::tree::GridCells {
+        let views = self.views_in(view);
+        let larger = view == crate::canvas::View::Larger && self.larger.is_some();
+        let spoken = if larger {
+            &self.larger_spoken
+        } else {
+            self.spoken(tile, widget)
+        };
+        crate::a11y::tree::GridCells {
+            data: views.grid(tile, widget).cloned().unwrap_or_default(),
+            spoken: spoken.to_vec(),
+            first: views.first(tile, widget),
+        }
+    }
+
+    /// Says which grid the larger view shows, or that none does. The next
+    /// [`Self::refresh`] works its cells out. True when a grid new to it
+    /// waits for that.
+    pub(crate) fn set_larger(&mut self, grid: Option<(u32, usize)>) -> bool {
+        if self.larger == grid {
+            return false;
+        }
+        self.larger = grid;
+        self.larger_source = None;
+        self.larger_lane = None;
+        grid.is_some()
     }
 
     /// The chords of the grid `widget` on `tile` as a screen reader says
@@ -418,6 +688,82 @@ impl DataWidgets {
         self.views.set_first(tile, widget, first.min(most))
     }
 
+    /// The steps the grid `widget` on `tile` shows now: from its first in view
+    /// to as many as it draws across.
+    pub(crate) fn in_view(&self, tile: u32, widget: usize) -> std::ops::Range<usize> {
+        let first = self.views.first(tile, widget);
+        let across = self
+            .sources
+            .get(&(tile, widget))
+            .map_or(0, |source| source.cells.across);
+        first..first + usize::from(across)
+    }
+
+    /// The lane of its slot that lane `lane` of the grid `widget` on `tile`
+    /// is, as the view that has the input draws it: the larger view while it
+    /// shows this grid, since it covers the tile. An edit goes to the lane
+    /// its cells were drawn from, so the two never differ.
+    pub(crate) fn slot_lane(&self, tile: u32, widget: usize, lane: usize) -> usize {
+        let key = (tile, widget);
+        let source = if self.larger == Some(key) {
+            self.larger_source.as_ref()
+        } else {
+            self.sources.get(&key)
+        };
+        source.map_or(0, |source| source.cells.lane) + lane
+    }
+
+    /// Keeps the lane the grid `widget` on `tile` shows until
+    /// [`Self::let_lane_go`], as a press on it begins. The second press of a
+    /// double-click, `again`, keeps the lane the first one did, so the two
+    /// never change two lanes. True when the grid must be drawn again.
+    pub(crate) fn hold_lane(&mut self, tile: u32, widget: usize, again: bool) -> bool {
+        let grid = (tile, widget);
+        let shown = self.slot_lane(tile, widget, 0);
+        let lane = (self.held.filter(|held| again && held.grid == grid)).map_or(shown, |held| held.lane);
+        self.held = Some(HeldLane { grid, lane, down: true });
+        lane != shown
+    }
+
+    /// Lets a lane a press kept go, as the press ends. True when the grid
+    /// must be drawn again, since the active lane may be another one.
+    pub(crate) fn let_lane_go(&mut self) -> bool {
+        self.held
+            .as_mut()
+            .is_some_and(|held| std::mem::replace(&mut held.down, false))
+    }
+
+    /// True while the set of notes the grid `widget` on `tile` shows, in the
+    /// view that has the input, holds none.
+    pub(crate) fn no_notes(&self, tile: u32, widget: usize) -> bool {
+        let views = if self.larger == Some((tile, widget)) {
+            self.views_in(crate::canvas::View::Larger)
+        } else {
+            self.views()
+        };
+        views.grid(tile, widget).is_some_and(GridData::no_notes)
+    }
+
+    /// Which lane the larger view shows, from 0.
+    pub(crate) fn larger_lane(&self) -> usize {
+        self.larger_source.as_ref().map_or(0, |source| source.cells.lane)
+    }
+
+    /// The lane that is active on the grid `widget` on `tile`, as its tile
+    /// shows it, and how many are in use, when it shows one of several.
+    pub(crate) fn tile_lanes(&self, tile: u32, widget: usize) -> Option<(usize, usize)> {
+        let cells = self.sources.get(&(tile, widget))?.cells;
+        (cells.in_use > 1).then_some((cells.lane, cells.in_use))
+    }
+
+    /// Shows lane `lane` in the larger view, as its list picks. The next
+    /// [`Self::refresh`] draws it.
+    pub(crate) fn pick_lane(&mut self, lane: usize) {
+        if self.larger.is_some() {
+            self.larger_lane = Some(lane);
+        }
+    }
+
     /// How many times a grid's cells were worked out.
     #[cfg(test)]
     pub(crate) fn builds(&self) -> u64 {
@@ -430,15 +776,25 @@ impl DataWidgets {
     /// by the tile that draws it and its widget index: a slot's part is
     /// drawn on its slot's tile, under the slot's ID (sub-patches.md,
     /// Slots). `newest` is a press's pattern that the engine does not have
-    /// yet, which its grid shows at once.
-    pub(crate) fn refresh(&mut self, controller: &Controller, hierarchy: &Hierarchy, newest: Newest<'_>) {
+    /// yet, which its grid shows at once. `lights` says which lane is active
+    /// on a grid that shows one at a time.
+    pub(crate) fn refresh(
+        &mut self,
+        controller: &Controller,
+        hierarchy: &Hierarchy,
+        newest: Newest<'_>,
+        lights: &BTreeMap<crate::lights::Light, f32>,
+    ) {
         let mut seen = HashSet::new();
+        let tuning_steps = controller.graph().scale_tables().tuning.count();
         for (id, node) in controller.graph().nodes() {
             for (index, widget) in node.descriptor.panel.widgets.iter().enumerate() {
                 if let loom_core::WidgetKind::Curve { .. } = widget.kind {
                     let key = (crate::surface::drawn_tile(hierarchy, id.0), index);
                     seen.insert(key);
-                    let source = curves::CurveSource::of(id.0, node, widget);
+                    let slot = widget.data_slot().and_then(|name| node.descriptor.data_index(name));
+                    let newest = slot.and_then(|slot| newest_curve_of(newest, id.0, slot));
+                    let source = curves::CurveSource::of(id.0, node, widget, newest);
                     if self.curve_sources.get(&key) != Some(&source) {
                         self.builds += 1;
                         let data = curves::shown(node, widget, &source);
@@ -454,7 +810,49 @@ impl DataWidgets {
                 let key = (tile, index);
                 seen.insert(key);
                 let shows = self.shown(tile, index);
-                let source = GridSource::of(id.0, node, (widget, spec), newest, shows);
+                let cells = Cells::of(node.descriptor, widget, spec, tuning_steps);
+                let choice = lane_choice(controller, (id, node), index, spec, lights);
+                let (cells, in_larger) = match choice {
+                    Some((active, in_use)) => {
+                        let held = self
+                            .held
+                            .filter(|held| held.down && held.grid == key)
+                            .map(|held| held.lane);
+                        // The larger view opens on the active lane and stays
+                        // on it. A lane that goes out of use gives way to the
+                        // last in use, for good.
+                        let picked = (self.larger == Some(key)).then(|| {
+                            let lane = self.larger_lane.unwrap_or(active).min(in_use.saturating_sub(1));
+                            *self.larger_lane.insert(lane)
+                        });
+                        let on_tile = held.filter(|_| picked.is_none()).unwrap_or(active);
+                        (
+                            cells.showing(on_tile, in_use),
+                            cells.showing(picked.unwrap_or(active), in_use),
+                        )
+                    }
+                    None => (cells, cells),
+                };
+                let source = GridSource::of(id.0, node, (widget, spec, cells), newest, shows);
+                let larger = GridSource {
+                    cells: in_larger,
+                    root: root(node, spec, in_larger),
+                    ..source.clone()
+                };
+                if self.larger == Some(key) && self.larger_source.as_ref() != Some(&larger) {
+                    self.builds += 1;
+                    let cells = in_larger.larger();
+                    let slot = widget.data_slot().and_then(|name| node.descriptor.data_index(name));
+                    let newest = slot.and_then(|slot| newest_of(newest, id.0, slot));
+                    let data = GridData {
+                        shows,
+                        ..grid_data(node, widget, spec, cells, newest)
+                    };
+                    self.larger_views.set(tile, index, data);
+                    self.larger_views.retain(|module, widget| (module, widget) == key);
+                    self.larger_spoken = spoken_chords(node, widget, spec, cells, newest);
+                    self.larger_source = Some(larger);
+                }
                 if self.sources.get(&key) == Some(&source) {
                     continue;
                 }
@@ -463,21 +861,18 @@ impl DataWidgets {
                 let newest = slot.and_then(|slot| newest_of(newest, id.0, slot));
                 let data = GridData {
                     shows,
-                    ..grid_data(node, widget, spec, newest)
+                    ..grid_data(node, widget, spec, cells, newest)
                 };
                 // A shorter lane can leave the view past the last step:
                 // it moves back to show the last steps there are.
-                let most = if node.descriptor.grid_scrolls(widget) {
-                    GridView::extent(&data).saturating_sub(usize::from(spec.across))
-                } else {
-                    0
-                };
+                let most = GridView::extent(&data).saturating_sub(usize::from(cells.across));
                 self.views.set(tile, index, data);
                 if self.views.first(tile, index) > most {
                     self.views.set_first(tile, index, most);
                 }
                 self.last_firsts.insert(key, most);
-                self.spoken.insert(key, spoken_chords(node, widget, spec, newest));
+                self.spoken
+                    .insert(key, spoken_chords(node, widget, spec, cells, newest));
                 self.sources.insert(key, source);
             }
         }

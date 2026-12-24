@@ -11,11 +11,14 @@ members = [
     "crates/loom-patch",
     "crates/loom-test",
     "crates/loom-analysis",
+    "crates/loom-lab",
+    "crates/loom-web",
     "crates/loom-host-desktop",
     "crates/loom-cli",
     "crates/loom-ui-core",
     "crates/loom-ui",
     "crates/loom-style",
+    "crates/loom-picture",
     "crates/loom-canvas",
     "crates/loom-app",
 ]
@@ -51,6 +54,7 @@ loom-ui-core = { path = "crates/loom-ui-core", version = "0.1.0" }
 loom-ui = { path = "crates/loom-ui", version = "0.1.0", default-features = false }
 loom-canvas = { path = "crates/loom-canvas", version = "0.1.0" }
 loom-style = { path = "crates/loom-style", version = "0.1.0" }
+loom-picture = { path = "crates/loom-picture", version = "0.1.0" }
 
 rtrb = "0.4"
 thiserror = "2"
@@ -60,6 +64,8 @@ ron = "0.12.3"
 spdx = "0.13"
 # JSON for `loom-app --dump-ui`.
 serde_json = "1"
+# SHA-256 for the patch library's file hashes (MIT OR Apache-2.0).
+sha2 = "0.10"
 hound = "3.5"
 # Reads the FLAC that loom-codecs writes, in its tests only. Nobody reads its
 # source (ADR-0061).
@@ -158,6 +164,14 @@ cargo = { level = "warn", priority = -1 }
 multiple_crate_versions = "allow"
 # Every `unsafe` block needs a `// SAFETY:` comment (AGENTS.md rule 7).
 undocumented_unsafe_blocks = "warn"
+# A suppression is `#[expect(lint, reason = "...")]`, never `#[allow]`:
+# `expect` fails once the lint no longer fires, so a stale one cannot stay,
+# and the reason tells the reviewer why the lint is wrong here. A broad
+# exception goes in clippy.toml instead, such as `allow-unwrap-in-tests`.
+# `mise run policy` counts them per crate against a baseline
+# (docs/dev/quality-harness.md).
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
 
 # Dev and test builds of our own crates keep file and line tables only, as
 # CI already did: a panic's backtrace still names each file and
@@ -178,11 +192,27 @@ debug = "line-tables-only"
 # Third-party crates build without debug info in dev and test builds. Less
 # debug info means less to write, to link, and to keep on disk in every
 # worktree's target folder.
+#
+# They are optimised, because the tests of the app lay out, shape, and draw
+# text in every process, and most of that work is in these crates. They build
+# once and sccache shares them between worktrees, so this costs no time after
+# an edit (docs/benchmarks/2026-12-15-local-test-run.md).
 [profile.dev.package."*"]
 debug = false
+opt-level = 2
 
 [profile.release]
 debug = 1
+
+# The WebAssembly file a web page downloads: as small as it can be without
+# slowing the sound (web-player.md).
+[profile.web]
+inherits = "release"
+debug = 0
+strip = true
+lto = "fat"
+codegen-units = 1
+panic = "abort"
 
 [profile.bench]
 debug = 1
@@ -208,8 +238,37 @@ opt-level = 3
 [profile.dev.package.loom-test]
 opt-level = 3
 
+[profile.dev.package.loom-analysis]
+opt-level = 3
+
+# The instrument lab's tests render and measure every instrument.
+[profile.dev.package.loom-lab]
+opt-level = 3
+
 [profile.dev.package.rtrb]
 opt-level = 3
+
+# The UI crates under the app, for its tests: each one opens a window in a
+# process of its own. Level 1 takes most of the gain. `loom-app` itself
+# stays unoptimised: it is the largest crate and the one edited most, and
+# optimising it too saved little more.
+[profile.dev.package.loom-canvas]
+opt-level = 1
+
+[profile.dev.package.loom-patch]
+opt-level = 1
+
+[profile.dev.package.loom-picture]
+opt-level = 1
+
+[profile.dev.package.loom-style]
+opt-level = 1
+
+[profile.dev.package.loom-ui]
+opt-level = 1
+
+[profile.dev.package.loom-ui-core]
+opt-level = 1
 
 # Tests also read and write patches of megabytes, and check licence
 # expressions. Unoptimised, these crates run several times slower: their

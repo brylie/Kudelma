@@ -24,10 +24,13 @@ pub(crate) struct TextBlock {
     pub(crate) wrap: bool,
     /// Its colour, or `None` for the panel style's.
     pub(crate) colour: Option<Color>,
-    /// It is a radio's note.
+    /// It is quiet text ([`crate::Element::quiet`]).
     pub(crate) quiet: bool,
     /// Its words are the live value table's.
     pub(crate) live: bool,
+    /// One line, cut in the middle with "…" when its box is narrower than
+    /// it, so both ends stay seen ([`crate::Element::cut_middle`]).
+    pub(crate) cut: bool,
 }
 
 /// Nothing to arrange: its words are its content.
@@ -47,6 +50,7 @@ pub(crate) fn grow(text: TextBlock, grow: &mut Grow<'_>) -> Option<Leaf> {
         colour,
         quiet,
         live,
+        cut,
     } = text;
     grow.links = links;
     if live {
@@ -60,6 +64,7 @@ pub(crate) fn grow(text: TextBlock, grow: &mut Grow<'_>) -> Option<Leaf> {
         colour,
         quiet,
         live,
+        cut,
         field: false,
         placeholder: None,
         caret_margin: 0.0,
@@ -79,5 +84,6 @@ pub(crate) fn sample() -> TextBlock {
         colour: None,
         quiet: false,
         live: true,
+        cut: false,
     }
 }

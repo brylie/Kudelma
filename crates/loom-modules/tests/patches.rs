@@ -1,6 +1,6 @@
 //! Golden-audio tests for every example patch (#93, NFR-OSS-05).
 //!
-//! Each patch in `examples/patches/` runs its performance ([`performance`])
+//! Each patch in `patch-library/patches/` runs its performance ([`performance`])
 //! through the engine, and its stereo output is compared with
 //! `tests/reference/patches/<name>.wav`. A change that keeps every module
 //! correct can still change how a patch sounds, for example through the
@@ -14,8 +14,9 @@
 
 use crate::common;
 
-use common::{Note, SAMPLE_RATE, patch_path, render};
-use loom_core::{EngineConfig, OutputSafety, create_engine};
+use common::{Note, SAMPLE_RATE, assert_parts_hold_each_case_once, in_part, in_parts, patch_path, render};
+use loom_core::{EngineConfig, OutputSafety, create_engine, param_index};
+use loom_modules::{display, level};
 use loom_test::check_channels;
 use std::path::{Path, PathBuf};
 
@@ -112,6 +113,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("glass-chords" | "polysynth" | "polysynth-large") => (DEFAULT_FRAMES, &CHORD),
         // 0.8 s includes several chances to fire the envelope.
         Some("broken-pulse") => (38_400, &[]),
+        // 1 s is half a bar at 120 BPM: a kick on beat 1, a snare on beat 2, and
+        // four hats.
+        Some("drum-voice") => (48_000, &[]),
         // 0.5 s holds the chord as the tremolo turns a quarter of a cycle.
         Some("lfo-phase-spread") => (24_000, &SLOW_CHORD),
         // 0.7 s includes the dry pluck and two returns from the 278 ms delay.
@@ -130,6 +134,15 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // the key change, in bar 2, is checked by the engine tests in
         // `tests/quantise.rs`, not by this render.
         Some("wandering-in-key") => (38_400, &[]),
+        // 2 s holds the drone and the start of the pad's 4 s swell. The
+        // hour-long run of this patch was checked once by hand, in the
+        // practitioner review of 2026-12-12, not by this render.
+        Some("drifting-bed") => (96_000, &[]),
+        // 2.6 s holds the first heartbeat, which ends at 2 s, and the lead's
+        // first note. The voices that listen to the lead, and the hour-long
+        // run, were checked once by hand, in the practitioner review of
+        // 2026-12-13, not by this render.
+        Some("listening-voices") => (124_800, &[]),
         // 0.8 s holds the first chord as its envelopes rise. The chord
         // changes, one a bar, are checked by the library item's test in
         // `tests/chord.rs`, not by this render.
@@ -159,6 +172,64 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // drum. The rings against four Euclidean Rhythms are checked in
         // `tests/euclidean_rings.rs`.
         Some("euclidean-rings") => (48_000, &[]),
+        // 2 s holds a bar at 120 BPM: the kick on each beat, the 5-step
+        // bass line coming round three times, and the hat at x2. The rows
+        // drifting against each other are checked in `tests/seq_lanes.rs`.
+        Some("polymeter") => (96_000, &[]),
+        // 2 s holds a bar at 120 BPM: three beats of the groove, then the
+        // last beat, where Buffer Repeat stutters a sixteenth.
+        Some("broken-beat") => (96_000, &[]),
+        // 2 s holds the pendulum's first four strikes, from 0.5 s, and the
+        // hall under them. The swing's timing is checked by its own module
+        // reference.
+        Some("pendulum-bells") => (96_000, &[]),
+        // 1 s holds the first notes and five turns of the motor.
+        Some("vibraphone-motor") => (48_000, &[]),
+        // 1 s holds the first plucks.
+        Some("moving-hand") => (48_000, &[]),
+        // 2 s holds a bar, with every drum in it.
+        Some("wandering-stick") => (96_000, &[]),
+        // 2 s holds eight throws and two scrapes there and back.
+        Some("hand-on-an-lfo") => (96_000, &[]),
+        // 2.4 s holds one bar, with every accent in it.
+        Some("shaken-groove") => (115_200, &[]),
+        // 2 s holds one swing of the arm, there and back, under the section's first note.
+        Some("arm-on-an-lfo") => (96_000, &[]),
+        // 1 s holds the first strikes of the garden's four players.
+        Some("mallet-garden") => (48_000, &[]),
+        // 1 s holds the first three notes of each tour. The order of the
+        // instruments is checked in `tests/tours.rs`.
+        Some("eight-bells-one-tune" | "six-plucked-strings-one-tune" | "six-bowed-strings-one-tune") => (48_000, &[]),
+        // 1.5 s holds the first strum at 84 BPM, and the start of the second.
+        Some("harp-lute-and-guitar") => (72_000, &[]),
+        // 2 s holds two of the cellos' plucks under the bows, at 76 BPM.
+        Some("pizzicato-and-bow") => (96_000, &[]),
+        // 2 s holds the first chord at 80 BPM, up to the tambourine.
+        Some("pocket-orchestra") => (96_000, &[]),
+        // 1.5 s holds four strokes of the drum at 90 BPM, and the cello that
+        // follows it. The bow first turns at 6 s.
+        Some("drum-draws-the-bow") => (72_000, &[]),
+        // 2 s holds the plates as the first bow stroke wakes them.
+        Some("bowed-plates") => (96_000, &[]),
+        // 1.2 s holds two beats at 102 BPM.
+        Some("kalimba-machine") => (57_600, &[]),
+        // 2 s holds the first half of the beat at 112 BPM, with every drum.
+        Some("six-drums-and-sleigh-bells") => (96_000, &[]),
+        // 1 s holds two beats: four of Markov's eighth notes on the string.
+        Some("markov-strings") => (48_000, &[]),
+        // 2 s holds the first chord's 1.5 s swell. The slow moves of the
+        // attractor and the Matrix's turns are checked by their modules'
+        // tests, not by this render.
+        Some("lorenz-pad") => (96_000, &[]),
+        // 1 s holds the first notes of the phrase as the curve opens the
+        // table.
+        Some("drawn-lead") => (48_000, &[]),
+        // 1 s holds two beats of the riff on both voices.
+        Some("chaos-groove") => (48_000, &[]),
+        // 1 s holds the glissando and the drone as they start.
+        Some("shepard-drift") => (48_000, &[]),
+        // 1 s holds two beats of the two drums and the start of the riser.
+        Some("mandelbrot-kit") => (48_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
@@ -176,6 +247,13 @@ fn play(patch: &Path, buffer: usize) -> Vec<Vec<f32>> {
     loaded
         .load_into(&mut parts.controller)
         .unwrap_or_else(|e| panic!("{} is valid: {e}", patch.display()));
+    // As every host does before any audio. Without it a wavetable is silent,
+    // unless another test of the process built its table (wavetables.md,
+    // rule 15).
+    parts
+        .controller
+        .build_levels_now()
+        .unwrap_or_else(|e| panic!("{}: its wavetables build: {e}", patch.display()));
     let (frames, notes) = performance(patch);
     let (left, right) = render(&mut parts, frames, buffer, notes);
     vec![left, right]
@@ -189,14 +267,25 @@ fn reference_path(patch: &Path) -> PathBuf {
         .join(format!("{stem}.wav"))
 }
 
-/// Every example patch sounds as its reference does, and the same at every
-/// host buffer size. A patch without a reference fails, with how to make
-/// one.
+in_parts!(
+    /// Every example patch sounds as its reference does, and the same at
+    /// every host buffer size. A patch without a reference fails, with how
+    /// to make one.
+    every_example_patch_matches_its_reference,
+    check_references
+);
+
+/// The parts of the reference check together hold every example patch, each
+/// once.
 #[test]
-fn every_example_patch_matches_its_reference() {
-    let patches = example_patches();
-    assert!(!patches.is_empty(), "examples/patches holds patches");
-    for patch in &patches {
+fn the_reference_parts_hold_every_example_patch() {
+    assert_parts_hold_each_case_once(|| example_patches().into_iter().map(|patch| patch.display().to_string()));
+}
+
+/// Compares the patches of part `part` ([`in_part`]) with their references,
+/// and their renders at each of [`BUFFER_SIZES`] with each other.
+fn check_references(part: usize) {
+    for patch in &in_part(example_patches().into_iter(), part).collect::<Vec<_>>() {
         let name = patch.file_name().expect("a file name").to_string_lossy();
         let first = play(patch, BUFFER_SIZES[0]);
         for &buffer in &BUFFER_SIZES[1..] {
@@ -260,7 +349,7 @@ fn every_patch_reference_has_its_patch() {
         let path = entry.expect("a folder entry").path();
         assert!(
             wanted.contains(&path),
-            "{} has no patch in examples/patches; remove it",
+            "{} has no patch in patch-library/patches; remove it",
             path.display()
         );
     }
@@ -280,52 +369,106 @@ const HUNDREDTH: Span = (-0.01, 0.01);
 const ONE: Span = (-1.0, 1.0);
 /// -5 to 5, the first listed range that holds a factor of 3 or 4.
 const FIVE: Span = (-5.0, 5.0);
+/// -10 to 10, the widest, for a gain of 10.
+const TEN: Span = (-10.0, 10.0);
 /// 0 to 1, for a depth that never flips.
 const UNIT: Span = (0.0, 1.0);
 
 /// The range each Scale in the shipped and dev patches should load on:
 /// (file, module path, factor range, offset range). The path is the
-/// module's id, after the ids of the sub-patch instances that hold it. An
-/// empty path stands for every Scale in the file, found by its kind: the
-/// registry writes `all-modules.ron`, and its ids move as modules are added.
+/// module's id, after the ids of the sub-patch instances that hold it.
 /// Written by hand from the migration (ADR-0072), so a saved range that
 /// goes missing, or a value that opens on a wider range, fails.
 const SCALE_RANGES: &[ScaleRow] = &[
     ("crates/loom-app/library/Synth voice.ron", &[5], ONE, ONE),
     ("crates/loom-app/library/Synth voice.ron", &[12], ONE, ONE),
-    ("examples/dev/all-modules.ron", &[], ONE, ONE),
+    ("examples/dev/blank-info.ron", &[6], ONE, ONE),
     ("examples/dev/check-loud-noise.ron", &[2], FIVE, ONE),
     ("examples/dev/check-modulated.ron", &[6], ONE, ONE),
     ("examples/dev/number-lines.ron", &[7], ONE, ONE),
     ("examples/dev/number-lines.ron", &[10], FIVE, ONE),
-    ("examples/patches/chord-sequencer.ron", &[6], TENTH, ONE),
-    ("examples/patches/fm-feedback-delay1.ron", &[5], TENTH, ONE),
-    ("examples/patches/fm-feedback.ron", &[5], TENTH, ONE),
-    ("examples/patches/lfo-phase-spread.ron", &[7], ONE, ONE),
-    ("examples/patches/nested-subtractive.ron", &[2, 5, 5], ONE, ONE),
-    ("examples/patches/phase-mod.ron", &[5], UNIT, ONE),
-    ("examples/patches/plucked-string.ron", &[8], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[7], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[11], TENTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[13], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[21], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[25], TENTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[27], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[35], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[39], TENTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[41], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[49], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[53], TENTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[55], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[87], HUNDREDTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[89], HUNDREDTH, ONE),
-    ("examples/patches/polysynth-large.ron", &[91], ONE, ONE),
-    ("examples/patches/polysynth-large.ron", &[96], HUNDREDTH, ONE),
-    ("examples/patches/polysynth.ron", &[6], TENTH, ONE),
-    ("examples/patches/subtractive.ron", &[6], ONE, ONE),
-    ("examples/patches/synth-voice.ron", &[2, 5], ONE, ONE),
-    ("examples/patches/synth-voice.ron", &[2, 12], ONE, ONE),
-    ("examples/patches/vibrato.ron", &[3, 8], ONE, ONE),
+    ("patch-library/patches/chord-sequencer.ron", &[6], TENTH, ONE),
+    ("patch-library/patches/cross-modulated-pair.ron", &[5, 14], ONE, ONE),
+    ("patch-library/patches/cross-modulated-pair.ron", &[5, 17], ONE, ONE),
+    ("patch-library/patches/endless-glissando.ron", &[5, 7], ONE, ONE),
+    ("patch-library/patches/endless-glissando.ron", &[5, 10, 4], ONE, ONE),
+    ("patch-library/patches/envelope-filter.ron", &[5, 4], ONE, ONE),
+    ("patch-library/patches/envelope-filter.ron", &[5, 5], ONE, ONE),
+    ("patch-library/patches/fm-feedback-delay1.ron", &[5], TENTH, ONE),
+    ("patch-library/patches/fm-feedback.ron", &[5], TENTH, ONE),
+    ("patch-library/patches/harmonic-tremolo.ron", &[5, 5], ONE, ONE),
+    ("patch-library/patches/lfo-drawn-curve.ron", &[5], ONE, ONE),
+    ("patch-library/patches/lfo-phase-spread.ron", &[7], ONE, ONE),
+    ("patch-library/patches/nested-subtractive.ron", &[2, 5, 5], ONE, ONE),
+    ("patch-library/patches/phase-mod.ron", &[5], UNIT, ONE),
+    ("patch-library/patches/plucked-string.ron", &[8], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[7], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[11], TENTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[13], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[21], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[25], TENTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[27], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[35], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[39], TENTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[41], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[49], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[53], TENTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[55], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[87], HUNDREDTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[89], HUNDREDTH, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[91], ONE, ONE),
+    ("patch-library/patches/polysynth-large.ron", &[96], HUNDREDTH, ONE),
+    ("patch-library/patches/polysynth.ron", &[6], TENTH, ONE),
+    ("patch-library/patches/string-model.ron", &[5, 16], ONE, ONE),
+    ("patch-library/patches/subtractive.ron", &[6], ONE, ONE),
+    ("patch-library/patches/drum-voice.ron", &[5, 6], ONE, ONE),
+    ("patch-library/patches/drum-voice.ron", &[6, 6], ONE, ONE),
+    ("patch-library/patches/drum-voice.ron", &[7, 6], ONE, ONE),
+    ("patch-library/patches/broken-beat.ron", &[6, 6], ONE, ONE),
+    ("patch-library/patches/broken-beat.ron", &[7, 6], ONE, ONE),
+    ("patch-library/patches/broken-beat.ron", &[8, 6], ONE, ONE),
+    ("patch-library/patches/fm-operator.ron", &[2, 7], ONE, ONE),
+    ("patch-library/patches/fm-operator.ron", &[2, 13], FIVE, ONE),
+    ("patch-library/patches/fm-operator.ron", &[3, 7], ONE, ONE),
+    ("patch-library/patches/fm-operator.ron", &[3, 13], FIVE, ONE),
+    ("patch-library/patches/synth-voice.ron", &[2, 5], ONE, ONE),
+    ("patch-library/patches/synth-voice.ron", &[2, 12], ONE, ONE),
+    ("patch-library/patches/vibrato.ron", &[3, 8], ONE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[4], ONE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[15, 7], ONE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[15, 13], FIVE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[16, 7], ONE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[16, 13], FIVE, ONE),
+    ("patch-library/patches/chaos-groove.ron", &[21], ONE, ONE),
+    ("patch-library/patches/drawn-lead.ron", &[9, 4], ONE, ONE),
+    ("patch-library/patches/drawn-lead.ron", &[9, 5], ONE, ONE),
+    ("patch-library/patches/lorenz-pad.ron", &[13], ONE, ONE),
+    ("patch-library/patches/lorenz-pad.ron", &[14], ONE, ONE),
+    ("patch-library/patches/lorenz-pad.ron", &[15, 5], ONE, ONE),
+    ("patch-library/patches/mandelbrot-kit.ron", &[7], ONE, ONE),
+    ("patch-library/patches/mandelbrot-kit.ron", &[8, 6], ONE, ONE),
+    ("patch-library/patches/mandelbrot-kit.ron", &[9, 6], ONE, ONE),
+    ("patch-library/patches/markov-strings.ron", &[4, 16], ONE, ONE),
+    ("patch-library/patches/markov-strings.ron", &[6], ONE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[7, 7], ONE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[7, 13], FIVE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[8, 7], ONE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[8, 13], FIVE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[9, 7], ONE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[9, 13], FIVE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[10, 7], ONE, ONE),
+    ("patch-library/patches/pendulum-bells.ron", &[10, 13], FIVE, ONE),
+    ("patch-library/patches/shepard-drift.ron", &[2, 7], ONE, ONE),
+    ("patch-library/patches/shepard-drift.ron", &[2, 10, 4], ONE, ONE),
+    ("patch-library/patches/shepard-drift.ron", &[4, 14], ONE, ONE),
+    ("patch-library/patches/shepard-drift.ron", &[4, 17], ONE, ONE),
+    ("patch-library/patches/shepard-drift.ron", &[10], ONE, ONE),
+    ("patch-library/patches/bowed-plates.ron", &[6], TENTH, ONE),
+    ("patch-library/patches/bowed-plates.ron", &[9], TEN, ONE),
+    ("patch-library/patches/pizzicato-and-bow.ron", &[7], ONE, ONE),
+    ("patch-library/patches/pizzicato-and-bow.ron", &[11], HUNDREDTH, ONE),
+    ("patch-library/patches/six-bowed-strings-one-tune.ron", &[6], ONE, ONE),
+    ("patch-library/patches/six-plucked-strings-one-tune.ron", &[6], ONE, ONE),
 ];
 
 /// Every Scale in the example patches, the dev patches, and the app's
@@ -340,12 +483,15 @@ fn every_example_scale_loads_on_its_intended_range() {
     let dev = std::fs::read_dir(root.join("examples/dev"))
         .expect("examples/dev")
         .map(|entry| entry.expect("a folder entry").path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"));
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
+        // Written on demand from the registry and ignored by Git, so it is
+        // there only on machines that wrote it.
+        .filter(|path| !path.ends_with("all-modules.ron"));
     let library = root.join("crates/loom-app/library/Synth voice.ron");
     let mut files: Vec<PathBuf> = example_patches().into_iter().chain(dev).chain([library]).collect();
     files.sort();
-    let factor = loom_modules::level::SCALE.param_index("factor").unwrap();
-    let offset = loom_modules::level::SCALE.param_index("offset").unwrap();
+    let factor = param_index!(level::SCALE, "factor");
+    let offset = param_index!(level::SCALE, "offset");
     let mut found = Vec::new();
     for path in files {
         let patch = common::load_patch(&path);
@@ -366,14 +512,19 @@ fn every_example_scale_loads_on_its_intended_range() {
             .to_string_lossy()
             .replace('\\', "/");
         for (id, node) in parts.controller.graph().nodes() {
-            if node.descriptor.id != loom_modules::level::SCALE.id {
+            if node.descriptor.id != level::SCALE.id {
                 continue;
             }
             let module_path = ids.path_of(id).expect("every module has a path");
             let at = format!("{file} module {module_path}");
+            // A copy in a stack loads as copy 0 does, so it takes copy 0's
+            // row (sub-patches.md, Copies in the editor).
+            let copy0 = module_path
+                .without_copies()
+                .map_or_else(|| module_path.clone(), |(path, _)| path);
             let row = SCALE_RANGES
                 .iter()
-                .find(|(f, p, ..)| *f == file && (p.is_empty() || *p == module_path.0.as_slice()))
+                .find(|(f, p, ..)| *f == file && *p == copy0.0.as_slice())
                 .unwrap_or_else(|| panic!("{at} is a Scale with no row in SCALE_RANGES"));
             let range = |(min, max)| Some(loom_core::ParamRange::new(min, max));
             assert_eq!(node.range(factor), range(row.2), "{at}: factor");
@@ -413,9 +564,7 @@ fn the_note_readout_example_names_the_played_note() {
         off: 9_600,
     };
     render(&mut parts, 4_800, 256, &[note]);
-    let text = loom_modules::display::NUMBER.displays[0]
-        .text
-        .expect("Number forms its own text");
+    let text = display::NUMBER.displays[0].text.expect("Number forms its own text");
     // The text as the app forms it: from the display table alone, with the
     // choice the module played, `shown_as`, as its third value. The knob's
     // choice is 0 (Value) here, so a Number that read it would write a
@@ -425,10 +574,13 @@ fn the_note_readout_example_names_the_played_note() {
         let read = |index| parts.controller.display(module, index).expect("a display value");
         assert_eq!(read(2), show, "Number {id} plays its saved Show as");
         text(&PanelRead {
+            data: &[],
             displays: &[read(0), read(1), read(2)],
             params: &[0.0],
             tempo: 120.0,
             quarters_per_bar: 4.0,
+            inputs_cabled: 0,
+            link: None,
         })
     };
     // The saved Show as values: Note is 1, Pitch in Hz 2, Peak dB 3.

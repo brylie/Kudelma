@@ -246,7 +246,7 @@ pub enum Command {
         ms: u64,
     },
     Quit,
-    /// The output safety mode, as its radio button in Preferences.
+    /// The output safety mode, as its select in Preferences names it.
     OutputSafety {
         mode: String,
     },

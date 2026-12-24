@@ -22,6 +22,8 @@ pub(crate) struct WindowNow {
     pub(crate) canvas: Option<CanvasView>,
     /// The Panel pane's controls and how they are placed, while it is open.
     pub(crate) pane: Option<CanvasView>,
+    /// The larger view's body, while it is open.
+    pub(crate) larger: Option<CanvasView>,
     /// The window's inside size, in logical pixels, or nothing with no
     /// window.
     pub(crate) size: loom_ui_core::Size,
@@ -47,11 +49,15 @@ pub(crate) struct WindowNow {
     /// The system's motion setting, as the window's driver last read it
     /// (ui-layer.md, section 2, rule 12). `Unknown` with no window.
     pub(crate) motion: loom_ui::Motion,
+    /// The system's contrast setting, as the window's driver last read it
+    /// (ui-layer.md, section 2, rule 12). `Unknown` with no window.
+    pub(crate) contrast: loom_ui::Contrast,
 }
 
 impl App {
     /// Reads what the window shows from the update's context.
     pub(crate) fn read_window(&mut self, cx: &loom_ui::Context<'_, Message>) {
+        let before = self.window_now.size;
         let window = cx.holds(&crate::chrome::window_id());
         // An update with no window, through `App::send` in tests, keeps the
         // setting the window last gave.
@@ -60,9 +66,15 @@ impl App {
         } else {
             self.window_now.motion
         };
+        let contrast = if window {
+            cx.window().contrast
+        } else {
+            self.window_now.contrast
+        };
         self.window_now = WindowNow {
             canvas: crate::canvas::live_view(View::Canvas, cx),
             pane: crate::canvas::live_view(View::Pane, cx),
+            larger: crate::canvas::live_view(View::Larger, cx),
             size: if window { cx.window().size } else { self.window_now.size },
             typed: crate::canvas::live_typed(self, cx),
             field: cx.focused().filter(|_| cx.field_has_focus()).cloned(),
@@ -71,7 +83,13 @@ impl App {
             by_key: cx.focus_by_key(),
             repeat: cx.repeated_key(),
             motion,
+            contrast,
         };
+        // The larger view's widget takes the dialog's room, which follows
+        // the window: built again on a resize, never per frame.
+        if self.window_now.size != before && self.session.larger.shown.is_some() {
+            self.refresh_larger();
+        }
     }
 
     /// Whether motion is reduced now: the player's choice in Preferences,
@@ -79,6 +97,18 @@ impl App {
     /// The canvas reads it; nothing reaches the engine.
     pub(crate) fn motion_reduced(&self) -> bool {
         self.rig.store.saved().reduced_motion.resolve(self.window_now.motion)
+    }
+
+    /// The style the canvas draws with now: the dark one, or with each
+    /// tile's outline back when the system asks for more contrast
+    /// (visual-system.md, Surfaces; ADR-0093). The two share every measure,
+    /// so what reads geometry keeps `canvas::canvas_style`.
+    pub(crate) fn drawn_style(&self) -> &'static loom_style::Style {
+        if self.window_now.contrast == loom_ui::Contrast::More {
+            loom_style::more_contrast()
+        } else {
+            crate::canvas::canvas_style()
+        }
     }
 
     /// The text field that has the keys now.
@@ -91,6 +121,7 @@ impl App {
         Places::live(
             self.window_now.canvas,
             self.window_now.pane,
+            self.window_now.larger,
             self.window_now.typed.clone(),
         )
     }

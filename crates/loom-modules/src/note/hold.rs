@@ -16,7 +16,7 @@ use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_para
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 use loom_dsp::voice::{MAX_VOICES, Note, NoteId};
 
@@ -115,20 +115,17 @@ pub static HOLD: ModuleDescriptor = ModuleDescriptor {
         mode_param(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Hold::new(config))),
-    panel: Panel::new(
-        18,
-        6,
-        &[
-            Widget::select(0, 0, "length_mode"),
-            Widget::select(6, 0, "latch"),
-            Widget::select(12, 0, "mode"),
+    panel: Panel::new(22, 3, &[
+            Widget::select(0, 0, "length_mode").wide(7),
+
             // At most one of the three knobs shows, by the mode (ADR-0030).
-            Widget::knob(0, 2, "length"),
-            Widget::knob(4, 2, "note").captioned("Length"),
-            Widget::knob(8, 2, "factor"),
-            Widget::number(12, 2, "voices").wide(6),
-        ],
-    ),
+            Widget::knob(7, 0, "length"),
+            Widget::knob(7, 0, "note").captioned("Length"),
+            Widget::knob(7, 0, "factor"),
+            Widget::toggle(10, 0, "latch"),
+            Widget::number(13, 0, "voices").wide(3),
+            Widget::select(16, 0, "mode"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -199,24 +196,24 @@ struct Hold {
 }
 
 impl Hold {
-    const PITCH_IN: usize = HOLD.input_index("pitch").unwrap();
-    const GATE_IN: usize = HOLD.input_index("gate").unwrap();
-    const VELOCITY_IN: usize = HOLD.input_index("velocity").unwrap();
-    const PRESSURE_IN: usize = HOLD.input_index("pressure").unwrap();
-    const TIMBRE_IN: usize = HOLD.input_index("timbre").unwrap();
-    const LEVEL_IN: usize = HOLD.input_index("level").unwrap();
-    const HOLD_IN: usize = HOLD.input_index("hold").unwrap();
-    const PITCH_OUT: usize = HOLD.output_index("pitch").unwrap();
-    const GATE_OUT: usize = HOLD.output_index("gate").unwrap();
-    const VELOCITY_OUT: usize = HOLD.output_index("velocity").unwrap();
-    const PRESSURE_OUT: usize = HOLD.output_index("pressure").unwrap();
-    const TIMBRE_OUT: usize = HOLD.output_index("timbre").unwrap();
-    const LENGTH_MODE: usize = HOLD.param_index("length_mode").unwrap();
-    const LENGTH: usize = HOLD.param_index("length").unwrap();
-    const NOTE: usize = HOLD.param_index("note").unwrap();
-    const FACTOR: usize = HOLD.param_index("factor").unwrap();
-    const LATCH: usize = HOLD.param_index("latch").unwrap();
-    const MODE: usize = HOLD.param_index("mode").unwrap();
+    const PITCH_IN: usize = input_index!(HOLD, "pitch");
+    const GATE_IN: usize = input_index!(HOLD, "gate");
+    const VELOCITY_IN: usize = input_index!(HOLD, "velocity");
+    const PRESSURE_IN: usize = input_index!(HOLD, "pressure");
+    const TIMBRE_IN: usize = input_index!(HOLD, "timbre");
+    const LEVEL_IN: usize = input_index!(HOLD, "level");
+    const HOLD_IN: usize = input_index!(HOLD, "hold");
+    const PITCH_OUT: usize = output_index!(HOLD, "pitch");
+    const GATE_OUT: usize = output_index!(HOLD, "gate");
+    const VELOCITY_OUT: usize = output_index!(HOLD, "velocity");
+    const PRESSURE_OUT: usize = output_index!(HOLD, "pressure");
+    const TIMBRE_OUT: usize = output_index!(HOLD, "timbre");
+    const LENGTH_MODE: usize = param_index!(HOLD, "length_mode");
+    const LENGTH: usize = param_index!(HOLD, "length");
+    const NOTE: usize = param_index!(HOLD, "note");
+    const FACTOR: usize = param_index!(HOLD, "factor");
+    const LATCH: usize = param_index!(HOLD, "latch");
+    const MODE: usize = param_index!(HOLD, "mode");
     /// The note inputs.
     const NOTE_INPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_IN,
@@ -242,6 +239,10 @@ impl Hold {
     };
 
     /// An input's fixed-value default.
+    #[expect(
+        clippy::panic,
+        reason = "every caller is a constant, so a default that is not a fixed value stops the build"
+    )]
     const fn port_default(port: usize) -> f32 {
         match HOLD.inputs[port].default {
             PortDefault::Value(value) => value,

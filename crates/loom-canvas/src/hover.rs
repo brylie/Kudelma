@@ -33,17 +33,14 @@ pub enum HoverTarget {
     /// Module anatomy, the resize grip).
     Grip(u32),
     /// A lane's name in a step grid's column of lane names: module ID, the
-    /// grid's widget index, and the lane. Its text gives the whole name,
-    /// which the column may cut (panel-widgets.md, Step grid).
-    Lane(u32, usize, usize),
+    /// grid's widget index, the lane, and the block of the larger view the
+    /// name is in, 0 on a tile. Its text gives the whole name, which the
+    /// column may cut (panel-widgets.md, Step grid).
+    Lane(u32, usize, usize, usize),
     /// A step grid's drawn cell: module ID, the grid's widget index, the
     /// lane, and the step. Its text gives the lane, the step, and what the
     /// cell holds (panel-widgets.md, Step grid, Hover text).
     Cell(u32, usize, usize, usize),
-    /// The gap after a lane's last drawn cell, where its length mark is:
-    /// module ID, the grid's widget index, and the lane. Its text gives the
-    /// length (panel-widgets.md, Step grid, Length mark).
-    Mark(u32, usize, usize),
     /// A step grid's scrollbar thumb: module ID and the grid's widget
     /// index (panel-widgets.md, Step grid, Scrolling).
     Thumb(u32, usize),
@@ -210,6 +207,26 @@ pub fn place(size: Size, anchor: Rect, bounds: Rect, style: &Style) -> Point {
         above
     } else {
         anchor.y + anchor.height + gap
+    };
+    let x = anchor.center_x() - size.width * 0.5;
+    let clamp = |value: f32, low: f32, high: f32| value.min(high).max(low);
+    Point::new(
+        clamp(x, bounds.x + gap, bounds.x + bounds.width - gap - size.width),
+        clamp(y, bounds.y + gap, bounds.y + bounds.height - gap - size.height),
+    )
+}
+
+/// Where a hover text box of `size` goes when it must not cover what is
+/// above `anchor`: centred below it, or above it when there is no room
+/// below, and always inside `bounds`. All in screen coordinates. Returns
+/// the box's top-left corner.
+pub fn place_below(size: Size, anchor: Rect, bounds: Rect, style: &Style) -> Point {
+    let gap = style.canvas.hover.gap;
+    let below = anchor.y + anchor.height + gap;
+    let y = if below + size.height <= bounds.y + bounds.height - gap {
+        below
+    } else {
+        anchor.y - gap - size.height
     };
     let x = anchor.center_x() - size.width * 0.5;
     let clamp = |value: f32, low: f32, high: f32| value.min(high).max(low);

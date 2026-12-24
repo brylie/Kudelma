@@ -14,8 +14,14 @@
 //! walks A, then B, to the output. So the handle sits at the offset's own
 //! value, set by the knob, and moves only when the knob does.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
+
 use loom_canvas::{End, FaceValue, HandlePlace, LineMark, LinePicture, MarkKind, RulerView, Tick, number_line};
-use loom_core::{FaceSpec, LineForm, ModuleDescriptor, Node, PortSpec, Ruler, RulerUnit};
+use loom_core::{FaceSpec, LineForm, ModuleDescriptor, Node, ParamKey, PortSpec, Ruler, RulerUnit, param};
+use loom_modules::{level, math};
 use loom_style::SignalRole;
 
 /// How many times the image of a ruler is halved to find an output value's
@@ -24,7 +30,7 @@ const IMAGE_STEPS: usize = 32;
 
 /// The most a Divide count reaches, after which it shows a "+": the
 /// module's own cap (module-faces.md, How the counts are kept).
-pub(crate) const COUNT_CAP: f32 = loom_modules::math::COUNT_CAP as f32;
+pub(crate) const COUNT_CAP: f32 = math::COUNT_CAP as f32;
 
 /// The values a number line reads now: each input it draws, in the form's
 /// order, and its output. `None` where nothing has arrived yet.
@@ -92,13 +98,26 @@ fn unit_of(port: &PortSpec) -> RulerUnit {
     }
 }
 
-/// Remap's four range ends, by parameter name: the input ruler's two ends,
-/// then the output ruler's (module-faces.md, G26).
-const REMAP_ENDS: [&str; 4] = ["in_low", "in_high", "out_low", "out_high"];
+/// Remap's four range ends: the input ruler's two ends, then the output
+/// ruler's (module-faces.md, G26).
+const REMAP_ENDS: [ParamKey; 4] = [
+    param!(level::REMAP, "in_low"),
+    param!(level::REMAP, "in_high"),
+    param!(level::REMAP, "out_low"),
+    param!(level::REMAP, "out_high"),
+];
 
-/// The value of parameter `name` of `node`, or 0 if it has none.
-fn param_value(node: &Node, name: &str) -> f32 {
-    node.descriptor.param_index(name).map_or(0.0, |i| node.params[i])
+/// Scale's factor and offset, in the order the face says them.
+const SCALE_SETTINGS: [ParamKey; 2] = [param!(level::SCALE, "factor"), param!(level::SCALE, "offset")];
+
+/// The value of parameter `key` of `node`, or 0 if `node` is of another
+/// module type.
+fn param_value(node: &Node, key: ParamKey) -> f32 {
+    if key.is_of(node.descriptor) {
+        node.params[key.index()]
+    } else {
+        0.0
+    }
 }
 
 /// `range` widened to include `other`.
@@ -108,9 +127,9 @@ fn widen([low, high]: [f32; 2], [a, b]: [f32; 2]) -> [f32; 2] {
 
 /// The chosen range of parameter `param` of `node`, if it has a range
 /// switch (control-ranges.md).
-fn chosen_range(node: &Node, param: &str) -> Option<[f32; 2]> {
+fn chosen_range(node: &Node, param: ParamKey) -> Option<[f32; 2]> {
     let d = node.descriptor;
-    let index = d.param_index(param)?;
+    let index = param.is_of(d).then(|| param.index())?;
     let spec = &d.params[index];
     if spec.options.ranges.is_empty() {
         return None;
@@ -121,7 +140,7 @@ fn chosen_range(node: &Node, param: &str) -> Option<[f32; 2]> {
 
 /// A port's ruler: its nominal range, widened to include 0 and the chosen
 /// ranges of `params` (G23).
-fn port_ruler(node: &Node, name: &str, params: &[&str]) -> Ruler {
+fn port_ruler(node: &Node, name: &str, params: &[ParamKey]) -> Ruler {
     let d = node.descriptor;
     let Some(spec) = port(d, name) else {
         return Ruler {
@@ -129,9 +148,9 @@ fn port_ruler(node: &Node, name: &str, params: &[&str]) -> Ruler {
             unit: RulerUnit::Value,
         };
     };
-    let (low, high) = spec.nominal_range();
+    let (low, high) = spec.range_at(d, &node.params);
     let mut range = widen([low, high], [0.0, 0.0]);
-    for param in params {
+    for &param in params {
         if let Some(chosen) = chosen_range(node, param) {
             range = widen(range, chosen);
         }
@@ -149,21 +168,20 @@ pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
     match *form {
         LineForm::Walk { a, .. } => vec![port_ruler(node, a, &[])],
         LineForm::Quotient { a, .. } => vec![port_ruler(node, a, &[])],
-        LineForm::Limits { input, .. } => vec![port_ruler(node, input, &["low", "high"])],
         LineForm::Constant { output, .. } => {
-            let value = node.descriptor.params.first().map(|p| p.name);
+            let value = node.descriptor.param_keys().next();
             vec![port_ruler(node, output, value.as_slice())]
         }
         // Both rulers share one scale (G26), widened to the offset's
         // chosen range; the factor stretches the line, so it does not widen
         // them (module-faces.md, the axis).
         LineForm::Scale { input, .. } => {
-            let ruler = port_ruler(node, input, &["offset"]);
+            let ruler = port_ruler(node, input, &[param!(level::SCALE, "offset")]);
             vec![ruler, ruler]
         }
         LineForm::Remap { input, .. } => {
             let unit = port(node.descriptor, input).map_or(RulerUnit::Value, unit_of);
-            let ends = |low: &str, high: &str| Ruler {
+            let ends = |low: ParamKey, high: ParamKey| Ruler {
                 range: [param_value(node, low), param_value(node, high)],
                 unit,
             };
@@ -239,14 +257,14 @@ fn value_at(ruler: &Ruler, at: f32) -> f32 {
 }
 
 /// A plain number as a tick says it: no trailing zeros, at most two
-/// decimals.
+/// decimals, and the true minus sign below 0.
 fn tick_number(value: f32) -> String {
     let text = format!("{value:.2}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     if text == "-0" {
         "0".to_string()
     } else {
-        text.to_string()
+        loom_core::minus_signs(text)
     }
 }
 
@@ -352,7 +370,10 @@ pub(crate) fn picture(
     // The offset's own arrow, 0 to the offset, the handle at its head,
     // along Scale's output ruler.
     let offset: Option<(u8, f32, &Ruler)> = match *form {
-        LineForm::Scale { .. } => d.param_index("offset").map(|i| (1, params[i], &rulers[1])),
+        LineForm::Scale { .. } => {
+            let offset = param!(level::SCALE, "offset");
+            offset.is_of(d).then(|| (1, params[offset.index()], &rulers[1]))
+        }
         _ => None,
     };
     let offset = offset.map(|(ruler, value, on)| (ruler, [place(on, 0.0).0, place(on, value).0]));
@@ -371,7 +392,6 @@ pub(crate) fn picture(
         rulers: views,
         zone: matches!(form, LineForm::Wrap { .. }).then(|| [place(&first, 0.0).0, place(&first, 1.0).0]),
         zero: matches!(form, LineForm::Quotient { .. }).then(|| place(&first, 0.0).0),
-        brackets: matches!(form, LineForm::Limits { .. }),
         dot_is_handle: matches!(form, LineForm::Constant { .. }),
         shared: matches!(form, LineForm::Scale { .. }),
     };
@@ -455,7 +475,7 @@ pub(crate) fn marks(d: &ModuleDescriptor, form: &LineForm, node: &Node, now: &Li
                 marks.push(mark(0, MarkKind::Dot, vb, role_of(d, b), true, false));
             }
         }
-        LineForm::Limits { input: name, .. } | LineForm::Wrap { input: name, .. } => {
+        LineForm::Wrap { input: name, .. } => {
             if let Some(v) = input(0) {
                 marks.push(mark(0, MarkKind::Dot, v, role_of(d, name), false, false));
             }
@@ -568,12 +588,11 @@ pub(crate) fn said_count(count: f32, capped: bool) -> String {
 /// Scale's factor and offset, and Remap's four ends (module-faces.md, the
 /// spoken lines).
 pub(crate) fn settings(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Vec<String> {
-    let words = |names: &[&str]| -> Vec<String> {
-        names
-            .iter()
+    let words = |keys: &[ParamKey]| -> Vec<String> {
+        keys.iter()
             .enumerate()
-            .filter_map(|(n, name)| {
-                let i = d.param_index(name)?;
+            .filter_map(|(n, key)| {
+                let i = key.is_of(d).then(|| key.index())?;
                 let spec = node.spec(i)?;
                 let label = if n == 0 {
                     spec.label.to_string()
@@ -585,8 +604,7 @@ pub(crate) fn settings(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Ve
             .collect()
     };
     let list = match form {
-        LineForm::Limits { .. } => words(&["low", "high"]),
-        LineForm::Scale { .. } => words(&["factor", "offset"]),
+        LineForm::Scale { .. } => words(&SCALE_SETTINGS),
         LineForm::Remap { .. } => words(&REMAP_ENDS),
         _ => Vec::new(),
     };
@@ -624,7 +642,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
                 ));
             }
         }
-        LineForm::Limits { .. } | LineForm::Scale { .. } | LineForm::Remap { .. } => {
+        LineForm::Scale { .. } | LineForm::Remap { .. } => {
             if let (Some(i), Some(out)) = (input(0), now.output) {
                 words.push(format!("In {}, out {}.", v(i), v(out)));
             }
@@ -662,13 +680,19 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
 }
 
 /// Divide's notes under its line: its two counts, each with "+" at the cap.
+/// Before the engine reports any, both read 0, since nothing has been
+/// guarded or clipped yet, so the room under the line is never empty.
 pub(crate) fn notes(form: &LineForm, now: &LineInputs) -> Vec<String> {
+    let none = [(0.0, false); 2];
     match (form, now.counts) {
-        (LineForm::Quotient { .. }, Some([(guards, guards_cap), (clips, clips_cap)])) => vec![format!(
-            "Guards {}   Clips {}",
-            count_text(guards, guards_cap),
-            count_text(clips, clips_cap)
-        )],
+        (LineForm::Quotient { .. }, counts) => {
+            let [(guards, guards_cap), (clips, clips_cap)] = counts.unwrap_or(none);
+            vec![format!(
+                "Guards {}   Clips {}",
+                count_text(guards, guards_cap),
+                count_text(clips, clips_cap)
+            )]
+        }
         _ => Vec::new(),
     }
 }

@@ -12,33 +12,51 @@
     clippy::todo,
     clippy::unimplemented
 )]
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+// Tests may unwrap and panic: `allow-*-in-tests` in this crate's clippy.toml.
 
+pub mod additive;
+pub mod automaton;
 pub mod blend;
+pub mod bowed;
+pub mod cymbals;
 pub mod decibels;
+pub mod decimate;
 pub mod delay;
 pub mod dynamics;
 pub mod echo;
 pub mod envelope;
 pub mod euclid;
+pub mod exact;
 pub mod fft;
 pub mod filter;
 pub mod gradient_noise;
+pub mod hard_sync;
 pub mod interpolate;
 pub mod limiter;
 pub mod loudness;
+pub mod markov;
+pub mod modal;
 pub mod noise;
 pub mod oscillator;
 pub mod phase;
 pub mod pitch_shift;
+pub mod plucks;
 pub mod random;
 pub mod reduce;
 pub mod resample;
 pub mod reverb;
+pub mod ring;
 pub mod sample_read;
+pub mod saw_table;
+pub mod shaken;
 pub mod shaper;
+mod share;
+pub mod skins;
 pub mod slew;
+pub mod solids;
+pub mod string;
 pub mod subharmonic;
+pub mod sweep;
 pub mod systems;
 pub mod voice;
 pub mod wavetable;

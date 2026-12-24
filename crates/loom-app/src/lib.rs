@@ -34,6 +34,8 @@ mod clipboard_write;
 mod clock;
 mod control;
 mod controls;
+mod crossings;
+mod curve_edits;
 mod data_widgets;
 mod devices;
 mod dialogs;
@@ -62,6 +64,7 @@ mod input_watch;
 mod inspector;
 #[cfg(test)]
 mod key_order_tests;
+mod larger;
 mod layers;
 mod layout;
 mod learn;
@@ -114,6 +117,9 @@ mod scale_tests;
 mod scene;
 mod screenshot;
 mod script_vars;
+mod seeds;
+#[cfg(test)]
+mod seeds_tests;
 mod seen;
 #[cfg(test)]
 mod select_list_tests;
@@ -121,6 +127,7 @@ mod services;
 mod session;
 mod settings;
 mod shortcut;
+mod sidebar;
 mod slots;
 mod snapshot;
 mod spectrum;
@@ -131,28 +138,35 @@ mod subscriptions;
 mod surface;
 mod switch;
 mod tabs;
+mod taking;
 mod targets;
+mod telemetry;
 mod terminal;
 #[cfg(any(test, feature = "test-ui"))]
 mod test_panels;
+mod time_traces;
 mod timers;
 mod toolbar;
 mod tuning_import;
 mod ui_ids;
 #[cfg(any(test, feature = "test-ui"))]
-#[allow(dead_code, reason = "the crate's unit tests use the rest of this harness")]
+#[expect(dead_code, reason = "the crate's unit tests use the rest of this harness")]
 pub mod ui_test;
 mod undo;
 mod view;
 mod watcher;
 mod watching;
+mod wave_capture;
 mod whole_audio;
 mod window_now;
 mod xy;
 
 use clap::Parser;
 use loom_canvas::CanvasEvent;
-use loom_core::{Controller, InputRef, MidiEvent, ModuleDescriptor, ModuleId, OutputRef, OutputSafety, ProbeId};
+use loom_core::{
+    Controller, InputRef, MidiEvent, ModuleDescriptor, ModuleId, OutputRef, OutputSafety, ProbeId, display, param,
+};
+use loom_modules::transport;
 use loom_patch::Patch;
 use loom_ui_core::Point;
 use loom_ui_core::Size;
@@ -229,6 +243,11 @@ struct Args {
     /// inspector shows it. Repeat to select several.
     #[arg(long, value_name = "MODULE", requires = "inspect")]
     select: Vec<u32>,
+    /// With --dump-ui or --screenshot-window: open the sidebar, so the
+    /// window shows the inspector. The app starts with it closed
+    /// (visual-system.md, The sidebar).
+    #[arg(long, requires = "inspect")]
+    sidebar: bool,
     /// With --dump-ui or --screenshot-window, open help for the selected tile.
     #[arg(long, requires_all = ["inspect", "select"])]
     show_help: bool,
@@ -398,13 +417,31 @@ enum Message {
     Canvas(CanvasEvent),
     /// What the Panel pane's canvas reports (`pane.rs`).
     Pane(CanvasEvent),
+    /// What the larger view's canvas reports (`larger.rs`).
+    Larger(CanvasEvent),
+    /// Close the larger view: Close, a press outside it, or Escape.
+    CloseLarger,
+    /// Open a curve's or a step grid's larger view from its menu: the tile
+    /// and the widget's index.
+    OpenLarger {
+        tile: u32,
+        widget: usize,
+    },
+    /// Tab from the larger view's Close: back to its widget.
+    LargerWidget,
+    /// Show another of the sets a grid in the larger view can show, from 0,
+    /// as its list picks.
+    LargerLane(usize),
     /// A drag of an inspector row's label: on Start, the row's Expose
     /// button for the enclosing surface; after it, none, since the drag
     /// holds the row (panels.md, Expose by drag, From the inspector). The
     /// pointer is `None` outside the window.
     RowDrag(Option<inspector::ExposureRow>, loom_ui::DragPhase, Option<Point>),
-    /// The toolbar's Panel button: opens the Panel pane, or closes it.
+    /// View › Panel: opens the Panel pane, or closes it.
     TogglePane,
+    /// The Sidebar button, View › Sidebar, and Cmd+I or Ctrl+I: opens the
+    /// sidebar, or closes it.
+    ToggleSidebar,
     /// Tab, or Shift+Tab (`back`), goes into the Panel pane.
     EnterPane {
         back: bool,
@@ -419,6 +456,9 @@ enum Message {
     WindowRescaled,
     /// The system's motion setting changed, as the window's driver read it.
     SystemMotion,
+    /// The system's contrast setting changed, as the window's driver read
+    /// it: the canvas draws with each tile's outline, or without.
+    SystemContrast,
     /// The toolbar's widest set was measured with the window's typesetter:
     /// the least width it needs (`App::widest_toolbar`).
     ToolbarMeasured(f32),
@@ -453,6 +493,15 @@ enum Message {
         widget: usize,
         lane: usize,
         step: usize,
+    },
+    /// Mute or unmute a crossing, or reset it, from its cell's menu: the
+    /// tile, the grid's widget index, the crossing counted row by row, and
+    /// the item (panel-widgets.md, Crossing grid, Context menu).
+    CrossingMenu {
+        tile: u32,
+        widget: usize,
+        cell: usize,
+        item: crossings::MenuPick,
     },
     /// Reset a Divide's two counts, from the inspector's Reset counts or a
     /// double-click on its face (module-faces.md, Divide near zero).
@@ -555,7 +604,8 @@ enum Message {
     Located {
         call: control::Call,
         target: String,
-        found: control::Found,
+        /// Boxed, as it holds the places of every view of the patch.
+        found: Box<control::Found>,
         then: control::AfterSearch,
     },
     /// The window was captured for a `screenshot` command: save it, all
@@ -705,10 +755,18 @@ enum Message {
     Licence(licence_chooser::Message),
     /// A message for the open patches browser.
     Patches(patches::Message),
+    /// Icons view's map, built as background work for request `request`
+    /// (`canvas/icons.rs`).
+    IconMap {
+        request: u64,
+        map: Box<loom_canvas::IconMap>,
+    },
     /// An answer or a key for the open question (`docs/design/files.md`).
     Question(question::Message),
-    /// The toolbar's **Recent** button.
+    /// File › Open recent.
     OpenRecent,
+    /// A message for the toolbar's File and View menus.
+    BarMenu(toolbar::menu::Message),
     /// A message for the open recent list.
     Recent(recent::Message),
     /// A file was dropped on the window. The window sends one per file.
@@ -748,11 +806,20 @@ enum Message {
     QuitLimit,
 }
 
+/// The Transport's tempo parameter.
+pub(crate) const TRANSPORT_TEMPO: loom_core::ParamKey = param!(transport::TRANSPORT, "tempo");
+/// The Transport's run parameter.
+pub(crate) const TRANSPORT_RUN: loom_core::ParamKey = param!(transport::TRANSPORT, "run");
+/// The Transport parameters that MIDI clock owns while the patch follows
+/// it: the tempo, run, and reset (clock.md).
+pub(crate) const MIDI_CLOCK_OWNS: [loom_core::ParamKey; 3] =
+    [TRANSPORT_TEMPO, TRANSPORT_RUN, param!(transport::TRANSPORT, "reset")];
+
 /// The Transport module and the index of its `run` parameter, if the patch
 /// has one.
 fn transport_run(controller: &Controller) -> Option<(ModuleId, usize)> {
     let id = controller.transport_module()?;
-    let index = controller.graph().node(id)?.descriptor.param_index("run")?;
+    let index = controller.param(id, TRANSPORT_RUN).ok()?;
     Some((id, index))
 }
 
@@ -770,7 +837,9 @@ fn run_is_driven(controller: &Controller) -> bool {
 /// (its `running` display value). `None` without a Transport.
 fn transport_running(controller: &Controller) -> Option<bool> {
     let id = controller.transport_module()?;
-    let index = controller.graph().node(id)?.descriptor.display_index("running")?;
+    let index = controller
+        .display_slot(id, display!(transport::TRANSPORT, "running"))
+        .ok()?;
     Some(controller.display(id, index)? >= 0.5)
 }
 
@@ -799,9 +868,15 @@ impl Message {
                 use inspector::Message as M;
                 let field = match message {
                     M::ValueText { .. }
+                    | M::ValueOpen { .. }
                     | M::ValueSubmit { .. }
+                    | M::DepthOpen { .. }
+                    | M::DepthText { .. }
+                    | M::DepthSubmit { .. }
                     | M::UnknownLabelDraft { .. }
                     | M::UnknownLabelApply { .. }
+                    | M::TextDraft { .. }
+                    | M::TextApply { .. }
                     | M::SubPatchNameDraft { .. }
                     | M::SubPatchNameApply { .. } => true,
                     M::Param { .. }
@@ -826,10 +901,15 @@ impl Message {
                 use patch_info::Message as M;
                 let field = match message {
                     // A key on a focused part of patch info, as a field's typing is.
-                    M::Authors(_) | M::PartAuthors(..) | M::TagDraft(_) | M::TagSubmit | M::FocusTag(_) | M::Leave => {
-                        true
-                    }
-                    M::RemoveTag(_) | M::ChooseLicence => false,
+                    M::Authors(_)
+                    | M::PartAuthors(..)
+                    | M::CreditText(..)
+                    | M::CreditSubmit(_)
+                    | M::TagDraft(_)
+                    | M::TagSubmit
+                    | M::FocusTag(_)
+                    | M::Leave => true,
+                    M::AddCredit | M::RemoveCredit(_) | M::RemoveTag(_) | M::ChooseLicence => false,
                 };
                 from(field, InputOwner::Canvas)
             }
@@ -923,6 +1003,9 @@ impl Message {
             | Self::SendGrid
             | Self::WindowRescaled
             | Self::SystemMotion
+            | Self::SystemContrast
+            // Icons view's map: what the screen shows.
+            | Self::IconMap { .. }
             | Self::ToolbarMeasured(_)
             // It only says a refused paste in the status line.
             | Self::FieldPasteRefused
@@ -952,6 +1035,7 @@ impl Message {
             | Self::Dialog(_)
             // Audio that arrives was asked for already.
             | Self::AudioData(audio_data::Message::Arrived(_))
+            | Self::AudioData(audio_data::Message::BuildDue)
             | Self::AskRecovery
             // What waits for a check was asked for already.
             | Self::AudioChecked(_)
@@ -969,9 +1053,10 @@ impl Message {
             // A row's drag ends as the question opens; its cancel is heard,
             // as a tile's is.
             Self::RowDrag(_, phase, _) => matches!(phase, loom_ui::DragPhase::Cancel { .. }),
-            Self::Canvas(event) | Self::Pane(event) => matches!(
+            Self::Canvas(event) | Self::Pane(event) | Self::Larger(event) => matches!(
                 event,
                 CanvasEvent::ButtonReleased { .. }
+                    | CanvasEvent::KeyUp { .. }
                     | CanvasEvent::GestureEnd
                     | CanvasEvent::GridRelease { .. }
                     | CanvasEvent::GridCancel { .. }
@@ -984,6 +1069,8 @@ impl Message {
             Self::Patches(message) => matches!(message, patches::Message::Found { .. }),
             Self::Key(_)
             | Self::AudioData(audio_data::Message::Choose { .. })
+            | Self::AudioData(audio_data::Message::Table { .. })
+            | Self::AudioData(audio_data::Message::FrameLength { .. })
             | Self::Tuning(_)
             | Self::MidiGhosts
             | Self::OpenBrowser
@@ -994,8 +1081,13 @@ impl Message {
             | Self::ResetClip(_)
             | Self::GridReset { .. }
             | Self::GridSetValue { .. }
+            | Self::CrossingMenu { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
+            | Self::CloseLarger
+            | Self::OpenLarger { .. }
+            | Self::LargerWidget
+            | Self::LargerLane(_)
             | Self::HelpExample
             | Self::HelpLink(_)
             | Self::CloseTileMenu
@@ -1025,6 +1117,7 @@ impl Message {
             | Self::WindowUnfocused
             | Self::PressedOutside { .. }
             | Self::TogglePane
+            | Self::ToggleSidebar
             | Self::EnterPane { .. }
             | Self::LeavePane
             | Self::PaneMenu(_)
@@ -1047,6 +1140,7 @@ impl Message {
             | Self::PatchInfo(_)
             | Self::Licence(_)
             | Self::OpenRecent
+            | Self::BarMenu(_)
             | Self::Recent(_)
             | Self::DismissError(_) => false,
             // A refused read says so even under a question, since a read
@@ -1112,6 +1206,9 @@ struct App {
     pub(crate) pressed_outside: canvas::PressedOutside,
     /// True while the Panel pane is open. It outlives the patch.
     pub(crate) pane_open: bool,
+    /// True while the sidebar, the right column, is open
+    /// (`sidebar.rs`). It outlives the patch.
+    pub(crate) sidebar_open: bool,
     /// The kind of input that last moved the focus or the selection: true
     /// for a key the canvas took, Tab onto a tile, or a screen reader's
     /// Focus or Click, and false after any pointer press in the window. A
@@ -1436,6 +1533,7 @@ impl App {
             self.rig.midi.following_clock.as_deref(),
         );
         self.session.mode_key = scene::mode_key(&self.session.controller);
+        self.refresh_icons();
         self.refresh_pane();
         self.release_lost_holds();
         self.refresh_values();
@@ -1465,8 +1563,9 @@ impl App {
             .session
             .lights
             .iter()
-            // A step grid's readings are its lanes' playing steps, which
-            // the overlay draws (`data_widgets::fill_playing`). A light is
+            // A step grid's readings are its lanes' playing steps, and a
+            // curve's its live position, which the overlay draws
+            // (`data_widgets::fill_playing`, `fill_positions`). A light is
             // keyed by its owner, so the owner's panel says what it is.
             .filter(|((module, widget, read), _)| {
                 let grid = self
@@ -1552,22 +1651,28 @@ impl App {
             &self.session.hierarchy,
             self.session.learn.ghosts().shown(),
         );
+        self.fill_slot_meters();
+        self.fill_crossing_meters();
+        self.fill_keys();
         self.session.data_widgets.refresh(
             &self.session.controller,
             &self.session.hierarchy,
             self.session.grid.newest_any(),
+            &self.session.lights,
         );
-        crate::data_widgets::fill_marks(
-            &mut self.session.values,
-            &self.session.controller,
-            &self.session.hierarchy,
-        );
+        self.follow_larger_list();
         self.session.data_widgets.fill_pickers(
             &mut self.session.values,
             &self.session.controller,
             &self.session.hierarchy,
         );
         crate::data_widgets::fill_playing(
+            &mut self.session.values,
+            &self.session.controller,
+            &self.session.hierarchy,
+            &self.session.lights,
+        );
+        crate::data_widgets::fill_positions(
             &mut self.session.values,
             &self.session.controller,
             &self.session.hierarchy,
@@ -1618,6 +1723,73 @@ impl App {
         tiles.iter().map(|&tile| surface::part_tile(hierarchy, tile)).collect()
     }
 
+    /// Puts each metering fader's level, after its gain, in its slot
+    /// (module-faces.md, Levels). A strip that is not heard shows a dark
+    /// slot, and one with no cable shows none.
+    fn fill_slot_meters(&mut self) {
+        let tiles = self.visible_owners();
+        // A tile with a solo on says which, so a reader knows why the
+        // others went quiet.
+        for &tile in &tiles {
+            let Some(node) = self.session.controller.graph().node(loom_core::ModuleId(tile)) else {
+                continue;
+            };
+            if let Some(soloed) = loom_modules::mix::strip_map(node.descriptor).map(|map| map.soloed(&node.params)) {
+                let line = scene::soloed_line(&soloed);
+                self.session.values.set_spoken(tile, line);
+            }
+        }
+        let mut strips = Vec::new();
+        for slot in scene::slot_sources(&self.session.controller, &tiles) {
+            strips.push((slot.widget, slot.source.is_none()));
+            let level = slot
+                .source
+                .and_then(|output| self.session.engine.live.probe(output))
+                .and_then(|probe| self.session.meter_levels.get(&probe))
+                .copied()
+                .unwrap_or_default();
+            // A stereo source shows its louder side.
+            let (rms, peak) = level.right.map_or((level.rms, level.peak), |(rms, peak)| {
+                (level.rms.max(rms), level.peak.max(peak))
+            });
+            let Some(spec) = slot.level else {
+                continue;
+            };
+            let (rms, _, db) = scene::slot_place(rms, slot.gain, spec);
+            let (peak, over, _) = scene::slot_place(peak, slot.gain, spec);
+            let meter = loom_canvas::SlotMeter {
+                rms,
+                peak,
+                db,
+                over,
+                patched: slot.source.is_some(),
+                heard: slot.heard,
+            };
+            let (tile, widget) = slot.widget;
+            if let Some(value) = self.session.values.get(tile, widget)
+                && value.slot_meter != Some(meter)
+            {
+                let next = loom_canvas::WidgetValue {
+                    slot_meter: Some(meter),
+                    ..value.clone()
+                };
+                self.session.values.set_live(tile, widget, next);
+            }
+        }
+        // An unpatched strip keeps its controls, quietly: every control in
+        // its column is under the veil (module-faces.md, The Levels face).
+        for ((tile, widget), quiet) in strips {
+            for index in scene::strip_column(&self.session.controller, tile, widget) {
+                if let Some(value) = self.session.values.get(tile, index)
+                    && value.quiet != quiet
+                {
+                    let next = loom_canvas::WidgetValue { quiet, ..value.clone() };
+                    self.session.values.set(tile, index, next);
+                }
+            }
+        }
+    }
+
     /// The outputs of the meters and level histories on screen: each needs a
     /// meter probe.
     fn metered_outputs(&self) -> BTreeSet<OutputRef> {
@@ -1634,6 +1806,12 @@ impl App {
                 .map(|history| history.output),
         )
         .chain(scene::line_outputs(&self.session.controller, &self.visible_owners()))
+        .chain(
+            scene::slot_sources(&self.session.controller, &self.visible_owners())
+                .into_iter()
+                .filter_map(|slot| slot.source),
+        )
+        .chain(self.crossing_sources())
         .collect()
     }
 
@@ -1667,6 +1845,7 @@ impl App {
         self.darken_new_triggers();
         let wanted = self.metered_outputs();
         self.session.engine.live.sync(&mut self.session.controller, &wanted);
+        self.sync_voice_watch();
         let mut phases = BTreeSet::new();
         if scene::rings_read_the_bar(&self.session.controller, &self.visible_owners()) {
             phases.insert(loom_core::ProbeTarget::BarPhase);
@@ -1692,14 +1871,18 @@ impl App {
                 .into_iter()
                 .map(|spectrum| spectrum.output),
         )
+        .chain(self.time_trace_outputs())
         .collect();
         self.session
             .engine
             .live
             .sync_scopes(&mut self.session.controller, &scopes);
+        let waves = wave_capture::wave_sources(&self.session.controller, &self.visible_owners());
+        self.keep_wave_captures(&waves);
         let pairs: Vec<_> = scene::xy_outputs(&self.session.controller, &self.visible_owners())
             .into_iter()
-            .map(|scope| (scope.x, scope.y, scope.y_input))
+            .map(|scope| scope.source)
+            .chain(waves.iter().map(|wave| wave.source))
             .collect();
         self.session
             .engine
@@ -1776,15 +1959,17 @@ impl App {
                     let settings = monitor::XyWant {
                         frames: (scope.time * rate).round().max(1.0) as usize,
                         range: scope.range,
+                        centre: scope.centre,
+                        dots: scope.dots,
                         rotate: scope.rotate,
                     };
-                    Some((
-                        self.session.engine.live.pair_probe(scope.x, scope.y)?,
-                        scope.widget,
-                        settings,
-                    ))
+                    Some((self.session.engine.live.xy_probe(scope.source)?, scope.widget, settings))
                 }),
         );
+        let waves = wave_capture::wave_sources(&self.session.controller, &self.visible_owners())
+            .into_iter()
+            .filter_map(|wave| self.session.engine.live.xy_probe(wave.source))
+            .collect();
         let activity = self.session.engine.live.activity_probes().collect();
         self.session
             .carrying
@@ -1802,6 +1987,8 @@ impl App {
             histories,
             spectra,
             xy,
+            waves,
+            time_traces: self.time_trace_wants(),
             peak_resets: self.peak_resets(),
             full_traces: self.session.seen.full_traces(),
             reduced_motion: self.motion_reduced(),
@@ -1832,9 +2019,10 @@ impl App {
         .chain(
             scene::xy_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
-                .filter(|scope| self.session.engine.live.pair_probe(scope.x, scope.y).is_some())
+                .filter(|scope| self.session.engine.live.xy_probe(scope.source).is_some())
                 .map(|scope| scope.widget),
         )
+        .chain(self.time_trace_widgets())
         .collect();
         let hierarchy = &self.session.hierarchy;
         self.session
@@ -1863,6 +2051,7 @@ impl App {
         let zoom = match self.view_of_tile(tile) {
             canvas::View::Canvas => canvas,
             canvas::View::Pane => self.pane_zoom(),
+            canvas::View::Larger => self.session.larger.zoom,
         };
         Some((self.shown_tile(tile)?, zoom))
     }
@@ -1875,15 +2064,7 @@ impl App {
     ) -> std::collections::HashMap<ProbeId, monitor::TraceWant<T>> {
         let mut wants = std::collections::HashMap::<_, monitor::TraceWant<T>>::new();
         for (probe, (module, index), settings) in displays {
-            let drawn = self.drawn_tile(module).and_then(|(tile, zoom)| {
-                let bounds = tile.widget_bounds(index)?;
-                let aged = loom_canvas::Steps::new(zoom, self.full_tile())
-                    .reduced_motion(self.motion_reduced())
-                    .shows_age(tile.id);
-                let area = loom_canvas::trace_draw_area(bounds, &tile.panel.widgets.get(index)?.kind, aged);
-                let scale = zoom * self.window_scale;
-                Some(monitor::DrawnSize::new(area.width * scale, area.height * scale))
-            });
+            let drawn = self.trace_area_size((module, index));
             let drawn = wants.get(&probe).map_or(drawn, |previous| {
                 previous.drawn.zip(drawn).map(|(previous, drawn)| previous.max(drawn))
             });
@@ -1892,157 +2073,34 @@ impl App {
         wants
     }
 
-    /// Gives each new trace from the telemetry thread to the widgets that show
-    /// its probe. `shown` is each widget with its probe, if it has one.
-    /// A moving face's picture goes to the faces' own store, which the
-    /// canvas takes from on the frame budget's tick, unless motion is
-    /// reduced, when it is a snapshot drawn as it comes.
-    fn give_traces(&mut self, traces: Vec<(ProbeId, loom_canvas::Trace)>, shown: &[((u32, usize), Option<ProbeId>)]) {
-        let budgeted = !self.motion_reduced();
-        for (probe, trace) in traces {
-            for &((module, widget), showing) in shown {
-                if showing != Some(probe) {
-                    continue;
-                }
-                let drawn = surface::drawn_tile(&self.session.hierarchy, module);
-                let moving = budgeted && self.is_moving_face((drawn, widget));
-                let store = if moving {
-                    &mut self.session.face_traces
-                } else {
-                    &mut self.session.traces
-                };
-                // A slot's tile draws its part's panel under its own ID.
-                for tile in BTreeSet::from([module, drawn]) {
-                    store.set(tile, widget, trace.clone());
-                }
-            }
-        }
-        // A measured face's words follow its spectrum, as a live value.
+    /// Watches the voice values of each module whose contour face is on
+    /// screen, and stops watching the rest, so the engine's cost follows
+    /// what is shown (telemetry.md, Voice values, rule 2). Like a probe, a
+    /// change lands at the next commit.
+    fn sync_voice_watch(&mut self) {
         let graph = self.session.controller.graph();
-        let mut texts = Vec::new();
-        for &((module, widget), _) in shown {
-            if let Some(node) = graph.node(loom_core::ModuleId(module))
-                && node
-                    .descriptor
-                    .panel
-                    .widgets
-                    .get(widget)
-                    .is_some_and(|w| w.face_spec().is_some_and(|face| face.measured_output().is_some()))
-            {
-                texts.push((module, widget, self.measured_text(module, widget, node)));
-            }
-        }
-        for (module, widget, text) in texts {
-            self.session.values.set_face_text(module, widget, text);
-        }
-    }
-
-    /// Takes new scope traces from the telemetry thread.
-    fn take_traces(&mut self, traces: Vec<(ProbeId, loom_canvas::Trace)>) {
-        if traces.is_empty() {
-            return;
-        }
-        let shown: Vec<_> = scene::scope_outputs(
-            &self.session.controller,
-            &self.session.hierarchy,
-            &self.visible_owners(),
-        )
-        .iter()
-        .map(|scope| (scope.widget, self.session.engine.live.scope_probe(scope.output)))
-        .collect();
-        self.give_traces(traces, &shown);
-    }
-
-    /// Each meter on screen with the probe on its output and its own reset
-    /// count. Two meters on one output share the probe and keep their own
-    /// counts, so a reset of one clears only its news
-    /// (`docs/design/panels.md`, Meter widget, Two meters on one output).
-    fn peak_resets(&self) -> std::collections::HashMap<clip::MeterWidget, (ProbeId, u64)> {
-        scene::meter_outputs(
-            &self.session.controller,
-            &self.session.hierarchy,
-            &self.visible_owners(),
-        )
-        .into_iter()
-        .filter_map(|(meter, output)| {
-            let probe = self.session.engine.live.probe(output)?;
-            Some((meter, (probe, self.session.clip_holds.resets(meter))))
-        })
-        .collect()
-    }
-
-    /// Takes raw peaks from the telemetry thread into the clip lights and peak
-    /// holds of the meters they are for. News from before its own meter's
-    /// latest reset is dropped, so a reset is not undone by a message that
-    /// was already on its way. So is news from a probe the meter no longer
-    /// has, and news for a meter no longer on screen. Another meter's news
-    /// still counts, even on the same output.
-    fn take_peaks(&mut self, peaks: Vec<(clip::MeterWidget, clip::PeakNews)>) {
-        if peaks.is_empty() {
-            return;
-        }
-        let resets = self.peak_resets();
-        let mut changed = false;
-        for (meter, news) in peaks {
-            if resets
-                .get(&meter)
-                .is_some_and(|&(probe, count)| news.probe == Some(probe) && count == news.after)
-            {
-                changed |= self.session.clip_holds.take(meter, news);
-            }
-        }
-        if changed {
-            self.refresh_values();
-        }
-    }
-
-    /// Clears a meter's clip light, or also its peak hold, and tells the
-    /// telemetry thread to report peaks again from here.
-    pub(crate) fn reset_clip(&mut self, meter: (u32, usize), hold_too: bool) {
-        if hold_too {
-            self.session.clip_holds.reset(meter);
-        } else {
-            self.session.clip_holds.clear_light(meter);
-        }
-        self.publish_watch();
-        self.refresh_values();
-    }
-
-    /// Takes new level histories from the telemetry thread.
-    fn take_histories(&mut self, histories: Vec<(ProbeId, loom_canvas::Trace)>) {
-        if histories.is_empty() {
-            return;
-        }
-        let shown: Vec<_> = scene::history_outputs(&self.session.controller, &self.visible_owners())
-            .iter()
-            .map(|history| (history.widget, self.session.engine.live.probe(history.output)))
+        let wanted: BTreeSet<ModuleId> = self
+            .visible_owners()
+            .into_iter()
+            .map(ModuleId)
+            .filter(|&id| {
+                graph.node(id).is_some_and(|node| {
+                    let d = node.descriptor;
+                    d.panel
+                        .widgets
+                        .iter()
+                        .filter_map(|w| w.face_spec())
+                        .any(|face| crate::faces::contour::voice_reads(face, d).is_some())
+                })
+            })
             .collect();
-        self.give_traces(histories, &shown);
-    }
-
-    /// Takes new XY traces from the telemetry thread.
-    fn take_xy(&mut self, traces: Vec<(ProbeId, loom_canvas::Trace)>) {
-        if traces.is_empty() {
-            return;
+        let watched: BTreeSet<ModuleId> = self.session.controller.watched_voices().collect();
+        for &id in watched.difference(&wanted) {
+            let _ = self.session.controller.watch_voices(id, false);
         }
-        let shown: Vec<_> = scene::xy_outputs(&self.session.controller, &self.visible_owners())
-            .iter()
-            .map(|scope| (scope.widget, self.session.engine.live.pair_probe(scope.x, scope.y)))
-            .collect();
-        self.give_traces(traces, &shown);
-    }
-
-    /// Takes new spectra from the telemetry thread. A scope on the same probe
-    /// keeps its trace.
-    fn take_spectra(&mut self, spectra: Vec<(ProbeId, loom_canvas::Trace)>) {
-        if spectra.is_empty() {
-            return;
+        for &id in wanted.difference(&watched) {
+            let _ = self.session.controller.watch_voices(id, true);
         }
-        let shown: Vec<_> = scene::spectrum_outputs(&self.session.controller, &self.visible_owners())
-            .iter()
-            .map(|spectrum| (spectrum.widget, self.session.engine.live.scope_probe(spectrum.output)))
-            .collect();
-        self.give_traces(spectra, &shown);
     }
 
     /// Adds probes for meters that came on screen and removes those that
@@ -2163,6 +2221,7 @@ impl App {
         // reader's action that places something, as a tile's menu, and for
         // where the tree says the canvas's focus is (`a11y.rs`).
         self.a11y.canvas = crate::canvas::live_view(crate::canvas::View::Canvas, cx);
+        self.a11y.larger = crate::canvas::live_view(crate::canvas::View::Larger, cx);
         self.a11y.typed = crate::canvas::live_typed(self, cx);
         self.a11y.list = crate::canvas::live_list(self, cx).map(|list| list.control);
         // What reads the runtime's layout (where a part is for `locate`, the
@@ -2319,6 +2378,7 @@ impl App {
         match message {
             Message::Browser(message) => self.browser_message(message),
             Message::Patches(message) => self.patches_message(message),
+            Message::IconMap { request, map } => self.icon_map_built(request, *map),
             Message::Question(message) => {
                 self.question_message(message);
             }
@@ -2330,9 +2390,7 @@ impl App {
                 if menus::is_menu_key(&event)
                     && matches!(
                         self.input_owner(),
-                        input_owner::InputOwner::RecentList
-                            | input_owner::InputOwner::ProbeMenu
-                            | input_owner::InputOwner::TileMenu
+                        input_owner::InputOwner::ProbeMenu | input_owner::InputOwner::TileMenu
                     ) =>
             {
                 self.menu_key(&event)
@@ -2693,12 +2751,20 @@ impl App {
             self.alerts.warn(why.to_string());
             return;
         }
+        // Its built-in wavetables, counted before it is added
+        // (wavetables.md, rule 28).
+        if let Some(why) = self.module_past(descriptor) {
+            self.alerts.warn(format!("Cannot add {}: {why}", descriptor.name));
+            return;
+        }
         // Inside a sub-patch, a Patch input or output is a port of it.
         if self.add_port_tile(&descriptor.kind(), placement) {
             return;
         }
-        self.edit(|app| match app.session.new_module(descriptor.id) {
+        self.edit(|app| match app.session.new_module(descriptor) {
             Ok(id) => {
+                // A second copy of a seeded module starts on a seed of its own.
+                seeds::fresh_seeds(&mut app.session.controller, &[id]);
                 app.commit_added_tile(id, placement);
             }
             Err(e) => app.alerts.warn(format!("Could not add {}: {e}", descriptor.name)),
@@ -2734,7 +2800,7 @@ impl App {
         self.close_slider_gesture();
         self.session.step_name = Some(probe.verb().to_string());
         self.edit(|app| {
-            let id = match app.session.new_module(descriptor.id) {
+            let id = match app.session.new_module(descriptor) {
                 Ok(id) => id,
                 Err(e) => {
                     app.alerts.warn(format!("Cannot {}: {e}", probe.verb()));
@@ -2850,6 +2916,12 @@ impl App {
                 self.close_slider_gesture();
                 self.type_on_cell((tile, widget), (lane, step));
             }
+            Message::CrossingMenu {
+                tile,
+                widget,
+                cell,
+                item,
+            } => self.crossing_menu(tile, widget, cell, item),
             Message::ResetCounts(id) => self.reset_counts(id),
             Message::OpenLevel(level) => self.show_level(&level),
             Message::OpenTile(id) => {
@@ -2934,8 +3006,12 @@ impl App {
             Message::DismissJump => self.session.outline.close_jump(),
             Message::PatchInfo(message) => self.patch_info_message(message),
             Message::Licence(message) => self.licence_message(message),
-            Message::Patches(_) | Message::Question(_) => {}
-            Message::OpenRecent => self.open_recent_list(),
+            Message::Patches(_) | Message::Question(_) | Message::IconMap { .. } => {}
+            // From the runtime this comes as `recent::Message::Open`, which
+            // knows the key from the pointer (`runtime_app.rs`); from a
+            // script or a test it opens as the pointer would.
+            Message::OpenRecent => self.recent_message(crate::recent::Message::Open { by_keys: false }),
+            Message::BarMenu(message) => self.bar_menu_message(message),
             Message::Recent(message) => self.recent_message(message),
             Message::FileDropped(path) => self.file_dropped(path),
             Message::DropsDone => self.drops_done(),
@@ -2951,8 +3027,17 @@ impl App {
             Message::AddProbe { probe, output, world } => self.add_probe(probe, output, world),
             Message::Canvas(event) => self.canvas_event(event),
             Message::Pane(event) => self.pane_event(event),
+            Message::Larger(event) => self.larger_event(event),
+            Message::CloseLarger => self.close_larger(),
+            Message::OpenLarger { tile, widget } => {
+                self.overlays.close_tile_menu();
+                self.open_larger(self.view_of_tile(tile), tile, widget);
+            }
+            Message::LargerWidget => self.focus_larger_widget(),
+            Message::LargerLane(lane) => self.pick_larger_lane(lane),
             Message::RowDrag(row, phase, at) => self.row_drag(row, phase, at),
             Message::TogglePane => self.toggle_pane(),
+            Message::ToggleSidebar => self.toggle_sidebar(),
             Message::EnterPane { back } => {
                 self.enter_pane(back);
             }
@@ -2968,6 +3053,9 @@ impl App {
             // The faces' bands and the watchers follow the new setting at
             // once (preferences.md, Reduced motion).
             Message::SystemMotion => self.refresh_values(),
+            // The update read the new setting; the canvas's draw key holds
+            // its style, so the next frame draws with it.
+            Message::SystemContrast => {}
             Message::ToolbarMeasured(width) => self.toolbar_width = Some(width),
             Message::DismissError(cause) => self.alerts.dismiss(cause),
             Message::MidiPoll => self.poll_midi(),
@@ -3054,25 +3142,7 @@ impl App {
                     .extend(levels.into_iter().filter(|(probe, _)| live.contains(probe)));
                 self.refresh_values();
             }
-            Message::Telemetry(update) => {
-                self.take_traces(update.traces);
-                self.take_histories(update.histories);
-                self.take_spectra(update.spectra);
-                self.take_xy(update.xy);
-                self.take_peaks(update.peaks);
-                for (probe, carrying) in update.activity {
-                    if let Some(output) = self.session.engine.live.output_of(probe) {
-                        if carrying {
-                            self.session.carrying.insert(output);
-                        } else {
-                            self.session.carrying.remove(&output);
-                        }
-                    }
-                }
-                if !update.levels.is_empty() {
-                    self.handle(Message::Meters(update.levels));
-                }
-            }
+            Message::Telemetry(update) => self.take_telemetry(update),
             Message::Lights(readings) => {
                 self.take_lights(readings);
                 self.sync_audio_input();
@@ -3143,6 +3213,10 @@ impl App {
                     // Shift with the comma key types `?`, which is the help
                     // key (ui-layer.md, section 6, rule 13).
                     (_, Some(',')) if !modifiers.shift => self.toggle_preferences(),
+                    // Cmd+I or Ctrl+I opens or closes the sidebar: a
+                    // letter, so no fn key is needed (visual-system.md,
+                    // The sidebar).
+                    (_, Some('i')) if !modifiers.shift => self.toggle_sidebar(),
                     // Ctrl+G makes a sub-patch; with Shift it dissolves one.
                     (_, Some('g')) if modifiers.shift => {
                         self.pending_shortcut = Some(shortcut::Shortcut::DissolveSubpatch)
@@ -3232,13 +3306,14 @@ Drag tiles to move them. Shift-click or drag a box to select several. Cmd/Ctrl+A
 Delete or Backspace removes the selection.\n\
 Drag a knob up or down; Shift for fine steps; double-click resets it.\n\
 Tab and Shift-Tab select modules in reading order. Enter focuses the selected module's first control.\n\
-With a control focused, Tab moves between controls and arrow keys change values. Enter or a digit starts typing a value on a knob, fader, or number. Space or Enter opens a list, and acts on a toggle, radio, or button.\n\
+With a control focused, Tab moves between controls and arrow keys change values. Enter or a digit starts typing a value on a knob, fader, or number. Space or Enter opens a list, and acts on a toggle or button.\n\
 Escape clears control focus, then the selection. With a module selected and no control focused, arrow keys move it.\n\
 While a patch or a library item is being checked, Escape cancels the check. An open menu, a field, or a selection takes Escape first.\n\
 Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom.\n\
 F1, or Cmd/Ctrl+/, opens help for the selected module, or this page.\n\
 Shift+F10, the menu key, or Alt+Enter (Option+Return) opens the selected module's menu.\n\
-Ctrl+Tab and Ctrl+Shift+Tab, or F6 and Shift+F6, move between the canvas, the Panel pane (while it is open), the right column, and the toolbar.\n\
+Ctrl+Tab and Ctrl+Shift+Tab, or F6 and Shift+F6, move between the canvas, the Panel pane (while it is open), the sidebar (while it is open), and the toolbar.\n\
+Cmd/Ctrl+I opens or closes the sidebar.\n\
 M cycles the patch map. O opens the Outline. The bracket keys follow a cable, and Cmd/Ctrl+[ goes back.\n\
 Right-click an output or a cable to add a scope or a meter fed by it.\n\
 Click a modulation badge to pin its lines; click again or press Escape to hide them.\n\

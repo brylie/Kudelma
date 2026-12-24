@@ -21,11 +21,10 @@ pub(crate) mod edit;
 pub(crate) mod menu;
 
 /// What an empty panel says inside a sub-patch.
-const EMPTY_INSIDE: &str = "Nothing exposed yet. Select a module and use Expose in the inspector.";
+const EMPTY_INSIDE: &str = "Nothing exposed yet. Select a module and press a pin in the inspector.";
 
 /// What the empty front panel says.
-const EMPTY_FRONT: &str =
-    "Nothing on the front panel yet. Select a module and use Expose on front panel in the inspector.";
+const EMPTY_FRONT: &str = "Nothing on the front panel yet. Select a module and press a pin in the inspector.";
 
 /// The pane's panel.
 pub(crate) fn surface_id() -> UiId {
@@ -37,9 +36,11 @@ pub(crate) fn controls_id() -> UiId {
     surface_id().with("controls")
 }
 
-/// The toolbar's Panel button.
+/// The toolbar's View button, whose Panel item opens and closes the pane:
+/// the focus is on it after, as a menu gives the focus back to its button
+/// when an item is picked (the WAI-ARIA menu button pattern).
 pub(crate) fn button_id() -> UiId {
-    crate::toolbar::toolbar_id().with("panel")
+    crate::toolbar::toolbar_id().with("view")
 }
 
 /// What the pane shows of the open patch, and what is held in it.
@@ -187,6 +188,7 @@ impl App {
             session.pane.selection.clear();
             session.pane.names.clear();
             self.pane_menus_follow();
+            self.refresh_larger();
             return;
         };
         let title = session.hierarchy.tile_name(tile).unwrap_or_default();
@@ -204,6 +206,8 @@ impl App {
         self.pane_keys_follow(&before, &names);
         self.refresh_edit();
         self.pane_menus_follow();
+        // The larger view follows the tile it shows, in either view.
+        self.refresh_larger();
     }
 
     /// Moves the pane's keys with their control after its panel changed from
@@ -238,15 +242,21 @@ impl App {
         }
     }
 
-    /// Opens the pane, or closes it: the Panel button. The focus is on the
-    /// button after, also when it was in the pane.
+    /// Opens the pane, or closes it: View › Panel, or a script. The focus
+    /// stays where it was, unless it was in the pane that closes: then it
+    /// goes to the View button, so the keys never stay on a part that is
+    /// gone. A pick from the View menu puts it on View itself, as the menu
+    /// button pattern has it (`toolbar/menu.rs`).
     pub(crate) fn toggle_pane(&mut self) {
         if self.pane_open {
+            let inside = self.view_has_focus(View::Pane) || self.header_has_focus();
             self.close_pane();
+            if inside {
+                self.effect(Effects::focus_as_input(button_id()));
+            }
         } else {
             self.open_pane();
         }
-        self.effect(Effects::focus_as_input(button_id()));
     }
 
     /// Opens the pane, and says how many items it has.
@@ -302,17 +312,21 @@ impl App {
                 self.session.outline.active = false;
                 self.session.outline.inspector_action = None;
                 self.session.outline.close_jump();
-                self.session.matrix.edit = None;
+                self.matrix_drop_depth_edit();
                 self.session.matrix.add = None;
                 if !self.view_has_focus(View::Pane) {
                     self.effect(Effects::focus_as_input(controls_id()));
                 }
             }
-            CanvasEvent::GestureStart | CanvasEvent::GridPress { .. } => {
+            CanvasEvent::GestureStart | CanvasEvent::GridPress { .. } | CanvasEvent::CurvePress { .. } => {
                 self.session.pane.gesture = true;
                 self.view_event(View::Pane, event);
             }
-            CanvasEvent::GestureEnd | CanvasEvent::GridRelease { .. } | CanvasEvent::GridCancel { .. } => {
+            CanvasEvent::GestureEnd
+            | CanvasEvent::GridRelease { .. }
+            | CanvasEvent::GridCancel { .. }
+            | CanvasEvent::CurveRelease { .. }
+            | CanvasEvent::CurveCancel { .. } => {
                 self.session.pane.gesture = false;
                 self.view_event(View::Pane, event);
             }
@@ -322,12 +336,15 @@ impl App {
             }
             // The cell the keys are on in a step grid, for the screen
             // reader, as on the canvas.
-            CanvasEvent::CellFocused(_) => self.view_event(View::Pane, event),
+            CanvasEvent::CellFocused(_) | CanvasEvent::KeyFocused(_) | CanvasEvent::CurveFocused(_) => {
+                self.view_event(View::Pane, event)
+            }
             // The pane shows the tile's grids at the canvas's scroll.
             CanvasEvent::GridScrolled { .. }
             | CanvasEvent::GridLetGo
             | CanvasEvent::AppListPicked { .. }
-            | CanvasEvent::GridCurrent { .. } => self.view_event(View::Pane, event),
+            | CanvasEvent::GridCurrent { .. }
+            | CanvasEvent::OpenLarger { .. } => self.view_event(View::Pane, event),
             CanvasEvent::Edit(event) => self.edit_event(event),
             // The pane's camera moved, as its zoom follows the canvas's. The
             // pointer may be over another cell now, so an expose drag works
@@ -342,10 +359,17 @@ impl App {
             CanvasEvent::TabOut { .. }
             | CanvasEvent::ButtonPressed { .. }
             | CanvasEvent::ButtonReleased { .. }
+            | CanvasEvent::KeyDown { .. }
+            | CanvasEvent::KeyUp { .. }
+            | CanvasEvent::KeyLatch { .. }
+            | CanvasEvent::KeysUnlatch { .. }
+            | CanvasEvent::KeysOctave { .. }
             | CanvasEvent::SetControl { .. }
             | CanvasEvent::SetValue { .. }
             | CanvasEvent::GridEdit { .. }
+            | CanvasEvent::CurveEdit { .. }
             | CanvasEvent::TypedValue { .. }
+            | CanvasEvent::TypedPart { .. }
             | CanvasEvent::TypedFieldChanged
             | CanvasEvent::ButtonArrow { .. }
             | CanvasEvent::ResetControl { .. }
@@ -386,7 +410,8 @@ impl App {
             | CanvasEvent::ReadFace { .. }
             | CanvasEvent::HandleFocused(_)
             | CanvasEvent::FaceDoubleClicked { .. }
-            | CanvasEvent::FacesSimplified(_) => {}
+            | CanvasEvent::FacesSimplified(_)
+            | CanvasEvent::IconsView(_) => {}
         }
     }
 
@@ -417,7 +442,14 @@ impl App {
             (area.width * self.pane_zoom()).ceil() + style::scroll_gutter()
         });
         let window = self.window_now.size.width.max(style::WINDOW_MIN.width);
-        let beside = window - style::RIGHT_COLUMN_WIDTH - 2.0 * style::RULE - style::CANVAS_MIN;
+        // The pane's one rule, and the sidebar while it is open: it has no
+        // rule of its own (visual-system.md, The sidebar).
+        let column = if self.sidebar_open {
+            style::RIGHT_COLUMN_WIDTH
+        } else {
+            0.0
+        };
+        let beside = window - column - style::RULE - style::CANVAS_MIN;
         panel.min((window / 2.0).floor()).min(beside).max(style::PANE_MIN)
     }
 

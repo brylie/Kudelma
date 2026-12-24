@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data:">
+<title>Acoustic review · Private listening</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:2rem;max-width:1180px;background:#f6f5f0;color:#1b332f;font:16px/1.5 system-ui}
+main,aside{background:white;border:1px solid #d5dad6;padding:1.4rem;border-radius:17px;margin-top:1rem}
+h1,h2,h3{letter-spacing:-.03em;line-height:1.15;margin:.45em 0}
+h1{font-size:clamp(2rem,4vw,3rem)}
+p{max-width:83ch;margin:.5rem 0 1rem}
+small{display:block;color:#465952;overflow-wrap:anywhere}
+button,select{border:1px solid #aeb9b5;padding:.5rem .85rem;font:inherit;color:inherit;background:white;border-radius:8px;max-width:100%;margin:.2rem .25rem .2rem 0;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#e2eee8}
+button.primary{color:white;background:#22594e}
+button:disabled{opacity:.55}
+:focus-visible{outline:3px solid #d65900;outline-offset:2px}
+#progress{width:100%;accent-color:#216151}
+#blind[hidden], [hidden]{display:none}
+#status{min-height:1.5em;color:#435852}
+.track{border-left:5px solid var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:1rem}
+.scroll{overflow:auto}
+table{width:100%;font-size:.92rem;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{text-align:right;border-bottom:1px solid #dde4de;padding:.45rem;min-width:5rem}
+th:first-child{text-align:left;overflow-wrap:anywhere}
+.bar{margin-top:4px;height:7px;background:#e8ebe8}
+.bar div{height:100%;background:var(--ink)}
+canvas{width:100%;display:block}
+#curves{margin:0 0 1.5rem}
+#curvetrace,#bandmotion{cursor:crosshair;margin:.75rem auto}
+#moment,#bandat{vertical-align:middle;width:min(78%,50rem);accent-color:#216151}
+#readout,#bandpoint{display:block;font-variant-numeric:tabular-nums;margin:.45rem 0}
+#which span{display:inline-block;padding:0 .6rem}
+#rhythm td{white-space:nowrap}
+summary{cursor:pointer;font-weight:bold}
+#envelopes{margin:1rem 0}
+#envelopes summary{font-size:1.2rem}
+#envelopes canvas{max-width:900px;margin:1rem auto}
+#envelopes h3{margin-top:1.25rem}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem}
+@media(max-width:600px){body{padding:.75rem}main,aside{padding:.8rem}td,th{padding:.25rem}}
+</style>
+</head>
+<body>
+<header>
+<small>PRIVATE · LOCAL AUDIO · Start at low volume</small>
+<h1>Acoustic review</h1>
+<!-- map link -->
+<small id="build"></small>
+<nav aria-label="Listening choices">
+<label>Set <select id="group"></select></label>
+<label>Clip <select id="pick"></select></label>
+<button id="prev">Previous</button><button id="next">Next</button>
+</nav>
+</header>
+<main>
+<h2 id="title"></h2>
+<p id="note"></p>
+<div id="choices"></div>
+<div id="blind" hidden><button id="a">A</button><button id="b">B</button>
+<button id="reveal">Reveal</button></div>
+<input type="range" min="0" max="1" step=".001" value="0" id="progress" aria-label="Seek in seconds">
+<small id="time"></small>
+<button class="primary" id="play">Play</button>
+<button id="stop">Stop</button>
+<button id="sequence">Play in order</button>
+<span id="pair"><label>Compare <select id="first"></select></label><label> with <select id="second"></select></label></span>
+<button id="shuffle">Shuffle A/B</button>
+<label><input type="checkbox" id="loop"> Loop selection</label>
+<div id="cues"></div>
+<p id="status" role="status"></p>
+<small id="gain"></small>
+</main>
+<aside id="charts">
+<section id="curves" hidden>
+<h2>How the levels move</h2>
+<p id="which"></p>
+<label>View <select id="alignment">
+<option value="shape">Shape from each peak</option>
+<option value="raw">Original levels in dBFS</option>
+</select></label>
+<label>Time <select id="span">
+<option value="all">Whole note</option>
+<option value="start">First 250 ms</option>
+<option value="overlap">Shared sound</option>
+<option value="late">Later half</option>
+<option value="region">Selected stretch</option>
+<option value="zoom">500 ms around the cursor</option>
+</select></label>
+<label><input type="checkbox" id="trend" checked> Slow bend</label>
+<canvas id="curvetrace" width="1200" height="542" role="img" aria-label="Levels and difference in dB over time. Use the reading slider for values."></canvas>
+<label>Read <input id="moment" type="range" min="0" step="1" value="0"></label>
+<output id="readout" for="moment"></output>
+<small>Click a point or step through with the arrow keys. RMS over 60 ms follows the body. The separate 5 ms reading starts at the cursor. A gap means a window is incomplete or a track is more than 48 dB down. The levels are before playback gain.</small>
+<section id="bandchange" hidden>
+<h3>Which bands change</h3>
+<label>Band <select id="pathband"></select></label>
+<label>Reading <select id="bandunits">
+<option value="shape">Shape from the whole note’s peak</option>
+<option value="level">Original level in dBFS</option>
+<option value="share">Share of this window</option>
+</select></label>
+<p id="maplabels"></p>
+<canvas id="bandmotion" width="1200" height="760" role="img" aria-label="Signed differences for every band above the two curves for the selected band. Use Band and Read band to inspect each value."></canvas>
+<label>Read band <input id="bandat" type="range" min="0" step="1" value="0"></label>
+<output id="bandpoint" for="bandat"></output>
+<small>Click a row to see its two curves. Each row uses its own window. The time is the centre of that window. A thin stripe means only the track of that colour has a reading. The colour reaches its limit at 12 dB. The numbers keep the full difference. Change Time above to zoom. The file band-curves.csv keeps all the readings.</small>
+</section>
+<h3>When each sound falls</h3>
+<div id="falls" class="scroll"></div>
+<small>Times in ms from onset. A positive difference means the first is later. A dash means the recording does not stay below the level for 50 ms at the end.</small>
+<h3>Swells and ripples</h3>
+<label>Stretch <select id="region"></select></label>
+<div id="rhythm" class="scroll"></div>
+<small>Near peak keeps both levels within 10 dB of their peaks. The fade starts after both last falls through that level. Choose Selected stretch to see that part alone.</small>
+<small>The span covers the middle 80% of levels. Ripple is the RMS difference from the slow bend. A rate needs at least 2½ cycles. Depth measures the peak of that wave. Each percentage is its own fit to the ripple. A rate in the difference can also come from a timing shift.</small>
+</section>
+<section id="movement">
+<h2>How much the tone changes</h2>
+<p>10th to 90th percentile span in dB. Eleven 80 ms windows step by 40 ms from 120 to 600 ms after onset. H2 to H6 are relative to the fundamental. Larger spans mean more variation. A dash means insufficient evidence.</p>
+<div id="motion" class="scroll"></div>
+<small id="reasons"></small>
+</section>
+<div id="plots" class="grid"></div>
+<h3>Levels before playback gain</h3>
+<div id="levels" class="scroll"></div>
+<h3>Texture from the onset</h3>
+<div id="texture" class="scroll"></div>
+<details id="envelopes" hidden>
+<summary>Attack, body and tail by frequency band</summary>
+<p>Choose a band to follow a blow or a ringing tone. Levels use the whole sound over its first 80 ms as zero. A dash means too little sound, time or frequency resolution. The room can contribute to the tail.</p>
+<p>For a known pitch, the last bands follow multiples of the note. They include nearby noise and ringing tones.</p>
+<label>Band <select id="band"></select></label>
+<label>Measure <select id="measure">
+<option value="level_db">Level · dB</option>
+<option value="share_percent">Share of this window · %</option>
+<option value="spread_percent">Spread in band · %</option>
+<option value="above_median_db">Peak above median · dB</option>
+<option value="peak_hz">Strongest frequency · Hz</option>
+</select></label>
+<h3>Same time from onset</h3>
+<small id="bandNote"></small>
+<div id="bandPlot"></div>
+<div id="bandTable" class="scroll"></div>
+<h3>Timing in this band</h3>
+<small>Peak is the centre of the loudest moving window. Falls start from that peak. Timing is less certain for low tones, which need a wider window.</small>
+<div id="bandTimes" class="scroll"></div>
+<h3>Where each sound settles and fades</h3>
+<small>These estimates follow the whole sound. Each level in the selected band covers the attack or the first 250 ms at most of the body or tail. A held note may have no tail. A short strike may have no clear body.</small>
+<div id="parts" class="scroll"></div>
+</details>
+<details><summary>Inputs and measurements</summary><pre id="details"></pre></details>
+</aside>

@@ -4,6 +4,7 @@
 use super::*;
 use crate::inspector::Inspector;
 use loom_host_desktop::audio_file::amount_text;
+use loom_modules::{osc, test_modules};
 
 /// The amount line of patch info.
 fn patch_line(app: &App) -> Option<String> {
@@ -48,7 +49,7 @@ fn a_module_with_an_audio_slot_shows_the_patch_amount() {
         module_line(&mut app, module).as_deref(),
         Some("Patch audio: 0 MB of 10 MB")
     );
-    let other = app.session.controller.add_module("test.data").unwrap();
+    let other = app.session.controller.add_module(&test_modules::DATA).unwrap();
     app.commit();
     load(&mut app, other, 0, &kick(&dir));
     let loaded = format!("Patch audio: {}", counted(&app));
@@ -72,7 +73,7 @@ fn a_module_with_an_audio_slot_shows_the_patch_amount() {
         Some(format!("Patch audio: {}", counted(&app)))
     );
 
-    let sine = app.session.controller.add_module("loom.osc.sine").unwrap();
+    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
     app.commit();
     assert_eq!(module_line(&mut app, sine), None);
 }

@@ -12,16 +12,25 @@
 //! that does not settle the grid first: every other edit runs the settle
 //! hub, which sends what waits, or ends a held step, before it begins.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
+)]
+
 use crate::App;
 use crate::alerts::Cause;
 use crate::edits::{ClickEvent, ClickGroup, GridCell};
 use loom_canvas::{GridAttribute, GridEdit};
-use loom_core::{DataKind, LaneKind, LoomError, ModuleId, Pattern, RawData, SlotData, Step};
+use loom_core::{DataKind, LaneKind, LoomError, ModuleId, Pattern, RawData, SlotData, Step, WidgetKind};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 #[cfg(test)]
 mod tests;
+
+/// What the status line and the larger view say of a keys grid with every
+/// note off (panel-widgets.md, Step grid, Layouts, Keys).
+pub(crate) const NO_NOTES: &str = "No notes in the scale.";
 
 /// What the status line says while a value waits for room in the engine's
 /// queue: a pattern, or a commit of the graph.
@@ -34,7 +43,7 @@ pub(crate) const NOT_MADE: &str = "The last pattern change was not made. The aud
 /// so a refusal of one frame does not flash it.
 pub(crate) const LIVE_BUSY_AFTER: Duration = Duration::from_millis(250);
 
-/// The pattern slot a press edits, and its newest value.
+/// The pattern or curve slot a press edits, and its newest value.
 #[derive(Debug, Clone)]
 pub(crate) struct Unsent {
     /// The module whose slot it is: the slot's part, for a grid drawn on a
@@ -42,9 +51,9 @@ pub(crate) struct Unsent {
     pub(crate) module: ModuleId,
     /// The slot's index.
     pub(crate) slot: usize,
-    /// The newest pattern, as the grid draws it: the slot's default when
-    /// the value is the slot at its default.
-    pub(crate) pattern: Arc<Pattern>,
+    /// The newest pattern or curve, as its widget draws it: the slot's
+    /// default when the value is the slot at its default.
+    pub(crate) drawn: SlotData,
     /// What is sent: the pattern, or after Escape the slot as the press
     /// found it.
     pub(crate) value: SlotData,
@@ -59,11 +68,16 @@ pub(crate) struct Unsent {
 impl Unsent {
     /// The edited pattern `pattern` of `module`'s slot `slot`.
     pub(crate) fn edit(module: ModuleId, slot: usize, pattern: Arc<Pattern>) -> Self {
+        Self::of(module, slot, SlotData::Pattern(pattern))
+    }
+
+    /// The edited pattern or curve `data` of `module`'s slot `slot`.
+    pub(crate) fn of(module: ModuleId, slot: usize, data: SlotData) -> Self {
         Self {
             module,
             slot,
-            value: SlotData::Pattern(pattern.clone()),
-            pattern,
+            value: data.clone(),
+            drawn: data,
             raw: None,
             refused: None,
         }
@@ -81,6 +95,20 @@ pub(crate) struct Start {
     data: SlotData,
     /// The slot's text from a newer build, if it had one.
     raw: Option<RawData>,
+}
+
+/// What the slot of a grid that shows one of several sets held, before an
+/// undo or a redo.
+#[derive(Debug, Clone)]
+pub(crate) struct SetPattern {
+    /// The module.
+    module: ModuleId,
+    /// The tile that draws the grid.
+    tile: u32,
+    /// The grid's index in its panel's widgets.
+    widget: usize,
+    /// The slot's pattern.
+    pattern: Arc<Pattern>,
 }
 
 /// A step grid's edit in progress. It lives in the patch session, so New
@@ -110,21 +138,40 @@ impl GridSend {
         self.unsent.as_ref()?.refused.map(|(before, _)| before)
     }
 
-    /// The newest pattern, of whichever slot, while the engine does not
-    /// have it: what its grid draws.
+    /// The newest pattern or curve, of whichever slot, while the engine
+    /// does not have it: what its widget draws.
     pub(crate) fn newest_any(&self) -> crate::data_widgets::Newest<'_> {
         self.unsent
             .as_ref()
-            .map(|unsent| (unsent.module, unsent.slot, &unsent.pattern))
+            .map(|unsent| (unsent.module, unsent.slot, &unsent.drawn))
     }
 
     /// The newest pattern of `module`'s slot `slot`, if one is not in the
     /// engine yet: what the grid draws.
     pub(crate) fn newest(&self, module: ModuleId, slot: usize) -> Option<&Arc<Pattern>> {
-        self.unsent
+        match &self
+            .unsent
             .as_ref()
-            .filter(|unsent| unsent.module == module && unsent.slot == slot)
-            .map(|unsent| &unsent.pattern)
+            .filter(|unsent| unsent.module == module && unsent.slot == slot)?
+            .drawn
+        {
+            SlotData::Pattern(pattern) => Some(pattern),
+            _ => None,
+        }
+    }
+
+    /// The newest curve of `module`'s slot `slot`, if one is not in the
+    /// engine yet: what the curve draws.
+    pub(crate) fn newest_curve(&self, module: ModuleId, slot: usize) -> Option<&Arc<loom_core::Curve>> {
+        match &self
+            .unsent
+            .as_ref()
+            .filter(|unsent| unsent.module == module && unsent.slot == slot)?
+            .drawn
+        {
+            SlotData::Curve(curve) => Some(curve),
+            _ => None,
+        }
     }
 }
 
@@ -257,20 +304,11 @@ impl App {
         if !self.session.data_widgets.scroll(tile, widget, first) {
             return;
         }
-        let Some((module, _)) = self.grid_slot(tile, widget) else {
-            return;
-        };
-        let across = self.session.controller.graph().node(module).and_then(|node| {
-            match node.descriptor.panel.widgets.get(widget)?.kind {
-                loom_core::WidgetKind::Grid { spec } => Some(usize::from(spec.across)),
-                _ => None,
-            }
-        });
-        let first = self.session.data_widgets.views().first(tile, widget);
+        let shown = self.session.data_widgets.in_view(tile, widget);
         let menu = self.overlays.tile_menu().map(|(at, _)| at) == Some(tile)
             && self.overlays.tile_menu_widget() == Some(widget);
-        if let (true, Some((_, step)), Some(across)) = (menu, self.overlays.tile_menu_cell(), across)
-            && !(first..first + across).contains(&step)
+        if let (true, Some((_, step))) = (menu, self.overlays.tile_menu_cell())
+            && !shown.contains(&step)
         {
             self.overlays.close_tile_menu();
         }
@@ -279,6 +317,7 @@ impl App {
     /// What lane `lane` of the step grid `widget` on `tile` holds.
     pub(crate) fn grid_lane_kind(&self, tile: u32, widget: usize, lane: usize) -> Option<LaneKind> {
         let (module, slot) = self.grid_slot(tile, widget)?;
+        let lane = self.session.data_widgets.slot_lane(tile, widget, lane);
         let node = self.session.controller.graph().node(module)?;
         match node.descriptor.data[slot].kind {
             DataKind::Pattern(pattern) => pattern.lanes.get(lane).copied(),
@@ -309,6 +348,19 @@ impl App {
         Some((pattern, default))
     }
 
+    /// What `module`'s slot `slot` plays at its default: what Escape puts
+    /// back when the press found the slot holding nothing.
+    fn slot_default(&self, module: ModuleId, slot: usize) -> Option<SlotData> {
+        let node = self.session.controller.graph().node(module)?;
+        Some(match SlotData::played_default(&node.descriptor.data[slot]) {
+            SlotData::Empty => match node.descriptor.data[slot].kind {
+                DataKind::Curve(_) => SlotData::Curve(Arc::new(loom_core::Curve::straight())),
+                _ => SlotData::Pattern(Arc::new(Pattern::empty())),
+            },
+            data => data,
+        })
+    }
+
     /// Applies an event to the step grid's click group: ends or opens the
     /// gesture as the group says, then keeps the group's new state. A step
     /// ends only after its last value is sent, so the step records it.
@@ -330,10 +382,22 @@ impl App {
     /// A press on a step grid's cell: its step starts, or joins the
     /// click before it.
     pub(crate) fn grid_press(&mut self, cell: GridCell, again: bool) {
+        let slot = self.grid_slot(cell.tile, cell.widget);
+        self.press_slot(cell, again, slot);
+        // The press keeps the lane it began on, whatever becomes active.
+        if self.session.data_widgets.hold_lane(cell.tile, cell.widget, again) {
+            self.refresh_grids();
+        }
+    }
+
+    /// A press on the data widget at `cell`, which edits `found`, the
+    /// module and the slot: its step starts, or joins the click before it,
+    /// and the slot as the press finds it is kept, for Escape.
+    pub(crate) fn press_slot(&mut self, cell: GridCell, again: bool, found: Option<(ModuleId, usize)>) {
         // An arrow key still held in another view has a step of its own.
         self.arrow_event(crate::edits::ArrowEvent::End);
         self.click_event(ClickEvent::Press { cell, again });
-        let Some((module, slot)) = self.grid_slot(cell.tile, cell.widget) else {
+        let Some((module, slot)) = found else {
             return;
         };
         let node = self.session.controller.graph().node(module);
@@ -398,21 +462,15 @@ impl App {
             };
             self.click_event(ClickEvent::Press { cell, again: false });
         }
+        // The canvas counts the lanes it draws; the slot may hold more.
+        let lane = self.session.data_widgets.slot_lane(tile, widget, edit.lane());
         if let Some((pattern, default)) = self.grid_pattern(module, slot)
-            && let Some(next) = edited(&pattern, &default, edit, shows)
+            && let Some(next) = edited(&pattern, &default, &edit.in_lane(lane), shows)
         {
-            let refused = self.session.grid.unsent.as_ref().and_then(|unsent| unsent.refused);
-            self.set_unsent(Some(Unsent {
-                refused,
-                ..Unsent::edit(module, slot, Arc::new(next))
-            }));
-            if moving {
-                if !self.session.grid.frame_asked {
-                    self.session.grid.frame_asked = true;
-                    self.effect(loom_ui::Effects::after_draw(crate::Message::SendGrid));
-                }
-            } else {
-                self.send_grid();
+            let had_notes = !self.session.data_widgets.no_notes(tile, widget);
+            self.put_unsent(module, slot, SlotData::Pattern(Arc::new(next)), moving);
+            if had_notes && self.session.data_widgets.no_notes(tile, widget) {
+                self.say_no_notes(module, widget);
             }
         }
         if bare {
@@ -422,11 +480,32 @@ impl App {
         }
     }
 
+    /// Makes `data` the newest value of `module`'s slot `slot`, which its
+    /// widget draws at once, and sends it: after the next frame for a move
+    /// of a drag, at once for anything else. A refusal the value before it
+    /// met stays, so the wait is timed from the first.
+    pub(crate) fn put_unsent(&mut self, module: ModuleId, slot: usize, data: SlotData, moving: bool) {
+        let refused = self.session.grid.unsent.as_ref().and_then(|unsent| unsent.refused);
+        self.set_unsent(Some(Unsent {
+            refused,
+            ..Unsent::of(module, slot, data)
+        }));
+        if moving {
+            if !self.session.grid.frame_asked {
+                self.session.grid.frame_asked = true;
+                self.effect(loom_ui::Effects::after_draw(crate::Message::SendGrid));
+            }
+        } else {
+            self.send_grid();
+        }
+    }
+
     /// The press on a step grid let go: the newest pattern is sent, and
     /// the step stays open for the double-click window after a click.
     pub(crate) fn grid_release(&mut self, moved: bool, hold_for: Duration) {
         self.session.grid.start = None;
         self.send_grid();
+        self.let_lane_go();
         let hold = (!moved).then(|| self.clock.now() + hold_for);
         let waiting = self.session.grid.waiting();
         self.click_event(ClickEvent::Release { hold, waiting });
@@ -449,9 +528,12 @@ impl App {
     /// once, before the engine has it.
     pub(crate) fn refresh_grids(&mut self) {
         let session = &mut self.session;
-        session
-            .data_widgets
-            .refresh(&session.controller, &session.hierarchy, session.grid.newest_any());
+        session.data_widgets.refresh(
+            &session.controller,
+            &session.hierarchy,
+            session.grid.newest_any(),
+            &session.lights,
+        );
     }
 
     /// Escape during a press on a step grid: the slot goes back to what the
@@ -465,15 +547,15 @@ impl App {
                 node.data(start.slot) == Some(&start.data) && node.raw_data.get(name) == start.raw.as_ref()
             });
             // Nothing reached the patch, so nothing goes back.
-            if !unchanged && let Some((_, default)) = self.grid_pattern(start.module, start.slot) {
-                let pattern = match &start.data {
-                    SlotData::Pattern(pattern) => pattern.clone(),
+            if !unchanged && let Some(default) = self.slot_default(start.module, start.slot) {
+                let drawn = match &start.data {
+                    data @ (SlotData::Pattern(_) | SlotData::Curve(_)) => data.clone(),
                     _ => default,
                 };
                 self.set_unsent(Some(Unsent {
                     module: start.module,
                     slot: start.slot,
-                    pattern,
+                    drawn,
                     value: start.data,
                     raw: start.raw,
                     refused,
@@ -482,8 +564,82 @@ impl App {
             }
             self.refresh_engine_busy();
         }
+        self.let_lane_go();
         let waiting = self.session.grid.waiting();
         self.click_event(ClickEvent::Release { hold: None, waiting });
+    }
+
+    /// Lets go of the lane a press kept, and draws the active one.
+    fn let_lane_go(&mut self) {
+        if self.session.data_widgets.let_lane_go() {
+            self.refresh_grids();
+        }
+    }
+
+    /// The patterns of every grid that shows one of several sets, for
+    /// [`Self::hidden_set_changed`] to compare with after an undo or a redo.
+    pub(crate) fn set_patterns(&self) -> Vec<SetPattern> {
+        let mut patterns = Vec::new();
+        for (id, node) in self.session.controller.graph().nodes() {
+            let tile = crate::surface::drawn_tile(&self.session.hierarchy, id.0);
+            for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
+                let WidgetKind::Grid { spec } = w.kind else { continue };
+                if spec.one_of.is_some()
+                    && let Some((_, slot)) = self.grid_slot(tile, widget)
+                    && let Some((pattern, _)) = self.grid_pattern(id, slot)
+                {
+                    patterns.push(SetPattern {
+                        module: id,
+                        tile,
+                        widget,
+                        pattern,
+                    });
+                }
+            }
+        }
+        patterns
+    }
+
+    /// The name of the one set that differs from `before` while its grid
+    /// shows another, "Scale 2". Nothing on the screen moves then, so the
+    /// status line has to say which one an undo changed. `None` when the
+    /// shown set changed, or more than one did.
+    pub(crate) fn hidden_set_changed(&self, before: &[SetPattern]) -> Option<String> {
+        let mut changed = self.set_patterns().into_iter().flat_map(|now| {
+            let old = (before.iter())
+                .find(|old| (old.module, old.widget) == (now.module, now.widget))
+                .map(|old| old.pattern.clone());
+            (0..Pattern::MAX_LANES)
+                .filter(|&lane| {
+                    (old.as_ref()).is_some_and(|old| {
+                        (0..Pattern::MAX_STEPS).any(|step| old.step(lane, step) != now.pattern.step(lane, step))
+                    })
+                })
+                .map(|lane| (now.module, now.tile, now.widget, lane))
+                .collect::<Vec<_>>()
+        });
+        let (module, tile, widget, lane) = changed.next()?;
+        if changed.next().is_some() || self.session.data_widgets.slot_lane(tile, widget, 0) == lane {
+            return None;
+        }
+        let d = self.session.controller.graph().node(module)?.descriptor;
+        let WidgetKind::Grid { spec } = d.panel.widgets.get(widget)?.kind else {
+            return None;
+        };
+        Some(format!("{} {}", spec.lanes.get(lane)?.label, lane + 1))
+    }
+
+    /// Says what `module` does now that the last note of the set its grid
+    /// `widget` shows went off, once, as it goes: nothing turns a note on
+    /// again but the player (panel-widgets.md, Step grid, Layouts, Keys).
+    fn say_no_notes(&mut self, module: ModuleId, widget: usize) {
+        let node = self.session.controller.graph().node(module);
+        let Some(WidgetKind::Grid { spec }) = node.map(|node| node.descriptor.panel.widgets[widget].kind) else {
+            return;
+        };
+        if !spec.empty.is_empty() {
+            self.alerts.announce(format!("{NO_NOTES} {}", spec.empty));
+        }
     }
 
     /// Each change that gives `module`'s slot `slot` the value `data`: the

@@ -6,7 +6,7 @@ use loom_ui_core::{PointerEvent, ScrollDelta};
 
 /// Every widget of the test modules on the front panel, in Edit.
 fn every_kind() -> Ui {
-    let path = crate::ui_test::example_path("../dev/test-widgets.ron");
+    let path = crate::ui_test::example_path("../../examples/dev/test-widgets.ron");
     let mut app = crate::App::new(crate::Args {
         patch: Some(path),
         test_modules: true,
@@ -56,7 +56,7 @@ fn pointer_changes_no_value(part: usize) {
     assert!(names.len() > 20, "{names:?}");
     let kinds: std::collections::BTreeSet<_> = names.iter().filter_map(|name| name.rsplit_once(", ")).collect();
     let kinds: std::collections::BTreeSet<_> = kinds.into_iter().map(|(_, kind)| kind).collect();
-    for kind in ["knob", "fader", "toggle", "button", "select list", "segmented control"] {
+    for kind in ["knob", "fader", "toggle", "button", "select list"] {
         assert!(kinds.contains(kind), "{kind}: {kinds:?}");
     }
     for (_, name) in names

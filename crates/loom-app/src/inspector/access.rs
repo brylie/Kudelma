@@ -142,6 +142,23 @@ fn patch(rows: &crate::patch_info::PatchRows) -> Item {
         // and its text, and focus, but no SetValue.
         authors(crate::patch_info::authors_part()),
     ];
+    for credit in &rows.credits {
+        use crate::patch_info::credits::{Field, card_id, field_id, remove_id};
+        let key = credit.key;
+        let mut inside: Vec<Item> = Field::ALL
+            .into_iter()
+            .map(|one| field(field_id(key, one), SetText::Credit(key, one)))
+            .collect();
+        inside.push(Item::button(
+            remove_id(key),
+            Some(AppMessage::PatchInfo(Info::RemoveCredit(key))),
+        ));
+        parts.push(Item::group(card_id(key), inside));
+    }
+    parts.push(Item::button(
+        crate::patch_info::credits::add_id(),
+        Some(AppMessage::PatchInfo(Info::AddCredit)),
+    ));
     for (index, tag) in rows.tags.iter().enumerate() {
         let key = ids::part(&panel, "tag").with(tag.as_str());
         parts.push(Item::group(
@@ -199,6 +216,9 @@ fn module(m: &ModuleRows) -> Item {
     }
     parts.extend(displays(&panel, &m.displays));
     for row in &m.buffers {
+        if let Some(table) = &row.table {
+            parts.extend(table_lists(m.id, &panel, row, table));
+        }
         let choose = crate::audio_data::Message::Choose {
             module: m.id,
             index: row.index,
@@ -206,6 +226,17 @@ fn module(m: &ModuleRows) -> Item {
         parts.push(Item::button(
             ids::load_audio(&panel, row.name),
             Some(AppMessage::AudioData(choose)),
+        ));
+    }
+    for row in &m.text_slots {
+        let (module, index) = (m.id, row.index);
+        parts.push(field(
+            ids::text_field(&panel, row.name),
+            SetText::Text { module, index },
+        ));
+        parts.push(Item::button(
+            ids::apply_text(&panel, row.name),
+            Some(AppMessage::Inspector(Message::TextApply { module, index })),
         ));
     }
     for row in &m.tunings {
@@ -397,10 +428,15 @@ fn param_row(module: u32, p: &ParamRow, own: Option<&ExposureRow>) -> Item {
             step,
             control,
             assignments,
+            reach: _,
         } => {
-            parts.push(value_control(module, p, *position, *step, control));
-            if p.field.is_some() {
-                parts.push(field(ids::part(ui, "field"), SetText::Value { module, index }));
+            // A number's value box takes its field's place while a draft is
+            // typed, under the same UI ID (panel-widgets.md, Typing a value).
+            match &p.field {
+                Some(typed) if typed.editing => {
+                    parts.push(field(ids::part(ui, "value"), SetText::Value { module, index }));
+                }
+                _ => parts.push(value_control(module, p, *position, *step, control)),
             }
             if let Some(range) = &p.range {
                 let set = |at: usize| {
@@ -452,6 +488,10 @@ fn value_control(module: u32, p: &ParamRow, position: f32, step: f32, control: &
                     index,
                     spec: Box::new(spec),
                 }),
+                // A value box takes a value as text too, as a typed one
+                // commits, in one undo step (panel-widgets.md, Typing a
+                // value).
+                set_text: p.field.is_some().then_some(SetText::Value { module, index }),
                 groups: true,
                 ..Item::new(id)
             }
@@ -619,15 +659,21 @@ fn modulation(assignments: &[AssignmentRow], ui: &UiId, parts: &mut Vec<Item>) {
                     ..Item::new(ids::part(&key, "polarity"))
                 },
                 // In percent, as the card says it, so the number is what
-                // is heard.
-                Item {
-                    step: (
-                        (a.depth < 1.0).then(|| depth(((percent + 1.0) / 100.0).min(1.0))),
-                        (a.depth > -1.0).then(|| depth(((percent - 1.0) / 100.0).max(-1.0))),
-                    ),
-                    set_number: Some(SetNumber::Depth(id)),
-                    groups: true,
-                    ..Item::new(ids::part(&key, "depth"))
+                // is heard. Its text field takes the box's place while a
+                // draft is typed, under the same UI ID.
+                if a.typing.is_some() {
+                    field(ids::part(&key, "depth"), SetText::Depth(id))
+                } else {
+                    Item {
+                        step: (
+                            (a.depth < 1.0).then(|| depth(((percent + 1.0) / 100.0).min(1.0))),
+                            (a.depth > -1.0).then(|| depth(((percent - 1.0) / 100.0).max(-1.0))),
+                        ),
+                        set_number: Some(SetNumber::Depth(id)),
+                        set_text: Some(SetText::Depth(id)),
+                        groups: true,
+                        ..Item::new(ids::part(&key, "depth"))
+                    }
                 },
                 Item::button(
                     ids::part(&key, "remove"),
@@ -640,3 +686,31 @@ fn modulation(assignments: &[AssignmentRow], ui: &UiId, parts: &mut Vec<Item>) {
 
 #[cfg(test)]
 mod tests;
+
+/// A wavetable slot's Table list and, while a file is loaded, its Frame
+/// length list: a step moves to the next or the last choice, as on any
+/// select (`docs/design/wavetables.md`, Accessibility).
+fn table_lists(module: u32, panel: &UiId, row: &super::BufferRow, table: &crate::audio_data::TableRow) -> Vec<Item> {
+    use crate::audio_data::Message as Audio;
+    let index = row.index;
+    let pick = |choice: usize| AppMessage::AudioData(Audio::Table { module, index, choice });
+    // From file is only shown: a step never lands on it.
+    let tables = loom_core::Builtin::ALL.len();
+    let up = (table.selected + 1 < tables).then(|| pick(table.selected + 1));
+    let down = table.selected.checked_sub(1).map(pick);
+    let mut items = vec![Item {
+        step: (up, down),
+        ..Item::new(ids::table_list(panel, row.name))
+    }];
+    if let Some(lengths) = &table.lengths {
+        let set = |at: usize| {
+            let &length = lengths.lengths.get(at)?;
+            Some(AppMessage::AudioData(Audio::FrameLength { module, index, length }))
+        };
+        items.push(Item {
+            step: (set(lengths.selected + 1), lengths.selected.checked_sub(1).and_then(set)),
+            ..Item::new(ids::frame_length_list(panel, row.name))
+        });
+    }
+    items
+}

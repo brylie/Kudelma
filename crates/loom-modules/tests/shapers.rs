@@ -3,9 +3,9 @@
 //! (`docs/design/shapers.md`, Acceptance criteria). The module's own unit
 //! tests cover the rest.
 
-use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, ProbeKind, create_engine};
+use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, ProbeKind, create_engine, input, output, param};
 use loom_dsp::shaper::Order;
-use loom_modules::register_all;
+use loom_modules::{distort, osc, register_all};
 use std::sync::Arc;
 
 /// An engine at 48 kHz with every built-in module and the safety stage off,
@@ -20,9 +20,13 @@ fn engine() -> EngineParts {
     create_engine(Arc::new(registry), config)
 }
 
-/// `frames` of `module`'s `out`, through a scope probe, in blocks of 64.
+/// `frames` of the Shaper `module`'s `out`, through a scope probe, in
+/// blocks of 64.
 fn capture(parts: &mut EngineParts, module: ModuleId, frames: usize) -> Vec<f32> {
-    let output = parts.controller.output_ref(module, "out").unwrap();
+    let output = parts
+        .controller
+        .output(module, output!(distort::shaper::SHAPER, "out"))
+        .unwrap();
     parts.controller.add_probe(output, ProbeKind::Scope).unwrap();
     parts.controller.commit().unwrap();
     let mut left = [0.0; 64];
@@ -48,19 +52,38 @@ fn bias_patch(curve: f32, harmonic: f32, drive: f32, patched: bool, assigned: bo
     let mut parts = engine();
     let controller = &mut parts.controller;
     // Middle C up an octave and 7.35 semitones: about 1 kHz.
-    let sine = controller.add_module("loom.osc.sine").unwrap();
-    controller.set_param_named(sine, "octave", 1.0).unwrap();
-    controller.set_param_named(sine, "tune", 7.35).unwrap();
-    let shaper = controller.add_module("loom.distort.shaper").unwrap();
-    controller.set_param_named(shaper, "curve", curve).unwrap();
-    controller.set_param_named(shaper, "harmonic", harmonic).unwrap();
-    controller.set_param_named(shaper, "drive", drive).unwrap();
+    let sine = controller.add_module(&osc::SINE).unwrap();
+    controller.set(sine, param!(osc::SINE, "octave"), 1.0).unwrap();
+    controller.set(sine, param!(osc::SINE, "tune"), 7.35).unwrap();
+    let shaper = controller.add_module(&distort::shaper::SHAPER).unwrap();
+    controller
+        .set(shaper, param!(distort::shaper::SHAPER, "curve"), curve)
+        .unwrap();
+    controller
+        .set(shaper, param!(distort::shaper::SHAPER, "harmonic"), harmonic)
+        .unwrap();
+    controller
+        .set(shaper, param!(distort::shaper::SHAPER, "drive"), drive)
+        .unwrap();
     if patched {
-        controller.connect_named(sine, "out", shaper, "in").unwrap();
+        controller
+            .connect_ports(
+                sine,
+                output!(osc::SINE, "out"),
+                shaper,
+                input!(distort::shaper::SHAPER, "in"),
+            )
+            .unwrap();
     }
     if assigned {
         controller
-            .add_assignment_named(sine, "out", shaper, "bias", 1.0)
+            .assign(
+                sine,
+                output!(osc::SINE, "out"),
+                shaper,
+                param!(distort::shaper::SHAPER, "bias"),
+                1.0,
+            )
             .unwrap();
     }
     capture(&mut parts, shaper, 4_800)

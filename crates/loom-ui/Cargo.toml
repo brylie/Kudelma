@@ -67,10 +67,11 @@ zbus = { version = "5.19", default-features = false, features = ["async-io", "bl
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSAccessibility"], optional = true }
 
-# On Windows: SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION). 0.52, the
+# On Windows: SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION) and
+# SPI_GETHIGHCONTRAST. 0.52, the
 # version arboard brings; loom-app uses 0.61 for its own calls.
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-sys = { version = "0.52", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"], optional = true }
+windows-sys = { version = "0.52", features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_Accessibility", "Win32_Foundation"], optional = true }
 
 [features]
 default = ["shell"]

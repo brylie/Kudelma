@@ -1,6 +1,7 @@
 use super::*;
 use crate::descriptor::{ModuleDescriptor, ParamOptions};
 use crate::graph::{Assignment, UnknownModule};
+use crate::param_index;
 
 /// Signals that fade and signals that switch, by type (rule 9).
 #[test]
@@ -204,7 +205,7 @@ fn the_walk_follows_phase_cables_and_stops_at_a_gate() {
     let rest = [((3, 0), (4, 0)), ((4, 0), (5, 0)), ((4, 0), (5, 1))];
     let before = graph(&CHAIN, &[[((1, 0), (3, 0))].as_slice(), &rest].concat());
     let mut after = graph(&CHAIN, &[[((2, 0), (3, 0))].as_slice(), &rest].concat());
-    let level = READER.param_index("level").unwrap();
+    let level = param_index!(READER, "level");
     let assignment = Assignment {
         source: OutputRef {
             module: ModuleId(4),

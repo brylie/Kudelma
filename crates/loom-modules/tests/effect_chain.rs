@@ -2,13 +2,14 @@
 //! abstractions): audio passes through every slot in order, each slot's mix
 //! works on the Linear law, an emptied slot passes its input through, and
 //! at its defaults the chain keeps its input's level. The chain is the one
-//! in `examples/patches/effect-chain.ron`, which a test in `loom-app` keeps
+//! in `patch-library/patches/effect-chain.ron`, which a test in `loom-app` keeps
 //! equal to the built-in file.
 
 use crate::common;
 
 use common::{Note, SAMPLE_RATE, patch_path, render};
-use loom_core::{EngineConfig, OutputSafety, create_engine};
+use loom_core::{EngineConfig, ModuleDescriptor, OutputSafety, create_engine};
+use loom_modules::{dynamics, eq, time};
 use loom_patch::Patch;
 
 const FRAMES: usize = 24_000;
@@ -23,7 +24,7 @@ fn chain(mixes: [f32; 3], edit: impl FnOnce(&mut Patch)) -> Patch {
     let mut patch = common::load_patch(&patch_path("effect-chain.ron"));
     let instance = patch.modules.iter_mut().find(|m| m.id == 5).expect("the chain tile");
     for (n, mix) in mixes.iter().enumerate() {
-        instance.params.insert(format!("effect {} mix", n + 1), *mix);
+        instance.params.insert(format!("effect {} mix", n + 1), (*mix).into());
     }
     edit(&mut patch);
     patch
@@ -31,7 +32,7 @@ fn chain(mixes: [f32; 3], edit: impl FnOnce(&mut Patch)) -> Patch {
 
 /// The plucked saw of the example, through `effects` (kinds with their
 /// values) in series, with no chain: what the chain should equal.
-fn flat(effects: &[(&str, &str)]) -> Patch {
+fn flat(effects: &[(&ModuleDescriptor, &str)]) -> Patch {
     let mut modules = String::from(
         r#"PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
@@ -47,8 +48,9 @@ fn flat(effects: &[(&str, &str)]) -> Patch {
         PatchCable(from: (3, "out"), to: (4, "level")),"#,
     );
     let mut from = (4, "out".to_string());
-    for (n, (kind, params)) in effects.iter().enumerate() {
+    for (n, (descriptor, params)) in effects.iter().enumerate() {
         let id = 10 + n;
+        let kind = descriptor.kind();
         modules.push_str(&format!(
             r#"PatchModule(id: {id}, kind: "{kind}", params: {{{params}}}),"#
         ));
@@ -68,12 +70,12 @@ fn flat(effects: &[(&str, &str)]) -> Patch {
     .unwrap()
 }
 
-const EQ: (&str, &str) = ("loom.filter.eq@1", r#""high_gain": -3.0"#);
-const DYNAMICS: (&str, &str) = (
-    "loom.fx.dynamics@2",
+const EQ: (&ModuleDescriptor, &str) = (&eq::EQ, r#""high_gain": -3.0"#);
+const DYNAMICS: (&ModuleDescriptor, &str) = (
+    &dynamics::DYNAMICS,
     r#""threshold": -12.0, "ratio": 2.0, "output": 1.41254"#,
 );
-const DELAY: (&str, &str) = ("loom.fx.delay-line@1", r#""time": 0.3"#);
+const DELAY: (&ModuleDescriptor, &str) = (&time::DELAY, r#""time": 0.3"#);
 
 /// The left channel of `patch` played with [`NOTE`] in buffers of `block`,
 /// output safety off.

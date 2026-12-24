@@ -28,7 +28,7 @@ struct CableIn {
     @location(0) ends: vec4<f32>,
     @location(1) colour: vec4<f32>,
     // width (world), dashed (0 or 1), minimum width (physical px),
-    // focused (1: full opacity, 0: dimmed by the globals' `dim`).
+    // opacity.
     @location(2) params: vec4<f32>,
 };
 
@@ -88,7 +88,7 @@ fn vs_cable(@builtin(vertex_index) vi: u32, cable: CableIn) -> CableOut {
     result.half_width = half_width;
     result.along = t * length_estimate;
     result.dashed = cable.params.y;
-    result.opacity = select(g.dim, 1.0, cable.params.w > 0.5);
+    result.opacity = cable.params.w;
     return result;
 }
 
@@ -151,11 +151,24 @@ const TAU: f32 = 6.2831853;
 fn fs_arc(v: ArcOut) -> @location(0) vec4<f32> {
     let d = length(v.local);
     var coverage = clamp(v.ring.y + 0.5 - abs(d - v.ring.x), 0.0, 1.0);
-    // Angle clockwise from the top, with y pointing down on screen.
-    let angle = atan2(v.local.x, -v.local.y);
-    let relative = angle - v.angles.x - floor((angle - v.angles.x) / TAU) * TAU;
-    if (relative > v.angles.y) {
-        coverage = 0.0;
+    let sweep = v.angles.y;
+    if (sweep <= 0.0) {
+        discard;
+    }
+    // A whole circle has no ends.
+    if (sweep < TAU - 1e-4) {
+        // Angle clockwise from the top, with y pointing down on screen, then
+        // from the middle of the arc, between minus half a turn and half.
+        let angle = atan2(v.local.x, -v.local.y);
+        let from_middle = angle - v.angles.x - 0.5 * sweep;
+        let away = abs(from_middle - floor(from_middle / TAU + 0.5) * TAU);
+        // How far inside each end's straight edge, in pixels: the nearer
+        // end, then the farther. Each end is smooth over one pixel, as the
+        // curved edges are, and an arc thinner than that fades.
+        let near = d * sin(clamp(0.5 * sweep - away, -0.25 * TAU, 0.25 * TAU));
+        let far = d * sin(clamp(0.5 * sweep + away, -0.25 * TAU, 0.25 * TAU));
+        let ends = clamp(near + 0.5, 0.0, 1.0) + clamp(far + 0.5, 0.0, 1.0) - 1.0;
+        coverage = coverage * max(ends, 0.0);
     }
     if (coverage <= 0.0) {
         discard;

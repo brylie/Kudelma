@@ -10,7 +10,7 @@ use crate::time::MappedKnob;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::blend::{Law, MemberFade};
@@ -136,19 +136,15 @@ pub static REDUCER: ModuleDescriptor = ModuleDescriptor {
         output_level("The level after everything else.", OUTPUT_TOP, GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Reducer::new(config))),
-    panel: Panel::new(
-        11,
-        8,
-        &[
-            Widget::toggle(2, 0, "smooth"),
-            Widget::toggle(6, 0, "dither"),
-            Widget::knob(0, 2, "rate"),
-            Widget::knob(4, 2, "jitter"),
-            Widget::knob(8, 2, "bits"),
-            Widget::knob(2, 5, "mix"),
-            Widget::knob(6, 5, "output"),
-        ],
-    )
+    panel: Panel::new(21, 3, &[
+            Widget::knob(0, 0, "bits"),
+            Widget::toggle(3, 0, "dither"),
+            Widget::knob(6, 0, "rate"),
+            Widget::knob(9, 0, "jitter"),
+            Widget::toggle(12, 0, "smooth"),
+            Widget::knob(15, 0, "mix"),
+            Widget::knob(18, 0, "output"),
+        ])
     .spoken(spoken_line),
     displays: &[],
     data: &[],
@@ -227,13 +223,13 @@ struct Reducer {
 }
 
 impl Reducer {
-    const BITS: usize = REDUCER.param_index("bits").unwrap();
-    const RATE: usize = REDUCER.param_index("rate").unwrap();
-    const JITTER: usize = REDUCER.param_index("jitter").unwrap();
-    const DITHER: usize = REDUCER.param_index("dither").unwrap();
-    const SMOOTH: usize = REDUCER.param_index("smooth").unwrap();
-    const MIX: usize = REDUCER.param_index("mix").unwrap();
-    const OUTPUT: usize = REDUCER.param_index("output").unwrap();
+    const BITS: usize = param_index!(REDUCER, "bits");
+    const RATE: usize = param_index!(REDUCER, "rate");
+    const JITTER: usize = param_index!(REDUCER, "jitter");
+    const DITHER: usize = param_index!(REDUCER, "dither");
+    const SMOOTH: usize = param_index!(REDUCER, "smooth");
+    const MIX: usize = param_index!(REDUCER, "mix");
+    const OUTPUT: usize = param_index!(REDUCER, "output");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = REDUCER.params;

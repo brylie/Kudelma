@@ -1,0 +1,73 @@
+---
+import { readRelease, releasesUrl } from "../lib/releases.js";
+
+const release = readRelease();
+const repo = "https://github.com/brylie/LoomDSP";
+const guide = `${repo}/blob/main/docs/guide/getting-started.md`;
+const packages = [];
+if (release?.mac) {
+  packages.push({
+    system: "macOS", processor: "Apple Silicon", file: release.mac,
+    format: release.mac.name.endsWith(".dmg") ? "DMG" : "ZIP",
+    signature: release.signature,
+  });
+}
+if (release?.linux) {
+  packages.push({
+    system: "Linux", processor: "x86_64", file: release.linux, format: "TAR.GZ",
+  });
+}
+---
+<section id="get" class="wrap" aria-labelledby="download-title">
+  {release && <p class="version">{release.label} · {release.version}</p>}
+  <h2 id="download-title">Get LoomDSP</h2>
+  <p class="lead">Build your own instruments on desktop. Free and open source, with no account or subscription.</p>
+  {release ? (
+    <>
+      <div class="packages">
+        {packages.map(({ system, processor, file, format, signature }) => (
+          <div class="package">
+            <a class="button" href={file.browser_download_url}>
+              Download for {system}<span aria-hidden="true">↓</span>
+            </a>
+            <p>{processor} · {format} · {(file.size / 1_000_000).toFixed(1)} MB</p>
+            {signature && <p>{signature}</p>}
+          </div>
+        ))}
+      </div>
+      <p class="promise">
+        {release.prerelease
+          ? "This is a pre-release. Patches you make with it may stop opening in later versions."
+          : release.beta
+            ? "LoomDSP is in beta. If a patch needs changes in a later version, the release notes explain how to update it."
+            : "Patches saved with this release open in every later release."}
+      </p>
+    </>
+  ) : (
+    <p><a class="button" href={releasesUrl}>See downloads on GitHub ↗</a></p>
+  )}
+  <div class="resources">
+    <a href={`${guide}#install-and-run`}>Installation guide ↗</a>
+    {release && <a href={release.notes}>Release notes ↗</a>}
+    {release && <a href={release.checksums}>SHA-256 checksums ↓</a>}
+    <a href={`${guide}#build-from-source`}>Build from source ↗</a>
+    <a href={`${repo}/issues`}>Report an issue ↗</a>
+  </div>
+</section>
+
+<style>
+  .version { color: var(--accent); margin: 0 0 0.6rem; font-weight: 650; }
+  .packages { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1.5rem; }
+  .package {
+    flex: 1 1 16rem; max-width: 22rem; background: var(--card); padding: 1rem;
+    border-radius: 1rem; border: 1px solid var(--line);
+  }
+  .package .button {
+    display: flex; justify-content: space-between; gap: 0.5rem; align-items: center;
+    font-size: 1rem; padding: 0.75rem 1rem;
+  }
+  .package p { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.95rem; }
+  .package p + p { margin-top: 0.1rem; color: var(--fg); }
+  .promise { max-width: 44rem; }
+  .resources { display: flex; flex-wrap: wrap; gap: 0.55rem 1.35rem; font-size: 0.95rem; }
+</style>

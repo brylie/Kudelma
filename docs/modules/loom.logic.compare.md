@@ -34,8 +34,9 @@ Compares signals A and B: a gate while A is above, below, equal to, or near B, o
 
 ## Panel
 
-14 by 3 grid units.
+13 by 9 grid units.
 
+- Time trace face
 - Select: **Mode** (`mode`)
 - Knob: **Hysteresis** (`hysteresis`)
 - Knob: **Width** (`width`)
@@ -53,6 +54,10 @@ Use Compare to turn a changing signal into a gate. Leave B unconnected to compar
 
 Hysteresis adds a small dead band, so a noisy signal near the threshold does not flicker the gate on and off. In Rises and Falls it means one pulse for each crossing, however noisy the signal.
 
+In music, Compare lets one part of a patch answer another. An [Envelope follower](loom.mod.envelope-follower.md) on a voice and Compare in Falls fire a second voice each time the first fades past a level. Compare in Below on a filter's envelope gives a gate while the filter is closed, so a [Pitch Quantiser](loom.pitch.quantise.md) in On trigger mode changes the note only then, where the change cannot be heard. [Listening Voices](../../patch-library/patches/listening-voices.ron) does both.
+
+To get a gate while a signal is rising, compare it with a slowed copy of itself: the signal on A, the same signal through a [Slew](loom.level.slew.md) on B, in Above. Leave Hysteresis at 0 here. While the signal falls slowly, the Slew follows it exactly, so A equals B, and with any Hysteresis the gate would stay high.
+
 ## Example patch
 
 Triggers an envelope whenever an LFO rises above a fixed threshold.
@@ -64,7 +69,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 2}),
         PatchModule(id: 2, kind: "loom.math.constant@1", params: {"value": 0.5}),
-        PatchModule(id: 3, kind: "loom.logic.compare@1", params: {"mode": 0, "hysteresis": 0.05}),
+        PatchModule(id: 3, kind: "loom.logic.compare@1", params: {"mode": "Above", "hysteresis": 0.05}),
         PatchModule(id: 4, kind: "loom.mod.envelope@1"),
         PatchModule(id: 5, kind: "loom.osc.noise@1"),
         PatchModule(id: 6, kind: "loom.level.amplifier@1"),
