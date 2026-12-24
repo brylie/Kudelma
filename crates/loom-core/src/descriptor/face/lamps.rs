@@ -2,7 +2,7 @@
 //! column): which ports it stands beside, how many are in use, which are
 //! lit, and how it says so.
 
-use crate::descriptor::{DisplayKind, FaceDraw, FaceSpec, ModuleDescriptor};
+use crate::descriptor::{DisplayKind, FaceDraw, FaceSpec, ModuleDescriptor, Widget, WidgetKind};
 
 /// Which cells a lamp column lights, from one display value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,6 +104,40 @@ impl LampsDraw {
 }
 
 impl ModuleDescriptor {
+    /// Checks a light beside output `port`: it is a light, `port` is an
+    /// output, no lamp column covers it, and no other lamp stands there
+    /// (module-faces.md, The lamp column, A lamp beside one jack).
+    pub(crate) fn check_port_lamp(&self, widget: &Widget, port: &str) -> Result<(), String> {
+        if widget.kind != WidgetKind::Light {
+            return Err(format!("only a light stands beside a jack, not beside `{port}`"));
+        }
+        let Some(index) = self.output_index(port) else {
+            return Err(format!("a light stands beside an output: `{port}` is not one"));
+        };
+        if self.panel.widgets.iter().filter(|w| w.beside == Some(port)).count() > 1 {
+            return Err(format!("one lamp beside `{port}`"));
+        }
+        let covered = self.panel.widgets.iter().filter_map(|w| match w.face_spec()?.draws {
+            FaceDraw::Lamps(draw) if draw.outputs => Some(draw.first..draw.first + self.lamp_rows(draw)),
+            _ => None,
+        });
+        for rows in covered {
+            if rows.contains(&index) {
+                return Err(format!("a lamp column covers `{port}`, so no light stands beside it"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The most cells lamp column `draw` can have: its count's top, or
+    /// twelve keys.
+    fn lamp_rows(&self, draw: LampsDraw) -> usize {
+        match draw.cells {
+            LampCells::Count(name) => self.param_index(name).map_or(0, |i| self.params[i].max as usize),
+            LampCells::Keys => LampCells::KEYS,
+        }
+    }
+
     /// Checks a lamp column: its ports, its count, and the displays it
     /// reads.
     pub(crate) fn check_lamps_draw(&self, face: &FaceSpec) -> Result<(), String> {

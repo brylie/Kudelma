@@ -656,7 +656,11 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
     .integer()
     .choices(&["Set/Reset", "Toggle", "Data"])],
     role: ModuleRole::Dsp(|_| Box::new(Memory::default())),
-    panel: Panel::new(9, 3, &[Widget::select(0, 0, "mode"), Widget::light(6, 0, "state")]),
+    panel: Panel::new(
+        6,
+        3,
+        &[Widget::select(0, 0, "mode"), Widget::light(0, 0, "state").beside("out")],
+    ),
     displays: &[DisplaySpec {
         name: "state",
         label: "State",

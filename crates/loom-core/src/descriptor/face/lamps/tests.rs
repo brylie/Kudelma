@@ -153,3 +153,72 @@ fn a_lamp_column_lit_by_a_mask_passes() {
     };
     assert_eq!(check(&FACE, 0, &TWO), Ok(()));
 }
+
+/// Checks a module with these widgets and the `picked` display.
+fn check_widgets(widgets: &'static [Widget]) -> Result<(), String> {
+    ModuleDescriptor {
+        displays: &PICKED,
+        params: &TWO,
+        panel: Panel::new(4, 4, widgets),
+        ..NAMED
+    }
+    .check_panel()
+}
+
+/// A light beside an output's jack passes, and takes no grid place
+/// (module-faces.md, A lamp beside one jack).
+#[test]
+fn a_light_beside_an_output_passes_and_takes_no_room() {
+    static WIDGETS: [Widget; 1] = [Widget::light(0, 0, "picked").beside("high")];
+    assert_eq!(check_widgets(&WIDGETS), Ok(()));
+    let module = ModuleDescriptor {
+        displays: &PICKED,
+        panel: Panel::new(4, 4, &WIDGETS),
+        ..NAMED
+    };
+    assert_eq!(module.widget_size(&WIDGETS[0]), (0, 0));
+}
+
+/// A light beside a jack takes no room, so it overlaps no widget on the
+/// panel, whatever its grid place says.
+#[test]
+fn a_light_beside_a_jack_overlaps_nothing() {
+    static WIDGETS: [Widget; 2] = [
+        Widget::knob(0, 0, "count"),
+        Widget::light(1, 1, "picked").beside("high"),
+    ];
+    assert_eq!(check_widgets(&WIDGETS), Ok(()));
+}
+
+/// Only a light stands beside a jack.
+#[test]
+fn only_a_light_stands_beside_a_jack() {
+    static WIDGETS: [Widget; 1] = [Widget::readout(0, 0, 3, "picked").beside("high")];
+    assert!(check_widgets(&WIDGETS).is_err_and(|e| e.contains("only a light")));
+}
+
+/// A light stands beside an output: not an input, and not a missing port.
+#[test]
+fn a_light_stands_beside_an_output_only() {
+    static INPUT: [Widget; 1] = [Widget::light(0, 0, "picked").beside("cutoff")];
+    static MISSING: [Widget; 1] = [Widget::light(0, 0, "picked").beside("nowhere")];
+    for widgets in [&INPUT, &MISSING] {
+        assert!(check_widgets(widgets).is_err_and(|e| e.contains("is not one")));
+    }
+}
+
+/// One lamp beside a port, and none beside a port a lamp column covers.
+#[test]
+fn a_covered_or_doubled_port_has_no_lamp() {
+    static FACE: FaceSpec = face(&["picked"], &[]);
+    static COVERED: [Widget; 2] = [
+        Widget::face(0, 0, 0, 0, &FACE),
+        Widget::light(0, 0, "picked").beside("high"),
+    ];
+    static TWICE: [Widget; 2] = [
+        Widget::light(0, 0, "picked").beside("high"),
+        Widget::light(0, 0, "picked").beside("high"),
+    ];
+    assert!(check_widgets(&COVERED).is_err_and(|e| e.contains("covers")));
+    assert!(check_widgets(&TWICE).is_err_and(|e| e.contains("one lamp")));
+}

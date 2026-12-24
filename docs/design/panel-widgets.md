@@ -372,6 +372,8 @@ A sunk track with two raised handles, for a low and a high value on the same sca
 
 Implemented. Lights for one-sample triggers are [#114](https://github.com/brylie/LoomDSP/issues/114). A light is 3 × 3 grid units. Its name can stand above it, level with the captions of lists beside it, or below it, level with the captions of knobs beside it: the panel says which. A light never looks like a button: it is small, flat, and has no shadow.
 
+- **Beside a jack:** a light may stand beside an output's jack instead of in its own grid place (`Widget::beside`), drawn as a lamp cell ([module faces, A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). It keeps every rule of a light. The registry refuses it on another kind, beside a port that is not an output, beside a port a lamp column covers, and two lamps beside one port.
+
 ### Readout
 
 **Status:** Implemented on the test modules.
