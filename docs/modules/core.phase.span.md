@@ -41,9 +41,15 @@ None.
 
 ## When to use it
 
-Use Span Phase for anything that should take a number of bars: a filter sweep over 8 bars, a pattern that changes every 4. Its phase is counted from bar 1, so it has the same value at the same place in the song after any stop, jump, or reset.
+Use Span Phase for anything that should take a number of bars: a filter sweep over 8 bars, a pattern that changes every 4. In **Repeat**, its phase is counted from bar 1, so it has the same value at the same place in the song after any stop, jump, or reset.
 
-Trigger fires at the start of each span, and Bar number says which bar of the span plays now, as a count Step Select can read.
+Trigger fires at the start of each span, End where it is over, and Bar number says which bar of the span plays now, as a count Step Select can read.
+
+## One run from a trigger
+
+Set **Mode** to Once for a build that you start yourself: a filter that opens over the 8 bars before a drop. Each trigger in **Start** gives one run, from wherever the song is. The phase rises, **End** fires when the bars are over, and the phase waits at the top. Patch End into the drop.
+
+A run lasts the full number of bars, also when it starts in the middle of one. To start it on a bar line, put [Quantise to Clock](core.clock.quantise.md) before Start. It stops and goes on with the transport, and a return to bar 1 drops it, so a song that starts from the top always sounds the same.
 
 ## Example patch
 

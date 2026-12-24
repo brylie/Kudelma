@@ -297,7 +297,8 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     // Trigger lights (panels.md, Lights for one-sample triggers).
     // Phase Trigger's face has the lamp instead (module-faces.md,
     // Which phase ring is which; #947 plan, question 12).
-    (&[&logic::DIVIDE, &phase::SPAN], &["fired"]),
+    (&[&logic::DIVIDE], &["fired"]),
+    (&[&phase::SPAN], &["fired", "ended"]),
     (&[&clock::QUANTISE], &["waiting", "fired"]),
     (&[&clock::START_RESET], &["run", "started", "stopped", "reset"]),
     (&[&clock::CLOCK], &["fired"]),
