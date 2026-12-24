@@ -84,11 +84,11 @@ Their levels follow the recordings' spectrum, made up for how many modes share e
 
 **The sizzle** is the threshold of the snare wires turned round: the plates hit each other when their swing is larger than the gap the pedal leaves. The swing is the low modes' sum, divided by 0.4: with their levels rising with pitch, a stroke swings them 0.38 to 0.42 as far as when the gap was set, so the plates still meet at the same pedal and stroke. Each hit is a random push on the high modes, so the sizzle rings with the plates' own partials. It rises in 2 ms and falls in 20 ms.
 
-**The chick** is a hiss of contact as the rims meet, with a soft knock. The rims meet over a few milliseconds, so the hiss swells with a time constant of 6 ms and fades with one of 20 ms; in both recordings the chick takes 6 to 30 ms to reach its loudest. The hiss uses the wash's bands, most near 6 kHz. The knock is a short, wide push on every mode, with the closed times, aimed as a stroke on pressed plates. How hard the chick is depends on how far the pedal is ahead of the foot followed 15 ms behind, at the moment it reaches pressed, against the whole way from the plates' first touch to pressed. A whole close in 15 ms or less claps as hard as it can. A close that takes ten times as long, a nudge across the pressed point, or one small step of a controller hardly claps. A quick drummer's close takes about 10 to 20 ms; the number is our own.
+**The chick** is a knock of the whole rim at once, with a tick of contact hiss. The knock is a push on every mode twice as wide as a stick's, so the low modes take more of it, with the closed times, aimed as a stroke on pressed plates. The tick is a fifth of a stick's contact hiss, and it has no click. *Why:* in both recordings the chick takes 6 to 30 ms to reach its loudest, as the rims meet over a few milliseconds, but in blind listens a chick that swells so sounds less real than one that knocks at once. The numbers are our own. How hard the chick is depends on how far the pedal is ahead of the foot followed 15 ms behind, at the moment it reaches pressed, against the whole way from the plates' first touch to pressed. A whole close in 15 ms or less claps as hard as it can. A close that takes ten times as long, a nudge across the pressed point, or one small step of a controller hardly claps. A quick drummer's close takes about 10 to 20 ms; the number is our own.
 
 ### Cost
 
-One voice costs about 0.38% of real time, measured on a busy machine, and 64 voices about 32%, scaled from one voice, over the [limits](physical-instruments.md#limits) of 0.3% and 16%. The pressed hiss and the chick's clap add about 5% to the plain plates. The click, the contact's tuning at each stroke and the wash's fade add a few multiplies a sample. The hi-hat keeps 192 modes at this cost, as fewer modes lose the partials that make it sound like metal. A moving pedal costs the same as a still one. *Why:*
+One voice costs about 0.38% of real time, measured on a busy machine, and 64 voices about 32%, scaled from one voice, over the [limits](physical-instruments.md#limits) of 0.3% and 16%. The pressed hiss adds about 5% to the plain plates. The click, the contact's tuning at each stroke and the wash's fade add a few multiplies a sample. The hi-hat keeps 192 modes at this cost, as fewer modes lose the partials that make it sound like metal. A moving pedal costs the same as a still one. *Why:*
 - The modes are added in sixteen running sums.
 - A mode skips the multiply for a touch when nothing touches the plates, and the term for a push when nothing pushes them.
 - A block of 16 modes that has died away to exactly 0 is skipped until the next push. Neither skip changes a bit of the sound.
@@ -96,7 +96,7 @@ One voice costs about 0.38% of real time, measured on a busy machine, and 64 voi
 - The modes lie where the ear hears partials, so 192 do what 256 did before.
 - Each 16 modes cost about 0.02% of real time. So 0.3% needs about 64 fewer modes, 128 in all. With 176, the octave from 8 to 16 kHz already showed half as many partials as recorded, so the count stays at 192.
 - Size acts at the next stroke, so a moving Size knob tunes nothing between strokes.
-- The pressed hiss and the chick's clap use the wash's five bands, which already run while the plates ring, so they add only a few multiplies a sample. The irregular gaps and levels are set at a stroke, not per sample.
+- The pressed hiss uses the wash's five bands, which already run while the plates ring, so it adds only a few multiplies a sample. The irregular gaps and levels are set at a stroke, not per sample.
 
 A hi-hat is one instrument: each voice is one pair of plates, and a new stroke or a close of the pedal acts on what already rings there, so a stroke never needs a voice of its own. A kit needs one voice, and a patch with several hats a few. So the cost of one voice is the figure that matters, and the 64-voice figure only matters for a patch that plays 64 hats at once.
 
@@ -121,7 +121,7 @@ The model, measured the same way, at strengths 0.3, 0.6 and 1:
 - **Closed:** 5 to 16 clear partials from 4 to 8 kHz and 9 to 12 from 8 to 16 kHz, with a flatness of 0.32 to 0.52. The centre of the ring's spectrum is 7.6 kHz at 0.3, 8.5 kHz at 0.6 and 9.4 kHz at 1. A soft stroke is about 2 kHz brighter than in the recordings, and a hard one inside their range.
 - **Half open** (Pedal 60%): still tonal, 7 to 28 partials an octave, as both hats' loose and quarter-open takes are.
 - **The choke:** 30 dB down 0.18 s after the pedal closes on a hard open stroke, counting the chick's own hiss.
-- **The chick:** 6 ms to its loudest, a flatness of 0.44 to 0.60, and the centre of its ring's spectrum 7.3 kHz.
+- **The chick:** loudest within 1 ms, a flatness of 0.11 to 0.50, and the centre of its ring's spectrum 5.9 kHz. It rings more clear partials than the recordings' chicks.
 
 Ten other plates, drawn with other numbers for the gaps, all keep their strongest partial within 1.7 to 5.4 dB of the fifth strongest, as the recordings' 1.3 to 8.7 dB, so no plate whistles. Three of the ten are more even than the recordings from 2 to 4 kHz (4 to 5 dB from the strongest to the tenth); the plate here, at 8 to 9 dB, is not.
 
@@ -139,7 +139,7 @@ The analysis of the first fit is in the [research snapshot](../research/2026-12-
 - [x] Open, above 500 Hz its partials stand about 10 to 25 dB above their neighbours, as in the two recorded hats (11 to 28 dB), and not as noise. Measured: 14 to 25 dB.
 - [x] Closed, it is a hiss with few clear partials above 4 kHz, as both recorded hats are.
 - [x] On closed plates, a harder stroke rings brighter after it lands.
-- [x] The chick swells over several milliseconds, as the rims meet.
+- [x] The chick is a knock, loudest at once, with no click.
 - [x] Open, the wash dies with the partials: no bare hiss rings on after them.
 - [x] The stick's click is the same sound at every sample rate, and the chick has none.
 - [ ] It meets the [limits](physical-instruments.md#limits) where they apply to an instrument with no pitch.

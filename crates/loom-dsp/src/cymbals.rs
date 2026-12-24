@@ -50,9 +50,9 @@
 //!   those computed, so the wash grows on closed plates, as the cube of how
 //!   pressed they are, and leans brighter for a harder stroke. The wash is a
 //!   stand-in for those modes, chosen for cost: we do not compute them.
-//! - **Closing the pedal claps the plates together: the chick.** The rims
-//!   meet over a few milliseconds, so it is a hiss of contact that swells
-//!   and fades, with a soft knock of the modes. It also stops what rings.
+//! - **Closing the pedal claps the plates together: the chick.** The whole
+//!   rim meets at once: a wide knock of the modes and a short hiss of
+//!   contact. It also stops what rings.
 
 use core::f32::consts::TAU;
 
@@ -538,15 +538,13 @@ const PRESSED_HISS_BANDS: [f32; WASH] = [0.5, 0.5, 1.0, 0.6, 0.25];
 /// the closed ring is brighter for a harder stroke.
 const PRESSED_HISS_LEANS: [f32; WASH] = [0.6, 0.7, 1.0, 1.3, 1.5];
 
-/// The clap of the chick: the time constants of its contact's swell and
-/// fade, in seconds, how loud it hisses in each band of [`WASH`], and how hard its
-/// rims knock the modes. The rims meet over a few milliseconds, so the chick
-/// swells: in both recordings it takes 6 to 30 ms to rise. Our own fit.
-const CLAP_RISES: f32 = 0.006;
-const CLAP_FALLS: f32 = 0.02;
-const CLAP_HISS: f32 = 0.5;
-const CLAP_BANDS: [f32; WASH] = [0.4, 0.8, 1.2, 0.6, 0.25];
-const CLAP_KNOCK: f32 = 0.15;
+/// The chick: how wide its knock is against a stick's touch, how hard it
+/// knocks the modes, and how loud its tick of contact hiss is against a
+/// stick's. Our own numbers: in blind listens a chick that swells, as the
+/// recordings' do, sounds less real than this knock.
+const CHICK_TOUCH: f32 = 2.0;
+const CHICK_KNOCK: f32 = 0.35;
+const CHICK_HISS: f32 = 0.2;
 
 /// A tick of hiss through two band-pass filters.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -646,12 +644,6 @@ pub struct Cymbal {
     /// for the last stroke, and how much of it the pedal lets through.
     hiss: [f32; WASH],
     hissing: f32,
-    /// The chick's contact now, the level it swells toward, and their
-    /// shares of the way in each sample.
-    clap: f32,
-    clap_goal: f32,
-    clap_rises: f32,
-    clap_keeps: f32,
     /// How loud the high modes ring, followed as the plates are, the most it
     /// was lately, and what that keeps at each look.
     high_ring: f32,
@@ -703,10 +695,6 @@ impl Cymbal {
             passing: 0.0,
             hiss: [0.0; WASH],
             hissing: 0.0,
-            clap: 0.0,
-            clap_goal: 0.0,
-            clap_rises: per_sample(CLAP_RISES, rate),
-            clap_keeps: 1.0 - per_sample(CLAP_FALLS, rate),
             high_ring: 0.0,
             high_most: 0.0,
             high_keeps: exact::exp(-(LOOK as f32) / (WASH_HOLD * rate)),
@@ -909,17 +897,16 @@ impl Cymbal {
     /// The plates clap together as the pedal closes, `speed` from 0 to 1.
     fn chick(&mut self, speed: f32) {
         let kind = self.instrument.kind();
-        // The whole rim meets: a soft, wide knock, so the low modes take
-        // more of it, and a hiss of contact that swells.
-        let touch = 4.0 * kind.touch[0];
-        let strength = CLAP_KNOCK * speed * self.even;
+        // The whole rim meets at once: a wider push than a stick's, so the
+        // low modes take more of it, with no click.
+        let touch = CHICK_TOUCH * kind.touch[0];
+        let strength = CHICK_KNOCK * speed * self.even;
         self.mallet.strike(touch, strength, self.rate);
         self.click.quiet();
         // The plates clap as they come to be pressed, so the knock is aimed
         // as at pressed plates.
         self.aim(1.0, 1.0);
-        // The rims meet over a few milliseconds, so their contact swells.
-        self.clap_goal += speed;
+        self.contact.level += CHICK_HISS * kind.contact[1] * LOUD * speed;
     }
 }
 
@@ -1028,16 +1015,13 @@ impl Cymbal {
         self.ringing = flushed(self.ringing + self.ringing_follows * (plates.abs() - self.ringing));
         self.high_ring = flushed(self.high_ring + self.ringing_follows * (high.abs() - self.high_ring));
         let mut out = plates + self.contact.tick(keep, &mut self.seed) + click;
-        self.clap = flushed(self.clap + self.clap_rises * (self.clap_goal - self.clap));
-        self.clap_goal = flushed(self.clap_goal * self.clap_keeps);
-        if self.ringing > 1e-7 || self.clap > 1e-7 {
+        if self.ringing > 1e-7 {
             let level = self.ringing;
-            let clap = self.clap * CLAP_HISS * LOUD;
             // Open, the ring's part of the wash fades as the high modes fall
             // from the most they rang, so it dies with them.
             let ring = 1.0 - self.openness * (1.0 - self.fading);
-            for ((band, hiss), clapped) in self.wash.iter_mut().zip(self.hiss).zip(CLAP_BANDS) {
-                band.level = level * (ring + self.hissing * hiss) + clap * clapped;
+            for (band, hiss) in self.wash.iter_mut().zip(self.hiss) {
+                band.level = level * (ring + self.hissing * hiss);
                 out += band.tick(1.0, &mut self.seed);
             }
         } else {

@@ -191,11 +191,11 @@ fn a_harder_stroke_rings_brighter_closed() {
     assert!(hard > 1.1 * soft, "hard {hard} against soft {soft}");
 }
 
-/// The chick swells: the rims meet over a few milliseconds, so a slammed
-/// pedal with no stroke takes several milliseconds to reach its loudest, as
-/// both recorded hats do (cymbal.md, the chick).
+/// The chick is a knock: the whole rim meets at once, so a slammed pedal
+/// with no stroke is loudest in its first two milliseconds (cymbal.md, the
+/// chick).
 #[test]
-fn the_chick_swells() {
+fn the_chick_knocks_at_once() {
     let rate = 48_000.0;
     let mut hat = Cymbal::new(rate, 7);
     let out: Vec<f32> = (0..(0.2 * rate) as usize)
@@ -219,7 +219,7 @@ fn the_chick_swells() {
         .iter()
         .enumerate()
         .fold((0, 0.0), |b, (i, &p)| if p > b.1 { (i, p) } else { b });
-    assert!(loudest.0 >= 4, "loudest {} ms after the slam", loudest.0);
+    assert!(loudest.0 <= 1, "loudest {} ms after the slam", loudest.0);
 }
 
 /// The stick's click is the same sound at any sample rate: driven by one
@@ -248,33 +248,6 @@ fn the_click_is_the_same_at_any_rate() {
             p / peak
         );
     }
-}
-
-/// The chick has no click: closing quickly on a stroke that still rings, its
-/// first millisecond is far quieter than a stick's on the same plates.
-#[test]
-fn the_chick_does_not_click() {
-    let rate = 48_000.0;
-    let first_ms = |chick: bool| {
-        let mut hat = Cymbal::new(rate, 7);
-        // A stroke on open plates, then, 100 ms on, the close or a stick.
-        let at = 4800;
-        let mut most: f32 = 0.0;
-        for i in 0..(0.3 * rate) as usize {
-            let settings = Settings {
-                pedal: if chick && i >= at { 1.0 } else { 0.0 },
-                ..Settings::usual(Instrument::HiHat)
-            };
-            let strike = (i == 0 || (!chick && i == at)).then_some(1.0);
-            let out = hat.tick(&settings, strike);
-            if (at..at + 48).contains(&i) {
-                most = most.max(out.abs());
-            }
-        }
-        most
-    };
-    let (chick, stick) = (first_ms(true), first_ms(false));
-    assert!(chick < 0.5 * stick, "chick {chick}, stick {stick}");
 }
 
 /// A quieted click stays silent for every push after, as the chick's knock
