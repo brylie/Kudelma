@@ -135,7 +135,7 @@ impl Hierarchy {
 
     /// Every item a panel of `level` has a widget for, by its name and in
     /// the order exposed, and what is known of it: a crossing grid is one
-    /// item under its own name ([`panel_facts`]).
+    /// item under its own name (`panel_facts`).
     pub fn item_facts_at(&self, graph: &Graph, level: &ModulePath) -> Vec<PanelItem> {
         let kinds = LiveKinds::new(self, graph);
         panel_facts(&kinds, level, self.surface_items(level))
