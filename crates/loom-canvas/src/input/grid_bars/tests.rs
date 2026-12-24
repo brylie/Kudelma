@@ -14,15 +14,21 @@ const GRID: usize = 0;
 
 /// A tile with one bars grid of 32 places.
 fn scene() -> Scene {
+    scene_of(32, false)
+}
+
+/// A tile with one bars grid of `steps` places, as a tile draws it or as the
+/// larger view does.
+fn scene_of(steps: u8, larger: bool) -> Scene {
     let grid = GridView {
         layout: GridLayout::Bars { width: 22, height: 7 },
         lanes: vec![GridLaneView {
             label: "Partial".into(),
             form: LaneForm::Values,
         }],
-        across: 32,
-        steps: 32,
-        larger: false,
+        across: steps,
+        steps,
+        larger,
         notes: crate::NoteSet::No,
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
@@ -55,8 +61,9 @@ fn scene() -> Scene {
         inputs: vec![],
         outputs: vec![],
         panel: PanelView {
-            width: 24,
-            height: 10,
+            // Room for the larger view of 64 bars, in four rows of 16.
+            width: if larger { 60 } else { 24 },
+            height: if larger { 60 } else { 10 },
             widgets: vec![widget],
             ..PanelView::default()
         },
@@ -64,16 +71,21 @@ fn scene() -> Scene {
     Scene::new(vec![tile], Vec::new())
 }
 
-/// The first 16 of the 32 levels in use, each at −30 dB.
+/// The first 16 of the levels in use, each at −30 dB.
 fn views() -> DataViews {
+    views_of(16)
+}
+
+/// The first `count` of the levels in use, each at −30 dB.
+fn views_of(count: usize) -> DataViews {
     let gain = 10.0_f32.powf(-1.5);
     let mut views = DataViews::default();
     views.set(
         TILE,
         GRID,
         GridData {
-            lanes: vec![vec![GridCell::new(false, bar_height(gain)); 16]],
-            gains: vec![gain; 16],
+            lanes: vec![vec![GridCell::new(false, bar_height(gain)); count]],
+            gains: vec![gain; count],
             ..GridData::default()
         },
     );
@@ -98,14 +110,16 @@ fn at(canvas: &CanvasModel<'_>, step: usize, height: f32) -> Point {
     Point::new(own.center_x(), crate::data_view::bars::top_of(own, height))
 }
 
-/// Sends a pointer event at `at`, and gives the grid edits it made.
+/// Sends a pointer event at the world point `at`, and gives the grid edits it
+/// made. The first event may move the camera, to show a large tile.
 fn send(canvas: &CanvasModel<'_>, state: &mut CanvasInput, event: PointerEvent, at: Point) -> Vec<GridEdit> {
     let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
     let mut out = Reaction::default();
+    let screen = state.camera.to_screen(at);
     canvas.handle(
         state,
         Some(&Event::Pointer(event)),
-        Some(at),
+        Some(screen),
         bounds,
         Instant::now(),
         &mut out,
@@ -177,6 +191,40 @@ fn nothing_is_drawn_past_the_last_bar() {
     }
     let back = send(&canvas, &mut state, PointerEvent::Moved, at(&canvas, 15, 0.8));
     assert!(near(line(&back).1, (15, 0.8)), "and follows again under the pointer");
+}
+
+/// In the larger view a stroke stays in the row where it starts: past the
+/// row's end, or over another row, it draws no bar of that row, at any number
+/// of bars.
+#[test]
+fn a_stroke_stays_in_its_row_of_the_larger_view() {
+    for steps in [32, 64] {
+        let (scene, views, selected) = (scene_of(steps, true), views_of(usize::from(steps)), BTreeSet::new());
+        let canvas = CanvasModel::new(&scene, &selected).data(&views).in_larger_view();
+        let mut state = state();
+        let pressed = press(&canvas, &mut state, at(&canvas, 14, 0.8));
+        assert_eq!(set(&pressed).0, 14, "the press lands");
+        // Off the right edge, level with the first row.
+        let edge = at(&canvas, 15, 0.8);
+        let off = Point::new(edge.x + 300.0, edge.y);
+        let moved = send(&canvas, &mut state, PointerEvent::Moved, off);
+        assert_eq!(line(&moved).1.0, 15, "{steps} bars: the row's last bar");
+        // On from there, down past the second row and back over its bars.
+        let below = at(&canvas, 20, 0.5);
+        let mut edits = send(&canvas, &mut state, PointerEvent::Moved, Point::new(off.x, below.y));
+        edits.extend(send(&canvas, &mut state, PointerEvent::Moved, below));
+        assert!(!edits.is_empty(), "the first row follows the pointer across");
+        for edit in &edits {
+            let ((from, _), (to, _)) = line(std::slice::from_ref(edit));
+            assert!(from.max(to) < 16, "{steps} bars: {edit:?} reaches the second row");
+        }
+        // A stroke that starts in the second row stays there too.
+        send(&canvas, &mut state, PointerEvent::Released(PointerButton::Left), below);
+        press(&canvas, &mut state, at(&canvas, 17, 0.5));
+        let left = Point::new(at(&canvas, 16, 0.5).x - 300.0, below.y);
+        let moved = send(&canvas, &mut state, PointerEvent::Moved, left);
+        assert_eq!(line(&moved).1.0, 16, "{steps} bars: the row's first bar");
+    }
 }
 
 /// A place above the length takes no press.
