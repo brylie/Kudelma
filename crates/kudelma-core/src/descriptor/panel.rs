@@ -21,7 +21,8 @@ pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
 pub use grid::{
-    BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS,
+    BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, GridUnit, MAX_ACROSS, MAX_BARS, MAX_RING_LANES,
+    MAX_RING_STEPS, SoundingLevel,
 };
 
 /// Most values a select list can offer. A list this long still scrolls and
