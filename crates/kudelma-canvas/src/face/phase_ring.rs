@@ -293,7 +293,10 @@ pub(crate) fn marks(
         } else {
             (output, ring.output_width)
         };
-        arc(centre, outer, [0.0, phase], width, colour, &mut shapes);
+        // An arc would run over the cells it has passed and hide the hits.
+        if picture.steps.is_empty() {
+            arc(centre, outer, [0.0, phase], width, colour, &mut shapes);
+        }
         let from = if picture.two { outer * ring.inner } else { 0.0 };
         // Among cells the hand stops short of them, so it never hides one.
         let to = if picture.steps.is_empty() {

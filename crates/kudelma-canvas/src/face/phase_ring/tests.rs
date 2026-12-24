@@ -322,3 +322,28 @@ fn an_arc_with_no_finite_span_draws_nothing() {
     arc(centre, 20.0, [0.0, 1.0e9], 2.0, Color::WHITE, &mut shapes);
     assert_eq!(shapes.len(), 48, "one turn, in 48 pieces");
 }
+
+/// A ring of steps draws no arc, which would hide the cells it has passed:
+/// its hand and the step it is on show the place.
+#[test]
+fn a_ring_of_steps_has_no_arc_over_its_cells() {
+    let style = &kudelma_style::DARK;
+    let live = RingLive {
+        outer: Some(0.4),
+        step: Some(3),
+        ..RingLive::default()
+    };
+    let arcs = |steps: Vec<bool>| {
+        let picture = RingPicture {
+            reads: true,
+            steps,
+            ..RingPicture::default()
+        };
+        filled(
+            &marks(&layout(false), &picture, &live, true, style),
+            style.roles.phase_text,
+        )
+    };
+    assert_eq!(arcs(vec![true, false, false, true, false]), 0, "cells");
+    assert!(arcs(Vec::new()) > 0, "a plain ring keeps its arc");
+}
