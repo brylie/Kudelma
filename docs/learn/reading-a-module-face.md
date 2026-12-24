@@ -2,7 +2,7 @@
 
 A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the band its inputs sweep, and the handles that move it. Arithmetic modules draw a number line instead, and phase modules a ring. This explainer teaches how to read each, and why each is drawn the way it is.
 
-The spec is [module faces](../design/module-faces.md). The code is `loom-canvas/src/face.rs` (drawing), `loom-app/src/faces.rs` (what a face shows), and each filter's `magnitude_db` in `loom-dsp`.
+The spec is [module faces](../design/module-faces.md). The code is `kudelma-canvas/src/face.rs` (drawing), `kudelma-app/src/faces.rs` (what a face shows), and each filter's `magnitude_db` in `kudelma-dsp`.
 
 ## What the curve is
 
@@ -30,7 +30,7 @@ That is why the handle's height is resonance, not the curve's height. The handle
 
 ## Why the curve is exact, not a sketch
 
-Each curve is drawn from the module's own maths: `magnitude_db` in `loom-dsp` takes the parameters and a frequency and gives the gain the code really applies. A test plays a sine through each filter and checks that what comes out matches the curve. So the face never shows a textbook shape that the module does not have.
+Each curve is drawn from the module's own maths: `magnitude_db` in `kudelma-dsp` takes the parameters and a frequency and gives the gain the code really applies. A test plays a sine through each filter and checks that what comes out matches the curve. So the face never shows a textbook shape that the module does not have.
 
 This matters most near the top of the range. A digital filter's response depends on the sample rate: close to half of it, a bell gets narrower and a cutoff behaves differently from its analogue model ([Filters near half the sample rate](filters-near-half-the-sample-rate.md)). A face drawn from an analogue formula would be wrong there. One drawn from the module's own maths is right, so the curve moves a little when the sample rate changes, as the sound does.
 
@@ -70,7 +70,7 @@ Phase, Clock, Transport, the phase modules, Phase Trigger, and Euclidean Rhythm 
 
 ## The taps face: when a sound comes back
 
-The Delay, the Delay Line, and the All-Pass take a **taps** face, designed in [module faces](../design/module-faces.md#the-taps-face) and built with [#951](https://github.com/brylie/LoomDSP/issues/951). A bare delay line changes when a sound arrives, not which frequencies pass, so its face draws time. (The Delay effect mixes the dry sound with the delayed one, and that mix does change frequency levels: with no feedback and a 0.25 s delay at equal levels, 100 Hz adds up and 102 Hz cancels. Its face still draws time, since time is what its knobs set.) Each face draws a stem for each echo, placed at the time it comes back, and as tall as it is loud. The time axis is logarithmic, as the Time knob is, so 1 ms, 10 ms, 100 ms, and 1 s are evenly spaced.
+The Delay, the Delay Line, and the All-Pass take a **taps** face, designed in [module faces](../design/module-faces.md#the-taps-face) and built with [#951](https://github.com/brylie/Kudelma/issues/951). A bare delay line changes when a sound arrives, not which frequencies pass, so its face draws time. (The Delay effect mixes the dry sound with the delayed one, and that mix does change frequency levels: with no feedback and a 0.25 s delay at equal levels, 100 Hz adds up and 102 Hz cancels. Its face still draws time, since time is what its knobs set.) Each face draws a stem for each echo, placed at the time it comes back, and as tall as it is loud. The time axis is logarithmic, as the Time knob is, so 1 ms, 10 ms, 100 ms, and 1 s are evenly spaced.
 
 - **The All-Pass** passes every frequency at the same level, so a response curve would be a flat line. Its face shows when its echoes arrive instead. With a positive gain, one stem comes at once, below the axis, then echoes above it that fade by the gain. With a negative gain, the first stem stands above the axis, and the echoes alternate above and below it, the first above. At a gain of 0 it is a plain delay: one stem at the time.
 - **The Delay** draws its repeats: with one tap, the first stem at the time, then each later one lower by the feedback, in a dimmer colour. With taps, each repeat has a stem per tap, spread evenly across it: with 4 taps the first stem is at a quarter of the time and the last of the first repeat at the time itself. Small ticks hanging below the axis, shorter than the labelled ones, mark the beat, from a sixteenth note to a bar, so you can see where a repeat falls against the tempo. Time moves the stems along; Feedback is a handle you lift. Reverse and Shimmer change each repeat as it passes, so the face draws only the first stem and a hollow ring where the second would be.

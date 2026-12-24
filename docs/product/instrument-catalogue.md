@@ -1,6 +1,6 @@
 # Instrument Catalogue
 
-The acoustic instruments LoomDSP aims to play, in families, with their playing techniques and the order to build them.
+The acoustic instruments Kudelma aims to play, in families, with their playing techniques and the order to build them.
 
 - **Kind:** living plan. The outcome, the limits, and the way of working are in the [physical instruments specification](../design/physical-instruments.md).
 - **Where the list comes from:** Brylie's research on General MIDI 1 and 2, the Western orchestra, and folk, regional, and historical instruments, given on 2026-12-15. It is sorted here by how the sound is made, as instruments that make sound in the same way share a model.
@@ -38,11 +38,11 @@ Hit or pluck them and let go. The player's movement is short, so these are the s
 
 | Step | Instruments, the first one first | New foundation | Builds on | Used again in |
 |---|---|---|---|---|
-| A1 | **Marimba**, xylophone, vibraphone, glockenspiel | Tuned sets of modes, a mallet with hardness, damping, and even loudness over the range. Its module is the first to go the whole way from the lab to a patch, once its specification is agreed. | The modal bank in `loom-dsp` | A2, A4, B1 (bodies), D1 (hammer), E3, E4 |
+| A1 | **Marimba**, xylophone, vibraphone, glockenspiel | Tuned sets of modes, a mallet with hardness, damping, and even loudness over the range. Its module is the first to go the whole way from the lab to a patch, once its specification is agreed. | The modal bank in `kudelma-dsp` | A2, A4, B1 (bodies), D1 (hammer), E3, E4 |
 | A2 | **Tubular bells**, singing bowl, kalimba, celesta | Modes that are not in tune with each other, pairs that beat, a thumb pluck | A1 | E3, E4 |
 | A3 | **Nylon-string guitar**, harp, steel-string guitar, lute, koto, kora | The string, its stiffness and loss, the place and kind of pluck, and a body | A1 | B1, D1, D2, D3, E6 |
 | A4 | **Timpani**, toms, bass drum, snare, frame and hand drums | A skin, pitch that falls after a hard hit, hand and stick strokes, snares | A1 | E4 |
-| A5 | **Maracas**, shaker, tambourine, sleigh bells, güiro | Clouds of small hits, and a scrape that follows a movement | A1 | Breath and bow noise in B1 and C1 |
+| A5 | **Maracas**, shaker, tambourine, sleigh bells | Clouds of small hits | A1 | Breath and bow noise in B1 and C1 |
 
 **Plays together:** a percussion group with guitar and harp.
 
@@ -146,10 +146,15 @@ Steps D3 and E4 are likely to need recent methods, so they need a check first ([
 - **Elsewhere and earlier:** congas, bongos, timbales, surdo, batá, bombo legüero, cajón, pandeiro, cuíca, djembe, dunun, water drum, darbuka, bendir, daf, bodhrán, tabla, mridangam, pakhawaj, ghatam, kanjira, dhol, dholak, taiko, kendhang, log drums.
 - **Techniques:** centre, edge, and rim; stick, brush, mallet, and hand; open, muted, and slapped; rolls, flams, and ruffs; rim shot and side stick; pressure that bends the pitch; snares and buzzing rings; pedal glissando.
 
-### Shaken and scraped (MT-ACOUS-08)
+### Shaken (MT-ACOUS-08)
 
-- Maracas, shakers, shekere, cabasa, sleigh bells, rattles, rainstick, sistrum, güiro, ratchet, vibraslap, hand claps.
-- **Techniques:** single shakes, rolls, swells, long and short scrapes that follow a movement.
+- Maracas, shakers, shekere, cabasa, sleigh bells, rattles, rainstick, sistrum, vibraslap, hand claps.
+- **Techniques:** single shakes, rolls, swells.
+
+### Scraped (MT-ACOUS-16)
+
+- Güiro, washboard, ratchet.
+- **Techniques:** long and short scrapes that follow a movement, in two directions.
 
 ### Struck strings (MT-ACOUS-09)
 
@@ -189,7 +194,7 @@ Steps D3 and E4 are likely to need recent methods, so they need a check first ([
 
 ## What is left out
 
-- **Synthesizer sounds** of General MIDI (leads, pads, drum machines, drawbar organ) and the theremin and ondes Martenot: LoomDSP patches make them already. They belong in the patch library.
+- **Synthesizer sounds** of General MIDI (leads, pads, drum machines, drawbar organ) and the theremin and ondes Martenot: Kudelma patches make them already. They belong in the patch library.
 - **Sound effects** such as rain, a helicopter, or applause: they are patches too.
 - **Sections** such as "first violins": they are several voices of one instrument ([question 4](../design/physical-instruments.md#questions-the-experiments-answer)).
 - **Sacred and restricted instruments,** until someone from the tradition has been asked.

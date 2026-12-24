@@ -33,18 +33,18 @@ first. The optional download script below fetches recordings only when asked.
 Follow [Build and test](../../CONTRIBUTING.md#build-and-test) first, and
 run from the root of the checkout. The review is Rust code with no other
 tools: the measurements and the page are in
-[loom-analysis](../../crates/loom-analysis/src/review.rs), `loom review`
-plays the engine, and `loom-lab` runs the study of one instrument alone.
+[kudelma-analysis](../../crates/kudelma-analysis/src/review.rs), `kudelma review`
+plays the engine, and `kudelma-lab` runs the study of one instrument alone.
 The two functions give the commands short names for the rest of this guide.
 The first run builds both in release mode.
 
 ```sh
 scratch=$(mktemp -d)
 review() {
-    cargo run --release -q -p loom-cli -- review "$@"
+    cargo run --release -q -p kudelma-cli -- review "$@"
 }
 lab() {
-    cargo run --release -q -p loom-lab -- "$@"
+    cargo run --release -q -p kudelma-lab -- "$@"
 }
 review demo -o "$scratch/demo"
 review compare "$scratch/demo/E5-Steady.wav" "$scratch/demo/E5-Moving.wav" --hz 659.255 -o "$scratch/pair"
@@ -190,33 +190,33 @@ review tour -o "$scratch/before"
 lab drive -o "$scratch/stroke"
 ```
 
-Run the next command in the root of another revision that has `loom
+Run the next command in the root of another revision that has `kudelma
 review`, in the same shell. Keep the earlier directory intact.
 
 ```sh
 review tour --against "$scratch/before" -o "$scratch/after"
 ```
 
-The [tour](../../crates/loom-cli/src/review/tour.rs) renders the 37 choices in
+The [tour](../../crates/kudelma-cli/src/review/tour.rs) renders the 36 choices in
 the review and the current library patches that name acoustic modules.
 Choose **Dry** or **Library** to hear Current and Previous at linked gain.
 Each matching prior WAV is checked against its hash in `tour.json`.
 Compare the recorded patch and events if the inputs changed. A change to
 library music may obscure a model improvement. Other sets are fresh
-diagnostics of the current build. On a revision without `loom review`, use
+diagnostics of the current build. On a revision without `kudelma review`, use
 `compare` with separately rendered WAVs. The tour reads the library from
 `patch-library/patches`; give `--library DIR` to read another folder.
 It reads the recordings of [the shared folder](#the-shared-folder-of-recordings)
-when `LOOM_REFERENCES` or `--references DIR` names it, and runs the same
+when `KUDELMA_REFERENCES` or `--references DIR` names it, and runs the same
 without one.
 
 | Set | What to listen for | Where to check |
 |---|---|---|
-| First listen | Six defaults, six sections and six short pairs. Jump to Viola at 19.2 s, default then trial. Try Endless on Six bowed strings and a quieter güiro on Shaken groove. | Reels use per-voice peaks or per-version phrase RMS. Pair trials can change several controls. The two library edits run on temporary copies. Check for skipped edits in the header. |
+| First listen | Six defaults, six sections and six short pairs. Jump to Viola at 19.2 s, default then trial. Try Endless on Six bowed strings and a quieter shaker on Shaken groove. | Reels use per-voice peaks or per-version phrase RMS. Pair trials can change several controls. The two library edits run on temporary copies. Check for skipped edits in the header. |
 | Dry and Second stroke | Soft, loud, repeated, up a fifth, back home. The second gate runs from 700 to 890 ms. Compare with Endless. | `second_minimum` is the quietest complete 10 ms in 760 to 890 ms. Check `turn_frames` separately. A dip can begin before a turn. |
 | Performance | A long viola bow, CC1 against a flat stroke, or two overlapping keys in Legato and Retrigger modes | Loop each turn. Inspect the 200 ms around it for the minimum and largest adjacent sample step. CC1 moves speed, weight and position together. |
 | Ringing | Repeat the same bar, then test jumps of 7 and 12 semitones with Let ring On. | Compare one voice with the sum of two independent strikes. Compare the first alone against the pair minus the second alone at 720 to 920 ms. Retrigger state can change the second attack too. |
-| Dynamics | One note of each of the 37 choices at velocities 20, 40, 60, 80, 100 and 127, a second apart. Does a harder hand change the colour, or only the volume? | `dynamics.csv` has one row for each note: its peak, the level, brightness and noise share of its first 300 ms from the onset, and the brightness of its first 30 ms, where a harder blow shows first. Each note is measured on a render of its own, from rest. `in_sequence_change_db` is how much louder the same 300 ms are inside the take, where the note follows the softer ones: more than 3 dB from 0 either way, the voice carries something from one note to the next, and the case says so. The header of each case gives the change from the softest to the hardest. A level that does not rise, or a brightness that falls, is worth a look. |
+| Dynamics | One note of each of the 36 choices at velocities 20, 40, 60, 80, 100 and 127, a second apart. Does a harder hand change the colour, or only the volume? | `dynamics.csv` has one row for each note: its peak, the level, brightness and noise share of its first 300 ms from the onset, and the brightness of its first 30 ms, where a harder blow shows first. Each note is measured on a render of its own, from rest. `in_sequence_change_db` is how much louder the same 300 ms are inside the take, where the note follows the softer ones: more than 3 dB from 0 either way, the voice carries something from one note to the next, and the case says so. The header of each case gives the change from the softest to the hardest. A level that does not rise, or a brightness that falls, is worth a look. |
 | Controls | **Jump**: one note at five settings of a control, in equal steps of its travel. Is the change spread over the travel, or all in one step? **Moved**: a violin note held while the wheel takes one control over its whole range, against the same note at rest. **Only at the start of a note**: any bowed voice whose held note does not follow the wheel. | `controls.csv` has one row for each setting of each continuous control that the module shows for each choice, and `control-changes.csv` one row for each control. `most_apart_db` is the largest difference of any setting from the lowest, against the sound itself: below −60 the control changes nothing on one note, and the flag is `no change`. A control that the module hides for an instrument, such as the snares of a tom, is not tested, so a `no change` is a control that is shown and does nothing. The flag is `jump` when the level changes by 3 dB or the brightness by a quarter octave, and one step holds three quarters of all the change. The `moved_` columns are the bowed voices' held note against the same note with the wheel at rest: the difference, the change of level and brightness at the end of the move, and the largest sample step while it moves against the largest of the note at rest, in decibels (empty when either has no step). The page's header counts the controls that change nothing. |
 | Against a recording | A recording of the shared folder, then its voice at velocities 40, 80 and 127, matched in level. Bars and plucks get a short gate. Other voices get a gate based on the recording duration. | `references.csv` has the rise time, and the brightness and noise share of the attack and the body, of the recording and of the voice at all six velocities. Only measures that do not depend on level, and that are read before the shortest note ends, are there: a recording's level is not calibrated to ours. A recording is one player and one instrument, so it places one point. The Iowa recordings are fortissimo. VCSL adds selected single takes and named articulations. Their effort, room and microphone are not matched to the model. The note under each case says whether the recording lies inside the voice's own range. |
 | At the recorded pitch | The same recording against a [string played at its measured pitch](#compare-at-the-recorded-pitch). | `pitch.csv` keeps the measured pitches, the bend and the remaining difference in cents. |
@@ -229,7 +229,7 @@ fields are time in ms, controller and value. Drums and shakers omit pitch.
 Dry tests use normal output safety except for turn telemetry and the bar
 subtraction tests, and the control tests, which compare the engine's own
 numbers. Safety Off still has the engine's final clip. The
-library uses the stereo render of `loom render`. Inspect the unscaled `audio/` files
+library uses the stereo render of `kudelma render`. Inspect the unscaled `audio/` files
 and `tour.json` for the event history. Browser cue boundaries are approximate.
 
 ## Compare at the recorded pitch
@@ -301,7 +301,7 @@ prove which string the player used, or recover the player's gesture.
 
 `lab drive` plays one violin E5 with the body filter mixed in at 0%, at the
 stock 80%, and at 100%. Body 0% still has a cut filter. The
-[probe](../../crates/loom-lab/src/study/drive.rs) plays the bowed string
+[probe](../../crates/kudelma-lab/src/study/drive.rs) plays the bowed string
 directly, with the lab's seed and a gate from frame 4800 to 58800. It stops
 if its stock stroke is not the lab's own render of the note, sample for
 sample. Review the gesture and the defaults if it stops.
@@ -321,11 +321,11 @@ give.
 ## Test one setting across pitches
 
 This optional study needs the fifteen original AIFF files listed in the
-[Iowa manifest](../../crates/loom-analysis/src/review/iowa.json). Check the
+[Iowa manifest](../../crates/kudelma-analysis/src/review/iowa.json). Check the
 [collection terms](https://theremin.music.uiowa.edu/mis.html), credits and
 instrument pages before obtaining the files yourself. Save each `source`
 under its exact `file` name in one private folder outside every checkout,
-and name that folder once in `LOOM_REFERENCES`, in your shell's own
+and name that folder once in `KUDELMA_REFERENCES`, in your shell's own
 settings. Every branch and worktree then reads the same files. Each file has to match the
 listed SHA-256 and 44.1 kHz stereo 24-bit format. Investigate any
 mismatch. Do not silently substitute another take.
@@ -336,10 +336,10 @@ lab fit --gesture -o "$scratch/study"
 
 ### Coverage and gaps
 
-The dry tour covers all 37 solo and section choices. The reference cases are
+The dry tour covers all 36 solo and section choices. The reference cases are
 a smaller starting set. Iowa supplies violin, viola, cello, double bass
-and marimba. VCSL adds bars and bells, plucked strings, drums, shakers and
-scrapers. VCSL room, microphone and processing
+and marimba. VCSL adds bars and bells, plucked strings, drums and
+shakers. VCSL room, microphone and processing
 are not verified, so do not assume an anechoic recording.
 
 The added Iowa strings are loud isolated strokes, not labelled bow changes.
@@ -357,7 +357,7 @@ Set the folder once, for example in `~/.zshrc` or `~/.bashrc`. The path
 is your own choice. Nothing in the repository names it.
 
 ```sh
-export LOOM_REFERENCES="$HOME/loom-references"
+export KUDELMA_REFERENCES="$HOME/kudelma-references"
 ```
 
 Fetch the listed Iowa recordings into this folder. The script checks
@@ -408,9 +408,9 @@ missing  Violin.arco.ff.sulA.E5.stereo.aif  (University of Iowa Electronic Music
 variable, and the tour reads no recording and says so in its header. A
 folder that is named and is not there stops the tour. A
 recording of the list that is a WAV file is read as one; the Iowa AIFF
-files have their own reader. The lists are the [Iowa manifest](../../crates/loom-analysis/src/review/iowa.json),
-the [additional Iowa strings](../../crates/loom-analysis/src/review/iowa-strings.json),
-and the [curated VCSL manifest](../../crates/loom-analysis/src/review/vcsl.json).
+files have their own reader. The lists are the [Iowa manifest](../../crates/kudelma-analysis/src/review/iowa.json),
+the [additional Iowa strings](../../crates/kudelma-analysis/src/review/iowa-strings.json),
+and the [curated VCSL manifest](../../crates/kudelma-analysis/src/review/vcsl.json).
 VCSL files retain their paths under `vcsl/audio`. Missing files are skipped
 in the tour and reported. A different hash stops the comparison.
 The fixed `fit` and `map` retain their Iowa notes and splits. The fit checks the listed Iowa files and uses nine in its search.
@@ -429,9 +429,9 @@ only measured.
 
 The tour reads and plays the left channel of each reference.
 
-The tour includes 22 selected [VCSL](https://versilian-studios.com/vcsl/)
+The tour includes 21 selected [VCSL](https://versilian-studios.com/vcsl/)
 (CC0) takes. Kalimba, glockenspiel, hard and soft vibraphone mallets,
-harp, güiro, shaker, sleigh bells, tambourine, snare, tom and frame drum
+harp, shaker, sleigh bells, tambourine, snare, tom and frame drum
 have one take each. Bass drum has a damped and an open stroke.
 Xylophone, tubular bells and timpani have a soft and a loud take each.
 The hand drum has a soft and a loud take of a real
@@ -520,7 +520,7 @@ used.
 Omit `--gesture` to skip the E5 probe. The study plays the lab's own
 instruments in the same program, and writes the hash of that program in
 each `*-lock.json`.
-Read the [search](../../crates/loom-lab/src/study.rs) and the saved
+Read the [search](../../crates/kudelma-lab/src/study.rs) and the saved
 `.scene` files for the exact candidates. This is a fixed experiment that
 the [instrument lab](../design/instrument-lab.md#the-command) runs. It
 writes no setting into an instrument.
@@ -612,7 +612,7 @@ For marimba, high-band shares often hit that floor. The table keeps them
 visible. The map uses RMS level in the attack (0 to 40 ms) and tail
 (450 to 600 ms), each in dB relative to the body (40 to 200 ms).
 
-[Map generation](../../crates/loom-lab/src/study/sound_map.rs) reads the
+[Map generation](../../crates/kudelma-lab/src/study/sound_map.rs) reads the
 study metadata, saved locks, scenes and WAVs. It checks hashes and control
 identities. Supply a complete local run you trust. Missing, mismatched,
 silent or too-short material can stop the run. `map.json` identifies the
@@ -634,7 +634,7 @@ discusses a future creative interface.
   alone. Common attenuation caps previews at 0.78 peak before 16-bit
   encoding. The 10 ms RMS plot and spectral plots precede playback gain.
   Each spectrum has its own peak. Compare levels separately.
-- For a stable pitch the [motion test](../../crates/loom-analysis/src/review/signals.rs)
+- For a stable pitch the [motion test](../../crates/kudelma-analysis/src/review/signals.rs)
   uses eleven 80 ms windows starting 120 through 520 ms after onset, 40 ms
   apart. It shows the 10th to 90th percentile span of unwindowed RMS in dB
   and each harmonic level relative to H1. A Hann FFT finds the fundamental
@@ -642,7 +642,7 @@ discusses a future creative interface.
   of that multiple. A short note, drift, noise or a missing fundamental
   can invalidate the comparison. Dashes mean unavailable. Do not interpret
   the test on chords, inharmonic bars or a change of note.
-- The [texture table](../../crates/loom-analysis/src/review/texture.rs)
+- The [texture table](../../crates/kudelma-analysis/src/review/texture.rs)
   reads each track from its onset. **Attack ms** is the rise of the 1 ms
   level from a tenth to nine tenths of its highest in the first 300 ms.
   **Bright** is the mean frequency from 80 Hz to 12 kHz weighted by power,
@@ -674,7 +674,7 @@ gain affects that reading. **Shape** sets each smooth peak to zero,
 so a difference of +3 dB means the first track retains 3 dB more of
 its own peak at this instant.
 
-The [curves](../../crates/loom-analysis/src/review/curves.rs) use
+The [curves](../../crates/kudelma-analysis/src/review/curves.rs) use
 the same mono channel as the spectra. In `curves.csv` each pair occurs
 once, in track order. Each row gives the start of a 5 ms RMS window
 and the centre of a 60 ms Hann average of power. The smooth readings
@@ -692,7 +692,7 @@ confirmed 10 dB falls and stops at the first gap. The dotted lines show
 the slow bend over the selected stretch. A held sound can have several
 swells. One attack or a late reflection can mimic part of a cycle.
 
-The [wave fit](../../crates/loom-analysis/src/review/curves/waves.rs)
+The [wave fit](../../crates/kudelma-analysis/src/review/curves/waves.rs)
 removes a quadratic bend from the readings and from each sine and
 cosine. It fits those two waves together by least squares. See
 [Lomb (1976)](https://bayes.wustl.edu/Manual/LeastSquaresLomb.pdf)
@@ -710,9 +710,9 @@ The tests use made-up tones only, and run with the other tests of their
 crates.
 
 ```sh
-cargo test -p loom-analysis review
-cargo test -p loom-cli review
-cargo test -p loom-lab study
+cargo test -p kudelma-analysis review
+cargo test -p kudelma-cli review
+cargo test -p kudelma-lab study
 ```
 
 For a browser check, disconnect the network, open the demo and change

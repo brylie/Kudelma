@@ -4,7 +4,7 @@ Why a digital filter changes shape near the top of the range, why the EQ's bell 
 
 - **Kind:** explainer.
 - **Used by:** [Dynamics, EQ, and Crossover specification](../design/dynamics-eq-crossover.md).
-- **Code:** `Shape::gain_db` in `crates/loom-dsp/src/filter/eq.rs`, the matched bell in `crates/loom-dsp/src/filter/eq/matched.rs`, and EQ's response curve face (`response_db` in `crates/loom-modules/src/eq.rs`).
+- **Code:** `Shape::gain_db` in `crates/kudelma-dsp/src/filter/eq.rs`, the matched bell in `crates/kudelma-dsp/src/filter/eq/matched.rs`, and EQ's response curve face (`response_db` in `crates/kudelma-modules/src/eq.rs`).
 - **Sources:** R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, 2021. V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020. M. Vicanek, ["Matched Second Order Digital Filters"](https://www.vicanek.de/articles/BiquadFits.pdf), 2016, which gives the matched bell and describes Orfanidis's design. K. J. Werner and R. McClellan, "Time-Varying Filter Stability and State Matrix Products", Proc. DAFx20in22, 2022.
 
 ## The top of the range is squeezed
@@ -56,7 +56,7 @@ So the EQ's curve works out the digital response of each section at the sample r
 
 There are two other known ways, and each has a cost.
 
-- **Oversampling.** Run the filter at a higher rate, as the 96 kHz row shows. This costs CPU and adds latency, so it waits for [#538](https://github.com/brylie/LoomDSP/issues/538). Even at twice the rate, the bilinear bell above is 1.2 dB short.
+- **Oversampling.** Run the filter at a higher rate, as the 96 kHz row shows. This costs CPU and adds latency, so it waits for [#538](https://github.com/brylie/Kudelma/issues/538). Even at twice the rate, the bilinear bell above is 1.2 dB short.
 - **Orfanidis's design.** It sets the gain at half the sample rate instead of fitting the peak. In the form Vicanek describes, it cannot place a bell this high with our bandwidth.
 
 Many digital equalisers simply accept the narrowing. The [research snapshot](../research/2026-12-12-spike-recovery-and-bell.md#560-the-bell-near-half-the-sample-rate) has the measurements behind the choice.

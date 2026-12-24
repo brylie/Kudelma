@@ -6,7 +6,7 @@ body:
     id: name
     attributes:
       label: Module name and ID
-      description: For example "Wavefolder", loom.distort.fold
+      description: For example "Wavefolder", core.distort.fold
     validations:
       required: true
   - type: input
@@ -35,7 +35,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **The design checklist.** Answer these before anything is drawn, so the module gets the design system by default ([visual system, Checklist for a new module](https://github.com/brylie/LoomDSP/blob/main/docs/design/visual-system.md#checklist-for-a-new-module)).
+        **The design checklist.** Answer these before anything is drawn, so the module gets the design system by default ([visual system, Checklist for a new module](https://github.com/brylie/Kudelma/blob/main/docs/design/visual-system.md#checklist-for-a-new-module)).
   - type: textarea
     id: anatomy
     attributes:
@@ -89,7 +89,7 @@ body:
     id: references
     attributes:
       label: Design references
-      description: Textbooks, papers, standards, or your own derivation that describe the algorithm. Please do not read or link other audio projects' source code to design a LoomDSP module, except the source code of a dependency accepted under ADR-0006 when using that dependency. Do not copy their manuals (clean room, ADR-0018).
+      description: Textbooks, papers, standards, or your own derivation that describe the algorithm. Please do not read or link other audio projects' source code to design a Kudelma module, except the source code of a dependency accepted under ADR-0006 when using that dependency. Do not copy their manuals (clean room, ADR-0018).
   - type: textarea
     id: done
     attributes:

@@ -1,16 +1,16 @@
 # Colour roles and colour vision
 
-Every cable and jack in LoomDSP has a colour, and every colour means one thing. This explainer shows why colour belongs to signals and state rather than to modules, how we measure whether two colours can be told apart, why a colour that passes for most people can fail for one player in twelve, and why every colour has a second cue that is not colour at all.
+Every cable and jack in Kudelma has a colour, and every colour means one thing. This explainer shows why colour belongs to signals and state rather than to modules, how we measure whether two colours can be told apart, why a colour that passes for most people can fail for one player in twelve, and why every colour has a second cue that is not colour at all.
 
 - **Decision:** [ADR-0052](../adr/0052-signal-colour-and-shape.md) (signal colour and shape) and [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md) (one style definition in its own crate).
 - **Specification:** [Visual system, Signal colours and shapes](../design/visual-system.md#signal-colours-and-shapes) and [The style definition](../design/visual-system.md#the-style-definition).
-- **Code:** the role colours in `crates/loom-style/src/dark/roles.rs`, the measures in `crates/loom-style/src/measure.rs`, and the floors and their tests in `crates/loom-style/src/floors.rs`.
+- **Code:** the role colours in `crates/kudelma-style/src/dark/roles.rs`, the measures in `crates/kudelma-style/src/measure.rs`, and the floors and their tests in `crates/kudelma-style/src/floors.rs`.
 
 ## One colour, one meaning
 
 A player looking at a patch asks first what each cable carries: sound, a slow control signal, a pitch, a gate, or a phase. So each of these five signal types has a colour: audio cyan, modulation blue, pitch orange, gate yellow, and phase violet. Some colours mean a state instead: the orange of a value you can turn, the pink of a modulation assignment, the blue of keyboard focus, the white of a selection, the red of a warning, and the green and grey of a lit and an unlit lamp. Twelve colours, twelve meanings. We call them **roles**.
 
-A colour that means two things means neither. Before the design system of M2.5, audio and warnings shared one red, a pitch cable sat beside the orange of a knob's value, and each module family coloured its header, so headers competed with cables for the same hues. The design gives a module's family its name and an icon instead, and leaves colour for what moves through the patch: the role colours came with [#942](https://github.com/brylie/LoomDSP/issues/942), and neutral headers with their family icons came with [#944](https://github.com/brylie/LoomDSP/issues/944).
+A colour that means two things means neither. Before the design system of M2.5, audio and warnings shared one red, a pitch cable sat beside the orange of a knob's value, and each module family coloured its header, so headers competed with cables for the same hues. The design gives a module's family its name and an icon instead, and leaves colour for what moves through the patch: the role colours came with [#942](https://github.com/brylie/Kudelma/issues/942), and neutral headers with their family icons came with [#944](https://github.com/brylie/Kudelma/issues/944).
 
 ## Contrast: can you see it at all
 
@@ -41,7 +41,7 @@ Why simulate in linear light? The matrices describe what the cones absorb, which
 
 ## The second cue
 
-Distance in colour is not enough. Some players see no colour at all, a screenshot may be printed in grey, and a dim stage washes colour out. So in the design every role has a **second cue** that is not colour (NFR-UX-03): each signal type has its own jack shape (a circle, a diamond, a pill, a square, and a ring with a hand), a lamp is filled or a ring, focus is a ring with a gap, and a warning has a word and an icon. The jack shapes came with [#943](https://github.com/brylie/LoomDSP/issues/943), with a jack filled when a cable reaches it and hollow when none does, and a ring round it while it carries signal; the warning's icon comes with [#944](https://github.com/brylie/LoomDSP/issues/944). A lamp's fill and ring, the focus ring, and the warning's word are drawn already.
+Distance in colour is not enough. Some players see no colour at all, a screenshot may be printed in grey, and a dim stage washes colour out. So in the design every role has a **second cue** that is not colour (NFR-UX-03): each signal type has its own jack shape (a circle, a diamond, a pill, a square, and a ring with a hand), a lamp is filled or a ring, focus is a ring with a gap, and a warning has a word and an icon. The jack shapes came with [#943](https://github.com/brylie/Kudelma/issues/943), with a jack filled when a cable reaches it and hollow when none does, and a ring round it while it carries signal; the warning's icon comes with [#944](https://github.com/brylie/Kudelma/issues/944). A lamp's fill and ring, the focus ring, and the warning's word are drawn already.
 
 The second cue matters most where two roles are close in lightness, because in grey only lightness is left. Modulation blue and pitch orange are about ΔE 100 apart in normal vision, as different as two hues get, but their lightness is almost the same: a luminance ratio of 1.01. So the visual system lists every pair of role colours under 1.5:1 with where the two meet and the shape or line that tells them apart there. With today's colours that is 27 of the 66 pairs.
 
@@ -51,7 +51,7 @@ These rules are tests over the style definition, not things to remember. The def
 
 ## How other systems do it
 
-Hardware modules have no cable colours: a cable is whatever colour was in the drawer, and players often use their own code, such as one colour for audio and another for control voltage. Software environments differ. Some colour a cable by what it carries, so the colour is the signal's; others let the player pick each cable's colour, so the colour is a note the player writes. LoomDSP takes the first way for the five signal types, and keeps a palette of user colours apart from the roles for the second (FR-CANVAS-07).
+Hardware modules have no cable colours: a cable is whatever colour was in the drawer, and players often use their own code, such as one colour for audio and another for control voltage. Software environments differ. Some colour a cable by what it carries, so the colour is the signal's; others let the player pick each cable's colour, so the colour is a note the player writes. Kudelma takes the first way for the five signal types, and keeps a palette of user colours apart from the roles for the second (FR-CANVAS-07).
 
 ## Further reading
 
