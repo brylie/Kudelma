@@ -6,7 +6,7 @@
 use crate::{
     additive, blend, bowed, decimate, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync,
     limiter, loudness, modal, noise, oscillator, phase, pitch_shift, plucks, random, resample, reverb, ring,
-    sample_read, saw_table, shaken, shaper, skins, slew, solids, string, sweep, systems, voice, wavetable,
+    sample_read, saw_table, shaken, shaper, skins, slew, solids, string, sweep, systems, tape, voice, wavetable,
 };
 
 const fn is_send<T: Send>() {}
@@ -22,7 +22,6 @@ const _: () = {
     is_send::<dynamics::follower::Follower>();
     is_send::<echo::Heads>();
     is_send::<echo::Reverser>();
-    is_send::<echo::Wobble>();
     is_send::<envelope::Envelope>();
     is_send::<decimate::Decimator>();
     is_send::<euclid::Pattern>();
@@ -78,6 +77,8 @@ const _: () = {
     is_send::<systems::logistic::Logistic>();
     is_send::<systems::lorenz::Lorenz>();
     is_send::<systems::pulse_coupled::PulseCoupled<4>>();
+    is_send::<tape::Stage>();
+    is_send::<tape::Wobble>();
     is_send::<voice::Allocator>();
     is_send::<wavetable::builtin::BuiltinBuilder>();
     is_send::<wavetable::levels::LevelBuilder>();
@@ -130,6 +131,9 @@ const _: () = {
     is_copy::<systems::lorenz::Lorenz>();
     is_copy::<systems::pulse_coupled::PulseCoupled<4>>();
     is_copy::<shaper::Waveshaper>();
+    is_copy::<tape::LossCoefficients>();
+    is_copy::<tape::Stage>();
+    is_copy::<tape::Wobble>();
     is_copy::<voice::Note>();
     is_copy::<voice::Voice>();
     is_copy::<wavetable::builtin::Builtin>();

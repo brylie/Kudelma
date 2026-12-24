@@ -10,7 +10,7 @@ A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and t
 - **Background:** [Distortion and aliasing](../learn/distortion-and-aliasing.md), [Delays and interpolation](../learn/delays-and-interpolation.md).
 - **Prior art:** tape recorders and tape effects, named only to explain an idea. The module is designed from the sources under [Sources](#sources).
 - **Sibling:** the Delay's Tape mode ([delay effect, rule 20](delay-effect.md#tape)) uses the same saturation, loss, and wobble ([The shared algorithm](#the-shared-algorithm)).
-- **Code:** `crates/loom-dsp/src/tape.rs` (the shared algorithm), `crates/loom-modules/src/fx/tape.rs` (the module). Neither is built yet.
+- **Code:** `crates/loom-dsp/src/tape.rs` (the shared algorithm), `crates/loom-modules/src/fx/tape.rs` (the module). The wobble, the saturation, the loss, and the stage are built, and the Delay runs on them. The rest is not built yet.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -163,7 +163,7 @@ For each side, every frame:
   - `Stage` resets its saturation with `reset_to(0.0)`, as the Delay's stage does, not with `Waveshaper::reset`, which would take the first input as its memory.
 - **What stays out of `Stage`.** The emphasis shelves, the drive gain, the match, the head bump, the hiss, and the dropouts belong to the Tape module. *Why:* a shelf at 0 dB or a gain of exactly 1 is not guaranteed to leave a sample bit for bit, so the Delay must not run them at all.
 - **New, for the Tape module:** `Dropout` (the seeded events of rule 15, with its envelope) and `tape::speed`, the table of rule 8. The hiss is `noise::Noise` through a `Loss`, and the head bump is one `filter::eq` bell with the loss's high-pass, so neither needs a type of its own.
-- **Tests against theory** in `tape/tests.rs`: the loss with its average is 6 dB down at its cutoff and has no peak (moved from the Delay's tests), the wobble's bound and slope, the dropout's rate over a long run and its envelope's bound, and the same seed giving the same output.
+- **Tests against theory** in `tape/tests.rs`: the loss with its average is 6 dB down at its cutoff and has no peak (the Delay's tests check the same through the module), the stage against a copy of the Delay's earlier colour stage, bit for bit, the wobble's bound and slope, the dropout's rate over a long run and its envelope's bound, and the same seed giving the same output.
 
 ## Panel
 
@@ -176,7 +176,7 @@ For each side, every frame:
 
 ## Acceptance criteria
 
-- [ ] The shared algorithm: the Delay's reference render `delay_effect_tape` and every Delay test give the same output, bit for bit, through `loom_dsp::tape`. (reference render)
+- [x] The shared algorithm: the Delay's reference renders `delay_effect_tape` and `delay_effect_analog` give the same output, bit for bit, through `loom_dsp::tape`, and every Delay test passes unchanged. (reference render, unit test)
 - [ ] With every knob at its default but `bump` at 0 and Match on, a -6 dBFS sine at 1 kHz at 15 ips comes out within 0.5 dB of its input, with no delay beyond the saturation's half sample. (unit test)
 - [ ] Wow and Flutter at 0: a parallel patch of the dry input and Tape at Drive 0, Match on, mixed 50/50, has no notch from 100 Hz to 10 kHz deeper than 1 dB. (unit test)
 - [ ] With Match on, a -6 dBFS 100 Hz sine keeps its level within 0.5 dB across the Drive range. (unit test)
