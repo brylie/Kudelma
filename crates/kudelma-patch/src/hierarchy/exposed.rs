@@ -315,7 +315,7 @@ impl Hierarchy {
         if !level.is_root() && !self.instances.contains_key(level) {
             return Err(EXPOSE_NO_LEVEL.to_string());
         }
-        if item.kind == ItemKind::Grid {
+        if item.kind == ItemKind::Control {
             return Err(super::EXPOSE_GRID_NOT_YET.to_string());
         }
         let Some(param) = item.as_param() else {
@@ -508,7 +508,7 @@ impl Hierarchy {
                 .find(|d| d.name == item.name)
                 .map(|d| d.label),
             ItemKind::Output => descriptor.outputs.iter().find(|o| o.name == item.name).map(|o| o.label),
-            ItemKind::Param | ItemKind::Grid => None,
+            ItemKind::Param | ItemKind::Control => None,
         };
         match label {
             Some(label) if shown => Ok(label.to_string()),

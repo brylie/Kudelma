@@ -385,6 +385,6 @@ pub fn item_text(descriptor: &ModuleDescriptor, item: &ItemRef) -> Option<(&'sta
             .iter()
             .find(|port| port.name == item.name)
             .map(|port| (port.label, port.description)),
-        ItemKind::Grid => None,
+        ItemKind::Control => None,
     }
 }

@@ -90,7 +90,7 @@ impl Hierarchy {
         };
         let mut back: Vec<&(usize, PanelWidget)> = stored
             .iter()
-            .filter(|(_, widget)| exposed.iter().any(|e| e.is_grid() && e.name == widget.bind))
+            .filter(|(_, widget)| exposed.iter().any(|e| e.is_control() && e.name == widget.bind))
             .filter(|(_, widget)| !panel.widgets.iter().any(|w| w.bind == widget.bind))
             .collect();
         back.sort_by_key(|(at, _)| *at);

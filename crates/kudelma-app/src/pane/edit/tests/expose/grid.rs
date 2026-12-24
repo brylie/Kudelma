@@ -58,7 +58,7 @@ const ON_SURFACE: &str = r#"Patch(
                 PatchModule(id: 4, kind: "core.filter.multimode@2", position: Some((0.0, 400.0))),
             ],
             exposed: [
-                Exposed(name: "Routing", module: 3, grid: "crossings"),
+                Exposed(name: "Routing", module: 3, control: "crossings"),
                 Exposed(name: "Cutoff", module: 4, param: "cutoff"),
             ],
         ),
@@ -96,7 +96,7 @@ fn a_surface_grid_dragged_onto_the_pane_exposes_no_part() {
         0
     );
     let saved = ui.app().current_patch().to_ron().expect("the patch saves");
-    assert_eq!(saved.matches(r#"grid: "crossings""#).count(), 1, "{saved}");
+    assert_eq!(saved.matches(r#"control: "crossings""#).count(), 1, "{saved}");
     let snapshot = ui.app().ui_snapshot();
     let tile = snapshot.tiles.iter().find(|tile| tile.id == 1).expect("the Voice tile");
     let knob = (tile.widgets.iter())

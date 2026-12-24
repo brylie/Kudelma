@@ -90,7 +90,7 @@ impl SurfaceMap {
     /// panel, the widget bound to the grid's own name (panels.md, A crossing
     /// grid on a designed panel).
     fn new(exposed: &[Exposed], panel: Option<&DesignedPanel>, grids: &[Option<WidgetKind>]) -> Self {
-        let single = |item: &Exposed| item.grid.is_none() && !item.is_grid();
+        let single = |item: &Exposed| item.grid.is_none() && !item.is_control();
         let draws_grid = |index: usize| grids.get(index).is_some_and(Option::is_some);
         let items: Vec<Option<ItemIndex>> = match panel {
             Some(panel) => {
