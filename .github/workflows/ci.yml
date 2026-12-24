@@ -458,7 +458,7 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          slug: brylie/LoomDSP
+          slug: brylie/Kudelma
           # Lines only: Codecov never finished reading the full report
           # (scripts/coverage_merge.py says why).
           files: target/coverage/lines.info
@@ -475,7 +475,7 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          slug: brylie/LoomDSP
+          slug: brylie/Kudelma
           report_type: test_results
           files: ${{ steps.junit.outputs.files }}
           disable_search: true
@@ -618,7 +618,7 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          slug: brylie/LoomDSP
+          slug: brylie/Kudelma
           files: lcov.info
           disable_search: true
           flags: loopback
