@@ -100,24 +100,32 @@ pub(crate) fn is_whole(exposed: &[Exposed]) -> bool {
 
 /// The exposed list of `definition`, the definition of the instance
 /// `module`, with each grid opened: [`open`] with the instance's values.
-/// `table` is the patch's definitions.
+/// `table` is the patch's definitions, and `outer` the opened surface of
+/// the level the instance is on. A grid whose parameters no build knows
+/// opens by the names of the instance's values and by the parts that a
+/// grid of `outer` routes into it, so a value set from further out has its
+/// part on every level (unknown-modules.md).
 pub(crate) fn of_instance(
     registry: &Registry,
     definition: &SubPatch,
     table: &BTreeMap<String, SubPatch>,
     module: &PatchModule,
+    outer: &[Exposed],
 ) -> Vec<Exposed> {
-    open(
-        registry,
-        &definition.modules,
-        table,
-        &definition.exposed,
-        module.params.keys(),
-    )
+    let routed = outer
+        .iter()
+        .filter(|e| e.module == module.id && e.grid.is_some())
+        .filter_map(|e| e.param().map(str::to_string));
+    let mut names: Vec<String> = module.params.keys().cloned().chain(routed).collect();
+    names.sort();
+    names.dedup();
+    open(registry, &definition.modules, table, &definition.exposed, names.iter())
 }
 
-/// The members of the grid `entry` on a placeholder that the instance's
-/// value names `values` name, or `None` for a module this build has.
+/// The members of the grid `entry` whose parameters no build knows, as the
+/// instance's value names `values` name them: a grid on a placeholder, or
+/// on a nested sub-patch whose own grid is on one. `None` for a grid that
+/// can be known, and for a slot.
 fn placeholder<'a>(
     registry: &Registry,
     modules: &[PatchModule],
@@ -125,12 +133,12 @@ fn placeholder<'a>(
     values: impl Iterator<Item = &'a String>,
 ) -> Option<(Vec<String>, bool)> {
     let module = modules.iter().find(|m| m.id == entry.module)?;
-    if module.slot.is_some() || module.subpatch.is_some() || registry.resolve(&module.kind).is_ok() {
+    if module.slot.is_some() || (module.subpatch.is_none() && registry.resolve(&module.kind).is_ok()) {
         return None;
     }
     let named = values.filter_map(|name| name.strip_prefix(entry.name.as_str())?.strip_prefix(' '));
     let params: Vec<String> = named.map(str::to_string).collect();
-    (!params.is_empty()).then_some((params, false))
+    (!params.is_empty()).then_some((params, module.subpatch.is_some()))
 }
 
 /// The module's parameters behind the grid entry `entry` of a level with
@@ -172,6 +180,22 @@ pub(super) fn through(entry: &mut Exposed, through: &Exposed) {
 }
 
 impl super::Hierarchy {
+    /// The opened surface and the definition-side values of `definition`,
+    /// the definition of the instance `module` on `level`, as read from a
+    /// file. The level's own surface is read already.
+    pub(super) fn opened(
+        &self,
+        registry: &Registry,
+        definition: &SubPatch,
+        table: &BTreeMap<String, SubPatch>,
+        module: &PatchModule,
+        level: &ModulePath,
+    ) -> (Vec<Exposed>, BTreeMap<(u32, String), super::Stored>) {
+        let outer = self.surface_items(level);
+        let exposed = of_instance(registry, definition, table, module, outer);
+        (exposed, super::defaults_of(definition, table, module, outer, registry))
+    }
+
     /// Moves the whole grids that the surface of `level` exposes on the
     /// members `members` through the new sub-patch `key`, whose tile at
     /// `level` is `ilid` (sub-patches.md, Collapsing). Each grid becomes one

@@ -423,7 +423,7 @@ struct Inner {
     shown: BTreeSet<ItemRef>,
     /// Each opened grid on this level's surface, by its name: the module's
     /// parameters behind it, for the level outside to open it again.
-    grids: BTreeMap<String, Vec<String>>,
+    grids: BTreeMap<String, exposed::GridParts>,
     /// Flat parameter to the range MIDI sweeps on it. See [`Flat::limits`].
     limits: Limits,
     /// See [`Flat::followers`].
