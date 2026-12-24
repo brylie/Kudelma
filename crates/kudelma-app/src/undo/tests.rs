@@ -864,12 +864,12 @@ const ONE_SLOT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "One slot"),
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 4, kind: "loom.clock.transport@1"),
-        PatchModule(id: 5, kind: "loom.osc.noise@1"),
-        PatchModule(id: 6, kind: "loom.level.amplifier@1"),
-        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1"))),
+        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 4, kind: "core.clock.transport@1"),
+        PatchModule(id: 5, kind: "core.osc.noise@1"),
+        PatchModule(id: 6, kind: "core.level.amplifier@1"),
+        PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1"))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (9, "in")),
@@ -951,10 +951,10 @@ fn a_swapped_part_is_counted_once() {
 fn one_slot_and_stereo() -> String {
     ONE_SLOT
         .replace(
-            r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"),"#,
-            r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"),
-        PatchModule(id: 7, kind: "loom.mix.join@1"),
-        PatchModule(id: 8, kind: "loom.filter.multimode@2"),"#,
+            r#"PatchModule(id: 6, kind: "core.level.amplifier@1"),"#,
+            r#"PatchModule(id: 6, kind: "core.level.amplifier@1"),
+        PatchModule(id: 7, kind: "core.mix.join@1"),
+        PatchModule(id: 8, kind: "core.filter.multimode@2"),"#,
         )
         .replace(
             r#"PatchCable(from: (6, "out"), to: (3, "in")),"#,
@@ -995,11 +995,11 @@ const STEREO_STACK: &str = r#"Patch(
             mode: Stack,
             copies: 4,
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
-                PatchModule(id: 10, kind: "loom.struct.slot@1", label: Some("Tone"), slot: Some(Slot(role: "loom.role.filter@1"))),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(3)))),
+                PatchModule(id: 10, kind: "core.struct.slot@1", label: Some("Tone"), slot: Some(Slot(role: "core.role.filter@1"))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (9, "in")),
@@ -1009,10 +1009,10 @@ const STEREO_STACK: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 5, kind: "loom.mix.join@1"),
+        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 5, kind: "core.mix.join@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (5, "left")),
@@ -1070,8 +1070,8 @@ fn an_undo_whose_swap_does_not_fit_is_taken_back() {
 #[test]
 fn a_refused_fill_leaves_the_slot_a_step_empties_untouched() {
     let text = STEREO_STACK.replace(", part: Some(3)", "").replace(
-        r#"label: Some("Tone"), slot: Some(Slot(role: "loom.role.filter@1")))"#,
-        r#"label: Some("Tone"), slot: Some(Slot(role: "loom.role.filter@1", part: Some(3))))"#,
+        r#"label: Some("Tone"), slot: Some(Slot(role: "core.role.filter@1")))"#,
+        r#"label: Some("Tone"), slot: Some(Slot(role: "core.role.filter@1", part: Some(3))))"#,
     );
     // Now the first slot is empty and the second, Tone, holds the SVF.
     let mut app = app_with_room(&text, 24);
@@ -1101,10 +1101,10 @@ const STEREO_INTO_SVF: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Stereo into SVF"),
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.mix.join@1"),
-        PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-        PatchModule(id: 4, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.mix.join@1"),
+        PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+        PatchModule(id: 4, kind: "core.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "left")),
@@ -1150,9 +1150,9 @@ fn an_undo_that_widens_a_kept_module_at_the_limit() {
 fn a_removal_yields_its_fade_when_a_width_was_stale() {
     let text = one_slot_and_stereo()
         .replace(
-            r#"PatchModule(id: 8, kind: "loom.filter.multimode@2"),"#,
-            r#"PatchModule(id: 8, kind: "loom.filter.multimode@2"),
-        PatchModule(id: 10, kind: "loom.level.amplifier@1"),"#,
+            r#"PatchModule(id: 8, kind: "core.filter.multimode@2"),"#,
+            r#"PatchModule(id: 8, kind: "core.filter.multimode@2"),
+        PatchModule(id: 10, kind: "core.level.amplifier@1"),"#,
         )
         .replace(
             r#"PatchCable(from: (7, "out"), to: (8, "in")),"#,

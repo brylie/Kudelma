@@ -8,11 +8,11 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Simple sine"),
     modules: [
-        (id: 3, kind: "loom.osc.sine@1"),
-        (id: 1, kind: "loom.io.midi-note@1"),
-        (id: 2, kind: "loom.phase.generator@1", params: {"tune": 12.0}),
-        (id: 4, kind: "loom.io.audio-out@1"),
-        (id: 5, kind: "loom.clock.transport@1"),
+        (id: 3, kind: "core.osc.sine@1"),
+        (id: 1, kind: "core.io.midi-note@1"),
+        (id: 2, kind: "core.phase.generator@1", params: {"tune": 12.0}),
+        (id: 4, kind: "core.io.audio-out@1"),
+        (id: 5, kind: "core.clock.transport@1"),
     ],
     cables: [
         (from: (2, "phase"), to: (3, "phase")),
@@ -42,7 +42,7 @@ fn load_text(text: &str) -> (Controller, Vec<String>) {
 /// transient `reset` is never saved.
 #[test]
 fn every_patch_loads_with_exactly_one_transport() {
-    let patch = Patch::from_ron(r#"Patch(version: 1, modules: [(id: 3, kind: "loom.math.multiply@1")])"#).unwrap();
+    let patch = Patch::from_ron(r#"Patch(version: 1, modules: [(id: 3, kind: "core.math.multiply@1")])"#).unwrap();
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     let notes = patch.load_into(&mut parts.controller).unwrap();
     assert_eq!(notes, [LoadWarning::TransportAdded { module: 4 }]);
@@ -50,8 +50,8 @@ fn every_patch_loads_with_exactly_one_transport() {
 
     let two = Patch::from_ron(
         r#"Patch(version: 1, modules: [
-                (id: 2, kind: "loom.clock.transport@1"),
-                (id: 7, kind: "loom.clock.transport@1"),
+                (id: 2, kind: "core.clock.transport@1"),
+                (id: 7, kind: "core.clock.transport@1"),
             ])"#,
     )
     .unwrap();
@@ -65,8 +65,8 @@ fn every_patch_loads_with_exactly_one_transport() {
     // still a second Transport.
     let versions = Patch::from_ron(
         r#"Patch(version: 1, modules: [
-                (id: 2, kind: "loom.clock.transport@1"),
-                (id: 7, kind: "loom.clock.transport@2"),
+                (id: 2, kind: "core.clock.transport@1"),
+                (id: 7, kind: "core.clock.transport@2"),
             ])"#,
     )
     .unwrap();
@@ -76,7 +76,7 @@ fn every_patch_loads_with_exactly_one_transport() {
 
     // A Transport at a version this build does not know loads as a
     // placeholder, and a working Transport is added beside it.
-    let newer = Patch::from_ron(r#"Patch(version: 1, modules: [(id: 2, kind: "loom.clock.transport@2")])"#).unwrap();
+    let newer = Patch::from_ron(r#"Patch(version: 1, modules: [(id: 2, kind: "core.clock.transport@2")])"#).unwrap();
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     let notes = newer.load_into(&mut parts.controller).unwrap();
     assert!(notes.contains(&LoadWarning::TransportAdded { module: 3 }), "{notes:?}");
@@ -120,7 +120,7 @@ fn factor(controller: &Controller) -> (f32, Option<ParamRange>) {
 #[test]
 fn ranges_save_and_reload() {
     let (mut c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1"), (id: 2, kind: "loom.level.factor-offset@1")])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1"), (id: 2, kind: "core.level.factor-offset@1")])"#,
     );
     assert!(notes.is_empty());
     assert_eq!(factor(&c), (1.0, Some(ParamRange::new(-1.0, 1.0))), "the default range");
@@ -148,13 +148,13 @@ fn ranges_save_and_reload() {
 #[test]
 fn a_range_never_changes_a_loaded_value() {
     let (c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0})])"#,
     );
     assert!(notes.is_empty());
     assert_eq!(factor(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
 
     let (c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
     );
     assert_eq!(factor(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
     assert_eq!(notes.len(), 1);
@@ -164,7 +164,7 @@ fn a_range_never_changes_a_loaded_value() {
     );
 
     let (c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 0.5}, ranges: {"factor": (-2.0, 2.0)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 0.5}, ranges: {"factor": (-2.0, 2.0)})])"#,
     );
     assert_eq!(factor(&c), (0.5, Some(ParamRange::new(-1.0, 1.0))));
     assert!(notes[0].contains("does not offer"), "{notes:?}");
@@ -172,7 +172,7 @@ fn a_range_never_changes_a_loaded_value() {
     // A range for a parameter the module does not have is an error, as
     // for a value.
     let patch = Patch::from_ron(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.math.multiply@1", ranges: {"nope": (0.0, 1.0)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.math.multiply@1", ranges: {"nope": (0.0, 1.0)})])"#,
     )
     .unwrap();
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
@@ -181,7 +181,7 @@ fn a_range_never_changes_a_loaded_value() {
 
     // A range on a parameter that offers none is ignored, with a note.
     let (_, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.math.convert@1", ranges: {"mode": (0.0, 1.0)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.math.convert@1", ranges: {"mode": (0.0, 1.0)})])"#,
     );
     assert!(notes.iter().any(|n| n.contains("offers no ranges")), "{notes:?}");
 }
@@ -199,18 +199,18 @@ fn a_range_widgets_parameters_load_with_one_control_range() {
         (node.range(low), node.range(high), node.params[low], node.params[high])
     };
     let one = Some(ParamRange::new(-1.0, 1.0));
-    let (c, notes) = load_text(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.clamp@1")])"#);
+    let (c, notes) = load_text(r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.clamp@1")])"#);
     assert_eq!(ranges(&c), (one, one, -1.0, 1.0), "the default");
     assert!(notes.is_empty(), "{notes:?}");
 
     let (c, notes) =
-        load_text(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.clamp@1", params: {"high": 3.0})])"#);
+        load_text(r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.clamp@1", params: {"high": 3.0})])"#);
     let five = Some(ParamRange::new(-5.0, 5.0));
     assert_eq!(ranges(&c), (five, five, -1.0, 3.0), "the smallest that holds both");
     assert!(notes.is_empty(), "{notes:?}");
 
     let (c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.clamp@1", ranges: {"low": (-1.0, 1.0), "high": (-5.0, 5.0)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.clamp@1", ranges: {"low": (-1.0, 1.0), "high": (-5.0, 5.0)})])"#,
     );
     assert_eq!(ranges(&c), (one, one, -1.0, 1.0), "saved ranges that differ");
     assert_eq!(notes.len(), 1, "one note for the pair: {notes:?}");
@@ -318,7 +318,7 @@ fn a_transient_hold_is_never_saved_or_loaded() {
     assert!(text.contains("mode"), "{text}");
 
     let file =
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.control.button@1", params: {"hold": 1.0, "on": "On"})])"#;
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.control.button@1", params: {"hold": 1.0, "on": "On"})])"#;
     let patch = Patch::from_ron(file).unwrap();
     let registry = kudelma_modules::registry();
     assert_eq!(patch.transient_values(&registry), vec![(1, "hold".to_string())]);
@@ -350,8 +350,8 @@ fn unknown_module_preserves_named_links_and_settings() {
             version: 1, metadata: Metadata(name: "Missing"),
             modules: [
                 (id: 1, kind: "future.effect@3", label: Some("Future"), params: {"amount": 0.3}, ranges: {"amount": (0.0, 2.0)}),
-                (id: 2, kind: "loom.phase.generator@1"),
-                (id: 3, kind: "loom.clock.transport@1"),
+                (id: 2, kind: "core.phase.generator@1"),
+                (id: 3, kind: "core.clock.transport@1"),
             ],
             cables: [(from: (2, "phase"), to: (1, "input"))],
             modulation: [
@@ -381,7 +381,7 @@ fn unknown_module_preserves_named_links_and_settings() {
 fn unknown_version_and_malformed_kind() {
     // Kept as text (ADR-0080): a version no module has, on purpose.
     // ast-grep-ignore: module-id-literal
-    let patch = Patch::from_ron(&SIMPLE.replace(&osc::SINE.kind(), "loom.osc.sine@2")).unwrap();
+    let patch = Patch::from_ron(&SIMPLE.replace(&osc::SINE.kind(), "core.osc.sine@2")).unwrap();
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     patch.load_into(&mut parts.controller).unwrap();
     assert_eq!(
@@ -396,7 +396,7 @@ fn unknown_version_and_malformed_kind() {
             .kind,
         // Kept as text (ADR-0080): a version no module has, on purpose.
         // ast-grep-ignore: module-id-literal
-        "loom.osc.sine@2"
+        "core.osc.sine@2"
     );
     for kind in [osc::SINE.id, "@2", "unknown@bad"] {
         let patch = Patch::from_ron(&SIMPLE.replace(&osc::SINE.kind(), kind)).unwrap();
@@ -435,10 +435,10 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Modulated"),
     modules: [
-        (id: 1, kind: "loom.math.constant@1", params: {"value": 1.0}),
-        (id: 2, kind: "loom.mod.envelope@1"),
-        (id: 3, kind: "loom.filter.multimode@2"),
-        (id: 4, kind: "loom.clock.transport@1"),
+        (id: 1, kind: "core.math.constant@1", params: {"value": 1.0}),
+        (id: 2, kind: "core.mod.envelope@1"),
+        (id: 3, kind: "core.filter.multimode@2"),
+        (id: 4, kind: "core.clock.transport@1"),
     ],
     modulation: [
         (source: (2, "out"), target: (3, "resonance"), depth: 0.4, polarity: Unipolar, enabled: false),
@@ -526,8 +526,8 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Mapped"),
     modules: [
-        (id: 1, kind: "loom.filter.multimode@2"),
-        (id: 2, kind: "loom.clock.transport@1"),
+        (id: 1, kind: "core.filter.multimode@2"),
+        (id: 2, kind: "core.clock.transport@1"),
     ],
     midi: [
         (target: (1, "resonance"), channel: 0, controller: 71),
@@ -609,7 +609,7 @@ fn engine() -> kudelma_core::EngineParts {
 /// A patch with a mapping in each mode, as `midi-learn.md` writes them.
 const MAPPING_MODES: &str = r#"Patch(
     version: 1,
-    modules: [(id: 1, kind: "loom.filter.multimode@2")],
+    modules: [(id: 1, kind: "core.filter.multimode@2")],
     midi: [
         (target: (1, "cutoff"), channel: 0, controller: 74, mode: Pickup, range: (0.2, 0.8), invert: true),
         (target: (1, "resonance"), channel: 0, controller: 20, mode: Relative(Offset64)),
@@ -651,7 +651,7 @@ fn mapping_modes_round_trip() {
     assert!(text.contains("mode: Relative(Offset64)"), "{text}");
 
     let plain = Patch::from_ron(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.filter.multimode@2")],
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.filter.multimode@2")],
            midi: [(target: (1, "cutoff"), channel: 0, controller: 74)])"#,
     )
     .unwrap();
@@ -675,7 +675,7 @@ fn bad_mapping_options_do_not_load() {
         "mode: Relative(SignBit), invert: true",
     ] {
         let text = format!(
-            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.filter.multimode@2")],
+            r#"Patch(version: 1, modules: [(id: 1, kind: "core.filter.multimode@2")],
                midi: [(target: (1, "cutoff"), channel: 0, controller: 74, {fields})])"#
         );
         let patch = Patch::from_ron(&text).unwrap();
@@ -694,11 +694,11 @@ fn bad_mapping_options_do_not_load() {
 #[test]
 fn labels_survive_load_and_save_exactly() {
     let text = r#"Patch(version: 1, modules: [
-        (id: 1, kind: "loom.math.multiply@1", label: Some("Bass filter")),
-        (id: 2, kind: "loom.osc.sine@1", label: Some(" ")),
+        (id: 1, kind: "core.math.multiply@1", label: Some("Bass filter")),
+        (id: 2, kind: "core.osc.sine@1", label: Some(" ")),
         (id: 3, kind: "future.effect@9", label: Some("Shimmer")),
-        (id: 4, kind: "loom.osc.sine@1"),
-        (id: 5, kind: "loom.clock.transport@1"),
+        (id: 4, kind: "core.osc.sine@1"),
+        (id: 5, kind: "core.clock.transport@1"),
     ])"#;
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     Patch::from_ron(text).unwrap().load_into(&mut parts.controller).unwrap();
@@ -728,9 +728,9 @@ fn labels_survive_load_and_save_exactly() {
 #[test]
 fn an_empty_label_loads_as_no_label() {
     let text = r#"Patch(version: 1, modules: [
-        (id: 1, kind: "loom.osc.sine@1", label: Some("")),
+        (id: 1, kind: "core.osc.sine@1", label: Some("")),
         (id: 2, kind: "future.effect@9", label: Some("")),
-        (id: 3, kind: "loom.clock.transport@1"),
+        (id: 3, kind: "core.clock.transport@1"),
     ])"#;
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     Patch::from_ron(text).unwrap().load_into(&mut parts.controller).unwrap();
@@ -759,7 +759,7 @@ fn an_old_key_or_an_old_version_does_not_load_as_the_new_one() {
         (parts, result)
     };
     let (_, result) =
-        load(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.clock.transport@1", params: {"numerator": 3.0})])"#);
+        load(r#"Patch(version: 1, modules: [(id: 1, kind: "core.clock.transport@1", params: {"numerator": 3.0})])"#);
     let error = result.unwrap_err();
     assert!(
         matches!(&error, PatchError::UnknownParam { module: 1, param } if param == "numerator"),
@@ -767,26 +767,26 @@ fn an_old_key_or_an_old_version_does_not_load_as_the_new_one() {
     );
 
     let (_, result) = load(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.clock.transport@1"), (id: 2, kind: "loom.phase.trigger@1")],
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.clock.transport@1"), (id: 2, kind: "core.phase.trigger@1")],
             cables: [(from: (1, "bar-phase"), to: (2, "phase"))])"#,
     );
     let error = result.unwrap_err();
     assert!(error.to_string().contains("bar-phase"), "{error}");
 
     let (parts, result) =
-        load(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.fx.delay@1", params: {"mix": 0.3})])"#);
+        load(r#"Patch(version: 1, modules: [(id: 1, kind: "core.fx.delay@1", params: {"mix": 0.3})])"#);
     let notes = result.unwrap();
     assert!(
         notes.iter().any(
             // Kept as text (ADR-0080): an old version, on purpose.
             // ast-grep-ignore: module-id-literal
-            |note| matches!(note, LoadWarning::UnknownModules { kinds } if kinds.iter().any(|k| k.contains("loom.fx.delay@1")))
+            |note| matches!(note, LoadWarning::UnknownModules { kinds } if kinds.iter().any(|k| k.contains("core.fx.delay@1")))
         ),
         "{notes:?}"
     );
     assert!(parts.controller.graph().node(ModuleId(1)).unwrap().unknown.is_some());
 
-    let (mut parts, result) = load(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.clock.transport@1")])"#);
+    let (mut parts, result) = load(r#"Patch(version: 1, modules: [(id: 1, kind: "core.clock.transport@1")])"#);
     result.unwrap();
     let error = parts
         .controller

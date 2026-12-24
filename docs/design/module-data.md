@@ -40,30 +40,30 @@ A module declares data slots in its descriptor, next to its parameters, as `Data
 Curves, patterns, notes, lanes, and imported tunings are written inline, under the module. The module IDs below are examples:
 
 ```ron
-PatchModule(id: 4, kind: "loom.seq.lanes@1", data: {
+PatchModule(id: 4, kind: "core.seq.lanes@1", data: {
     "pattern": Pattern(lanes: [
         Steps(on: [0, 4, 8, 12], values: [0.0, 0.25], chance: {6: 0.5}, repeat: {12: 2}, accent: [0, 8]),
         Steps(values: [0.0, 0.25, 0.5, 0.25]),
     ]),
 }),
-PatchModule(id: 5, kind: "loom.mod.curve@1", data: {
+PatchModule(id: 5, kind: "core.mod.curve@1", data: {
     "curve": Curve(points: [(0.0, 0.0, 0.0), (0.5, 1.0, -0.3), (1.0, 0.0, 0.0)]),
 }),
-PatchModule(id: 6, kind: "loom.osc.wavetable@1", data: {
+PatchModule(id: 6, kind: "core.osc.wavetable@1", data: {
     "table": Buffer(file: "Song.audio/a-6-table.1.flac", frame_length: Some(1024)),
 }),
-PatchModule(id: 7, kind: "loom.note.chord@1", data: {
+PatchModule(id: 7, kind: "core.note.chord@1", data: {
     "chords": Pattern(lanes: [
         Chords(chords: {0: Chord(root: Name("C"), shape: "major"), 7: Chord(root: Degree(5), shape: "scale7", inversion: 1)}),
     ]),
 }),
-PatchModule(id: 8, kind: "loom.seq.note-cycle@1", data: {
+PatchModule(id: 8, kind: "core.seq.note-cycle@1", data: {
     "clip": Notes(notes: [
         Note(pitch: 0.0, start: 0.0, length: 1.0, velocity: 0.8),
         Note(pitch: 0.04, start: 0.5, length: 2.0, velocity: 0.6, chance: 0.5),
     ]),
 }),
-PatchModule(id: 9, kind: "loom.mod.automation@1", data: {
+PatchModule(id: 9, kind: "core.mod.automation@1", data: {
     "lanes": Lanes(lanes: {
         0: Lane(label: "Filter sweep", points: [(0.0, 0.2, 0.0), (256.0, 0.9, 0.4), (512.0, 0.2, 0.0)]),
         2: Lane(points: [(128.0, 0.0, 0.0), (192.0, 0.6, 0.0)]),

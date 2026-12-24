@@ -41,9 +41,9 @@ fn saw_table() -> &'static SawTable {
     TABLE.get_or_init(SawTable::new)
 }
 
-/// `loom.osc.sine`: a sine at its pitch, or shaped from a phase cable.
+/// `core.osc.sine`: a sine at its pitch, or shaped from a phase cable.
 pub static SINE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.osc.sine",
+    id: "core.osc.sine",
     version: 1,
     name: "Sine",
     category: "Oscillator",
@@ -72,7 +72,7 @@ pub static SINE: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
-/// State for `loom.osc.sine`.
+/// State for `core.osc.sine`.
 #[derive(Clone)]
 struct Sine {
     phase: PitchedPhase,
@@ -121,9 +121,9 @@ impl Module for Sine {
     }
 }
 
-/// `loom.osc.saw`: a band-limited saw at its pitch, or shaped from a phase cable.
+/// `core.osc.saw`: a band-limited saw at its pitch, or shaped from a phase cable.
 pub static SAW: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.osc.saw",
+    id: "core.osc.saw",
     version: 1,
     name: "Saw",
     category: "Oscillator",
@@ -154,7 +154,7 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
-/// State for `loom.osc.saw`.
+/// State for `core.osc.saw`.
 #[derive(Clone)]
 struct Saw {
     osc: oscillator::Saw,
@@ -208,9 +208,9 @@ impl Module for Saw {
     }
 }
 
-/// `loom.osc.pulse`: a band-limited pulse at its pitch, or shaped from a phase cable.
+/// `core.osc.pulse`: a band-limited pulse at its pitch, or shaped from a phase cable.
 pub static PULSE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.osc.pulse",
+    id: "core.osc.pulse",
     version: 1,
     name: "Pulse",
     category: "Oscillator",
@@ -260,7 +260,7 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
-/// State for `loom.osc.pulse`.
+/// State for `core.osc.pulse`.
 #[derive(Clone)]
 struct Pulse {
     osc: oscillator::Pulse,
@@ -336,9 +336,9 @@ impl Module for Pulse {
     }
 }
 
-/// `loom.osc.triangle`: a band-limited triangle at its pitch, or shaped from a phase cable.
+/// `core.osc.triangle`: a band-limited triangle at its pitch, or shaped from a phase cable.
 pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.osc.triangle",
+    id: "core.osc.triangle",
     version: 1,
     name: "Triangle",
     category: "Oscillator",
@@ -368,7 +368,7 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
-/// State for `loom.osc.triangle`.
+/// State for `core.osc.triangle`.
 #[derive(Clone)]
 struct Triangle {
     osc: oscillator::Triangle,
@@ -417,9 +417,9 @@ impl Module for Triangle {
     }
 }
 
-/// `loom.osc.noise`: white noise from a seeded generator.
+/// `core.osc.noise`: white noise from a seeded generator.
 pub static NOISE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.osc.noise",
+    id: "core.osc.noise",
     version: 1,
     name: "Noise",
     category: "Oscillator",
@@ -470,7 +470,7 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
 /// Noise's streams: one lane, the seed word of its generator.
 pub(crate) const NOISE_STREAMS: crate::rand::Streams = crate::rand::Streams::of(&NOISE, 1);
 
-/// State for `loom.osc.noise`. The generator and its sources are in
+/// State for `core.osc.noise`. The generator and its sources are in
 /// [`noise`]. The module adds the channel's seed and the knobs.
 struct Noise {
     generator: noise::Noise,

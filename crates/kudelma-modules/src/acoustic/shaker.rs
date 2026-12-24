@@ -1,4 +1,4 @@
-//! `loom.acoustic.shaker-and-scraper` (MT-ACOUS-08): instruments of many small
+//! `core.acoustic.shaker-and-scraper` (MT-ACOUS-08): instruments of many small
 //! hits, which a moving hand plays. Spec: `docs/design/shaker-and-scraper.md`. The
 //! algorithm is [`kudelma_dsp::shaken`]; this module adds ports, parameters, and
 //! guards.
@@ -72,10 +72,10 @@ static FACE: FaceSpec = FaceSpec {
     },
 };
 
-/// `loom.acoustic.shaker-and-scraper` (MT-ACOUS-08): one instrument and its player
+/// `core.acoustic.shaker-and-scraper` (MT-ACOUS-08): one instrument and its player
 /// for each voice.
 pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.acoustic.shaker-and-scraper",
+    id: "core.acoustic.shaker-and-scraper",
     version: 1,
     name: "Shaker and Scraper",
     category: "Acoustic",
@@ -305,7 +305,7 @@ const GLIDING: [usize; KNOBS] = [
     ShakerAndScraper::HARDNESS,
 ];
 
-/// State for `loom.acoustic.shaker-and-scraper`.
+/// State for `core.acoustic.shaker-and-scraper`.
 #[derive(Clone)]
 struct ShakerAndScraper {
     shaken: Shaken,

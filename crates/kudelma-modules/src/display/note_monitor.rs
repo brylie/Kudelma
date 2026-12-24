@@ -13,9 +13,9 @@ pub const PITCH_BEND: f32 = 128.0;
 /// The `controller` display's value for channel pressure.
 pub const PRESSURE: f32 = 129.0;
 
-/// `loom.display.note-monitor`: four readouts of what the MIDI input sent.
+/// `core.display.note-monitor`: four readouts of what the MIDI input sent.
 pub static NOTE_MONITOR: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.display.note-monitor",
+    id: "core.display.note-monitor",
     version: 1,
     name: "Note Monitor",
     category: "Display",
@@ -169,7 +169,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     format!("Note Monitor, {notes}, {controllers}")
 }
 
-/// State for `loom.display.note-monitor`: the four values shown, NaN until
+/// State for `core.display.note-monitor`: the four values shown, NaN until
 /// a message arrives.
 #[derive(Clone)]
 struct NoteMonitor {

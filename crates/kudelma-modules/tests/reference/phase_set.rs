@@ -35,7 +35,7 @@ fn phase_trigger() {
     assert_eq!(fired, [0, 1_200, 2_400, 3_600]);
 }
 
-/// Reference render for `loom.phase.reset`: a 40 Hz phase restarted twice.
+/// Reference render for `core.phase.reset`: a 40 Hz phase restarted twice.
 /// The reset lands on the same sample at every block size (the harness
 /// compares them), and the output is 0 there.
 #[test]
@@ -58,7 +58,7 @@ fn phase_reset() {
     }
 }
 
-/// Reference render for `loom.phase.shift`: a phase moved by the knob and by a
+/// Reference render for `core.phase.shift`: a phase moved by the knob and by a
 /// slow wave on the offset input.
 #[test]
 fn phase_shift() {
@@ -73,7 +73,7 @@ fn phase_shift() {
         .check(reference!("phase_shift"));
 }
 
-/// Reference render for `loom.phase.reverse`: a phase run backward.
+/// Reference render for `core.phase.reverse`: a phase run backward.
 #[test]
 fn phase_reverse() {
     Harness::new(&phase::REVERSE)
@@ -82,7 +82,7 @@ fn phase_reverse() {
         .check(reference!("phase_reverse"));
 }
 
-/// Reference render for `loom.phase.warp` with a bend.
+/// Reference render for `core.phase.warp` with a bend.
 #[test]
 fn phase_warp() {
     Harness::new(&phase::WARP)
@@ -92,7 +92,7 @@ fn phase_warp() {
         .check(reference!("phase_warp"));
 }
 
-/// Reference render for `loom.phase.warp` with the S-curve.
+/// Reference render for `core.phase.warp` with the S-curve.
 #[test]
 fn phase_warp_s_curve() {
     Harness::new(&phase::WARP)
@@ -103,7 +103,7 @@ fn phase_warp_s_curve() {
         .check(reference!("phase_warp_s_curve"));
 }
 
-/// Reference render for `loom.phase.warp` with the skew.
+/// Reference render for `core.phase.warp` with the skew.
 #[test]
 fn phase_warp_skew() {
     Harness::new(&phase::WARP)
@@ -114,7 +114,7 @@ fn phase_warp_skew() {
         .check(reference!("phase_warp_skew"));
 }
 
-/// Reference render for `loom.phase.mirror`: a phase run up and back.
+/// Reference render for `core.phase.mirror`: a phase run up and back.
 #[test]
 fn phase_mirror() {
     Harness::new(&phase::MIRROR)
@@ -123,7 +123,7 @@ fn phase_mirror() {
         .check(reference!("phase_mirror"));
 }
 
-/// Reference render for `loom.phase.from-clock`: a clock that starts, slows
+/// Reference render for `core.phase.from-clock`: a clock that starts, slows
 /// down, stops, and starts again.
 #[test]
 fn from_clock() {
@@ -137,7 +137,7 @@ fn from_clock() {
         .check(reference!("from_clock"));
 }
 
-/// Reference render for `loom.phase.split`: a 20 Hz phase in 5 parts. Each
+/// Reference render for `core.phase.split`: a 20 Hz phase in 5 parts. Each
 /// part's phase lands on the same samples at every block size.
 #[test]
 fn phase_split() {
@@ -150,7 +150,7 @@ fn phase_split() {
     harness.check(reference!("phase_split"));
 }
 
-/// Reference render for `loom.phase.span`: spans of 1 bar at 300 BPM, a
+/// Reference render for `core.phase.span`: spans of 1 bar at 300 BPM, a
 /// tempo change to 240, a stop and a start, and a change to 3/4, which is a
 /// jump. At 16 kHz, so the file stays small.
 #[test]
@@ -202,7 +202,7 @@ fn span_phase() {
         .check(reference!("span_phase"));
 }
 
-/// Reference render for `loom.phase.wrap`: a ramp from -1 to 3 wrapped.
+/// Reference render for `core.phase.wrap`: a ramp from -1 to 3 wrapped.
 #[test]
 fn phase_wrap() {
     Harness::new(&phase::WRAP)
@@ -214,7 +214,7 @@ fn phase_wrap() {
         .check(reference!("phase_wrap"));
 }
 
-/// Reference render for `loom.phase.wrap` in fold mode.
+/// Reference render for `core.phase.wrap` in fold mode.
 #[test]
 fn phase_fold() {
     Harness::new(&phase::WRAP)
@@ -227,7 +227,7 @@ fn phase_fold() {
         .check(reference!("phase_fold"));
 }
 
-/// Reference render for `loom.phase.ratio`: three against two on a 100 Hz phase.
+/// Reference render for `core.phase.ratio`: three against two on a 100 Hz phase.
 #[test]
 fn phase_scale() {
     Harness::new(&phase::SCALE)
@@ -238,7 +238,7 @@ fn phase_scale() {
         .check(reference!("phase_scale"));
 }
 
-/// Reference render for `loom.phase.coupled`: four phases near 15 Hz that
+/// Reference render for `core.phase.coupled`: four phases near 15 Hz that
 /// pull one another into step. Exact arithmetic only, so every platform
 /// gives the same bits.
 #[test]

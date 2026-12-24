@@ -41,9 +41,9 @@ const HALT_SHARE: f32 = 0.05;
 /// How long the continuous knobs glide, in seconds.
 const GLIDE_SECONDS: f32 = 0.01;
 
-/// `loom.fx.buffer-repeat`.
+/// `core.fx.buffer-repeat`.
 pub static BUFFER_REPEAT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.fx.buffer-repeat",
+    id: "core.fx.buffer-repeat",
     version: 1,
     name: "Buffer Repeat",
     category: "Effect",
@@ -220,7 +220,7 @@ enum Repeat {
     },
 }
 
-/// State for `loom.fx.buffer-repeat`: both sides at once.
+/// State for `core.fx.buffer-repeat`: both sides at once.
 #[derive(Clone)]
 struct BufferRepeat {
     sample_rate: f32,

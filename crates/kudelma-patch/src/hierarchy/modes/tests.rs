@@ -14,11 +14,11 @@ const VOICE: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
-                PatchModule(id: 2, kind: "loom.phase.generator@1"),
-                PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
+                PatchModule(id: 2, kind: "core.phase.generator@1"),
+                PatchModule(id: 3, kind: "core.osc.sine@1"),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -30,11 +30,11 @@ const VOICE: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 1200.0}),
-        PatchModule(id: 9, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 10, kind: "loom.clock.transport@1"),
-        PatchModule(id: 11, kind: "loom.mod.lfo@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 1200.0}),
+        PatchModule(id: 9, kind: "core.io.audio-out@1"),
+        PatchModule(id: 10, kind: "core.clock.transport@1"),
+        PatchModule(id: 11, kind: "core.mod.lfo@1"),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (7, "pitch")),
@@ -304,7 +304,7 @@ fn mode_changes_refuse_what_the_spec_refuses() {
     assert!(!hierarchy.move_member(hierarchy.members_of(instance)[0], true));
     // A role declared refuses a mode change.
     let key = hierarchy.instances[&ModulePath(vec![7])].key.clone();
-    hierarchy.definitions.get_mut(&key).unwrap().roles = vec!["loom.role.filter@1".to_string()];
+    hierarchy.definitions.get_mut(&key).unwrap().roles = vec!["core.role.filter@1".to_string()];
     assert_eq!(
         hierarchy.mode_refusal(instance, Mode::Select, &|_| "Filter".to_string()),
         Some(modes::fills_a_role("Voice", "Filter"))
@@ -396,9 +396,9 @@ fn restoring_a_snapshot_keeps_implied_ids() {
 fn a_spread_on_an_unmodulated_choice_is_refused_before_the_sync_changes_anything() {
     let text = VOICE
         .replace(
-            r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),"#,
-            r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
-                PatchModule(id: 6, kind: "loom.fx.delay-line@1"),"#,
+            r#"PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),"#,
+            r#"PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
+                PatchModule(id: 6, kind: "core.fx.delay-line@1"),"#,
         )
         .replace(
             r#"exposed: [Exposed(name: "cutoff", module: 5, param: "cutoff")],"#,

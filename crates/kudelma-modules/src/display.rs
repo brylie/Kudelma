@@ -11,11 +11,11 @@ use kudelma_core::{
     ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 
-/// `loom.display.meter`: a mono level meter. Passes its input through, so it
+/// `core.display.meter`: a mono level meter. Passes its input through, so it
 /// can sit inline or hang off an output, and shows the level of that output
 /// on its panel.
 pub static METER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.display.meter",
+    id: "core.display.meter",
     version: 1,
     name: "Level Meter",
     category: "Display",
@@ -92,12 +92,12 @@ impl Module for Meter {
     }
 }
 
-/// `loom.display.xy`: one signal against another (MT-VIEW-01, XY mode). Passes
+/// `core.display.xy`: one signal against another (MT-VIEW-01, XY mode). Passes
 /// each input through, so the app reads both from one paired probe on `x`
 /// and `y`. The parameters only tell the app how to draw. Spec:
 /// `docs/design/panel-widgets.md`, XY scope.
 pub static XY: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.display.xy",
+    id: "core.display.xy",
     version: 1,
     name: "XY Scope",
     category: "Display",
@@ -219,13 +219,13 @@ static SPECTRUM_FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::Measured { output: "out" },
 };
 
-/// `loom.display.spectrum`: the frequency content of a signal (MT-VIEW-03).
+/// `core.display.spectrum`: the frequency content of a signal (MT-VIEW-03).
 /// Passes its input through, as the level meter does, so the app reads the
 /// signal from a scope probe on `out`. The FFT runs in the app, never here,
 /// and the parameters only change the drawing. Spec:
 /// `docs/design/p2-modules.md`, Spectrum.
 pub static SPECTRUM: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.display.spectrum",
+    id: "core.display.spectrum",
     version: 1,
     name: "Spectrum",
     category: "Display",
@@ -282,13 +282,13 @@ pub static SPECTRUM: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// `loom.display.scope`: a mono oscilloscope (MT-VIEW-01, scope mode).
+/// `core.display.scope`: a mono oscilloscope (MT-VIEW-01, scope mode).
 /// Passes its input through, as the level meter does, so the app reads the
 /// signal from a scope probe on `out`. The parameters only tell the app how
 /// to draw the trace; they never change the audio. Spec:
 /// `docs/design/panels.md`, Scope module.
 pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.display.scope",
+    id: "core.display.scope",
     version: 1,
     name: "Scope",
     category: "Display",

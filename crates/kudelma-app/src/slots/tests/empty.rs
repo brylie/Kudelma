@@ -17,10 +17,10 @@ const EMPTY: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}, position: Some((200.0, 0.0))),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
-                PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3))), position: Some((200.0, 0.0))),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
+                PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}, position: Some((200.0, 0.0))),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
+                PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(3))), position: Some((200.0, 0.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (9, "in")),
@@ -30,10 +30,10 @@ const EMPTY: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 200.0))),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
+        PatchModule(id: 1, kind: "core.osc.sine@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 200.0))),
+        PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 4, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
@@ -301,19 +301,19 @@ fn a_nested_exposure_keeps_its_identity_while_its_slot_is_empty() {
         subpatches: {
             "outer": SubPatch(
                 metadata: Metadata(name: "Outer"),
-                modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("inner"))],
+                modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("inner"))],
                 exposed: [Exposed(name: "Frequency", module: 2, param: "cutoff")],
             ),
             "inner": SubPatch(
                 metadata: Metadata(name: "Inner"),
                 modules: [
-                    PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-                    PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
+                    PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+                    PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(3)))),
                 ],
                 exposed: [Exposed(name: "cutoff", module: 9, param: "cutoff")],
             ),
         },
-        modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("outer"))],
+        modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("outer"))],
     )"#,
     ));
     let slot = ui
@@ -370,10 +370,10 @@ const STACKED: &str = r#"Patch(
             mode: Stack,
             copies: 4,
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(3)))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (9, "in")),
@@ -382,9 +382,9 @@ const STACKED: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
@@ -567,7 +567,7 @@ fn stacked(copies: u32, part: bool) -> String {
         text
     } else {
         text.replace(
-            "                PatchModule(id: 3, kind: \"loom.filter.multimode@2\", params: {\"resonance\": 0.0479128}),\n",
+            "                PatchModule(id: 3, kind: \"core.filter.multimode@2\", params: {\"resonance\": 0.0479128}),\n",
             "",
         )
         .replace(", part: Some(3)", "")
@@ -865,8 +865,8 @@ fn undo_of_a_swap_in_at_the_limit_ramps_and_its_redo_is_refused() {
 fn stereo_stacked(part: bool) -> String {
     stacked(4, part)
         .replace(
-            "PatchModule(id: 3, kind: \"loom.io.audio-out@1\"),",
-            "PatchModule(id: 3, kind: \"loom.io.audio-out@1\"),\n        PatchModule(id: 5, kind: \"loom.mix.join@1\"),",
+            "PatchModule(id: 3, kind: \"core.io.audio-out@1\"),",
+            "PatchModule(id: 3, kind: \"core.io.audio-out@1\"),\n        PatchModule(id: 5, kind: \"core.mix.join@1\"),",
         )
         .replace(
             "PatchCable(from: (1, \"out\"), to: (2, \"in\")),",
@@ -910,14 +910,14 @@ fn remove_part_on_a_stereo_signal_at_the_limit_ramps() {
 /// side.
 fn stereo_effect(part: bool) -> String {
     let text = stacked(4, true)
-        .replace("loom.role.filter@1", "loom.role.effect@1")
+        .replace("core.role.filter@1", "core.role.effect@1")
         .replace(r#", params: {"resonance": 0.0479128}"#, "")
         .replace(&filter::SVF.kind(), &dynamics::DYNAMICS.kind());
     if part {
         text
     } else {
         text.replace(
-            "                PatchModule(id: 3, kind: \"loom.fx.dynamics@2\"),\n",
+            "                PatchModule(id: 3, kind: \"core.fx.dynamics@2\"),\n",
             "",
         )
         .replace(", part: Some(3)", "")
@@ -969,12 +969,12 @@ const TWO_SLOTS: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Two slots"),
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-        PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-        PatchModule(id: 4, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
-        PatchModule(id: 10, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
+        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+        PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+        PatchModule(id: 4, kind: "core.io.audio-out@1"),
+        PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(2)))),
+        PatchModule(id: 10, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(3)))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (9, "in")),

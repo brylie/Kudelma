@@ -51,12 +51,12 @@ const VOICE: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
-                PatchModule(id: 2, kind: "loom.phase.generator@1"),
-                PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
-                PatchModule(id: 6, kind: "loom.level.amplifier@1"),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
+                PatchModule(id: 2, kind: "core.phase.generator@1"),
+                PatchModule(id: 3, kind: "core.osc.sine@1"),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
+                PatchModule(id: 6, kind: "core.level.amplifier@1"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -72,11 +72,11 @@ const VOICE: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 5000.0, "gain": 1.5}),
-        PatchModule(id: 9, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 10, kind: "loom.clock.transport@1"),
-        PatchModule(id: 11, kind: "loom.mod.lfo@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 5000.0, "gain": 1.5}),
+        PatchModule(id: 9, kind: "core.io.audio-out@1"),
+        PatchModule(id: 10, kind: "core.clock.transport@1"),
+        PatchModule(id: 11, kind: "core.mod.lfo@1"),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (7, "pitch")),
@@ -93,7 +93,7 @@ const VOICE: &str = r#"Patch(
 fn ports_become_cables_through() {
     let (flat, ids) = flatten(VOICE);
     let kinds: Vec<&str> = flat.modules.iter().map(|m| m.module.descriptor.id).collect();
-    assert!(!kinds.iter().any(|k| k.starts_with("loom.struct")), "{kinds:?}");
+    assert!(!kinds.iter().any(|k| k.starts_with("core.struct")), "{kinds:?}");
     assert_eq!(id(&ids, &[1]), 1);
     assert_eq!(id(&ids, &[7]), 7);
     assert_eq!(id(&ids, &[9]), 9);
@@ -143,8 +143,8 @@ fn exposed_values_assignments_and_mappings_reach_inside() {
 fn an_exposed_value_outside_the_saved_range_loads_on_a_range_that_holds_it() {
     let patch = VOICE
         .replace(
-            r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"),"#,
-            r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"), PatchModule(id: 8, kind: "loom.level.factor-offset@1", ranges: {"factor": (0.0, 1.0)}),"#,
+            r#"PatchModule(id: 6, kind: "core.level.amplifier@1"),"#,
+            r#"PatchModule(id: 6, kind: "core.level.amplifier@1"), PatchModule(id: 8, kind: "core.level.factor-offset@1", ranges: {"factor": (0.0, 1.0)}),"#,
         )
         .replace(
             r#"Exposed(name: "gain", module: 6, param: "gain"),"#,
@@ -171,7 +171,7 @@ fn a_nested_patch_loads_into_a_controller() {
     let graph = parts.controller.graph();
     assert_eq!(graph.len(), 8);
     assert_eq!(graph.cables().count(), 5);
-    assert!(graph.nodes().all(|(_, n)| !n.descriptor.id.starts_with("loom.struct")));
+    assert!(graph.nodes().all(|(_, n)| !n.descriptor.id.starts_with("core.struct")));
 }
 
 /// One Patch input feeding two inner modules fans the outer cable out to
@@ -184,10 +184,10 @@ fn a_port_fans_out() {
             "two": SubPatch(
                 metadata: Metadata(name: "Two"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("gate")),
-                    PatchModule(id: 2, kind: "loom.mod.envelope@1"),
-                    PatchModule(id: 3, kind: "loom.mod.envelope@1"),
-                    PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("a")),
+                    PatchModule(id: 1, kind: "core.struct.input@1", label: Some("gate")),
+                    PatchModule(id: 2, kind: "core.mod.envelope@1"),
+                    PatchModule(id: 3, kind: "core.mod.envelope@1"),
+                    PatchModule(id: 4, kind: "core.struct.output@1", label: Some("a")),
                 ],
                 cables: [
                     PatchCable(from: (1, "out"), to: (2, "gate")),
@@ -197,10 +197,10 @@ fn a_port_fans_out() {
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-            PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("two")),
-            PatchModule(id: 3, kind: "loom.math.multiply@1"),
-            PatchModule(id: 4, kind: "loom.math.multiply@1"),
+            PatchModule(id: 1, kind: "core.io.midi-note@1"),
+            PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("two")),
+            PatchModule(id: 3, kind: "core.math.multiply@1"),
+            PatchModule(id: 4, kind: "core.math.multiply@1"),
         ],
         cables: [
             PatchCable(from: (1, "gate"), to: (2, "gate")),
@@ -230,33 +230,33 @@ fn a_pass_through_port_continues_from_outside() {
             "thru": SubPatch(
                 metadata: Metadata(name: "Thru"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                    PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                    PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                    PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
             ),
             "thru 2": SubPatch(
                 metadata: Metadata(name: "Thru"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                    PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                    PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                    PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
             ),
             "thru 3": SubPatch(
                 metadata: Metadata(name: "Thru"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                    PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                    PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                    PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
             ),
             "outer": SubPatch(
                 metadata: Metadata(name: "Outer"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                    PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("thru 2")),
-                    PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
+                    PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                    PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("thru 2")),
+                    PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [
                     PatchCable(from: (1, "out"), to: (2, "in")),
@@ -265,11 +265,11 @@ fn a_pass_through_port_continues_from_outside() {
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.osc.sine@1"),
-            PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("thru")),
-            PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("outer")),
-            PatchModule(id: 4, kind: "loom.math.multiply@1"),
-            PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("thru 3")),
+            PatchModule(id: 1, kind: "core.osc.sine@1"),
+            PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("thru")),
+            PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("outer")),
+            PatchModule(id: 4, kind: "core.math.multiply@1"),
+            PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("thru 3")),
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (2, "in")),
@@ -295,15 +295,15 @@ fn a_loop_of_pass_throughs_is_dropped() {
             "thru": SubPatch(
                 metadata: Metadata(name: "Thru"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                    PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                    PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                    PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("thru")),
-            PatchModule(id: 2, kind: "loom.io.audio-out@1"),
+            PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("thru")),
+            PatchModule(id: 2, kind: "core.io.audio-out@1"),
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (1, "in")),
@@ -324,17 +324,17 @@ fn three_levels_nest_and_clamp_outer_first() {
         subpatches: {
             "filter": SubPatch(
                 metadata: Metadata(name: "Filter"),
-                modules: [PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
+                modules: [PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128})],
                 exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some((200.0, 2000.0)))],
             ),
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("filter"))],
+                modules: [PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("filter"))],
                 exposed: [Exposed(name: "tone", module: 5, param: "cutoff", range: Some((300.0, 400.0)))],
             ),
         },
         modules: [
-            PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"tone": 5000.0}),
+            PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"tone": 5000.0}),
         ],
     )"#;
     let (flat, _) = flatten(text);
@@ -428,15 +428,15 @@ fn top_level_ids_are_reserved_before_inner_ones() {
             "two": SubPatch(
                 metadata: Metadata(name: "Two"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.osc.sine@1"),
-                    PatchModule(id: 2, kind: "loom.osc.sine@1"),
+                    PatchModule(id: 1, kind: "core.osc.sine@1"),
+                    PatchModule(id: 2, kind: "core.osc.sine@1"),
                 ],
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.osc.sine@1"),
-            PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("two")),
-            PatchModule(id: 9, kind: "loom.io.audio-out@1"),
+            PatchModule(id: 1, kind: "core.osc.sine@1"),
+            PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("two")),
+            PatchModule(id: 9, kind: "core.io.audio-out@1"),
         ],
     )"#;
     let (flat, ids) = flatten(text);
@@ -480,17 +480,17 @@ fn a_definition_with_no_ports() {
         subpatches: {
             "island": SubPatch(
                 metadata: Metadata(name: "Island"),
-                modules: [PatchModule(id: 1, kind: "loom.osc.sine@1")],
+                modules: [PatchModule(id: 1, kind: "core.osc.sine@1")],
             ),
         },
-        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("island"))],
+        modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("island"))],
     )"#;
     let (flat, _) = flatten(text);
     assert_eq!(flat.modules.len(), 1);
     assert!(flat.cables.is_empty());
     let cabled = text.replace(
         "subpatch: Some(\"island\"))],",
-        "subpatch: Some(\"island\")), PatchModule(id: 2, kind: \"loom.io.audio-out@1\")],\n        cables: [PatchCable(from: (1, \"out\"), to: (2, \"in\"))],",
+        "subpatch: Some(\"island\")), PatchModule(id: 2, kind: \"core.io.audio-out@1\")],\n        cables: [PatchCable(from: (1, \"out\"), to: (2, \"in\"))],",
     );
     let error = refuse(&cabled);
     assert!(
@@ -517,9 +517,9 @@ fn a_placeholder_inside_a_definition_keeps_its_links() {
             "fx": SubPatch(
                 metadata: Metadata(name: "Fx"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
+                    PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
                     PatchModule(id: 2, kind: "future.shimmer@1", params: {"size": 0.5}),
-                    PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
+                    PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [
                     PatchCable(from: (1, "out"), to: (2, "input")),
@@ -532,10 +532,10 @@ fn a_placeholder_inside_a_definition_keeps_its_links() {
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.osc.sine@1"),
-            PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("fx"), params: {"size": 0.9}),
-            PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-            PatchModule(id: 4, kind: "loom.mod.lfo@1"),
+            PatchModule(id: 1, kind: "core.osc.sine@1"),
+            PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("fx"), params: {"size": 0.9}),
+            PatchModule(id: 3, kind: "core.io.audio-out@1"),
+            PatchModule(id: 4, kind: "core.mod.lfo@1"),
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (2, "in")),
@@ -573,10 +573,10 @@ fn a_note_from_inside_names_the_sub_patch() {
         subpatches: {
             "v": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 3, kind: "loom.phase.generator@1", ranges: {"tune": (0.0, 2.0)})],
+                modules: [PatchModule(id: 3, kind: "core.phase.generator@1", ranges: {"tune": (0.0, 2.0)})],
             ),
         },
-        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"))],
+        modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("v"))],
     )"#;
     let (flat, _) = flatten(text);
     let [LoadWarning::InSubPatch { name, warning }] = &flat.warnings[..] else {
@@ -602,28 +602,28 @@ fn every_mistake_is_refused_by_name() {
     let wrap = |definition: &str, top: &str| {
         format!(
             r#"Patch(version: 1, subpatches: {{ "d": SubPatch(metadata: Metadata(name: "Def"), {definition}) }},
-                modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("d")){top}])"#
+                modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("d")){top}])"#
         )
     };
     let cases: Vec<(String, &str)> = vec![
         (
-            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("nope"))])"#.into(),
+            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("nope"))])"#.into(),
             "module 1: there is no sub-patch `nope`",
         ),
         (
-            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1")])"#.into(),
-            "module 1: `loom.struct.subpatch@1` and its `subpatch` field disagree",
+            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1")])"#.into(),
+            "module 1: `core.struct.subpatch@1` and its `subpatch` field disagree",
         ),
         (
-            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.osc.sine@1", subpatch: Some("d"))])"#.into(),
-            "module 1: `loom.osc.sine@1` and its `subpatch` field disagree",
+            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.osc.sine@1", subpatch: Some("d"))])"#.into(),
+            "module 1: `core.osc.sine@1` and its `subpatch` field disagree",
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.osc.sine@1")]"#, r#", PatchModule(id: 2, kind: "loom.io.audio-out@1")], cables: [PatchCable(from: (1, "out"), to: (2, "in"))"#),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.osc.sine@1")]"#, r#", PatchModule(id: 2, kind: "core.io.audio-out@1")], cables: [PatchCable(from: (1, "out"), to: (2, "in"))"#),
             "module #1 has no output port `out`",
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.struct.input@1"), PatchModule(id: 3, kind: "loom.struct.input@1")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.struct.input@1"), PatchModule(id: 3, kind: "core.struct.input@1")]"#, ""),
             r#"in sub-patch "Def": two input ports are called `in`"#,
         ),
         (
@@ -631,71 +631,71 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": exposed item `x`: there is no module 9"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.osc.sine@1")], exposed: [Exposed(name: "x", module: 2, param: "cutoff")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.osc.sine@1")], exposed: [Exposed(name: "x", module: 2, param: "cutoff")]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: module 2 has no parameter `cutoff`"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.factor-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "factor"), Exposed(name: "x", module: 2, param: "factor")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.factor-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "factor"), Exposed(name: "x", module: 2, param: "factor")]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: it is exposed twice"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.factor-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "factor", range: Some((1.0, 0.0)))]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.factor-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "factor", range: Some((1.0, 0.0)))]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: its range (1, 0) is not a finite span"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.clock.transport@1")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.clock.transport@1")]"#, ""),
             r#"in sub-patch "Def": module 2 is a Transport, and a sub-patch cannot hold one"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.pitch.scale@1")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.pitch.scale@1")]"#, ""),
             r#"in sub-patch "Def": module 2 is the Scale and Tuning module, and a sub-patch cannot hold one"#,
         ),
         // Another version is still the Transport or the Scale and Tuning
         // module: both checks ignore the version.
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.clock.transport@2")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.clock.transport@2")]"#, ""),
             r#"in sub-patch "Def": module 2 is a Transport, and a sub-patch cannot hold one"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.pitch.scale@2")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.pitch.scale@2")]"#, ""),
             r#"in sub-patch "Def": module 2 is the Scale and Tuning module, and a sub-patch cannot hold one"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.struct.input@1"), PatchModule(id: 3, kind: "loom.level.factor-offset@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "factor"), depth: 0.5)]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.struct.input@1"), PatchModule(id: 3, kind: "core.level.factor-offset@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "factor"), depth: 0.5)]"#, ""),
             r#"in sub-patch "Def": module 2 is a Patch input, and an assignment cannot start at a port"#,
         ),
         (
-            r#"Patch(version: 1, subpatches: { "d": SubPatch(metadata: Metadata(name: "Def")) }, modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("d"), params: {"gain": 1.0})])"#.into(),
+            r#"Patch(version: 1, subpatches: { "d": SubPatch(metadata: Metadata(name: "Def")) }, modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("d"), params: {"gain": 1.0})])"#.into(),
             "module 2: unknown parameter `gain`",
         ),
         (
-            r#"Patch(version: 1, subpatches: { "d": SubPatch(metadata: Metadata(name: "Def")) }, modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("d"), ranges: {"x": (0.0, 1.0)})])"#.into(),
+            r#"Patch(version: 1, subpatches: { "d": SubPatch(metadata: Metadata(name: "Def")) }, modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("d"), ranges: {"x": (0.0, 1.0)})])"#.into(),
             "module 2: unknown parameter `x`",
         ),
         (
-            wrap(r#"modules: []"#, r#", PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("d"))"#),
+            wrap(r#"modules: []"#, r#", PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("d"))"#),
             "sub-patch `d` is used by modules 1 and 2, and each instance has a definition of its own",
         ),
         (
             r#"Patch(version: 1, subpatches: {
                 "d": SubPatch(metadata: Metadata(name: "Def")),
-                "o": SubPatch(metadata: Metadata(name: "Outer"), modules: [PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("d"))]),
+                "o": SubPatch(metadata: Metadata(name: "Outer"), modules: [PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("d"))]),
             }, modules: [
-                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("d")),
-                PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("o")),
+                PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("d")),
+                PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("o")),
             ])"#.into(),
             "sub-patch `d` is used by modules 1 and 2 › 5",
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.struct.input@1"), PatchModule(id: 3, kind: "loom.osc.sine@1"), PatchModule(id: 4, kind: "loom.math.multiply@1")], cables: [PatchCable(from: (3, "out"), to: (4, "a")), PatchCable(from: (2, "out"), to: (4, "a"))]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.struct.input@1"), PatchModule(id: 3, kind: "core.osc.sine@1"), PatchModule(id: 4, kind: "core.math.multiply@1")], cables: [PatchCable(from: (3, "out"), to: (4, "a")), PatchCable(from: (2, "out"), to: (4, "a"))]"#, ""),
             r#"in sub-patch "Def": two cables go into input `a` of module 4"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.osc.sine@1"), PatchModule(id: 3, kind: "loom.osc.sine@1")], cables: [PatchCable(from: (2, "out"), to: (3, "inn"))]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.osc.sine@1"), PatchModule(id: 3, kind: "core.osc.sine@1")], cables: [PatchCable(from: (2, "out"), to: (3, "inn"))]"#, ""),
             r#"in sub-patch "Def": module #3 has no input port `inn`"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.factor-offset@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)]"#, r#", PatchModule(id: 2, kind: "loom.level.factor-offset@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)"#),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.factor-offset@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)]"#, r#", PatchModule(id: 2, kind: "core.level.factor-offset@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)"#),
             "two MIDI mappings use controller 1 on channel 0",
         ),
     ];
@@ -712,10 +712,10 @@ fn a_definition_that_contains_itself_is_refused() {
     let text = r#"Patch(
         version: 1,
         subpatches: {
-            "a": SubPatch(metadata: Metadata(name: "Voice"), modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("b"))]),
-            "b": SubPatch(metadata: Metadata(name: "Filter"), modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("a"))]),
+            "a": SubPatch(metadata: Metadata(name: "Voice"), modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("b"))]),
+            "b": SubPatch(metadata: Metadata(name: "Filter"), modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("a"))]),
         },
-        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("a"))],
+        modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("a"))],
     )"#;
     let error = refuse(text);
     let mut inner: &PatchError = &error;
@@ -743,12 +743,12 @@ fn mappings_that_collide_after_flattening_are_refused_by_path() {
         subpatches: {
             "v": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
+                modules: [PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128})],
                 midi: [PatchMidiMapping(target: (3, "cutoff"), channel: 0, controller: 1)],
                 exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff")],
             ),
         },
-        modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("v"))],
+        modules: [PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("v"))],
         midi: [PatchMidiMapping(target: (7, "cutoff"), channel: 0, controller: 2)],
     )"#;
     let error = refuse(text).to_string();
@@ -762,8 +762,8 @@ fn ports_at_the_top_level_are_ordinary_modules() {
     let text = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-            PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+            PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+            PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
         ],
         cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
     )"#;
@@ -808,18 +808,18 @@ fn nesting_deeper_than_the_bound_is_refused() {
         for i in 0..levels {
             let inner = if i + 1 < levels {
                 format!(
-                    r#"PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("d{}"))"#,
+                    r#"PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("d{}"))"#,
                     i + 1
                 )
             } else {
-                r#"PatchModule(id: 1, kind: "loom.osc.sine@1")"#.to_string()
+                r#"PatchModule(id: 1, kind: "core.osc.sine@1")"#.to_string()
             };
             definitions.push(format!(
                 r#""d{i}": SubPatch(metadata: Metadata(name: "D{i}"), modules: [{inner}])"#
             ));
         }
         format!(
-            r#"Patch(version: 1, subpatches: {{{}}}, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("d0"))])"#,
+            r#"Patch(version: 1, subpatches: {{{}}}, modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("d0"))])"#,
             definitions.join(", ")
         )
     };
@@ -840,12 +840,12 @@ fn an_added_transport_never_takes_an_instances_id() {
         subpatches: {
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 1, kind: "loom.osc.sine@1")],
+                modules: [PatchModule(id: 1, kind: "core.osc.sine@1")],
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.io.audio-out@1"),
-            PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
+            PatchModule(id: 1, kind: "core.io.audio-out@1"),
+            PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         ],
     )"#;
     let patch = Patch::from_ron(text).unwrap();
@@ -873,7 +873,7 @@ fn a_moved_value_reads_in_the_saved_mode_s_span() {
         r#"Patch(
     version: 1,
     modules: [
-        PatchModule(id: 1, kind: "loom.distort.drive@2", params: {"mode": "Fuzz", "drive": 1.5}),
+        PatchModule(id: 1, kind: "core.distort.drive@2", params: {"mode": "Fuzz", "drive": 1.5}),
     ],
     cables: [],
     exposed: [

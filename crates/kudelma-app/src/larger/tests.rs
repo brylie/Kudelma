@@ -262,8 +262,8 @@ fn ctrl_enter_inside_opens_nothing() {
 #[test]
 fn the_larger_view_keeps_the_bars_snap() {
     let text = r#"Patch(version: 1, modules: [
-        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"beats": 3.0}),
-        PatchModule(id: 2, kind: "loom.mod.curve@1"),
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"beats": 3.0}),
+        PatchModule(id: 2, kind: "core.mod.curve@1"),
     ])"#;
     let mut ui = Ui::with_app(crate::tests::app_with_text(text));
     let _ = ui.redraw();

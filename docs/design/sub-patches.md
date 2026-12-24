@@ -22,15 +22,15 @@ How a player collapses part of a patch into one module with its own ports and pa
 
 | Term | Meaning |
 |---|---|
-| **Sub-patch** | A module (`loom.struct.subpatch@1`, MT-STRUCT-01) whose inside is a patch. |
+| **Sub-patch** | A module (`core.struct.subpatch@1`, MT-STRUCT-01) whose inside is a patch. |
 | **Definition** | The inside of a sub-patch: its modules, cables, assignments, exposed items, panel, and declared roles. Stored once in the patch's `subpatches` table. |
 | **Instance** | A sub-patch tile in a patch. It refers to one definition and holds the values of that definition's exposed parameters. |
-| **Patch input, Patch output** | Modules inside a definition (`loom.struct.input@1`, `loom.struct.output@1`, MT-STRUCT-02). Each becomes one port on the instance's tile. |
+| **Patch input, Patch output** | Modules inside a definition (`core.struct.input@1`, `core.struct.output@1`, MT-STRUCT-02). Each becomes one port on the instance's tile. |
 | **Level** | The patch shown on the canvas: the top patch, or the inside of an opened sub-patch. |
 | **Exposed item** | An inner parameter, display, probe, or data slot that the sub-patch shows on its own surface (FR-ENCAP-03, [panels](panels.md#exposed-controls-in-a-sub-patch)). |
 | **Linked** | An instance that follows a library file (FR-ENCAP-06). |
 | **Role** | A contract of port and parameter names that a module or sub-patch promises to have (ADR-0017). |
-| **Slot** | A module (`loom.struct.slot@1`, MT-STRUCT-03) that holds one part filling a role, at any level. An abstraction is where slots are most useful, not the only place they may be. |
+| **Slot** | A module (`core.struct.slot@1`, MT-STRUCT-03) that holds one part filling a role, at any level. An abstraction is where slots are most useful, not the only place they may be. |
 | **Part** | What fills a slot: a module or a sub-patch that declares the slot's role. The current part is an ordinary module of the slot's level, hidden behind the slot's tile. |
 | **Held part** | A part the slot has held before: its values, kept so swapping back restores them. |
 | **Mode** | How a sub-patch runs its inside: single, layer, select, or stack (FR-ENCAP-10). |
@@ -157,16 +157,16 @@ A single sub-patch named `Synth voice`, mono, one note. Feed it a polyphonic bun
 |---|---|---|---|
 | Osc 1 | Sound source slot | Saw | Pitch sum into `pitch`; out to Mixer in 1 |
 | Osc 2 | Sound source slot | Pulse, width 0.5, octave −1 | Pitch sum into `pitch`; out to Mixer in 2 |
-| Fine tune span | `loom.pitch.constant` | 1 st (1/120 in pitch units) | out to Fine tune `in` |
-| Fine tune | `loom.level.factor-offset` | factor 0 | out to Pitch sum `b` |
-| Pitch sum | `loom.math.add` | | Patch input `pitch` into `a` |
-| Mixer | `loom.mix.mixer` | levels set so one note peaks near −6 dBFS | out to Filter in |
+| Fine tune span | `core.pitch.constant` | 1 st (1/120 in pitch units) | out to Fine tune `in` |
+| Fine tune | `core.level.factor-offset` | factor 0 | out to Pitch sum `b` |
+| Pitch sum | `core.math.add` | | Patch input `pitch` into `a` |
+| Mixer | `core.mix.mixer` | levels set so one note peaks near −6 dBFS | out to Filter in |
 | Filter | Filter slot | SVF, cutoff 1200 Hz, resonance 0.3 | out to Amp in; `cutoff` input from Env amount |
 | Mod envelope | Envelope slot | Envelope, attack 0.005 s, decay 0.3 s, sustain 0.2, release 0.3 s | gate in; out to Env amount |
-| Env amount | `loom.level.factor-offset` | factor 0.3 (+3 octaves at the peak) | out to Filter `cutoff` input |
+| Env amount | `core.level.factor-offset` | factor 0.3 (+3 octaves at the peak) | out to Filter `cutoff` input |
 | Amp envelope | Envelope slot | Envelope, attack 0.005 s, decay 0.2 s, sustain 0.7, release 0.3 s | gate in; out to Velocity `in` |
-| Velocity | `loom.level.amplifier` | gain 1 | Patch input `velocity` into `level` (normal 1: full level unpatched); out to Amp `level` |
-| Amp | `loom.level.amplifier` | gain set with the mixer for the −6 dBFS peak | out to Patch output `out` |
+| Velocity | `core.level.amplifier` | gain 1 | Patch input `velocity` into `level` (normal 1: full level unpatched); out to Amp `level` |
+| Amp | `core.level.amplifier` | gain set with the mixer for the −6 dBFS peak | out to Patch output `out` |
 
 - **Surface, in order:** `cutoff` and `res` (the Filter slot's cutoff and resonance, so the tile menu offers `Swap Filter to Ladder`), `env mod` (the filter envelope's depth, range 0 to 0.5), `attack`, `decay`, `sustain`, `release` (the amplitude envelope; each control's hover text names it), `fine tune` (−1 to 1, which is ±1 semitone at the ends), and `level` (range 0 to 1). `env mod` reads as a percent of its range ([panels](panels.md#values-on-the-front-panel)), and `level` in decibels, −∞ to 0 dB, because it is the Amplifier's gain, a level trim ([parameter mapping](modulation.md#parameter-mapping)). Exposed names are lowercase and short enough that no caption is cut on the tile (settled with the maintainer in the build review, 2026-11-14).
 - **Unison.** Set Mode to Stack, raise Copies, and spread `fine tune`. A spread `s` moves copy *i*'s pitch by `2·s·o_i` semitones (`o_i` from −1 to 1), since the spread is a share of the factor's −1 to 1 range. **A spread of 0.1 puts the outer copies at ±20 cents**, a usual unison detune; the inner copies of 4 sit at ±6.7 cents. A fresh stack's copies start in phase, so the first moments are louder until the detune spreads them ([unison](../learn/unison.md)).
@@ -176,7 +176,7 @@ A single sub-patch named `Synth voice`, mono, one note. Feed it a polyphonic bun
 A single sub-patch named `Effect chain`.
 
 - **Ports:** `in`, `out`.
-- **Inside:** three Effect slots, labelled `Effect 1` to `Effect 3`, in series. After each slot, a `loom.mix.crossfade` labelled `Effect 1 mix` (and so on) takes the dry signal on `a` and the slot's output on `b`, with the Linear law. Its output feeds the next slot.
+- **Inside:** three Effect slots, labelled `Effect 1` to `Effect 3`, in series. After each slot, a `core.mix.crossfade` labelled `Effect 1 mix` (and so on) takes the dry signal on `a` and the slot's output on `b`, with the Linear law. Its output feeds the next slot.
 
 | Slot | Part and values | Mix |
 |---|---|---|
@@ -217,7 +217,7 @@ The engine's flat graph is the only thing that plays and the only home of parame
 
 **Settled** (OQ-20, from its leaning).
 
-- A role has a namespaced ID and a version, like a module: `loom.role.filter@1`.
+- A role has a namespaced ID and a version, like a module: `core.role.filter@1`.
 - A role declares input names, output names, and core parameter names, with their kinds. It is data in the SDK, like a module descriptor (`kudelma_core::RoleDescriptor`; the initial roles are `static`s in `kudelma_core::roles`). A port's kind is its signal type. A parameter's kind is its unit and whether it is a whole number. *Why:* a value carries across by name, so Hz must meet Hz, and a choice must not land on a knob. Minimum and maximum may differ: the value is clamped to the new part's range.
 - **Each port and parameter is required or optional** (settled 2026-11-08). The registry refuses a declaration that lacks a required one. An optional one is checked only when the part has it. A slot shows every role port; one the current part lacks connects to nothing while that part is in, as a port with nothing behind it does (flattening rule 8). A value for an optional parameter carries across when both parts have it. *Why:* the modules that should fill a role do not all have every core parameter (Noise has no `tune`, the one-pole has no `resonance`), and a new version of a role only adds optional parameters.
 - **Every role parameter has a built-in part behind it** (module audit A-10, 2026-12-06). A role lists only parameters that at least one module filling it has, so a slot never shows a control that no part moves (`every_role_parameter_has_a_module_behind_it`). A role that no built module fills yet waits for the module its spec names.
@@ -251,7 +251,7 @@ The points marked "settled 2026-11-08" were put to the maintainer as a proposal 
 The maintainer agreed these on the plan for [#700](https://github.com/brylie/LoomDSP/issues/700). [ADR-0043](../adr/0043-unpatched-means-normalled.md) holds the rule behind them: unpatched means normalled.
 
 - **From the module browser.** It lists one row per role that a part fills: a registered module, or a library item whose declared role resolves (an unknown or newer role kind adds no row). Today that is Sound source, Filter, Shaper, Envelope, Modulator, and Effect; Voice appears once something fills it. A row reads `Filter slot`, with the mark `Slot`; the area under the list shows the role's description and `Add an empty slot, then swap a part in from its menu or the inspector.`, with the role's kind as the detail ([module browser](module-browser.md)).
-- **Adding one** puts a `loom.struct.slot@1` with no part at the pick point, labelled with the role's name, made unique as sub-patch names are (`Filter 2`), and selects it. One undo step; the status says `Added Filter slot. Swap a part in from its menu or the inspector.` It is refused at a layer or select member level, with that level's text.
+- **Adding one** puts a `core.struct.slot@1` with no part at the pick point, labelled with the role's name, made unique as sub-patch names are (`Filter 2`), and selects it. One undo step; the status says `Added Filter slot. Swap a part in from its menu or the inspector.` It is refused at a layer or select member level, with that level's text.
 - **The tile** shows the role's ports with the role's labels, and draws its note in the panel: `No part. Passes its input through. Swap to choose one.` for a thru role, and `No part. Swap to choose one.` for any other. The note is text, not a control: Tab skips it, and the tile's description, which a screen reader reads, says the same sentence once. The header's hover text is `Slot for Filter. No part. …`. A filled slot's hover text says `Slot for Filter. Holds Ladder. Swap from its menu.`
 - **What an empty slot plays.** It is a pulled cable: its outputs carry nothing, so each input it feeds reads its normal. **An empty Filter, Shaper, or Effect slot is a thru:** its `out` carries whatever feeds its `in`. The other role inputs of a thru, such as Filter's `cutoff`, feed nothing. For example, an empty Sound source slot into Audio Out is silent; an empty Envelope slot into an Amplifier's `level` plays the Amplifier's input at full level, as pulling that cable would; and an empty Effect slot in a chain lets the chain play on. The thru applies to cables only: a modulation assignment from an empty slot moves nothing, thru or not. *Why:* ADR-0043. A role is a thru role when its descriptor says so (`RoleDescriptor::thru`); the registry refuses it on a role without a required audio `in` and `out`.
 - **Port badges, widths, and probes** on an empty thru slot's `out` follow what feeds its `in`, so a scope there shows the sound that plays.
@@ -303,10 +303,10 @@ All are registered as internal: not in the browser or the help pages, checked by
 
 | Module | Inputs | Output | Parameters | For |
 |---|---|---|---|---|
-| `loom.struct.sum@1` (Sum) | `in1` to `in16` | `out` | `gain` | each output of a layer (gain 1) and of a mono stack (gain 1/√N) |
-| `loom.struct.spread-sum@1` (Stereo spread sum) | `in1` to `in16` | `out`, stereo | `copies` | each output of a stack with stereo spread |
-| `loom.struct.member@1` (Member) | | `out` | `member`, 1 to 16, whole number | a select instance's Member control |
-| `loom.struct.select@1` (Select) | `in1` to `in16`, `member` | `out` | `members`, `fade` (Off, Linear, Equal power) | each output of a select instance |
+| `core.struct.sum@1` (Sum) | `in1` to `in16` | `out` | `gain` | each output of a layer (gain 1) and of a mono stack (gain 1/√N) |
+| `core.struct.spread-sum@1` (Stereo spread sum) | `in1` to `in16` | `out`, stereo | `copies` | each output of a stack with stereo spread |
+| `core.struct.member@1` (Member) | | `out` | `member`, 1 to 16, whole number | a select instance's Member control |
+| `core.struct.select@1` (Select) | `in1` to `in16`, `member` | `out` | `members`, `fade` (Off, Linear, Equal power) | each output of a select instance |
 
 - **Sum.** `out = gain × (sum of the inputs)`, the gain smoothed over 10 ms, so a change of Copies does not step the level. A change of Copies is a cable change ([live patching](live-patching.md), rule 9). Going from 2 copies to 3 plugs a cable into the Sum, so the new copy fades in over 5 ms, and a removed copy fades out the same way. Going from 1 copy to 2 adds the Sum, which starts at its final gain, and going from 2 to 1 removes it, so whatever reads the stack fades once, over 5 ms, to its new output: no step. A layer's gain is 1. A stack's gain follows the signal type of what feeds the output (settled with the maintainer in review, 2026-11-09):
   - **Audio:** 1/√N. *Why:* copies that differ are uncorrelated, and the power of a sum of uncorrelated signals is the sum of their powers, so 1/√N keeps the loudness of one copy. Identical copies sum coherently and come out √N times louder; [Unison](../learn/unison.md) says why the spread matters.
@@ -326,7 +326,7 @@ All are registered as internal: not in the browser or the help pages, checked by
      - **Pitch and modulation:** linear, `from·(1 - p) + to·p` with `p = n/N`: the gains sum to 1, so a value both members share stays put. *Why:* equal power would lift a shared pitch of 0.2 to 0.283 in the middle of the fade, about 10 semitones for 5 ms; a constant-sum fade is the usual practice for control voltages. Turning back stays continuous: the gains at `N - n` are the gains at `n` swapped, under either law.
      - **Gate, trigger, and phase:** `fade` off. They switch to `t` on the frame it changes, with no fade and no wait, for the reason live-patching rule 9 gives.
      - Members of mixed kinds take the safest: off if any is a gate or phase, else linear if any is pitch or modulation.
-- **Spread sources** are `loom.math.constant` modules at 1.0, one per stack instance with a spread, also at `[instance, Added(n)]`, with hidden assignments (Spread, above). They are left out of the matrix, the inspector's modulation rows, the range arc, and the file.
+- **Spread sources** are `core.math.constant` modules at 1.0, one per stack instance with a spread, also at `[instance, Added(n)]`, with hidden assignments (Spread, above). They are left out of the matrix, the inspector's modulation rows, the range arc, and the file.
 
 #### The editor for modes (settled 2026-11-09)
 
@@ -365,20 +365,20 @@ Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
-                PatchModule(id: 2, kind: "loom.osc.saw@1"),
-                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
+                PatchModule(id: 2, kind: "core.osc.saw@1"),
+                PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [/* ... */],
             exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some((200.0, 2000.0)))],
-            roles: ["loom.role.voice@1"],
+            roles: ["core.role.voice@1"],
             // panel, mode, members, copies, spread, stereo_spread: present only when set
         ),
         "delay": SubPatch(library: Some("Delays/Tape delay.ron"), /* stored copy */),
     },
     modules: [
-        PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 1200.0}),
+        PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 1200.0}),
     ],
 )
 ```
@@ -407,8 +407,8 @@ A sub-patch with a mode (settled 2026-11-09) carries it in its definition. Every
     mode: Select,                 // Single (omitted), Layer, Select, or Stack
     members: [2, 1],              // layer and select: member instance ids, in order
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("saw")),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("square")),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("saw")),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("square")),
     ],
 ),
 "unison": SubPatch(
@@ -424,16 +424,16 @@ A sub-patch with a mode (settled 2026-11-09) carries it in its definition. Every
 - A select instance holds its Member value in `params` under the reserved name `member`, 1-based: `params: {"member": 2.0}`. An exposed item cannot take that name on a select surface; the next free name is used ("member 2"). An assignment or MIDI mapping on Member is written on the instance, the form flattening rule 3 reads.
 - A `members`, `copies`, `spread`, or `stereo_spread` that does not fit the mode, a spread name that is not exposed, a spread on something that is not a parameter, or an amount outside 0 to 1, is refused, naming the sub-patch.
 
-A slot (settled 2026-11-08) is a module of kind `loom.struct.slot@1` with a `slot` field, as an instance has a `subpatch` field. Its current part is an ordinary module of the same level, named by id:
+A slot (settled 2026-11-08) is a module of kind `core.struct.slot@1` with a `slot` field, as an instance has a `subpatch` field. Its current part is an ordinary module of the same level, named by id:
 
 ```ron
 modules: [
-    PatchModule(id: 3, kind: "loom.filter.ladder@1", params: {"cutoff": 800.0, "drive": 0.3}),
-    PatchModule(id: 9, kind: "loom.struct.slot@1", label: Some("Filter"), slot: Some(Slot(
-        role: "loom.role.filter@1",
+    PatchModule(id: 3, kind: "core.filter.ladder@1", params: {"cutoff": 800.0, "drive": 0.3}),
+    PatchModule(id: 9, kind: "core.struct.slot@1", label: Some("Filter"), slot: Some(Slot(
+        role: "core.role.filter@1",
         part: Some(3),
         held: {
-            Module("loom.filter.multimode@2"): Held(params: {"cutoff": 800.0, "resonance": 0.4}),
+            Module("core.filter.multimode@2"): Held(params: {"cutoff": 800.0, "resonance": 0.4}),
             SubPatch("comb"): Held(params: {"cutoff": 800.0}),
         },
     ))),
@@ -482,7 +482,7 @@ These rules are for implementers. The player never sees the flat graph.
 
 The crossfade is made of ordinary modules and ordinary graph edits, so the engine learns nothing new and the audio thread allocates nothing.
 
-1. **A hidden module, `loom.struct.fade@1`** ("Swap fade"): inputs `a` (the leaving part) and `b` (the new part), output `out`, one parameter `law` (Equal power, the default, or Linear; a choice the swap sets, not modulatable), one display value `done`. From its first processed frame it counts samples to `N = round(0.010 × sample rate)` and outputs `a·cos(θ) + b·sin(θ)` with `θ = (π/2)·n/N` under Equal power, or `a·(1 − p) + b·p` with `p = n/N` under Linear. After `N` samples it outputs exactly `b` and publishes `done = 1`. It counts per sample, so it is block-size invariant and deterministic, and it holds no buffer. It is registered as internal: not in the browser or the help pages, but checked by every test that runs over all modules.
+1. **A hidden module, `core.struct.fade@1`** ("Swap fade"): inputs `a` (the leaving part) and `b` (the new part), output `out`, one parameter `law` (Equal power, the default, or Linear; a choice the swap sets, not modulatable), one display value `done`. From its first processed frame it counts samples to `N = round(0.010 × sample rate)` and outputs `a·cos(θ) + b·sin(θ)` with `θ = (π/2)·n/N` under Equal power, or `a·(1 − p) + b·p` with `p = n/N` under Linear. After `N` samples it outputs exactly `b` and publishes `done = 1`. It counts per sample, so it is block-size invariant and deterministic, and it holds no buffer. It is registered as internal: not in the browser or the help pages, but checked by every test that runs over all modules.
 2. **The swap**, on the control thread, as one undo step: the new part module is added with its values (role parameters from the leaving part by role name, clamped; its other parameters from its held entry, else defaults); one fade module per role output is added; assignments and mappings on role parameters move to the new part; the leaving part and its fades are recorded on the slot as **fading**. `sync` then wires each slot input to both parts' mapped inputs, each part's mapped output to its fade's `a` or `b`, and each fade's `out` to what the slot's output fed. A modulation assignment whose source is the slot's output goes through the fade's `out` too, so a Modulator or Envelope slot swaps click-free as a source; finishing points it at the new part. One commit, one schedule swap at a buffer boundary. The new part starts from reset at its values (live-patching rule 7) and the fade starts at 0, so the first frame after the swap is the leaving part alone.
 3. **Finishing.** On each UI tick the app reads every fading slot's `done`. When all of a slot's fades read 1, the leaving part and its fades are removed and the graph is committed again. This is bookkeeping, not an edit: no undo step and no change to the saved file. The removal is click-free, because a finished fade outputs exactly `b`, which is what the new part's output then feeds directly. *Why a display value and not a clock:* the control thread cannot read how many frames the engine has processed, and wall-clock time is wrong when the engine is idle or a test steps it by hand; a display value is read on every tick and tells the truth in both.
 4. **The file never holds a fade.** A save during the fade writes the new part only.
@@ -519,7 +519,7 @@ The design for [#768](https://github.com/brylie/LoomDSP/issues/768), worked out 
     - inside a stack: `Cannot swap Filter: the patch would have more than 1024 modules. Delete modules or lower Copies on Voice to make room.`
     - an undo or redo: `Cannot undo swap Filter: the patch would have more than 1024 modules. Delete modules to make room.` (`Cannot redo` for a redo), with the stack's Copies hint when the slot is inside a stack.
   - **An edit that removes a part** (Remove part, undo of a swap-in, redo of Remove part) never fails for lack of room. When its fades do not fit the limit, it adds none: in every copy the slot's inputs change as a cable change, and live-patching rule 9 ramps them over 5 ms. This holds inside and outside a stack. *Why:* removing a part makes room, so refusing it would leave the player stuck at the limit with no way out but Delete, and the 5 ms ramp is still click-free.
-  - **The room is measured with the commit's own rule, after the sync.** How many engine slots a module takes depends on its ports and on what feeds it, and only the width inference knows. A module with stereo or voice ports takes 1 slot but sends a stereo or many-voice output (`width.rs`). The Swap fade's ports are per channel (`Channels::PerChannel`, `crates/kudelma-modules/src/structure.rs`), so a stereo output that feeds it makes it run as one copy per side and voice, each with its own slot (`Controller::commit`). For example, Dynamics (`loom.fx.dynamics`) in an Effect slot on a mono signal, in a stack of 4, takes 4 slots, but its 4 fades take 8. A count by hand would pass and then fail at the commit with `TooManyModules`. So the controller gains one read, `Controller::slots_needed()`: the slots the next commit would take for stereo and voice copies, worked out by the same function `commit_synced` uses (`width::infer` and the list of copies to start), so the two can never disagree. An edit fits when `slots_needed()` is at most `Controller::free_module_slots()`. A fade's width follows the cables the sync gives it, so the measure is taken after the sync and before the commit. Every subtraction in these counts saturates at 0.
+  - **The room is measured with the commit's own rule, after the sync.** How many engine slots a module takes depends on its ports and on what feeds it, and only the width inference knows. A module with stereo or voice ports takes 1 slot but sends a stereo or many-voice output (`width.rs`). The Swap fade's ports are per channel (`Channels::PerChannel`, `crates/kudelma-modules/src/structure.rs`), so a stereo output that feeds it makes it run as one copy per side and voice, each with its own slot (`Controller::commit`). For example, Dynamics (`core.fx.dynamics`) in an Effect slot on a mono signal, in a stack of 4, takes 4 slots, but its 4 fades take 8. A count by hand would pass and then fail at the commit with `TooManyModules`. So the controller gains one read, `Controller::slots_needed()`: the slots the next commit would take for stereo and voice copies, worked out by the same function `commit_synced` uses (`width::infer` and the list of copies to start), so the two can never disagree. An edit fits when `slots_needed()` is at most `Controller::free_module_slots()`. A fade's width follows the cables the sync gives it, so the measure is taken after the sync and before the commit. Every subtraction in these counts saturates at 0.
   - **A removal: add, measure, and fall back if it does not fit.** `swap_to_empty` adds every copy's fades, as when there is room, and the caller syncs. When a fade cannot even be added, because the engine has no slot left for its module, `swap_to_empty` takes back what it added and lets the part go at once itself, so a removal never fails for room on the way either. A part that goes at once names every copy's leaving part in `gone`, inside a stack too, so nothing leaves the graph before the caller's sync succeeds. If the edit then does not fit, the caller calls `Hierarchy::drop_removal_fades(controller, slot)`. It removes the fades the removal added, which were never sent to the engine, so their slots are free at once (`Slots::release`) and their copies were never given slots. It turns the slot's record into the path it takes today for a role with no thru, `Fading` with no fades, and returns the leaving part as `gone`. The caller syncs again without `gone`, removes it, and commits. So the rollback is exact, nothing is half-added, and live-patching rule 9 ramps each copy over 5 ms. `remove_part` does this, and so do undo and redo (below).
   - **A swap in: add, measure, and refuse if it does not fit.** In `swap_now`, after the candidate's sync, an edit that does not fit is refused as a failed sync is today: `remove_added_since` and `restore_links` take back what was added, and the live hierarchy, which was never replaced by the candidate, syncs again so the graph's cables are as they were. Nothing is kept, and the status gives the refusal text above.
   - **A running fade is finished and committed before the measure.** A removed module's slot is free only after the next commit (`Controller::free_module_slots`). Every app path that reaches `swap_to_empty` calls `App::finish_all_fades` first, which finishes, syncs, and commits: `swap_slot` before it calls `remove_part`, and `App::step` (`editing.rs`), which undo and redo share, before `undo::check`. So the finished fade's modules are free when the measure is taken, and the `Hierarchy::finish_fade` call inside `swap_to_empty` has nothing left to finish. A caller that reaches `swap_to_empty` without that commit, such as a library user, gets a conservative measure: the old fade's slots still count as used, so the removal falls back to the 5 ms ramp sooner, never later.
@@ -657,7 +657,7 @@ Points the [Library](#library) and [Linked library items](#linked-library-items)
 - **A linked tile looks like any other.** Nothing on the canvas marks a link; the tile menu's Unlink says it. A mark can come with the panel editor if players ask.
 - **A loop is also refused at Save to library and at Insert:** a sub-patch that holds a linked tile of the very file being written would make that file contain itself, and so would inserting, into a library file opened on its own, a link to that file or to a file whose links reach it. A loop met while loading is not refused: the stored copy plays, with a note (rule 5).
 - **Saving over a former library file does not re-link the tile.** An edited copy saved back over the file it came from stays a copy; Insert linked is the one way to link (settled with the maintainer on 2026-11-08).
-- **The Scale and Tuning module is patch-wide in `kudelma-patch`** (`SCALE_MODULE`, `loom.pitch.scale`, [scale and tuning](scale-and-tuning.md)), so a file that holds one is left out of a sub-patch made from it, and a sub-patch definition that holds one does not load, as one with a Transport does not.
+- **The Scale and Tuning module is patch-wide in `kudelma-patch`** (`SCALE_MODULE`, `core.pitch.scale`, [scale and tuning](scale-and-tuning.md)), so a file that holds one is left out of a sub-patch made from it, and a sub-patch definition that holds one does not load, as one with a Transport does not.
 - The definition keeps the authors a library item came with, and Save to library writes them. The selected sub-patch's inspector edits that list, and patch info shows [credit for parts](patch-metadata.md#credit-for-parts).
 
 ### Notes from building: slots

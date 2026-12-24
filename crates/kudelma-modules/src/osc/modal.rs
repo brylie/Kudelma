@@ -1,4 +1,4 @@
-//! `loom.osc.modal`: the Modal Resonator (MT-SRC-06), a bank of modes that
+//! `core.osc.modal`: the Modal Resonator (MT-SRC-06), a bank of modes that
 //! rings like a string, a bar, a plate, a membrane, or a tube. Spec:
 //! `docs/design/sound-sources.md`, Modal resonator. The algorithm is
 //! [`kudelma_dsp::modal`]; this module adds ports, parameters, and guards.
@@ -20,9 +20,9 @@ const LONGEST: f32 = 30.0;
 /// The struck position nearest the edge: at 0 a string would be silent.
 const NEAREST_EDGE: f32 = 0.02;
 
-/// `loom.osc.modal` (MT-SRC-06): a bank of modes that rings like a body.
+/// `core.osc.modal` (MT-SRC-06): a bank of modes that rings like a body.
 pub static MODAL: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.osc.modal",
+    id: "core.osc.modal",
     version: 1,
     name: "Modal Resonator",
     category: "Oscillator",
@@ -146,7 +146,7 @@ pub static MODAL: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.osc.modal`.
+/// State for `core.osc.modal`.
 #[derive(Clone)]
 struct Modal {
     bank: Bank,

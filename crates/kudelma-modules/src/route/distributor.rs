@@ -1,4 +1,4 @@
-//! `loom.route.distributor` (MT-ROUTE-02): sends one input to one of up to
+//! `core.route.distributor` (MT-ROUTE-02): sends one input to one of up to
 //! eight outputs, picked as Selector picks. Spec: `docs/design/routing.md`,
 //! Distributor.
 
@@ -34,10 +34,10 @@ const DISTRIBUTOR_DISPLAYS: [kudelma_core::DisplaySpec; 3] = super::picker::disp
     "The output a fade leaves, counted from 1; 0 when no fade runs.",
 );
 
-/// `loom.route.distributor` (MT-ROUTE-02): sends one input to one of up to
+/// `core.route.distributor` (MT-ROUTE-02): sends one input to one of up to
 /// eight outputs.
 pub static DISTRIBUTOR: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.route.distributor",
+    id: "core.route.distributor",
     version: 1,
     name: "Distributor",
     category: "Route",
@@ -157,7 +157,7 @@ pub static DISTRIBUTOR: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.route.distributor`: the shared picker, whose places are
+/// State for `core.route.distributor`: the shared picker, whose places are
 /// the outputs.
 #[derive(Clone)]
 pub(super) struct Distributor {

@@ -1,4 +1,4 @@
-//! `loom.route.matrix` (MT-ROUTE-04): four inputs to four outputs, with a
+//! `core.route.matrix` (MT-ROUTE-04): four inputs to four outputs, with a
 //! level and a mute at each crossing, and a rotation that turns every row
 //! one output on a trigger. Each output's crossings are a Mixer's strips.
 //! Spec: `docs/design/routing.md`, Matrix.
@@ -118,9 +118,9 @@ static CROSSINGS: CrossingSpec = CrossingSpec {
     }),
 };
 
-/// `loom.route.matrix` (MT-ROUTE-04): connects four inputs to four outputs.
+/// `core.route.matrix` (MT-ROUTE-04): connects four inputs to four outputs.
 pub static MATRIX: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.route.matrix",
+    id: "core.route.matrix",
     version: 1,
     name: "Matrix",
     category: "Route",
@@ -263,7 +263,7 @@ const DISPLAYS: [DisplaySpec; 3] = [
     ),
 ];
 
-/// State for `loom.route.matrix`: a Mixer's strips for each output, and the
+/// State for `core.route.matrix`: a Mixer's strips for each output, and the
 /// rotation with its crossfade.
 #[derive(Clone)]
 pub(super) struct Matrix {

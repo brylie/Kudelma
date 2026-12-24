@@ -623,7 +623,7 @@ fn every_role_parameter_has_a_module_behind_it() {
     for role in kudelma_core::roles::ALL {
         let fillers: Vec<_> = crate::ALL
             .iter()
-            .filter(|d| d.id.starts_with("loom."))
+            .filter(|d| d.id.starts_with("core."))
             .flat_map(|d| {
                 d.roles
                     .iter()
@@ -653,7 +653,7 @@ fn every_role_parameter_has_a_module_behind_it() {
 #[test]
 fn on_and_off_parameters_are_named() {
     let mut unnamed = Vec::new();
-    for descriptor in crate::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
+    for descriptor in crate::ALL.iter().filter(|d| d.id.starts_with("core.")) {
         for param in descriptor.params {
             let off_on = param.options.integer && param.min == 0.0 && param.max == 1.0;
             if off_on && !param.options.transient && param.options.choices.is_empty() {
@@ -674,7 +674,7 @@ fn on_and_off_parameters_are_named() {
 )]
 fn counts_are_numbers_on_the_tile() {
     let mut knobs = Vec::new();
-    for descriptor in crate::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
+    for descriptor in crate::ALL.iter().filter(|d| d.id.starts_with("core.")) {
         for widget in descriptor.panel.widgets {
             if widget.kind != kudelma_core::WidgetKind::Knob {
                 continue;

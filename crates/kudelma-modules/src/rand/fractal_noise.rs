@@ -10,9 +10,9 @@ use kudelma_core::{
 };
 use kudelma_dsp::gradient_noise::{Fbm, MOST_LAYERS};
 
-/// `loom.mod.fractal-noise` (MT-MOD-10).
+/// `core.mod.fractal-noise` (MT-MOD-10).
 pub static FRACTAL_NOISE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mod.fractal-noise",
+    id: "core.mod.fractal-noise",
     version: 1,
     name: "Fractal Noise",
     category: "Modulation source",
@@ -78,7 +78,7 @@ pub static FRACTAL_NOISE: ModuleDescriptor = ModuleDescriptor {
 /// Fractal Noise's streams: one lane, the seed word of its slopes.
 pub(crate) const FRACTAL_NOISE_STREAMS: Streams = Streams::of(&FRACTAL_NOISE, 1);
 
-/// State for `loom.mod.fractal-noise`.
+/// State for `core.mod.fractal-noise`.
 #[derive(Clone)]
 struct FractalNoise {
     noise: Fbm,

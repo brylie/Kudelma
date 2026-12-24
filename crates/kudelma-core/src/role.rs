@@ -60,7 +60,7 @@ pub struct RoleParam {
 /// a part promises. Data in the SDK, like a [`ModuleDescriptor`].
 #[derive(Debug)]
 pub struct RoleDescriptor {
-    /// Stable, namespaced id, such as `"loom.role.filter"`.
+    /// Stable, namespaced id, such as `"core.role.filter"`.
     pub id: &'static str,
     /// Version. A new version only adds optional ports and parameters, so
     /// every part that filled the old one still fits.

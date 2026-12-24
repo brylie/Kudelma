@@ -2,7 +2,7 @@ import { createSatteriMarkdownProcessor } from "@astrojs/markdown-satteri";
 
 /** Resolve relative help links at build time, including on GitHub Pages. */
 function destination(path, base) {
-  const module = path.match(/^(loom\.[\w.-]+)\.md$/);
+  const module = path.match(/^(core\.[\w.-]+)\.md$/);
   if (module) return `${base}modules/${module[1]}/`;
   const patch = path.match(/^\.\.\/\.\.\/patch-library\/patches\/([\w-]+)\.ron$/);
   if (patch) return `${base}library/${patch[1]}/`;

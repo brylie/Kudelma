@@ -47,10 +47,10 @@ static KEYS_FACE: FaceSpec = FaceSpec {
     }),
 };
 
-/// `loom.mod.note-values`: the chord being held, as a count and one gate
+/// `core.mod.note-values`: the chord being held, as a count and one gate
 /// per note name.
 pub static NOTE_VALUES: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mod.note-values",
+    id: "core.mod.note-values",
     version: 1,
     name: "Note Values",
     category: "Modulation source",
@@ -193,7 +193,7 @@ fn count_text(read: &PanelRead<'_>) -> String {
     }
 }
 
-/// State for `loom.mod.note-values`: one gate reader per voice.
+/// State for `core.mod.note-values`: one gate reader per voice.
 #[derive(Clone)]
 struct NoteValues {
     gates: [GateReader; MAX_VOICES],

@@ -4,7 +4,7 @@ use super::*;
 use kudelma_core::{data, input, output, param};
 use kudelma_modules::note;
 
-/// Reference render for `loom.mod.note-values`: one voice climbing a
+/// Reference render for `core.mod.note-values`: one voice climbing a
 /// semitone every 10 ms with its gate pulsing, so each name's gate lights
 /// in turn and the count follows the gate.
 #[test]
@@ -22,7 +22,7 @@ fn note_values() {
         .check(reference!("note_values"));
 }
 
-/// Reference render for `loom.note.chord`: four chords in Clock mode, one
+/// Reference render for `core.note.chord`: four chords in Clock mode, one
 /// every 1,200 frames, the library item's progression, on 8 voices in
 /// Oldest. The gate falls and rises again in the third chord, and the
 /// velocity rises at each step.

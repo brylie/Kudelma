@@ -4,7 +4,7 @@ What a tuning is, how cents measure an interval, why 12 equal steps are a compro
 
 - **Kind:** explainer.
 - **Used by:** [Scale and tuning](../design/scale-and-tuning.md), [ADR-0033](../adr/0033-one-scale-and-tuning-per-patch.md), [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md).
-- **Code:** `kudelma_theory::tuning` (`Tuning`, `BuiltIn`, `cents`, `pitch_of_cents`), `kudelma_core::scale`, and the module `loom.pitch.scale` (`crates/kudelma-modules/src/pitch/scale.rs`).
+- **Code:** `kudelma_theory::tuning` (`Tuning`, `BuiltIn`, `cents`, `pitch_of_cents`), `kudelma_core::scale`, and the module `core.pitch.scale` (`crates/kudelma-modules/src/pitch/scale.rs`).
 
 ## A tuning divides the octave
 

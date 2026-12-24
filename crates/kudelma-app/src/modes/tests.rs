@@ -18,12 +18,12 @@ const VOICE: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
-                PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}, position: Some((600.0, 0.0))),
-                PatchModule(id: 6, kind: "loom.math.multiply@1", position: Some((600.0, 200.0))),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
+                PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
+                PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}, position: Some((600.0, 0.0))),
+                PatchModule(id: 6, kind: "core.math.multiply@1", position: Some((600.0, 200.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -35,10 +35,10 @@ const VOICE: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 200.0))),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
+        PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 4, kind: "core.clock.transport@1", position: Some((0.0, 200.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),
@@ -86,7 +86,7 @@ fn voice_rows(app: &mut App) -> crate::inspector::SubPatchRows {
     }
 }
 
-/// How many flat modules of `id` (such as `loom.filter.multimode`) the graph holds.
+/// How many flat modules of `id` (such as `core.filter.multimode`) the graph holds.
 fn count(app: &App, id: &str) -> usize {
     app.session
         .controller
@@ -251,7 +251,7 @@ fn a_stack_refuses_dissolve_library_and_slots() {
     // A slot inside a stack is allowed now: a swap fades in every copy
     // (ADR-0044).
     let svf = at(&app, &[2, 5]).unwrap();
-    app.make_slot(svf.0, "loom.role.filter");
+    app.make_slot(svf.0, "core.role.filter");
     assert_eq!(app.alerts.status(), "Filter slot made.");
 }
 
@@ -569,8 +569,8 @@ const STACKED_SELECT: &str = r#"Patch(
             mode: Stack,
             copies: 2,
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("select"), params: {"member": 2.0}),
-                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("select"), params: {"member": 2.0}),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
         ),
@@ -579,31 +579,31 @@ const STACKED_SELECT: &str = r#"Patch(
             mode: Select,
             members: [1, 2],
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("saw")),
-                PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("square")),
+                PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("saw")),
+                PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("square")),
             ],
         ),
         "saw": SubPatch(
             metadata: Metadata(name: "Saw"),
             modules: [
-                PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.25}),
-                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.25}),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
         ),
         "square": SubPatch(
             metadata: Metadata(name: "Square"),
             modules: [
-                PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": -0.25}),
-                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": -0.25}),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
         ),
     },
     modules: [
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("stack")),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 4, kind: "loom.clock.transport@1"),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("stack")),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 4, kind: "core.clock.transport@1"),
     ],
     cables: [PatchCable(from: (2, "out"), to: (3, "in"))],
 )"#;
@@ -640,12 +640,12 @@ fn structural_stack_edits_are_atomic_and_compile_once() {
         r#"Patch(version: 1,
         subpatches: {"voice": SubPatch(
             modules: [(id: 1, kind: "test.voices@1"),
-                      (id: 2, kind: "loom.math.add@1"),
-                      (id: 3, kind: "loom.struct.output@1", label: Some("out"))],
+                      (id: 2, kind: "core.math.add@1"),
+                      (id: 3, kind: "core.struct.output@1", label: Some("out"))],
             cables: [(from: (1, "out"), to: (2, "a")),
                      (from: (2, "out"), to: (3, "in"))])},
-        modules: [(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
-                  (id: 3, kind: "loom.io.audio-out@1")],
+        modules: [(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
+                  (id: 3, kind: "core.io.audio-out@1")],
         cables: [(from: (2, "out"), to: (3, "in"))])"#,
     )
     .unwrap();
@@ -828,8 +828,8 @@ fn refusing_a_member_edit_leaves_the_whole_document_in_place() {
 fn a_member_past_the_data_limit_is_refused() {
     let data = crate::tests::unknown_data();
     let text = VOICE.replace(
-        "\"loom.math.multiply@1\",",
-        &format!("\"loom.math.multiply@1\", {data},"),
+        "\"core.math.multiply@1\",",
+        &format!("\"core.math.multiply@1\", {data},"),
     );
     let mut app = app_with(&text);
     let tile = 2;

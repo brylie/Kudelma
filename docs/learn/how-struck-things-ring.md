@@ -1,6 +1,6 @@
 # How struck things ring
 
-Why a bar, a bell, and a drum sound so different, though one idea describes all three. [Bars and Bells](../modules/loom.acoustic.bars-and-bells.md), [Drum](../modules/loom.acoustic.drum.md), and each hit of [Shaker and Scraper](../modules/loom.acoustic.shaker-and-scraper.md) are built on it.
+Why a bar, a bell, and a drum sound so different, though one idea describes all three. [Bars and Bells](../modules/core.acoustic.bars-and-bells.md), [Drum](../modules/core.acoustic.drum.md), and each hit of [Shaker and Scraper](../modules/core.acoustic.shaker-and-scraper.md) are built on it.
 
 ## A struck thing has modes
 
@@ -44,7 +44,7 @@ A maraca holds hundreds of seeds. Nobody needs to follow each one. Together they
 
 ## In Kudelma
 
-The shared code is `ring::Ring`, where each mode is a point that turns round a circle and shrinks ([DSP algorithms](../design/dsp-algorithms.md)). To hear bare modes with knobs for each, try the [Modal Resonator](../modules/loom.osc.modal.md).
+The shared code is `ring::Ring`, where each mode is a point that turns round a circle and shrinks ([DSP algorithms](../design/dsp-algorithms.md)). To hear bare modes with knobs for each, try the [Modal Resonator](../modules/core.osc.modal.md).
 
 ## Further reading
 

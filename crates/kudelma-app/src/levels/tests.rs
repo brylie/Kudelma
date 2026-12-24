@@ -15,9 +15,9 @@ const NESTED: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.osc.sine@1", position: Some((200.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "core.osc.sine@1", position: Some((200.0, 0.0))),
+                PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -26,10 +26,10 @@ const NESTED: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 200.0))),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
+        PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 4, kind: "core.clock.transport@1", position: Some((0.0, 200.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),
@@ -265,11 +265,11 @@ const FLAT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Flat"),
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.clock.transport@1", position: Some((0.0, 240.0))),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 4, kind: "core.io.audio-out@1", position: Some((600.0, 0.0))),
+        PatchModule(id: 5, kind: "core.clock.transport@1", position: Some((0.0, 240.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),
@@ -648,16 +648,16 @@ fn duplicate_with_the_transport_selected_pairs_copies_with_their_originals() {
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.osc.sine@1"),
-                    PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                    PatchModule(id: 1, kind: "core.osc.sine@1"),
+                    PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 240.0))),
-            PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
-            PatchModule(id: 4, kind: "loom.level.clamp@1", position: Some((240.0, 0.0))),
+            PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((0.0, 240.0))),
+            PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
+            PatchModule(id: 4, kind: "core.level.clamp@1", position: Some((240.0, 0.0))),
         ],
         cables: [PatchCable(from: (2, "out"), to: (4, "in"))],
     )"#;
@@ -691,16 +691,16 @@ fn deleting_everything_keeps_the_transport_and_its_cable_into_a_port() {
             "clocked": SubPatch(
                 metadata: Metadata(name: "Clocked"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("phase")),
-                    PatchModule(id: 2, kind: "loom.osc.sine@1"),
+                    PatchModule(id: 1, kind: "core.struct.input@1", label: Some("phase")),
+                    PatchModule(id: 2, kind: "core.osc.sine@1"),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "phase"))],
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 240.0))),
-            PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("clocked"), position: Some((240.0, 0.0))),
-            PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((480.0, 0.0))),
+            PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((0.0, 240.0))),
+            PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("clocked"), position: Some((240.0, 0.0))),
+            PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((480.0, 0.0))),
         ],
         cables: [PatchCable(from: (1, "beat_phase"), to: (2, "phase"))],
     )"#;
@@ -1029,16 +1029,16 @@ const MIXED: &str = r#"Patch(
         "mix": SubPatch(
             metadata: Metadata(name: "Mix"),
             modules: [
-                PatchModule(id: 1, kind: "loom.mix.mixer@1", position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
+                PatchModule(id: 1, kind: "core.mix.mixer@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("mix"), position: Some((200.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.io.audio-out@1", position: Some((500.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("mix"), position: Some((200.0, 0.0))),
+        PatchModule(id: 2, kind: "core.io.audio-out@1", position: Some((500.0, 0.0))),
+        PatchModule(id: 3, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
     ],
     cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
 )"#;
@@ -1476,11 +1476,11 @@ fn the_range_note_names_the_span_midi_sweeps() {
             subpatches: {
                 "amp": SubPatch(
                     metadata: Metadata(name: "Amp"),
-                    modules: [PatchModule(id: 1, kind: "loom.level.factor-offset@1")],
+                    modules: [PatchModule(id: 1, kind: "core.level.factor-offset@1")],
                     exposed: [Exposed(name: "gain", module: 1, param: "factor", range: Some((-1.0, 1.0)))],
                 ),
             },
-            modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("amp"))],
+            modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("amp"))],
         )"#,
     );
     let (inner, node) = app
@@ -1782,8 +1782,8 @@ fn the_inside_outline_labels_heard_and_unheard_boundary_ports() {
         .replace(
             r#"label: Some("out"), position: Some((400.0, 0.0))),"#,
             r#"label: Some("out"), position: Some((400.0, 0.0))),
-               PatchModule(id: 4, kind: "loom.struct.input@1", label: Some("monitor in")),
-               PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("monitor out")),"#,
+               PatchModule(id: 4, kind: "core.struct.input@1", label: Some("monitor in")),
+               PatchModule(id: 5, kind: "core.struct.output@1", label: Some("monitor out")),"#,
         )
         .replacen(
             r#"PatchCable(from: (2, "out"), to: (3, "in")),"#,
@@ -1869,10 +1869,10 @@ fn an_exposed_button_plays_and_saves_like_the_inner_button() {
             r#"Patch(version: 1, subpatches: {{
             "switch": SubPatch(metadata: Metadata(name: "Switch"),
                 exposed: [Exposed(name: "Gate", module: 1, param: "on")],
-                modules: [PatchModule(id: 1, kind: "loom.control.button@1", params: {{"mode": "{mode}"}})]),
+                modules: [PatchModule(id: 1, kind: "core.control.button@1", params: {{"mode": "{mode}"}})]),
         }}, modules: [
-            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("switch"), position: Some((200.0, 0.0))),
-            PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
+            PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("switch"), position: Some((200.0, 0.0))),
+            PatchModule(id: 2, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
         ])"#
         );
         let mut ui = Ui::with_app(app_with(&text));
@@ -1934,7 +1934,7 @@ fn the_scale_module_is_one_per_patch_and_lives_at_the_top_level() {
     assert_eq!(app.ui_snapshot().status, super::NO_SCALE_INSIDE);
     assert_eq!(scales(&app), 0);
 
-    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.osc.sine@1"), PatchModule(id: 2, kind: "loom.pitch.scale@1")], cables: [PatchCable(from: (2, "root"), to: (1, "pitch"))])"#;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.osc.sine@1"), PatchModule(id: 2, kind: "core.pitch.scale@1")], cables: [PatchCable(from: (2, "root"), to: (1, "pitch"))])"#;
     let before = app.session.controller.graph().nodes().count();
     app.paste(Point::ORIGIN, kudelma_ui::ClipboardText::Text(text.to_string()));
     assert_eq!(

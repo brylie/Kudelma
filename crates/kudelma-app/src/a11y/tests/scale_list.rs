@@ -61,7 +61,7 @@ fn two_stored() -> Pattern {
 /// with roots C, G, and E flat, in a tuning of 12.
 fn scales(scales: u8) -> Ui {
     let text = format!(
-        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.pitch.scale@1",
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.pitch.scale@1",
             params: {{"scales": {scales}.0, "root2": 7.0, "root3": 3.0}})])"#
     );
     let mut ui = Ui::with_app(crate::tests::app_with_text(&text));
@@ -477,7 +477,7 @@ fn an_undo_lands_on_the_scale_the_edit_was_made_on() {
 fn the_quantiser_shows_its_own_scale() {
     let quantiser = |scale: &str| {
         let text = format!(
-            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.pitch.quantise@1", params: {{"scale": {scale:?}}})])"#
+            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.pitch.quantise@1", params: {{"scale": {scale:?}}})])"#
         );
         let mut ui = Ui::with_app(crate::tests::app_with_text(&text));
         ui.resize(1440.0, 900.0);

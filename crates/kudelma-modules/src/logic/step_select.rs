@@ -24,9 +24,9 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
-/// `loom.gate.step-select`: up to 8 gates, one high at a time.
+/// `core.gate.step-select`: up to 8 gates, one high at a time.
 pub static STEP_SELECT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.gate.step-select",
+    id: "core.gate.step-select",
     version: 1,
     name: "Step Select",
     category: "Gate",
@@ -144,7 +144,7 @@ const STEP_SELECT_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     }),
 };
 
-/// State for `loom.gate.step-select`.
+/// State for `core.gate.step-select`.
 #[derive(Clone)]
 struct StepSelect {
     steps: usize,

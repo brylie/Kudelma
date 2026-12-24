@@ -286,8 +286,8 @@ fn a_departing_subpatch_retires_its_nested_slot() {
     let comb = patch.subpatches.get_mut("comb").unwrap();
     comb.modules.push(
         ron::from_str(
-            r#"PatchModule(id: 9, kind: "loom.struct.slot@1",
-        slot: Some(Slot(role: "loom.role.filter@1", part: Some(3), held: {SubPatch("spare"): Held()})))"#,
+            r#"PatchModule(id: 9, kind: "core.struct.slot@1",
+        slot: Some(Slot(role: "core.role.filter@1", part: Some(3), held: {SubPatch("spare"): Held()})))"#,
         )
         .unwrap(),
     );

@@ -32,11 +32,11 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 
 ### Counter details
 
-**Status:** Implemented ([#175](https://github.com/brylie/LoomDSP/issues/175)). Code: `loom.clock.counter` in `kudelma-modules/src/logic/counter.rs`.
+**Status:** Implemented ([#175](https://github.com/brylie/LoomDSP/issues/175)). Code: `core.clock.counter` in `kudelma-modules/src/logic/counter.rs`.
 
 | | |
 |---|---|
-| ID | `loom.clock.counter` (MT-LOGIC-04) |
+| ID | `core.clock.counter` (MT-LOGIC-04) |
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `phase` (phase), `wrap` (trigger) |
 | Parameters | `steps`, 1 to 64, default 4 |
@@ -61,11 +61,11 @@ Acceptance criteria:
 
 ### Step Select details
 
-**Status:** Implemented ([#49](https://github.com/brylie/LoomDSP/issues/49)). Code: `loom.gate.step-select` in `kudelma-modules/src/logic/step_select.rs`.
+**Status:** Implemented ([#49](https://github.com/brylie/LoomDSP/issues/49)). Code: `core.gate.step-select` in `kudelma-modules/src/logic/step_select.rs`.
 
 | | |
 |---|---|
-| ID | `loom.gate.step-select` (MT-LOGIC-05) |
+| ID | `core.gate.step-select` (MT-LOGIC-05) |
 | Inputs | `phase` (default bar phase), `enable` (gate, default high) |
 | Outputs | `gate1` to `gate8` (gates) |
 | Parameters | `steps`, 2 to 8, default 4 |
@@ -178,14 +178,14 @@ A built-in abstraction that fades a signal, usually the whole patch before Audio
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Fade button | `loom.control.button` | Momentary | gate into Cue or press `in2` |
-| Cue or press | `loom.logic.logic` | Or | Patch input `cue` into `in1`; out into Faded out `a` |
-| Faded out | `loom.logic.memory` | Toggle | out into Faded in `in1` |
-| Faded in | `loom.logic.logic` | Or, Invert on | out into Fade level `gate` |
-| Fade level | `loom.mod.envelope` | AR, attack 4 s, release 8 s | into Fader `level` and Sounding `a` |
-| Fader | `loom.level.amplifier` | Exponential | Patch input `in` into `in`; out into Patch output `out` |
-| Silence | `loom.math.constant` | 0.0001 | into Sounding `b` |
-| Sounding | `loom.logic.compare` | Above | into Patch output `recording` |
+| Fade button | `core.control.button` | Momentary | gate into Cue or press `in2` |
+| Cue or press | `core.logic.logic` | Or | Patch input `cue` into `in1`; out into Faded out `a` |
+| Faded out | `core.logic.memory` | Toggle | out into Faded in `in1` |
+| Faded in | `core.logic.logic` | Or, Invert on | out into Fade level `gate` |
+| Fade level | `core.mod.envelope` | AR, attack 4 s, release 8 s | into Fader `level` and Sounding `a` |
+| Fader | `core.level.amplifier` | Exponential | Patch input `in` into `in`; out into Patch output `out` |
+| Silence | `core.math.constant` | 0.0001 | into Sounding `b` |
+| Sounding | `core.logic.compare` | Above | into Patch output `recording` |
 
 - **Ports:** inputs `in` (mono or stereo, as every cable is) and `cue`; outputs `out` and `recording`.
 - **Surface, in order:** `fade in` (In, 0.01 to 10 s, default 4 s), `fade out` (Out, 0.01 to 10 s, default 8 s), `fade` (the Fade button), the `faded out` light, and a meter on the sound. In and Out are numbers, so the panel shows their times. *Why two times:* a set often opens with a short fade in and closes with a long fade out.

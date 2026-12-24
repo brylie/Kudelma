@@ -137,8 +137,8 @@ const THREE: &str = r#"Patch(
         "mix": SubPatch(
             metadata: Metadata(name: "Mix"),
             modules: [
-                PatchModule(id: 1, kind: "loom.mix.mixer@1", position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 500.0}, position: Some((300.0, 0.0))),
+                PatchModule(id: 1, kind: "core.mix.mixer@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 500.0}, position: Some((300.0, 0.0))),
             ],
             exposed: [
                 Exposed(name: "Resonance", module: 2, param: "resonance"),
@@ -148,9 +148,9 @@ const THREE: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("mix"), position: Some((200.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
-        PatchModule(id: 3, kind: "loom.mod.lfo@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("mix"), position: Some((200.0, 0.0))),
+        PatchModule(id: 2, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
+        PatchModule(id: 3, kind: "core.mod.lfo@1", position: Some((0.0, 0.0))),
     ],
     modulation: [
         PatchModulation(source: (3, "out"), target: (1, "Cutoff"), depth: 0.2),
@@ -264,8 +264,8 @@ fn scopes(count: u32) -> PanelView {
         .collect();
     let text = format!(
         r#"Patch(version: 1, metadata: Metadata(name: "P"), subpatches: {{
-            "v": SubPatch(metadata: Metadata(name: "V"), modules: [PatchModule(id: 1, kind: "loom.display.scope@1")], exposed: [{exposed}]),
-        }}, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"))])"#
+            "v": SubPatch(metadata: Metadata(name: "V"), modules: [PatchModule(id: 1, kind: "core.display.scope@1")], exposed: [{exposed}]),
+        }}, modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("v"))])"#
     );
     let (controller, hierarchy, positions) = load(&text);
     let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
@@ -460,7 +460,7 @@ fn voices_app_kind(kind: &str) -> App {
         subpatches: {"v": SubPatch(
             modules: [(id: 1, kind: "test.voices@1")],
             exposed: [(name: "Voices", module: 1, param: "voices")])},
-        modules: [(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"), position: Some((200.0, 0.0)))])"#
+        modules: [(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("v"), position: Some((200.0, 0.0)))])"#
             .replace(test_modules::VOICES.id, kind),
     )
 }
@@ -594,12 +594,12 @@ fn sub_patch_outputs_show_the_underlying_bundle_width() {
         r#"Patch(version: 1,
         subpatches: {"v": SubPatch(modules: [
             (id: 1, kind: "test.voices@1", params: {"voices": 8.0}),
-            (id: 2, kind: "loom.mix.join@1"),
-            (id: 3, kind: "loom.struct.output@1", label: Some("poly"))],
+            (id: 2, kind: "core.mix.join@1"),
+            (id: 3, kind: "core.struct.output@1", label: Some("poly"))],
             cables: [(from: (1, "out"), to: (2, "left")),
                      (from: (1, "out"), to: (2, "right")),
                      (from: (2, "out"), to: (3, "in"))])},
-        modules: [(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"))])"#,
+        modules: [(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("v"))])"#,
     )
     .unwrap();
     let mut registry = kudelma_core::Registry::new();
@@ -781,8 +781,8 @@ fn a_saved_panel_with_radio_or_segmented_opens_with_lists() {
         "mix": SubPatch(
             metadata: Metadata(name: "Mix"),
             modules: [
-                PatchModule(id: 1, kind: "loom.osc.noise@1", position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.voice.merge@1", position: Some((300.0, 0.0))),
+                PatchModule(id: 1, kind: "core.osc.noise@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "core.voice.merge@1", position: Some((300.0, 0.0))),
             ],
             panel: Some(Panel(size: (16, 12), widgets: [
                 Widget(kind: Segmented, at: (0, 0), bind: "Colour"),
@@ -795,7 +795,7 @@ fn a_saved_panel_with_radio_or_segmented_opens_with_lists() {
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("mix"), position: Some((200.0, 0.0))),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("mix"), position: Some((200.0, 0.0))),
     ],
 )"#;
     let (controller, hierarchy, positions) = load(text);
@@ -1173,7 +1173,7 @@ fn a_written_out_panel_is_what_was_shown() {
     // The patch-wide modules and the structure's own modules cannot be
     // inside.
     let inside = |id: &str| {
-        !id.starts_with("loom.struct.") && ![transport::TRANSPORT.id, pitch::SCALE.id, io::AUDIO_OUT.id].contains(&id)
+        !id.starts_with("core.struct.") && ![transport::TRANSPORT.id, pitch::SCALE.id, io::AUDIO_OUT.id].contains(&id)
     };
     // One item of each widget and size, with the kind of its module.
     let mut exposed: Vec<(ItemRef, String)> = Vec::new();
@@ -1329,7 +1329,7 @@ fn exposed_matrix_crossings_are_a_knob_and_a_toggle_each() {
     subpatches: {
         "route": SubPatch(
             metadata: Metadata(name: "Route"),
-            modules: [PatchModule(id: 1, kind: "loom.route.matrix@1", position: Some((0.0, 0.0)))],
+            modules: [PatchModule(id: 1, kind: "core.route.matrix@1", position: Some((0.0, 0.0)))],
             exposed: [
                 Exposed(name: "First", module: 1, param: "in1_to_out1"),
                 Exposed(name: "Other", module: 1, param: "in2_to_out3"),
@@ -1337,7 +1337,7 @@ fn exposed_matrix_crossings_are_a_knob_and_a_toggle_each() {
             ],
         ),
     },
-    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("route"), position: Some((0.0, 0.0)))],
+    modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("route"), position: Some((0.0, 0.0)))],
 )"#,
     );
     let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());

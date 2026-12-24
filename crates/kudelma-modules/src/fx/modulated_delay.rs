@@ -74,9 +74,9 @@ const LINE_SECONDS: f32 = 2.0 * LONGEST + 0.005;
 /// noise (rule 4).
 pub(crate) const MODULATED_DELAY_STREAMS: Streams = Streams::of(&MODULATED_DELAY, 2);
 
-/// `loom.fx.modulated-delay`.
+/// `core.fx.modulated-delay`.
 pub static MODULATED_DELAY: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.fx.modulated-delay",
+    id: "core.fx.modulated-delay",
     version: 1,
     name: "Modulated Delay",
     category: "Effect",
@@ -392,7 +392,7 @@ impl Reading {
     }
 }
 
-/// State for `loom.fx.modulated-delay`: both sides at once.
+/// State for `core.fx.modulated-delay`: both sides at once.
 #[derive(Clone)]
 struct ModulatedDelay {
     sample_rate: f32,

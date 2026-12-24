@@ -1750,7 +1750,7 @@ fn opening_a_patch_drops_an_input_error_that_is_over() {
     let patch = dir.join("input.ron");
     std::fs::write(
         &patch,
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.io.audio-in@1")])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.io.audio-in@1")])"#,
     )
     .unwrap();
     *fake.input_error.borrow_mut() = None;

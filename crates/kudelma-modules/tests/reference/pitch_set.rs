@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, output, param};
 
-/// Reference render for `loom.pitch.scale`: four scales on different roots,
+/// Reference render for `core.pitch.scale`: four scales on different roots,
 /// stepped by `next`, with one reset, and one reset on the same frame as a
 /// next, which gives the first scale.
 #[test]
@@ -25,7 +25,7 @@ fn pitch_scale() {
         .check(reference!("pitch_scale"));
 }
 
-/// Reference render for `loom.pitch.quantise`: a slow wave over two octaves
+/// Reference render for `core.pitch.quantise`: a slow wave over two octaves
 /// around middle C snapped to C major, with hysteresis, and its `changed`
 /// pulses.
 #[test]
@@ -40,7 +40,7 @@ fn pitch_quantise() {
         .check(reference!("pitch_quantise"));
 }
 
-/// Reference render for `loom.pitch.math`: a slow wave over two octaves
+/// Reference render for `core.pitch.math`: a slow wave over two octaves
 /// moved 2 steps up C major, a fifth up by the ratio 3 over 2, with an
 /// octave down and a 50-cent spread, and a stepped pitch added.
 #[test]
@@ -69,7 +69,7 @@ fn pitch_math() {
         .check(reference!("pitch_math"));
 }
 
-/// Reference render for `loom.pitch.quantise` in On trigger mode: the same
+/// Reference render for `core.pitch.quantise` in On trigger mode: the same
 /// wave, sampled and held every 300 frames.
 #[test]
 fn pitch_quantise_on_trigger() {

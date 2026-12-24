@@ -112,7 +112,7 @@ fn a_duplicated_slot_gives_its_part_a_seed_of_its_own() {
     let mut app = app();
     app.add_module(&osc::NOISE, Point::new(100.0, 100.0));
     let noise = selected(&app);
-    app.make_slot(noise.0, "loom.role.source");
+    app.make_slot(noise.0, "core.role.source");
     let slot = selected(&app);
     let part = |app: &crate::App, tile: ModuleId| {
         let part = ModuleId(crate::surface::part_tile(&app.session.hierarchy, tile.0));

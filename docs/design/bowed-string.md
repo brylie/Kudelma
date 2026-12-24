@@ -21,8 +21,8 @@ Two modules in the category Acoustic, with the same controls for the player:
 
 | Module | ID | What it is |
 |---|---|---|
-| Bowed String | `loom.acoustic.bowed-string` | One player for each voice |
-| String Section | `loom.acoustic.string-section` | Two to twelve players for each voice |
+| Bowed String | `core.acoustic.bowed-string` | One player for each voice |
+| String Section | `core.acoustic.string-section` | Two to twelve players for each voice |
 
 *Why two:* a section of eight costs eight times as much, and has three controls that one player does not need.
 

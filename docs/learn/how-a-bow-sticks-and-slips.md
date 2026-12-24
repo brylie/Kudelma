@@ -1,6 +1,6 @@
 # How a bow sticks and slips
 
-Why a bow that moves steadily makes a string swing hundreds of times a second, and why the same bow can also growl. [Bowed String](../modules/loom.acoustic.bowed-string.md) and [String Section](../modules/loom.acoustic.string-section.md) are built on it.
+Why a bow that moves steadily makes a string swing hundreds of times a second, and why the same bow can also growl. [Bowed String](../modules/core.acoustic.bowed-string.md) and [String Section](../modules/core.acoustic.string-section.md) are built on it.
 
 ## Friction that lets go
 

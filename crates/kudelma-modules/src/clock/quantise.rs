@@ -14,9 +14,9 @@ use kudelma_core::{
 /// The most grid points in one cycle of the phase.
 const STEPS_MAX: f32 = 64.0;
 
-/// `loom.clock.quantise`: holds an event until the next grid point.
+/// `core.clock.quantise`: holds an event until the next grid point.
 pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.clock.quantise",
+    id: "core.clock.quantise",
     version: 1,
     name: "Quantise to Clock",
     category: "Clock",
@@ -116,7 +116,7 @@ fn steps(value: f32) -> u32 {
     value.round().clamp(1.0, STEPS_MAX) as u32
 }
 
-/// State for `loom.clock.quantise`.
+/// State for `core.clock.quantise`.
 #[derive(Clone)]
 struct Quantise {
     source: bool,

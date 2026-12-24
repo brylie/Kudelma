@@ -1,4 +1,4 @@
-//! `loom.acoustic.cymbal` (MT-ACOUS-13): thin plates that are struck, first
+//! `core.acoustic.cymbal` (MT-ACOUS-13): thin plates that are struck, first
 //! the hi-hat. Spec: `docs/design/cymbal.md`. The algorithm is
 //! [`kudelma_dsp::cymbals`]; this module adds ports, parameters, the player's
 //! hand, and guards.
@@ -22,9 +22,9 @@ fn instrument_of(value: f32) -> Instrument {
     Instrument::ALL[(value.round() as usize).min(Instrument::ALL.len() - 1)]
 }
 
-/// `loom.acoustic.cymbal` (MT-ACOUS-13): struck plates, one for each voice.
+/// `core.acoustic.cymbal` (MT-ACOUS-13): struck plates, one for each voice.
 pub static CYMBAL: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.acoustic.cymbal",
+    id: "core.acoustic.cymbal",
     version: 1,
     name: "Cymbal",
     category: "Acoustic",
@@ -196,7 +196,7 @@ fn word(seed: u32, channel: usize, lane: u32) -> u32 {
     CYMBAL_STREAMS.word(seed, channel, lane).max(1)
 }
 
-/// State for `loom.acoustic.cymbal`.
+/// State for `core.acoustic.cymbal`.
 struct Cymbal {
     plates: Plates,
     hand: Hand,

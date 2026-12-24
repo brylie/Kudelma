@@ -8,10 +8,10 @@ use crate::tests::app_with_text;
 const TWO_SCALES: &str = r#"Patch(
     version: 1,
     modules: [
-        PatchModule(id: 1, kind: "loom.pitch.scale@1"),
+        PatchModule(id: 1, kind: "core.pitch.scale@1"),
         PatchModule(id: 2, kind: "test.follow@1"),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 4, kind: "loom.pitch.scale@1"),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 4, kind: "core.pitch.scale@1"),
     ],
     cables: [
         PatchCable(from: (2, "root"), to: (1, "clock")),
@@ -54,7 +54,7 @@ fn the_patch_map_says_the_loop_runs_through_the_patch_scale() {
 #[test]
 fn one_scale_module_gives_no_warning() {
     let one = TWO_SCALES.replace(
-        r#"        PatchModule(id: 4, kind: "loom.pitch.scale@1"),
+        r#"        PatchModule(id: 4, kind: "core.pitch.scale@1"),
 "#,
         "",
     );

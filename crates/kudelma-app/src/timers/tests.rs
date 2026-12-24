@@ -309,10 +309,10 @@ fn a_swap_fade_with_no_stream_does_not_tick() {
         r#"Patch(
     version: 1,
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
+        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(2)))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (9, "in")),

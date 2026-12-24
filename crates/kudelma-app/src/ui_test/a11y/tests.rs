@@ -177,7 +177,7 @@ fn a_tile_with_no_family_is_named_by_its_title() {
     ui.app_mut().commit();
     let before: Vec<u32> = ui.app().session.scene.modules().iter().map(|tile| tile.id).collect();
     let role = kudelma_modules::registry()
-        .role("loom.role.effect")
+        .role("core.role.effect")
         .expect("the Effect role");
     ui.app_mut().add_empty_slot(
         role,

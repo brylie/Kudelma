@@ -97,7 +97,7 @@ fn a_name_says_whose_audio_it_is() {
     let held = DataPlace {
         // Kept as text (ADR-0080): a kind as a patch file saves it, for a module that need not exist.
         // ast-grep-ignore: module-id-literal
-        held: Some("loom.osc.wavetable@1".into()),
+        held: Some("core.osc.wavetable@1".into()),
         ..top(6, "table")
     };
     let odd = DataPlace {
@@ -107,7 +107,7 @@ fn a_name_says_whose_audio_it_is() {
     for (place, name) in [
         (top(6, "table"), "a-6-table.1.flac"),
         (voice, "a-voice.3-table.1.flac"),
-        (held, "a-6.held.kudelma%2Eosc%2Ewavetable%401-table.1.flac"),
+        (held, "a-6.held.core%2Eosc%2Ewavetable%401-table.1.flac"),
         (odd, "a-%C3%A4%2Eb.3-a%5Fb%2Dc.1.flac"),
     ] {
         assert_eq!(file_of(&place, 1), name);

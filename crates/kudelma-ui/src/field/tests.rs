@@ -1132,9 +1132,9 @@ fn shift_backspace_and_delete_delete_one_character() {
         };
         bench.hit(platform, Key::Left, Modifiers::NONE);
         bench.hit(platform, Key::Backspace, SHIFT);
-        assert_eq!(bench.text(), "lom", "{platform:?}");
+        assert_eq!(bench.text(), "kudela", "{platform:?}");
         bench.hit(platform, Key::Delete, SHIFT);
-        assert_eq!(bench.text(), "lo", "{platform:?}");
+        assert_eq!(bench.text(), "kudel", "{platform:?}");
     }
 }
 

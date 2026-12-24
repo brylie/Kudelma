@@ -71,9 +71,9 @@ const fn share(name: &'static str, label: &'static str, description: &'static st
     .percent()
 }
 
-/// `loom.note.variation` (MT-NOTE-05): small random changes to each note.
+/// `core.note.variation` (MT-NOTE-05): small random changes to each note.
 pub static VARIATION: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.note.variation",
+    id: "core.note.variation",
     version: 1,
     name: "Note Variation",
     category: "Note",

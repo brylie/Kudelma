@@ -144,7 +144,7 @@ fn a_gate_shaper_burst_never_allocates() {
     assert_eq!(dropped, 0, "the queue was never full");
 }
 
-/// Checks that `loom.fx.delay-line` and `loom.filter.all-pass` never allocate on the
+/// Checks that `core.fx.delay-line` and `core.filter.all-pass` never allocate on the
 /// audio thread while their `time` and `gain` parameters and `time` input
 /// cables change during playback.
 #[test]

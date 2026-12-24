@@ -1,4 +1,4 @@
-//! `loom.mix.width` (MT-MIX-03): makes a stereo sound narrower or wider.
+//! `core.mix.width` (MT-MIX-03): makes a stereo sound narrower or wider.
 //! Spec: `docs/design/stereo.md`, The stereo tool.
 
 use super::stereo_port;
@@ -9,10 +9,10 @@ use kudelma_core::{
 };
 use kudelma_rt::Smoothed;
 
-/// `loom.mix.width` (MT-MIX-03): scales the side part of a stereo cable and
+/// `core.mix.width` (MT-MIX-03): scales the side part of a stereo cable and
 /// keeps its mid part.
 pub static WIDTH: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mix.width",
+    id: "core.mix.width",
     version: 1,
     name: "Width",
     category: "Mix",
@@ -46,7 +46,7 @@ pub static WIDTH: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.mix.width`: the smoothed width.
+/// State for `core.mix.width`: the smoothed width.
 #[derive(Clone)]
 pub(super) struct Width {
     width: Smoothed,

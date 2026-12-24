@@ -14,7 +14,7 @@ The Subharmonic (`MT-SHAPE-04`): a module that follows the pitch of its input an
 
 ## Module
 
-`loom.fx.subharmonic`, name "Subharmonic", category Effect, family Filters and effects. Description: "Follows the pitch of a single-note input and adds a sine at a half, a third, or a smaller fraction of it." Fills the [Effect role](../modules/loom.role.effect.md) through `mix`.
+`core.fx.subharmonic`, name "Subharmonic", category Effect, family Filters and effects. Description: "Follows the pitch of a single-note input and adds a sine at a half, a third, or a smaller fraction of it." Fills the [Effect role](../modules/core.role.effect.md) through `mix`.
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|

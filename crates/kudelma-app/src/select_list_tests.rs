@@ -111,10 +111,10 @@ const SLOT: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.filter.ladder@1", position: Some((200.0, 0.0))),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
-                PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3))), position: Some((200.0, 0.0))),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
+                PatchModule(id: 3, kind: "core.filter.ladder@1", position: Some((200.0, 0.0))),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
+                PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(3))), position: Some((200.0, 0.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (9, "in")),
@@ -123,9 +123,9 @@ const SLOT: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.noise@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 1, kind: "core.osc.noise@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
+        PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((400.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),

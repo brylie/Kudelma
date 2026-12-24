@@ -33,10 +33,10 @@ const fn light(name: &'static str, label: &'static str, description: &'static st
     }
 }
 
-/// `loom.clock.start-reset`: turns one run gate and one reset into start,
+/// `core.clock.start-reset`: turns one run gate and one reset into start,
 /// stop, and reset triggers for many modules.
 pub static START_RESET: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.clock.start-reset",
+    id: "core.clock.start-reset",
     version: 1,
     name: "Start and Reset Hub",
     category: "Clock",
@@ -112,7 +112,7 @@ pub static START_RESET: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.clock.start-reset`.
+/// State for `core.clock.start-reset`.
 #[derive(Clone)]
 struct Hub {
     sample_rate: f32,

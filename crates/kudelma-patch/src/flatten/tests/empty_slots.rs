@@ -12,10 +12,10 @@ fn empty_slot_patch(role: &str) -> String {
     version: 1,
     metadata: Metadata(name: "Empty"),
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.noise@1"),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 5, kind: "loom.mix.mixer@1"),
-        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "{role}"))),
+        PatchModule(id: 1, kind: "core.osc.noise@1"),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 5, kind: "core.mix.mixer@1"),
+        PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "{role}"))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (9, "in")),
@@ -34,7 +34,7 @@ fn empty_slot_patch(role: &str) -> String {
 /// the thru applies to cables only.
 #[test]
 fn an_empty_thru_slot_passes_its_input_on_for_cables_only() {
-    let (flat, _) = flatten(&empty_slot_patch("loom.role.filter@1"));
+    let (flat, _) = flatten(&empty_slot_patch("core.role.filter@1"));
     let cables: Vec<Ends> = flat
         .cables
         .iter()
@@ -48,7 +48,7 @@ fn an_empty_thru_slot_passes_its_input_on_for_cables_only() {
 /// output reads its normal.
 #[test]
 fn an_empty_slot_of_another_role_is_a_pulled_cable() {
-    let text = empty_slot_patch("loom.role.envelope@1").replace(r#"(9, "in")"#, r#"(9, "gate")"#);
+    let text = empty_slot_patch("core.role.envelope@1").replace(r#"(9, "in")"#, r#"(9, "gate")"#);
     let (flat, _) = flatten(&text);
     assert!(flat.cables.is_empty(), "{:?}", flat.cables);
     assert!(flat.modulation.is_empty());
@@ -57,7 +57,7 @@ fn an_empty_slot_of_another_role_is_a_pulled_cable() {
 /// An empty thru slot with nothing on its `in` passes nothing on.
 #[test]
 fn an_empty_thru_slot_with_nothing_on_its_input_passes_nothing() {
-    let text = empty_slot_patch("loom.role.effect@1").replace(
+    let text = empty_slot_patch("core.role.effect@1").replace(
         r#"        PatchCable(from: (1, "out"), to: (9, "in")),
 "#,
         "",
@@ -73,14 +73,14 @@ fn an_empty_thru_slot_with_nothing_on_its_input_passes_nothing() {
 fn a_long_chain_of_empty_thru_slots_flattens() {
     const SLOTS: u32 = 10_000;
     let mut modules = String::from(
-        "        PatchModule(id: 1, kind: \"loom.osc.noise@1\"),\n        PatchModule(id: 2, kind: \"loom.io.audio-out@1\"),\n",
+        "        PatchModule(id: 1, kind: \"core.osc.noise@1\"),\n        PatchModule(id: 2, kind: \"core.io.audio-out@1\"),\n",
     );
     let mut cables = String::new();
     let mut from = (1, "out");
     for n in 0..SLOTS {
         let id = 10 + n;
         modules.push_str(&format!(
-            "        PatchModule(id: {id}, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.effect@1\"))),\n"
+            "        PatchModule(id: {id}, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.effect@1\"))),\n"
         ));
         cables.push_str(&format!(
             "        PatchCable(from: ({}, \"{}\"), to: ({id}, \"in\")),\n",
@@ -120,9 +120,9 @@ fn an_empty_thru_slot_in_a_loop_carries_nothing() {
     version: 1,
     metadata: Metadata(name: "Loop"),
     modules: [
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1"))),
-        PatchModule(id: 10, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1"))),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1"))),
+        PatchModule(id: 10, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1"))),
     ],
     cables: [
         PatchCable(from: (10, "out"), to: (9, "in")),

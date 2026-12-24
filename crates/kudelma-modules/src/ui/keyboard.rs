@@ -35,9 +35,9 @@ const fn key_hold(name: &'static str, label: &'static str, description: &'static
     .transient()
 }
 
-/// `loom.control.keyboard` (MT-UI-04).
+/// `core.control.keyboard` (MT-UI-04).
 pub static KEYBOARD: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.control.keyboard",
+    id: "core.control.keyboard",
     version: 1,
     name: "Keyboard",
     category: "Control",
@@ -130,7 +130,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     format!("Keyboard, {}, {keys}", range_words(octave))
 }
 
-/// State for `loom.control.keyboard`.
+/// State for `core.control.keyboard`.
 #[derive(Clone, Debug)]
 struct Keyboard {
     writer: NoteWriter,

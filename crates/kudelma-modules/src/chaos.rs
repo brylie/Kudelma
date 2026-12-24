@@ -108,11 +108,11 @@ const fn coordinate(name: &'static str, label: &'static str, description: &'stat
     }
 }
 
-/// `loom.pattern.attractor` (MT-MOD-06): a point that moves on a strange
+/// `core.pattern.attractor` (MT-MOD-06): a point that moves on a strange
 /// attractor, Lorenz's or Hénon's. It never repeats and never leaves the
 /// shape.
 pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.pattern.attractor",
+    id: "core.pattern.attractor",
     version: 1,
     name: "Attractor",
     category: "Pattern",
@@ -243,7 +243,7 @@ pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.pattern.attractor`.
+/// State for `core.pattern.attractor`.
 #[derive(Clone)]
 struct Attractor {
     systems: Systems,
@@ -350,11 +350,11 @@ impl Module for Attractor {
     }
 }
 
-/// `loom.pattern.iterated-map` (MT-MOD-11): the logistic map, one step per
+/// `core.pattern.iterated-map` (MT-MOD-11): the logistic map, one step per
 /// cycle of its phase. Chaos moves it from one settled value, through
 /// cycles of 2, 4, and 8, into chaos.
 pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.pattern.iterated-map",
+    id: "core.pattern.iterated-map",
     version: 1,
     name: "Iterated Map",
     category: "Pattern",
@@ -478,7 +478,7 @@ pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.pattern.iterated-map`.
+/// State for `core.pattern.iterated-map`.
 #[derive(Clone)]
 struct IteratedMap {
     map: Map,
@@ -569,11 +569,11 @@ impl Module for IteratedMap {
     }
 }
 
-/// `loom.osc.chaotic` (MT-SRC-04): a sound source from four chaotic
+/// `core.osc.chaotic` (MT-SRC-04): a sound source from four chaotic
 /// systems, played from a phase like any oscillator (oscillators.md,
 /// Chaotic source).
 pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.osc.chaotic",
+    id: "core.osc.chaotic",
     version: 1,
     name: "Chaotic Source",
     category: "Oscillator",
@@ -683,7 +683,7 @@ pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
 /// The Chaotic source's streams: one lane, the stochastic wave's seed word.
 pub(crate) const CHAOTIC_SOURCE_STREAMS: Streams = Streams::of(&CHAOTIC_SOURCE, 1);
 
-/// State for `loom.osc.chaotic`.
+/// State for `core.osc.chaotic`.
 #[derive(Clone)]
 struct ChaoticSource {
     source: Source,

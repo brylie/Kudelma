@@ -161,9 +161,9 @@ const fn choice(
     .choices(names)
 }
 
-/// `loom.fx.delay`: the finished delay.
+/// `core.fx.delay`: the finished delay.
 pub static DELAY: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.fx.delay",
+    id: "core.fx.delay",
     version: 2,
     name: "Delay",
     category: "Effect",
@@ -387,7 +387,7 @@ struct Frame {
     diffusion_gain: f32,
 }
 
-/// State for `loom.fx.delay`.
+/// State for `core.fx.delay`.
 struct Delay {
     rate: f64,
     sample_rate: f32,

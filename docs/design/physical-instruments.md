@@ -196,7 +196,7 @@ The developer does not stop to ask about the first two rows. A wrong turn in a s
 5. What does a whole voice cost inside the engine, with its gesture and its cables?
 6. How do strings that share one instrument work: a strummed guitar, a piano with its pedal down, a sitar's sympathetic strings?
 7. Can a light model give a believable gong or cymbal?
-8. Which module category and ID prefix do the instruments take? `phys` already means moving bodies such as springs. Settled: `loom.acoustic.*`, in the Sources family ([Bars and Bells](bars-and-bells.md#name-and-id)).
+8. Which module category and ID prefix do the instruments take? `phys` already means moving bodies such as springs. Settled: `core.acoustic.*`, in the Sources family ([Bars and Bells](bars-and-bells.md#name-and-id)).
 9. How does the [cycle of breath and bow](#breath-and-bow-are-cycles) feel best: is an endless supply the normal setting, how does a note change as the supply runs low, and what happens to a note that is held past its end?
 
 ## Acceptance criteria

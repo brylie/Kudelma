@@ -1,4 +1,4 @@
-//! `loom.mix.mid-side-split` and `loom.mix.mid-side-join` (MT-MIX-03): a stereo
+//! `core.mix.mid-side-split` and `core.mix.mid-side-join` (MT-MIX-03): a stereo
 //! cable as its mid and side parts, and back. Spec: `docs/design/stereo.md`,
 //! The stereo tool.
 
@@ -8,9 +8,9 @@ use kudelma_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, PortIo, ProcessContext, input_index, output_index,
 };
 
-/// `loom.mix.mid-side-split`: the mid and side parts of a stereo cable.
+/// `core.mix.mid-side-split`: the mid and side parts of a stereo cable.
 pub static MID_SIDE_SPLIT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mix.mid-side-split",
+    id: "core.mix.mid-side-split",
     version: 1,
     name: "Mid/Side Split",
     category: "Mix",
@@ -67,9 +67,9 @@ impl Module for MidSideSplit {
     }
 }
 
-/// `loom.mix.mid-side-join`: a stereo cable from its mid and side parts.
+/// `core.mix.mid-side-join`: a stereo cable from its mid and side parts.
 pub static MID_SIDE_JOIN: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mix.mid-side-join",
+    id: "core.mix.mid-side-join",
     version: 1,
     name: "Mid/Side Join",
     category: "Mix",

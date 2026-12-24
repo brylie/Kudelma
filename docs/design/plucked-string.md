@@ -16,7 +16,7 @@ A keyboard plays a nylon guitar. A slow LFO moves the hand from the bridge to th
 
 ## Name and ID
 
-Plucked String, `loom.acoustic.plucked-string`, in the category Acoustic.
+Plucked String, `core.acoustic.plucked-string`, in the category Acoustic.
 
 ## Behaviour
 

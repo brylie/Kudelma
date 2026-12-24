@@ -11,10 +11,10 @@ use kudelma_core::{
 };
 use kudelma_dsp::systems::voronoi::{MOST_SEEDS, Voronoi as Plane};
 
-/// `loom.field.voronoi` (MT-MOD-09): a plane divided into cells around
+/// `core.field.voronoi` (MT-MOD-09): a plane divided into cells around
 /// wandering seed points, read at a probe.
 pub static VORONOI: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.field.voronoi",
+    id: "core.field.voronoi",
     version: 1,
     name: "Voronoi Field",
     category: "Field",
@@ -131,7 +131,7 @@ pub static VORONOI: ModuleDescriptor = ModuleDescriptor {
 /// Voronoi Field's streams: one lane, the seed word of its seed points.
 pub(crate) const VORONOI_STREAMS: Streams = Streams::of(&VORONOI, 1);
 
-/// State for `loom.field.voronoi`.
+/// State for `core.field.voronoi`.
 #[derive(Clone)]
 struct VoronoiField {
     plane: Plane,

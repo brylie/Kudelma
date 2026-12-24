@@ -12,10 +12,10 @@ use kudelma_core::{
 use std::num::NonZeroU32;
 use waiting::{Gate, Waiting};
 
-/// `loom.gate.shaper`: a gate of another length, later, with triggers at its
+/// `core.gate.shaper`: a gate of another length, later, with triggers at its
 /// start and end.
 pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.gate.shaper",
+    id: "core.gate.shaper",
     version: 2,
     name: "Gate Shaper",
     category: "Gate",
@@ -208,7 +208,7 @@ struct Times {
     delay_note: f32,
 }
 
-/// State for `loom.gate.shaper`. Times are counts of samples, so the output is
+/// State for `core.gate.shaper`. Times are counts of samples, so the output is
 /// the same at any block size.
 #[derive(Clone)]
 struct Shaper {

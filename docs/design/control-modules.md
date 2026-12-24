@@ -21,7 +21,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 
 ## Slope Detector (MT-ENV-05)
 
-`loom.mod.slope`: says whether a signal is rising, falling, or still.
+`core.mod.slope`: says whether a signal is rising, falling, or still.
 
 | | |
 |---|---|
@@ -38,7 +38,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 
 ## Value Stack (MT-LOGIC-08)
 
-`loom.logic.value-stack`: stores values and gives them back, oldest first or newest first.
+`core.logic.value-stack`: stores values and gives them back, oldest first or newest first.
 
 | | |
 |---|---|
@@ -57,7 +57,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 
 ## Number to Bits and Bits to Number (MT-LOGIC-09)
 
-`loom.logic.to-bits` and `loom.logic.from-bits`: turn a number into one gate per bit, and back.
+`core.logic.to-bits` and `core.logic.from-bits`: turn a number into one gate per bit, and back.
 
 | | Number to Bits | Bits to Number |
 |---|---|---|

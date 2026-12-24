@@ -38,7 +38,7 @@ const fn root(name: &'static str, label: &'static str, description: &'static str
     .shapes_graph()
 }
 
-/// The layout of `loom.pitch.scale`, without its role.
+/// The layout of `core.pitch.scale`, without its role.
 static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     id: kudelma_core::SCALE_MODULE,
     version: 1,
@@ -258,7 +258,7 @@ static SCALES_GRID: kudelma_core::GridSpec = kudelma_core::GridSpec::keys(&[
 .one_of("active", "scales")
 .empty("Pitch quantisers that follow it pass pitch through unchanged.");
 
-/// `loom.pitch.scale`: the patch's tuning and scales.
+/// `core.pitch.scale`: the patch's tuning and scales.
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Scale {
         create: SCALE_LAYOUT.role.factory().unwrap(),
@@ -339,7 +339,7 @@ pub(crate) fn tables(params: &[f32], data: &[SlotData]) -> ScaleTables {
     }
 }
 
-/// State for `loom.pitch.scale`.
+/// State for `core.pitch.scale`.
 #[derive(Clone)]
 struct ScaleModule {
     /// Select mode, rather than Step.

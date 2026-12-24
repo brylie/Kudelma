@@ -1,4 +1,4 @@
-//! `loom.fx.subharmonic`: the Subharmonic (MT-SHAPE-04), which follows the
+//! `core.fx.subharmonic`: the Subharmonic (MT-SHAPE-04), which follows the
 //! pitch of a single-note input and adds a sine at a whole-number fraction
 //! of it. Spec: `docs/design/subharmonic.md`. The algorithm is
 //! [`kudelma_dsp::subharmonic`].
@@ -15,9 +15,9 @@ use kudelma_rt::Smoothed;
 /// How long Mix glides.
 const GLIDE_SECONDS: f32 = 0.01;
 
-/// `loom.fx.subharmonic`.
+/// `core.fx.subharmonic`.
 pub static SUBHARMONIC: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.fx.subharmonic",
+    id: "core.fx.subharmonic",
     version: 1,
     name: "Subharmonic",
     category: "Effect",
@@ -126,7 +126,7 @@ fn division_from(value: f32) -> u32 {
     }
 }
 
-/// State for `loom.fx.subharmonic`: one channel.
+/// State for `core.fx.subharmonic`: one channel.
 #[derive(Clone)]
 struct Subharmonic {
     tracker: Tracker,

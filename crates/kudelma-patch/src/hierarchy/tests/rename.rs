@@ -124,9 +124,9 @@ fn a_rename_takes_everything_that_names_the_item_with_it() {
 #[test]
 fn an_assignment_from_outside_follows_a_rename() {
     let text = DESIGNED.replace(
-        "        PatchModule(id: 3, kind: \"loom.clock.transport@1\"),\n    ],",
-        r#"        PatchModule(id: 3, kind: "loom.clock.transport@1"),
-            PatchModule(id: 4, kind: "loom.mod.envelope@1"),
+        "        PatchModule(id: 3, kind: \"core.clock.transport@1\"),\n    ],",
+        r#"        PatchModule(id: 3, kind: "core.clock.transport@1"),
+            PatchModule(id: 4, kind: "core.mod.envelope@1"),
         ],
         modulation: [PatchModulation(source: (4, "out"), target: (1, "Cutoff"), depth: 0.5)],"#,
     );
@@ -346,28 +346,28 @@ fn comb(filled: bool) -> (Controller, Hierarchy) {
             ),
         )
         .replace(
-            r#"PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+            r#"PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),"#,
-            r#"PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.filter.multimode@2"),
+            r#"PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 5, kind: "core.filter.multimode@2"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),"#,
         )
         .replace(r#"SubPatch("comb"): Held(params: {"cutoff": 800.0}),"#, "");
-    assert!(text.contains("id: 5, kind: \"loom.filter.multimode@2\""));
+    assert!(text.contains("id: 5, kind: \"core.filter.multimode@2\""));
     let text = if filled {
         text.replace(
-            r#"kind: "loom.filter.ladder@1", params: {"cutoff": 800.0, "drive": 0.3}"#,
-            r#"kind: "loom.struct.subpatch@1", subpatch: Some("comb")"#,
+            r#"kind: "core.filter.ladder@1", params: {"cutoff": 800.0, "drive": 0.3}"#,
+            r#"kind: "core.struct.subpatch@1", subpatch: Some("comb")"#,
         )
     } else {
         text.replace(
-            r#"PatchModule(id: 1, kind: "loom.osc.noise@1"),"#,
-            r#"PatchModule(id: 1, kind: "loom.osc.noise@1"),
-            PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("comb")),"#,
+            r#"PatchModule(id: 1, kind: "core.osc.noise@1"),"#,
+            r#"PatchModule(id: 1, kind: "core.osc.noise@1"),
+            PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("comb")),"#,
         )
     };
     load_text(&text)

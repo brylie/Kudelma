@@ -1027,9 +1027,9 @@ fn an_all_heard_patch_has_no_not_heard_section() {
         version: 1,
         metadata: Metadata(name: "Heard"),
         modules: [
-            PatchModule(id: 1, kind: "loom.osc.sine@1"),
-            PatchModule(id: 2, kind: "loom.io.audio-out@1"),
-            PatchModule(id: 3, kind: "loom.clock.transport@1"),
+            PatchModule(id: 1, kind: "core.osc.sine@1"),
+            PatchModule(id: 2, kind: "core.io.audio-out@1"),
+            PatchModule(id: 3, kind: "core.clock.transport@1"),
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (2, "in")),

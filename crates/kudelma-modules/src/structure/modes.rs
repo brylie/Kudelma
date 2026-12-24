@@ -90,7 +90,7 @@ const fn count_param(name: &'static str, label: &'static str, description: &'sta
     .integer()
 }
 
-/// `loom.struct.sum`: the sum of a layer's or a mono stack's outputs.
+/// `core.struct.sum`: the sum of a layer's or a mono stack's outputs.
 /// Internal.
 pub static SUM: ModuleDescriptor = ModuleDescriptor {
     id: kudelma_core::cable_fade::SUM_MODULE,
@@ -176,7 +176,7 @@ impl Module for Sum {
     }
 }
 
-/// `loom.struct.spread-sum`: the stereo sum of a stack with stereo spread.
+/// `core.struct.spread-sum`: the stereo sum of a stack with stereo spread.
 /// Internal.
 pub static SPREAD_SUM: ModuleDescriptor = ModuleDescriptor {
     id: kudelma_core::cable_fade::SPREAD_SUM_MODULE,
@@ -278,7 +278,7 @@ impl Module for SpreadSum {
     }
 }
 
-/// `loom.struct.member`: the home of a select's Member parameter. Internal.
+/// `core.struct.member`: the home of a select's Member parameter. Internal.
 pub static MEMBER: ModuleDescriptor = ModuleDescriptor {
     id: kudelma_core::cable_fade::MEMBER_MODULE,
     version: 1,
@@ -335,7 +335,7 @@ impl Module for MemberValue {
     }
 }
 
-/// `loom.struct.select`: one output of a select, crossfading between
+/// `core.struct.select`: one output of a select, crossfading between
 /// members. Internal.
 pub static SELECT: ModuleDescriptor = ModuleDescriptor {
     id: kudelma_core::cable_fade::SELECT_MODULE,

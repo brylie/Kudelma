@@ -21,10 +21,10 @@ use kudelma_dsp::phase::Phasor;
 use kudelma_dsp::wavetable::reader::Reader;
 use kudelma_rt::Smoothed;
 
-/// `loom.mod.lfo`: a slow periodic signal, free-running or locked to the
+/// `core.mod.lfo`: a slow periodic signal, free-running or locked to the
 /// transport.
 pub static LFO: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mod.lfo",
+    id: "core.mod.lfo",
     version: 1,
     name: "LFO",
     category: "Modulation source",

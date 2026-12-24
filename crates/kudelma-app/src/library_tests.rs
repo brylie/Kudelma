@@ -20,11 +20,11 @@ const VOICE_FILE: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Voice", authors: ["Ada"]),
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
+        PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
+        PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -42,12 +42,12 @@ const ARP_FILE: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Arp"),
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((600.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.clock.transport@1", position: Some((0.0, 200.0))),
-        PatchModule(id: 6, kind: "loom.pitch.scale@1", position: Some((0.0, 300.0))),
+        PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out"), position: Some((600.0, 0.0))),
+        PatchModule(id: 5, kind: "core.clock.transport@1", position: Some((0.0, 200.0))),
+        PatchModule(id: 6, kind: "core.pitch.scale@1", position: Some((0.0, 300.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -62,9 +62,9 @@ pub(crate) const HOST: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Host"),
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.io.audio-out@1", position: Some((600.0, 0.0))),
+        PatchModule(id: 3, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
     ],
 )"#;
 
@@ -951,9 +951,9 @@ fn a_scale_module_stays_out_of_copies_and_stays_put_on_cut() {
         version: 1,
         metadata: Metadata(name: "Host"),
         modules: [
-            PatchModule(id: 1, kind: "loom.osc.sine@1", position: Some((0.0, 0.0))),
-            PatchModule(id: 2, kind: "loom.pitch.scale@1", position: Some((200.0, 0.0))),
-            PatchModule(id: 3, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
+            PatchModule(id: 1, kind: "core.osc.sine@1", position: Some((0.0, 0.0))),
+            PatchModule(id: 2, kind: "core.pitch.scale@1", position: Some((200.0, 0.0))),
+            PatchModule(id: 3, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
         ],
     )"#;
     let mut app = app_with(text, &dir.0);
@@ -1223,16 +1223,16 @@ const COMB_FILE: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Comb"),
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-        PatchModule(id: 2, kind: "loom.filter.one-pole@1", params: {"cutoff": 500.0}),
-        PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
+        PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+        PatchModule(id: 2, kind: "core.filter.one-pole@1", params: {"cutoff": 500.0}),
+        PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
         PatchCable(from: (2, "low_pass"), to: (3, "in")),
     ],
     exposed: [Exposed(name: "cutoff", module: 2, param: "cutoff")],
-    roles: ["loom.role.filter@1"],
+    roles: ["core.role.filter@1"],
 )"#;
 
 /// Noise into a top-level Filter slot holding an SVF.
@@ -1240,11 +1240,11 @@ const SLOT_HOST: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Host"),
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.noise@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}, position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
-        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2))), position: Some((200.0, 0.0))),
+        PatchModule(id: 1, kind: "core.osc.noise@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}, position: Some((200.0, 0.0))),
+        PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((600.0, 0.0))),
+        PatchModule(id: 4, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
+        PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(2))), position: Some((200.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (9, "in")),
@@ -1281,7 +1281,7 @@ fn a_library_item_that_declares_the_role_can_fill_a_slot() {
     assert_eq!(node.params[index], 300.0, "the SVF's cutoff came across");
     let saved = app.current_patch();
     assert_eq!(saved.subpatches.len(), 1);
-    assert_eq!(saved.subpatches.values().next().unwrap().roles, ["loom.role.filter@1"]);
+    assert_eq!(saved.subpatches.values().next().unwrap().roles, ["core.role.filter@1"]);
 }
 
 /// A library file whose panel needs repair is inserted with the panel put
@@ -1326,8 +1326,8 @@ fn swapping_to_a_part_with_a_bad_panel_says_what_was_put_right() {
     comb.subpatches.insert("held".to_string(), nested);
     comb.modules.push(
         ron::from_str(
-            r#"PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(
-                role: "loom.role.filter@1",
+            r#"PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(
+                role: "core.role.filter@1",
                 held: {SubPatch("held"): Held(params: {"cutoff": 800.0})},
             )))"#,
         )
@@ -1360,11 +1360,11 @@ fn pasting_a_bad_panel_says_what_was_put_right() {
         version: 1,
         subpatches: {"amp": SubPatch(
             metadata: Metadata(name: "Amp"),
-            modules: [PatchModule(id: 1, kind: "loom.level.amplifier@1")],
+            modules: [PatchModule(id: 1, kind: "core.level.amplifier@1")],
             exposed: [Exposed(name: "gain", module: 1, param: "gain")],
             panel: Some(Panel(size: (300, 4))),
         )},
-        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("amp"))],
+        modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("amp"))],
     )"#;
     app.paste(
         kudelma_ui_core::Point::ORIGIN,
@@ -1385,7 +1385,7 @@ fn an_edit_that_unlinks_and_outgrows_a_panel_says_both() {
     let dir = TempDir::new("library-panel-unlinked");
     let mut voice = Patch::from_ron(VOICE_FILE).unwrap();
     voice.modules.push(
-        ron::from_str(r#"PatchModule(id: 9, kind: "loom.display.scope@1", position: Some((0.0, 300.0)))"#).unwrap(),
+        ron::from_str(r#"PatchModule(id: 9, kind: "core.display.scope@1", position: Some((0.0, 300.0)))"#).unwrap(),
     );
     voice.exposed = vec![kudelma_patch::Exposed {
         hover: None,

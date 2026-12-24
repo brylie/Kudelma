@@ -83,7 +83,7 @@ fn two_tiles_never_share_a_definition() {
     let one = sampler_host(false, 1);
     let two = one.replacen(
         "position: Some((0.0, 0.0)))])",
-        "position: Some((0.0, 0.0))), PatchModule(id: 3, kind: \"loom.struct.subpatch@1\", \
+        "position: Some((0.0, 0.0))), PatchModule(id: 3, kind: \"core.struct.subpatch@1\", \
          subpatch: Some(\"sampler\"), position: Some((300.0, 0.0)))])",
         1,
     );

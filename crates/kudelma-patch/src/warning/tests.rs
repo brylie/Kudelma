@@ -10,8 +10,8 @@ fn each_warning_keeps_its_text() {
     assert_eq!(
         // Kept as text (ADR-0080): a module that does not exist, on purpose.
         // ast-grep-ignore: module-id-literal
-        unknown(&["loom.fx.shimmer@1"]).to_string(),
-        "1 module is not in this version: `loom.fx.shimmer@1`. They make no sound. Their settings are kept when you save. A newer Kudelma may have them, or they were renamed."
+        unknown(&["core.fx.shimmer@1"]).to_string(),
+        "1 module is not in this version: `core.fx.shimmer@1`. They make no sound. Their settings are kept when you save. A newer Kudelma may have them, or they were renamed."
     );
     assert_eq!(
         unknown(&["a@1", "b@1", "a@1", "c@1", "d@1", "e@1"]).to_string(),

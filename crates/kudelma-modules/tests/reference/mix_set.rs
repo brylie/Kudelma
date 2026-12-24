@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `loom.mix.mixer`: three inputs, one muted.
+/// Reference render for `core.mix.mixer`: three inputs, one muted.
 #[test]
 fn mixer() {
     Harness::new(&mix::MIXER)
@@ -17,7 +17,7 @@ fn mixer() {
         .check(reference!("mixer"));
 }
 
-/// Reference render for `loom.mix.stereo`: a stereo pair balanced to the
+/// Reference render for `core.mix.stereo`: a stereo pair balanced to the
 /// right, a mono tone panned half left, and a third input muted.
 #[test]
 fn stereo_mixer() {
@@ -39,7 +39,7 @@ fn stereo_mixer() {
         .check(reference!("stereo_mixer"));
 }
 
-/// Reference render for `loom.mix.crossfade`: equal power at mix 0.25.
+/// Reference render for `core.mix.crossfade`: equal power at mix 0.25.
 #[test]
 fn crossfade() {
     Harness::new(&mix::CROSSFADE)
@@ -78,7 +78,7 @@ fn split() {
         .check(reference!("split"));
 }
 
-/// Reference render for `loom.mix.pan`: a mono tone swept by a slow ramp on
+/// Reference render for `core.mix.pan`: a mono tone swept by a slow ramp on
 /// the `pan` jack from the knob's place half left.
 #[test]
 fn pan() {
@@ -93,7 +93,7 @@ fn pan() {
         .check(reference!("pan"));
 }
 
-/// Reference render for `loom.mix.mid-side-split` and `loom.mix.mid-side-join`:
+/// Reference render for `core.mix.mid-side-split` and `core.mix.mid-side-join`:
 /// a stereo pair split into mid and side, and two tones joined into a stereo
 /// cable.
 #[test]
@@ -118,7 +118,7 @@ fn mid_side() {
         .check(reference!("mid_side_join"));
 }
 
-/// Reference render for `loom.mix.width`: a stereo pair of two phases made
+/// Reference render for `core.mix.width`: a stereo pair of two phases made
 /// half again as wide.
 #[test]
 fn width() {
@@ -129,7 +129,7 @@ fn width() {
         .check(reference!("width"));
 }
 
-/// Reference render for solo on `loom.mix.mixer`: input 2 soloed, input 3
+/// Reference render for solo on `core.mix.mixer`: input 2 soloed, input 3
 /// soloed and muted, so only input 2 is heard; input 1 is soloed part way.
 #[test]
 fn mixer_solo() {

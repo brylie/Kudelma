@@ -1,4 +1,4 @@
-//! `loom.logic.value-stack` (MT-LOGIC-08): stores values and gives them back,
+//! `core.logic.value-stack` (MT-LOGIC-08): stores values and gives them back,
 //! oldest first or newest first. Spec: `docs/design/control-modules.md`,
 //! Value Stack.
 
@@ -37,9 +37,9 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
-/// `loom.logic.value-stack` (MT-LOGIC-08): a queue or a stack of values.
+/// `core.logic.value-stack` (MT-LOGIC-08): a queue or a stack of values.
 pub static VALUE_STACK: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.value-stack",
+    id: "core.logic.value-stack",
     version: 1,
     name: "Value Stack",
     category: "Logic",
@@ -107,7 +107,7 @@ pub static VALUE_STACK: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.logic.value-stack`: a ring of values, whose oldest is at
+/// State for `core.logic.value-stack`: a ring of values, whose oldest is at
 /// `head`, and the value at the output.
 #[derive(Clone)]
 pub(crate) struct ValueStack {

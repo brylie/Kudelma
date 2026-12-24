@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// Reference render for `loom.struct.input`: silence at the top level.
+/// Reference render for `core.struct.input`: silence at the top level.
 #[test]
 fn struct_input() {
     Harness::new(&structure::INPUT)
@@ -10,7 +10,7 @@ fn struct_input() {
         .check(reference!("struct_input"));
 }
 
-/// `loom.struct.output` has no outputs, so there is nothing to render;
+/// `core.struct.output` has no outputs, so there is nothing to render;
 /// the harness still runs it at every block size.
 #[test]
 fn struct_output() {

@@ -1,4 +1,4 @@
-//! `loom.filter.hilbert`: the Hilbert Pair (MT-FILTER-10), two outputs with
+//! `core.filter.hilbert`: the Hilbert Pair (MT-FILTER-10), two outputs with
 //! the same level and phases 90 degrees apart, and their envelope. Spec:
 //! `docs/design/filters.md`, Hilbert Pair, rules 41 to 45. The algorithm is
 //! [`kudelma_dsp::filter::hilbert`].
@@ -9,9 +9,9 @@ use kudelma_core::{
 };
 use kudelma_dsp::filter::hilbert::Hilbert as Pair;
 
-/// `loom.filter.hilbert`.
+/// `core.filter.hilbert`.
 pub static HILBERT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.hilbert",
+    id: "core.filter.hilbert",
     version: 1,
     name: "Hilbert Pair",
     category: "Filter",
@@ -68,7 +68,7 @@ fn spoken_line(_read: &PanelRead<'_>) -> String {
     "Hilbert Pair. 90 degrees from 20 Hz up.".to_string()
 }
 
-/// State for `loom.filter.hilbert`: one channel.
+/// State for `core.filter.hilbert`: one channel.
 #[derive(Clone)]
 struct Hilbert {
     pair: Pair,

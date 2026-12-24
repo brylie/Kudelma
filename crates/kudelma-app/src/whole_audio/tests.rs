@@ -635,15 +635,15 @@ fn slot_library(name: &str) -> (TempDir, App) {
     let dir = library(name);
     let part = sampler_host(true, 1).replacen(
         "modules: [PatchModule(id: 2,",
-        "roles: [\"loom.role.source@1\"], metadata: Metadata(name: \"Part\"), modules: [\
-         PatchModule(id: 3, kind: \"loom.struct.output@1\", label: Some(\"out\")), PatchModule(id: 2,",
+        "roles: [\"core.role.source@1\"], metadata: Metadata(name: \"Part\"), modules: [\
+         PatchModule(id: 3, kind: \"core.struct.output@1\", label: Some(\"out\")), PatchModule(id: 2,",
         1,
     );
     let part = part.trim_end().trim_end_matches(')').to_string()
         + ", cables: [PatchCable(from: (2, \"out\"), to: (3, \"in\"))])";
     std::fs::write(dir.join("Part.ron"), part).unwrap();
-    let host = "Patch(version: 1, modules: [(id: 2, kind: \"loom.osc.sine@1\"), \
-                (id: 9, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.source@1\", part: Some(2))))])";
+    let host = "Patch(version: 1, modules: [(id: 2, kind: \"core.osc.sine@1\"), \
+                (id: 9, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.source@1\", part: Some(2))))])";
     let app = app_with_library(host, &dir.0);
     (dir, app)
 }

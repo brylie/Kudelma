@@ -57,7 +57,7 @@ pub(super) fn continuous(family: &str, name: &str) -> Result<Vec<&'static ParamS
         &acoustic::STRING_SECTION,
     ]
     .into_iter()
-    .find(|descriptor| descriptor.id.strip_prefix("loom.acoustic.") == Some(family))
+    .find(|descriptor| descriptor.id.strip_prefix("core.acoustic.") == Some(family))
     .ok_or_else(|| format!("no acoustic module {family}"))?;
     let chosen = descriptor
         .params

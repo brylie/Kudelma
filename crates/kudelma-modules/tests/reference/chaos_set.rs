@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::param;
 
-/// Reference render for `loom.pattern.attractor` on Lorenz: a fast own
+/// Reference render for `core.pattern.attractor` on Lorenz: a fast own
 /// phase across both lobes. Exact arithmetic only, so every platform gives
 /// the same bits (living-systems.md, shared rule 1).
 #[test]
@@ -15,7 +15,7 @@ fn attractor_lorenz() {
         .check(reference!("attractor_lorenz"));
 }
 
-/// Reference render for `loom.pattern.attractor` on Hénon: one step per
+/// Reference render for `core.pattern.attractor` on Hénon: one step per
 /// cycle of a fast own phase.
 #[test]
 fn attractor_henon() {
@@ -27,7 +27,7 @@ fn attractor_henon() {
         .check(reference!("attractor_henon"));
 }
 
-/// Reference render for `loom.pattern.iterated-map` at full Chaos: twenty
+/// Reference render for `core.pattern.iterated-map` at full Chaos: twenty
 /// steps of the logistic map at r = 4.
 #[test]
 fn iterated_map() {
@@ -38,7 +38,7 @@ fn iterated_map() {
         .check(reference!("iterated_map"));
 }
 
-/// Reference render for `loom.osc.chaotic` in each system at middle C, the
+/// Reference render for `core.osc.chaotic` in each system at middle C, the
 /// default pitch, with Chaos at 90%. Every step is exact arithmetic or exact
 /// sine and cosine, and the pitch of 0 gives exactly middle C, so every
 /// platform gives the same bits (oscillators.md, Chaotic source).

@@ -9,10 +9,10 @@
 //!     version: 1,
 //!     metadata: Metadata(name: "Simple sine"),
 //!     modules: [
-//!         (id: 1, kind: "loom.io.midi-note@1"),
-//!         (id: 2, kind: "loom.phase.generator@1"),
-//!         (id: 3, kind: "loom.osc.sine@1"),
-//!         (id: 4, kind: "loom.io.audio-out@1"),
+//!         (id: 1, kind: "core.io.midi-note@1"),
+//!         (id: 2, kind: "core.phase.generator@1"),
+//!         (id: 3, kind: "core.osc.sine@1"),
+//!         (id: 4, kind: "core.io.audio-out@1"),
 //!     ],
 //!     cables: [
 //!         (from: (1, "pitch"), to: (2, "pitch")),
@@ -464,7 +464,7 @@ pub enum PatchError {
     },
     /// A `subpatch` on a module that is not an instance, or an instance
     /// with no `subpatch`.
-    #[error("module {module}: `{kind}` and its `subpatch` field disagree; only `loom.struct.subpatch@1` has one")]
+    #[error("module {module}: `{kind}` and its `subpatch` field disagree; only `core.struct.subpatch@1` has one")]
     NotAnInstance {
         /// The module's ID.
         module: u32,
@@ -780,8 +780,8 @@ pub(crate) fn canonicalise_lists(
     midi.sort_by(|a, b| (a.target.0, &a.target.1).cmp(&(b.target.0, &b.target.1)));
 }
 
-/// The id of a role or module kind string: `"loom.role.filter@1"` gives
-/// `"loom.role.filter"`.
+/// The id of a role or module kind string: `"core.role.filter@1"` gives
+/// `"core.role.filter"`.
 pub fn role_id(kind: &str) -> &str {
     kind.rsplit_once('@').map_or(kind, |(id, _)| id)
 }

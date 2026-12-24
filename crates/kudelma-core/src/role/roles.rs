@@ -68,9 +68,9 @@ const fn optional_whole(
     }
 }
 
-/// `loom.role.source`: something that makes a sound, at a pitch or from a phase.
+/// `core.role.source`: something that makes a sound, at a pitch or from a phase.
 pub static SOURCE: RoleDescriptor = RoleDescriptor {
-    id: "loom.role.source",
+    id: "core.role.source",
     version: 1,
     name: "Sound source",
     description: "Makes a sound. An oscillator plays at its pitch, or follows a phase cable; phase mod moves where its wave is read, and sync restarts it.",
@@ -108,9 +108,9 @@ pub static SOURCE: RoleDescriptor = RoleDescriptor {
     thru: false,
 };
 
-/// `loom.role.filter`: shapes the spectrum of a signal around a cutoff.
+/// `core.role.filter`: shapes the spectrum of a signal around a cutoff.
 pub static FILTER: RoleDescriptor = RoleDescriptor {
-    id: "loom.role.filter",
+    id: "core.role.filter",
     version: 1,
     name: "Filter",
     description: "Shapes the spectrum of a signal around a cutoff frequency.",
@@ -137,9 +137,9 @@ pub static FILTER: RoleDescriptor = RoleDescriptor {
     thru: true,
 };
 
-/// `loom.role.shaper`: distorts a signal.
+/// `core.role.shaper`: distorts a signal.
 pub static SHAPER: RoleDescriptor = RoleDescriptor {
-    id: "loom.role.shaper",
+    id: "core.role.shaper",
     version: 1,
     name: "Shaper",
     description: "Distorts a signal.",
@@ -157,9 +157,9 @@ pub static SHAPER: RoleDescriptor = RoleDescriptor {
     thru: true,
 };
 
-/// `loom.role.envelope`: a level that follows a gate.
+/// `core.role.envelope`: a level that follows a gate.
 pub static ENVELOPE: RoleDescriptor = RoleDescriptor {
-    id: "loom.role.envelope",
+    id: "core.role.envelope",
     version: 1,
     name: "Envelope",
     description: "Makes a level that rises when a gate goes high and falls when it goes low.",
@@ -189,9 +189,9 @@ pub static ENVELOPE: RoleDescriptor = RoleDescriptor {
     thru: false,
 };
 
-/// `loom.role.modulator`: a moving level with no input.
+/// `core.role.modulator`: a moving level with no input.
 pub static MODULATOR: RoleDescriptor = RoleDescriptor {
-    id: "loom.role.modulator",
+    id: "core.role.modulator",
     version: 1,
     name: "Modulator",
     description: "Makes a moving level to modulate parameters with.",
@@ -201,9 +201,9 @@ pub static MODULATOR: RoleDescriptor = RoleDescriptor {
     thru: false,
 };
 
-/// `loom.role.effect`: processes audio in to audio out.
+/// `core.role.effect`: processes audio in to audio out.
 pub static EFFECT: RoleDescriptor = RoleDescriptor {
-    id: "loom.role.effect",
+    id: "core.role.effect",
     version: 1,
     name: "Effect",
     description: "Processes audio.",
@@ -218,9 +218,9 @@ pub static EFFECT: RoleDescriptor = RoleDescriptor {
     thru: true,
 };
 
-/// `loom.role.voice`: plays a note.
+/// `core.role.voice`: plays a note.
 pub static VOICE: RoleDescriptor = RoleDescriptor {
-    id: "loom.role.voice",
+    id: "core.role.voice",
     version: 1,
     name: "Voice",
     description: "Plays one note from a pitch, a gate, and a velocity.",

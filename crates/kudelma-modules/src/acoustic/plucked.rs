@@ -1,4 +1,4 @@
-//! `loom.acoustic.plucked-string` (MT-ACOUS-02): a plucked string and the body
+//! `core.acoustic.plucked-string` (MT-ACOUS-02): a plucked string and the body
 //! it is tied to. Spec: `docs/design/plucked-string.md`. The algorithm is
 //! [`kudelma_dsp::plucks`]; this module adds ports, parameters, and guards.
 
@@ -49,10 +49,10 @@ static FACE: FaceSpec = FaceSpec {
     },
 };
 
-/// `loom.acoustic.plucked-string` (MT-ACOUS-02): a plucked string with a body,
+/// `core.acoustic.plucked-string` (MT-ACOUS-02): a plucked string with a body,
 /// one for each voice.
 pub static PLUCKED_STRING: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.acoustic.plucked-string",
+    id: "core.acoustic.plucked-string",
     version: 1,
     name: "Plucked String",
     category: "Acoustic",
@@ -240,7 +240,7 @@ pub static PLUCKED_STRING: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.acoustic.plucked-string`.
+/// State for `core.acoustic.plucked-string`.
 struct Strings {
     string: Plucked,
     gate: EdgeDetector,

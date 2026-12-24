@@ -778,10 +778,10 @@ The other icon tokens: `icons.colour` (`#C5CBD3`), `icons.stroke` (1.5, kind Str
 
 **Status:** Agreed, M4 ([ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md)).
 
-Every module a player can add has an icon of its own, beside its family's. A slot role, such as `loom.slot.filter`, is not a module, though it has a help page: a slot shows the icon of the module in it, and an empty slot shows none. So there are fewer icons than help pages. It shows in the [picture of a patch](patch-library.md#the-picture) and nowhere else: tile headers, the module browser, the inspector, and help show the family icon.
+Every module a player can add has an icon of its own, beside its family's. A slot role, such as `core.slot.filter`, is not a module, though it has a help page: a slot shows the icon of the module in it, and an empty slot shows none. So there are fewer icons than help pages. It shows in the [picture of a patch](patch-library.md#the-picture) and nowhere else: tile headers, the module browser, the inspector, and help show the family icon.
 
 - **Our own drawings** (ADR-0018). Each draws what its module does, and no two are the same. A few, such as Sine's, are the same drawing as their family's icon, since the family shows its best-known module. They use the colour of the family icons, `icons.colour`.
-- **One file each:** `crates/kudelma-style/icons/<module ID>.svg`, such as `loom.osc.sine.svg`. The ID has no version, so all versions of a module share the icon.
+- **One file each:** `crates/kudelma-style/icons/<module ID>.svg`, such as `core.osc.sine.svg`. The ID has no version, so all versions of a module share the icon.
 - **One form.** A file has a 16-unit grid, `0 0` at the top left, and one stroke path, one fill path, or both, as a family icon has. The stroke has round caps and joins, and the fill uses the even-odd rule. A file holds path data only, with no colour of its own, text, style, script, or link:
 
   ```xml
@@ -1123,7 +1123,7 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
 
 #### The module view
 
-`--module loom.filter.multimode` opens a new patch with that module.
+`--module core.filter.multimode` opens a new patch with that module.
 
 1. The ID works with or without its version.
 2. The module is number 1, so `--focus 1:cutoff`, `--select`, and control commands have a fixed address. The Transport is number 2. If the module is the Transport, it is number 1 and there is no second one.
@@ -1175,7 +1175,7 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
 | `--drive` | none | `--module ID`, with no sheet | without `--module`; with `--hold-note` on MIDI Note |
 | `--module-sheet PATH` | a PNG file for one ID, a folder for `all` | `--module`, `--scale` (default 2), `--test-modules` | the other picture flags, `--drive`, `--control`, `--control-script`, `--record`, the measuring flags |
 
-17. With `all`, a missing folder is made, and a path that is a file is refused. With one ID, a path that is a folder is refused. Files are named by ID with no version: `loom.filter.multimode.png`. The internal modules have no sheet. A cell, a label, or the header is at most 8,192 pixels on a side, as any picture is, and a sheet has at most 268 million pixels (1 GiB in memory). A larger `--scale` is an error.
+17. With `all`, a missing folder is made, and a path that is a file is refused. With one ID, a path that is a folder is refused. Files are named by ID with no version: `core.filter.multimode.png`. The internal modules have no sheet. A cell, a label, or the header is at most 8,192 pixels on a side, as any picture is, and a sheet has at most 268 million pixels (1 GiB in memory). A larger `--scale` is an error.
 
 #### The test signals
 

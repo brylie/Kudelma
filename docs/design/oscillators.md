@@ -117,11 +117,11 @@ Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, 
 
 **Status:** Agreed with the navigator on Brylie's handover of 2026-12-13 ("I'm relying on you. I trust your judgment here"), which settled [#547](https://github.com/brylie/LoomDSP/issues/547)'s sub output question.
 
-28. **The oscillators have no sub output. A sub octave is a patch.** Patch one Phase into the oscillator's `phase` input and into Phase Scale (`loom.phase.ratio`) with Divide at 2 or 4. Then patch Phase Scale's output into the `phase` input of a Pulse (width 0.5 for a square) or of any other shape, and mix the two. The sub sounds one or two octaves down and stays locked to the main wave, because both read the same phase. The Phase Scale help page has this patch as its example. *Why:* a module does one job ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)). A sub is a slower copy of the same phase, which Phase Scale already makes, so a port would give every oscillator a second job and a fixed choice of shape and octave. The patch lets a player pick the shape, the octave, and the level.
+28. **The oscillators have no sub output. A sub octave is a patch.** Patch one Phase into the oscillator's `phase` input and into Phase Scale (`core.phase.ratio`) with Divide at 2 or 4. Then patch Phase Scale's output into the `phase` input of a Pulse (width 0.5 for a square) or of any other shape, and mix the two. The sub sounds one or two octaves down and stays locked to the main wave, because both read the same phase. The Phase Scale help page has this patch as its example. *Why:* a module does one job ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)). A sub is a slower copy of the same phase, which Phase Scale already makes, so a port would give every oscillator a second job and a fixed choice of shape and octave. The patch lets a player pick the shape, the octave, and the level.
 
 ## The Phase module
 
-**Status:** Implemented ([#712](https://github.com/brylie/LoomDSP/issues/712)). `loom.phase.generator` (MT-PHASE-01) makes a phase at a pitch. It is for a phase that is **shared** between shapes, or **bent** before one reads it. A single oscillator does not need one (rule 1).
+**Status:** Implemented ([#712](https://github.com/brylie/LoomDSP/issues/712)). `core.phase.generator` (MT-PHASE-01) makes a phase at a pitch. It is for a phase that is **shared** between shapes, or **bent** before one reads it. A single oscillator does not need one (rule 1).
 
 | | |
 |---|---|
@@ -145,7 +145,7 @@ Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, 
 
 **Status:** Implemented, 2026-12-14 (MT-SRC-04, part of [#1005](https://github.com/brylie/LoomDSP/issues/1005)). The navigator approved the plan and its measurements on 2026-12-14.
 
-`loom.osc.chaotic` plays a tone from a chaotic system at the pitch. One pitch cable plays a note, as on any oscillator. Chaos takes the tone from steady, through octaves below, into noise around the note. The systems and their rules for determinism are shared with [Attractor and Iterated map](living-systems.md); this section says what changes when one plays at audio rate.
+`core.osc.chaotic` plays a tone from a chaotic system at the pitch. One pitch cable plays a note, as on any oscillator. Chaos takes the tone from steady, through octaves below, into noise around the note. The systems and their rules for determinism are shared with [Attractor and Iterated map](living-systems.md); this section says what changes when one plays at audio rate.
 
 | | Name | Signal | With no cable | What it does |
 |---|---|---|---|---|

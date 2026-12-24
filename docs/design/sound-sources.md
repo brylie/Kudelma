@@ -23,7 +23,7 @@ Sources that are not a plain oscillator: a sine that sweeps from one frequency t
 
 ## Swept sine (MT-SRC-05)
 
-`loom.osc.sweep`, Oscillator. A sine whose frequency moves from Start to End over a set time, for test signals, risers, and effects.
+`core.osc.sweep`, Oscillator. A sine whose frequency moves from Start to End over a set time, for test signals, risers, and effects.
 
 **Theory.** An exponential sweep (A. Farina, "Simultaneous Measurement of Impulse Response and Distortion with a Swept-Sine Technique", 108th AES Convention, 2000) spends the same time on each octave: at position `p` from 0 to 1 through the sweep, its frequency is `f(p) = Start × (End / Start)^p`. A linear sweep (J. O. Smith, *Mathematics of the Discrete Fourier Transform*, 2nd ed., 2007, the linear chirp) spends the same time on each hertz: `f(p) = Start + (End − Start) × p`. The wave is `sin(2π φ)`, where the wave's phase `φ` rises by `f / sample rate` each frame. The module takes `φ` from that sum, frame by frame, not from the closed form Farina gives, so the frequency can change mid-sweep and the wave never jumps.
 
@@ -57,7 +57,7 @@ Rules:
 
 ## Modal resonator (MT-SRC-06)
 
-`loom.osc.modal`, Oscillator. A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. It rings on its own from a trigger, so it is a drum voice with one cable.
+`core.osc.modal`, Oscillator. A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. It rings on its own from a trigger, so it is a drum voice with one cable.
 
 **Theory.** A body that vibrates rings as a sum of modes: each a sine at its own frequency that dies away at its own rate (J. O. Smith, *Physical Audio Signal Processing*, 2010, modal synthesis). Each mode here is a two-pole resonator, `y[n] = 2r cos θ · y[n−1] − r² · y[n−2] + sin θ · e[n]`, with `θ = 2π f / sample rate` and `r = e^(−σ / sample rate)`. An impulse `e = 1` gives `rⁿ sin((n+1)θ)`: a sine of height 1 that falls by `σ` nepers a second. A body sets the modes' frequencies as ratios to the first (N. H. Fletcher and T. D. Rossing, *The Physics of Musical Instruments*, 2nd ed., 1998; P. M. Morse, *Vibration and Sound*, 1948). Where a body is struck sets how loud each mode rings: a mode's height there, its mode shape.
 
@@ -103,7 +103,7 @@ Rules:
 
 ## Additive oscillator (MT-SRC-03)
 
-`loom.osc.additive`, Oscillator. A tone built from up to 64 sine partials, whose levels fall by a slope, with odd or even partials turned down, spread above the harmonics like a stiff string, and drifting slowly so the tone lives. It is an oscillator with an own phase: it takes the same `pitch`, `phase`, `phase_mod`, and `sync` inputs and the same Tune and Octave as Sine ([oscillators](oscillators.md)), and fills the Sound source role.
+`core.osc.additive`, Oscillator. A tone built from up to 64 sine partials, whose levels fall by a slope, with odd or even partials turned down, spread above the harmonics like a stiff string, and drifting slowly so the tone lives. It is an oscillator with an own phase: it takes the same `pitch`, `phase`, `phase_mod`, and `sync` inputs and the same Tune and Octave as Sine ([oscillators](oscillators.md)), and fills the Sound source role.
 
 **Theory.** Any periodic tone is a sum of sines at whole multiples of its fundamental (J. O. Smith, *Spectral Audio Signal Processing*, 2011, sums of sinusoids). Partial `k` here plays `sin(2π (k φ + δ_k))`, where `φ` is the fundamental's phase in cycles and `δ_k` is the partial's own offset. Stretch moves partial `k` to `r_k = k √(1 + B k²)` times the fundamental, the inharmonicity of a stiff string (N. H. Fletcher and T. D. Rossing, *The Physics of Musical Instruments*, 2nd ed., 1998, the stiff string). Each frame, `δ_k` gathers the partial's extra cycles, `(r_k (1 + drift_k) − k)` times the fundamental's step, so the frequency is `r_k` times the fundamental while the wave at any one frame is still a function of `φ`.
 

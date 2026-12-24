@@ -4,7 +4,7 @@ use super::Family;
 
 /// One job a player looks for, such as Filter or Clock. It belongs to exactly
 /// one family, and its slug is the prefix of a built-in module's ID:
-/// `loom.<slug>.<name>`.
+/// `core.<slug>.<name>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Category {
     /// The name help and search show, in sentence case.

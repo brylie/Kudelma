@@ -32,10 +32,10 @@ const FLOOR_DB: f32 = -120.0;
 /// The filter's damping, 1/Q for a Q of 0.707 (rule 2).
 const DAMPING: f32 = std::f32::consts::SQRT_2;
 
-/// `loom.mod.envelope-follower`: the level of a signal as a control signal,
+/// `core.mod.envelope-follower`: the level of a signal as a control signal,
 /// with a gate while it is loud.
 pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mod.envelope-follower",
+    id: "core.mod.envelope-follower",
     version: 1,
     name: "Envelope Follower",
     category: "Modulation source",
@@ -226,7 +226,7 @@ fn filter_coefficients((cutoff, sample_rate): (f32, f32)) -> svf::Coefficients {
     svf::Coefficients::new(cutoff, DAMPING, sample_rate)
 }
 
-/// State for `loom.mod.envelope-follower`.
+/// State for `core.mod.envelope-follower`.
 #[derive(Clone)]
 struct EnvelopeFollower {
     sample_rate: f32,

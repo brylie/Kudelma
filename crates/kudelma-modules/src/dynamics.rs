@@ -33,9 +33,9 @@ const RANGED: &[u32] = &[2, 3, 4];
 /// The modes that hold: Gate and Duck.
 const HELD: &[u32] = &[3, 4];
 
-/// `loom.fx.dynamics`: one gain on both sides, from a level and a curve.
+/// `core.fx.dynamics`: one gain on both sides, from a level and a curve.
 pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.fx.dynamics",
+    id: "core.fx.dynamics",
     version: 2,
     name: "Dynamics",
     category: "Effect",
@@ -282,7 +282,7 @@ fn makeup_of(value: f32) -> Makeup {
     }
 }
 
-/// State for `loom.fx.dynamics`.
+/// State for `core.fx.dynamics`.
 #[derive(Clone)]
 struct Dynamics {
     sample_rate: f32,

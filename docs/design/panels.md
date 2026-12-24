@@ -619,7 +619,7 @@ The first display module that shows a signal over time.
 
 ### Module
 
-- **`loom.display.scope`**, category Display. One audio input `in` and one output `out` that passes `in` through, sample for sample, as the level meter does. *Why a pass-through output:* probes read outputs, so the app probes the scope's own `out`. The scope can sit inline in a signal path or hang off an output, and an unconnected scope needs no special case.
+- **`core.display.scope`**, category Display. One audio input `in` and one output `out` that passes `in` through, sample for sample, as the level meter does. *Why a pass-through output:* probes read outputs, so the app probes the scope's own `out`. The scope can sit inline in a signal path or hang off an output, and an unconnected scope needs no special case.
 - Parameters:
 
 | Name | Label | Range | Default | Notes |
@@ -888,7 +888,7 @@ The whole app redraws only when something visible changes ([#90](https://github.
 
 ### Level meter module
 
-- **`loom.display.meter`**, category Display. One audio input `in` and one output `out` that passes `in` through, sample for sample. Its parameters are `view` and `window`. Its panel holds a meter and a level history, both bound to `out`, and the history shows only with `view` on Meter and history.
+- **`core.display.meter`**, category Display. One audio input `in` and one output `out` that passes `in` through, sample for sample. Its parameters are `view` and `window`. Its panel holds a meter and a level history, both bound to `out`, and the history shows only with `view` on Meter and history.
 - A stereo output shows both sides ([stereo](stereo.md), rule 22).
 - M2 adds a level history view, with `view` and `window` settings in the inspector ([panel widgets, Level history](panel-widgets.md#level-history)), and a **Reset clip** button in the inspector.
 - *Why a pass-through output:* probes read outputs, and the module can sit inline in a signal path or hang off an output, without changing the sound.

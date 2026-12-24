@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `loom.acoustic.bars-and-bells`: a vibraphone struck
+/// Reference render for `core.acoustic.bars-and-bells`: a vibraphone struck
 /// twice, the second time higher and softer, with Let ring off.
 #[test]
 fn bars_and_bells() {
@@ -47,7 +47,7 @@ fn bars_and_bells_glockenspiel() {
         .check(reference!("bars_and_bells_glockenspiel"));
 }
 
-/// Reference render for `loom.acoustic.plucked-string`: a koto plucked, bent up
+/// Reference render for `core.acoustic.plucked-string`: a koto plucked, bent up
 /// while it rings as a hand presses the string, and plucked again softer, with
 /// Let ring off.
 #[test]
@@ -111,7 +111,7 @@ fn plucked_string_harp() {
         .check(reference!("plucked_string_harp"));
 }
 
-/// Reference render for `loom.acoustic.drum`: a snare drum struck hard on its
+/// Reference render for `core.acoustic.drum`: a snare drum struck hard on its
 /// usual note, tuned up while it rings, and struck again softer.
 #[test]
 fn drum() {
@@ -133,7 +133,7 @@ fn drum() {
         .check(reference!("drum"));
 }
 
-/// Reference render for `loom.acoustic.drum`'s kick drum: struck hard, then
+/// Reference render for `core.acoustic.drum`'s kick drum: struck hard, then
 /// softer, so the beater and the damped skin show at two strengths.
 #[test]
 fn drum_kick() {
@@ -151,7 +151,7 @@ fn drum_kick() {
         .check(reference!("drum_kick"));
 }
 
-/// Reference render for `loom.acoustic.cymbal`: a closed hi-hat struck, then
+/// Reference render for `core.acoustic.cymbal`: a closed hi-hat struck, then
 /// struck open, and the foot closes it with a chick while it rings.
 #[test]
 fn cymbal() {
@@ -198,7 +198,7 @@ fn drum_tom() {
         .check(reference!("drum_tom"));
 }
 
-/// Reference render for `loom.acoustic.shaker-and-scraper`: maracas struck by a
+/// Reference render for `core.acoustic.shaker-and-scraper`: maracas struck by a
 /// gate, whose end is the stroke back, and then shaken by a moving hand.
 #[test]
 fn shaker_and_scraper() {
@@ -254,7 +254,7 @@ fn shaker_and_scraper_guiro() {
         .check(reference!("shaker_and_scraper_guiro"));
 }
 
-/// Reference render for `loom.acoustic.bowed-string`: a viola bowed by a gate while
+/// Reference render for `core.acoustic.bowed-string`: a viola bowed by a gate while
 /// its note slides, and then drawn by the arm alone.
 #[test]
 fn bowed_string() {
@@ -289,7 +289,7 @@ fn bowed_string_plucked() {
         .check(reference!("bowed_string_plucked"));
 }
 
-/// Reference render for `loom.acoustic.string-section`: four violas that differ,
+/// Reference render for `core.acoustic.string-section`: four violas that differ,
 /// and stop.
 #[test]
 fn string_section() {

@@ -66,7 +66,7 @@ fn an_id_works_with_its_version() {
     assert_eq!(find(&filter::SVF.kind(), false).unwrap().id, filter::SVF.id);
     // Kept as text (ADR-0080): an ID that cannot open, on purpose.
     // ast-grep-ignore: module-id-literal
-    assert!(find("loom.filter.multimode@900", false).unwrap_err().contains("900"));
+    assert!(find("core.filter.multimode@900", false).unwrap_err().contains("900"));
 }
 
 /// An ID that cannot open says why: what is near it, that it is internal, or
@@ -74,10 +74,10 @@ fn an_id_works_with_its_version() {
 #[test]
 fn an_id_that_cannot_open_says_why() {
     // ast-grep-ignore: module-id-literal
-    let error = find("loom.filter.svff", false).unwrap_err();
+    let error = find("core.filter.svff", false).unwrap_err();
     assert!(error.contains(filter::LADDER.id), "the same category: {error}");
     // ast-grep-ignore: module-id-literal
-    let error = find("loom.nowhere.svf", false).unwrap_err();
+    let error = find("core.nowhere.svf", false).unwrap_err();
     assert!(error.contains(filter::SVF.id), "the browser's matches: {error}");
     let error = find("nothing-like-this", false).unwrap_err();
     assert!(error.contains("kudelma modules"), "{error}");

@@ -70,7 +70,7 @@ Coefficients are `Copy`, and their settings can be compared. So a wrapper keeps 
 
 ## What stays out
 
-Music theory, such as tunings, scales, and chords, lives in `kudelma-theory` under the same rules ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)); Euclidean rhythms stay here. Ports, parameter ranges, knob mapping, smoothing, panels, and display values stay in modules. So do `loom.phase.ratio`, `wrap`, and `trigger`, and patching logic. The pitch scale, `WrapDetector`, `EdgeDetector`, and `trigger` stay in `kudelma-core`, because they describe Kudelma's cables.
+Music theory, such as tunings, scales, and chords, lives in `kudelma-theory` under the same rules ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)); Euclidean rhythms stay here. Ports, parameter ranges, knob mapping, smoothing, panels, and display values stay in modules. So do `core.phase.ratio`, `wrap`, and `trigger`, and patching logic. The pitch scale, `WrapDetector`, `EdgeDetector`, and `trigger` stay in `kudelma-core`, because they describe Kudelma's cables.
 
 ## Guards
 

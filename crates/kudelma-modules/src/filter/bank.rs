@@ -1,4 +1,4 @@
-//! `loom.filter.bank`: the Filter Bank (MT-FILTER-09), up to 16 band-pass
+//! `core.filter.bank`: the Filter Bank (MT-FILTER-09), up to 16 band-pass
 //! filters in parallel, spaced evenly, on a harmonic series, or on the notes
 //! of the patch scale. Spec: `docs/design/filters.md`, Filter Bank, rules 35
 //! to 40. Each band is a [`kudelma_dsp::filter::svf`].
@@ -43,9 +43,9 @@ const ON_A_NOTE_CENTS: f64 = 0.01;
 /// The highest Q, at Resonance 1 (the lowest is 1, at 0).
 const MOST_Q: f32 = 500.0;
 
-/// `loom.filter.bank`.
+/// `core.filter.bank`.
 pub static BANK: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.bank",
+    id: "core.filter.bank",
     version: 1,
     name: "Filter Bank",
     category: "Filter",
@@ -349,7 +349,7 @@ impl Bands {
     }
 }
 
-/// State for `loom.filter.bank`: one channel.
+/// State for `core.filter.bank`: one channel.
 #[derive(Clone)]
 struct Bank {
     sample_rate: f32,

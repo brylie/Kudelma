@@ -46,25 +46,25 @@ fn patch(modules: &str, rest: &str) -> String {
 
 /// A Send named `name` with id `id`.
 fn send(id: u32, name: &str) -> String {
-    format!(r#"PatchModule(id: {id}, kind: "loom.route.send@1", data: {{"name": Text("{name}")}}),"#)
+    format!(r#"PatchModule(id: {id}, kind: "core.route.send@1", data: {{"name": Text("{name}")}}),"#)
 }
 
 /// A Receive named `name` with id `id`.
 fn receive(id: u32, name: &str) -> String {
-    format!(r#"PatchModule(id: {id}, kind: "loom.route.receive@1", data: {{"name": Text("{name}")}}),"#)
+    format!(r#"PatchModule(id: {id}, kind: "core.route.receive@1", data: {{"name": Text("{name}")}}),"#)
 }
 
 /// A Constant of `value` with id `id`.
 fn constant(id: u32, value: f32) -> String {
-    format!(r#"PatchModule(id: {id}, kind: "loom.math.constant@1", params: {{"value": {value}}}),"#)
+    format!(r#"PatchModule(id: {id}, kind: "core.math.constant@1", params: {{"value": {value}}}),"#)
 }
 
 /// The audio output, id 9.
-const OUT: &str = r#"PatchModule(id: 9, kind: "loom.io.audio-out@1"),"#;
+const OUT: &str = r#"PatchModule(id: 9, kind: "core.io.audio-out@1"),"#;
 
 /// A sine into the audio output: through a link, and through a cable.
 fn sine_patches() -> (String, String) {
-    let sine = r#"PatchModule(id: 1, kind: "loom.osc.sine@1"),"#;
+    let sine = r#"PatchModule(id: 1, kind: "core.osc.sine@1"),"#;
     let linked = patch(
         &format!("{sine}{}{}{OUT}", send(2, "osc"), receive(3, "osc")),
         r#"cables: [PatchCable(from: (1, "out"), to: (2, "in")), PatchCable(from: (3, "out"), to: (9, "in"))]"#,
@@ -180,7 +180,7 @@ fn a_loop_through_a_link_is_broken() {
     let mut parts = engine();
     let text = patch(
         &format!(
-            r#"{}PatchModule(id: 4, kind: "loom.math.add@1"),{}{}{OUT}"#,
+            r#"{}PatchModule(id: 4, kind: "core.math.add@1"),{}{}{OUT}"#,
             constant(1, 0.5),
             send(2, "back"),
             receive(3, "back")
@@ -206,7 +206,7 @@ fn a_loop_through_a_link_is_broken() {
 /// would.
 #[test]
 fn a_receive_modulates_as_its_source() {
-    let target = r#"PatchModule(id: 6, kind: "loom.math.constant@1", params: {"value": 0.0}),"#;
+    let target = r#"PatchModule(id: 6, kind: "core.math.constant@1", params: {"value": 0.0}),"#;
     let cables = r#"cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
         PatchCable(from: (6, "out"), to: (9, "in")),
@@ -229,10 +229,10 @@ const INNER: &str = r#"subpatches: {
     "inner": SubPatch(
         metadata: Metadata(name: "Inner"),
         modules: [
-            PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.25}),
-            PatchModule(id: 2, kind: "loom.route.send@1", data: {"name": Text("bus")}),
-            PatchModule(id: 3, kind: "loom.route.receive@1", data: {"name": Text("bus")}),
-            PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+            PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.25}),
+            PatchModule(id: 2, kind: "core.route.send@1", data: {"name": Text("bus")}),
+            PatchModule(id: 3, kind: "core.route.receive@1", data: {"name": Text("bus")}),
+            PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (2, "in")),
@@ -251,9 +251,9 @@ fn levels(top_send: bool) -> f32 {
     };
     let played = render(&format!(
         r#"Patch(version: 1, {INNER} modules: [
-            PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("inner")),
+            PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("inner")),
             {send}{}
-            PatchModule(id: 8, kind: "loom.math.add@1"),
+            PatchModule(id: 8, kind: "core.math.add@1"),
             {OUT}
         ], cables: [
             PatchCable(from: (5, "out"), to: (8, "a")),
@@ -365,7 +365,7 @@ fn each_stack_copy_keeps_its_own_links() {
     let mut parts = engine();
     let text = format!(
         r#"Patch(version: 1, {} modules: [
-            PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("inner")),
+            PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("inner")),
             {OUT}
         ], cables: [PatchCable(from: (5, "out"), to: (9, "in"))])"#,
         INNER.replace(

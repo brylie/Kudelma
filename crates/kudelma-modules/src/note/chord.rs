@@ -108,10 +108,10 @@ const CHORD_OUTPUTS: [PortSpec; 5] = [
     ),
 ];
 
-/// `loom.note.chord` (MT-NOTE-02): plays a progression of chords from its
+/// `core.note.chord` (MT-NOTE-02): plays a progression of chords from its
 /// own lane, as notes on several voices.
 pub static CHORD: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.note.chord",
+    id: "core.note.chord",
     version: 1,
     name: "Chord",
     category: "Note",

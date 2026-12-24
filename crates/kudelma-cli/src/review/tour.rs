@@ -187,7 +187,7 @@ fn patch(family: &str, name: &str, play: &Play) -> String {
     }
     let (mut modulator, mut modulation) = (String::new(), String::new());
     if !play.wheel.is_empty() {
-        modulator = "PatchModule(id: 4, kind: \"loom.io.midi-controller@1\"),".to_owned();
+        modulator = "PatchModule(id: 4, kind: \"core.io.midi-controller@1\"),".to_owned();
         let links: Vec<String> = play
             .wheel
             .iter()
@@ -197,10 +197,10 @@ fn patch(family: &str, name: &str, play: &Play) -> String {
     }
     format!(
         "Patch(version: 1, modules:[
-        PatchModule(id: 1, kind: \"loom.io.midi-note@1\",params: {{\"mode\":\"{mode}\"}}),
-        PatchModule(id: 2, kind: \"loom.acoustic.{family}@1\", params: {controls}),
-        PatchModule(id: 3, kind: \"loom.io.audio-out@1\"),{modulator}
-        PatchModule(id: 5, kind: \"loom.clock.transport@1\")],
+        PatchModule(id: 1, kind: \"core.io.midi-note@1\",params: {{\"mode\":\"{mode}\"}}),
+        PatchModule(id: 2, kind: \"core.acoustic.{family}@1\", params: {controls}),
+        PatchModule(id: 3, kind: \"core.io.audio-out@1\"),{modulator}
+        PatchModule(id: 5, kind: \"core.clock.transport@1\")],
         cables: [{cables},PatchCable(from: (2,\"{port}\"), to: (3,\"in\"))],{modulation})",
         mode = play.mode,
         controls = Value::Object(controls),
@@ -752,7 +752,7 @@ impl<'a> Tour<'a> {
             .collect();
         patches.sort();
         for patch_file in patches {
-            if !std::fs::read_to_string(&patch_file)?.contains("loom.acoustic.") {
+            if !std::fs::read_to_string(&patch_file)?.contains("core.acoustic.") {
                 continue;
             }
             let key = patch_file

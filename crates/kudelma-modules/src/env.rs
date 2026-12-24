@@ -22,11 +22,11 @@ pub use function::FUNCTION_GENERATOR;
 pub use segment::SEGMENT_ENVELOPE;
 pub use slope::SLOPE;
 
-/// `loom.mod.envelope`: an envelope with an ADSR mode that follows a gate,
+/// `core.mod.envelope`: an envelope with an ADSR mode that follows a gate,
 /// an AD mode that runs once from a gate or a trigger, and an AR mode that
 /// holds 1 while the gate is high, with a delay, a hold, and a loop.
 pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mod.envelope",
+    id: "core.mod.envelope",
     version: 1,
     name: "Envelope",
     category: "Modulation source",
@@ -310,7 +310,7 @@ static ENVELOPE_FACE: FaceSpec = FaceSpec {
 #[cfg(test)]
 mod contour_tests;
 
-/// State for `loom.mod.envelope`.
+/// State for `core.mod.envelope`.
 #[derive(Clone)]
 struct Envelope {
     envelope: envelope::Envelope,

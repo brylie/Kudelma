@@ -18,11 +18,11 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 
 > I play a short pluck. I want its echoes on the dotted eighth, bouncing left and right, a little darker each time, and I want them to wobble like an old tape when I turn Wobble up. When I turn the time knob while it plays, I want to choose whether the echoes bend in pitch or fade to the new time.
 
-`loom.fx.delay-line` (Delay Line) stays the primitive for building effects ([delay](delay.md)). This module is the finished one.
+`core.fx.delay-line` (Delay Line) stays the primitive for building effects ([delay](delay.md)). This module is the finished one.
 
 ## Behaviour
 
-`loom.fx.delay`, name "Delay", category Effect, family Filters and effects.
+`core.fx.delay`, name "Delay", category Effect, family Filters and effects.
 
 | | |
 |---|---|
@@ -289,7 +289,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 ## Acceptance criteria
 
-- [x] Registers as `loom.fx.delay` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
+- [x] Registers as `core.fx.delay` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
 - [x] Clean, feedback 0, mix 1, a time of a whole number of samples: an impulse of 1, the soft limit's knee, comes out once, at exactly the time in samples, with value 1 after the loop's DC blocker: every sample of the echo equals the blocked impulse (rule 14). An impulse of 1.5 comes out as the soft limit of the blocked one (rule 15). (unit test)
 - [x] Clean, feedback 50%, Tone 0, spread 0, a whole-sample time, input below 0 dBFS: each output sample is exactly the blocked input one time ago plus 0.5 times the output one time ago. (unit test)
 - [x] Feedback 100%, Tone 0, Spread 0, whole-sample time: in Clean a burst at -7 dBFS, and in Diffuse a 10 ms burst at -40 dBFS, still has its level after 60 s, within 0.1 dB, and no buffer value passes 1. (unit test)

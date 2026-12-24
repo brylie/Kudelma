@@ -12,14 +12,14 @@ use kudelma_modules::{filter, io, osc};
 /// the id of the last slot.
 fn chain(slots: u32) -> (String, u32) {
     let mut modules = String::from(
-        "PatchModule(id: 1, kind: \"loom.osc.sine@1\"), PatchModule(id: 2, kind: \"loom.io.audio-out@1\"),",
+        "PatchModule(id: 1, kind: \"core.osc.sine@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
     );
     let mut cables = String::new();
     let mut from = 1;
     for n in 0..slots {
         let id = 10 + n;
         modules.push_str(&format!(
-            "PatchModule(id: {id}, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.effect@1\"))),"
+            "PatchModule(id: {id}, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.effect@1\"))),"
         ));
         cables.push_str(&format!("PatchCable(from: ({from}, \"out\"), to: ({id}, \"in\")),"));
         from = id;
@@ -64,8 +64,8 @@ fn the_memo_agrees_with_the_plain_follows() {
 #[test]
 fn a_loop_of_empty_slots_has_nothing_behind_it() {
     let text = r#"Patch(version: 1, modules: [
-        PatchModule(id: 10, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1"))),
-        PatchModule(id: 11, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1"))),
+        PatchModule(id: 10, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1"))),
+        PatchModule(id: 11, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1"))),
     ], cables: [
         PatchCable(from: (10, "out"), to: (11, "in")),
         PatchCable(from: (11, "out"), to: (10, "in")),
@@ -126,9 +126,9 @@ fn a_long_chain_is_answered_for_every_end_in_linear_time() {
 /// every slot, in order.
 fn diamonds(levels: u32, closed: bool) -> (String, Vec<u32>) {
     let slot = |id: u32| {
-        format!("PatchModule(id: {id}, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.effect@1\"))),")
+        format!("PatchModule(id: {id}, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.effect@1\"))),")
     };
-    let mut modules = String::from("PatchModule(id: 2, kind: \"loom.io.audio-out@1\"),");
+    let mut modules = String::from("PatchModule(id: 2, kind: \"core.io.audio-out@1\"),");
     let mut cables = String::new();
     let mut ids = Vec::new();
     let s = |k: u32| 10 + 3 * k;
@@ -166,7 +166,7 @@ fn ring(slots: u32) -> (String, Vec<u32>) {
     for (n, id) in ids.iter().enumerate() {
         let next = ids[(n + 1) % ids.len()];
         modules.push_str(&format!(
-            "PatchModule(id: {id}, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.effect@1\"))),"
+            "PatchModule(id: {id}, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.effect@1\"))),"
         ));
         cables.push_str(&format!("PatchCable(from: ({id}, \"out\"), to: ({next}, \"in\")),"));
     }
@@ -196,11 +196,11 @@ fn agrees(text: &str, order: &[u32]) {
 /// Three empty slots in a loop with two ways out: 10 feeds 11 and an SVF,
 /// 11 feeds 12 and the output, and 12 feeds 10 again.
 const TWO_EXITS: &str = r#"Patch(version: 1, modules: [
-    PatchModule(id: 10, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1"))),
-    PatchModule(id: 11, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1"))),
-    PatchModule(id: 12, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1"))),
-    PatchModule(id: 20, kind: "loom.io.audio-out@1"),
-    PatchModule(id: 30, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
+    PatchModule(id: 10, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1"))),
+    PatchModule(id: 11, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1"))),
+    PatchModule(id: 12, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1"))),
+    PatchModule(id: 20, kind: "core.io.audio-out@1"),
+    PatchModule(id: 30, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
 ], cables: [
     PatchCable(from: (10, "out"), to: (11, "in")),
     PatchCable(from: (10, "out"), to: (30, "in")),
@@ -278,7 +278,7 @@ fn a_ring_with_one_way_out_follows_each_input_once() {
     let exit = ids[ids.len() / 2];
     let text = text.replacen(
         "modules: [",
-        "modules: [PatchModule(id: 2, kind: \"loom.io.audio-out@1\"),",
+        "modules: [PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
         1,
     );
     let text = text.replacen(

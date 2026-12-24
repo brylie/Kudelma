@@ -70,10 +70,10 @@ const fn cutoff_display(max: f32) -> DisplaySpec {
 /// 2026-12-02, Q5).
 const FILTER_RANGE_DB: [f32; 2] = [-48.0, 24.0];
 
-/// `loom.filter.multimode`: state variable filter with low-pass, band-pass,
+/// `core.filter.multimode`: state variable filter with low-pass, band-pass,
 /// high-pass, and notch outputs.
 pub static SVF: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.multimode",
+    id: "core.filter.multimode",
     version: 2,
     name: "SVF",
     category: "Filter",
@@ -338,10 +338,10 @@ impl Module for Svf {
     }
 }
 
-/// `loom.filter.one-pole`: a first-order filter with low-pass and high-pass
+/// `core.filter.one-pole`: a first-order filter with low-pass and high-pass
 /// outputs, for smoothing and gentle tone control (MT-FILTER-03).
 pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.one-pole",
+    id: "core.filter.one-pole",
     version: 1,
     name: "One-Pole",
     category: "Filter",
@@ -439,7 +439,7 @@ fn onepole_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f
     one_pole::magnitude_db(response, cutoff.clamp(0.5, sample_rate * 0.49), at_hz, sample_rate)
 }
 
-/// State for `loom.filter.one-pole`: the smoothed cutoff and the filter.
+/// State for `core.filter.one-pole`: the smoothed cutoff and the filter.
 #[derive(Clone)]
 struct OnePole {
     sample_rate: f32,
@@ -526,7 +526,7 @@ impl Module for OnePole {
     }
 }
 
-/// `loom.filter.ladder`: a resonant low-pass made of two, three, or four
+/// `core.filter.ladder`: a resonant low-pass made of two, three, or four
 /// one-pole stages in a loop, with saturation in the feedback (MT-FILTER-02).
 ///
 /// The algorithm and its sources are in [`ladder`].
@@ -534,7 +534,7 @@ impl Module for OnePole {
 /// Spec: `docs/design/p1-modules.md`, Ladder low-pass. Explainer:
 /// `docs/learn/ladder-filter.md`.
 pub static LADDER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.ladder",
+    id: "core.filter.ladder",
     version: 1,
     name: "Ladder",
     category: "Filter",
@@ -681,7 +681,7 @@ fn slope_from(value: f32) -> ladder::Slope {
 /// The input gain at drive 1: 8 times, +18 dB.
 const LADDER_MAX_DRIVE: f32 = 8.0;
 
-/// State for `loom.filter.ladder`.
+/// State for `core.filter.ladder`.
 #[derive(Clone)]
 struct Ladder {
     sample_rate: f32,
@@ -805,11 +805,11 @@ impl Module for Ladder {
     }
 }
 
-/// `loom.filter.crossover`: two or three bands that sum to a flat level
+/// `core.filter.crossover`: two or three bands that sum to a flat level
 /// (MT-FILTER-07). The algorithm is in [`crossover`]. Spec:
 /// `docs/design/dynamics-eq-crossover.md`.
 pub static CROSSOVER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.crossover",
+    id: "core.filter.crossover",
     version: 1,
     name: "Crossover",
     category: "Filter",
@@ -933,7 +933,7 @@ fn crossover_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate:
     crossover::magnitude_db(band, low, high, at_hz, sample_rate)
 }
 
-/// State for `loom.filter.crossover`.
+/// State for `core.filter.crossover`.
 #[derive(Clone)]
 struct Crossover {
     sample_rate: f32,

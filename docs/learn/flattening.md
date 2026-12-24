@@ -17,9 +17,9 @@ subpatches: {
     "filter": SubPatch(
         metadata: Metadata(name: "Filter"),
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-            PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
-            PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("out")),
+            PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+            PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
+            PatchModule(id: 6, kind: "core.struct.output@1", label: Some("out")),
             // ...
         ],
         exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some((20.0, 20000.0)))],
@@ -27,7 +27,7 @@ subpatches: {
     // ...
 },
 modules: [
-    PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 300.0}),
+    PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 300.0}),
     // ...
 ],
 ```

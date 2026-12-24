@@ -25,7 +25,7 @@ pub use state_machine::STATE_MACHINE;
 pub use step_select::STEP_SELECT;
 pub use value_stack::VALUE_STACK;
 
-/// `loom.clock.divide`: fires on the first trigger after a reset, then on
+/// `core.clock.divide`: fires on the first trigger after a reset, then on
 /// every Nth.
 ///
 /// Counting starts again at each reset. Like every module a clock moves one
@@ -35,7 +35,7 @@ pub use value_stack::VALUE_STACK;
 /// fires on the Nth trigger, so it counts whole groups; lowering N keeps
 /// that meaning. So an offset of N or more counts as N minus 1.
 pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.clock.divide",
+    id: "core.clock.divide",
     version: 1,
     name: "Clock Divide",
     category: "Clock",
@@ -213,10 +213,10 @@ const WIDTH_RANGES: &[ParamRange] = &[
     ParamRange::new(0.0, 10.0),
 ];
 
-/// `loom.logic.compare` (MT-LOGIC-01): a gate, or a pulse, from comparing
+/// `core.logic.compare` (MT-LOGIC-01): a gate, or a pulse, from comparing
 /// two signals.
 pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.compare",
+    id: "core.logic.compare",
     version: 1,
     name: "Compare",
     category: "Logic",
@@ -356,7 +356,7 @@ fn compare_marks(params: &[f32]) -> Vec<TraceMark> {
     marks
 }
 
-/// State for `loom.logic.compare`: the settings, and the four tests, each
+/// State for `core.logic.compare`: the settings, and the four tests, each
 /// with its own hysteresis, kept on every frame in every mode, so a mode
 /// switch never looks like an edge (p1-modules.md, Compare).
 #[derive(Clone)]
@@ -474,9 +474,9 @@ const fn logic_input(name: &'static str, label: &'static str) -> PortSpec {
     }
 }
 
-/// `loom.logic.logic` (MT-LOGIC-02): And, Or, and Xor of up to four gates.
+/// `core.logic.logic` (MT-LOGIC-02): And, Or, and Xor of up to four gates.
 pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.logic",
+    id: "core.logic.logic",
     version: 1,
     name: "Logic",
     category: "Logic",
@@ -540,7 +540,7 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.logic.logic`: the operation, the invert flag, and one
+/// State for `core.logic.logic`: the operation, the invert flag, and one
 /// gate reader per input, which keeps each input's level between the two
 /// gate thresholds (ADR-0068).
 #[derive(Clone)]
@@ -605,10 +605,10 @@ impl Module for Logic {
     }
 }
 
-/// `loom.logic.memory` (MT-LOGIC-03): keeps a gate until told. In Data mode
+/// `core.logic.memory` (MT-LOGIC-03): keeps a gate until told. In Data mode
 /// it is a D flip-flop: it samples A on B's rising edge.
 pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.memory",
+    id: "core.logic.memory",
     version: 1,
     name: "Memory",
     category: "Logic",
@@ -673,7 +673,7 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.logic.memory`: the mode, the remembered gate, and one edge
+/// State for `core.logic.memory`: the mode, the remembered gate, and one edge
 /// detector for each input.
 #[derive(Default, Clone)]
 struct Memory {

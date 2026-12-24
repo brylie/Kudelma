@@ -47,7 +47,7 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 
 ## The Scale and Tuning module (MT-PITCH-03)
 
-`loom.pitch.scale`:
+`core.pitch.scale`:
 
 | | |
 |---|---|
@@ -61,7 +61,7 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 
 - A new module has scale 1 = every class in (chromatic), root 0.
 - **A scale lane with every cell off holds no notes.** A lane the stored pattern does not have reads as off, as a missing pattern lane does ([module data](module-data.md)); an empty `scales` slot means every class of every scale is in. A module that follows the scale decides what it plays when the scale holds no notes.
-- **Step:** each `next` trigger moves to the next scale, wrapping after `scales`. **Select:** the active scale is `floor(select × scales)`, clamped. Mode is a setting, not chosen by a cable ([M1 modules](p1-modules.md#sample-and-hold-loomrandsample-hold)).
+- **Step:** each `next` trigger moves to the next scale, wrapping after `scales`. **Select:** the active scale is `floor(select × scales)`, clamped. Mode is a setting, not chosen by a cable ([M1 modules](p1-modules.md#sample-and-hold-corerandsample-hold)).
 - `next` moves to the next scale, but the first `next` after the start or a reset stays on scale 1 and the second moves to scale 2. This is the rule every stepping module follows ([clock.md](clock.md)): after a reset, the first clock plays the first step. `reset` goes back to scale 1 and waits, so a `reset` and a `next` on the same sample also give scale 1. A new patch that steps on the Transport's `bar` trigger starts in scale 1 with no reset: the bar trigger on the first playing frame is the first `next`. To start in scale 1 after each jump too, cable the Transport's `jump` to `reset`.
 - The module runs as one voice: it reads voice 0 of each input, and a bundle on `next` gives one active scale.
 - **A change applies on the trigger's sample.** *Why:* the patch chooses the moment. A bar trigger from the Transport changes key on the bar; a Chance in front makes it "sometimes".

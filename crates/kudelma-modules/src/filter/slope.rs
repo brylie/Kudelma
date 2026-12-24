@@ -1,4 +1,4 @@
-//! `loom.filter.slope`: the Slope Filter (MT-FILTER-04), a Butterworth
+//! `core.filter.slope`: the Slope Filter (MT-FILTER-04), a Butterworth
 //! low-pass, high-pass, or all-pass from 6 to 48 dB per octave. Spec:
 //! `docs/design/filters.md`, Slope Filter, rules 11 to 14.
 
@@ -32,9 +32,9 @@ const ORDERS: [u8; 6] = [1, 2, 3, 4, 6, 8];
 /// glides (rules 7 and 8).
 const GLIDE_SECONDS: f32 = 0.01;
 
-/// `loom.filter.slope`.
+/// `core.filter.slope`.
 pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.slope",
+    id: "core.filter.slope",
     version: 1,
     name: "Slope Filter",
     category: "Filter",
@@ -179,7 +179,7 @@ impl Side {
     }
 }
 
-/// State for `loom.filter.slope`: one channel.
+/// State for `core.filter.slope`: one channel.
 #[derive(Clone)]
 struct Slope {
     sample_rate: f32,

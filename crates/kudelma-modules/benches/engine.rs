@@ -567,7 +567,7 @@ impl Case {
     }
 }
 
-/// A Delay (`loom.fx.delay`) in mode number `mode`, at its other defaults, on
+/// A Delay (`core.fx.delay`) in mode number `mode`, at its other defaults, on
 /// stereo noise: two Noises with their own seeds, joined, so the sides differ.
 /// With no mode, the join goes straight to the audio out: the same graph with
 /// no Delay.
@@ -649,7 +649,7 @@ fn flip_blocks(rate: f32) -> u32 {
 /// every change is from or to long lines.
 const FLIP_MODES: [f32; 12] = [1.0, 4.0, 1.0, 3.0, 2.0, 1.0, 0.0, 4.0, 3.0, 5.0, 4.0, 5.0];
 
-/// The Reverb (`loom.fx.reverb`) cases: `fx-reverb/none`, the graph with no
+/// The Reverb (`core.fx.reverb`) cases: `fx-reverb/none`, the graph with no
 /// Reverb; one for each mode, named from its descriptor; `moving`, Hall with
 /// its Size knob turned on every block, so its lengths glide all the time
 /// (the timed block includes the control thread's `set_param`); `assigned`,
@@ -1034,10 +1034,10 @@ fn voice(key: &str) -> String {
         r#""{key}": SubPatch(
             metadata: Metadata(name: "{key}"),
             modules: [
-                PatchModule(id: 1, kind: "loom.phase.generator@1"),
-                PatchModule(id: 2, kind: "loom.osc.saw@1"),
-                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {{"cutoff": 800.0}}),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.phase.generator@1"),
+                PatchModule(id: 2, kind: "core.osc.saw@1"),
+                PatchModule(id: 3, kind: "core.filter.multimode@2", params: {{"cutoff": 800.0}}),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "phase"), to: (2, "phase")),
@@ -1061,7 +1061,7 @@ fn mode_patch(mode: Option<&str>, n: usize) -> EngineParts {
         Some(mode) => {
             let members: Vec<String> = (1..=n).map(|i| i.to_string()).collect();
             let modules: String = (1..=n)
-                .map(|i| format!(r#"PatchModule(id: {i}, kind: "loom.struct.subpatch@1", subpatch: Some("v{i}")),"#))
+                .map(|i| format!(r#"PatchModule(id: {i}, kind: "core.struct.subpatch@1", subpatch: Some("v{i}")),"#))
                 .collect();
             let voices: String = (1..=n).map(|i| voice(&format!("v{i}"))).collect();
             format!(
@@ -1072,9 +1072,9 @@ fn mode_patch(mode: Option<&str>, n: usize) -> EngineParts {
     };
     let text = format!(
         r#"Patch(version: 1, subpatches: {{ {outer} }}, modules: [
-            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("outer")),
-            PatchModule(id: 2, kind: "loom.io.audio-out@1"),
-            PatchModule(id: 3, kind: "loom.clock.transport@1"),
+            PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("outer")),
+            PatchModule(id: 2, kind: "core.io.audio-out@1"),
+            PatchModule(id: 3, kind: "core.clock.transport@1"),
         ], cables: [PatchCable(from: (1, "out"), to: (2, "in"))])"#
     );
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());

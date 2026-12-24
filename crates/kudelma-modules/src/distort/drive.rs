@@ -63,9 +63,9 @@ const _: () = {
     assert!(OVERDRIVE as usize == 3);
 };
 
-/// `loom.distort.drive`: a filter, a curve, and filters, set by one Mode.
+/// `core.distort.drive`: a filter, a curve, and filters, set by one Mode.
 pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.distort.drive",
+    id: "core.distort.drive",
     version: 2,
     name: "Drive",
     category: "Distortion",
@@ -322,7 +322,7 @@ impl Chain {
     }
 }
 
-/// State for `loom.distort.drive`: one channel.
+/// State for `core.distort.drive`: one channel.
 #[derive(Clone)]
 struct Drive {
     sample_rate: f32,

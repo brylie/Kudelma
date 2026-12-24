@@ -25,11 +25,11 @@ fn a_slot_swap_never_allocates() {
     let text = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.osc.noise@1"),
-            PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}),
-            PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-            PatchModule(id: 4, kind: "loom.clock.transport@1"),
-            PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
+            PatchModule(id: 1, kind: "core.osc.noise@1"),
+            PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}),
+            PatchModule(id: 3, kind: "core.io.audio-out@1"),
+            PatchModule(id: 4, kind: "core.clock.transport@1"),
+            PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(2)))),
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (9, "in")),
@@ -78,11 +78,11 @@ fn remove_part_never_allocates() {
     let text = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.osc.noise@1"),
-            PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}),
-            PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-            PatchModule(id: 4, kind: "loom.clock.transport@1"),
-            PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
+            PatchModule(id: 1, kind: "core.osc.noise@1"),
+            PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}),
+            PatchModule(id: 3, kind: "core.io.audio-out@1"),
+            PatchModule(id: 4, kind: "core.clock.transport@1"),
+            PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(2)))),
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (9, "in")),
@@ -131,7 +131,7 @@ fn a_select_change_never_allocates() {
                 metadata: Metadata(name: "{key}"),
                 modules: [
                     PatchModule(id: 1, kind: "{kind}"),
-                    PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                    PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
             ),"#
@@ -146,18 +146,18 @@ fn a_select_change_never_allocates() {
                 mode: Select,
                 members: [1, 2, 3],
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("a")),
-                    PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("b")),
-                    PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("c")),
+                    PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("a")),
+                    PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("b")),
+                    PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("c")),
                 ],
             ),
             {}{}{}
         }},
         modules: [
-            PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("select")),
-            PatchModule(id: 8, kind: "loom.mod.lfo@1"),
-            PatchModule(id: 9, kind: "loom.io.audio-out@1"),
-            PatchModule(id: 10, kind: "loom.clock.transport@1"),
+            PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("select")),
+            PatchModule(id: 8, kind: "core.mod.lfo@1"),
+            PatchModule(id: 9, kind: "core.io.audio-out@1"),
+            PatchModule(id: 10, kind: "core.clock.transport@1"),
         ],
         cables: [PatchCable(from: (7, "out"), to: (9, "in"))],
         midi: [PatchMidiMapping(target: (7, "member"), channel: 0, controller: 21)],
@@ -454,10 +454,10 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
             copies: 4,
             spread: {"cutoff": 0.2},
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 2000.0}),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 2000.0}),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(3)))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (9, "in")),
@@ -467,10 +467,10 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 4, kind: "loom.clock.transport@1"),
+        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 4, kind: "core.clock.transport@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),

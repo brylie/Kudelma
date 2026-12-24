@@ -56,9 +56,9 @@ fn stages_text(read: &kudelma_core::PanelRead<'_>) -> String {
     format!("{high} {low}")
 }
 
-/// `loom.logic.shift-register`: a chain of 16 stages, shifted on each clock.
+/// `core.logic.shift-register`: a chain of 16 stages, shifted on each clock.
 pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.shift-register",
+    id: "core.logic.shift-register",
     version: 1,
     name: "Shift Register",
     category: "Logic",
@@ -169,7 +169,7 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
 /// Shift Register's streams: one lane, its draws.
 pub(crate) const SHIFT_REGISTER_STREAMS: Streams = Streams::of(&SHIFT_REGISTER, 1);
 
-/// State for `loom.logic.shift-register`. A stage holds a value; in Gates
+/// State for `core.logic.shift-register`. A stage holds a value; in Gates
 /// mode it is 1 or 0, and a value from Values mode reads as high from 0.5.
 #[derive(Clone)]
 struct ShiftRegister {

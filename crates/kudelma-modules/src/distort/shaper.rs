@@ -36,9 +36,9 @@ const HARMONIC_CHOICE: &[u32] = &[6];
 /// parameters and Match's weight glide, in seconds (rules 4, 11, and 12).
 const GLIDE_SECONDS: f32 = 0.01;
 
-/// `loom.distort.shaper`: one curve, driven, matched, and toned.
+/// `core.distort.shaper`: one curve, driven, matched, and toned.
 pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.distort.shaper",
+    id: "core.distort.shaper",
     version: 2,
     name: "Shaper",
     category: "Distortion",
@@ -260,7 +260,7 @@ impl Side {
     }
 }
 
-/// State for `loom.distort.shaper`: one channel.
+/// State for `core.distort.shaper`: one channel.
 #[derive(Clone)]
 struct Shaper {
     sample_rate: f32,

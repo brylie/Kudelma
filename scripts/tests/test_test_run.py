@@ -101,7 +101,7 @@ class ClassifyTests(unittest.TestCase):
     def test_files_some_crates_read_select_those_crates(self):
         """Help pages, the token export, and the other files in READ_BY select their readers."""
         self.assertEqual(
-            test_run.classify("docs/modules/loom.osc.sine.md", MEMBERS),
+            test_run.classify("docs/modules/core.osc.sine.md", MEMBERS),
             ("crates", ("kudelma-app", "kudelma-cli", "kudelma-modules", "kudelma-web")),
         )
         self.assertEqual(test_run.classify("docs/modules/README.md", MEMBERS)[0], "crates")
@@ -159,7 +159,7 @@ class DocsOnlyTests(unittest.TestCase):
     def test_anything_else_runs_them(self):
         """Code, what the jobs themselves run, docs a test reads, and an unknown change."""
         for path in ("crates/kudelma-core/README.md", "scripts/coverage_merge.py", ".github/workflows/ci.yml",
-                     "mise.toml", "docs/modules/loom.fx.delay.md", "CONTRIBUTING.md", "new-folder/x"):
+                     "mise.toml", "docs/modules/core.fx.delay.md", "CONTRIBUTING.md", "new-folder/x"):
             self.assertTrue(test_run.needs_rust_jobs(["docs/adr/0001-x.md", path]), path)
         self.assertTrue(test_run.needs_rust_jobs(None))
         self.assertTrue(test_run.needs_rust_jobs([]))

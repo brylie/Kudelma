@@ -1,4 +1,4 @@
-//! Engine acceptance tests of the Shaper (`loom.distort.shaper`), for what
+//! Engine acceptance tests of the Shaper (`core.distort.shaper`), for what
 //! only a patch can do: a parameter moved by an assignment
 //! (`docs/design/shapers.md`, Acceptance criteria). The module's own unit
 //! tests cover the rest.

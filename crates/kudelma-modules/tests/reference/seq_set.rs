@@ -33,7 +33,7 @@ fn lanes_pattern() -> SlotData {
     SlotData::Pattern(std::sync::Arc::new(Pattern::new(lanes, Vec::new()).0))
 }
 
-/// Reference render for `loom.seq.lanes` in Phase mode: four lanes of 5,
+/// Reference render for `core.seq.lanes` in Phase mode: four lanes of 5,
 /// 7, 3, and 4 steps at ×1, ×2, ×½, and ×3 on a 20 Hz phase cable, about
 /// 13 shared steps, with a reset in the middle, so every rate and
 /// attribute lands on the same sample at every block size. Short, as its
@@ -62,7 +62,7 @@ fn seq_lanes_phase() {
     harness.check(reference!("seq_lanes_phase"));
 }
 
-/// Reference render for `loom.seq.lanes` in Clock mode: a clock every 300
+/// Reference render for `core.seq.lanes` in Clock mode: a clock every 300
 /// frames that speeds up to every 200, with lanes at ×1, ×3, ×⅓, and ×4, so
 /// the steps between clocks follow the last interval.
 #[test]

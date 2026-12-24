@@ -1,4 +1,4 @@
-//! `loom.osc.additive`: the Additive oscillator (MT-SRC-03), a tone built
+//! `core.osc.additive`: the Additive oscillator (MT-SRC-03), a tone built
 //! from many sine partials. Spec: `docs/design/sound-sources.md`, Additive
 //! oscillator. The algorithm is [`kudelma_dsp::additive`]; this module adds the
 //! shared own phase, the parameters, the seed, and guards.
@@ -14,9 +14,9 @@ use crate::own_phase::{
     self, HardSync, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, SYNC_PORT,
 };
 
-/// `loom.osc.additive` (MT-SRC-03): a tone built from sine partials.
+/// `core.osc.additive` (MT-SRC-03): a tone built from sine partials.
 pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.osc.additive",
+    id: "core.osc.additive",
     version: 1,
     name: "Additive",
     category: "Oscillator",
@@ -135,7 +135,7 @@ fn seed_from(value: f32, last: u32) -> u32 {
 /// Additive's streams: one lane, the drift's seed word.
 pub(crate) const STREAMS: crate::rand::Streams = crate::rand::Streams::of(&ADDITIVE, 1);
 
-/// State for `loom.osc.additive`.
+/// State for `core.osc.additive`.
 #[derive(Clone)]
 struct Additive {
     bank: Bank,

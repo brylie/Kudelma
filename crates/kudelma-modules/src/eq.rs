@@ -67,9 +67,9 @@ const fn slope(name: &'static str, label: &'static str, description: &'static st
     .choices(&["Off", "12", "24"])
 }
 
-/// `loom.filter.eq`: five sections that shape the balance of frequencies.
+/// `core.filter.eq`: five sections that shape the balance of frequencies.
 pub static EQ: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.eq",
+    id: "core.filter.eq",
     version: 1,
     name: "EQ",
     category: "Filter",
@@ -307,7 +307,7 @@ impl CutState {
     }
 }
 
-/// State for `loom.filter.eq`.
+/// State for `core.filter.eq`.
 #[derive(Clone)]
 struct Eq {
     sample_rate: f32,

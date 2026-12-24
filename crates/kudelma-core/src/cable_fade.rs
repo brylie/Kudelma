@@ -20,17 +20,17 @@ use crate::signal::hold_finite;
 
 /// Module ID of the hidden Sum that a layer or a stack adds
 /// (sub-patches.md, The modules the flattener adds).
-pub const SUM_MODULE: &str = "loom.struct.sum";
+pub const SUM_MODULE: &str = "core.struct.sum";
 /// Module ID of the hidden Stereo spread sum of a stack with spread.
-pub const SPREAD_SUM_MODULE: &str = "loom.struct.spread-sum";
+pub const SPREAD_SUM_MODULE: &str = "core.struct.spread-sum";
 /// Module ID of the hidden Select of a select instance.
-pub const SELECT_MODULE: &str = "loom.struct.select";
+pub const SELECT_MODULE: &str = "core.struct.select";
 /// Module ID of the hidden Member of a select instance, whose value picks
 /// what its Selects play.
-pub const MEMBER_MODULE: &str = "loom.struct.member";
+pub const MEMBER_MODULE: &str = "core.struct.member";
 /// Module ID of the crossfade a slot swap adds (sub-patches.md, How a swap
 /// crossfades).
-pub const SWAP_FADE_MODULE: &str = "loom.struct.fade";
+pub const SWAP_FADE_MODULE: &str = "core.struct.fade";
 
 /// The input of a Select that picks the member, read as a whole number.
 pub const SELECT_MEMBER_INPUT: &str = "member";

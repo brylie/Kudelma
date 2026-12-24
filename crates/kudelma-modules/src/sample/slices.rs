@@ -1,4 +1,4 @@
-//! `loom.math.slices`, the Slice Map (MT-SAMPLE-04): turns a choice of
+//! `core.math.slices`, the Slice Map (MT-SAMPLE-04): turns a choice of
 //! slice into the start and end of that slice, for a Buffer Reader's
 //! markers (`docs/design/sampling.md`, Slice Map).
 //!
@@ -28,11 +28,11 @@ const fn edge_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
-/// `loom.math.slices` (MT-SAMPLE-04). It turns a value into two values and
+/// `core.math.slices` (MT-SAMPLE-04). It turns a value into two values and
 /// makes no sound, so it is in Math, beside Convert and the arithmetic, not
 /// in Sample, whose family is the sound makers.
 pub static SLICES: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.math.slices",
+    id: "core.math.slices",
     version: 1,
     name: "Slice Map",
     category: "Math",
@@ -123,7 +123,7 @@ fn slice_text(read: &PanelRead<'_>) -> String {
     format!("{slice} of {count}")
 }
 
-/// State for `loom.math.slices`: the slice count, the slice the last good
+/// State for `core.math.slices`: the slice count, the slice the last good
 /// input chose (rule 3), and the count the last frame used.
 #[derive(Clone)]
 pub(crate) struct SliceMap {

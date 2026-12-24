@@ -409,8 +409,8 @@ fn lights_update_after_new_open_and_a_device_change() {
     std::fs::write(
         &patch,
         r#"Patch(version: 1, modules: [
-            PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 1.0}),
-            PatchModule(id: 2, kind: "loom.logic.memory@1"),
+            PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 1.0}),
+            PatchModule(id: 2, kind: "core.logic.memory@1"),
         ], cables: [PatchCable(from: (1, "out"), to: (2, "a"))])"#,
     )
     .unwrap();

@@ -32,9 +32,9 @@ const NEAR_ZERO: f64 = 1e-9;
 /// The smallest A Logarithm reads, so ln never gives minus infinity.
 const LOG_FLOOR: f64 = 1e-9;
 
-/// `loom.math.function`: one function of A and B, picked from a list.
+/// `core.math.function`: one function of A and B, picked from a list.
 pub static FUNCTION: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.math.function",
+    id: "core.math.function",
     version: 1,
     name: "Function",
     category: "Math",

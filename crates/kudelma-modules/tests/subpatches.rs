@@ -52,7 +52,7 @@ fn three_levels_render_bit_identical_to_the_flat_patch() {
 
 /// A feedback loop that crosses a sub-patch boundary gets a unit delay
 /// where a flat loop would, and none when the definition holds a
-/// `loom.route.one-sample-delay` of its own.
+/// `core.route.one-sample-delay` of its own.
 #[test]
 fn a_loop_across_a_boundary_gets_a_unit_delay() {
     let text = |inside: &str| {
@@ -63,10 +63,10 @@ fn a_loop_across_a_boundary_gets_a_unit_delay() {
                     "fb": SubPatch(
                         metadata: Metadata(name: "Feedback"),
                         modules: [
-                            PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                            PatchModule(id: 2, kind: "loom.level.factor-offset@1", params: {{"factor": 0.3}}),
+                            PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                            PatchModule(id: 2, kind: "core.level.factor-offset@1", params: {{"factor": 0.3}}),
                             {inside}
-                            PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+                            PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
                         ],
                         cables: [
                             PatchCable(from: (1, "out"), to: (2, "in")),
@@ -76,11 +76,11 @@ fn a_loop_across_a_boundary_gets_a_unit_delay() {
                     ),
                 }},
                 modules: [
-                    PatchModule(id: 1, kind: "loom.phase.generator@1"),
-                    PatchModule(id: 2, kind: "loom.osc.sine@1"),
-                    PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("fb")),
-                    PatchModule(id: 4, kind: "loom.io.audio-out@1"),
-                    PatchModule(id: 5, kind: "loom.clock.transport@1"),
+                    PatchModule(id: 1, kind: "core.phase.generator@1"),
+                    PatchModule(id: 2, kind: "core.osc.sine@1"),
+                    PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("fb")),
+                    PatchModule(id: 4, kind: "core.io.audio-out@1"),
+                    PatchModule(id: 5, kind: "core.clock.transport@1"),
                 ],
                 cables: [
                     PatchCable(from: (1, "phase"), to: (2, "phase")),
@@ -91,7 +91,7 @@ fn a_loop_across_a_boundary_gets_a_unit_delay() {
             )"#
         )
     };
-    let through = r#"PatchModule(id: 3, kind: "loom.level.clamp@1"),"#;
+    let through = r#"PatchModule(id: 3, kind: "core.level.clamp@1"),"#;
     let parts = load(&Patch::from_ron(&text(through)).unwrap());
     let report = parts.controller.last_report();
     assert_eq!(report.loops.len(), 1, "{report:?}");
@@ -100,7 +100,7 @@ fn a_loop_across_a_boundary_gets_a_unit_delay() {
     assert!(feedback.modules.contains(&ModuleId(1)) && feedback.modules.contains(&ModuleId(2)));
     assert_eq!(feedback.inserted_delays.len(), 1);
 
-    let delayed = r#"PatchModule(id: 3, kind: "loom.route.one-sample-delay@1"),"#;
+    let delayed = r#"PatchModule(id: 3, kind: "core.route.one-sample-delay@1"),"#;
     let parts = load(&Patch::from_ron(&text(delayed)).unwrap());
     let report = parts.controller.last_report();
     assert_eq!(report.loops.len(), 1);
@@ -176,14 +176,14 @@ const THREE_SOURCES: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Three sources"),
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 2, kind: "loom.phase.generator@1"),
-        PatchModule(id: 3, kind: "loom.osc.saw@1"),
-        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"cutoff": 800.0, "resonance": 0.148354}),
-        PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"rate": 3.0}),
-        PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"attack": 0.01, "decay": 0.1, "sustain": 0.3}),
-        PatchModule(id: 9, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 10, kind: "loom.clock.transport@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 2, kind: "core.phase.generator@1"),
+        PatchModule(id: 3, kind: "core.osc.saw@1"),
+        PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"cutoff": 800.0, "resonance": 0.148354}),
+        PatchModule(id: 5, kind: "core.mod.lfo@1", params: {"rate": 3.0}),
+        PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.01, "decay": 0.1, "sustain": 0.3}),
+        PatchModule(id: 9, kind: "core.io.audio-out@1"),
+        PatchModule(id: 10, kind: "core.clock.transport@1"),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),

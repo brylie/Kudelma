@@ -1,4 +1,4 @@
-//! `loom.display.number` (MT-VIEW-01): a signal's value as a number on the
+//! `core.display.number` (MT-VIEW-01): a signal's value as a number on the
 //! module's panel, in the unit "Show as" picks. Spec:
 //! `docs/design/panel-widgets.md`, Number.
 
@@ -34,10 +34,10 @@ const SILENCE: f32 = 1e-6;
 /// What the readout says with no cable in `in`.
 const NOT_CONNECTED: &str = "Not connected";
 
-/// `loom.display.number`: the input's value as text. Passes the input
+/// `core.display.number`: the input's value as text. Passes the input
 /// through, so it can sit inline or hang off an output.
 pub static NUMBER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.display.number",
+    id: "core.display.number",
     version: 1,
     name: "Number",
     category: "Display",

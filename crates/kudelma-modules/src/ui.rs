@@ -15,14 +15,14 @@ use kudelma_rt::Smoothed;
 mod keyboard;
 pub use keyboard::{KEYBOARD, KEYS, TAP_SECONDS, range_words};
 
-/// `loom.control.button`: a gate from a large button.
+/// `core.control.button`: a gate from a large button.
 ///
 /// Toggle keeps the gate where the last press left it. Momentary is high
 /// only while the button is held. The canvas reports the gesture; the editor
 /// writes `on` or `hold` from `mode`, and the module sends the one `mode`
 /// chooses.
 pub static BUTTON: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.control.button",
+    id: "core.control.button",
     version: 1,
     name: "Button",
     category: "Control",
@@ -121,12 +121,12 @@ impl Module for Button {
     }
 }
 
-/// `loom.control.macro` (MT-UI-02): one knob whose value is a signal. Assign its
+/// `core.control.macro` (MT-UI-02): one knob whose value is a signal. Assign its
 /// output to many parameters with different depths, so one knob shapes a whole
 /// sound. Its Range sets the span of the knob and the output, 0 to 1 or -1 to 1
 /// (ADR-0095).
 pub static MACRO: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.control.macro",
+    id: "core.control.macro",
     version: 1,
     name: "Macro",
     category: "Control",
@@ -209,7 +209,7 @@ static MACRO_FACE: FaceSpec = line_face(
     },
 );
 
-/// State for `loom.control.macro`: only the knob's glide.
+/// State for `core.control.macro`: only the knob's glide.
 #[derive(Clone)]
 struct Macro {
     value: Smoothed,
@@ -280,11 +280,11 @@ const fn pad_axis(name: &'static str, label: &'static str, description: &'static
     .smooth(0.005)
 }
 
-/// `loom.control.xy-pad` (MT-UI-03): a point on a square, as its X and Y and
+/// `core.control.xy-pad` (MT-UI-03): a point on a square, as its X and Y and
 /// four corner levels that blend at a steady power. Spec:
 /// `docs/design/note-effects.md`, XY pad.
 pub static XY_PAD: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.control.xy-pad",
+    id: "core.control.xy-pad",
     version: 1,
     name: "XY Pad",
     category: "Control",
@@ -356,7 +356,7 @@ pub(crate) fn corner_levels(x: f32, y: f32) -> [f32; 4] {
     ]
 }
 
-/// State for `loom.control.xy-pad`: the glide of each axis.
+/// State for `core.control.xy-pad`: the glide of each axis.
 #[derive(Clone)]
 struct XyPad {
     x: Smoothed,

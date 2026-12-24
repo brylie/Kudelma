@@ -44,15 +44,15 @@ fn parses_kinds() {
     assert_eq!(
         // Kept as text (ADR-0080): parses kind text, on purpose.
         // ast-grep-ignore: module-id-literal
-        ModuleKind::parse("loom.osc.sine@2").unwrap(),
+        ModuleKind::parse("core.osc.sine@2").unwrap(),
         ModuleKind {
             // ast-grep-ignore: module-id-literal
-            id: "loom.osc.sine".into(),
+            id: "core.osc.sine".into(),
             version: 2
         }
     );
     // ast-grep-ignore: module-id-literal
-    assert_eq!(ModuleKind::parse("loom.osc.sine").unwrap().version, 1);
+    assert_eq!(ModuleKind::parse("core.osc.sine").unwrap().version, 1);
     assert!(ModuleKind::parse("@1").is_err());
     assert!(ModuleKind::parse("x@y").is_err());
 }
@@ -1231,28 +1231,28 @@ fn refuses_a_role_declaration_missing_a_parameter() {
     let mut registry = Registry::new();
     let error = registry.register(&NO_CUTOFF).unwrap_err().to_string();
     assert!(
-        error.contains("role loom.role.filter@1 needs parameter `cutoff`; the module has none"),
+        error.contains("role core.role.filter@1 needs parameter `cutoff`; the module has none"),
         "{error}"
     );
     assert!(
-        registry.role("loom.role.filter").is_none(),
+        registry.role("core.role.filter").is_none(),
         "a refused module registers no role"
     );
     registry.register(&FITS).unwrap();
-    assert_eq!(registry.role("loom.role.filter").map(|r| r.name), Some("Filter"));
+    assert_eq!(registry.role("core.role.filter").map(|r| r.name), Some("Filter"));
     assert_eq!(
-        registry.resolve_role("loom.role.filter@1").unwrap().id,
-        "loom.role.filter"
+        registry.resolve_role("core.role.filter@1").unwrap().id,
+        "core.role.filter"
     );
     assert!(matches!(
-        registry.resolve_role("loom.role.filter@2"),
+        registry.resolve_role("core.role.filter@2"),
         Err(KudelmaError::UnsupportedRoleVersion { supported: 1, .. })
     ));
     assert!(matches!(
-        registry.resolve_role("loom.role.other@1"),
+        registry.resolve_role("core.role.other@1"),
         Err(KudelmaError::UnknownRole(_))
     ));
-    assert_eq!(registry.parts_of("loom.role.filter").len(), 1);
+    assert_eq!(registry.parts_of("core.role.filter").len(), 1);
     assert_eq!(registry.roles().count(), 1);
 }
 
@@ -1326,7 +1326,7 @@ fn a_refused_duplicate_registers_no_role() {
     let mut registry = Registry::new();
     registry.register(&FIRST).unwrap();
     assert!(registry.register(&SECOND).is_err());
-    assert!(registry.role("loom.role.modulator").is_none());
+    assert!(registry.role("core.role.modulator").is_none());
 }
 
 /// Two different role descriptors with one id in one module's list are
@@ -1334,7 +1334,7 @@ fn a_refused_duplicate_registers_no_role() {
 #[test]
 fn two_roles_with_one_id_in_one_descriptor_are_refused() {
     static OTHER_FILTER: crate::RoleDescriptor = crate::RoleDescriptor {
-        id: "loom.role.filter",
+        id: "core.role.filter",
         version: 1,
         name: "Other filter",
         description: "",
@@ -1365,7 +1365,7 @@ fn two_roles_with_one_id_in_one_descriptor_are_refused() {
     let mut registry = Registry::new();
     let error = registry.register(&TWICE).unwrap_err().to_string();
     assert!(error.contains("registered twice under one id"), "{error}");
-    assert!(registry.role("loom.role.filter").is_none());
+    assert!(registry.role("core.role.filter").is_none());
 }
 
 /// A DSP module descriptor with these data slots, for the checks below.

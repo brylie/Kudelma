@@ -25,9 +25,9 @@ static OWN_GRID: kudelma_core::GridSpec =
     kudelma_core::GridSpec::keys(&[kudelma_core::GridLane::new("Own scale").playing("note")])
         .empty("Pitch passes through unchanged.");
 
-/// `loom.pitch.quantise`: snaps a pitch to the nearest note of a scale.
+/// `core.pitch.quantise`: snaps a pitch to the nearest note of a scale.
 pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.pitch.quantise",
+    id: "core.pitch.quantise",
     version: 1,
     name: "Pitch Quantiser",
     category: "Pitch",
@@ -155,7 +155,7 @@ fn band(tuning: &Tuning, scale: Scale, note: Note) -> (f64, f64) {
     (down, up)
 }
 
-/// State for `loom.pitch.quantise`.
+/// State for `core.pitch.quantise`.
 #[derive(Clone)]
 struct Quantiser {
     /// On trigger mode, from the parameter; modulation can override it.

@@ -97,7 +97,7 @@ impl Home {
             .enumerate()
             .map(|(index, (name, _))| {
                 let id = index + 1;
-                format!("(id: {id}, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"{name}\"))")
+                format!("(id: {id}, kind: \"core.struct.subpatch@1\", subpatch: Some(\"{name}\"))")
             })
             .collect();
         let copies: Vec<&str> = copies.iter().map(|(_, copy)| &**copy).collect();
@@ -432,7 +432,7 @@ fn a_nested_copy_that_two_use_counts_never_too_little() {
             &format!("lib/{name}.ron"),
             &format!("metadata: Metadata(name: \"{name}\"), {}", modules(&[&file])),
         );
-        let tile = "modules: [(id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"shared\"))]";
+        let tile = "modules: [(id: 1, kind: \"core.struct.subpatch@1\", subpatch: Some(\"shared\"))]";
         format!("\"{name}\": SubPatch(metadata: Metadata(name: \"{name}\"), library: Some(\"{name}.ron\"), {tile})")
     };
     let shared = format!(
@@ -441,8 +441,8 @@ fn a_nested_copy_that_two_use_counts_never_too_little() {
     );
     let text = format!(
         "subpatches: {{{}, {}, {shared}}}, modules: [\
-         (id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"Alto\")), \
-         (id: 2, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"Bass\"))]",
+         (id: 1, kind: \"core.struct.subpatch@1\", subpatch: Some(\"Alto\")), \
+         (id: 2, kind: \"core.struct.subpatch@1\", subpatch: Some(\"Bass\"))]",
         copy("Alto"),
         copy("Bass")
     );
@@ -621,7 +621,7 @@ fn items_past_the_room_keep_their_stored_copies() {
     home.linked(&copies);
     home.item("C", 8_000, 4_000);
     let inner = "subpatches: {\"c\": SubPatch(metadata: Metadata(name: \"C\"), library: Some(\"C.ron\"))}, \
-                 modules: [(id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"c\"))]";
+                 modules: [(id: 1, kind: \"core.struct.subpatch@1\", subpatch: Some(\"c\"))]";
     home.patch("lib/A.ron", &format!("metadata: Metadata(name: \"A\"), {inner}"));
     let library = FolderLibrary { root: home.path("lib") };
     let patch = patch_file::load(home.path("Song.ron")).unwrap();

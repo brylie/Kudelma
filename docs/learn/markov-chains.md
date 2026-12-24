@@ -4,7 +4,7 @@ How a table of "what followed what" can play a melody that sounds like the one i
 
 - **Kind:** explainer.
 - **Used by:** [Generators specification](../design/generators.md#markov-mt-seq-10).
-- **Code:** the styles in `kudelma_theory::melody` ([`crates/kudelma-theory/src/melody.rs`](../../crates/kudelma-theory/src/melody.rs)), the module `loom.seq.markov` in [`crates/kudelma-modules/src/gate/markov.rs`](../../crates/kudelma-modules/src/gate/markov.rs), and the table `kudelma_dsp::markov::Chain` in [`crates/kudelma-dsp/src/markov.rs`](../../crates/kudelma-dsp/src/markov.rs).
+- **Code:** the styles in `kudelma_theory::melody` ([`crates/kudelma-theory/src/melody.rs`](../../crates/kudelma-theory/src/melody.rs)), the module `core.seq.markov` in [`crates/kudelma-modules/src/gate/markov.rs`](../../crates/kudelma-modules/src/gate/markov.rs), and the table `kudelma_dsp::markov::Chain` in [`crates/kudelma-dsp/src/markov.rs`](../../crates/kudelma-dsp/src/markov.rs).
 
 ## The idea
 

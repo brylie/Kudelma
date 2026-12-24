@@ -13,7 +13,7 @@ fn tile(kind: &str, param: &str, wave: &str) -> String {
                 exposed: [Exposed(name: "Wave", module: 1, param: "{param}")],
                 modules: [PatchModule(id: 1, kind: "{kind}")]),
         }}, modules: [
-            PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {{"Wave": {wave}}}),
+            PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {{"Wave": {wave}}}),
         ])"#
     )
 }
@@ -109,7 +109,7 @@ fn a_name_for_a_member_is_refused() {
                 PatchModule(id: 1, kind: "{0}"), PatchModule(id: 2, kind: "{0}"),
             ]),
         }}, modules: [
-            PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("pick"), params: {{"member": "Second"}}),
+            PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("pick"), params: {{"member": "Second"}}),
         ])"#,
         osc::SINE.kind()
     )

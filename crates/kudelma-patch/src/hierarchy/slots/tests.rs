@@ -58,10 +58,10 @@ const EMPTY_SLOTS: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Empty slots"),
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1"))),
-        PatchModule(id: 10, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.envelope@1"))),
+        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1"))),
+        PatchModule(id: 10, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.envelope@1"))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (9, "in")),

@@ -24,12 +24,12 @@ use std::collections::BTreeMap;
 
 /// The kind of a slot (MT-STRUCT-03). Not a registered module: the
 /// flattener routes through it.
-pub const SLOT_KIND: &str = "loom.struct.slot@1";
+pub const SLOT_KIND: &str = "core.struct.slot@1";
 
 /// The kind of the swap fade the editor adds during a swap
-/// (`loom.struct.fade` in `kudelma-modules`, which a test there checks
+/// (`core.struct.fade` in `kudelma-modules`, which a test there checks
 /// against this). Never in a file.
-pub const FADE_KIND: &str = "loom.struct.fade@1";
+pub const FADE_KIND: &str = "core.struct.fade@1";
 
 /// What a slot holds at one time: a module type, or a sub-patch
 /// definition.

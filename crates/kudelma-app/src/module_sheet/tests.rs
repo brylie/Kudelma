@@ -820,7 +820,7 @@ fn flags_that_do_not_go_together_are_refused() {
 #[test]
 fn a_sheet_is_named_by_its_module() {
     let svf = module_view::find(filter::SVF.id, false).unwrap();
-    assert_eq!(file_name(svf), "loom.filter.multimode.png");
+    assert_eq!(file_name(svf), "core.filter.multimode.png");
 }
 
 /// Only the sheet and tests step the clock: the running app always follows

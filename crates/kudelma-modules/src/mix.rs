@@ -148,10 +148,10 @@ fn open_state(mute: f32) -> f32 {
     if mute >= 0.5 { 0.0 } else { 1.0 }
 }
 
-/// `loom.mix.mixer` (MT-MIX-01): four inputs, each with a level, a mute,
+/// `core.mix.mixer` (MT-MIX-01): four inputs, each with a level, a mute,
 /// and a solo.
 pub static MIXER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mix.mixer",
+    id: "core.mix.mixer",
     version: 1,
     name: "Mixer",
     category: "Mix",
@@ -520,9 +520,9 @@ impl Module for Mixer {
     }
 }
 
-/// `loom.mix.crossfade` (MT-MIX-02): a blend between two signals.
+/// `core.mix.crossfade` (MT-MIX-02): a blend between two signals.
 pub static CROSSFADE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mix.crossfade",
+    id: "core.mix.crossfade",
     version: 1,
     name: "Crossfade",
     category: "Mix",
@@ -683,9 +683,9 @@ pub(crate) const fn stereo_port(
     }
 }
 
-/// `loom.mix.join`: combines two mono signals into one stereo cable.
+/// `core.mix.join`: combines two mono signals into one stereo cable.
 pub static JOIN: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mix.join",
+    id: "core.mix.join",
     version: 1,
     name: "Join",
     category: "Mix",
@@ -733,9 +733,9 @@ impl Module for Join {
     }
 }
 
-/// `loom.mix.split`: separates the sides of a stereo cable.
+/// `core.mix.split`: separates the sides of a stereo cable.
 pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mix.split",
+    id: "core.mix.split",
     version: 1,
     name: "Split",
     category: "Mix",

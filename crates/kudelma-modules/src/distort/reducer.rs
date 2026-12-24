@@ -35,9 +35,9 @@ const SMOOTH_FLOOR_HZ: f32 = 20.0;
 /// worked out again (rule 23, ruling 14).
 const SMOOTH_MOVE: f32 = 0.001;
 
-/// `loom.distort.reducer`: a sample-and-hold, then rounding.
+/// `core.distort.reducer`: a sample-and-hold, then rounding.
 pub static REDUCER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.distort.reducer",
+    id: "core.distort.reducer",
     version: 2,
     name: "Bit Reducer",
     category: "Distortion",
@@ -190,7 +190,7 @@ fn smooth_cutoff(rate: f32, sample_rate: f32) -> f32 {
     (SMOOTH_SHARE * rate).clamp(SMOOTH_FLOOR_HZ, SMOOTH_SHARE * sample_rate)
 }
 
-/// State for `loom.distort.reducer`: one channel.
+/// State for `core.distort.reducer`: one channel.
 #[derive(Clone)]
 struct Reducer {
     sample_rate: f32,

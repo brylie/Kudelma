@@ -11,19 +11,19 @@ fn file(extra: &str) -> Patch {
         r#"Patch(version: 1, metadata: Metadata(name: "Front"), subpatches: {{
             "one": SubPatch(
                 metadata: Metadata(name: "One"),
-                modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2")],
+                modules: [PatchModule(id: 1, kind: "core.filter.multimode@2")],
             ),
             "pick": SubPatch(
                 metadata: Metadata(name: "Pick"),
                 mode: Select,
                 members: [1],
-                modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one"))],
+                modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("one"))],
             ),
         }}, modules: [
-            PatchModule(id: 1, kind: "loom.filter.multimode@2"),
+            PatchModule(id: 1, kind: "core.filter.multimode@2"),
             PatchModule(id: 2, kind: "future.shimmer@1"),
-            PatchModule(id: 3, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter"))),
-            PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("pick")),
+            PatchModule(id: 3, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter"))),
+            PatchModule(id: 4, kind: "core.struct.subpatch@1", subpatch: Some("pick")),
         ], {extra})"#
     ))
     .unwrap()
@@ -80,7 +80,7 @@ fn the_items_of_an_older_module_stay() {
     older.id = 5;
     // Kept as text (ADR-0080): an older version, on purpose.
     // ast-grep-ignore: module-id-literal
-    older.kind = "loom.filter.multimode@1".into();
+    older.kind = "core.filter.multimode@1".into();
     patch.modules.push(older);
     assert_eq!(settle(&mut patch), []);
     assert_eq!(names(&patch), ["Drive"]);

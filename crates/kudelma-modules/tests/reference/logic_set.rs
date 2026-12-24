@@ -28,7 +28,7 @@ fn divide() {
     assert_eq!(fired, [1, 4, 7, 10]);
 }
 
-/// Reference render for `loom.clock.counter`: three steps, with a reset on a
+/// Reference render for `core.clock.counter`: three steps, with a reset on a
 /// trigger's frame and one between triggers.
 #[test]
 fn counter() {
@@ -46,7 +46,7 @@ fn counter() {
         .check(reference!("counter"));
 }
 
-/// Reference render for `loom.gate.step-select`: five steps on a phase, with
+/// Reference render for `core.gate.step-select`: five steps on a phase, with
 /// enable low for a while.
 #[test]
 fn step_select() {
@@ -61,7 +61,7 @@ fn step_select() {
         .check(reference!("step_select"));
 }
 
-/// Reference render for `loom.logic.compare`: a ramp against 0.5.
+/// Reference render for `core.logic.compare`: a ramp against 0.5.
 #[test]
 fn compare() {
     Harness::new(&logic::COMPARE)
@@ -72,7 +72,7 @@ fn compare() {
         .check(reference!("compare"));
 }
 
-/// Reference render for `loom.logic.compare` in Window: a ramp against a
+/// Reference render for `core.logic.compare` in Window: a ramp against a
 /// window of half-width 0.2 around 0.5, with hysteresis.
 #[test]
 fn compare_window() {
@@ -86,7 +86,7 @@ fn compare_window() {
         .check(reference!("compare_window"));
 }
 
-/// Reference render for `loom.logic.compare` in Rises and in Falls: a noisy
+/// Reference render for `core.logic.compare` in Rises and in Falls: a noisy
 /// triangle against 0.5 with a hysteresis wider than the noise gives one
 /// pulse per crossing, at 0.5.
 #[test]
@@ -102,7 +102,7 @@ fn compare_edges() {
     }
 }
 
-/// Reference render for `loom.logic.logic`: Xor of two gates, inverted.
+/// Reference render for `core.logic.logic`: Xor of two gates, inverted.
 #[test]
 fn logic_gates() {
     Harness::new(&logic::LOGIC)
@@ -114,7 +114,7 @@ fn logic_gates() {
         .check(reference!("logic"));
 }
 
-/// Reference render for `loom.logic.memory`: toggle mode.
+/// Reference render for `core.logic.memory`: toggle mode.
 #[test]
 fn memory() {
     Harness::new(&logic::MEMORY)
@@ -125,7 +125,7 @@ fn memory() {
         .check(reference!("memory"));
 }
 
-/// Reference render for `loom.logic.shift-register` in Gates mode: a loop of
+/// Reference render for `core.logic.shift-register` in Gates mode: a loop of
 /// 5 stages with a 30 % chance of change, clocked every 2 ms.
 #[test]
 fn shift_register_loop() {
@@ -144,7 +144,7 @@ fn shift_register_loop() {
     harness.check(reference!("shift_register_loop"));
 }
 
-/// Reference render for `loom.logic.shift-register` in Values mode, fed from
+/// Reference render for `core.logic.shift-register` in Values mode, fed from
 /// a slow sine: each stage holds the sine one clock later than the stage
 /// before.
 #[test]
@@ -167,7 +167,7 @@ fn shift_register_values() {
     harness.check(reference!("shift_register_values"));
 }
 
-/// Reference render for `loom.logic.state-machine`: event 1 steps through 3
+/// Reference render for `core.logic.state-machine`: event 1 steps through 3
 /// states, event 2 jumps from State 1 to State 3, and a reset comes late.
 #[test]
 fn state_machine() {
@@ -192,7 +192,7 @@ fn state_machine() {
     harness.check(reference!("state_machine"));
 }
 
-/// Reference render for `loom.logic.value-stack`: a slow sine pushed on one
+/// Reference render for `core.logic.value-stack`: a slow sine pushed on one
 /// clock and popped on another, as a Queue of 4, with a clear part way.
 #[test]
 fn value_stack() {
@@ -218,7 +218,7 @@ fn value_stack() {
         .check(reference!("value_stack"));
 }
 
-/// Reference renders for `loom.logic.to-bits` and `loom.logic.from-bits`: a
+/// Reference renders for `core.logic.to-bits` and `core.logic.from-bits`: a
 /// ramp to 5 bits, and five square waves of different rates back to a number.
 #[test]
 fn bits() {

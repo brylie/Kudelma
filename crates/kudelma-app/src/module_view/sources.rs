@@ -60,7 +60,7 @@ const CONTROLLER: u8 = 1;
 /// The lane a driven Chord plays: four chords, one a step, so each step
 /// moves its notes and its outputs.
 const CHORD_LANE: &str = r#"Patch(version: 1, metadata: Metadata(name: "Chord lane"), modules: [
-    PatchModule(id: 1, kind: "loom.note.chord@1", data: {"chords": Pattern(lanes: [Chords(chords: {
+    PatchModule(id: 1, kind: "core.note.chord@1", data: {"chords": Pattern(lanes: [Chords(chords: {
         0: Chord(root: Name("C"), shape: "major"),
         1: Chord(root: Name("A"), shape: "minor"),
         2: Chord(root: Name("F"), shape: "major"),
@@ -71,7 +71,7 @@ const CHORD_LANE: &str = r#"Patch(version: 1, metadata: Metadata(name: "Chord la
 /// The rows a driven Multi-Lane Sequencer plays: every row with gates on
 /// and off, values that change, and an accent, so every output moves.
 const SEQUENCER_ROWS: &str = r#"Patch(version: 1, metadata: Metadata(name: "Sequencer rows"), modules: [
-    PatchModule(id: 1, kind: "loom.seq.lanes@1", data: {"pattern": Pattern(lanes: [
+    PatchModule(id: 1, kind: "core.seq.lanes@1", data: {"pattern": Pattern(lanes: [
         Steps(on: [0, 2, 3, 5], values: [0.2, 0.0, 0.8, 0.4, 0.0, 0.6], accent: [0]),
         Steps(on: [0, 1, 2, 4], values: [0.0, 0.3, 0.1, 0.0, 0.5], accent: [2]),
         Steps(on: [0, 1, 3], values: [0.9, 0.2, 0.0, 0.5], accent: [1]),

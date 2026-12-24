@@ -494,7 +494,7 @@ fn each_mode_s_filter_gain_is_counted_in_its_row() {
 /// holds it: "- **Fuzz,** up to +48 dB.".
 #[test]
 fn the_help_page_lists_each_mode_s_most_drive() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/modules/loom.distort.drive.md");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/modules/core.distort.drive.md");
     let page = std::fs::read_to_string(path).expect("Drive's help page");
     for (name, most) in MODES.iter().zip(MOST_DB) {
         let line = format!("- **{name},** up to +{most} dB.");

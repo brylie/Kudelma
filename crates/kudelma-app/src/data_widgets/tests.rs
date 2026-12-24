@@ -408,7 +408,7 @@ fn a_grid_in_a_slot_is_kept_by_the_slots_tile() {
     ui.app_mut().commit();
     let _ = ui.app_mut().send(crate::Message::MakeSlot {
         module: module.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let app = ui.app_mut();
     let slot = app.session.hierarchy.slot_of_part(module).expect("a slot");

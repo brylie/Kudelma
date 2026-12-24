@@ -13,10 +13,10 @@ use kudelma_dsp::phase::fraction;
 /// The most bars a span covers.
 const BARS_MAX: f32 = 64.0;
 
-/// `loom.phase.span`: a phase that covers a number of bars, counted from
+/// `core.phase.span`: a phase that covers a number of bars, counted from
 /// bar 1.
 pub static SPAN: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.span",
+    id: "core.phase.span",
     version: 1,
     name: "Span Phase",
     category: "Phase",
@@ -101,7 +101,7 @@ fn bars(value: f32) -> u32 {
     value.round().clamp(1.0, BARS_MAX) as u32
 }
 
-/// State for `loom.phase.span`. The phase needs none: it comes from the
+/// State for `core.phase.span`. The phase needs none: it comes from the
 /// transport's position. The state is for the trigger.
 #[derive(Clone)]
 struct SpanPhase {

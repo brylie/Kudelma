@@ -56,9 +56,9 @@ const fn fire_light(name: &'static str, label: &'static str) -> DisplaySpec {
     }
 }
 
-/// `loom.phase.coupled` (MT-PHASE-10).
+/// `core.phase.coupled` (MT-PHASE-10).
 pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.coupled",
+    id: "core.phase.coupled",
     version: 1,
     name: "Coupled Phases",
     category: "Phase",
@@ -169,7 +169,7 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
 /// lane `i`.
 pub(crate) const COUPLED_STREAMS: Streams = Streams::of(&COUPLED, PHASES as u32);
 
-/// State for `loom.phase.coupled`.
+/// State for `core.phase.coupled`.
 #[derive(Clone)]
 struct Coupled {
     phases: PulseCoupled<PHASES>,

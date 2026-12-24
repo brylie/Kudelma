@@ -655,11 +655,11 @@ fn slot_patch() -> Ui {
         r#"Patch(
     version: 1,
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.noise@1"),
-        PatchModule(id: 2, kind: "loom.filter.ladder@1"),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 4, kind: "loom.mod.lfo@1"),
-        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
+        PatchModule(id: 1, kind: "core.osc.noise@1"),
+        PatchModule(id: 2, kind: "core.filter.ladder@1"),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 4, kind: "core.mod.lfo@1"),
+        PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(2)))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (9, "in")),
@@ -725,14 +725,14 @@ fn the_chooser_closes_when_its_tile_has_no_rows_left() {
 #[test]
 fn the_highlighted_option_stays_on_screen() {
     let saws: String = (10..40)
-        .map(|id| format!("        PatchModule(id: {id}, kind: \"loom.osc.saw@1\"),\n"))
+        .map(|id| format!("        PatchModule(id: {id}, kind: \"core.osc.saw@1\"),\n"))
         .collect();
     let app = crate::tests::app_with_text(&format!(
         r#"Patch(
     version: 1,
     modules: [
-        PatchModule(id: 4, kind: "loom.filter.multimode@2"),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 4, kind: "core.filter.multimode@2"),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
 {saws}    ],
     cables: [
         PatchCable(from: (4, "low_pass"), to: (3, "in")),

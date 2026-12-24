@@ -544,7 +544,7 @@ fn commands_change_the_app_as_the_ui_would() {
     let seen = app.session.controller.last_control_change().unwrap();
     assert_eq!((seen.control.controller, seen.value), (3, 99));
 
-    let added = run(&mut app, r#"{"cmd": "add", "kind": "loom.filter.multimode@2"}"#).unwrap();
+    let added = run(&mut app, r#"{"cmd": "add", "kind": "core.filter.multimode@2"}"#).unwrap();
     let module = added["module"].as_u64().unwrap();
     let from = run(
         &mut app,
@@ -3097,7 +3097,7 @@ fn open_keeps_load_notes_in_the_status_line() {
     let noted = dir.join("noted.ron");
     std::fs::write(
         &noted,
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
     )
     .unwrap();
     let line = serde_json::json!({ "cmd": "open", "path": noted }).to_string();
@@ -4331,7 +4331,7 @@ fn a_release_before_the_next_frame_waits_behind_a_held_back_loss() {
 /// (control-channel.md, Targets).
 #[test]
 fn a_chord_list_is_located_and_pressed_by_name() {
-    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.note.chord@1")])"#;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.note.chord@1")])"#;
     let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
     ui.centre_on(1);
     ui.zoom_canvas(1.0);

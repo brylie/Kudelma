@@ -78,16 +78,16 @@ pub const MEMBER_PARAM: &str = "member";
 
 /// The kind of the Sum the flattener adds for a layer's and a mono stack's
 /// outputs.
-pub const SUM_KIND: &str = "loom.struct.sum@1";
+pub const SUM_KIND: &str = "core.struct.sum@1";
 /// The kind of the Stereo spread sum the flattener adds for a stack with
 /// stereo spread.
-pub const SPREAD_SUM_KIND: &str = "loom.struct.spread-sum@1";
+pub const SPREAD_SUM_KIND: &str = "core.struct.spread-sum@1";
 /// The kind of the Member module the flattener adds for a select.
-pub const MEMBER_KIND: &str = "loom.struct.member@1";
+pub const MEMBER_KIND: &str = "core.struct.member@1";
 /// The kind of the Select the flattener adds for each output of a select.
-pub const SELECT_KIND: &str = "loom.struct.select@1";
+pub const SELECT_KIND: &str = "core.struct.select@1";
 /// The kind of the constant source a spread's hidden assignments come from.
-pub const SPREAD_SOURCE_KIND: &str = "loom.math.constant@1";
+pub const SPREAD_SOURCE_KIND: &str = "core.math.constant@1";
 /// The parameter that sets the spread source's value.
 pub const SPREAD_SOURCE_VALUE_PARAM: &str = "value";
 /// The output of the spread source.

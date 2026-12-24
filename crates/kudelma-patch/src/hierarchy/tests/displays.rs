@@ -13,11 +13,11 @@ const SHOWN: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.mod.envelope@1"),
-                PatchModule(id: 2, kind: "loom.display.scope@1"),
-                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-                PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("env")),
-                PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.mod.envelope@1"),
+                PatchModule(id: 2, kind: "core.display.scope@1"),
+                PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+                PatchModule(id: 4, kind: "core.struct.subpatch@1", subpatch: Some("env")),
+                PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (2, "out"), to: (5, "in")),
@@ -32,14 +32,14 @@ const SHOWN: &str = r#"Patch(
         ),
         "env": SubPatch(
             metadata: Metadata(name: "Env"),
-            modules: [PatchModule(id: 1, kind: "loom.mod.envelope@1")],
+            modules: [PatchModule(id: 1, kind: "core.mod.envelope@1")],
             exposed: [Exposed(name: "Level", module: 1, display: "level")],
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
-        PatchModule(id: 2, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 3, kind: "loom.clock.transport@1"),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
+        PatchModule(id: 2, kind: "core.io.audio-out@1"),
+        PatchModule(id: 3, kind: "core.clock.transport@1"),
     ],
     cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
 )"#;
@@ -178,7 +178,7 @@ fn a_parameter_and_a_display_of_one_name_are_two_items() {
                 Exposed(name: "Level light", module: 1, display: "level"),
             ],
         )},
-        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("d"))],
+        modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("d"))],
     )"#;
     for (gone, left) in [
         (ItemRef::param("level"), "Level light"),
@@ -363,7 +363,7 @@ fn a_file_is_refused_a_display_that_stands_for_nothing() {
 /// mapping: a file that puts one on a display is refused.
 #[test]
 fn a_file_is_refused_a_value_or_a_link_on_a_display() {
-    let top = r#"PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice")"#;
+    let top = r#"PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice")"#;
     let with_value = SHOWN.replace(top, &format!("{top}, params: {{\"Level\": 0.5}}"));
     let links = |list: &str| {
         SHOWN.replace(
@@ -406,8 +406,8 @@ fn unexposing_one_name_keeps_the_other() {
                 mode: Stack,
                 copies: 2,
                 modules: [
-                    PatchModule(id: 1, kind: "loom.display.meter@1"),
-                    PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
+                    PatchModule(id: 1, kind: "core.display.meter@1"),
+                    PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
                 ],
                 exposed: [
                     Exposed(name: "Meter A", module: 1, output: "out"),
@@ -419,7 +419,7 @@ fn unexposing_one_name_keeps_the_other() {
             ),
             "out": SubPatch(
                 metadata: Metadata(name: "Outer"),
-                modules: [PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("in"))],
+                modules: [PatchModule(id: 4, kind: "core.struct.subpatch@1", subpatch: Some("in"))],
                 exposed: [
                     Exposed(name: "Top A", module: 4, output: "Meter A"),
                     Exposed(name: "Top B", module: 4, output: "Meter B"),
@@ -427,7 +427,7 @@ fn unexposing_one_name_keeps_the_other() {
                 ],
             ),
         },
-        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("out"))],
+        modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("out"))],
     )"#;
     let (mut controller, mut hierarchy) = load_text(file);
     let inner = voice().child(4);

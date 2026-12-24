@@ -1,4 +1,4 @@
-//! `loom.acoustic.string-section` (MT-ACOUS-03): up to twelve bowed strings that
+//! `core.acoustic.string-section` (MT-ACOUS-03): up to twelve bowed strings that
 //! play one part. Spec: `docs/design/bowed-string.md`. The algorithm is
 //! [`kudelma_dsp::bowed::section`]; this module adds ports, parameters, and guards.
 
@@ -93,10 +93,10 @@ const PARAMS: [ParamSpec; CONTROLS + 4] = {
     [a, b, c, d, e, f, g, h, i, players, difference, vibrato, seed]
 };
 
-/// `loom.acoustic.string-section` (MT-ACOUS-03): two to twelve players for each
+/// `core.acoustic.string-section` (MT-ACOUS-03): two to twelve players for each
 /// voice.
 pub static STRING_SECTION: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.acoustic.string-section",
+    id: "core.acoustic.string-section",
     version: 1,
     name: "String Section",
     category: "Acoustic",
@@ -145,7 +145,7 @@ fn words_for(seed: u32, channel: usize) -> [u32; SEEDS] {
     core::array::from_fn(|lane| SECTION_STREAMS.word(seed, channel, lane as u32))
 }
 
-/// State for `loom.acoustic.string-section`.
+/// State for `core.acoustic.string-section`.
 struct StringSection {
     section: Section,
     player: Player,

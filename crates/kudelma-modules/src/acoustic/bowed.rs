@@ -1,4 +1,4 @@
-//! `loom.acoustic.bowed-string` (MT-ACOUS-03): a string, its bow, and its body.
+//! `core.acoustic.bowed-string` (MT-ACOUS-03): a string, its bow, and its body.
 //! Spec: `docs/design/bowed-string.md`. The algorithm is [`kudelma_dsp::bowed`]; this
 //! module adds ports, parameters, and guards.
 
@@ -41,9 +41,9 @@ const PARAMS: [ParamSpec; CONTROLS + 1] = {
     [a, b, c, d, e, f, g, h, i, seed]
 };
 
-/// `loom.acoustic.bowed-string` (MT-ACOUS-03): one player for each voice.
+/// `core.acoustic.bowed-string` (MT-ACOUS-03): one player for each voice.
 pub static BOWED_STRING: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.acoustic.bowed-string",
+    id: "core.acoustic.bowed-string",
     version: 1,
     name: "Bowed String",
     category: "Acoustic",
@@ -107,7 +107,7 @@ fn word(seed: u32, channel: usize) -> u32 {
     BOWED_STREAMS.word(seed, channel, 0).max(1)
 }
 
-/// State for `loom.acoustic.bowed-string`.
+/// State for `core.acoustic.bowed-string`.
 struct BowedString {
     string: Bowed,
     player: Player,

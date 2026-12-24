@@ -9,7 +9,7 @@ An Audio In module that brings sound from an interface into the patch, so Kudelm
 - **Background:** [Output safety](../learn/output-safety.md) (why a loud loop must be stopped at the output).
 - **Prior art:** none needed.
 - **Issues:** [#29](https://github.com/brylie/LoomDSP/issues/29).
-- **Code:** `loom.io.audio-in` in `crates/kudelma-modules/src/io.rs`; the input stream in `crates/kudelma-host-desktop`; the `Host` trait in `crates/kudelma-app/src/devices.rs`; the stream's lifecycle and messages in `InputSession`, `crates/kudelma-app/src/input_session.rs`.
+- **Code:** `core.io.audio-in` in `crates/kudelma-modules/src/io.rs`; the input stream in `crates/kudelma-host-desktop`; the `Host` trait in `crates/kudelma-app/src/devices.rs`; the stream's lifecycle and messages in `InputSession`, `crates/kudelma-app/src/input_session.rs`.
 
 ## Goal
 
@@ -17,7 +17,7 @@ An Audio In module that brings sound from an interface into the patch, so Kudelm
 
 ## The module
 
-`loom.io.audio-in`, category I/O.
+`core.io.audio-in`, category I/O.
 
 | | |
 |---|---|

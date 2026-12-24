@@ -100,7 +100,7 @@ fn matrix_offers_an_occupied_slot_control() {
     let assignment = *assignment;
     ui.send(Message::MakeSlot {
         module: assignment.target.0,
-        role: "loom.role.filter".into(),
+        role: "core.role.filter".into(),
     });
     let slot = ui.app().session.hierarchy.slot_of_part(assignment.target).unwrap();
     let name = ui.app().session.hierarchy.tile_name(slot).unwrap();
@@ -129,17 +129,17 @@ fn matrix_surface_target_and_range_survive_rename_and_reopen() {
         version: 1,
         subpatches: {"filter": SubPatch(
             metadata: Metadata(name: "Sweep"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0})],
+            modules: [PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0})],
             exposed: [Exposed(name: "Brightness", module: 1, param: "cutoff")],
         ), "filter-copy": SubPatch(
             metadata: Metadata(name: "Sweep"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0})],
+            modules: [PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0})],
             exposed: [Exposed(name: "Brightness", module: 1, param: "cutoff")],
         )},
         modules: [
-            PatchModule(id: 1, kind: "loom.mod.lfo@1"),
-            PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("filter")),
-            PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("filter-copy")),
+            PatchModule(id: 1, kind: "core.mod.lfo@1"),
+            PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("filter")),
+            PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("filter-copy")),
         ],
         modulation: [
             PatchModulation(source: (1, "out"), target: (2, "Brightness"), depth: 0.25),

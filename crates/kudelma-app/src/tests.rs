@@ -35,7 +35,7 @@ fn a_staged_paste_says_which_panels_were_put_right() {
         ..EngineConfig::default()
     });
     let modules: Vec<String> = (1..10)
-        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.level.amplifier@1\")"))
+        .map(|id| format!("PatchModule(id: {id}, kind: \"core.level.amplifier@1\")"))
         .collect();
     let text = format!(
         r#"Patch(version: 1, subpatches: {{"amp": SubPatch(
@@ -43,7 +43,7 @@ fn a_staged_paste_says_which_panels_were_put_right() {
             modules: [{}],
             exposed: [Exposed(name: "gain", module: 1, param: "gain")],
             panel: Some(Panel()),
-        )}}, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("amp"))])"#,
+        )}}, modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("amp"))])"#,
         modules.join(", ")
     );
     app.paste(Point::ORIGIN, kudelma_ui::ClipboardText::Text(text));
@@ -65,7 +65,7 @@ fn a_staged_paste_says_what_was_left_out() {
         ..EngineConfig::default()
     };
     let modules: Vec<String> = (2..10)
-        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.math.multiply@1\")"))
+        .map(|id| format!("PatchModule(id: {id}, kind: \"core.math.multiply@1\")"))
         .collect();
     let paste = |module: &str| {
         let mut app = app_with_engine(config);
@@ -1337,11 +1337,11 @@ fn an_empty_or_unusable_paste_adds_nothing_and_no_step() {
     assert_eq!(app.alerts.status(), clipboard::NOTHING_TO_PASTE);
     app.paste(
         Point::ORIGIN,
-        kudelma_ui::ClipboardText::Text("Patch(version: 1, modules: [(id: 1, kind: \"loom.none.such\")])".to_string()),
+        kudelma_ui::ClipboardText::Text("Patch(version: 1, modules: [(id: 1, kind: \"core.none.such\")])".to_string()),
     );
     // Kept as text (ADR-0080): a module that does not exist, on purpose.
     // ast-grep-ignore: module-id-literal
-    assert!(app.alerts.status().contains("invalid") && app.alerts.status().contains("loom.none.such"));
+    assert!(app.alerts.status().contains("invalid") && app.alerts.status().contains("core.none.such"));
     assert_eq!(app.session.controller.graph().nodes().count(), before);
     assert!(app.session.edits.history.undo_step().is_none());
 }
@@ -1735,9 +1735,9 @@ fn a_patch_with_sub_patches_opens() {
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((10.0, 20.0))),
-                    PatchModule(id: 2, kind: "loom.osc.sine@1", position: Some((30.0, 40.0)), size: (12, 6)),
-                    PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
+                    PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((10.0, 20.0))),
+                    PatchModule(id: 2, kind: "core.osc.sine@1", position: Some((30.0, 40.0)), size: (12, 6)),
+                    PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [
                     PatchCable(from: (1, "out"), to: (2, "phase")),
@@ -1746,9 +1746,9 @@ fn a_patch_with_sub_patches_opens() {
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((50.0, 60.0))),
-            PatchModule(id: 2, kind: "loom.io.audio-out@1"),
-            PatchModule(id: 3, kind: "loom.clock.transport@1"),
+            PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((50.0, 60.0))),
+            PatchModule(id: 2, kind: "core.io.audio-out@1"),
+            PatchModule(id: 3, kind: "core.clock.transport@1"),
         ],
         cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
     )"#;
@@ -2078,7 +2078,7 @@ fn a_range_note_shows_in_the_status_bar() {
     let path = dir.join("range.ron");
     std::fs::write(
             &path,
-            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+            r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
         )
         .unwrap();
     let app = App::new(Args {
@@ -2107,7 +2107,7 @@ fn opening_a_patch_names_only_its_load_notes() {
     let noted = dir.join("noted.ron");
     std::fs::write(
             &noted,
-            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+            r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
         )
         .unwrap();
     app.open_path(&noted);
@@ -2405,8 +2405,8 @@ fn a_loaded_run_cable_hands_its_state_to_the_toggle() {
     std::fs::write(
         &path,
         r#"Patch(version: 1, modules: [
-                PatchModule(id: 1, kind: "loom.clock.transport@1"),
-                PatchModule(id: 2, kind: "loom.control.button@1"),
+                PatchModule(id: 1, kind: "core.clock.transport@1"),
+                PatchModule(id: 2, kind: "core.control.button@1"),
             ], cables: [PatchCable(from: (2, "gate"), to: (1, "run"))])"#,
     )
     .unwrap();

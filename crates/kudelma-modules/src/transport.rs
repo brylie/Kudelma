@@ -215,7 +215,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// `loom.clock.transport`: the panel, inputs and outputs of the patch clock.
+/// `core.clock.transport`: the panel, inputs and outputs of the patch clock.
 pub static TRANSPORT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Transport {
         create: TRANSPORT_LAYOUT.role.factory().unwrap(),
@@ -254,7 +254,7 @@ const PLACE_DISPLAY: usize = kudelma_core::display_index!(TRANSPORT, "place");
 const RUN_IN: usize = TRANSPORT.role.transport_run_input().unwrap();
 const RESET_IN: usize = input_index!(TRANSPORT, "reset");
 
-/// State for `loom.clock.transport`.
+/// State for `core.clock.transport`.
 ///
 /// Requests are made only for changes, so a cable removed from `run` leaves
 /// the transport as it was, and the controller's own transport calls still

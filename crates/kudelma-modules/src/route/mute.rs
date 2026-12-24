@@ -1,4 +1,4 @@
-//! `loom.route.mute` (MT-ROUTE-03): silences a signal on a button, or on a
+//! `core.route.mute` (MT-ROUTE-03): silences a signal on a button, or on a
 //! gate while one is connected, with a sine-shaped fade. Spec: `docs/design/routing.md`, Mute.
 
 use super::ramp;
@@ -8,10 +8,10 @@ use kudelma_core::{
     PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
-/// `loom.route.mute` (MT-ROUTE-03): silences a signal while its button is on,
+/// `core.route.mute` (MT-ROUTE-03): silences a signal while its button is on,
 /// or, while a cable is in its gate, while the gate is high.
 pub static MUTE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.route.mute",
+    id: "core.route.mute",
     version: 1,
     name: "Mute",
     category: "Route",
@@ -114,7 +114,7 @@ pub(super) fn sine_law(progress: f32) -> f32 {
     }
 }
 
-/// State for `loom.route.mute`: the fade's progress, which ramps between 1
+/// State for `core.route.mute`: the fade's progress, which ramps between 1
 /// and 0, and gives the gain through the sine law.
 #[derive(Clone)]
 pub(super) struct Mute {

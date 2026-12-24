@@ -116,7 +116,7 @@ To place a mono sound between the speakers, a pan gives it to both sides at two 
 | Centre | 0.5, 0.5 (−6 dB each, a dip) | 0.707, 0.707 (−3 dB each) |
 | Hard right | 0, 1 | 0, 1 |
 
-A stereo sound is different: it already has its place on each side. Panning it would take 3 dB off both sides in the centre. A balance leaves the centre at unity and only lowers the side it turns away from. This is why the [Stereo Mixer](../modules/loom.mix.stereo.md) pans a mono cable and balances a stereo one.
+A stereo sound is different: it already has its place on each side. Panning it would take 3 dB off both sides in the centre. A balance leaves the centre at unity and only lowers the side it turns away from. This is why the [Stereo Mixer](../modules/core.mix.stereo.md) pans a mono cable and balances a stereo one.
 
 One more thing follows from constant power. If the stereo mix is summed back to mono, a centred sound gives 0.707 + 0.707 = 1.41, 3 dB more than a sound panned hard to one side, which gives 1.
 

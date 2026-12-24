@@ -16,7 +16,7 @@ use crate::SlotData;
 /// tuning and scales (`docs/design/scale-and-tuning.md`). A patch has one, at
 /// the top level, as it has one Transport
 /// ([`TRANSPORT_MODULE`](crate::TRANSPORT_MODULE)).
-pub const SCALE_MODULE: &str = "loom.pitch.scale";
+pub const SCALE_MODULE: &str = "core.pitch.scale";
 
 /// The patch's tuning and its one to eight scales: fixed-size values, so the
 /// audio thread reads them without allocating.

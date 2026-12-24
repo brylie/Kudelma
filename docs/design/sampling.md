@@ -18,7 +18,7 @@ How a player cuts a recording into slices and plays one slice at a time.
 
 ## Slice Map
 
-`loom.math.slices` ("Slice Map", MT-SAMPLE-04). Turns a choice of slice into the start and the end of that slice, as shares of a recording. Assigned to a Buffer Reader's Start and End, it makes the reader play only that slice.
+`core.math.slices` ("Slice Map", MT-SAMPLE-04). Turns a choice of slice into the start and the end of that slice, as shares of a recording. Assigned to a Buffer Reader's Start and End, it makes the reader play only that slice.
 
 | | Name | Label | Signal | With no cable | What it does |
 |---|---|---|---|---|---|

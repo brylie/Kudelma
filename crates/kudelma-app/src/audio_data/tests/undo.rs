@@ -312,8 +312,8 @@ fn undo_in_a_stack_needs_room_for_the_copies() {
 #[test]
 fn undo_of_a_value_in_a_stack_needs_room_for_the_copies() {
     let dir = TempDir::new("undo-queue-value");
-    let output = "PatchModule(id: 2, kind: \"loom.struct.output@1\"";
-    let filter = format!("PatchModule(id: 3, kind: \"loom.filter.multimode@2\", position: Some((0.0, 9.0))), {output}");
+    let output = "PatchModule(id: 2, kind: \"core.struct.output@1\"";
+    let filter = format!("PatchModule(id: 3, kind: \"core.filter.multimode@2\", position: Some((0.0, 9.0))), {output}");
     let host = sampler_host(false, 4).replacen(output, &filter, 1);
     let mut app = app_with_library(&host, &dir.0);
     let inside = app.session.hierarchy.path_of(ModuleId(2));
@@ -364,7 +364,7 @@ fn a_held_part_counts_once_its_slot_is_gone() {
     load(&mut app, module, 0, &kick(&dir));
     let _ = app.send(AppMessage::MakeSlot {
         module: module.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(module).unwrap();
     let swap = |app: &mut App, kind: &str| {
@@ -735,7 +735,7 @@ fn a_held_part_keeps_the_audio_that_another_goes_without() {
     app.session.controller.set_data(other, 0, SlotData::Empty).unwrap();
     let _ = app.send(AppMessage::MakeSlot {
         module: module.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let first = app.session.hierarchy.slot_of_part(module).unwrap();
     let swap = |app: &mut App, slot: ModuleId, kind: &str| {
@@ -865,7 +865,7 @@ fn a_step_that_waits_says_what_it_leaves_out() {
 fn hold_in_slot(app: &mut App, module: ModuleId) -> ModuleId {
     let _ = app.send(AppMessage::MakeSlot {
         module: module.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(module).unwrap();
     let _ = app.send(AppMessage::SwapSlot {
@@ -1045,7 +1045,7 @@ fn what_a_step_leaves_is_known_before() {
     load(&mut app, module, 0, &kick(&dir));
     let _ = app.send(AppMessage::MakeSlot {
         module: module.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(module).unwrap();
     for kind in [&osc::SINE.kind(), &test_modules::DATA.kind(), &osc::SINE.kind()] {

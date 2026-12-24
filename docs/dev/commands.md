@@ -125,7 +125,7 @@ echo '{"cmd":"audio","device":"BlackHole"}' | nc -U kudelma.sock   # real device
 scripts/bundle-macos.sh                                              # Kudelma.app, so macOS automation tools can drive the window
 scripts/package-release.sh macos arm64                               # the release disk image in dist/ (needs uvx or pipx); signs and notarises when KUDELMA_SIGN_IDENTITY and KUDELMA_NOTARY_PROFILE are set
 scripts/sign-macos.sh path/to/Kudelma.app                            # Developer ID, hardened runtime, notarise, staple; steps in docs/dev/macos-signing.md
-cargo run --release -p kudelma-app -- --module loom.filter.multimode --fake-audio   # the app on one module, module 1; --drive runs test signals into it
+cargo run --release -p kudelma-app -- --module core.filter.multimode --fake-audio   # the app on one module, module 1; --drive runs test signals into it
 ```
 
 ## Looking at the app
@@ -139,6 +139,6 @@ cargo run --release -p kudelma-app -- patch-library/patches/subtractive.ron --sc
 cargo run --release -p kudelma-app -- patch-library/patches/subtractive.ron --dump-ui --select 4   # what the UI shows, as JSON
 cargo run --release -p kudelma-app -- patch-library/patches/subtractive.ron --dump-ui --frames 4800   # run the engine first, so live values, lights, and meters show; also with --screenshot-window
 cargo run --release -p kudelma-app -- examples/dev/test-widgets.ron --test-modules   # the `test.` modules: every panel widget, with assignments on each
-cargo run --release -p kudelma-app -- --module loom.filter.multimode --module-sheet /tmp/svf.png   # one picture of its states (needs a GPU); --module all writes a folder
+cargo run --release -p kudelma-app -- --module core.filter.multimode --module-sheet /tmp/svf.png   # one picture of its states (needs a GPU); --module all writes a folder
 cargo run --release -p kudelma-app -- patch-library/patches/subtractive.ron --screenshot /tmp/wire.png --zoom 2 --pointer 4:resonance --wire 3:out   # also --hover-text, --pin, --depth
 ```

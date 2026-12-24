@@ -1,4 +1,4 @@
-//! `loom.sample.reader`, the Buffer Reader: plays a recording from its own
+//! `core.sample.reader`, the Buffer Reader: plays a recording from its own
 //! `audio` slot, looped by a phase (`docs/design/buffer-reader.md`).
 //!
 //! The read, the loop seam, and the fades are `SampleRead` in `kudelma-dsp`.
@@ -33,9 +33,9 @@ const LEVEL_SECONDS: f32 = 0.010;
 /// The largest `level`, +6 dB, as a gain.
 const LEVEL_MAX: f32 = 1.995_262_3;
 
-/// `loom.sample.reader` (MT-SAMPLE-01), in Loop.
+/// `core.sample.reader` (MT-SAMPLE-01), in Loop.
 pub static READER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.sample.reader",
+    id: "core.sample.reader",
     version: 1,
     name: "Buffer Reader",
     category: "Sample",
@@ -258,7 +258,7 @@ impl MarkerHold {
     }
 }
 
-/// The state of `loom.sample.reader`. It holds no heap memory, so a clone is
+/// The state of `core.sample.reader`. It holds no heap memory, so a clone is
 /// its whole state.
 #[derive(Clone)]
 struct Reader {

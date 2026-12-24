@@ -528,13 +528,13 @@ const BAD_PANEL: &str = r#"Patch(
     metadata: Metadata(name: "Repair"),
     subpatches: {"voice": SubPatch(
         metadata: Metadata(name: "Voice"),
-        modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
+        modules: [PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128})],
         exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
         panel: Some(Panel(size: (3, 3), widgets: [Widget(kind: Knob, bind: "Gone")])),
     )},
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
-        PatchModule(id: 2, kind: "loom.clock.transport@1"),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
+        PatchModule(id: 2, kind: "core.clock.transport@1"),
     ],
 )"#;
 

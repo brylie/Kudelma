@@ -53,10 +53,10 @@ const fn point(name: &'static str, label: &'static str, description: &'static st
     }
 }
 
-/// `loom.phase.warp` (MT-PHASE-05, bend, S-curve, and skew): moves time inside
+/// `core.phase.warp` (MT-PHASE-05, bend, S-curve, and skew): moves time inside
 /// the cycle, and keeps its length.
 pub static WARP: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.warp",
+    id: "core.phase.warp",
     version: 1,
     name: "Phase Warp",
     category: "Phase",
@@ -156,7 +156,7 @@ impl Shape {
     }
 }
 
-/// State for `loom.phase.warp`: the glide of its amount, and the shape and the
+/// State for `core.phase.warp`: the glide of its amount, and the shape and the
 /// amount of the last frame for the readouts.
 #[derive(Clone)]
 struct PhaseWarp {
@@ -226,9 +226,9 @@ impl Module for PhaseWarp {
     }
 }
 
-/// `loom.phase.mirror` (MT-PHASE-05, mirror): runs a phase up and back.
+/// `core.phase.mirror` (MT-PHASE-05, mirror): runs a phase up and back.
 pub static MIRROR: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.mirror",
+    id: "core.phase.mirror",
     version: 1,
     name: "Phase Mirror",
     category: "Phase",
@@ -253,7 +253,7 @@ static MIRROR_FACE: FaceSpec = ring_face(
     },
 );
 
-/// `loom.phase.mirror` has no state.
+/// `core.phase.mirror` has no state.
 struct PhaseMirror;
 
 impl Module for PhaseMirror {

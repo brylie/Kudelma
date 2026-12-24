@@ -10,10 +10,10 @@ use kudelma_core::{
 };
 use kudelma_dsp::phase::fraction;
 
-/// `loom.phase.from-clock`: a phase that crosses the cycle once per clock
+/// `core.phase.from-clock`: a phase that crosses the cycle once per clock
 /// period, the time between the last two triggers.
 pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.from-clock",
+    id: "core.phase.from-clock",
     version: 1,
     name: "Clock to Phase",
     category: "Phase",
@@ -82,7 +82,7 @@ static FROM_CLOCK_FACE: FaceSpec = ring_face(
     },
 );
 
-/// State for `loom.phase.from-clock`. Time is a count of samples, so the output
+/// State for `core.phase.from-clock`. Time is a count of samples, so the output
 /// is the same at any block size.
 #[derive(Clone, Default)]
 struct FromClock {

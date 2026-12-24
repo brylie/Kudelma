@@ -19,14 +19,14 @@ const VOICE: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.mod.random@1", position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.mod.envelope@1", position: Some((300.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.filter.eq@1", position: Some((600.0, 0.0))),
+                PatchModule(id: 1, kind: "core.mod.random@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "core.mod.envelope@1", position: Some((300.0, 0.0))),
+                PatchModule(id: 3, kind: "core.filter.eq@1", position: Some((600.0, 0.0))),
             ],
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
     ],
 )"#;
 
@@ -188,7 +188,7 @@ fn a_display_in_a_slot_is_dimmed_with_its_reason() {
     let light = widget_of(&app, envelope, |kind| matches!(kind, WidgetKind::Face { .. }));
     let _ = app.send(Message::MakeSlot {
         module: envelope,
-        role: "loom.role.envelope".to_string(),
+        role: "core.role.envelope".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(ModuleId(envelope)).unwrap().0;
     open_menu(&mut app, slot, Some(light));
@@ -247,7 +247,7 @@ fn a_dimmed_items_reason_stays_inside_the_menu() {
     let light = widget_of(&app, envelope, |kind| matches!(kind, WidgetKind::Face { .. }));
     let _ = app.send(Message::MakeSlot {
         module: envelope,
-        role: "loom.role.envelope".to_string(),
+        role: "core.role.envelope".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(ModuleId(envelope)).unwrap().0;
     let mut ui = crate::ui_test::Ui::with_app(app);
@@ -385,16 +385,16 @@ const NESTED: &str = r#"Patch(
     subpatches: {
         "inner": SubPatch(
             metadata: Metadata(name: "Voice"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}, position: Some((0.0, 0.0)))],
+            modules: [PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}, position: Some((0.0, 0.0)))],
             exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
         ),
         "outer": SubPatch(
             metadata: Metadata(name: "Voice"),
-            modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("inner"), position: Some((0.0, 0.0)))],
+            modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("inner"), position: Some((0.0, 0.0)))],
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("outer"), position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("outer"), position: Some((0.0, 0.0))),
     ],
 )"#;
 

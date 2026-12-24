@@ -243,11 +243,11 @@ const VOICE_FILE: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Voice", authors: ["Ada"], credit_to: [Credit(name: "Sam", work: "Held tones")]),
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
+        PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
+        PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "pitch")),

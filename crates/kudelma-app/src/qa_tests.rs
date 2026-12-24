@@ -45,9 +45,9 @@ fn example(name: &str) -> PathBuf {
 
 /// Full-scale noise scaled by 4 into both outputs.
 const NOISE_GAIN_4: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise gain 4"), modules: [
-    PatchModule(id: 1, kind: "loom.osc.noise@1"),
-    PatchModule(id: 2, kind: "loom.level.factor-offset@1", params: {"factor": 4.0}),
-    PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+    PatchModule(id: 1, kind: "core.osc.noise@1"),
+    PatchModule(id: 2, kind: "core.level.factor-offset@1", params: {"factor": 4.0}),
+    PatchModule(id: 3, kind: "core.io.audio-out@1"),
 ], cables: [
     PatchCable(from: (1, "out"), to: (2, "in")),
     PatchCable(from: (2, "out"), to: (3, "in")),
@@ -55,8 +55,8 @@ const NOISE_GAIN_4: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise 
 
 /// A Constant of 1.0 into both outputs: DC.
 const CONSTANT_ONE: &str = r#"Patch(version: 1, metadata: Metadata(name: "Constant"), modules: [
-    PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 1.0}),
-    PatchModule(id: 2, kind: "loom.io.audio-out@1"),
+    PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 1.0}),
+    PatchModule(id: 2, kind: "core.io.audio-out@1"),
 ], cables: [
     PatchCable(from: (1, "out"), to: (2, "in")),
 ])"#;
@@ -1323,11 +1323,11 @@ fn a_new_patch_ends_the_loss_of_a_system_default() {
 /// Noise into a Filter slot holding an SVF, out to the audio output, as
 /// the player would swap it on stage.
 const NOISE_SLOT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise slot"), modules: [
-    PatchModule(id: 1, kind: "loom.osc.noise@1"),
-    PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.148354}),
-    PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-    PatchModule(id: 4, kind: "loom.clock.transport@1"),
-    PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
+    PatchModule(id: 1, kind: "core.osc.noise@1"),
+    PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.148354}),
+    PatchModule(id: 3, kind: "core.io.audio-out@1"),
+    PatchModule(id: 4, kind: "core.clock.transport@1"),
+    PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(2)))),
 ], cables: [
     PatchCable(from: (1, "out"), to: (9, "in")),
     PatchCable(from: (9, "out"), to: (3, "in")),
@@ -1391,16 +1391,16 @@ const NOISE_SELECT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise 
             mode: Select,
             members: [1, 2],
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("low")),
-                PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("high")),
+                PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("low")),
+                PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("high")),
             ],
         ),
         "low": SubPatch(
             metadata: Metadata(name: "Low"),
             modules: [
-                PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"seed": 1.0}),
-                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.148354}),
-                PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.osc.noise@1", params: {"seed": 1.0}),
+                PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.148354}),
+                PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
@@ -1410,9 +1410,9 @@ const NOISE_SELECT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise 
         "high": SubPatch(
             metadata: Metadata(name: "High"),
             modules: [
-                PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"seed": 2.0}),
-                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 900.0, "resonance": 0.148354}),
-                PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.osc.noise@1", params: {"seed": 2.0}),
+                PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"cutoff": 900.0, "resonance": 0.148354}),
+                PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
@@ -1421,9 +1421,9 @@ const NOISE_SELECT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise 
         ),
     },
     modules: [
-        PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("select"), params: {"member": 1.0}),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 4, kind: "loom.clock.transport@1"),
+        PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("select"), params: {"member": 1.0}),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 4, kind: "core.clock.transport@1"),
     ],
     cables: [PatchCable(from: (7, "out"), to: (3, "in"))],
 )"#;
@@ -1468,9 +1468,9 @@ fn a_select_change_during_playback_has_no_click() {
 /// Two constants, 0.8 into the output and 0.3 beside it, for cable
 /// changes at the output with nothing but rule 9 to soften them.
 const TWO_CONSTANTS: &str = r#"Patch(version: 1, metadata: Metadata(name: "Two constants"), modules: [
-    PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.8}),
-    PatchModule(id: 2, kind: "loom.math.constant@1", params: {"value": 0.3}),
-    PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+    PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.8}),
+    PatchModule(id: 2, kind: "core.math.constant@1", params: {"value": 0.3}),
+    PatchModule(id: 3, kind: "core.io.audio-out@1"),
 ], cables: [
     PatchCable(from: (1, "out"), to: (3, "in")),
 ])"#;
@@ -1822,9 +1822,9 @@ fn stepped_audio_warnings_reach_the_stats_bar_and_expire() {
 /// output feeds the first back and plays. It grows until it holds at the largest
 /// finite value (ADR-0037).
 const RUNAWAY_LOOP: &str = r#"Patch(version: 1, metadata: Metadata(name: "Runaway loop"), modules: [
-    PatchModule(id: 1, kind: "loom.level.factor-offset@1", params: {"offset": 1.0}),
-    PatchModule(id: 2, kind: "loom.level.factor-offset@1", params: {"factor": 4.0}),
-    PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+    PatchModule(id: 1, kind: "core.level.factor-offset@1", params: {"offset": 1.0}),
+    PatchModule(id: 2, kind: "core.level.factor-offset@1", params: {"factor": 4.0}),
+    PatchModule(id: 3, kind: "core.io.audio-out@1"),
 ], cables: [
     PatchCable(from: (1, "out"), to: (2, "in")),
     PatchCable(from: (2, "out"), to: (1, "in")),

@@ -63,12 +63,12 @@ def parse_range(text):
 def read_pages(folder):
     """Every module and role page under `folder`, as plain records."""
     modules, roles = [], []
-    for path in sorted(glob.glob(os.path.join(folder, "loom.*.md"))):
+    for path in sorted(glob.glob(os.path.join(folder, "core.*.md"))):
         text = open(path, encoding="utf-8").read()
         generated, _, notes = text.partition(MARKER)
         ident = os.path.basename(path)[:-3]
         label = generated.split("\n", 1)[0].lstrip("# ").strip()
-        if ident.startswith("loom.role."):
+        if ident.startswith("core.role."):
             role = {"id": ident, "label": label, "rows": [], "fillers": []}
             section = None
             for line in generated.split("\n"):
@@ -133,8 +133,8 @@ def table(head, rows, limit=None):
 
 
 def short(ident):
-    """A module ID without its `loom.` prefix."""
-    return ident.removeprefix("loom.")
+    """A module ID without its `core.` prefix."""
+    return ident.removeprefix("core.")
 
 
 FULL = False

@@ -25,7 +25,7 @@ pub const INDEX: &str = "README.md";
 /// How to regenerate the pages, for messages.
 pub const REGENERATE: &str = "mise run help-pages";
 
-/// File name of a module's page: its ID, such as `loom.osc.sine.md`.
+/// File name of a module's page: its ID, such as `core.osc.sine.md`.
 pub fn file_name(d: &ModuleDescriptor) -> String {
     format!("{}.md", d.id)
 }

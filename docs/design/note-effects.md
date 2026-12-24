@@ -50,7 +50,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 
 ## Pitch math (MT-PITCH-01)
 
-`loom.pitch.math`: moves a pitch by scale steps, octaves, semitones, and a frequency ratio, adds a second pitch, and gives a pair spread around the result. Per voice.
+`core.pitch.math`: moves a pitch by scale steps, octaves, semitones, and a frequency ratio, adds a second pitch, and gives a pair spread around the result. Per voice.
 
 | | |
 |---|---|
@@ -72,7 +72,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 
 ## Note filter (MT-NOTE-07)
 
-`loom.note.filter`, named Note Filter: passes the notes inside a pitch and velocity range on one gate, and the rest on another. Per voice.
+`core.note.filter`, named Note Filter: passes the notes inside a pitch and velocity range on one gate, and the rest on another. Per voice.
 
 | | |
 |---|---|
@@ -91,7 +91,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 
 ## Note variation (MT-NOTE-05)
 
-`loom.note.variation`: small random changes to each note: whether it plays, how late it starts, its velocity, and its pitch in scale steps. Per voice, seeded.
+`core.note.variation`: small random changes to each note: whether it plays, how late it starts, its velocity, and its pitch in scale steps. Per voice, seeded.
 
 | | |
 |---|---|
@@ -128,7 +128,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 ## Note hold (MT-NOTE-06)
 
-`loom.note.hold`: sets or scales how long notes last, or keeps them sounding after the keys are released. A source.
+`core.note.hold`: sets or scales how long notes last, or keeps them sounding after the keys are released. A source.
 
 | | |
 |---|---|
@@ -151,7 +151,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 ## Strum (MT-NOTE-03)
 
-`loom.note.strum`: spreads the notes of a chord in time, from low to high or high to low. A source.
+`core.note.strum`: spreads the notes of a chord in time, from low to high or high to low. A source.
 
 | | |
 |---|---|
@@ -171,7 +171,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 ## Arpeggiator (MT-NOTE-01)
 
-`loom.note.arpeggiator`: plays the held notes one at a time, in a pattern, at a rate. A source.
+`core.note.arpeggiator`: plays the held notes one at a time, in a pattern, at a rate. A source.
 
 | | |
 |---|---|
@@ -197,7 +197,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 ## Note repeat (MT-NOTE-04)
 
-`loom.note.repeat`: repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball. A source.
+`core.note.repeat`: repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball. A source.
 
 | | |
 |---|---|
@@ -233,7 +233,7 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 
 ## XY pad (MT-UI-03)
 
-`loom.control.xy-pad`, named XY Pad: a point on a square. Its X and Y, and four corner levels that blend at a steady loudness.
+`core.control.xy-pad`, named XY Pad: a point on a square. Its X and Y, and four corner levels that blend at a steady loudness.
 
 | | |
 |---|---|
@@ -252,7 +252,7 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 
 ## Key state (MT-IO-08)
 
-`loom.io.key-state`, named Key State: whether one key is held on the MIDI input, whether any is, and how many are.
+`core.io.key-state`, named Key State: whether one key is held on the MIDI input, whether any is, and how many are.
 
 | | |
 |---|---|
@@ -273,7 +273,7 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 
 ## Note monitor (MT-VIEW-04)
 
-`loom.display.note-monitor`, named Note Monitor: the last note and the last controller the MIDI input sent, to check a setup.
+`core.display.note-monitor`, named Note Monitor: the last note and the last controller the MIDI input sent, to check a setup.
 
 | | |
 |---|---|
@@ -292,7 +292,7 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 
 ## Keyboard (MT-UI-04)
 
-`loom.control.keyboard`, named Keyboard: a piano keyboard on the tile. Pressing keys plays notes on its own voices. A source ([rules for sources](#rules-for-sources)).
+`core.control.keyboard`, named Keyboard: a piano keyboard on the tile. Pressing keys plays notes on its own voices. A source ([rules for sources](#rules-for-sources)).
 
 | | |
 |---|---|

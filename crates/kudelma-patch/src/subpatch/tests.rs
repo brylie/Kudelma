@@ -11,10 +11,10 @@ const VOICE: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
-                PatchModule(id: 2, kind: "loom.osc.saw@1"),
-                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
+                PatchModule(id: 2, kind: "core.osc.saw@1"),
+                PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (2, "out"), to: (3, "in")),
@@ -24,7 +24,7 @@ const VOICE: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 1200.0}),
+        PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 1200.0}),
     ],
 )
 "#;
@@ -76,7 +76,7 @@ fn a_nested_file_prints_one_module_per_line_at_every_level() {
     );
     assert!(
         text.contains(
-            "\n        PatchModule(id: 7, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"voice\"), params: {\"cutoff\": 1200.0}),\n"
+            "\n        PatchModule(id: 7, kind: \"core.struct.subpatch@1\", subpatch: Some(\"voice\"), params: {\"cutoff\": 1200.0}),\n"
         ),
         "{text}"
     );
@@ -103,7 +103,7 @@ fn a_flat_patch_writes_nothing_new() {
     let text = patch.to_ron().unwrap();
     assert!(!text.contains("subpatch"), "{text}");
     assert!(
-        text.contains("\n        PatchModule(id: 1, kind: \"loom.osc.sine@1\"),\n"),
+        text.contains("\n        PatchModule(id: 1, kind: \"core.osc.sine@1\"),\n"),
         "{text}"
     );
 }

@@ -16,11 +16,11 @@ const FINE_AMP: &str = r#"Patch(
     subpatches: {
         "amp": SubPatch(
             metadata: Metadata(name: "Amp"),
-            modules: [PatchModule(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 0.00041})],
+            modules: [PatchModule(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 0.00041})],
             exposed: [Exposed(name: "gain", module: 1, param: "factor", range: Some((-0.01, 0.01)))],
         ),
     },
-    modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("amp"), position: Some((0.0, 0.0)))],
+    modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("amp"), position: Some((0.0, 0.0)))],
 )"#;
 
 /// The Amp tile's id in [`FINE_AMP`].

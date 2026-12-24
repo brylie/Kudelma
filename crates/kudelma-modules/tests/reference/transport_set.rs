@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// Reference render for `loom.clock.transport`: its signals at 300 BPM in
+/// Reference render for `core.clock.transport`: its signals at 300 BPM in
 /// 3/4 from bar 1. Without the engine nothing reads its requests, so the
 /// render shows the outputs alone.
 #[test]

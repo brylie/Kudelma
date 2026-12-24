@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `loom.gate.shaper`: a gate of 5 ms, 3 ms after each
+/// Reference render for `core.gate.shaper`: a gate of 5 ms, 3 ms after each
 /// rising edge of a square wave, with a reset part way.
 #[test]
 fn gate_shaper() {
@@ -22,7 +22,7 @@ fn gate_shaper() {
         .check(reference!("gate_shaper"));
 }
 
-/// Reference render for `loom.gate.euclidean`, driven by a phase: each hit lands on
+/// Reference render for `core.gate.euclidean`, driven by a phase: each hit lands on
 /// the same sample at every block size (the harness compares them).
 #[test]
 fn euclid_phase() {
@@ -34,7 +34,7 @@ fn euclid_phase() {
         .check(reference!("euclid_phase"));
 }
 
-/// Reference render for `loom.gate.repeater` in While high mode: a gate
+/// Reference render for `core.gate.repeater` in While high mode: a gate
 /// held for 30 ms every 60 ms, repeated every 7.3 ms, which is not a whole
 /// number of frames, with a reset in the third gate.
 #[test]
@@ -56,7 +56,7 @@ fn repeater_while_high() {
     harness.check(reference!("repeater_while_high"));
 }
 
-/// Reference render for `loom.gate.repeater` in Burst mode, in notes: a
+/// Reference render for `core.gate.repeater` in Burst mode, in notes: a
 /// burst of 5 sixteenths at 300 BPM from a trigger every 0.25 s, so a new
 /// trigger cuts each burst short.
 #[test]
@@ -80,7 +80,7 @@ fn repeater_burst() {
     harness.check(reference!("repeater_burst"));
 }
 
-/// Reference render for `loom.seq.automaton`, driven by a phase: rule 30 on
+/// Reference render for `core.seq.automaton`, driven by a phase: rule 30 on
 /// 8 steps, half-length gates, over six rows, so each new row lands on the
 /// same sample at every block size.
 #[test]
@@ -96,7 +96,7 @@ fn automaton_phase() {
     harness.check(reference!("automaton_phase"));
 }
 
-/// Reference render for `loom.seq.automaton` in Clock mode from a random
+/// Reference render for `core.seq.automaton` in Clock mode from a random
 /// start row: rule 110 on 12 steps, a clock every 240 frames, and a reset in
 /// the fourth row.
 #[test]
@@ -125,7 +125,7 @@ fn automaton_clock_random() {
 /// frames.
 const MARKOV_LINE: [i32; 8] = [0, 2, 4, 7, 4, 2, 0, 5];
 
-/// Reference render for `loom.seq.markov`, learning while it plays: a line
+/// Reference render for `core.seq.markov`, learning while it plays: a line
 /// of eight notes on `pitch` and `played`, and 8 steps on a 20 Hz phase,
 /// so each pick lands on the same sample at every block size.
 #[test]

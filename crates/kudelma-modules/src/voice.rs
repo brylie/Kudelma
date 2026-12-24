@@ -82,9 +82,9 @@ pub(crate) fn stereo_mean(io: &PortIo<'_>, port: usize, voice: usize, frame: usi
     }
 }
 
-/// `loom.voice.merge`: sums, averages, or selects a voice from a bundle.
+/// `core.voice.merge`: sums, averages, or selects a voice from a bundle.
 pub static MERGE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.voice.merge",
+    id: "core.voice.merge",
     version: 1,
     name: "Voice Merge",
     category: "Voice",
@@ -337,10 +337,10 @@ const fn split_out(name: &'static str, label: &'static str, description: &'stati
     }
 }
 
-/// `loom.voice.split` (MT-VOICE-02): the voices of a bundle as separate
+/// `core.voice.split` (MT-VOICE-02): the voices of a bundle as separate
 /// outputs.
 pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.voice.split",
+    id: "core.voice.split",
     version: 1,
     name: "Voice Split",
     category: "Voice",
@@ -416,7 +416,7 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.voice.split`: only the knob's `first`.
+/// State for `core.voice.split`: only the knob's `first`.
 #[derive(Clone)]
 struct Split {
     /// The voice on `out1`, from 1.
@@ -492,10 +492,10 @@ pub const SPREAD_RANGES: &[ParamRange] = &[
 /// Spread just added to a pitch path stays safe.
 pub const SPREAD_DEFAULT_RANGE: ParamRange = ParamRange::new(-0.1, 0.1);
 
-/// `loom.voice.spread` (MT-VOICE-03): a different offset for each voice from
+/// `core.voice.spread` (MT-VOICE-03): a different offset for each voice from
 /// one control.
 pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.voice.spread",
+    id: "core.voice.spread",
     version: 1,
     name: "Voice Spread",
     category: "Voice",
@@ -636,7 +636,7 @@ impl Offsets {
     }
 }
 
-/// State for `loom.voice.spread`.
+/// State for `core.voice.spread`.
 #[derive(Clone)]
 struct Spread {
     amount: Smoothed,
@@ -853,11 +853,11 @@ pub(crate) const NOTE_INPUTS: [PortSpec; 6] = [
     ),
 ];
 
-/// `loom.voice.assign` (MT-VOICE-04): gives notes from any source to this
+/// `core.voice.assign` (MT-VOICE-04): gives notes from any source to this
 /// module's own voices, with unison. Spec: `docs/design/polyphony.md`, Voice
 /// assigner.
 pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.voice.assign",
+    id: "core.voice.assign",
     version: 1,
     name: "Voice Assigner",
     category: "Voice",

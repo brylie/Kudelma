@@ -23,9 +23,9 @@ use std::f32::consts::FRAC_PI_2;
 
 pub mod modes;
 
-/// `loom.struct.input` (MT-STRUCT-02): an input port of a sub-patch.
+/// `core.struct.input` (MT-STRUCT-02): an input port of a sub-patch.
 pub static INPUT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.struct.input",
+    id: "core.struct.input",
     version: 1,
     name: "Patch Input",
     category: "Structure",
@@ -49,9 +49,9 @@ pub static INPUT: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// `loom.struct.output` (MT-STRUCT-02): an output port of a sub-patch.
+/// `core.struct.output` (MT-STRUCT-02): an output port of a sub-patch.
 pub static OUTPUT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.struct.output",
+    id: "core.struct.output",
     version: 1,
     name: "Patch Output",
     category: "Structure",
@@ -79,7 +79,7 @@ pub static OUTPUT: ModuleDescriptor = ModuleDescriptor {
 pub const SWAP_FADE_SECONDS: f32 = 0.010;
 
 /// The kind of the swap fade, as the editor adds it.
-pub const FADE_KIND: &str = "loom.struct.fade@1";
+pub const FADE_KIND: &str = "core.struct.fade@1";
 
 /// A port of the swap fade.
 const fn fade_port(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
@@ -94,7 +94,7 @@ const fn fade_port(name: &'static str, label: &'static str, description: &'stati
     }
 }
 
-/// `loom.struct.fade`: the crossfade of a slot swap. Internal.
+/// `core.struct.fade`: the crossfade of a slot swap. Internal.
 pub static FADE: ModuleDescriptor = ModuleDescriptor {
     id: kudelma_core::cable_fade::SWAP_FADE_MODULE,
     version: 1,

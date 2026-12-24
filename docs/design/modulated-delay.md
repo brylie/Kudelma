@@ -17,7 +17,7 @@ How the Modulated delay sweeps a short delay and mixes its copies with the dry s
 
 ## Modulated delay (MT-DELAY-05)
 
-`loom.fx.modulated-delay` (Modulated Delay), category Effect, family Filters and effects. Traits: Spread, Mix and output. It fills the Effect role.
+`core.fx.modulated-delay` (Modulated Delay), category Effect, family Filters and effects. Traits: Spread, Mix and output. It fills the Effect role.
 
 | | |
 |---|---|

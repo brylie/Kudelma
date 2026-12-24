@@ -22,7 +22,7 @@ fn svf() {
         .check(reference!("svf"));
 }
 
-/// Reference render for `loom.filter.one-pole`: a square wave through a
+/// Reference render for `core.filter.one-pole`: a square wave through a
 /// cutoff that sweeps up an octave.
 #[test]
 fn onepole() {
@@ -40,7 +40,7 @@ fn onepole() {
         .check(reference!("onepole"));
 }
 
-/// Reference render for `loom.filter.ladder` at 24 dB: a square wave with
+/// Reference render for `core.filter.ladder` at 24 dB: a square wave with
 /// the cutoff sweeping up two octaves, high resonance, and some drive.
 #[test]
 fn ladder() {
@@ -60,7 +60,7 @@ fn ladder() {
         .check(reference!("ladder"));
 }
 
-/// Reference render for `loom.filter.ladder` at 18 dB and resonance 1: a
+/// Reference render for `core.filter.ladder` at 18 dB and resonance 1: a
 /// short burst, then the filter sings on its own at about 1.7 times the
 /// cutoff.
 #[test]

@@ -33,9 +33,9 @@ static MIX_WORDS: MixWords = MixWords {
     middle_width: 0.02,
 };
 
-/// `loom.fx.ring`: `out = in × (1 - mix + mix × m)`.
+/// `core.fx.ring`: `out = in × (1 - mix + mix × m)`.
 pub static RING: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.fx.ring",
+    id: "core.fx.ring",
     version: 1,
     name: "Ring Modulator",
     category: "Effect",
@@ -172,7 +172,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     line
 }
 
-/// State for `loom.fx.ring`: one channel.
+/// State for `core.fx.ring`: one channel.
 #[derive(Clone)]
 struct Ring {
     sample_rate: f32,

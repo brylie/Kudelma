@@ -1,4 +1,4 @@
-//! `loom.mix.stereo` (MT-MIX-01): the Mixer's four strips, each with a pan,
+//! `core.mix.stereo` (MT-MIX-01): the Mixer's four strips, each with a pan,
 //! into one stereo output.
 //!
 //! Spec: `docs/design/p1-modules.md`, Stereo Mixer.
@@ -48,10 +48,10 @@ const fn stereo_mixer_pan(name: &'static str, label: &'static str) -> ParamSpec 
     .smooth(0.005)
 }
 
-/// `loom.mix.stereo` (MT-MIX-01): four inputs, each with a level, a mute,
+/// `core.mix.stereo` (MT-MIX-01): four inputs, each with a level, a mute,
 /// a solo, and a pan, mixed into a stereo output.
 pub static STEREO_MIXER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mix.stereo",
+    id: "core.mix.stereo",
     version: 1,
     name: "Stereo Mixer",
     category: "Mix",

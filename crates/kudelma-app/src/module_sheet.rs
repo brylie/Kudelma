@@ -1119,7 +1119,7 @@ fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
 
 /// A Scale and Tuning module playing C major, for a case played in it.
 const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), modules: [
-    PatchModule(id: 1, kind: "loom.pitch.scale@1", data: {
+    PatchModule(id: 1, kind: "core.pitch.scale@1", data: {
         "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
     }),
 ])"#;

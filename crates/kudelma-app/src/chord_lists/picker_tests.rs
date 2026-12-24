@@ -94,7 +94,7 @@ fn chord(root: &str, shape: ChordShape, inversion: Option<u8>) -> ChordEntry {
 
 /// A window on one Chord, module 1, at 100% zoom with its tile in view.
 fn chord_window() -> Ui {
-    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.note.chord@1")])"#;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.note.chord@1")])"#;
     let mut ui = Ui::with_app(crate::tests::app_with_text(text));
     ui.centre_on(1);
     ui.zoom_canvas(1.0);
@@ -623,13 +623,13 @@ fn the_root_list_counts_the_scale_the_module_plays_in() {
         let app = crate::tests::app_with_text(&text);
         live_scale_notes(&app.session.controller, kudelma_core::ModuleId(1))
     };
-    let chord = r#"PatchModule(id: 1, kind: "loom.note.chord@1")"#;
-    let pentatonic = r#"PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
+    let chord = r#"PatchModule(id: 1, kind: "core.note.chord@1")"#;
+    let pentatonic = r#"PatchModule(id: 2, kind: "core.pitch.scale@1", data: {
         "scales": Pattern(lanes: [Steps(on: [0, 3, 5, 7, 10])]),
     })"#;
     assert_eq!(count(chord), 12, "no Scale module: twelve equal steps");
     assert_eq!(count(&format!("{chord}, {pentatonic}")), 5, "the patch's scale");
-    let own = r#"PatchModule(id: 1, kind: "loom.note.chord@1", params: {"scale": "Own"}, data: {
+    let own = r#"PatchModule(id: 1, kind: "core.note.chord@1", params: {"scale": "Own"}, data: {
         "scale": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
     })"#;
     assert_eq!(count(&format!("{own}, {pentatonic}")), 7, "its own scale");
@@ -779,8 +779,8 @@ fn major_scale() -> Pattern {
 #[test]
 fn an_open_list_closes_when_its_rows_change() {
     let text = r#"Patch(version: 1, modules: [
-        PatchModule(id: 1, kind: "loom.note.chord@1"),
-        PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
+        PatchModule(id: 1, kind: "core.note.chord@1"),
+        PatchModule(id: 2, kind: "core.pitch.scale@1", data: {
             "scales": Pattern(lanes: [Steps(on: [0, 3, 5, 7, 10])]),
         }),
     ])"#;
@@ -897,8 +897,8 @@ fn a_click_from_a_lagging_tree_is_dropped_after_a_reopen() {
 #[test]
 fn the_scale_count_comes_from_the_reading_it_is_kept_with() {
     let text = r#"Patch(version: 1, modules: [
-        PatchModule(id: 1, kind: "loom.note.chord@1"),
-        PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"scales": 2.0}, data: {
+        PatchModule(id: 1, kind: "core.note.chord@1"),
+        PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"scales": 2.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 3, 5, 7, 10]), Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }),
     ])"#;
@@ -917,8 +917,8 @@ fn the_scale_count_comes_from_the_reading_it_is_kept_with() {
 #[test]
 fn the_kept_scale_count_follows_its_inputs() {
     let text = r#"Patch(version: 1, modules: [
-        PatchModule(id: 1, kind: "loom.note.chord@1"),
-        PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
+        PatchModule(id: 1, kind: "core.note.chord@1"),
+        PatchModule(id: 2, kind: "core.pitch.scale@1", data: {
             "scales": Pattern(lanes: [Steps(on: [0, 3, 5, 7, 10])]),
         }),
     ])"#;
@@ -1069,7 +1069,7 @@ fn a_pick_keeps_the_focus_on_the_list_and_tab_moves_on() {
 /// none, so their changes are not held, and none is announced.
 #[test]
 fn a_fast_cell_move_renames_the_lists_and_announces_nothing() {
-    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.note.chord@1", params: {"steps": 8.0})])"#;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.note.chord@1", params: {"steps": 8.0})])"#;
     let mut ui = Ui::with_app(crate::tests::app_with_text(text));
     ui.centre_on(1);
     ui.zoom_canvas(1.0);

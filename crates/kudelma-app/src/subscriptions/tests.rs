@@ -168,8 +168,8 @@ fn lost_graphics_are_said_until_a_new_device_draws() {
 /// a cable reaches the Root list. Without a Chord, it is not.
 #[test]
 fn the_active_scale_is_watched_for_the_chord_lists_off_screen() {
-    let scale = r#"PatchModule(id: 2, kind: "loom.pitch.scale@1")"#;
-    let chord = r#"PatchModule(id: 1, kind: "loom.note.chord@1")"#;
+    let scale = r#"PatchModule(id: 2, kind: "core.pitch.scale@1")"#;
+    let chord = r#"PatchModule(id: 1, kind: "core.note.chord@1")"#;
     let watches_scale = |modules: &str| {
         let app = crate::tests::app_with_text(&format!("Patch(version: 1, modules: [{modules}])"));
         assert!(app.visible_owners().is_empty(), "no tile on screen");

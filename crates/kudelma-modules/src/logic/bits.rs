@@ -1,4 +1,4 @@
-//! `loom.logic.to-bits` and `loom.logic.from-bits` (MT-LOGIC-09): a number
+//! `core.logic.to-bits` and `core.logic.from-bits` (MT-LOGIC-09): a number
 //! as one gate per bit, and back. Spec: `docs/design/control-modules.md`,
 //! Number to Bits and Bits to Number.
 
@@ -106,9 +106,9 @@ macro_rules! bit_ports {
     };
 }
 
-/// `loom.logic.to-bits`: a number from 0 to 1 as one gate per bit.
+/// `core.logic.to-bits`: a number from 0 to 1 as one gate per bit.
 pub static TO_BITS: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.to-bits",
+    id: "core.logic.to-bits",
     version: 1,
     name: "Number to Bits",
     category: "Logic",
@@ -145,7 +145,7 @@ pub static TO_BITS: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.logic.to-bits`: the last finite input, clamped, held
+/// State for `core.logic.to-bits`: the last finite input, clamped, held
 /// through an input that is not finite and quantised at the current `bits`.
 #[derive(Clone)]
 pub(crate) struct ToBits {
@@ -210,9 +210,9 @@ impl Module for ToBits {
     }
 }
 
-/// `loom.logic.from-bits`: one gate per bit as a number from 0 to 1.
+/// `core.logic.from-bits`: one gate per bit as a number from 0 to 1.
 pub static FROM_BITS: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.from-bits",
+    id: "core.logic.from-bits",
     version: 1,
     name: "Bits to Number",
     category: "Logic",
@@ -247,7 +247,7 @@ pub static FROM_BITS: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.logic.from-bits`: each bit input's gate, read with
+/// State for `core.logic.from-bits`: each bit input's gate, read with
 /// hysteresis (ADR-0068).
 #[derive(Clone)]
 pub(crate) struct FromBits {

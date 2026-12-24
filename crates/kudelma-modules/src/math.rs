@@ -55,9 +55,9 @@ pub const WIDE_RANGES: &[ParamRange] = &[
 /// safe, and fits pitch and audio (control-ranges.md, Open points).
 pub const DEFAULT_RANGE: ParamRange = ParamRange::new(-1.0, 1.0);
 
-/// `loom.math.add`: `a + b`, with no parameter (ADR-0072).
+/// `core.math.add`: `a + b`, with no parameter (ADR-0072).
 pub static ADD: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.math.add",
+    id: "core.math.add",
     version: 1,
     name: "Add",
     category: "Math",
@@ -128,10 +128,10 @@ impl Module for Add {
     }
 }
 
-/// `loom.math.multiply`: `a * b`, with no parameter (ADR-0072). An unconnected
+/// `core.math.multiply`: `a * b`, with no parameter (ADR-0072). An unconnected
 /// `b` counts as 1.
 pub static MUL: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.math.multiply",
+    id: "core.math.multiply",
     version: 1,
     name: "Multiply",
     category: "Math",
@@ -212,9 +212,9 @@ impl Module for Mul {
     }
 }
 
-/// `loom.math.subtract`: `a - b`.
+/// `core.math.subtract`: `a - b`.
 pub static SUB: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.math.subtract",
+    id: "core.math.subtract",
     version: 1,
     name: "Subtract",
     category: "Math",
@@ -288,11 +288,11 @@ impl Module for Sub {
 /// Divisors with a magnitude at or below this give 0, not infinity.
 const DIVISOR_FLOOR: f32 = 1e-9;
 
-/// `loom.math.divide`: `a / b`. An unconnected `b` counts as 1, and a `b` near
+/// `core.math.divide`: `a / b`. An unconnected `b` counts as 1, and a `b` near
 /// zero gives 0, because cables are never clipped (ADR-0007) and infinity
 /// would reach every module downstream.
 pub static DIV: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.math.divide",
+    id: "core.math.divide",
     version: 1,
     name: "Divide",
     category: "Math",
@@ -446,9 +446,9 @@ impl Module for Div {
     }
 }
 
-/// `loom.math.constant`: a fixed value, set by a parameter.
+/// `core.math.constant`: a fixed value, set by a parameter.
 pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.math.constant",
+    id: "core.math.constant",
     version: 1,
     name: "Constant",
     category: "Math",
@@ -553,9 +553,9 @@ const CONVERT_CEIL_HZ: f32 = 1.0e9;
 /// Highest pitch converted to Hz, so a huge input cannot make infinity.
 const CONVERT_CEIL_PITCH: f32 = 1.0;
 
-/// `loom.math.convert` (MT-MATH-03): converts one unit to another.
+/// `core.math.convert` (MT-MATH-03): converts one unit to another.
 pub static CONVERT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.math.convert",
+    id: "core.math.convert",
     version: 1,
     name: "Convert",
     category: "Math",
@@ -686,9 +686,9 @@ impl Module for Convert {
     }
 }
 
-/// `loom.pitch.constant` (MT-LEVEL-01): a fixed pitch, set in semitones.
+/// `core.pitch.constant` (MT-LEVEL-01): a fixed pitch, set in semitones.
 pub static PITCH_CONSTANT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.pitch.constant",
+    id: "core.pitch.constant",
     version: 1,
     name: "Pitch Constant",
     category: "Pitch",

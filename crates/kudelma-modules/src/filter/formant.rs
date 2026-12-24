@@ -1,4 +1,4 @@
-//! `loom.filter.formant`: Formant (MT-FILTER-08), a few peaks spread
+//! `core.filter.formant`: Formant (MT-FILTER-08), a few peaks spread
 //! evenly around a centre frequency, for the coloured body of a voice. Spec:
 //! `docs/design/filters.md`, Formant. Each peak is a matched bell from
 //! [`kudelma_dsp::filter::eq`], and the peaks run in series.
@@ -45,9 +45,9 @@ const MOST_Q: f32 = 20.0;
 /// under it (filters.md, rule 53).
 const RANGE_DB: [f32; 2] = [-27.0, 3.0];
 
-/// `loom.filter.formant`.
+/// `core.filter.formant`.
 pub static FORMANT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.formant",
+    id: "core.filter.formant",
     version: 1,
     name: "Formant",
     category: "Filter",
@@ -543,7 +543,7 @@ impl TrimKey {
     }
 }
 
-/// State for `loom.filter.formant`: one channel.
+/// State for `core.filter.formant`: one channel.
 #[derive(Clone)]
 struct Formant {
     sample_rate: f32,

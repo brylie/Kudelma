@@ -4,13 +4,13 @@ use kudelma_core::{
     Channels, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortSpec, SignalType, output_index, param_index,
 };
 
-/// `loom.route.one-sample-delay`: delays its input by exactly one sample.
+/// `core.route.one-sample-delay`: delays its input by exactly one sample.
 ///
 /// Put one in a feedback loop to choose where the loop's delay sits. A loop
 /// without one gets a delay inserted automatically (ADR-0002). See
 /// `docs/learn/feedback-loops.md`.
 pub static UNIT_DELAY: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.route.one-sample-delay",
+    id: "core.route.one-sample-delay",
     version: 1,
     name: "1-Sample Delay",
     category: "Route",
@@ -42,9 +42,9 @@ pub static UNIT_DELAY: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// `loom.io.audio-out`: sends audio to the speakers or host.
+/// `core.io.audio-out`: sends audio to the speakers or host.
 pub static AUDIO_OUT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.io.audio-out",
+    id: "core.io.audio-out",
     version: 1,
     name: "Audio Out",
     category: "I/O",
@@ -68,9 +68,9 @@ pub static AUDIO_OUT: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// `loom.io.audio-in`: brings the selected input pair into a patch.
+/// `core.io.audio-in`: brings the selected input pair into a patch.
 pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.io.audio-in",
+    id: "core.io.audio-in",
     version: 1,
     name: "Audio In",
     category: "I/O",

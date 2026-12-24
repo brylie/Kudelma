@@ -22,15 +22,15 @@ const HOST: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Host"),
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.osc.saw@1", position: Some((240.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}, position: Some((870.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"decay": 0.4}, position: Some((240.0, 180.0))),
-        PatchModule(id: 6, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}, position: Some((645.0, 180.0))),
-        PatchModule(id: 7, kind: "loom.mod.envelope@1", position: Some((240.0, 435.0))),
-        PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.3}, position: Some((1095.0, 405.0))),
-        PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((1320.0, 405.0))),
-        PatchModule(id: 10, kind: "loom.clock.transport@1", position: Some((0.0, 285.0))),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.saw@1", position: Some((240.0, 0.0))),
+        PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}, position: Some((870.0, 0.0))),
+        PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"decay": 0.4}, position: Some((240.0, 180.0))),
+        PatchModule(id: 6, kind: "core.level.factor-offset@1", params: {"factor": 0.3}, position: Some((645.0, 180.0))),
+        PatchModule(id: 7, kind: "core.mod.envelope@1", position: Some((240.0, 435.0))),
+        PatchModule(id: 8, kind: "core.level.amplifier@1", params: {"gain": 0.3}, position: Some((1095.0, 405.0))),
+        PatchModule(id: 9, kind: "core.io.audio-out@1", position: Some((1320.0, 405.0))),
+        PatchModule(id: 10, kind: "core.clock.transport@1", position: Some((0.0, 285.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (3, "pitch")),
@@ -369,7 +369,7 @@ fn a_group_adds_no_slot_row_for_its_roles() {
     let path = dir.0.join("Bass voice.ron");
     save_selection(ui.app_mut(), &VOICE, &path);
     let mut file = Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    file.roles = vec!["loom.role.voice@1".to_string()];
+    file.roles = vec!["core.role.voice@1".to_string()];
     std::fs::write(&path, file.to_ron().unwrap()).unwrap();
     let voice_row = |ui: &mut Ui| {
         ui.app_mut().refresh_library_items();
@@ -577,7 +577,7 @@ fn both_saves_say_what_they_save() {
 fn a_renamed_tile_starts_the_dialog_under_its_name() {
     let dir = TempDir::new("group-label");
     let text = r#"Patch(version: 1, modules: [
-        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}, label: Some("Bass filter"), position: Some((0.0, 0.0))),
+        PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}, label: Some("Bass filter"), position: Some((0.0, 0.0))),
     ])"#;
     let mut app = app_with(text, &dir.0);
     let _ = fake::asked();
@@ -709,7 +709,7 @@ fn saved_with_audio(dir: &TempDir) -> (App, PathBuf, usize) {
     let instance = *app.session.selection.iter().next().unwrap();
     let _ = app.send(Message::MakeSlot {
         module: 3,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(ModuleId(3)).unwrap().0;
     assert_eq!(playing(&app, frames), 3);
@@ -792,13 +792,13 @@ const LAYERED: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.osc.sine@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 1, kind: "core.osc.sine@1", position: Some((0.0, 0.0))),
             ],
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
     ],
 )"#;
 
@@ -865,7 +865,7 @@ fn a_group_holding_a_link_to_the_open_file_is_refused() {
 #[test]
 fn a_group_insert_says_a_range_that_was_not_kept() {
     let dir = TempDir::new("group-range");
-    let module = r#"PatchModule(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})"#;
+    let module = r#"PatchModule(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})"#;
     let path = dir.0.join("Wide.ron");
     std::fs::write(
         &path,
@@ -900,7 +900,7 @@ fn a_group_saved_without_its_audio_says_so() {
     let dir = TempDir::new("group-no-audio");
     let text = r#"Patch(version: 1, modules: [
         PatchModule(id: 1, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/gone.flac")}, position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.osc.saw@1", position: Some((240.0, 0.0))),
+        PatchModule(id: 2, kind: "core.osc.saw@1", position: Some((240.0, 0.0))),
         PatchModule(id: 3, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/also-gone.flac")}, position: Some((480.0, 0.0))),
     ])"#;
     let mut ui = Ui::with_app(app_with(text, &dir.0));

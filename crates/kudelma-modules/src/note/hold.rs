@@ -23,10 +23,10 @@ use kudelma_dsp::voice::{MAX_VOICES, Note, NoteId};
 /// The most notes the list keeps (note effects, Note hold).
 pub(crate) const HELD: usize = 32;
 
-/// `loom.note.hold` (MT-NOTE-06): sets or scales note lengths, or keeps notes
+/// `core.note.hold` (MT-NOTE-06): sets or scales note lengths, or keeps notes
 /// sounding after their keys.
 pub static HOLD: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.note.hold",
+    id: "core.note.hold",
     version: 1,
     name: "Note Hold",
     category: "Note",

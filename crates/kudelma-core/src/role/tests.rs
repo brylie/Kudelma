@@ -69,7 +69,7 @@ fn a_missing_required_port_is_named() {
     let fills = FillsRole::of(&FILTER);
     assert_eq!(
         fills.check(&LOWPASS),
-        Err("role loom.role.filter@1 needs output `out`; the module has none".to_string())
+        Err("role core.role.filter@1 needs output `out`; the module has none".to_string())
     );
 }
 
@@ -84,7 +84,7 @@ fn a_missing_required_parameter_is_named() {
     // `in` is audio, not a gate: the first mismatch is the input's kind.
     assert_eq!(
         fills.check(&LOWPASS),
-        Err("role loom.role.envelope@1: input `gate` carries Audio, not Gate".to_string())
+        Err("role core.role.envelope@1: input `gate` carries Audio, not Gate".to_string())
     );
     let mismatches = ENVELOPE.mismatches(
         |_| Some(SignalType::Gate),
@@ -112,7 +112,7 @@ fn a_parameter_of_another_kind_is_refused() {
     };
     assert_eq!(
         wrong_unit.check(&LOWPASS),
-        Err("role loom.role.filter@1: parameter `cutoff` is in no unit, not Hz".to_string())
+        Err("role core.role.filter@1: parameter `cutoff` is in no unit, not Hz".to_string())
     );
     let whole = MODULATOR.mismatches(
         |_| None,
@@ -138,7 +138,7 @@ fn bad_maps_are_refused() {
     };
     assert_eq!(
         missing_own.check(&LOWPASS),
-        Err("role loom.role.filter@1 maps output `out` to `highpass`, which the module does not have".to_string())
+        Err("role core.role.filter@1 maps output `out` to `highpass`, which the module does not have".to_string())
     );
     let missing_role = FillsRole {
         outputs: &[("out", "lowpass")],
@@ -147,7 +147,7 @@ fn bad_maps_are_refused() {
     };
     assert_eq!(
         missing_role.check(&LOWPASS),
-        Err("role loom.role.filter@1 has no parameter `gain` to map".to_string())
+        Err("role core.role.filter@1 has no parameter `gain` to map".to_string())
     );
     let doubled = FillsRole {
         outputs: &[("out", "lowpass")],
@@ -156,7 +156,7 @@ fn bad_maps_are_refused() {
     };
     assert_eq!(
         doubled.check(&LOWPASS),
-        Err("role loom.role.filter@1 maps two parameters onto `cutoff`".to_string())
+        Err("role core.role.filter@1 maps two parameters onto `cutoff`".to_string())
     );
 }
 
@@ -208,7 +208,7 @@ fn a_map_onto_another_role_names_own_name_is_refused() {
     };
     assert_eq!(
         fills.check(&TWO),
-        Err("role loom.role.filter@1 maps two parameters onto `resonance`".to_string())
+        Err("role core.role.filter@1 maps two parameters onto `resonance`".to_string())
     );
 }
 
@@ -219,7 +219,7 @@ fn a_map_onto_another_role_names_own_name_is_refused() {
 #[test]
 fn filter_shaper_and_effect_are_the_thru_roles() {
     let thru: Vec<&str> = roles::ALL.iter().filter(|r| r.thru).map(|r| r.id).collect();
-    assert_eq!(thru, ["loom.role.filter", "loom.role.shaper", "loom.role.effect"]);
+    assert_eq!(thru, ["core.role.filter", "core.role.shaper", "core.role.effect"]);
     for role in roles::ALL {
         if role.thru {
             assert!(role.can_be_thru(), "{}", role.id);

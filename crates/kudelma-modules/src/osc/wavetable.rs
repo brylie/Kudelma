@@ -1,4 +1,4 @@
-//! `loom.osc.wavetable`: an oscillator that reads a wavetable, band-limited
+//! `core.osc.wavetable`: an oscillator that reads a wavetable, band-limited
 //! by its levels (`docs/design/wavetables.md`).
 //!
 //! It has the oscillators' own phase, phase cable, and `phase_mod`, but no
@@ -16,9 +16,9 @@ use kudelma_core::{FillsRole, roles};
 use kudelma_dsp::wavetable::reader::Reader;
 use kudelma_rt::Smoothed;
 
-/// `loom.osc.wavetable`: a wavetable at its pitch, or read from a phase cable.
+/// `core.osc.wavetable`: a wavetable at its pitch, or read from a phase cable.
 pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.osc.wavetable",
+    id: "core.osc.wavetable",
     version: 1,
     name: "Wavetable",
     category: "Oscillator",
@@ -97,7 +97,7 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
-/// State for `loom.osc.wavetable`.
+/// State for `core.osc.wavetable`.
 #[derive(Clone)]
 struct Wavetable {
     phase: PitchedPhase,

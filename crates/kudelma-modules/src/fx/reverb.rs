@@ -215,9 +215,9 @@ const fn percent(
     .smooth(smooth)
 }
 
-/// `loom.fx.reverb`: the reverb.
+/// `core.fx.reverb`: the reverb.
 pub static REVERB: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.fx.reverb",
+    id: "core.fx.reverb",
     version: 2,
     name: "Reverb",
     category: "Effect",
@@ -497,7 +497,7 @@ struct State {
     edge: Edge,
 }
 
-/// Runtime state for `loom.fx.reverb`.
+/// Runtime state for `core.fx.reverb`.
 pub(crate) struct Reverb {
     rate: f64,
     /// The coefficient of each of the glide's two one-poles.

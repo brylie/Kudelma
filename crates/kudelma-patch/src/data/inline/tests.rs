@@ -447,7 +447,7 @@ fn data_that_cannot_be_shown_is_told() {
 #[test]
 fn a_file_in_a_slot_of_built_in_tables_is_kept_and_told() {
     let entry = "\"table\": Buffer(file: \"a.audio/pad.flac\")";
-    let text = format!("Patch(version: 1, modules: [(id: 4, kind: \"loom.osc.wavetable@1\", data: {{{entry}}})])");
+    let text = format!("Patch(version: 1, modules: [(id: 4, kind: \"core.osc.wavetable@1\", data: {{{entry}}})])");
     let mut patch = Patch::from_ron(&text).unwrap();
     let issues = patch.fit_data(&registry());
     assert_eq!(
@@ -547,7 +547,7 @@ fn held_parts_and_sub_patches_are_cut_too() {
     };
     let mut slot = PatchModule::new(7, crate::SLOT_KIND);
     slot.slot = Some(Slot {
-        role: "loom.role.source@1".into(),
+        role: "core.role.source@1".into(),
         part: None,
         held: BTreeMap::from([(
             PartKey::Module(test_modules::SEQUENCE.kind()),
@@ -696,7 +696,7 @@ fn a_patch_past_the_room_for_values_opens_whole() {
 /// A patch with one Scale and Tuning module whose `data` map is `entries`.
 fn scale_and_tuning(entries: &str) -> Patch {
     Patch::from_ron(&format!(
-        "Patch(version: 1, modules: [(id: 3, kind: \"loom.pitch.scale@1\", data: {{{entries}}})])"
+        "Patch(version: 1, modules: [(id: 3, kind: \"core.pitch.scale@1\", data: {{{entries}}})])"
     ))
     .unwrap()
 }

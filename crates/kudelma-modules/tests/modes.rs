@@ -46,10 +46,10 @@ fn sine_member(key: &str, name: &str, octave: f32, gain: f32) -> String {
         r#""{key}": SubPatch(
             metadata: Metadata(name: "{name}"),
             modules: [
-                PatchModule(id: 1, kind: "loom.phase.generator@1", params: {{"octave": {octave}}}),
-                PatchModule(id: 2, kind: "loom.osc.sine@1"),
-                PatchModule(id: 3, kind: "loom.level.amplifier@1", params: {{"gain": {gain}}}),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.phase.generator@1", params: {{"octave": {octave}}}),
+                PatchModule(id: 2, kind: "core.osc.sine@1"),
+                PatchModule(id: 3, kind: "core.level.amplifier@1", params: {{"gain": {gain}}}),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "phase"), to: (2, "phase")),
@@ -71,9 +71,9 @@ fn patch(outer: &str, members: &str, instance: &str) -> String {
         {members}
     }},
     modules: [
-        PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("outer"){instance}),
-        PatchModule(id: 9, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 10, kind: "loom.clock.transport@1"),
+        PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("outer"){instance}),
+        PatchModule(id: 9, kind: "core.io.audio-out@1"),
+        PatchModule(id: 10, kind: "core.clock.transport@1"),
     ],
     cables: [PatchCable(from: (7, "out"), to: (9, "in"))],
 )"#
@@ -88,8 +88,8 @@ fn two_members(mode: &str) -> String {
             mode: {mode},
             members: [1, 2],
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("a")),
-                PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("b")),
+                PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("a")),
+                PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("b")),
             ],
         ),"#
     )
@@ -133,8 +133,8 @@ fn constant_member(key: &str, value: f32) -> String {
         r#""{key}": SubPatch(
             metadata: Metadata(name: "{key}"),
             modules: [
-                PatchModule(id: 1, kind: "loom.math.constant@1", params: {{"value": {value}}}),
-                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.math.constant@1", params: {{"value": {value}}}),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
         ),"#
@@ -145,8 +145,8 @@ fn constant_member(key: &str, value: f32) -> String {
 fn audio_member(key: &str, value: f32) -> String {
     constant_member(key, value)
         .replace(
-            r#"PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),"#,
-            r#"PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")), PatchModule(id: 3, kind: "loom.math.multiply@1"),"#,
+            r#"PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),"#,
+            r#"PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")), PatchModule(id: 3, kind: "core.math.multiply@1"),"#,
         )
         .replace(
             r#"cables: [PatchCable(from: (1, "out"), to: (2, "in"))],"#,
@@ -233,8 +233,8 @@ fn stack(fields: &str) -> String {
             mode: Stack,
             {fields}
             modules: [
-                PatchModule(id: 1, kind: "loom.math.constant@1", params: {{"value": 0.2}}),
-                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.math.constant@1", params: {{"value": 0.2}}),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
             exposed: [Exposed(name: "value", module: 1, param: "value")],
@@ -247,8 +247,8 @@ fn stack(fields: &str) -> String {
 fn audio_stack(fields: &str) -> String {
     stack(fields)
         .replace(
-            r#"PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),"#,
-            r#"PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")), PatchModule(id: 3, kind: "loom.math.multiply@1"),"#,
+            r#"PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),"#,
+            r#"PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")), PatchModule(id: 3, kind: "core.math.multiply@1"),"#,
         )
         .replace(
             r#"cables: [PatchCable(from: (1, "out"), to: (2, "in"))],"#,
@@ -646,7 +646,7 @@ fn refused_member_removal_keeps_both_output_mixers() {
         constant_member(key, value)
             .replace(
                 "label: Some(\"out\")),",
-                "label: Some(\"out\")), PatchModule(id: 3, kind: \"loom.struct.output@1\", label: Some(\"aux\")),",
+                "label: Some(\"out\")), PatchModule(id: 3, kind: \"core.struct.output@1\", label: Some(\"aux\")),",
             )
             .replace(
                 "to: (2, \"in\"))]",

@@ -277,7 +277,7 @@ SEAMS = {
     "Thread spawns": re.compile(r"\bthread::spawn\b|\bthread::Builder\b"),
     "Temp-directory helpers in tests (`process::id()`)": re.compile(r"process::id\(\)"),
     "Message text matched by substring (`.contains(\"...\")`)": re.compile(r"\.contains\(\"[^\"]*[a-z ]{6,}"),
-    "Transport found by id string": re.compile(r"\bTRANSPORT_MODULE\b|\"loom\.clock\.transport\""),
+    "Transport found by id string": re.compile(r"\bTRANSPORT_MODULE\b|\"core\.clock\.transport\""),
     "`Box::from_raw`": re.compile(r"Box::from_raw"),
 }
 

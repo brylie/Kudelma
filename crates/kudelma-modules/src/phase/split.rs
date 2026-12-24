@@ -24,9 +24,9 @@ const fn phase_output(name: &'static str, label: &'static str, description: &'st
     }
 }
 
-/// `loom.phase.split`: one phase for each equal part of a cycle.
+/// `core.phase.split`: one phase for each equal part of a cycle.
 pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.split",
+    id: "core.phase.split",
     version: 1,
     name: "Phase Split",
     category: "Phase",
@@ -144,7 +144,7 @@ fn parts(value: f32) -> usize {
     (value.round().max(2.0) as usize).min(PARTS_MAX)
 }
 
-/// State for `loom.phase.split`: only its setting. The outputs come from
+/// State for `core.phase.split`: only its setting. The outputs come from
 /// the input frame by frame.
 #[derive(Clone)]
 struct PhaseSplit {

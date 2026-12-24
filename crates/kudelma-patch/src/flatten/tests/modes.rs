@@ -213,8 +213,8 @@ fn stereo_spread_adds_a_stereo_sum() {
 #[test]
 fn seeds_differ_per_copy() {
     let text = voice_with(r#"mode: Stack, copies: 3,"#).replace(
-        r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),"#,
-        r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}), PatchModule(id: 8, kind: "loom.osc.noise@1", params: {"seed": 65535.0}),"#,
+        r#"PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),"#,
+        r#"PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}), PatchModule(id: 8, kind: "core.osc.noise@1", params: {"seed": 65535.0}),"#,
     );
     let (flat, ids) = flatten(&text);
     let seeds: Vec<f32> = [vec![7, 8], vec![7, COPY_STEP + 1, 8], vec![7, COPY_STEP + 2, 8]]
@@ -258,10 +258,10 @@ const MEMBERS: &str = r#"
         "a": SubPatch(
             metadata: Metadata(name: "Saw"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
-                PatchModule(id: 2, kind: "loom.phase.generator@1"),
-                PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 4, kind: "loom.osc.sine@1"),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
+                PatchModule(id: 2, kind: "core.phase.generator@1"),
+                PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 4, kind: "core.osc.sine@1"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -272,10 +272,10 @@ const MEMBERS: &str = r#"
         "b": SubPatch(
             metadata: Metadata(name: "Clock"),
             modules: [
-                PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.25}),
-                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("trig")),
-                PatchModule(id: 4, kind: "loom.clock.clock@2"),
+                PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.25}),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 3, kind: "core.struct.output@1", label: Some("trig")),
+                PatchModule(id: 4, kind: "core.clock.clock@2"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
@@ -295,17 +295,17 @@ fn members_patch(mode: &str, instance: &str) -> String {
             mode: {mode},
             members: [1, 2],
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("a")),
-                PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("b")),
+                PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("a")),
+                PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("b")),
             ],
         ),{MEMBERS}
     }},
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("layer"){instance}),
-        PatchModule(id: 9, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 11, kind: "loom.mod.lfo@1"),
-        PatchModule(id: 12, kind: "loom.math.multiply@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("layer"){instance}),
+        PatchModule(id: 9, kind: "core.io.audio-out@1"),
+        PatchModule(id: 11, kind: "core.mod.lfo@1"),
+        PatchModule(id: 12, kind: "core.math.multiply@1"),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (7, "pitch")),
@@ -387,7 +387,7 @@ fn a_layer_of_one_member_adds_nothing() {
     let text = members_patch("Layer", "")
         .replace("members: [1, 2],", "members: [1],")
         .replace(
-            r#"                PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("b")),
+            r#"                PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("b")),
 "#,
             "",
         )

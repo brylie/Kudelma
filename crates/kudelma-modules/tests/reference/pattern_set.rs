@@ -1,7 +1,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `loom.pattern.escape-time`: the probe sweeps across
+/// Reference render for `core.pattern.escape-time`: the probe sweeps across
 /// the Mandelbrot set's edge at 2,000 steps per second, so Count, Escape,
 /// and the orbit all move. Only `+`, `-`, and `*` on the orbit, so every
 /// platform gives the same bits (living-systems.md, shared rule 1).

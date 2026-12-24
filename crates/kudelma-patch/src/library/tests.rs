@@ -16,14 +16,14 @@ const ARP: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Arp", authors: ["Ada"]),
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("gate"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 200.0))),
-        PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.osc.sine@1", position: Some((200.0, 100.0))),
-        PatchModule(id: 5, kind: "loom.level.amplifier@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("out"), position: Some((600.0, 0.0))),
-        PatchModule(id: 7, kind: "loom.pitch.scale@1", position: Some((0.0, 300.0))),
-        PatchModule(id: 8, kind: "loom.phase.generator@1", position: Some((200.0, 300.0))),
+        PatchModule(id: 1, kind: "core.struct.input@1", label: Some("gate"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.clock.transport@1", position: Some((0.0, 200.0))),
+        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((200.0, 0.0))),
+        PatchModule(id: 4, kind: "core.osc.sine@1", position: Some((200.0, 100.0))),
+        PatchModule(id: 5, kind: "core.level.amplifier@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 6, kind: "core.struct.output@1", label: Some("out"), position: Some((600.0, 0.0))),
+        PatchModule(id: 7, kind: "core.pitch.scale@1", position: Some((0.0, 300.0))),
+        PatchModule(id: 8, kind: "core.phase.generator@1", position: Some((200.0, 300.0))),
     ],
     cables: [
         PatchCable(from: (2, "beat_phase"), to: (3, "phase")),
@@ -50,11 +50,11 @@ const VOICE: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Voice"),
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
-        PatchModule(id: 2, kind: "loom.phase.generator@1"),
-        PatchModule(id: 3, kind: "loom.osc.sine@1"),
-        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
-        PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
+        PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
+        PatchModule(id: 2, kind: "core.phase.generator@1"),
+        PatchModule(id: 3, kind: "core.osc.sine@1"),
+        PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
+        PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out")),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -75,11 +75,11 @@ const LINKED: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
-                PatchModule(id: 2, kind: "loom.phase.generator@1"),
-                PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.9}),
-                PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
+                PatchModule(id: 2, kind: "core.phase.generator@1"),
+                PatchModule(id: 3, kind: "core.osc.sine@1"),
+                PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.9}),
+                PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -95,10 +95,10 @@ const LINKED: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"gain": 0.25, "tune": 0.2}),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 4, kind: "loom.clock.transport@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"gain": 0.25, "tune": 0.2}),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 4, kind: "core.clock.transport@1"),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),
@@ -678,7 +678,7 @@ fn patch_wide_kinds() {
     assert!(is_patch_wide(&registry(), &transport::TRANSPORT.kind()));
     // Kept as text (ADR-0080): a version no module has, on purpose.
     // ast-grep-ignore: module-id-literal
-    assert!(is_patch_wide(&registry(), "loom.clock.transport@7"));
+    assert!(is_patch_wide(&registry(), "core.clock.transport@7"));
     assert!(is_patch_wide(&registry(), SCALE_MODULE));
     assert!(!is_patch_wide(&registry(), &osc::SINE.kind()));
     assert!(!is_patch_wide(&registry(), INPUT_KIND));
@@ -769,8 +769,8 @@ fn refresh_drops_an_enclosing_exposure_of_a_name_the_file_no_longer_has() {
             "rack": SubPatch(
                 metadata: Metadata(name: "Rack"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"gain": 0.3}),
-                    PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                    PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"gain": 0.3}),
+                    PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
                 exposed: [Exposed(name: "gain", module: 1, param: "gain")],
@@ -778,11 +778,11 @@ fn refresh_drops_an_enclosing_exposure_of_a_name_the_file_no_longer_has() {
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
-                    PatchModule(id: 2, kind: "loom.phase.generator@1"),
-                    PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                    PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.9}),
-                    PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
+                    PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
+                    PatchModule(id: 2, kind: "core.phase.generator@1"),
+                    PatchModule(id: 3, kind: "core.osc.sine@1"),
+                    PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.9}),
+                    PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [
                     PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -795,9 +795,9 @@ fn refresh_drops_an_enclosing_exposure_of_a_name_the_file_no_longer_has() {
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("rack"), params: {"gain": 0.1}),
-            PatchModule(id: 2, kind: "loom.io.audio-out@1"),
-            PatchModule(id: 3, kind: "loom.clock.transport@1"),
+            PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("rack"), params: {"gain": 0.1}),
+            PatchModule(id: 2, kind: "core.io.audio-out@1"),
+            PatchModule(id: 3, kind: "core.clock.transport@1"),
         ],
         cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
         midi: [PatchMidiMapping(target: (1, "gain"), channel: 0, controller: 7)],
@@ -838,27 +838,27 @@ fn refresh_drops_what_used_a_name_that_became_a_display() {
             "rack": SubPatch(
                 metadata: Metadata(name: "Rack"),
                 modules: [
-                    PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"Level": 0.3}),
+                    PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"Level": 0.3}),
                 ],
                 exposed: [Exposed(name: "Level", module: 1, param: "Level")],
             ),
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 1, kind: "loom.mod.envelope@1")],
+                modules: [PatchModule(id: 1, kind: "core.mod.envelope@1")],
                 exposed: [Exposed(name: "Level", module: 1, param: "sustain")],
                 library: Some("Voices/Voice.ron"),
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("rack"), params: {"Level": 0.1}),
-            PatchModule(id: 2, kind: "loom.clock.transport@1"),
+            PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("rack"), params: {"Level": 0.1}),
+            PatchModule(id: 2, kind: "core.clock.transport@1"),
         ],
         midi: [PatchMidiMapping(target: (1, "Level"), channel: 0, controller: 7)],
     )"#;
     let file = r#"Patch(
         version: 1,
         metadata: Metadata(name: "Voice"),
-        modules: [PatchModule(id: 1, kind: "loom.mod.envelope@1")],
+        modules: [PatchModule(id: 1, kind: "core.mod.envelope@1")],
         exposed: [Exposed(name: "Level", module: 1, display: "level")],
     )"#;
     let mut nested = patch(text);
@@ -893,25 +893,25 @@ fn refresh_drops_the_spread_of_an_enclosing_exposure_that_went() {
                 mode: Stack,
                 copies: 3,
                 spread: {"gain": 0.5},
-                modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"))],
+                modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"))],
                 exposed: [Exposed(name: "gain", module: 1, param: "gain")],
             ),
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 4, kind: "loom.level.amplifier@1")],
+                modules: [PatchModule(id: 4, kind: "core.level.amplifier@1")],
                 exposed: [Exposed(name: "gain", module: 4, param: "gain")],
                 library: Some("Voices/Voice.ron"),
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("stack")),
-            PatchModule(id: 2, kind: "loom.clock.transport@1"),
+            PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("stack")),
+            PatchModule(id: 2, kind: "core.clock.transport@1"),
         ],
     )"#;
     let file = r#"Patch(
         version: 1,
         metadata: Metadata(name: "Voice"),
-        modules: [PatchModule(id: 4, kind: "loom.level.amplifier@1")],
+        modules: [PatchModule(id: 4, kind: "core.level.amplifier@1")],
         exposed: [Exposed(name: "level", module: 4, param: "gain")],
     )"#;
     let mut nested = patch(text);
@@ -935,11 +935,11 @@ fn an_unsettled_library_panel_gives_no_second_note() {
         metadata: Metadata(name: "Outer"),
         subpatches: {"in": SubPatch(
             metadata: Metadata(name: "Inner"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
+            modules: [PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128})],
             exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
             panel: Some(Panel(widgets: [Widget(kind: Theremin, at: (-4, 900), bind: "Cutoff")])),
         )},
-        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("in"))],
+        modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("in"))],
         exposed: [Exposed(name: "Tone", module: 1, param: "Cutoff")],
         panel: Some(Panel(widgets: [Widget(kind: Light, bind: "Lost")])),
     )"#;
@@ -948,8 +948,8 @@ fn an_unsettled_library_panel_gives_no_second_note() {
             version: 1,
             subpatches: {"outer": SubPatch(metadata: Metadata(name: "Outer"), library: Some("Outer.ron"))},
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("outer")),
-                PatchModule(id: 2, kind: "loom.clock.transport@1"),
+                PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("outer")),
+                PatchModule(id: 2, kind: "core.clock.transport@1"),
             ],
         )"#,
     );
@@ -986,20 +986,20 @@ fn a_refresh_settles_the_panels_around_it() {
             subpatches: {
                 "in": SubPatch(
                     metadata: Metadata(name: "Inner"),
-                    modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
+                    modules: [PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128})],
                     exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
                     library: Some("Inner.ron"),
                 ),
                 "out": SubPatch(
                     metadata: Metadata(name: "Outer"),
-                    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("in"))],
+                    modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("in"))],
                     exposed: [Exposed(name: "Tone", module: 1, param: "Cutoff")],
                     panel: Some(Panel(size: (3, 3), widgets: [Widget(kind: Knob, bind: "Tone")])),
                 ),
             },
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("out")),
-                PatchModule(id: 2, kind: "loom.clock.transport@1"),
+                PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("out")),
+                PatchModule(id: 2, kind: "core.clock.transport@1"),
             ],
         )"#,
     );
@@ -1053,8 +1053,8 @@ fn a_panel_travels_between_a_file_and_a_definition() {
 fn from_patch_leaves_out_the_items_of_what_stays_behind() {
     let file = patch(
         r#"Patch(version: 1, metadata: Metadata(name: "Timed"), modules: [
-            PatchModule(id: 1, kind: "loom.clock.transport@1"),
-            PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
+            PatchModule(id: 1, kind: "core.clock.transport@1"),
+            PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         ],
         exposed: [
             Exposed(name: "Tempo", module: 1, param: "tempo"),
@@ -1086,8 +1086,8 @@ fn from_patch_leaves_out_the_items_of_what_stays_behind() {
 #[test]
 fn a_refresh_settles_the_front_panel() {
     let file = r#"Patch(version: 1, metadata: Metadata(name: "Inner"), modules: [
-            PatchModule(id: 1, kind: "loom.clock.transport@1"),
-            PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
+            PatchModule(id: 1, kind: "core.clock.transport@1"),
+            PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         ],
         exposed: [
             Exposed(name: "Tempo", module: 1, param: "tempo"),
@@ -1099,14 +1099,14 @@ fn a_refresh_settles_the_front_panel() {
             subpatches: {
                 "in": SubPatch(
                     metadata: Metadata(name: "Inner"),
-                    modules: [PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
+                    modules: [PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128})],
                     exposed: [Exposed(name: "Cutoff", module: 2, param: "cutoff")],
                     library: Some("Inner.ron"),
                 ),
             },
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("in")),
-                PatchModule(id: 2, kind: "loom.clock.transport@1"),
+                PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("in")),
+                PatchModule(id: 2, kind: "core.clock.transport@1"),
             ],
             exposed: [Exposed(name: "Tone", module: 1, param: "Cutoff")],
             panel: Some(Panel(size: (3, 3), widgets: [Widget(kind: Knob, bind: "Tone")])),
@@ -1143,22 +1143,22 @@ fn a_refresh_leaves_what_another_sub_patch_uses() {
     let copy = |name: &str, gain: f32| {
         format!(
             "\"{name}\": SubPatch(metadata: Metadata(name: \"{name}\"), library: Some(\"{name}.ron\"), modules: [\
-             (id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"shared\")), \
-             (id: 2, kind: \"loom.level.amplifier@1\", params: {{\"gain\": {gain}}})])"
+             (id: 1, kind: \"core.struct.subpatch@1\", subpatch: Some(\"shared\")), \
+             (id: 2, kind: \"core.level.amplifier@1\", params: {{\"gain\": {gain}}})])"
         )
     };
     let text = format!(
         "Patch(version: 1, subpatches: {{{}, {}, \"shared\": SubPatch(metadata: Metadata(name: \"Shared\"), \
-         modules: [(id: 1, kind: \"loom.osc.sine@1\")])}}, modules: [\
-         (id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"a\")), \
-         (id: 2, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"b\"))])",
+         modules: [(id: 1, kind: \"core.osc.sine@1\")])}}, modules: [\
+         (id: 1, kind: \"core.struct.subpatch@1\", subpatch: Some(\"a\")), \
+         (id: 2, kind: \"core.struct.subpatch@1\", subpatch: Some(\"b\"))])",
         copy("a", 0.5),
         copy("b", 0.5)
     );
     let item = |name: &str| {
         format!(
             "Patch(version: 1, metadata: Metadata(name: \"{name}\"), modules: [\
-             (id: 2, kind: \"loom.level.amplifier@1\", params: {{\"gain\": 0.25}})])"
+             (id: 2, kind: \"core.level.amplifier@1\", params: {{\"gain\": 0.25}})])"
         )
     };
     let refreshed = |names: &[&str]| {
@@ -1402,13 +1402,13 @@ fn refresh_says_once_that_data_became_the_default() {
 #[test]
 fn a_refresh_of_many_links_takes_few_steps() {
     const LINKS: u32 = 2_000;
-    let item = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.subpatch@1", subpatch: Some("core"))],
+    let item = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.subpatch@1", subpatch: Some("core"))],
         subpatches: {"core": SubPatch(metadata: Metadata(name: "Core"),
-            modules: [PatchModule(id: 1, kind: "loom.osc.sine@1")])})"#;
+            modules: [PatchModule(id: 1, kind: "core.osc.sine@1")])})"#;
     let items = library(&[("a.ron", item)]);
     let mut linked = Patch::new("");
     let definition = patch(
-        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.subpatch@1", subpatch: Some("d"))],
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.subpatch@1", subpatch: Some("d"))],
             subpatches: {"d": SubPatch(library: Some("a.ron"), metadata: Metadata(name: "A"))})"#,
     );
     let (definition, module) = (&definition.subpatches["d"], &definition.modules);

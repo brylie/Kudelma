@@ -3,11 +3,11 @@
 //! Git can merge).
 //!
 //! ```
-//! const PHASE: &[(&str, &str)] = &[("loom.phase.wrap", "mode")];
-//! const VOICE: &[(&str, &str)] = &[("loom.voice.merge", "mode")];
+//! const PHASE: &[(&str, &str)] = &[("core.phase.wrap", "mode")];
+//! const VOICE: &[(&str, &str)] = &[("core.voice.merge", "mode")];
 //! const PARTS: &[&[(&str, &str)]] = &[PHASE, VOICE];
 //! const ALL: &[(&str, &str)] = &kudelma_test::lists::join::<_, { kudelma_test::lists::count(PARTS) }>(PARTS);
-//! assert_eq!(ALL, [("loom.phase.wrap", "mode"), ("loom.voice.merge", "mode")]);
+//! assert_eq!(ALL, [("core.phase.wrap", "mode"), ("core.voice.merge", "mode")]);
 //! ```
 
 /// The number of entries in all of `parts`.

@@ -43,9 +43,9 @@ const SELECTOR_DISPLAYS: [kudelma_core::DisplaySpec; 3] = picker::displays(
     "The input a fade leaves, counted from 1; 0 when no fade runs.",
 );
 
-/// `loom.route.selector` (MT-ROUTE-01): picks one of up to eight inputs.
+/// `core.route.selector` (MT-ROUTE-01): picks one of up to eight inputs.
 pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.route.selector",
+    id: "core.route.selector",
     version: 1,
     name: "Selector",
     category: "Route",
@@ -169,7 +169,7 @@ pub(crate) const SELECTOR_STREAMS: Streams = Streams::of(&SELECTOR, 1);
 /// picks apart from Selector's at the same seed (p2-modules.md, rule 1).
 pub(crate) const DISTRIBUTOR_STREAMS: Streams = Streams::of(&DISTRIBUTOR, 1);
 
-/// State for `loom.route.selector`: the shared picker, whose places are the
+/// State for `core.route.selector`: the shared picker, whose places are the
 /// inputs.
 #[derive(Clone)]
 struct Selector {

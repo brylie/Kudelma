@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, output, param};
 
-/// Reference render for `loom.mod.lfo`: a free triangle at 40 Hz.
+/// Reference render for `core.mod.lfo`: a free triangle at 40 Hz.
 #[test]
 fn lfo_free() {
     Harness::new(&lfo::LFO)
@@ -18,7 +18,7 @@ fn lfo_free() {
         .check(reference!("lfo_free"));
 }
 
-/// Reference render for `loom.mod.lfo`: a free sine at 40 Hz turned upside
+/// Reference render for `core.mod.lfo`: a free sine at 40 Hz turned upside
 /// down at half size and lifted, Amount −0.5 and Offset 0.5, so the wave
 /// outputs run from 0 to 1 and the phase output is unchanged.
 #[test]
@@ -36,7 +36,7 @@ fn lfo_amount_offset() {
         .check(reference!("lfo_amount_offset"));
 }
 
-/// Reference render for `loom.mod.lfo`: a free ramp up at 30 Hz with a
+/// Reference render for `core.mod.lfo`: a free ramp up at 30 Hz with a
 /// reset gate that rises twice, and the four outputs at their offsets.
 #[test]
 fn lfo_reset() {
@@ -58,7 +58,7 @@ fn lfo_reset() {
         .check(reference!("lfo_reset"));
 }
 
-/// Reference render for `loom.mod.lfo`: a synced square, two waves per cycle.
+/// Reference render for `core.mod.lfo`: a synced square, two waves per cycle.
 #[test]
 fn lfo_synced() {
     Harness::new(&lfo::LFO)
@@ -75,7 +75,7 @@ fn lfo_synced() {
         .check(reference!("lfo_synced"));
 }
 
-/// Reference render for `loom.mod.lfo`: Skew. A free triangle at 40 Hz with
+/// Reference render for `core.mod.lfo`: Skew. A free triangle at 40 Hz with
 /// Skew 60%, so it rises slower and falls faster, and a synced square with
 /// Skew −50%, a pulse high for a quarter of each wave.
 #[test]

@@ -470,13 +470,13 @@ fn removing_a_probe_or_its_module_stops_telemetry() {
     assert!(parts.controller.add_probe(missing, ProbeKind::Meter).is_err());
 }
 
-/// Checks that `loom.fx.delay-line` in a feedback loop without an explicit
-/// `loom.route.one-sample-delay` gets 1 compiler-inserted unit delay and renders
+/// Checks that `core.fx.delay-line` in a feedback loop without an explicit
+/// `core.route.one-sample-delay` gets 1 compiler-inserted unit delay and renders
 /// identically across host buffer sizes 1, 32, 77, and 1024.
 #[test]
 fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
-    // docs/design/delay.md, rule 10: `loom.fx.delay-line` is a normal DSP module,
-    // not a `UnitDelay`. A cable loop without an explicit `loom.route.one-sample-delay`
+    // docs/design/delay.md, rule 10: `core.fx.delay-line` is a normal DSP module,
+    // not a `UnitDelay`. A cable loop without an explicit `core.route.one-sample-delay`
     // gets a 1-sample unit delay inserted by the compiler, so the loop period
     // is `delay_samples + 1`.
     let build = || {
@@ -524,7 +524,7 @@ fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
     assert_eq!(b32, b77, "32 vs 77");
     assert_eq!(b32, b1024, "32 vs 1024");
 
-    // `loom.phase.trigger` fires 1.0 on frame 0 (bar start).
+    // `core.phase.trigger` fires 1.0 on frame 0 (bar start).
     // First pass through the 200-sample delay line arrives at frame 200 (1.0),
     // second pass after `200 + 1 = 201` samples at frame 401 (0.5),
     // third pass at frame 602 (0.25).
@@ -721,7 +721,7 @@ fn plucked_string_patch_rings_at_a3() {
     );
 }
 
-/// Checks that `loom.fx.delay-line` and `loom.filter.all-pass` stay bounded and
+/// Checks that `core.fx.delay-line` and `core.filter.all-pass` stay bounded and
 /// block-size invariant when modulated at audio rate through both the `time`
 /// input cable and wireless parameter assignments on `time` and `gain`.
 #[test]

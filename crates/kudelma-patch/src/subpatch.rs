@@ -32,13 +32,13 @@ fn is_false(flag: &bool) -> bool {
 
 /// The kind of a sub-patch instance (MT-STRUCT-01). Not a registered
 /// module: the flattener expands it.
-pub const SUBPATCH_KIND: &str = "loom.struct.subpatch@1";
+pub const SUBPATCH_KIND: &str = "core.struct.subpatch@1";
 /// The kind of a Patch input module (MT-STRUCT-02). Inside a definition it
 /// becomes one input port of the instance, named by its label.
-pub const INPUT_KIND: &str = "loom.struct.input@1";
+pub const INPUT_KIND: &str = "core.struct.input@1";
 /// The kind of a Patch output module (MT-STRUCT-02). Inside a definition
 /// it becomes one output port of the instance, named by its label.
-pub const OUTPUT_KIND: &str = "loom.struct.output@1";
+pub const OUTPUT_KIND: &str = "core.struct.output@1";
 /// The one output port of a Patch input module.
 pub const INPUT_OUT: &str = "out";
 /// The one input port of a Patch output module.
@@ -72,7 +72,7 @@ pub struct SubPatch {
     /// Omitted when false.
     #[serde(default, skip_serializing_if = "is_false")]
     pub stereo_spread: bool,
-    /// Modules. A `loom.struct.input@1` or `loom.struct.output@1` here is a
+    /// Modules. A `core.struct.input@1` or `core.struct.output@1` here is a
     /// port of the sub-patch.
     #[serde(default)]
     pub modules: Vec<PatchModule>,
@@ -103,7 +103,7 @@ pub struct SubPatch {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<String>,
     /// The roles this sub-patch fills (FR-ENCAP-09), as role kinds such as
-    /// `"loom.role.filter@1"`, so it can be the part of a slot of that
+    /// `"core.role.filter@1"`, so it can be the part of a slot of that
     /// role. Checked against its ports and exposed items when it is saved
     /// to the library, inserted, or placed in a slot
     /// ([`SubPatch::prune_roles`]). Omitted when empty.

@@ -820,7 +820,7 @@ pub fn fades(output: &kudelma_core::RolePort) -> bool {
 }
 
 /// The swap fade's `law` parameter value for `law`: 0 is Equal power, 1 is
-/// Linear (`loom.struct.fade` in `kudelma-modules`).
+/// Linear (`core.struct.fade` in `kudelma-modules`).
 pub fn fade_law_value(law: Law) -> f32 {
     match law {
         Law::EqualPower => 0.0,

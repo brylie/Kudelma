@@ -57,11 +57,11 @@ const fn whole(
     .integer()
 }
 
-/// `loom.pitch.math` (MT-PITCH-01): moves a pitch by scale steps, octaves,
+/// `core.pitch.math` (MT-PITCH-01): moves a pitch by scale steps, octaves,
 /// semitones, and a ratio, adds a second pitch, and gives a pair spread
 /// around it.
 pub static MATH: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.pitch.math",
+    id: "core.pitch.math",
     version: 1,
     name: "Pitch Math",
     category: "Pitch",

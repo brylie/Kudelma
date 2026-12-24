@@ -66,9 +66,9 @@ const fn whole(
     .integer()
 }
 
-/// `loom.note.arpeggiator` (MT-NOTE-01): plays the held notes one at a time.
+/// `core.note.arpeggiator` (MT-NOTE-01): plays the held notes one at a time.
 pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.note.arpeggiator",
+    id: "core.note.arpeggiator",
     version: 1,
     name: "Arpeggiator",
     category: "Note",

@@ -644,28 +644,28 @@ const SELECT: &str = r#"Patch(
             mode: Select,
             members: [1, 2],
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("part")),
-                PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("other")),
+                PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("part")),
+                PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("other")),
             ],
         ),
         "part": SubPatch(
             metadata: Metadata(name: "Part"),
             modules: [
-                PatchModule(id: 1, kind: "loom.math.constant@1"),
-                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.math.constant@1"),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
         ),
         "other": SubPatch(
             metadata: Metadata(name: "Other"),
             modules: [
-                PatchModule(id: 1, kind: "loom.math.constant@1"),
-                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.math.constant@1"),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
         ),
     },
-    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("select"), position: Some((0.0, 0.0)))],
+    modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("select"), position: Some((0.0, 0.0)))],
     exposed: [Exposed(name: "Pick", module: 1, param: "member")],
 )"#;
 
@@ -813,16 +813,16 @@ const GAINS: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"), mode: Stack, copies: 3,
             modules: [
-                PatchModule(id: 1, kind: "loom.level.factor-offset@1"),
-                PatchModule(id: 2, kind: "loom.struct.output@1"),
+                PatchModule(id: 1, kind: "core.level.factor-offset@1"),
+                PatchModule(id: 2, kind: "core.struct.output@1"),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
             exposed: [Exposed(name: "Amount", module: 1, param: "factor")],
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"Amount": -0.5}),
-        PatchModule(id: 2, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"Amount": -0.5}),
+        PatchModule(id: 2, kind: "core.io.audio-out@1"),
     ],
     cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
 )"#;
@@ -1073,11 +1073,11 @@ const CLAMP: &str = r#"Patch(
     subpatches: {
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
-            modules: [PatchModule(id: 1, kind: "loom.level.clamp@1")],
+            modules: [PatchModule(id: 1, kind: "core.level.clamp@1")],
             exposed: [Exposed(name: "Floor", module: 1, param: "low")],
         ),
     },
-    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0)))],
+    modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0)))],
     exposed: [Exposed(name: "Bottom", module: 1, param: "Floor")],
 )"#;
 
@@ -1169,8 +1169,8 @@ fn the_range_list_offers_what_holds_a_narrower_range() {
 fn a_span_that_follows_the_mode_is_read_in_it() {
     let drive = patch(false)
         .replace(
-            r#"PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0},"#,
-            r#"PatchModule(id: 2, kind: "loom.distort.drive@2", params: {"mode": "Fuzz"},"#,
+            r#"PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0},"#,
+            r#"PatchModule(id: 2, kind: "core.distort.drive@2", params: {"mode": "Fuzz"},"#,
         )
         .replace(
             r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),"#,

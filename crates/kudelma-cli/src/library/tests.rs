@@ -30,7 +30,7 @@ const GOOD: &str = r#"Patch(
         tags: ["drone"],
         license: "CC0-1.0",
     ),
-    modules: [(id: 1, kind: "loom.osc.sine@1"), (id: 2, kind: "loom.io.audio-out@1")],
+    modules: [(id: 1, kind: "core.osc.sine@1"), (id: 2, kind: "core.io.audio-out@1")],
 )
 "#;
 
@@ -321,11 +321,11 @@ fn an_earlier_index_names_only_valid_stems() {
 /// has no file, so it is fine.
 #[test]
 fn a_patch_with_audio_files_is_refused() {
-    let modules = "modules: [(id: 1, kind: \"loom.osc.sine@1\")";
+    let modules = "modules: [(id: 1, kind: \"core.osc.sine@1\")";
     let with = |data: &str| {
         let text = GOOD.replace(
             modules,
-            &format!("modules: [(id: 1, kind: \"loom.osc.sine@1\", {data})"),
+            &format!("modules: [(id: 1, kind: \"core.osc.sine@1\", {data})"),
         );
         assert_ne!(text, GOOD);
         text
@@ -333,10 +333,10 @@ fn a_patch_with_audio_files_is_refused() {
     let audio = r#"data: {"table": Buffer(file: "Drone.audio/a-1-table.1.flac")}"#;
     let plain = with(audio);
     let held = with(&format!(
-        r#"slot: Some(Slot(role: "oscillator", held: {{Module("loom.osc.sine@1"): Held({audio})}}))"#
+        r#"slot: Some(Slot(role: "oscillator", held: {{Module("core.osc.sine@1"): Held({audio})}}))"#
     ));
     let definition = format!(
-        "subpatches: {{\"x\": SubPatch(modules: [(id: 1, kind: \"loom.osc.sine@1\", {audio})])}},\n    modules:"
+        "subpatches: {{\"x\": SubPatch(modules: [(id: 1, kind: \"core.osc.sine@1\", {audio})])}},\n    modules:"
     );
     let inside = GOOD.replace("modules:", &definition);
     for (place, text) in [("a module", plain), ("a held part", held), ("a sub-patch", inside)] {

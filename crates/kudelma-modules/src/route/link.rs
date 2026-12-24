@@ -27,9 +27,9 @@ const fn name_slot(description: &'static str) -> DataSlotSpec {
     }
 }
 
-/// `loom.route.send`: gives its input to every Receive of its name.
+/// `core.route.send`: gives its input to every Receive of its name.
 pub static SEND: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.route.send",
+    id: "core.route.send",
     version: 1,
     name: "Send",
     category: "Route",
@@ -66,9 +66,9 @@ pub static SEND: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// `loom.route.receive`: plays the input of the Send of its name.
+/// `core.route.receive`: plays the input of the Send of its name.
 pub static RECEIVE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.route.receive",
+    id: "core.route.receive",
     version: 1,
     name: "Receive",
     category: "Route",

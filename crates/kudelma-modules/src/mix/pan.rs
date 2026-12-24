@@ -1,4 +1,4 @@
-//! `loom.mix.pan` (MT-MIX-03): one strip of the Stereo Mixer alone, with a
+//! `core.mix.pan` (MT-MIX-03): one strip of the Stereo Mixer alone, with a
 //! jack for its pan. Spec: `docs/design/stereo.md`, The stereo tool.
 
 use super::stereo::PAN_WORDS;
@@ -9,9 +9,9 @@ use kudelma_core::{
     PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
-/// `loom.mix.pan` (MT-MIX-03): places a sound between left and right.
+/// `core.mix.pan` (MT-MIX-03): places a sound between left and right.
 pub static PAN: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mix.pan",
+    id: "core.mix.pan",
     version: 1,
     name: "Pan",
     category: "Mix",
@@ -59,7 +59,7 @@ pub static PAN: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.mix.pan`: one pan strip.
+/// State for `core.mix.pan`: one pan strip.
 #[derive(Clone)]
 pub(super) struct Pan {
     strip: PanStrip,

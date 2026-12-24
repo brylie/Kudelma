@@ -40,9 +40,9 @@ const LOWEST_HZ: f32 = 20.0;
 /// The highest, as a share of the sample rate (rule 2).
 const HIGHEST_SHARE: f32 = 0.45;
 
-/// `loom.fx.phaser`.
+/// `core.fx.phaser`.
 pub static PHASER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.fx.phaser",
+    id: "core.fx.phaser",
     version: 1,
     name: "Phaser",
     category: "Effect",
@@ -247,7 +247,7 @@ fn stage_count(value: f32) -> usize {
     2 * (index.clamp(0.0, (STAGES.len() - 1) as f32) as usize + 1)
 }
 
-/// State for `loom.fx.phaser`: both sides at once.
+/// State for `core.fx.phaser`: both sides at once.
 #[derive(Clone)]
 struct Phaser {
     sample_rate: f32,

@@ -23,7 +23,7 @@ fn note_in() {
         .check(reference!("note_in"));
 }
 
-/// Reference render for `loom.io.midi-controller`: controller 1 moves and
+/// Reference render for `core.io.midi-controller`: controller 1 moves and
 /// is smoothed, and a message for another controller changes nothing.
 #[test]
 fn controller_in() {
@@ -39,7 +39,7 @@ fn controller_in() {
         .check(reference!("controller_in"));
 }
 
-/// Reference render for `loom.io.midi-controller` following the pitch bend,
+/// Reference render for `core.io.midi-controller` following the pitch bend,
 /// with no smoothing.
 #[test]
 fn controller_in_bend() {
@@ -55,7 +55,7 @@ fn controller_in_bend() {
         .check(reference!("controller_in_bend"));
 }
 
-/// Reference render for `loom.io.key-state`: two keys overlap on two
+/// Reference render for `core.io.key-state`: two keys overlap on two
 /// channels while it watches E4, so `held`, `any`, and `count` each move on
 /// their own frames.
 #[test]

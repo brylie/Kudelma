@@ -22,7 +22,7 @@ fn written((controller, hierarchy): &(Controller, Hierarchy)) -> Patch {
 
 /// One LFO with these parameters.
 fn lfo(params: &str) -> String {
-    format!(r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {{{params}}})])"#)
+    format!(r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.mod.lfo@1", params: {{{params}}})])"#)
 }
 
 /// The refusal of one LFO with these parameters.
@@ -82,12 +82,12 @@ fn nested(outer: &str) -> String {
         r#"Patch(version: 1, subpatches: {{
             "in": SubPatch(metadata: Metadata(name: "In"),
                 exposed: [Exposed(name: "Wave", module: 1, param: "shape", range: Some((1.0, 2.0)))],
-                modules: [PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {{"shape": "Sine"}})]),
+                modules: [PatchModule(id: 1, kind: "core.mod.lfo@1", params: {{"shape": "Sine"}})]),
             "out": SubPatch(metadata: Metadata(name: "Out"),
                 exposed: [Exposed(name: "Form", module: 1, param: "Wave")],
-                modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("in"))]),
+                modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("in"))]),
         }}, modules: [
-            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("out"), params: {{{outer}}}),
+            PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("out"), params: {{{outer}}}),
         ])"#
     )
 }
@@ -122,12 +122,12 @@ fn a_sub_patch_saves_the_choice_behind_it() {
 /// A slot with an empty part that holds a filter with these parameters.
 fn holding(params: &str) -> String {
     format!(
-        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.struct.slot@1",
-            slot: Some(Slot(role: "loom.role.filter@1", held: {{
-                Module("loom.filter.HELD"): Held(params: {{{params}}}),
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.struct.slot@1",
+            slot: Some(Slot(role: "core.role.filter@1", held: {{
+                Module("core.filter.HELD"): Held(params: {{{params}}}),
             }})))])"#
     )
-    .replace("loom.filter.HELD", &HELD.kind())
+    .replace("core.filter.HELD", &HELD.kind())
 }
 
 /// What a slot holds for a part that is out goes by name too, and a value
@@ -167,7 +167,7 @@ fn a_part_keeps_its_choice_through_a_swap() {
     let text = format!(
         r#"Patch(version: 1, modules: [
             PatchModule(id: 1, kind: {:?}, params: {{{:?}: {choice:?}}}),
-            PatchModule(id: 2, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(1)))),
+            PatchModule(id: 2, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(1)))),
         ])"#,
         HELD.kind(),
         list.name
@@ -189,8 +189,8 @@ fn a_part_keeps_its_choice_through_a_swap() {
 /// An empty filter slot that has this as well as its role.
 fn empty_slot(rest: &str) -> String {
     format!(
-        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.struct.slot@1",
-            slot: Some(Slot(role: "loom.role.filter@1", {rest})))])"#
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.struct.slot@1",
+            slot: Some(Slot(role: "core.role.filter@1", {rest})))])"#
     )
 }
 
@@ -221,7 +221,7 @@ fn an_empty_slot_refuses_a_value_that_fits_no_part() {
 fn a_technique_by_number_is_refused() {
     let text = |params: &str| {
         format!(
-            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.acoustic.bowed-string@1", params: {{{params}}})])"#
+            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.acoustic.bowed-string@1", params: {{{params}}})])"#
         )
     };
     let (controller, _) = load(&text("")).unwrap();
@@ -241,7 +241,7 @@ fn a_technique_by_number_is_refused() {
 
 /// One Macro with these parameters.
 fn macro_knob(params: &str) -> String {
-    format!(r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.control.macro@1", params: {{{params}}})])"#)
+    format!(r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.control.macro@1", params: {{{params}}})])"#)
 }
 
 /// A Macro saved before Range existed loads with "0 to 1", and a Macro on

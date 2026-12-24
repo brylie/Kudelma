@@ -64,7 +64,7 @@ fn unknown_factory(_: &crate::ModuleConfig) -> Box<dyn crate::Module> {
 
 /// The shared execution descriptor; original names live in [`UnknownModule`].
 pub(crate) static UNKNOWN_DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.internal.unknown",
+    id: "core.internal.unknown",
     version: 1,
     name: "Unknown module",
     category: "Unknown",

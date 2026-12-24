@@ -4,7 +4,7 @@ use super::*;
 use kudelma_core::{Curve, CurvePoint, SlotData, data, input, param};
 use std::sync::Arc;
 
-/// Reference render for `loom.mod.envelope` in ADSR mode, with a bent
+/// Reference render for `core.mod.envelope` in ADSR mode, with a bent
 /// curve.
 #[test]
 fn envelope() {
@@ -19,7 +19,7 @@ fn envelope() {
         .check(reference!("envelope"));
 }
 
-/// Reference render for `loom.mod.envelope` in AD mode: three triggers, the
+/// Reference render for `core.mod.envelope` in AD mode: three triggers, the
 /// second in the middle of the attack and the third in the middle of the
 /// decay (envelope.md, Retrigger).
 #[test]
@@ -41,7 +41,7 @@ fn envelope_ad() {
         .check(reference!("envelope_ad"));
 }
 
-/// Reference render for `loom.mod.envelope` with all six stages: a delay of
+/// Reference render for `core.mod.envelope` with all six stages: a delay of
 /// 10 ms, a hold of 15 ms, and a bent curve, with a second note that rises
 /// during the first note's release, so the release goes on falling through
 /// the delay (envelope.md, Delay).
@@ -66,7 +66,7 @@ fn envelope_dahdsr() {
         .check(reference!("envelope_dahdsr"));
 }
 
-/// Reference render for `loom.mod.envelope` in AR mode: a rise, a held 1,
+/// Reference render for `core.mod.envelope` in AR mode: a rise, a held 1,
 /// a release, and a retrigger in the middle of the release.
 #[test]
 fn envelope_ar() {
@@ -86,7 +86,7 @@ fn envelope_ar() {
         .check(reference!("envelope_ar"));
 }
 
-/// Reference render for `loom.mod.envelope-follower`: a 220 Hz tone that
+/// Reference render for `core.mod.envelope-follower`: a 220 Hz tone that
 /// swells and falls, followed in RMS with the band-pass on, and its gate, which opens
 /// on the swell and closes on the quiet tail.
 #[test]
@@ -110,7 +110,7 @@ fn envelope_follower() {
         .check(reference!("envelope_follower"));
 }
 
-/// Reference render for `loom.mod.envelope-follower` in Peak with the
+/// Reference render for `core.mod.envelope-follower` in Peak with the
 /// high-pass at 1 kHz: a loud 80 Hz tone all through, and a quiet 4 kHz
 /// burst in the middle, which is all the follower reads.
 #[test]
@@ -133,7 +133,7 @@ fn envelope_follower_peak_high_pass() {
         .check(reference!("envelope_follower_peak_high_pass"));
 }
 
-/// Reference render for `loom.mod.function-generator` in Notes with Hold:
+/// Reference render for `core.mod.function-generator` in Notes with Hold:
 /// a 1/16 rise at 300 BPM, the tempo halved part way up, so the rest of the
 /// rise takes twice as long, then the top held, and a second trigger at the
 /// top that starts nothing new.
@@ -168,7 +168,7 @@ fn function_generator_notes_hold() {
         .check(reference!("function_generator_notes_hold"));
 }
 
-/// Reference render for `loom.mod.function-generator`: a trigger, a
+/// Reference render for `core.mod.function-generator`: a trigger, a
 /// retrigger in the middle of the fall, then Loop with `in` at 0.2, with a
 /// bent curve.
 #[test]
@@ -193,7 +193,7 @@ fn function_generator() {
         .check(reference!("function_generator"));
 }
 
-/// Reference render for `loom.mod.envelope` in AD mode with loop: cycles
+/// Reference render for `core.mod.envelope` in AD mode with loop: cycles
 /// while the gate is high, a retrigger during the delay, one during the
 /// hold, and one in the middle of a looped cycle; the cycle running when the
 /// gate falls finishes.
@@ -225,7 +225,7 @@ fn envelope_loop() {
         .check(reference!("envelope_loop"));
 }
 
-/// Reference render for `loom.mod.slope`: a slow sine with a fast ripple, so
+/// Reference render for `core.mod.slope`: a slow sine with a fast ripple, so
 /// the rising, falling, and still gates each open, and the slope follows.
 #[test]
 fn slope_detector() {
@@ -243,7 +243,7 @@ fn slope_detector() {
         .check(reference!("slope_detector"));
 }
 
-/// Reference render for `loom.mod.curve`: a drawn shape with a bent rise, a
+/// Reference render for `core.mod.curve`: a drawn shape with a bent rise, a
 /// hold, a jump, and a fall, read by a phase that runs through it ten
 /// times a second, so the render holds a cycle every 4,800 frames.
 #[test]
@@ -269,7 +269,7 @@ fn curve() {
         .check(reference!("curve"));
 }
 
-/// Reference render for `loom.mod.segment-envelope` with its default shape:
+/// Reference render for `core.mod.segment-envelope` with its default shape:
 /// a gate held past the hold point, released, then a retrigger in the
 /// middle of the release.
 #[test]
@@ -290,7 +290,7 @@ fn segment_envelope() {
         .check(reference!("segment_envelope"));
 }
 
-/// Reference render for `loom.mod.segment-envelope` with a drawn loop and
+/// Reference render for `core.mod.segment-envelope` with a drawn loop and
 /// bent segments: it cycles while the gate is high and releases from the
 /// loop's end.
 #[test]

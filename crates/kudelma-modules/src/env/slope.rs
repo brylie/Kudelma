@@ -1,4 +1,4 @@
-//! `loom.mod.slope` (MT-ENV-05): says whether a signal is rising, falling, or
+//! `core.mod.slope` (MT-ENV-05): says whether a signal is rising, falling, or
 //! still. Spec: `docs/design/control-modules.md`, Slope Detector.
 
 use kudelma_core::signal::hold_finite;
@@ -20,10 +20,10 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
-/// `loom.mod.slope` (MT-ENV-05): opens a gate while its input rises, another
+/// `core.mod.slope` (MT-ENV-05): opens a gate while its input rises, another
 /// while it falls, and a third while it is still.
 pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mod.slope",
+    id: "core.mod.slope",
     version: 1,
     name: "Slope Detector",
     category: "Modulation source",
@@ -97,7 +97,7 @@ enum Way {
     Still,
 }
 
-/// State for `loom.mod.slope`.
+/// State for `core.mod.slope`.
 #[derive(Clone)]
 pub(crate) struct Slope {
     threshold: f32,

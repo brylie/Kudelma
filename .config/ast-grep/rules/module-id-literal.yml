@@ -6,13 +6,13 @@ note: |
   Write `&osc::SINE`, or `osc::SINE.kind()` for the saved "id@version" form.
   An ID string is allowed only in a descriptor's `id:` field and in the edge
   files listed in this rule's `ignores` (docs/dev/architecture.md, Names in
-  code). Role IDs (`loom.role.*`) are slot contracts, not modules.
+  code). Role IDs (`core.role.*`) are slot contracts, not modules.
 rule:
   kind: string_literal
-  regex: '^"loom\.[a-z]+\.[a-z0-9-]+(@[0-9]+)?"$'
+  regex: '^"core\.[a-z]+\.[a-z0-9-]+(@[0-9]+)?"$'
   not:
     any:
-      - regex: '^"loom\.role\.'
+      - regex: '^"core\.role\.'
       - inside:
           kind: field_initializer
           regex: '^id\s*:'

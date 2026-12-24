@@ -8,8 +8,8 @@ use kudelma_modules::filter;
 fn flat(params: &str, extra: &str) -> Patch {
     Patch::from_ron(&format!(
         r#"Patch(version: 1, metadata: Metadata(name: "Front"), modules: [
-            PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {{{params}}}),
-            PatchModule(id: 2, kind: "loom.filter.multimode@2"),
+            PatchModule(id: 1, kind: "core.filter.multimode@2", params: {{{params}}}),
+            PatchModule(id: 2, kind: "core.filter.multimode@2"),
         ], {extra})"#
     ))
     .unwrap()
@@ -218,7 +218,7 @@ fn a_front_panel_entry_for_nothing_is_left_out() {
 #[test]
 fn many_values_that_moved_are_counted() {
     let modules: String = (1..=5)
-        .map(|id| format!(r#"PatchModule(id: {id}, kind: "loom.filter.multimode@2", params: {{"cutoff": 90000.0}}),"#))
+        .map(|id| format!(r#"PatchModule(id: {id}, kind: "core.filter.multimode@2", params: {{"cutoff": 90000.0}}),"#))
         .collect();
     let exposed: String = (1..=5)
         .map(|id| format!(r#"Exposed(name: "C{id}", module: {id}, param: "cutoff"),"#))
@@ -245,27 +245,27 @@ fn many_values_that_moved_are_counted() {
 #[test]
 fn a_file_cannot_use_the_front_panels_id() {
     let id = FRONT_PANEL.0;
-    let part = r#"PatchModule(id: 1, kind: "loom.filter.multimode@2"),"#;
+    let part = r#"PatchModule(id: 1, kind: "core.filter.multimode@2"),"#;
     let slot = format!(
-        r#"{part} PatchModule(id: {id}, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter", part: Some(1)))),"#
+        r#"{part} PatchModule(id: {id}, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter", part: Some(1)))),"#
     );
     let itself = format!(r#"exposed: [Exposed(name: "cutoff", module: {id}, param: "cutoff")],"#);
     let files = [
         (
-            format!(r#"PatchModule(id: {id}, kind: "loom.filter.multimode@2"),"#),
+            format!(r#"PatchModule(id: {id}, kind: "core.filter.multimode@2"),"#),
             "",
         ),
         (slot.clone(), ""),
         (slot, itself.as_str()),
         (
-            format!(r#"PatchModule(id: {id}, kind: "loom.struct.subpatch@1", subpatch: Some("empty")),"#),
+            format!(r#"PatchModule(id: {id}, kind: "core.struct.subpatch@1", subpatch: Some("empty")),"#),
             r#"subpatches: {"empty": SubPatch(metadata: Metadata(name: "Empty"))},"#,
         ),
     ];
     for (modules, extra) in files {
         let text = format!(
             r#"Patch(version: 1, modules: [
-                PatchModule(id: 2, kind: "loom.clock.transport@1"), {modules}
+                PatchModule(id: 2, kind: "core.clock.transport@1"), {modules}
             ], {extra})"#
         );
         let file = Patch::from_ron(&text).unwrap();
@@ -292,7 +292,7 @@ fn a_file_cannot_use_the_front_panels_id() {
 fn an_unknown_modules_items_are_kept() {
     let text = r#"Patch(version: 1, metadata: Metadata(name: "Front"), modules: [
             PatchModule(id: 3, kind: "future.shimmer@1"),
-            PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
+            PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         ],
         exposed: [
             Exposed(name: "Drive", module: 3, param: "drive"),
@@ -389,7 +389,7 @@ fn many_items_of_one_sub_patch_are_looked_up_once() {
 #[test]
 fn make_slot_at_the_top_names_the_displays_it_takes_off() {
     let text = r#"Patch(version: 1, metadata: Metadata(name: "Front"), modules: [
-            PatchModule(id: 1, kind: "loom.mod.envelope@1"),
+            PatchModule(id: 1, kind: "core.mod.envelope@1"),
         ],
         exposed: [
             Exposed(name: "Level", module: 1, display: "level"),
@@ -402,7 +402,7 @@ fn make_slot_at_the_top_names_the_displays_it_takes_off() {
     )"#;
     let (mut controller, mut hierarchy) = load_text(text);
     let registry = kudelma_modules::registry();
-    let role = registry.resolve_role("loom.role.envelope").unwrap();
+    let role = registry.resolve_role("core.role.envelope").unwrap();
     let made = hierarchy.make_slot(controller.graph(), ModuleId(1), role).unwrap();
     hierarchy.sync(&mut controller).unwrap();
     assert_eq!(
@@ -421,19 +421,19 @@ fn make_slot_at_the_top_names_the_displays_it_takes_off() {
 fn a_member_control_goes_with_its_select() {
     for nested in [false, true] {
         let top = if nested {
-            r#"PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("box"))"#
+            r#"PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("box"))"#
         } else {
-            r#"PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("pick"))"#
+            r#"PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("pick"))"#
         };
         let item = if nested { "Choice" } else { "member" };
         let text = format!(
             r#"Patch(version: 1, metadata: Metadata(name: "Front"), subpatches: {{
                 "one": SubPatch(metadata: Metadata(name: "One"),
-                    modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2")]),
+                    modules: [PatchModule(id: 1, kind: "core.filter.multimode@2")]),
                 "pick": SubPatch(metadata: Metadata(name: "Pick"), mode: Select, members: [1],
-                    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one"))]),
+                    modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("one"))]),
                 "box": SubPatch(metadata: Metadata(name: "Box"),
-                    modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("pick"))],
+                    modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("pick"))],
                     exposed: [Exposed(name: "Choice", module: 2, param: "member")]),
             }}, modules: [{top}], exposed: [Exposed(name: "Pick", module: 7, param: "{item}")])"#
         );

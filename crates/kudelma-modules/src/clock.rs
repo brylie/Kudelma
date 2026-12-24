@@ -75,11 +75,11 @@ mod start_reset;
 pub use quantise::QUANTISE;
 pub use start_reset::START_RESET;
 
-/// `loom.clock.clock`: a phase at a musical rate, read from the transport,
+/// `core.clock.clock`: a phase at a musical rate, read from the transport,
 /// with a trigger on each wrap, a gate for the first part of each cycle,
 /// and swing.
 pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.clock.clock",
+    id: "core.clock.clock",
     version: 2,
     name: "Clock",
     category: "Clock",
@@ -237,7 +237,7 @@ fn held_swing(value: f32) -> f32 {
     }
 }
 
-/// State for `loom.clock.clock`.
+/// State for `core.clock.clock`.
 ///
 /// The phase needs no state: it comes from the transport. The state is for
 /// the trigger and gate, which must know the previous frame, and for the

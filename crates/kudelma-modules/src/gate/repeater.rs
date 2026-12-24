@@ -29,10 +29,10 @@ const DUE_TOLERANCE_FLOOR: f64 = 1e-6;
 /// each million. Half a frame keeps each repeat on its nearest frame.
 const DUE_TOLERANCE_CEILING: f64 = 0.5;
 
-/// `loom.gate.repeater`: repeats while the input is high, or a burst of a
+/// `core.gate.repeater`: repeats while the input is high, or a burst of a
 /// set count from each rising edge.
 pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.gate.repeater",
+    id: "core.gate.repeater",
     version: 1,
     name: "Repeater",
     category: "Gate",
@@ -190,7 +190,7 @@ impl Run {
     }
 }
 
-/// State for `loom.gate.repeater`. Times count samples from the start, so
+/// State for `core.gate.repeater`. Times count samples from the start, so
 /// the output is the same at any block size.
 #[derive(Clone)]
 struct Repeater {

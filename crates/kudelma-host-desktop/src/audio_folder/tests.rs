@@ -264,9 +264,9 @@ fn each_place_has_its_own_file() {
         format!("\"{name}\": SubPatch(metadata: Metadata(name: \"{name}\"), modules: [(id: 3, kind: \"test.data@1\")])")
     };
     let text = format!(
-        "subpatches: {{{}, {}}}, modules: [(id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"v 1\")), \
-         (id: 2, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"V 1\")), \
-         (id: 9, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.source@1\", held: {{Module(\"test.data@1\"): Held()}})))]",
+        "subpatches: {{{}, {}}}, modules: [(id: 1, kind: \"core.struct.subpatch@1\", subpatch: Some(\"v 1\")), \
+         (id: 2, kind: \"core.struct.subpatch@1\", subpatch: Some(\"V 1\")), \
+         (id: 9, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.source@1\", held: {{Module(\"test.data@1\"): Held()}})))]",
         voice("v 1"),
         voice("V 1")
     );
@@ -633,7 +633,7 @@ fn unreadable_audio_is_copied() {
         &path,
         "Patch(version: 1, modules: [(id: 6, kind: \"test.data@1\", data: {\"audio\": Buffer(file: \"Song.audio/a.flac\")}), \
          (id: 7, kind: \"future.thing@1\", data: {\"x\": Buffer(gain: 2, file: \"Song.audio/b.flac\")}), \
-         (id: 9, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.source@1\", held: \
+         (id: 9, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.source@1\", held: \
          {Module(\"future.part@1\"): Held(data: {\"x\": Buffer(file: \"Song.audio/c.flac\")})})))])",
     )
     .unwrap();
@@ -1354,7 +1354,7 @@ fn the_engine_plays_what_was_saved() {
     let (_dir, path) = home("Song.ron");
     let buffer = audio(0.7);
     let song = patch(
-        "modules: [(id: 3, kind: \"loom.io.audio-out@1\"), (id: 6, kind: \"test.data@1\")], \
+        "modules: [(id: 3, kind: \"core.io.audio-out@1\"), (id: 6, kind: \"test.data@1\")], \
          cables: [(from: (6, \"out\"), to: (3, \"in\"))]",
         &[(6, &buffer)],
     );

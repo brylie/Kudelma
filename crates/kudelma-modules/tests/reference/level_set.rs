@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `loom.level.amplifier`: exponential response, a falling level.
+/// Reference render for `core.level.amplifier`: exponential response, a falling level.
 #[test]
 fn amp() {
     Harness::new(&level::AMP)
@@ -18,7 +18,7 @@ fn amp() {
         .check(reference!("amp"));
 }
 
-/// Reference render for `loom.level.clamp`: a sine limited to +-0.5.
+/// Reference render for `core.level.clamp`: a sine limited to +-0.5.
 #[test]
 fn clamp() {
     Harness::new(&level::CLAMP)
@@ -32,7 +32,7 @@ fn clamp() {
         .check(reference!("clamp"));
 }
 
-/// Reference render for `loom.level.factor-offset`: bipolar to unipolar.
+/// Reference render for `core.level.factor-offset`: bipolar to unipolar.
 #[test]
 fn scale() {
     Harness::new(&level::SCALE)
@@ -46,7 +46,7 @@ fn scale() {
         .check(reference!("scale"));
 }
 
-/// Reference render for `loom.level.remap`: a sine from minus 1 to 1 onto 2
+/// Reference render for `core.level.remap`: a sine from minus 1 to 1 onto 2
 /// down to minus 2, a crossed output range that inverts it. In high starts
 /// at 0.5 and moves to 1 halfway through, so the render also checks its
 /// smoothing at every block size.
@@ -65,7 +65,7 @@ fn remap() {
         .check(reference!("remap"));
 }
 
-/// Reference render for `loom.level.constant`: -6 dB.
+/// Reference render for `core.level.constant`: -6 dB.
 #[test]
 fn level_constant() {
     Harness::new(&level::CONSTANT)
@@ -74,7 +74,7 @@ fn level_constant() {
         .check(reference!("level_constant"));
 }
 
-/// Reference render for `loom.level.slew`: a square wave slowed down.
+/// Reference render for `core.level.slew`: a square wave slowed down.
 #[test]
 fn slew() {
     Harness::new(&level::SLEW)

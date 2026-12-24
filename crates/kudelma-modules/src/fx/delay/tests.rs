@@ -299,7 +299,7 @@ fn change_does_not_reach_reverse() {
 }
 
 /// The Delay's help page, whose hand-written notes these tests pin.
-const HELP_PAGE: &str = include_str!("../../../../../docs/modules/loom.fx.delay.md");
+const HELP_PAGE: &str = include_str!("../../../../../docs/modules/core.fx.delay.md");
 
 /// The help page says, word for word, what a player meets in Reverse: what
 /// it hides, its swell and buzz, its tail at 100%, and a way to try it.

@@ -1036,7 +1036,7 @@ fn listing(dir: &Path) -> Vec<String> {
 /// A library item with one `test.data` inside.
 pub(crate) const SAMPLER: &str = r#"Patch(version: 1, metadata: Metadata(name: "Sampler"), modules: [
     PatchModule(id: 1, kind: "test.data@1", position: Some((0.0, 0.0))),
-    PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out"), position: Some((200.0, 0.0))),
+    PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out"), position: Some((200.0, 0.0))),
 ], cables: [PatchCable(from: (1, "out"), to: (2, "in"))])"#;
 
 /// The app with a file of `patch` open, reading library items from `library`.
@@ -1081,7 +1081,7 @@ pub(crate) fn sampler_host(linked: bool, copies: u32) -> String {
     };
     let inside = SAMPLER.trim_start_matches("Patch(version: 1, ");
     format!(
-        "Patch(version: 1, subpatches: {{\"sampler\": SubPatch({link}{mode}{inside}}}, modules: [PatchModule(id: 2, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"sampler\"), position: Some((0.0, 0.0)))])"
+        "Patch(version: 1, subpatches: {{\"sampler\": SubPatch({link}{mode}{inside}}}, modules: [PatchModule(id: 2, kind: \"core.struct.subpatch@1\", subpatch: Some(\"sampler\"), position: Some((0.0, 0.0)))])"
     )
 }
 

@@ -138,14 +138,14 @@ fn the_next_cable_picker_stage_starts_at_the_top() {
         for offset in 0..16 {
             let id = first + offset;
             ports.push_str(&format!(
-                r#"PatchModule(id: {id}, kind: "loom.struct.{direction}@1", label: Some("Signal {offset}")),"#
+                r#"PatchModule(id: {id}, kind: "core.struct.{direction}@1", label: Some("Signal {offset}")),"#
             ));
         }
     }
     let mut ui = Ui::with_app(crate::tests::app_with_text(&format!(
         r#"Patch(version: 1, subpatches: {{"ports": SubPatch(
             metadata: Metadata(name: "Ports"), modules: [{ports}],
-        )}}, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("ports"))])"#
+        )}}, modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("ports"))])"#
     )));
     ui.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![1])));
     ui.tap(Key::Character('c'), Modifiers::NONE);
@@ -286,8 +286,8 @@ fn open_with_no_port() -> Ui {
     let mut ui = Ui::with_app(crate::tests::app_with_text(
         r#"Patch(version: 1, subpatches: {"one": SubPatch(
             metadata: Metadata(name: "One"),
-            modules: [PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("In"))],
-        )}, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one"))])"#,
+            modules: [PatchModule(id: 1, kind: "core.struct.input@1", label: Some("In"))],
+        )}, modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("one"))])"#,
     ));
     ui.send(crate::Message::OpenTile(1));
     let _ = ui.redraw();
@@ -351,13 +351,13 @@ fn page_keys_move_the_focus_by_a_page() {
     for offset in 0..24 {
         let id = 1 + offset;
         ports.push_str(&format!(
-            r#"PatchModule(id: {id}, kind: "loom.struct.input@1", label: Some("Signal {offset}")),"#
+            r#"PatchModule(id: {id}, kind: "core.struct.input@1", label: Some("Signal {offset}")),"#
         ));
     }
     let mut ui = Ui::with_app(crate::tests::app_with_text(&format!(
         r#"Patch(version: 1, subpatches: {{"ports": SubPatch(
             metadata: Metadata(name: "Ports"), modules: [{ports}],
-        )}}, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("ports"))])"#
+        )}}, modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("ports"))])"#
     )));
     ui.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![1])));
     ui.tap(Key::Character('c'), Modifiers::NONE);

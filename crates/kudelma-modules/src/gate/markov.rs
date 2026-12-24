@@ -209,11 +209,11 @@ fn degree_text(read: &kudelma_core::PanelRead<'_>) -> String {
     text
 }
 
-/// `loom.seq.markov` (MT-SEQ-10): plays a line in the patch scale, each note
+/// `core.seq.markov` (MT-SEQ-10): plays a line in the patch scale, each note
 /// picked from a style's chances for what follows the note before, with
 /// learned moves added.
 pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.seq.markov",
+    id: "core.seq.markov",
     version: 1,
     name: "Markov",
     category: "Sequencer",
@@ -609,7 +609,7 @@ impl Register {
     }
 }
 
-/// State for `loom.seq.markov`.
+/// State for `core.seq.markov`.
 #[derive(Clone)]
 struct Markov {
     source: bool,

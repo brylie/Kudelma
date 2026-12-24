@@ -625,7 +625,7 @@ fn an_unknown_module_has_a_square() {
     let patch = prepared(
         r#"Patch(version: 1, modules: [
             (id: 1, kind: "other.thing@1", label: Some("Mine")),
-            (id: 2, kind: "loom.io.audio-out@1"),
+            (id: 2, kind: "core.io.audio-out@1"),
         ], cables: [(from: (1, "out"), to: (2, "in"))])"#,
     );
     let level = Level::new(&patch);

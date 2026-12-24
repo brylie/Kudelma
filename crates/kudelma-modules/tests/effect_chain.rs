@@ -34,12 +34,12 @@ fn chain(mixes: [f32; 3], edit: impl FnOnce(&mut Patch)) -> Patch {
 /// values) in series, with no chain: what the chain should equal.
 fn flat(effects: &[(&ModuleDescriptor, &str)]) -> Patch {
     let mut modules = String::from(
-        r#"PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.002, "decay": 0.15, "sustain": 0.0, "release": 0.1}),
-        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
-        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 7, kind: "loom.clock.transport@1"),"#,
+        r#"PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 0.15, "sustain": 0.0, "release": 0.1}),
+        PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
+        PatchModule(id: 6, kind: "core.io.audio-out@1"),
+        PatchModule(id: 7, kind: "core.clock.transport@1"),"#,
     );
     let mut cables = String::from(
         r#"PatchCable(from: (1, "pitch"), to: (2, "pitch")),

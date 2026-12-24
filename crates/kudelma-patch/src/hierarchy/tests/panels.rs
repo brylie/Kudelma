@@ -15,11 +15,11 @@ pub(super) const DESIGNED: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.mod.envelope@1"),
-                PatchModule(id: 2, kind: "loom.display.scope@1"),
-                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-                PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("env")),
-                PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.mod.envelope@1"),
+                PatchModule(id: 2, kind: "core.display.scope@1"),
+                PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+                PatchModule(id: 4, kind: "core.struct.subpatch@1", subpatch: Some("env")),
+                PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [PatchCable(from: (2, "out"), to: (5, "in")), PatchCable(from: (3, "low_pass"), to: (2, "in"))],
             exposed: [
@@ -44,7 +44,7 @@ pub(super) const DESIGNED: &str = r#"Patch(
         ),
         "env": SubPatch(
             metadata: Metadata(name: "Env"),
-            modules: [PatchModule(id: 1, kind: "loom.mod.envelope@1")],
+            modules: [PatchModule(id: 1, kind: "core.mod.envelope@1")],
             exposed: [
                 Exposed(name: "Attack", module: 1, param: "attack"),
                 Exposed(name: "Level", module: 1, display: "level"),
@@ -56,9 +56,9 @@ pub(super) const DESIGNED: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
-        PatchModule(id: 2, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 3, kind: "loom.clock.transport@1"),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
+        PatchModule(id: 2, kind: "core.io.audio-out@1"),
+        PatchModule(id: 3, kind: "core.clock.transport@1"),
     ],
     cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
 )"#;
@@ -583,9 +583,9 @@ fn the_front_panel_travels_with_the_file() {
     let file = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-            PatchModule(id: 2, kind: "loom.mod.envelope@1"),
-            PatchModule(id: 3, kind: "loom.clock.transport@1"),
+            PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+            PatchModule(id: 2, kind: "core.mod.envelope@1"),
+            PatchModule(id: 3, kind: "core.clock.transport@1"),
         ],
         exposed: [
             Exposed(name: "Tone", module: 1, param: "cutoff"),

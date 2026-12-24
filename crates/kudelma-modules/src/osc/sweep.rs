@@ -1,4 +1,4 @@
-//! `loom.osc.sweep`: the Swept Sine (MT-SRC-05), a sine whose frequency
+//! `core.osc.sweep`: the Swept Sine (MT-SRC-05), a sine whose frequency
 //! moves from Start to End over a set time. Spec: `docs/design/sound-sources.md`,
 //! Swept sine. The algorithm is [`kudelma_dsp::sweep`]; this module adds ports,
 //! parameters, and guards.
@@ -19,9 +19,9 @@ const HIGHEST_HZ: f32 = 20_000.0;
 const SHORTEST: f32 = 0.01;
 const LONGEST: f32 = 60.0;
 
-/// `loom.osc.sweep` (MT-SRC-05): a sine that sweeps from Start to End.
+/// `core.osc.sweep` (MT-SRC-05): a sine that sweeps from Start to End.
 pub static SWEEP: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.osc.sweep",
+    id: "core.osc.sweep",
     version: 1,
     name: "Swept Sine",
     category: "Oscillator",
@@ -163,7 +163,7 @@ pub static SWEEP: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.osc.sweep`.
+/// State for `core.osc.sweep`.
 #[derive(Clone)]
 struct Sweep {
     sweep: Sweeper,

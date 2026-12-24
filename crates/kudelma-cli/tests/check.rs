@@ -13,7 +13,7 @@ fn check_reports_a_saved_transient_value() {
     let path = dir.join("held.ron");
     std::fs::write(
         &path,
-        r#"Patch(version: 1, modules: [(id: 7, kind: "loom.control.button@1", params: {"mode": "Momentary", "hold": 1.0})])"#,
+        r#"Patch(version: 1, modules: [(id: 7, kind: "core.control.button@1", params: {"mode": "Momentary", "hold": 1.0})])"#,
     )
     .unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_kudelma"))
@@ -89,8 +89,8 @@ fn nested_patches_check_and_render() {
     let skipped = dir.join("skipped.ron");
     std::fs::write(
         &skipped,
-        r#"Patch(version: 1, subpatches: {"v": SubPatch(metadata: Metadata(name: "Voice"), modules: [PatchModule(id: 4, kind: "loom.math.add@1")])},
-            modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v")), PatchModule(id: 2, kind: "loom.io.audio-out@1")])"#,
+        r#"Patch(version: 1, subpatches: {"v": SubPatch(metadata: Metadata(name: "Voice"), modules: [PatchModule(id: 4, kind: "core.math.add@1")])},
+            modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("v")), PatchModule(id: 2, kind: "core.io.audio-out@1")])"#,
     )
     .unwrap();
     let check = Command::new(env!("CARGO_BIN_EXE_kudelma"))
@@ -193,14 +193,14 @@ fn linked_parts_in_check_and_render_follow_the_selected_library() {
         &patch,
         r#"Patch(version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
-            PatchModule(id: 2, kind: "loom.io.audio-out@1"),
+            PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
+            PatchModule(id: 2, kind: "core.io.audio-out@1"),
         ],
         cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
         subpatches: {"voice": SubPatch(metadata: Metadata(name: "Voice"), library: Some("Voice.ron"),
             modules: [
-                PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.25}),
-                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.25}),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
         )},
@@ -233,8 +233,8 @@ fn linked_parts_in_check_and_render_follow_the_selected_library() {
         library.join("Voice.ron"),
         r#"Patch(version: 1, metadata: Metadata(name: "Voice"),
         modules: [
-            PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.5}),
-            PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+            PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.5}),
+            PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
         ],
         cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
     )"#,

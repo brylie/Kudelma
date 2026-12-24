@@ -6,7 +6,7 @@
 //! ([rule 17](../../docs/design/reverb.md), in [`spring`]).
 //!
 //! Each part takes plain numbers. Which numbers make a room or a hall is the
-//! module's (`loom.fx.reverb`).
+//! module's (`core.fx.reverb`).
 //!
 //! Sources:
 //! - J. O. Smith III, *Physical Audio Signal Processing*, CCRMA, Stanford

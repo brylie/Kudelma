@@ -22,12 +22,12 @@ pub(super) const KIT: &str = r#"Patch(
         "kit": SubPatch(
             metadata: Metadata(name: "Kit"),
             modules: [
-                PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.75}, position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.mod.envelope@1", position: Some((200.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.display.meter@1", position: Some((200.0, 300.0))),
-                PatchModule(id: 4, kind: "loom.osc.sine@1", position: Some((0.0, 600.0))),
-                PatchModule(id: 5, kind: "loom.display.scope@1", position: Some((200.0, 600.0))),
-                PatchModule(id: 6, kind: "loom.clock.clock@2", position: Some((0.0, 900.0))),
+                PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.75}, position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "core.mod.envelope@1", position: Some((200.0, 0.0))),
+                PatchModule(id: 3, kind: "core.display.meter@1", position: Some((200.0, 300.0))),
+                PatchModule(id: 4, kind: "core.osc.sine@1", position: Some((0.0, 600.0))),
+                PatchModule(id: 5, kind: "core.display.scope@1", position: Some((200.0, 600.0))),
+                PatchModule(id: 6, kind: "core.clock.clock@2", position: Some((0.0, 900.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "gate")),
@@ -44,8 +44,8 @@ pub(super) const KIT: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 400.0))),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.clock.transport@1", position: Some((0.0, 400.0))),
     ],
 )"#;
 
@@ -155,8 +155,8 @@ const SCOPES: &str = r#"Patch(
         "inner": SubPatch(
             metadata: Metadata(name: "Inner"),
             modules: [
-                PatchModule(id: 1, kind: "loom.mod.envelope@1"),
-                PatchModule(id: 2, kind: "loom.display.scope@1"),
+                PatchModule(id: 1, kind: "core.mod.envelope@1"),
+                PatchModule(id: 2, kind: "core.display.scope@1"),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
             exposed: [Exposed(name: "Nested", module: 2, output: "out")],
@@ -164,14 +164,14 @@ const SCOPES: &str = r#"Patch(
         "outer": SubPatch(
             metadata: Metadata(name: "Outer"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("phase")),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("phase")),
                 PatchModule(id: 2, kind: "test.panel@1"),
-                PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("inner")),
-                PatchModule(id: 4, kind: "loom.clock.clock@2"),
-                PatchModule(id: 5, kind: "loom.display.scope@1"),
-                PatchModule(id: 6, kind: "loom.display.scope@1"),
-                PatchModule(id: 7, kind: "loom.display.scope@1"),
-                PatchModule(id: 8, kind: "loom.display.meter@1"),
+                PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("inner")),
+                PatchModule(id: 4, kind: "core.clock.clock@2"),
+                PatchModule(id: 5, kind: "core.display.scope@1"),
+                PatchModule(id: 6, kind: "core.display.scope@1"),
+                PatchModule(id: 7, kind: "core.display.scope@1"),
+                PatchModule(id: 8, kind: "core.display.meter@1"),
             ],
             cables: [
                 PatchCable(from: (4, "trigger"), to: (5, "in")),
@@ -197,8 +197,8 @@ const SCOPES: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("outer")),
-        PatchModule(id: 2, kind: "loom.clock.clock@2"),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("outer")),
+        PatchModule(id: 2, kind: "core.clock.clock@2"),
     ],
     cables: [PatchCable(from: (2, "phase"), to: (1, "phase"))],
 )"#;
@@ -261,8 +261,8 @@ fn a_front_panel_scope_has_the_signal_of_its_scope() {
     let text = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.clock.clock@2"),
-            PatchModule(id: 2, kind: "loom.display.scope@1"),
+            PatchModule(id: 1, kind: "core.clock.clock@2"),
+            PatchModule(id: 2, kind: "core.display.scope@1"),
         ],
         cables: [PatchCable(from: (1, "gate"), to: (2, "in"))],
         exposed: [Exposed(name: "Wave", module: 2, output: "out")],
@@ -374,7 +374,7 @@ fn a_display_shows_through_levels_and_stacks() {
             metadata: Metadata(name: "Rack"),
             mode: Stack,
             copies: 3,
-            modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0)))],
+            modules: [PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0)))],
             exposed: [
                 Exposed(name: "Deep", module: 7, display: "Level"),
                 Exposed(name: "Deep meter", module: 7, output: "Meter"),
@@ -469,7 +469,7 @@ fn a_front_panel_meter_keeps_its_own_clip_light() {
         r#"Patch(
             version: 1,
             metadata: Metadata(name: "Meters"),
-            modules: [PatchModule(id: 1, kind: "loom.display.meter@1", position: Some((0.0, 0.0)))],
+            modules: [PatchModule(id: 1, kind: "core.display.meter@1", position: Some((0.0, 0.0)))],
             exposed: [Exposed(name: "Meter", module: 1, output: "out")],
         )"#,
     );
@@ -800,7 +800,7 @@ fn racked() -> String {
         r#"    subpatches: {
         "rack": SubPatch(
             metadata: Metadata(name: "Rack"),
-            modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0)))],
+            modules: [PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0)))],
         ),"#,
     )
     .replace(
@@ -943,7 +943,7 @@ fn a_slots_display_says_why_it_cannot_be_exposed() {
     ui.resize(crate::ui_test::WINDOW.width, 1200.0);
     ui.send(Message::MakeSlot {
         module: envelope,
-        role: "loom.role.envelope".to_string(),
+        role: "core.role.envelope".to_string(),
     });
     let slot = ui
         .app()
@@ -1007,7 +1007,7 @@ fn a_slots_display_dragged_says_why() {
     crate::pane::tests::toggle(&mut ui);
     ui.send(Message::MakeSlot {
         module: envelope,
-        role: "loom.role.envelope".to_string(),
+        role: "core.role.envelope".to_string(),
     });
     let slot = (ui.app().session.hierarchy.slot_of_part(ModuleId(envelope)))
         .expect("a slot")
@@ -1104,7 +1104,7 @@ fn make_slot_names_the_displays_it_takes_off() {
         let before = count(&ui);
         ui.send(Message::MakeSlot {
             module: envelope,
-            role: "loom.role.envelope".to_string(),
+            role: "core.role.envelope".to_string(),
         });
         assert_eq!(ui.app().alerts.status(), said);
         ui.app_mut().undo();
@@ -1206,16 +1206,16 @@ fn tab_passes_a_surfaces_displays() {
 #[test]
 fn make_slot_names_the_displays_it_takes_off_the_front_panel() {
     let text = KIT.replace(
-        "    modules: [\n        PatchModule(id: 1, kind: \"loom.struct.subpatch@1\"",
+        "    modules: [\n        PatchModule(id: 1, kind: \"core.struct.subpatch@1\"",
         "    exposed: [Exposed(name: \"Glow\", module: 3, display: \"level\")],\n    modules: [\n        \
-         PatchModule(id: 3, kind: \"loom.mod.envelope@1\"),\n        \
-         PatchModule(id: 1, kind: \"loom.struct.subpatch@1\"",
+         PatchModule(id: 3, kind: \"core.mod.envelope@1\"),\n        \
+         PatchModule(id: 1, kind: \"core.struct.subpatch@1\"",
     );
     let mut app = app_of(&text);
     let module = at(&app, &[3]);
     let _ = app.send(Message::MakeSlot {
         module,
-        role: "loom.role.envelope".to_string(),
+        role: "core.role.envelope".to_string(),
     });
     assert_eq!(
         app.alerts.status(),

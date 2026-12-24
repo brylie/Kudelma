@@ -1,4 +1,4 @@
-//! `loom.acoustic.drum` (MT-ACOUS-07): a round skin that is struck. Spec:
+//! `core.acoustic.drum` (MT-ACOUS-07): a round skin that is struck. Spec:
 //! `docs/design/drum.md`. The algorithm is [`kudelma_dsp::skins`]; this module adds
 //! ports, parameters, and guards.
 
@@ -62,9 +62,9 @@ static FACE: FaceSpec = FaceSpec {
     },
 };
 
-/// `loom.acoustic.drum` (MT-ACOUS-07): a struck skin, one for each voice.
+/// `core.acoustic.drum` (MT-ACOUS-07): a struck skin, one for each voice.
 pub static DRUM: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.acoustic.drum",
+    id: "core.acoustic.drum",
     version: 1,
     name: "Drum",
     category: "Acoustic",
@@ -278,7 +278,7 @@ fn hand_word(seed: u32, channel: usize) -> u32 {
     DRUM_STREAMS.word(seed, channel, 1)
 }
 
-/// State for `loom.acoustic.drum`.
+/// State for `core.acoustic.drum`.
 struct Drum {
     skin: Skin,
     hand: Hand,

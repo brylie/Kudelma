@@ -8,9 +8,9 @@ use kudelma_core::{
     output_index, param_index,
 };
 
-/// `loom.io.midi-note`: polyphonic MIDI notes with per-voice expression.
+/// `core.io.midi-note`: polyphonic MIDI notes with per-voice expression.
 pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.io.midi-note",
+    id: "core.io.midi-note",
     version: 1,
     name: "MIDI Note",
     category: "I/O",
@@ -453,12 +453,12 @@ impl Module for NoteIn {
     }
 }
 
-/// `loom.io.midi-controller`: one MIDI controller, the pitch bend, or channel
+/// `core.io.midi-controller`: one MIDI controller, the pitch bend, or channel
 /// aftertouch as a signal (MT-IO-04).
 ///
 /// Spec: `docs/design/p1-modules.md`, Controller input.
 pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.io.midi-controller",
+    id: "core.io.midi-controller",
     version: 1,
     name: "MIDI Controller",
     category: "I/O",
@@ -530,7 +530,7 @@ pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.io.midi-controller`.
+/// State for `core.io.midi-controller`.
 #[derive(Clone)]
 struct ControllerIn {
     sample_rate: f32,
@@ -722,11 +722,11 @@ const fn lamp(name: &'static str, label: &'static str, description: &'static str
 /// every input.
 const MAX_HELD: f32 = 128.0 * 16.0 * kudelma_core::MAX_MIDI_INPUTS as f32;
 
-/// `loom.io.key-state` (MT-IO-08): whether one key is held on the MIDI
+/// `core.io.key-state` (MT-IO-08): whether one key is held on the MIDI
 /// input, whether any is, and how many are. Spec:
 /// `docs/design/note-effects.md`, Key state.
 pub static KEY_STATE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.io.key-state",
+    id: "core.io.key-state",
     version: 1,
     name: "Key State",
     category: "I/O",
@@ -846,7 +846,7 @@ fn key_state_spoken(read: &PanelRead<'_>) -> String {
     )
 }
 
-/// State for `loom.io.key-state`: how many inputs hold each key on each
+/// State for `core.io.key-state`: how many inputs hold each key on each
 /// channel, and the total per channel. Every channel is tracked whatever
 /// `channel` says, so changing it counts at once from the keys held now.
 #[derive(Clone)]

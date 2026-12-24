@@ -1,4 +1,4 @@
-//! `loom.mod.curve` (MT-MOD-02): one drawn curve read by a phase.
+//! `core.mod.curve` (MT-MOD-02): one drawn curve read by a phase.
 //!
 //! Spec: `docs/design/modulation-sources.md`, Curve.
 
@@ -10,10 +10,10 @@ use kudelma_core::{
 use kudelma_core::{FillsRole, roles};
 use kudelma_dsp::phase::wrap;
 
-/// `loom.mod.curve`: reads its drawn curve at the phase, so a curve drawn
+/// `core.mod.curve`: reads its drawn curve at the phase, so a curve drawn
 /// once plays once a cycle. Unpatched, the phase is the bar's.
 pub static CURVE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mod.curve",
+    id: "core.mod.curve",
     version: 1,
     name: "Curve",
     category: "Modulation source",

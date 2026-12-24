@@ -15,7 +15,7 @@ fn a_slot_file_loads_hidden_part_and_routes_through_it_and_round_trips() {
     let part = inside(&hierarchy, 3);
     assert_eq!(
         hierarchy.tile(controller.graph(), slot),
-        Some(Tile::Slot("loom.role.filter@1".into()))
+        Some(Tile::Slot("core.role.filter@1".into()))
     );
     assert_eq!(hierarchy.tile(controller.graph(), part), None, "the part is hidden");
     assert!(hierarchy.is_hidden(part));
@@ -23,7 +23,7 @@ fn a_slot_file_loads_hidden_part_and_routes_through_it_and_round_trips() {
     assert_eq!(hierarchy.part_of_slot(slot), Some(part));
     assert_eq!(hierarchy.slot_of_part(part), Some(slot));
     let state = hierarchy.slot(slot).unwrap();
-    assert_eq!(state.role.id, "loom.role.filter");
+    assert_eq!(state.role.id, "core.role.filter");
     assert_eq!(state.held.len(), 2);
     // Noise → ladder in; ladder out → audio out.
     let noise = ModuleId(1);
@@ -58,7 +58,7 @@ fn bad_slot_files_are_refused_naming_the_slot() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("slot 9: its part, module 3, does not fill the role loom.role.filter@1"),
+        error.contains("slot 9: its part, module 3, does not fill the role core.role.filter@1"),
         "{error}"
     );
 
@@ -74,8 +74,8 @@ fn bad_slot_files_are_refused_naming_the_slot() {
     assert!(error.contains("module 3 is the part of slot 9"), "{error}");
 
     let unknown_role = SLOT_FILE.replace(
-        "loom.role.filter@1\",\n                    part",
-        "loom.role.filter@9\",\n                    part",
+        "core.role.filter@1\",\n                    part",
+        "core.role.filter@9\",\n                    part",
     );
     let error = Patch::from_ron(&unknown_role)
         .unwrap()
@@ -95,11 +95,11 @@ const SVF_VOICE: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 800.0, "resonance": 0.109482}),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("high")),
-                PatchModule(id: 6, kind: "loom.mod.lfo@1"),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"cutoff": 800.0, "resonance": 0.109482}),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 5, kind: "core.struct.output@1", label: Some("high")),
+                PatchModule(id: 6, kind: "core.mod.lfo@1"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (3, "in")),
@@ -117,10 +117,10 @@ const SVF_VOICE: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.noise@1"),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 900.0}),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 5, kind: "loom.clock.transport@1"),
+        PatchModule(id: 1, kind: "core.osc.noise@1"),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 900.0}),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 5, kind: "core.clock.transport@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
@@ -502,10 +502,10 @@ fn removing_a_slot_takes_its_part() {
 const CONSTANT_PART: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Constant"),
-    roles: ["loom.role.modulator@1"],
+    roles: ["core.role.modulator@1"],
     modules: [
-        PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.5}),
-        PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+        PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.5}),
+        PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),

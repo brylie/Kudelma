@@ -11,7 +11,7 @@ use kudelma_patch::{FRONT_PANEL, ModulePath};
 /// stacks in rows of four.
 fn many(count: u32) -> String {
     let modules: String = (1..=count)
-        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.filter.multimode@2\"),"))
+        .map(|id| format!("PatchModule(id: {id}, kind: \"core.filter.multimode@2\"),"))
         .collect();
     let exposed: String = (1..=count)
         .map(|id| format!("Exposed(name: \"k{id}\", module: {id}, param: \"cutoff\"),"))
@@ -27,10 +27,10 @@ const FULL: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Full"),
     modules: [
-        PatchModule(id: 1, kind: "loom.display.scope@1"),
-        PatchModule(id: 2, kind: "loom.display.scope@1"),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1"),
-        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
+        PatchModule(id: 1, kind: "core.display.scope@1"),
+        PatchModule(id: 2, kind: "core.display.scope@1"),
+        PatchModule(id: 3, kind: "core.mod.envelope@1"),
+        PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
     ],
     exposed: [
         Exposed(name: "Top", module: 1, output: "out"),

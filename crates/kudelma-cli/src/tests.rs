@@ -284,7 +284,7 @@ fn markdown_writes_then_checks() {
     assert_eq!(markdown(&dir, false).unwrap(), ExitCode::SUCCESS);
     assert_eq!(markdown(&dir, true).unwrap(), ExitCode::SUCCESS);
     assert_eq!(markdown(&dir, false).unwrap(), ExitCode::SUCCESS);
-    std::fs::write(dir.join("loom.gone.module.md"), "Old notes.\n").unwrap();
+    std::fs::write(dir.join("core.gone.module.md"), "Old notes.\n").unwrap();
     assert_eq!(markdown(&dir, false).unwrap(), ExitCode::FAILURE);
     assert_eq!(markdown(&dir, true).unwrap(), ExitCode::FAILURE);
 }

@@ -18,8 +18,8 @@ fn voice() -> ModulePath {
 fn comb_in_the_slot(outer: &str) -> String {
     let text = SLOT_FILE
         .replace(
-            r#"kind: "loom.filter.ladder@1", params: {"cutoff": 800.0, "drive": 0.3}"#,
-            r#"kind: "loom.struct.subpatch@1", subpatch: Some("comb")"#,
+            r#"kind: "core.filter.ladder@1", params: {"cutoff": 800.0, "drive": 0.3}"#,
+            r#"kind: "core.struct.subpatch@1", subpatch: Some("comb")"#,
         )
         .replace(r#"SubPatch("comb"): Held(params: {"cutoff": 800.0}),"#, "")
         .replace(
@@ -95,7 +95,7 @@ fn a_range_inside_a_slots_part_counts() {
 fn an_empty_slot_has_no_range_inside() {
     let text = comb_in_the_slot("Some((100.0, 500.0))").replace("part: Some(3)", "part: None");
     let text = text.replace(
-        "                PatchModule(id: 3, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"comb\")),\n",
+        "                PatchModule(id: 3, kind: \"core.struct.subpatch@1\", subpatch: Some(\"comb\")),\n",
         "",
     );
     let (_, hierarchy) = load_text(&text);
@@ -501,10 +501,10 @@ fn some_items_have_no_range() {
     "#;
     let text = format!(
         r#"Patch(version: 1, metadata: Metadata(name: "None"), modules: [
-            PatchModule(id: 1, kind: "loom.osc.noise@1"),
-            PatchModule(id: 2, kind: "loom.mod.envelope@1"),
+            PatchModule(id: 1, kind: "core.osc.noise@1"),
+            PatchModule(id: 2, kind: "core.mod.envelope@1"),
             PatchModule(id: 3, kind: "com.example.lost@1", params: {{"cutoff": 1.0}}),
-            PatchModule(id: 4, kind: "loom.control.button@1"),
+            PatchModule(id: 4, kind: "core.control.button@1"),
         ], exposed: [{exposed}])"#
     );
     let (parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
@@ -716,12 +716,12 @@ fn a_removed_member_clears_no_range() {
         "one 3": SubPatch(metadata: Metadata(name: "One")),
         "one 4": SubPatch(metadata: Metadata(name: "One")),
         "pick": SubPatch(metadata: Metadata(name: "Pick"), mode: Select, members: [1, 2, 3, 4], modules: [
-            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one 1")),
-            PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("one 2")),
-            PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("one 3")),
-            PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("one 4")),
+            PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("one 1")),
+            PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("one 2")),
+            PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("one 3")),
+            PatchModule(id: 4, kind: "core.struct.subpatch@1", subpatch: Some("one 4")),
         ]),
-    }, modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("pick"))],
+    }, modules: [PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("pick"))],
     exposed: [Exposed(name: "Choice", module: 7, param: "member", range: Some((3.0, 4.0)))])"#;
     let (mut parts, mut hierarchy) = parts(&Patch::from_ron(text).unwrap());
     settled(&mut hierarchy, &mut parts.controller);
@@ -816,8 +816,8 @@ fn a_swap_carries_a_value_into_the_parts_range() {
 /// [`SLOT_FILE`] with a Comb that holds its filter one level further in:
 /// the Comb's item spans `outer`, and the level inside it spans `inner`.
 fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
-    let comb = r#"PatchModule(id: 3, kind: "loom.filter.one-pole@1", params: {"cutoff": 500.0}),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+    let comb = r#"PatchModule(id: 3, kind: "core.filter.one-pole@1", params: {"cutoff": 500.0}),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
@@ -826,8 +826,8 @@ fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
             ],
             exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff")],"#;
     let nested = format!(
-        r#"PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("inner")),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+        r#"PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("inner")),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
@@ -842,9 +842,9 @@ fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
         "inner": SubPatch(
             metadata: Metadata(name: "Inner"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.one-pole@1", params: {{"cutoff": 500.0}}),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                PatchModule(id: 3, kind: "core.filter.one-pole@1", params: {{"cutoff": 500.0}}),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (3, "in")),
@@ -891,14 +891,14 @@ fn gain_patch(amount: &str, ranges: &str, params: &str) -> String {
     let text = r#"Patch(version: 1, metadata: Metadata(name: "Gain"), subpatches: {
         "voice": SubPatch(metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.level.factor-offset@1", RANGES),
-                PatchModule(id: 2, kind: "loom.level.clamp@1"),
+                PatchModule(id: 1, kind: "core.level.factor-offset@1", RANGES),
+                PatchModule(id: 2, kind: "core.level.clamp@1"),
             ],
             exposed: [
                 Exposed(name: "Amount", module: 1, param: "factor", range: AMOUNT),
                 Exposed(name: "Floor", module: 2, param: "low"),
             ]),
-    }, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {PARAMS})])"#;
+    }, modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {PARAMS})])"#;
     text.replace("AMOUNT", amount)
         .replace("RANGES", ranges)
         .replace("PARAMS", params)
@@ -988,7 +988,7 @@ fn a_range_written_by_hand_opens_with_a_control_range_that_holds_it() {
         assert_eq!(control_and_sweep(&controller, &hierarchy, "Amount"), expected, "{case}");
     }
     let front = r#"Patch(version: 1, metadata: Metadata(name: "Gain"),
-        modules: [PatchModule(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 0.25})],
+        modules: [PatchModule(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 0.25})],
         exposed: [Exposed(name: "Amount", module: 1, param: "factor", range: Some((0.0, 4.0)))])"#;
     let (controller, _) = load_text(front);
     let node = controller.graph().node(ModuleId(1)).unwrap();
@@ -1045,8 +1045,8 @@ fn a_range_widget_opens_with_a_warning_for_a_range_it_cannot_keep() {
     ] {
         let case = format!("{ranges} at {floor}");
         let text = gain_patch("None", "", &format!("\"Floor\": {floor:?}")).replace(
-            "\"loom.level.clamp@1\"",
-            &format!("\"loom.level.clamp@1\", ranges: {{{ranges}}}"),
+            "\"core.level.clamp@1\"",
+            &format!("\"core.level.clamp@1\", ranges: {{{ranges}}}"),
         );
         let patch = Patch::from_ron(&text).unwrap();
         let flat = patch
@@ -1075,8 +1075,8 @@ fn a_range_widget_opens_with_a_warning_for_a_range_it_cannot_keep() {
 /// keeps it, though the definition still has the exposed parameter's old one.
 #[test]
 fn a_range_widget_opens_with_the_control_range_that_was_chosen_last() {
-    let ranges = "\"loom.level.clamp@1\", ranges: {\"low\": (-5.0, 5.0), \"high\": (-5.0, 5.0)}";
-    let text = gain_patch("None", "", "\"Floor\": -1.0").replace("\"loom.level.clamp@1\"", ranges);
+    let ranges = "\"core.level.clamp@1\", ranges: {\"low\": (-5.0, 5.0), \"high\": (-5.0, 5.0)}";
+    let text = gain_patch("None", "", "\"Floor\": -1.0").replace("\"core.level.clamp@1\"", ranges);
     let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
     settled(&mut hierarchy, &mut parts.controller);
     let voice = ModulePath::top(1);
@@ -1102,15 +1102,15 @@ fn a_range_widget_opens_with_the_control_range_that_was_chosen_last() {
 /// range.
 fn stack_patch(nested: bool, range: &str) -> String {
     let inside = r#""voice": SubPatch(metadata: Metadata(name: "Voice"), mode: Stack, copies: 3,
-        modules: [PatchModule(id: 1, kind: "loom.level.factor-offset@1")],
+        modules: [PatchModule(id: 1, kind: "core.level.factor-offset@1")],
         exposed: [Exposed(name: "Amount", module: 1, param: "factor")]),"#;
     let outer = r#""choir": SubPatch(metadata: Metadata(name: "Choir"), mode: Stack, copies: 2,
-        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"))],
+        modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"))],
         exposed: [Exposed(name: "Amount", module: 1, param: "Amount")]),"#;
     let (outer, key) = if nested { (outer, "choir") } else { ("", "voice") };
     format!(
         r#"Patch(version: 1, metadata: Metadata(name: "Stack"), subpatches: {{ {inside} {outer} }},
-        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("{key}"), params: {{"Amount": 0.25}})],
+        modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("{key}"), params: {{"Amount": 0.25}})],
         exposed: [Exposed(name: "Amount", module: 1, param: "Amount", range: {range})])"#
     )
 }
@@ -1219,9 +1219,9 @@ fn a_saved_control_range_that_is_not_kept_opens_with_one_that_holds_the_range() 
 /// not kept, where the other one's is another.
 #[test]
 fn a_saved_pair_that_is_not_kept_opens_with_one_that_holds_the_range() {
-    let ranges = "\"loom.level.clamp@1\", ranges: {\"low\": (-1.0, 1.0), \"high\": (-5.0, 5.0)}";
+    let ranges = "\"core.level.clamp@1\", ranges: {\"low\": (-1.0, 1.0), \"high\": (-5.0, 5.0)}";
     let text = gain_patch("None", "", "")
-        .replace("\"loom.level.clamp@1\"", ranges)
+        .replace("\"core.level.clamp@1\"", ranges)
         .replace("param: \"low\")", "param: \"low\", range: Some((-4.0, 0.0)))");
     let patch = Patch::from_ron(&text).unwrap();
     let flat = patch

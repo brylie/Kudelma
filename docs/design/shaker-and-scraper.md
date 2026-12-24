@@ -17,7 +17,7 @@ An LFO is a hand that shakes a maraca. Make it faster, and the maraca is louder.
 
 ## Name and ID
 
-Shaker and Scraper, `loom.acoustic.shaker-and-scraper`, in the category Acoustic.
+Shaker and Scraper, `core.acoustic.shaker-and-scraper`, in the category Acoustic.
 
 ## Behaviour
 

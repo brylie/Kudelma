@@ -1,4 +1,4 @@
-//! `loom.filter.comb`: the Comb Filter (MT-FILTER-05), a short tuned delay
+//! `core.filter.comb`: the Comb Filter (MT-FILTER-05), a short tuned delay
 //! that boosts (Peaks) or cuts (Notches) a harmonic series. Spec:
 //! `docs/design/filters.md`, Comb Filter, rules 15 to 20. The algorithm is
 //! [`kudelma_dsp::filter::comb`].
@@ -27,9 +27,9 @@ const LOWEST_HZ: f32 = 20.0;
 /// How long a change of form fades, and how long the knobs glide.
 const GLIDE_SECONDS: f32 = 0.01;
 
-/// `loom.filter.comb`.
+/// `core.filter.comb`.
 pub static COMB: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.comb",
+    id: "core.filter.comb",
     version: 1,
     name: "Comb Filter",
     category: "Filter",
@@ -178,7 +178,7 @@ fn is_notches(form: f32) -> bool {
     form >= 0.5
 }
 
-/// State for `loom.filter.comb`: one channel.
+/// State for `core.filter.comb`: one channel.
 #[derive(Clone)]
 struct Comb {
     sample_rate: f32,

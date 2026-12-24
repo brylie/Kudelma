@@ -6,15 +6,15 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 
 const cli = process.argv[2] ?? "../target/debug/kudelma";
 const shared = {
-  "loom.struct.input": "ports",
-  "loom.struct.output": "ports",
-  "loom.mix.join": "stereo",
-  "loom.mix.split": "stereo",
+  "core.struct.input": "ports",
+  "core.struct.output": "ports",
+  "core.mix.join": "stereo",
+  "core.mix.split": "stereo",
 };
 mkdirSync("public/examples", { recursive: true });
 
 for (const file of readdirSync("../docs/modules")) {
-  if (!file.startsWith("loom.") || !file.endsWith(".md") || file.startsWith("loom.role.")) continue;
+  if (!file.startsWith("core.") || !file.endsWith(".md") || file.startsWith("core.role.")) continue;
   const id = file.slice(0, -3);
   const md = readFileSync(`../docs/modules/${file}`, "utf8").replaceAll("\r\n", "\n");
   const source = md.match(/^```ron example\n([\s\S]+?)^```$/m)?.[1];

@@ -16,7 +16,7 @@ fn resolve(text: &str, options: ResolveOptions) -> Result<Vec<ResolvedModule>, R
 /// and gets the registered module. A patch file may not.
 #[test]
 fn only_the_clipboard_accepts_a_kind_with_no_version() {
-    let text = r#"Patch(version: 1, modules: [(id: 1, kind: "loom.osc.sine")])"#;
+    let text = r#"Patch(version: 1, modules: [(id: 1, kind: "core.osc.sine")])"#;
     let pasted = resolve(text, ResolveOptions::CLIPBOARD).unwrap();
     assert_eq!(pasted[0].descriptor.id, osc::SINE.id);
     assert!(pasted[0].unknown.is_none());
@@ -35,7 +35,7 @@ fn only_the_clipboard_accepts_a_kind_with_no_version() {
 /// `PatchError::UnknownParam`; the clipboard names the module type.
 #[test]
 fn an_unknown_parameter_fails_both_with_the_module_name() {
-    let text = r#"Patch(version: 1, modules: [(id: 4, kind: "loom.osc.sine@1", params: {"nope": 1.0})])"#;
+    let text = r#"Patch(version: 1, modules: [(id: 4, kind: "core.osc.sine@1", params: {"nope": 1.0})])"#;
     for options in [ResolveOptions::FILE, ResolveOptions::CLIPBOARD] {
         let error = resolve(text, options).unwrap_err();
         let ResolveError::UnknownParam {
@@ -58,7 +58,7 @@ fn an_unknown_parameter_fails_both_with_the_module_name() {
 /// A patch file is refused; the clipboard ignores the range.
 #[test]
 fn only_a_file_refuses_a_range_on_a_missing_parameter() {
-    let text = r#"Patch(version: 1, modules: [(id: 2, kind: "loom.math.add@1", ranges: {"nope": (0.0, 1.0)})])"#;
+    let text = r#"Patch(version: 1, modules: [(id: 2, kind: "core.math.add@1", ranges: {"nope": (0.0, 1.0)})])"#;
     assert!(matches!(
         resolve(text, ResolveOptions::FILE),
         Err(ResolveError::UnknownParam { module: 2, .. })
@@ -94,7 +94,7 @@ fn no_transient_parameter_offers_ranges() {
 /// A saved transient value is released, and loading does not set it.
 #[test]
 fn a_transient_value_is_released_and_not_set() {
-    let text = r#"Patch(version: 1, modules: [(id: 7, kind: "loom.control.button@1", params: {"mode": "Momentary", "hold": 1.0})])"#;
+    let text = r#"Patch(version: 1, modules: [(id: 7, kind: "core.control.button@1", params: {"mode": "Momentary", "hold": 1.0})])"#;
     let module = &resolve(text, ResolveOptions::FILE).unwrap()[0];
     let hold = param!(ui::BUTTON, "hold").index();
     let mode = param!(ui::BUTTON, "mode").index();
@@ -170,7 +170,7 @@ fn file_and_clipboard_agree_on_every_example() {
 #[test]
 fn writing_a_resolved_module_gives_back_the_saved_module() {
     let text = r#"Patch(version: 1, modules: [
-        (id: 3, kind: "loom.level.factor-offset@1", label: Some("Shift"), params: {"offset": 0.5}, position: Some((40.0, 80.0)), size: (6, 4)),
+        (id: 3, kind: "core.level.factor-offset@1", label: Some("Shift"), params: {"offset": 0.5}, position: Some((40.0, 80.0)), size: (6, 4)),
         (id: 9, kind: "future.effect@2", label: Some("Shimmer"), params: {"mix": 0.0}, ranges: {"mix": (0.0, 1.0)}),
     ])"#;
     let patch = patch(text);
@@ -186,7 +186,7 @@ fn writing_a_resolved_module_gives_back_the_saved_module() {
 fn an_unknown_module_accepts_64_inputs_and_refuses_the_next() {
     let mut patch = patch(
         r#"Patch(version: 1, modules: [
-        (id: 1, kind: "loom.math.constant@1"), (id: 2, kind: "missing.processor@1")
+        (id: 1, kind: "core.math.constant@1"), (id: 2, kind: "missing.processor@1")
     ])"#,
     );
     let cable = |index| crate::PatchCable {

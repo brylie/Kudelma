@@ -117,7 +117,7 @@ fn a_slot_s_grid_marks_its_part_s_playing_step() {
     let mut app = crate::tests::app_with_text(
         r#"Patch(version: 1, modules: [
         (id: 2, kind: "test.sequence@1"),
-        (id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.source@1", part: Some(2)))),
+        (id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.source@1", part: Some(2)))),
     ])"#,
     );
     app.set_visible_displays(crate::canvas::View::Canvas, vec![9]);

@@ -17,7 +17,7 @@ How the Phaser sweeps a chain of all-pass stages and mixes it with the dry sound
 
 ## Phaser (MT-FX-02)
 
-`loom.fx.phaser`, category Effect, family Filters and effects. Traits: Mix and output. It fills the Effect role.
+`core.fx.phaser`, category Effect, family Filters and effects. Traits: Mix and output. It fills the Effect role.
 
 | | |
 |---|---|

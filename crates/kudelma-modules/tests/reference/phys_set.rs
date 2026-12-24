@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `loom.phys.bounce`: one drop, six bounces that come
+/// Reference render for `core.phys.bounce`: one drop, six bounces that come
 /// faster, then rest. Exact arithmetic only, so every platform gives the same
 /// bits (living-systems.md, shared rule 1).
 #[test]
@@ -20,7 +20,7 @@ fn bounce() {
         .check(reference!("bounce"));
 }
 
-/// Reference render for `loom.phys.brownian`: a fast particle that meets the
+/// Reference render for `core.phys.brownian`: a fast particle that meets the
 /// walls, with seed 3.
 #[test]
 fn brownian() {
@@ -32,7 +32,7 @@ fn brownian() {
         .check(reference!("brownian"));
 }
 
-/// Reference render for `loom.phys.pendulum`: a fast release from near the
+/// Reference render for `core.phys.pendulum`: a fast release from near the
 /// top that tumbles. Exact arithmetic only, sine and cosine included, so
 /// every platform gives the same bits (living-systems.md, shared rule 1).
 #[test]

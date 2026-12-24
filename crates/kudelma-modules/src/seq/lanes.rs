@@ -154,10 +154,10 @@ const ALL_STEPS: [usize; MAX_STEPS] = {
     steps
 };
 
-/// `loom.seq.lanes` (MT-SEQ-01): four lanes of stored steps, each with its
+/// `core.seq.lanes` (MT-SEQ-01): four lanes of stored steps, each with its
 /// own length and rate, for gates, pitches, or values.
 pub static LANES: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.seq.lanes",
+    id: "core.seq.lanes",
     version: 1,
     name: "Multi-Lane Sequencer",
     category: "Sequencer",

@@ -4,7 +4,7 @@ What a phase signal is, how Kudelma finds the end of a cycle, and why the obviou
 
 - **Kind:** explainer.
 - **Used by:** [clock and transport specification](../design/clock.md) (Phase Trigger, Clock Divide), [arrangement specification](../design/arrangement.md), [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signal model), [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) (arrangement from phase).
-- **Code:** `kudelma_core::signal::WrapDetector`, `loom.phase.generator`, `loom.phase.trigger`.
+- **Code:** `kudelma_core::signal::WrapDetector`, `core.phase.generator`, `core.phase.trigger`.
 
 ## What a phase is
 
@@ -33,11 +33,11 @@ This is a **normalled** input, in Eurorack terms: the jack is wired inside the m
 
 | You want a phase that follows | Use |
 |---|---|
-| A pitch | [Phase](../modules/loom.phase.generator.md) |
-| A slow rate in Hz | The **Phase** output of the [LFO](../modules/loom.mod.lfo.md) |
-| A note length, such as 1/4 | [Clock](../modules/loom.clock.clock.md) |
-| The bar or the beat | [Transport](../modules/loom.clock.transport.md), or no cable: many phase inputs follow the bar by themselves |
-| Triggers from somewhere else | [Clock to Phase](../modules/loom.phase.from-clock.md) |
+| A pitch | [Phase](../modules/core.phase.generator.md) |
+| A slow rate in Hz | The **Phase** output of the [LFO](../modules/core.mod.lfo.md) |
+| A note length, such as 1/4 | [Clock](../modules/core.clock.clock.md) |
+| The bar or the beat | [Transport](../modules/core.clock.transport.md), or no cable: many phase inputs follow the bar by themselves |
+| Triggers from somewhere else | [Clock to Phase](../modules/core.phase.from-clock.md) |
 
 ## A phase on a cable is a list of samples
 
@@ -205,17 +205,17 @@ The event that marks the end of a cycle is a **trigger**. In Kudelma a trigger o
 | Piece | What it does |
 |---|---|
 | `kudelma_dsp::phase::Phasor` | The running phase and its step limit, usable outside a patch. |
-| `loom.phase.generator` | Makes a phase at a pitch, with a `Phasor`, to share or to bend. |
-| `loom.osc.sine`, `saw`, `pulse`, `triangle` | Run the same phase from their own pitch while their phase input has no cable ([oscillators](../design/oscillators.md)). |
+| `core.phase.generator` | Makes a phase at a pitch, with a `Phasor`, to share or to bend. |
+| `core.osc.sine`, `saw`, `pulse`, `triangle` | Run the same phase from their own pitch while their phase input has no cable ([oscillators](../design/oscillators.md)). |
 | `kudelma_dsp::oscillator` | Shapes from a phase. A function takes the true step, and a struct works it out from the last phase. |
-| `loom.phase.trigger` (Phase Trigger) | A trigger on each wrap of its input phase. |
-| `loom.phase.from-clock` (Clock to Phase) | A phase from triggers, by measuring the time between them. |
-| `loom.clock.divide` (Clock Divide) | Passes on the first trigger after a reset, then every Nth. |
+| `core.phase.trigger` (Phase Trigger) | A trigger on each wrap of its input phase. |
+| `core.phase.from-clock` (Clock to Phase) | A phase from triggers, by measuring the time between them. |
+| `core.clock.divide` (Clock Divide) | Passes on the first trigger after a reset, then every Nth. |
 | `kudelma_core::signal::WrapDetector` | The wrap rule, shared by every module that marks the end of a cycle. |
 | `kudelma_core::signal::EdgeDetector` | Finds rising edges on trigger and gate inputs. |
-| `loom.phase.ratio`, `loom.phase.wrap`, `loom.phase.reset` | Multiply and divide a phase, wrap or fold a signal into one, and restart one. |
-| `loom.phase.shift`, `loom.phase.reverse` | Move a phase along its cycle, and run it backward. |
-| `loom.phase.warp` (Phase Warp), `loom.phase.mirror` (Phase Mirror) | Bend a phase inside its cycle, and run it up and back. |
+| `core.phase.ratio`, `core.phase.wrap`, `core.phase.reset` | Multiply and divide a phase, wrap or fold a signal into one, and restart one. |
+| `core.phase.shift`, `core.phase.reverse` | Move a phase along its cycle, and run it backward. |
+| `core.phase.warp` (Phase Warp), `core.phase.mirror` (Phase Mirror) | Bend a phase inside its cycle, and run it up and back. |
 | `kudelma_dsp::phase::warp` | The curves of both, usable outside a patch. |
 
 ## Further reading

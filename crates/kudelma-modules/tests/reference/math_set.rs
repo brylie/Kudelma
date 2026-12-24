@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `loom.math.add`: a phase ramp plus a constant.
+/// Reference render for `core.math.add`: a phase ramp plus a constant.
 #[test]
 fn add() {
     Harness::new(&math::ADD)
@@ -13,7 +13,7 @@ fn add() {
         .check(reference!("add"));
 }
 
-/// Reference render for `loom.math.multiply`: a phase ramp times a constant.
+/// Reference render for `core.math.multiply`: a phase ramp times a constant.
 #[test]
 fn mul() {
     Harness::new(&math::MUL)
@@ -23,7 +23,7 @@ fn mul() {
         .check(reference!("mul"));
 }
 
-/// Reference render for `loom.math.subtract`: a phase ramp minus a constant.
+/// Reference render for `core.math.subtract`: a phase ramp minus a constant.
 #[test]
 fn sub() {
     Harness::new(&math::SUB)
@@ -33,7 +33,7 @@ fn sub() {
         .check(reference!("sub"));
 }
 
-/// Reference render for `loom.math.divide`: B is 0 for the first 100 frames
+/// Reference render for `core.math.divide`: B is 0 for the first 100 frames
 /// (output 0), then 2 (halves A).
 #[test]
 fn div() {
@@ -55,7 +55,7 @@ fn constant() {
         .check(reference!("constant"));
 }
 
-/// Reference render for `loom.math.convert`: pitch to Hz on a rising ramp.
+/// Reference render for `core.math.convert`: pitch to Hz on a rising ramp.
 #[test]
 fn convert() {
     Harness::new(&math::CONVERT)
@@ -70,7 +70,7 @@ fn convert() {
         .check(reference!("convert"));
 }
 
-/// Reference render for `loom.pitch.constant`.
+/// Reference render for `core.pitch.constant`.
 #[test]
 fn pitch_constant() {
     Harness::new(&math::PITCH_CONSTANT)
@@ -79,7 +79,7 @@ fn pitch_constant() {
         .check(reference!("pitch_constant"));
 }
 
-/// Reference renders for `loom.math.function`: one function of each kind on
+/// Reference renders for `core.math.function`: one function of each kind on
 /// a ramp from -2 to 2, with B fixed where it is used. Results reach a few
 /// units, so one float step may differ between maths libraries.
 #[test]

@@ -144,11 +144,11 @@ fn the_transport_and_top_level_ports_stay_outside() {
     let text = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.input@1"),
-            PatchModule(id: 2, kind: "loom.math.multiply@1"),
-            PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-            PatchModule(id: 4, kind: "loom.clock.transport@1"),
-            PatchModule(id: 5, kind: "loom.osc.sine@1"),
+            PatchModule(id: 1, kind: "core.struct.input@1"),
+            PatchModule(id: 2, kind: "core.math.multiply@1"),
+            PatchModule(id: 3, kind: "core.io.audio-out@1"),
+            PatchModule(id: 4, kind: "core.clock.transport@1"),
+            PatchModule(id: 5, kind: "core.osc.sine@1"),
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (2, "a")),
@@ -184,9 +184,9 @@ fn the_scale_module_stays_outside() {
     let text = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.pitch.scale@1"),
-            PatchModule(id: 2, kind: "loom.osc.sine@1"),
-            PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+            PatchModule(id: 1, kind: "core.pitch.scale@1"),
+            PatchModule(id: 2, kind: "core.osc.sine@1"),
+            PatchModule(id: 3, kind: "core.io.audio-out@1"),
         ],
         cables: [
             PatchCable(from: (1, "root"), to: (2, "pitch")),
@@ -219,9 +219,9 @@ fn a_scale_module_of_another_version_stays_outside() {
     let text = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.pitch.scale@2"),
-            PatchModule(id: 2, kind: "loom.osc.sine@1"),
-            PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+            PatchModule(id: 1, kind: "core.pitch.scale@2"),
+            PatchModule(id: 2, kind: "core.osc.sine@1"),
+            PatchModule(id: 3, kind: "core.io.audio-out@1"),
         ],
         cables: [
             PatchCable(from: (1, "root"), to: (2, "pitch")),
@@ -846,20 +846,20 @@ const TWINS: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-                PatchModule(id: 3, kind: "loom.mod.envelope@1"),
-                PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-                PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("part")),
+                PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+                PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+                PatchModule(id: 3, kind: "core.mod.envelope@1"),
+                PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+                PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("part")),
             ],
         ),
         "part": SubPatch(
             metadata: Metadata(name: "Part"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
+            modules: [PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128})],
             exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
         ),
     },
-    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"))],
+    modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"))],
 )"#;
 
 /// An exposed name that is taken gets the tile's name in front: the type's

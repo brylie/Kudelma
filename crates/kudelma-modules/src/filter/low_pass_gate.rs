@@ -1,4 +1,4 @@
-//! `loom.filter.low-pass-gate`: the Low-Pass Gate (MT-FILTER-06), a low-pass
+//! `core.filter.low-pass-gate`: the Low-Pass Gate (MT-FILTER-06), a low-pass
 //! filter and an amplifier closed together by one control, so a sound gets
 //! darker as it gets quieter. Spec: `docs/design/filters.md`, Low-Pass Gate,
 //! rules 21 to 25.
@@ -57,9 +57,9 @@ const FLUSH_R: f32 = 1e-10;
 /// How long a change of mode fades, and how long the knobs glide.
 const GLIDE_SECONDS: f32 = 0.01;
 
-/// `loom.filter.low-pass-gate`.
+/// `core.filter.low-pass-gate`.
 pub static LOW_PASS_GATE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.low-pass-gate",
+    id: "core.filter.low-pass-gate",
     version: 1,
     name: "Low-Pass Gate",
     category: "Filter",
@@ -199,7 +199,7 @@ fn follower_step(seconds: f32, sample_rate: f32) -> f32 {
     1.0 - (-1.0 / (seconds * sample_rate)).exp()
 }
 
-/// State for `loom.filter.low-pass-gate`: one channel.
+/// State for `core.filter.low-pass-gate`: one channel.
 #[derive(Clone, Copy)]
 struct LowPassGate {
     sample_rate: f32,

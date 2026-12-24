@@ -16,7 +16,7 @@ A gate plays a closed hi-hat. A pedal opens it into a long wash, and closing the
 
 ## Name and ID
 
-Cymbal, `loom.acoustic.cymbal`, in the category Acoustic.
+Cymbal, `core.acoustic.cymbal`, in the category Acoustic.
 
 ## Behaviour
 

@@ -8,7 +8,7 @@ Modules that make melodies and rhythms from a rule and a seed, so a living patch
 - **Requirements:** FR-LIB-28, NFR-SND-04. Catalogue entries MT-SEQ-04, MT-SEQ-08, MT-SEQ-09, and MT-SEQ-10.
 - **Background:** [Cellular automata](../learn/cellular-automata.md), [Markov chains](../learn/markov-chains.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
 - **Issues:** [#998](https://github.com/brylie/LoomDSP/issues/998).
-- **Code:** `kudelma_dsp::automaton` and `kudelma_dsp::markov`; `loom.seq.automaton` and `loom.seq.markov` in `kudelma-modules/src/gate/`, with the gate length in `gate/hit_length.rs`. The built-ins Scale melody and Changing melody in `crates/kudelma-app/library/`, listed in `crates/kudelma-app/src/builtin.rs`, with their behaviour tests in `crates/kudelma-modules/tests/melody_builtins.rs`.
+- **Code:** `kudelma_dsp::automaton` and `kudelma_dsp::markov`; `core.seq.automaton` and `core.seq.markov` in `kudelma-modules/src/gate/`, with the gate length in `gate/hit_length.rs`. The built-ins Scale melody and Changing melody in `crates/kudelma-app/library/`, listed in `crates/kudelma-app/src/builtin.rs`, with their behaviour tests in `crates/kudelma-modules/tests/melody_builtins.rs`.
 
 ## Goal
 
@@ -26,7 +26,7 @@ Each generator is one primitive with one job. Where a familiar device is a few e
 
 **Status:** Implemented. Agreed with the navigator on the plan for [#998](https://github.com/brylie/LoomDSP/issues/998) (2026-12-12). Brylie agreed the default rule (30) and the rule for a row that dies out (2026-12-13).
 
-`loom.seq.automaton`: grows a row of steps from the row before it by a rule over each step and its two neighbours, one row each time round, and plays the newest row as gates.
+`core.seq.automaton`: grows a row of steps from the row before it by a rule over each step and its two neighbours, one row each time round, and plays the newest row as gates.
 
 The module is in the gate set in the code, beside Euclidean rhythm, whose step follower and gate length it shares.
 
@@ -79,7 +79,7 @@ Acceptance criteria:
 
 **Status:** Agreed with the navigator on 2026-12-13, from Brylie's direction ("start it on Western tonal music theory") and the [practitioner review](../research/2026-12-13-practitioner-review-markov-degrees.md): a chain over the patch scale's notes that starts from a style, and that learning adds to. Saving what it learns waits for a module that writes into its own data ([#311](https://github.com/brylie/LoomDSP/issues/311)). Its face reads a [module read-out](telemetry.md#module-read-outs).
 
-`loom.seq.markov`: plays a line in the patch scale, one note per step, each picked from chances that depend on the note before. The chances come from a style: published statistics of how melodies move. While Learn is on, each note played into it adds to them.
+`core.seq.markov`: plays a line in the patch scale, one note per step, each picked from chances that depend on the note before. The chances come from a style: published statistics of how melodies move. While Learn is on, each note played into it adds to them.
 
 The module is in the gate set in the code, beside Automaton, whose step follower and gate length it shares.
 
@@ -162,13 +162,13 @@ A new random note on each clock.
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Clock | `loom.clock.clock` | note 1/8 | trigger into Notes `trigger` and Patch output `trigger`; gate into Patch output `gate` |
-| Notes | `loom.mod.random` | low 0, high 1, Jump | Patch input `reset` into `reset`; out into Spread `a` |
-| Span | `loom.pitch.constant` | 24 st | into Spread `b` |
-| Spread | `loom.math.multiply` | | into Raise `a` |
-| Lowest | `loom.pitch.constant` | 0 st | into Raise `b` |
-| Raise | `loom.math.add` | | into Pitch Quantiser `in` |
-| Pitch Quantiser | `loom.pitch.quantise` | Continuous, Patch scale | into Patch output `pitch` |
+| Clock | `core.clock.clock` | note 1/8 | trigger into Notes `trigger` and Patch output `trigger`; gate into Patch output `gate` |
+| Notes | `core.mod.random` | low 0, high 1, Jump | Patch input `reset` into `reset`; out into Spread `a` |
+| Span | `core.pitch.constant` | 24 st | into Spread `b` |
+| Spread | `core.math.multiply` | | into Raise `a` |
+| Lowest | `core.pitch.constant` | 0 st | into Raise `b` |
+| Raise | `core.math.add` | | into Pitch Quantiser `in` |
+| Pitch Quantiser | `core.pitch.quantise` | Continuous, Patch scale | into Patch output `pitch` |
 
 - **Surface, in order:** `note`, `lowest`, `span`, `mode` (Move: Jump or Walk), `walk size` (Walk: the largest move, as a share of the span), `seed`.
 - **Jump** picks any note in the range each time. **Walk** moves at most Walk from the last note, which gives a line that wanders, as a random walk does.
@@ -179,8 +179,8 @@ A loop of notes that slowly changes as it goes round.
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Clock | `loom.clock.clock` | note 1/8 | trigger into Loop `clock` and Patch output `trigger`; gate into Patch output `gate` |
-| Loop | `loom.logic.shift-register` | Values, Loop, length 8, change 10% | Patch input `reset` into `reset`; Out 1 into Spread `a` |
+| Clock | `core.clock.clock` | note 1/8 | trigger into Loop `clock` and Patch output `trigger`; gate into Patch output `gate` |
+| Loop | `core.logic.shift-register` | Values, Loop, length 8, change 10% | Patch input `reset` into `reset`; Out 1 into Spread `a` |
 | Span, Spread, Lowest, Raise, Pitch Quantiser | as in Scale melody | | |
 
 - **Surface, in order:** `note`, `length` (1 to 16 notes), `change` (the chance that the note coming round is replaced), `lowest`, `span`, `seed`.

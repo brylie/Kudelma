@@ -18,10 +18,10 @@ use kudelma_dsp::systems::pendulum::{self, DoublePendulum, STEPS_PER_SWING};
 /// buzz, so the ball rests instead (living-systems.md, Bounce).
 const SHORTEST_ARC: f64 = 0.002;
 
-/// `loom.phys.bounce` (MT-MOD-05): a ball that keeps a share of its height
+/// `core.phys.bounce` (MT-MOD-05): a ball that keeps a share of its height
 /// at each bounce, so its bounces speed up by a steady ratio and settle.
 pub static BOUNCE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phys.bounce",
+    id: "core.phys.bounce",
     version: 1,
     name: "Bounce",
     category: "Physics",
@@ -113,7 +113,7 @@ pub static BOUNCE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.phys.bounce`.
+/// State for `core.phys.bounce`.
 #[derive(Clone)]
 struct Bounce {
     ball: Ball,
@@ -212,10 +212,10 @@ const fn tip_port(name: &'static str, label: &'static str, description: &'static
     }
 }
 
-/// `loom.phys.pendulum` (MT-MOD-07): a double pendulum. Released low it
+/// `core.phys.pendulum` (MT-MOD-07): a double pendulum. Released low it
 /// swings almost regularly; released high it tumbles, and never repeats.
 pub static PENDULUM: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phys.pendulum",
+    id: "core.phys.pendulum",
     version: 1,
     name: "Pendulum",
     category: "Physics",
@@ -303,7 +303,7 @@ pub static PENDULUM: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.phys.pendulum`.
+/// State for `core.phys.pendulum`.
 #[derive(Clone)]
 struct Pendulum {
     swing: Stepper<4>,
@@ -375,10 +375,10 @@ impl Module for Pendulum {
     }
 }
 
-/// `loom.phys.brownian` (MT-MOD-08): a particle in a box that wanders
+/// `core.phys.brownian` (MT-MOD-08): a particle in a box that wanders
 /// smoothly, pushed at random and slowed by drag.
 pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phys.brownian",
+    id: "core.phys.brownian",
     version: 1,
     name: "Brownian",
     category: "Physics",
@@ -453,7 +453,7 @@ pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
 /// Brownian's streams: one lane, its pushes.
 pub(crate) const BROWNIAN_STREAMS: Streams = Streams::of(&BROWNIAN, 1);
 
-/// State for `loom.phys.brownian`.
+/// State for `core.phys.brownian`.
 #[derive(Clone)]
 struct Brownian {
     particle: Particle,

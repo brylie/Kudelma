@@ -25,7 +25,7 @@ pub const DEFAULT_TEMPO: f64 = 120.0;
 /// the transport (`docs/design/clock.md`, Controls live on the Transport
 /// module). The controller keeps a patch to one of it, and the engine asks
 /// it for transport changes ([`TransportRequest`]).
-pub const TRANSPORT_MODULE: &str = "loom.clock.transport";
+pub const TRANSPORT_MODULE: &str = "core.clock.transport";
 
 /// Frames in one step of the grid on which the Transport's `run` and
 /// `reset` inputs are read (rule 11). With a cable on either input, the

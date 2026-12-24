@@ -67,18 +67,41 @@ impl Streams {
     }
 }
 
+/// The prefix of every built-in module ID (ADR-0100). It is not part of a
+/// module's stream key.
+const BUILT_IN: &[u8] = b"core.";
+
+/// Where every stream key starts: the 32-bit FNV-1a state after the five
+/// bytes `loom.`, the prefix that built-in module IDs had first. Keeping it
+/// means that no random module changed its sound when the prefix changed to
+/// `core.` (ADR-0100). It is a fixed number now, and never follows a prefix.
+const KEY_START: u32 = 0x42CA_00D6;
+
 /// A module's stream key: the 32-bit FNV-1a hash (Fowler, Noll, and Vo) of
-/// its ID. Renaming a module's ID changes its streams.
+/// its ID without the built-in prefix, from [`KEY_START`]. Renaming the rest
+/// of a module's ID changes its streams.
 const fn key_of(id: &str) -> u32 {
     let bytes = id.as_bytes();
-    let mut hash: u32 = 0x811C_9DC5;
-    let mut i = 0;
+    let mut i = if has_built_in_prefix(bytes) { BUILT_IN.len() } else { 0 };
+    let mut hash = KEY_START;
     while i < bytes.len() {
         hash ^= bytes[i] as u32;
         hash = hash.wrapping_mul(0x0100_0193);
         i += 1;
     }
     hash
+}
+
+/// Whether an ID starts with [`BUILT_IN`], in a form a constant can use.
+const fn has_built_in_prefix(id: &[u8]) -> bool {
+    let mut i = 0;
+    while i < BUILT_IN.len() {
+        if i >= id.len() || id[i] != BUILT_IN[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
 /// Random's stream: one lane. A second value is a second Random with
@@ -108,10 +131,10 @@ pub(crate) fn seed_from(value: f32) -> u32 {
     value.round().clamp(1.0, 65535.0) as u32
 }
 
-/// `loom.mod.random` (MT-RAND-01): a new random value on each trigger, within
+/// `core.mod.random` (MT-RAND-01): a new random value on each trigger, within
 /// a range, or a random walk.
 pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mod.random",
+    id: "core.mod.random",
     version: 1,
     name: "Random",
     category: "Modulation source",
@@ -307,7 +330,7 @@ fn bounce(position: f32) -> f32 {
     reflected.clamp(0.0, 1.0)
 }
 
-/// State for `loom.mod.random`.
+/// State for `core.mod.random`.
 #[derive(Clone)]
 struct Random {
     voice: Voice,
@@ -484,10 +507,10 @@ const fn chance_gate(
     }
 }
 
-/// `loom.gate.chance` (MT-RAND-03): sends each trigger or gate to A or B by
+/// `core.gate.chance` (MT-RAND-03): sends each trigger or gate to A or B by
 /// chance. More lanes are more Chance modules.
 pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.gate.chance",
+    id: "core.gate.chance",
     version: 1,
     name: "Chance",
     category: "Gate",
@@ -568,7 +591,7 @@ enum Route {
     B,
 }
 
-/// State for `loom.gate.chance`.
+/// State for `core.gate.chance`.
 #[derive(Clone)]
 struct Chance {
     chance: f32,
@@ -738,9 +761,9 @@ static SAMPLE_HOLD_FACE: FaceSpec = FaceSpec {
     }),
 };
 
-/// `loom.mod.sample-hold` (MT-RAND-02): takes a value and holds it.
+/// `core.mod.sample-hold` (MT-RAND-02): takes a value and holds it.
 pub static SAMPLE_HOLD: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mod.sample-hold",
+    id: "core.mod.sample-hold",
     version: 1,
     name: "Sample and Hold",
     category: "Modulation source",
@@ -809,7 +832,7 @@ pub static SAMPLE_HOLD: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.mod.sample-hold`: `track` is the mode, `edge` finds the
+/// State for `core.mod.sample-hold`: `track` is the mode, `edge` finds the
 /// trigger edges, and `held` is the value on the output.
 #[derive(Clone)]
 struct SampleHold {

@@ -11,7 +11,7 @@ use kudelma_modules::{filter, io, level, osc, structure};
 /// to be moved onto. With `fed` false, nothing feeds the Voice's input.
 fn stacked_thru(copies: u32, part: bool, fed: bool) -> String {
     let svf = if part {
-        r#"PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 800.0}),"#
+        r#"PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"cutoff": 800.0}),"#
     } else {
         ""
     };
@@ -31,12 +31,12 @@ fn stacked_thru(copies: u32, part: bool, fed: bool) -> String {
             mode: Stack,
             copies: {copies},
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
                 {svf}
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.level.amplifier@1"),
-                PatchModule(id: 6, kind: "loom.osc.noise@1"),
-                PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1"{holds}))),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 5, kind: "core.level.amplifier@1"),
+                PatchModule(id: 6, kind: "core.osc.noise@1"),
+                PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1"{holds}))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (9, "in")),
@@ -46,9 +46,9 @@ fn stacked_thru(copies: u32, part: bool, fed: bool) -> String {
         ),
     }},
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
     cables: [
         {feed}

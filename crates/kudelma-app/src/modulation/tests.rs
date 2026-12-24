@@ -208,9 +208,9 @@ fn a_module_has_a_number_only_where_it_needs_one() {
     let text = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-            PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-            PatchModule(id: 3, kind: "loom.mod.envelope@1"),
+            PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+            PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+            PatchModule(id: 3, kind: "core.mod.envelope@1"),
             PatchModule(id: 4, kind: "other.thing@1"),
             PatchModule(id: 5, kind: "other.thing@1"),
             PatchModule(id: 6, kind: "other.single@1", label: Some("Mine")),

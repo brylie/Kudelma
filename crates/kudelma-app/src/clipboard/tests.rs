@@ -301,8 +301,8 @@ fn paste_reads_hand_edited_text_and_ignores_midi_mappings() {
         version: 1,
         metadata: Metadata(name: "Somebody's patch"),
         modules: [
-            (id: 10, kind: "loom.level.amplifier", params: {"gain": 0.25}),
-            (id: 20, kind: "loom.osc.sine"),
+            (id: 10, kind: "core.level.amplifier", params: {"gain": 0.25}),
+            (id: 20, kind: "core.osc.sine"),
         ],
         cables: [(from: (20, "out"), to: (10, "in"))],
         midi: [(target: (10, "gain"), channel: 0, controller: 7)],
@@ -331,34 +331,34 @@ fn paste_refuses_text_it_cannot_add_whole() {
     assert_eq!(refuse("Patch(version: 1)"), NOTHING_TO_PASTE);
     // A sub-patch tile pastes with its definition; one without a
     // definition cannot.
-    let nested = r#"Patch(version: 1, subpatches: {"v": SubPatch(metadata: Metadata(name: "Voice"))}, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"))])"#;
+    let nested = r#"Patch(version: 1, subpatches: {"v": SubPatch(metadata: Metadata(name: "Voice"))}, modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("v"))])"#;
     assert_eq!(Group::from_text(nested, registry, None).unwrap().describe(), "Voice");
     let orphan =
-        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"))])"#;
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("v"))])"#;
     assert_eq!(refuse(orphan), "Cannot paste: there is no sub-patch `v`");
     // Only patch-wide modules were copied: nothing to paste.
-    let transport = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.clock.transport@1")])"#;
+    let transport = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.clock.transport@1")])"#;
     assert_eq!(
         refuse(transport),
         "Cannot paste: the copy held only the Transport. A patch has one, at the top level."
     );
-    let both = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.clock.transport@1"), PatchModule(id: 2, kind: "loom.pitch.scale@1")])"#;
+    let both = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.clock.transport@1"), PatchModule(id: 2, kind: "core.pitch.scale@1")])"#;
     assert_eq!(
         refuse(both),
         "Cannot paste: the copy held only the Transport and the Scale and Tuning module. A patch has one of each, at the top level."
     );
-    assert!(refuse("Patch(version: 99, modules: [(id: 1, kind: \"loom.osc.sine\")])").contains("newer"));
-    let unknown = refuse("Patch(version: 1, modules: [(id: 1, kind: \"loom.none.such\")])");
+    assert!(refuse("Patch(version: 99, modules: [(id: 1, kind: \"core.osc.sine\")])").contains("newer"));
+    let unknown = refuse("Patch(version: 1, modules: [(id: 1, kind: \"core.none.such\")])");
     assert!(
         // Kept as text (ADR-0080): a module that does not exist, on purpose.
         // ast-grep-ignore: module-id-literal
-        unknown.contains("invalid") && unknown.contains("loom.none.such"),
+        unknown.contains("invalid") && unknown.contains("core.none.such"),
         "{unknown}"
     );
-    let param = refuse("Patch(version: 1, modules: [(id: 1, kind: \"loom.osc.sine\", params: {\"nope\": 1.0})])");
+    let param = refuse("Patch(version: 1, modules: [(id: 1, kind: \"core.osc.sine\", params: {\"nope\": 1.0})])");
     assert!(param.contains("no parameter `nope`"), "{param}");
     let missing = refuse(
-        "Patch(version: 1, modules: [(id: 1, kind: \"loom.osc.sine\")], cables: [(from: (2, \"out\"), to: (1, \"phase\"))])",
+        "Patch(version: 1, modules: [(id: 1, kind: \"core.osc.sine\")], cables: [(from: (2, \"out\"), to: (1, \"phase\"))])",
     );
     assert!(missing.contains("no module has id 2"), "{missing}");
 }
@@ -636,11 +636,11 @@ const NESTED: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
-                PatchModule(id: 2, kind: "loom.phase.generator@1"),
-                PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
-                PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
+                PatchModule(id: 2, kind: "core.phase.generator@1"),
+                PatchModule(id: 3, kind: "core.osc.sine@1"),
+                PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
+                PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -659,11 +659,11 @@ const NESTED: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"gain": 0.25}, position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.clock.transport@1"),
-        PatchModule(id: 5, kind: "loom.mod.lfo@1", position: Some((0.0, 200.0))),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"gain": 0.25}, position: Some((200.0, 0.0))),
+        PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 4, kind: "core.clock.transport@1"),
+        PatchModule(id: 5, kind: "core.mod.lfo@1", position: Some((0.0, 200.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),
@@ -796,20 +796,20 @@ fn a_refused_slot_paste_keeps_existing_midi_mappings() {
         .map(|(id, mapping)| (id, *mapping))
         .collect();
     let patch = r#"Patch(version: 1,
-        subpatches: {"effect": SubPatch(metadata: Metadata(name: "Effect"), roles: ["loom.role.effect@1"],
+        subpatches: {"effect": SubPatch(metadata: Metadata(name: "Effect"), roles: ["core.role.effect@1"],
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 2, kind: "loom.level.amplifier@1"),
-                PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                PatchModule(id: 2, kind: "core.level.amplifier@1"),
+                PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in")), PatchCable(from: (2, "out"), to: (3, "in"))],
             midi: [PatchMidiMapping(target: (2, "gain"), channel: 0, controller: 74)],
         )},
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1", part: Some(2)))),
-            PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("effect")),
-            PatchModule(id: 3, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(4)))),
-            PatchModule(id: 4, kind: "loom.osc.sine@1"),
+            PatchModule(id: 1, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1", part: Some(2)))),
+            PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("effect")),
+            PatchModule(id: 3, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(4)))),
+            PatchModule(id: 4, kind: "core.osc.sine@1"),
         ],
     )"#;
     let mut hierarchy = flat(controller.graph());
@@ -858,9 +858,9 @@ fn pasting_a_slot_skips_an_optional_parameter_its_part_lacks() {
     let controller = &mut engine.controller;
     let patch = r#"Patch(version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
-            PatchModule(id: 2, kind: "loom.filter.one-pole@1"),
-            PatchModule(id: 3, kind: "loom.math.constant@1"),
+            PatchModule(id: 1, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(2)))),
+            PatchModule(id: 2, kind: "core.filter.one-pole@1"),
+            PatchModule(id: 3, kind: "core.math.constant@1"),
         ],
         modulation: [
             PatchModulation(source: (3, "out"), target: (1, "resonance"), depth: 0.25),
@@ -908,7 +908,7 @@ fn audio_words_name_or_count_only_what_lost_audio() {
     let registry = crate::registry(true);
     let gone = r#"PatchModule(id: 1, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/a.flac")})"#;
     let also_gone = r#"PatchModule(id: 3, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/b.flac")})"#;
-    let saw = r#"PatchModule(id: 2, kind: "loom.osc.saw@1")"#;
+    let saw = r#"PatchModule(id: 2, kind: "core.osc.saw@1")"#;
     let pasted = |modules: &[&str], extra: &str| {
         let text = format!("Patch(version: 1, modules: [{}])\n{extra}", modules.join(", "));
         let done = Group::from_text(&text, &registry, None).unwrap().done("Pasted");
@@ -936,7 +936,7 @@ fn audio_words_name_or_count_only_what_lost_audio() {
     let snare = also_gone.replace("kind:", "label: Some(\"Snare\"), kind:");
     let text = format!(
         "Patch(version: 1, subpatches: {{\"drums\": SubPatch(metadata: Metadata(name: \"Drums\"), modules: [{snare}])}}, \
-         modules: [PatchModule(id: 5, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"drums\")), {saw}])"
+         modules: [PatchModule(id: 5, kind: \"core.struct.subpatch@1\", subpatch: Some(\"drums\")), {saw}])"
     );
     let done = Group::from_text(&text, &registry, None).unwrap().done("Pasted");
     assert_eq!(done.text, "Pasted 2 modules: Snare without its audio");

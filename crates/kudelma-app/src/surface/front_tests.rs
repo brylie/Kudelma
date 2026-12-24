@@ -18,11 +18,11 @@ fn patch(cutoff: f32, exposed: &str) -> String {
     version: 1,
     metadata: Metadata(name: "Front"),
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {{"cutoff": {cutoff:?}}}, position: Some((300.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.level.factor-offset@1", params: {{"factor": 0.0003}}, position: Some((0.0, 400.0))),
-        PatchModule(id: 5, kind: "loom.clock.transport@1", position: Some((300.0, 400.0))),
+        PatchModule(id: 1, kind: "core.osc.sine@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.filter.multimode@2", params: {{"cutoff": {cutoff:?}}}, position: Some((300.0, 0.0))),
+        PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((600.0, 0.0))),
+        PatchModule(id: 4, kind: "core.level.factor-offset@1", params: {{"factor": 0.0003}}, position: Some((0.0, 400.0))),
+        PatchModule(id: 5, kind: "core.clock.transport@1", position: Some((300.0, 400.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
@@ -224,13 +224,13 @@ fn set_value_on_a_narrowed_control_is_exact_and_stays_in_range() {
     subpatches: {
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 500.0})],
+            modules: [PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 500.0})],
             exposed: [Exposed(name: "Bright", module: 1, param: "cutoff", range: Some((100.0, 5000.0)))],
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 500.0}, position: Some((300.0, 0.0))),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 500.0}, position: Some((300.0, 0.0))),
     ],
     exposed: [Exposed(name: "Cutoff", module: 2, param: "cutoff", range: Some((100.0, 5000.0)))],
 )"#;
@@ -405,7 +405,7 @@ fn expose_on_a_full_front_panel_is_refused() {
     ])),
     midi: ["#;
     let scope = r#"modules: [
-        PatchModule(id: 6, kind: "loom.display.scope@1", position: Some((0.0, 800.0))),"#;
+        PatchModule(id: 6, kind: "core.display.scope@1", position: Some((0.0, 800.0))),"#;
     let mut app = app_of(&patch(1000.0, full).replace("modules: [", scope));
     let panel = |app: &App| app.session.hierarchy.panel_of(FRONT_PANEL).cloned().expect("a panel");
     let before = panel(&app);
@@ -440,11 +440,11 @@ fn undo_brings_a_member_control_back() {
     let mut app = app_of(
         r#"Patch(version: 1, metadata: Metadata(name: "Front"), subpatches: {
             "one": SubPatch(metadata: Metadata(name: "One"),
-                modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})]),
+                modules: [PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128})]),
             "pick": SubPatch(metadata: Metadata(name: "Pick"), mode: Select, members: [1],
-                modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one"))]),
+                modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("one"))]),
         },
-        modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("pick"))],
+        modules: [PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("pick"))],
         exposed: [Exposed(name: "Pick", module: 7, param: "member")])"#,
     );
     let mode = kudelma_patch::Mode::Layer;
@@ -463,7 +463,7 @@ fn undo_of_a_collapse_keeps_an_unknown_modules_item() {
     let mut app = app_of(
         r#"Patch(version: 1, metadata: Metadata(name: "Front"), modules: [
             PatchModule(id: 3, kind: "future.shimmer@1", position: Some((0.0, 0.0))),
-            PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}, position: Some((300.0, 0.0))),
+            PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}, position: Some((300.0, 0.0))),
         ], exposed: [Exposed(name: "Drive", module: 3, param: "drive")])"#,
     );
     let behind = |app: &App| {

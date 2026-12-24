@@ -50,7 +50,7 @@ fn square_120(frame: usize) -> f32 {
     if (frame / 200).is_multiple_of(2) { 0.5 } else { -0.5 }
 }
 
-/// Reference render for `loom.filter.slope`: a square wave through a 24 dB
+/// Reference render for `core.filter.slope`: a square wave through a 24 dB
 /// low-pass whose cutoff sweeps up two octaves.
 #[test]
 fn slope() {
@@ -65,7 +65,7 @@ fn slope() {
         .check(reference!("slope"));
 }
 
-/// Reference render for `loom.filter.slope` as a 48 dB high-pass.
+/// Reference render for `core.filter.slope` as a 48 dB high-pass.
 #[test]
 fn slope_high_48() {
     Harness::new(&filter::slope::SLOPE)
@@ -77,7 +77,7 @@ fn slope_high_48() {
         .check(reference!("slope_high_48"));
 }
 
-/// Reference render for `loom.filter.comb` in Peaks: a short click rings
+/// Reference render for `core.filter.comb` in Peaks: a short click rings
 /// as a plucked string at 220 Hz, darkened by Damping.
 #[test]
 fn comb() {
@@ -92,7 +92,7 @@ fn comb() {
         .check(reference!("comb"));
 }
 
-/// Reference render for `loom.filter.comb` in Notches, with its frequency
+/// Reference render for `core.filter.comb` in Notches, with its frequency
 /// sweeping up an octave under a square wave.
 #[test]
 fn comb_notches() {
@@ -108,7 +108,7 @@ fn comb_notches() {
         .check(reference!("comb_notches"));
 }
 
-/// Reference render for `loom.filter.low-pass-gate` in Both: a square wave
+/// Reference render for `core.filter.low-pass-gate` in Both: a square wave
 /// struck twice, with a 50 ms Decay and some resonance.
 #[test]
 fn low_pass_gate() {
@@ -127,7 +127,7 @@ fn low_pass_gate() {
         .check(reference!("low_pass_gate"));
 }
 
-/// Reference render for `loom.filter.all-pass-stage` at second order: a
+/// Reference render for `core.filter.all-pass-stage` at second order: a
 /// square wave whose edges are smeared, with the frequency sweeping up.
 #[test]
 fn all_pass_stage() {
@@ -147,7 +147,7 @@ fn all_pass_stage() {
         .check(reference!("all_pass_stage"));
 }
 
-/// Reference render for `loom.filter.biquad`: a square wave through the
+/// Reference render for `core.filter.biquad`: a square wave through the
 /// cookbook's 800 Hz low-pass at Q 2, with Back 1 moved by its jack.
 #[test]
 fn biquad() {
@@ -166,7 +166,7 @@ fn biquad() {
         .check(reference!("biquad"));
 }
 
-/// Reference render for `loom.filter.hilbert`: a square wave split into
+/// Reference render for `core.filter.hilbert`: a square wave split into
 /// its two outputs and their envelope.
 #[test]
 fn hilbert() {
@@ -176,7 +176,7 @@ fn hilbert() {
         .check(reference!("hilbert"));
 }
 
-/// Reference render for `loom.filter.bank` in Spaced: a square wave through
+/// Reference render for `core.filter.bank` in Spaced: a square wave through
 /// the bank, whose bands move up as the frequency input rises.
 #[test]
 fn filter_bank() {
@@ -192,7 +192,7 @@ fn filter_bank() {
         .check(reference!("filter_bank"));
 }
 
-/// Reference render for `loom.filter.formant`: a 120 Hz square through the
+/// Reference render for `core.filter.formant`: a 120 Hz square through the
 /// default "hod" peaks, the centre rising an octave by its input while
 /// Spacing and Depth move and the count steps from 3 to 5, so the glides,
 /// the sliding peaks, a peak fading in, and the trim all play (filters.md,
@@ -212,7 +212,7 @@ fn formant() {
         .check(reference!("formant"));
 }
 
-/// Reference render for `loom.fx.subharmonic`: a 120 Hz square wave and an
+/// Reference render for `core.fx.subharmonic`: a 120 Hz square wave and an
 /// octave below, changing to a third at the middle.
 #[test]
 fn subharmonic() {
@@ -223,7 +223,7 @@ fn subharmonic() {
         .check(reference!("subharmonic"));
 }
 
-/// A harness for `loom.route.selector`: eight tones, one per input, and a step
+/// A harness for `core.route.selector`: eight tones, one per input, and a step
 /// every 100 frames.
 fn selector_harness() -> Harness {
     let harness = Harness::new(&route::SELECTOR)
@@ -244,14 +244,14 @@ fn selector_harness() -> Harness {
         })
 }
 
-/// Reference render for `loom.route.selector` in Step mode: each step lands on
+/// Reference render for `core.route.selector` in Step mode: each step lands on
 /// the same sample at every block size (the harness compares them).
 #[test]
 fn selector_step() {
     selector_harness().check(reference!("selector_step"));
 }
 
-/// Reference render for `loom.route.selector` in Random mode: the picks are the
+/// Reference render for `core.route.selector` in Random mode: the picks are the
 /// same at every block size.
 #[test]
 fn selector_random() {
@@ -260,7 +260,7 @@ fn selector_random() {
         .check(reference!("selector_random"));
 }
 
-/// A harness for `loom.route.distributor`: a tone, sent on by a step every 100
+/// A harness for `core.route.distributor`: a tone, sent on by a step every 100
 /// frames to eight outputs, with a short fade so the switches overlap.
 fn distributor_harness() -> Harness {
     Harness::new(&route::DISTRIBUTOR)
@@ -277,14 +277,14 @@ fn distributor_harness() -> Harness {
         )
 }
 
-/// Reference render for `loom.route.distributor` in Step mode: each step
+/// Reference render for `core.route.distributor` in Step mode: each step
 /// lands on the same sample at every block size.
 #[test]
 fn distributor_step() {
     distributor_harness().check(reference!("distributor_step"));
 }
 
-/// Reference render for `loom.route.distributor` in Random mode: the picks
+/// Reference render for `core.route.distributor` in Random mode: the picks
 /// are the same at every block size.
 #[test]
 fn distributor_random() {
@@ -293,7 +293,7 @@ fn distributor_random() {
         .check(reference!("distributor_random"));
 }
 
-/// Reference render for `loom.route.mute`: a tone muted by a gate that opens
+/// Reference render for `core.route.mute`: a tone muted by a gate that opens
 /// and closes, with a 2 ms fade out and a 5 ms fade in.
 #[test]
 fn mute() {
@@ -312,7 +312,7 @@ fn mute() {
         .check(reference!("mute"));
 }
 
-/// Reference render for `loom.route.matrix`: four tones, half of one in a
+/// Reference render for `core.route.matrix`: four tones, half of one in a
 /// second output, turned one output on by a rotate gate every 400 frames,
 /// with a 2 ms fade and a reset near the end.
 #[test]
@@ -349,7 +349,7 @@ fn matrix_rotate() {
         .check(reference!("matrix_rotate"));
 }
 
-/// Reference render for `loom.struct.sum`: three members at gain 0.5.
+/// Reference render for `core.struct.sum`: three members at gain 0.5.
 #[test]
 fn struct_sum() {
     Harness::new(&structure::modes::SUM)
@@ -362,7 +362,7 @@ fn struct_sum() {
         .check(reference!("struct_sum"));
 }
 
-/// Reference render for `loom.struct.spread-sum`: three copies spread from
+/// Reference render for `core.struct.spread-sum`: three copies spread from
 /// left to right, then four.
 #[test]
 fn struct_spread_sum() {
@@ -377,7 +377,7 @@ fn struct_spread_sum() {
         .check(reference!("struct_spread_sum"));
 }
 
-/// Reference render for `loom.struct.member`: member 3, then 1.
+/// Reference render for `core.struct.member`: member 3, then 1.
 #[test]
 fn struct_member() {
     Harness::new(&structure::modes::MEMBER)
@@ -387,7 +387,7 @@ fn struct_member() {
         .check(reference!("struct_member"));
 }
 
-/// Reference render for `loom.struct.select`: member 1, a fade to 2 that
+/// Reference render for `core.struct.select`: member 1, a fade to 2 that
 /// turns back to 1 half way, a change to 3 during a fade that waits, and a
 /// modulated Member between whole values.
 #[test]

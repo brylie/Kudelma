@@ -83,12 +83,12 @@ fn the_file_and_the_live_patch_agree_on_every_shape() {
             subpatches: {
                 "outer": SubPatch(
                     modules: [
-                        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("inner")),
-                        PatchModule(id: 2, kind: "loom.mod.envelope@1"),
-                        PatchModule(id: 3, kind: "loom.none.such@1", params: {"x": 1.0}),
-                        PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("pick")),
-                        PatchModule(id: 5, kind: "loom.struct.slot@1",
-                            slot: Some(Slot(role: "loom.role.filter@1"))),
+                        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("inner")),
+                        PatchModule(id: 2, kind: "core.mod.envelope@1"),
+                        PatchModule(id: 3, kind: "core.none.such@1", params: {"x": 1.0}),
+                        PatchModule(id: 4, kind: "core.struct.subpatch@1", subpatch: Some("pick")),
+                        PatchModule(id: 5, kind: "core.struct.slot@1",
+                            slot: Some(Slot(role: "core.role.filter@1"))),
                     ],
                     exposed: [
                         Exposed(name: "Cutoff", module: 1, param: "Cutoff"),
@@ -102,8 +102,8 @@ fn the_file_and_the_live_patch_agree_on_every_shape() {
                 ),
                 "inner": SubPatch(
                     modules: [
-                        PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
-                        PatchModule(id: 2, kind: "loom.display.scope@1"),
+                        PatchModule(id: 1, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+                        PatchModule(id: 2, kind: "core.display.scope@1"),
                     ],
                     exposed: [
                         Exposed(name: "Cutoff", module: 1, param: "cutoff"),
@@ -117,13 +117,13 @@ fn the_file_and_the_live_patch_agree_on_every_shape() {
                 "pick": SubPatch(
                     mode: Select,
                     members: [1],
-                    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one"))],
+                    modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("one"))],
                 ),
                 "one": SubPatch(
-                    modules: [PatchModule(id: 1, kind: "loom.struct.output@1", label: Some("out"))],
+                    modules: [PatchModule(id: 1, kind: "core.struct.output@1", label: Some("out"))],
                 ),
             },
-            modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("outer"))],
+            modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("outer"))],
         )"#,
     )
     .unwrap();
@@ -152,7 +152,7 @@ fn a_loop_of_definitions_ends() {
         r#"Patch(
             version: 1,
             subpatches: {"a": SubPatch(
-                modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("a"))],
+                modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("a"))],
                 exposed: [Exposed(name: "X", module: 1, param: "X")],
                 panel: Some(Panel()),
             )},

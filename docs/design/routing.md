@@ -21,7 +21,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Distributor (MT-ROUTE-02)
 
-`loom.route.distributor`: sends one input to one of up to eight outputs. It is [Selector](p2-modules.md#selector-mt-route-01) turned around, and it picks in the same three ways.
+`core.route.distributor`: sends one input to one of up to eight outputs. It is [Selector](p2-modules.md#selector-mt-route-01) turned around, and it picks in the same three ways.
 
 | | |
 |---|---|
@@ -39,7 +39,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Mute (MT-ROUTE-03)
 
-`loom.route.mute`: silences a signal on a button, or on a gate while one is connected, with a fade out and a fade in so it never clicks.
+`core.route.mute`: silences a signal on a button, or on a gate while one is connected, with a fade out and a fade in so it never clicks.
 
 | | |
 |---|---|
@@ -59,7 +59,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Matrix (MT-ROUTE-04)
 
-`loom.route.matrix`: connects four inputs to four outputs, with a level and a mute at each crossing, and turns the whole routing by one output on a trigger.
+`core.route.matrix`: connects four inputs to four outputs, with a level and a mute at each crossing, and turns the whole routing by one output on a trigger.
 
 | | |
 |---|---|
@@ -83,7 +83,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 A Send and a Receive with the same name pass a signal as a cable would, with no cable drawn. One clock, or one bus, reaches many far places by name. The decision is [ADR-0083](../adr/0083-send-and-receive-are-cables-resolved-when-the-graph-compiles.md).
 
-| | Send (`loom.route.send`) | Receive (`loom.route.receive`) |
+| | Send (`core.route.send`) | Receive (`core.route.receive`) |
 |---|---|---|
 | Inputs | `in` (audio, any signal) | none |
 | Outputs | none | `out` (audio, any signal) |

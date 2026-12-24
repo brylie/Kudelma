@@ -1,4 +1,4 @@
-//! `loom.acoustic.bars-and-bells` (MT-ACOUS-01): struck bars, bells, bowls,
+//! `core.acoustic.bars-and-bells` (MT-ACOUS-01): struck bars, bells, bowls,
 //! and tines. Spec: `docs/design/bars-and-bells.md`. The algorithm is
 //! [`kudelma_dsp::solids`]; this module adds ports, parameters, and guards.
 
@@ -59,10 +59,10 @@ static FACE: FaceSpec = FaceSpec {
     },
 };
 
-/// `loom.acoustic.bars-and-bells` (MT-ACOUS-01): struck bars, bells, bowls,
+/// `core.acoustic.bars-and-bells` (MT-ACOUS-01): struck bars, bells, bowls,
 /// and tines, one solid for each voice.
 pub static BARS_AND_BELLS: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.acoustic.bars-and-bells",
+    id: "core.acoustic.bars-and-bells",
     version: 1,
     name: "Bars and Bells",
     category: "Acoustic",
@@ -254,7 +254,7 @@ pub static BARS_AND_BELLS: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.acoustic.bars-and-bells`.
+/// State for `core.acoustic.bars-and-bells`.
 #[derive(Clone)]
 struct Bars {
     solid: Solid,

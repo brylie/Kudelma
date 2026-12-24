@@ -21,9 +21,9 @@ use kudelma_dsp::voice::{MAX_VOICES, NoteId};
 #[cfg(test)]
 mod tests;
 
-/// `loom.note.strum` (MT-NOTE-03): spreads the notes of a chord in time.
+/// `core.note.strum` (MT-NOTE-03): spreads the notes of a chord in time.
 pub static STRUM: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.note.strum",
+    id: "core.note.strum",
     version: 1,
     name: "Strum",
     category: "Note",

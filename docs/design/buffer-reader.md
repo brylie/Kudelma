@@ -5,7 +5,7 @@ How a player loads a recording into a module and plays it: looped by a phase, or
 - **Kind:** living specification.
 - **Status:** Agreed, 2026-12-05. Being built: the read in `kudelma-dsp` is built, and so is the module in Loop, mono, as a test module (rule 18). One shot, stereo, and the app's parts are not. Until stereo is built, a stereo recording plays its left channel, and the `audio` row says so ("1.00 s, stereo, left channel plays"). Every criterion left unticked is not built yet.
 - **Decisions behind it:** [ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md) (a reader owns its audio; a Buffer module that readers name comes with recording) and [ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md) (a stereo recording makes its module stereo). It builds on [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (the own phase), [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md) (a patched phase cable always wins), [ADR-0032](../adr/0032-module-data-in-typed-slots.md) and [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (audio in typed slots, which keeps its original), [ADR-0063](../adr/0063-audio-in-a-patch-is-flac.md) (FLAC), [ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md) (hard limits on a patch's audio), [ADR-0020](../adr/0020-inferred-channel-count.md) (inferred widths), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (unpatched means normalled), and [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (pure algorithms).
-- **Use case and requirements:** FR-LIB-15 (a sampler), FR-LIB-19 (module data), FR-FILE-11 (sizes). Catalogue entries [MT-SAMPLE-01 and MT-SAMPLE-02](../product/module-catalogue.md); the reader fills the Sound source role (`loom.role.source`).
+- **Use case and requirements:** FR-LIB-15 (a sampler), FR-LIB-19 (module data), FR-FILE-11 (sizes). Catalogue entries [MT-SAMPLE-01 and MT-SAMPLE-02](../product/module-catalogue.md); the reader fills the Sound source role (`core.role.source`).
 - **Builds on:** [Module data](module-data.md) (buffer slots, files, limits, the look before a patch opens, undo, the clipboard), the plain buffer path that every voice and stereo copy shares ([#1055](https://github.com/brylie/LoomDSP/pull/1055), `Controller::copy_data`), [Oscillators](oscillators.md) (the own phase and the pitch rules), [Stereo cables](stereo.md) (copies per side, rule 6), [Polyphony](polyphony.md) (voices), [Panel widgets: Waveform](panel-widgets.md#waveform), [Live patching](live-patching.md) (rule 9, the 5 ms ramp).
 - **Background:** [Playing recorded audio](../learn/playing-recorded-audio.md) explains reading by phase, why a loop on a clock changes pitch, why the seam clicks and what a crossfade does, and why a recording played faster aliases. [Audio in a patch](../learn/audio-in-patches.md) explains where the audio is kept.
 - **Prior art:** hardware and software samplers play a recording from a start to an end, loop it with a crossfade, and start it from a key or a trigger. Some modular systems drive a sampler from a phase input, so a clock's phase plays it in time. We take these conventions, not any product's design, names, or panel.
@@ -27,7 +27,7 @@ How a player loads a recording into a module and plays it: looped by a phase, or
 
 ### The module
 
-`loom.sample.reader` ("Buffer Reader") is in the category Sample, in the Sources family. It fills the Sound source role, so it can stand in an instrument's Source slot in place of an oscillator.
+`core.sample.reader` ("Buffer Reader") is in the category Sample, in the Sources family. It fills the Sound source role, so it can stand in an instrument's Source slot in place of an oscillator.
 
 Its description is: "A simple sampler: plays a recording loaded from a file, looped by a phase or once from a trigger." The module browser matches every word of a query against the name, ID, category, and family first, and then against the description ([`search`](../../crates/kudelma-app/src/browser.rs)). So "sample" finds the reader by its ID and category, and ranks it with those matches. "sampler" is in none of those fields, so it finds the reader by its description, ranked after the modules that match in a field. *Why:* the first play test searched for "sampler" and found nothing. Search words of their own are not needed for this.
 
@@ -150,10 +150,10 @@ A mono or stereo recording. A stereo recording makes the reader stereo: it runs 
 The slot is written as any buffer slot is ([module data](module-data.md#in-the-patch-file)), with `channels: 2` when it holds stereo, and `name`, the name of the file the audio came from, so the row and a screen reader can say it after the patch opens again. `name` is text to show, never a path. With Keep with patch off, the slot is written with `kept: false`, `name`, and its channels, and with no audio:
 
 ```ron
-PatchModule(id: 4, kind: "loom.sample.reader@1", params: {"start": 0.25, "end": 0.75}, data: {
+PatchModule(id: 4, kind: "core.sample.reader@1", params: {"start": 0.25, "end": 0.75}, data: {
     "audio": Buffer(file: "Loops.audio/a-4-audio.1.flac", name: "drum loop.wav", channels: 2),
 }),
-PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: false, name: "snare.wav")}),
+PatchModule(id: 5, kind: "core.sample.reader@1", data: {"audio": Buffer(kept: false, name: "snare.wav")}),
 ```
 
 ## Rules
@@ -245,7 +245,7 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
     - **A hard wrap** has no fade and no bound: with the default markers, the output across the wrap is the recording read as a cycle, sample for sample.
 
     *Why this bound:* the step of $c\,a + s\,b$ is at most $(|c| + |s|)\,D \le \sqrt{2}\,D$ from the audio, plus $A(|\Delta c| + |\Delta s|)$ from the fade's own slope. The slope gives $\pi\sqrt{2} / (2F)$, and one sample's step adds up to $(\pi / 2F)^2$ more, so $\pi / F$ covers both. A click is many times larger: the control steps by about 1.0, against a bound of about 0.05.
-22. **The shared module tests reach the reader.** While the reader is a test module (rule 18), `own_phase.rs`, `normals.rs`, `param_glide.rs`, `reset.rs`, `copy_state.rs`, and `no_alloc.rs` each add it by its ID, `loom.sample.reader`, to the modules they walk; they do not walk the other test modules. Each gives a module with an audio slot a buffer made in code before it runs: one second of seeded noise plus a 440 Hz tone, mono and stereo, at the engine's rate. `copy_state.rs` uses the stereo buffer, as a stereo cable cannot widen the reader. A walk that meets an audio slot with no buffer fails, so no test skips the reader without a word.
+22. **The shared module tests reach the reader.** While the reader is a test module (rule 18), `own_phase.rs`, `normals.rs`, `param_glide.rs`, `reset.rs`, `copy_state.rs`, and `no_alloc.rs` each add it by its ID, `core.sample.reader`, to the modules they walk; they do not walk the other test modules. Each gives a module with an audio slot a buffer made in code before it runs: one second of seeded noise plus a 440 Hz tone, mono and stereo, at the engine's rate. `copy_state.rs` uses the stereo buffer, as a stereo cable cannot widen the reader. A walk that meets an audio slot with no buffer fails, so no test skips the reader without a word.
 
 ## Acceptance criteria
 

@@ -41,8 +41,8 @@ The inspector shows no row for a transient parameter, on its module or exposed o
 
 | Module | Transient parameter | Meaning |
 |---|---|---|
-| Button (`loom.control.button`) | `hold` | The momentary hold. The saved `on` stays the toggle latch. |
-| Transport (`loom.clock.transport`) | `reset` | A press resets the transport to bar 1. |
+| Button (`core.control.button`) | `hold` | The momentary hold. The saved `on` stays the toggle latch. |
+| Transport (`core.clock.transport`) | `reset` | A press resets the transport to bar 1. |
 
 ## Acceptance criteria
 

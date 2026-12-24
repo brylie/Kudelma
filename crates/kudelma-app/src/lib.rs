@@ -536,7 +536,7 @@ enum Message {
     MakeSlot {
         /// The tile.
         module: u32,
-        /// The role's id, such as `loom.role.filter`.
+        /// The role's id, such as `core.role.filter`.
         role: String,
     },
     /// Swap what this slot tile holds (the tile menu, the inspector).

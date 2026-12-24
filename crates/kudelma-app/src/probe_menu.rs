@@ -25,9 +25,9 @@ const STEP: f32 = crate::style::PANELS.probe_step_cells * GRID;
 /// What the menu adds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Probe {
-    /// A scope (`loom.display.scope`).
+    /// A scope (`core.display.scope`).
     Scope,
-    /// A level meter (`loom.display.meter`).
+    /// A level meter (`core.display.meter`).
     Meter,
 }
 

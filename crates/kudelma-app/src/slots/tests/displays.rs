@@ -16,17 +16,17 @@ use kudelma_modules::filter;
 fn lit_comb() -> String {
     COMB_SLOT
         .replace(
-            r#"                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+            r#"                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),"#,
-            r#"                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.math.constant@1", params: {"value": 0.75}),
-                PatchModule(id: 6, kind: "loom.mod.envelope@1"),
-                PatchModule(id: 7, kind: "loom.display.meter@1"),
-                PatchModule(id: 8, kind: "loom.osc.sine@1"),
-                PatchModule(id: 9, kind: "loom.display.scope@1"),
-                PatchModule(id: 10, kind: "loom.clock.clock@2"),
+            r#"                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 5, kind: "core.math.constant@1", params: {"value": 0.75}),
+                PatchModule(id: 6, kind: "core.mod.envelope@1"),
+                PatchModule(id: 7, kind: "core.display.meter@1"),
+                PatchModule(id: 8, kind: "core.osc.sine@1"),
+                PatchModule(id: 9, kind: "core.display.scope@1"),
+                PatchModule(id: 10, kind: "core.clock.clock@2"),
             ],
             cables: [
                 PatchCable(from: (5, "out"), to: (6, "gate")),
@@ -104,10 +104,10 @@ fn a_slots_tile_shows_its_parts_light() {
     let mut app = app_of(
         &VOICE
             .replace(
-                r#"        PatchModule(id: 4, kind: "loom.clock"#,
-                r#"        PatchModule(id: 5, kind: "loom.math.constant@1", params: {"value": 1.0}),
-        PatchModule(id: 6, kind: "loom.mod.envelope@1"),
-        PatchModule(id: 4, kind: "loom.clock"#,
+                r#"        PatchModule(id: 4, kind: "core.clock"#,
+                r#"        PatchModule(id: 5, kind: "core.math.constant@1", params: {"value": 1.0}),
+        PatchModule(id: 6, kind: "core.mod.envelope@1"),
+        PatchModule(id: 4, kind: "core.clock"#,
             )
             .replace(
                 r#"        PatchCable(from: (2, "out"), to: (3, "in")),"#,
@@ -122,7 +122,7 @@ fn a_slots_tile_shows_its_parts_light() {
         .expect("the envelope");
     let _ = app.send(Message::MakeSlot {
         module: env.0,
-        role: "loom.role.envelope".to_string(),
+        role: "core.role.envelope".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(env);
     let slot = slot.unwrap_or_else(|| panic!("{}", app.alerts.status())).0;

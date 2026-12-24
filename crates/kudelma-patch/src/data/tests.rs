@@ -154,7 +154,7 @@ fn a_bad_name_is_dropped_everywhere() {
     let text = format!(
         "Patch(version: 1, subpatches: {{\"voice\": SubPatch(metadata: Metadata(name: \"Voice\"), modules: [(id: 1, kind: \"test.data@1\", data: {{{bad}}})])}}, \
          modules: [(id: 1, kind: \"test.data@1\", data: {{{bad}}}), (id: 2, kind: \"future.thing@1\", data: {{{later}}}), \
-         (id: 3, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.filter@1\", held: {{Module(\"test.data@1\"): Held(data: {{{later}}})}})))])"
+         (id: 3, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.filter@1\", held: {{Module(\"test.data@1\"): Held(data: {{{later}}})}})))])"
     );
     let patch = Patch::from_ron(&text).unwrap();
     let warnings = patch.refused_data();
@@ -178,7 +178,7 @@ fn unknown_data_is_written_back_unchanged() {
     let raw = "Curve(\n  points: [(0.0, 1.0), // a comment\n\n      (0.5,\t2)],\n  note: \"two\nlines, \\\"kudelma-raw-data-0-0\\\"\",\n)";
     let text = format!(
         "Patch(version: 1, subpatches: {{\"voice\": SubPatch(metadata: Metadata(name: \"Voice\"), modules: [(id: 1, kind: \"test.data@1\", data: {{\"audio\": {raw}, \"later\":    {raw}   }})])}}, \
-         modules: [(id: 1, kind: \"future.thing@2\", data: {{\"x\": {raw}}}), (id: 4, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"voice\"), label: Some(\"kudelma-raw-data-0-1\"))])"
+         modules: [(id: 1, kind: \"future.thing@2\", data: {{\"x\": {raw}}}), (id: 4, kind: \"core.struct.subpatch@1\", subpatch: Some(\"voice\"), label: Some(\"kudelma-raw-data-0-1\"))])"
     );
     let first = Patch::from_ron(&text).unwrap().to_ron().unwrap();
     assert_eq!(first.matches(raw).count(), 3, "{first}");
@@ -444,7 +444,7 @@ fn every_entry_is_visited() {
     module.data = buffer();
     let mut slot = PatchModule::new(7, crate::SLOT_KIND);
     slot.slot = Some(Slot {
-        role: "loom.role.filter@1".into(),
+        role: "core.role.filter@1".into(),
         part: None,
         held: BTreeMap::from([(
             PartKey::Module(test_modules::DATA.kind()),

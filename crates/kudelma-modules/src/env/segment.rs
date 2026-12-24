@@ -38,11 +38,11 @@ const LOOP_END: &str = "loop_end";
 /// The curve on the panel, read over time, with the reading's place on it.
 static SHAPE_CURVE: CurveWidget = CurveWidget::new(15, 7, "time", "level").position("position");
 
-/// `loom.mod.segment-envelope`: a drawn curve that a gate plays over a
+/// `core.mod.segment-envelope`: a drawn curve that a gate plays over a
 /// length of time, holding at a point or looping between two while the gate
 /// is high.
 pub static SEGMENT_ENVELOPE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mod.segment-envelope",
+    id: "core.mod.segment-envelope",
     version: 1,
     name: "Segment Envelope",
     category: "Modulation source",
@@ -353,7 +353,7 @@ impl Reading {
     }
 }
 
-/// State for `loom.mod.segment-envelope`.
+/// State for `core.mod.segment-envelope`.
 #[derive(Clone)]
 struct SegmentEnvelope {
     sample_rate: f64,

@@ -18,7 +18,7 @@ fn an_id_that_cannot_open_exits_with_1() {
     for (id, says) in [
         // Kept as text (ADR-0080): a misspelt ID, on purpose.
         // ast-grep-ignore: module-id-literal
-        ("loom.filter.svff", filter::LADDER.id),
+        ("core.filter.svff", filter::LADDER.id),
         (structure::FADE.id, "internal"),
         (test_modules::PANEL.id, "--test-modules"),
     ] {
@@ -57,7 +57,7 @@ fn a_sheet_refuses_a_path_of_the_wrong_kind() {
         ("all", file, "is a file"),
         // Kept as text (ADR-0080): a misspelt ID, on purpose.
         // ast-grep-ignore: module-id-literal
-        ("loom.filter.svff", "unused.png", filter::LADDER.id),
+        ("core.filter.svff", "unused.png", filter::LADDER.id),
     ] {
         let result = run(&["--module", id, "--module-sheet", path]);
         let stderr = String::from_utf8_lossy(&result.stderr);

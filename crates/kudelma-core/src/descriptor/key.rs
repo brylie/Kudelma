@@ -85,7 +85,7 @@ macro_rules! named {
             }
         }
 
-        /// Shows the module type and the name, `loom.filter.svf.cutoff`,
+        /// Shows the module type and the name, `core.filter.svf.cutoff`,
         /// not the whole descriptor.
         impl core::fmt::Debug for $name {
             fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {

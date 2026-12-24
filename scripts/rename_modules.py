@@ -29,7 +29,7 @@ What it does, in order:
    - no old ID is left in any tracked file outside the skipped files,
      whatever its extension (`git grep` finds the files the replace does not
      read, such as HTML);
-   - every `loom.<prefix>.` outside test files and skipped files has a
+   - every `core.<prefix>.` outside test files and skipped files has a
      category slug or an allowed prefix.
 6. With --apply, runs `cargo fmt --all`, because a longer ID can push a call
    past the line width.
@@ -51,8 +51,8 @@ MAPPING = os.path.join(ROOT, "scripts", "rename-modules.json")
 CATEGORY_SOURCE = os.path.join(ROOT, "crates", "kudelma-core", "src", "descriptor", "category.rs")
 DESCRIPTORS = "crates/kudelma-modules/src/"
 
-# A module ID token: `loom.` and two parts of lowercase letters, digits, `-`, `_`.
-ID_TOKEN = re.compile(r"(?<![A-Za-z0-9_.-])loom\.([a-z0-9_-]+)\.([a-z0-9_-]+)(?![A-Za-z0-9_-])")
+# A module ID token: `core.` and two parts of lowercase letters, digits, `-`, `_`.
+ID_TOKEN = re.compile(r"(?<![A-Za-z0-9_.-])core\.([a-z0-9_-]+)\.([a-z0-9_-]+)(?![A-Za-z0-9_-])")
 
 
 def load_mapping(path=MAPPING, categories=CATEGORY_SOURCE):
@@ -83,7 +83,7 @@ def check_mapping(mapping):
         prefix = new.split(".")[1]
         if prefix not in slugs:
             problems.append(f"{new}: prefix '{prefix}' is not a category slug")
-        if not re.fullmatch(r"loom\.[a-z0-9]+\.[a-z0-9]+(-[a-z0-9]+)*", new):
+        if not re.fullmatch(r"core\.[a-z0-9]+\.[a-z0-9]+(-[a-z0-9]+)*", new):
             problems.append(f"{new}: a module ID is lowercase words joined by hyphens")
     return problems
 
@@ -92,8 +92,8 @@ def id_pattern(ids):
     """One regex that matches any old ID as a whole word.
 
     A following `.md`, `@1`, quote, or backtick still matches; a following
-    letter, digit, `-`, or `_` does not, so `loom.time.delay` never matches
-    inside `loom.time.delay1`.
+    letter, digit, `-`, or `_` does not, so `core.time.delay` never matches
+    inside `core.time.delay1`.
     """
     alternatives = "|".join(re.escape(old) for old in sorted(ids, key=len, reverse=True))
     return re.compile(r"(?<![A-Za-z0-9_.-])(" + alternatives + r")(?![A-Za-z0-9_-])")
@@ -113,7 +113,7 @@ def category_names(mapping):
 def set_categories(text, mapping):
     """Sets the `category` of each descriptor whose `id` is a string literal.
 
-    A descriptor is a struct literal with `id: "loom.<slug>.<name>"` a few lines
+    A descriptor is a struct literal with `id: "core.<slug>.<name>"` a few lines
     above `category: "..."`. A descriptor whose ID is a constant keeps its
     category. Returns the new text and the number of categories changed.
     """
@@ -123,7 +123,7 @@ def set_categories(text, mapping):
     last_id = None
     since_id = 0
     for i, line in enumerate(lines):
-        m = re.match(r'\s*id:\s*"loom\.([a-z0-9_-]+)\.', line)
+        m = re.match(r'\s*id:\s*"core\.([a-z0-9_-]+)\.', line)
         if m:
             last_id, since_id = m.group(1), 0
             continue
@@ -196,7 +196,7 @@ def old_ids_elsewhere(mapping, pattern, read, root=ROOT):
 
 
 def unknown_prefixes(text, path, mapping):
-    """The `loom.<prefix>.<name>` tokens whose prefix is neither a slug nor allowed."""
+    """The `core.<prefix>.<name>` tokens whose prefix is neither a slug nor allowed."""
     if is_test_path(path, mapping):
         return []
     slugs = {c["slug"] for c in mapping["categories"]}

@@ -47,9 +47,9 @@ const fn whole(
     .integer()
 }
 
-/// `loom.note.repeat` (MT-NOTE-04): repeats notes.
+/// `core.note.repeat` (MT-NOTE-04): repeats notes.
 pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.note.repeat",
+    id: "core.note.repeat",
     version: 1,
     name: "Note Repeat",
     category: "Note",

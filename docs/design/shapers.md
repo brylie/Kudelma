@@ -41,13 +41,13 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 ## Shaper (MT-SHAPE-01)
 
-`loom.distort.shaper`, name "Shaper", category Distortion, family Filters and effects. Description: "Bends a signal through a curve to add harmonics."
+`core.distort.shaper`, name "Shaper", category Distortion, family Filters and effects. Description: "Bends a signal through a curve to add harmonics."
 
 | | |
 |---|---|
 | Inputs | `in` (audio, `PerChannel`, default 0), label "Input" |
 | Outputs | `out` (audio, `PerChannel`), label "Output" |
-| Roles | Fills `loom.role.shaper`: `in`, `out`, `drive`, and `mix` by name. |
+| Roles | Fills `core.role.shaper`: `in`, `out`, `drive`, and `mix` by name. |
 | Data | None. Drawn's `drawn` curve slot is not built yet: it waits for #281 ([rule 14](#shaper-rules)). |
 | Panel | See [Shaper panel](#shaper-panel) |
 
@@ -140,7 +140,7 @@ For each sample:
 
 ### Shaper panel
 
-**Sibling: Dynamics** (`loom.fx.dynamics`). It has the same parts in the same order: a shape preview on top, a row of choices, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
+**Sibling: Dynamics** (`core.fx.dynamics`). It has the same parts in the same order: a shape preview on top, a row of choices, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
 
 Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, number 5 × 2, toggle 3 × 2, shape preview its width × 5. The panel is **15 × 12**. The knobs keep a margin of at least one unit on each side, as the Delay's do.
 
@@ -169,13 +169,13 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Bit Reducer (MT-SHAPE-02)
 
-`loom.distort.reducer`, name "Bit Reducer", category Distortion, family Filters and effects. Description: "Lowers the bit depth and the sample rate for digital grit, like a bit crusher."
+`core.distort.reducer`, name "Bit Reducer", category Distortion, family Filters and effects. Description: "Lowers the bit depth and the sample rate for digital grit, like a bit crusher."
 
 | | |
 |---|---|
 | Inputs | `in` (audio, `PerChannel`, default 0), label "Input" |
 | Outputs | `out` (audio, `PerChannel`), label "Output" |
-| Roles | Fills `loom.role.effect`: `in`, `out`, and `mix`. |
+| Roles | Fills `core.role.effect`: `in`, `out`, and `mix`. |
 | Panel | See [Bit Reducer panel](#bit-reducer-panel) |
 
 | Parameter | Label | Range | Default | Mapping and notes |
@@ -223,13 +223,13 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Ring Modulator (MT-SHAPE-03)
 
-`loom.fx.ring`, name "Ring Modulator", category Effect, family Filters and effects. Description: "Multiplies the input by a second signal, from tremolo to metallic ring tones."
+`core.fx.ring`, name "Ring Modulator", category Effect, family Filters and effects. Description: "Multiplies the input by a second signal, from tremolo to metallic ring tones."
 
 | | |
 |---|---|
 | Inputs | `in` (audio, `PerChannel`, default 0), label "Input". `modulator` (audio, `PerChannel`, switched: its own sine when nothing reaches it), label "Modulator" (the key spells its label's word out, [ADR-0076, Names in the file](../adr/0076-level-names-saved-values-and-parameter-jacks.md#names-in-the-file)), description "Multiplies the input. With nothing patched, the module's own sine at Frequency." |
 | Outputs | `out` (audio, `PerChannel`), label "Output" |
-| Roles | Fills `loom.role.effect`: `in`, `out`, and `mix`. |
+| Roles | Fills `core.role.effect`: `in`, `out`, and `mix`. |
 | Panel | See [Ring Modulator panel](#ring-modulator-panel) |
 
 | Parameter | Label | Range | Default | Mapping and notes |
@@ -259,7 +259,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ### Ring Modulator panel
 
-**Sibling: Multiply** (`loom.math.multiply`), whose job it shares, and SVF, for two knobs on one row. The panel is **11 × 8**: the [time trace](module-faces.md#the-time-trace) across the top, the two knobs centred under it.
+**Sibling: Multiply** (`core.math.multiply`), whose job it shares, and SVF, for two knobs on one row. The panel is **11 × 8**: the [time trace](module-faces.md#the-time-trace) across the top, the two knobs centred under it.
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|
@@ -272,7 +272,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Drive (MT-FX-14)
 
-`loom.distort.drive`, name "Drive", category Distortion, family Filters and effects. Description: "Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how hard to push it."
+`core.distort.drive`, name "Drive", category Distortion, family Filters and effects. Description: "Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how hard to push it."
 
 A filter before, a curve, filters after, and level match, set by one Mode list. It is a module of its own that reuses the Shaper's curves, method, and DC blocker from `kudelma-dsp`. Its structure, low-order filters around a static curve, is the usual one for a drive (Yeh, Abel, and Smith 2007, sections 1 and 6).
 
@@ -280,7 +280,7 @@ A filter before, a curve, filters after, and level match, set by one Mode list. 
 |---|---|
 | Inputs | `in` (audio, `PerChannel`, default 0), label "Input" |
 | Outputs | `out` (audio, `PerChannel`), label "Output" |
-| Roles | Fills `loom.role.shaper` (`in`, `out`, `drive`, `mix`) and `loom.role.effect` (`in`, `out`, `mix`). |
+| Roles | Fills `core.role.shaper` (`in`, `out`, `drive`, `mix`) and `core.role.effect` (`in`, `out`, `mix`). |
 | Panel | See [Drive panel](#drive-panel) |
 
 | Parameter | Label | Range | Default | Mapping and notes |
@@ -392,7 +392,7 @@ The questions raised while this spec was drafted, and what was decided.
 | Faces | None yet; the archetypes of [the checklist](#the-new-module-checklist). |
 | Ring Modulator | `modulator` is switched, with its own fade and words; the control is `mix`, filling the Effect role; no `phase` input. |
 | The words for `modulator` | Frequency says them, with `ParamSpec::sets_unplugged`, not a new field on `PortSpec` (ADR-0078). |
-| Names and category | The names of this spec; a new category, Distortion, for the Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effect. IDs follow the category: `loom.distort.shaper`, `loom.distort.reducer`, `loom.distort.drive`, and `loom.fx.ring`. |
+| Names and category | The names of this spec; a new category, Distortion, for the Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effect. IDs follow the category: `core.distort.shaper`, `core.distort.reducer`, `core.distort.drive`, and `core.fx.ring`. |
 | Drive's modes | Six modes, gentle to harsh, as starting values to be tuned by listening. |
 | Drive's value text | One span in dB per mode, resolved from the saved Mode wherever the value is shown ([rule 41](#drive-rules)). |
 | The fade between settings | One linear fade, shared by the Shaper and Drive. |

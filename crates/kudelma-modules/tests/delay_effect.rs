@@ -1,4 +1,4 @@
-//! Acceptance tests of the Delay (`loom.fx.delay`), through the module API
+//! Acceptance tests of the Delay (`core.fx.delay`), through the module API
 //! (`docs/design/delay-effect.md`, Acceptance criteria). The loop's parts have
 //! their own tests in `kudelma-dsp` (`echo`).
 

@@ -8,11 +8,11 @@ fn detached_load_at_the_slot_limit_plays_both_stereo_sides() {
     let patch = Patch::from_ron(
         r#"Patch(version: 1,
             modules: [
-                PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.25}),
-                PatchModule(id: 2, kind: "loom.math.constant@1", params: {"value": 0.5}),
-                PatchModule(id: 3, kind: "loom.mix.join@1"),
-                PatchModule(id: 4, kind: "loom.level.amplifier@1"),
-                PatchModule(id: 5, kind: "loom.io.audio-out@1"),
+                PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.25}),
+                PatchModule(id: 2, kind: "core.math.constant@1", params: {"value": 0.5}),
+                PatchModule(id: 3, kind: "core.mix.join@1"),
+                PatchModule(id: 4, kind: "core.level.amplifier@1"),
+                PatchModule(id: 5, kind: "core.io.audio-out@1"),
             ],
             modulation: [
                 PatchModulation(source: (1, "out"), target: (4, "gain"), depth: 0.8, polarity: Bipolar, enabled: false),
@@ -84,7 +84,7 @@ fn detached_load_at_the_slot_limit_plays_both_stereo_sides() {
 #[test]
 fn too_many_modules_are_refused_first() {
     let modules = |count: u32| -> String {
-        let one = |id| format!(r#"PatchModule(id: {id}, kind: "loom.math.constant@1"),"#);
+        let one = |id| format!(r#"PatchModule(id: {id}, kind: "core.math.constant@1"),"#);
         (1..=count).map(one).collect()
     };
     let prepare = |text: &str, most| {
@@ -99,14 +99,14 @@ fn too_many_modules_are_refused_first() {
     ));
     let nested = format!(
         r#"Patch(version: 1, modules: [
-                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("a")),
-                PatchModule(id: 2, kind: "loom.struct.slot@1"),
-                PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+                PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("a")),
+                PatchModule(id: 2, kind: "core.struct.slot@1"),
+                PatchModule(id: 3, kind: "core.io.audio-out@1"),
             ],
             subpatches: {{
                 "a": SubPatch(modules: [{}
-                    PatchModule(id: 8, kind: "loom.struct.input@1"),
-                    PatchModule(id: 9, kind: "loom.struct.output@1"),
+                    PatchModule(id: 8, kind: "core.struct.input@1"),
+                    PatchModule(id: 9, kind: "core.struct.output@1"),
                 ]),
                 "unused": SubPatch(modules: [{}]),
             }},
@@ -129,9 +129,9 @@ fn a_patch_with_every_module_the_engine_holds_opens() {
         r#"Patch(version: 1, modules: [
             PatchModule(id: 1, kind: "future.one@1"),
             PatchModule(id: 2, kind: "future.two@1"),
-            PatchModule(id: 3, kind: "loom.math.constant@1"),
-            PatchModule(id: 4, kind: "loom.clock.transport@1"),
-            PatchModule(id: 5, kind: "loom.io.audio-out@1"),
+            PatchModule(id: 3, kind: "core.math.constant@1"),
+            PatchModule(id: 4, kind: "core.clock.transport@1"),
+            PatchModule(id: 5, kind: "core.io.audio-out@1"),
         ])"#,
     )
     .unwrap();

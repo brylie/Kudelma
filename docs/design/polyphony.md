@@ -176,7 +176,7 @@ The [rules for M2 modules](p2-modules.md#rules-for-all-modules-here) apply.
 
 ### Note input (MT-IO-03)
 
-`loom.io.midi-note` gains voices. Its existing ports keep their names.
+`core.io.midi-note` gains voices. Its existing ports keep their names.
 
 | | |
 |---|---|
@@ -230,7 +230,7 @@ The [rules for M2 modules](p2-modules.md#rules-for-all-modules-here) apply.
 
 ### Voice merge (MT-VOICE-01)
 
-`loom.voice.merge`: one signal from a bundle.
+`core.voice.merge`: one signal from a bundle.
 
 | | |
 |---|---|
@@ -300,7 +300,7 @@ The `hand_off` parameter, labelled **Hand-off**, is a choice of **Legato** (the 
 
 ### Voice split (MT-VOICE-02)
 
-`loom.voice.split`: the voices of a bundle as separate outputs.
+`core.voice.split`: the voices of a bundle as separate outputs.
 
 | | |
 |---|---|
@@ -321,7 +321,7 @@ How it is built (technical design, 2026-11-14, [#675](https://github.com/brylie/
 
 ### Voice spread (MT-VOICE-03)
 
-`loom.voice.spread`: a different value per voice from one control.
+`core.voice.spread`: a different value per voice from one control.
 
 | | |
 |---|---|
@@ -354,11 +354,11 @@ How Voice split and Voice spread are tested (technical design, 2026-11-15, [#675
 
 - **The harness sets the voice and the side.** `Harness::voice(i, count)` and `Harness::channel(c)` set the voice and the side a module runs as, in every render and check. Without them a Voice spread would run as voice 1 of 1, where every offset is 0, which would hide a formula bug. A module with no `Voices` port runs through `kudelma_core::testing::run_with_context` (`crates/kudelma-core/src/module.rs`), which takes a `ProcessContext` built with `ProcessContext::with_voice` and `with_channel`. The default is voice 1 of 1 on side 0, so tests that set neither run as before.
 - **Per-voice and per-side claims** are tested through those setters, at block sizes 1, 77, and 512, or through an engine test.
-- **The engine test for ADR-0045** feeds one 8-voice `test.voices` source into both inputs of Join (`loom.mix.join`), so the stereo bundle has equal sides. It runs that through Voice spread in Random mode with a non-zero `amount`, then through Voice split. For each voice it asserts that `out - in` is not zero, that it differs from the other voices' `out - in`, and that it is the same on both sides. *Why `out - in`:* `test.voices` already gives each voice a different value, so "the voices differ" would pass with every offset at 0.
+- **The engine test for ADR-0045** feeds one 8-voice `test.voices` source into both inputs of Join (`core.mix.join`), so the stereo bundle has equal sides. It runs that through Voice spread in Random mode with a non-zero `amount`, then through Voice split. For each voice it asserts that `out - in` is not zero, that it differs from the other voices' `out - in`, and that it is the same on both sides. *Why `out - in`:* `test.voices` already gives each voice a different value, so "the voices differ" would pass with every offset at 0.
 
 ### Voice assigner (MT-VOICE-04)
 
-`loom.voice.assign`: notes from any source, re-allocated to this module's own voices.
+`core.voice.assign`: notes from any source, re-allocated to this module's own voices.
 
 | | |
 |---|---|
@@ -466,8 +466,8 @@ How it is tested (technical design, 2026-11-15, [#676](https://github.com/brylie
 - **Reference render** in `tests/reference/`: a mono pitch and gate stepping through 6 notes into 8 voices, so the overlap of release tails is in the file. The module joins the list in `every_dsp_module_has_a_reference_test` there.
 - **Shared suites** pick it up from `kudelma_modules::ALL` and the registry with no edit: `tests/no_alloc.rs`, `tests/normals.rs`, `tests/param_glide.rs`, `tests/non_finite.rs`, `tests/panels.rs`, and the registry's descriptor and panel checks. These run it at its default of one voice, so `tests/no_alloc.rs` also gets one engine case at 8 voices, `unison` 2, with an 8-voice Note input into it, a count edit from 8 to 4, and more notes than voices, so stealing runs too.
 - **App and screen reader** (`crates/kudelma-app/src/polysynth_tests.rs` style, with the `Ui` harness): the assigner's tile shows `unison` at 8 voices in Oldest, hides it at 1 voice in Legato, and shows it at 8 voices with a stored Legato; a screen reader finds its Mode, Voices, and Unison controls and the Gate light by name. While `unison` is hidden, the tile's Unison control is not in the tree and Tab skips it, while the inspector row is named "Unison, Not used in Legato" ([panels](panels.md), rule 5). At 1 voice with a stored Oldest, that row is named "Unison, Not used in Legato" too.
-- **Lists the build extends:** `crates/kudelma-modules/src/tests/lists/voice.rs` adds `("loom.voice.assign", "mode")` to its choice widgets, `voices` and `unison` to its number widgets, and `&["gate"]` to its display list.
-- **Help page** `docs/modules/loom.voice.assign.md` from `mise run help-pages`.
+- **Lists the build extends:** `crates/kudelma-modules/src/tests/lists/voice.rs` adds `("core.voice.assign", "mode")` to its choice widgets, `voices` and `unison` to its number widgets, and `&["gate"]` to its display list.
+- **Help page** `docs/modules/core.voice.assign.md` from `mise run help-pages`.
 
 ## Chords
 
@@ -609,7 +609,7 @@ Chord sequencer (MT-SEQ-07: a library item of one Chord, which holds its own cho
 
 #### Notes from building: Chord
 
-Chord (`loom.note.chord`) is the first source that plays more than one note from data of its own. It checks the model of [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) against a real use.
+Chord (`core.note.chord`) is the first source that plays more than one note from data of its own. It checks the model of [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) against a real use.
 
 - **The model held.** Rule 23 works as written over one allocator: on each step Chord takes the difference between the pitches it holds and the new chord's, and sends only that. A pitch the two chords share keeps its voice and its gate. Nothing in the allocator had to change; Chord shares Voice assigner's output ports and its `voices` and `mode` parameters.
 - **A note is its pitch.** Chord keys each note on the bits of its resolved pitch, so two chord notes that land on one pitch merge into one note, and a note that moves with a tuning change is a new note at the next step.

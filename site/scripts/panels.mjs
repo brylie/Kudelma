@@ -20,7 +20,7 @@ function render(id) {
 }
 
 for (const file of readdirSync("../docs/modules")) {
-  if (!file.startsWith("loom.") || !file.endsWith(".md") || file.startsWith("loom.role.")) continue;
+  if (!file.startsWith("core.") || !file.endsWith(".md") || file.startsWith("core.role.")) continue;
   const id = file.slice(0, -3);
   console.log(`Drawing ${id}`);
   render(id);

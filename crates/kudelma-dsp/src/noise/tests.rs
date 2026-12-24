@@ -99,7 +99,7 @@ fn white_stays_in_range() {
 }
 
 /// No random stream repeats another at a shifted offset, within or across two
-/// seeds. The two seeds are the ones `loom.osc.noise` gives its stereo channels.
+/// seeds. The two seeds are the ones `core.osc.noise` gives its stereo channels.
 #[test]
 fn streams_from_two_seeds_do_not_overlap() {
     let (mut left, mut right) = (Noise::new(RATE), Noise::new(RATE));

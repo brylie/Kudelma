@@ -17,7 +17,7 @@ How Buffer Repeat loops a slice of the sound while a gate is high, and slows the
 
 ## Buffer Repeat (MT-FX-04)
 
-`loom.fx.buffer-repeat` (Buffer Repeat), category Effect, family Filters and effects. Traits: Timebase, Mix and output. It fills the Effect role.
+`core.fx.buffer-repeat` (Buffer Repeat), category Effect, family Filters and effects. Traits: Timebase, Mix and output. It fills the Effect role.
 
 | | |
 |---|---|

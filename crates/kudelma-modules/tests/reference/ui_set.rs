@@ -18,7 +18,7 @@ fn button() {
     );
 }
 
-/// Reference render for `loom.control.macro`: the knob's value on the output, with
+/// Reference render for `core.control.macro`: the knob's value on the output, with
 /// no glide from its first frame.
 #[test]
 fn macro_value() {
@@ -34,7 +34,7 @@ fn macro_value() {
     );
 }
 
-/// Reference render for `loom.control.xy-pad`: the point at X 0.25, Y 0.75,
+/// Reference render for `core.control.xy-pad`: the point at X 0.25, Y 0.75,
 /// so all six outputs differ; with no glide from its first frame.
 #[test]
 fn xy_pad() {
@@ -47,7 +47,7 @@ fn xy_pad() {
     assert!(top_left.iter().all(|&v| (v - 0.75).abs() < 1e-6), "sqrt(0.75 x 0.75)");
 }
 
-/// Reference render for `loom.control.keyboard`: E held for the whole
+/// Reference render for `core.control.keyboard`: E held for the whole
 /// render, an octave up, so Pitch reads E5 and Velocity the knob's 80%.
 #[test]
 fn keyboard() {

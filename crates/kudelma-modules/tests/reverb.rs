@@ -1,4 +1,4 @@
-//! Acceptance tests of the Reverb (`loom.fx.reverb`), through the module API
+//! Acceptance tests of the Reverb (`core.fx.reverb`), through the module API
 //! (`docs/design/reverb.md`, Acceptance criteria). The network's parts have
 //! their own tests in `kudelma-dsp` (`reverb`), and the module's running state
 //! its unit tests.

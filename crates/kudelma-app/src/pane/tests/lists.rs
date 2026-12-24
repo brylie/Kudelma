@@ -25,7 +25,7 @@ fn choices(last: bool) -> String {
     } else {
         format!("{COLOUR} {gate}")
     };
-    let noise = "PatchModule(id: 6, kind: \"loom.osc.noise@1\", position: Some((600.0, 400.0))),";
+    let noise = "PatchModule(id: 6, kind: \"core.osc.noise@1\", position: Some((600.0, 400.0))),";
     patch(false)
         .replace("PatchModule(id: 4,", &format!("{noise} PatchModule(id: 4,"))
         .replace(gate, &items)

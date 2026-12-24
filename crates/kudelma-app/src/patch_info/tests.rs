@@ -438,11 +438,11 @@ fn part_credits_follow_nested_definitions_and_author_edits() {
     std::fs::write(
         &file,
         r#"Patch(version: 1, metadata: Metadata(name: "Voices", authors: ["Lena"]),
-        modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"))],
+        modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"))],
         subpatches: {
             "voice": SubPatch(metadata: Metadata(name: "Voice", authors: ["lena", "Ada"]),
                 library: Some("Voice.ron"),
-                modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("inner"))]),
+                modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("inner"))]),
             "inner": SubPatch(metadata: Metadata(name: "Inner", authors: ["ADA", "Sam"])),
         },
     )"#,

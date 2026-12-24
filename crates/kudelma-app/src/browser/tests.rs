@@ -231,7 +231,7 @@ fn slot_rows_list_the_roles_a_part_fills_after_the_modules() {
     assert_eq!(filter.mark, "");
     assert_eq!(filter.group, Some(SLOTS_HEADING));
     assert!(!filter.library, "a slot row has no menu");
-    assert_eq!(filter.id, list_id().with("role").with("loom.role.filter"));
+    assert_eq!(filter.id, list_id().with("role").with("core.role.filter"));
 }
 
 /// A library item adds the slot rows of the roles it declares, once each,
@@ -240,9 +240,9 @@ fn slot_rows_list_the_roles_a_part_fills_after_the_modules() {
 #[test]
 fn a_library_item_adds_rows_only_for_roles_the_registry_knows() {
     let browser = with_roles(vec![
-        item_with_roles("Voice", &["loom.role.voice@1", "loom.role.voice@1"]),
-        item_with_roles("Fuzz", &["loom.role.shaper@1"]),
-        item_with_roles("Bad", &["loom.role.nonsense@1", "loom.role.filter@99", "not a kind"]),
+        item_with_roles("Voice", &["core.role.voice@1", "core.role.voice@1"]),
+        item_with_roles("Fuzz", &["core.role.shaper@1"]),
+        item_with_roles("Bad", &["core.role.nonsense@1", "core.role.filter@99", "not a kind"]),
     ]);
     let names = slot_names(&browser);
     assert_eq!(names.iter().filter(|n| **n == "Voice").count(), 1, "{names:?}");
@@ -258,22 +258,22 @@ fn the_highlight_stays_on_its_row_when_the_library_arrives() {
     let roles = kudelma_modules::registry().roles().collect();
     let modules: Vec<_> = modules()
         .into_iter()
-        .filter(|d| !d.roles.iter().any(|fills| fills.role.id == "loom.role.shaper"))
+        .filter(|d| !d.roles.iter().any(|fills| fills.role.id == "core.role.shaper"))
         .collect();
     let mut browser = Browser::open(modules, Point::ORIGIN, Point::ORIGIN, Rect::default()).with_roles(roles);
     let _ = browser.update(Message::Query("slot".into()));
     let source = browser
         .slot_rows()
         .into_iter()
-        .find(|(_, role)| role.id == "loom.role.source")
+        .find(|(_, role)| role.id == "core.role.source")
         .unwrap()
         .0;
     for _ in 0..source {
         let _ = browser.update(Message::Key(Nav::Down));
     }
     let before = browser.model().rows[browser.model().highlight.unwrap()].id.clone();
-    assert_eq!(before, list_id().with("role").with("loom.role.source"));
-    let _ = browser.update(Message::Library(vec![item_with_roles("Fuzz", &["loom.role.shaper@1"])]));
+    assert_eq!(before, list_id().with("role").with("core.role.source"));
+    let _ = browser.update(Message::Library(vec![item_with_roles("Fuzz", &["core.role.shaper@1"])]));
     let after = browser.model().rows[browser.model().highlight.unwrap()].id.clone();
     assert_eq!(after, before, "the Shaper row came in above it");
     assert_eq!(browser.fresh_model(), *browser.model());
@@ -287,7 +287,7 @@ fn a_slot_row_is_found_described_and_picked() {
     let mut browser = with_roles(Vec::new());
     let _ = browser.update(Message::Query("filter slot".into()));
     assert_eq!(slot_names(&browser), ["Filter"]);
-    let _ = browser.update(Message::Query("loom.role.envelope".into()));
+    let _ = browser.update(Message::Query("core.role.envelope".into()));
     assert_eq!(slot_names(&browser), ["Envelope"]);
     let _ = browser.update(Message::Query("slot".into()));
     assert_eq!(slot_names(&browser).len(), 6);
@@ -300,9 +300,9 @@ fn a_slot_row_is_found_described_and_picked() {
         "Shapes the spectrum of a signal around a cutoff frequency. Add an empty slot, then swap a part in \
          from its menu or the inspector. While empty, it passes its input through."
     );
-    assert_eq!(about.detail, "loom.role.filter@1");
+    assert_eq!(about.detail, "core.role.filter@1");
     match browser.update(Message::Pick(at)).0 {
-        Outcome::AddSlot(role, _) => assert_eq!(role.id, "loom.role.filter"),
+        Outcome::AddSlot(role, _) => assert_eq!(role.id, "core.role.filter"),
         other => panic!("expected an empty slot, got {other:?}"),
     }
 }

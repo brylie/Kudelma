@@ -8,7 +8,7 @@ What a voice is, why a polysynth has to steal, why Kudelma infers a bundle inste
 
 ## A voice is a chain, not a note
 
-A monophonic synth is one chain: oscillator, filter, envelope. Play one key and the chain plays it. Play a second key while the first is held, and the chain has to choose, because it has one pitch input and one gate. That is last-note priority, and it is what `loom.io.midi-note` does at one voice in Legato mode.
+A monophonic synth is one chain: oscillator, filter, envelope. Play one key and the chain plays it. Play a second key while the first is held, and the chain has to choose, because it has one pitch input and one gate. That is last-note priority, and it is what `core.io.midi-note` does at one voice in Legato mode.
 
 To play two notes at once you need two chains. A **voice** is one such chain, with its own pitch, its own gate, its own envelope state, and its own filter state. An 8-voice polysynth is eight chains that happen to share one set of knobs.
 
@@ -92,7 +92,7 @@ so an announcement later in the buffer cannot change an earlier note.
 
 ## From one note stream to many voices
 
-Note input hands out voices to MIDI notes. **Voice assigner** (`loom.voice.assign`) does the same for notes that arrive on cables: a sequencer, a Euclidean pattern, a random melody. Each rising edge on its `gate` input starts a note, and each fall ends it. The allocator gives the note an output voice, exactly as for a key.
+Note input hands out voices to MIDI notes. **Voice assigner** (`core.voice.assign`) does the same for notes that arrive on cables: a sequencer, a Euclidean pattern, a random melody. Each rising edge on its `gate` input starts a note, and each fall ends it. The allocator gives the note an output voice, exactly as for a key.
 
 Why bother, when a mono sequencer can play a mono synth? Because of the release. On one voice, a new note cuts off the tail of the one before. Into an 8-voice assigner, each note takes a new voice, so its tail rings on while the next note plays. A sequencer that should do this needs a gap between its gates: a tied step, with the gate held while the pitch moves, is one note on one voice, with no new attack.
 
@@ -118,7 +118,7 @@ The cost is real and was paid on purpose: every module that makes or changes not
 
 ## A different value for each voice
 
-Copies of a module share its knobs, so eight copies of a saw play in perfect tune. Real polysynths drift: each voice is a little sharp or flat, and the chord sounds wider for it. **Voice spread** (`loom.voice.spread`) gives each voice its own offset from one `amount` knob. Put it on the pitch path, after Note input, and each voice is detuned by its own small amount.
+Copies of a module share its knobs, so eight copies of a saw play in perfect tune. Real polysynths drift: each voice is a little sharp or flat, and the chord sounds wider for it. **Voice spread** (`core.voice.spread`) gives each voice its own offset from one `amount` knob. Put it on the pitch path, after Note input, and each voice is detuned by its own small amount.
 
 A stack's spread does something that looks the same but is not. A [stack](unison.md) is one sound copied N times for **one** note, and its spread moves the copies apart: that is unison. Voice spread moves **different** notes apart, one offset per voice. In Even mode both use the same formula, offsets evenly spaced from -1 to 1, so they agree. Random mode gives each voice a fixed share from its seed instead, which is closer to how analog voices drift. The same seed gives the same offsets every time ([repeatable randomness](repeatable-randomness.md)), and a voice keeps its offset when the count changes.
 

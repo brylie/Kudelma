@@ -28,7 +28,7 @@ const METERS: &str = r#"Patch(
     subpatches: {
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
-            modules: [PatchModule(id: 1, kind: "loom.display.meter@1")],
+            modules: [PatchModule(id: 1, kind: "core.display.meter@1")],
             cables: [],
             exposed: [
                 Exposed(name: "Level", module: 1, output: "out"),
@@ -37,7 +37,7 @@ const METERS: &str = r#"Patch(
         ),
         "band": SubPatch(
             metadata: Metadata(name: "Band"),
-            modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"))],
+            modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"))],
             cables: [],
             exposed: [
                 Exposed(name: "Voice level", module: 1, output: "Level"),
@@ -45,7 +45,7 @@ const METERS: &str = r#"Patch(
             ],
         ),
     },
-    modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("band"), position: Some((0.0, 0.0)))],
+    modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("band"), position: Some((0.0, 0.0)))],
     exposed: [Exposed(name: "Band level", module: 2, output: "Voice level")],
 )"#;
 

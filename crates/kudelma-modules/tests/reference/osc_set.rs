@@ -19,7 +19,7 @@ fn saw() {
         .check(reference!("saw"));
 }
 
-/// Reference render for `loom.osc.pulse`.
+/// Reference render for `core.osc.pulse`.
 #[test]
 fn pulse() {
     Harness::new(&osc::PULSE)
@@ -29,7 +29,7 @@ fn pulse() {
         .check(reference!("pulse"));
 }
 
-/// Reference render for `loom.osc.triangle`.
+/// Reference render for `core.osc.triangle`.
 #[test]
 fn triangle() {
     Harness::new(&osc::TRIANGLE)
@@ -38,7 +38,7 @@ fn triangle() {
         .check(reference!("triangle"));
 }
 
-/// Reference render for `loom.osc.wavetable`: Harmonics, with Position
+/// Reference render for `core.osc.wavetable`: Harmonics, with Position
 /// swept from its first frame to its last, on a phase cable
 /// (`docs/design/wavetables.md`).
 #[test]
@@ -157,7 +157,7 @@ fn noise() {
         .check(reference!("noise"));
 }
 
-/// Reference render for `loom.osc.noise` in pink.
+/// Reference render for `core.osc.noise` in pink.
 #[test]
 fn noise_pink() {
     Harness::new(&osc::NOISE)
@@ -167,7 +167,7 @@ fn noise_pink() {
         .check(reference!("noise_pink"));
 }
 
-/// Reference render for `loom.osc.noise` in brown.
+/// Reference render for `core.osc.noise` in brown.
 #[test]
 fn noise_brown() {
     Harness::new(&osc::NOISE)
@@ -221,7 +221,7 @@ fn oscillators_synced() {
     }
 }
 
-/// Reference render for `loom.osc.sweep`: two short exponential sweeps
+/// Reference render for `core.osc.sweep`: two short exponential sweeps
 /// from 50 Hz to 5 kHz, looping, so the render covers the jump back to Start.
 #[test]
 fn sweep() {
@@ -233,7 +233,7 @@ fn sweep() {
         .check(reference!("sweep"));
 }
 
-/// Reference render for `loom.osc.modal`: a membrane struck at 10 ms, with
+/// Reference render for `core.osc.modal`: a membrane struck at 10 ms, with
 /// the default 16 modes, so the render covers the strike and its ring.
 #[test]
 fn modal() {

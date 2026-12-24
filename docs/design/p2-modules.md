@@ -20,14 +20,14 @@ The ports, parameters, ranges, defaults, and behaviour of the M2 modules that br
 The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs by category, a label and description for every port and parameter, 5 ms smoothing for parameters that change a value over time, starting at non-default values, choices with names, and the module checklist with reference tests at block sizes 1, 77, and 512. In addition:
 
 1. **Random modules are seeded** (TR-07). A `seed` parameter, a whole number from 1 to 65535, default 1, is kept in the inspector, as on Noise. The same seed gives the same output on every load and at every block size (NFR-SND-04). A right-hand stereo copy mixes its channel into the seed, as Noise does ([stereo](stereo.md), rule 27). Selector and Voice spread are the exceptions (see [Selector](#selector-mt-route-01), and [Voice spread](polyphony.md#voice-spread-mt-voice-03), [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md)). *Why:* a patch varies while it plays, but sounds the same each time it loads.
-   - **Each module has its own streams.** A module that draws random numbers declares its streams beside its descriptor (`rand::Streams`), with the number of lanes it uses, numbered from 0. A stream starts from a 64-bit word: a key from the module's ID in the top half, and the seed, side, lane, and voice in the bottom half, folded to 32 bits. At every module's default seed, no two streams of any modules, voices, sides, or lanes start alike, and a test checks it. A seed the user changes is mixed with the key, so two streams then start alike only by chance, about 1 in 2^32 for any pair, as with any seeded generator. Renaming a module's ID changes its streams. *Why:* a module picks its lanes without a shared list of stream numbers, so two new random modules never edit the same line.
+   - **Each module has its own streams.** A module that draws random numbers declares its streams beside its descriptor (`rand::Streams`), with the number of lanes it uses, numbered from 0. A stream starts from a 64-bit word: a key from the module's ID in the top half, and the seed, side, lane, and voice in the bottom half, folded to 32 bits. At every module's default seed, no two streams of any modules, voices, sides, or lanes start alike, and a test checks it. A seed the user changes is mixed with the key, so two streams then start alike only by chance, about 1 in 2^32 for any pair, as with any seeded generator. The key leaves out the prefix `core.` that every built-in ID has, and starts from a fixed number instead ([ADR-0100](../adr/0100-built-in-ids-start-with-core.md)). Renaming the rest of a module's ID changes its streams. *Why:* a module picks its lanes without a shared list of stream numbers, so two new random modules never edit the same line.
    - **Each copy the app places gets a seed of its own.** Agreed with the navigator on Brylie's handover of 2026-12-13. When the app adds, duplicates, or pastes a seeded module and another module of the same kind in the patch already uses its seed, the new module takes the lowest seed that none of them uses. A seed that no other module of the kind uses is kept, so a paste keeps a seed the player chose. The seed is a parameter value, so the patch saves it and a load gives it back. The descriptor default stays 1, a patch file's seeds load as written, and the modules inside a pasted sub-patch keep their seeds. A slot's current part is placed with its slot, so a duplicated slot's part gets a seed of its own. *Why:* streams are keyed by kind, so two copies at one seed play the same values, and a player who adds a second Random expects a second source, not an echo of the first.
 2. **A `reset` trigger restarts the random sequence from the seed.** A reset and a trigger on the same frame act in that order: reset first, so the trigger gets the first value of the sequence. *Why:* a bar or phrase clock on `reset` makes a random phrase repeat every N bars. Voice spread ([polyphony](polyphony.md#voice-spread-mt-voice-03)) has no `reset`: its offsets are one draw per voice, not a sequence, so there is nothing to restart.
 3. **Triggers count rising edges** ([OQ-19](../product/open-questions.md#resolved)): a frame where the input goes high (above 0.2) after a low one; it goes low again below 0.1 ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)). The first frame counts as following a low one.
 
 ## Random (MT-RAND-01)
 
-`loom.mod.random`: a new random value on each trigger, within a range, or a random walk.
+`core.mod.random`: a new random value on each trigger, within a range, or a random walk.
 
 | | |
 |---|---|
@@ -49,7 +49,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Chance (MT-RAND-03)
 
-`loom.gate.chance`: passes a trigger or gate to output A with a set chance, and to output B otherwise.
+`core.gate.chance`: passes a trigger or gate to output A with a set chance, and to output B otherwise.
 
 | | |
 |---|---|
@@ -68,7 +68,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Phase reset (MT-PHASE-04)
 
-`loom.phase.reset`: restarts a phase at zero on a trigger.
+`core.phase.reset`: restarts a phase at zero on a trigger.
 
 | | |
 |---|---|
@@ -85,7 +85,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Euclidean rhythm (MT-GATE-02)
 
-`loom.gate.euclidean`: spreads a number of hits as evenly as possible over a number of steps, with rotation.
+`core.gate.euclidean`: spreads a number of hits as evenly as possible over a number of steps, with rotation.
 
 | | |
 |---|---|
@@ -112,7 +112,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Gate shaper (MT-GATE-01)
 
-`loom.gate.shaper`: gives each gate a set length, delays it, or both. It fires when the shaped gate starts and when it ends.
+`core.gate.shaper`: gives each gate a set length, delays it, or both. It fires when the shaped gate starts and when it ends.
 
 | | |
 |---|---|
@@ -139,7 +139,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Selector (MT-ROUTE-01)
 
-`loom.route.selector`: picks one of up to eight inputs.
+`core.route.selector`: picks one of up to eight inputs.
 
 | | |
 |---|---|
@@ -149,7 +149,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Panel | The lamp column beside the inputs ([module faces](module-faces.md#the-lamp-column)), then one row: a select list for `mode` ([panels](panels.md), rule 6), a number for `count` (principle 11), and a knob for `fade`. `repeats` and `seed` in the inspector only. |
 | Displays | `picked`: the input in use, counted from 1. `fading`: the input a fade leaves, counted from 1, and 0 when no fade runs. `mix`: the picked input's share of the gains, 0 to 1, and 1 when no fade runs |
 
-- **Mode** is a setting, not chosen by which input has a cable ([M1 modules, Sample and hold](p1-modules.md#sample-and-hold-loomrandsample-hold)).
+- **Mode** is a setting, not chosen by which input has a cable ([M1 modules, Sample and hold](p1-modules.md#sample-and-hold-corerandsample-hold)).
 - **Step:** the module starts on input 1 and passes it through. After start or `reset`, the first `step` stays on input 1, and later ones move to the next input, wrapping after `count`. A `reset` and a `step` on the same frame give input 1. *Why:* a bar clock on `reset` and a beat clock on `step` then start each bar on input 1, as on [Euclidean rhythm](#euclidean-rhythm-mt-gate-02).
 - **Select:** the input is `floor(select × count)`, with `select` clamped to 0 to 1 and the result to `count − 1`; so 0.6 with 4 inputs picks the third. `select` is a phase (range 0 to 1), the same "which one of N" as Scale and Tuning's `scale` output, so that output picks the input of the same number. A non-finite `select` holds the current input. A `step` is ignored, and does not change the wait.
 - **Random:** each `step` trigger picks an input at random from the first `count`. With `repeats` set to Avoid, it never picks the current one again. `reset` restarts the sequence and goes to input 1. The next `step` takes the first draw and can move, because waiting only applies to Step mode. A `reset` and a `step` on the same frame also take that first draw. Only a pick in Random mode draws a number, so Step and Select do not use them up.
@@ -163,7 +163,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now to fire at a chosen point of a cycle ([phase and cycles](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect)). The other forms are [Phase warp and Phase mirror](#phase-warp-and-phase-mirror-mt-phase-05).
 
-`loom.phase.shift`:
+`core.phase.shift`:
 
 | | |
 |---|---|
@@ -175,7 +175,7 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 - The output is `fract(phase + offset parameter + offset input)`.
 - A non-finite `offset` input reads as 0, and a non-finite `phase` gives 0, as on Phase reset. *Why:* a phase module must not pass NaN on to oscillators.
 
-`loom.phase.reverse`:
+`core.phase.reverse`:
 
 | | |
 |---|---|
@@ -190,7 +190,7 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 
 Two more forms of the Phase warp type. They move time inside the cycle, and leave the length of the cycle alone. [Phase and cycles](../learn/phase-and-cycles.md#bending-a-phase) explains the idea.
 
-`loom.phase.warp`:
+`core.phase.warp`:
 
 | | |
 |---|---|
@@ -213,7 +213,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - Its face, a transfer curve, waits for its archetype ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - **Out of scope:** smoothing the output phase. It delays the phase, and no use needs it. The amount is smoothed, as the table says.
 
-`loom.phase.mirror`:
+`core.phase.mirror`:
 
 | | |
 |---|---|
@@ -229,7 +229,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 ## Macro (MT-UI-02)
 
-`loom.control.macro`: one knob whose value is a signal. Assign its output to many parameters with different depths, so one knob shapes a whole sound ([modulation, Example: a macro](modulation.md#example-a-macro)).
+`core.control.macro`: one knob whose value is a signal. Assign its output to many parameters with different depths, so one knob shapes a whole sound ([modulation, Example: a macro](modulation.md#example-a-macro)).
 
 | | |
 |---|---|
@@ -246,7 +246,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 ## Pitch quantiser (MT-PITCH-02)
 
-`loom.pitch.quantise`: snaps a pitch signal to the nearest note of a scale.
+`core.pitch.quantise`: snaps a pitch signal to the nearest note of a scale.
 
 | | |
 |---|---|
@@ -270,7 +270,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 ## Multi-lane sequencer (MT-SEQ-01)
 
-`loom.seq.lanes`: four lanes of stored steps, each with its own length, for gates, pitches, or values.
+`core.seq.lanes`: four lanes of stored steps, each with its own length, for gates, pitches, or values.
 
 | | |
 |---|---|
@@ -338,7 +338,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 ## Chord (MT-NOTE-02)
 
-`loom.note.chord`: plays a progression of chords from a lane of its own, as notes on its own voices. It is a source ([polyphony](polyphony.md#rules), rules 18 to 28), so it replaces Note input in front of a synth.
+`core.note.chord`: plays a progression of chords from a lane of its own, as notes on its own voices. It is a source ([polyphony](polyphony.md#rules), rules 18 to 28), so it replaces Note input in front of a synth.
 
 | | |
 |---|---|
@@ -428,7 +428,7 @@ Its sub-patch shows Chord's five outputs. The player can write any step as a sca
 
 ## Spectrum (MT-VIEW-03)
 
-`loom.display.spectrum`: shows the frequency content of a signal.
+`core.display.spectrum`: shows the frequency content of a signal.
 
 | | |
 |---|---|

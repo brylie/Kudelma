@@ -71,9 +71,9 @@ const fn transition(name: &'static str, label: &'static str, default: f32) -> Pa
     .choices(TARGETS)
 }
 
-/// `loom.logic.state-machine`: numbered states, moved by four events.
+/// `core.logic.state-machine`: numbered states, moved by four events.
 pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.state-machine",
+    id: "core.logic.state-machine",
     version: 1,
     name: "State Machine",
     category: "Logic",
@@ -230,7 +230,7 @@ static STATE_MACHINE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     }),
 };
 
-/// State for `loom.logic.state-machine`.
+/// State for `core.logic.state-machine`.
 #[derive(Clone)]
 struct StateMachine {
     /// The current state, from 1.

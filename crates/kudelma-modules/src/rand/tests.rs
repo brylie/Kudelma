@@ -68,12 +68,40 @@ fn voice_streams_have_distinct_identity_bits() {
     }
 }
 
-/// The key is the 32-bit FNV-1a hash of the ID: its published start value
-/// for no bytes, and a published result for "a".
+/// The 32-bit FNV-1a hash of `text`, from the algorithm's published start
+/// value.
+fn fnv(text: &str) -> u32 {
+    text.bytes().fold(0x811C_9DC5, |hash, byte| {
+        (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
+    })
+}
+
+/// The hash these tests compare with is FNV-1a: its published results for no
+/// bytes and for "a".
 #[test]
-fn a_key_is_the_ids_fnv_hash() {
-    assert_eq!(key_of(""), 0x811C_9DC5);
-    assert_eq!(key_of("a"), 0xE40C_292C);
+fn the_reference_hash_is_fnv_1a() {
+    assert_eq!(fnv(""), 0x811C_9DC5);
+    assert_eq!(fnv("a"), 0xE40C_292C);
+}
+
+/// A built-in module's key is the hash its first ID had, with the prefix
+/// `loom.`, so the change to `core.` changed no module's streams (ADR-0100).
+#[test]
+fn a_key_is_the_hash_of_the_first_prefix_and_the_rest_of_the_id() {
+    assert_eq!(KEY_START, fnv("loom."));
+    for streams in [RANDOM_STREAMS, CHANCE_STREAMS] {
+        let id = streams.descriptor.id;
+        let rest = id.strip_prefix("core.").unwrap();
+        assert_eq!(streams.key, fnv(&format!("loom.{rest}")), "{id}");
+    }
+}
+
+/// Only the built-in prefix is left out of a key. An ID with another prefix
+/// counts in full.
+#[test]
+fn a_key_counts_every_other_prefix() {
+    assert_eq!(key_of("test.random"), fnv("loom.test.random"));
+    assert_eq!(key_of("cor"), fnv("loom.cor"));
 }
 
 /// Two modules at the same seed, side, and lane draw different numbers.

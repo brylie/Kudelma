@@ -14,9 +14,9 @@ use kudelma_rt::Smoothed;
 /// How far below full level the exponential response reaches, in decibels.
 const EXP_RANGE_DB: f32 = 60.0;
 
-/// `loom.level.amplifier` (MT-LEVEL-02): `in * curve(level) * gain`.
+/// `core.level.amplifier` (MT-LEVEL-02): `in * curve(level) * gain`.
 pub static AMP: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.level.amplifier",
+    id: "core.level.amplifier",
     version: 1,
     name: "Amplifier",
     category: "Level",
@@ -164,9 +164,9 @@ impl Module for Amp {
     }
 }
 
-/// `loom.level.constant` (MT-LEVEL-01): a fixed level, set in decibels.
+/// `core.level.constant` (MT-LEVEL-01): a fixed level, set in decibels.
 pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.level.constant",
+    id: "core.level.constant",
     version: 1,
     name: "Level Constant",
     category: "Level",
@@ -256,9 +256,9 @@ impl Module for ConstantLevel {
     }
 }
 
-/// `loom.level.clamp` (MT-LEVEL-05): limits a signal to a range.
+/// `core.level.clamp` (MT-LEVEL-05): limits a signal to a range.
 pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.level.clamp",
+    id: "core.level.clamp",
     version: 1,
     name: "Clamp",
     category: "Level",
@@ -418,10 +418,10 @@ pub const SCALE_RANGES: &[ParamRange] = &[
     ParamRange::new(0.0, 10.0),
 ];
 
-/// `loom.level.factor-offset` (MT-LEVEL-03): `in * factor + offset`, the
+/// `core.level.factor-offset` (MT-LEVEL-03): `in * factor + offset`, the
 /// attenuverter (ADR-0072).
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.level.factor-offset",
+    id: "core.level.factor-offset",
     version: 1,
     name: "Scale",
     category: "Level",
@@ -584,9 +584,9 @@ const fn range_end(name: &'static str, label: &'static str, description: &'stati
     .smooth(0.005)
 }
 
-/// `loom.level.remap` (MT-LEVEL-03): maps one range onto another.
+/// `core.level.remap` (MT-LEVEL-03): maps one range onto another.
 pub static REMAP: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.level.remap",
+    id: "core.level.remap",
     version: 1,
     name: "Remap",
     category: "Level",
@@ -679,7 +679,7 @@ pub(crate) fn remap(x: f32, in_low: f32, in_high: f32, out_low: f32, out_high: f
     hold_finite(out_low + ((x - in_low) * (out_high - out_low)) / width)
 }
 
-/// State for `loom.level.remap`: its four smoothed range ends.
+/// State for `core.level.remap`: its four smoothed range ends.
 #[derive(Clone)]
 struct Remap {
     in_low: Smoothed,
@@ -773,9 +773,9 @@ impl Module for Remap {
 #[cfg(test)]
 mod remap_tests;
 
-/// `loom.level.slew` (MT-LEVEL-04): limits how fast a signal can change.
+/// `core.level.slew` (MT-LEVEL-04): limits how fast a signal can change.
 pub static SLEW: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.level.slew",
+    id: "core.level.slew",
     version: 1,
     name: "Slew",
     category: "Level",
@@ -863,7 +863,7 @@ static SLEW_FACE: FaceSpec = FaceSpec {
     }),
 };
 
-/// State for `loom.level.slew`: the rise and fall times, and the limiter.
+/// State for `core.level.slew`: the rise and fall times, and the limiter.
 ///
 /// The limiter keeps its output in `f64`. *Why:* a long rise makes a step of
 /// about 2e-6 per sample, and an `f32` at 64 or more cannot add a step that

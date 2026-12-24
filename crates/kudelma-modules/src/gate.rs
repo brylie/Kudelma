@@ -49,10 +49,10 @@ pub use markov::MARKOV;
 pub use repeater::REPEATER;
 pub use shaper::SHAPER;
 
-/// `loom.gate.euclidean` (MT-GATE-02): spreads a number of hits as evenly as
+/// `core.gate.euclidean` (MT-GATE-02): spreads a number of hits as evenly as
 /// possible over a number of steps, with rotation.
 pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.gate.euclidean",
+    id: "core.gate.euclidean",
     version: 1,
     name: "Euclidean Rhythm",
     category: "Gate",
@@ -207,7 +207,7 @@ fn count(value: f32) -> u32 {
     value.round().max(0.0) as u32
 }
 
-/// State for `loom.gate.euclidean`.
+/// State for `core.gate.euclidean`.
 #[derive(Clone)]
 struct Euclid {
     source: bool,

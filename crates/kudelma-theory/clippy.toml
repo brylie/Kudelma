@@ -1,5 +1,5 @@
 # What music theory must never touch (ADR-0067, with the rules ADR-0035 gives
-# loom-dsp). Clippy reads this file from the crate's own directory, so it
+# kudelma-dsp). Clippy reads this file from the crate's own directory, so it
 # applies to this crate only. It has no way to ban a whole module, so each
 # entry names what a mistake would most likely use.
 disallowed-types = [

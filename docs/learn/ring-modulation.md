@@ -5,7 +5,7 @@ What happens when one signal multiplies another: why two sines make two new pitc
 - **Kind:** explainer.
 - **Used by:** [Shapers and Drive specification](../design/shapers.md#ring-modulator-mt-shape-03), the example patch `patch-library/patches/ring-pad.ron`.
 - **Related:** [Reading a spectrum](reading-a-spectrum.md), [Distortion and aliasing](distortion-and-aliasing.md) (why a frequency past half the sample rate folds back), [Normals](normals.md#inputs-that-switch) (the own sine on an unplugged input).
-- **Code:** `loom.fx.ring` (`crates/kudelma-modules/src/fx/ring.rs`).
+- **Code:** `core.fx.ring` (`crates/kudelma-modules/src/fx/ring.rs`).
 
 ## 1. Multiplying two sines
 

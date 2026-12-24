@@ -4421,7 +4421,7 @@ fn every_inspector_state_is_reported_with_named_parts() {
     check(&mut ui, "port", |m| matches!(m, Inspector::Port(_)));
     let _ = ui.app_mut().send(Message::MakeSlot {
         module: svf,
-        role: "loom.role.filter".to_string(),
+        role: "core.role.filter".to_string(),
     });
     let slot = ui
         .app()
@@ -5001,9 +5001,9 @@ fn a_control_bound_to_an_empty_slot_is_disabled_and_says_why() {
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1"))),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1"))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (9, "in")),
@@ -5013,9 +5013,9 @@ fn a_control_bound_to_an_empty_slot_is_disabled_and_says_why() {
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
@@ -5311,7 +5311,7 @@ fn a_delay_in_a_slot_says_its_spoken_line() {
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
     ui.send(Message::MakeSlot {
         module: 7,
-        role: "loom.role.effect".to_string(),
+        role: "core.role.effect".to_string(),
     });
     ui.app_mut().process(4_800);
     pump_lights(&mut ui);

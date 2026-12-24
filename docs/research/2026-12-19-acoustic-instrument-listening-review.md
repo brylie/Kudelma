@@ -139,7 +139,7 @@ No outside performances served as comparison sounds. The review reels,
 temporary probes and experimental settings are local listening aids. Only
 the named library patches are part of the project.
 
-**Dry keyboard recipe.** In a fresh patch use one [MIDI Note](../modules/loom.io.midi-note.md)
+**Dry keyboard recipe.** In a fresh patch use one [MIDI Note](../modules/core.io.midi-note.md)
 voice in Legato, Gate and Velocity into the instrument, Pitch too except for
 drums and shakers. Use its default settings apart from Instrument, then
 Audio Out. Play channel 1, equal temperament, A4 at 440 Hz, C4 at MIDI 60.

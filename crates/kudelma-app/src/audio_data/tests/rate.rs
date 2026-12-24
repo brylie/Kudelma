@@ -216,7 +216,7 @@ fn a_held_part_keeps_its_room() {
     run(&mut app, jobs);
     let _ = app.send(AppMessage::MakeSlot {
         module: part.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(part).unwrap();
     let _ = app.send(AppMessage::SwapSlot {
@@ -498,7 +498,7 @@ fn what_was_made_for_another_rate_is_let_go() {
     let _ = app.send(AppMessage::Tick);
     let _ = app.send(AppMessage::MakeSlot {
         module: second.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(second).unwrap();
     let _ = app.send(AppMessage::SwapSlot {
@@ -609,7 +609,7 @@ fn held_at_another_rate(dir: &Path) -> (App, ModuleId, Arc<Buffer>) {
     run(&mut app, jobs);
     let _ = app.send(AppMessage::MakeSlot {
         module: part.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(part).unwrap();
     swap_to(&mut app, slot, crate::slots::SwapTarget::Module(osc::SINE.kind()));
@@ -661,19 +661,19 @@ fn a_part_that_undo_brings_back_plays_at_once() {
 /// A library with two parts: `Choir`, which nests the sub-patch `core` with a place for
 /// audio, and a part that is called `core` itself.
 fn parts_with_a_core(app: &mut App, dir: &Path) {
-    let outputs = "PatchModule(id: 3, kind: \"loom.struct.output@1\", label: Some(\"out\"))";
+    let outputs = "PatchModule(id: 3, kind: \"core.struct.output@1\", label: Some(\"out\"))";
     let inside = format!(
         "modules: [PatchModule(id: 1, kind: \"test.data@1\"), {outputs}], \
                           cables: [PatchCable(from: (1, \"out\"), to: (3, \"in\"))]"
     );
     let choir = format!(
-        "Patch(version: 1, metadata: Metadata(name: \"Choir\"), roles: [\"loom.role.source@1\"], \
+        "Patch(version: 1, metadata: Metadata(name: \"Choir\"), roles: [\"core.role.source@1\"], \
          subpatches: {{\"core\": SubPatch(metadata: Metadata(name: \"core\"), {inside})}}, \
-         modules: [PatchModule(id: 2, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"core\")), {outputs}], \
+         modules: [PatchModule(id: 2, kind: \"core.struct.subpatch@1\", subpatch: Some(\"core\")), {outputs}], \
          cables: [PatchCable(from: (2, \"out\"), to: (3, \"in\"))])"
     );
     let core =
-        format!("Patch(version: 1, metadata: Metadata(name: \"core\"), roles: [\"loom.role.source@1\"], {inside})");
+        format!("Patch(version: 1, metadata: Metadata(name: \"core\"), roles: [\"core.role.source@1\"], {inside})");
     let library = dir.join("library");
     std::fs::create_dir_all(&library).unwrap();
     std::fs::write(library.join("Choir.ron"), choir).unwrap();
@@ -690,7 +690,7 @@ fn source_slot(app: &mut App) -> ModuleId {
     app.commit();
     let _ = app.send(AppMessage::MakeSlot {
         module: module.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     app.session.hierarchy.slot_of_part(module).unwrap()
 }

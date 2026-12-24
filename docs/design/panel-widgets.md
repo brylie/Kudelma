@@ -428,7 +428,7 @@ Specified in [panels.md](panels.md#scope-module), built in [#60](https://github.
 
 One signal against another: the first moves the trace left and right, the second up and down. A circle means two sines a quarter cycle apart. A line means the two signals are the same. A stereo signal shows how wide it is.
 
-- **Module: `loom.display.xy`**, category Display, the XY mode of the Probe (MT-VIEW-01). It is its own module because its widget, ports, and parameters differ from the scope's ([merge rule](../adr/0017-primitives-traits-and-abstractions.md)).
+- **Module: `core.display.xy`**, category Display, the XY mode of the Probe (MT-VIEW-01). It is its own module because its widget, ports, and parameters differ from the scope's ([merge rule](../adr/0017-primitives-traits-and-abstractions.md)).
 
 | | |
 |---|---|
@@ -472,7 +472,7 @@ One signal against another: the first moves the trace left and right, the second
 
 A signal's value as a number on the tile: the number mode of the Probe (MT-VIEW-01), beside the Scope and the XY scope. It uses a [Readout](#readout) with its own text.
 
-- **Module: `loom.display.number`**, "Number", category Display, in the same browser group as the Scope and the XY scope. Its description has the words number, readout, pitch, and level, so a search finds it.
+- **Module: `core.display.number`**, "Number", category Display, in the same browser group as the Scope and the XY scope. Its description has the words number, readout, pitch, and level, so a search finds it.
 
 | | |
 |---|---|
@@ -824,8 +824,8 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 | XY pad | MT-UI-03, MT-STATE-02, MT-FX-10 position |
 | Keys | MT-UI-04 |
 | Range | MT-RAND-01 range, MT-LEVEL-05 limits, MT-LEVEL-03 range map, MT-LOGIC-01 window, MT-NOTE-07 pitch and velocity ranges, MT-SAMPLE-05 zones, MT-SEQ-04 note range |
-| Readout | MT-VIEW-01 number mode (`loom.display.number`), MT-VIEW-04, MT-VIEW-05, MT-PITCH-04, MT-LOGIC-04 count, MT-LOGIC-05 step, MT-CLOCK-01 position, MT-ROUTE-01 current input, MT-ARR-05 current part |
-| Ring | Multi-lane sequencer (`loom.seq.lanes`) |
+| Readout | MT-VIEW-01 number mode (`core.display.number`), MT-VIEW-04, MT-VIEW-05, MT-PITCH-04, MT-LOGIC-04 count, MT-LOGIC-05 step, MT-CLOCK-01 position, MT-ROUTE-01 current input, MT-ARR-05 current part |
+| Ring | Multi-lane sequencer (`core.seq.lanes`) |
 | Meter on a display value | MT-DYN-01 gain reduction, MT-ENV-04 level, MT-DYN-02, MT-VIEW-05 and MT-PITCH-04 (centre-zero), MT-ENV-05 |
 | XY scope | MT-VIEW-01 XY mode, MT-MIX-03 stereo width, MT-SRC-04 attractors, MT-SRC-12, MT-FILTER-10 (the two outputs make a circle), MT-PHASE-05 (phase in against phase out shows the warp) |
 | Curve, data | MT-ENV-02, MT-MOD-02 (drawn LFOs, section curves for FR-LIB-16, velocity and keytracking curves), MT-SHAPE-01 drawn curve, TR-01 drawn shape (so MT-SRC-01 and MT-MOD-01) |

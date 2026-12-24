@@ -1,7 +1,7 @@
-//! `loom.filter.all-pass-stage`: the All-Pass Stage (MT-FILTER-12), one
+//! `core.filter.all-pass-stage`: the All-Pass Stage (MT-FILTER-12), one
 //! first- or second-order all-pass tuned by pitch, for phasers and phase
 //! dispersion. Spec: `docs/design/filters.md`, All-Pass Stage, rules 26 to
-//! 28. It is not the All-Pass (`loom.filter.all-pass`), a delay with
+//! 28. It is not the All-Pass (`core.filter.all-pass`), a delay with
 //! feedback.
 
 use super::{svf_damping, tuned_hz};
@@ -23,9 +23,9 @@ const SECOND: &[u32] = &[1];
 /// How long a change of order fades, and how long the knobs glide.
 const GLIDE_SECONDS: f32 = 0.01;
 
-/// `loom.filter.all-pass-stage`.
+/// `core.filter.all-pass-stage`.
 pub static ALL_PASS_STAGE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.all-pass-stage",
+    id: "core.filter.all-pass-stage",
     version: 1,
     name: "All-Pass Stage",
     category: "Filter",
@@ -172,7 +172,7 @@ impl Side {
     }
 }
 
-/// State for `loom.filter.all-pass-stage`: one channel.
+/// State for `core.filter.all-pass-stage`: one channel.
 #[derive(Clone)]
 struct AllPassStage {
     sample_rate: f32,

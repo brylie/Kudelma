@@ -10,10 +10,10 @@ use kudelma_core::{
 };
 use kudelma_dsp::systems::escape_time::{EscapeTime as Orbit, Set};
 
-/// `loom.pattern.escape-time` (MT-MOD-12): a point on the Mandelbrot set or
+/// `core.pattern.escape-time` (MT-MOD-12): a point on the Mandelbrot set or
 /// a Julia set, and how many steps its orbit takes to escape.
 pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.pattern.escape-time",
+    id: "core.pattern.escape-time",
     version: 1,
     name: "Escape-Time Fractal",
     category: "Pattern",
@@ -256,7 +256,7 @@ fn count_text(read: &PanelRead<'_>) -> String {
     }
 }
 
-/// State for `loom.pattern.escape-time`.
+/// State for `core.pattern.escape-time`.
 #[derive(Clone)]
 struct EscapeTimeFractal {
     orbit: Orbit,

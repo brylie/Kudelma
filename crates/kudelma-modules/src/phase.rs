@@ -36,9 +36,9 @@ pub use span::SPAN;
 pub use split::SPLIT;
 pub use warp::{MIRROR, WARP};
 
-/// `loom.phase.generator`: a ramp from 0 to 1 at the frequency set by pitch.
+/// `core.phase.generator`: a ramp from 0 to 1 at the frequency set by pitch.
 pub static PHASE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.generator",
+    id: "core.phase.generator",
     version: 1,
     name: "Phase",
     category: "Phase",
@@ -151,13 +151,13 @@ impl Module for Phase {
     }
 }
 
-/// `loom.phase.trigger`: fires a trigger each time its input phase wraps.
+/// `core.phase.trigger`: fires a trigger each time its input phase wraps.
 ///
 /// It turns any phase into triggers. With Phase Scale in front, it is a
 /// clock multiplier that stays locked to its input. The wrap rule is
 /// [`WrapDetector`]'s, shared with every end-of-cycle trigger.
 pub static PHASE_TRIGGER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.trigger",
+    id: "core.phase.trigger",
     version: 1,
     name: "Phase Trigger",
     category: "Phase",
@@ -263,9 +263,9 @@ impl Module for PhaseTrigger {
     }
 }
 
-/// `loom.phase.wrap` (MT-PHASE-08): brings any number into the phase range.
+/// `core.phase.wrap` (MT-PHASE-08): brings any number into the phase range.
 pub static WRAP: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.wrap",
+    id: "core.phase.wrap",
     version: 1,
     name: "Phase Wrap and Fold",
     category: "Phase",
@@ -374,10 +374,10 @@ impl Module for Wrap {
     }
 }
 
-/// `loom.phase.ratio` (MT-PHASE-02): runs a phase faster or slower by a
+/// `core.phase.ratio` (MT-PHASE-02): runs a phase faster or slower by a
 /// whole-number ratio, and stays locked to it.
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.ratio",
+    id: "core.phase.ratio",
     version: 1,
     name: "Phase Scale",
     category: "Phase",
@@ -567,9 +567,9 @@ impl Module for PhaseScale {
     }
 }
 
-/// `loom.phase.reset` (MT-PHASE-04): restarts a phase at zero on a trigger.
+/// `core.phase.reset` (MT-PHASE-04): restarts a phase at zero on a trigger.
 pub static RESET: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.reset",
+    id: "core.phase.reset",
     version: 1,
     name: "Phase Reset",
     category: "Phase",
@@ -628,7 +628,7 @@ static RESET_FACE: FaceSpec = ring_face(
     },
 );
 
-/// State for `loom.phase.reset`: `offset` is the input's wrapped value at the
+/// State for `core.phase.reset`: `offset` is the input's wrapped value at the
 /// last reset. The module keeps a distance from the input, not a phase of its
 /// own, so it can never run at another speed or drift away from the input.
 #[derive(Clone)]
@@ -670,10 +670,10 @@ impl Module for PhaseReset {
     }
 }
 
-/// `loom.phase.shift` (MT-PHASE-05, offset): moves a phase along its cycle, so
+/// `core.phase.shift` (MT-PHASE-05, offset): moves a phase along its cycle, so
 /// a Phase Trigger after it fires at a chosen point of the cycle.
 pub static SHIFT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.shift",
+    id: "core.phase.shift",
     version: 1,
     name: "Phase Shift",
     category: "Phase",
@@ -750,7 +750,7 @@ static SHIFT_FACE: FaceSpec = ring_face(
     },
 );
 
-/// State for `loom.phase.shift`: only the knob's glide.
+/// State for `core.phase.shift`: only the knob's glide.
 #[derive(Clone)]
 struct PhaseShift {
     offset: Smoothed,
@@ -797,9 +797,9 @@ impl Module for PhaseShift {
     }
 }
 
-/// `loom.phase.reverse` (MT-PHASE-05, reverse): runs a phase backward.
+/// `core.phase.reverse` (MT-PHASE-05, reverse): runs a phase backward.
 pub static REVERSE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.reverse",
+    id: "core.phase.reverse",
     version: 1,
     name: "Phase Reverse",
     category: "Phase",
@@ -840,7 +840,7 @@ static REVERSE_FACE: FaceSpec = ring_face(
     },
 );
 
-/// `loom.phase.reverse` has no state.
+/// `core.phase.reverse` has no state.
 struct PhaseReverse;
 
 impl Module for PhaseReverse {

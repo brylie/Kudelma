@@ -85,7 +85,7 @@ fn unmarked_and_unknown_pages_are_kept() {
     let d = registry.iter().next().unwrap();
     let page = dir.join(file_name(d));
     std::fs::write(&page, "My own page.\n").unwrap();
-    let old = dir.join("loom.gone.module.md");
+    let old = dir.join("core.gone.module.md");
     std::fs::write(&old, "Old notes.\n").unwrap();
 
     let report = write_pages(&registry, dir).unwrap();
@@ -287,9 +287,9 @@ fn role_help_lists_ports_and_modules_with_reciprocal_links() {
     assert!(role_page.contains("Cutoff (`cutoff`)"));
     assert!(role_page.contains("| Optional |"));
     assert!(role_page.contains("| Required |"));
-    assert!(role_page.contains("[SVF](loom.filter.multimode.md)"));
+    assert!(role_page.contains("[SVF](core.filter.multimode.md)"));
     let filter = &filter::SVF;
-    assert!(page(filter).contains("[Filter](loom.role.filter.md)"));
+    assert!(page(filter).contains("[Filter](core.role.filter.md)"));
 }
 
 /// A step grid reads as its slot and its lanes, in order.

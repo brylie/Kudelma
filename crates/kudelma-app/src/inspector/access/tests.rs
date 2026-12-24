@@ -156,10 +156,10 @@ fn the_part_list_steps_down_to_no_part_and_back() {
         r#"Patch(
     version: 1,
     modules: [
-        PatchModule(id: 1, kind: "loom.osc.noise@1"),
-        PatchModule(id: 2, kind: "loom.filter.ladder@1"),
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
+        PatchModule(id: 1, kind: "core.osc.noise@1"),
+        PatchModule(id: 2, kind: "core.filter.ladder@1"),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(2)))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (9, "in")),

@@ -116,7 +116,7 @@ fn one_module(fields: &str) -> String {
 /// clash, references to nothing, very large and very deep input.
 #[test]
 fn edge_cases_load_safely() {
-    let sine = "kind: \"loom.osc.sine@1\"";
+    let sine = "kind: \"core.osc.sine@1\"";
     let mut cases: Vec<(String, bool)> = vec![
         (String::new(), false),
         ("Patch()".into(), false),
@@ -127,16 +127,16 @@ fn edge_cases_load_safely() {
         (one_module(&format!("id: 4294967295, {sine}")), false),
         (one_module(&format!("id: 4294967296, {sine}")), false),
         (one_module(&format!("id: 1, {sine}, params: {{\"level\": 1.0}}")), false),
-        (one_module("id: 1, kind: \"loom.osc.sine\""), false),
+        (one_module("id: 1, kind: \"core.osc.sine\""), false),
         (one_module("id: 1, kind: \"@1\""), false),
-        (one_module("id: 1, kind: \"loom.osc.sine@99999999999\""), false),
-        (one_module("id: 1, kind: \"loom.osc.sine@0\""), true),
+        (one_module("id: 1, kind: \"core.osc.sine@99999999999\""), false),
+        (one_module("id: 1, kind: \"core.osc.sine@0\""), true),
         (
-            one_module("id: 1, kind: \"loom.filter.multimode@2\", params: {\"cutoff\": NaN, \"resonance\": inf}"),
+            one_module("id: 1, kind: \"core.filter.multimode@2\", params: {\"cutoff\": NaN, \"resonance\": inf}"),
             true,
         ),
         (
-            one_module("id: 1, kind: \"loom.filter.multimode@2\", params: {\"cutoff\": -inf, \"resonance\": 1e38}"),
+            one_module("id: 1, kind: \"core.filter.multimode@2\", params: {\"cutoff\": -inf, \"resonance\": 1e38}"),
             true,
         ),
         (one_module(&format!("id: 1, {sine}, position: Some((NaN, inf))")), true),
@@ -157,11 +157,11 @@ fn edge_cases_load_safely() {
             false,
         ),
         (
-            "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"loom.filter.multimode@2\")], modulation: [PatchModulation(source: (1, \"low_pass\"), target: (1, \"cutoff\"), depth: NaN)])".to_string(),
+            "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"core.filter.multimode@2\")], modulation: [PatchModulation(source: (1, \"low_pass\"), target: (1, \"cutoff\"), depth: NaN)])".to_string(),
             true,
         ),
         (
-            "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"loom.filter.multimode@2\")], midi: [PatchMidiMapping(target: (1, \"cutoff\"), channel: 255, controller: 255)])".to_string(),
+            "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"core.filter.multimode@2\")], midi: [PatchMidiMapping(target: (1, \"cutoff\"), channel: 255, controller: 255)])".to_string(),
             false,
         ),
     ];
@@ -222,9 +222,9 @@ impl Random {
 const TOKENS: &[&str] = &[
     "subpatch: Some(\"voice\"),",
     "library: Some(\"linked.ron\"),",
-    "\"loom.struct.subpatch@1\"",
-    "\"loom.struct.input@1\"",
-    "\"loom.struct.output@1\"",
+    "\"core.struct.subpatch@1\"",
+    "\"core.struct.input@1\"",
+    "\"core.struct.output@1\"",
     "0",
     "-1",
     "4294967295",
@@ -249,9 +249,9 @@ const TOKENS: &[&str] = &[
     "Some(",
     "None",
     "true",
-    "\"loom.route.one-sample-delay@1\"",
-    "\"loom.io.audio-out@1\"",
-    "PatchModule(id: 4294967295, kind: \"loom.osc.sine@1\"),",
+    "\"core.route.one-sample-delay@1\"",
+    "\"core.io.audio-out@1\"",
+    "PatchModule(id: 4294967295, kind: \"core.osc.sine@1\"),",
     "PatchCable(from: (1, \"out\"), to: (1, \"in\")),",
 ];
 

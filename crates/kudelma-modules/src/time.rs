@@ -20,9 +20,9 @@ use kudelma_rt::Smoothed;
 
 mod taps;
 
-/// `loom.fx.delay-line`: interpolated delay line (`MT-DELAY-02`).
+/// `core.fx.delay-line`: interpolated delay line (`MT-DELAY-02`).
 pub static DELAY: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.fx.delay-line",
+    id: "core.fx.delay-line",
     version: 1,
     name: "Delay Line",
     category: "Effect",
@@ -91,9 +91,9 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
-/// `loom.filter.all-pass`: Schroeder delay-line all-pass filter (`MT-DELAY-03`).
+/// `core.filter.all-pass`: Schroeder delay-line all-pass filter (`MT-DELAY-03`).
 pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.all-pass",
+    id: "core.filter.all-pass",
     version: 1,
     name: "All-Pass",
     category: "Filter",
@@ -318,7 +318,7 @@ impl MappedKnob {
     }
 }
 
-/// Runtime state for `loom.fx.delay-line`.
+/// Runtime state for `core.fx.delay-line`.
 struct Delay {
     sample_rate: f64,
     time: MappedKnob,
@@ -418,7 +418,7 @@ impl Module for Delay {
     }
 }
 
-/// Runtime state for `loom.filter.all-pass`.
+/// Runtime state for `core.filter.all-pass`.
 struct Allpass {
     sample_rate: f64,
     time: MappedKnob,

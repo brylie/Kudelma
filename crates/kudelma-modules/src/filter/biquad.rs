@@ -1,4 +1,4 @@
-//! `loom.filter.biquad`: the Biquad (MT-FILTER-11), a two-pole, two-zero
+//! `core.filter.biquad`: the Biquad (MT-FILTER-11), a two-pole, two-zero
 //! filter set by its five coefficients. Spec: `docs/design/filters.md`,
 //! Biquad, rules 46 to 50. The algorithm is [`kudelma_dsp::filter::biquad`].
 
@@ -49,9 +49,9 @@ const fn coefficient(
     .smooth(GLIDE_SECONDS)
 }
 
-/// `loom.filter.biquad`.
+/// `core.filter.biquad`.
 pub static BIQUAD: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.biquad",
+    id: "core.filter.biquad",
     version: 1,
     name: "Biquad",
     category: "Filter",
@@ -199,7 +199,7 @@ fn within(index: usize, value: f32) -> f32 {
     }
 }
 
-/// State for `loom.filter.biquad`: one channel.
+/// State for `core.filter.biquad`: one channel.
 #[derive(Clone)]
 struct Biquad {
     filter: Filter,

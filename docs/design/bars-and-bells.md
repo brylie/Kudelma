@@ -19,10 +19,10 @@ A keyboard plays a marimba, and it sounds even from the lowest bar to the highes
 | What | Value |
 |---|---|
 | Name | Bars and Bells |
-| ID | `loom.acoustic.bars-and-bells` |
+| ID | `core.acoustic.bars-and-bells` |
 | Category | Acoustic, a new one, in the Sources family |
 
-`loom.acoustic.*` is the prefix of every calculated instrument. *Why:* `phys` already means moving bodies such as springs. *Why this name:* it says what rings. "Mallets" names the tool, and a kalimba has none.
+`core.acoustic.*` is the prefix of every calculated instrument. *Why:* `phys` already means moving bodies such as springs. *Why this name:* it says what rings. "Mallets" names the tool, and a kalimba has none.
 
 ## Behaviour
 

@@ -23,18 +23,18 @@ const PATCH: &str = r#"Patch(
             mode: Stack,
             copies: 2,
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 1, kind: "core.struct.output@1", label: Some("out")),
                 PatchModule(id: 2, kind: "test.data@1"),
             ],
             cables: [PatchCable(from: (2, "out"), to: (1, "in"))],
         ),
     },
     modules: [
-        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
+        PatchModule(id: 3, kind: "core.io.audio-out@1"),
+        PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 8, kind: "test.data@1"),
         PatchModule(id: 10, kind: "test.data@1"),
-        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.source@1", part: Some(10)))),
+        PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.source@1", part: Some(10)))),
     ],
     cables: [
         PatchCable(from: (7, "out"), to: (3, "in")),
@@ -162,7 +162,7 @@ fn a_library_item_keeps_its_folder() {
     let (mut parts, mut hierarchy) = load();
     let mut item = Patch::from_ron(
         r#"Patch(version: 1, metadata: Metadata(name: "Item"), modules: [
-            PatchModule(id: 1, kind: "loom.struct.output@1", label: Some("out")),
+            PatchModule(id: 1, kind: "core.struct.output@1", label: Some("out")),
             PatchModule(id: 2, kind: "test.data@1", data: {"audio": Buffer(file: "Item.audio/a-2-audio.1.flac")}),
         ], cables: [PatchCable(from: (2, "out"), to: (1, "in"))])"#,
     )

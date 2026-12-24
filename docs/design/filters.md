@@ -27,7 +27,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## Slope Filter (MT-FILTER-04)
 
-`loom.filter.slope`, name "Slope Filter", category Filter. Description: "A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak." Fills the [Filter role](../modules/loom.role.filter.md).
+`core.filter.slope`, name "Slope Filter", category Filter. Description: "A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak." Fills the [Filter role](../modules/core.role.filter.md).
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -50,7 +50,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## Comb Filter (MT-FILTER-05)
 
-`loom.filter.comb`, name "Comb Filter", category Filter. Description: "A short tuned delay that boosts or cuts a series of harmonics. With feedback near 1 it rings like a string."
+`core.filter.comb`, name "Comb Filter", category Filter. Description: "A short tuned delay that boosts or cuts a series of harmonics. With feedback near 1 it rings like a string."
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## Low-Pass Gate (MT-FILTER-06)
 
-`loom.filter.low-pass-gate`, name "Low-Pass Gate", category Filter. Description: "Closes a low-pass filter and an amplifier together with one control, so a sound gets darker as it gets quieter. Strike it with a trigger for a pluck." Trait Character.
+`core.filter.low-pass-gate`, name "Low-Pass Gate", category Filter. Description: "Closes a low-pass filter and an amplifier together with one control, so a sound gets darker as it gets quieter. Strike it with a trigger for a pluck." Trait Character.
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -105,7 +105,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## All-Pass Stage (MT-FILTER-12)
 
-`loom.filter.all-pass-stage`, name "All-Pass Stage", category Filter. Description: "Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser." It is not the All-Pass (`loom.filter.all-pass`), which is a delay with feedback for reverbs; the help pages of both link each other.
+`core.filter.all-pass-stage`, name "All-Pass Stage", category Filter. Description: "Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser." It is not the All-Pass (`core.filter.all-pass`), which is a delay with feedback for reverbs; the help pages of both link each other.
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -124,7 +124,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## Filter Bank (MT-FILTER-09)
 
-`loom.filter.bank`, name "Filter Bank", category Filter. Description: "Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on the notes of the patch scale. With high resonance it rings as a bank of resonators."
+`core.filter.bank`, name "Filter Bank", category Filter. Description: "Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on the notes of the patch scale. With high resonance it rings as a bank of resonators."
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -148,7 +148,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## Formant (MT-FILTER-08)
 
-`loom.filter.formant`, name "Formant", category Filter. Description: "A few resonant peaks spread evenly around a centre frequency, for the coloured, vowel-like body of a voice. The center input adds pitch: each +0.1 raises every peak one octave."
+`core.filter.formant`, name "Formant", category Filter. Description: "A few resonant peaks spread evenly around a centre frequency, for the coloured, vowel-like body of a voice. The center input adds pitch: each +0.1 raises every peak one octave."
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -180,7 +180,7 @@ The defaults put three peaks at 780 Hz, 1.4 kHz, and 2.5 kHz, close to the first
 
 ## Hilbert Pair (MT-FILTER-10)
 
-`loom.filter.hilbert`, name "Hilbert Pair", category Filter. Description: "Splits a signal into two outputs with the same level and a phase 90 degrees apart, for frequency shifting and for an envelope that does not ripple." Trait Quality.
+`core.filter.hilbert`, name "Hilbert Pair", category Filter. Description: "Splits a signal into two outputs with the same level and a phase 90 degrees apart, for frequency shifting and for an envelope that does not ripple." Trait Quality.
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -201,7 +201,7 @@ No parameters.
 
 ## Biquad (MT-FILTER-11)
 
-`loom.filter.biquad`, name "Biquad", category Filter. Description: "A general two-pole, two-zero filter set by its five coefficients, for filters you design yourself or read from a book."
+`core.filter.biquad`, name "Biquad", category Filter. Description: "A general two-pole, two-zero filter set by its five coefficients, for filters you design yourself or read from a book."
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|

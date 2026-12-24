@@ -17,7 +17,7 @@ A trigger plays a tom, and a hard one makes it fall in pitch. A random source mo
 
 ## Name and ID
 
-Drum, `loom.acoustic.drum`, in the category Acoustic.
+Drum, `core.acoustic.drum`, in the category Acoustic.
 
 ## Behaviour
 

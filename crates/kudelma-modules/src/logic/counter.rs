@@ -12,9 +12,9 @@ use kudelma_dsp::phase::fraction;
 /// The most steps a Counter counts.
 const STEPS_MAX: f32 = 64.0;
 
-/// `loom.clock.counter`: counts triggers from 0 to N - 1, then starts again.
+/// `core.clock.counter`: counts triggers from 0 to N - 1, then starts again.
 pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.clock.counter",
+    id: "core.clock.counter",
     version: 1,
     name: "Counter",
     category: "Clock",
@@ -123,7 +123,7 @@ const COUNTER_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     }),
 };
 
-/// State for `loom.clock.counter`.
+/// State for `core.clock.counter`.
 #[derive(Clone)]
 struct Counter {
     steps: u64,

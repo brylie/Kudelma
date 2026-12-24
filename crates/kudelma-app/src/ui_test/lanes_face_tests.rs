@@ -12,8 +12,8 @@ use kudelma_modules::seq;
 /// 16 to a bar.
 fn sequencer(lengths: [f32; 4]) -> (Ui, ModuleId) {
     let text = r#"Patch(version: 1, modules: [
-        PatchModule(id: 1, kind: "loom.seq.lanes@1"),
-        PatchModule(id: 2, kind: "loom.clock.transport@1"),
+        PatchModule(id: 1, kind: "core.seq.lanes@1"),
+        PatchModule(id: 2, kind: "core.clock.transport@1"),
     ])"#;
     let mut ui = Ui::with_app(crate::tests::app_with_text(text));
     let id = ModuleId(1);

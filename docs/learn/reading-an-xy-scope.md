@@ -4,7 +4,7 @@ What drawing one signal against another shows, why a circle means a quarter cycl
 
 - **Kind:** explainer.
 - **Used by:** [panel widgets specification](../design/panel-widgets.md#xy-scope), [telemetry specification](../design/telemetry.md#paired-probes).
-- **Code:** `loom.display.xy` in `crates/kudelma-modules/src/display.rs`, `XyTrace` in `crates/kudelma-app/src/xy.rs`, `PairChunk` in `crates/kudelma-core/src/telemetry.rs`.
+- **Code:** `core.display.xy` in `crates/kudelma-modules/src/display.rs`, `XyTrace` in `crates/kudelma-app/src/xy.rs`, `PairChunk` in `crates/kudelma-core/src/telemetry.rs`.
 
 ## No time axis
 

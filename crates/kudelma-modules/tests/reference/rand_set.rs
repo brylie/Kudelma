@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `loom.gate.chance` in Follow: a gate clock, each
+/// Reference render for `core.gate.chance` in Follow: a gate clock, each
 /// gate sent whole to A or B. The choices land on the same frames at every
 /// block size, and the same seed gives the same choices.
 #[test]
@@ -18,7 +18,7 @@ fn chance() {
         .check(reference!("chance"));
 }
 
-/// Reference render for `loom.gate.chance` in Latch: each choice holds its
+/// Reference render for `core.gate.chance` in Latch: each choice holds its
 /// output at 1 until the next trigger.
 #[test]
 fn chance_latch() {
@@ -32,7 +32,7 @@ fn chance_latch() {
         .check(reference!("chance_latch"));
 }
 
-/// Reference render for `loom.mod.random`: both outputs step on a clock.
+/// Reference render for `core.mod.random`: both outputs step on a clock.
 #[test]
 fn random_step() {
     Harness::new(&rand::RANDOM)
@@ -46,7 +46,7 @@ fn random_step() {
         .check(reference!("random_step"));
 }
 
-/// Reference render for `loom.mod.random`: a centred walk that glides, and
+/// Reference render for `core.mod.random`: a centred walk that glides, and
 /// restarts on a reset.
 #[test]
 fn random_walk() {
@@ -67,7 +67,7 @@ fn random_walk() {
         .check(reference!("random_walk"));
 }
 
-/// Reference render for `loom.mod.sample-hold`: a ramp held on a trigger.
+/// Reference render for `core.mod.sample-hold`: a ramp held on a trigger.
 #[test]
 fn sample_hold() {
     Harness::new(&rand::SAMPLE_HOLD)
@@ -80,7 +80,7 @@ fn sample_hold() {
         .check(reference!("sample_hold"));
 }
 
-/// Reference render for `loom.mod.fractal-noise`: five layers at 20 Hz,
+/// Reference render for `core.mod.fractal-noise`: five layers at 20 Hz,
 /// reset halfway, so the second half repeats the first. Exact arithmetic
 /// only, so every platform gives the same bits.
 #[test]

@@ -4,7 +4,7 @@ What a spectrum display shows, why it needs a window, and why it does not flicke
 
 - **Kind:** explainer.
 - **Used by:** [panel widgets specification](../design/panel-widgets.md#spectrum), [M2 modules specification](../design/p2-modules.md#spectrum-mt-view-03).
-- **Code:** `loom.display.spectrum` in `crates/kudelma-modules/src/display.rs`, `SpectrumAnalyser` in `crates/kudelma-app/src/spectrum.rs`.
+- **Code:** `core.display.spectrum` in `crates/kudelma-modules/src/display.rs`, `SpectrumAnalyser` in `crates/kudelma-app/src/spectrum.rs`.
 
 ## From samples to frequencies
 

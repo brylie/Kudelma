@@ -28,7 +28,7 @@ A patch should be able to breathe on its own: a ball that bounces faster and set
 
 ## Bounce (MT-MOD-05)
 
-`loom.phys.bounce`, Physics. A ball dropped from the top keeps a share of its height at each bounce, so its bounces come faster and faster until it rests.
+`core.phys.bounce`, Physics. A ball dropped from the top keeps a share of its height at each bounce, so its bounces come faster and faster until it rests.
 
 **Theory (first principles, constant gravity).** A fall from height `H` takes a time proportional to `sqrt(H)`, and an arc that peaks at `H` lasts twice that. With the first fall taking time `T`, an arc that peaks at `H` lasts `2 T sqrt(H)`. Each bounce keeps the share `K` of the height, so each arc lasts `sqrt(K)` times the one before. The arcs form a geometric series, and the ball rests after `T (1 + 2 sqrt(K) / (1 - sqrt(K)))`.
 
@@ -55,7 +55,7 @@ Rules:
 
 ## Brownian (MT-MOD-08)
 
-`loom.phys.brownian`, Physics. A particle in a box from -1 to 1 that wanders smoothly: random pushes change its velocity, and drag pulls the velocity back toward rest.
+`core.phys.brownian`, Physics. A particle in a box from -1 to 1 that wanders smoothly: random pushes change its velocity, and drag pulls the velocity back toward rest.
 
 **Theory.** The velocity is an Ornstein-Uhlenbeck process (G. E. Uhlenbeck and L. S. Ornstein, "On the Theory of the Brownian Motion", Physical Review 36(5), 1930). Each frame takes the exact update of D. T. Gillespie, "Exact numerical simulation of the Ornstein-Uhlenbeck process and its integral", Physical Review E 54(2), 1996, equations 3.3 to 3.5a: `v <- a v + s sqrt(1 - a^2) n`, with `a = exp(-dt / glide)`, `s` the settled spread of the velocity, and `n` a random number with mean 0 and variance 1. So the velocity settles to the same spread at any sample rate. The position adds `v dt`, and the walls reflect it (first principles).
 
@@ -81,7 +81,7 @@ Rules:
 
 ## Fractal Noise (MT-MOD-10)
 
-`loom.mod.fractal-noise`, Modulation source. Smooth random curves in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge.
+`core.mod.fractal-noise`, Modulation source. Smooth random curves in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge.
 
 **Theory.** Gradient noise (K. Perlin, "An Image Synthesizer", SIGGRAPH 1985) gives a random slope at each whole number of its lattice and blends the two lines through the nearest points. The blend is `6t^5 - 15t^4 + 10t^3`, whose first and second derivatives are 0 at both ends (K. Perlin, "Improving Noise", ACM Transactions on Graphics 21(3), 2002, section 3), so the curve has no kink and no jump in curvature. It is 0 at every lattice point. Layers each twice as fast and half as tall add up to fractional Brownian motion.
 
@@ -107,7 +107,7 @@ Rules:
 
 ## Coupled Phases (MT-PHASE-10)
 
-`loom.phase.coupled`, Phase. Four phases at their own rates that pull one another forward each time one wraps. With no pull they drift apart; with more, they fall into step, as fireflies and heart cells do.
+`core.phase.coupled`, Phase. Four phases at their own rates that pull one another forward each time one wraps. With no pull they drift apart; with more, they fall into step, as fireflies and heart cells do.
 
 **Theory.** The pulse-coupled model of R. E. Mirollo and S. H. Strogatz, "Synchronization of Pulse-Coupled Biological Oscillators", SIAM Journal on Applied Mathematics 50(6), 1990. Each phase `p` has a state `x = f(p)`, where `f` rises from `f(0) = 0` to `f(1) = 1` and curves downward (section 2.1). When a phase wraps it fires, and every other state rises by the pull, to at most 1 (equation 1.2). A state that reaches 1 fires at once, and the two act as one from then on: a group that fires together pushes with the pull times its size (section 3.3). For almost every start, all of them end up firing together (theorems 3.1 and 3.2). The paper's oscillators share one rate; here each has its own, so the pull must overcome their spread.
 
@@ -139,7 +139,7 @@ Rules:
 
 ## Voronoi Field (MT-MOD-09)
 
-`loom.field.voronoi`, Field. A plane divided into cells, one around each of a few seed points that wander slowly. A probe reads the plane: which cell it is in, and how far it is from that cell's edge. Unpatched, the probe sits still in the middle and the cells drift past it.
+`core.field.voronoi`, Field. A plane divided into cells, one around each of a few seed points that wander slowly. A probe reads the plane: which cell it is in, and how far it is from that cell's edge. Unpatched, the probe sits still in the middle and the cells drift past it.
 
 **Theory.** Each point of the plane belongs to its nearest seed point: a Voronoi diagram. S. Worley, "A Cellular Texture Basis Function", SIGGRAPH 1996, reads such a plane through F1 and F2, the distances to the nearest and the second-nearest seed. The edge between the nearest two cells is the line of points equally far from both seeds. The difference of the two squared distances changes linearly along the line between the seeds, so the distance from the probe to that edge is `(F2^2 - F1^2) / (2 |s2 - s1|)` (first principles). The plane runs from -1 to 1 each way and wraps at its edges, like the surface of a ring, so no cell is cut by a wall; every distance is measured the short way around.
 
@@ -170,7 +170,7 @@ Rules:
 
 ## Pendulum (MT-MOD-07)
 
-`loom.phys.pendulum`, Physics. Two equal arms hinged end to end, swinging under gravity. Lifted a little, they swing almost regularly; lifted high, they tumble over the top and never repeat. Two releases a hair apart soon part ways ([chaos and sensitivity](../learn/chaos-and-sensitivity.md)).
+`core.phys.pendulum`, Physics. Two equal arms hinged end to end, swinging under gravity. Lifted a little, they swing almost regularly; lifted high, they tumble over the top and never repeat. Two releases a hair apart soon part ways ([chaos and sensitivity](../learn/chaos-and-sensitivity.md)).
 
 **Theory (first principles, from the Lagrangian; the method is in H. Goldstein, C. Poole, and J. Safko, *Classical Mechanics*, 3rd ed., 2002, chapter 1).** With unit arms and masses, angles `a1` and `a2` from straight down, and `d = a1 - a2`, the accelerations solve `2 a1'' + cos(d) a2'' = -sin(d) w2^2 - 2 g sin(a1)` and `cos(d) a1'' + a2'' = sin(d) w1^2 - g sin(a2)`. Their determinant, `1 + sin^2(d)`, is never below 1, so they always solve. Small swings have two shapes with `w^2 = g (2 -+ sqrt 2)`; `g` is set so the slow one lasts one unit of system time. Friction subtracts `8 F w` from each acceleration, where `F` is the Friction setting, so every small swing fades by `e^(-4 F)` each slow swing. The `Stepper` runs it at 256 steps a slow swing (rule 10).
 
@@ -200,7 +200,7 @@ Rules:
 
 ## Attractor (MT-MOD-06)
 
-`loom.pattern.attractor`, Pattern. A point that moves on a strange attractor: Lorenz's flow (E. N. Lorenz, "Deterministic Nonperiodic Flow", 1963) or Hénon's map (M. Hénon, "A Two-Dimensional Mapping with a Strange Attractor", 1976). It never repeats and never leaves the shape. One control, Chaos, moves each system from a still point, through cycles, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapters 9 and 12).
+`core.pattern.attractor`, Pattern. A point that moves on a strange attractor: Lorenz's flow (E. N. Lorenz, "Deterministic Nonperiodic Flow", 1963) or Hénon's map (M. Hénon, "A Two-Dimensional Mapping with a Strange Attractor", 1976). It never repeats and never leaves the shape. One control, Chaos, moves each system from a still point, through cycles, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapters 9 and 12).
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
@@ -230,7 +230,7 @@ Rules:
 
 ## Iterated map (MT-MOD-11)
 
-`loom.pattern.iterated-map`, Pattern. The logistic map `x → r x (1 − x)` (R. M. May, "Simple Mathematical Models with Very Complicated Dynamics", *Nature* 261, 1976), one step per cycle of its phase. One control, Chaos, moves it from one settled value, through cycles of 2, 4, and 8, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapter 10). The two-dimensional map is Attractor's Hénon; the catalogue's other Proposed rules are not built.
+`core.pattern.iterated-map`, Pattern. The logistic map `x → r x (1 − x)` (R. M. May, "Simple Mathematical Models with Very Complicated Dynamics", *Nature* 261, 1976), one step per cycle of its phase. One control, Chaos, moves it from one settled value, through cycles of 2, 4, and 8, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapter 10). The two-dimensional map is Attractor's Hénon; the catalogue's other Proposed rules are not built.
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
@@ -257,7 +257,7 @@ Rules:
 
 ## Escape-Time Fractal (MT-MOD-12)
 
-`loom.pattern.escape-time`, Pattern. A point on the plane, and the orbit of `z <- z^2 + c` that starts from it, one step at a time. Far outside the Mandelbrot set the orbit flies away at once; near its edge it wanders for a long time first; inside, it never leaves.
+`core.pattern.escape-time`, Pattern. A point on the plane, and the orbit of `z <- z^2 + c` that starts from it, one step at a time. Far outside the Mandelbrot set the orbit flies away at once; near its edge it wanders for a long time first; inside, it never leaves.
 
 **Theory.** For the Mandelbrot set the orbit starts at `z = 0` and `c` is the point; for a Julia set it starts at the point and `c` is fixed (B. Mandelbrot, *The Fractal Geometry of Nature*, 1982). The escape radius is first principles, by the triangle inequality: once `|z| > 2` and `|z| >= |c|`, the next step gives `|z^2 + c| >= |z|^2 - |c| > 2|z| - |z| = |z|`, and the excess over 2 grows each step, so the orbit runs away. So the radius is 2 for the Mandelbrot set, whose orbit's first place is `c` itself, and the larger of 2 and `|c|` for a Julia set. The test `|z|^2 > r^2` needs no square root.
 

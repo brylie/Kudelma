@@ -11,7 +11,7 @@ second run changes nothing. A branch that merges main runs it again to type
 the calls that main brought.
 
 What it rewrites, in Rust files under `crates/`:
-- `c.add_module("loom.osc.sine")` -> `c.add_module(&kudelma_modules::osc::SINE)`, and
+- `c.add_module("core.osc.sine")` -> `c.add_module(&kudelma_modules::osc::SINE)`, and
   the same for `add_module_with_id(id, "…")`, `new_module("…")`, and
   `add_module(SINE.id)`.
 - `c.connect_named(a, "out", b, "in")` -> `c.connect_ports(a, output!(A, "out"), b, input!(B, "in"))`.
@@ -231,7 +231,7 @@ STATIC = re.compile(r"\b(static|const)\s+([A-Z][A-Z_0-9]*)\s*:\s*(?:[\w:]*::)?Mo
 
 
 def id_consts() -> dict[str, str]:
-    """`const NAME: &str = "loom.…"` in the engine crates, by name."""
+    """`const NAME: &str = "core.…"` in the engine crates, by name."""
     out = {}
     for f in (ROOT / "crates").glob("*/src/**/*.rs"):
         for m in re.finditer(r"\bconst\s+([A-Z][A-Z_0-9]*)\s*:\s*&(?:'static\s+)?str\s*=\s*\"([^\"]+)\"", f.read_text()):
@@ -590,7 +590,7 @@ class File:
             raise Unresolved(f"cannot follow `{' '.join(expr_t.split())}`")
         if want == "module" and (name == "transport" or ".transport_module()" in expr_m):
             # a patch has exactly one Transport
-            return self.path_of_id("loom.clock.transport")
+            return self.path_of_id("core.clock.transport")
         if name in ("self",):
             raise Unresolved(f"cannot follow `{' '.join(expr_t.split())}`")
         # the latest `let name = …;` before `a` in the same function
@@ -901,7 +901,7 @@ class File:
             out.append((im.start(), end, new))
             report.typed(self, f"{im.group(2)}_index")
 
-        # A module ID literal anywhere else: `"loom.osc.sine"` -> `SINE.id`,
+        # A module ID literal anywhere else: `"core.osc.sine"` -> `SINE.id`,
         # the same `&'static str`, now named through the descriptor.
         if can_name_modules(self.path):
             for lm in ID_LITERAL.finditer(self.text):
@@ -1197,7 +1197,7 @@ class Helper:
         return out
 
 
-ID_LITERAL = re.compile(r'"(loom\.[a-z0-9_-]+\.[a-z0-9_-]+)"')
+ID_LITERAL = re.compile(r'"(core\.[a-z0-9_-]+\.[a-z0-9_-]+)"')
 # Crates that may name kudelma-modules' statics: in all their code, or in their
 # tests only (a dev-dependency). kudelma-core cannot: kudelma-modules depends on it.
 MODULES_DEP = {"kudelma-app", "kudelma-cli", "kudelma-modules"}

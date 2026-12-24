@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `loom.clock.quantise`: triggers at odd times held
+/// Reference render for `core.clock.quantise`: triggers at odd times held
 /// to the beat of the bar phase (4 steps), across a tempo change from 300 to
 /// 200 BPM, a stop and a start, and a change to 3/4. At 16 kHz, so the file
 /// stays small.
@@ -54,7 +54,7 @@ fn quantise() {
         .check(reference!("quantise"));
 }
 
-/// Reference render for `loom.clock.start-reset` with no cables: a wait of
+/// Reference render for `core.clock.start-reset` with no cables: a wait of
 /// 0.1 s, then the transport's play gate and reset through its normals, a
 /// stop, a start, a reset, and a tempo change. At 16 kHz, so the file stays
 /// small.
@@ -106,7 +106,7 @@ fn start_reset() {
         .check(reference!("start_reset"));
 }
 
-/// Reference render for `loom.clock.clock`: dotted 1/16 at 300 BPM from bar
+/// Reference render for `core.clock.clock`: dotted 1/16 at 300 BPM from bar
 /// 1, with a gate width of 25 percent.
 #[test]
 fn clock() {
@@ -121,7 +121,7 @@ fn clock() {
         .check(reference!("clock"));
 }
 
-/// Reference render for `loom.clock.clock` with swing: eighths at 300 BPM
+/// Reference render for `core.clock.clock` with swing: eighths at 300 BPM
 /// swung to two thirds, and the swing turned at a quarter of a second, so
 /// the next pair takes the new value (clock.md, Swing).
 #[test]

@@ -58,9 +58,9 @@ fn an_empty_slot_and_an_unknown_module_have_no_icon() {
     assert_eq!(unknown.icon, None, "an unknown module");
 
     let text = "Patch(version: 1, metadata: Metadata(name: \"Slot\"), modules: [\
-        PatchModule(id: 1, kind: \"loom.osc.sine@1\"), \
-        PatchModule(id: 2, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.effect@1\"))), \
-        PatchModule(id: 3, kind: \"loom.io.audio-out@1\")], \
+        PatchModule(id: 1, kind: \"core.osc.sine@1\"), \
+        PatchModule(id: 2, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.effect@1\"))), \
+        PatchModule(id: 3, kind: \"core.io.audio-out@1\")], \
         cables: [PatchCable(from: (1, \"out\"), to: (2, \"in\")), PatchCable(from: (2, \"out\"), to: (3, \"in\"))])";
     let patch = kudelma_patch::Patch::from_ron(text).unwrap();
     let loaded = crate::Loaded::read(
@@ -226,14 +226,14 @@ fn the_shaper_s_inspector_says_why_harmonic_is_hidden() {
 fn a_long_chain_of_empty_slots_builds_its_scene_with_one_walk() {
     const SLOTS: usize = 10_000;
     let mut modules = String::from(
-        "PatchModule(id: 1, kind: \"loom.osc.sine@1\"), PatchModule(id: 2, kind: \"loom.io.audio-out@1\"),",
+        "PatchModule(id: 1, kind: \"core.osc.sine@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
     );
     let mut cables = String::new();
     let mut from = 1;
     for n in 0..SLOTS {
         let id = 10 + n;
         modules.push_str(&format!(
-            "PatchModule(id: {id}, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.effect@1\"))),"
+            "PatchModule(id: {id}, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.effect@1\"))),"
         ));
         cables.push_str(&format!("PatchCable(from: ({from}, \"out\"), to: ({id}, \"in\")),"));
         from = id;
@@ -249,7 +249,7 @@ fn a_long_chain_of_empty_slots_builds_its_scene_with_one_walk() {
 #[test]
 fn loops_of_empty_slots_build_their_scene_with_one_walk() {
     let slot = |id: u32| {
-        format!("PatchModule(id: {id}, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.effect@1\"))),")
+        format!("PatchModule(id: {id}, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.effect@1\"))),")
     };
     let cable = |from: u32, to: u32| format!("PatchCable(from: ({from}, \"out\"), to: ({to}, \"in\")),");
     let ring: Vec<u32> = (10..10_010).collect();

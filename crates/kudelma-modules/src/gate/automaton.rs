@@ -37,11 +37,11 @@ fn row_text(read: &kudelma_core::PanelRead<'_>) -> String {
     text
 }
 
-/// `loom.seq.automaton` (MT-SEQ-09): grows a row of steps from the row
+/// `core.seq.automaton` (MT-SEQ-09): grows a row of steps from the row
 /// before it by a rule over each step and its two neighbours, one row each
 /// time round, and plays the newest row as gates.
 pub static AUTOMATON: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.seq.automaton",
+    id: "core.seq.automaton",
     version: 1,
     name: "Automaton",
     category: "Sequencer",
@@ -188,7 +188,7 @@ fn count(value: f32) -> u32 {
     value.round().max(0.0) as u32
 }
 
-/// State for `loom.seq.automaton`.
+/// State for `core.seq.automaton`.
 #[derive(Clone)]
 struct Automaton {
     source: bool,

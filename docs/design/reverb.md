@@ -20,7 +20,7 @@ One reverb module (`MT-FX-01`) with six characters: a room, a hall, a plate, a c
 
 ## Behaviour
 
-`loom.fx.reverb`, name "Reverb", category Effect, family Filters and effects.
+`core.fx.reverb`, name "Reverb", category Effect, family Filters and effects.
 
 | | |
 |---|---|
@@ -269,7 +269,7 @@ For each side:
 
 ## Acceptance criteria
 
-- [x] Registers as `loom.fx.reverb` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic` (with `pre_delay` on the time mapping), and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
+- [x] Registers as `core.fx.reverb` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic` (with `pre_delay` on the time mapping), and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
 - [x] Pre-delay at the bottom of its travel: in Room at Mix 100% with a 220 Hz tone at 0.5, a pre-delay of 20 ms, then 0 at 1 s, then 20 ms at 2 s, bends the output by less than 0.03 (largest second difference) at block sizes 1, 77, and 512; an LFO assignment that crosses the bottom from a base of 5 ms stays under the same bound, scaled to its level (`the_predelay_reaches_0_without_a_click`, `an_assignment_across_the_bottom_of_the_predelay_does_not_click`). While the pre-delay rises from 0 to 250 ms, its read point moves forward at least half a sample per frame at block sizes 1, 77, and 512, and a reset while it moves lands it on the new time at once (`the_predelay_read_point_never_stands_still`, `a_reset_lands_the_predelay_at_once`).
 - [x] The matrix is orthogonal: `QᵀQ = I` within 1e-6. The two output rows are orthogonal. (unit test)
 - [x] Decay: for Room, Hall, Plate, and Cloud at decays of 0.5, 2.8, and 20 s, with modulation 0, and Cloud also at diffusion 100% and size 70%, whose in-line all-passes lengthen each pass, the impulse response's energy decay, measured in the octave band at 250 Hz, falls 60 dB in the decay time within 10%. Hall at 2.8 s with modulation 25% does too, so the moving lengths do not change the decay. Cloud from 1 s up is pinned at 1 s, size 100%, and 44.1 kHz, at diffusion 70% and 100%, within 5%. (unit test)

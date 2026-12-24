@@ -26,7 +26,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 ## Dynamics (MT-DYN-01)
 
-`loom.fx.dynamics`, category Effect, family Filters and effects.
+`core.fx.dynamics`, category Effect, family Filters and effects.
 
 | | |
 |---|---|
@@ -101,7 +101,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 ## EQ (MT-EQ-01)
 
-`loom.filter.eq`, category Filter, family Filters and effects.
+`core.filter.eq`, category Filter, family Filters and effects.
 
 | | |
 |---|---|
@@ -132,7 +132,7 @@ The signal passes through five sections in this order.
 
 ## Crossover (MT-FILTER-07)
 
-`loom.filter.crossover`, category Filter, family Filters and effects.
+`core.filter.crossover`, category Filter, family Filters and effects.
 
 | | |
 |---|---|

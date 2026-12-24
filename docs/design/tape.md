@@ -21,7 +21,7 @@ A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and t
 
 ## Behaviour
 
-`loom.fx.tape`, name "Tape", category Effect, family Filters and effects. Its description holds the words "saturation", "wow", "flutter", and "hiss", so a search for any of them finds it.
+`core.fx.tape`, name "Tape", category Effect, family Filters and effects. Its description holds the words "saturation", "wow", "flutter", and "hiss", so a search for any of them finds it.
 
 | | |
 |---|---|

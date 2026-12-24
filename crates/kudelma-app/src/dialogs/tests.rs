@@ -26,7 +26,7 @@ fn patch_in(dir: &TempDir) -> PathBuf {
     let path = dir.0.join("other.ron");
     std::fs::write(
         &path,
-        r#"Patch(version: 1, metadata: Metadata(name: "Other"), modules: [PatchModule(id: 1, kind: "loom.osc.sine@1")])"#,
+        r#"Patch(version: 1, metadata: Metadata(name: "Other"), modules: [PatchModule(id: 1, kind: "core.osc.sine@1")])"#,
     )
     .unwrap();
     path

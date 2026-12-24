@@ -895,7 +895,7 @@ fn the_status_line_says_what_a_press_does() {
     // With a transport, the status line has no note of one added.
     let text = r#"Patch(version: 1, modules: [
         PatchModule(id: 1, kind: "test.sequence@1"),
-        PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 900.0))),
+        PatchModule(id: 2, kind: "core.clock.transport@1", position: Some((0.0, 900.0))),
     ])"#;
     let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
     ui.centre_on(1);
@@ -933,7 +933,7 @@ fn right_click(ui: &mut crate::ui_test::Ui, at: kudelma_ui_core::Point) {
 fn a_cell_s_menu_resets_it() {
     let text = r#"Patch(version: 1, modules: [
         PatchModule(id: 1, kind: "test.sequence@1"),
-        PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 900.0))),
+        PatchModule(id: 2, kind: "core.clock.transport@1", position: Some((0.0, 900.0))),
     ])"#;
     let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
     ui.centre_on(1);

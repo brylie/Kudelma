@@ -109,8 +109,8 @@ impl Library for BTreeMap<String, Patch> {
 /// ports made from its cables (sub-patches.md, Library).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LeftOut {
-    /// Which patch-wide module it was, by its role: `loom.clock.transport` or
-    /// `loom.pitch.scale`, whatever the module's own ID and version.
+    /// Which patch-wide module it was, by its role: `core.clock.transport` or
+    /// `core.pitch.scale`, whatever the module's own ID and version.
     pub kind: String,
     /// The names of the ports made from its cables, inputs then outputs.
     pub ports: Vec<String>,

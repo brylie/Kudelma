@@ -53,10 +53,10 @@ const fn stage_note(name: &'static str, label: &'static str, description: &'stat
     .shown_when("time_mode", &[NOTES])
 }
 
-/// `loom.mod.function-generator`: a rise and a fall that a trigger starts,
+/// `core.mod.function-generator`: a rise and a fall that a trigger starts,
 /// that can loop, and a slew of its input while nothing runs.
 pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.mod.function-generator",
+    id: "core.mod.function-generator",
     version: 1,
     name: "Function Generator",
     category: "Modulation source",
@@ -295,7 +295,7 @@ enum Stage {
     Fall,
 }
 
-/// State for `loom.mod.function-generator`.
+/// State for `core.mod.function-generator`.
 #[derive(Clone)]
 struct FunctionGenerator {
     sample_rate: f64,

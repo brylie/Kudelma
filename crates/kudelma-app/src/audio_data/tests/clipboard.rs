@@ -388,7 +388,7 @@ fn the_parts_of_a_slot_are_copied_with_their_audio() {
     let audio = buffer(&app, module, 0).unwrap();
     let _ = app.send(AppMessage::MakeSlot {
         module: module.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let first = app.session.hierarchy.slot_of_part(module).unwrap();
     let swap = |app: &mut App, slot: ModuleId, kind: &str| {
@@ -426,7 +426,7 @@ fn audio_from_a_file_is_copied_without_a_warning() {
     load(&mut app, other, 0, &kick(&dir));
     let _ = app.send(AppMessage::MakeSlot {
         module: module.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(module).unwrap();
     let swap = |app: &mut App, slot: ModuleId, kind: &str| {
@@ -472,7 +472,7 @@ fn scratch_audio_of_a_held_part_stays_unsaved() {
     let audio = buffer(&app, module, scratch).unwrap();
     let _ = app.send(AppMessage::MakeSlot {
         module: module.0,
-        role: "loom.role.source".to_string(),
+        role: "core.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(module).unwrap();
     let swap = |app: &mut App, slot: ModuleId, kind: &str| {
@@ -565,13 +565,13 @@ fn every_cut_is_said() {
 
     let dir = TempDir::new("every-cut");
     let item = format!(
-        "Patch(version: 1, roles: [\"loom.role.source@1\"], metadata: Metadata(name: \"Item\"), modules: [\
-         (id: 1, kind: \"test.sequence@1\", {long}), (id: 2, kind: \"loom.struct.output@1\", label: Some(\"out\"))], \
+        "Patch(version: 1, roles: [\"core.role.source@1\"], metadata: Metadata(name: \"Item\"), modules: [\
+         (id: 1, kind: \"test.sequence@1\", {long}), (id: 2, kind: \"core.struct.output@1\", label: Some(\"out\"))], \
          cables: [(from: (1, \"out\"), to: (2, \"in\"))])"
     );
     std::fs::write(dir.join("Item.ron"), &item).unwrap();
-    let host = "Patch(version: 1, modules: [(id: 2, kind: \"loom.osc.sine@1\"), \
-                (id: 9, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.source@1\", part: Some(2))))])";
+    let host = "Patch(version: 1, modules: [(id: 2, kind: \"core.osc.sine@1\"), \
+                (id: 9, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.source@1\", part: Some(2))))])";
     let mut app = app_with_library(host, &dir);
     let library = crate::browser::library_items(&dir);
     let item = library.iter().find(|item| item.name == "Item").unwrap();

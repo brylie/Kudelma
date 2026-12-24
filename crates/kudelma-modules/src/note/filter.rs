@@ -76,10 +76,10 @@ const fn velocity_end(name: &'static str, label: &'static str, description: &'st
     .percent()
 }
 
-/// `loom.note.filter` (MT-NOTE-07): passes the notes inside a pitch and
+/// `core.note.filter` (MT-NOTE-07): passes the notes inside a pitch and
 /// velocity range on one gate, and the rest on another.
 pub static FILTER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.note.filter",
+    id: "core.note.filter",
     version: 1,
     name: "Note Filter",
     category: "Note",
