@@ -260,15 +260,15 @@ fn a_recording_is_placed_against_the_range_of_the_voice() {
 
 /// An unpitched VCSL gesture carries its room caveat without claiming a pitch.
 #[test]
-fn a_vcsl_scrape_has_no_pitch_and_names_its_limits() {
+fn a_vcsl_shake_has_no_pitch_and_names_its_limits() {
     let temp = TempDir::new("cli-review-vcsl");
     let shared = temp.path().join("shared");
     std::fs::create_dir(&shared).unwrap();
     let mut item = made_up(&shared);
-    item.id = "vcsl-guiro".into();
-    item.module = "shaker-and-scraper".into();
-    item.voice = "Güiro".into();
-    item.dynamic = "medium scrape".into();
+    item.id = "vcsl-shaker".into();
+    item.module = "shaker".into();
+    item.voice = "Shaker".into();
+    item.dynamic = "medium shake".into();
     let mut report = report(&temp);
     let mut tour = Tour::new(&mut report, None).unwrap();
     tour.recordings(Some(&shared), &[item]).unwrap();

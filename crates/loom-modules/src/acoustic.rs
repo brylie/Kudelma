@@ -32,7 +32,7 @@ pub(crate) use section::SECTION_STREAMS;
 pub use section::STRING_SECTION;
 #[cfg(test)]
 pub(crate) use shaker::SHAKEN_STREAMS;
-pub use shaker::SHAKER_AND_SCRAPER;
+pub use shaker::SHAKER;
 
 use crate::time::MappedKnob;
 
@@ -43,7 +43,7 @@ pub(crate) const MODULES: &[&ModuleDescriptor] = &[
     &CYMBAL,
     &DRUM,
     &PLUCKED_STRING,
-    &SHAKER_AND_SCRAPER,
+    &SHAKER,
     &STRING_SECTION,
 ];
 

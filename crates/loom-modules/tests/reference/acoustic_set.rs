@@ -196,60 +196,42 @@ fn drum_tom() {
         .check(reference!("drum_tom"));
 }
 
-/// Reference render for `loom.acoustic.shaker-and-scraper`: maracas struck by a
+/// Reference render for `loom.acoustic.shaker`: maracas struck by a
 /// gate, whose end is the stroke back, and then shaken by a moving hand.
 #[test]
-fn shaker_and_scraper() {
-    Harness::new(&acoustic::SHAKER_AND_SCRAPER)
+fn shaker() {
+    Harness::new(&acoustic::SHAKER)
         .seconds(0.5)
         .input(
-            input!(acoustic::SHAKER_AND_SCRAPER, "gate"),
+            input!(acoustic::SHAKER, "gate"),
             Signal::from_fn(|frame| f32::from(u8::from(frame < 4800))),
         )
         .input(
-            input!(acoustic::SHAKER_AND_SCRAPER, "motion"),
+            input!(acoustic::SHAKER, "motion"),
             Signal::from_fn(|frame| {
                 let turn = (frame as f32 - 12_000.0).max(0.0) / 48_000.0 * 6.0;
                 (std::f32::consts::TAU * turn).sin()
             }),
         )
-        .check(reference!("shaker_and_scraper"));
+        .check(reference!("shaker"));
 }
 
 /// The same shaker makes a strong stroke, a lighter return and a soft stroke.
 #[test]
-fn shaker_and_scraper_shaker() {
-    Harness::new(&acoustic::SHAKER_AND_SCRAPER)
+fn shaker_shaker() {
+    Harness::new(&acoustic::SHAKER)
         .seconds(0.7)
         .input(
-            input!(acoustic::SHAKER_AND_SCRAPER, "gate"),
+            input!(acoustic::SHAKER, "gate"),
             Signal::from_fn(|frame| f32::from(u8::from(frame % 16800 < 6000))),
         )
         .input(
-            input!(acoustic::SHAKER_AND_SCRAPER, "velocity"),
+            input!(acoustic::SHAKER, "velocity"),
             Signal::from_fn(|frame| if frame < 16800 { 1.0 } else { 0.4 }),
         )
-        .param(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 1.0)
-        .param(param!(acoustic::SHAKER_AND_SCRAPER, "seed"), 42.0)
-        .check(reference!("shaker_and_scraper_shaker"));
-}
-
-/// A güiro scraped by a gate that ends before the notches do, and then by the hand
-/// alone.
-#[test]
-fn shaker_and_scraper_guiro() {
-    Harness::new(&acoustic::SHAKER_AND_SCRAPER)
-        .seconds(0.5)
-        .input(
-            input!(acoustic::SHAKER_AND_SCRAPER, "gate"),
-            Signal::from_fn(|frame| f32::from(u8::from(frame < 9600))),
-        )
-        .input(
-            input!(acoustic::SHAKER_AND_SCRAPER, "motion"),
-            Signal::from_fn(|frame| ((frame as f32 - 14_000.0) / 8000.0).clamp(0.0, 1.0)),
-        )
-        .param(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 4.0)
-        .check(reference!("shaker_and_scraper_guiro"));
+        .param(param!(acoustic::SHAKER, "instrument"), 1.0)
+        .param(param!(acoustic::SHAKER, "seed"), 42.0)
+        .check(reference!("shaker_shaker"));
 }
 
 /// Reference render for `loom.acoustic.bowed-string`: a viola bowed by a gate while

@@ -8,7 +8,7 @@
   "loom.acoustic.plucked-string@1|instrument": [0, ["Nylon guitar", "Steel guitar", "Harp", "Lute", "Koto", "Kora"]],
   "loom.acoustic.plucked-string@1|let_ring": [0, ["Off", "On"]],
   "loom.acoustic.plucked-string@1|technique": [0, ["Normal", "Harmonic", "Snap"]],
-  "loom.acoustic.shaker-and-scraper@1|instrument": [0, ["Maracas", "Shaker", "Tambourine", "Sleigh bells", "Güiro"]],
+  "loom.acoustic.shaker@1|instrument": [0, ["Maracas", "Shaker", "Tambourine", "Sleigh bells"]],
   "loom.acoustic.string-section@1|bow_length": [0, ["Endless", "Turns"]],
   "loom.acoustic.string-section@1|instrument": [0, ["Violin", "Viola", "Cello", "Double bass", "Viola da gamba", "Erhu"]],
   "loom.acoustic.string-section@1|players": [0, ["2", "3", "4", "6", "8", "12"]],
