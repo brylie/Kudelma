@@ -107,14 +107,14 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     outputs: &[
-        gate_output("gate1", "Gate 1", "High while the machine is in state 1."),
-        gate_output("gate2", "Gate 2", "High while the machine is in state 2."),
-        gate_output("gate3", "Gate 3", "High while the machine is in state 3."),
-        gate_output("gate4", "Gate 4", "High while the machine is in state 4."),
-        gate_output("gate5", "Gate 5", "High while the machine is in state 5."),
-        gate_output("gate6", "Gate 6", "High while the machine is in state 6."),
-        gate_output("gate7", "Gate 7", "High while the machine is in state 7."),
-        gate_output("gate8", "Gate 8", "High while the machine is in state 8."),
+        gate_output("gate1", "State 1", "High while the machine is in state 1."),
+        gate_output("gate2", "State 2", "High while the machine is in state 2."),
+        gate_output("gate3", "State 3", "High while the machine is in state 3."),
+        gate_output("gate4", "State 4", "High while the machine is in state 4."),
+        gate_output("gate5", "State 5", "High while the machine is in state 5."),
+        gate_output("gate6", "State 6", "High while the machine is in state 6."),
+        gate_output("gate7", "State 7", "High while the machine is in state 7."),
+        gate_output("gate8", "State 8", "High while the machine is in state 8."),
         PortSpec {
             name: "state",
             label: "State",
@@ -227,6 +227,7 @@ static STATE_MACHINE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
         noun: "states",
         words: kudelma_core::LampWords::Numbered("State"),
         off: None,
+        names: true,
     }),
 };
 

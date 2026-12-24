@@ -1555,6 +1555,10 @@ pub fn update_panel_values_dragging(
                         } else {
                             driven_run(controller, id, w).unwrap_or(value)
                         };
+                        // A cable that decides over a toggle sets what it
+                        // shows (panel-widgets.md, A toggle a cable drives).
+                        let driven = driven_toggle(controller, id, w);
+                        let value = driven.as_ref().map_or(value, |(state, _)| *state);
                         WidgetValue {
                             position: control_position(w.kind, spec, value),
                             peak: 0.0,
@@ -1565,6 +1569,7 @@ pub fn update_panel_values_dragging(
                             ghost: None,
                             shape: Vec::new(),
                             second,
+                            driven: driven.map(|(_, why)| why),
                             origin: arc_origin(spec),
                             ..WidgetValue::default()
                         }
@@ -1710,6 +1715,31 @@ fn both_values_text(kind: WidgetKind, first: String, second: Option<&PartValue>)
         (Some(second), _) => format!("{first}, {}", second.text),
         (None, _) => first,
     }
+}
+
+/// For a toggle that an input decides over, while a cable is in that input:
+/// the state now, 1 or 0, from the display value the widget names, and why
+/// it takes no press. `None` while the player sets it (panel-widgets.md, A
+/// toggle a cable drives).
+pub(crate) fn driven_toggle(controller: &Controller, id: ModuleId, w: &kudelma_core::Widget) -> Option<(f32, String)> {
+    let (display, port) = driven_ports(controller.graph(), id, w)?;
+    let on = controller.display(id, display).is_some_and(|state| state >= 0.5);
+    let label = controller.graph().node(id)?.descriptor.inputs[port].label;
+    Some((f32::from(u8::from(on)), format!("Set by the cable in {label}")))
+}
+
+/// The display value a driven toggle shows and the input that decides over
+/// it, while a cable is in that input.
+pub(crate) fn driven_ports(
+    graph: &kudelma_core::Graph,
+    id: ModuleId,
+    w: &kudelma_core::Widget,
+) -> Option<(usize, usize)> {
+    let driven = w.driven?;
+    let d = graph.node(id)?.descriptor;
+    let port = d.input_index(driven.input)?;
+    graph.source_of(InputRef { module: id, port })?;
+    Some((d.display_index(driven.shows)?, port))
 }
 
 /// For the Transport's Run toggle while a cable drives its `run` input:
