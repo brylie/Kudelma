@@ -14,7 +14,7 @@ Patch(
     metadata: Metadata(
         name: "Tape Echo",
         description: "A plucked saw answered by a tempo-synced tape echo.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["delay", "tape", "tempo"],
         license: "CC0-1.0",
         self_playing: true,

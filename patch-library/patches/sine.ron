@@ -1,11 +1,11 @@
 // The smallest playable instrument: a sine wave with an envelope.
-// Play it with: loom play patch-library/patches/sine.ron
+// Play it with: kudelma play patch-library/patches/sine.ron
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Sine",
         description: "The smallest playable instrument: a sine wave with an envelope.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["basics"],
         license: "CC0-1.0",
     ),

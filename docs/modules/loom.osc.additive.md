@@ -1,6 +1,6 @@
 # Additive
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Drift.
 
@@ -52,7 +52,7 @@ A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Dr
 - Knob: **Stretch** (`stretch`)
 - Knob: **Drift** (`drift`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## How it sounds
 

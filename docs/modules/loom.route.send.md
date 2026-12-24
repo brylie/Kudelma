@@ -1,6 +1,6 @@
 # Send
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Passes its input, with no cable, to every Receive of the same name on this level of the patch. The name is set in the inspector.
 
@@ -31,7 +31,7 @@ None.
 
 - Readout: `name`
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## Using it
 

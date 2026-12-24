@@ -40,7 +40,7 @@ Patch(
     metadata: Metadata(
         name: "Listening Voices",
         description: "A patch that listens to itself: one shift register feeds three voices a step apart, and the lead's level plays the others.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["generative", "ambient", "shift-register", "envelope-follower"],
         license: "CC0-1.0",
         self_playing: true,

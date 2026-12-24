@@ -1,6 +1,6 @@
 # Coupled Phases
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Four phases at their own rates that pull one another forward each time one wraps. With no pull they drift apart; with more, they fall into step.
 
@@ -51,7 +51,7 @@ Four phases at their own rates that pull one another forward each time one wraps
 - Light: **Fired 3** (`fired3`): Flashes each time this phase fires.
 - Light: **Fired 4** (`fired4`): Flashes each time this phase fires.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

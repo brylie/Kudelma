@@ -1,6 +1,6 @@
 # Swept Sine
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A sine whose frequency moves from Start to End over a set time, for test signals, risers, and effects.
 
@@ -47,7 +47,7 @@ A sine whose frequency moves from Start to End over a set time, for test signals
 - Number: **End** (`end`)
 - Number: **Time** (`time`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## How it moves
 

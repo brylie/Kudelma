@@ -1,5 +1,5 @@
 // The built-in Effect chain (MT-STRUCT-04) on a plucked saw from MIDI Note:
-// its definition is the same as crates/loom-app/library/Effect chain.ron,
+// its definition is the same as crates/kudelma-app/library/Effect chain.ron,
 // which a test checks (docs/design/sub-patches.md, Built-in abstractions).
 // AD mode: one pluck, whatever the gate does.
 Patch(
@@ -7,7 +7,7 @@ Patch(
     metadata: Metadata(
         name: "Effect chain",
         description: "A plucked saw through the built-in Effect chain: tone, dynamics, delay, and a wet and dry mix.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["effect", "delay", "built-in"],
         license: "CC0-1.0",
     ),
@@ -16,7 +16,7 @@ Patch(
             metadata: Metadata(
                 name: "Effect chain",
                 description: "Three effects in series, each in a slot you can swap, with a mix that stays with its slot.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

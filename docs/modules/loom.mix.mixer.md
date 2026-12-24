@@ -1,6 +1,6 @@
 # Mixer
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Adds four signals, each with its own level, mute, and solo. For pan, use Stereo Mixer.
 
@@ -61,7 +61,7 @@ Adds four signals, each with its own level, mute, and solo. For pan, use Stereo 
 - Toggle: **Solo 4** (`solo4`)
 - Level meter: **Out** (`out`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # Shaker and Scraper
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Many small hits, calculated as you play: maracas, shaker, tambourine, sleigh bells, and güiro. A moving hand plays them.
 
@@ -54,7 +54,7 @@ Many small hits, calculated as you play: maracas, shaker, tambourine, sleigh bel
 - Knob: **Ring** (`ring`)
 - Knob: **Hardness** (`hardness`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## How it plays
 

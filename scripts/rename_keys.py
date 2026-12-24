@@ -45,7 +45,7 @@ Values convert only on a module at an older version than the mapping's, and
 its kind is set to the new version in the same edit, so a rerun after a merge
 converts only what the merge brought, and never twice. A patch at the old
 version on another branch then opens the module as unknown and fails
-`loom check`, instead of loading an old number with a new meaning.
+`kudelma check`, instead of loading an old number with a new meaning.
 
 It does not convert, and lists for a hand fix: an assignment, a MIDI mapping,
 or a sub-patch spread on a converted parameter, and slot values. It also lists

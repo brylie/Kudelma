@@ -1,6 +1,6 @@
 # Escape-Time Fractal
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives how many steps the orbit takes to escape, a trigger when it does, and where the orbit is.
 
@@ -52,7 +52,7 @@ Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives 
 - Knob: **Rate** (`rate`)
 - Number: **Limit** (`limit`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

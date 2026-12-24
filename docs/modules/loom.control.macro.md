@@ -1,6 +1,6 @@
 # Macro
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 One knob whose value is a signal. Assign it to many parameters, so one knob shapes a whole sound.
 
@@ -36,7 +36,7 @@ None.
 - Knob: **Value** (`value`)
 - Select: **Range** (`range`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # Gate Shaper
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Gives each gate a set length, delays it, or both. It also fires when the gate starts and when it ends.
 
@@ -51,7 +51,7 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 - Knob: **Note delay** (`delay_note`)
 - Light: **Gate** (`gate`): Lit while the shaped gate is high, and for a moment after.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

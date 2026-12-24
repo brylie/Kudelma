@@ -1,6 +1,6 @@
 # Step Select
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Divides a phase into equal steps, with one gate for each. Exactly one gate is high at a time, or none while it is not enabled.
 
@@ -44,7 +44,7 @@ Divides a phase into equal steps, with one gate for each. Exactly one gate is hi
 - Lamp column face
 - Number: **Steps** (`steps`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

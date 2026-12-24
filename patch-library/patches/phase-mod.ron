@@ -14,7 +14,7 @@ Patch(
     metadata: Metadata(
         name: "Phase mod",
         description: "Two sines locked in ratio: one moves where the other is read, which adds partials.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["fm", "phase", "basics"],
         license: "CC0-1.0",
     ),

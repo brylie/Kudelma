@@ -1,6 +1,6 @@
 # Plucked String
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A plucked string and the body it is tied to, calculated as you play: guitars, harp, lute, koto, and kora.
 
@@ -52,7 +52,7 @@ A plucked string and the body it is tied to, calculated as you play: guitars, ha
 - Knob: **Damp** (`damp`)
 - Knob: **Body** (`body`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## How it plays
 

@@ -1,6 +1,6 @@
 // The subtractive example as three levels of sub-patch: the top patch holds
 // a Voice, the Voice holds a Filter. It renders bit-identically to
-// patch-library/patches/subtractive.ron (crates/loom-modules/tests/subpatches.rs).
+// patch-library/patches/subtractive.ron (crates/kudelma-modules/tests/subpatches.rs).
 // The Filter stores a cutoff of 1000 Hz; the Voice exposes it without a
 // value, and only the top-level instance sets it to 300 Hz, so the two
 // renders match only when exposed values reach the inner parameter.
@@ -10,7 +10,7 @@ Patch(
     metadata: Metadata(
         name: "Nested subtractive",
         description: "The subtractive voice as three levels of sub-patch, a Voice holding a Filter.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["sub-patch", "subtractive", "basics"],
         license: "CC0-1.0",
     ),

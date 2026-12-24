@@ -4,7 +4,7 @@
 // and 4, a hat on 7 of 16 steps, and a blip on 3 of 16. With no cable in
 // its phase input, every ring reads the bar phase, so the hits that land
 // together line up. Its definition is the same as
-// crates/loom-app/library/Euclidean rings.ron, which a test checks.
+// crates/kudelma-app/library/Euclidean rings.ron, which a test checks.
 //
 // Turn a ring's hits, steps, rotation, or length on the tile, or open it to
 // see the four Euclidean Rhythm modules. Patch a Phase Scale into its phase
@@ -17,7 +17,7 @@ Patch(
     metadata: Metadata(
         name: "Euclidean rings",
         description: "Four Euclidean rhythms from one phase play a kick, a snare, a hat, and a blip.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["drums", "rhythm"],
         license: "CC0-1.0",
         self_playing: true,
@@ -27,7 +27,7 @@ Patch(
             metadata: Metadata(
                 name: "Euclidean rings",
                 description: "Four Euclidean rhythms read from one phase, each with its own steps, hits, rotation, and gate length, so the hits that land together line up.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

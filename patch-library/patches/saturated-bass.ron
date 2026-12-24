@@ -15,7 +15,7 @@ Patch(
     metadata: Metadata(
         name: "Saturated Bass",
         description: "A saw bass through the Shaper's Saturate curve.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["bass", "distortion", "shaper"],
         license: "CC0-1.0",
     ),

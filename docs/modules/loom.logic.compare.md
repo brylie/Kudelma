@@ -1,6 +1,6 @@
 # Compare
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter.
 
@@ -41,7 +41,7 @@ Compares signals A and B: a gate while A is above, below, equal to, or near B, o
 - Knob: **Hysteresis** (`hysteresis`)
 - Knob: **Width** (`width`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

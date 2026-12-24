@@ -1,10 +1,10 @@
 # Voices and polyphony
 
-What a voice is, why a polysynth has to steal, why LoomDSP infers a bundle instead of asking for one, and why a gate on its sample is all the timing a note needs.
+What a voice is, why a polysynth has to steal, why Kudelma infers a bundle instead of asking for one, and why a gate on its sample is all the timing a note needs.
 
 - **Specification:** [Polyphony and voice allocation](../design/polyphony.md).
 - **Decision:** [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md).
-- **Code:** `crates/loom-core/src/width.rs` (width inference), `crates/loom-core/src/compile.rs` (copies and buffers), `crates/loom-dsp/src/voice.rs` (allocation), `crates/loom-modules/src/midi.rs` (MIDI notes and expression), and `crates/loom-modules/src/voice.rs` (Voice merge, Voice split, Voice spread, and Voice assigner).
+- **Code:** `crates/kudelma-core/src/width.rs` (width inference), `crates/kudelma-core/src/compile.rs` (copies and buffers), `crates/kudelma-dsp/src/voice.rs` (allocation), `crates/kudelma-modules/src/midi.rs` (MIDI notes and expression), and `crates/kudelma-modules/src/voice.rs` (Voice merge, Voice split, Voice spread, and Voice assigner).
 
 ## A voice is a chain, not a note
 
@@ -12,7 +12,7 @@ A monophonic synth is one chain: oscillator, filter, envelope. Play one key and 
 
 To play two notes at once you need two chains. A **voice** is one such chain, with its own pitch, its own gate, its own envelope state, and its own filter state. An 8-voice polysynth is eight chains that happen to share one set of knobs.
 
-In a hardware polysynth the chains are eight circuit boards. In LoomDSP they are eight **copies** of each module, which is the same machinery the engine already uses for stereo: a module fed a stereo cable runs as two copies, left and right ([stereo cables](stereo-cables.md)). A module fed an 8-voice cable runs as eight copies. The module's author did nothing.
+In a hardware polysynth the chains are eight circuit boards. In Kudelma they are eight **copies** of each module, which is the same machinery the engine already uses for stereo: a module fed a stereo cable runs as two copies, left and right ([stereo cables](stereo-cables.md)). A module fed an 8-voice cable runs as eight copies. The module's author did nothing.
 
 ## Why the bundle is inferred
 
@@ -59,7 +59,7 @@ Eight voices, nine keys. Something has to give. There is no right answer, only c
 - **Oldest.** Take the voice whose note started first. It is probably the one the player has stopped thinking about. The default.
 - **Quietest.** Take the voice whose envelope has decayed furthest. Best for sounds with long releases, where the oldest note might be the loudest. The engine cannot know which signal is "loud", so the player patches the envelope into the source's `level` input, and the source compares those.
 
-Hardware polysynths of the 1980s settled both of these, and every software synth since has copied them; LoomDSP names them in its own words.
+Hardware polysynths of the 1980s settled both of these, and every software synth since has copied them; Kudelma names them in its own words.
 
 A subtler rule is **which free voice to take** when there is one. Taking the voice that has been free the longest is the kind choice: its release tail is the oldest and the least audible when it is cut, and the voices wear evenly. The naive choice, the lowest-numbered free voice, makes voice 1 do most of the work and cut most of the tails.
 
@@ -73,12 +73,12 @@ So the stolen voice's gate goes low for exactly one sample, then high again. Tha
 
 C major is C, E, G. A minor 7 is A, C, E, G. If the chord sequencer sent "all notes off, then four notes on" at the change, every voice would restart, and the player would hear the whole chord re-attack, which is not how a pianist moves between those chords.
 
-LoomDSP puts the rule on the source, not the allocator: a chord change is note-offs for the pitches that left and note-ons for the pitches that arrived. G and C and E are never re-sent, so their voices never see an edge, and their envelopes carry on. A, which arrived, takes a free voice. That is voice leading, and it falls out of two rules that a keyboard needed anyway: a held pitch keeps its voice, and a voice only changes on an edge.
+Kudelma puts the rule on the source, not the allocator: a chord change is note-offs for the pitches that left and note-ons for the pitches that arrived. G and C and E are never re-sent, so their voices never see an edge, and their envelopes carry on. A, which arrived, takes a free voice. That is voice leading, and it falls out of two rules that a keyboard needed anyway: a held pitch keeps its voice, and a voice only changes on an edge.
 
 ## A note belongs to its input
 
 Two keyboards can hold middle C on the same channel. Each needs its own note
-identity, or unplugging one keyboard can release the other's note. LoomDSP uses
+identity, or unplugging one keyboard can release the other's note. Kudelma uses
 the input, channel, and pitch together. The engine remembers held notes per input
 and sends that input's note-offs when it disconnects.
 
@@ -108,13 +108,13 @@ Voice merge can go the other way: it takes one voice out of a bundle. In Lowest 
 
 The other way to move notes between modules is an **event cable**: a cable that carries "note on, pitch 60, velocity 100, at sample 37" as a message. Many environments have one, as a second kind of signal next to audio. It is exact, it carries any number of notes, and it looks natural for an arpeggiator.
 
-LoomDSP decided against it ([ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md)), for three reasons that are worth knowing, because the pull toward events will come back whenever someone writes a note effect:
+Kudelma decided against it ([ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md)), for three reasons that are worth knowing, because the pull toward events will come back whenever someone writes a note effect:
 
 1. **A gate on its sample already carries the timing.** "Note on at sample 37" and "the gate rises at sample 37" are the same information. The gate is just stored in the signal instead of in a message.
 2. **One kind of cable is one set of rules.** Events would need their own queue sizes, their own scheduling inside feedback loops, their own drawing, and a rule for every place where an event meets a signal input. Per-voice signals need none of that, because they are signals.
 3. **Anything can modulate a note.** A voice's pitch is a signal, so a slew, an LFO, or a quantiser can act on it with no converter in between. In an event model each of those is a special module.
 
-The cost is real and was paid on purpose: every module that makes or changes notes needs voice allocation, and a bundle has a fixed count. The allocation is paid once, as one algorithm in `loom-dsp` that every source calls. The fixed count is the same limit every hardware polysynth has.
+The cost is real and was paid on purpose: every module that makes or changes notes needs voice allocation, and a bundle has a fixed count. The allocation is paid once, as one algorithm in `kudelma-dsp` that every source calls. The fixed count is the same limit every hardware polysynth has.
 
 ## A different value for each voice
 
@@ -134,12 +134,12 @@ Note input only reads `level` to choose a voice to steal, so one sample of delay
 
 `patch-library/patches/polysynth.ron` puts the ideas on this page in one patch. MIDI Note hands out 8 voices in Oldest mode. Voice Spread detunes each voice by its own amount, up to about 3.6 cents sharp or flat, in Random mode. A Phase module drives a Saw, then an SVF, an Envelope, and an Amplifier, all as 8 copies. One mono LFO sweeps every voice's filter through a Scale, because a mono cable into a copied module is free. Voice Merge sums the voices into one cable for Audio Out.
 
-Hover over an output in the voice chain and it says `8 voices`; after Voice Merge the cable is one voice. To play a chord, use a MIDI keyboard, or, on macOS and Linux, run `loom midi-port "Loom Pad"` and type `on 60`, `on 64`, and `on 67`.
+Hover over an output in the voice chain and it says `8 voices`; after Voice Merge the cable is one voice. To play a chord, use a MIDI keyboard, or, on macOS and Linux, run `kudelma midi-port "Kudelma Pad"` and type `on 60`, `on 64`, and `on 67`.
 
 The Amplifier's gain is low on purpose. Eight voices at their loudest add up, so the gain leaves room for all of them under -1 dBFS, and one note alone plays quietly. The patch's comment shows the arithmetic.
 
 ## Compared with other systems
 
-- **Eurorack** has no polyphony as such. A polyphonic patch is N copies of the same modules, patched by hand, with a MIDI-to-CV interface handing out notes to N sets of pitch and gate jacks. LoomDSP's copies are those N module sets, made for you.
-- **VCV Rack** carries up to 16 voices on one cable, and modules declare whether they handle polyphony. A module that does not handle it reads the first voice. LoomDSP instead copies the module, so every module handles it.
-- **Bitwig's Grid** runs the whole grid once per voice, with a voice count on the device and a few "global" modules outside the voices. LoomDSP infers which modules are per voice from the cables, so the LFO before the filter is global without being moved anywhere.
+- **Eurorack** has no polyphony as such. A polyphonic patch is N copies of the same modules, patched by hand, with a MIDI-to-CV interface handing out notes to N sets of pitch and gate jacks. Kudelma's copies are those N module sets, made for you.
+- **VCV Rack** carries up to 16 voices on one cable, and modules declare whether they handle polyphony. A module that does not handle it reads the first voice. Kudelma instead copies the module, so every module handles it.
+- **Bitwig's Grid** runs the whole grid once per voice, with a voice count on the device and a few "global" modules outside the voices. Kudelma infers which modules are per voice from the cables, so the LFO before the filter is global without being moved anywhere.

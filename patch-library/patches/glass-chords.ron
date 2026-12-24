@@ -11,7 +11,7 @@ Patch(
     metadata: Metadata(
         name: "Glass Chords",
         description: "A four-voice subtractive synth with a scope and MIDI control of Cutoff.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["polyphony", "midi", "synth"],
         license: "CC0-1.0",
     ),

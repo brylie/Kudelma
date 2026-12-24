@@ -1,6 +1,6 @@
 # Note Filter
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Passes notes inside a pitch and velocity range on one gate, and the rest on another.
 
@@ -42,7 +42,7 @@ Passes notes inside a pitch and velocity range on one gate, and the rest on anot
 - Range: **Lowest note** (`lowest_note`) to **Highest note** (`highest_note`)
 - Range: **Lowest velocity** (`lowest_velocity`) to **Highest velocity** (`highest_velocity`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # EQ
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Shapes the balance of frequencies with two cuts, two shelves, and a mid band.
 
@@ -57,7 +57,7 @@ Shapes the balance of frequencies with two cuts, two shelves, and a mid band.
 - Select: **High slope** (`high_slope`)
 - Knob: **Mid Q** (`mid_q`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

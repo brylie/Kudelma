@@ -15,7 +15,7 @@ Patch(
     metadata: Metadata(
         name: "Bowed plates",
         description: "A cello's bow sounds two metal plates that no cello has, and the result rises through a shimmering reverb.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "hybrid", "ambient", "drone", "strings"],
         license: "CC0-1.0",
         self_playing: true,

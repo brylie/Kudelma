@@ -1,6 +1,6 @@
 # Pendulum
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Two arms hinged end to end, swinging under gravity. Released low they swing almost regularly; released high they tumble and never repeat.
 
@@ -43,7 +43,7 @@ Two arms hinged end to end, swinging under gravity. Released low they swing almo
 - Knob: **Lift** (`lift`)
 - Knob: **Friction** (`friction`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

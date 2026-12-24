@@ -1,6 +1,6 @@
 # Key State
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Reports whether one key is held on the MIDI input, whether any key is, and how many are.
 
@@ -40,7 +40,7 @@ None.
 - Light: **Any** (`any`): Lit while any key is held.
 - Readout: **Count** (`count`): How many keys are held.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

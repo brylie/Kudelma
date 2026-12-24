@@ -1,6 +1,6 @@
 # Euclidean Rhythm
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Spreads a number of hits as evenly as possible over a number of steps, driven by a phase or a clock. A cable in the phase input drives it in either mode.
 
@@ -48,7 +48,7 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 - Number: **Rotation** (`rotation`)
 - Knob: **Length** (`length`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

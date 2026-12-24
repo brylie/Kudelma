@@ -14,7 +14,7 @@ Patch(
     metadata: Metadata(
         name: "Drawn lead",
         description: "A wavetable lead whose tone follows a curve drawn over the bar, playing a Euclidean phrase through an envelope filter and a tape echo.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["lead", "wavetable", "curve", "showcase"],
         license: "CC0-1.0",
         self_playing: true,
@@ -24,7 +24,7 @@ Patch(
             metadata: Metadata(
                 name: "Envelope filter",
                 description: "A resonant filter that opens as you play louder, for an auto-wah, or as its sweep input moves, for a wah: cable a pedal there.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

@@ -1,6 +1,6 @@
 # Clock
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A phase, trigger, and gate at a musical rate, locked to the transport's bar 1. For a gate at another rate, patch the trigger into Clock Divide, or add a second Clock: every Clock counts from the same bar 1.
 
@@ -41,7 +41,7 @@ None.
 - Knob: **Swing** (`swing`)
 - Light: **Fired** (`fired`): Flashes on each trigger.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # Envelope Follower
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Follows how loud a sound is and gives the level out as a control signal, with a gate while it is above a threshold.
 
@@ -50,7 +50,7 @@ Follows how loud a sound is and gives the level out as a control signal, with a 
 - Light: **Gate** (`gate`): Lit while the level is above the threshold.
 - Level meter: **Out** (`out`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # Start and Reset Hub
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Turns a run gate and a reset into start, stop, and reset triggers for many modules, and resets them all once, a set time after the patch opens. With no cables it follows the transport.
 
@@ -43,7 +43,7 @@ Turns a run gate and a reset into start, stop, and reset triggers for many modul
 - Light: **Stop** (`stopped`): Flashes on each stop.
 - Light: **Reset** (`reset`): Flashes on each reset.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

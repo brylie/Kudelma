@@ -4,7 +4,7 @@
 // (docs/design/polyphony.md, "A chord sequencer into the same synth").
 // Each chord keeps the notes it shares with the one before, so those
 // voices hold and only the new notes start their envelopes. Its
-// definition is the same as crates/loom-app/library/Chord sequencer.ron,
+// definition is the same as crates/kudelma-app/library/Chord sequencer.ron,
 // which a test checks.
 //
 // Open the Chord sequencer to see its Chord module. Try its Inversion and
@@ -18,7 +18,7 @@ Patch(
     metadata: Metadata(
         name: "Chord sequencer",
         description: "The built-in Chord sequencer plays C, A minor, F, and G7, one chord a bar, into an eight-voice saw synth.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["chords", "sequencer", "polyphonic", "built-in"],
         license: "CC0-1.0",
         self_playing: true,
@@ -28,7 +28,7 @@ Patch(
             metadata: Metadata(
                 name: "Chord sequencer",
                 description: "Plays C, A minor, F and G7 over four bars, each chord keeping the notes it shares with the one before, while the transport runs.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

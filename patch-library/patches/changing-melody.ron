@@ -1,14 +1,14 @@
 // The built-in Changing melody (MT-SEQ-04) playing a plucked sine: an
 // eight-note loop in the patch scale, where now and then a note coming
 // round is replaced. Its definition is the same as
-// crates/loom-app/library/Changing melody.ron, which a test checks
+// crates/kudelma-app/library/Changing melody.ron, which a test checks
 // (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Changing melody",
         description: "A sine pluck played by the built-in Changing melody: an eight-note loop in the patch scale that slowly changes.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["generative", "melody", "built-in"],
         license: "CC0-1.0",
         self_playing: true,
@@ -18,7 +18,7 @@ Patch(
             metadata: Metadata(
                 name: "Changing melody",
                 description: "A loop of notes in the patch scale that slowly changes as it goes round. Change sets how often a note is replaced.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

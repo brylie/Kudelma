@@ -10,7 +10,7 @@ Patch(
     metadata: Metadata(
         name: "FM operator",
         description: "Two FM operators, a modulator into a carrier at a ratio of 1/1, for a brass-like tone that brightens as it grows.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["fm", "brass", "built-in"],
         license: "CC0-1.0",
     ),
@@ -19,7 +19,7 @@ Patch(
             metadata: Metadata(
                 name: "FM operator",
                 description: "One FM operator: a sine at a ratio of the note, with its own envelope and level. Cable one operator's output into another's phase mod input to build an FM voice.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
@@ -81,7 +81,7 @@ Patch(
             metadata: Metadata(
                 name: "FM operator",
                 description: "One FM operator: a sine at a ratio of the note, with its own envelope and level. Cable one operator's output into another's phase mod input to build an FM voice.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

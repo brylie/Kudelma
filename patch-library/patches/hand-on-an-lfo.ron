@@ -16,7 +16,7 @@ Patch(
     metadata: Metadata(
         name: "Hand on an LFO",
         description: "One LFO shakes the maracas, with one hard throw in each wave, and another draws a stick over a güiro. No gate is used.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "percussion", "modulation", "lfo"],
         license: "CC0-1.0",
         self_playing: true,

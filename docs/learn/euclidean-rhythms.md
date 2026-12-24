@@ -4,7 +4,7 @@ How to spread hits evenly over a number of steps with one line of arithmetic, wh
 
 - **Kind:** explainer.
 - **Used by:** [M2 modules specification](../design/p2-modules.md#euclidean-rhythm-mt-gate-02).
-- **Code:** `loom_dsp::euclid::Pattern`, `loom.gate.euclidean`.
+- **Code:** `kudelma_dsp::euclid::Pattern`, `loom.gate.euclidean`.
 
 ## The idea
 

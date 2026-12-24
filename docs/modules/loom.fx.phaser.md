@@ -1,6 +1,6 @@
 # Phaser
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Sweeps a chain of all-pass stages and mixes it with the dry sound, so notches move up and down through it.
 
@@ -55,7 +55,7 @@ Sweeps a chain of all-pass stages and mixes it with the dry sound, so notches mo
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## What it does
 

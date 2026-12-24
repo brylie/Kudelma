@@ -1,6 +1,6 @@
 # Stereo Mixer
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Adds four signals into a stereo mix, each with its own level, mute, and pan, which balances a stereo input. For a mix with no pan, use Mixer.
 
@@ -69,7 +69,7 @@ Adds four signals into a stereo mix, each with its own level, mute, and pan, whi
 - Toggle: **Solo 4** (`solo4`)
 - Level meter: **Out** (`out`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 
@@ -102,7 +102,7 @@ Patch(
     metadata: Metadata(
         name: "Panned Drums",
         description: "A synthesised drum loop placed across the stereo field by the Stereo Mixer: the kick in the centre, the snare a little left, and the hat to the right.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["drums", "stereo", "mixing"],
         license: "CC0-1.0",
         self_playing: true,

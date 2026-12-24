@@ -1,6 +1,6 @@
 # Attractor
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A point that moves on a strange attractor, Lorenz's or Hénon's, and never repeats or leaves the shape. Chaos moves it from still, through cycles, into chaos.
 
@@ -47,7 +47,7 @@ A point that moves on a strange attractor, Lorenz's or Hénon's, and never repea
 - Knob: **Chaos** (`chaos`)
 - Light: **Step** (`step`): Flashes at each step event: a peak of Lorenz's Z, or a step of Hénon's map.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # Voice Spread
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Gives each voice its own offset from one control. On a one-voice cable it does nothing.
 
@@ -38,7 +38,7 @@ Gives each voice its own offset from one control. On a one-voice cable it does n
 - Select: **Mode** (`mode`)
 - Knob: **Amount** (`amount`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

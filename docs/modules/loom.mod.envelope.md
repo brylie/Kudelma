@@ -1,6 +1,6 @@
 # Envelope
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs once, so a trigger also starts it, with an optional delay, hold, and loop.
 
@@ -53,7 +53,7 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 - Number: **Release** (`release`)
 - Number: **Curve** (`curve`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

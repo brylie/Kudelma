@@ -1,6 +1,6 @@
 # Drive
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how hard to push it.
 
@@ -49,7 +49,7 @@ Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how ha
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## What it does
 

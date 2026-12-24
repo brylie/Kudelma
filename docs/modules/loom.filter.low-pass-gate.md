@@ -1,6 +1,6 @@
 # Low-Pass Gate
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Closes a low-pass filter and an amplifier together with one control, so a sound gets darker as it gets quieter. Strike it with a trigger for a pluck.
 
@@ -43,7 +43,7 @@ Closes a low-pass filter and an amplifier together with one control, so a sound 
 - Knob: **Decay** (`decay`)
 - Knob: **Resonance** (`resonance`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

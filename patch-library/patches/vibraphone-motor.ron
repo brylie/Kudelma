@@ -15,7 +15,7 @@ Patch(
     metadata: Metadata(
         name: "Vibraphone motor",
         description: "A calculated vibraphone plays a melody of its own, with an LFO as the motor that opens and shuts its tubes.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "vibraphone", "modulation", "generative"],
         license: "CC0-1.0",
         self_playing: true,

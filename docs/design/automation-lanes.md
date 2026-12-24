@@ -229,8 +229,8 @@ Patch(
 The automated ones are tests; the others are manual checks listed in the pull request.
 
 - [ ] The registry has `loom.mod.automation` with outputs `lane1` to `lane8` and one Lanes slot, and its module text passes the text checks (registry test).
-- [ ] A lane's value at points, between points at bends of -1, 0, and 1, before the first point, after the last, and at a jump equals `Curve::value_at`'s segment rule and the hold rule (loom-core tests).
-- [ ] Reading with the kept segment number equals reading by halves at every position, for rising positions and for seeded random jumps (loom-core test).
+- [ ] A lane's value at points, between points at bends of -1, 0, and 1, before the first point, after the last, and at a jump equals `Curve::value_at`'s segment rule and the hold rule (kudelma-core tests).
+- [ ] Reading with the kept segment number equals reading by halves at every position, for rising positions and for seeded random jumps (kudelma-core test).
 - [ ] Reference renders of three lanes, with a tempo change and a Locate given to the harness as transport changes, are bit-identical at block sizes 1, 77, and 512; the changes land on the same frame at each size ([module test harness](module-test-harness.md), rule 4).
 - [ ] The module allocates nothing in `process`, also after a jump (`no_alloc` test).
 - [ ] A Locate moves the anchor at the next buffer's first frame; the position after it is computed from the anchor; the jump trigger fires once and no skipped bar trigger fires (engine tests, with a stopped and a running transport).
@@ -259,7 +259,7 @@ The automated ones are tests; the others are manual checks listed in the pull re
 - [ ] Double-clicking a label and pressing Enter on a lane open the same field; typing and Enter rename in one undo step; Escape keeps the old name (headless `Ui` test).
 - [ ] After Add lane, the new lane has focus and its label field is open and empty; Escape leaves the label empty and the lane named "Lane n" (headless `Ui` test).
 - [ ] A lane's GPU data is not rebuilt while only the playhead moves (canvas test).
-- [ ] With 64 full lanes (8 modules of 8 lanes of 4,096 points) and the dock open while playing, `loom-app --measure --bench-seconds 10` reports a frame rate within 10% of the same patch with the dock closed ([commands](../dev/commands.md)) (manual check, numbers in the pull request).
+- [ ] With 64 full lanes (8 modules of 8 lanes of 4,096 points) and the dock open while playing, `kudelma-app --measure --bench-seconds 10` reports a frame rate within 10% of the same patch with the dock closed ([commands](../dev/commands.md)) (manual check, numbers in the pull request).
 - [ ] Under reduced motion the playhead moves once a beat (test).
 - [ ] With VoiceOver and with NVDA, the dock is announced as the Automation region, and a lane, a point, and the ruler read as above (manual check).
 - [ ] The Automation module's sheet is drawn and looked at ([module view](../dev/module-view.md)) (manual check).

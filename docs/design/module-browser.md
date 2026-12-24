@@ -8,7 +8,7 @@ A searchable list of module types that adds the chosen module to the canvas, whe
 - **Use case and requirements:** FR-CANVAS-03, FR-CANVAS-06, NFR-UX-01, NFR-UX-05.
 - **Prior art:** many node editors open a search box at the pointer when you press a key on the canvas, and add the chosen node there. We use the idea, not any product's layout or wording.
 - **Issues:** [#11](https://github.com/brylie/LoomDSP/issues/11), [#595](https://github.com/brylie/LoomDSP/issues/595)
-- **Code:** `crates/loom-app/src/browser.rs` (search, model, and panel), `crates/loom-app/src/browser/access.rs` (what a screen reader finds), `crates/loom-canvas/src/widget/event.rs` (`CanvasEvent::OpenBrowser`).
+- **Code:** `crates/kudelma-app/src/browser.rs` (search, model, and panel), `crates/kudelma-app/src/browser/access.rs` (what a screen reader finds), `crates/kudelma-canvas/src/widget/event.rs` (`CanvasEvent::OpenBrowser`).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -90,7 +90,7 @@ Agreed on the plan for [#595](https://github.com/brylie/LoomDSP/issues/595), 202
   - at a level that takes only members, every module, since the level refuses any tile but a member.
 - **Hidden, not greyed out.** *Why:* a refused row cannot be used from the browser: the Transport cannot be deleted to make room for another, and the patch's one Scale and Tuning module, or the top level's, is on the canvas already, where the player finds it. A greyed row would still cost a step to every arrow key and page that passes it, and a screen reader would read it as unavailable with nothing to do about it there.
 - **What a screen reader hears:** the list box simply holds fewer rows. With the Transport left out, the `Time and rhythm` group reads its other rows, and nothing names the missing one, as nothing names a module that a search leaves out.
-- A library item or saved group is never left out for this: a sub-patch is saved without the Transport and the Scale and Tuning module (`loom-patch`, `library.rs`), so it never holds one.
+- A library item or saved group is never left out for this: a sub-patch is saved without the Transport and the Scale and Tuning module (`kudelma-patch`, `library.rs`), so it never holds one.
 - A refusal reached another way (a script or the control channel) shows its own words on the status line, such as `This patch already has a Transport.`
 
 ### Keyboard and pointer
@@ -152,14 +152,14 @@ A screen reader finds the browser as a dialog named "Add module": the search fie
 - [ ] While the browser is open, typing `f`, Space, Backspace, or Delete edits the query and does not act on the canvas. (manual)
 - [ ] The highlighted module's description is shown, and changes as the highlight moves. (manual)
 - [ ] One add is one undo step, and opening or closing the browser adds none. (test)
-- [x] A saved group's row says `Group`, has no icon and no menu, reads `Bass voice, Group` to a screen reader, is found by `group` and not by `sub-patch`, and inserts its modules loose ([#1094](https://github.com/brylie/LoomDSP/issues/1094); `crates/loom-app/src/library_group/tests.rs`, `the_browser_shows_a_group_as_a_group`, `the_status_line_says_the_save_and_the_insert`, `a_group_adds_no_slot_row_for_its_roles`).
+- [x] A saved group's row says `Group`, has no icon and no menu, reads `Bass voice, Group` to a screen reader, is found by `group` and not by `sub-patch`, and inserts its modules loose ([#1094](https://github.com/brylie/LoomDSP/issues/1094); `crates/kudelma-app/src/library_group/tests.rs`, `the_browser_shows_a_group_as_a_group`, `the_status_line_says_the_save_and_the_insert`, `a_group_adds_no_slot_row_for_its_roles`).
 - [x] With M2.5: each module row shows its family's icon and the family word, and no swatch; a library item's and a built-in sub-patch's row show the sub-patch icon; each row's accessible name includes the family word, and a built-in's says `Sub-patch` beside `Built in`, while searching; under a heading, the heading and its group say it (`ui.a11y_tree()` test).
 
 - [x] An empty search shows a heading over each group, in order, and module rows under a family heading show no family word ([#595](https://github.com/brylie/LoomDSP/issues/595); `browser::tests::an_empty_search_heads_each_group_in_order`, `browser::panel::tests::a_heading_is_a_quiet_line_above_its_group`).
 - [x] A query shows no headings, and rows show their marks (`a_query_shows_no_headings_and_rows_show_their_marks`).
 - [x] Down, Up, Page Down, and Page Up never highlight a heading, and the first highlight is a row (`page_keys_count_the_headings_and_land_on_a_row`). A group's first row shows with its heading, from above and from below (`a_groups_first_row_shows_with_its_heading`).
 - [x] A screen reader finds the headings as named groups holding their rows (`headings_are_named_groups_holding_their_rows`, a `ui.a11y_tree()` test).
-- [x] The Transport is not listed while the patch has one, and a controller with none refuses nothing and adds one (`the_transport_is_left_out_while_the_patch_has_one`; `loom-modules` `transport::refuses_says_what_adding_refuses`). A Scale and Tuning module is not listed once the patch has one, neither is listed inside a sub-patch, and a refused add shows the refusal's words (`levels::tests::the_browser_leaves_out_what_adding_refuses`).
+- [x] The Transport is not listed while the patch has one, and a controller with none refuses nothing and adds one (`the_transport_is_left_out_while_the_patch_has_one`; `kudelma-modules` `transport::refuses_says_what_adding_refuses`). A Scale and Tuning module is not listed once the patch has one, neither is listed inside a sub-patch, and a refused add shows the refusal's words (`levels::tests::the_browser_leaves_out_what_adding_refuses`).
 - [x] The snapshot shows the query, rows, highlight, and headings (`the_snapshot_shows_the_browsers_headings`).
 
 ## Out of scope

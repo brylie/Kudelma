@@ -13,7 +13,7 @@ Patch(
     metadata: Metadata(
         name: "Markov strings",
         description: "Markov walks D Dorian on the built-in plucked String model, with a Segment envelope on the filter and an ensemble widening it.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["generative", "melody", "string", "showcase"],
         license: "CC0-1.0",
         self_playing: true,
@@ -24,7 +24,7 @@ Patch(
             metadata: Metadata(
                 name: "String model",
                 description: "A plucked string: a burst of noise rings in a tuned loop that loses its highs as it rings. Sustain keeps exciting it while the gate is held.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

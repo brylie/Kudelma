@@ -1,6 +1,6 @@
 # Note Variation
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Small random changes to each note: whether it plays, how late it starts, its velocity, and its pitch.
 
@@ -49,7 +49,7 @@ Small random changes to each note: whether it plays, how late it starts, its vel
 - Number: **Scale steps** (`scale_steps`)
 - Number: **Seed** (`seed`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

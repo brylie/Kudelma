@@ -1,6 +1,6 @@
 # All-Pass
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A delay-based filter that passes every frequency at the same level but smears their timing. Chains of them build reverbs and diffusers.
 
@@ -42,7 +42,7 @@ A delay-based filter that passes every frequency at the same level but smears th
 - Knob: **Time** (`time`)
 - Knob: **Feedback** (`feedback`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

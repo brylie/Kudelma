@@ -15,7 +15,7 @@ Patch(
     metadata: Metadata(
         name: "Chaos groove",
         description: "A bass riff from the logistic map in E minor pentatonic, with drawn accents, sent by name to an FM bass and a filtered saw.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["generative", "bass", "chaos", "showcase"],
         license: "CC0-1.0",
         self_playing: true,
@@ -25,7 +25,7 @@ Patch(
             metadata: Metadata(
                 name: "FM operator",
                 description: "One FM operator: a sine at a ratio of the note, with its own envelope and level. Cable one operator's output into another's phase mod input to build an FM voice.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
@@ -87,7 +87,7 @@ Patch(
             metadata: Metadata(
                 name: "FM operator",
                 description: "One FM operator: a sine at a ratio of the note, with its own envelope and level. Cable one operator's output into another's phase mod input to build an FM voice.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

@@ -1,6 +1,6 @@
 # Number
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A readout that shows its input as a number: a value, a pitch as a note or in Hz, or a level in dB. Passes the input through unchanged.
 
@@ -36,7 +36,7 @@ A readout that shows its input as a number: a value, a pitch as a note or in Hz,
 - Readout: **Value** (`value`): The input's value, in the unit Show as picks. It reads Not connected when no cable reaches it.
 - Select: **Show as** (`show`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,13 +1,13 @@
 // The built-in Cross-modulated pair (MT-SRC-12) played by MIDI Note, with
 // Ratio a fifth up, some FM from A to B, and Sync on.
-// Its definition is the same as crates/loom-app/library/Cross-modulated pair.ron,
+// Its definition is the same as crates/kudelma-app/library/Cross-modulated pair.ron,
 // which a test checks (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Cross-modulated pair",
         description: "MIDI Note plays the built-in Cross-modulated pair, a fifth apart with FM and sync, through an envelope.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["fm", "oscillator", "built-in"],
         license: "CC0-1.0",
     ),
@@ -16,7 +16,7 @@ Patch(
             metadata: Metadata(
                 name: "Cross-modulated pair",
                 description: "Two sines that change each other: B tuned by Ratio against A, with frequency modulation each way, ring modulation, and hard sync.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

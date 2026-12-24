@@ -1,14 +1,14 @@
 // The built-in Scale melody (MT-SEQ-04) playing a plucked sine: each
 // eighth note picks a new note in the patch scale, and the gate strikes an
 // envelope. Change the patch scale and the melody follows. Its definition
-// is the same as crates/loom-app/library/Scale melody.ron, which a test
+// is the same as crates/kudelma-app/library/Scale melody.ron, which a test
 // checks (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Scale melody",
         description: "A sine pluck played by the built-in Scale melody: a new note in the patch scale on each eighth.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["generative", "melody", "built-in"],
         license: "CC0-1.0",
         self_playing: true,
@@ -18,7 +18,7 @@ Patch(
             metadata: Metadata(
                 name: "Scale melody",
                 description: "A new random note in the patch scale on each clock, jumping or walking within a range. The seed makes it repeatable.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

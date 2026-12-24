@@ -1,6 +1,6 @@
 # Markov
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Plays a line in the patch scale that moves as melodies do, each note picked from a style (Folk, Hymn, Song, or Wide) and from what you teach it. What it learns is not saved yet: reopening or Panic forgets it.
 
@@ -62,7 +62,7 @@ Plays a line in the patch scale that moves as melodies do, each note picked from
 - Knob: **Span** (`span`)
 - Knob: **Length** (`length`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## Notes
 

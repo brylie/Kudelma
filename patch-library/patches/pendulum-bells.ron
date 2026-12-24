@@ -12,7 +12,7 @@ Patch(
     metadata: Metadata(
         name: "Pendulum bells",
         description: "Two FM bells struck by Euclidean rhythms that a double pendulum drives, so the timing swings and never repeats, in a hall.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["generative", "fm", "physics", "showcase"],
         license: "CC0-1.0",
         self_playing: true,
@@ -23,7 +23,7 @@ Patch(
             metadata: Metadata(
                 name: "FM operator",
                 description: "One FM operator: a sine at a ratio of the note, with its own envelope and level. Cable one operator's output into another's phase mod input to build an FM voice.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
@@ -85,7 +85,7 @@ Patch(
             metadata: Metadata(
                 name: "FM operator",
                 description: "One FM operator: a sine at a ratio of the note, with its own envelope and level. Cable one operator's output into another's phase mod input to build an FM voice.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
@@ -147,7 +147,7 @@ Patch(
             metadata: Metadata(
                 name: "FM operator",
                 description: "One FM operator: a sine at a ratio of the note, with its own envelope and level. Cable one operator's output into another's phase mod input to build an FM voice.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
@@ -209,7 +209,7 @@ Patch(
             metadata: Metadata(
                 name: "FM operator",
                 description: "One FM operator: a sine at a ratio of the note, with its own envelope and level. Cable one operator's output into another's phase mod input to build an FM voice.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

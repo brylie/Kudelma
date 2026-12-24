@@ -1,6 +1,6 @@
 # Chaotic Source
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wandering wave. Chaos takes it from steady, through lower octaves, into noise.
 
@@ -49,7 +49,7 @@ A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wanderi
 - Number: **Octave** (`octave`)
 - Knob: **Chaos** (`chaos`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

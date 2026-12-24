@@ -9,7 +9,7 @@ Patch(
     metadata: Metadata(
         name: "Plucked string",
         description: "A plucked string built from noise, a delay line, and a damping filter in a feedback loop.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["string", "physical-model", "feedback"],
         license: "CC0-1.0",
     ),

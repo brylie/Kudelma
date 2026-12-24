@@ -1,6 +1,6 @@
 # Drum
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, frame drum, hand drum, and the kick drum of a drum kit.
 
@@ -56,7 +56,7 @@ A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, fram
 - Knob: **Damp** (`damp`)
 - Knob: **Variation** (`variation`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## How it plays
 

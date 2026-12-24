@@ -1,6 +1,6 @@
 # Remap
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Maps a range of input values onto a range of output values; with the defaults it turns bipolar into unipolar.
 
@@ -42,7 +42,7 @@ Maps a range of input values onto a range of output values; with the defaults it
 - Number: **Out low** (`out_low`)
 - Number: **Out high** (`out_high`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # Transport
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 The patch's tempo, time signature, and play state. Every patch has exactly one.
 
@@ -51,7 +51,7 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 - Select: **Beat unit** (`beat_unit`)
 - Button: **Reset** (`reset`) (momentary)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

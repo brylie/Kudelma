@@ -1,6 +1,6 @@
 # Number to Bits
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Turns a number from 0 to 1 into one gate per bit: the code is the number times 2 to the power of the bits, rounded down.
 
@@ -44,7 +44,7 @@ Turns a number from 0 to 1 into one gate per bit: the code is the number times 2
 - Number: **Bits** (`bits`)
 - Readout: **Code** (`code`): The code now, from 0 to 2 to the power of the bits, less 1: bit 1 adds 1, bit 2 adds 2, and so on.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

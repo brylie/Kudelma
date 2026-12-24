@@ -10,7 +10,7 @@ Patch(
     metadata: Metadata(
         name: "Drum voice",
         description: "A kick, a snare, and a hat, all made from the built-in Drum voice, on one beat.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["drums", "rhythm", "built-in"],
         license: "CC0-1.0",
         self_playing: true,
@@ -20,7 +20,7 @@ Patch(
             metadata: Metadata(
                 name: "Drum voice",
                 description: "One template for a kick, snare, hat, or percussion: a pitched body that drops after the hit, a noise layer, a shaper, a filter, and a decay, each part in a slot you can swap.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
@@ -98,7 +98,7 @@ Patch(
             metadata: Metadata(
                 name: "Drum voice",
                 description: "One template for a kick, snare, hat, or percussion: a pitched body that drops after the hit, a noise layer, a shaper, a filter, and a decay, each part in a slot you can swap.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
@@ -176,7 +176,7 @@ Patch(
             metadata: Metadata(
                 name: "Drum voice",
                 description: "One template for a kick, snare, hat, or percussion: a pitched body that drops after the hit, a noise layer, a shaper, a filter, and a decay, each part in a slot you can swap.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

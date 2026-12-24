@@ -12,7 +12,7 @@ Patch(
     metadata: Metadata(
         name: "Shepard drift",
         description: "A tone that seems to rise forever over a metallic drone, which swells and changes colour as Voronoi cells wander past.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["drone", "illusion", "ambient", "showcase"],
         license: "CC0-1.0",
         self_playing: true,
@@ -22,7 +22,7 @@ Patch(
             metadata: Metadata(
                 name: "Endless glissando",
                 description: "A tone that seems to rise or fall forever: eight sines an octave apart glide together, fading in at the bottom and out at the top.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
@@ -106,7 +106,7 @@ Patch(
             metadata: Metadata(
                 name: "Cross-modulated pair",
                 description: "Two sines that change each other: B tuned by Ratio against A, with frequency modulation each way, ring modulation, and hard sync.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

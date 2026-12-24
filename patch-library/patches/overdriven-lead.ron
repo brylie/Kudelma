@@ -14,7 +14,7 @@ Patch(
     metadata: Metadata(
         name: "Overdriven Lead",
         description: "A saw lead through Drive's Overdrive mode.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["lead", "distortion", "drive"],
         license: "CC0-1.0",
     ),

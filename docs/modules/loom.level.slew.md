@@ -1,6 +1,6 @@
 # Slew
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Limits how fast a signal can rise and fall. Times are per 1.0 of change: the same speed on any signal; a larger jump takes longer.
 
@@ -38,7 +38,7 @@ Limits how fast a signal can rise and fall. Times are per 1.0 of change: the sam
 - Number: **Rise** (`rise`)
 - Number: **Fall** (`fall`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

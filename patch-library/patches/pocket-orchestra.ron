@@ -15,7 +15,7 @@ Patch(
     metadata: Metadata(
         name: "Pocket orchestra",
         description: "Violins, cellos, harp, timpani, tubular bells, and tambourine: 25 calculated voices play four chords together, live.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "orchestra", "strings", "harp", "percussion"],
         license: "CC0-1.0",
         self_playing: true,

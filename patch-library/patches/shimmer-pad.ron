@@ -12,7 +12,7 @@ Patch(
     metadata: Metadata(
         name: "Shimmer Pad",
         description: "A soft four-voice pad whose echoes climb an octave on every pass.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["delay", "shimmer", "pad", "polyphony", "midi"],
         license: "CC0-1.0",
     ),

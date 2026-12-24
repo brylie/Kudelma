@@ -1,6 +1,6 @@
 # Biquad
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A general two-pole, two-zero filter set by its five coefficients, for filters you design yourself or read from a book.
 
@@ -48,7 +48,7 @@ A general two-pole, two-zero filter set by its five coefficients, for filters yo
 - Number: **Back 1** (`back1`)
 - Number: **Back 2** (`back2`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

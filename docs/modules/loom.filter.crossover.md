@@ -1,6 +1,6 @@
 # Crossover
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Splits a signal into two or three frequency bands that sum to a flat level.
 
@@ -42,7 +42,7 @@ Splits a signal into two or three frequency bands that sum to a flat level.
 - Knob: **Low split** (`low_split`)
 - Knob: **High split** (`high_split`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

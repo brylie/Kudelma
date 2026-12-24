@@ -17,7 +17,7 @@ Patch(
     metadata: Metadata(
         name: "Harmonic Bell",
         description: "A sine and its third harmonic, from the Shaper's Harmonic curve.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["bell", "shaper", "harmonic"],
         license: "CC0-1.0",
     ),

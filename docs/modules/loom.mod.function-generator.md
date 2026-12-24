@@ -1,6 +1,6 @@
 # Function Generator
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A rise to 1 and a fall back to its input, started by a trigger or looped, that smooths its input while nothing runs.
 
@@ -53,7 +53,7 @@ A rise to 1 and a fall back to its input, started by a trigger or looped, that s
 - Select: **Fall note** (`fall_note`)
 - Number: **Curve** (`curve`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

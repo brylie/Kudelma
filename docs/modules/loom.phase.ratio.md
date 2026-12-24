@@ -1,6 +1,6 @@
 # Phase Scale
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Runs a phase at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar.
 
@@ -39,7 +39,7 @@ Runs a phase at a ratio of its speed, multiply / divide, locked to the input. Wi
 - Number: **Multiply** (`multiply`)
 - Number: **Divide** (`divide`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

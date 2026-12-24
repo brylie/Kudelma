@@ -7,7 +7,7 @@ Modules that are small systems with a state of their own: things that fall, wand
 - **Use case and requirements:** UC8 (a generative system left running), FR-LIB-01, NFR-SND-03, NFR-SND-04.
 - **Background:** [chaos and sensitivity](../learn/chaos-and-sensitivity.md), [coupled oscillators](../learn/coupled-oscillators.md), [repeatable randomness](../learn/repeatable-randomness.md), [block-size invariance](../learn/block-size-invariance.md). Ideas and where they came from: [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
 - **Issues:** [#995](https://github.com/brylie/LoomDSP/issues/995), [#996](https://github.com/brylie/LoomDSP/issues/996).
-- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; exact sine and cosine in `crates/loom-dsp/src/exact.rs`; modules in `crates/loom-modules/src/chaos.rs`, `phys.rs`, `field.rs`, `pattern.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
+- **Code:** algorithms in `crates/kudelma-dsp/src/systems/` and `crates/kudelma-dsp/src/gradient_noise.rs`; exact sine and cosine in `crates/kudelma-dsp/src/exact.rs`; modules in `crates/kudelma-modules/src/chaos.rs`, `phys.rs`, `field.rs`, `pattern.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
 
 ## Goal
 
@@ -22,7 +22,7 @@ A patch should be able to breathe on its own: a ball that bounces faster and set
 5. **One system per voice.** Each voice and each stereo side runs its own system. A seeded module takes its own stream for each voice and side, as Random does ([repeatable randomness](../learn/repeatable-randomness.md)).
 6. **Angles come out as phases** (0 to 1), and **events come out as triggers.**
 7. **Outputs are in fixed spans,** never scaled by the system's state, so a patch's ranges do not move as the system wanders.
-8. **Algorithms live in `loom-dsp`** (ADR-0035). The modules add ports, parameter mapping, and guards.
+8. **Algorithms live in `kudelma-dsp`** (ADR-0035). The modules add ports, parameter mapping, and guards.
 9. **A chaotic system's rate is on a grid** (agreed with the navigator, 2026-12-13, for [#1005](https://github.com/brylie/LoomDSP/issues/1005) and [#995](https://github.com/brylie/LoomDSP/issues/995)). A pitch that sets how fast a chaotic system runs is rounded to a whole number of 1/1024 semitones, and that number becomes hertz by whole octaves, which are exact, times a product of fixed constants (`systems::grid`). It uses no `exp2` or `powf`. Their reference renders compare at tolerance 0. *Why:* chaos grows any difference, so a rate that differs in its last bit between two machines, as `exp2` may, gives two different sounds after a while. Only `+`, `-`, `*`, and `/` round the same everywhere (rule 1). 1/1024 of a semitone is far below what an ear hears.
 10. **A continuous system runs in fixed system-time steps** (`systems::flow`). The `Stepper` takes whole classical Runge-Kutta steps of one size (W. H. Press et al., *Numerical Recipes*, 3rd ed., 2007, section 17.1), and reads the path between the last two with a straight line, at most 64 steps a frame. *Why:* the path through the system is then the same at every sample rate and every speed, and only how fast it is read changes. A step per frame would make 44.1 and 48 kHz take different paths.
 
@@ -191,7 +191,7 @@ Rules:
 Rules:
 
 1. **The play gate releases it,** and before a release it hangs at rest. *Why:* as Bounce, pressing play starts it with no cable.
-2. **Sine and cosine are exact** (`loom_dsp::exact`): a reduction by `π/2` in three parts (W. J. Cody and W. Waite, *Software Manual for the Elementary Functions*, 1980, chapter 8) and Taylor series, from `+`, `-`, `*`, `/`, and `floor` only. Its reference renders compare at tolerance 0, and golden bits pin it. *Why:* the platform's `sin` and `cos` may differ in their last bit between machines, and chaos grows that into two different sounds (rule 1).
+2. **Sine and cosine are exact** (`kudelma_dsp::exact`): a reduction by `π/2` in three parts (W. J. Cody and W. Waite, *Software Manual for the Elementary Functions*, 1980, chapter 8) and Taylor series, from `+`, `-`, `*`, `/`, and `floor` only. Its reference renders compare at tolerance 0, and golden bits pin it. *Why:* the platform's `sin` and `cos` may differ in their last bit between machines, and chaos grows that into two different sounds (rule 1).
 3. **Angles are never wrapped in the state.** They wrap only when read out as phases. *Why:* the `Stepper` reads between two steps with a straight line, so an angle wrapped in the state would sweep back round the whole circle for one step on every tumble.
 4. **A release from straight up is nudged:** the outer arm starts 2^-10 of a radian further round. *Why:* straight up is a balance point, and both arms would stand there for a long time before rounding tipped them off; the nudge tips them off at once, the same way on every machine, and Lift keeps its whole range.
 5. **Bound:** each arm's speed is held within 64 radians per unit of system time, far above the 28 a release from the top reaches. The outputs are sines, cosines, and phases, bounded by construction. A setting that is not finite moves nothing.
@@ -294,10 +294,10 @@ The [Chaotic source](oscillators.md#chaotic-source) (MT-SRC-04) plays Logistic, 
 
 ## Acceptance criteria
 
-- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `iterated_map`, `bounce`, `brownian`, `pendulum`, `fractal_noise`, `coupled_phases`, `voronoi`, `escape_time`). All but Brownian compare at tolerance 0.
+- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/kudelma-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `iterated_map`, `bounce`, `brownian`, `pendulum`, `fractal_noise`, `coupled_phases`, `voronoi`, `escape_time`). All but Brownian compare at tolerance 0.
 - [x] Attractor's Lorenz settles on its still point at ρ = 14 and visits both lobes at 28, with each Step at a maximum of z; Hénon settles at `a = 0.2`, cycles with period 2 at 0.8, and stays on its attractor at 1.4; a phase cable drives it and a held phase stops it (`systems::attractor` tests; `chaos` tests).
 - [x] Iterated Map settles on `1 − 1/r` at Chaos 0, cycles through 2, 4, and 8 values past each doubling point, covers the range at full Chaos, steps once per wrap of its own phase or a cable, and gives the same output for any block size (`systems::iterated_map` tests; `chaos` tests).
-- [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`loom-dsp` `systems::bounce` tests; `phys` tests).
+- [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`kudelma-dsp` `systems::bounce` tests; `phys` tests).
 - [x] Pendulum's slow small swing lasts one unit of system time, energy holds within a part in a thousand with no friction and only falls with it, a release from the top falls, two releases 2^-30 apart part only when lifted high, and its phases move smoothly through a tumble (`systems::pendulum` tests). Exact sine and cosine are within 4.5e-16 of the platform's and match golden bits (`exact` tests).
 - [x] Brownian's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).

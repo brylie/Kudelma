@@ -2,7 +2,7 @@
 // checking the canvas and inspector by hand. It uses the `test.` modules,
 // so it loads only with --test-modules:
 //
-//   cargo run --release -p loom-app -- examples/dev/test-widgets.ron --test-modules
+//   cargo run --release -p kudelma-app -- examples/dev/test-widgets.ron --test-modules
 //
 // Module 1 is the source: its `uni` (unipolar) and `bi` (bipolar) outputs
 // both send its `level`. Module 2 is the target, with one assignment on

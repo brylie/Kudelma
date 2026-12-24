@@ -1,13 +1,13 @@
 // The built-in Auto-pan (MT-FX-03) on a saw voice: MIDI Note plays the
 // saw, and the built-in moves its sound. Its definition is the same as
-// crates/loom-app/library/Auto-pan.ron, which a test checks
+// crates/kudelma-app/library/Auto-pan.ron, which a test checks
 // (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Auto-pan",
         description: "A saw voice through the built-in Auto-pan.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["effect", "stereo", "built-in"],
         license: "CC0-1.0",
     ),
@@ -16,7 +16,7 @@ Patch(
             metadata: Metadata(
                 name: "Auto-pan",
                 description: "Moves the sound between left and right with an LFO, keeping its loudness as it moves.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

@@ -1,6 +1,6 @@
 # Spectrum
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Shows the frequency content of its input. Passes the input through unchanged.
 
@@ -36,7 +36,7 @@ Shows the frequency content of its input. Passes the input through unchanged.
 
 - Face: the spectrum measured at **Out** (`out`), drawn as a response curve
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

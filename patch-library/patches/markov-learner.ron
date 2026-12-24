@@ -4,7 +4,7 @@
 // counts as. Turn Learn off to keep what it has learned; press Clear to go
 // back to the style alone. What it learns is not saved yet: closing or
 // reopening the patch, or Panic, forgets it, and the style plays on. The
-// melody's definition is the same as crates/loom-app/library/Changing
+// melody's definition is the same as crates/kudelma-app/library/Changing
 // melody.ron, which a test checks (docs/design/sub-patches.md, Built-in
 // abstractions).
 //
@@ -24,7 +24,7 @@ Patch(
     metadata: Metadata(
         name: "Markov learner",
         description: "Markov plays a Folk-style line on a sine pluck from the first step, and learns moves from the built-in Changing melody on top. What it learns is not saved yet.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["generative", "melody", "markov"],
         license: "CC0-1.0",
         self_playing: true,
@@ -34,7 +34,7 @@ Patch(
             metadata: Metadata(
                 name: "Changing melody",
                 description: "A loop of notes in the patch scale that slowly changes as it goes round. Change sets how often a note is replaced.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

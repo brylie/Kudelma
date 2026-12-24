@@ -1,6 +1,6 @@
 # Scale
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Multiplies a signal by a factor and adds an offset: an attenuverter, which is a depth knob that can also flip a signal. To map one range onto another, use Remap.
 
@@ -38,7 +38,7 @@ Multiplies a signal by a factor and adds an offset: an attenuverter, which is a 
 - Knob: **Factor** (`factor`)
 - Knob: **Offset** (`offset`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

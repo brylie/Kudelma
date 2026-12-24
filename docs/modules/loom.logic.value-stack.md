@@ -1,6 +1,6 @@
 # Value Stack
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Stores values on a trigger and gives them back on another, oldest first or newest first. On one frame it clears, then pops, then pushes.
 
@@ -42,7 +42,7 @@ Stores values on a trigger and gives them back on another, oldest first or newes
 - Select: **Order** (`order`)
 - Number: **Size** (`size`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

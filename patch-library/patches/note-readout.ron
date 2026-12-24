@@ -12,7 +12,7 @@ Patch(
     metadata: Metadata(
         name: "Note Readout",
         description: "A sine voice with Number readouts of its note, its frequency, and its peak level.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["midi", "display"],
         license: "CC0-1.0",
     ),

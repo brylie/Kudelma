@@ -1,6 +1,6 @@
 # Logic
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Combines up to four gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and Not.
 
@@ -40,7 +40,7 @@ Combines up to four gates with And, Or, or Xor; only inputs with a cable count. 
 - Select: **Mode** (`mode`)
 - Toggle: **Invert** (`invert`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

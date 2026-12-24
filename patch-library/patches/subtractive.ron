@@ -6,7 +6,7 @@ Patch(
     metadata: Metadata(
         name: "Subtractive",
         description: "A classic subtractive voice: a saw, a resonant low-pass filter with its own envelope, and an amplifier.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["subtractive", "filter", "basics"],
         license: "CC0-1.0",
     ),

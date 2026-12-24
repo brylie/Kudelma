@@ -16,7 +16,7 @@ Patch(
     metadata: Metadata(
         name: "Pizzicato and bow",
         description: "Violas hold long chords, cellos pluck below them, one violin sings with vibrato, and soft high harmonics come and go on top.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "strings", "pizzicato", "violin", "chords"],
         license: "CC0-1.0",
         self_playing: true,

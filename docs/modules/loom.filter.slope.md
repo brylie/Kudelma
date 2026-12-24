@@ -1,6 +1,6 @@
 # Slope Filter
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
 
@@ -41,7 +41,7 @@ A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per o
 - Select: **Slope** (`slope`)
 - Knob: **Cutoff** (`cutoff`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

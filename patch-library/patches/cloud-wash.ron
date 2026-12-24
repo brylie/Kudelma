@@ -16,7 +16,7 @@ Patch(
     metadata: Metadata(
         name: "Cloud Wash",
         description: "Slow, soft notes that blur into a wash.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["reverb", "cloud", "ambient", "generative"],
         license: "CC0-1.0",
         self_playing: true,

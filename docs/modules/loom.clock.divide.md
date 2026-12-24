@@ -1,6 +1,6 @@
 # Clock Divide
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 With Offset 0 it fires on the first clock after the start or a reset, then once every Division clocks. Offset makes each firing later: with Division 4 and Offset 3 it fires on the 4th, 8th, and 12th clock.
 
@@ -39,7 +39,7 @@ With Offset 0 it fires on the first clock after the start or a reset, then once 
 - Number: **Offset** (`offset`)
 - Light: **Fired** (`fired`): Flashes each time the output fires.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

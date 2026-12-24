@@ -1,6 +1,6 @@
 # Ring Modulator
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Multiplies the input by a second signal, from tremolo to metallic ring tones.
 
@@ -40,7 +40,7 @@ Multiplies the input by a second signal, from tremolo to metallic ring tones.
 - Knob: **Frequency** (`frequency`)
 - Knob: **Mix** (`mix`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## What it does
 

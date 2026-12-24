@@ -1,6 +1,6 @@
 # Modal Resonator
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound.
 
@@ -49,7 +49,7 @@ A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or 
 - Knob: **Damping** (`damping`)
 - Knob: **Decay** (`decay`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## How it rings
 

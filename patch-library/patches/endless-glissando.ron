@@ -1,13 +1,13 @@
 // The built-in Endless glissando (MT-SRC-11): a tone that seems to rise
 // forever. Turn Down on to make it fall.
-// Its definition is the same as crates/loom-app/library/Endless glissando.ron,
+// Its definition is the same as crates/kudelma-app/library/Endless glissando.ron,
 // which a test checks (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Endless glissando",
         description: "The built-in Endless glissando, a tone that seems to rise forever.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["illusion", "oscillator", "built-in"],
         license: "CC0-1.0",
         self_playing: true,
@@ -17,7 +17,7 @@ Patch(
             metadata: Metadata(
                 name: "Endless glissando",
                 description: "A tone that seems to rise or fall forever: eight sines an octave apart glide together, fading in at the bottom and out at the top.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

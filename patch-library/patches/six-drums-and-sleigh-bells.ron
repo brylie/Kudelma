@@ -16,7 +16,7 @@ Patch(
     metadata: Metadata(
         name: "Six drums and sleigh bells",
         description: "Timpani, bass drum, tom, snare drum, frame drum, and hand drum share a rhythm of seven beats with sleigh bells and a shaker.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "drums", "percussion", "polymeter", "sequencer"],
         license: "CC0-1.0",
         self_playing: true,

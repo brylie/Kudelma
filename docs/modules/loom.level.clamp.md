@@ -1,6 +1,6 @@
 # Clamp
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Limits a signal to the range between two limits. NaN becomes 0 first, so Clamp makes a signal safe.
 
@@ -36,7 +36,7 @@ Limits a signal to the range between two limits. NaN becomes 0 first, so Clamp m
 
 - Range: **Low** (`low`) to **High** (`high`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

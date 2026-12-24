@@ -62,7 +62,7 @@ HEADER = """\
 // its own voice.
 //
 // To play it, use a MIDI keyboard. With no hardware on macOS or Linux, run
-// `loom midi-port "Loom Pad"` in a terminal, before or after starting the
+// `kudelma midi-port "Kudelma Pad"` in a terminal, before or after starting the
 // app, then type `on 60`, `on 64`, and `on 67`. On Windows, use a MIDI
 // keyboard.
 //
@@ -78,7 +78,7 @@ HEADER = """\
 // them under -1 dBFS: they measure about 0.48 (-6 dBFS), and a test checks
 // it with output safety off. One note plays near -16 dBFS. Run the benchmark
 // with
-// `cargo bench -p loom-modules --bench engine -- polysynth-large`.
+// `cargo bench -p kudelma-modules --bench engine -- polysynth-large`.
 """
 
 
@@ -105,7 +105,7 @@ class Patch:
         lines = [HEADER.rstrip("\n"), "Patch(", "    version: 1,", "    metadata: Metadata(",
                  '        name: "Layered polysynth (benchmark)",',
                  '        description: "An eight-voice polysynth with four layers and an effect chain, used to measure the engine.",',
-                 '        authors: ["LoomDSP contributors"],', '        tags: ["polyphonic", "benchmark"],',
+                 '        authors: ["Kudelma contributors"],', '        tags: ["polyphonic", "benchmark"],',
                  '        license: "CC0-1.0",', "    ),",
                  "    modules: ["]
         for module_id, kind, row, column, params, ranges, comment in self.modules:

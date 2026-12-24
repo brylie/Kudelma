@@ -6,7 +6,7 @@ Usage:
     python3 scripts/rename_modules.py --apply    # move the help pages, rewrite the files, run the guards
 
 The mapping is `scripts/rename-modules.json`. The categories come from
-loom-core's `CATEGORIES` (`crates/loom-core/src/descriptor/category.rs`), the
+kudelma-core's `CATEGORIES` (`crates/kudelma-core/src/descriptor/category.rs`), the
 one table, which a Rust test checks against the specification. The script
 holds no module names.
 It is safe to run again: a tree that is already renamed has nothing to change,
@@ -48,15 +48,15 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAPPING = os.path.join(ROOT, "scripts", "rename-modules.json")
-CATEGORY_SOURCE = os.path.join(ROOT, "crates", "loom-core", "src", "descriptor", "category.rs")
-DESCRIPTORS = "crates/loom-modules/src/"
+CATEGORY_SOURCE = os.path.join(ROOT, "crates", "kudelma-core", "src", "descriptor", "category.rs")
+DESCRIPTORS = "crates/kudelma-modules/src/"
 
 # A module ID token: `loom.` and two parts of lowercase letters, digits, `-`, `_`.
 ID_TOKEN = re.compile(r"(?<![A-Za-z0-9_.-])loom\.([a-z0-9_-]+)\.([a-z0-9_-]+)(?![A-Za-z0-9_-])")
 
 
 def load_mapping(path=MAPPING, categories=CATEGORY_SOURCE):
-    """Reads the mapping file, and the categories from loom-core's `CATEGORIES`."""
+    """Reads the mapping file, and the categories from kudelma-core's `CATEGORIES`."""
     with open(path, encoding="utf-8") as f:
         mapping = json.load(f)
     with open(categories, encoding="utf-8") as f:
@@ -141,7 +141,7 @@ def set_categories(text, mapping):
 def categories_in_rust(text):
     """The (name, slug, family) rows of a Rust `Category { name, slug, family }` table.
 
-    The Rust table is `CATEGORIES` in loom-core. A test compares it with the mapping.
+    The Rust table is `CATEGORIES` in kudelma-core. A test compares it with the mapping.
     """
     row = re.compile(
         r'Category\s*\{\s*name:\s*"([^"]*)",\s*slug:\s*"([^"]*)",\s*family:\s*Family::(\w+),?\s*\}'

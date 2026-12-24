@@ -1,6 +1,6 @@
 # Width
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Makes a stereo sound narrower or wider, keeping what both sides share where it is. A mono cable passes unchanged.
 
@@ -35,7 +35,7 @@ Makes a stereo sound narrower or wider, keeping what both sides share where it i
 
 - Knob: **Width** (`width`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

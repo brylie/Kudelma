@@ -1,6 +1,6 @@
 # Note Values
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Reads every voice of a chord: how many keys are held, and a gate for each note name they are on.
 
@@ -47,7 +47,7 @@ None.
 - Lamp column face
 - Readout: **Count** (`count`): How many voices are held.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

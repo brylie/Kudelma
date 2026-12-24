@@ -1,6 +1,6 @@
 # Sample and Hold
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values.
 
@@ -37,7 +37,7 @@ Takes the input's value on a trigger and holds it. With noise on the input, it m
 - Time trace face
 - Select: **Mode** (`mode`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # State Machine
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Moves between numbered states when an event rises, by a table of moves, with one gate out per state. At first, event 1 steps through the states in turn.
 
@@ -82,7 +82,7 @@ Moves between numbered states when an event rises, by a table of moves, with one
 - Number: **States** (`states`)
 - Light: **Changed** (`changed`): Flashes when the machine moves to another state.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

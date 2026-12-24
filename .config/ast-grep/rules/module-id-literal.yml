@@ -21,15 +21,15 @@ files:
 # The edges: each file is the one home of IDs that code there cannot take
 # from a descriptor (docs/dev/architecture.md, Names in code).
 ignores:
-  # loom-core names the modules it treats specially, with no dependency on
-  # loom-modules.
-  - crates/loom-core/src/cable_fade.rs
-  - crates/loom-core/src/scale.rs
-  - crates/loom-core/src/transport.rs
-  # loom-patch adds structure modules while it flattens, with loom-modules
+  # kudelma-core names the modules it treats specially, with no dependency on
+  # kudelma-modules.
+  - crates/kudelma-core/src/cable_fade.rs
+  - crates/kudelma-core/src/scale.rs
+  - crates/kudelma-core/src/transport.rs
+  # kudelma-patch adds structure modules while it flattens, with kudelma-modules
   # only as a test dependency.
-  - crates/loom-patch/src/modes.rs
-  - crates/loom-patch/src/slot.rs
-  - crates/loom-patch/src/subpatch.rs
-  # The swap fade's saved kind, checked against loom-patch's in a test.
-  - crates/loom-modules/src/structure.rs
+  - crates/kudelma-patch/src/modes.rs
+  - crates/kudelma-patch/src/slot.rs
+  - crates/kudelma-patch/src/subpatch.rs
+  # The swap fade's saved kind, checked against kudelma-patch's in a test.
+  - crates/kudelma-modules/src/structure.rs

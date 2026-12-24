@@ -14,7 +14,7 @@ Patch(
     metadata: Metadata(
         name: "Ring Pad",
         description: "A pad with a slow Ring Modulator for tremolo and a fast one for a metallic ring.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["pad", "ring-modulation", "tremolo"],
         license: "CC0-1.0",
     ),

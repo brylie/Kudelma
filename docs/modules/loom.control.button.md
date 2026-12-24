@@ -1,6 +1,6 @@
 # Button
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Sends a gate from a large button. Toggle keeps it on; Momentary is high only while held.
 
@@ -35,7 +35,7 @@ None.
 
 - Button: **On** (`on`) (toggle), **Hold** (`hold`) (momentary), chosen by **Mode** (`mode`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

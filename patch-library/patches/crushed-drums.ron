@@ -18,7 +18,7 @@ Patch(
     metadata: Metadata(
         name: "Crushed Drums",
         description: "A synthesised drum loop through the Bit Reducer at 6 bits and 8 kHz.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["drums", "distortion", "lo-fi"],
         license: "CC0-1.0",
         self_playing: true,

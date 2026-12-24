@@ -1,6 +1,6 @@
 # Buffer Repeat
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Loops a slice of the sound while its Repeat gate is high, forwards or backwards, and slows the sound to a halt while its Stop gate is high.
 
@@ -50,7 +50,7 @@ Loops a slice of the sound while its Repeat gate is high, forwards or backwards,
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## What it does
 

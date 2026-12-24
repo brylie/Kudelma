@@ -1,6 +1,6 @@
 # Receive
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Plays the input of the Send of the same name on this level of the patch, as a cable would. With no Send of its name, it outputs 0.
 
@@ -31,7 +31,7 @@ None.
 
 - Readout: `name`
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## Using it
 

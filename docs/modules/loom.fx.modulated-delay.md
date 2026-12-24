@@ -1,6 +1,6 @@
 # Modulated Delay
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A short delay whose time sweeps, mixed with the dry sound: chorus, ensemble, flanger, vibrato, and doubling.
 
@@ -58,7 +58,7 @@ A short delay whose time sweeps, mixed with the dry sound: chorus, ensemble, fla
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## What it does
 

@@ -5,13 +5,13 @@
 //
 // Cutoff is a logarithmic knob from 20 Hz to 20 kHz, so a depth of 0.1
 // is about one octave (docs/design/modulation.md, rules 2 and 5).
-// Play it with: loom play patch-library/patches/modulation.ron
+// Play it with: kudelma play patch-library/patches/modulation.ron
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Modulation",
         description: "A saw voice whose filter is moved by an LFO and an envelope through modulation, not cables.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["modulation", "filter", "basics"],
         license: "CC0-1.0",
     ),

@@ -1,12 +1,12 @@
 // One note's pitch, sent by name to two oscillators with no cable between
 // them: the Send "pitch" and its two Receives (routing.md, Send and receive).
-// Play it with: loom play patch-library/patches/named-links.ron
+// Play it with: kudelma play patch-library/patches/named-links.ron
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Named Links",
         description: "One note's pitch sent by name to two oscillators, with no cable between them.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["routing", "send", "receive"],
         license: "CC0-1.0",
     ),

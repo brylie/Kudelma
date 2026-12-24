@@ -1,11 +1,11 @@
 # Distortion and aliasing
 
-Why bending a wave through a curve adds harmonics, why the shape of the curve decides which ones, why digital distortion can sound harsh where an analog circuit does not, and what LoomDSP does about it. Then the other way to make grit: fewer bits and a lower sample rate, where the folding is the point. For players who turn up a drive knob and want to know what they hear, and for module authors who build a curve.
+Why bending a wave through a curve adds harmonics, why the shape of the curve decides which ones, why digital distortion can sound harsh where an analog circuit does not, and what Kudelma does about it. Then the other way to make grit: fewer bits and a lower sample rate, where the folding is the point. For players who turn up a drive knob and want to know what they hear, and for module authors who build a curve.
 
 - **Kind:** explainer.
 - **Used by:** [Shapers and Drive specification](../design/shapers.md), the example patches `patch-library/patches/saturated-bass.ron`, `patch-library/patches/harmonic-bell.ron`, `patch-library/patches/crushed-drums.ron`, and `patch-library/patches/overdriven-lead.ron`.
 - **Related:** [Why feedback FM turns to noise](feedback-fm.md) (another way harmonics fold back), [Reading a spectrum](reading-a-spectrum.md), [How a dynamics processor hears a level](dynamics-detection.md#comparing-fairly) (comparing levels fairly).
-- **Code:** `loom_dsp::shaper` (the curves, their antiderivatives, and the method), `loom.distort.shaper`; `loom_dsp::reduce` (the hold, the rounding, and the dither), `loom.distort.reducer`; `loom.distort.drive`, which uses the Shaper's curves and method.
+- **Code:** `kudelma_dsp::shaper` (the curves, their antiderivatives, and the method), `loom.distort.shaper`; `kudelma_dsp::reduce` (the hold, the rounding, and the dither), `loom.distort.reducer`; `loom.distort.drive`, which uses the Shaper's curves and method.
 
 ## 1. A bent wave gains harmonics
 
@@ -55,11 +55,11 @@ What it costs:
 
 It does not remove everything. A curve that bends many times, such as Fold at high drive, makes so many high harmonics that some fold back whatever is done.
 
-## 5. Oversampling, and why LoomDSP waits for it
+## 5. Oversampling, and why Kudelma waits for it
 
 The other common answer is **oversampling**: raise the sample rate, run the curve, filter away everything above the original Nyquist, and come back down. It cuts much more aliasing. Hard clip at +12 dB with a 1 kHz sine falls to -62.3 dB at twice the rate, and -75.0 dB at four times, against -54.4 dB for the antiderivative method. Software modular systems often offer it as a quality setting on their distortion modules.
 
-But the filters cost time. Filters that keep the phase of every frequency, at twice the rate, add about 34 samples at 48 kHz, 0.7 ms, for the way up and the way down together. Filters with less delay shift each frequency by a different amount, and either kind smears the sound against an unprocessed copy beside it: a dry path mixed back in, or the other side of a parallel chain, makes a comb filter. LoomDSP has no way yet to tell the rest of a patch about a module's latency (issue #538), so its shapers use the antiderivative method alone for now. Oversampling is the Quality trait in the module catalogue, to be built with that work.
+But the filters cost time. Filters that keep the phase of every frequency, at twice the rate, add about 34 samples at 48 kHz, 0.7 ms, for the way up and the way down together. Filters with less delay shift each frequency by a different amount, and either kind smears the sound against an unprocessed copy beside it: a dry path mixed back in, or the other side of a parallel chain, makes a comb filter. Kudelma has no way yet to tell the rest of a patch about a module's latency (issue #538), so its shapers use the antiderivative method alone for now. Oversampling is the Quality trait in the module catalogue, to be built with that work.
 
 ## 6. Chebyshev curves pick one harmonic
 

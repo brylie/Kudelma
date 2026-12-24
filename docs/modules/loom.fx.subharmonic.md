@@ -1,6 +1,6 @@
 # Subharmonic
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Follows the pitch of a single-note input and adds a sine at a half, a third, or a smaller fraction of it.
 
@@ -39,7 +39,7 @@ Follows the pitch of a single-note input and adds a sine at a half, a third, or 
 - Number: **Division** (`division`)
 - Knob: **Mix** (`mix`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

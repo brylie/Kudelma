@@ -1,6 +1,6 @@
 # Curve
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Plays a curve you draw, once each cycle of its phase: a drawn LFO shape, or a rise and fall over a bar.
 
@@ -34,7 +34,7 @@ None.
 
 - Curve: the points of **Curve** (`curve`), read as phase and level
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

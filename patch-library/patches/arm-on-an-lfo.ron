@@ -15,7 +15,7 @@ Patch(
     metadata: Metadata(
         name: "Arm on an LFO",
         description: "A slow LFO draws the bow of a cello, with no gate, while four violas play above it.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "strings", "modulation", "lfo"],
         license: "CC0-1.0",
         self_playing: true,

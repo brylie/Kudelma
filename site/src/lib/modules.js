@@ -6,7 +6,7 @@ import { detail, index } from "./library.js";
 const folder = join(process.cwd(), "..", "docs", "modules");
 const patches = index().patches.map(({ stem }) => detail(stem));
 
-/** Read the heading, summary and classification written by loom modules. */
+/** Read the heading, summary and classification written by kudelma modules. */
 function readHelp(file) {
   const id = file.slice(0, -3);
   const source = readFileSync(join(folder, file), "utf8").replaceAll("\r\n", "\n");

@@ -42,7 +42,7 @@ Try **Ring** at 3 for a long tail. While the drum rings, turn up **Damp**. A han
 
 A maraca holds hundreds of seeds. Nobody needs to follow each one. Together they hold some energy, which the hand puts in and which dies away. Each hit comes at a random moment, and is as strong as the energy that is left. Each hit wakes the shell's few short modes. Many of them in a second make the rush that we hear.
 
-## In LoomDSP
+## In Kudelma
 
 The shared code is `ring::Ring`, where each mode is a point that turns round a circle and shrinks ([DSP algorithms](../design/dsp-algorithms.md)). To hear bare modes with knobs for each, try the [Modal Resonator](../modules/loom.osc.modal.md).
 

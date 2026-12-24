@@ -1,6 +1,6 @@
 # Cymbal
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal opens and closes.
 
@@ -49,7 +49,7 @@ Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal
 - Knob: **Size** (`size`)
 - Knob: **Variation** (`variation`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## How it plays
 

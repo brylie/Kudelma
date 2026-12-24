@@ -1,6 +1,6 @@
 # XY Pad
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A point on a square: its X and Y, and four corner levels that blend at a steady loudness.
 
@@ -39,7 +39,7 @@ None.
 
 - XY pad: **X** (`x`), **Y** (`y`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

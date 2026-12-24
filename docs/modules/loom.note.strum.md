@@ -1,6 +1,6 @@
 # Strum
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Spreads the notes of a chord in time, from low to high or high to low.
 
@@ -53,7 +53,7 @@ Spreads the notes of a chord in time, from low to high or high to low.
 - Number: **Seed** (`seed`)
 - Number: **Voices** (`voices`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

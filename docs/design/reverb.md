@@ -4,12 +4,12 @@ One reverb module (`MT-FX-01`) with six characters: a room, a hall, a plate, a c
 
 - **Kind:** living specification.
 - **Status:** Agreed.
-- **Decision behind it:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md) (hidden controls), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`). No new ADR: the structure is a rule with its reasons ([rule 5](#structure)).
+- **Decision behind it:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md) (hidden controls), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `kudelma-dsp`). No new ADR: the structure is a rule with its reasons ([rule 5](#structure)).
 - **Use case and requirements:** [FR-LIB-09](../product/requirements.md#5-module-library-lib), [FR-LIB-15](../product/requirements.md#5-module-library-lib), [FR-SIG-07](../product/requirements.md#1-signal-model-sig), [NFR-RT-01](../product/non-functional-requirements.md#real-time-safety-rt), [NFR-SND-02](../product/non-functional-requirements.md#sound-quality-and-determinism-snd). Catalogue: MT-FX-01, traits Character, Mix and output.
 - **Background:** [Echoes and reverberation](../learn/echoes-and-reverberation.md).
 - **Prior art:** rooms, halls, plates, and spring tanks, named only to explain an idea. Each mode is designed from the sources under [Sources](#sources).
 - **Issues:** [#1000](https://github.com/brylie/LoomDSP/issues/1000).
-- **Code:** `crates/loom-dsp/src/reverb.rs` and its folder (the network, the diffusers, the early taps, the prime table, and Spring's loops in `reverb/spring.rs`), `crates/loom-dsp/src/pitch_shift/intervals.rs` (Shimmer's low-passes and shifters, shared with the Delay), `crates/loom-modules/src/fx/reverb.rs` and its folder (the module, its spoken line, and its face), and `crates/loom-modules/src/fx/blend.rs` (the blend every stage runs on).
+- **Code:** `crates/kudelma-dsp/src/reverb.rs` and its folder (the network, the diffusers, the early taps, the prime table, and Spring's loops in `reverb/spring.rs`), `crates/kudelma-dsp/src/pitch_shift/intervals.rs` (Shimmer's low-passes and shifters, shared with the Delay), `crates/kudelma-modules/src/fx/reverb.rs` and its folder (the module, its spoken line, and its face), and `crates/kudelma-modules/src/fx/blend.rs` (the blend every stage runs on).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->

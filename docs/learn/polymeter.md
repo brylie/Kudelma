@@ -4,7 +4,7 @@ Why loops of different lengths make a pattern that keeps changing, when they mee
 
 - **Kind:** explainer.
 - **Used by:** [M2 modules specification](../design/p2-modules.md#multi-lane-sequencer-mt-seq-01).
-- **Code:** `loom.seq.lanes`, `crates/loom-modules/src/steps.rs` (`Rate`).
+- **Code:** `loom.seq.lanes`, `crates/kudelma-modules/src/steps.rs` (`Rate`).
 
 ## The idea
 

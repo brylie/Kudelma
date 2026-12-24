@@ -1,6 +1,6 @@
 # Shaper
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Bends a signal through a curve to add harmonics.
 
@@ -51,7 +51,7 @@ Bends a signal through a curve to add harmonics.
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## Curves
 

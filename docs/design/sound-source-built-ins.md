@@ -9,7 +9,7 @@ How the built-in sound sources made from existing modules work: the String model
 - **Background:** [Plucked strings](../learn/plucked-strings.md). The [Comb Filter](filters.md#comb-filter-mt-filter-05) and the [Low-Pass Gate](filters.md#low-pass-gate-mt-filter-06), which the String model is made of. [Phase modulation and FM](../learn/phase-modulation.md) for the FM operator and the pair, and [feedback FM](../learn/feedback-fm.md) for the FM operator. [Endless pitch](../learn/endless-pitch.md) for the glissando.
 - **Prior art:** plucked-string synthesis from a delay loop is a textbook method, named after its authors. Frequency modulation synthesis is Chowning's published method (1973). We use the published theory and our own names.
 - **Issues:** [#1006](https://github.com/brylie/LoomDSP/issues/1006), [#1002](https://github.com/brylie/LoomDSP/issues/1002).
-- **Code:** `crates/loom-app/library/String model.ron`, with its twin in `patch-library/patches/string-model.ron`; behaviour tests in `crates/loom-modules/tests/string_model.rs`. The Comb Filter's `feedback` jack is in `crates/loom-modules/src/filter/comb.rs`. `crates/loom-app/library/FM operator.ron`, with its twin in `patch-library/patches/fm-operator.ron`; behaviour tests in `crates/loom-modules/tests/fm_operator.rs`. `crates/loom-app/library/Drum voice.ron`, with its twin in `patch-library/patches/drum-voice.ron`; behaviour tests in `crates/loom-modules/tests/drum_voice.rs`. `Cross-modulated pair.ron`, with its twin `patch-library/patches/cross-modulated-pair.ron`; behaviour tests in `crates/loom-modules/tests/cross_modulated_pair.rs`. `Endless glissando.ron`, with its twin `patch-library/patches/endless-glissando.ron`; behaviour tests in `crates/loom-modules/tests/endless_glissando.rs`.
+- **Code:** `crates/kudelma-app/library/String model.ron`, with its twin in `patch-library/patches/string-model.ron`; behaviour tests in `crates/kudelma-modules/tests/string_model.rs`. The Comb Filter's `feedback` jack is in `crates/kudelma-modules/src/filter/comb.rs`. `crates/kudelma-app/library/FM operator.ron`, with its twin in `patch-library/patches/fm-operator.ron`; behaviour tests in `crates/kudelma-modules/tests/fm_operator.rs`. `crates/kudelma-app/library/Drum voice.ron`, with its twin in `patch-library/patches/drum-voice.ron`; behaviour tests in `crates/kudelma-modules/tests/drum_voice.rs`. `Cross-modulated pair.ron`, with its twin `patch-library/patches/cross-modulated-pair.ron`; behaviour tests in `crates/kudelma-modules/tests/cross_modulated_pair.rs`. `Endless glissando.ron`, with its twin `patch-library/patches/endless-glissando.ron`; behaviour tests in `crates/kudelma-modules/tests/endless_glissando.rs`.
 
 ## Goal
 
@@ -73,7 +73,7 @@ Rules:
 - [x] At Damping 0, a held note changes by less than 2 dB from Ring 80% to 99%, from A2 to A5 (`sustain_is_as_loud_at_any_ring`).
 - [x] With no note the output is silent, also with Sustain up (`with_no_note_it_is_silent`, `sustain_with_no_note_is_silent`).
 - [x] The Comb Filter's feedback jack adds a share, in Peaks only (`the_feedback_jack_adds_a_share`, `the_feedback_jack_does_nothing_in_notches`).
-- [x] The example patch matches its reference render, and the built-in file matches the example (`loom-app` built-in tests).
+- [x] The example patch matches its reference render, and the built-in file matches the example (`kudelma-app` built-in tests).
 ## FM operator (MT-SRC-07)
 
 A built-in abstraction: one operator for frequency modulation synthesis. A player builds an FM voice from two or more, cabling one operator's output into another's `phase mod` input.
@@ -112,11 +112,11 @@ The example patch, `fm-operator.ron`, is Chowning's brass-like tone (p. 532): a 
 - [x] Ratio over divide sets the frequency: 2/1 an octave up, 3/2 a fifth (`ratio_over_divide_sets_the_frequency`).
 - [x] A modulator at level `L` gives side frequencies of amplitude `|J_n(2πL)|` within 0.01, at indices 1 and 2, for `n` from 0 to 3, measured at c:m = 8/1 so that no reflected side frequency lands on a measured one (`side_frequencies_follow_the_bessel_functions`).
 - [x] The example's modulator level of 0.8 is Chowning's brass index of 5, and its carrier plays no louder than its level (`the_example_is_chownings_brass_index`).
-- [x] The example patch matches its reference render, and the built-in file matches the example (`loom-app` built-in tests).
+- [x] The example patch matches its reference render, and the built-in file matches the example (`kudelma-app` built-in tests).
 
 ## Drum voice (MT-SRC-09)
 
-A built-in abstraction: one template for a kick, snare, hat, or other percussion. It is the electronic template. For drums that sound like a real kit, use the [Drum](drum.md) module's Kick drum and Snare drum and the [Cymbal](cymbal.md) module's Hi-hat. Each rising gate strikes it. It is our own derivation from first principles, built from modules LoomDSP has: a sine whose pitch falls fast after the hit for the body, a noise layer for the snap, a shaper, a filter, and an amplitude decay. The phase restart follows ADR-0012 (rule 3). The exciter, shaper, filter, and amplitude envelope are slots, so a player swaps a part to make another drum.
+A built-in abstraction: one template for a kick, snare, hat, or other percussion. It is the electronic template. For drums that sound like a real kit, use the [Drum](drum.md) module's Kick drum and Snare drum and the [Cymbal](cymbal.md) module's Hi-hat. Each rising gate strikes it. It is our own derivation from first principles, built from modules Kudelma has: a sine whose pitch falls fast after the hit for the body, a noise layer for the snap, a shaper, a filter, and an amplitude decay. The phase restart follows ADR-0012 (rule 3). The exciter, shaper, filter, and amplitude envelope are slots, so a player swaps a part to make another drum.
 
 - **Ports:** inputs `pitch` (the note), `gate` (each rising edge strikes), and `velocity` (normal 1, as on the Synth voice); output `out`. These are the Voice role's names.
 - **Inside:**
@@ -165,7 +165,7 @@ The example patch, `drum-voice.ron`, plays a kick, the snare recipe, and the hat
 - [x] By 0.45 s the default kick is 60 dB down (`it_dies_away_after_its_decay`).
 - [x] Two strikes are the same wave within 0.001; without the phase reset they differ by more than 0.5 (`every_strike_starts_the_same`).
 - [x] Noise at 0 adds nothing, and at 0.6 it adds noise (`the_noise_layer_adds_noise`).
-- [x] The example patch matches its reference render, and the built-in file matches the example (`loom-app` built-in tests).
+- [x] The example patch matches its reference render, and the built-in file matches the example (`kudelma-app` built-in tests).
 
 ## Cross-modulated pair (MT-SRC-12)
 

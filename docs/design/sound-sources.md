@@ -7,7 +7,7 @@ Sources that are not a plain oscillator: a sine that sweeps from one frequency t
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-15 (modal resonator), NFR-SND-03.
 - **Background:** [phase and cycles](../learn/phase-and-cycles.md), [pitch at 0.1 per octave](../learn/pitch.md), [block-size invariance](../learn/block-size-invariance.md).
 - **Issues:** [#1005](https://github.com/brylie/LoomDSP/issues/1005).
-- **Code:** algorithms in `crates/loom-dsp/src/sweep.rs`, `crates/loom-dsp/src/modal.rs`, and `crates/loom-dsp/src/additive.rs`; modules in `crates/loom-modules/src/osc/sweep.rs`, `crates/loom-modules/src/osc/modal.rs`, and `crates/loom-modules/src/osc/additive.rs`.
+- **Code:** algorithms in `crates/kudelma-dsp/src/sweep.rs`, `crates/kudelma-dsp/src/modal.rs`, and `crates/kudelma-dsp/src/additive.rs`; modules in `crates/kudelma-modules/src/osc/sweep.rs`, `crates/kudelma-modules/src/osc/modal.rs`, and `crates/kudelma-modules/src/osc/additive.rs`.
 
 ## Goal
 
@@ -16,7 +16,7 @@ Sources that are not a plain oscillator: a sine that sweeps from one frequency t
 ## Rules for these sources
 
 1. **Each makes a sound with nothing patched** (ADR-0043), except the Modal resonator. Every input reads its declared default, and the module runs from the first frame, as every module enters its first step on the first frame. *Why:* a player adds a source and hears it at once. The Modal resonator is a body that rings only when something excites it: its `in` and `strike` read 0 with no cable, so it is silent until a strike or a sound reaches it (Modal resonator, rule 1).
-2. **Algorithms live in `loom-dsp`** (ADR-0035), with tests against their theory. The modules add ports, parameter mapping, and guards.
+2. **Algorithms live in `kudelma-dsp`** (ADR-0035), with tests against their theory. The modules add ports, parameter mapping, and guards.
 3. **Counted in frames,** never in blocks (hard rule 2).
 4. **A bound for any input** (ADR-0037). Each section names its bound. A setting or input that is not a finite number moves nothing.
 5. **State is handed over on a swap** (ADR-0022): each module's state is plain data that `copy_state` copies.
@@ -131,11 +131,11 @@ Rules:
 2. **Partials fade at the top of the band.** A partial at `f` plays at full level below 0.40 of the sample rate, at none from 0.45, and on a straight line between, from the fundamental's speed this frame. *Why:* a rising pitch never folds a partial back down as an alias, and none jumps in or out. 0.45 is the filters' own limit (filters.md, rule 2).
 3. **Harmonic and still, a phase cable reads it as a table.** With Stretch and Drift at 0 from the start (Drift is 0.2 by default, rule 6), every `δ_k` stays exactly 0, and the tone at a phase depends only on that phase and its speed. After Stretch or Drift has moved them, the offsets stop where they are when both return to 0, until a reset or a new seed puts them back. *Why:* like the other oscillators, a phase cable drives and shapes it (oscillators.md, rules 1 and 2).
 4. **The partials move by the fundamental's step,** the own phase's while it plays, and the cable's step to the shorter side while a cable does. `phase_mod` moves the read only, not `δ_k`, so a `sync` cable that never wraps plays the same bits as none (oscillators.md, rule 19), and running backward moves `δ_k` back. In the fade band the own phase's speed and a Phase module's cable can differ in their last bits, so there an own phase is not always the same, bit for bit, as a Phase module in front (a departure from oscillators.md, rule 1).
-5. **Drift is slow and seeded.** Each partial follows its own gradient noise (`loom_dsp::gradient_noise`, layer `k`), from its own seeded place along it so the partials never pass 0 together, at 0.3 lattice points a second, worked out every 32 frames by a frame count, never per block. The seed comes through the module's declared stream, so stereo sides and voices drift apart (TR-07). *Why:* Brylie wants these sources to sound alive (navigator ruling, 2026-12-13), and a whole-number seed repeats exactly.
+5. **Drift is slow and seeded.** Each partial follows its own gradient noise (`kudelma_dsp::gradient_noise`, layer `k`), from its own seeded place along it so the partials never pass 0 together, at 0.3 lattice points a second, worked out every 32 frames by a frame count, never per block. The seed comes through the module's declared stream, so stereo sides and voices drift apart (TR-07). *Why:* Brylie wants these sources to sound alive (navigator ruling, 2026-12-13), and a whole-number seed repeats exactly.
 6. **Drift defaults to 0.2.** *Why:* left alone, the tone lives (navigator ruling, 2026-12-14). At Drift 0, with Stretch also at 0, it is an exact harmonic wave, which repeats cycle for cycle under a phase cable or hard sync; the shared sync tests set Drift to 0 for that reason, as they set the Pulse's width.
 7. **Hard sync restarts the fundamental's phase, not the offsets.** With Stretch or Drift above 0, the partials keep their offsets through a restart, so a synced tone changes a little from cycle to cycle. The synced tone is filtered as a whole and plays two samples late (oscillators.md, rule 21). With one partial it keeps 0.6% of a naive synced wave's alias power, as Sine does, and with 16 partials up to the top of the band under 1.5%.
-8. **A sine of fixed arithmetic.** Each partial uses `loom_dsp::additive::sine`, the Taylor series of `sin` to the `θ¹¹` term on a quarter cycle (M. Abramowitz and I. A. Stegun, *Handbook of Mathematical Functions*, 1964, 4.3.65), within 6 × 10⁻⁸ of `sin`, from `+`, `−`, `×`, `abs`, and `floor` only. *Why:* it gives the same bits on every machine, and costs about half of `f64::sin` (rule 9).
-9. **Cost.** The `additive` group of `cargo bench -p loom-modules` runs one Additive into Audio Out, 128 frames a block. On the development machine (Apple silicon, release build, other work running) a free block takes about 21 µs at 16 partials and 49 µs at 64: about 160 and 380 ns a frame, or 0.8% and 1.8% of one core at 48 kHz, engine included. A synced block takes about 40 and 91 µs, or 1.5% and 3.4%, as the sum is made four times a frame. Eight voices at 64 partials take about a seventh of a core free, and over a quarter synced. A modulated Partials, Slope, or Balance works out every level again on each frame it changes, one `powf` per partial. *Why:* the navigator asked for the cost to be measured and stated (2026-12-13). A recursive oscillator per partial would be cheaper, but cannot be read from a phase cable.
+8. **A sine of fixed arithmetic.** Each partial uses `kudelma_dsp::additive::sine`, the Taylor series of `sin` to the `θ¹¹` term on a quarter cycle (M. Abramowitz and I. A. Stegun, *Handbook of Mathematical Functions*, 1964, 4.3.65), within 6 × 10⁻⁸ of `sin`, from `+`, `−`, `×`, `abs`, and `floor` only. *Why:* it gives the same bits on every machine, and costs about half of `f64::sin` (rule 9).
+9. **Cost.** The `additive` group of `cargo bench -p kudelma-modules` runs one Additive into Audio Out, 128 frames a block. On the development machine (Apple silicon, release build, other work running) a free block takes about 21 µs at 16 partials and 49 µs at 64: about 160 and 380 ns a frame, or 0.8% and 1.8% of one core at 48 kHz, engine included. A synced block takes about 40 and 91 µs, or 1.5% and 3.4%, as the sum is made four times a frame. Eight voices at 64 partials take about a seventh of a core free, and over a quarter synced. A modulated Partials, Slope, or Balance works out every level again on each frame it changes, one `powf` per partial. *Why:* the navigator asked for the cost to be measured and stated (2026-12-13). A recursive oscillator per partial would be cheaper, but cannot be read from a phase cable.
 10. **Bounds.** A setting that is not a finite number keeps the last good one, and the bank refuses one out of its range. A pitch is held as the oscillators hold it (oscillators.md, rule 5). A step that is not finite moves nothing.
 11. **Face:** none yet. The panel is Partials over Tune, Octave, Slope, and Balance, then Stretch and Drift. Its look comes from the module designer's boards, after the working build.
 
@@ -143,8 +143,8 @@ Rules:
 
 Swept sine:
 
-- [x] It renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `sweep`).
-- [x] An exponential sweep takes the same number of frames for each octave, and a linear one for each equal step in hertz, within one frame (`loom-dsp` `sweep` tests).
+- [x] It renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/kudelma-modules/tests/reference/`: `sweep`).
+- [x] An exponential sweep takes the same number of frames for each octave, and a linear one for each equal step in hertz, within one frame (`kudelma-dsp` `sweep` tests).
 - [x] The wave has no step at a loop, at a trigger, or at a change of Curve: the largest step between frames is no larger than the sine's own slope allows at the higher of the two frequencies (`sweep` tests).
 - [x] With nothing patched it makes a sound from the first frame; Once falls silent at a zero crossing after End and fires `done` once; a trigger restarts it (`osc::sweep` tests).
 - [x] A phase cable sets the position, and `done` fires at its wrap (`osc::sweep` tests).
@@ -154,7 +154,7 @@ Swept sine:
 Modal resonator:
 
 - [x] It renders the same at block sizes 1, 77, and 512, and matches its reference render (`modal`).
-- [x] Each body's table meets its defining equation: the bar's `cos β cosh β = 1`, the membrane's `J_m(j) = 0`, and the plate's sums of squares (`loom-dsp` `modal` tests).
+- [x] Each body's table meets its defining equation: the bar's `cos β cosh β = 1`, the membrane's `J_m(j) = 0`, and the plate's sums of squares (`kudelma-dsp` `modal` tests).
 - [x] A struck mode rings at its frequency and falls 60 dB in its decay time, and Damping makes the higher modes fall faster (`modal` tests).
 - [x] With one mode, a sine into `in` at its frequency comes out within 1 dB of its own level, at a short and a long decay (`modal` tests).
 - [x] A strike with nothing else patched rings; a mode above 0.45 of the sample rate is silent (`osc::modal` tests).
@@ -164,7 +164,7 @@ Modal resonator:
 Additive oscillator:
 
 - [x] It renders the same at block sizes 1, 77, and 512, with Stretch and Drift moving, and matches its reference render (`additive`).
-- [x] The harmonic default is the saw's Fourier series cut at 16 and scaled by the sum of its levels, at every phase (`loom-dsp` `additive` tests).
+- [x] The harmonic default is the saw's Fourier series cut at 16 and scaled by the sum of its levels, at every phase (`kudelma-dsp` `additive` tests).
 - [x] A stretched partial sounds at `k √(1 + B k²)` times the fundamental and not at the harmonic; odd only leaves no energy at the even harmonics (`additive` tests).
 - [x] Not synced, the tone never passes 1 at any slope, balance, stretch, or drift, and synced it stays under 1.1 (`a_synced_wave_with_no_jump_passes_1_only_by_the_ripple_of_a_restart`); a partial is silent from 0.45 of the sample rate (`additive` tests).
 - [x] Drift stays within 1%, moves slowly, out of step between partials, repeats for a seed, and stops when turned back to 0 (`additive` and `osc::additive` tests).

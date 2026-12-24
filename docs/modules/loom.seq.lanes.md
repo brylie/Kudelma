@@ -1,6 +1,6 @@
 # Multi-Lane Sequencer
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Four rows of steps, each with its own length and rate, that drift against each other and line up again.
 
@@ -79,7 +79,7 @@ Four rows of steps, each with its own length and rate, that drift against each o
 - Readout: **Line-up cycle** (`cycle`): Where the rows are in the cycle after which they all line up again, from 0 to 1.
 - Knob: **Gate length** (`length`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

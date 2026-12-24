@@ -1,6 +1,6 @@
 # Convert
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Converts between decibels and level, and between pitch and frequency in Hz.
 
@@ -36,11 +36,11 @@ Converts between decibels and level, and between pitch and frequency in Hz.
 - Number line face
 - Select: **Mode** (`mode`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 
-Use Convert to move between the units LoomDSP signals use and the units people know: decibels and level, or pitch and frequency in Hz. Pitch uses 0.1 per octave with 0 at middle C.
+Use Convert to move between the units Kudelma signals use and the units people know: decibels and level, or pitch and frequency in Hz. Pitch uses 0.1 per octave with 0 at middle C.
 
 ## Example patch
 

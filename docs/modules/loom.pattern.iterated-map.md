@@ -1,6 +1,6 @@
 # Iterated Map
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Applies the logistic map once per cycle of its phase and holds each new value. Chaos moves it from one settled value, through cycles of 2, 4, and 8, into chaos.
 
@@ -44,7 +44,7 @@ Applies the logistic map once per cycle of its phase and holds each new value. C
 - Knob: **Start** (`start`)
 - Light: **Step** (`step`): Flashes at each step of the map.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

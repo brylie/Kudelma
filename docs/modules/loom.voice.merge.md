@@ -1,6 +1,6 @@
 # Voice Merge
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Sums or averages voices, or follows one voice selected by its gate.
 
@@ -39,7 +39,7 @@ Sums or averages voices, or follows one voice selected by its gate.
 - Select: **Mode** (`mode`)
 - Select: **Hand-off** (`hand_off`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

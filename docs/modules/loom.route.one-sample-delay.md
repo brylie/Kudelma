@@ -1,6 +1,6 @@
 # 1-Sample Delay
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Delays the input by one sample. Marks where a feedback loop is broken.
 
@@ -27,11 +27,11 @@ Delays the input by one sample. Marks where a feedback loop is broken.
 
 None.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 
-Use 1-Sample Delay to choose where a feedback loop is broken. Every loop needs at least one sample of delay; without one, LoomDSP adds it for you. Placing this module yourself decides exactly where it goes.
+Use 1-Sample Delay to choose where a feedback loop is broken. Every loop needs at least one sample of delay; without one, Kudelma adds it for you. Placing this module yourself decides exactly where it goes.
 
 ## Example patch
 

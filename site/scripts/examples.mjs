@@ -4,7 +4,7 @@ import { phrase } from "./phrases.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
-const cli = process.argv[2] ?? "../target/debug/loom";
+const cli = process.argv[2] ?? "../target/debug/kudelma";
 const shared = {
   "loom.struct.input": "ports",
   "loom.struct.output": "ports",

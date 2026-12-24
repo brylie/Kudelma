@@ -27,7 +27,7 @@ Patch(
     metadata: Metadata(
         name: "LFO Phase Spread",
         description: "Eight voices share one tremolo, each an eighth of a cycle apart, through Voice Spread and Phase Shift.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["polyphony", "midi", "lfo", "phase"],
         license: "CC0-1.0",
     ),

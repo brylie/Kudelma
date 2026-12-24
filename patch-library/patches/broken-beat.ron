@@ -13,7 +13,7 @@ Patch(
     metadata: Metadata(
         name: "Broken beat",
         description: "A broken kick, snare, and panned hat from the built-in Drum voice, with Buffer Repeat stuttering the last beat of every bar.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["drums", "rhythm", "effect", "showcase"],
         license: "CC0-1.0",
         self_playing: true,
@@ -23,7 +23,7 @@ Patch(
             metadata: Metadata(
                 name: "Drum voice",
                 description: "One template for a kick, snare, hat, or percussion: a pitched body that drops after the hit, a noise layer, a shaper, a filter, and a decay, each part in a slot you can swap.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
@@ -101,7 +101,7 @@ Patch(
             metadata: Metadata(
                 name: "Drum voice",
                 description: "One template for a kick, snare, hat, or percussion: a pitched body that drops after the hit, a noise layer, a shaper, a filter, and a decay, each part in a slot you can swap.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
@@ -179,7 +179,7 @@ Patch(
             metadata: Metadata(
                 name: "Drum voice",
                 description: "One template for a kick, snare, hat, or percussion: a pitched body that drops after the hit, a noise layer, a shaper, a filter, and a decay, each part in a slot you can swap.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
@@ -255,7 +255,7 @@ Patch(
             metadata: Metadata(
                 name: "Auto-pan",
                 description: "Moves the sound between left and right with an LFO, keeping its loudness as it moves.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

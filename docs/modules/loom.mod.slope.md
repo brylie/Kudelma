@@ -1,6 +1,6 @@
 # Slope Detector
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Says whether a signal is rising, falling, or still, with a gate for each, and how fast it moves.
 
@@ -40,7 +40,7 @@ Says whether a signal is rising, falling, or still, with a gate for each, and ho
 - Knob: **Threshold** (`threshold`)
 - Knob: **Smoothing** (`smoothing`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # SVF
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A resonant multimode filter with low-pass, band-pass, high-pass, and notch outputs, all four running at once. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
 
@@ -43,7 +43,7 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 - Knob: **Cutoff** (`cutoff`)
 - Knob: **Resonance** (`resonance`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

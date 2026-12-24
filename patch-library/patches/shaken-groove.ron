@@ -24,7 +24,7 @@ Patch(
     metadata: Metadata(
         name: "Shaken groove",
         description: "Maracas, tambourine, güiro, clave, and hand drum in a swung bar. Light shakes and strong accents differ in tone, not only in loudness.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "percussion", "rhythm", "swing"],
         license: "CC0-1.0",
         self_playing: true,

@@ -1,6 +1,6 @@
 # Comb Filter
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A short tuned delay that boosts or cuts a series of harmonics; with feedback near 100% it rings like a string. The frequency input adds pitch: each +0.1 raises it one octave.
 
@@ -45,7 +45,7 @@ A short tuned delay that boosts or cuts a series of harmonics; with feedback nea
 - Knob: **Depth** (`depth`)
 - Knob: **Damping** (`damping`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

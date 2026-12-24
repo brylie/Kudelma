@@ -1,6 +1,6 @@
 # Matrix
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Connects four inputs to four outputs, with a level and a mute at each crossing. A trigger turns every input one output on.
 
@@ -91,7 +91,7 @@ Connects four inputs to four outputs, with a level and a mute at each crossing. 
   - Level: **In 4 to out 3** (`in4_to_out3`), mute **Mute in 4 to out 3** (`mute_in4_to_out3`)
   - Level: **In 4 to out 4** (`in4_to_out4`), mute **Mute in 4 to out 4** (`mute_in4_to_out4`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -3,7 +3,7 @@
 How a delay line works inside a circular buffer, why moving the delay time needs cubic interpolation, why a delay-based all-pass needs at least two samples of delay, and how to tune a delay inside a feedback loop.
 
 - **Used by:** [Delay line and all-pass spec](../design/delay.md), [Module catalogue](../product/module-catalogue.md) (`MT-DELAY-02`, `MT-DELAY-03`).
-- **Code:** [`crates/loom-dsp/src/delay.rs`](../../crates/loom-dsp/src/delay.rs), [`crates/loom-modules/src/time.rs`](../../crates/loom-modules/src/time.rs).
+- **Code:** [`crates/kudelma-dsp/src/delay.rs`](../../crates/kudelma-dsp/src/delay.rs), [`crates/kudelma-modules/src/time.rs`](../../crates/kudelma-modules/src/time.rs).
 
 ## A circular buffer moves two pointers, not the audio
 
@@ -53,7 +53,7 @@ Two things it does not do:
 - **It never makes a frequency louder.** Its response is at most 1 at every fraction and frequency, so an all-pass built on it still never amplifies. This is an observed fact, not a proven one, so a test checks it on a fine grid.
 - **It never changes the shortest delay.** It needs two samples newer than the read point, so below 3 samples it reads with Catmull-Rom, and from 3 to 4 it blends from one to the other. Quality changes the colour of a delay, never its time.
 
-It costs about half as much again as the cubic read. Why not go further? An all-pass interpolator keeps every frequency at full level, but it has its own memory, and when the delay moves that memory rings. A windowed sinc gains little at a length near the 6-point read: an 8-tap design that stays at or below 1 keeps -4.1 dB at 0.4 of the rate halfway between samples, against -5.3 dB. To be flat to 0.4 of the rate it needs about 16 taps and a table of coefficients. The 16-tap designs we tried rise slightly above 1, so the All-Pass would need a bounded design. It needs 7 samples newer than the read point, so its shortest delay rises from 3 to 8 samples. We did not measure its cost. And a cheaper linear read saved only a few percent of a patch's time, so LoomDSP does not offer it ([ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)).
+It costs about half as much again as the cubic read. Why not go further? An all-pass interpolator keeps every frequency at full level, but it has its own memory, and when the delay moves that memory rings. A windowed sinc gains little at a length near the 6-point read: an 8-tap design that stays at or below 1 keeps -4.1 dB at 0.4 of the rate halfway between samples, against -5.3 dB. To be flat to 0.4 of the rate it needs about 16 taps and a table of coefficients. The 16-tap designs we tried rise slightly above 1, so the All-Pass would need a bounded design. It needs 7 samples newer than the read point, so its shortest delay rises from 3 to 8 samples. We did not measure its cost. And a cheaper linear read saved only a few percent of a patch's time, so Kudelma does not offer it ([ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)).
 
 ## Why the delay position uses `f64`
 
@@ -94,7 +94,7 @@ When $g = 0$, the feedback and feed-forward paths vanish ($w[n] = x[n]$ and $y[n
 
 ## Tuning a delay line inside a feedback loop
 
-In an analog Eurorack system, a feedback cable is a continuous circuit with no sample clock, so signals feed back immediately. In digital modular tools such as VCV Rack and Bitwig Grid, any feedback cable needs at least one sample of delay so the loop can be computed one sample at a time. In LoomDSP, `loom.route.one-sample-delay` provides that one-sample loop break (placed by the user or inserted by the compiler, [ADR-0002](../adr/0002-graph-execution-and-feedback.md)).
+In an analog Eurorack system, a feedback cable is a continuous circuit with no sample clock, so signals feed back immediately. In digital modular tools such as VCV Rack and Bitwig Grid, any feedback cable needs at least one sample of delay so the loop can be computed one sample at a time. In Kudelma, `loom.route.one-sample-delay` provides that one-sample loop break (placed by the user or inserted by the compiler, [ADR-0002](../adr/0002-graph-execution-and-feedback.md)).
 
 Because `loom.fx.delay-line` is an ordinary DSP module whose time can change at any moment, it does not replace `loom.route.one-sample-delay`. When you patch a loop around `loom.fx.delay-line` and a damping filter (as in `patch-library/patches/plucked-string.ron`), the total time a wave takes to travel once around the loop is:
 

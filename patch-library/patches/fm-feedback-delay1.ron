@@ -7,7 +7,7 @@ Patch(
     metadata: Metadata(
         name: "FM feedback with explicit delay",
         description: "A sine that modulates its own pitch, with the one-sample delay placed by hand.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["fm", "feedback", "basics"],
         license: "CC0-1.0",
     ),

@@ -1,6 +1,6 @@
 # Mute
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Silences a signal while its button is on, with a fade out and a fade in so it never clicks. While a cable is in the gate, the gate decides instead.
 
@@ -40,7 +40,7 @@ Silences a signal while its button is on, with a fade out and a fade in so it ne
 - Knob: **Fade out** (`fade_out`)
 - Knob: **Fade in** (`fade_in`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

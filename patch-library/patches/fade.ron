@@ -3,14 +3,14 @@
 // eight, and again to bring it back. A trigger in its cue input does the
 // same, from a clock or a pad. Its recording output stays high while any
 // sound comes through.
-// Its definition is the same as crates/loom-app/library/Fade.ron, which a
+// Its definition is the same as crates/kudelma-app/library/Fade.ron, which a
 // test checks (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Fade",
         description: "A sine through the built-in Fade. It fades in as the patch opens; press its Fade button to fade it out, and again to bring it back.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["arrangement", "level", "built-in"],
         license: "CC0-1.0",
         self_playing: true,
@@ -20,7 +20,7 @@ Patch(
             metadata: Metadata(
                 name: "Fade",
                 description: "Fades a signal in when the patch opens, then out and in again on each press or cue, over up to 10 s, with a gate that is high while any sound comes through, for a recorder.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

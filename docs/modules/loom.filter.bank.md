@@ -1,6 +1,6 @@
 # Filter Bank
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on the notes of the patch scale. With high resonance it rings as a bank of resonators.
 
@@ -44,7 +44,7 @@ Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on t
 - Knob: **Resonance** (`resonance`)
 - Number: **Bands** (`bands`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

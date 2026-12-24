@@ -1,6 +1,6 @@
 # Memory
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie.
 
@@ -37,7 +37,7 @@ Remembers a gate, in set and reset, toggle, or data mode, where it takes A on ea
 - Select: **Mode** (`mode`)
 - Light: **State** (`state`): Lit while the remembered gate is high.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

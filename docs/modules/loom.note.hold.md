@@ -1,6 +1,6 @@
 # Note Hold
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Sets or scales how long notes last, or keeps them sounding after the keys are released.
 
@@ -57,7 +57,7 @@ Sets or scales how long notes last, or keeps them sounding after the keys are re
 - Number: **Voices** (`voices`)
 - Select: **Mode** (`mode`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

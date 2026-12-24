@@ -1,6 +1,6 @@
 # Phase
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators or to bend.
 
@@ -39,7 +39,7 @@ A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators o
 - Number: **Octave** (`octave`)
 - Knob: **Tune** (`tune`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

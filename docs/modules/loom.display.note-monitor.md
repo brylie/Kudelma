@@ -1,6 +1,6 @@
 # Note Monitor
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Shows the last note and the last controller the MIDI input sent, to check a setup.
 
@@ -34,7 +34,7 @@ None.
 - Readout: **Controller** (`controller`): The last controller moved: a controller number, the pitch bend, or the pressure.
 - Readout: **Value** (`value`): The last controller's value: 0 to 127, or -8192 to 8191 for pitch bend.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

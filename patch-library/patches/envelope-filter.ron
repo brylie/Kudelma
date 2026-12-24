@@ -3,7 +3,7 @@
 // note's loud start and closes as the note dies away, the auto-wah's quack.
 // To use it as a wah, set amount to 0 and cable an expression pedal
 // (a MIDI Controller) into its sweep input.
-// Its definition is the same as crates/loom-app/library/
+// Its definition is the same as crates/kudelma-app/library/
 // Envelope filter.ron, which a test checks (docs/design/sub-patches.md,
 // Built-in abstractions).
 Patch(
@@ -11,7 +11,7 @@ Patch(
     metadata: Metadata(
         name: "Envelope filter",
         description: "A saw voice through the built-in Envelope filter. Each note opens the filter as it starts and closes it as it fades.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["filter", "effect", "built-in"],
         license: "CC0-1.0",
     ),
@@ -20,7 +20,7 @@ Patch(
             metadata: Metadata(
                 name: "Envelope filter",
                 description: "A resonant filter that opens as you play louder, for an auto-wah, or as its sweep input moves, for a wah: cable a pedal there.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

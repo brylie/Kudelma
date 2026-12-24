@@ -1,6 +1,6 @@
 # Phase Warp
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Speeds a phase up and slows it down inside its cycle. The cycles still line up.
 
@@ -40,7 +40,7 @@ Speeds a phase up and slows it down inside its cycle. The cycles still line up.
 - Readout: **At 0.25** (`quarter`): The output where the input is a quarter through its cycle.
 - Readout: **At 0.75** (`three_quarters`): The output where the input is three quarters through its cycle.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

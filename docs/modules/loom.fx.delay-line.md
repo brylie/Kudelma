@@ -1,6 +1,6 @@
 # Delay Line
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob.
 
@@ -40,7 +40,7 @@ Plays its input back after a set time, for echoes, chorus, and feedback. The tim
 - Select: **Quality** (`quality`)
 - Knob: **Time** (`time`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

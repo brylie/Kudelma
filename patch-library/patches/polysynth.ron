@@ -9,13 +9,13 @@
 // "8 voices".
 //
 // To hear a chord, play a MIDI keyboard. With no hardware on macOS or Linux,
-// run `loom midi-port "Loom Pad"` in a terminal, before or after starting
+// run `kudelma midi-port "Kudelma Pad"` in a terminal, before or after starting
 // the app. The app connects to it on its own, and the status bar says
-// `MIDI: "Loom Pad" connected.` Then type `on 60`, `on 64`, and `on 67`, and
+// `MIDI: "Kudelma Pad" connected.` Then type `on 60`, `on 64`, and `on 67`, and
 // `off 60` and so on to let go. On Windows, use a MIDI keyboard. Hold note
 // in the toolbar plays one note, quietly, because the gain leaves room for
 // 8; raise the Amplifier's Gain to hear it louder. And
-// `loom render --note 60 --note 64` plays its notes one after another, not
+// `kudelma render --note 60 --note 64` plays its notes one after another, not
 // together.
 //
 // The front panel has the 6 knobs a player reaches for: Detune, Cutoff,
@@ -65,7 +65,7 @@ Patch(
     metadata: Metadata(
         name: "Polysynth",
         description: "An eight-voice saw synth built from primitives, with a filter and an envelope on each voice.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["polyphonic", "subtractive"],
         license: "CC0-1.0",
     ),

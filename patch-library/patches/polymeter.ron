@@ -21,7 +21,7 @@ Patch(
     metadata: Metadata(
         name: "Polymeter",
         description: "Four rows of 16, 5, 7, and 12 steps play a kick, a bass line, its filter, and a hat, drifting apart and meeting again after 105 bars.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["rhythm", "sequencer"],
         license: "CC0-1.0",
         self_playing: true,

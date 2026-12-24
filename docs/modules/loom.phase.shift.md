@@ -1,6 +1,6 @@
 # Phase Shift
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Moves a phase along its cycle, at the same speed. Put it before a Phase Trigger to fire at a chosen point.
 
@@ -37,7 +37,7 @@ Moves a phase along its cycle, at the same speed. Put it before a Phase Trigger 
 - Phase ring face, with handles on **Offset** (`offset`)
 - Knob: **Offset** (`offset`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # MIDI Note
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Allocates MIDI notes to voices, with pitch bend, pressure, and timbre.
 
@@ -44,13 +44,13 @@ Allocates MIDI notes to voices, with pitch bend, pressure, and timbre.
 - Number: **Voices** (`voices`)
 - Light: **Gate** (`gate`): Lit while a key is held.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 
 Use MIDI Note to play a patch from a keyboard. Voices sets how many notes can overlap. Pitch, gate, velocity, pressure, and timbre travel together as one signal per voice. The modules after it run one copy per voice automatically. At one voice, Legato keeps the gate high while any key is held; Retrigger gives each new note a low gate sample first.
 
-Pitch uses 0.1 per octave with 0 at middle C, and includes pitch bend. Bend Range sets how far a full bend moves ordinary MIDI. Channel picks one MIDI channel, or 0 for all. An announced MPE zone uses its member bend range (48 semitones initially) plus its manager bend (2 semitones initially). Channel 1 follows the lower zone, and channel 16 the upper zone. Pressure and timbre follow each note. Zone announcements survive New and Open; if a device announced before LoomDSP started listening, toggle its MPE mode or reconnect it to announce again.
+Pitch uses 0.1 per octave with 0 at middle C, and includes pitch bend. Bend Range sets how far a full bend moves ordinary MIDI. Channel picks one MIDI channel, or 0 for all. An announced MPE zone uses its member bend range (48 semitones initially) plus its manager bend (2 semitones initially). Channel 1 follows the lower zone, and channel 16 the upper zone. Pressure and timbre follow each note. Zone announcements survive New and Open; if a device announced before Kudelma started listening, toggle its MPE mode or reconnect it to announce again.
 
 Oldest steals the note that started first. Quietest compares the voices on Level, usually patched from an envelope. Without that cable it uses Oldest. The Level feedback cable closes a loop; the compiler reports where it inserts a one-sample delay.
 

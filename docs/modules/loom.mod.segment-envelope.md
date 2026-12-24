@@ -1,6 +1,6 @@
 # Segment Envelope
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A drawn envelope that a gate plays over a set length, holding at a point or looping between two while the gate is high.
 
@@ -41,7 +41,7 @@ A drawn envelope that a gate plays over a set length, holding at a point or loop
 - Number: **Length** (`length`)
 - Select: **Length note** (`length_note`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

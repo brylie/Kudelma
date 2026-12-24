@@ -1,6 +1,6 @@
 # Repeater
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Repeats a gate at a set spacing while it is high, or fires a burst of a set count from each rising edge. The first repeat fires on the edge itself.
 
@@ -49,7 +49,7 @@ Repeats a gate at a set spacing while it is high, or fires a burst of a set coun
 - Knob: **Width** (`width`)
 - Light: **Fired** (`fired`): Flashes on each repeat.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

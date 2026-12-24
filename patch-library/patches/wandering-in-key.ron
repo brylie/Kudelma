@@ -17,7 +17,7 @@ Patch(
     metadata: Metadata(
         name: "Wandering in Key",
         description: "A random walk snapped to a scale that changes key every bar.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["generative", "scale", "melody"],
         license: "CC0-1.0",
         self_playing: true,

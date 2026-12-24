@@ -1,6 +1,6 @@
 # All-Pass Stage
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser.
 
@@ -40,7 +40,7 @@ Passes every frequency at the same level and shifts their phase around a chosen 
 - Knob: **Frequency** (`frequency`)
 - Knob: **Resonance** (`resonance`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # Pitch Math
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Moves a pitch by scale steps, octaves, semitones, or a ratio, adds a second pitch, and gives a pair spread around it.
 
@@ -49,7 +49,7 @@ Moves a pitch by scale steps, octaves, semitones, or a ratio, adds a second pitc
 - Number: **Ratio bottom** (`ratio_bottom`)
 - Knob: **Spread** (`spread`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

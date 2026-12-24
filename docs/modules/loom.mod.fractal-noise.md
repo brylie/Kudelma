@@ -1,6 +1,6 @@
 # Fractal Noise
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Smooth random curves in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge.
 
@@ -38,7 +38,7 @@ Smooth random curves in layers, each twice as fast and half as tall as the last.
 - Knob: **Rate** (`rate`)
 - Number: **Layers** (`layers`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

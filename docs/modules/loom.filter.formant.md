@@ -1,6 +1,6 @@
 # Formant
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A few resonant peaks spread evenly around a centre frequency, for the coloured, vowel-like body of a voice. The center input adds pitch: each +0.1 raises every peak one octave.
 
@@ -45,7 +45,7 @@ A few resonant peaks spread evenly around a centre frequency, for the coloured, 
 - Knob: **Depth** (`depth`)
 - Knob: **Resonance** (`resonance`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

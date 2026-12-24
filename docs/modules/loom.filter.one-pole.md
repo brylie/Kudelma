@@ -1,6 +1,6 @@
 # One-Pole
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
 
@@ -39,7 +39,7 @@ A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs
 - Response curve face, with handles on **Cutoff** (`cutoff`)
 - Knob: **Cutoff** (`cutoff`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

@@ -1,6 +1,6 @@
 # Mid/Side Split
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Turns a stereo cable into its mid part, what both sides share, and its side part, how they differ.
 
@@ -28,7 +28,7 @@ Turns a stereo cable into its mid part, what both sides share, and its side part
 
 None.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

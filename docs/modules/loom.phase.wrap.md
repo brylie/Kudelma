@@ -1,6 +1,6 @@
 # Phase Wrap and Fold
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold turns back at the edges.
 
@@ -36,7 +36,7 @@ Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold t
 - Number line face
 - Select: **Mode** (`mode`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

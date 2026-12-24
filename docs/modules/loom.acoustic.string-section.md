@@ -1,6 +1,6 @@
 # String Section
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Two to twelve bowed strings that play one part, each a whole instrument with a player of its own. It costs as much as that many Bowed Strings.
 
@@ -63,7 +63,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 - Knob: **Vibrato** (`vibrato`)
 - Number: **Seed** (`seed`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## How it plays
 

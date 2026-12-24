@@ -1,6 +1,6 @@
 # Automaton
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Plays a row of steps as gates, and each time round grows the next row from it by a rule over each step and its two neighbours. Some rules give order, some look random, and some build moving shapes.
 
@@ -49,7 +49,7 @@ Plays a row of steps as gates, and each time round grows the next row from it by
 - Select: **Source** (`source`)
 - Knob: **Length** (`length`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

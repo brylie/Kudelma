@@ -1,6 +1,6 @@
 # Voronoi Field
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A plane divided into cells around seed points that wander. A probe reads which cell it is in and how far it is from the edge, and fires a trigger when it crosses into another cell.
 
@@ -43,7 +43,7 @@ A plane divided into cells around seed points that wander. A probe reads which c
 - Number: **Seeds** (`seeds`)
 - Light: **Cross** (`cross`): Flashes each time the probe crosses into another cell.
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 ## When to use it
 
 Picture a map of a few countries whose borders slowly shift. **Cell** says which country the probe stands in, as a step from 0 to 1, so it makes a short set of values to turn into notes. **Edge** says how far the probe is from the nearest border: it falls to 0 just as the probe crosses, so it makes a smooth swell between the steps. **Cross** fires at each border.

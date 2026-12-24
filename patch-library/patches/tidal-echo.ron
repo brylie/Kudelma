@@ -6,8 +6,8 @@
 // Open the Tidal Echo tile to follow the loop. The band-pass signal goes
 // into Mixer In 1. The mixer sends a copy to Delay Line, which returns to
 // In 2. Each trip repeats the sound at a lower level. The Feedback control
-// tops out below unity. LoomDSP inserts one sample of delay on the dashed
-// return cable to schedule the loop. Use loom check to locate it in text.
+// tops out below unity. Kudelma inserts one sample of delay on the dashed
+// return cable to schedule the loop. Use kudelma check to locate it in text.
 //
 // To build a reusable effect like this, assign an LFO to the filter's
 // Cutoff, then group the filter, mixer, and delay with Cmd+G or Ctrl+G.
@@ -18,7 +18,7 @@ Patch(
     metadata: Metadata(
         name: "Tidal Echo",
         description: "A resonant echo you can play from a three-control sub-patch.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["delay", "feedback", "sub-patch"],
         license: "CC0-1.0",
         self_playing: true,

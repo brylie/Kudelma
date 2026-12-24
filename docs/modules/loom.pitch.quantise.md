@@ -1,6 +1,6 @@
 # Pitch Quantiser
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Snaps a pitch to the nearest note of a scale, and pulses when the note changes.
 
@@ -40,7 +40,7 @@ Snaps a pitch to the nearest note of a scale, and pulses when the note changes.
 - Select: **Scale** (`scale`)
 - Step grid: **Scale notes** (`scale`), lanes Own scale
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

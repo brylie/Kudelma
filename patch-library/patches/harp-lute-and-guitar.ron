@@ -17,7 +17,7 @@ Patch(
     metadata: Metadata(
         name: "Harp, lute, and guitar",
         description: "A harp breaks the chords, a guitar strums them, and a lute sings over both. Every string is calculated as it is plucked.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "harp", "guitar", "lute", "chords"],
         license: "CC0-1.0",
         self_playing: true,

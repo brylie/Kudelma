@@ -15,7 +15,7 @@ Patch(
     metadata: Metadata(
         name: "Kalimba machine",
         description: "A calculated kalimba and shaker play with a synthesised bass and a tape echo, in a swung groove.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "hybrid", "kalimba", "groove", "synth-bass"],
         license: "CC0-1.0",
         self_playing: true,

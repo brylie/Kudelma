@@ -1,6 +1,6 @@
 # Brownian
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 A particle that wanders smoothly between two walls: random pushes move it, and drag slows it. The seed makes it repeatable.
 
@@ -39,7 +39,7 @@ A particle that wanders smoothly between two walls: random pushes move it, and d
 - Knob: **Speed** (`speed`)
 - Knob: **Glide** (`glide`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

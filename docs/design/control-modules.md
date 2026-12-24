@@ -9,7 +9,7 @@ Small modules that turn one kind of control signal into another: the Slope Detec
 - **Background:** [Triggers and gates](../learn/triggers-and-gates.md), [Phase and cycles](../learn/phase-and-cycles.md).
 - **Prior art:** none named. Each module is designed from its purpose and the sources given in its section.
 - **Issues:** [#1009](https://github.com/brylie/LoomDSP/issues/1009).
-- **Code:** `crates/loom-modules/src/env/slope.rs`, `logic/value_stack.rs`, and `logic/bits.rs`.
+- **Code:** `crates/kudelma-modules/src/env/slope.rs`, `logic/value_stack.rs`, and `logic/bits.rs`.
 
 ## Goal
 

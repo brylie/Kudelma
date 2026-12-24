@@ -1,6 +1,6 @@
 # Phase Mirror
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Runs a phase forward in the first half of its cycle and backward in the second, at twice the speed.
 
@@ -33,7 +33,7 @@ None.
 
 - Phase ring face
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

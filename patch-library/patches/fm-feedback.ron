@@ -1,7 +1,7 @@
 // Feedback FM: the sine output modulates its own pitch.
 // This is a cycle with no explicit delay, so the engine inserts a
 // one-sample delay automatically and runs the loop one sample at a time.
-// Run `loom check` on this file to see where the delay goes.
+// Run `kudelma check` on this file to see where the delay goes.
 // Turn the Scale's factor up and the tone turns to noise. Why: docs/learn/feedback-fm.md
 // The knob stops at 0.1. Widen its range in the inspector, up to 10, to reach noise.
 Patch(
@@ -9,7 +9,7 @@ Patch(
     metadata: Metadata(
         name: "FM feedback",
         description: "A sine that modulates its own pitch. Turn up the feedback and the tone turns to noise.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["fm", "feedback", "basics"],
         license: "CC0-1.0",
     ),

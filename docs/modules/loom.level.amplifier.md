@@ -1,6 +1,6 @@
 # Amplifier
 
-<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+<!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
 Scales a signal by a control signal, with a linear or exponential response.
 
@@ -38,7 +38,7 @@ Scales a signal by a control signal, with a linear or exponential response.
 - Select: **Response** (`response`)
 - Knob: **Gain** (`gain`)
 
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 

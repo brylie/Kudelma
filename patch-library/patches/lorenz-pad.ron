@@ -14,7 +14,7 @@ Patch(
     metadata: Metadata(
         name: "Lorenz pad",
         description: "A saw pad whose colour and place follow Lorenz's attractor through a rotating Matrix, with a harmonic tremolo, a phaser, and a shimmer reverb.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["pad", "chaos", "modulation", "showcase"],
         license: "CC0-1.0",
         self_playing: true,
@@ -25,7 +25,7 @@ Patch(
             metadata: Metadata(
                 name: "Harmonic tremolo",
                 description: "The lows and the highs swing in turn, one up while the other is down: a softer, phasey tremolo.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [

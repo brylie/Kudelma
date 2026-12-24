@@ -15,7 +15,7 @@ Patch(
     metadata: Metadata(
         name: "Spring Twang",
         description: "A short guitar-like line through a bouncing spring.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["reverb", "spring", "generative"],
         license: "CC0-1.0",
         self_playing: true,
