@@ -13,7 +13,7 @@ Instruments calculated as they are played, with no recordings. One type is one f
 | MT-ACOUS-05 | Flutes | A jet of air across an edge, driven by breath: flutes, whistles, pan pipes. | Seed | M4 | FR-LIB-32 | Planned |
 | MT-ACOUS-06 | Brass | Lips on a tube, with breath, lip tension, and mutes: trumpets, horns, trombones, tubas. | Seed | M4 | FR-LIB-32 | Planned |
 | MT-ACOUS-07 | Drums | A skin over air, struck by a hand, a stick, a mallet, or a kick drum's beater, with a pitch that falls after a hard hit. | Seed | M4 | FR-LIB-32 | Built (`loom.acoustic.drum`, [Drum](../../design/drum.md)) |
-| MT-ACOUS-08 | Shaken and scraped | Many small hits that die away: shakers, rattles, scrapers. | Seed | M4 | FR-LIB-32 | Built (`loom.acoustic.shaker-and-scraper`, [Shaker and Scraper](../../design/shaker-and-scraper.md)) |
+| MT-ACOUS-08 | Shaken | Many small hits that die away: maracas, shakers, tambourines, sleigh bells, rattles. | Seed | M4 | FR-LIB-32 | Built (`loom.acoustic.shaker`, [Shaker](../../design/shaker.md)) |
 | MT-ACOUS-09 | Struck strings | Strings struck by hammers, which ring together while a pedal is down: pianos, cimbaloms, dulcimers. | | M4 | FR-LIB-32 | Idea |
 | MT-ACOUS-10 | Free reeds and organ pipes | Reeds that set their own pitch, and pipes in ranks: accordions, harmonicas, organs. | Seed | M4 | FR-LIB-32 | Idea |
 | MT-ACOUS-11 | Buzzing and sympathetic strings | Strings that touch their bridge, or ring because others do: tanpura, sitar, hurdy-gurdy. | | M4 | FR-LIB-32 | Idea |
@@ -21,3 +21,4 @@ Instruments calculated as they are played, with no recordings. One type is one f
 | MT-ACOUS-13 | Gongs, cymbals, and steel pans | Metal that grows brighter after a hard hit, as its parts pass energy to each other. | Seed | M4 | FR-LIB-32 | Built in part (`loom.acoustic.cymbal`, [Cymbal](../../design/cymbal.md)): the hi-hat. Ride, crash, gongs and steel pans are not built. |
 | MT-ACOUS-14 | Voices | Sung vowels, alone or as a choir. | Seed | M4 | FR-LIB-32 | Idea |
 | MT-ACOUS-15 | Electric strings and tines | A string or a tine heard through a pickup: electric guitars, basses, and pianos. | | M4 | FR-LIB-32 | Idea |
+| MT-ACOUS-16 | Scraped | Something that crosses ridges: güiro, washboard, ratchet. | Seed | M4 | FR-LIB-32 | Idea. A first güiro was built and then taken out before 0.1, because it did not sound good enough ([what we learned](../../research/2026-12-24-guiro-taken-out.md)). |

@@ -75,24 +75,9 @@
     "source": "https://versilian-studios.com/vcsl/"
   },
   {
-    "id": "vcsl-guiro",
-    "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Struck Idiophones/Guiro/Guiro_Med_rr1_Mid.wav",
-    "module": "shaker-and-scraper",
-    "voice": "Güiro",
-    "key": 60,
-    "dynamic": "medium scrape",
-    "sha256": "b32a7fd5b8a9971ebe85313df3e7be72134c2c1eaf243d21a28dc48b77deb44c",
-    "split": "reference",
-    "credit": "Versilian Community Sample Library",
-    "date": "2026-12-20",
-    "terms": "https://versilian-studios.com/vcsl/",
-    "catalogue": "https://versilian-studios.com/vcsl/",
-    "source": "https://versilian-studios.com/vcsl/"
-  },
-  {
     "id": "vcsl-shaker",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Struck Idiophones/Shaker, Large/LShaker_Shake1D_rr2_Mid.wav",
-    "module": "shaker-and-scraper",
+    "module": "shaker",
     "voice": "Shaker",
     "key": 60,
     "dynamic": "large shaker downstroke",
@@ -107,7 +92,7 @@
   {
     "id": "vcsl-sleigh-bells",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Struck Idiophones/Sleigh Bells/sleighbell1_shake1.wav",
-    "module": "shaker-and-scraper",
+    "module": "shaker",
     "voice": "Sleigh bells",
     "key": 60,
     "dynamic": "shake",
@@ -122,7 +107,7 @@
   {
     "id": "vcsl-tambourine",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Shake_rr1_Mid.wav",
-    "module": "shaker-and-scraper",
+    "module": "shaker",
     "voice": "Tambourine",
     "key": 60,
     "dynamic": "shake",

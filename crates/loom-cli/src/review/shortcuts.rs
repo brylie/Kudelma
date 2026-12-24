@@ -89,7 +89,7 @@ pub fn journeys(tour: &mut Tour) -> Result<()> {
         };
         // The dry tour's fourth sound is the maracas, as it was from the start.
         let dry = if name == "Snare drum" { "Maracas" } else { name };
-        let prefix = if dry == "Maracas" { "shaker-and-scraper" } else { family };
+        let prefix = if dry == "Maracas" { "shaker" } else { family };
         let (sound, source) = read_audio(&tour.folder.join(format!("{prefix}-{}.wav", slug(dry))), false, false)?;
         let seconds = if family == "bowed-string" || family == "string-section" {
             7
@@ -206,7 +206,7 @@ pub fn alternative(report: &mut Report, source: &Path, original: &Sound, meta: &
             "\"instrument\": \"Violin\", \"bow_length\": \"Endless\"",
             "Endless",
         ),
-        "shaken-groove" => ("\"level3\": 0.333", "\"level3\": 0.1", "Lower güiro"),
+        "shaken-groove" => ("\"level3\": 0.8", "\"level3\": 0.25", "Lower shaker"),
         _ => return Ok(()),
     };
     let text = std::fs::read_to_string(source)?;

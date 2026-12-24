@@ -91,8 +91,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(acoustic::DRUM, "seed"),
             // The hiss of the plates (cymbal.md, Controls).
             param!(acoustic::CYMBAL, "seed"),
-            // The hits of the beads and the stick (shaker-and-scraper.md, Controls).
-            param!(acoustic::SHAKER_AND_SCRAPER, "seed"),
+            // The hits of the beads (shaker.md, Controls).
+            param!(acoustic::SHAKER, "seed"),
             // The noise of the hair, and the players (bowed-string.md, Controls).
             param!(acoustic::BOWED_STRING, "seed"),
             param!(acoustic::STRING_SECTION, "seed"),

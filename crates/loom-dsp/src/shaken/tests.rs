@@ -1,4 +1,4 @@
-//! The shaken and scraped instruments against their tables and their promises.
+//! The shaken instruments against their tables and their promises.
 //! The lab measures their sound.
 
 use super::*;
@@ -56,12 +56,10 @@ fn every_table_fits() {
     for instrument in Instrument::ALL {
         let kind = instrument.kind();
         assert!(kind.modes.len() <= MODES, "{instrument:?}");
-        assert_eq!(instrument.is_scraped(), kind.hits[1] == 0.0, "{instrument:?}");
         assert_eq!(kind.thump > 0.0, instrument == Instrument::Tambourine);
         let lowest = kind.modes.iter().take(SKIN).map(|mode| mode.0).fold(f32::MAX, f32::min);
         assert_eq!(lowest < 500.0, kind.thump > 0.0, "{instrument:?}");
     }
-    assert_eq!(SHAKEN.iter().filter(|one| one.is_scraped()).count(), 0);
 }
 
 /// Half of the knob is the usual number of beads, and the ends are the ends.
@@ -184,52 +182,6 @@ fn the_end_of_the_gate_is_the_stroke_back() {
     }
 }
 
-/// Each notch knocks the stick once, and it stops at the end of the notches,
-/// when the face shows it at the right.
-#[test]
-fn the_stick_passes_every_notch() {
-    let mut stick = Shaken::new(RATE, 1);
-    let settings = Settings {
-        stroke: 0.5,
-        ..Settings::usual(Instrument::Guiro)
-    };
-    let (mut knocks, mut last, mut end, mut farthest) = (0, 0.0, 0, 0.0);
-    for i in 0..48_000 {
-        let play = Play {
-            gate: true,
-            strike: (i == 0).then_some(1.0),
-            ..Play::default()
-        };
-        let _ = stick.tick(&settings, play);
-        if stick.stick.passed < last {
-            knocks += 1;
-            end = i;
-        }
-        last = stick.stick.passed;
-        farthest = stick.place().max(farthest);
-    }
-    // 0.25 m of notches 5 mm apart, at 0.5 m/s. The stick slides a little before
-    // it comes to rest.
-    assert!((50..=52).contains(&knocks), "{knocks} knocks");
-    assert!((0.48..0.58).contains(&(end as f32 / RATE)), "{end}");
-    assert!((stroke_for(0.5) - 0.5).abs() < 1e-6);
-    assert!(farthest > 0.99);
-    assert_eq!(stick.place(), 0.5, "then it is back in the hand");
-}
-
-/// The end of the gate stops the stick on its way.
-#[test]
-fn letting_go_stops_the_stick() {
-    let mut stick = Shaken::new(RATE, 1);
-    let settings = Settings::usual(Instrument::Guiro);
-    let _ = struck(&mut stick, &settings, 9600);
-    assert!(stick.swing() > 0.9);
-    (0..9600).for_each(|_| {
-        let _ = stick.tick(&settings, Play::default());
-    });
-    assert!(stick.swing() < 1e-3 && stick.place() == 0.5);
-}
-
 /// One seed gives one sound, and another gives another.
 #[test]
 fn the_seed_picks_the_hits() {
@@ -249,8 +201,8 @@ fn the_seed_picks_the_hits() {
 #[test]
 fn a_changed_instrument_is_a_new_one() {
     for (from, to) in [
-        (Instrument::SleighBells, Instrument::Guiro),
-        (Instrument::Guiro, Instrument::Tambourine),
+        (Instrument::SleighBells, Instrument::Shaker),
+        (Instrument::Shaker, Instrument::Tambourine),
     ] {
         let mut used = Shaken::new(RATE, 1);
         let before = struck(&mut used, &Settings::usual(from), 3000);
@@ -278,7 +230,7 @@ fn everything_comes_to_rest() {
         });
         assert_eq!(shaken.hand.speed, 0.0, "{instrument:?}");
         assert_eq!([shaken.beads.thrown, shaken.beads.energy], [0.0; 2], "{instrument:?}");
-        assert_eq!([shaken.stick.speed, shaken.swing()], [0.0; 2], "{instrument:?}");
+        assert_eq!(shaken.swing(), 0.0, "{instrument:?}");
         assert!((0..MODES).all(|k| shaken.ring.height(k) == 0.0), "{instrument:?}");
     }
 }
@@ -344,8 +296,7 @@ fn extremes_stay_in_range() {
                         hardness,
                         beads: 1.0,
                         settling: 4.0,
-                        stroke: 2.0,
-                        ..Settings::usual(instrument)
+                        instrument,
                     };
                     let mut shaken = Shaken::new(RATE, seed);
                     let mut sound = swung(&mut shaken, &settings, 10.0, 1.0, 0.6);
