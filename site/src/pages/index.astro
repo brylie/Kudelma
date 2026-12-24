@@ -9,7 +9,7 @@ import { modules } from "../lib/modules.js";
 import featured from "../lib/featured.json";
 
 const base = import.meta.env.BASE_URL;
-const repo = "https://github.com/brylie/LoomDSP";
+const repo = "https://github.com/brylie/Kudelma";
 const docs = `${repo}/blob/main/docs`;
 const live = detail(featured.player.stem);
 const gallery = featured.gallery.map((stem) => {
@@ -32,6 +32,7 @@ const gallery = featured.gallery.map((stem) => {
         <a href={`${base}library/`}>{index().patches.length} patches</a>
         <a href={`${repo}/blob/main/LICENSE`}>Free · Apache 2.0</a>
       </div>
+      <p class="hint name"><i lang="fi">Kudelma</i> is Finnish for something woven, like the cables in a patch. Say KOO-del-ma.</p>
     </div>
     <Player stem={live.stem} name={live.name} controls={featured.player.controls} />
   </section>

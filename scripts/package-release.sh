@@ -86,7 +86,13 @@ windows)
     cp "$target/kudelma-app.exe" "$target/kudelma.exe" "$stage/"
     first_launch="Double-click kudelma-app.exe.
 Windows may show \"Windows protected your PC\" because this build is not
-signed yet. Choose More info, then Run anyway."
+signed yet. Choose More info, then Run anyway. If Smart App Control is on,
+Windows can block the app. Please leave your protection on, and wait for a
+signed build.
+
+This Windows version is experimental. Nobody on the project has a Windows
+computer, so please tell us how it works for you:
+https://github.com/brylie/Kudelma/issues"
     ;;
 linux)
     cp "$target/kudelma-app" "$target/kudelma" "$stage/"
@@ -129,8 +135,8 @@ or click "Hold note" in the toolbar, and turn the filter's Cutoff knob.
 
 More help
 ---------
-Getting started: https://github.com/brylie/LoomDSP/blob/main/docs/guide/getting-started.md
-Source and issues: https://github.com/brylie/LoomDSP
+Getting started: https://github.com/brylie/Kudelma/blob/main/docs/guide/getting-started.md
+Source and issues: https://github.com/brylie/Kudelma
 Licence: Apache-2.0 (see LICENSE)
 TEXT
 fi
