@@ -124,6 +124,46 @@ fn surface_lights(graph: &kudelma_core::Graph, hierarchy: &kudelma_patch::Hierar
         .collect()
 }
 
+/// Whether the light `light`, reading `module`, steps as a playing step does
+/// rather than fading. A light on a surface is under the surface's widget,
+/// not one of the inner module's: of those, a grid's turn steps. On a
+/// module's own panel, a contour's place and its voices step (module-faces.md,
+/// One voice), and so do a lamp column's lit port, a step grid's playing
+/// step, a ring, and a crossing grid's turn (panel-widgets.md, Crossing grid).
+fn steps(
+    graph: &kudelma_core::Graph,
+    hierarchy: &kudelma_patch::Hierarchy,
+    light: lights::Light,
+    module: ModuleId,
+) -> bool {
+    let surface = ModuleId(light.0);
+    if module != surface && light.1 != lights::TEXTS {
+        let map = hierarchy.surface_map(surface);
+        return map
+            .item(light.1)
+            .is_some_and(|item| hierarchy.grid_at(graph, surface, item).is_some());
+    }
+    let Some(w) = graph
+        .node(module)
+        .and_then(|node| node.descriptor.panel.widgets.get(light.1))
+    else {
+        return false;
+    };
+    let contour = w.face_spec().is_some_and(|face| {
+        matches!(
+            face.draws,
+            kudelma_core::FaceDraw::Contour(_) | kudelma_core::FaceDraw::Bar(_) | kudelma_core::FaceDraw::Lamps(_)
+        )
+    });
+    contour
+        || matches!(
+            w.kind,
+            kudelma_core::WidgetKind::Grid { .. }
+                | kudelma_core::WidgetKind::Ring { .. }
+                | kudelma_core::WidgetKind::Crossings { .. }
+        )
+}
+
 impl App {
     /// The lights on screen and where their values live, with the reader of
     /// this engine's table, or `None` when there are none.
@@ -276,40 +316,7 @@ impl App {
                     _ if light.1 == lights::TEXTS => source.now(),
                     _ => source,
                 };
-                // A light on a surface is under the surface's widget, not
-                // one of the inner module's: of those, a grid's turn steps.
-                let surface = ModuleId(light.0);
-                let on_surface = module != surface && light.1 != lights::TEXTS;
-                let playing = if on_surface {
-                    let map = hierarchy.surface_map(surface);
-                    map.item(light.1)
-                        .is_some_and(|item| hierarchy.grid_at(graph, surface, item).is_some())
-                } else {
-                    graph
-                        .node(module)
-                        .and_then(|node| node.descriptor.panel.widgets.get(light.1))
-                        .is_some_and(|w| {
-                            // A contour's place and its voices step as a
-                            // playing step does (module-faces.md, One voice),
-                            // and so do a lamp column's lit port and a crossing
-                            // grid's turn (panel-widgets.md, Crossing grid).
-                            let contour = w.face_spec().is_some_and(|face| {
-                                matches!(
-                                    face.draws,
-                                    kudelma_core::FaceDraw::Contour(_)
-                                        | kudelma_core::FaceDraw::Bar(_)
-                                        | kudelma_core::FaceDraw::Lamps(_)
-                                )
-                            });
-                            contour
-                                || matches!(
-                                    w.kind,
-                                    kudelma_core::WidgetKind::Grid { .. }
-                                        | kudelma_core::WidgetKind::Ring { .. }
-                                        | kudelma_core::WidgetKind::Crossings { .. }
-                                )
-                        })
-                };
+                let playing = steps(graph, hierarchy, light, module);
                 Some(lights::Entry {
                     light,
                     source,
