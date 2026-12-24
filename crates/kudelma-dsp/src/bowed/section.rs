@@ -182,6 +182,10 @@ struct Own {
     here: f32,
     /// How many notes they have started.
     notes: u32,
+    /// How many samples late they hear what is told now. It may shrink at once,
+    /// but grows by at most a sample in each sample, so they never hear a moment
+    /// twice: a wider spread holds what they hear until it is wide enough.
+    lag: f32,
 }
 
 /// What drifts slowly in one player, and how far into a lean they are.
@@ -349,6 +353,7 @@ impl Own {
             step: 0.0,
             here: 0.0,
             notes: 0,
+            lag: 0.0,
         }
     }
 
@@ -361,6 +366,7 @@ impl Own {
             step: self.step,
             here: self.here,
             notes: self.notes,
+            lag: self.lag,
             ..other
         };
     }
@@ -600,7 +606,13 @@ impl Section {
                 continue;
             }
             // A note that leans spreads the players further, up to twice as far.
-            let late = (state.latest * (1.0 + state.now.deep) * difference * own.late) as usize;
+            let lag = state.latest * (1.0 + state.now.deep) * difference * own.late;
+            own.lag = if new || own.here == 0.0 || lag <= own.lag {
+                lag
+            } else {
+                (own.lag + 1.0).min(lag)
+            };
+            let late = own.lag as usize;
             let told = self.told[state.write.wrapping_sub(late) & mask];
             if own.here == 0.0 && !new {
                 // Whoever joins takes their seat with a still string, and hears

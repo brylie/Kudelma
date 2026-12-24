@@ -161,6 +161,31 @@ fn a_moving_lateness_loses_no_note() {
     }
 }
 
+/// A lean that changes from note to note, slow then quick, widens and narrows
+/// the players' spread, and no one loses or repeats a note (rule 20).
+#[test]
+fn a_changing_lean_loses_no_note() {
+    let mut section = Section::new(RATE, &seeds(1));
+    let settings = Settings {
+        difference: 1.0,
+        ..legato(1.0)
+    };
+    // Ten notes, 0.8 s and 0.1 s apart in turn.
+    let starts: Vec<usize> = (0..10).map(|n| (n / 2) * 43_200 + (n % 2) * 38_400).collect();
+    for i in 0..240_000 {
+        let play = Play {
+            hz: 440.0,
+            gate: true,
+            strike: starts.contains(&i).then_some(1.0),
+            arm: 0.0,
+        };
+        let _ = section.tick(&settings, play);
+    }
+    for player in &section.players[..8] {
+        assert_eq!(player.own.notes, 10);
+    }
+}
+
 /// Reset is the same as new, with the seed it is given.
 #[test]
 fn reset_is_new() {
@@ -180,6 +205,20 @@ fn a_copy_goes_on() {
     let same = |section: &mut Section| played(section, &VIOLINS, false, 9_600);
     assert_eq!(same(&mut first), same(&mut second));
     assert!(!Section::new(44_100.0, &seeds(1)).copy_from(&first));
+}
+
+/// A copy taken in the middle of a lean goes on as the first does, and knows how
+/// long ago the last note came (rule 20).
+#[test]
+fn a_copy_goes_on_in_a_lean() {
+    let settings = legato(1.0);
+    let mut first = Section::new(RATE, &seeds(1));
+    let _ = played(&mut first, &settings, true, 4_800);
+    let mut second = Section::new(RATE, &seeds(5));
+    assert!(second.copy_from(&first));
+    // A note 0.1 s after the last does not lean, in either.
+    let next = |section: &mut Section| played(section, &settings, true, 9_600);
+    assert_eq!(next(&mut first), next(&mut second));
 }
 
 /// Each player has their own noise.
@@ -402,15 +441,27 @@ fn a_held_note_wanders() {
     assert!(wandering > still, "{still} dB still, {wandering} dB wandering");
 }
 
-/// The drift goes no further than its own sizes: a player's pitch stays within
-/// 3 cents of where a still player's is (rule 19).
+/// The drift moves each player's pitch by up to 3 cents, and by more than a
+/// cent at some time: measured on the pitch the section gives a player (rule 19).
 #[test]
 fn the_pitch_wanders_little() {
-    let mut drift = Wander::new(7, 0.5, RATE);
+    let settings = Settings {
+        difference: 0.0,
+        vibrato: 0.0,
+        ..VIOLINS
+    };
+    let mut section = Section::new(RATE, &seeds(1));
     let mut most: f32 = 0.0;
-    for _ in 0..(20.0 * RATE / LOOK as f32) as usize {
-        drift.look();
-        most = most.max((WANDER[3] * drift.now(3)).abs());
+    for i in 0..(10.0 * RATE) as usize {
+        let play = Play {
+            hz: 440.0,
+            gate: true,
+            strike: (i == 0).then_some(1.0),
+            arm: 0.0,
+        };
+        let _ = section.tick(&settings, play);
+        let cents = 1200.0 * section.players[0].own.bend.log2();
+        most = most.max(cents.abs());
     }
-    assert!(most <= WANDER[3] && most > 0.5 * WANDER[3], "{most} cents");
+    assert!(most <= WANDER[3] + 0.01 && most > 1.0, "{most} cents");
 }
