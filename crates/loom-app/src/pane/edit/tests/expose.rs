@@ -11,6 +11,8 @@ use loom_patch::arrange::PanelPart;
 use loom_ui::paint::testing::Painted;
 use loom_ui_core::Cursor;
 
+mod grid;
+
 /// The SVF tile on the canvas: its Cutoff and Resonance are exposed.
 const SVF: u32 = 2;
 /// The Transport tile on the canvas: nothing on it is exposed.

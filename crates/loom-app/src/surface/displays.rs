@@ -117,7 +117,12 @@ pub fn mark_exposed(
 ) {
     let widgets = descriptor.panel.widgets.iter().zip(panel.widgets.iter_mut());
     for (index, (widget, view)) in widgets.enumerate() {
-        let item = if widget.is_control() {
+        let item = if widget.crossing_spec().is_some() {
+            // A crossing grid is exposed whole, never as the first level
+            // it is bound to (sub-patches.md, Exposing a whole crossing
+            // grid).
+            None
+        } else if widget.is_control() {
             Some(ItemRef::param(widget.bind()))
         } else {
             loom_patch::shown_item(descriptor, widget)
@@ -267,7 +272,7 @@ pub fn surface_display<'a>(
     let name = match shown.kind {
         ItemKind::Display => d.displays.iter().map(|v| v.name).find(|name| *name == shown.name)?,
         ItemKind::Output => d.outputs.iter().map(|p| p.name).find(|name| *name == shown.name)?,
-        ItemKind::Param => return None,
+        ItemKind::Param | ItemKind::Grid => return None,
     };
     let widget = match hierarchy.shown_kind(graph, instance, item) {
         WidgetKind::Light => Widget::light(0, 0, name),

@@ -47,6 +47,7 @@ pub use arrange::RemovedParts;
 pub mod behind;
 mod collapse;
 mod exposed;
+mod grids;
 pub use exposed::{ItemIndex, shown_item};
 mod library;
 mod links;
@@ -722,11 +723,18 @@ struct Level {
     midi: Vec<PatchMidiMapping>,
 }
 
-/// The definition-side value and range of each exposed parameter. Through
-/// a slot, they are the part's, under the part's own name.
-fn defaults_of(definition: &SubPatch, registry: &Registry) -> BTreeMap<(u32, String), Stored> {
+/// The definition-side value and range of each parameter that the
+/// definition of the instance `module` exposes, with each grid opened into
+/// its parts. `table` is the patch's definitions. Through a slot, they are
+/// the part's, under the part's own name.
+fn defaults_of(
+    definition: &SubPatch,
+    table: &BTreeMap<String, SubPatch>,
+    module: &PatchModule,
+    registry: &Registry,
+) -> BTreeMap<(u32, String), Stored> {
     let mut defaults = BTreeMap::new();
-    for exposed in &definition.exposed {
+    for exposed in &grids::of_instance(registry, definition, table, module) {
         let Some(through) = exposed.param() else { continue };
         let Some(member) = definition.modules.iter().find(|m| m.id == exposed.module) else {
             continue;

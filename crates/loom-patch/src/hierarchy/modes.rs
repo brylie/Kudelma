@@ -432,6 +432,7 @@ impl Hierarchy {
                 module: member_lid,
                 item: e.outward(),
                 range: None,
+                grid: None,
             })
             .collect();
         definition.defaults = values
@@ -497,6 +498,7 @@ impl Hierarchy {
                     module: through.module,
                     item: through.item.clone(),
                     range: through.range.or(e.range),
+                    grid: None,
                 })
             })
             .collect();

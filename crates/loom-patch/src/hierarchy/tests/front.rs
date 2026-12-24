@@ -354,6 +354,7 @@ fn many_items_of_one_sub_patch_are_looked_up_once() {
             module: 1,
             item: ItemRef::param("cutoff"),
             range: None,
+            grid: None,
         })
         .collect();
     let (definition, _) = SubPatch::from_patch(&inner, &loom_modules::registry(), None);
@@ -368,6 +369,7 @@ fn many_items_of_one_sub_patch_are_looked_up_once() {
             module: 9,
             item: ItemRef::param(format!("Cutoff {n}")),
             range: None,
+            grid: None,
         })
         .collect();
     let (controller, hierarchy) = load(&file);

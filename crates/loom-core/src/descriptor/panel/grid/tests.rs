@@ -1,6 +1,8 @@
 use super::*;
 use crate::descriptor::fixtures::*;
-use crate::descriptor::{DataDefault, DataSlotSpec, DisplayRange, DisplaySpec, LaneKind, ParamSpec, PatternSpec};
+use crate::descriptor::{
+    DataDefault, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, LaneKind, ParamSpec, PatternSpec,
+};
 use crate::{CurveSpec, Panel};
 
 /// A pattern slot named `name` with `lanes` lanes of gates and `steps` steps.

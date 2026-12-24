@@ -113,7 +113,7 @@ pub struct SubPatch {
 
 mod exposed;
 
-pub use exposed::{Exposed, ItemKind, ItemRef};
+pub use exposed::{Exposed, GridOf, ItemKind, ItemRef};
 
 impl SubPatch {
     /// An empty definition called `name`.

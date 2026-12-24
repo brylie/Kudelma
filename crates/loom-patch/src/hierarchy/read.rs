@@ -47,7 +47,7 @@ impl Hierarchy {
     fn read_patch(patch: &Patch, graph: &Graph, ids: FlatIds, registry: &Registry) -> Result<Self, PatchError> {
         let mut hierarchy = Self::with_ids(ids);
         hierarchy.top = Stamped::new(Front {
-            exposed: patch.exposed.clone(),
+            exposed: grids::open(registry, &patch.modules, &patch.subpatches, &patch.exposed, [].iter()),
             panel: patch.panel.as_ref().map(DesignedPanel::unheld),
             group: patch.group,
         });
@@ -117,9 +117,9 @@ impl Hierarchy {
                     key,
                     Definition {
                         metadata: definition.metadata.clone(),
-                        exposed: definition.exposed.clone(),
+                        exposed: grids::of_instance(registry, definition, table, module),
+                        defaults: defaults_of(definition, table, module, registry),
                         panel: definition.panel.as_ref().map(DesignedPanel::unheld),
-                        defaults: defaults_of(definition, registry),
                         library: definition.library.clone(),
                         roles: definition.roles.clone(),
                         modes: ModeSettings::of(definition),

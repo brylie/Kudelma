@@ -182,16 +182,18 @@ pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
             Widget::select(0, 3, "read").wide(7),
             Widget::number(7, 3, "division").wide(4),
             Widget::number(12, 3, "voices").wide(6),
-            Widget::number(2, 6, "seed"),
-            Widget::knob(8, 6, "gate_length"),
-            Widget::light(13, 6, "gate"),
+            Widget::number(3, 6, "seed"),
+            Widget::knob(11, 6, "gate_length"),
+            Widget::light(0, 0, "gate").beside("gate"),
         ],
     ),
     displays: &[DisplaySpec {
         name: "gate",
         label: "Gate",
         description: "Lit while a note plays.",
-        kind: DisplayKind::Level,
+        // A fast rate with a narrow gate can start and end a note inside
+        // one block, so the gate kind latches it.
+        kind: DisplayKind::Gate,
         range: DisplayRange::UNIT,
         text: None,
     }],
@@ -665,6 +667,6 @@ impl Module for Arpeggiator {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = if self.writer.any_high() { 1.0 } else { 0.0 };
+        values[0] = self.writer.take_lit();
     }
 }

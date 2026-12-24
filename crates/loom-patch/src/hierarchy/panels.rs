@@ -299,6 +299,7 @@ impl Hierarchy {
             module: member,
             item: item.clone(),
             range: None,
+            grid: None,
         };
         panel.has_room(&items, &facts(&kinds, level, &new))
     }

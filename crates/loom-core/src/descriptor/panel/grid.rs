@@ -7,7 +7,7 @@
 )]
 
 use super::{Widget, WidgetKind};
-use crate::descriptor::{DataKind, DisplayKind, LaneKind, ModuleDescriptor, PatternSpec};
+use crate::descriptor::{DataKind, LaneKind, ModuleDescriptor, PatternSpec};
 
 /// Most steps a step grid draws across before it scrolls sideways. At two
 /// grid units a step, 16 steps are 480 px at 100% zoom.
@@ -652,7 +652,7 @@ impl ModuleDescriptor {
         }
         if let Some(choice) = spec.one_of {
             if !(self.displays.iter()).any(|d| d.name == choice.display && d.kind.is_latest()) {
-                return Err("the lane a grid draws is a display value of this module, and not a trigger");
+                return Err("the lane a grid draws is a display value of this module, and not a trigger or gate");
             }
             let fits = self
                 .param_index(choice.count)
@@ -695,9 +695,9 @@ impl ModuleDescriptor {
                 let Some(display) = self.displays.iter().find(|d| d.name == playing) else {
                     return Err("a lane's playing step is a display value of this module");
                 };
-                // Reading a trigger takes it, so only the watcher may.
-                if display.kind == DisplayKind::Trigger {
-                    return Err("a lane's playing step cannot be a trigger, because reading one takes it");
+                // Reading a trigger or gate takes its latch, so only the watcher may.
+                if display.kind.latches() {
+                    return Err("a lane's playing step cannot be a trigger or gate, because reading one takes it");
                 }
             }
         }

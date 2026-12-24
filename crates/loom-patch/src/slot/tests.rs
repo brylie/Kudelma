@@ -118,6 +118,7 @@ fn a_definition_fits_a_role_by_port_and_exposed_names() {
         module: 2,
         item: ItemRef::param("time"),
         range: None,
+        grid: None,
     };
     let found = wrong_unit.role_mismatches(&roles::FILTER, &registry, &patch.subpatches);
     assert_eq!(found[0].to_string(), "exposed `cutoff` is in s, not Hz");
@@ -223,6 +224,7 @@ fn an_exposed_slot_parameter_has_the_roles_kind() {
         module: 1,
         item: ItemRef::param("cutoff"),
         range: None,
+        grid: None,
     });
     assert!(
         outer
