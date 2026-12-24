@@ -154,6 +154,30 @@ fn a_slot_can_start_with_its_values_at_full() {
     assert_eq!(silent.for_engine(&spec, 48_000.0), silent);
 }
 
+/// A slot can start with a different value in each step: a missing one is 0,
+/// and only the exact values are the default.
+#[test]
+fn a_slot_can_start_with_values_that_differ() {
+    const LEVELS: &[f32] = &[1.0, 1.0 / 2.0, 1.0 / 3.0];
+    const VALUES: DataKind = DataKind::Pattern(PatternSpec {
+        lanes: &[LaneKind::Values],
+        steps: 4,
+        attributes: false,
+    });
+    let spec = slot_of(VALUES, DataDefault::Values(&[LEVELS]));
+    let SlotData::Pattern(started) = SlotData::Empty.for_engine(&spec, 48_000.0) else {
+        panic!("a slot at its default plays its values");
+    };
+    for step in 0..4 {
+        let expected = LEVELS.get(step).copied().unwrap_or(0.0);
+        assert_eq!(started.step(0, step).value.to_bits(), expected.to_bits(), "step {step}");
+    }
+    let kept = SlotData::Pattern(started.clone());
+    assert_eq!(kept.fitted(&spec).unwrap().value, SlotData::Empty);
+    let full = SlotData::Pattern(Arc::new(Pattern::values(&[&[1.0; 4]])));
+    assert_eq!(full.fitted(&spec).unwrap().value, full);
+}
+
 /// A value of another kind has no place in a slot, and one with too much is
 /// cut to fit, or refused when nobody asked to cut it.
 #[test]

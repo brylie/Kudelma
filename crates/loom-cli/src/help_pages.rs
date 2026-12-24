@@ -509,6 +509,13 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
         // A step grid: its slot, and its lanes in order.
         WidgetKind::Grid { spec } => {
             let slot = slot(d, w.bind());
+            if matches!(spec.layout, loom_core::GridLayout::Bars { .. }) {
+                let one = match spec.unit {
+                    loom_core::GridUnit::Step => "step",
+                    loom_core::GridUnit::Partial => "partial",
+                };
+                return format!("Level bars: {slot}, a bar for each {one}, drawn with a drag");
+            }
             let lanes: Vec<&str> = spec.lanes.iter().map(|lane| lane.label).collect();
             format!("Step grid: {slot}, lanes {}", cell(&lanes.join(", ")))
         }

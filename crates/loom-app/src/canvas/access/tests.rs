@@ -31,6 +31,7 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
             data,
             spoken: Vec::new(),
             first: 0,
+            sounding: None,
         },
     )
 }

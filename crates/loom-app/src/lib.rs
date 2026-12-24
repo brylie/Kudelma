@@ -485,6 +485,13 @@ enum Message {
         lane: usize,
         step: usize,
     },
+    /// Reset every step of a bars grid's slot to its default, from a bar's
+    /// menu: the tile, the grid's widget index, and the lane.
+    GridResetAll {
+        tile: u32,
+        widget: usize,
+        lane: usize,
+    },
     /// Open the typed field on a step grid's value or both cell, from the
     /// cell's menu's "Set value…": the tile, the grid's widget index, the
     /// lane, and the step.
@@ -1080,6 +1087,7 @@ impl Message {
             | Self::ShowModuleHelp(_)
             | Self::ResetClip(_)
             | Self::GridReset { .. }
+            | Self::GridResetAll { .. }
             | Self::GridSetValue { .. }
             | Self::CrossingMenu { .. }
             | Self::ResetCounts(_)
@@ -1660,6 +1668,7 @@ impl App {
             self.session.grid.newest_any(),
             &self.session.lights,
         );
+        self.refresh_sounding();
         self.follow_larger_list();
         self.session.data_widgets.fill_pickers(
             &mut self.session.values,
@@ -2903,6 +2912,12 @@ impl App {
                 // The menu resets the part of the step its grid shows.
                 let shows = self.session.data_widgets.shown(tile, widget);
                 self.grid_edit(tile, widget, &loom_canvas::GridEdit::Reset { lane, step }, false, shows);
+            }
+            Message::GridResetAll { tile, widget, lane } => {
+                self.overlays.close_tile_menu();
+                self.close_slider_gesture();
+                let shows = self.session.data_widgets.shown(tile, widget);
+                self.grid_edit(tile, widget, &loom_canvas::GridEdit::ResetAll { lane }, false, shows);
             }
             Message::GridSetValue {
                 tile,

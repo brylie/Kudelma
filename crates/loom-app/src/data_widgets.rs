@@ -18,6 +18,7 @@ use loom_patch::Hierarchy;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
+mod bars;
 mod curves;
 mod pickers;
 mod playing;
@@ -169,6 +170,7 @@ pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec, 
         layout: match spec.layout {
             loom_core::GridLayout::Rows => loom_canvas::GridLayout::Rows,
             loom_core::GridLayout::Ring => loom_canvas::GridLayout::Ring,
+            loom_core::GridLayout::Bars { width, height } => loom_canvas::GridLayout::Bars { width, height },
             loom_core::GridLayout::Keys if cells.steps == spec.across => loom_canvas::GridLayout::Keys,
             loom_core::GridLayout::Keys => loom_canvas::GridLayout::NoteRow,
         },
@@ -382,8 +384,14 @@ pub(crate) fn grid_data(
                 .collect()
         })
         .collect();
+    let mut lanes: Vec<Vec<GridCell>> = lanes;
+    let gains = match spec.layout {
+        loom_core::GridLayout::Bars { .. } => bars::to_heights(&mut lanes),
+        _ => Vec::new(),
+    };
     GridData {
         lanes,
+        gains,
         chords: shown.chords(crate::chord_words::Form::Written),
         chord_marks: shown.chord_marks(),
         // The Value view: `DataWidgets::refresh` gives the grid's own.
@@ -661,6 +669,7 @@ impl DataWidgets {
             data: views.grid(tile, widget).cloned().unwrap_or_default(),
             spoken: spoken.to_vec(),
             first: views.first(tile, widget),
+            sounding: None,
         }
     }
 

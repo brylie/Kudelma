@@ -48,6 +48,7 @@ mod expose_hint;
 mod face_input;
 mod focus;
 mod frame;
+mod grid_bars;
 mod grid_input;
 mod grid_keys;
 mod grid_scroll;
@@ -78,6 +79,7 @@ pub use curve_keys::{
 pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, GridEdit};
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
+pub use grid_bars::{BARS_GRAB_HINT, BARS_HINT, bar_step};
 pub use grid_input::{
     BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, KEYS_LEARN_HINT,
     VALUE_HINT, VALUE_SCROLL_HINT,

@@ -502,7 +502,12 @@ impl CanvasModel<'_> {
         let lane_view = view.lanes.get(lane)?;
         let cells = data.lanes.get(lane)?;
         let cell = cells.get(step)?;
-        let value = super::cell_value_text(cell.value);
+        let value = if data.is_bars() {
+            let sounding = self.values.and_then(|values| values.grid_sounding(id, widget));
+            crate::bar_says(data, sounding, step)
+        } else {
+            super::cell_value_text(cell.value)
+        };
         let gate = if cell.on { "on" } else { "off" };
         // An attribute view says the attribute; the Value view says
         // what the cell holds.
