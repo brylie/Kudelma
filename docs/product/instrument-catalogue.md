@@ -42,7 +42,7 @@ Hit or pluck them and let go. The player's movement is short, so these are the s
 | A2 | **Tubular bells**, singing bowl, kalimba, celesta | Modes that are not in tune with each other, pairs that beat, a thumb pluck | A1 | E3, E4 |
 | A3 | **Nylon-string guitar**, harp, steel-string guitar, lute, koto, kora | The string, its stiffness and loss, the place and kind of pluck, and a body | A1 | B1, D1, D2, D3, E6 |
 | A4 | **Timpani**, toms, bass drum, snare, frame and hand drums | A skin, pitch that falls after a hard hit, hand and stick strokes, snares | A1 | E4 |
-| A5 | **Maracas**, shaker, tambourine, sleigh bells, güiro | Clouds of small hits, and a scrape that follows a movement | A1 | Breath and bow noise in B1 and C1 |
+| A5 | **Maracas**, shaker, tambourine, sleigh bells | Clouds of small hits | A1 | Breath and bow noise in B1 and C1 |
 
 **Plays together:** a percussion group with guitar and harp.
 
@@ -146,10 +146,15 @@ Steps D3 and E4 are likely to need recent methods, so they need a check first ([
 - **Elsewhere and earlier:** congas, bongos, timbales, surdo, batá, bombo legüero, cajón, pandeiro, cuíca, djembe, dunun, water drum, darbuka, bendir, daf, bodhrán, tabla, mridangam, pakhawaj, ghatam, kanjira, dhol, dholak, taiko, kendhang, log drums.
 - **Techniques:** centre, edge, and rim; stick, brush, mallet, and hand; open, muted, and slapped; rolls, flams, and ruffs; rim shot and side stick; pressure that bends the pitch; snares and buzzing rings; pedal glissando.
 
-### Shaken and scraped (MT-ACOUS-08)
+### Shaken (MT-ACOUS-08)
 
-- Maracas, shakers, shekere, cabasa, sleigh bells, rattles, rainstick, sistrum, güiro, ratchet, vibraslap, hand claps.
-- **Techniques:** single shakes, rolls, swells, long and short scrapes that follow a movement.
+- Maracas, shakers, shekere, cabasa, sleigh bells, rattles, rainstick, sistrum, vibraslap, hand claps.
+- **Techniques:** single shakes, rolls, swells.
+
+### Scraped (MT-ACOUS-16)
+
+- Güiro, washboard, ratchet.
+- **Techniques:** long and short scrapes that follow a movement, in two directions.
 
 ### Struck strings (MT-ACOUS-09)
 

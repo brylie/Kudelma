@@ -1,5 +1,5 @@
 //! The swing of `patch-library/patches/shaken-groove.ron`: a stroke back falls on the
-//! Clock's late sixteenth, and the long scrape is one scrape.
+//! Clock's late sixteenth, and the shaker's long stroke is one stroke.
 
 use crate::common;
 
@@ -57,10 +57,10 @@ fn the_stroke_back_swings_with_the_clock() {
     }
 }
 
-/// The güiro's long scrape covers its three steps without a break, to the swung end
+/// The shaker's long stroke covers its three steps without a break, to the swung end
 /// of the third, and the two short ones follow it.
 #[test]
-fn the_long_scrape_is_one_scrape() {
+fn the_long_stroke_is_one_stroke() {
     let edges = edges("gate3");
     let at = |rising: bool| -> Vec<f32> { edges.iter().filter(|e| e.0 == rising).map(|e| e.1).collect() };
     let (rises, falls) = (at(true), at(false));

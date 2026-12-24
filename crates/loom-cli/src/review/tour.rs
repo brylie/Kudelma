@@ -113,10 +113,7 @@ pub fn families() -> Vec<(&'static str, Vec<(&'static str, u16)>)> {
             "drum",
             at_60(&["Timpani", "Tom", "Bass drum", "Snare drum", "Frame drum", "Hand drum"]),
         ),
-        (
-            "shaker-and-scraper",
-            at_60(&["Maracas", "Shaker", "Tambourine", "Sleigh bells", "Güiro"]),
-        ),
+        ("shaker", at_60(&["Maracas", "Shaker", "Tambourine", "Sleigh bells"])),
         (BOW, STRINGS.to_vec()),
         (SECTION, STRINGS.to_vec()),
     ]
@@ -173,7 +170,7 @@ impl Default for Play {
 /// A patch of one voice, played by MIDI. Drums and shakers get no pitch.
 fn patch(family: &str, name: &str, play: &Play) -> String {
     let mut ports = vec!["gate", "velocity"];
-    if !["drum", "shaker-and-scraper"].contains(&family) {
+    if !["drum", "shaker"].contains(&family) {
         ports.push("pitch");
     }
     let cables: Vec<String> = ports

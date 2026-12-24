@@ -808,11 +808,6 @@ pub enum BodyShape {
         /// How many beads are drawn. They stand for many more.
         beads: u8,
     },
-    /// A row of notches that a stick runs over.
-    Notches {
-        /// How many notches are drawn. They stand for more.
-        count: u8,
-    },
     /// The part of a string next to its bridge, with the bows that cross it.
     Bowed {
         /// How many bows cross it. None is a string that the hand plucks.
