@@ -16,6 +16,11 @@ use panels::LiveKinds;
 
 /// The widgets set aside, by the key of their panel's definition (`None`
 /// for the front panel), each with its place in the panel's list of widgets.
+/// An entry is never dropped, also when its definition goes, as on
+/// Dissolve: an Undo can bring the definition back, and its widget with it.
+/// A definition that is gone writes nothing, so its entry is never written.
+/// A copy is written through [`Hierarchy::with_held_widgets`], so a pasted
+/// definition sets the widget aside again under its own key.
 pub(super) type HeldWidgets = BTreeMap<Option<String>, Vec<(usize, PanelWidget)>>;
 
 impl Hierarchy {
