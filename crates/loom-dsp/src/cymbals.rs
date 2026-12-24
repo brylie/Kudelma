@@ -56,6 +56,8 @@
 
 use core::f32::consts::TAU;
 
+use crate::decibels::db_to_gain;
+use crate::exact;
 use crate::filter::{flushed, svf};
 use crate::noise::next_white;
 use crate::ring::{LN_1000, Mallet, Ring, heard, turn, wakes};
@@ -259,6 +261,31 @@ const HI_HAT: Kind = Kind {
 const GAPS: u32 = 12;
 const GAPS_CLUSTER: f32 = 1.6;
 
+/// A mode's turn in one sample with no loss, its cosine and its sine, as
+/// [`turn`] gives it, but the same bits on every machine; nothing above what
+/// `rate` carries, as there.
+fn exact_turn(hz: f32, rate: f32) -> (f32, f32) {
+    if turn(hz, f32::INFINITY, rate).is_none() {
+        return (0.0, 0.0);
+    }
+    let (sin, cos) = exact::sin_cos(f64::from(TAU * hz / rate));
+    (cos as f32, sin as f32)
+}
+
+/// `base` to the power `power`, the same bits on every machine.
+fn pow(base: f32, power: f32) -> f32 {
+    exact::exp2_wide(f64::from(power) * exact::log2(f64::from(base)))
+}
+
+/// The natural logarithm and the logarithm to base 2, the same bits on every
+/// machine.
+fn ln(x: f32) -> f32 {
+    exact::ln(f64::from(x)) as f32
+}
+fn log2(x: f32) -> f32 {
+    exact::log2(f64::from(x)) as f32
+}
+
 /// A number from 0 to 1 that belongs to mode `k` and `salt` alone: the plate's
 /// own irregularity, the same every time.
 fn own(k: usize, salt: u32) -> f32 {
@@ -294,7 +321,7 @@ impl Kind {
         let mut gaps = [0.0; MODES];
         let mut total = 0.0;
         for (k, gap) in gaps.iter_mut().enumerate() {
-            *gap = 0.02 + (-(1.0 - 0.98 * own(k, GAPS)).ln()).powf(GAPS_CLUSTER);
+            *gap = 0.02 + pow(-ln(1.0 - 0.98 * own(k, GAPS)), GAPS_CLUSTER);
             total += *gap;
         }
         let mut hz = [0.0; MODES];
@@ -334,10 +361,10 @@ impl Kind {
 /// up to a fifth either way by the plate's own irregularity.
 fn ring_time(times: [f32; 3], lowest: f32, highest: f32, hz: f32, k: usize) -> f32 {
     let t = if hz < MIDDLE {
-        let x = (hz / lowest).ln() / (MIDDLE / lowest).ln();
+        let x = ln(hz / lowest) / ln(MIDDLE / lowest);
         times[0] + (times[1] - times[0]) * x
     } else {
-        let x = (hz / MIDDLE).ln() / (highest / MIDDLE).ln();
+        let x = ln(hz / MIDDLE) / ln(highest / MIDDLE);
         times[1] + (times[2] - times[1]) * x
     };
     t * (0.8 + 0.4 * own(k, 2))
@@ -348,7 +375,7 @@ fn ring_time(times: [f32; 3], lowest: f32, highest: f32, hz: f32, k: usize) -> f
 /// [`Kind::open_spread`], evenly in its logarithm.
 fn open_time(kind: &Kind, hz: f32, k: usize) -> f32 {
     let t = kind.open_cycles / KNEE * (hz / KNEE).min(KNEE / hz);
-    t * kind.open_spread.powf(own(k, 2) - 0.5)
+    t * pow(kind.open_spread, own(k, 2) - 0.5)
 }
 
 /// How strongly mode `k` is struck at `place`: the shape of the mode across
@@ -358,14 +385,14 @@ fn takes(kind: &Kind, k: usize, hz: f32, place: f32) -> f32 {
     let across = kind.rings_across * (hz / kind.highest()).sqrt();
     let phase = TAU * (own(k, 3) + across * place);
     let up = k as f32 / (MODES - 1) as f32;
-    phase.cos() * (0.6 + 0.4 * (place * (1.0 - up) + (1.0 - place) * up))
+    exact::cos(f64::from(phase)) as f32 * (0.6 + 0.4 * (place * (1.0 - up) + (1.0 - place) * up))
 }
 
 /// How far, in dB, the plate's own irregularity spreads the modes' levels
 /// at `hz`: [`ROUGH_LOW`] below [`ROUGH_FROM`], falling to [`ROUGH_HIGH`] an
 /// octave above it.
 fn rough_db(hz: f32) -> f32 {
-    let up = (hz / ROUGH_FROM).log2().clamp(0.0, 1.0);
+    let up = log2(hz / ROUGH_FROM).clamp(0.0, 1.0);
     ROUGH_LOW + (ROUGH_HIGH - ROUGH_LOW) * up
 }
 
@@ -387,7 +414,7 @@ fn drawn(points: &[(f32, f32)], hz: f32) -> f32 {
     for pair in points.windows(2) {
         let [(a_hz, a_db), (b_hz, b_db)] = [pair[0], pair[1]];
         if hz <= b_hz {
-            let x = (hz / a_hz).ln() / (b_hz / a_hz).ln();
+            let x = ln(hz / a_hz) / ln(b_hz / a_hz);
             return a_db + (b_db - a_db) * x;
         }
     }
@@ -663,10 +690,10 @@ impl Cymbal {
             even: 0.0,
             pedal: 1.0,
             foot: 1.0,
-            foot_follows: 1.0 - (-(LOOK as f32) / (QUICK_FOOT * rate)).exp(),
+            foot_follows: 1.0 - exact::exp(-(LOOK as f32) / (QUICK_FOOT * rate)),
             swing: 0.0,
             highest: 0.0,
-            swing_keeps: 0.97f32.powf(48_000.0 / rate),
+            swing_keeps: pow(0.97, 48_000.0 / rate),
             sizzle: 0.0,
             sizzle_rises: per_sample(0.002, rate),
             sizzle_falls: per_sample(0.02, rate),
@@ -679,7 +706,7 @@ impl Cymbal {
             clap_keeps: 1.0 - per_sample(CLAP_FALLS, rate),
             high_ring: 0.0,
             high_most: 0.0,
-            high_keeps: (-(LOOK as f32) / (WASH_HOLD * rate)).exp(),
+            high_keeps: exact::exp(-(LOOK as f32) / (WASH_HOLD * rate)),
             fading: 1.0,
             openness: 1.0,
             click: Click::new(),
@@ -732,10 +759,10 @@ impl Cymbal {
         let db = drawn(kind.spectrum, hz);
         // The plate's own irregularity: where the stick meets each mode's
         // shape, so a few modes carry each band low down.
-        let rough = 10f32.powf(rough_db(hz) * spread(k) / 20.0);
+        let rough = db_to_gain(rough_db(hz) * spread(k));
         let woken = wakes(hz, kind.touch[0]).max(0.05);
         let crowd = kind.density(hz) * hz / (kind.density(kind.lowest()) * kind.lowest());
-        rough * 10f32.powf(db / 20.0) / crowd.sqrt() / woken
+        rough * db_to_gain(db) / crowd.sqrt() / woken
     }
 
     /// Tunes the modes to the size, when nothing is tuned yet or a stick
@@ -753,12 +780,12 @@ impl Cymbal {
                 let hz = settings.tune * natural;
                 let open = open_time(kind, natural, k);
                 let closed = ring_time(kind.closed, lowest, highest, natural, k);
-                let tilt = (natural.max(KNEE) / TILT_CENTRE).log2() * TILT_DB;
-                let level = Self::level_of(kind, k, natural) * 10f32.powf(tilt / 20.0);
+                let tilt = log2(natural.max(KNEE) / TILT_CENTRE) * TILT_DB;
+                let level = Self::level_of(kind, k, natural) * db_to_gain(tilt);
                 self.hz[k] = hz;
                 // A mode that never dies turns without shrinking. Above what
                 // the sample rate carries there is no turn, and it is silent.
-                self.turns[k] = turn(hz, f32::INFINITY, self.rate).unwrap_or((0.0, 0.0));
+                self.turns[k] = exact_turn(hz, self.rate);
                 self.losses[k] = [LN_1000 / (open * self.rate), LN_1000 / (closed * self.rate)];
                 if k < LOW {
                     self.low.set(k, hz, open, level);
@@ -832,7 +859,8 @@ impl Cymbal {
         let mut loud = 0.0;
         for k in 0..MODES {
             let height = self.gain(k) * takes(kind, k, self.hz[k], 0.3).abs() * wakes(self.hz[k], touch);
-            loud += (height * heard(self.hz[k])).powi(2);
+            let heard = height * heard(self.hz[k]);
+            loud += heard * heard;
         }
         let loud = loud.sqrt();
         if loud > 0.0 { LOUD / loud } else { 0.0 }
@@ -848,8 +876,8 @@ impl Cymbal {
         let tune = self.made.unwrap_or(1.0);
         for k in 0..MODES {
             let natural = self.hz[k] / tune;
-            let below = ((PRESSED_BELOW / natural).log2() / 1.5).clamp(0.0, 1.0);
-            let pressed = 10f32.powf(-PRESSED_DB * press.powi(3) * below / 20.0);
+            let below = (log2(PRESSED_BELOW / natural) / 1.5).clamp(0.0, 1.0);
+            let pressed = db_to_gain(-PRESSED_DB * press * press * press * below);
             self.take(k, pressed * takes(kind, k, natural, place));
         }
     }
@@ -859,7 +887,7 @@ impl Cymbal {
         let kind = self.instrument.kind();
         // A slower stick stays on longer, as the fifth root of its speed
         // (Hertz's contact), so a soft stroke wakes the top modes less.
-        let touch = (kind.touch[0] + (kind.touch[1] - kind.touch[0]) * place) * velocity.max(0.05).powf(-0.2);
+        let touch = (kind.touch[0] + (kind.touch[1] - kind.touch[0]) * place) * pow(velocity.max(0.05), -0.2);
         let strength = velocity * self.even;
         self.mallet.strike(touch, strength, self.rate);
         self.click.strike(kind.click * LOUD * velocity, strength, self.rate);
@@ -871,7 +899,7 @@ impl Cymbal {
         self.contact.level += kind.contact[1] * LOUD * velocity * velocity.sqrt() * (1.0 - 0.6 * place);
         let lean = 4.0 * velocity - 2.4;
         for ((hiss, band), leans) in self.hiss.iter_mut().zip(PRESSED_HISS_BANDS).zip(PRESSED_HISS_LEANS) {
-            *hiss = PRESSED_HISS * (0.5 + velocity) * band * leans.powf(lean);
+            *hiss = PRESSED_HISS * (0.5 + velocity) * band * pow(leans, lean);
         }
     }
 
@@ -907,7 +935,7 @@ fn seconds(open: f32, closed: f32, press: f32) -> f32 {
 
 /// What a level keeps in each sample to fall by 60 dB in `seconds`.
 fn keeps(seconds: f32, rate: f32) -> f32 {
-    (-LN_1000 / (seconds * rate)).exp()
+    exact::exp(-LN_1000 / (seconds * rate))
 }
 
 /// Tunes a band to `hz`, or silences it above what `rate` can carry.
