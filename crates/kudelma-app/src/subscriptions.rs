@@ -144,8 +144,7 @@ impl App {
                             .enumerate()
                             .filter_map(|(read, name)| {
                                 let display = d.display_index(name)?;
-                                // A trigger, as Phase Trigger's lamp reads,
-                                // fades and holds as a trigger light does.
+                                // A trigger fades and holds as a trigger light does.
                                 let spec = &d.displays[display];
                                 let swings = swings(face.draws, name);
                                 // A taps face's band is its time; its edge
