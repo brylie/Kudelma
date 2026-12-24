@@ -2,6 +2,8 @@
 
 **A free, open-source modular synthesizer and sound lab. Patch it, play it live, share it.**
 
+*Kudelma* is Finnish for something woven, like the cables between the modules in a patch. Say KOO-del-ma, with the stress on the first syllable.
+
 [![CI](https://github.com/brylie/Kudelma/actions/workflows/ci.yml/badge.svg)](https://github.com/brylie/Kudelma/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/brylie/Kudelma/graph/badge.svg?token=3XZBL6OICG)](https://codecov.io/gh/brylie/Kudelma)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
