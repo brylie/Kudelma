@@ -4,7 +4,7 @@ The roadmap is split into phases. Each phase ends with something usable and has 
 
 ## Overview
 
-Phases are numbered M0 to M4, to match the GitHub milestones, with two short phases: M2.5 between M2 and M3, and M3.5 between M3 and M4. P0 to P2 are issue priorities, so they are kept for that. Accepted ADRs, research snapshots, and benchmark reports are frozen records, so they still say P0 to P4 for the same phases.
+Phases are numbered M0 to M5, to match the GitHub milestones, with two short phases: M2.5 between M2 and M3, and M3.5 between M3 and M4. P0 to P2 are issue priorities, so they are kept for that. Accepted ADRs, research snapshots, and benchmark reports are frozen records, so they still say P0 to P4 for the same phases.
 
 | Phase | Name | Main outcome |
 |---|---|---|
@@ -15,6 +15,7 @@ Phases are numbered M0 to M4, to match the GitHub milestones, with two short pha
 | M3 | Living systems | A module baseline to play and build example patches with, ready for the stage (front panels and controller mappings), then loopers, groups and next actions, counters and logic, scenes, sequencers, note effects, and the rest of the module catalogue |
 | M3.5 | Studio and polish | Performance mode, presets, and set lists, studio processing modules (pitch, spectral, convolution, dynamics), readable and findable patches, the measuring that keeps the app fast, and feedback from the first players |
 | M4 | Sharing and ecosystem | Self-contained shareable patches, patch library, module SDK, community modules, and higher-order tools built on the module foundation |
+| M5 | Connected to the world | Patches take in live data from outside, such as the weather, and send their own signals out |
 | Later | Not scheduled | Plugin and standalone export (CLAP, VST3), web target. Revisit after M3. |
 
 Why this order:
@@ -23,8 +24,9 @@ Why this order:
 2. Live performance is the main purpose of the app. MIDI controller support starts in M1, not after export.
 3. Living systems (M3) are what Kudelma is for: patches that play, evolve, and arrange themselves on stage.
 4. Sharing comes next (M4), following VCV Rack: people swap patches and modules, and the ecosystem grows around the core. Higher-order tools come in M4 too, because they stand on the single-purpose modules that M3 finishes ([product principle 17](vision.md#product-principles)).
-5. **Scope is kept tight on purpose.** Generative live performance and plugin export pull in different directions: plugins bring host integration, parameter automation, many formats, and per-platform builds and signing. Doing both at once risks doing neither well. So plugin and standalone export, and the web target, come later ("Later"). They are first class and will ship (Brylie's decision, 2026-11-19; [UI design goal 3](../design/ui-layer.md#design-goals)): after M3 the roadmap sets when, not whether.
-6. The engine core stays portable and WASM-compatible (NFR-PORT-01, NFR-PORT-02), and ADR-0004 records how export would work, so the option stays open at low cost.
+5. Connecting to the outside world (M5) comes after sharing, because a patch that reaches the internet needs clear rules before people swap such patches.
+6. **Scope is kept tight on purpose.** Generative live performance and plugin export pull in different directions: plugins bring host integration, parameter automation, many formats, and per-platform builds and signing. Doing both at once risks doing neither well. So plugin and standalone export, and the web target, come later ("Later"). They are first class and will ship (Brylie's decision, 2026-11-19; [UI design goal 3](../design/ui-layer.md#design-goals)): after M3 the roadmap sets when, not whether.
+7. The engine core stays portable and WASM-compatible (NFR-PORT-01, NFR-PORT-02), and ADR-0004 records how export would work, so the option stays open at low cost.
 
 **Module types per phase.** The [module catalogue](module-catalogue.md) gives every planned module type a stable ID (such as `MT-FILTER-02`) and a phase. Each phase below builds the catalogue entries marked with that phase, except ideas: an idea is built only once its design is settled and it is Planned. A type's phase follows the use case it unblocks: the subtractive synth in M1, sub-patches and polyphony in M2, and panels, live play, self-arranging sets, and the rest of the catalogue in M3. A phase is not a design: before a module is built, its behaviour is agreed ([Ready to build](../design/README.md#ready-to-build)) and its tile is designed ([checklist](../design/visual-system.md#checklist-for-a-new-module)).
 
@@ -244,6 +246,27 @@ Scope:
 Exit criteria:
 - [ ] Tutorial: build a subtractive synth from primitives in under 20 minutes (tested with 3 people who did not write the tutorial) ([#45](https://github.com/brylie/LoomDSP/issues/45)). Moved from M3.
 
+## M5. Connected to the world
+
+**Goal:** a patch can listen to the world outside the computer and answer it. Live data moves the music, and the music can move things outside.
+
+This phase is a direction, not a design. Nothing here has a specification yet, so nothing here is ready to build ([Ready to build](../design/README.md#ready-to-build)). Its GitHub milestone is made with its first issues.
+
+Scope:
+- **Sources:** modules that turn outside data into modulation, for example the weather, random number stations, or the answer of a web API.
+- **Sinks:** modules that send a patch's signals out, for example as API calls.
+- **Connected devices:** sensors, lights, and other devices of the Internet of Things, as sources and as sinks.
+
+OSC input and output stays in M4 ([#1016](https://github.com/brylie/LoomDSP/issues/1016)). It is a first step in this direction.
+
+Questions to answer in the specification:
+- How does a slow or missing answer behave? Outside data arrives late, rarely, or not at all, and a live set must keep playing. The audio thread never waits for it (NFR-RT-01).
+- How does a render stay repeatable? The same patch and the same input must give the same sound, so outside data has to count as an input that can be recorded and played back.
+- What may a shared patch reach? A patch from someone else must not contact an address, or control a device, before the player allows it.
+- Where do access keys live? A key must never be saved in a patch file, because patches are shared.
+
+Exit criteria are written with the specification.
+
 ---
 
 ## Later (not scheduled)
@@ -288,7 +311,7 @@ Scope if yes: browser app and open-from-URL (FR-APP-02, 05), WAM2 export (FR-WAM
 
 How we keep the work visible:
 
-- **GitHub Project board** with one milestone per phase (M0 to M4, M2.5, and M3.5), plus a "Later" milestone for deferred work.
+- **GitHub Project board** with one milestone per phase (M0 to M5, M2.5, and M3.5), plus a "Later" milestone for deferred work.
 - **Issues reference requirement IDs** (for example "Implements FR-MIDI-02"). This links code to the reason it exists.
 - **Labels:**
   - Type: `bug`, `feature`, `docs`, `research`, `adr`.
