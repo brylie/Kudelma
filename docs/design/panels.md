@@ -1054,6 +1054,7 @@ What M1 builds. The rest of this spec is M2 and M3: exposed controls and most wi
 - **The light holds on screen.** A read of 1.0 lights the light at full, and it fades to dark over 120 ms of UI time. *Why:* a trigger at 4 per second must be a visible flash, not a one-frame flicker.
 - **Redraw.** A fading light asks for frames for 120 ms after the last trigger, then none. An idle patch draws nothing.
 - **With reduced motion,** the light holds at full for 250 ms with no fade, and a fire within the hold keeps it lit; a light drawn at its brightness steps every 250 ms ([module faces, Reduced motion](module-faces.md#reduced-motion); `Held` and `Stepped` in `loom-app`).
+- **A gate that can be short** has a third kind, `Gate`: lit while high, and a gate shorter than a frame still shows once ([telemetry, Gate values](telemetry.md#gate-values)).
 - **Two readers are not supported.** The table has one reader, the UI. A second consumer (cable activity, scopes) uses its own mechanism ([activity](#signal-activity-on-ports)).
 - Clock Divide gets a light on its trigger output, and Phase Trigger's face a lamp that reads its trigger. A test sends one one-sample trigger and sees the light lit.
 

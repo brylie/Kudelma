@@ -799,3 +799,103 @@ fn full_motion_forgets_a_faces_last_second() {
         .expect("a fresh range");
     assert_eq!(change.snapshot.ranges, vec![(face.light, [700.0, 700.0])]);
 }
+
+/// A Gate Shaper's gate light, watched on screen, and the app that holds it.
+fn gate_light_on_screen() -> (crate::App, Entry) {
+    let mut app = crate::tests::app();
+    let shaper = app.session.controller.add_module(&loom_modules::gate::SHAPER).unwrap();
+    app.commit();
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![shaper.0]);
+    let on = app.watched_lights().expect("lights on screen");
+    let gate = *on
+        .lights
+        .iter()
+        .find(|entry| entry.light.0 == shaper.0 && entry.source.kind() == DisplayKind::Gate)
+        .expect("the gate light");
+    (app, gate)
+}
+
+/// A gate light is full while the gate is high and, once it is low, fades
+/// as a trigger light does, one level under full so its value says "low".
+/// A gate high again during the fade is full at once, and once the fade
+/// ends nothing more is sent, so an idle patch draws no frames
+/// (module-faces.md, A lamp beside one jack).
+#[test]
+fn a_gate_light_is_full_while_high_then_fades() {
+    let (_app, gate) = gate_light_on_screen();
+    let start = Instant::now();
+    let at = |tick: u32| start + INTERVAL * tick;
+    let mut tracker = Tracker::default();
+    let mut read = |tick: u32, reading: f32| {
+        let change = tracker.read(&[gate], &[reading], at(tick));
+        if let Some(change) = &change {
+            tracker.sent(change);
+        }
+        change.map(|change| shown(&change, gate.light))
+    };
+    assert_eq!(read(0, 1.0), Some(0.0), "a new gate light starts dark");
+    assert_eq!(read(1, 1.0), Some(1.0), "full while high");
+    assert_eq!(read(2, 1.0), None, "still full");
+    let low = read(3, 0.0).expect("the fade begins at once");
+    assert!(low > 0.0 && low <= GATE_LOW_TOP, "fading, and under full: {low}");
+    assert_eq!(read(4, 1.0), Some(1.0), "high again during the fade is full at once");
+    let fading: Vec<_> = (5..20).map(|tick| read(tick, 0.0)).collect();
+    let last_sent = fading.iter().rposition(Option::is_some).expect("the fade is sent");
+    assert_eq!(fading[last_sent], Some(0.0), "the fade ends dark");
+    assert!(
+        INTERVAL * (last_sent as u32 + 1) <= FADE + INTERVAL * 2,
+        "dark within the trigger fade"
+    );
+    assert!(
+        fading[last_sent + 1..].iter().all(Option::is_none),
+        "no frames once dark"
+    );
+}
+
+/// With reduced motion a gate light holds full for the trigger's hold once
+/// low, with no fade, and its value is still one level under full.
+#[test]
+fn a_gate_light_holds_under_reduced_motion() {
+    let (_app, mut gate) = gate_light_on_screen();
+    gate.reduced = true;
+    let start = Instant::now();
+    let mut tracker = Tracker::default();
+    let mut read = |at: Instant, reading: f32| {
+        let change = tracker.read(&[gate], &[reading], at);
+        if let Some(change) = &change {
+            tracker.sent(change);
+        }
+        change.map(|change| shown(&change, gate.light))
+    };
+    read(start, 0.0);
+    assert_eq!(read(start + INTERVAL, 1.0), Some(1.0));
+    assert_eq!(read(start + INTERVAL * 2, 0.0), Some(GATE_LOW_TOP), "held, but low");
+    assert_eq!(
+        read(start + INTERVAL + STEP + INTERVAL, 0.0),
+        Some(0.0),
+        "dark after the hold"
+    );
+}
+
+/// The two sides of a Gate light's value agree: the value the watcher makes
+/// while the gate is high reads "on", the one it makes while the gate is low
+/// and the light still draws full reads "off", and the two draw at most one
+/// level apart. Fails if the fade, the cap, or `gate_is_on` changes alone.
+#[test]
+fn a_gate_lights_value_says_whether_the_gate_is_high() {
+    let (_app, gate) = gate_light_on_screen();
+    let start = Instant::now();
+    let mut tracker = Tracker::default();
+    let first = tracker.read(&[gate], &[0.0], start).expect("its first reading");
+    tracker.sent(&first);
+    let high = tracker.read(&[gate], &[1.0], start + INTERVAL).expect("high");
+    tracker.sent(&high);
+    let high = shown(&high, gate.light);
+    // Low at the same instant, so the fade has not begun and only the cap
+    // keeps the value under full.
+    let low = tracker.read(&[gate], &[0.0], start + INTERVAL);
+    let low = shown(&low.expect("low"), gate.light);
+    assert!(gate_is_on(high), "high reads on: {high}");
+    assert!(!gate_is_on(low), "low reads off, though still bright: {low}");
+    assert!(level(high) - level(low) <= 1, "a low gate still draws full at first");
+}

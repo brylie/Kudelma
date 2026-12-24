@@ -126,25 +126,24 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
     panel: Panel::new(21, 6, &[
             Widget::select(0, 0, "length_mode").wide(7),
 
-            // One unit below the light, so its caption is clear of "Retrigger".
             Widget::select(7, 0, "delay_mode").wide(7),
             Widget::select(14, 0, "retrigger").wide(7),
 
             // At most one knob of each pair shows, by its mode (ADR-0030), so
             // the tile can call both of the pair by the same short name.
-            Widget::knob(2, 3, "length"),
-            Widget::knob(2, 3, "note").captioned("Length"),
-            Widget::knob(9, 3, "delay"),
-            Widget::knob(9, 3, "delay_note").captioned("Delay"),
-            Widget::light(16, 3, "gate"),
+            Widget::knob(4, 3, "length"),
+            Widget::knob(4, 3, "note").captioned("Length"),
+            Widget::knob(14, 3, "delay"),
+            Widget::knob(14, 3, "delay_note").captioned("Delay"),
+            Widget::light(0, 0, "gate").beside("gate"),
         ]),
     displays: &[DisplaySpec {
         name: "gate",
         label: "Gate",
-        description: "Lit while the shaped gate is high, and for a moment after.",
-        // Latched, as a trigger is: a short gate can start and end inside one
-        // block, where the latest value would never show it.
-        kind: DisplayKind::Trigger,
+        description: "Lit while the shaped gate is high.",
+        // A short gate can start and end inside one block, where the latest
+        // value would never show it, so the gate kind latches it.
+        kind: DisplayKind::Gate,
         range: DisplayRange::UNIT,
         text: None,
     }],

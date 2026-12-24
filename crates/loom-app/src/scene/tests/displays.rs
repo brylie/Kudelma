@@ -2,7 +2,7 @@
 
 use super::*;
 use loom_core::{input, param};
-use loom_modules::{clock, display, dynamics, env, logic, midi, note, test_modules};
+use loom_modules::{clock, display, dynamics, env, logic, note, test_modules};
 
 /// The Envelope's contour face draws its line in its Out's colour, a
 /// Modulation output (module-faces.md, The contour form, The shape).
@@ -42,9 +42,14 @@ fn meters_and_lights_show_labels_and_descriptions() {
     assert_eq!(lamp.label, "");
     let out = &logic::MEMORY.outputs[0];
     assert_eq!(lamp.hover, HoverText::new("Out", out.description, "out").titled("Out"));
-    let gate = &panel_view(&midi::NOTE_IN).widgets.last().cloned().unwrap();
+    // A light on the panel keeps its caption and its display's words.
+    let gate = &panel_view(&note::CHORD)
+        .widgets
+        .into_iter()
+        .find(|widget| matches!(widget.kind, WidgetViewKind::Light { beside: None, .. }))
+        .unwrap();
     assert_eq!(gate.label, "Gate");
-    assert_eq!(gate.hover.description, "Lit while a key is held.");
+    assert_eq!(gate.hover.description, "Lit while a note is held.");
     let waiting = panel_view(&clock::QUANTISE)
         .widgets
         .into_iter()
@@ -76,6 +81,15 @@ fn lights_and_meters_say_their_value() {
         .unwrap();
     assert_eq!(display_text(counter, wrapped, 1.0, None), "Wrap: fired");
     assert_eq!(display_text(counter, wrapped, 0.0, None), "Wrap: off");
+    // A gate lamp says "on" only while its gate is high, not while it fades.
+    let shaper = &loom_modules::gate::SHAPER;
+    let gate = shaper.panel.widgets.iter().find(|widget| widget.binds("gate")).unwrap();
+    assert_eq!(display_text(shaper, gate, 1.0, None), "Gate: on");
+    assert_eq!(
+        display_text(shaper, gate, crate::lights::GATE_LOW_TOP, None),
+        "Gate: off"
+    );
+    assert_eq!(display_text(shaper, gate, 0.0, None), "Gate: off");
     let divide = &logic::DIVIDE;
     assert_eq!(
         display_text(divide, &divide.panel.widgets[2], 0.4, None),

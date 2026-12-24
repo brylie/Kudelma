@@ -286,10 +286,11 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
 
 /// The modules with lights, and the display each light binds (panels.md).
 const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
-    (
-        &[&midi::NOTE_IN, &voice::ASSIGN, &note::CHORD, &note::ARPEGGIATOR],
-        &["gate"],
-    ),
+    // Gate lamps beside their jacks, of the Gate kind.
+    (&[&midi::NOTE_IN, &voice::ASSIGN, &note::ARPEGGIATOR], &["gate"]),
+    // Chord's light stays on the panel: it names four states, and a lamp
+    // only says on or off.
+    (&[&note::CHORD], &["gate"]),
     (&[&io::AUDIO_IN], &["active"]),
     (&[&midi::KEY_STATE], &["held", "any"]),
     (&[&logic::MEMORY], &["state"]),

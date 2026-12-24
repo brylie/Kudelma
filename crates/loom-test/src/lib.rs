@@ -835,18 +835,34 @@ impl Harness {
             );
         }
         let mut outputs = vec![vec![0.0; frames]; self.output_layout(None).channels()];
-        self.run_span(module, block, inputs, connected, 0..frames, &mut outputs);
+        let mut displays = vec![0.0; descriptor.displays.len()];
+        self.run_span(
+            module,
+            block,
+            inputs,
+            connected,
+            0..frames,
+            &mut outputs,
+            Some(&mut displays),
+        );
         Render {
             descriptor,
             sample_rate: self.sample_rate,
             outputs,
             layout: self.output_layout(None),
+            displays,
         }
     }
 
     /// Runs `module` over the frames in `span` of the render, in blocks of
     /// `block` frames, with the inputs, MIDI, and transport of those frames.
-    /// Writes the same frames of `outputs`.
+    /// Writes the same frames of `outputs`. With `seen`, it takes the
+    /// module's display values after each block, as the engine does, and
+    /// keeps the highest each one published.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a private runner; the span, its outputs and the displays seen belong together"
+    )]
     fn run_span(
         &self,
         module: &mut dyn Module,
@@ -855,6 +871,7 @@ impl Harness {
         connected: &[bool],
         span: std::ops::Range<usize>,
         outputs: &mut [Vec<f32>],
+        mut seen: Option<&mut Vec<f32>>,
     ) {
         let transport = self.transport_spans();
         let params = self.scheduled_params();
@@ -985,6 +1002,14 @@ impl Harness {
                     .with_scale(&tables, &[]);
                 runner.run_with_context_at(module, &ctx, start, &whole_inputs, connected, &mut whole_outputs);
             }
+            if let Some(seen) = seen.as_deref_mut() {
+                let mut published = [0.0; loom_core::MAX_DISPLAYS];
+                let published = &mut published[..seen.len()];
+                module.displays(published);
+                for (seen, &value) in seen.iter_mut().zip(published.iter()) {
+                    *seen = seen.max(value);
+                }
+            }
             start = end;
         }
     }
@@ -1007,7 +1032,7 @@ impl Harness {
         let outputs = || vec![vec![0.0; frames]; self.output_layout(None).channels()];
         let mut running = self.build();
         let mut first = outputs();
-        self.run_span(running.as_mut(), block, &inputs, &connected, 0..at, &mut first);
+        self.run_span(running.as_mut(), block, &inputs, &connected, 0..at, &mut first, None);
         let mut copy = self.build();
         let copied = copy.copy_state_from(&*running);
         // Display values are state too: a light must not lose a pending flash.
@@ -1025,8 +1050,16 @@ impl Harness {
             );
         }
         let mut second = outputs();
-        self.run_span(running.as_mut(), block, &inputs, &connected, at..frames, &mut first);
-        self.run_span(copy.as_mut(), block, &inputs, &connected, at..frames, &mut second);
+        self.run_span(
+            running.as_mut(),
+            block,
+            &inputs,
+            &connected,
+            at..frames,
+            &mut first,
+            None,
+        );
+        self.run_span(copy.as_mut(), block, &inputs, &connected, at..frames, &mut second, None);
         let from = |outputs: Vec<Vec<f32>>| outputs.into_iter().map(|o| o[at..].to_vec()).collect();
         (copied, from(first), from(second))
     }
@@ -1442,9 +1475,26 @@ pub struct Render {
     sample_rate: f32,
     outputs: Vec<Vec<f32>>,
     layout: testing::BundleLayout,
+    /// The highest value each display published over the render, taken
+    /// after each block as the engine takes them.
+    displays: Vec<f32>,
 }
 
 impl Render {
+    /// The highest value display `key` published after any block of the
+    /// render: for a trigger or a gate, 1.0 if it fired or was high at any
+    /// frame. Panics if the key is of another module type.
+    #[track_caller]
+    pub fn display_seen(&self, key: loom_core::DisplayKey) -> f32 {
+        assert!(
+            key.is_of(self.descriptor),
+            "{}: the display key belongs to `{}`, not to the module rendered",
+            self.descriptor.id,
+            key.descriptor().id
+        );
+        self.displays[key.index()]
+    }
+
     /// Output `key`. Panics if the key is of another module type.
     #[track_caller]
     pub fn output(&self, key: OutputKey) -> &[f32] {

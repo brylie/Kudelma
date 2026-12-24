@@ -6,9 +6,9 @@ use crate::cached::Cached;
 use crate::mix::stereo_port;
 use loom_core::signal::pitch;
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
-    output_index, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    input_index, output_index, param_index,
 };
 use loom_dsp::dynamics::Detection;
 use loom_dsp::dynamics::follower::{Coefficients, Follower};
@@ -164,10 +164,7 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(6, 3, "attack"),
             Widget::knob(9, 3, "release"),
             Widget::knob(12, 3, "threshold").captioned("Thresh"),
-
-            // The gate's light ends the row of knobs, beside the threshold
-            // and cutoff that move it.
-            Widget::light(15, 3, "gate"),
+            Widget::light(0, 0, "gate").beside("gate"),
 
             // The meter at the end, beside the controls that set what it
             // shows (panels.md, Panel layout, rule 4). It meters `out`, so
@@ -179,7 +176,9 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
         name: "gate",
         label: "Gate",
         description: "Lit while the level is above the threshold.",
-        kind: DisplayKind::Level,
+        // A short hit can open and close the gate inside one block, so the
+        // gate kind latches it.
+        kind: DisplayKind::Gate,
         range: DisplayRange::UNIT,
         text: None,
     }],
@@ -251,6 +250,8 @@ struct EnvelopeFollower {
     threshold: f32,
     /// Whether the gate is high, kept between frames for its two thresholds.
     open: bool,
+    /// Whether the gate was high at a frame of the block, for its lamp.
+    lit: BlockFlag,
 }
 
 impl EnvelopeFollower {
@@ -297,6 +298,7 @@ impl EnvelopeFollower {
             filter: params[Self::FILTER].default,
             threshold: params[Self::THRESHOLD].default,
             open: false,
+            lit: BlockFlag::default(),
         }
     }
 }
@@ -415,6 +417,7 @@ impl Module for EnvelopeFollower {
             }
             out[i] = level;
             gate_out[i] = f32::from(u8::from(self.open));
+            self.lit.record(self.open);
         }
     }
 
@@ -450,10 +453,11 @@ impl Module for EnvelopeFollower {
         self.gain.reset(self.gain.target());
         self.cutoff.reset(self.cutoff.target());
         self.open = false;
+        self.lit.clear();
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = f32::from(u8::from(self.open));
+        values[0] = self.lit.take();
     }
 }
 

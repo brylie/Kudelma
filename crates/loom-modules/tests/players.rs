@@ -146,7 +146,15 @@ fn key_state_follows_note_on_and_off() {
         "C4 let go, E4 still held"
     );
     assert_eq!((any[50], count[50]), (0.0, 0.0), "velocity 0 is a note-off");
-    assert_eq!(displays(m.as_ref(), &midi::KEY_STATE), [0.0, 0.0, 0.0]);
+    // Held and Any were high at frames of the block, so their lamps light
+    // though both are low at its end; the count is the last frame's.
+    assert_eq!(displays(m.as_ref(), &midi::KEY_STATE), [1.0, 1.0, 0.0]);
+    keys(m.as_mut(), 64, &[]);
+    assert_eq!(
+        displays(m.as_ref(), &midi::KEY_STATE),
+        [0.0, 0.0, 0.0],
+        "a quiet block is dark"
+    );
 }
 
 /// The output is the same at any block size.

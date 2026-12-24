@@ -46,6 +46,24 @@ pub const READOUT_INTERVAL: Duration = Duration::from_millis(100);
 /// How long a trigger light takes to fade from full to dark.
 pub const FADE: Duration = Duration::from_millis(120);
 
+/// The most a Gate light shows once its gate is low: one level under full,
+/// so it still draws as full, but a step lower. So the change is sent at
+/// once, and a value of exactly 1.0 means "high now" for the screen reader,
+/// while the light fades as a trigger's does (module-faces.md, A lamp beside
+/// one jack).
+///
+/// A light carries one number, its brightness, so "is the gate high" rides
+/// on it: [`Tracker::read`] makes a Gate light's value exactly 1.0 only
+/// while the gate is high, and [`gate_is_on`] reads it back. Change both or
+/// neither; `a_gate_lights_value_says_whether_the_gate_is_high` checks them.
+pub const GATE_LOW_TOP: f32 = 254.0 / 255.0;
+
+/// Whether a Gate light's value says the gate is high now, not fading after
+/// it ([`GATE_LOW_TOP`]). The screen reader's "on" or "off".
+pub fn gate_is_on(value: f32) -> bool {
+    value > GATE_LOW_TOP
+}
+
 /// A light, by module ID, widget index, and read: the read is 0 for a
 /// light, and the index in a face's `reads` for a face, which may read more
 /// than one display value (module-faces.md, A face as a panel widget).
@@ -265,14 +283,22 @@ impl Tracker {
             let mut value = match entry.source.kind() {
                 DisplayKind::Trigger if entry.reduced => kept.lit.brightness(reading, now),
                 DisplayKind::Trigger => kept.fade.brightness(reading, now),
-                // A voice value reads as a level from voice 1 here, and a
-                // gate as a level that a short gate still reaches.
-                DisplayKind::Level | DisplayKind::Voices | DisplayKind::Gate
-                    if entry.reduced && (brightness || entry.playing) =>
-                {
+                // A gate is full while high, then ends as a trigger does:
+                // the same fade, or hold, from its last lit read.
+                DisplayKind::Gate => {
+                    let shown = if entry.reduced {
+                        kept.lit.brightness(reading, now)
+                    } else {
+                        kept.fade.brightness(reading, now)
+                    };
+                    // Exactly 1.0 only while high, so `gate_is_on` can tell.
+                    if reading > 0.0 { 1.0 } else { shown.min(GATE_LOW_TOP) }
+                }
+                // A voice value reads as a level from voice 1 here.
+                DisplayKind::Level | DisplayKind::Voices if entry.reduced && (brightness || entry.playing) => {
                     kept.stepped.held(reading, now)
                 }
-                DisplayKind::Level | DisplayKind::Voices | DisplayKind::Gate => reading,
+                DisplayKind::Level | DisplayKind::Voices => reading,
             };
             // Full motion forgets the last second, so reduced motion turned
             // on again starts a fresh one.
