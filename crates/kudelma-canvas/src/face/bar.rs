@@ -191,17 +191,27 @@ pub fn cell_places(layout: &FaceLayout, picture: &BarPicture, style: &Style) -> 
         .collect()
 }
 
+/// The edge round a count's cell, lit or not: its colour and width. It
+/// passes 3:1 on the slot and on the well (WCAG 2.2, SC 1.4.11).
+fn count_edge(style: &Style) -> (Color, f32) {
+    (style.surfaces.text_dim, style.chrome.space.hair)
+}
+
 /// The still picture: every cell as a beat to come, in the slot colour, and
-/// the pulse that goes through in the gate's.
+/// the pulse that goes through in the gate's. A count's cells have an edge,
+/// so they can be counted: the slot is close to the well's own colour.
 pub(crate) fn build(layout: &FaceLayout, picture: &BarPicture, style: &Style, shapes: &mut Vec<Shape>) {
     let r = radius(style);
     shapes.extend(cells(layout, picture, style).into_iter().enumerate().map(|(i, cell)| {
-        let fill = if picture.fires == Some(i) {
-            style.roles.gate
+        if picture.fires == Some(i) {
+            return Shape::new(cell, r, style.roles.gate, Color::TRANSPARENT, 0.0);
+        }
+        let (edge, width) = if picture.steps {
+            count_edge(style)
         } else {
-            style.surfaces.slot
+            (Color::TRANSPARENT, 0.0)
         };
-        Shape::new(cell, r, fill, Color::TRANSPARENT, 0.0)
+        Shape::new(cell, r, style.surfaces.slot, edge, width)
     }));
 }
 
@@ -226,8 +236,8 @@ pub(crate) fn marks(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, s
     // The neutral tone is under 3:1 on the slot, so its edge is what stands
     // apart (WCAG 2.2, SC 1.4.11).
     let (played, now, outline, outline_width) = if picture.steps {
-        let surfaces = &style.surfaces;
-        (0, surfaces.control_track, surfaces.text_dim, style.chrome.space.hair)
+        let (edge, width) = count_edge(style);
+        (0, style.surfaces.control_track, edge, width)
     } else {
         (beat, bar.now, Color::TRANSPARENT, 0.0)
     };

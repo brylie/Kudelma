@@ -406,3 +406,20 @@ fn a_rows_handles_stand_at_its_end_and_on_its_cells() {
     }
     assert!(cell_places(&layout, &BarPicture::pulses(17, 0), &DARK).is_empty());
 }
+
+/// Every unlit cell of a count has the lit cell's edge, so the cells can be
+/// counted. The pulse that goes through needs none, and a bar's beats have
+/// none.
+#[test]
+fn a_counts_unlit_cells_have_an_edge() {
+    let edges = |picture: BarPicture| {
+        let mut shapes = Vec::new();
+        build(&layout(), &picture, &DARK, &mut shapes);
+        let edge = packed(DARK.surfaces.text_dim);
+        let edged = |shape: &Shape| shape.border() == edge && shape.border_width() > 0.0;
+        shapes.iter().map(edged).collect::<Vec<bool>>()
+    };
+    assert_eq!(edges(BarPicture::steps(4)), [true; 4]);
+    assert_eq!(edges(BarPicture::pulses(4, 1)), [true, false, true, true]);
+    assert_eq!(edges(picture(4, 4)), [false; 4]);
+}
