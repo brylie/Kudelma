@@ -2101,7 +2101,8 @@ fn spread_rows(hierarchy: &kudelma_patch::Hierarchy, instance: ModuleId) -> Vec<
     definition
         .exposed
         .iter()
-        .filter(|e| e.param().is_some() && !kudelma_patch::Hierarchy::is_member_entry(e))
+        // A part of a whole grid has no spread (sub-patches.md).
+        .filter(|e| e.param().is_some() && e.grid.is_none() && !kudelma_patch::Hierarchy::is_member_entry(e))
         .map(|e| SpreadRow {
             name: e.name.clone(),
             amount: modes.spread.get(&e.name).copied().unwrap_or(0.0),

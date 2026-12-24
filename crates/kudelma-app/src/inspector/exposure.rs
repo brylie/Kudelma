@@ -215,10 +215,7 @@ impl App {
         // A crossing grid is exposed whole or not at all, never as its
         // first level (sub-patches.md, Exposing a whole crossing grid).
         if let Some(spec) = w.crossing_spec() {
-            let caption = w
-                .caption
-                .filter(|c| !c.is_empty())
-                .unwrap_or(kudelma_patch::CONTROL_NAME);
+            let caption = kudelma_patch::control_caption(d, spec.key);
             return self.grid_exposure(tile, spec.key, caption, in_slot);
         }
         let rows = if let Some(main) = d.control_param(w, &node.params) {

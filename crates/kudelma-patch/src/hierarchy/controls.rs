@@ -15,6 +15,18 @@ use crate::GridOf;
 /// it no caption.
 pub const CONTROL_NAME: &str = "Crossings";
 
+/// The name the whole control `key` of a module's panel is exposed by:
+/// its widget's caption, or [`CONTROL_NAME`] when it has none or an empty
+/// one, so a surface name is never empty. The one place every surface,
+/// inspector row, and step name takes it from.
+pub fn control_caption(descriptor: &kudelma_core::ModuleDescriptor, key: &str) -> &'static str {
+    (descriptor.panel.widgets.iter())
+        .find(|w| w.crossing_spec().is_some_and(|s| s.key == key))
+        .and_then(|w| w.caption)
+        .filter(|caption| !caption.trim().is_empty())
+        .unwrap_or(CONTROL_NAME)
+}
+
 /// Why a whole control inside a slot is not exposed: a slot's part can
 /// change, and its controls with it, as for a display.
 pub const CONTROL_IN_SLOT: &str = "Grids inside a slot can't be exposed yet";
@@ -214,10 +226,7 @@ impl Hierarchy {
         let Some(spec) = node.descriptor.crossing_grid(key) else {
             return Err(format!("{} has no crossing grid `{key}`", node.descriptor.name));
         };
-        let caption = (node.descriptor.panel.widgets.iter())
-            .find(|w| w.crossing_spec().is_some_and(|s| s.key == key))
-            .and_then(|w| w.caption)
-            .unwrap_or(CONTROL_NAME);
+        let caption = control_caption(node.descriptor, key);
         let parts = spec
             .params()
             .map(|param| {

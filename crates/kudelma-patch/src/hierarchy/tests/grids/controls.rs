@@ -304,3 +304,44 @@ fn a_takeover_keeps_mappings_and_assignments_and_drops_a_spread() {
     reaches(&again, &reopened);
     assert_eq!(level_of(&again, &reopened), 0.25);
 }
+
+/// No edit on a part of a whole grid can save a file that does not open
+/// again: on a stack, a spread, a range, a rename, and an Unexpose on a
+/// part are each refused, and the file saves and opens with the grid
+/// whole and no spread.
+#[test]
+fn no_edit_on_a_grid_part_saves_a_file_that_does_not_open() {
+    let stack = GRID.replace(
+        r#"metadata: Metadata(name: "Voice"),"#,
+        r#"metadata: Metadata(name: "Voice"), mode: Stack, copies: 2,"#,
+    );
+    let (mut controller, mut hierarchy) = load_text(&stack);
+    let level = ModulePath::top(2);
+    let tile = hierarchy.id_at(&ModulePath::root(), 2).expect("the Voice tile");
+    let part = "Routing in1_to_out2";
+    hierarchy.set_spread(tile, part, 0.5);
+    let ranged = hierarchy.set_exposed_range(controller.graph(), &level, part, Some(0.0), Some(0.5));
+    assert!(ranged.is_err(), "no range on a part");
+    let renamed = hierarchy.rename_exposed(controller.graph(), controller.registry(), &level, part, "Wide");
+    assert_eq!(renamed, Err(RenameRefusal::GridMember));
+    assert!(!hierarchy.unexpose_name(&level, part), "no Unexpose of a part");
+    hierarchy.sync(&mut controller).expect("the sync");
+    let saved = written(&hierarchy, &controller, &Metadata::default());
+    assert!(saved.subpatches["voice"].spread.is_empty(), "no spread on a part");
+    let reopened = Patch::from_ron(&text(&saved)).expect("the file opens again");
+    let (again, rehierarchy) = load(&reopened);
+    assert_eq!(rehierarchy.surface_items(&level).len(), 32, "the grid is whole");
+    assert_eq!(text(&written(&rehierarchy, &again, &Metadata::default())), text(&saved));
+}
+
+/// A grid is exposed by its caption, or by "Crossings" where its widget
+/// has none, so a surface name is never empty.
+#[test]
+fn a_grids_name_is_its_caption_or_crossings() {
+    let shown = crate::control_caption(&MATRIX, "crossings");
+    assert!(!shown.trim().is_empty());
+    let caption = (MATRIX.panel.widgets.iter()).find_map(|w| w.crossing_spec().and(w.caption));
+    let caption = caption.filter(|c| !c.trim().is_empty());
+    assert_eq!(shown, caption.unwrap_or(crate::CONTROL_NAME));
+    assert_eq!(crate::control_caption(&MATRIX, "no such grid"), crate::CONTROL_NAME);
+}

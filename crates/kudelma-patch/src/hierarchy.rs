@@ -64,7 +64,7 @@ pub(crate) use range::smallest_holding;
 pub use range::{ClearedRange, ItemRange, RangeChange, RangeRefusal};
 mod read;
 mod rename;
-pub use controls::{CONTROL_IN_SLOT, CONTROL_NAME, ExposedControl};
+pub use controls::{CONTROL_IN_SLOT, CONTROL_NAME, ExposedControl, control_caption};
 pub use rename::{MAX_NAME, RenameRefusal, clean_name};
 mod slots;
 mod surfaces;

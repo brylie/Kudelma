@@ -56,21 +56,20 @@ impl App {
         let Some(node) = self.session.controller.graph().node(ModuleId(id)) else {
             return Vec::new();
         };
-        let widgets = node.descriptor.panel.widgets.iter();
-        let grids = widgets.filter_map(|w| Some((w.crossing_spec()?.key, w.caption.filter(|c| !c.is_empty()))));
-        grids
-            .filter_map(|(key, caption)| {
-                let caption = caption.unwrap_or(kudelma_patch::CONTROL_NAME);
-                let exposure = self.grid_exposure(id, key, caption, false).pop()?.rows.pop()?;
-                Some(DisplayRow {
-                    label: caption.to_string(),
-                    description: GRID_TEXT.to_string(),
-                    own: None,
-                    exposure: Some(exposure),
-                    drag_tip: false,
-                    ui: ids::grid_row(parent, key),
-                })
+        let d = node.descriptor;
+        let keys = d.panel.widgets.iter().filter_map(|w| Some(w.crossing_spec()?.key));
+        keys.filter_map(|key| {
+            let caption = kudelma_patch::control_caption(d, key);
+            let exposure = self.grid_exposure(id, key, caption, false).pop()?.rows.pop()?;
+            Some(DisplayRow {
+                label: caption.to_string(),
+                description: GRID_TEXT.to_string(),
+                own: None,
+                exposure: Some(exposure),
+                drag_tip: false,
+                ui: ids::grid_row(parent, key),
             })
-            .collect()
+        })
+        .collect()
     }
 }

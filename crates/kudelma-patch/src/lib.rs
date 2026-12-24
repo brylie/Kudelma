@@ -68,7 +68,8 @@ pub mod hierarchy;
 pub use hierarchy::{
     CONTROL_IN_SLOT, CONTROL_NAME, ClearedRange, Collapsed, Definition, Direction, Dissolved, End, ExposedControl,
     FRONT_PANEL, Hierarchy, Inserted, Instance, ItemIndex, ItemRange, LevelCable, Link, MAX_NAME, PANEL_FULL, Port,
-    RangeChange, RangeRefusal, Removed, RemovedParts, RenameRefusal, Stored, Tile, clean_name, shown_item,
+    RangeChange, RangeRefusal, Removed, RemovedParts, RenameRefusal, Stored, Tile, clean_name, control_caption,
+    shown_item,
 };
 pub mod library;
 pub use kudelma_core::SCALE_MODULE;

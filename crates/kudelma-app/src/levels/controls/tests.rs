@@ -130,13 +130,14 @@ fn a_takeover_goes_through_undo_redo_save_and_load() {
 }
 
 /// The status line names the first crossing taken over and how many more,
-/// and one dropped range by name, several by number.
+/// and one dropped range or spread by name, several by number.
 #[test]
 fn the_status_line_says_what_was_taken_over_and_dropped() {
+    let names = |names: &[&str]| names.iter().map(ToString::to_string).collect();
     let done = |taken: &[&str], ranges: &[&str]| ExposedControl {
         name: "Crossings".to_string(),
-        taken: taken.iter().map(ToString::to_string).collect(),
-        ranges_dropped: ranges.iter().map(ToString::to_string).collect(),
+        taken: names(taken),
+        ranges_dropped: names(ranges),
         spreads_dropped: Vec::new(),
     };
     let one = done(&["In 1 to out 2", "Mute 3", "Mute 4"], &["In 1 to out 2"]);
@@ -150,4 +151,54 @@ fn the_status_line_says_what_was_taken_over_and_dropped() {
         "Crossings is exposed on Voice, with A and 2 more. 3 ranges were dropped"
     );
     assert_eq!(exposed_text(&done(&[], &[]), None), "Crossings added to the panel");
+    let spread = ExposedControl {
+        spreads_dropped: names(&["In 1 to out 2"]),
+        ..done(&["In 1 to out 2"], &[])
+    };
+    assert_eq!(
+        exposed_text(&spread, Some("Voice")),
+        "Crossings is exposed on Voice, with In 1 to out 2. In 1 to out 2's spread was dropped"
+    );
+    let spreads = ExposedControl {
+        spreads_dropped: names(&["A", "B", "C"]),
+        ..done(&["A", "B", "C"], &["A"])
+    };
+    assert_eq!(
+        exposed_text(&spreads, Some("Voice")),
+        "Crossings is exposed on Voice, with A and 2 more. A's range was dropped. 3 spreads were dropped"
+    );
+}
+
+/// On a stack, the tile's inspector has a spread slider for an ordinary
+/// exposed parameter, and none for a part of a whole grid.
+#[test]
+fn a_grid_part_has_no_spread_slider() {
+    let text = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Stack"),
+    modules: [
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
+    ],
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"), mode: Stack, copies: 2,
+            modules: [
+                PatchModule(id: 3, kind: "core.route.matrix@1"),
+                PatchModule(id: 4, kind: "core.filter.multimode@2"),
+            ],
+            exposed: [
+                Exposed(name: "Routing", module: 3, control: "crossings"),
+                Exposed(name: "Cutoff", module: 4, param: "cutoff"),
+            ],
+        ),
+    },
+)"#;
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(text));
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+    let _ = ui.redraw();
+    let crate::inspector::Inspector::SubPatch(rows) = ui.app().inspector_model() else {
+        panic!("the Voice tile's inspector");
+    };
+    let names: Vec<&str> = rows.spread.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(names, ["Cutoff"]);
 }

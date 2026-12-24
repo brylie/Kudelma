@@ -8,7 +8,8 @@ use kudelma_core::ModuleId;
 use kudelma_patch::{ExposedControl, ItemIndex};
 
 /// What the status line says after a whole control is exposed: where it
-/// went, the single crossings it took over, and the ranges that dropped,
+/// went, the single crossings it took over, and the ranges and spreads that
+/// dropped,
 /// as "Crossings is exposed on Voice, with In 1 to out 2 and 2 more. In 1
 /// to out 2's range was dropped". `surface` is `None` on the front panel.
 pub(crate) fn exposed_text(done: &ExposedControl, surface: Option<&str>) -> String {
@@ -25,6 +26,12 @@ pub(crate) fn exposed_text(done: &ExposedControl, surface: Option<&str>) -> Stri
         [] => {}
         [one] => text += &format!(". {one}'s range was dropped"),
         many => text += &format!(". {} were dropped", count(many.len(), "range")),
+    }
+    // A player must not lose a setting without a word.
+    match done.spreads_dropped.as_slice() {
+        [] => {}
+        [one] => text += &format!(". {one}'s spread was dropped"),
+        many => text += &format!(". {} were dropped", count(many.len(), "spread")),
     }
     text
 }

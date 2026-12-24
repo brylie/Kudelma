@@ -633,12 +633,7 @@ impl App {
         let mut label = label.map_or(item.name.clone(), |(label, _)| label.to_string());
         // A whole grid is called by its caption, as it is exposed.
         if let Some(node) = node.filter(|_| item.kind == kudelma_patch::ItemKind::Control) {
-            let grid =
-                (node.descriptor.panel.widgets.iter()).find(|w| w.crossing_spec().is_some_and(|s| s.key == item.name));
-            label = grid
-                .and_then(|w| w.caption)
-                .unwrap_or(kudelma_patch::CONTROL_NAME)
-                .to_string();
+            label = kudelma_patch::control_caption(node.descriptor, &item.name).to_string();
         }
         Some((level, member, item.clone(), label))
     }
