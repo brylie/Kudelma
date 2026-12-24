@@ -186,8 +186,8 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::xy_scope(0, 0, "orbit_x", "orbit_y").captioned("").wide(9),
             Widget::select(9, 0, "set").wide(7),
-            Widget::readout_text(9, 3, 3, "count", count_text),
-            Widget::light(13, 3, "escape"),
+            Widget::readout_text(9, 3, 7, "count", count_text),
+            Widget::light(0, 0, "escape").beside("escape"),
             Widget::knob(2, 6, "zoom"),
             Widget::knob(6, 6, "rate"),
             Widget::number(10, 6, "limit").wide(4),

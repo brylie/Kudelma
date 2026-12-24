@@ -388,10 +388,17 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 slot.map_or((caption, HoverText::default()), |s| {
                     (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
-            } else if matches!(w.kind, WidgetKind::Ring { .. }) || w.beside.is_some() {
-                // A ring draws no caption, as the row beside it names it,
-                // nor does a lamp beside a jack, whose port's label names it;
-                // its caption names its node and titles its hover text
+            } else if let Some(port) = w.beside.and_then(|port| d.outputs.iter().find(|p| p.name == port)) {
+                // A lamp beside a jack draws no caption, and its hover text
+                // is its port's, as one output has one name (module-faces.md,
+                // A lamp beside one jack).
+                (
+                    "",
+                    HoverText::new(port.label, port.description, port.name).titled(port.label),
+                )
+            } else if matches!(w.kind, WidgetKind::Ring { .. }) {
+                // A ring draws no caption, as the row beside it names it; its
+                // caption names its node and titles its hover text
                 // (panel-widgets.md, Ring).
                 let display = d.displays.iter().find(|v| v.name == w.bind());
                 let name = w.caption.or(display.map(|v| v.label)).unwrap_or("");

@@ -22,7 +22,7 @@ pub(super) const CUTOFF: ParamSpec = param("cutoff", 20.0, 20_000.0, 1_000.0, "H
 pub(super) const GAIN: ParamSpec = param("gain", -10.0, 10.0, 1.0, "");
 
 /// A port for [`NAMED`].
-const fn port(name: &'static str) -> PortSpec {
+pub(crate) const fn port(name: &'static str) -> PortSpec {
     PortSpec {
         name,
         label: name,

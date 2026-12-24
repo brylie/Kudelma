@@ -50,7 +50,7 @@ Rules:
 2. **The ball rests when the next arc would last less than 2 ms,** or when Keep is 0. *Why:* the series is infinite; arcs shorter than 2 ms are a buzz, not bounces.
 3. **Time past a landing carries into the next arc,** so landings fall where the series says at any sample rate, to within one frame.
 4. **Keep stops at 0.95,** so the whole bounce ends within 79 Fall times. **Bound:** height is in 0 to 1 by construction.
-5. **One light** flashes at each landing (panels.md, lights for one-sample triggers).
+5. **One lamp** beside the Bounce jack flashes at each landing (panels.md, lights for one-sample triggers; [A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)).
 6. **Face:** none yet. It takes the Time trace archetype when that is built.
 
 ## Brownian (MT-MOD-08)
@@ -133,7 +133,7 @@ Rules:
 3. **A phase that wraps on its own keeps what it ran past the wrap,** so with no pull each runs at exactly its rate.
 4. **Four fixed phases, eight jacks.** *Why:* each can be patched apart. A polyphonic form with a count can follow.
 5. **A new seed changes the rates at once; the phases move to their new starts only on a reset.** *Why:* turning the seed should not make the phases jump.
-6. **Four lights,** one per phase, flash when it fires.
+6. **Four lamps,** one beside each Fire jack, flash when it fires ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). *Why one per jack:* each Fire is its own output, not one set shown as one thing.
 7. **Bound:** phases stay in 0 to 1.
 8. **Face:** none yet. It takes the Phase ring with a hand for each phase when that form is built.
 
@@ -163,7 +163,7 @@ Rules:
 2. **Seed points have numbers that stay.** Seed point `k` takes its own noise layers, so changing Seeds adds or removes only the last ones.
 3. **The edge is to the nearest two cells only.** *Why:* it is the classic F2 minus F1 reading, cheap and smooth inside a cell. Near a corner where three cells meet, another cell's edge can be a little closer.
 4. **One stream word per voice and side,** from the module's streams, so each voice of a polyphonic patch has its own cells.
-5. **One light** flashes at each crossing.
+5. **One lamp** beside the Cross jack flashes at each crossing ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)).
 6. **Bound:** every place and the probe are wrapped onto the plane, so every distance is at most the plane's half diagonal. A probe or Drift that is not a finite number reads as 0 or as the knob.
 7. **Exact:** only `+`, `-`, `*`, `/`, `sqrt`, and `floor`, so the reference compares at tolerance 0.
 8. **Face:** none yet. It takes the State space archetype, with the cells and the probe, when that is built.
@@ -224,7 +224,7 @@ Rules:
 2. **Hénon steps on a wrap** of the phase, so a clock's phase patched in steps it once per beat. A path that escapes (only possible at settings outside Chaos's range) starts again from (0, 0), as `systems::henon` does.
 3. **A Chaos change takes effect at the next step.** *Why:* a change is a new system from the point where it is, as a turned knob on a real flow would be.
 4. **Spans are fixed** (rule 7): they cover each system's attractor at full Chaos, and a value past them is held at -1 or 1.
-5. **The scope follows System.** The panel (18 by 6) shows an XY scope of X against Z for Lorenz, its two lobes seen from the side, and of X against Y for Hénon; then the System list; then Rate, Chaos, and a Step light, with every row centred. The scope shows the last 16 cycles of the phase (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)), 32 s at the default Rate, so the shape builds up: both lobes for Lorenz as a line, and Hénon's last 16 steps as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path. *Why:* each system's own picture is the one a player recognises from the books.
+5. **The scope follows System.** The panel (18 by 6) shows an XY scope of X against Z for Lorenz, its two lobes seen from the side, and of X against Y for Hénon; then the System list; then Rate and Chaos, with every row centred. The Step lamp stands beside the Step jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The scope shows the last 16 cycles of the phase (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)), 32 s at the default Rate, so the shape builds up: both lobes for Lorenz as a line, and Hénon's last 16 steps as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path. *Why:* each system's own picture is the one a player recognises from the books.
 6. **Bound:** Lorenz's speed is bounded on its attractor, and the `Stepper` holds at the last good state if a step would leave the finite numbers. Settings that are not finite move nothing.
 7. **Face:** none yet. It takes the State space archetype when that is built, in the scope's place.
 
@@ -252,7 +252,7 @@ Rules:
 2. **A Chaos change takes effect at the next step**, as in Attractor.
 3. **One phase reader.** Iterated Map and Attractor read their phase with the same code in `chaos.rs`: a cable's phase if there is one, otherwise the own phase at Rate; a fall of more than half a cycle is a wrap.
 4. **No slope outputs.** Whether the last step rose is a question for the Slope Detector, patched from Out. Previous is there for the return map, and it also gives a melody its last note.
-5. **Panel** (15 by 6): an XY scope of the return map, Previous across and Out up, framed 0 to 1 (`unipolar`) and showing the last 32 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)); then Rate, Chaos, and Start knobs, then a Step light, every row centred. *Why the return map:* it is the standard picture of the logistic map (May 1976). The points lie on the parabola `r x (1 − x)`, a settled value is one point, and a cycle of 2, 4, or 8 is that many points, so the doubling shows directly. Its points are drawn as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path.
+5. **Panel** (15 by 6): an XY scope of the return map, Previous across and Out up, framed 0 to 1 (`unipolar`) and showing the last 32 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)); then Rate, Chaos, and Start knobs, every row centred. The Step lamp stands beside the Step jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). *Why the return map:* it is the standard picture of the logistic map (May 1976). The points lie on the parabola `r x (1 − x)`, a settled value is one point, and a cycle of 2, 4, or 8 is that many points, so the doubling shows directly. Its points are drawn as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path.
 6. **Face:** none yet.
 
 ## Escape-Time Fractal (MT-MOD-12)
@@ -282,7 +282,7 @@ Rules:
 1. **A new orbit starts from the point as it is when the last one ends,** by escaping or by reaching Limit. A Limit lowered mid-orbit ends the orbit, as inside, before its next step, so Count stays within 0 to 1. *Why:* a moving point is read one orbit at a time, so Count is always the count of one place.
 2. **Steps are counted in frames.** Each frame owes `rate / sample_rate` steps; a fraction carries into the next frame, and a frame takes at most 4 steps. *Why:* the same count at any block size, and a bounded cost per frame.
 3. **Count is held** between orbit ends, and starts at 0. *Why:* Count is a value to patch, not a pulse.
-4. **The panel** (16 by 9): the Escape light and a Count readout ("0.42", or "1.00, inside" when the orbit reached Limit) at the top left, and an XY scope of Orbit X and Orbit Y at the top right, where the face goes later; then the Set list; then Zoom and Rate knobs and the Limit number box. Every row is centred, and the scope stands at the right edge so it can grow with the tile (panels.md, Resizable tiles: nothing stands right of a trace display). Centre and Julia X and Y stay in the inspector. *Why:* the orbit is the module's character, and Count is held between escapes, so the readout explains the value a player hears. A pad for Centre or for `c` aims at nothing without the set's picture, so it waits for the face.
+4. **The panel** (16 by 9): a Count readout ("0.42", or "1.00, inside" when the orbit reached Limit) at the top left, and an XY scope of Orbit X and Orbit Y at the top right, where the face goes later; then the Set list; then Zoom and Rate knobs and the Limit number box. Every row is centred, and the scope stands at the right edge so it can grow with the tile (panels.md, Resizable tiles: nothing stands right of a trace display). The Escape lamp stands beside the Escape jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). Centre and Julia X and Y stay in the inspector. *Why:* the orbit is the module's character, and Count is held between escapes, so the readout explains the value a player hears. A pad for Centre or for `c` aims at nothing without the set's picture, so it waits for the face.
 5. **A named set is a choice, not a write.** Picking Rabbit uses Rabbit's `c` and leaves Julia X and Y as they are. *Why:* one parameter holds the choice, so an undo or a modulated Set needs no second write.
 6. **Bound:** an orbit is at most Limit steps, and every step starts inside the escape radius, so `|z|` stays below `r^2 + |c|`. A point or `c` that is not a finite number reads as 0.
 7. **Exact:** only `+`, `-`, and `*` on the orbit, so the reference compares at tolerance 0.

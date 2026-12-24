@@ -43,7 +43,7 @@ fn assert_no_overlap(controller: &Controller, positions: &BTreeMap<u32, (f32, f3
                 d.inputs.len(),
                 d.outputs.len(),
                 (d.panel.width, d.panel.height),
-                loom_canvas::beside_columns(d.panel.beside_ports, d.panel.has_port_lamp()),
+                loom_canvas::beside_columns(d.panel.beside_ports, d.has_port_lamp(&[])),
             );
             (id.0, positions[&id.0], size)
         })

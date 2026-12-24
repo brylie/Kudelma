@@ -163,7 +163,7 @@ Trigger outputs are high for one sample, and trigger inputs count rising edges (
   - *Under a limit.* When the transport holds its position below the next MIDI clock pulse, a swung phase is held below 1 as the rate phase is (`TransportInfo::swing_at`).
   - *A fixed ratio.* Players swing less at fast tempi and more at slow ones. The Clock keeps the ratio the knob sets at every tempo; a modulated swing can follow the tempo.
   - *Sources:* A. Friberg and A. Sundström, "Swing Ratios and Ensemble Timing in Jazz Performance: Evidence for a Common Rhythmic Pattern", *Music Perception* 19(3), 2002, pages 333 to 349: jazz drummers' ratios run from near 1:1 at fast tempi to about 3.5:1 at slow ones, and are near 2:1 only at medium tempi, hence a range up to 4:1. H. Honing and W. B. de Haas, "Swing Once More", *Music Perception* 25(5), 2008, pages 471 to 476: the ratio changes with the tempo. The explainer is [Phase and cycles](../learn/phase-and-cycles.md#swing).
-- **Panel.** 12 by 7 grid units: the phase ring, then a row with the Note length, Width, and Swing knobs and the `fired` trigger light, as on Clock Divide. The Note length knob is captioned "Note" on the tile, which has no room for the whole label; the hover text, the inspector, and a screen reader keep "Note length". Display value: `fired` (label "Fired"), a trigger light that flashes on each trigger.
+- **Panel.** 12 by 7 grid units: the phase ring, then a row with the Note length, Width, and Swing knobs, and the `fired` trigger lamp beside the Trigger jack, as on Clock Divide ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The Note length knob is captioned "Note" on the tile, which has no room for the whole label; the hover text, the inspector, and a screen reader keep "Note length". Display value: `fired` (label "Fired"), a trigger light that flashes on each trigger.
 - **No phase input.** Clock always reads the transport. To follow a bent or scaled phase, patch it into Phase Trigger or Phase Scale ([#110](https://github.com/brylie/LoomDSP/issues/110)).
 
 #### Acceptance criteria: swing and one gate
@@ -219,7 +219,7 @@ Holds an event until the next grid point, so a launch lands on the beat or the b
 | Inputs | `trigger` (gate, default 0): the event to hold. `phase` (phase, default **bar phase**): the grid in Phase mode. `clock` (gate, default 0): the grid in Clock mode. `reset` (gate, default 0). |
 | Outputs | `trigger`, `gate` |
 | Parameters | `source` ("Source"): 0 Phase (default), 1 Clock. `steps` ("Steps"): grid points per cycle of the phase, whole number 1 to 64, default 1. |
-| Panel | A select list for `source`, a number for `steps`, a `waiting` light, and a trigger light `fired`. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
+| Panel | 13 by 3 grid units: a select list for `source`, a number for `steps`, and a `waiting` light, with the trigger lamp `fired` beside the Trigger jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). *Why Waiting stays on the panel:* no output is high while an event waits, so beside a jack it would say something false. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
 
 - **A grid point.** In Phase mode, a grid point is a frame that enters one of the phase's `steps` steps, `floor(phase × steps)`, by Euclidean Rhythm's rule ([Euclidean rhythm](p2-modules.md#euclidean-rhythm-mt-gate-02)). So with no cable and `steps` 1 the grid is the bar line, and `steps` 4 in 4/4 is each beat. With no cable, there is no grid point while the transport is stopped, and after a stop or a jump the first playing frame is a grid point only at bar phase exactly 0. In Clock mode, each rising edge on `clock` is a grid point.
 - **A cable in `phase` wins over Source.** It sets the grid in either mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)), as on Euclidean Rhythm. Source then still shows its choice, and the inspector, the hover, and the screen reader say "Not used while a phase cable is connected" for Source and Clock, as for every switched input. Source picks the grid only while `phase` has no cable.
@@ -264,7 +264,7 @@ A phase that runs once across a number of bars, counted from bar 1.
 | Inputs | none |
 | Outputs | `phase` (phase), `trigger` (trigger), `bar_number` ("Bar number", phase) |
 | Parameters | `bars` ("Bars"): whole number 1 to 64, default 4 |
-| Panel | The phase ring (one ring), a number for `bars`, and a trigger light `fired`. |
+| Panel | 13 by 7 grid units: the phase ring (one ring), a number for `bars`, and the trigger lamp `fired` beside the Trigger jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The panel is 2 units wider than the ring needs, so "Bar number" keeps its whole word beside the lamp. |
 
 - **The phase** is `TransportInfo::phase_at(i, bars × quarters_per_bar)`: a function of the position alone, counted from position 0, as the Clock's phase is. So it has the same value at the same position after any stop, jump, or reset, and a Span Phase of 1 bar gives the bar phase bit for bit.
 - **`bar_number`** is the bar inside the span, `floor(phase × bars)`, as a count rounded up (`fraction`), so Step Select with `bars` steps reads it. The phase and the bar come from one quotient (`TransportInfo::span_at`), so the bar reads 0 on the frame the span starts. *Why:* two quotients, one for the span and one for the bar, can round apart at a span start, and the bar would read the last bar for one frame while the trigger fires. Inside a span the bar follows the span's phase, so where two quotients round apart it can change one frame before a bar clock's bar line.
@@ -284,7 +284,7 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
 | Inputs | `run` (gate, normal: the play gate), `reset` (gate, normal: the transport reset) |
 | Outputs | `run` (gate), `start` (trigger), `stop` (trigger), `reset` (trigger) |
 | Parameters | `delay` ("Delay"): 0 to 10 s, default 0, on the time mapping |
-| Panel | A knob for `delay`, and trigger lights `started`, `stopped`, and `reset`. No face. |
+| Panel | A number for `delay`. Each output has a lamp beside its jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)): `run`, a level lit while Run is high, and the trigger lamps `started`, `stopped`, and `reset`. No face. |
 
 - **The wait.** From the module's first frame until `delay` has passed, rounded once to whole frames on the first frame, the outputs stay low and nothing fires. On the first frame after the wait, `reset` fires once; then, if `run` is high, the `run` output rises and `start` fires on the same frame. With a delay of 0 that is the first frame. *Why:* everything a hub feeds starts from its first step, together, once the patch has settled.
 - **What starts the wait:** a new module instance (a loaded patch, a module added from the browser, an engine rebuilt for another device) and `Module::reset`. A live edit keeps the running instance and its state (ADR-0022), so it neither waits nor fires again. A module cannot tell a load from a device rebuild, so both wait. Panic resets every module (`Module::reset`), so after a panic the hub holds `run` low for `delay` again, then fires `reset` and, if `run` is high, `start`.
@@ -347,7 +347,7 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
 | Input | `clock` (trigger, default 0) |
 | Outputs | `phase` (0 to 1 per clock period), `running` (gate) |
 | Parameters | none |
-| Panel | A phase ring face on `phase`, and a light on `running` ([module faces](module-faces.md#which-phase-ring-is-which)) |
+| Panel | 11 by 4 grid units: a phase ring face on `phase` ([module faces](module-faces.md#which-phase-ring-is-which)), and a level lamp on `running` beside the Running jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)) |
 
 - **Period:** the number of samples between the last two triggers. Until the second trigger there is no period: `phase` stays 0 and `running` is low.
 - **On each trigger,** `phase` snaps to 0 and the period becomes the latest measured one at once. *Why snap:* the output stays aligned with the input; a gradual correction would drift for a while after every change.

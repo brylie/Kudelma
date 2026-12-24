@@ -1373,3 +1373,60 @@ fn no_widget_meets_the_output_column() {
 }
 
 mod half_growth;
+
+/// The distance between two points.
+fn dist(a: Point, b: Point) -> f32 {
+    let d = a - b;
+    (d.x * d.x + d.y * d.y).sqrt()
+}
+
+/// A tile with a lamp beside its output's jack.
+fn lamped(id: u32) -> ModuleView {
+    let mut m = module(id, 0.0, 0.0);
+    m.panel.widgets.push(WidgetView {
+        kind: WidgetViewKind::Light {
+            name: NameSide::Above,
+            beside: Some(0),
+        },
+        given_size: Some((0, 0)),
+        takes_modulation: false,
+        ..knob(0, 0)
+    });
+    m
+}
+
+/// Where a jack's hit disc and its lamp's pointer target overlap, the
+/// press goes to the jack, as the lamp does nothing when pressed. Off the
+/// disc, a press on the lamp belongs to the tile, not to its port's row
+/// (module-faces.md, A lamp beside one jack, Hover and click).
+#[test]
+fn the_jack_wins_over_its_lamp() {
+    use PortShape::{Circle, Diamond, PhaseRing, Pill, Square};
+    let mut overlaps = 0;
+    for shape in [Circle, Diamond, Pill, Square, PhaseRing] {
+        let mut tile = lamped(1);
+        tile.outputs[0].shape = shape;
+        let scene = Scene::new(vec![tile], Vec::new());
+        let m = scene.module(1).unwrap();
+        let jack = m.output_position(0);
+        let lamp = m.port_lamp_bounds(0);
+        let out = Hit::Port(PortRef {
+            module: 1,
+            output: true,
+            index: 0,
+        });
+        // A point on both the lamp and the jack's disc takes the jack. They
+        // meet by a sliver, and only for some shapes, as each shape's label
+        // starts at its own distance from the jack.
+        let overlap = Point::new(jack.x - PORT_HIT_RADIUS + 0.1, jack.y);
+        if lamp.contains(overlap) {
+            overlaps += 1;
+            assert!(dist(overlap, jack) <= PORT_HIT_RADIUS);
+            assert_eq!(scene.hit(overlap, PORT_HIT_RADIUS), out, "{shape:?}");
+        }
+        // The rest of the lamp is the tile's.
+        assert!(dist(lamp.center(), jack) > PORT_HIT_RADIUS);
+        assert_eq!(scene.hit(lamp.center(), PORT_HIT_RADIUS), Hit::Module(1), "{shape:?}");
+    }
+    assert!(overlaps > 0, "no shape's disc meets its lamp");
+}

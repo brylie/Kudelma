@@ -83,11 +83,11 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Quantise::new())),
-    panel: Panel::new(16, 3, &[
+    panel: Panel::new(13, 3, &[
             Widget::select(0, 0, "source"),
             Widget::number(6, 0, "steps").wide(4),
             Widget::light(10, 0, "waiting"),
-            Widget::light(13, 0, "fired"),
+            Widget::light(0, 0, "fired").beside("trigger"),
         ]),
     displays: &[
         DisplaySpec {

@@ -108,12 +108,12 @@ pub static VORONOI: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(VoronoiField::new(config))),
     panel: Panel::new(
-        9,
+        6,
         3,
         &[
             Widget::knob(0, 0, "drift"),
             Widget::number(3, 0, "seeds").wide(3),
-            Widget::light(6, 0, "cross"),
+            Widget::light(0, 0, "cross").beside("cross"),
         ],
     ),
     displays: &[DisplaySpec {
