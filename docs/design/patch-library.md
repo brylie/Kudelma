@@ -8,7 +8,7 @@ A growing set of patches, kept in this repository and published on the project s
 - **Use case and requirements:** UC7, UC9, FR-SHARE-02, FR-SHARE-04, FR-SHARE-07, FR-SHARE-08, FR-SHARE-09.
 - **Background:** [Licences for shared patches](../learn/patch-licences.md).
 - **Prior art:** package registries publish a small static index that clients download and search locally, and fetch each package's details only when asked. Academic citation separates who wrote a work from whose work it builds on. We use both ideas in our own words. The picture's layout follows the steps of layered graph drawing (Sugiyama and others, 1981). The site is built with [Astro](https://astro.build) (MIT).
-- **Issues:** [#240](https://github.com/brylie/LoomDSP/issues/240) (learning library), [#247](https://github.com/brylie/LoomDSP/issues/247) (library filters).
+- **Issues:** [#240](https://github.com/brylie/Kudelma/issues/240) (learning library), [#247](https://github.com/brylie/Kudelma/issues/247) (library filters).
 - **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/kudelma-patch/src/tests.rs` checks their metadata. The credit field, its sentence, and the link check are in `crates/kudelma-patch/src/metadata.rs` (`Credit`), tested in `metadata/tests.rs`. Patch info's cards are `crates/kudelma-app/src/patch_info/credits.rs`. `kudelma library build` is `crates/kudelma-cli/src/library.rs`, tested in `library/tests.rs`. The picture is the crate `crates/kudelma-picture`, which `kudelma picture` (`crates/kudelma-cli/src/picture.rs`) and the library build use. The site is the Astro project in `site/` (`site/README.md`), built and deployed by `.github/workflows/pages.yml`. The rest is not built yet.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
@@ -159,7 +159,7 @@ A detail file stands on its own: with it alone, a patch can be checked and opene
 
 ### The published site
 
-The site is built with Astro. GitHub Pages serves it under the repository's name, so the paths below start at the site's base, `/LoomDSP/`. The Pages workflow first runs `kudelma library build patch-library/patches -o <dir> --built <time>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
+The site is built with Astro. GitHub Pages serves it under the repository's name, so the paths below start at the site's base, `/Kudelma/`. The Pages workflow first runs `kudelma library build patch-library/patches -o <dir> --built <time>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
 
 `kudelma library build` stops, naming the file, when:
 
