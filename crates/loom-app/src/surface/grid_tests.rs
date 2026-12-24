@@ -74,7 +74,7 @@ fn a_members_unexpose_is_off_and_leaves_the_grid_whole() {
     assert_eq!(rows.params.len(), 32);
     // The tile says in words that it does not draw the grid, and a screen
     // reader reads the same words.
-    let note = "Routing is a crossing grid. This tile does not draw it: its values are the rows below.";
+    let note = "Routing is a crossing grid. The tile does not draw it. Its values still play.";
     assert_eq!(rows.grid_note.as_deref(), Some(note));
     let listener = crate::ui_test::announced::Listener::starts(&mut ui);
     assert_eq!(listener.name_of_value(note).as_deref(), Some(note));
@@ -86,6 +86,9 @@ fn a_members_unexpose_is_off_and_leaves_the_grid_whole() {
     assert_eq!(row.own.off, Some(PART_OF_GRID));
     let before = ui.app().session.hierarchy.surface_items(&ModulePath::top(1)).len();
     let unexpose = ids::expose(&row.row.ui, true);
+    // The keys reach the off ×, and pressing it, or clicking it, changes
+    // nothing.
+    crate::surface::app_tests::press(&mut ui, &unexpose);
     ui.lay_out_panels();
     let _ = ui.click_at(&unexpose);
     let _ = ui.redraw();

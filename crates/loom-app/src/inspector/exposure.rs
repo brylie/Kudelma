@@ -22,7 +22,7 @@ const GRID_NAME: &str = "Crossings";
 
 /// Why the buttons of a whole grid's part are off on its sub-patch tile
 /// (sub-patches.md, Exposing a whole crossing grid).
-pub(crate) const PART_OF_GRID: &str = "Part of a crossing grid, which is exposed or removed whole";
+pub(crate) const PART_OF_GRID: &str = "Part of a crossing grid";
 
 /// Why a crossing's own Expose is off while its whole grid is exposed.
 pub(crate) const EXPOSED_WITH_GRID: &str = "Exposed with its crossing grid";
@@ -66,10 +66,10 @@ pub(super) fn grid_note(hierarchy: &Hierarchy, instance: ModuleId) -> Option<Str
     match names.as_slice() {
         [] => None,
         [one] => Some(format!(
-            "{one} is a crossing grid. This tile does not draw it: its values are the rows below."
+            "{one} is a crossing grid. The tile does not draw it. Its values still play."
         )),
         [rest @ .., last] => Some(format!(
-            "{} and {last} are crossing grids. This tile does not draw them: their values are the rows below.",
+            "{} and {last} are crossing grids. The tile does not draw them. Their values still play.",
             rest.join(", ")
         )),
     }

@@ -46,6 +46,7 @@ pub(crate) fn open<'a>(
                         name: entry.name.clone(),
                         key: entry.item.name.clone(),
                         param: param.clone(),
+                        parts: params.len(),
                     }),
                 }
             })),
@@ -56,8 +57,12 @@ pub(crate) fn open<'a>(
 }
 
 /// `exposed`, a level's opened list, with each grid's members closed into
-/// one grid entry, where its first member is.
+/// one grid entry, where its first member is. A grid is only ever edited
+/// whole, so a grid with a part missing is a bug: a debug build stops on it,
+/// and a release build still writes the whole entry, which a reader opens
+/// with the missing part at its inner value.
 pub(crate) fn close(exposed: &[Exposed]) -> Vec<Exposed> {
+    debug_assert!(is_whole(exposed), "a grid on the surface is missing a part");
     let mut closed: Vec<Exposed> = Vec::with_capacity(exposed.len());
     for entry in exposed {
         let Some(grid) = &entry.grid else {
@@ -79,6 +84,18 @@ pub(crate) fn close(exposed: &[Exposed]) -> Vec<Exposed> {
         }
     }
     closed
+}
+
+/// True when every grid in `exposed`, a level's opened list, has all of its
+/// parts.
+pub(crate) fn is_whole(exposed: &[Exposed]) -> bool {
+    exposed
+        .iter()
+        .filter_map(|e| Some((e, e.grid.as_ref()?)))
+        .all(|(entry, grid)| {
+            let same = |e: &&Exposed| e.module == entry.module && e.grid.as_ref().is_some_and(|g| g.name == grid.name);
+            exposed.iter().filter(same).count() == grid.parts
+        })
 }
 
 /// The exposed list of `definition`, the definition of the instance
@@ -259,6 +276,7 @@ impl super::Hierarchy {
                     name: name.clone(),
                     key: grid.key.clone(),
                     param: grid.param.clone(),
+                    parts: grid.parts,
                 }),
             });
         }

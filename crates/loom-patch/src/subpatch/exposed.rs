@@ -41,6 +41,9 @@ pub struct GridOf {
     pub key: String,
     /// The module's own parameter this member stands for, at every level.
     pub param: String,
+    /// How many parts the whole grid has, so closing it up for the file can
+    /// check that none is missing.
+    pub parts: usize,
 }
 
 impl Exposed {

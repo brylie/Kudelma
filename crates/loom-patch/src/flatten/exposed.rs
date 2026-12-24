@@ -83,7 +83,7 @@ pub(super) fn open_grids(
             } else {
                 param.clone()
             };
-            opened.push(member(entry, param, inner));
+            opened.push(member(entry, param, inner, params.len()));
         }
         grids.insert(entry.name.clone(), params);
     }
@@ -94,7 +94,7 @@ pub(super) fn open_grids(
 
 /// The member of the grid `entry` for the module's parameter `param`, set
 /// through `inner`, the parameter or nested name it reaches.
-fn member(entry: &Exposed, param: &str, inner: String) -> Exposed {
+fn member(entry: &Exposed, param: &str, inner: String, parts: usize) -> Exposed {
     Exposed {
         name: Exposed::member_name(&entry.name, param),
         module: entry.module,
@@ -105,6 +105,7 @@ fn member(entry: &Exposed, param: &str, inner: String) -> Exposed {
             name: entry.name.clone(),
             key: entry.item.name.clone(),
             param: param.to_string(),
+            parts,
         }),
     }
 }
@@ -200,7 +201,7 @@ pub(super) fn value_entry<'a>(
         }
         if module.subpatch.is_some() {
             let inner = Exposed::member_name(&entry.item.name, param);
-            return Some(Cow::Owned(member(entry, param, inner)));
+            return Some(Cow::Owned(member(entry, param, inner, 0)));
         }
         // A placeholder keeps the value by its name (unknown-modules.md). A
         // grid the module does not have is refused, naming it, when the
@@ -209,6 +210,7 @@ pub(super) fn value_entry<'a>(
         if let Some(spec) = known.and_then(|d| d.crossing_grid(&entry.item.name)) {
             spec.params().find(|p| *p == param)?;
         }
-        Some(Cow::Owned(member(entry, param, param.to_string())))
+        // Only the value is read here, so the grid's size is not needed.
+        Some(Cow::Owned(member(entry, param, param.to_string(), 0)))
     })
 }

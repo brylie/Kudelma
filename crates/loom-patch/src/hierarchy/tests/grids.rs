@@ -122,6 +122,73 @@ fn a_grid_on_a_placeholder_is_kept_as_written() {
     assert_eq!(values, &file.modules[0].params, "the values are the instance's");
 }
 
+/// When the missing module comes back, the grid kept on its placeholder
+/// opens and plays the values the file kept. The name checks, which cannot
+/// run while the names are unknown, run then.
+#[test]
+fn a_placeholders_grid_works_again_when_its_module_comes_back() {
+    let missing = GRID.replace(&MATRIX.kind(), "acme.future.router@1");
+    let (controller, hierarchy) = load(&Patch::from_ron(&missing).unwrap());
+    let saved = written(&hierarchy, &controller, &Default::default());
+    let back = text(&saved).replace("acme.future.router@1", &MATRIX.kind());
+    let (controller, hierarchy) = load(&Patch::from_ron(&back).unwrap());
+    let node = controller.graph().node(matrix(&hierarchy)).unwrap();
+    assert_eq!(node.params[param!(MATRIX, "in1_to_out2").index()], 0.5);
+    assert_eq!(node.params[param!(MATRIX, "mute_in3_to_out3").index()], 1.0);
+    // A single entry whose name a part of the grid would take loads on
+    // the placeholder, and is refused once the module is back.
+    let clash = r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
+                Exposed(name: "Routing in1_to_out1", module: 3, param: "in2_to_out2"),"#;
+    let with_clash = |text: &str| {
+        text.replace(
+            r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),"#,
+            clash,
+        )
+    };
+    let held = Patch::from_ron(&with_clash(&missing)).unwrap();
+    let EngineParts { mut controller, .. } = create_engine(loom_modules::registry(), EngineConfig::default());
+    assert!(
+        held.load_with_ids(&mut controller, &mut FlatIds::new()).is_ok(),
+        "names unknown"
+    );
+    let error = refusal(clash);
+    assert!(
+        error.contains("it makes the name `Routing in1_to_out1`, which another item has"),
+        "{error}"
+    );
+}
+
+/// A part the instance does not list takes the inner module's own value,
+/// as a single exposed item does.
+#[test]
+fn a_part_the_instance_does_not_list_takes_the_inner_value() {
+    let text = GRID.replace(
+        r#"PatchModule(id: 3, kind: "loom.route.matrix@1"),"#,
+        r#"PatchModule(id: 3, kind: "loom.route.matrix@1", params: {"in2_to_out1": 0.75}),"#,
+    );
+    let (controller, hierarchy) = load(&Patch::from_ron(&text).unwrap());
+    let node = controller.graph().node(matrix(&hierarchy)).unwrap();
+    assert_eq!(node.params[param!(MATRIX, "in2_to_out1").index()], 0.75);
+    assert_eq!(
+        node.params[param!(MATRIX, "in1_to_out2").index()],
+        0.5,
+        "a listed part takes its value"
+    );
+}
+
+/// A grid with a part missing is never closed up silently: it is not
+/// whole, and a debug build stops on it.
+#[test]
+fn a_grid_with_a_part_missing_is_not_whole() {
+    let (_, hierarchy) = load(&Patch::from_ron(GRID).unwrap());
+    let mut parts = hierarchy.surface_items(&ModulePath::top(2)).to_vec();
+    assert!(crate::hierarchy::grids::is_whole(&parts));
+    parts.remove(5);
+    assert!(!crate::hierarchy::grids::is_whole(&parts));
+    let closed = std::panic::catch_unwind(|| crate::hierarchy::grids::close(&parts));
+    assert_eq!(closed.is_err(), cfg!(debug_assertions));
+}
+
 /// The error a file with `voice`'s exposed list as `exposed` gives.
 fn refusal(exposed: &str) -> String {
     let text = GRID.replace(
