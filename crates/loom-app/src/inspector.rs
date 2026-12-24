@@ -285,6 +285,13 @@ pub struct ExposedRow {
 /// and removing).
 const FRONT_PANEL_NAME: &str = "front panel";
 
+/// Why the buttons of a whole grid's member are off on its sub-patch tile
+/// (sub-patches.md, Exposing a whole crossing grid).
+pub(crate) const PART_OF_GRID: &str = "Part of a crossing grid, which is exposed or removed whole";
+
+/// Why a crossing's own Expose is off while its whole grid is exposed.
+pub(crate) const EXPOSED_WITH_GRID: &str = "Exposed with its crossing grid";
+
 /// What a button or a status line calls a sub-patch's surface: its name,
 /// or "this sub-patch" where a patch file gave it none, so no button reads
 /// "Expose on " with nothing after it.
@@ -1271,15 +1278,20 @@ impl App {
         };
         let display = (item.as_param().is_none()).then(|| item.clone());
         Some(match hierarchy.exposure_of(ModuleId(tile), item) {
-            // Unexpose names the item on the enclosing tile's surface.
-            Some((enclosing, name)) => ExposureRow {
-                module: enclosing.0,
-                index: hierarchy.exposed_index(enclosing, &name).map_or(index, |item| item.0),
-                name: Some(name),
-                surface,
-                display,
-                off: None,
-            },
+            // Unexpose names the item on the enclosing tile's surface. One
+            // that a whole grid exposes goes with the grid.
+            Some((enclosing, name)) => {
+                let found = hierarchy.exposed_index(enclosing, &name);
+                let entry = found.and_then(|item| hierarchy.exposed_item(enclosing, item));
+                ExposureRow {
+                    module: enclosing.0,
+                    index: found.map_or(index, |item| item.0),
+                    off: entry.and_then(|e| e.grid.as_ref()).map(|_| EXPOSED_WITH_GRID),
+                    name: Some(name),
+                    surface,
+                    display,
+                }
+            }
             None => ExposureRow {
                 module: tile,
                 index,
@@ -1627,6 +1639,13 @@ impl App {
                         }
                         let member = loom_patch::Hierarchy::is_member_entry(exposed);
                         let mut exposure = self.exposure_row(id, index, &exposed.name);
+                        // A member of a whole grid goes with its grid, never
+                        // alone (sub-patches.md, Exposing a whole crossing
+                        // grid).
+                        let grid = exposed.grid.as_ref();
+                        if let Some(exposure) = exposure.as_mut().filter(|_| grid.is_some()) {
+                            exposure.off = Some(PART_OF_GRID);
+                        }
                         let outer = exposure.as_mut().filter(|_| !member);
                         let surface = surface_names(hierarchy, ModuleId(id), outer);
                         let mut row =
@@ -1637,10 +1656,12 @@ impl App {
                         if let Some(hover) = &exposed.hover {
                             row.description = hover.clone().into();
                         }
-                        let label = if member {
-                            member_label(hierarchy, ModuleId(id), row_value(graph, target.module, target.index))
-                        } else {
-                            exposed.name.clone()
+                        let label = match grid {
+                            _ if member => {
+                                member_label(hierarchy, ModuleId(id), row_value(graph, target.module, target.index))
+                            }
+                            Some(grid) => format!("{}: {}", grid.name, target.spec.label),
+                            None => exposed.name.clone(),
                         };
                         Some(ExposedRow {
                             member,
@@ -1652,7 +1673,7 @@ impl App {
                                 name: Some(exposed.name.clone()),
                                 surface,
                                 display: None,
-                                off: None,
+                                off: grid.map(|_| PART_OF_GRID),
                             },
                             row,
                         })

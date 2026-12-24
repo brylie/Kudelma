@@ -198,3 +198,22 @@ fn two_single_entries_for_one_parameter_still_load() {
         );
     let _ = load_text(&text);
 }
+
+/// A part of the grid is never renamed or given a range alone: its name
+/// is the grid's, and every cell uses its parameter's full range.
+#[test]
+fn a_part_of_the_grid_is_not_renamed_or_ranged_alone() {
+    let (controller, mut hierarchy) = load_text(GRID);
+    let level = ModulePath::top(2);
+    let renamed = hierarchy.rename_exposed(
+        controller.graph(),
+        controller.registry(),
+        &level,
+        "Routing in1_to_out2",
+        "Wide",
+    );
+    assert_eq!(renamed, Err(RenameRefusal::GridMember));
+    let ranged = hierarchy.set_exposed_range(controller.graph(), &level, "Routing in1_to_out2", Some(0.0), Some(0.5));
+    assert_eq!(ranged.err(), Some(RangeRefusal::NoRange));
+    assert_eq!(hierarchy.surface_items(&level).len(), 32);
+}
