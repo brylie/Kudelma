@@ -184,6 +184,14 @@ class Merge(unittest.TestCase):
         with open(self.out("lcov.info"), encoding="utf-8") as text:
             self.assertIn("LF:3\nLH:2\nend_of_record", text.read())
 
+    def test_the_report_for_codecov_has_the_same_lines_and_no_functions(self):
+        self.run_merge(self.write("a", SHARD_A), self.write("b", SHARD_B))
+        full = coverage_merge.read_lcov(self.out("lcov.info"))
+        lines = coverage_merge.read_lcov(self.out("lines.info"))
+        self.assertEqual({name: record["lines"] for name, record in lines.items()}, {name: record["lines"] for name, record in full.items()})
+        with open(self.out("lines.info"), encoding="utf-8") as text:
+            self.assertNotIn("FN", text.read())
+
     def test_cobertura_has_the_same_lines_under_the_root(self):
         self.run_merge(self.write("a", SHARD_A), self.write("b", SHARD_B))
         coverage = ET.parse(self.out("cobertura.xml")).getroot()
