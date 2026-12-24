@@ -247,3 +247,23 @@ fn square_cells_have_no_names() {
     };
     assert!(key_names(&layout(8), &picture, None, &DARK).is_empty());
 }
+
+/// A lamp beside a jack is one cell, centred in its row, with its slot
+/// drawn even while dark, and filled in the light colour by its brightness
+/// (module-faces.md, A lamp beside one jack).
+#[test]
+fn a_port_lamp_is_a_slot_and_its_fill() {
+    let area = Rect::new(Point::new(10.0, 40.0), Size::new(DARK.faces.lamp.cell, ROW));
+    let dark = port_lamp(area, 0.0, &DARK);
+    assert_eq!(dark.len(), 1, "a dark lamp still draws its slot");
+    let lit = port_lamp(area, 0.6, &DARK);
+    assert_eq!(lit.len(), 2);
+    assert_eq!(lit[1].fill(), packed(DARK.lamp_fill(0.6)));
+    assert_eq!(lit[1].border_width(), 0.0);
+    let cell = DARK.faces.lamp.cell.min(ROW);
+    let middle = area.center();
+    assert_eq!(
+        lit[1].rect(),
+        [middle.x - cell / 2.0, middle.y - cell / 2.0, cell, cell]
+    );
+}

@@ -882,6 +882,28 @@ A form of the Event lanes archetype for a module that routes one of several port
 - **Reduced zoom (68%).** The cells stay.
 - **Exposure.** On Step Select the face stands for the `step` display, so the exposure picker still offers it, and a surface draws it as a readout ([sub-patches](sub-patches.md#exposing)).
 
+#### A lamp beside one jack
+
+**Status:** Agreed (module designer and navigator, 2026-12-22).
+
+A light may stand beside one output's jack (`Widget::light(..).beside(port)`) in place of its own spot on the panel. It takes no room on the panel. It is one lamp cell, `faces.lamp.cell` (20 px) across, centred in the jack's row where a lamp column's cell would be, with the same colours. Its slot is always drawn, so a dark lamp still shows that it is there. A lamp beside an output jack says "this output is on now". *Why:* the light and its jack say one thing, so they stand together, as Phase Trigger's lamp does on its face.
+
+- **A light's rules.** It is still a Light:
+  - a Trigger display lights at full and fades over 120 ms, or with reduced motion holds 250 ms with no fade ([Lights for one-sample triggers](panels.md#lights-for-one-sample-triggers));
+  - a Level display is lit while high.
+  - *Which kind:* a lamp latches (a Trigger display) where a very short high is normal use, and shows the level where the module holds a state, as Memory does. *Why:* a held state turns off at once, while a latch would show "off" 120 ms late, and a short high is rare there.
+- **The port keeps its label,** since one cell does not stand for a group of ports. The lamp is not the tile's face, so a tile with a face can have one, as the Counter does on Wrap.
+- **The label's place.** From the edge: jack, lamp, then label. The label starts a cell and a word gap (`faces.lamp.cell` + `chrome.space.gap`, 20 + 6 px) further in than usual, so the word ends clear of the lamp, and still runs inward to the ring's inner edge, short of the tile's middle. Every other output label on that side moves to the same edge, measured from the lamp's port, whatever its own jack's shape, so "Phase" by its round jack ends where "Wrap" does. The width depends on where the panel stands:
+  - *Beside the ports:* the output column grows by the fewest whole grid units that hold the cell and the word gap (2 units), so no output label loses room and none is renamed ([Tile layout](panels.md#tile-layout-68), Beside the ports).
+  - *Under the ports:* the tile keeps its width, so every output label loses the cell and the word gap. A long one is cut sooner with "…", and the port's hover text shows it in full ([Labels and hover text](panels.md#labels-and-hover-text)). A built-in tile whose label would be cut at 100% is made wider by whole grid units instead.
+  - *Either way,* a lamp column on the same side keeps its place, so the lamp beside one jack stands in the same line as its cells, and the labels sit inward of that line, as on State Machine. *Why:* labels that share one edge read as a list, and one row stepped in looks like a layout error.
+- **Hover and click.** The lamp's hover text is the light's own: its display's label and description, as "Fires each time the count wraps", not the port's. The port's hover stays on its jack and label. Its pointer target is the cell, widened to the least target (24 px, WCAG 2.2, SC 2.5.8) about its centre; like any light it belongs to the tile, so a press there moves the tile and does not start a cable.
+- **Zoom.** At Reduced zoom the lamp stays, as a lamp column's cells do. Where the tile draws no jacks, it draws no lamp either.
+- **Exposed.** It stays exposable. On a surface there is no jack, so it draws as an ordinary 3 × 3 light ([sub-patches](sub-patches.md#exposing)).
+- **Screen reader.** Its name is the port's, as "Wrap", and its value is "fired" or "off" for a trigger, "on" or "off" for a level.
+- **Flashing.** A lamp is a small area, as Phase Trigger's is (WCAG 2.2, SC 2.3.1). Even three lamps lit together are about 1,200 px², far under the 21,824 px² the criterion counts at a typical view.
+- **Built for** Memory's Out (`state`, a level), the Counter's Wrap (`wrapped`, a trigger), and State Machine's Changed (`changed`, a trigger). Each panel loses the widget it held, and is laid out again with its rows centred.
+
 ### The Waveform face
 
 **Status:** Agreed (Brylie, 2026-12-18, with the module designer's brief; the module designer's answers, 2026-12-20). Built for the LFO, Sine, Saw, Triangle, and Pulse. Code: `FaceDraw::Waveform` in `loom-core`, `loom-canvas/src/face/wave.rs`, `loom-app/src/faces/wave.rs`, and the captured cycle in `loom-app/src/wave_capture.rs`. Not built yet: the LFO's four phase outputs as one band with phase symbols, and its Shape list drawing each shape before its name.
@@ -1044,6 +1066,15 @@ The lamp column, with batch 5 of the module overhaul (Agreed):
 - [x] State Machine lights the cell of its state and says "State 2." (`state_machine_lights_its_state`).
 - [x] With full motion the lit cell moves with each step, held at least 100 ms; with reduced motion it moves only at a 250 ms step (headless test through the light thread's tracker: `with_reduced_motion_the_lamps_step_every_250_ms`).
 - [ ] Manual check, in the pull request: with VoiceOver, the face is one stop, its line says the lit port, and the ports keep their own names.
+
+A lamp beside one jack, with batch 7 of the module overhaul (Agreed):
+
+- [x] The registry accepts a light beside an output's jack, gives it no panel room, and refuses one on a widget that is not a light, on an input or a missing port, on a port a lamp column covers, and a second lamp on one port (`a_light_beside_an_output_passes_and_takes_no_room`, `only_a_light_stands_beside_a_jack`, `a_light_stands_beside_an_output_only`, `a_covered_or_doubled_port_has_no_lamp`).
+- [x] The lamp is one cell on its port's row, left of the jack, with its slot drawn while dark and its fill in the light colour; every output label on that side moves in by the cell and the word gap (`a_port_lamp_is_a_slot_and_its_fill`, `a_lamp_stands_beside_its_jack_and_moves_the_labels_in`).
+- [x] Its hover text is the light's own, with no caption, and its spoken value names the port: "Out: on", "Wrap: fired", "Wrap: off" (`meters_and_lights_show_labels_and_descriptions`, `lights_and_meters_say_their_value`).
+- [x] Its pointer target is at least 24 px each way and belongs to the tile, as a light's does, so the port's row does not take a press on it (`every_pointer_target_is_at_least_24_px`, `the_snapshot_names_what_the_pointer_is_on_and_does`).
+- [x] No built-in label is cut by the lamp at 100%; State Machine's output column grows by 2 grid units, and its Changed lamp stands in the same line as its gate lamp column (`no_built_in_tile_text_is_cut_or_overlaps`, `a_port_lamp_widens_the_output_column_by_whole_units`, `state_machines_lamps_stand_in_one_line`).
+- [x] Checked by eye on the sheets: Memory, the Counter, and State Machine at normal size, lit and dark, with a long label cut short, and at Reduced zoom (module designer, ready, 2026-12-22).
 
 The taps face, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed):
 

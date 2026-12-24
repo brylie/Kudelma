@@ -541,6 +541,11 @@ impl crate::App {
                 // "Keyboard, C4 to B4" (panel-widgets.md, Keys).
                 let module = node.map_or("Keys", |node| node.descriptor.name);
                 format!("{module}, {}", keys.range_words())
+            } else if let loom_canvas::WidgetViewKind::Light { beside: Some(port), .. } = view.kind {
+                // A lamp beside a jack is named for its port (module-faces.md,
+                // A lamp beside one jack).
+                node.and_then(|node| node.descriptor.outputs.get(port))
+                    .map_or_else(String::new, |port| port.label.to_string())
             } else if matches!(
                 view.kind,
                 loom_canvas::WidgetViewKind::Grid(_) | loom_canvas::WidgetViewKind::Ring { .. }

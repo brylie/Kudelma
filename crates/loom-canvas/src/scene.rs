@@ -8,7 +8,7 @@ pub use loom_style::text::{fit_label, text_width};
 /// Tile geometry is plain arithmetic on the style's tokens, so it lives in
 /// `loom-style`, where code with no GPU can use it too.
 pub use loom_style::tile::{
-    BESIDE_COLUMNS, GRID, HEADER, LABEL_COLUMNS, MIN_COLUMNS, ROW, TILE_WIDTH, tile_size, tile_size_of,
+    BESIDE_COLUMNS, GRID, HEADER, LABEL_COLUMNS, MIN_COLUMNS, ROW, TILE_WIDTH, beside_columns, tile_size, tile_size_of,
 };
 use loom_style::tile::{PANEL_TOP, content_height, grown_size};
 use loom_style::{DARK, SignalRole};
@@ -247,6 +247,10 @@ pub enum WidgetViewKind {
     Light {
         /// The side its name is on.
         name: NameSide,
+        /// The output whose jack it stands beside, as one lamp cell, or
+        /// `None` for a light in its own grid place (module-faces.md, The
+        /// lamp column, A lamp beside one jack).
+        beside: Option<usize>,
     },
     /// A small ring of a cycle that `steps` cells long: its value is the
     /// step playing, from 1, and 0 draws the track alone (panel-widgets.md,
@@ -348,7 +352,10 @@ impl WidgetViewKind {
         name: NameSide::Above,
     };
     /// A light with its name above it.
-    pub const LIGHT: Self = Self::Light { name: NameSide::Above };
+    pub const LIGHT: Self = Self::Light {
+        name: NameSide::Above,
+        beside: None,
+    };
 }
 
 impl WidgetViewKind {
@@ -359,7 +366,7 @@ impl WidgetViewKind {
             | Self::Number { name, .. }
             | Self::Select { name, .. }
             | Self::Range { name, .. }
-            | Self::Light { name } => *name,
+            | Self::Light { name, .. } => *name,
             _ => NameSide::Above,
         }
     }
@@ -372,7 +379,7 @@ impl WidgetViewKind {
         | Self::Number { name, .. }
         | Self::Select { name, .. }
         | Self::Range { name, .. }
-        | Self::Light { name } = &mut self
+        | Self::Light { name, .. } = &mut self
         {
             *name = side;
         }
@@ -824,7 +831,7 @@ impl ModuleView {
             self.inputs.len(),
             self.outputs.len(),
             (self.panel.width, self.panel.height),
-            self.panel.beside_ports,
+            self.beside_columns(),
         )
     }
 
@@ -892,8 +899,8 @@ impl ModuleView {
     /// tile, or [`BESIDE_COLUMNS`] when the panel stands beside the ports, so
     /// no output row meets the panel (panels.md, Beside the ports).
     pub fn output_column(&self) -> f32 {
-        if self.panel.beside_ports {
-            f32::from(BESIDE_COLUMNS) * GRID
+        if let Some(columns) = self.beside_columns() {
+            f32::from(columns) * GRID
         } else {
             self.width() * 0.5
         }
@@ -980,10 +987,8 @@ impl ModuleView {
     /// A meter moved by an edge keeps its declared size in that direction.
     pub fn widget_bounds(&self, index: usize) -> Option<Rect> {
         let widget = self.panel.widgets.get(index).filter(|w| !w.hidden)?;
-        if let WidgetViewKind::Face(face) = &widget.kind
-            && matches!(face.archetype, crate::face::Archetype::Lamps { .. })
-        {
-            return self.lamp_bounds();
+        if let Some(bounds) = self.lamp_widget_bounds(&widget.kind) {
+            return bounds;
         }
         let origin = self.panel_origin();
         let (w, h) = widget.size();
@@ -1116,7 +1121,9 @@ impl ModuleView {
         } else {
             0.0
         };
-        DARK.label_start(port.shape) + mark
+        self.lamp_label_start()
+            .filter(|_| output)
+            .unwrap_or(DARK.label_start(port.shape) + mark)
     }
 
     /// Room for a port's label, in world units: from its start to the
@@ -1738,7 +1745,8 @@ impl Scene {
             // A port takes a press on its row, or near its jack outside the
             // tile, at every zoom (visual-system.md, Jacks).
             for (p, port) in ports {
-                let on_row = !covered && module.port_row(port.output, port.index).contains(point);
+                let on_row =
+                    !covered && module.port_row(port.output, port.index).contains(point) && !module.on_port_lamp(point);
                 let d = point - p;
                 let dist = d.x * d.x + d.y * d.y;
                 let views = if port.output { &module.outputs } else { &module.inputs };

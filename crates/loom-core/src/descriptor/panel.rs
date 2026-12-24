@@ -153,6 +153,13 @@ impl Panel {
         self
     }
 
+    /// True when a light on this panel stands beside an output's jack,
+    /// which widens an output column beside the panel (module-faces.md, A
+    /// lamp beside one jack).
+    pub fn has_port_lamp(&self) -> bool {
+        self.widgets.iter().any(|widget| widget.beside.is_some())
+    }
+
     /// The same panel beside the ports, with the outputs in bands.
     pub const fn banded(mut self, bands: OutputBands) -> Self {
         self.beside_ports = true;
@@ -226,6 +233,10 @@ pub struct Widget {
     /// (panel-widgets.md, Joined boxes). The box to its right shows no
     /// caption of its own. Set with [`Widget::joined`].
     pub joined: Option<&'static str>,
+    /// The output whose jack this light stands beside, drawn as a lamp
+    /// cell in place of its own grid place (module-faces.md, The lamp
+    /// column, A lamp beside one jack). Set with [`Widget::beside`].
+    pub beside: Option<&'static str>,
 }
 
 /// The shortest window an XY scope's trail shows, in seconds: the default
@@ -287,6 +298,16 @@ impl Widget {
     /// refuses it on another kind.
     pub const fn lettered(mut self, letter: &'static str) -> Self {
         self.letter = Some(letter);
+        self
+    }
+
+    /// This light, beside output `port`'s jack: one lamp cell there, in
+    /// place of its own grid place, so it takes no room on the panel. It
+    /// keeps a light's rules and can still be exposed. The registry
+    /// refuses it on another kind, beside a port that is not an output, or
+    /// beside one a lamp column covers (module-faces.md, The lamp column).
+    pub const fn beside(mut self, port: &'static str) -> Self {
+        self.beside = Some(port);
         self
     }
 
@@ -388,6 +409,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -416,6 +438,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -517,6 +540,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -536,6 +560,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -558,6 +583,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -588,6 +614,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -605,6 +632,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -622,6 +650,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -643,6 +672,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -676,6 +706,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -694,6 +725,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -719,6 +751,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -736,6 +769,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -753,6 +787,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -772,6 +807,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -798,6 +834,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -825,6 +862,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -906,6 +944,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -924,6 +963,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -957,6 +997,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -992,6 +1033,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -1013,6 +1055,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -1032,6 +1075,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -1053,6 +1097,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -1728,6 +1773,10 @@ impl ModuleDescriptor {
 
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
+        // A lamp beside a jack takes no grid place (panel-widgets.md, Light).
+        if widget.beside.is_some() {
+            return (0, 0);
+        }
         let (width, height) = widget.kind.size();
         let height = match widget {
             Widget {
@@ -2091,6 +2140,9 @@ impl ModuleDescriptor {
                 }
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
+            if let Some(port) = widget.beside {
+                self.check_port_lamp(widget, port).map_err(|problem| name(&problem))?;
+            }
             if widget.level && !matches!(widget.kind, WidgetKind::Number { .. } | WidgetKind::Select) {
                 return Err(name("only a number or a select list stands level with a grid's cells"));
             }
@@ -2346,7 +2398,12 @@ impl ModuleDescriptor {
             if x + w > 2 * u16::from(panel.width) || y + h > u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
-            for other in &panel.widgets[..i] {
+            // A light beside a jack takes no room on the panel, so it
+            // overlaps nothing (module-faces.md, A lamp beside one jack).
+            for other in panel.widgets[..i]
+                .iter()
+                .filter(|other| widget.beside.is_none() && other.beside.is_none())
+            {
                 let (ox, oy, ow, oh) = panel.half_span(other, self.widget_size(other));
                 let apart = x >= ox + ow || ox >= x + w || y >= oy + oh || oy >= y + h;
                 // A control may stand in a face's title band, and
@@ -2380,7 +2437,7 @@ impl ModuleDescriptor {
             if x + w > u16::from(panel.width) || y >= u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
-            for widget in panel.widgets {
+            for widget in panel.widgets.iter().filter(|widget| widget.beside.is_none()) {
                 let (wx, wy, ww, wh) = panel.half_span(widget, self.widget_size(widget));
                 let (x, w) = (2 * x, 2 * w);
                 let apart = x >= wx + ww || wx >= x + w || y >= wy + wh || wy > y;
