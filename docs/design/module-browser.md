@@ -150,7 +150,7 @@ A module is held back when every choice of one of its parameters is ([Choices he
 
 - [x] A module held back is in no row and is found by no word (`a_module_held_back_is_never_offered`). In a patch that has it, its lists and its help work, and the outline and the accessibility tree name it (`a_module_held_back_still_works_in_a_patch_that_has_it`).
 
-- [ ] Given an empty query, the list shows every registered module by family in the family order, then by name. (test)
+- [ ] Given an empty query, the list shows every module it offers by family in the family order, then by name. (test)
 - [ ] Given the query `saw`, the first result is the saw oscillator. (test)
 - [ ] Given the query `osc saw`, only modules whose searchable fields contain both words are listed. (test)
 - [ ] Given the query `FILTER`, every Filter module is listed (case does not matter). (test)
