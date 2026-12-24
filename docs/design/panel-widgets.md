@@ -281,6 +281,21 @@ A toggle and a select list can bind to the same on and off parameter, so the aut
 - **Select list** for every named choice that is not off and on, up to 128 names. *Why:* see [Panel layout](panels.md#panel-layout), principle 6.
 - **Toggle** for exactly two states that read as off and on. A toggle with a letter, such as a mixer's M, is a two-state button: a screen reader hears it as a button with a pressed state, the APG toggle button, under the parameter's full name ("Mute 1"), never its letter. On, it is pressed in as well as lit: its body moves down by its shadow's drop and a shade lies along its top, so the state shows without colour (`a_pressed_button_sits_lower_with_a_shade_on_top`; gallery view "mute"). Its letter is dark while it is lit, so it keeps its contrast (`a_lit_buttons_letter_is_dark`). A toggle without one is a switch, for a setting such as Loop (`a_short_caption_is_not_a_controls_whole_name`). Two named states that are not off and on, such as "Linear" and "Equal power", are a select list.
 
+#### A toggle a cable drives
+
+Some inputs decide over a toggle while a cable is in them ([ADR-0043](../adr/0043-unpatched-means-normalled.md), a switched input), as Mute's gate does over its button. The panel names the input and the display value of the state it sets (`Widget::driven_by`). While a cable is in that input:
+
+- **It shows the state now,** not the parameter, and follows each change of the input. *Why:* a button that says "off" while the gate mutes the sound tells the player something false.
+- **It takes no press,** from the pointer, a key, or a screen reader. The parameter keeps the player's own choice, a MIDI controller can still set it, and it decides again when the cable is pulled.
+- **It looks read-only:** a two-state button is sunk, with no raised body, whether it is on or off. On, it is lit. It does not move down, as it is not pressed. *Why:* a raised body says "press me".
+- **Its hover text says why,** as its value line: "Set by the cable in Mute gate", with the input's label.
+- **A screen reader** hears the same button as read-only, with the state now, and the reason as its description. It stays a focus stop, so a keyboard finds it.
+- **On a sub-patch's panel** an exposed toggle does the same.
+- **The canvas reports its tile** as one that moves, as it does a tile with a light, so the button follows the input while nothing else on the screen moves.
+- **Many voices:** it shows the first voice's state, as every display value does.
+
+Mute uses it. Tests: `a_driven_toggle_takes_no_press`, `a_tile_with_a_driven_toggle_is_reported`, `a_driven_button_is_sunk_on_and_off`, `mutes_button_follows_a_cable_in_its_gate`, `a_driven_button_is_read_only_to_a_screen_reader`, `an_exposed_mute_follows_its_gate`, `a_wrong_driven_toggle_is_refused`.
+
 ## Action
 
 ### Button
