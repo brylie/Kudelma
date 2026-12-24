@@ -199,10 +199,11 @@ fn two_single_entries_for_one_parameter_still_load() {
     let _ = load_text(&text);
 }
 
-/// A part of the grid is never renamed or given a range alone: its name
-/// is the grid's, and every cell uses its parameter's full range.
+/// A part of the grid is never renamed, given a range, or unexposed alone:
+/// its name is the grid's, every cell uses its parameter's full range, and
+/// a grid with a hole reads wrong.
 #[test]
-fn a_part_of_the_grid_is_not_renamed_or_ranged_alone() {
+fn a_part_of_the_grid_is_not_renamed_ranged_or_unexposed_alone() {
     let (controller, mut hierarchy) = load_text(GRID);
     let level = ModulePath::top(2);
     let renamed = hierarchy.rename_exposed(
@@ -215,5 +216,70 @@ fn a_part_of_the_grid_is_not_renamed_or_ranged_alone() {
     assert_eq!(renamed, Err(RenameRefusal::GridMember));
     let ranged = hierarchy.set_exposed_range(controller.graph(), &level, "Routing in1_to_out2", Some(0.0), Some(0.5));
     assert_eq!(ranged.err(), Some(RangeRefusal::NoRange));
+    assert!(
+        !hierarchy.unexpose_name(&level, "Routing in1_to_out2"),
+        "not by its name"
+    );
+    let inner = crate::ItemRef::param("in1_to_out2");
+    assert!(
+        !hierarchy.unexpose(&level, 3, &inner),
+        "not from the crossing's own row"
+    );
     assert_eq!(hierarchy.surface_items(&level).len(), 32);
+}
+
+/// A MIDI mapping on the outside, written by a part's name, moves the
+/// Matrix's own parameter, and saves as a mapping on one exposed crossing
+/// does: with the module it moves.
+#[test]
+fn a_mapping_by_a_parts_name_reaches_the_matrix_and_saves_as_for_one_crossing() {
+    let mapped = |text: &str, name: &str| {
+        text.replace(
+            "    subpatches: {",
+            &format!(
+                "    midi: [PatchMidiMapping(target: (2, \"{name}\"), channel: 0, controller: 7)],\n    subpatches: {{"
+            ),
+        )
+    };
+    let file = Patch::from_ron(&mapped(GRID, "Routing in1_to_out2")).unwrap();
+    let (controller, hierarchy) = load(&file);
+    let (_, mapping) = controller.graph().midi_mappings().next().expect("the mapping");
+    assert_eq!(mapping.target, matrix(&hierarchy));
+    assert_eq!(mapping.param, param!(MATRIX, "in1_to_out2").index());
+    let saved = written(&hierarchy, &controller, &file.metadata);
+    let single = GRID.replace(r#"grid: "crossings""#, r#"param: "in1_to_out2""#).replace(
+        r#""Routing in1_to_out2": 0.5, "Routing mute_in3_to_out3": "On""#,
+        r#""Routing": 0.5"#,
+    );
+    let single = Patch::from_ron(&mapped(&single, "Routing")).unwrap();
+    let (one, one_hierarchy) = load(&single);
+    let one_saved = written(&one_hierarchy, &one, &single.metadata);
+    assert_eq!(saved.midi, one_saved.midi);
+    assert_eq!(saved.subpatches["voice"].midi, one_saved.subpatches["voice"].midi);
+    assert_eq!(saved.subpatches["voice"].midi.len(), 1);
+    let (again, _) = load(&saved);
+    let (_, mapping) = again.graph().midi_mappings().next().expect("the mapping, reloaded");
+    assert_eq!(mapping.param, param!(MATRIX, "in1_to_out2").index());
+}
+
+/// An assignment on the outside, written by a part's name, reaches the
+/// Matrix's own parameter, and saves back by the same name.
+#[test]
+fn an_assignment_by_a_parts_name_reaches_the_matrix_and_saves_back() {
+    let sine = loom_modules::osc::SINE.kind();
+    let text = GRID.replace(
+        "    subpatches: {",
+        "    modulation: [PatchModulation(source: (4, \"out\"), target: (2, \"Routing in1_to_out2\"), depth: 0.25)],\n    subpatches: {",
+    ).replace(
+        "    modules: [\n",
+        &format!("    modules: [\n        PatchModule(id: 4, kind: \"{sine}\"),\n"),
+    );
+    let file = Patch::from_ron(&text).unwrap();
+    let (controller, hierarchy) = load(&file);
+    let (_, assignment) = controller.graph().assignments().next().expect("the assignment");
+    assert_eq!(assignment.target, matrix(&hierarchy));
+    assert_eq!(assignment.param, param!(MATRIX, "in1_to_out2").index());
+    let saved = written(&hierarchy, &controller, &file.metadata);
+    assert_eq!(saved.modulation.len(), 1);
+    assert_eq!(saved.modulation[0].target, (2, "Routing in1_to_out2".to_string()));
 }

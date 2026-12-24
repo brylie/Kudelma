@@ -50,6 +50,20 @@ impl Exposed {
         format!("{grid} {param}")
     }
 
+    /// True when this entry gives a parameter called `name` on its
+    /// surface: its own, or as a whole grid one of its parts, which take
+    /// the grid's name and a space in front. The flattener checks that the
+    /// part is one of the grid's.
+    pub fn gives_param(&self, name: &str) -> bool {
+        match self.item.kind {
+            ItemKind::Param => self.name == name,
+            ItemKind::Grid => name
+                .strip_prefix(self.name.as_str())
+                .is_some_and(|rest| rest.starts_with(' ')),
+            ItemKind::Display | ItemKind::Output => false,
+        }
+    }
+
     /// True for a grid entry that is not opened, as the file has it, or as a
     /// placeholder module keeps it.
     pub fn is_grid(&self) -> bool {

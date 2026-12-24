@@ -229,7 +229,11 @@ impl Hierarchy {
         // enclosing entry points at the new instance.
         if let Some(outer_key) = self.instances.get(level).map(|i| i.key.clone()) {
             let outer = self.definitions[&outer_key].clone();
-            for entry in outer.exposed.iter().filter(|e| members.contains(&e.module)) {
+            for entry in outer
+                .exposed
+                .iter()
+                .filter(|e| members.contains(&e.module) && e.grid.is_none())
+            {
                 let default = entry.param().map(|param| (entry.module, param.to_string()));
                 let stored = default
                     .as_ref()
@@ -257,7 +261,7 @@ impl Hierarchy {
                 .top
                 .exposed
                 .iter()
-                .filter(|e| members.contains(&e.module))
+                .filter(|e| members.contains(&e.module) && e.grid.is_none())
                 .cloned()
                 .collect();
             for entry in entries {
@@ -282,6 +286,7 @@ impl Hierarchy {
             }
         }
 
+        self.grids_inward(graph, level, &key, ilid, &members);
         Ok(Collapsed {
             instance: instance_id,
             inputs: input_tiles,
@@ -543,6 +548,7 @@ impl Hierarchy {
                 entry.module = renamed.get(&through.module).copied().unwrap_or(through.module);
                 entry.item = through.item.clone();
                 entry.range = fold_ranges(entry.range.into_iter().chain(through.range));
+                super::grids::through(entry, through);
             }
             self.top.exposed.retain(|e| e.module != ilid);
         }
@@ -561,6 +567,7 @@ impl Hierarchy {
                 entry.module = renamed.get(&through.module).copied().unwrap_or(through.module);
                 entry.item = through.item.clone();
                 entry.range = fold_ranges(entry.range.into_iter().chain(through.range));
+                super::grids::through(entry, through);
                 if let Some(param) = entry.param() {
                     moved.push(((entry.module, param.to_string()), stored));
                 }

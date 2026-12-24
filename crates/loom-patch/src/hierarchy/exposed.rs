@@ -516,11 +516,16 @@ impl Hierarchy {
     /// Takes `item` of the member `member` off the surface of `level`,
     /// and off every surface above that re-exposed
     /// it. Exposures below, inside a nested member, stay. Returns whether
-    /// it was exposed. The caller removes the assignments that reached it
-    /// from other levels, syncs, and commits.
+    /// it was exposed. A part of a whole crossing grid is never taken off
+    /// alone, and changes nothing (sub-patches.md, Exposing a whole crossing
+    /// grid). The caller removes the assignments that reached it from other
+    /// levels, syncs, and commits.
     pub fn unexpose(&mut self, level: &ModulePath, member: u32, item: &ItemRef) -> bool {
-        let mut items = self.surface_items(level).iter();
-        let exposed = items.any(|e| e.module == member && e.item == *item);
+        let found = |e: &&Exposed| e.module == member && e.item == *item;
+        if self.surface_items(level).iter().filter(found).any(|e| e.grid.is_some()) {
+            return false;
+        }
+        let exposed = self.surface_items(level).iter().any(|e| found(&e));
         if exposed {
             self.drop_exposed(level, member, Some(std::slice::from_ref(item)));
         }
@@ -535,6 +540,9 @@ impl Hierarchy {
         let Some(gone) = self.surface_items(level).iter().find(entry).cloned() else {
             return false;
         };
+        if gone.grid.is_some() {
+            return false;
+        }
         let same = |e: &&Exposed| e.module == gone.module && e.item == gone.item;
         let others = self.surface_items(level).iter().filter(same).count() > 1;
         if others {

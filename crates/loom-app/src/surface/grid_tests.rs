@@ -63,7 +63,7 @@ fn a_file_with_a_grid_opens_plays_and_saves_its_entry() {
 /// crossing grid).
 #[test]
 fn a_members_unexpose_is_off_and_leaves_the_grid_whole() {
-    use crate::inspector::{Inspector, PART_OF_GRID, ids};
+    use crate::inspector::{Inspector, exposure::PART_OF_GRID, ids};
     let mut ui = crate::ui_test::Ui::with_app(app_of(GRID));
     ui.resize(1400.0, 6000.0);
     ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![1])));
@@ -72,6 +72,12 @@ fn a_members_unexpose_is_off_and_leaves_the_grid_whole() {
         panic!("the sub-patch's inspector");
     };
     assert_eq!(rows.params.len(), 32);
+    // The tile says in words that it does not draw the grid, and a screen
+    // reader reads the same words.
+    let note = "Routing is a crossing grid. This tile does not draw it: its values are the rows below.";
+    assert_eq!(rows.grid_note.as_deref(), Some(note));
+    let listener = crate::ui_test::announced::Listener::starts(&mut ui);
+    assert_eq!(listener.name_of_value(note).as_deref(), Some(note));
     let row = rows
         .params
         .iter()
@@ -91,7 +97,7 @@ fn a_members_unexpose_is_off_and_leaves_the_grid_whole() {
 /// with the reason.
 #[test]
 fn a_crossings_pin_inside_is_off_while_its_grid_is_exposed() {
-    use crate::inspector::EXPOSED_WITH_GRID;
+    use crate::inspector::exposure::EXPOSED_WITH_GRID;
     let mut ui = crate::ui_test::Ui::with_app(app_of(GRID));
     ui.resize(1400.0, 6000.0);
     let matrix = matrix(ui.app());
@@ -107,4 +113,184 @@ fn a_crossings_pin_inside_is_off_while_its_grid_is_exposed() {
     let exposure = row.exposure.as_ref().expect("its pin");
     assert_eq!(exposure.name.as_deref(), Some("Routing in1_to_out2"), "pressed");
     assert_eq!(exposure.off, Some(EXPOSED_WITH_GRID));
+}
+
+/// The value In 1 to out 2 has on every Matrix in `app`, in id order.
+fn levels(app: &App) -> Vec<f32> {
+    let index = param!(MATRIX, "in1_to_out2").index();
+    let graph = app.session.controller.graph();
+    let matrices = graph.nodes().filter(|(_, node)| node.descriptor.id == MATRIX.id);
+    matrices.map(|(_, node)| node.params[index]).collect()
+}
+
+/// Saves `app`, opens the saved file in a new app, and checks that it
+/// writes `grids` grid entries and plays `values` on its Matrices.
+fn saves_and_reopens(app: &App, grids: usize, values: &[f32]) {
+    let saved = app.current_patch().to_ron().expect("the patch saves");
+    assert_eq!(saved.matches(r#"grid: "crossings""#).count(), grids, "{saved}");
+    let again = app_of(&saved);
+    assert_eq!(levels(&again), values, "{saved}");
+    let resaved = again.current_patch().to_ron().expect("it saves again");
+    assert_eq!(resaved, saved, "a saved file saves the same");
+}
+
+/// The edits a player can make on a tile with a whole grid keep the file
+/// readable: each saves, opens again, and plays the same values.
+#[test]
+fn edits_on_a_tile_with_a_grid_save_and_open_again() {
+    // Dissolve: the Matrix comes out with its value, and the grid goes.
+    let mut app = app_of(GRID);
+    let _ = app.send(crate::Message::DissolveSubPatch(1));
+    saves_and_reopens(&app, 0, &[0.5]);
+    // Undo brings the tile and its grid back.
+    let _ = app.send(crate::Message::Undo);
+    saves_and_reopens(&app, 1, &[0.5]);
+    // Copy and paste: each tile has its own grid.
+    let mut app = app_of(GRID);
+    app.session.selection = std::collections::BTreeSet::from([1]);
+    let text = app.copy().expect("the tile copies");
+    app.answer_write(loom_ui::ClipboardWritten::Accepted);
+    app.paste(loom_ui_core::Point::new(600.0, 0.0), loom_ui::ClipboardText::Text(text));
+    saves_and_reopens(&app, 2, &[0.5, 0.5]);
+    // An assignment by a part's name goes with the copy.
+    let sine = loom_modules::osc::SINE.kind();
+    let assigned = GRID
+        .replace(
+            "    modules: [\n",
+            &format!("    modules: [\n        PatchModule(id: 5, kind: \"{sine}\", position: Some((0.0, 800.0))),\n"),
+        )
+        .replace(
+            "    subpatches: {",
+            "    modulation: [PatchModulation(source: (5, \"out\"), target: (1, \"Routing in1_to_out2\"), depth: 0.25)],\n    subpatches: {",
+        );
+    let mut app = app_of(&assigned);
+    assert_eq!(app.session.controller.graph().assignments().count(), 1);
+    app.session.selection = std::collections::BTreeSet::from([1, 5]);
+    let text = app.copy().expect("the tiles copy");
+    app.answer_write(loom_ui::ClipboardWritten::Accepted);
+    app.paste(loom_ui_core::Point::new(600.0, 0.0), loom_ui::ClipboardText::Text(text));
+    assert_eq!(
+        app.session.controller.graph().assignments().count(),
+        2,
+        "{}",
+        app.alerts.status()
+    );
+    saves_and_reopens(&app, 2, &[0.5, 0.5]);
+    // Make sub-patch around it: the grid stays inside, on the inner tile.
+    let mut app = app_of(GRID);
+    let _ = app.send(crate::Message::MakeSubPatch(1));
+    saves_and_reopens(&app, 1, &[0.5]);
+    // Make sub-patch on the Matrix inside: the grid goes one level in, and
+    // the tile outside keeps its names and values.
+    let mut app = app_of(GRID);
+    let inner = matrix(&app);
+    app.show_level(&ModulePath::top(1));
+    let _ = app.send(crate::Message::MakeSubPatch(inner.0));
+    let saved = app.current_patch().to_ron().expect("the patch saves");
+    assert!(saved.contains(r#"grid: "Routing")"#), "{saved}");
+    assert!(saved.contains(r#""Routing in1_to_out2": 0.5"#), "{saved}");
+    saves_and_reopens(&app, 1, &[0.5]);
+    // Delete the Matrix inside: the whole grid goes with it, and Undo
+    // brings it back.
+    let mut app = app_of(GRID);
+    let inner = matrix(&app);
+    app.show_level(&ModulePath::top(1));
+    let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Delete(vec![inner.0])));
+    saves_and_reopens(&app, 0, &[]);
+    let _ = app.send(crate::Message::Undo);
+    saves_and_reopens(&app, 1, &[0.5]);
+}
+
+/// A whole grid on the patch's front panel: the file opens and plays, the
+/// panel draws no widget for its parts, Unexpose is refused on a part, and
+/// saving writes the one entry back.
+#[test]
+fn a_grid_on_the_front_panel_opens_and_saves_its_entry() {
+    let top = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Front grid"),
+    modules: [
+        PatchModule(id: 3, kind: "loom.route.matrix@1", params: {"in1_to_out2": 0.5}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 400.0))),
+    ],
+    exposed: [
+        Exposed(name: "Routing", module: 3, grid: "crossings"),
+    ],
+)"#;
+    let mut app = app_of(top);
+    assert_eq!(levels(&app), [0.5]);
+    let front = loom_patch::FRONT_PANEL;
+    assert_eq!(app.session.hierarchy.exposed_items(front).count(), 32);
+    assert!(app.session.hierarchy.surface_map(front).is_empty(), "no widget");
+    let root = ModulePath::root();
+    assert!(!app.session.hierarchy.unexpose_name(&root, "Routing in1_to_out2"));
+    saves_and_reopens(&app, 1, &[0.5]);
+    // Make sub-patch: the grid goes inside, and the front panel shows it
+    // again from the new tile.
+    let mut made = app_of(top);
+    let _ = made.send(crate::Message::MakeSubPatch(3));
+    let saved = made.current_patch().to_ron().expect("the patch saves");
+    assert!(
+        saved.contains(r#"Exposed(name: "Routing", module: 3, grid: "crossings")"#),
+        "{saved}"
+    );
+    assert!(
+        saved.contains(r#"Exposed(name: "Routing", module: 4, grid: "Routing")"#),
+        "{saved}"
+    );
+    saves_and_reopens(&made, 1, &[0.5]);
+    // Deleting the Matrix takes the whole grid off the panel.
+    let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Delete(vec![3])));
+    assert_eq!(app.session.hierarchy.exposed_items(front).count(), 0);
+    saves_and_reopens(&app, 0, &[]);
+}
+
+/// Dissolving a sub-patch whose grid the surface outside exposes again:
+/// the grid outside then names the Matrix's own grid, and the file opens
+/// again with its value.
+#[test]
+fn dissolving_inside_points_the_grid_outside_at_the_matrix() {
+    let rack = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Rack"),
+    subpatches: {
+        "rack": SubPatch(
+            metadata: Metadata(name: "Rack"),
+            modules: [
+                PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
+            ],
+            exposed: [
+                Exposed(name: "Mixer", module: 2, grid: "Routing"),
+            ],
+        ),
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [
+                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),
+            ],
+            exposed: [
+                Exposed(name: "Routing", module: 3, grid: "crossings"),
+            ],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.subpatch@1", params: {"Mixer in1_to_out2": 0.25}, subpatch: Some("rack"), position: Some((0.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 400.0))),
+    ],
+)"#;
+    let mut app = app_of(rack);
+    assert_eq!(levels(&app), [0.25]);
+    let voice = app
+        .session
+        .hierarchy
+        .id_at(&ModulePath::top(1), 2)
+        .expect("the voice tile");
+    app.show_level(&ModulePath::top(1));
+    let _ = app.send(crate::Message::DissolveSubPatch(voice.0));
+    let saved = app.current_patch().to_ron().expect("the patch saves");
+    assert!(
+        saved.contains(r#"Exposed(name: "Mixer", module: 3, grid: "crossings")"#),
+        "{saved}"
+    );
+    saves_and_reopens(&app, 1, &[0.25]);
 }
