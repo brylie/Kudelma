@@ -739,7 +739,7 @@ impl Cymbal {
     }
 
     /// How long the longest modes take to fall by 60 dB with this pedal, in
-    /// seconds: those at [`KNEE`], at the middle of their spread.
+    /// seconds: those at 1 kHz, at the middle of their spread.
     #[inline]
     #[must_use]
     pub fn rings(settings: &Settings) -> f32 {
