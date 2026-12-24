@@ -273,7 +273,7 @@ impl App {
                 tile: module,
                 widget,
                 lane,
-                step,
+                step: Some(step),
             }),
         });
         if self.grid_is_bars(module, widget) {
@@ -284,10 +284,11 @@ impl App {
                 key: None,
                 checked: None,
                 parted: false,
-                message: Some(Message::GridResetAll {
+                message: Some(Message::GridReset {
                     tile: module,
                     widget,
                     lane,
+                    step: None,
                 }),
             });
         }

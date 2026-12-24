@@ -1365,7 +1365,7 @@ fn a_menu_reset_ends_an_open_slider_step() {
         tile: module.0,
         widget: GRID,
         lane: GATE,
-        step: 3,
+        step: Some(3),
     });
     assert!(!pattern(&app, module).step(GATE, 3).on, "reset");
     assert_eq!(app.session.edits.history.len(), 3, "the click, the slider, the reset");

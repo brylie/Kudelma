@@ -246,10 +246,11 @@ fn reset_all_is_one_undo_step() {
     set(&mut ui, partials, 4.0);
     let _ = ui.redraw();
     let drawn = gain(&ui, 31);
-    ui.send(crate::Message::GridResetAll {
+    ui.send(crate::Message::GridReset {
         tile: 1,
         widget: 0,
         lane: 0,
+        step: None,
     });
     let _ = ui.redraw();
     for step in 0..32 {
