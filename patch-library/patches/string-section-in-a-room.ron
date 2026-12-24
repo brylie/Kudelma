@@ -18,17 +18,17 @@ Patch(
     metadata: Metadata(
         name: "String Section in a Room",
         description: "Eight violins play four slow chords in a small room, and a keyboard plays violas beside them.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "strings", "chords", "keyboard"],
         license: "CC0-1.0",
         self_playing: true,
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 60.0}, position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"root1": 2.0}, data: {
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 60.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 2.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 500.0))),
-        PatchModule(id: 3, kind: "loom.note.chord@1", label: Some("Four chords"), params: {"steps": 4.0, "voices": 3.0}, data: {
+        PatchModule(id: 3, kind: "core.note.chord@1", label: Some("Four chords"), params: {"steps": 4.0, "voices": 3.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
                 1: Chord(root: Degree(6), shape: "scale3", inversion: 1),
@@ -36,14 +36,14 @@ Patch(
                 3: Chord(root: Degree(5), shape: "scale3", inversion: 1),
             })]),
         }, position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.acoustic.string-section@1", label: Some("Violins"), params: {"instrument": "Violin", "technique": "Legato", "players": "8"}, position: Some((940.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.io.midi-note@1", label: Some("Your keys"), params: {"voices": 4.0, "mode": "Oldest"}, position: Some((400.0, 900.0))),
-        PatchModule(id: 6, kind: "loom.acoustic.string-section@1", label: Some("Violas"), params: {"technique": "Legato", "players": "6"}, position: Some((940.0, 900.0))),
-        PatchModule(id: 7, kind: "loom.voice.merge@1", label: Some("Violin voices"), position: Some((1480.0, 0.0))),
-        PatchModule(id: 8, kind: "loom.voice.merge@1", label: Some("Viola voices"), position: Some((1480.0, 900.0))),
-        PatchModule(id: 9, kind: "loom.mix.mixer@1", position: Some((1820.0, 0.0))),
-        PatchModule(id: 10, kind: "loom.fx.reverb@2", label: Some("Room"), params: {"mode": "Room", "size": 0.45, "decay": 1.2, "mix": 0.2}, position: Some((2160.0, 0.0))),
-        PatchModule(id: 11, kind: "loom.io.audio-out@1", position: Some((2520.0, 0.0))),
+        PatchModule(id: 4, kind: "core.acoustic.string-section@1", label: Some("Violins"), params: {"instrument": "Violin", "technique": "Legato", "players": "8"}, position: Some((940.0, 0.0))),
+        PatchModule(id: 5, kind: "core.io.midi-note@1", label: Some("Your keys"), params: {"voices": 4.0, "mode": "Oldest"}, position: Some((400.0, 900.0))),
+        PatchModule(id: 6, kind: "core.acoustic.string-section@1", label: Some("Violas"), params: {"technique": "Legato", "players": "6"}, position: Some((940.0, 900.0))),
+        PatchModule(id: 7, kind: "core.voice.merge@1", label: Some("Violin voices"), position: Some((1480.0, 0.0))),
+        PatchModule(id: 8, kind: "core.voice.merge@1", label: Some("Viola voices"), position: Some((1480.0, 900.0))),
+        PatchModule(id: 9, kind: "core.mix.mixer@1", position: Some((1820.0, 0.0))),
+        PatchModule(id: 10, kind: "core.fx.reverb@2", label: Some("Room"), params: {"mode": "Room", "size": 0.45, "decay": 1.2, "mix": 0.2}, position: Some((2160.0, 0.0))),
+        PatchModule(id: 11, kind: "core.io.audio-out@1", position: Some((2520.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (3, "pitch"), to: (4, "pitch")),
