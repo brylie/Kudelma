@@ -5,8 +5,8 @@
 use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
     param_index,
 };
 use loom_dsp::systems::voronoi::{MOST_SEEDS, Voronoi as Plane};
@@ -146,7 +146,7 @@ struct VoronoiField {
     /// The voice and side the seed points are for.
     channel: usize,
     /// Whether the probe crossed since the light last read it.
-    crossed: TriggerFlag,
+    crossed: BlockFlag,
 }
 
 impl VoronoiField {
@@ -165,7 +165,7 @@ impl VoronoiField {
             seed: 1,
             active: 1,
             channel: 0,
-            crossed: TriggerFlag::default(),
+            crossed: BlockFlag::default(),
         }
     }
 

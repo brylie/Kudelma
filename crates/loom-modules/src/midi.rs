@@ -3,9 +3,9 @@
 use crate::voice;
 use loom_core::signal::pitch;
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, MidiMessage, Module, ModuleDescriptor, ModuleRole, Panel,
-    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
-    output_index, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, MidiMessage, Module, ModuleDescriptor, ModuleRole,
+    Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    input_index, output_index, param_index,
 };
 
 /// `loom.io.midi-note`: polyphonic MIDI notes with per-voice expression.
@@ -90,19 +90,21 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(NoteIn::default())),
     panel: Panel::new(
-        12,
+        9,
         3,
         &[
             Widget::select(0, 0, "mode"),
             Widget::number(6, 0, "voices").wide(3),
-            Widget::light(9, 0, "gate"),
+            Widget::light(0, 0, "gate").beside("gate"),
         ],
     ),
     displays: &[DisplaySpec {
         name: "gate",
         label: "Gate",
         description: "Lit while a key is held.",
-        kind: DisplayKind::Level,
+        // A pad can send note-off a few milliseconds after note-on, inside
+        // one block, so the gate kind latches a short gate.
+        kind: DisplayKind::Gate,
         range: DisplayRange::UNIT,
         text: None,
     }],
@@ -143,6 +145,8 @@ struct NoteIn {
     bend_range: f32,
     previous_range: Option<f32>,
     mode: usize,
+    /// Whether any voice's gate was high at a frame of the block.
+    lit: BlockFlag,
 }
 
 impl Default for NoteIn {
@@ -158,6 +162,7 @@ impl Default for NoteIn {
             bend_range: 2.0,
             previous_range: None,
             mode: 2,
+            lit: BlockFlag::default(),
         }
     }
 }
@@ -418,6 +423,7 @@ impl Module for NoteIn {
                 let note = state.note;
                 io.voice_output(Self::PITCH, voice, 0)[frame] = note.map_or(voice::UNUSED_PITCH, |note| note.pitch);
                 io.voice_output(Self::GATE, voice, 0)[frame] = if state.gate { 1.0 } else { 0.0 };
+                self.lit.record(state.gate);
                 io.voice_output(Self::VELOCITY, voice, 0)[frame] = note.map_or(0.0, |note| note.velocity);
                 io.voice_output(Self::PRESSURE, voice, 0)[frame] = note.map_or(0.0, |note| note.pressure);
                 io.voice_output(Self::TIMBRE, voice, 0)[frame] = note.map_or(0.0, |note| note.timbre);
@@ -442,14 +448,13 @@ impl Module for NoteIn {
         self.previous_range = None;
         self.expression.fill([Expression::default(); 16]);
         self.generations.fill(0);
+        // Defensive: the engine takes the flag after each block, so it is
+        // almost always empty here (telemetry.md, Gate values, rule 6).
+        self.lit.clear();
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = if self.allocator.voices().iter().any(|voice| voice.gate) {
-            1.0
-        } else {
-            0.0
-        };
+        values[0] = self.lit.take();
     }
 }
 
@@ -706,13 +711,15 @@ const fn plain_gate(name: &'static str, label: &'static str, description: &'stat
     }
 }
 
-/// A Level display value of 0 or 1, for a light.
+/// A Gate display value of 0 or 1, for a lamp beside a gate output.
 const fn lamp(name: &'static str, label: &'static str, description: &'static str) -> DisplaySpec {
     DisplaySpec {
         name,
         label,
         description,
-        kind: DisplayKind::Level,
+        // A pad can send note-off a few milliseconds after note-on, inside
+        // one block, so the gate kind latches a short gate.
+        kind: DisplayKind::Gate,
         range: DisplayRange::UNIT,
         text: None,
     }
@@ -769,11 +776,11 @@ pub static KEY_STATE: ModuleDescriptor = ModuleDescriptor {
             Widget::number(0, 0, "key").wide(6),
             Widget::number(6, 0, "channel").wide(6),
             // The second row stands one grid row lower, so the readout's
-            // caption clears the numbers' boxes. The count sits on Any's
-            // line and says "3 held": it is how many keys light Any.
-            Widget::light(0, 3, "held"),
-            Widget::light(3, 3, "any"),
-            Widget::readout_text(6, 3, 6, "count", count_held),
+            // caption clears the numbers' boxes. The count says "3 held": it
+            // is how many keys light Any's lamp.
+            Widget::readout_text(3, 3, 6, "count", count_held),
+            Widget::light(0, 0, "held").beside("held"),
+            Widget::light(0, 0, "any").beside("any"),
         ],
     )
     .spoken(key_state_spoken),
@@ -859,8 +866,12 @@ struct KeyState {
     per_channel: [u32; 16],
     key: f32,
     channel: f32,
-    /// The last frame's outputs, for the displays.
-    shown: [f32; 3],
+    /// Whether Held was high at a frame of the block.
+    held_lit: BlockFlag,
+    /// Whether Any was high at a frame of the block.
+    any_lit: BlockFlag,
+    /// The last frame's count, for its display.
+    count: f32,
 }
 
 impl Default for KeyState {
@@ -871,7 +882,9 @@ impl Default for KeyState {
             per_channel: [0; 16],
             key: 0.0,
             channel: 0.0,
-            shown: [0.0; 3],
+            held_lit: BlockFlag::default(),
+            any_lit: BlockFlag::default(),
+            count: 0.0,
         }
     }
 }
@@ -946,7 +959,9 @@ impl Module for KeyState {
             held_out[i] = held;
             any_out[i] = any;
             count_out[i] = count as f32;
-            self.shown = [held, any, count as f32];
+            self.held_lit.record(held > 0.0);
+            self.any_lit.record(any > 0.0);
+            self.count = count as f32;
         }
     }
 
@@ -963,11 +978,17 @@ impl Module for KeyState {
         self.held = [[0; 16]; loom_core::MAX_MIDI_INPUTS as usize];
         self.holders = [[0; 128]; 16];
         self.per_channel = [0; 16];
-        self.shown = [0.0; 3];
+        // Defensive: the engine takes the flag after each block, so it is
+        // almost always empty here (telemetry.md, Gate values, rule 6).
+        self.held_lit.clear();
+        self.any_lit.clear();
+        self.count = 0.0;
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[..3].copy_from_slice(&self.shown);
+        values[0] = self.held_lit.take();
+        values[1] = self.any_lit.take();
+        values[2] = self.count;
     }
 }
 

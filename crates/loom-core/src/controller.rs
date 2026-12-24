@@ -195,8 +195,8 @@ struct Fresh {
     id: u32,
     /// How many display values it publishes.
     displays: u8,
-    /// Bit `i` set when display value `i` is a trigger.
-    triggers: u8,
+    /// Which display values latch, as triggers or gates.
+    latches: crate::display::Latches,
     /// One value per data slot, handed to the engine with the module.
     data: Box<[crate::SlotData]>,
     /// The store its face reads, for a module whose face names a read-out;
@@ -597,7 +597,7 @@ impl Controller {
                 module,
                 id: id.0,
                 displays: 0,
-                triggers: 0,
+                latches: crate::display::Latches::default(),
                 data,
                 readout: None,
             },
@@ -621,7 +621,7 @@ impl Controller {
                 module: fresh.module,
                 id: fresh.id,
                 displays: fresh.displays,
-                triggers: fresh.triggers,
+                latches: fresh.latches,
                 data: fresh.data,
                 readout: fresh.readout,
             })

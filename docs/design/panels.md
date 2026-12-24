@@ -1047,13 +1047,14 @@ What M1 builds. The rest of this spec is M2 and M3: exposed controls and most wi
 
 ### Lights for one-sample triggers
 
-([#114](https://github.com/brylie/LoomDSP/issues/114).) **Implemented.** Code: `DisplayKind`, the latch in `loom-core/src/display.rs`, `TriggerFlag` for modules, and `Fade` in `loom-app/src/lights.rs`. A one-sample trigger is almost never the latest value, so a light that reads the latest value stays dark. The fix has two parts, so cables keep their one-sample triggers.
+([#114](https://github.com/brylie/LoomDSP/issues/114).) **Implemented.** Code: `DisplayKind`, the latch in `loom-core/src/display.rs`, `BlockFlag` for modules, and `Fade` in `loom-app/src/lights.rs`. A one-sample trigger is almost never the latest value, so a light that reads the latest value stays dark. The fix has two parts, so cables keep their one-sample triggers.
 
-- **A display value has a kind:** `Level` (today) or `Trigger`. A module writes a `Trigger` value as 1.0 if any trigger arrived in the block it just ran, else 0.0. `TriggerFlag` does this: set it in `process` and take it in `displays`. *Why a flag:* in a feedback loop `process` runs once per frame but `displays` once per block, so clearing in `process` would lose triggers.
+- **A display value has a kind:** `Level` (today) or `Trigger`. A module writes a `Trigger` value as 1.0 if any trigger arrived in the block it just ran, else 0.0. `BlockFlag` does this: set it in `process` and take it in `displays`. *Why a flag:* in a feedback loop `process` runs once per frame but `displays` once per block, so clearing in `process` would lose triggers.
 - **The table latches it.** For a `Trigger` value, the engine stores with `max` instead of replacing: a 1.0 stays until the UI reads it. The UI reads a `Trigger` cell with `swap(0)`. *Why:* many blocks pass between two drawn frames. The latch makes the light show "fired since the last read", which is the truth the player cares about. Nothing waits and nothing allocates (ADR-0013).
 - **The light holds on screen.** A read of 1.0 lights the light at full, and it fades to dark over 120 ms of UI time. *Why:* a trigger at 4 per second must be a visible flash, not a one-frame flicker.
 - **Redraw.** A fading light asks for frames for 120 ms after the last trigger, then none. An idle patch draws nothing.
 - **With reduced motion,** the light holds at full for 250 ms with no fade, and a fire within the hold keeps it lit; a light drawn at its brightness steps every 250 ms ([module faces, Reduced motion](module-faces.md#reduced-motion); `Held` and `Stepped` in `loom-app`).
+- **A gate that can be short** has a third kind, `Gate`: lit while high, and a gate shorter than a frame still shows once ([telemetry, Gate values](telemetry.md#gate-values)).
 - **Two readers are not supported.** The table has one reader, the UI. A second consumer (cable activity, scopes) uses its own mechanism ([activity](#signal-activity-on-ports)).
 - Clock Divide gets a light on its trigger output, and Phase Trigger's face a lamp that reads its trigger. A test sends one one-sample trigger and sees the light lit.
 

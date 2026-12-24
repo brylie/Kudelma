@@ -17,7 +17,7 @@ use crate::hierarchy::MEMBER_LID;
 use crate::level::known_module;
 use crate::modes::{MEMBER_KIND, MEMBER_PARAM};
 use crate::{Exposed, ItemKind, ItemRef, Mode, Patch, PatchModule, SubPatch, shown_item};
-use loom_core::{DisplayKind, MAX_SELECT_VALUES, ModuleDescriptor, ModuleKind, Registry, WidgetKind};
+use loom_core::{MAX_SELECT_VALUES, ModuleDescriptor, ModuleKind, Registry, WidgetKind};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
@@ -148,7 +148,7 @@ impl ItemFacts {
                     && descriptor
                         .displays
                         .iter()
-                        .any(|d| d.name == item.name && d.kind == DisplayKind::Trigger);
+                        .any(|d| d.name == item.name && d.kind.latches());
             }
             // A grid's entry is never one widget.
             ItemKind::Grid => {}
