@@ -209,18 +209,20 @@ impl<const N: usize> Ring<N> {
     pub fn tick_wide(&mut self, push: f32, keep: f32) -> f32 {
         // Nothing touches the solid most of the time, and a mode that keeps
         // all of its height needs no multiply for it. Times 1 changes no bit,
-        // so both ways give the same sound.
-        if keep == 1.0 {
-            self.wide::<false>(push, keep)
-        } else {
-            self.wide::<true>(push, keep)
+        // so both ways give the same sound. With no push, the push's term is
+        // left out too: adding a push of 0 changes no bit either.
+        match (keep == 1.0, push == 0.0) {
+            (true, true) => self.wide::<false, false>(push, keep),
+            (true, false) => self.wide::<false, true>(push, keep),
+            (false, true) => self.wide::<true, false>(push, keep),
+            (false, false) => self.wide::<true, true>(push, keep),
         }
     }
 
     /// [`tick_wide`](Self::tick_wide), with the multiply by `keep` left out
-    /// when `KEPT` is false.
+    /// when `KEPT` is false, and the push's term when `PUSHED` is false.
     #[inline]
-    fn wide<const KEPT: bool>(&mut self, push: f32, keep: f32) -> f32 {
+    fn wide<const KEPT: bool, const PUSHED: bool>(&mut self, push: f32, keep: f32) -> f32 {
         const LANES: usize = 16;
         let mut sums = [0.0; LANES];
         let whole = N / LANES * LANES;
@@ -236,7 +238,11 @@ impl<const N: usize> Ring<N> {
             for j in 0..LANES {
                 let (r, i) = (re[j], im[j]);
                 let next = sin[j] * r + cos[j] * i;
-                let turned = cos[j] * r - sin[j] * i + takes[j] * push;
+                let turned = if PUSHED {
+                    cos[j] * r - sin[j] * i + takes[j] * push
+                } else {
+                    cos[j] * r - sin[j] * i
+                };
                 (re[j], im[j]) = if KEPT {
                     (turned * keep, next * keep)
                 } else {
@@ -246,7 +252,8 @@ impl<const N: usize> Ring<N> {
             }
         }
         for k in whole..N {
-            let re = self.cos[k] * self.re[k] - self.sin[k] * self.im[k] + self.takes[k] * push;
+            let turned = self.cos[k] * self.re[k] - self.sin[k] * self.im[k];
+            let re = if PUSHED { turned + self.takes[k] * push } else { turned };
             let im = self.sin[k] * self.re[k] + self.cos[k] * self.im[k];
             (self.re[k], self.im[k]) = if KEPT { (re * keep, im * keep) } else { (re, im) };
             sums[0] += im * self.gain[k];
