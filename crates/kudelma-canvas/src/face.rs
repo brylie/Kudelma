@@ -663,6 +663,15 @@ impl FaceLayout {
         ))
     }
 
+    /// The well as it is drawn: the area, less its inset at each side.
+    pub(crate) fn well(&self) -> Rect {
+        let (rect, inset) = (self.area, DARK.faces.well.inset);
+        Rect::new(
+            Point::new(rect.x + inset, rect.y),
+            Size::new((rect.width - 2.0 * inset).max(0.0), rect.height),
+        )
+    }
+
     /// A handle's drawn square.
     pub fn handle_rect(&self, place: HandlePlace) -> Rect {
         square(self.handle_centre(place), HANDLE_SIZE)
@@ -985,13 +994,8 @@ fn well(layout: &FaceLayout, face: &FaceView, style: &Style) -> Option<Shape> {
     if matches!(face.archetype, Archetype::Lamps { .. }) {
         return None;
     }
-    let rect = layout.area;
-    let inset = style.faces.well.inset;
     let shape = Shape::new(
-        Rect::new(
-            Point::new(rect.x + inset, rect.y),
-            Size::new((rect.width - 2.0 * inset).max(0.0), rect.height),
-        ),
+        layout.well(),
         style.faces.well.radius,
         style.surfaces.face_well,
         Color::TRANSPARENT,

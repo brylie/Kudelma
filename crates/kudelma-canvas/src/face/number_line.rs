@@ -382,11 +382,14 @@ pub(crate) fn marks(
                 End::High => 1.0,
             };
             // Below the axis, past the end: apart from a walk's head, and
-            // clear of the well's edge by half the arrow's width.
-            let (area, inset) = (layout.area, line.arrow_width);
+            // clear of the edge of the well as it is drawn.
+            let (well, inset) = (layout.well(), line.arrow_width * 0.5 + line.tick_width);
             let out = at.x + direction * line.arrow_head * 2.0;
-            let x = out.clamp(area.x + inset, (area.x + area.width - inset).max(area.x + inset));
-            let tip = Point::new(x, at.y + lane);
+            let x = out.clamp(well.x + inset, (well.x + well.width - inset).max(well.x + inset));
+            // Under the output's ring, or as low as the well has room.
+            let under = at.y + line.output_dot * 0.5 + inset + line.arrow_head;
+            let lowest = well.y + well.height - inset - line.arrow_head;
+            let tip = Point::new(x, under.min(lowest));
             head(tip, direction, colour, &mut shapes);
         }
     }

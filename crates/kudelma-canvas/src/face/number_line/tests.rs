@@ -135,7 +135,7 @@ fn a_value_past_an_end_draws_an_arrow_there() {
 fn an_end_arrow_stays_inside_the_well() {
     let style = &kudelma_style::DARK;
     let layout = layout();
-    let area = layout.area;
+    let area = layout.well();
     for (end, at) in [(End::Low, 0.0), (End::High, 1.0)] {
         let past = LineMark {
             past: Some(end),
@@ -154,6 +154,8 @@ fn an_end_arrow_stays_inside_the_well() {
             assert!(middle - across >= area.x, "past the left edge");
             assert!(middle + across <= area.x + area.width, "past the right edge");
             assert!(level + down <= area.y + area.height, "past the bottom edge");
+            let ring = layout.at(at, LEVEL_ONE).y + LINE.output_dot * 0.5;
+            assert!(level - down >= ring, "clear of the output's ring");
         }
     }
 }
