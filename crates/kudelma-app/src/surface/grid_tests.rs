@@ -10,7 +10,7 @@ use kudelma_patch::ModulePath;
 
 /// A sub-patch holding a Matrix whose grid it exposes as Routing, with one
 /// of the grid's values set on the instance.
-const GRID: &str = r#"Patch(
+pub(super) const GRID: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Grid"),
     subpatches: {
@@ -50,7 +50,7 @@ fn designed_grid() -> String {
 }
 
 /// The Matrix inside the instance.
-fn matrix(app: &App) -> ModuleId {
+pub(super) fn matrix(app: &App) -> ModuleId {
     let path = ModulePath::top(1);
     app.session.hierarchy.id_at(&path, 3).expect("the Matrix")
 }

@@ -304,7 +304,8 @@ impl crate::App {
                 continue;
             };
             let d = node.descriptor;
-            // The turn and the spoken line are the module's own tile's.
+            // A surface reads the turn under its own widget; the spoken line
+            // is the module's own tile's.
             let own = module.0 == tile;
             let level = |port: usize| {
                 let output = graph.source_of(kudelma_core::InputRef { module, port })?;
@@ -314,17 +315,14 @@ impl crate::App {
                 Some(level.right.map_or(level.rms, |(rms, _)| level.rms.max(rms)))
             };
             let read = |read: usize| self.session.lights.get(&(tile, index, read)).copied();
-            let turn = spec
-                .turns
-                .filter(|_| own)
-                .map_or_else(kudelma_canvas::CrossingTurn::default, |_| {
-                    let rotation = read(0).unwrap_or(0.0).round().max(0.0) as usize;
-                    kudelma_canvas::CrossingTurn {
-                        rotation,
-                        fading: read(1).map_or(rotation, |fading| fading.round().max(0.0) as usize),
-                        mix: read(2).unwrap_or(1.0),
-                    }
-                });
+            let turn = spec.turns.map_or_else(kudelma_canvas::CrossingTurn::default, |_| {
+                let rotation = read(0).unwrap_or(0.0).round().max(0.0) as usize;
+                kudelma_canvas::CrossingTurn {
+                    rotation,
+                    fading: read(1).map_or(rotation, |fading| fading.round().max(0.0) as usize),
+                    mix: read(2).unwrap_or(1.0),
+                }
+            });
             if own {
                 self.session
                     .values

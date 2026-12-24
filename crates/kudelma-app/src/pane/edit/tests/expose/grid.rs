@@ -55,9 +55,11 @@ const ON_SURFACE: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 3, kind: "core.route.matrix@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 4, kind: "core.filter.multimode@2", position: Some((0.0, 400.0))),
             ],
             exposed: [
                 Exposed(name: "Routing", module: 3, grid: "crossings"),
+                Exposed(name: "Cutoff", module: 4, param: "cutoff"),
             ],
         ),
     },
@@ -69,7 +71,8 @@ const ON_SURFACE: &str = r#"Patch(
 
 /// The grid a sub-patch tile draws, dragged with the shortcut key onto the
 /// front panel, exposes nothing until exposing a whole grid outward is
-/// built: no part goes alone, and the file keeps its one grid entry.
+/// built: no part goes alone, and the file keeps its one grid entry. The
+/// same drag from the knob beside it exposes the knob, so the drag lands.
 #[test]
 fn a_surface_grid_dragged_onto_the_pane_exposes_no_part() {
     let mut ui = open(ON_SURFACE);
@@ -94,4 +97,23 @@ fn a_surface_grid_dragged_onto_the_pane_exposes_no_part() {
     );
     let saved = ui.app().current_patch().to_ron().expect("the patch saves");
     assert_eq!(saved.matches(r#"grid: "crossings""#).count(), 1, "{saved}");
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|tile| tile.id == 1).expect("the Voice tile");
+    let knob = (tile.widgets.iter())
+        .find(|widget| widget.label == "Cutoff")
+        .expect("the knob on the surface");
+    let bounds = knob.bounds.expect("its bounds");
+    let from = on_canvas(
+        &mut ui,
+        Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0),
+    );
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    key_drag(&mut ui, from, to);
+    assert_eq!(steps(&ui), steps_before + 1, "the knob is exposed");
+    let front = ui
+        .app()
+        .session
+        .hierarchy
+        .surface_items(&kudelma_patch::ModulePath::root());
+    assert_eq!(front.len(), 1, "{front:?}");
 }
