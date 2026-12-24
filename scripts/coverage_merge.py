@@ -21,10 +21,11 @@ It writes into the `--out` folder:
 
 - `lcov.info`: the merged report, lines (`DA`) and functions (`FN`,
   `FNDA`), for the test review's unrun public functions;
-- `lines.info`: the same report with lines only, for Codecov. Function
-  names are nine tenths of the full report, which grew to 23 MB, and
-  Codecov took the upload but never finished reading it: from 9 to 24
-  December 2026 it showed about 4%, the loopback job's report alone;
+- `lines.info`: the same report for Codecov, with lines only and each hit
+  count at most `MOST_HITS`. When threads race on one counter, llvm can
+  give a count just under 2^64, and two shards then add up to more than 64
+  bits hold. Function names are nine tenths of the full report, and
+  Codecov does not need them;
 - `cobertura.xml`: the same lines, for GitHub's code coverage;
 - `coverage.txt`: lines, missed lines, and percent per file, and the total.
 
@@ -43,6 +44,11 @@ import argparse
 import os
 import sys
 from xml.sax.saxutils import quoteattr
+
+
+# The largest hit count written for Codecov: it fits in a signed 32-bit
+# number. A line is covered or not, so a larger count says nothing more.
+MOST_HITS = 2**31 - 1
 
 
 class MergeError(Exception):
@@ -164,14 +170,15 @@ def percent(found, hit):
     return 100.0 * hit / found if found else 100.0
 
 
-def write_lcov(files, path, with_functions=True):
-    """Writes the merged lines, and the functions if asked, as an lcov file."""
+def write_lcov(files, path, for_codecov=False):
+    """Writes the merged lines and functions as an lcov file. For Codecov it
+    leaves the functions out, and caps the hits at `MOST_HITS`."""
     with open(path, "w", encoding="utf-8") as out:
         for name, record in files.items():
             lines, functions = record["lines"], record["functions"]
             found, hit = totals(lines)
             out.write(f"SF:{name}\n")
-            if with_functions:
+            if not for_codecov:
                 for function, (at, _) in functions.items():
                     out.write(f"FN:{at},{function}\n")
                 for function, (_, hits) in functions.items():
@@ -179,7 +186,8 @@ def write_lcov(files, path, with_functions=True):
                 run = sum(1 for _, hits in functions.values() if hits > 0)
                 out.write(f"FNF:{len(functions)}\nFNH:{run}\n")
             for number in sorted(lines):
-                out.write(f"DA:{number},{lines[number]}\n")
+                hits = min(lines[number], MOST_HITS) if for_codecov else lines[number]
+                out.write(f"DA:{number},{hits}\n")
             out.write(f"LF:{found}\nLH:{hit}\nend_of_record\n")
 
 
@@ -274,7 +282,7 @@ def main(argv=None):
     try:
         os.makedirs(args.out, exist_ok=True)
         write_lcov(files, os.path.join(args.out, "lcov.info"))
-        write_lcov(files, os.path.join(args.out, "lines.info"), with_functions=False)
+        write_lcov(files, os.path.join(args.out, "lines.info"), for_codecov=True)
         write_cobertura(files, os.path.join(args.out, "cobertura.xml"), args.root)
         with open(os.path.join(args.out, "coverage.txt"), "w", encoding="utf-8") as out:
             out.write(text)
