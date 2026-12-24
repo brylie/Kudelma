@@ -93,7 +93,7 @@ A module's name and one-line summary are the first text a user meets: in the bro
 2. **The kind of value comes first in a name.** Constant, Level Constant, Pitch Constant. *Why:* parentheses read as an afterthought, and "Level Constant" says what it makes.
 3. **A summary is at most two sentences, and the first says what the module does for the user.** "A filter that keeps the low, band, high, or notch part of a sound", not "State variable filter (trapezoidal integration)". *Why:* the summary shows in a tooltip and the browser's description line.
 4. **No internal method names, no requirement IDs, no claims of sound quality** in a summary or any descriptor text. How it is built (polyBLEP, trapezoidal integration, cubic interpolation) goes in the hand-written notes, with an explainer link where a term needs one. Words like warm, rich, classic, pristine, or ideal are left out: the user can hear the sound. *Why:* the plain style in AGENTS.md, and readers with English as a second language.
-5. **A choice parameter's range is its choices,** such as "ADSR or AD", in help and the generated pages. A parameter with several control ranges gives its full range, then the control ranges as their own sentence.
+5. **A choice parameter's range is its choices,** such as "ADSR or AD", in help and the generated pages. It leaves out [choices held back](panels.md#choices-held-back). A parameter with several control ranges gives its full range, then the control ranges as their own sentence.
 6. **Hand-written notes follow the same style:** short sentences, plain words, facts that match the code, and module names as they are now.
 
 ### Acceptance criteria: module names and summaries

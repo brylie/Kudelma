@@ -60,7 +60,9 @@ pub use controls::{
     WidgetValue, armed_in_focus, fader_bar_point, focus_ring, knob_range_ring, modulation_dot_centre, preview_distance,
     xy_area, xy_edge_point,
 };
-pub use controls::{arrow_share, arrow_step, part_bounds, range_bar_point, range_handle_target, range_piece_step};
+pub use controls::{
+    arrow_share, arrow_step, listed_options, part_bounds, range_bar_point, range_handle_target, range_piece_step,
+};
 pub use crossings::{
     CrossingCell, CrossingsValue, CrossingsView, Turn as CrossingTurn, cell_at as crossing_at,
     cell_rect as crossing_rect, feeds_now as crossing_feeds_now,

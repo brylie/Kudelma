@@ -5067,6 +5067,7 @@ fn an_inert_control_keeps_the_role_of_its_kind() {
     assert_eq!(role(&WidgetViewKind::Button), Role::Button);
     assert_eq!(
         role(&WidgetViewKind::Select {
+            held: &[],
             name: kudelma_canvas::NameSide::Above,
             options: Vec::new(),
             app: None

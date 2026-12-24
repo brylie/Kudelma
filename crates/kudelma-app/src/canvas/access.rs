@@ -1593,7 +1593,7 @@ fn select_access(access: Access, id: &UiId, kind: &WidgetViewKind, open: Option<
     match open {
         Some(list) => access
             .action(Action::Collapse)
-            .active_descendant(piece_id(id, kind, Piece::Option(list.highlight)))
+            .active_descendant(piece_id(id, kind, Piece::Option(list.option())))
             .controlling(list_id(id)),
         None => access.action(Action::Expand),
     }
@@ -1628,7 +1628,7 @@ fn add_list(
         options,
     } = *select;
     let list = list_id(id);
-    let access = Access::new(Role::ListBox, name.to_owned()).size_of_set(options.len());
+    let access = Access::new(Role::ListBox, name.to_owned()).size_of_set(open.rows.len());
     let built = add(nodes, &list, access, open.bounds);
     // The pane's tile has no node: there the list is in the pane itself. On
     // the canvas it is in the tile, also when a slot's part is what `id` is
@@ -1639,7 +1639,10 @@ fn add_list(
     };
     built.held_in(holder);
     designed.hold(index, built);
-    for (at, option) in options.iter().enumerate() {
+    for (at, &place) in open.rows.iter().enumerate() {
+        let Some(option) = options.get(place) else {
+            continue;
+        };
         let access = Access::new(Role::ListBoxOption, option.clone())
             .states(States {
                 selected: at == open.highlight,
@@ -1649,9 +1652,9 @@ fn add_list(
             .action(Action::Click);
         add(
             nodes,
-            &piece_id(id, kind, Piece::Option(at)),
+            &piece_id(id, kind, Piece::Option(place)),
             access,
-            open.option_bounds(at),
+            open.row_bounds(at),
         );
     }
 }
