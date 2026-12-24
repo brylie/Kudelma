@@ -1611,7 +1611,49 @@ fn pattern_slots_need_sensible_limits() {
     )];
     static VALUES: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Values], 4), DataDefault::Gates(&[&[0]]))];
     static CHORDS: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Chords], 4), DataDefault::Gates(&[&[0]]))];
-    for bad in [PAST, HUGE, LANE, VALUES, CHORDS] {
+    const fn values(kind: LaneKind, lanes: &'static [&'static [f32]]) -> crate::DataSlotSpec {
+        slot_of(
+            DataKind::Pattern(PatternSpec {
+                lanes: match kind {
+                    LaneKind::Gates => &[LaneKind::Gates],
+                    LaneKind::Values => &[LaneKind::Values],
+                    LaneKind::Both => &[LaneKind::Both],
+                    LaneKind::Chords => &[LaneKind::Chords],
+                },
+                steps: 4,
+                attributes: false,
+            }),
+            DataDefault::Values(lanes),
+        )
+    }
+    static FULL: &[crate::DataSlotSpec] = &[values(LaneKind::Values, &[&[1.0; 4]])];
+    static FULL_BOTH: &[crate::DataSlotSpec] = &[values(LaneKind::Both, &[&[1.0; 4]])];
+    for good in [FULL, FULL_BOTH] {
+        assert_eq!(refused(good), None);
+    }
+    static FIVE: &[crate::DataSlotSpec] = &[values(LaneKind::Values, &[&[1.0; 5]])];
+    static MANY: &[crate::DataSlotSpec] = &[values(LaneKind::Values, &[&[1.0; 65]])];
+    static TWO_LANES: &[crate::DataSlotSpec] = &[values(LaneKind::Values, &[&[1.0], &[1.0]])];
+    static LOUD: &[crate::DataSlotSpec] = &[values(LaneKind::Values, &[&[1.5]])];
+    static BELOW: &[crate::DataSlotSpec] = &[values(LaneKind::Values, &[&[-0.5]])];
+    static NOT_A_NUMBER: &[crate::DataSlotSpec] = &[values(LaneKind::Values, &[&[f32::NAN]])];
+    static ON_GATES: &[crate::DataSlotSpec] = &[values(LaneKind::Gates, &[&[1.0]])];
+    static ON_CHORDS: &[crate::DataSlotSpec] = &[values(LaneKind::Chords, &[&[1.0]])];
+    for bad in [
+        PAST,
+        HUGE,
+        LANE,
+        VALUES,
+        CHORDS,
+        FIVE,
+        MANY,
+        TWO_LANES,
+        LOUD,
+        BELOW,
+        NOT_A_NUMBER,
+        ON_GATES,
+        ON_CHORDS,
+    ] {
         assert_eq!(
             refused(bad).as_deref(),
             Some("a data slot's default must fit the slot"),
