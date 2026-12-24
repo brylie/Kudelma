@@ -77,6 +77,7 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(acoustic::STRING_SECTION, "pitch"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "gate"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "arm"), BOW_MOVES_ON),
+    (input!(acoustic::STRING_SECTION, "velocity"), BOW_MOVES_ON),
 ];
 
 /// The acoustic set's part of [`super::ALL_INPUT_EXCEPTIONS`].
