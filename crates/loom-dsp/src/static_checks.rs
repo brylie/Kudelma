@@ -77,6 +77,8 @@ const _: () = {
     is_send::<systems::logistic::Logistic>();
     is_send::<systems::lorenz::Lorenz>();
     is_send::<systems::pulse_coupled::PulseCoupled<4>>();
+    is_send::<tape::Dropout>();
+    is_send::<tape::Lift>();
     is_send::<tape::Stage>();
     is_send::<tape::Wobble>();
     is_send::<voice::Allocator>();
@@ -131,7 +133,11 @@ const _: () = {
     is_copy::<systems::lorenz::Lorenz>();
     is_copy::<systems::pulse_coupled::PulseCoupled<4>>();
     is_copy::<shaper::Waveshaper>();
+    is_copy::<tape::Dropout>();
+    is_copy::<tape::Lift>();
+    is_copy::<tape::LiftCoefficients>();
     is_copy::<tape::LossCoefficients>();
+    is_copy::<tape::Speed>();
     is_copy::<tape::Stage>();
     is_copy::<tape::Wobble>();
     is_copy::<voice::Note>();

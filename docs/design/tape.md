@@ -10,7 +10,7 @@ A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and t
 - **Background:** [Distortion and aliasing](../learn/distortion-and-aliasing.md), [Delays and interpolation](../learn/delays-and-interpolation.md).
 - **Prior art:** tape recorders and tape effects, named only to explain an idea. The module is designed from the sources under [Sources](#sources).
 - **Sibling:** the Delay's Tape mode ([delay effect, rule 20](delay-effect.md#tape)) uses the same saturation, loss, and wobble ([The shared algorithm](#the-shared-algorithm)).
-- **Code:** `crates/loom-dsp/src/tape.rs` (the shared algorithm), `crates/loom-modules/src/fx/tape.rs` (the module). The wobble, the saturation, the loss, and the stage are built, and the Delay runs on them. The rest is not built yet.
+- **Code:** `crates/loom-dsp/src/tape.rs` (the shared algorithm), `crates/loom-modules/src/fx/tape.rs` (the module). The shared algorithm is built, and the Delay runs on it. The module is not built yet.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -109,7 +109,7 @@ For each side, every frame:
     - *Why the same numbers:* the Delay at Wobble 100% and the Tape at Wow and Flutter 100% wobble alike, so a player who knows one knows the other, and the two never drift apart.
     - **Two knobs,** where the Delay has one. *Why:* separate wow and flutter is the common convention in detailed tape effects ([research](../research/2026-12-12-tape-processing.md#conventions)), and a player often wants the slow drift without the fast waver.
     - **The amounts move at a set rate.** Each amount, `a_w` or `a_f`, moves toward its knob in a straight line, by at most `1 / (0.6 s × f_s)` per frame, so a full turn from 0 to 100% takes 0.6 s. A modulated `wow` or `flutter` reaches the read the same way, so modulation faster than that is smoothed away. *Why:* the base delay is made from the amounts (rule 12), so how fast they move is how far the pitch bends. A straight line keeps the bend steady and bounded. *Departure:* the Delay glides its one amount with a one-pole of 250 ms, whose start is its fastest part: with Tape's base delay that start would bend the pitch by about 6%, a semitone.
-    - **The read** is the 4-point Catmull-Rom read of [delay](delay.md) from 1 sample up. Below 1 sample it is a straight line between the sample just written and the one before, because the 4-point read needs a sample newer than the read point ([delay, rule 6](delay.md#rules)). Both reads give a whole sample exactly, so at 1 sample the switch has no step.
+    - **The read** is the 4-point Catmull-Rom read of [delay](delay.md) from 1 sample up. Below 1 sample it is a straight line between the sample just written and the one before, because the 4-point read needs a sample newer than the read point ([delay, rule 6](delay.md#rules)). Both reads give a whole sample exactly, so at 1 sample the switch has no step. It is `DelayLine::tick_from_zero`.
 12. **The base delay follows the amounts, so at rest there is none.** `B = (a_w × 3 ms + a_f × 0.05 ms) × f_s` samples, the most each part can reach. So the read, `B` plus the offset, stays between 0 and `2B`, and never runs ahead of the write.
     - **At Wow and Flutter 0 the module adds no delay.** `B` and the offset are 0, the read is the sample just written, and the dry path's read is the input itself. A patch that uses Tape only for saturation or hiss, beside its dry signal, has no comb filter.
     - **Turning Wow or Flutter up from 0 adds up to about 3 ms, gliding.** `B` moves with the amounts, so the sound slides later and the pitch dips while it moves: from 0 to 100% Wow, `B` moves 3 ms in 0.6 s, a 0.5% dip, and the wobble's own amount rising adds as much again. With the wobble's own movement, the read's pitch change stays within about 2% while an amount moves, and within the Delay's 1% at rest. Turning them down slides it back. The help page says so.
@@ -127,7 +127,7 @@ For each side, every frame:
 15. **A dropout is a short rise in head spacing.** The spacing loss is `e^(-k d)` (Chowdhury 2019, eq. 13), so a lift dips the level and darkens the read at once, more in the treble.
     - **When:** each frame with no dropout running, a seeded draw of a whole 32-bit number starts one when it is below `round(dropouts × 2 / f_s × 2^32)`, a probability of `dropouts × 2 / f_s`. *Why a whole number:* at 192 kHz the probability is about 1e-5, near the step of an `f32` in 0 to 1. So at 100% the wait averages 0.5 s, and with the mean length of 85 ms there are about 103 dropouts a minute.
     - **How long and how deep:** each draws a length from 20 to 150 ms and a depth from 0.2 to 1. Over its length a raised-cosine envelope `e` rises from 0 to the depth and falls back.
-    - **What it does:** the read passes a 12 dB/octave low-pass, Q 0.707, whose cutoff moves from 20 kHz (held at 0.45 f_s) down to 2 kHz at `e = 1`, along a straight line in log frequency, and a gain of `10^(-12 e / 20)`, -12 dB at `e = 1`. The low-pass runs at every frame, at its top cutoff between dropouts, so a dropout has no step at its start. At its top cutoff it takes at most 0.05 dB below 16 kHz at 44.1 and 48 kHz. The speed table's -6 dB points (rule 8) and their acceptance criterion measure the stage alone, without it.
+    - **What it does:** the read passes a 12 dB/octave low-pass, Q 0.707, whose cutoff moves from 20 kHz (held at 0.45 f_s) down to 2 kHz at `e = 1`, along a straight line in log frequency, and a gain of `10^(-12 e / 20)`, -12 dB at `e = 1`. The low-pass runs at every frame, at its top cutoff between dropouts, so a dropout has no step at its start. At its top cutoff it takes 0.06 dB at 16 kHz at 44.1 kHz and 0.20 dB at 48 kHz, and less below. The speed table's -6 dB points (rule 8) and their acceptance criterion measure the stage alone, without it.
     - *Why:* dropouts are the main thing a physical model without wear misses (Chowdhury 2019, section 5.2), and most colour effects offer them ([research](../research/2026-12-12-tape-processing.md#how-common-each-feature-is)). The numbers are starting values, to be tuned by listening.
 
 ### Seeds, state, and safety
@@ -155,6 +155,9 @@ For each side, every frame:
 | `LossCoefficients::new(low_pass_hz, high_pass_hz, sample_rate)` | The 12 dB/octave low-pass with the make-up for the saturation's two-sample average in its damping, held at 0.45 f_s and at Q 0.707 at most, so the make-up holds up to f_s / 4, and the 6 dB/octave one-pole high-pass ([delay effect, rule 20](delay-effect.md#tape)) |
 | `Loss` | The two filters' state |
 | `Stage` | `Saturation`, then `Loss`: the Delay's Tape colour stage |
+| `Speed`, `SPEEDS` | The table of [rule 8](#speed). `toward` gives the values between two speeds (rule 9), `loss` the `LossCoefficients`, and `bump` the bell |
+| `Dropout` | The seeded events of [rule 15](#dropouts): `tick` gives the envelope `e` |
+| `LiftCoefficients`, `Lift` | What `e` does to the read: the low-pass and the gain of rule 15 |
 
 - **The Delay's Tape colour stage is `tape::Stage`,** with a low-pass at 6 kHz and a high-pass at 40 Hz. The Delay's wobble is `tape::Wobble`.
 - **Same arithmetic, so the same sound.** `Stage::tick` runs the same operations in the same order as the Delay's stage: the shaper's output in `f64` cast to `f32`, the low-pass's low output, then the high-pass's high output. The Delay's reference renders `delay_effect_tape` and `delay_effect_analog` are bit-identical through the shared code. Three things keep it so:
@@ -162,8 +165,8 @@ For each side, every frame:
   - the high-pass is the one-pole, `filter::one_pole`, not another section;
   - `Stage` resets its saturation with `reset_to(0.0)`, as the Delay's stage does, not with `Waveshaper::reset`, which would take the first input as its memory.
 - **What stays out of `Stage`.** The emphasis shelves, the drive gain, the match, the head bump, the hiss, and the dropouts belong to the Tape module. *Why:* a shelf at 0 dB or a gain of exactly 1 is not guaranteed to leave a sample bit for bit, so the Delay must not run them at all.
-- **New, for the Tape module:** `Dropout` (the seeded events of rule 15, with its envelope) and `tape::speed`, the table of rule 8. The hiss is `noise::Noise` through a `Loss`, and the head bump is one `filter::eq` bell with the loss's high-pass, so neither needs a type of its own.
-- **Tests against theory** in `tape/tests.rs`: the loss with its average is 6 dB down at its cutoff and has no peak (the Delay's tests check the same through the module), the stage against a copy of the Delay's earlier colour stage, bit for bit, the wobble's bound and slope, the dropout's rate over a long run and its envelope's bound, and the same seed giving the same output.
+- **The hiss and the head bump need no type of their own.** The hiss is `noise::Noise`, times `HISS_FULL` (√3) and its RMS level, through a `Loss`. The head bump is one `filter::eq` bell, whose shape `Speed::bump` gives, with the loss's high-pass.
+- **Tests against theory** in `tape/tests.rs`: the loss with its average is 6 dB down at its cutoff and has no peak (the Delay's tests check the same through the module), the stage against a copy of the Delay's earlier colour stage, bit for bit, the wobble's bound and slope, the speed table's levels, the bump's lift, the hiss's level, the dropouts' rate over a long run, their lengths, depths, and envelope's bound, and the same seed giving the same output.
 
 ## Panel
 

@@ -1,6 +1,7 @@
 //! A tape's sound: its saturation, the treble and the lowest lows it loses,
 //! and the slow drift of its speed. The Delay's Tape mode uses these parts,
-//! and its Analog mode takes the drift.
+//! and its Analog mode takes the drift. The Tape module adds what a speed
+//! sets ([`SPEEDS`]), the bump of the lows, the hiss, and the dropouts.
 //!
 //! Spec: `docs/design/tape.md`, The shared algorithm, and
 //! `docs/design/delay-effect.md`, rules 19 to 21. Explainer:
@@ -9,7 +10,13 @@
 //! Sources:
 //!
 //! - J. Chowdhury, "Real-Time Physical Modelling for Analog Tape Machines",
-//!   DAFx-19, 2019, section 4.4: wow and flutter as a delay line moved in time.
+//!   DAFx-19, 2019, section 4.4: wow and flutter as a delay line moved in
+//!   time; eq. 13 and 14: a loss that rises with the frequency over the speed
+//!   and with the space between the tape and the head; section 5.3: the bump
+//!   of the lows.
+//! - J. Kadis, "Magnetic Recording: Analog Tape", lecture notes, CCRMA,
+//!   Stanford University, section "Tape transport": the bump follows the
+//!   speed.
 //! - J. Parker, V. Zavalishin, and E. Le Bivic, "Reducing the Aliasing of
 //!   Nonlinear Waveshaping Using Continuous-Time Convolution", DAFx-16, 2016,
 //!   section 4: the first-order antiderivative method averages two samples at
@@ -24,8 +31,9 @@
 //! assert!(stage.tick(100.0, loss).abs() <= 1.0);
 //! ```
 
-use crate::filter::{one_pole, svf};
-use crate::random::Drift;
+use crate::decibels::db_to_gain;
+use crate::filter::{eq, one_pole, svf};
+use crate::random::{Drift, Rng};
 use crate::shaper::{Curve, Waveshaper};
 use core::f64::consts::TAU;
 
@@ -81,6 +89,13 @@ impl Wobble {
         // A later start is a phase behind.
         self.wow = (1.0 - self.start).rem_euclid(1.0);
         self.flutter = self.wow;
+    }
+
+    /// Takes a new seed and keeps its place ([`Drift::reseed`]): the sines go
+    /// on, and the random part moves on from where it is.
+    #[inline]
+    pub fn reseed(&mut self, seed: u32) {
+        self.drift.reseed(seed);
     }
 
     /// The offset now, in seconds, then one frame on. It is at most
@@ -259,6 +274,236 @@ impl Stage {
     #[inline]
     pub fn tick(&mut self, x: f32, loss: LossCoefficients) -> f32 {
         self.loss.tick(self.saturation.tick(x), loss)
+    }
+}
+
+/// What a tape's speed sets (tape.md, rule 8).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Speed {
+    /// The loss's low-pass, in Hz, for [`LossCoefficients::new`].
+    pub low_pass_hz: f32,
+    /// The middle of the bump of the lows, in Hz.
+    pub bump_hz: f32,
+    /// How much louder the hiss is than at 30 inches a second, in dB.
+    pub hiss_db: f32,
+}
+
+/// The five speeds, slowest first: 1 7/8, 3 3/4, 7 1/2, 15, and 30 inches a
+/// second. The values follow the theory's trend and are tuned by listening
+/// (tape.md, rule 8).
+pub const SPEEDS: [Speed; 5] = [
+    Speed {
+        low_pass_hz: 3_000.0,
+        bump_hz: 50.0,
+        hiss_db: 12.0,
+    },
+    Speed {
+        low_pass_hz: 6_000.0,
+        bump_hz: 13.0,
+        hiss_db: 9.0,
+    },
+    Speed {
+        low_pass_hz: 10_000.0,
+        bump_hz: 25.0,
+        hiss_db: 6.0,
+    },
+    Speed {
+        low_pass_hz: 15_000.0,
+        bump_hz: 51.0,
+        hiss_db: 3.0,
+    },
+    Speed {
+        low_pass_hz: 20_000.0,
+        bump_hz: 102.0,
+        hiss_db: 0.0,
+    },
+];
+
+impl Speed {
+    /// The values `along` of the way to `to`, from 0 to 1: each frequency on
+    /// a straight line in log frequency, and the hiss on one in dB (tape.md,
+    /// rule 9). At 0 it is exactly `self`, and at 1 exactly `to`.
+    #[inline]
+    #[must_use]
+    pub fn toward(self, to: Self, along: f32) -> Self {
+        if along <= 0.0 {
+            return self;
+        }
+        if along >= 1.0 {
+            return to;
+        }
+        let log_line = |from: f32, to: f32| from * (to / from).powf(along);
+        Self {
+            low_pass_hz: log_line(self.low_pass_hz, to.low_pass_hz),
+            bump_hz: log_line(self.bump_hz, to.bump_hz),
+            hiss_db: self.hiss_db + along * (to.hiss_db - self.hiss_db),
+        }
+    }
+
+    /// The loss at this speed. Its high-pass is the fall below the bump, two
+    /// octaves under it (tape.md, rule 10).
+    #[inline]
+    pub fn loss(self, sample_rate: f32) -> LossCoefficients {
+        LossCoefficients::new(self.low_pass_hz, self.bump_hz / 4.0, sample_rate)
+    }
+
+    /// The bump of the lows at this speed: a bell of `amount`, 0 to 1, times
+    /// [`BUMP_MOST_DB`] (tape.md, rule 10).
+    #[inline]
+    pub fn bump(self, amount: f32) -> eq::Shape {
+        debug_assert!((0.0..=1.0).contains(&amount), "amount {amount}");
+        eq::Shape::Bell {
+            hz: self.bump_hz,
+            gain_db: BUMP_MOST_DB * amount,
+            q: 1.0,
+        }
+    }
+}
+
+/// The most the bump lifts the lows, in dB.
+pub const BUMP_MOST_DB: f32 = 6.0;
+
+/// White noise even from -1 to 1 has an RMS level of `1 / √3`, so times this
+/// its RMS level is 1. A hiss is `noise × HISS_FULL × its RMS level`, through
+/// a [`Loss`] (tape.md, rule 13).
+pub const HISS_FULL: f32 = 1.732_050_8;
+
+/// The most dropouts a second, while none runs.
+const DROPOUTS_A_SECOND: f64 = 2.0;
+/// The shortest and the longest dropout, in seconds.
+const DROPOUT_SECONDS: (f32, f32) = (0.020, 0.150);
+/// The shallowest and the deepest dropout, as shares of a whole lift.
+const DROPOUT_DEPTHS: (f32, f32) = (0.2, 1.0);
+
+/// Seeded dropouts: short moments when the tape lifts off the head (tape.md,
+/// rule 15). It gives how far the tape is lifted, 0 to 1, and [`Lift`] is
+/// what that does to the sound.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Dropout {
+    rng: Rng,
+    /// The seed, kept for a reset.
+    seed: u32,
+    sample_rate: f32,
+    /// The frame of the dropout that runs, from 1, or 0 when none does.
+    frame: u32,
+    /// Its length in frames.
+    length: u32,
+    /// Its depth.
+    depth: f32,
+}
+
+impl Dropout {
+    /// No dropout running, and the first to come drawn from `seed`.
+    #[inline]
+    pub fn new(seed: u32, sample_rate: f32) -> Self {
+        Self {
+            rng: Rng::new(seed),
+            seed,
+            sample_rate,
+            frame: 0,
+            length: 0,
+            depth: 0.0,
+        }
+    }
+
+    /// Starts again from the seed, with no dropout running.
+    #[inline]
+    pub fn reset(&mut self) {
+        *self = Self::new(self.seed, self.sample_rate);
+    }
+
+    /// Takes a new seed. A dropout that runs goes on to its end, so the sound
+    /// does not step.
+    #[inline]
+    pub fn reseed(&mut self, seed: u32) {
+        self.seed = seed;
+        self.rng = Rng::new(seed);
+    }
+
+    /// How far the tape is lifted now, from 0 to 1, then one frame on. With
+    /// no dropout running, one starts by a chance of `amount × 2` a second.
+    /// `amount` is 0 to 1; at 0 none starts, and one that runs goes on to
+    /// its end.
+    #[inline]
+    pub fn tick(&mut self, amount: f32) -> f32 {
+        debug_assert!((0.0..=1.0).contains(&amount), "amount {amount}");
+        if self.frame == 0 {
+            // A whole number, because at 192 kHz the chance is about 1e-5,
+            // near the step of an f32 draw. At an amount of 0
+            // no word is below 0, so none starts.
+            let chance = f64::from(amount) * DROPOUTS_A_SECOND / f64::from(self.sample_rate);
+            if f64::from(self.rng.word()) >= (chance * 4_294_967_296.0).round() {
+                return 0.0;
+            }
+            let within = |(least, most): (f32, f32), draw: f32| least + (most - least) * draw;
+            let seconds = within(DROPOUT_SECONDS, self.rng.draw());
+            self.length = ((seconds * self.sample_rate).round() as u32).max(1);
+            self.depth = within(DROPOUT_DEPTHS, self.rng.draw());
+        }
+        self.frame += 1;
+        if self.frame >= self.length {
+            self.frame = 0;
+            return 0.0;
+        }
+        let turn = core::f32::consts::TAU * self.frame as f32 / self.length as f32;
+        self.depth * 0.5 * (1.0 - turn.cos())
+    }
+}
+
+/// The low-pass of a lift, at rest and at a whole lift, in Hz.
+const LIFT_HZ: (f32, f32) = (20_000.0, 2_000.0);
+/// How much quieter a whole lift is, in dB.
+const LIFT_DB: f32 = -12.0;
+
+/// What a tape lifted off its head loses: the treble first, then the level
+/// (tape.md, rule 15).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LiftCoefficients {
+    low_pass: svf::Coefficients,
+    gain: f32,
+}
+
+impl LiftCoefficients {
+    /// The loss at a lift of `lifted`, 0 to 1. The low-pass moves on a line
+    /// in log frequency from 20 kHz, held at 0.45 of `sample_rate`, down to 2
+    /// kHz, and the gain from 0 to -12 dB. It costs a tangent and two powers,
+    /// so a caller computes it only while the lift moves.
+    #[inline]
+    pub fn new(lifted: f32, sample_rate: f32) -> Self {
+        debug_assert!((0.0..=1.0).contains(&lifted), "lifted {lifted}");
+        let top = LIFT_HZ.0.min(0.45 * sample_rate);
+        let hz = top * (LIFT_HZ.1.min(top) / top).powf(lifted);
+        Self {
+            low_pass: svf::Coefficients::new(hz, core::f32::consts::SQRT_2, sample_rate),
+            gain: db_to_gain(LIFT_DB * lifted),
+        }
+    }
+}
+
+/// The filter's state of a tape that lifts. It runs on every frame, also at
+/// rest, so a dropout starts with no step.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Lift {
+    low_pass: svf::Svf,
+}
+
+impl Lift {
+    /// A lift at rest.
+    #[inline]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Clears the filter.
+    #[inline]
+    pub fn reset(&mut self) {
+        self.low_pass.reset();
+    }
+
+    /// Passes one sample.
+    #[inline]
+    pub fn tick(&mut self, x: f32, coefficients: LiftCoefficients) -> f32 {
+        self.low_pass.tick(x, coefficients.low_pass).low * coefficients.gain
     }
 }
 

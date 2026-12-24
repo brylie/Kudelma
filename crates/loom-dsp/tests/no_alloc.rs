@@ -42,7 +42,7 @@ use loom_dsp::subharmonic::Subharmonic;
 use loom_dsp::systems::bounce::Bounce;
 use loom_dsp::systems::brownian::{Brownian, Settings as BrownianSettings};
 use loom_dsp::systems::pulse_coupled::PulseCoupled;
-use loom_dsp::tape::{LossCoefficients, Stage, Wobble};
+use loom_dsp::tape::{Dropout, Lift, LiftCoefficients, LossCoefficients, SPEEDS, Stage, Wobble};
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
 use loom_dsp::wavetable::builtin::{Builtin, BuiltinBuilder};
 use loom_dsp::wavetable::levels::{ALL_SAMPLES, LevelBuilder, UPPER_SAMPLES};
@@ -533,19 +533,33 @@ fn echo_parts_never_allocate() {
     });
 }
 
-/// A tape's parts: the wobble, the loss at a changing setting, and the stage.
+/// A tape's parts: the wobble, the loss at a changing setting, the stage, a
+/// moving speed, the dropouts, their lift, a read down to no delay, and new
+/// seeds.
 #[test]
 fn tape_parts_never_allocate() {
     let mut wobble = Wobble::new(1, 0.25, RATE);
     let mut stage = Stage::new();
+    let mut bump = eq::Section::new();
+    let (mut dropout, mut lift) = (Dropout::new(1, RATE), Lift::new());
+    let mut line = DelayLine::new(0.01, RATE);
     assert_no_alloc(|| {
         for i in 0..FRAMES {
             let loss = LossCoefficients::new(3_000.0 + (i % 100) as f32 * 100.0, 40.0, RATE);
             stage.tick(falling_peaks(i) * 3.0, loss);
             wobble.tick();
+            let speed = SPEEDS[0].toward(SPEEDS[4], (i % 100) as f32 * 0.01);
+            stage.tick(falling_peaks(i), speed.loss(RATE));
+            bump.tick(0.1, eq::Coefficients::new(speed.bump(0.5), RATE));
+            lift.tick(0.1, LiftCoefficients::new(dropout.tick(1.0), RATE));
+            line.tick_from_zero(0.1, (i % 50) as f64 * 0.1);
         }
         stage.reset();
+        wobble.reseed(2);
         wobble.reset();
+        dropout.reseed(2);
+        dropout.reset();
+        lift.reset();
     });
 }
 
