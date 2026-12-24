@@ -2,7 +2,7 @@
 //! (`docs/design/panels.md`, Saved format).
 
 use super::grid::{Area, Board, Clear, MOST_ROWS};
-use super::kinds::{FileKinds, ItemFacts, grows, kind_of, named_facts, surface_items};
+use super::kinds::{FileKinds, ItemFacts, grows, kind_of, panel_facts, surface_items};
 use super::{DesignedPanel, FLOW_WIDTH, MAX_SIDE, MOST_MARKS, PanelFrame, PanelLabel, PanelWidget};
 use crate::data::name::shown;
 use crate::{LoadWarning, Patch, SubPatch, reachable_keys};
@@ -468,7 +468,7 @@ impl Patch {
             .into_iter()
             .filter_map(|key| {
                 let definition = self.subpatches.get(&key)?;
-                let items = named_facts(&kinds, &&definition.modules[..], &surface_items(definition));
+                let items = panel_facts(&kinds, &&definition.modules[..], &surface_items(definition));
                 Some((key, items))
             })
             .collect();
@@ -486,7 +486,7 @@ impl Patch {
         let mut repairs = self.settle_front(registry);
         if let Some(mut panel) = self.panel.take() {
             let kinds = FileKinds::new(registry, &self.subpatches);
-            repairs.extend(panel.settle(&named_facts(&kinds, &&self.modules[..], &self.exposed)));
+            repairs.extend(panel.settle(&panel_facts(&kinds, &&self.modules[..], &self.exposed)));
             self.panel = Some(panel);
         }
         notes.extend(note(None, repairs));
@@ -512,7 +512,7 @@ impl SubPatch {
         let mut notes = patch.settle_panels(registry);
         if let Some(mut panel) = self.panel.take() {
             let kinds = FileKinds::new(registry, &patch.subpatches);
-            let repairs = panel.settle(&named_facts(&kinds, &&self.modules[..], &surface_items(self)));
+            let repairs = panel.settle(&panel_facts(&kinds, &&self.modules[..], &surface_items(self)));
             self.panel = Some(panel);
             notes.extend(note(Some(self.metadata.name.clone()), repairs));
         }

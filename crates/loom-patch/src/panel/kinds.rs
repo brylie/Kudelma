@@ -475,6 +475,19 @@ impl Patch {
     }
 }
 
+/// [`named_facts`] for the items a designed panel holds a widget for: a
+/// crossing grid is left out, whole or opened into its parts. A designed
+/// panel has no widget for it yet, and one knob per part would fill the
+/// panel (sub-patches.md, Exposing a whole crossing grid).
+pub(crate) fn panel_facts<K: ItemKinds>(kinds: &K, level: &K::Level, items: &[Exposed]) -> Vec<(String, ItemFacts)> {
+    let drawn: Vec<Exposed> = items
+        .iter()
+        .filter(|e| !e.is_grid() && e.grid.is_none())
+        .cloned()
+        .collect();
+    named_facts(kinds, level, &drawn)
+}
+
 /// The facts of `items`, the surface of `level`, with their names.
 pub(crate) fn named_facts<K: ItemKinds>(kinds: &K, level: &K::Level, items: &[Exposed]) -> Vec<(String, ItemFacts)> {
     items.iter().map(|e| (e.name.clone(), facts(kinds, level, e))).collect()

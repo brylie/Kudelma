@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::panel::MAX_SIDE;
-use crate::panel::kinds::{Behind, Indexes, ItemKinds, facts, named_facts};
+use crate::panel::kinds::{Behind, Indexes, ItemKinds, facts, named_facts, panel_facts};
 use crate::warning::LISTED_REPAIRS;
 use crate::{ItemFacts, PanelItem, PanelRepair};
 
@@ -186,7 +186,7 @@ impl Hierarchy {
         let items: Vec<(ModulePath, Vec<PanelItem>)> = levels
             .into_iter()
             .map(|level| {
-                let items = named_facts(&kinds, &level, self.surface_items(&level));
+                let items = panel_facts(&kinds, &level, self.surface_items(&level));
                 (level, items)
             })
             .collect();
@@ -292,7 +292,7 @@ impl Hierarchy {
             return true;
         };
         let kinds = LiveKinds::new(self, graph);
-        let items = named_facts(&kinds, level, self.surface_items(level));
+        let items = panel_facts(&kinds, level, self.surface_items(level));
         let new = Exposed {
             hover: None,
             name: String::new(),

@@ -403,3 +403,53 @@ fn making_a_sub_patch_of_a_grids_matrix_with_an_assignment_exposes_each_crossing
     assert_eq!(assignment.param, param!(MATRIX, "in1_to_out2").index());
     assert_eq!(again.current_patch().to_ron().unwrap(), saved);
 }
+
+/// A grid beside a knob on a designed panel: the panel draws the knob at
+/// its place, with the panel's size, and no widget for any part of the grid.
+#[test]
+fn a_designed_panel_with_a_grid_draws_its_own_widgets_in_place() {
+    let text = GRID
+        .replace(
+            r#"                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),"#,
+            r#"                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 4, kind: "loom.filter.multimode@2", position: Some((0.0, 400.0))),"#,
+        )
+        .replace(
+            r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
+            ],"#,
+            r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
+                Exposed(name: "Cutoff", module: 4, param: "cutoff"),
+            ],
+            panel: Some(Panel(size: (6, 4), widgets: [Widget(kind: Knob, at: (3, 1), bind: "Cutoff")])),"#,
+        );
+    let app = app_of(&text);
+    let graph = app.session.controller.graph();
+    let hierarchy = &app.session.hierarchy;
+    let panel = crate::surface::surface_panel(graph, hierarchy, ModuleId(1));
+    let held = hierarchy.panel_at(&ModulePath::top(1)).map(|p| p.widgets.len());
+    assert_eq!(held, Some(1), "the panel the hierarchy holds");
+    // Drawn as the same panel without the grid.
+    let alone = text
+        .replace(
+            "                Exposed(name: \"Routing\", module: 3, grid: \"crossings\"),\n",
+            "",
+        )
+        .replace(r#"params: {"Routing in1_to_out2": 0.5}, "#, "");
+    let alone = app_of(&alone);
+    let without =
+        crate::surface::surface_panel(alone.session.controller.graph(), &alone.session.hierarchy, ModuleId(1));
+    assert_eq!(panel, without);
+    assert_eq!(
+        panel.widgets.len(),
+        1,
+        "{:?}",
+        panel.widgets.iter().map(|w| &w.label).collect::<Vec<_>>()
+    );
+    assert_eq!((panel.widgets[0].x, panel.widgets[0].y), (3, 1));
+    let saved = app.current_patch().to_ron().expect("the patch saves");
+    assert!(
+        saved.contains(r#"Widget(kind: Knob, at: (3, 1), bind: "Cutoff")"#),
+        "{saved}"
+    );
+    assert_eq!(saved.matches("Widget(").count(), 1, "{saved}");
+}
