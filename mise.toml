@@ -105,7 +105,7 @@ run = "cargo fmt --all --check"
 
 [tasks.clippy]
 description = "Lint, with warnings as errors (lint groups are in Cargo.toml)"
-run = "cargo clippy --workspace --all-targets"
+run = "cargo clippy --workspace --all-targets -- -D warnings"
 
 [tasks.test]
 description = "Run every test (debug build, so the no-allocation test is active)"
