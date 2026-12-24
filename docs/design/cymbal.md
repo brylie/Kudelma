@@ -90,7 +90,8 @@ Their levels follow the recordings' spectrum, made up for how many modes share e
 
 One voice costs about 0.38% of real time, measured on a busy machine, and 64 voices about 32%, scaled from one voice, over the [limits](physical-instruments.md#limits) of 0.3% and 16%. The pressed hiss and the chick's clap add about 5% to the plain plates. The click, the contact's tuning at each stroke and the wash's fade add a few multiplies a sample. The hi-hat keeps 192 modes at this cost, as fewer modes lose the partials that make it sound like metal. A moving pedal costs the same as a still one. *Why:*
 - The modes are added in sixteen running sums.
-- A mode skips the multiply for a touch when nothing touches the plates.
+- A mode skips the multiply for a touch when nothing touches the plates, and the term for a push when nothing pushes them.
+- A block of 16 modes that has died away to exactly 0 is skipped until the next push. Neither skip changes a bit of the sound.
 - A move of the pedal or of Ring only mixes each mode's open and closed loss again, which needs no new tuning.
 - The modes lie where the ear hears partials, so 192 do what 256 did before.
 - Each 16 modes cost about 0.02% of real time. So 0.3% needs about 64 fewer modes, 128 in all. With 176, the octave from 8 to 16 kHz already showed half as many partials as recorded, so the count stays at 192.
