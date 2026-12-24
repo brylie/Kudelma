@@ -45,3 +45,53 @@ fn a_crossing_grid_dragged_onto_the_pane_exposes_nothing() {
         "it says why, and what works"
     );
 }
+
+/// A sub-patch whose surface exposes a Matrix's whole grid as Routing.
+const ON_SURFACE: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Grid"),
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [
+                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),
+            ],
+            exposed: [
+                Exposed(name: "Routing", module: 3, grid: "crossings"),
+            ],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 600.0))),
+    ],
+)"#;
+
+/// The grid a sub-patch tile draws, dragged with the shortcut key onto the
+/// front panel, exposes nothing until exposing a whole grid outward is
+/// built: no part goes alone, and the file keeps its one grid entry.
+#[test]
+fn a_surface_grid_dragged_onto_the_pane_exposes_no_part() {
+    let mut ui = open(ON_SURFACE);
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|tile| tile.id == 1).expect("the Voice tile");
+    let grid = (tile.widgets.iter())
+        .find(|widget| widget.kind == "crossing_grid")
+        .expect("the grid on the surface");
+    let bounds = grid.bounds.expect("its bounds");
+    let from = on_canvas(&mut ui, Point::new(bounds.x + 10.0, bounds.y + 10.0));
+    let steps_before = steps(&ui);
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    key_drag(&mut ui, from, to);
+    assert_eq!(steps(&ui), steps_before, "nothing is exposed");
+    assert_eq!(
+        ui.app()
+            .session
+            .hierarchy
+            .surface_items(&loom_patch::ModulePath::root())
+            .len(),
+        0
+    );
+    let saved = ui.app().current_patch().to_ron().expect("the patch saves");
+    assert_eq!(saved.matches(r#"grid: "crossings""#).count(), 1, "{saved}");
+}
