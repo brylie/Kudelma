@@ -79,7 +79,7 @@ fn still_flanger_db(feedback: f32, hz: f64) -> f64 {
 
 /// What the words for Feedback say (rule 5): it adds sharp peaks between
 /// the notches and makes the notches shallower, and far below 0 the peaks
-/// are where the notches were. A notch is silent only at 0.
+/// are where the notches were. At half Mix a notch is silent only at 0.
 #[test]
 fn feedback_adds_peaks_and_makes_the_notches_shallower() {
     // At 2 ms the first notch is at 250 Hz, and the copy is in step at 500.

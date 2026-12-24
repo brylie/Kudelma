@@ -66,7 +66,7 @@ The Phaser runs the sound through a chain of all-pass stages, which pass every f
 - **Stages**: each two stages make one notch, so 4 stages make 2 notches and 12 make 6. More notches is a denser, more liquid sound.
 - **Centre** and **Depth**: the sweep moves the stages' frequency Depth octaves above and below Centre.
 - **Rate**, or **Note length** in Notes: how fast it sweeps. In Notes the sweep follows the transport, so it lines up with bar 1 and holds while the transport is stopped.
-- **Feedback**: sends the chain's output back into it. Sharp peaks grow between the notches and the sound rings, while the notches get less deep: they are deepest at 0. Near 90% a peak can be up to 20 dB louder than the sound that goes in, so turn Output down. A negative value fills the notches, and near -90% the peaks are where the notches were, which gives a hollower sound.
+- **Feedback**: sends the chain's output back into it. Sharp peaks grow between the notches and the sound rings, while the notches get less deep: at 50% Mix they are deepest at 0. Near 90% a peak can be up to 20 dB louder than the sound that goes in, so turn Output down. A negative value fills the notches, and near -90% the peaks are where the notches were, which gives a hollower sound.
 - **Stereo offset**: how far ahead the right side's sweep runs, so the notches on the two sides move apart and the sound turns around the head. A mono cable in gives a stereo cable out.
 - **Mix**: 50% gives the deepest notches. At 100% there are no notches, only a change of phase.
 

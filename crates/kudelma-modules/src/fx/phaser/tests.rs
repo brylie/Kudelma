@@ -83,7 +83,7 @@ fn still_level_db(feedback: f32, hz: f64) -> f64 {
 
 /// What the words for Feedback say (rule 6): it adds sharp peaks between
 /// the notches and makes the notches shallower, and far below 0 the peaks
-/// are where the notches were. A notch is silent only at 0.
+/// are where the notches were. At half Mix a notch is silent only at 0.
 #[test]
 fn feedback_adds_peaks_and_makes_the_notches_shallower() {
     let notch = f64::from(notch_hz(0, 800.0, 4, RATE).expect("4 stages have a notch"));
