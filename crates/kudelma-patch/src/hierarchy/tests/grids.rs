@@ -340,7 +340,8 @@ fn a_part_of_the_grid_is_not_renamed_ranged_or_unexposed_alone() {
     assert_eq!(hierarchy.surface_items(&level).len(), 32);
     let grid = crate::ItemRef::control("crossings");
     let exposed = hierarchy.expose(controller.graph(), &level, 3, &grid);
-    assert_eq!(exposed, Err(crate::hierarchy::EXPOSE_GRID_NOT_YET.to_string()));
+    assert_eq!(exposed, Ok("Routing".to_string()), "exposed already, it keeps its name");
+    assert_eq!(hierarchy.surface_items(&level).len(), 32);
 }
 
 /// A MIDI mapping on the outside, written by a part's name, moves the
@@ -436,5 +437,6 @@ fn inserting_a_file_whose_grid_an_assignment_reaches_keeps_one_entry() {
     assert_eq!(hierarchy.exposed_items(inserted.instance).count(), 32);
 }
 
+mod controls;
 mod names;
 mod panel;

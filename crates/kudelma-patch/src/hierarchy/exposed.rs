@@ -316,7 +316,9 @@ impl Hierarchy {
             return Err(EXPOSE_NO_LEVEL.to_string());
         }
         if item.kind == ItemKind::Control {
-            return Err(super::EXPOSE_GRID_NOT_YET.to_string());
+            return self
+                .expose_control(graph, level, member, &item.name)
+                .map(|exposed| exposed.name);
         }
         let Some(param) = item.as_param() else {
             let label = self.display_label(graph, level, member, item)?;
@@ -595,10 +597,12 @@ impl Hierarchy {
         if gone.is_empty() {
             return;
         }
+        // A whole control's widget is bound to the control's name.
+        let controls = control_names(&definition.exposed, goes);
         definition.exposed.retain(|e| !goes(e));
         if let Some(panel) = &mut definition.panel {
-            for item in &gone {
-                panel.drop_item(&item.name);
+            for name in gone.iter().map(|item| &item.name).chain(&controls) {
+                panel.drop_item(name);
             }
         }
         // A spread names an exposed item, and a file with one that is gone
@@ -619,7 +623,8 @@ impl Hierarchy {
             return;
         }
         let Front { exposed, panel, .. } = &mut *self.top;
-        let gone: Vec<String> = exposed.iter().filter(|e| goes(e)).map(|e| e.name.clone()).collect();
+        let mut gone: Vec<String> = exposed.iter().filter(|e| goes(e)).map(|e| e.name.clone()).collect();
+        gone.extend(control_names(exposed, goes));
         exposed.retain(|e| !goes(e));
         if let Some(panel) = panel {
             for name in gone.iter().filter(|name| !exposed.iter().any(|e| e.name == **name)) {
@@ -627,6 +632,16 @@ impl Hierarchy {
             }
         }
     }
+}
+
+/// The names of the whole controls whose parts `goes` picks among
+/// `exposed`, once each: the names their widgets are bound to.
+fn control_names(exposed: &[Exposed], goes: &dyn Fn(&Exposed) -> bool) -> Vec<String> {
+    let mut names: Vec<String> = (exposed.iter().filter(|e| goes(e)))
+        .filter_map(|e| e.grid.as_ref().map(|g| g.name.clone()))
+        .collect();
+    names.dedup();
+    names
 }
 
 /// Adds `wanted` to the items of a surface, or finds its item already there,
