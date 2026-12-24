@@ -12,9 +12,9 @@ use crate::rand::Streams;
 use loom_core::signal::WrapDetector;
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, StateRing,
-    StateSink, TriggerFlag, Widget, input_index, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, StateRing,
+    StateSink, Widget, input_index, param_index,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::phase::Phasor;
@@ -254,7 +254,7 @@ struct Attractor {
     chaos: f32,
     sample_rate: f32,
     /// Whether a step event happened since the light last read it.
-    stepped: TriggerFlag,
+    stepped: BlockFlag,
 }
 
 impl Attractor {
@@ -273,7 +273,7 @@ impl Attractor {
             rate: ATTRACTOR.params[Self::RATE].default,
             chaos: ATTRACTOR.params[Self::CHAOS].default,
             sample_rate: config.sample_rate,
-            stepped: TriggerFlag::default(),
+            stepped: BlockFlag::default(),
         }
     }
 
@@ -491,7 +491,7 @@ struct IteratedMap {
     start: f32,
     sample_rate: f32,
     /// Whether the map stepped since the light last read it.
-    stepped: TriggerFlag,
+    stepped: BlockFlag,
 }
 
 impl IteratedMap {
@@ -512,7 +512,7 @@ impl IteratedMap {
             chaos: ITERATED_MAP.params[Self::CHAOS].default,
             start,
             sample_rate: config.sample_rate,
-            stepped: TriggerFlag::default(),
+            stepped: BlockFlag::default(),
         }
     }
 }

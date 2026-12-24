@@ -1,5 +1,5 @@
-//! `loom.acoustic.shaker-and-scraper` (MT-ACOUS-08): instruments of many small
-//! hits, which a moving hand plays. Spec: `docs/design/shaker-and-scraper.md`. The
+//! `loom.acoustic.shaker` (MT-ACOUS-08): instruments of many small
+//! hits, which a moving hand plays. Spec: `docs/design/shaker.md`. The
 //! algorithm is [`loom_dsp::shaken`]; this module adds ports, parameters, and
 //! guards.
 
@@ -9,22 +9,14 @@ use loom_core::{
     FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
-use loom_dsp::shaken::{Instrument, Play, Settings, Shaken, stroke_for};
+use loom_dsp::shaken::{Instrument, Play, Settings, Shaken};
 
 use super::{GLIDE, Knobs, bounded, strength};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
 
-/// The güiro's place in the list. The others are shaken.
-const GUIRO: u32 = 4;
-const SHAKEN: &[u32] = &[0, 1, 2, 3];
-
 /// The fewest and the most beads that the face draws.
 const BEADS: [f32; 2] = [8.0, 40.0];
-
-/// How many millimetres of notches the face draws: some of them, as all would run
-/// into one another.
-const SHOWN_MM: f32 = 100.0;
 
 /// The choice of Instrument in `value`.
 #[inline]
@@ -34,21 +26,14 @@ fn instrument_of(value: f32) -> Instrument {
 
 /// What the face draws for the module's parameters.
 fn shape(params: &[f32]) -> BodyShape {
-    if instrument_of(params[ShakerAndScraper::INSTRUMENT]).is_scraped() {
-        let count = SHOWN_MM / params[ShakerAndScraper::NOTCHES];
-        return BodyShape::Notches {
-            count: count.round() as u8,
-        };
-    }
     let [few, many] = BEADS;
-    let beads = few + (many - few) * params[ShakerAndScraper::BEADS];
+    let beads = few + (many - few) * params[Shaker::BEADS];
     BodyShape::Shell {
         beads: beads.round() as u8,
     }
 }
 
-/// The shell in the hand with its beads, or the stick on its notches
-/// (shaker-and-scraper.md, Face).
+/// The shell in the hand with its beads (shaker.md, Face).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Body,
     handles: &[],
@@ -62,33 +47,27 @@ static FACE: FaceSpec = FaceSpec {
         rings: "lasts",
         rattle: None,
         moves: Some("hand"),
-        words: |params| {
-            if instrument_of(params[ShakerAndScraper::INSTRUMENT]).is_scraped() {
-                BodyWords::Time("Stroke")
-            } else {
-                BodyWords::Time("Settles")
-            }
-        },
+        words: |_| BodyWords::Time("Settles"),
     },
 };
 
-/// `loom.acoustic.shaker-and-scraper` (MT-ACOUS-08): one instrument and its player
+/// `loom.acoustic.shaker` (MT-ACOUS-08): one instrument and its player
 /// for each voice.
-pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.acoustic.shaker-and-scraper",
+pub static SHAKER: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.acoustic.shaker",
     version: 1,
-    name: "Shaker and Scraper",
+    name: "Shaker",
     category: "Acoustic",
     family: loom_core::Family::Sources,
-    description: "Many small hits, calculated as you play: maracas, shaker, tambourine, sleigh bells, and güiro. A \
-                  moving hand plays them.",
+    description: "Many small hits, calculated as you play: maracas, shaker, tambourine, and sleigh bells. A moving \
+                  hand plays them.",
     inputs: &[
         PortSpec {
             name: "motion",
             label: "Motion",
             signal: SignalType::Modulation,
-            description: "Where the hand is, from -1 to 1. Turning it sharply throws the beads. On the güiro, its way \
-                          is the stick's way over the notches. An LFO here plays with no gate.",
+            description: "Where the hand is, from -1 to 1. Turning it sharply throws the beads. An LFO here \
+                          plays with no gate.",
             default: PortDefault::Value(0.0),
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -97,8 +76,7 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
             name: "gate",
             label: "Gate",
             signal: SignalType::Gate,
-            description: "A rising edge is one stroke, and the end of the gate is the lighter one back. On the güiro, \
-                          the stick moves while the gate is high, to the end of the notches.",
+            description: "A rising edge is one stroke, and the end of the gate is the lighter one back.",
             default: PortDefault::Value(0.0),
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -108,8 +86,7 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
             label: "Velocity",
             signal: SignalType::Modulation,
             description: "How hard the stroke of the gate is, from 0 to 1, read when it starts. A harder one is \
-                          brighter, and on the tambourine it meets the palm. On the güiro, it presses the stick \
-                          harder.",
+                          brighter, and on the tambourine it meets the palm.",
             default: PortDefault::Value(1.0),
             range: PortRange::Span(0.0, 1.0),
             channels: Channels::Downmix,
@@ -130,13 +107,13 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
             label: "Instrument",
             description: "Which one plays. A new one plays at once.",
             min: 0.0,
-            max: 4.0,
+            max: 3.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Maracas", "Shaker", "Tambourine", "Sleigh bells", "Güiro"]),
+        .choices(&["Maracas", "Shaker", "Tambourine", "Sleigh bells"]),
         ParamSpec {
             name: "beads",
             label: "Beads",
@@ -148,8 +125,7 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .smooth(GLIDE)
-        .percent()
-        .shown_when("instrument", SHAKEN),
+        .percent(),
         ParamSpec {
             name: "settling",
             label: "Settling",
@@ -161,34 +137,7 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .smooth(GLIDE)
-        .logarithmic()
-        .shown_when("instrument", SHAKEN),
-        ParamSpec {
-            name: "notches",
-            label: "Notches",
-            description: "How far apart the notches are.",
-            min: 2.0,
-            max: 12.0,
-            default: 5.0,
-            unit: "mm",
-            options: ParamOptions::DEFAULT,
-        }
-        .smooth(GLIDE)
-        .logarithmic()
-        .shown_when("instrument", &[GUIRO]),
-        ParamSpec {
-            name: "stroke",
-            label: "Stroke",
-            description: "How fast the gate moves the stick.",
-            min: 0.1,
-            max: 2.0,
-            default: 0.6,
-            unit: "m/s",
-            options: ParamOptions::DEFAULT,
-        }
-        .smooth(GLIDE)
-        .logarithmic()
-        .shown_when("instrument", &[GUIRO]),
+        .logarithmic(),
         ParamSpec {
             name: "size",
             label: "Size",
@@ -216,7 +165,7 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "hardness",
             label: "Hardness",
-            description: "How hard the beads or the stick are: more is brighter. 50% is the instrument's usual one.",
+            description: "How hard the beads are: more is brighter. 50% is the instrument's usual one.",
             min: 0.0,
             max: 1.0,
             default: 0.5,
@@ -227,7 +176,7 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
         .percent(),
         seed_param("Picks the hits. The same seed gives the same hits."),
     ],
-    role: ModuleRole::Dsp(|config| Box::new(ShakerAndScraper::new(config))),
+    role: ModuleRole::Dsp(|config| Box::new(Shaker::new(config))),
     panel: Panel::new(
         16,
         12,
@@ -235,13 +184,9 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
             Widget::face(0, 0, 16, 6, &FACE),
             Widget::select(0, 6, "instrument").wide(7),
             Widget::number(11, 6, "seed"),
-            // The güiro's two values with long units stand inside the row, where
-            // they have room.
             Widget::knob(0, 9, "size"),
             Widget::knob(3, 9, "beads"),
-            Widget::knob(3, 9, "notches"),
             Widget::knob(6, 9, "settling"),
-            Widget::knob(6, 9, "stroke"),
             Widget::knob(9, 9, "ring"),
             Widget::knob(13, 9, "hardness"),
         ],
@@ -250,8 +195,7 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
         DisplaySpec {
             name: "energy",
             label: "Energy",
-            description: "How hard it plays now, from 0 at rest to 1: how far the beads fly, or how fast the stick \
-                          moves.",
+            description: "How hard it plays now, from 0 at rest to 1: how far the beads fly.",
             kind: DisplayKind::Level,
             range: DisplayRange::UNIT,
             text: None,
@@ -259,7 +203,7 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
         DisplaySpec {
             name: "lasts",
             label: "Lasts",
-            description: "How long the beads take to settle by 60 dB, or the stick to pass all the notches.",
+            description: "How long the beads take to settle by 60 dB.",
             kind: DisplayKind::Level,
             range: DisplayRange {
                 min: 0.0,
@@ -272,7 +216,7 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
         DisplaySpec {
             name: "hand",
             label: "Hand",
-            description: "Where the hand or the stick is, from 0 at the left to 1 at the right.",
+            description: "Where the hand is, from 0 at the left to 1 at the right.",
             kind: DisplayKind::Level,
             range: DisplayRange::UNIT,
             text: None,
@@ -282,8 +226,8 @@ pub static SHAKER_AND_SCRAPER: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Shaker and Scraper's streams: one lane, the hits.
-pub(crate) const SHAKEN_STREAMS: Streams = Streams::of(&SHAKER_AND_SCRAPER, 1);
+/// Shaker's streams: one lane, the hits.
+pub(crate) const SHAKEN_STREAMS: Streams = Streams::of(&SHAKER, 1);
 
 /// The hits' seed word for `seed` on the copy at `channel`. The algorithm takes no
 /// 0.
@@ -292,22 +236,20 @@ fn word(seed: u32, channel: usize) -> u32 {
 }
 
 /// How many controls glide.
-const KNOBS: usize = 7;
+const KNOBS: usize = 5;
 
 /// The controls that glide, in the order of their parameters.
 const GLIDING: [usize; KNOBS] = [
-    ShakerAndScraper::BEADS,
-    ShakerAndScraper::SETTLING,
-    ShakerAndScraper::NOTCHES,
-    ShakerAndScraper::STROKE,
-    ShakerAndScraper::SIZE,
-    ShakerAndScraper::RING,
-    ShakerAndScraper::HARDNESS,
+    Shaker::BEADS,
+    Shaker::SETTLING,
+    Shaker::SIZE,
+    Shaker::RING,
+    Shaker::HARDNESS,
 ];
 
-/// State for `loom.acoustic.shaker-and-scraper`.
+/// State for `loom.acoustic.shaker`.
 #[derive(Clone)]
-struct ShakerAndScraper {
+struct Shaker {
     shaken: Shaken,
     gate: EdgeDetector,
     instrument: f32,
@@ -319,31 +261,29 @@ struct ShakerAndScraper {
     channel: usize,
     /// The last place of the hand that was a number.
     hand: f32,
-    /// How long the beads settle or a stroke lasts, in seconds, for the face:
+    /// How long the beads settle, in seconds, for the face:
     /// worked out once a block.
     lasts: f32,
 }
 
-impl ShakerAndScraper {
-    const INSTRUMENT: usize = param_index!(SHAKER_AND_SCRAPER, "instrument");
-    const BEADS: usize = param_index!(SHAKER_AND_SCRAPER, "beads");
-    const SETTLING: usize = param_index!(SHAKER_AND_SCRAPER, "settling");
-    const NOTCHES: usize = param_index!(SHAKER_AND_SCRAPER, "notches");
-    const STROKE: usize = param_index!(SHAKER_AND_SCRAPER, "stroke");
-    const SIZE: usize = param_index!(SHAKER_AND_SCRAPER, "size");
-    const RING: usize = param_index!(SHAKER_AND_SCRAPER, "ring");
-    const HARDNESS: usize = param_index!(SHAKER_AND_SCRAPER, "hardness");
-    const SEED: usize = param_index!(SHAKER_AND_SCRAPER, "seed");
+impl Shaker {
+    const INSTRUMENT: usize = param_index!(SHAKER, "instrument");
+    const BEADS: usize = param_index!(SHAKER, "beads");
+    const SETTLING: usize = param_index!(SHAKER, "settling");
+    const SIZE: usize = param_index!(SHAKER, "size");
+    const RING: usize = param_index!(SHAKER, "ring");
+    const HARDNESS: usize = param_index!(SHAKER, "hardness");
+    const SEED: usize = param_index!(SHAKER, "seed");
 
     /// An instrument at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
-        let default = |i: usize| SHAKER_AND_SCRAPER.params[i].default;
+        let default = |i: usize| SHAKER.params[i].default;
         let seed = default(Self::SEED) as u32;
         Self {
             shaken: Shaken::new(config.sample_rate, word(seed, 0)),
             gate: EdgeDetector::new(),
             instrument: default(Self::INSTRUMENT),
-            knobs: Knobs::new(SHAKER_AND_SCRAPER.params, GLIDING, config.sample_rate),
+            knobs: Knobs::new(SHAKER.params, GLIDING, config.sample_rate),
             seed,
             active: seed,
             channel: 0,
@@ -359,7 +299,7 @@ impl ShakerAndScraper {
     }
 }
 
-impl Module for ShakerAndScraper {
+impl Module for Shaker {
     /// Takes the running state of another instance (ADR-0022). A copy for
     /// another voice or side draws its own hits when it runs.
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -382,10 +322,10 @@ impl Module for ShakerAndScraper {
         for i in 0..out.len() {
             let own = self.knobs.tick();
             let knobs: [f32; KNOBS] = core::array::from_fn(|k| {
-                let spec = &SHAKER_AND_SCRAPER.params[GLIDING[k]];
+                let spec = &SHAKER.params[GLIDING[k]];
                 bounded(spec, params[k].at_or(i, own[k]))
             });
-            let [beads, settling, notches, stroke, size, ring, hardness] = knobs;
+            let [beads, settling, size, ring, hardness] = knobs;
             let next = seed.map_or(i, self.seed, seed_from);
             if next != self.active {
                 self.reseed(next);
@@ -393,14 +333,12 @@ impl Module for ShakerAndScraper {
             if motion[i].is_finite() {
                 self.hand = motion[i].clamp(-1.0, 1.0);
             }
-            let spec = &SHAKER_AND_SCRAPER.params[Self::INSTRUMENT];
+            let spec = &SHAKER.params[Self::INSTRUMENT];
             let instrument = instrument_of(bounded(spec, choice.at_or(i, self.instrument)));
             let settings = Settings {
                 instrument,
                 beads: instrument.beads_at(beads),
                 settling,
-                notches: notches * 0.001,
-                stroke,
                 size,
                 ring,
                 hardness,
@@ -412,16 +350,12 @@ impl Module for ShakerAndScraper {
                 strike,
             };
             out[i] = self.shaken.tick(&settings, play);
-            self.lasts = if instrument.is_scraped() {
-                stroke_for(stroke)
-            } else {
-                instrument.settles_for(settling)
-            };
+            self.lasts = instrument.settles_for(settling);
         }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        let value = bounded(&SHAKER_AND_SCRAPER.params[index], value);
+        let value = bounded(&SHAKER.params[index], value);
         if self.knobs.set(index, value) {
             return;
         }

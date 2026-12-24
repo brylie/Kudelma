@@ -9,8 +9,8 @@
 //! so every source agrees on what a note is.
 
 use crate::voice::{UNUSED_PITCH, stereo_mean};
-use loom_core::PortIo;
 use loom_core::signal::GateReader;
+use loom_core::{BlockFlag, PortIo};
 use loom_dsp::voice::{Allocator, MAX_VOICES, Mode, Note, NoteId};
 
 /// The indices of a source's five note ports, inputs or outputs, looked up
@@ -166,6 +166,9 @@ impl NoteReader {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct NoteWriter {
     allocator: Allocator,
+    /// Whether any voice's gate was high at a frame written since the last
+    /// take, for a `gate` lamp.
+    lit: BlockFlag,
 }
 
 impl NoteWriter {
@@ -196,9 +199,10 @@ impl NoteWriter {
         &mut self.allocator
     }
 
-    /// Whether any voice's gate is high, for a `gate` light.
-    pub(crate) fn any_high(&self) -> bool {
-        self.allocator.voices().iter().any(|voice| voice.gate)
+    /// 1.0 if any voice's gate was high at a frame written since the last
+    /// take, else 0.0, for a `gate` lamp of the Gate kind. Clears it.
+    pub(crate) fn take_lit(&self) -> f32 {
+        self.lit.take()
     }
 
     /// Writes the five outputs of every voice for `frame`. A voice that never
@@ -208,14 +212,18 @@ impl NoteWriter {
             let note = state.note;
             io.voice_output(outputs.pitch, voice, 0)[frame] = note.map_or(UNUSED_PITCH, |note| note.pitch);
             io.voice_output(outputs.gate, voice, 0)[frame] = if state.gate { 1.0 } else { 0.0 };
+            self.lit.record(state.gate);
             io.voice_output(outputs.velocity, voice, 0)[frame] = note.map_or(0.0, |note| note.velocity);
             io.voice_output(outputs.pressure, voice, 0)[frame] = note.map_or(0.0, |note| note.pressure);
             io.voice_output(outputs.timbre, voice, 0)[frame] = note.map_or(0.0, |note| note.timbre);
         }
     }
 
-    /// Forgets every note.
+    /// Forgets every note, and a gate not yet shown.
     pub(crate) fn reset(&mut self) {
         self.allocator.reset();
+        // Defensive: the engine takes the flag after each block, so it is
+        // almost always empty here (telemetry.md, Gate values, rule 6).
+        self.lit.clear();
     }
 }

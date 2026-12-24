@@ -171,7 +171,7 @@ impl Tour<'_> {
         let (start, end) = bounds(&sound.left);
         let recorded = &sound.left[start..];
         let bar = item.module == BARS;
-        let unpitched = matches!(item.module.as_str(), "drum" | "shaker-and-scraper");
+        let unpitched = matches!(item.module.as_str(), "drum" | "shaker");
         let struck = bar || item.module == "plucked-string";
         // A bar or pluck is struck and left. Other voices hold for the
         // estimated active duration of the recording.

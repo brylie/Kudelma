@@ -1,6 +1,6 @@
 use super::super::{PhaseScale, PhaseTrigger};
 use super::*;
-use loom_core::TriggerFlag;
+use loom_core::BlockFlag;
 use loom_core::signal::WrapDetector;
 use loom_core::testing::run;
 use loom_dsp::phase::LAST;
@@ -28,7 +28,7 @@ fn follow(input: &[f32], block: usize) -> (Vec<f32>, Vec<f32>) {
 fn fires(phase: &[f32]) -> Vec<usize> {
     let mut module = PhaseTrigger {
         wrap: WrapDetector::new(),
-        fired: TriggerFlag::default(),
+        fired: BlockFlag::default(),
     };
     let mut out = vec![0.0; phase.len()];
     run(&mut module, 48_000.0, &[phase], &[true], &mut [&mut out], &[]);

@@ -52,7 +52,7 @@ pub(super) fn continuous(family: &str, name: &str) -> Result<Vec<&'static ParamS
         &acoustic::PLUCKED_STRING,
         &acoustic::DRUM,
         &acoustic::CYMBAL,
-        &acoustic::SHAKER_AND_SCRAPER,
+        &acoustic::SHAKER,
         &acoustic::BOWED_STRING,
         &acoustic::STRING_SECTION,
     ]

@@ -53,7 +53,7 @@ fn each_recording_is_ready_missing_or_changed() {
 fn the_vcsl_catalogue_has_safe_unique_paths_and_known_hashes() {
     use std::collections::HashSet;
     let list = vcsl_recordings();
-    assert_eq!(list.len(), 22);
+    assert_eq!(list.len(), 21);
     let mut ids = HashSet::new();
     for item in &list {
         assert!(ids.insert(&item.id));

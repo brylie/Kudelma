@@ -23,7 +23,7 @@ How the Envelope follower, the Function generator, the Segment envelope, Note va
 |---|---|
 | Input | `in` (audio, `Channels::Stereo`, default 0) |
 | Outputs | `out` (modulation, unipolar): the level as a linear amplitude. `gate` (gate): high while the level is above the threshold. |
-| Display | `gate`: 1 while the gate is high, for its light and the spoken line |
+| Display | `gate` (Gate): 1 for a block in which the gate was high, for its lamp and the spoken line |
 
 | Parameter | Range | Default | Shown |
 |---|---|---|---|
@@ -51,7 +51,7 @@ How the Envelope follower, the Function generator, the Segment envelope, Note va
 
 ### Panel
 
-A light on `gate`, a meter on `out` (an output meter, so it reads the level in dB from the bottom), select lists for Detect and Filter, knobs for Attack, Release, Gain, Threshold, and Cutoff, which hides while Filter is Off ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Face: none yet; it takes the Time trace archetype ([module faces](module-faces.md#the-archetypes)), input faint, output bright, the threshold dashed. Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open." Reduced motion: the meter keeps its ballistics, as every meter does.
+A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a meter on `out` (an output meter, so it reads the level in dB from the bottom), select lists for Detect and Filter, knobs for Attack, Release, Gain, Threshold, and Cutoff, which hides while Filter is Off ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Face: none yet; it takes the Time trace archetype ([module faces](module-faces.md#the-archetypes)), input faint, output bright, the threshold dashed. Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open." Reduced motion: the meter keeps its ballistics, as every meter does.
 
 ## Function generator (MT-ENV-03)
 

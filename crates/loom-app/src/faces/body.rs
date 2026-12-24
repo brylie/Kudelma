@@ -63,7 +63,6 @@ fn shape(shape: loom_core::BodyShape) -> loom_canvas::BodyShape {
         loom_core::BodyShape::String => loom_canvas::BodyShape::String,
         loom_core::BodyShape::Skin { wires } => loom_canvas::BodyShape::Skin { wires },
         loom_core::BodyShape::Shell { beads } => loom_canvas::BodyShape::Shell { beads },
-        loom_core::BodyShape::Notches { count } => loom_canvas::BodyShape::Notches { count },
         loom_core::BodyShape::Bowed { bows, weight, turns } => loom_canvas::BodyShape::Bowed { bows, weight, turns },
     }
 }

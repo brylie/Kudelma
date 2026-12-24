@@ -6,8 +6,8 @@ mod waiting;
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
-    DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortIo, ProcessContext, TransportInfo, TriggerFlag, Widget, param_index,
+    BlockFlag, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortIo, ProcessContext, TransportInfo, Widget, param_index,
 };
 use std::num::NonZeroU32;
 use waiting::{Gate, Waiting};
@@ -126,7 +126,6 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
     panel: Panel::new(21, 6, &[
             Widget::select(0, 0, "length_mode").wide(7),
 
-            // One unit below the light, so its caption is clear of "Retrigger".
             Widget::select(7, 0, "delay_mode").wide(7),
             Widget::select(14, 0, "retrigger").wide(7),
 
@@ -136,15 +135,15 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(2, 3, "note").captioned("Length"),
             Widget::knob(9, 3, "delay"),
             Widget::knob(9, 3, "delay_note").captioned("Delay"),
-            Widget::light(16, 3, "gate"),
+            Widget::light(0, 0, "gate").beside("gate"),
         ]),
     displays: &[DisplaySpec {
         name: "gate",
         label: "Gate",
-        description: "Lit while the shaped gate is high, and for a moment after.",
-        // Latched, as a trigger is: a short gate can start and end inside one
-        // block, where the latest value would never show it.
-        kind: DisplayKind::Trigger,
+        description: "Lit while the shaped gate is high.",
+        // A short gate can start and end inside one block, where the latest
+        // value would never show it, so the gate kind latches it.
+        kind: DisplayKind::Gate,
         range: DisplayRange::UNIT,
         text: None,
     }],
@@ -232,7 +231,7 @@ struct Shaper {
     playing: Option<Playing>,
     waiting: Waiting,
     /// Whether the gate was high since the light last read it.
-    lit: TriggerFlag,
+    lit: BlockFlag,
 }
 
 impl Shaper {
@@ -261,7 +260,7 @@ impl Shaper {
             open: None,
             playing: None,
             waiting: Waiting::new(),
-            lit: TriggerFlag::default(),
+            lit: BlockFlag::default(),
         }
     }
 

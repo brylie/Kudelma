@@ -178,7 +178,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 | Inputs | `pitch`, `gate`, `velocity`, `level` (`Voices`), as Voice assigner's. `phase` (phase, default the bar phase), `clock` (trigger, default 0), `reset` (trigger, default 0), all `Downmix`, as Chord's. |
 | Outputs | The five note outputs. `pressure` and `timbre` are always 0, as on Chord. |
 | Parameters | `read`: 0 Phase (default), 1 Clock, as Chord's step reader. `division`: whole 1 to 64, default 16 (Phase). `pattern`: 0 Up (default), 1 Down, 2 Up and down, 3 As played, 4 Random. `octaves`: whole 1 to 4, default 1. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `seed` (rule 7, Random only). `voices` default 1, `mode` default Legato. |
-| Panel | `pattern`, `read`, and `mode` as selects on the top row; `division`, `octaves`, and `voices` as numbers 6 units wide below; `seed` as a number shown for Random, `gate_length` as a knob, and a `gate` light on the last row. 18 × 9. |
+| Panel | `pattern`, `read`, and `mode` as selects on the top row; `division`, `octaves`, and `voices` as numbers 6 units wide below; `seed` as a number shown for Random, `gate_length` as a knob on the last row, and a [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack. 18 × 9. |
 
 - **The held set** is every input voice whose key is down, with its pitch and its velocity at its rise, in the order the keys rose (input voice order on one frame).
 - **The sequence** plays the held set once per octave, `octaves` passes, each pass a period of the tuning higher than the last. Up sorts the held set by pitch, low first, equal pitches in key order, and plays it pass by pass, so held C4 and D5 over two octaves play C4 D5 C5 D6. Down is Up reversed. Up and down plays Up, then Up reversed without its two ends (C E G E, then C again). As played keeps the key order, octave by octave. Random picks any note of the sequence with one draw per step (stream 76).
@@ -259,13 +259,13 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 | Inputs | none. It reads the MIDI input. |
 | Outputs | `held` (gate): the chosen key is held. `any` (gate): at least one key is held. `count` (modulation, 0 to 128): how many keys are held. |
 | Parameters | `key`: whole −60 to 67 semitones from middle C, unit `st`, default 0 (MIDI notes 0 to 127, as on [Note filter](#note-filter-mt-note-07)), read as a note name, "C4". `channel`: whole 0 to 16, default 0, read as "All" at 0 ([parameter text](port-and-parameter-text.md#rules), rules 7 and 8). |
-| Panel | Numbers for `key` and `channel` in a row; lights for `held` and `any` and a readout of the count in a row below, one grid row lower so the readout's caption clears the boxes above. The readout sits on Any's line and says the count as "3 held", since the count is how many keys light Any. 12 × 6. |
+| Panel | Numbers for `key` and `channel` in a row, and a readout of the count centred in a row below, one grid row lower so the readout's caption clears the boxes above. It says the count as "3 held", since the count is how many keys light Any. A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside each of the `held` and `any` jacks. 12 × 6. |
 
 - **A key is held** from its note-on to its note-off. A note-on of velocity 0 is a note-off. A key is counted once per MIDI input, channel, and number, as MIDI Note tells notes apart, so a second note-on for a key already held changes nothing, and one note-off releases it. Messages on a channel `channel` does not accept are ignored. The sustain pedal holds no key.
 - **Every key counts,** however many voices a synth has: `count` reaches 128 on one channel of one input, and more across channels and inputs. *Why:* the count is of keys, not voices.
 - **Messages land on their frame,** as on [Controller input](p1-modules.md#controller-input-mt-io-04): every message at or before a frame is read before that frame is written, so the outputs are the same at any block size.
 - **`channel` changes** count again from the keys held now on the channels it accepts. **`reset`** releases every key. A MIDI device that goes away sends the note-offs for what it held ([device changes](device-changes.md)), so its keys are released too.
-- **Displays:** `held` and `any` (Level, 0 or 1, for the lights), `count` (Level, 0 to 128, a whole number).
+- **Displays:** `held` and `any` (Gate, 0 or 1, for the lamps, so a key held for less than a block still lights them; [telemetry, Gate values](telemetry.md#gate-values)), `count` (Level, 0 to 128, a whole number).
 - **Spoken line:** "Key State, Key C4, Channel all, held, 3 keys".
 - **Words:** module "Reports whether one key is held on the MIDI input, whether any key is, and how many are." `count` "How many keys are held, on the channels it listens to."
 

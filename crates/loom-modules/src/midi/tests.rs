@@ -48,6 +48,17 @@ fn display_shows_a_held_note() {
     );
     note_in.displays(&mut display);
     assert_eq!(gate[63], 0.0);
+    assert_eq!(display[0], 1.0, "held at the block's first frames, so still lit once");
+
+    run(
+        note_in.as_mut(),
+        1_000.0,
+        &[&level],
+        &[false],
+        &mut [&mut pitch, &mut gate, &mut velocity, &mut pressure, &mut timbre],
+        &[],
+    );
+    note_in.displays(&mut display);
     assert_eq!(display[0], 0.0, "released");
 }
 
@@ -198,4 +209,46 @@ fn controller_channel_and_number() {
     assert_eq!(play(module.as_mut(), 1, 1, &[])[0], 1.0, "controller 7 was set");
     module.reset();
     assert_eq!(play(module.as_mut(), 1, 1, &[])[0], 0.0, "reset forgets messages");
+}
+
+/// In a feedback loop the engine runs `process` one frame at a time and asks
+/// for the displays once per block. A note held only for frames 3 and 4 of
+/// a 64-frame block still lights the gate lamp at the block's end, and the
+/// next block is dark (telemetry.md, Gate values).
+#[test]
+fn a_short_note_lights_the_lamp_in_a_feedback_loop() {
+    let ModuleRole::Dsp(create) = NOTE_IN.role else {
+        unreachable!()
+    };
+    let mut note_in = create(&ModuleConfig {
+        sample_rate: 1_000.0,
+        max_block: 64,
+    });
+    for (i, p) in NOTE_IN.params.iter().enumerate() {
+        note_in.set_param(i, p.default);
+    }
+    let level = [0.0];
+    let mut block = |events: &dyn Fn(usize) -> Vec<MidiEvent>| {
+        for frame in 0..64 {
+            let (mut pitch, mut gate, mut velocity, mut pressure, mut timbre) = ([0.0], [0.0], [0.0], [0.0], [0.0]);
+            run(
+                note_in.as_mut(),
+                1_000.0,
+                &[&level],
+                &[false],
+                &mut [&mut pitch, &mut gate, &mut velocity, &mut pressure, &mut timbre],
+                &events(frame),
+            );
+        }
+        let mut display = [f32::NAN];
+        note_in.displays(&mut display);
+        display[0]
+    };
+    let short = |frame: usize| match frame {
+        3 => vec![MidiEvent::note_on(0, 0, 60, 100)],
+        5 => vec![MidiEvent::note_off(0, 0, 60)],
+        _ => Vec::new(),
+    };
+    assert_eq!(block(&short), 1.0, "high for two frames early in the block");
+    assert_eq!(block(&|_| Vec::new()), 0.0, "the next block is dark");
 }
