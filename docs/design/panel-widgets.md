@@ -776,7 +776,7 @@ A grid of crossings: rows are inputs, columns are outputs, and each cell holds o
   - Escape during a drag puts the level back and leaves no undo step.
   - A press selects the tile and never moves it.
   - An output dropped on a cell assigns it to that crossing's level, as one undo step. While the drag is over a cell, the dashed drop ring goes round that cell. Between cells, the grid takes nothing.
-  - Cmd-drag (Ctrl-drag on Windows and Linux) exposes the whole grid as one widget (see Exposed on a surface). It never exposes one crossing alone: the inspector exposes one crossing's level or mute from its own row. Not built yet: Cmd-drag on the grid exposes nothing and says why, as the grid's Expose in its menu does.
+  - Cmd-drag (Ctrl-drag on Windows and Linux) exposes the whole grid as one widget (see Exposed on a surface). It never exposes one crossing alone: the inspector exposes one crossing's level or mute from its own row.
 - **Context menu:** on a cell, **Set level…**, **Mute** or **Unmute**, and **Reset to default**, then a line, then the tile's items. Each item is one undo step. Inside the grid, the menu key, Shift+F10, or Alt+Enter opens it at the focused cell, and a screen reader's context menu action on a crossing's level or mute opens it for that cell.
   - **Set level…** opens the typed field on the cell, with the level as its knob shows it ("−6.0 dB") selected. It takes the text the level's knob takes, and Enter sets it as one undo step. The screen reader finds the field in the place of the level's slider. As on a step grid, it opens in learn mode too, since it is picked from the menu and arms nothing.
 - **Keyboard,** as a step grid's ([APG grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/)): the grid is one focus stop.

@@ -147,3 +147,26 @@ fn delete_takes_the_whole_grid_off_in_one_step() {
     ui.send(crate::Message::Undo);
     assert_eq!(front(&ui), 32, "Undo puts the grid back");
 }
+
+/// On a front panel in Edit, renaming the grid's widget renames the whole
+/// grid, every part, in one step, and the widget stays selected under its
+/// new name.
+#[test]
+fn renaming_the_grids_widget_renames_the_whole_grid() {
+    let mut ui = open(&crate::surface::grid_tests::front_grid());
+    turn_on(&mut ui);
+    pick(&mut ui, "Routing, crossing grid");
+    let before = steps(&ui);
+    ui.app_mut().rename_widget("Routing", "Mix").expect("a free name");
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "Routing is now called Mix.");
+    assert_eq!(steps(&ui), before + 1);
+    let front = ui
+        .app()
+        .session
+        .hierarchy
+        .surface_items(&kudelma_patch::ModulePath::root());
+    assert_eq!(front.len(), 32);
+    assert!(front.iter().all(|e| e.name.starts_with("Mix ")), "{front:?}");
+    assert_eq!(said(&ui), ["Mix, crossing grid"]);
+}
