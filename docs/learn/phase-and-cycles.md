@@ -186,7 +186,7 @@ Phase Trigger is the general tool for every other phase: one you made yourself, 
 
 A drum machine, or a pulse from another module, gives a clock as triggers only. A trigger says "now", and nothing about the time between. To play four hits for each trigger, you need to know how long the gap is.
 
-Eurorack clock multipliers answer this by measuring. They time the gap between two triggers and expect the next gap to be the same. **Clock to Phase** does the same, and gives the answer as a phase: 0 on each trigger, then a steady rise that arrives at 1 when the next one should come. From there every phase tool works. Multiply it with Phase Scale, or fire from it with Phase Trigger.
+Eurorack clock multipliers answer this by measuring. They time the gap between two triggers and expect the next gap to be the same. **Clock to Phase** does the same, and gives the answer as a phase: 0 on each trigger, then a steady rise that arrives at 1 when the next one should come. From there every phase tool works. Multiply it with Phase Ratio, or fire from it with Phase Trigger.
 
 The guess can be wrong, because nobody knows the next gap yet:
 

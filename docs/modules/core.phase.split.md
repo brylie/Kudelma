@@ -83,4 +83,4 @@ Patch(
 ## See also
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
-- [Phase Scale](core.phase.ratio.md)
+- [Phase Ratio](core.phase.ratio.md)

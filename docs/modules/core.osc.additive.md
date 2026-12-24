@@ -89,4 +89,4 @@ Patch(
 ## See also
 
 - [Sine](core.osc.sine.md)
-- [Modal Resonator](core.osc.modal.md)
+- [Resonant Body](core.acoustic.resonant-body.md)

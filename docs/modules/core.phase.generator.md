@@ -1,4 +1,4 @@
-# Phase
+# Phase Generator
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
@@ -45,7 +45,7 @@ A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators o
 
 Use Phase when a phase should be shared or shaped. It makes a ramp from 0 to 1 that repeats at the pitch's frequency. Every oscillator already runs a phase of its own, so a single oscillator does not need one.
 
-Patch Phase into the phase input of several oscillators and they stay exactly in step. Put Phase Shift, Phase Scale, or another phase module between Phase and an oscillator to bend the wave. Tune and Octave shift the pitch, and a rising edge on Reset starts the ramp again.
+Patch Phase into the phase input of several oscillators and they stay exactly in step. Put Phase Shift, Phase Ratio, or another phase module between Phase and an oscillator to bend the wave. Tune and Octave shift the pitch, and a rising edge on Reset starts the ramp again.
 
 ## Which phase source?
 

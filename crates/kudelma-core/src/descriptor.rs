@@ -323,12 +323,12 @@ impl ModuleDescriptor {
     ///
     /// ```
     /// # static SVF: kudelma_core::ModuleDescriptor = kudelma_core::ModuleDescriptor {
-    /// #     id: "doc.svf", version: 1, name: "SVF", category: "Doc", family: kudelma_core::Family::FiltersAndEffects, description: "",
+    /// #     id: "doc.svf", version: 1, name: "Multimode Filter", category: "Doc", family: kudelma_core::Family::FiltersAndEffects, description: "",
     /// #     inputs: &[], outputs: &[], params: &[], role: kudelma_core::ModuleRole::UnitDelay,
     /// #     panel: kudelma_core::Panel::EMPTY, displays: &[], data: &[], roles: &[],
     /// # };
-    /// # const _: Option<usize> = SVF.input_index("in");
-    /// // In a module: const IN: usize = SVF.input_index("in").unwrap();
+    /// # const _: Option<usize> = Multimode Filter.input_index("in");
+    /// // In a module: const IN: usize = Multimode Filter.input_index("in").unwrap();
     /// ```
     pub const fn input_index(&self, name: &str) -> Option<usize> {
         port_position(self.inputs, name)

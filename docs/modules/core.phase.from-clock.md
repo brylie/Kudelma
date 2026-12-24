@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Scale and Phase Trigger after it to multiply the clock.
+Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Ratio and Phase Trigger after it to multiply the clock.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ None.
 
 Use it when a clock arrives as triggers, from a drum machine or from another module, and you want more than its triggers. As a phase it can be multiplied, shifted, bent, and read by anything with a phase input.
 
-To multiply a clock, patch **Phase** into [Phase Scale](core.phase.ratio.md), then into [Phase Trigger](core.phase.trigger.md). Multiply by 4, and it fires four times per trigger.
+To multiply a clock, patch **Phase** into [Phase Ratio](core.phase.ratio.md), then into [Phase Trigger](core.phase.trigger.md). Multiply by 4, and it fires four times per trigger.
 
 ## It needs a steady clock
 
@@ -49,7 +49,7 @@ It cannot know when the next trigger comes, so it takes the last gap as the next
 
 - **A clock that slows down:** the phase waits just below 1 until the trigger comes. So no early trigger is made.
 - **A clock that speeds up:** the trigger sends the phase back to 0 before it reaches the end. So the last steps of a multiplied clock are skipped.
-- **A clock that doubles its speed:** the phase goes back from below a half, which is too small a jump to be a wrap. So Phase Trigger does not fire on that trigger, and a Phase Scale with **Divide** is one cycle behind from then on.
+- **A clock that doubles its speed:** the phase goes back from below a half, which is too small a jump to be a wrap. So Phase Trigger does not fire on that trigger, and a Phase Ratio with **Divide** is one cycle behind from then on.
 - **A swung clock, or one with a trigger missing,** is slow and fast by turns, so it skips and waits by turns. Swing the phase after this module instead.
 - **Two triggers close together,** as from a switch that bounces, make a very short period. **Running** goes low, and the phase starts again from the next trigger.
 
@@ -94,6 +94,6 @@ Patch(
 ## See also
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
-- [Phase Scale](core.phase.ratio.md)
+- [Phase Ratio](core.phase.ratio.md)
 - [Phase Trigger](core.phase.trigger.md)
 - [Clock](core.clock.clock.md), for the patch's own tempo

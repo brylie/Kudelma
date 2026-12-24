@@ -54,7 +54,7 @@ Patch a pitch into it and it plays, at middle C with nothing connected. Tune and
 
 For hard sync, patch a second Phase into Sync. Each time that phase wraps, the wave starts its cycle again, so the tone takes that phase's pitch, and this oscillator's own pitch, Tune, and Octave move a bright edge through it: sweep Tune for the classic sync sound. The restarts are filtered, so very little aliases. While a Sync cable is in, the wave plays two samples late (42 microseconds at 48 kHz), which the filter needs. Mixed with a copy that is not synced, the two cancel a little near 12 kHz. Sync restarts only the oscillator's own phase: with a cable in Phase, Sync does nothing, so put Phase Reset in that phase's path instead.
 
-For a sub octave under another oscillator, share its phase: patch one Phase into that oscillator and into Phase Scale with Divide at 2 or 4, then Phase Scale into this Pulse's Phase, at width 0.5 for a square. The sub stays locked to the main wave. The Phase Scale page has this patch as its example. For a sub under audio that has no phase you can share, such as a sample or a live input, use [Subharmonic](core.fx.subharmonic.md), which follows the input's pitch.
+For a sub octave under another oscillator, share its phase: patch one Phase into that oscillator and into Phase Ratio with Divide at 2 or 4, then Phase Ratio into this Pulse's Phase, at width 0.5 for a square. The sub stays locked to the main wave. The Phase Ratio page has this patch as its example. For a sub under audio that has no phase you can share, such as a sample or a live input, use [Subharmonic](core.fx.subharmonic.md), which follows the input's pitch.
 
 ## Example patch
 
@@ -81,4 +81,4 @@ Patch(
 - [Phase modulation and FM](../learn/phase-modulation.md)
 - [The Phase Mod example patch](../../patch-library/patches/phase-mod.ron)
 - [Saw](core.osc.saw.md)
-- [Phase Scale](core.phase.ratio.md), for a sub octave
+- [Phase Ratio](core.phase.ratio.md), for a sub octave

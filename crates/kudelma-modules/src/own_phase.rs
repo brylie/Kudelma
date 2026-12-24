@@ -128,7 +128,7 @@ pub(crate) const OWN_OCTAVE: ParamSpec = ParamSpec {
 /// A phase that runs at a pitch, shifted by a tune in semitones and an
 /// octave. Phase runs one, and so does every module with an own phase
 /// while its phase input has no cable (oscillators.md, rule 1). Sharing it
-/// means an own phase is the same, bit for bit, as a Phase module in front.
+/// means an own phase is the same, bit for bit, as a Phase Generator in front.
 #[derive(Clone)]
 pub(crate) struct PitchedPhase {
     phasor: Phasor,

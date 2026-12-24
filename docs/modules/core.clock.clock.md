@@ -65,7 +65,7 @@ Each output can feed as many cables as you like. For a gate at another rate, use
 
 - **Slower,** a gate every few beats: patch Trigger into [Clock Divide](core.clock.divide.md).
 - **Faster,** or with its own swing: add a second Clock at a shorter Note length.
-- **Any ratio,** such as 5 against 4: patch Phase into [Phase Scale](core.phase.ratio.md), then into [Phase Trigger](core.phase.trigger.md).
+- **Any ratio,** such as 5 against 4: patch Phase into [Phase Ratio](core.phase.ratio.md), then into [Phase Trigger](core.phase.trigger.md).
 
 ## Example patch
 

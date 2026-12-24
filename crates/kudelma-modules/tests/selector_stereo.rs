@@ -63,7 +63,7 @@ fn patch(controller: &mut Controller) -> (ModuleId, ModuleId) {
             fired,
             output!(phase::PHASE_TRIGGER, "trigger"),
             selector,
-            input!(route::SELECTOR, "clock"),
+            input!(route::SELECTOR, "trigger"),
         )
         .unwrap();
     let audio = controller.add_module(&io::AUDIO_OUT).unwrap();
@@ -230,7 +230,7 @@ fn a_stereo_distributor_sends_both_sides_to_the_same_output() {
             fired,
             output!(phase::PHASE_TRIGGER, "trigger"),
             distributor,
-            input!(route::DISTRIBUTOR, "clock"),
+            input!(route::DISTRIBUTOR, "trigger"),
         )
         .unwrap();
     let audio = controller.add_module(&io::AUDIO_OUT).unwrap();

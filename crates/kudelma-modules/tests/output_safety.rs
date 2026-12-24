@@ -46,7 +46,7 @@ fn noise(mode: OutputSafety, gain: f32) -> (EngineParts, ModuleId) {
     let scale = c.add_module(&level::SCALE).unwrap();
     c.connect_ports(noise, output!(osc::NOISE, "out"), scale, input!(level::SCALE, "in"))
         .unwrap();
-    set_wide(c, scale, param!(level::SCALE, "factor"), gain);
+    set_wide(c, scale, param!(level::SCALE, "depth"), gain);
     play(&mut parts, scale, output!(level::SCALE, "out"));
     parts.controller.commit().unwrap();
     (parts, scale)
@@ -104,7 +104,7 @@ fn each_mode_adds_its_latency() {
             let trigger = c.add_module(&phase::PHASE_TRIGGER).unwrap();
             let scale = c.add_module(&level::SCALE).unwrap();
             c.set(phase, param!(phase::PHASE, "octave"), -5.0).unwrap();
-            c.set(scale, param!(level::SCALE, "factor"), 0.5).unwrap();
+            c.set(scale, param!(level::SCALE, "depth"), 0.5).unwrap();
             c.connect_ports(
                 phase,
                 output!(phase::PHASE, "phase"),
@@ -396,7 +396,7 @@ fn a_runaway_loop_raises_the_clipped_warning() {
         c.set(shift, param!(level::SCALE, "offset"), 1.0).unwrap();
         c.set_range(scale, 0, kudelma_core::ParamRange::new(-10.0, 10.0))
             .unwrap();
-        c.set(scale, param!(level::SCALE, "factor"), 10.0).unwrap();
+        c.set(scale, param!(level::SCALE, "depth"), 10.0).unwrap();
         c.connect_ports(shift, output!(level::SCALE, "out"), scale, input!(level::SCALE, "in"))
             .unwrap();
         c.connect_ports(scale, output!(level::SCALE, "out"), shift, input!(level::SCALE, "in"))

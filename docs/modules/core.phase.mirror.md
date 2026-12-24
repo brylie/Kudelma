@@ -41,7 +41,7 @@ Use it to play anything that reads a phase forward, then backward: a pattern, a 
 
 It does not wrap, so a [Phase Trigger](core.phase.trigger.md) after it fires on the first frame only, if the phase starts at 0. For an event per cycle, take the phase from before the mirror. For an event at the turn, take that same phase through a [Phase Shift](core.phase.shift.md) of 0.5 into the trigger. Do not shift the mirror's output: the trigger would then fire twice per cycle, away from the turn.
 
-The output comes as close to 1 as a number can and never reaches it, because 1 is the same place as 0. [Phase Scale](core.phase.ratio.md) at **Multiply** 2 does not do the same: it runs forward twice and never backward.
+The output comes as close to 1 as a number can and never reaches it, because 1 is the same place as 0. [Phase Ratio](core.phase.ratio.md) at **Multiply** 2 does not do the same: it runs forward twice and never backward.
 
 ## Example patch
 

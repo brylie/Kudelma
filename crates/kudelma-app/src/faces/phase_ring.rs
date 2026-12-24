@@ -38,7 +38,7 @@ pub(crate) struct RingInputs {
     /// output.
     pub running: Option<bool>,
     /// True when the phase input has no cable, so it reads the bar phase,
-    /// whether or not a reading has come: Phase Scale counts its meeting
+    /// whether or not a reading has come: Phase Ratio counts its meeting
     /// point in bars then.
     pub from_bar: bool,
     /// True when the phase input has a cable, which drives the module in
@@ -114,7 +114,7 @@ pub(crate) fn inputs_now(
     }
 }
 
-/// Phase Scale's meeting point: both rings are at 0 together every
+/// Phase Ratio's meeting point: both rings are at 0 together every
 /// `divide / gcd(multiply, divide)` cycles of the input, counted in bars
 /// when the input is the bar phase (module-faces.md, the phase ring's row:
 /// "Ratio and meeting point always").
@@ -188,7 +188,7 @@ pub(crate) fn picture(form: &RingForm, node: &Node) -> (RingPicture, Vec<HandleP
     (picture, shift_handles(node, None))
 }
 
-/// Phase Scale's multiply and divide, when `node` is a Phase Scale.
+/// Phase Ratio's multiply and divide, when `node` is a Phase Ratio.
 fn scale_ratio(node: &Node) -> Option<(f32, f32)> {
     let (multiply, divide) = (param!(phase::SCALE, "multiply"), param!(phase::SCALE, "divide"));
     multiply
@@ -248,7 +248,7 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
     (live, shift_handles(node, input))
 }
 
-/// The settings a ring says on focus: Phase Scale's ratio, Phase Shift's
+/// The settings a ring says on focus: Phase Ratio's ratio, Phase Shift's
 /// offset, and Euclidean Rhythm's rotation when it is not 0.
 fn settings(d: &ModuleDescriptor, node: &Node) -> Vec<String> {
     let rotation = param!(gate::EUCLID, "rotation");
@@ -319,7 +319,7 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
 /// True when the transport drives the ring at `widget` of module `id`:
 /// Clock's ring, a phase input that reads the bar phase
 /// with no cable, and one cabled from Transport's or Clock's phase,
-/// directly or through a chain of Phase Reset, Reverse, Scale, and Shift,
+/// directly or through a chain of Phase Reset, Reverse, Ratio, and Shift,
 /// each of which keeps the transport's timing and the wrap that shows it.
 /// Phase Mirror and Phase Warp are not in the chain: Mirror's phase never
 /// wraps, and a bent phase can be near 1 too briefly to be read there, so a
