@@ -901,8 +901,9 @@ fn a_gate_lights_value_says_whether_the_gate_is_high() {
 }
 
 /// Key State's spoken line reads its Held and Any gates as levels, whether
-/// each is high now, so it says "held" while a key is down; its lamps read
-/// the same gates through the latch (telemetry.md, Gate values, rule 5).
+/// each was high in the last block published, so it says "held" while a key
+/// is down; its lamps read the same gates through the latch (telemetry.md,
+/// Gate values, rule 5).
 #[test]
 fn a_spoken_line_reads_a_gate_as_it_is_now() {
     let mut app = crate::tests::app();

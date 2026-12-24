@@ -143,7 +143,7 @@ fn each_kind_has_one_storage_path() {
     assert_eq!(Latches::cell(packed, 2), Cell::Trigger);
 }
 
-/// A text's read of a gate says whether it is high now and leaves the
+/// A text's read of a gate reads its last published value and leaves the
 /// latch, so the light still sees a gate shorter than one read
 /// (telemetry.md, Gate values, rule 5).
 #[test]

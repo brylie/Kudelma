@@ -25,7 +25,7 @@ type Wanted = (
 );
 
 /// The display values a module's own texts read, under [`lights::TEXTS`]:
-/// every level value, and every gate as whether it is high now
+/// every level value, and every gate as its last published value
 /// ([`loom_core::DisplaySource::now`]), compared as a readout is, exactly,
 /// at most every 100 ms. None for a module with no text of its own. A
 /// trigger reads 0 in them, because reading one takes it.

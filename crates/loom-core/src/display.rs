@@ -267,7 +267,8 @@ impl DisplayTable {
 }
 
 impl DisplayTable {
-    /// UI thread: 1.0 if gate `index` of `slot` is high now, else 0.0, or 0
+    /// UI thread: 1.0 if gate `index` of `slot` was high in the last block
+    /// published, else 0.0, or 0
     /// while the slot belongs to another module. It only loads the cell, so
     /// the latch stays for the one reader that takes it.
     pub(crate) fn read_now(&self, slot: usize, owner: u32, index: usize) -> f32 {
@@ -300,7 +301,7 @@ pub struct DisplaySource {
     /// voice's cell, from 0, or [`MAX_VOICE_VALUES`] for the count.
     voice: Option<usize>,
     /// For a [`DisplayKind::Gate`] value read by [`DisplaySource::now`]:
-    /// whether the gate is high now, without taking the latch.
+    /// its last published value, without taking the latch.
     now: bool,
 }
 
@@ -316,9 +317,11 @@ impl DisplaySource {
         }
     }
 
-    /// This [`DisplayKind::Gate`] value as whether the gate is high now, 1.0
-    /// or 0.0, read as a [`DisplayKind::Level`]: it only loads the cell and
-    /// never takes the latch, so the gate's light still sees a short gate.
+    /// This [`DisplayKind::Gate`] value as its last published value, 1.0 if
+    /// the gate was high at any frame of the last block, else 0.0, read as a
+    /// [`DisplayKind::Level`]: it only loads the cell and never takes the
+    /// latch, so the gate's light still sees a short gate. A gate that ends
+    /// inside a block reads high until the next block publishes.
     /// A module's own texts read a gate so, as its spoken line says "open"
     /// or "held" (`docs/design/telemetry.md`, Gate values, rule 5). Another
     /// kind is returned as it is.
