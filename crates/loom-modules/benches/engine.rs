@@ -28,7 +28,8 @@
 //! The `fx-delay` group runs the Delay on stereo noise, one case for each of its
 //! modes (delay-effect.md). Work that runs in every mode shows in `fx-delay/clean`.
 //! `fx-delay/none` is the same graph with no Delay, so subtracting it gives
-//! the Delay's own cost. The `fx-reverb` group does the same for the Reverb,
+//! the Delay's own cost. The `fx-tape` group does the same for Tape, at its
+//! defaults, with every part on, and with its speed changing. The `fx-reverb` group does the same for the Reverb,
 //! with `moving` (Size turned on every block), `assigned` (an LFO on Size),
 //! `changing` (a new mode every 107 ms, 40 blocks at 48 kHz, Spring among
 //! them), and `spring-96k` (Spring at 96 kHz), and `fx-reverb-worst` prints
@@ -589,6 +590,13 @@ const DELAY: Effect = Effect {
     output: output!(fx::delay::DELAY, "out"),
 };
 
+/// Tape as [`effect_on_noise`] plays it, with its Speed as the mode.
+const TAPE: Effect = Effect {
+    mode: param!(fx::tape::TAPE, "speed"),
+    input: input!(fx::tape::TAPE, "in"),
+    output: output!(fx::tape::TAPE, "out"),
+};
+
 /// The Reverb as [`effect_on_noise`] plays it.
 const REVERB: Effect = Effect {
     mode: param!(fx::reverb::REVERB, "mode"),
@@ -768,6 +776,43 @@ fn delay_cases() -> Vec<Case> {
         .collect()
 }
 
+/// The Tape (`loom.fx.tape`) cases: `fx-tape/none`, the graph with no Tape;
+/// `rest`, its defaults; `worn`, with Drive, Wow, Flutter, Hiss, and Dropouts
+/// all up, its dearest setting at rest; and `worn-gliding`, the same with a
+/// new Speed every [`FLIP_BLOCKS`] blocks, so its filters are worked out
+/// again on nearly every frame, as with a modulated Speed.
+fn tape_cases() -> Vec<Case> {
+    let worn = || {
+        let (mut parts, tape) = effect_on_noise(TAPE, Some(0.0), EngineConfig::default());
+        for (key, value) in [
+            (param!(fx::tape::TAPE, "drive"), 0.5),
+            (param!(fx::tape::TAPE, "wow"), 1.0),
+            (param!(fx::tape::TAPE, "flutter"), 1.0),
+            (param!(fx::tape::TAPE, "hiss"), 0.01),
+            (param!(fx::tape::TAPE, "dropouts"), 1.0),
+        ] {
+            parts.controller.set(tape, key, value).unwrap();
+        }
+        (parts, tape)
+    };
+    vec![
+        Case::new("fx-tape/none", || {
+            effect_on_noise(TAPE, None, EngineConfig::default()).0
+        }),
+        Case::new("fx-tape/rest", || {
+            effect_on_noise(TAPE, Some(3.0), EngineConfig::default()).0
+        }),
+        Case::new("fx-tape/worn", move || worn().0),
+        Case {
+            name: "fx-tape/worn-gliding".to_string(),
+            make: Box::new(move || {
+                let (parts, tape) = worn();
+                Player::new(parts, None).flipping(tape, param!(fx::tape::TAPE, "speed").index(), FLIP_BLOCKS)
+            }),
+        },
+    ]
+}
+
 /// The cases of the groups that this file times through [`Case`].
 fn new_groups() -> Vec<Case> {
     let mut cases: Vec<Case> = Vec::new();
@@ -777,6 +822,7 @@ fn new_groups() -> Vec<Case> {
         }));
     }
     cases.extend(delay_cases());
+    cases.extend(tape_cases());
     cases.extend(reverb_cases());
     use loom_core::{input, output, param};
     use loom_modules::{

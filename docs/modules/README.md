@@ -56,6 +56,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Shaper](loom.distort.shaper.md) | `loom.distort.shaper` | Bends a signal through a curve to add harmonics. |
 | [Slope Filter](loom.filter.slope.md) | `loom.filter.slope` | A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Subharmonic](loom.fx.subharmonic.md) | `loom.fx.subharmonic` | Follows the pitch of a single-note input and adds a sine at a half, a third, or a smaller fraction of it. |
+| [Tape](loom.fx.tape.md) | `loom.fx.tape` | The colour of analogue tape: soft saturation, the wow and flutter of an unsteady motor, hiss, and dropouts. |
 
 ## Modulation
 

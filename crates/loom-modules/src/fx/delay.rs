@@ -113,9 +113,9 @@ const MOST_DIFFUSION: f32 = 0.7;
 
 /// The seeds of the two sides' wobbles; the right's differs from the left's
 /// (rule 29).
-const SEEDS: [u32; 2] = [0x0DE1_A7ED, 0x0DE1_A7EE];
+pub(super) const SEEDS: [u32; 2] = [0x0DE1_A7ED, 0x0DE1_A7EE];
 /// The right side's sines start a quarter period later.
-const STARTS: [f64; 2] = [0.0, 0.25];
+pub(super) const STARTS: [f64; 2] = [0.0, 0.25];
 
 /// A share from 0 to 1, shown as a percent, smoothed over `smooth` seconds
 /// (port-and-parameter-text.md, Levels and saved values, rule 1).

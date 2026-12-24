@@ -46,8 +46,12 @@ const FLUTTER_HZ: f64 = 6.0;
 /// The flutter's reach: 0.05 ms.
 const FLUTTER_SECONDS: f64 = 0.000_05;
 
+/// The most the wow part of a [`Wobble`] can be, in seconds: 3 ms.
+pub const WOW_MOST: f64 = 2.0 * WOW_SECONDS;
+/// The most the flutter part of a [`Wobble`] can be, in seconds: 0.05 ms.
+pub const FLUTTER_MOST: f64 = FLUTTER_SECONDS;
 /// The most a [`Wobble`] offset can be, in seconds: 3.05 ms.
-pub const WOBBLE_MOST: f64 = 2.0 * WOW_SECONDS + FLUTTER_SECONDS;
+pub const WOBBLE_MOST: f64 = WOW_MOST + FLUTTER_MOST;
 
 /// A tape's slow pitch wobble, as an offset of the read head in seconds
 /// (delay-effect.md, rule 20). Wow is a 0.4 Hz sine plus a [`Drift`] with a
@@ -107,7 +111,7 @@ impl Wobble {
     }
 
     /// The wow and the flutter now, in seconds, apart, then one frame on.
-    /// The wow is at most 3 ms in size and the flutter 0.05 ms. A clocked
+    /// The wow is at most [`WOW_MOST`] in size and the flutter [`FLUTTER_MOST`]. A clocked
     /// chain's slow drift is the wow alone (delay-effect.md, rule 21).
     #[inline]
     pub fn tick_parts(&mut self) -> (f64, f64) {
