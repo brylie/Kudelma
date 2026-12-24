@@ -65,21 +65,23 @@ fn variation_repeats_with_its_seed() {
         let mut module = make(&CYMBAL, &[(Cymbal::VARIATION, variation)]);
         play_default_pedal(module.as_mut(), &gate, &velocity)
     };
-    let peaks = |out: &[f32]| -> Vec<f32> {
+    // Each stroke's loudness: a peak would carry the stick's click on top of
+    // the ring left by the stroke before, which differs at Variation 0 too.
+    let levels = |out: &[f32]| -> Vec<f32> {
         out.chunks(7200)
-            .map(|c| c.iter().fold(0.0f32, |a, &x| a.max(x.abs())))
+            .map(|c| (c.iter().map(|x| x * x).sum::<f32>() / c.len() as f32).sqrt())
             .collect()
     };
     let moved = first(1.0);
     assert_eq!(moved, first(1.0));
-    let moved = peaks(&moved);
-    let still = peaks(&first(0.0));
+    let moved = levels(&moved);
+    let still = levels(&first(0.0));
     let spread = |p: &[f32]| p.iter().fold(0.0f32, |a, &x| a.max(x)) / p.iter().fold(1.0f32, |a, &x| a.min(x));
     assert!(spread(&moved) > spread(&still), "{moved:?} against {still:?}");
 }
 
 /// Output is the same for every block size, including sizes that do not
-/// divide the wash's drift points and the pedal's looks every 32 samples.
+/// divide the pedal's and the wash's looks every 32 samples.
 #[test]
 fn block_size_does_not_matter() {
     let frames = 9000;

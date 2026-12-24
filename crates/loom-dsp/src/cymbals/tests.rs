@@ -222,54 +222,101 @@ fn the_chick_swells() {
     assert!(loudest.0 >= 4, "loudest {} ms after the slam", loudest.0);
 }
 
-/// The level of a band of `samples` around `hz`, over each 10 ms from 0.2 to
-/// 1.2 s, in dB, with its straight fall taken away.
-fn drift_of(samples: &[f32], hz: f32) -> Vec<f32> {
-    let mut band = svf::Svf::new();
-    // About a third of an octave wide.
-    let filter = svf::Coefficients::new(hz, 0.25, 48_000.0);
-    let passed: Vec<f32> = samples.iter().map(|&x| band.tick(x, filter).band).collect();
-    let levels: Vec<f32> = passed[9600..57_600]
-        .chunks(480)
-        .map(|c| 10.0 * (c.iter().map(|x| x * x).sum::<f32>() / 480.0 + 1e-20).log10())
-        .collect();
-    let n = levels.len() as f32;
-    let mean_t = (n - 1.0) / 2.0;
-    let mean = levels.iter().sum::<f32>() / n;
-    let slope = levels
-        .iter()
-        .enumerate()
-        .map(|(t, l)| (t as f32 - mean_t) * (l - mean))
-        .sum::<f32>()
-        / levels
-            .iter()
-            .enumerate()
-            .map(|(t, _)| (t as f32 - mean_t).powi(2))
-            .sum::<f32>();
-    levels
-        .iter()
-        .enumerate()
-        .map(|(t, l)| l - mean - slope * (t as f32 - mean_t))
-        .collect()
+/// The stick's click is the same sound at any sample rate: driven by one
+/// touch, its energy in each second and its peak agree from 44.1 to 96 kHz.
+#[test]
+fn the_click_is_the_same_at_any_rate() {
+    let click = |rate: f32| {
+        let mut mallet = Mallet::new();
+        let mut click = Click::new();
+        mallet.strike(0.0001, 0.5, rate);
+        click.strike(1.0, 0.5, rate);
+        let out: Vec<f32> = (0..(0.002 * rate) as usize)
+            .map(|_| click.tick(mallet.tick().0))
+            .collect();
+        let energy = out.iter().map(|x| x * x).sum::<f32>() / rate;
+        (energy, out.iter().fold(0.0, |a: f32, b| a.max(b.abs())))
+    };
+    let (energy, peak) = click(48_000.0);
+    for rate in [44_100.0, 88_200.0, 96_000.0] {
+        let (e, p) = click(rate);
+        let db = 10.0 * (e / energy).log10();
+        assert!(db.abs() < 0.5, "{rate} Hz: {db} dB from 48 kHz");
+        assert!(
+            (0.85..1.2).contains(&(p / peak)),
+            "{rate} Hz: peak {} of 48 kHz",
+            p / peak
+        );
+    }
 }
 
-/// Open, the top of the wash drifts, and its bands drift on their own, not
-/// together, which would sound like a tremolo (cymbal.md, the wash's drift).
+/// The chick has no click: its first millisecond is far quieter than a
+/// stick's on the same closed plates.
 #[test]
-fn the_wash_drifts_band_by_band() {
-    let open = play(
-        &Settings {
-            pedal: 0.0,
-            ..Settings::usual(Instrument::HiHat)
-        },
-        0.6,
-        1.3,
+fn the_chick_does_not_click() {
+    let rate = 48_000.0;
+    let first_ms = |chick: bool| {
+        let mut hat = Cymbal::new(rate, 7);
+        let mut most: f32 = 0.0;
+        for i in 0..(0.3 * rate) as usize {
+            let pedal = if chick && i < 4800 { 0.0 } else { 1.0 };
+            let settings = Settings {
+                pedal,
+                ..Settings::usual(Instrument::HiHat)
+            };
+            let start = if chick { 4800 } else { 0 };
+            let out = hat.tick(&settings, (!chick && i == 0).then_some(1.0));
+            if (start..start + 48).contains(&i) {
+                most = most.max(out.abs());
+            }
+        }
+        most
+    };
+    let (chick, stick) = (first_ms(true), first_ms(false));
+    assert!(chick < 0.25 * stick, "chick {chick}, stick {stick}");
+}
+
+/// Open, each mode above the knee rings as many cycles as any other, within
+/// the plate's spread; below it, a mode rings shorter than that.
+#[test]
+fn open_modes_ring_as_many_cycles() {
+    let kind = Instrument::HiHat.kind();
+    for (k, &hz) in kind.naturals().iter().enumerate() {
+        let cycles = open_time(kind, hz, k) * hz;
+        let most = kind.open_cycles * kind.open_spread.sqrt();
+        if hz >= KNEE {
+            assert!(
+                (kind.open_cycles / kind.open_spread.sqrt()..=most).contains(&cycles),
+                "{hz} Hz: {cycles}"
+            );
+        } else {
+            let cut = (hz / KNEE).powi(2);
+            assert!(cycles <= most * cut * 1.0001, "{hz} Hz: {cycles}");
+        }
+    }
+}
+
+/// Open, the wash dies with the high modes: a second and a half after a
+/// stroke, the top of the sound has fallen as far as the partials have, so
+/// no bare hiss is left ringing. Measured as the top octave against the octave
+/// of 4 to 8 kHz, which the partials carry.
+#[test]
+fn the_open_wash_dies_with_the_partials() {
+    let open = Settings {
+        pedal: 0.0,
+        ..Settings::usual(Instrument::HiHat)
+    };
+    let out = play(&open, 1.0, 2.0);
+    let band = |lo: f32, from: f32| {
+        let mut high = svf::Svf::new();
+        let filter = svf::Coefficients::new(lo, 0.7, 48_000.0);
+        let passed: Vec<f32> = out.iter().map(|&x| high.tick(x, filter).high).collect();
+        level(&passed, from, from + 0.1)
+    };
+    let early = band(12_000.0, 0.1) - band(4000.0, 0.1);
+    let late = band(12_000.0, 1.5) - band(4000.0, 1.5);
+    assert!(
+        late < early + 3.0,
+        "the top against the middle: {early} dB early, {late} dB late"
     );
-    let top = drift_of(&open, 16_000.0);
-    let next = drift_of(&open, 11_000.0);
-    let spread = |d: &[f32]| (d.iter().map(|x| x * x).sum::<f32>() / d.len() as f32).sqrt();
-    assert!(spread(&top) > 1.5, "the top band strays {} dB", spread(&top));
-    let together =
-        top.iter().zip(&next).map(|(a, b)| a * b).sum::<f32>() / (spread(&top) * spread(&next) * top.len() as f32);
-    assert!(together.abs() < 0.6, "the bands drift together: {together}");
 }
