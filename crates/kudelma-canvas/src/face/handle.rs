@@ -70,14 +70,18 @@ impl Outline {
     }
 }
 
-/// Where a lifted handle's centre is, for the point it moves: over it, or
-/// under it where the plot has no room above. A plot with room for neither
-/// keeps it at the nearer edge, so it never leaves the well.
+/// Where a lifted handle's centre is, for the point it moves: straight over
+/// it. Within two lifts of the plot's top, the dot swings to the right round
+/// its point, at the same distance, until it stands beside a point at the
+/// top. It never changes sides, and it moves no faster than the point does,
+/// so a drag at a limit cannot make it jump. In the plot's top right corner
+/// it comes nearer to its point instead of leaving the plot.
 pub(crate) fn lifted(point: Point, plot: Rect) -> Point {
     let lift = DARK.faces.handle.lift;
-    let up = point.y - lift >= plot.y;
-    let y = if up { point.y - lift } else { point.y + lift };
-    Point::new(point.x, y.min(plot.y + plot.height).max(plot.y))
+    let room = ((point.y - plot.y) / (2.0 * lift)).clamp(0.0, 1.0);
+    let (across, up) = ((1.0 - room) * std::f32::consts::FRAC_PI_2).sin_cos();
+    let right = (plot.x + plot.width).max(point.x);
+    Point::new((point.x + lift * across).min(right), point.y - lift * up)
 }
 
 /// Handle `index`'s shape at `place`: a short bar for one that moves one way
@@ -98,19 +102,13 @@ fn outline(layout: &FaceLayout, value: &FaceValue, index: usize, place: HandlePl
 /// The thin line from a lifted handle to its point; none for one on it.
 pub(crate) fn tie(layout: &FaceLayout, place: HandlePlace, style: &Style) -> Option<Shape> {
     let (point, centre) = (layout.handle_point(place), layout.handle_centre(place));
-    let width = style.faces.handle.tie;
-    place.lifted.then(|| {
-        Shape::new(
-            Rect::new(
-                Point::new(point.x - width * 0.5, point.y.min(centre.y)),
-                Size::new(width, (point.y - centre.y).abs()),
-            ),
-            0.0,
-            style.roles.value,
-            Color::TRANSPARENT,
-            0.0,
-        )
-    })
+    let (along, width) = (point - centre, style.faces.handle.tie);
+    let length = along.x.hypot(along.y);
+    let middle = Point::new((point.x + centre.x) * 0.5, (point.y + centre.y) * 0.5);
+    let line = Outline::centred(middle, [length, width], 0.0);
+    place
+        .lifted
+        .then(|| Shape::new(line.rect, 0.0, style.roles.value, Color::TRANSPARENT, 0.0).turned(along.y.atan2(along.x)))
 }
 
 /// Handle `index`'s mark: its tie, its gap, and its solid part. Nothing for

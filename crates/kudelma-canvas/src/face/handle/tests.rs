@@ -72,20 +72,20 @@ fn the_glow_lies_outside_the_gap_and_inside_the_face() {
     assert!(super::glow(&layout, &hidden, 0, &DARK).is_none());
 }
 
-/// A lifted dot stands clear of its point, over it, or under it where the
-/// plot has no room above; its press target goes with it, and a line in the
-/// value colour runs from its middle to the point.
+/// A lifted dot stands a lift away from its point: over it, or beside it
+/// where the plot has no room above, clear of what is there. Its press
+/// target goes with it, and a line in the value colour ties the two.
 #[test]
 fn a_lifted_handle_is_tied_to_its_point() {
     let layout = layout();
-    for (y, above) in [(0.5, true), (1.0, false)] {
+    let lift = DARK.faces.handle.lift;
+    for (y, off) in [(0.5, [0.0, -lift]), (1.0, [lift, 0.0])] {
         let mut value = value(false, true);
         value.handles[0].y = y;
         let place = value.handles[0];
         let (point, centre) = (layout.handle_point(place), layout.handle_centre(place));
-        assert_eq!(centre.x, point.x);
-        assert_eq!(centre.y < point.y, above);
-        let clear = (centre.y - point.y).abs() - DARK.faces.handle.size * 0.5 - DARK.faces.handle.gap;
+        assert!((centre.x - point.x - off[0]).abs() < 1e-3 && (centre.y - point.y - off[1]).abs() < 1e-3);
+        let clear = lift - DARK.faces.handle.size * 0.5 - DARK.faces.handle.gap;
         assert!(clear > 4.0, "the point shows: {clear}");
         let target = layout.handle_target(place);
         assert_eq!((target.center_x(), target.center_y()), (centre.x, centre.y));
@@ -93,11 +93,41 @@ fn a_lifted_handle_is_tied_to_its_point() {
             panic!("a tie, a gap, and a dot");
         };
         assert_eq!(tie.fill(), dot.fill());
-        let [left, top, wide, high] = tie.rect();
-        assert_eq!(left + wide * 0.5, point.x);
-        assert!((top.min(top + high) - point.y.min(centre.y)).abs() < 1e-3);
-        assert!((high - DARK.faces.handle.lift).abs() < 1e-3);
+        let [left, top, long, wide] = tie.rect();
+        assert!((long - lift).abs() < 1e-3);
+        let middle = [left + long * 0.5, top + wide * 0.5];
+        assert!((middle[0] - (point.x + centre.x) * 0.5).abs() < 1e-3);
+        assert!((middle[1] - (point.y + centre.y) * 0.5).abs() < 1e-3);
     }
+}
+
+/// A point that moves by a small step moves its lifted dot by a small step,
+/// everywhere in the plot: no limit makes the dot change sides, so a drag
+/// held at one cannot make it jump to and fro.
+#[test]
+fn a_lifted_dot_never_jumps() {
+    let layout = layout();
+    let plot = layout.plot;
+    let step = 0.1;
+    let (across, up) = ((plot.width / step) as usize, (plot.height / step) as usize);
+    let mut most = 0.0_f32;
+    for column in 0..=20 {
+        let x = plot.x + plot.width * column as f32 / 20.0;
+        for row in 0..up {
+            let y = plot.y + row as f32 * step;
+            let (a, b) = (lifted(Point::new(x, y), plot), lifted(Point::new(x, y + step), plot));
+            most = most.max((a - b).x.hypot((a - b).y));
+        }
+    }
+    for row in 0..=20 {
+        let y = plot.y + plot.height * row as f32 / 20.0;
+        for column in 0..across {
+            let x = plot.x + column as f32 * step;
+            let (a, b) = (lifted(Point::new(x, y), plot), lifted(Point::new(x + step, y), plot));
+            most = most.max((a - b).x.hypot((a - b).y));
+        }
+    }
+    assert!(most <= 2.0 * step, "a step of {step} px moves the dot {most} px");
 }
 
 /// Lifted dots stay inside the well with their gap, their glow, and the
