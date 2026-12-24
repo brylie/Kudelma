@@ -86,10 +86,10 @@ pub static WRAP: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Wrap::new())),
     panel: Panel::new(
         11,
-        6,
+        8,
         &[
-            Widget::face(0, 0, 11, 3, &WRAP_FACE),
-            Widget::select(3, 3, "mode").wide(5),
+            Widget::face(0, 0, 11, 5, &WRAP_FACE),
+            Widget::select(3, 5, "mode").wide(5),
             fired_light(),
         ],
     ),
@@ -99,7 +99,8 @@ pub static WRAP: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Phase Wrap and Fold's face: a number line from -2 to 4 with the 0 to 1
-/// zone shaded, its input's dot and its output phase's dot inside the zone
+/// zone shaded, its input's dot and its output phase's dot inside the zone,
+/// and at both ends of the zone what the mode does there
 /// (module-faces.md, G22). The axis is the designer's board's, a
 /// behaviour constant (navigator, #947 plan, question 3).
 static WRAP_FACE: FaceSpec = FaceSpec {

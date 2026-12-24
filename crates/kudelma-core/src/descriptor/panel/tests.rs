@@ -760,7 +760,8 @@ fn the_registry_refuses_each_bad_face() {
     };
     static NO_PARAM_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_PARAM)];
     refused(&WHOLE, &NO_PARAM_PANEL, 4, "no such parameter");
-    // A handle on a whole number.
+    // A handle on a whole number is taken with its twin, and refused
+    // without one, as any other handle.
     static WHOLE_FACE: FaceSpec = FaceSpec {
         handles: &[Handle::both("cutoff", "steps")],
         ..FACE
@@ -770,7 +771,14 @@ fn the_registry_refuses_each_bad_face() {
         Widget::knob(0, 4, "cutoff"),
         Widget::knob(3, 4, "steps"),
     ];
-    refused(&WHOLE, &WHOLE_PANEL, 7, "not a whole number");
+    let whole = ModuleDescriptor {
+        params: &WHOLE,
+        panel: Panel::new(12, 7, &WHOLE_PANEL),
+        ..NAMED
+    };
+    assert_eq!(whole.check_panel(), Ok(()), "a whole number with its twin");
+    static WHOLE_ALONE: [Widget; 2] = [Widget::face(0, 0, 8, 4, &WHOLE_FACE), Widget::knob(0, 4, "cutoff")];
+    refused(&WHOLE, &WHOLE_ALONE, 7, "steps");
     // A handle on a choice, on a face that places none.
     static PICK: [ParamSpec; 3] = [
         GAIN,

@@ -100,6 +100,11 @@ impl CanvasModel<'_> {
                 {
                     shapes.extend(crate::face::phase_ring::marks(layout, picture, live, full, self.style));
                 }
+                // A ring of steps has its handle outside the ring, over the
+                // marks; Phase Shift's is part of its live arc.
+                if full && !picture.steps.is_empty() {
+                    shapes.extend(crate::face::handle_discs(layout, value, self.style));
+                }
             }
             (crate::face::FacePicture::Body(_), Some(values)) => {
                 if let Some(live) = state
@@ -117,6 +122,9 @@ impl CanvasModel<'_> {
                     .or_else(|| values.bar_live(module, widget))
                 {
                     shapes.extend(crate::face::bar::marks(layout, picture, live, self.style));
+                }
+                if full {
+                    shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }
             (crate::face::FacePicture::Lamps(picture), Some(values)) => {

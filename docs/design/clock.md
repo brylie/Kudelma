@@ -188,6 +188,7 @@ These details were settled while building the module.
 - **Reset and trigger on the same frame.** The reset comes first, so that trigger is the first one after the reset; at Offset 0 it fires. *Why:* a loop's end trigger and a section reset often arrive together, and the new section must start counting at once.
 - **Changing N.** The module counts every trigger since the reset, not the count modulo N. So after changing N, it fires as if N had been set at the reset.
 - **No latency.** The output fires on the same frame as the input trigger.
+- **The face** shows the group as a row of cells with the clock that goes through in yellow, and the clock it counted last ([module faces](module-faces.md#counting-pulses)). The panel is 12 by 7 grid units: the face, then the Division and Offset numbers. *Why:* two numbers do not show that one clock of each group goes through, or which.
 
 ### The trigger of a phase module
 
@@ -551,7 +552,7 @@ The Transport module's parameters (tempo, time signature, run) are saved like an
 - [x] With no cable, Phase Scale at 1 to 1, Phase Warp, Phase Shift at 0, and Phase Mirror fire on the bar, through a stop and a start (`with_no_cable_it_fires_on_the_bar`).
 - [x] Phase Mirror fires once per input cycle at a Turn of 0%, 1%, 50%, 99%, and 100%, forward and backward (`a_mirror_fires_once_per_input_cycle`).
 - [x] A graph swap in the middle of a cycle changes no trigger (`a_swap_goes_on`).
-- [ ] Phase Scale ([#31](https://github.com/brylie/LoomDSP/issues/31)) with multiply 4 fires four triggers per input cycle. The first is on the input's wrap. The output is the same at block sizes 1, 32, and 1024.
+- [x] Phase Scale ([#31](https://github.com/brylie/LoomDSP/issues/31)) with multiply 4 fires four triggers per input cycle. The first is on the input's wrap. The output is the same at block sizes 1, 32, and 1024 (`multiply_four_fires_four_triggers_per_cycle`).
 - [ ] A Phase Scale with nothing connected to `phase` follows bar phase. A cable overrides it; removing the cable returns to the transport.
 - [x] An unpatched Phase Scale with Divide 4 reads 0 right after a transport reset and 0.25 a bar later, and one added in the middle of bar 7 reads the same as a Clock of 4 bars (`follows_the_bar.rs`).
 - [ ] An LFO in sync mode with nothing connected follows bar phase. A cable overrides it; removing the cable returns to the transport.

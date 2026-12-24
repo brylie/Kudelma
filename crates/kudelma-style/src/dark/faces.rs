@@ -71,11 +71,10 @@ pub(crate) const FACES: Faces = Faces {
         hand_width: 3.25,
         inner: 0.60,
         step: 16.0,
-        shape_width: 2.5,
+        rest_edge: 1.5,
         step_now: 21.25,
         step_floor: 1.25,
         step_gap: 2.75,
-        step_centre: 0.5,
     },
     taps: FaceTaps {
         stem_width: 2.75,
@@ -121,6 +120,7 @@ pub(crate) const FACES: Faces = Faces {
         past: hex(0x5A4A2E),
         now: hex(0x8A6E3A),
         edge: 2.0,
+        handle_cell: 12.0,
     },
     levels: FaceLevels {
         body: hex(0x8A682D),

@@ -80,19 +80,19 @@ pub use data_view::{
     step_number,
 };
 pub use draft::{DraftSubmit, TypedDraft};
-pub use face::bar::{BarLive, BarPicture};
+pub use face::bar::{self, BarLive, BarPicture};
 pub use face::body::{BodyLive, BodyPicture, BodyShape, handle_place as body_handle_place};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture};
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
-pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};
+pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds};
 pub use face::phase_ring::{RingLive, RingPicture};
 pub use face::taps::{Decade, EchoPicture, EchoStem, EchoTail, TapsLive};
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::wave::{WaveMark, WavePicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
-    HandlePlace, HandleView, LEGEND_COLUMNS, LegendSlot, axis_hz, axis_position, log_position, number_line,
+    HandlePlace, HandleStop, HandleView, LEGEND_COLUMNS, LegendSlot, axis_hz, axis_position, log_position, number_line,
     octave_lines, phase_ring, rows_for, taps,
 };
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};

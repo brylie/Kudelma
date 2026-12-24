@@ -79,12 +79,8 @@ fn each_ring_has_its_form() {
     };
     let mut euclid = Vec::new();
     build(&layout(false), &steps, true, style, &mut euclid);
-    assert_eq!(
-        filled(&euclid, style.roles.gate),
-        6,
-        "three hits and the three lines that join them"
-    );
-    assert_eq!(filled(&euclid, style.surfaces.control_edge), 5, "five rests, small");
+    assert_eq!(filled(&euclid, style.roles.gate), 3, "three hits");
+    assert_eq!(filled(&euclid, style.surfaces.slot), 5, "five rests, dark");
     let now = style.faces.now;
     let live = RingLive {
         outer: Some(0.25),
@@ -110,23 +106,23 @@ fn each_ring_has_its_form() {
         filled(&hands, style.roles.phase) > 0,
         "the output's arc in Phase violet"
     );
-    // The step it is on keeps its form under the white: a hit white with a
-    // Gate-yellow centre, a rest a white ring round a well-coloured centre.
+    // The step it is on keeps its fill inside a white edge: yellow for a
+    // hit, dark for a rest.
     let on = |step| RingLive {
         outer: Some(0.4),
         step: Some(step),
         ..RingLive::default()
     };
     let hit = marks(&layout(false), &steps, &on(3), true, style);
-    assert_eq!(filled(&hit, now), 2, "the hand and the hit it is on");
-    assert_eq!(filled(&hit, style.roles.gate), 1, "the hit's yellow centre");
+    assert_eq!(filled(&hit, now), 1, "the hand alone is filled white");
+    assert_eq!(filled(&hit, style.roles.gate), 1, "the hit it is on stays yellow");
     let rest = marks(&layout(false), &steps, &on(1), true, style);
     assert_eq!(filled(&rest, now), 1, "the hand alone is filled white");
     let ring = kudelma_ui::paint::packed(now);
     assert!(
         rest.iter()
-            .any(|s| s.fill() == kudelma_ui::paint::packed(style.surfaces.face_well) && s.border() == ring),
-        "the rest is a white ring round a well-coloured centre"
+            .any(|s| s.fill() == kudelma_ui::paint::packed(style.surfaces.slot) && s.border() == ring),
+        "the rest is dark with a white edge"
     );
 
     // 32 steps on Euclidean Rhythm's face: the step it is on stays larger
@@ -186,6 +182,61 @@ fn at_the_reduced_step_a_ring_draws_its_main_mark_only() {
     let main = marks(&layout(true), &picture, &live, false, style);
     assert_eq!(filled(&main, style.faces.now), 1, "the output's hand only");
     assert_eq!(filled(&main, style.roles.phase_text), 0, "no input arc");
+}
+
+/// Zoomed out, a ring of steps keeps every cell and the step it is on, and
+/// drops its hand: the pattern is its main mark (rule 7).
+#[test]
+fn a_ring_of_steps_keeps_its_cells_at_the_reduced_step() {
+    let style = &kudelma_style::DARK;
+    let steps = RingPicture {
+        reads: true,
+        steps: vec![true, false, false, true, false, false, true, false],
+        ..RingPicture::default()
+    };
+    let mut reduced = Vec::new();
+    build(&layout(false), &steps, false, style, &mut reduced);
+    assert_eq!(filled(&reduced, style.roles.gate), 3, "three hits");
+    assert_eq!(filled(&reduced, style.surfaces.slot), 5, "five rests");
+    let live = RingLive {
+        outer: Some(0.4),
+        step: Some(3),
+        ..RingLive::default()
+    };
+    let shown = marks(&layout(false), &steps, &live, false, style);
+    let white = kudelma_ui::paint::packed(style.faces.now);
+    assert!(shown.iter().any(|s| s.border() == white), "the step it is on");
+    assert_eq!(filled(&shown, style.faces.now), 0, "no hand");
+}
+
+/// The handle of a ring of steps stands outside its step, clear of the
+/// cell also while it is the step now, and inside the face.
+#[test]
+fn a_step_handle_stands_outside_its_cell() {
+    let layout = sized(false, None, (11, 6));
+    for count in [1, 8, 16, 32] {
+        let picture = RingPicture {
+            reads: true,
+            steps: vec![false; count],
+            ..RingPicture::default()
+        };
+        let (centre, _) = frame(&layout);
+        let ring = radius(&layout, &picture);
+        for step in 0..count {
+            let at = layout.handle_centre(step_place(step, count));
+            let away = at.distance(centre) - ring;
+            let clear = (RING.step_now + super::super::HANDLE_SIZE) * 0.5;
+            assert!(away >= clear, "{count} steps, step {step}: {away} px out");
+            let mark = layout.handle_rect(step_place(step, count));
+            assert!(
+                mark.x >= layout.area.x
+                    && mark.y >= layout.area.y
+                    && mark.x + mark.width <= layout.area.x + layout.area.width
+                    && mark.y + mark.height <= layout.area.y + layout.area.height,
+                "{count} steps, step {step}: inside the face"
+            );
+        }
+    }
 }
 
 /// Phase Shift's handle sits between the two rings at its phase, which

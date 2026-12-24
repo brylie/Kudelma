@@ -298,6 +298,12 @@ pub struct FaceValue {
     /// even where several sit at an end; empty for every other handle
     /// (module-faces.md, A choice as a handle's twin).
     pub choices: Vec<Vec<f32>>,
+    /// Each handle's stops, in handle order: for a whole number the face
+    /// draws a place for, each value's place and its position on the twin,
+    /// so a drag snaps to the one nearest the pointer; empty for a handle
+    /// that moves by its twin's throw, and for most faces (module-faces.md,
+    /// A whole number's handle).
+    pub stops: Vec<Vec<HandleStop>>,
     /// What each handle's place means, in handle order, for the words
     /// after its value in its accessibility description: on a taps face,
     /// the level handle's "the height of the second repeat", or the hollow
@@ -396,6 +402,16 @@ pub struct HandlePlace {
     pub y: f32,
     /// False when every axis of the handle is hidden by a mode.
     pub shown: bool,
+}
+
+/// One value a handle can stop at: where the handle stands for it, and the
+/// position it gives the handle's twin, from 0 to 1.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct HandleStop {
+    /// Where the handle stands at this value.
+    pub place: HandlePlace,
+    /// The twin's position at this value.
+    pub position: f32,
 }
 
 /// Where a face's parts lie inside its widget's rectangle.
@@ -1086,6 +1102,17 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     shapes
 }
 
+/// Each shown handle's disc alone, for a face whose live marks would cover
+/// its handles: the overlay draws them over the marks.
+pub(crate) fn handle_discs(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Vec<Shape> {
+    value
+        .handles
+        .iter()
+        .filter(|place| place.shown)
+        .map(|place| handle_disc(layout.handle_rect(*place), style))
+        .collect()
+}
+
 /// A handle's orange disc in `rect`, with its edge.
 fn handle_disc(rect: Rect, style: &Style) -> Shape {
     Shape::new(
@@ -1112,14 +1139,16 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         FacePicture::Wave(picture) => wave::handle_mark(layout, value, picture, handle, style)
             .into_iter()
             .collect(),
-        FacePicture::Response | FacePicture::Body(_) | FacePicture::Transfer(_) => {
+        FacePicture::Response | FacePicture::Body(_) | FacePicture::Transfer(_) | FacePicture::Bar(_) => {
             vec![handle_disc(layout.handle_rect(*place), style)]
         }
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
+        FacePicture::PhaseRing(picture) if !picture.steps.is_empty() => {
+            vec![handle_disc(layout.handle_rect(*place), style)]
+        }
         FacePicture::NumberLine(_)
         | FacePicture::PhaseRing(_)
         | FacePicture::Chain(_)
-        | FacePicture::Bar(_)
         | FacePicture::Lamps(_)
         | FacePicture::TimeTrace => Vec::new(),
     }

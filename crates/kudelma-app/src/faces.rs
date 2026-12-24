@@ -148,6 +148,47 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
     }
 }
 
+/// The face's layout at its own size on its panel, for a picture that must
+/// know where its parts lie. `None` where the panel has no such face.
+fn own_layout(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> Option<kudelma_canvas::FaceLayout> {
+    let widget = d
+        .panel
+        .widgets
+        .iter()
+        .find(|w| w.face_spec().is_some_and(|spec| std::ptr::eq(spec, face)))?;
+    let (width, height) = d.widget_size(widget);
+    let grid = kudelma_style::DARK.canvas.tile.grid;
+    let rect = kudelma_ui_core::Rect::new(
+        kudelma_ui_core::Point::new(0.0, 0.0),
+        kudelma_ui_core::Size::new(f32::from(width) * grid, f32::from(height) * grid),
+    );
+    Some(kudelma_canvas::FaceLayout::new(
+        rect,
+        &view(d, face, width, height, params),
+    ))
+}
+
+/// The stops of a handle on whole-number parameter `param`: one for each of
+/// `places`, for the values from the parameter's least up, with the twin's
+/// position there (module-faces.md, A whole number's handle).
+fn stops(
+    node: &Node,
+    param: &str,
+    places: impl IntoIterator<Item = kudelma_canvas::HandlePlace>,
+) -> Vec<kudelma_canvas::HandleStop> {
+    let Some(spec) = node.descriptor.param_index(param).and_then(|i| node.control_spec(i)) else {
+        return Vec::new();
+    };
+    places
+        .into_iter()
+        .enumerate()
+        .map(|(step, place)| kudelma_canvas::HandleStop {
+            place,
+            position: spec.normalize(spec.min + step as f32),
+        })
+        .collect()
+}
+
 /// The face's legend: a slot for each output it can draw the response of,
 /// in output order, and none where there is one (module-faces.md, H3).
 pub(crate) fn legend(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<LegendSlot> {
@@ -501,6 +542,7 @@ pub(crate) fn value(
         parts,
         picture: kudelma_canvas::FacePicture::Response,
         choices: Vec::new(),
+        stops: Vec::new(),
         handle_meanings: Vec::new(),
         falls: Vec::new(),
         yields: Vec::new(),

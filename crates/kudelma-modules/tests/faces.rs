@@ -256,6 +256,7 @@ fn the_built_faces_match_their_archetype() {
         (clock::CLOCK.id, PhaseRing),
         (transport::TRANSPORT.id, Bar),
         (logic::COUNTER.id, Bar),
+        (logic::DIVIDE.id, Bar),
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
         (logic::STEP_SELECT.id, Lamps),
@@ -496,7 +497,8 @@ fn euclid_publishes_the_step_it_is_on() {
 }
 
 /// Each phase ring has exactly the handles of module-faces.md's table:
-/// Phase Shift's Offset, on one axis, and none on the others.
+/// Phase Shift's Offset and Euclidean Rhythm's Rotation, each on one axis,
+/// and none on the others.
 #[test]
 fn the_phase_rings_have_exactly_their_handles() {
     for (d, handles) in [
@@ -507,7 +509,7 @@ fn the_phase_rings_have_exactly_their_handles() {
         (&phase::FROM_CLOCK, &[]),
         (&clock::CLOCK, &[]),
         (&transport::TRANSPORT, &[]),
-        (&gate::EUCLID, &[]),
+        (&gate::EUCLID, &[param!(gate::EUCLID, "rotation")]),
     ] {
         let id = d.id;
         let (_, face) = d.face().expect("a face");
