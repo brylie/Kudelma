@@ -114,7 +114,7 @@ For each side, every frame:
     - **Between two samples a read changes the treble a little,** as every read of [delay](delay.md) does. At 48 kHz, below 1 sample it is within 1 dB up to 15 kHz. From 1 sample up it takes up to 0.6 dB at 10 kHz and 2.6 dB at 15 kHz, halfway between two samples. The dry sound of Mix has the same small loss, and the wet sound's changes as the read moves.
 12. **The base delay follows the amounts, so at rest there is none.** `B = (a_w × 3 ms + a_f × 0.05 ms) × f_s` samples, the most each part can reach. So the read, `B` plus the offset, stays between 0 and `2B`, and never runs ahead of the write.
     - **At Wow and Flutter 0 the module adds no delay.** `B` and the offset are 0, the read is the sample just written, and the dry path's read is the input itself. A patch that uses Tape only for saturation or hiss, beside its dry signal, has no comb filter.
-    - **Turning Wow or Flutter up from 0 adds about 3 ms, gliding.** The wobble then moves the read between 0 and about 6 ms. `B` moves with the amounts, so the sound slides later and the pitch dips while it moves: from 0 to 100% Wow, `B` moves 3 ms in 0.6 s, a 0.5% dip, and the wobble's own amount rising adds as much again. With the wobble's own movement, the read's pitch change stays within about 2% while an amount moves, and within about 1% at rest. While the sines glide to a new seed's phase ([rule 16](#seeds-state-and-safety)) it stays within 1.2%. Turning them down slides it back. The help page says so.
+    - **Turning Wow up from 0 adds up to 3 ms, gliding, and Flutter up to 0.05 ms.** At full Wow the wobble then moves the read between 0 and about 6 ms, and with Flutter alone between 0 and 0.1 ms. `B` moves with the amounts, so the sound slides later and the pitch dips while it moves: from 0 to 100% Wow, `B` moves 3 ms in 0.6 s, a 0.5% dip, and the wobble's own amount rising adds as much again. With the wobble's own movement, the read's pitch change stays within about 2% while an amount moves, and within about 1% at rest. While the sines glide to a new seed's phase ([rule 16](#seeds-state-and-safety)) it stays within 1.2%. Turning them down slides it back. The help page says so.
     - *Why:* a fixed base delay would put a comb filter on every parallel patch, even with no wobble. Where wobble is wanted, the pitch movement is the point. No module adds a fixed latency yet, and latency compensation waits for #538 ([DSP algorithms, Quality, rule 3](dsp-algorithms.md#quality)).
 
 ### Hiss
@@ -203,7 +203,7 @@ For each side, every frame:
 - [x] Two Tapes with different seeds hiss, drop out, and wow apart; with the same seed, identically. One mono sound with Wow, Flutter, and Dropouts at 100% comes out the same on both sides. (unit test)
 - [x] Two renders of one patch are bit-identical, and the output does not depend on the block size. (module test harness)
 - [x] No allocation in `process`; `tape` items in `crates/kudelma-dsp/tests/no_alloc.rs` and `src/static_checks.rs`. (unit test)
-- [x] A reference render, a help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch, on the help page. The help page says that Wow and Flutter delay the sound by up to about 3 ms, gliding. (checks)
+- [x] A reference render, a help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch, on the help page. The help page says that Wow delays the sound by up to about 3 ms and Flutter by far less, gliding. (checks)
 
 ## Out of scope
 
