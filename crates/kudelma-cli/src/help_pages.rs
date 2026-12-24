@@ -513,6 +513,13 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
         // A step grid: its slot, and its lanes in order.
         WidgetKind::Grid { spec } => {
             let slot = slot(d, w.bind());
+            if matches!(spec.layout, kudelma_core::GridLayout::Bars { .. }) {
+                let one = match spec.unit {
+                    kudelma_core::GridUnit::Step => "step",
+                    kudelma_core::GridUnit::Partial => "partial",
+                };
+                return format!("Level bars: {slot}, a bar for each {one}, drawn with a drag");
+            }
             let lanes: Vec<&str> = spec.lanes.iter().map(|lane| lane.label).collect();
             format!("Step grid: {slot}, lanes {}", cell(&lanes.join(", ")))
         }

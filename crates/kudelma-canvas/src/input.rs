@@ -79,13 +79,13 @@ pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCe
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use grid_input::{
-    BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, KEYS_LEARN_HINT,
-    VALUE_HINT, VALUE_SCROLL_HINT,
+    BARS_GRAB_HINT, BARS_HINT, BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT,
+    KEYS_LEARN_HINT, VALUE_HINT, VALUE_SCROLL_HINT, bar_step,
 };
 pub use grid_keys::{
     BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,
 };
-pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP, SCROLLS_TAIL, THUMB_HOVER};
+pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_STEP, SCROLLS_TAIL};
 pub use icons::{
     BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,
 };

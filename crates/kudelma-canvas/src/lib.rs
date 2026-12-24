@@ -73,9 +73,11 @@ pub use curve_view::{
     flag_places,
 };
 pub use data_view::{
-    BAR_ARROW, BAR_UNITS, BLOCK_STEPS, BarPart, BarParts, CELL_UNITS, CHORD_LISTS_HINT, ChordMark, DataViews, GridCell,
-    GridData, GridLaneView, GridLayout, GridNotes, GridPlace, GridView, LABEL_UNITS, LaneForm, NOTES_ACROSS, NoteSet,
-    ROOT_WORD, chord_prompt, chord_text_room, step_number,
+    BAR_ARROW, BAR_NOT_A_NUMBER, BAR_STEP, BAR_UNITS, BARS_DB, BLOCK_STEPS, BarPart, BarParts, CELL_UNITS,
+    CHORD_LISTS_HINT, ChordMark, DataViews, GridCell, GridData, GridLaneView, GridLayout, GridNotes, GridPlace,
+    GridUnit, GridView, LABEL_UNITS, LaneForm, NOTES_ACROSS, NoteSet, ROOT_WORD, bar_decibels, bar_field_text,
+    bar_field_value, bar_gain, bar_height, bar_height_at, bar_says, bar_words, chord_prompt, chord_text_room,
+    step_number,
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::bar::{BarLive, BarPicture};
@@ -97,8 +99,8 @@ pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
 pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{
-    ARROW_WAIT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP,
-    SCROLLS_TAIL, THUMB_HOVER, VALUE_SCROLL_HINT,
+    ARROW_WAIT, BARS_GRAB_HINT, BARS_HINT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP,
+    SCROLL_STEP, SCROLLS_TAIL, VALUE_SCROLL_HINT, bar_step,
 };
 pub use input::{
     BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,

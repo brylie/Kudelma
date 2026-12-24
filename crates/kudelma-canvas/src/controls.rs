@@ -19,6 +19,7 @@ pub(crate) mod dashes;
 mod face_live;
 mod meter;
 mod range_cell;
+mod sounding;
 mod xy;
 
 pub(crate) use meter::meter_fill;
@@ -393,6 +394,9 @@ pub struct PanelValues {
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
     grid_playing: std::collections::BTreeMap<(u32, usize), GridPlaying>,
+    /// The level each bar of a bars grid sounds at, for the overlay, as for
+    /// the playing steps.
+    grid_sounding: std::collections::BTreeMap<(u32, usize), Vec<f32>>,
     /// Each curve's live position, from 0 to 1 across its time axis, for
     /// the overlay, as for the number lines (panel-widgets.md, Curve, Live
     /// position).
@@ -448,6 +452,7 @@ impl PanelValues {
             bar_live: HashMap::new(),
             lamps_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
+            grid_sounding: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
             marks: 0,
             playing: 0,
