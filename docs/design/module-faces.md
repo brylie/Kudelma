@@ -902,7 +902,8 @@ A light may stand beside one output's jack (`Widget::light(..).beside(port)`) in
 - **Exposed.** It stays exposable. On a surface there is no jack, so it draws as an ordinary 3 × 3 light ([sub-patches](sub-patches.md#exposing)).
 - **Screen reader.** Its name is the port's, as "Wrap", and its value is "fired" or "off" for a trigger, "on" or "off" for a level.
 - **Flashing.** A lamp is a small area, as Phase Trigger's is (WCAG 2.2, SC 2.3.1). Even three lamps lit together are about 1,200 px², far under the 21,824 px² the criterion counts at a typical view.
-- **Built for** Memory's Out (`state`, a level), the Counter's Wrap (`wrapped`, a trigger), and State Machine's Changed (`changed`, a trigger). Each panel loses the widget it held, and is laid out again with its rows centred.
+- **Built for** Memory's Out (`state`, a level), the Counter's Wrap (`wrapped`, a trigger), and State Machine's Changed (`changed`, a trigger); and, with batch 7b, the trigger lamps of Clock and Clock Divide (Trigger), Quantise to Clock (Trigger, while Waiting stays on the panel), the Start and Reset Hub (Start, Stop, Reset), Repeater (Trigger), Span Phase (Trigger), Coupled Phases (Fire 1 to Fire 4, one lamp per jack, since each is its own output), Swept Sine (Done), Bounce (Bounce), Voronoi Field (Cross), Attractor and Iterated Map (Step), and Escape-Time Fractal (Escape); and the level lamps of Clock to Phase (Running) and the hub's Run, which has its own `run` display. Each panel loses the widget it held, and is laid out again with its rows centred. Span Phase's panel is 2 units wider, so "Bar number" is not cut beside the lamp.
+- **A light that stays on the panel.** A light that does not say "this output is on now" keeps its own place: Quantise to Clock's Waiting, as no output is high while an event waits, and Audio In's Active, whose output is audio.
 
 ### The Waveform face
 
@@ -1071,10 +1072,14 @@ A lamp beside one jack, with batch 7 of the module overhaul (Agreed):
 
 - [x] The registry accepts a light beside an output's jack, gives it no panel room, and refuses one on a widget that is not a light, on an input or a missing port, on a port a lamp column covers, and a second lamp on one port (`a_light_beside_an_output_passes_and_takes_no_room`, `only_a_light_stands_beside_a_jack`, `a_light_stands_beside_an_output_only`, `a_covered_or_doubled_port_has_no_lamp`).
 - [x] The lamp is one cell on its port's row, left of the jack, with its slot drawn while dark and its fill in the light colour; every output label on that side moves in by the cell and the word gap (`a_port_lamp_is_a_slot_and_its_fill`, `a_lamp_stands_beside_its_jack_and_moves_the_labels_in`).
-- [x] Its hover text is the light's own, with no caption, and its spoken value names the port: "Out: on", "Wrap: fired", "Wrap: off" (`meters_and_lights_show_labels_and_descriptions`, `lights_and_meters_say_their_value`).
+- [x] Its hover text is its port's label and description, with no caption, and its spoken value names the port: "Out: on", "Wrap: fired", "Wrap: off", "Trigger: fired" (`meters_and_lights_show_labels_and_descriptions`, `lights_and_meters_say_their_value`). A lamp draws no caption text at all (`no_focus_ring_covers_a_letter`).
+- [x] Where the jack's hit disc and the lamp's target overlap, a press takes the port, for every jack shape where they overlap; elsewhere on the lamp the press is the tile's (`the_jack_wins_over_its_lamp`).
+- [x] A hidden lamp beside a jack does not widen the output column, so the app's tile size and the canvas's column agree (`a_hidden_lamp_does_not_widen_the_outputs`).
 - [x] Its pointer target is at least 24 px each way and belongs to the tile, as a light's does, so the port's row does not take a press on it (`every_pointer_target_is_at_least_24_px`, `the_snapshot_names_what_the_pointer_is_on_and_does`).
 - [x] No built-in label is cut by the lamp at 100%; State Machine's output column grows by 2 grid units, and its Changed lamp stands in the same line as its gate lamp column (`no_built_in_tile_text_is_cut_or_overlaps`, `a_port_lamp_widens_the_output_column_by_whole_units`, `state_machines_lamps_stand_in_one_line`).
 - [x] Checked by eye on the sheets: Memory, the Counter, and State Machine at normal size, lit and dark, with a long label cut short, and at Reduced zoom (module designer, ready, 2026-12-22).
+- [x] The batch 7b panels: each module in the Built for list has its lamp beside the named jack and no light left on the panel, and the hub has four lamps with a `run` display (`panels_follow_the_spec`); no built-in label is cut at 100% (`no_built_in_tile_text_is_cut_or_overlaps`).
+- [ ] Checked by eye on the batch 7b sheets: Clock with its face, Coupled Phases, the Start and Reset Hub, and each tile that changed, lit and dark, and at Reduced zoom (module designer).
 
 The taps face, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed):
 
