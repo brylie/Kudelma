@@ -37,11 +37,13 @@
 pub mod lists;
 mod quiet;
 mod reference;
+mod render;
 mod signal;
 mod temp_dir;
 
 pub use quiet::{assert_no_blocking, can_check_blocking};
 pub use reference::{UPDATE_VAR, check_channels};
+pub use render::Render;
 pub use signal::Signal;
 pub use temp_dir::TempDir;
 
@@ -835,18 +837,36 @@ impl Harness {
             );
         }
         let mut outputs = vec![vec![0.0; frames]; self.output_layout(None).channels()];
-        self.run_span(module, block, inputs, connected, 0..frames, &mut outputs);
-        Render {
+        let mut displays = [
+            vec![0.0; descriptor.displays.len()],
+            vec![0.0; descriptor.displays.len()],
+        ];
+        self.run_span(
+            module,
+            block,
+            inputs,
+            connected,
+            0..frames,
+            SpanOut {
+                outputs: &mut outputs,
+                seen: Some(&mut displays),
+            },
+        );
+        Render::new(
             descriptor,
-            sample_rate: self.sample_rate,
+            self.sample_rate,
             outputs,
-            layout: self.output_layout(None),
-        }
+            self.output_layout(None),
+            displays,
+        )
     }
 
     /// Runs `module` over the frames in `span` of the render, in blocks of
     /// `block` frames, with the inputs, MIDI, and transport of those frames.
-    /// Writes the same frames of `outputs`.
+    /// Writes the same frames of `outputs`. With `seen`, it takes the
+    /// module's display values after each block, as the engine does, and
+    /// keeps the highest each one published in `seen[0]` and the last in
+    /// `seen[1]`.
     fn run_span(
         &self,
         module: &mut dyn Module,
@@ -854,8 +874,9 @@ impl Harness {
         inputs: &[Vec<f32>],
         connected: &[bool],
         span: std::ops::Range<usize>,
-        outputs: &mut [Vec<f32>],
+        out: SpanOut<'_>,
     ) {
+        let SpanOut { outputs, mut seen } = out;
         let transport = self.transport_spans();
         let params = self.scheduled_params();
         let tables = self.tables();
@@ -985,6 +1006,13 @@ impl Harness {
                     .with_scale(&tables, &[]);
                 runner.run_with_context_at(module, &ctx, start, &whole_inputs, connected, &mut whole_outputs);
             }
+            if let Some([highest, last]) = seen.as_deref_mut() {
+                let published = &mut last[..];
+                module.displays(published);
+                for (highest, &value) in highest.iter_mut().zip(published.iter()) {
+                    *highest = highest.max(value);
+                }
+            }
             start = end;
         }
     }
@@ -1007,7 +1035,17 @@ impl Harness {
         let outputs = || vec![vec![0.0; frames]; self.output_layout(None).channels()];
         let mut running = self.build();
         let mut first = outputs();
-        self.run_span(running.as_mut(), block, &inputs, &connected, 0..at, &mut first);
+        self.run_span(
+            running.as_mut(),
+            block,
+            &inputs,
+            &connected,
+            0..at,
+            SpanOut {
+                outputs: &mut first,
+                seen: None,
+            },
+        );
         let mut copy = self.build();
         let copied = copy.copy_state_from(&*running);
         // Display values are state too: a light must not lose a pending flash.
@@ -1025,8 +1063,28 @@ impl Harness {
             );
         }
         let mut second = outputs();
-        self.run_span(running.as_mut(), block, &inputs, &connected, at..frames, &mut first);
-        self.run_span(copy.as_mut(), block, &inputs, &connected, at..frames, &mut second);
+        self.run_span(
+            running.as_mut(),
+            block,
+            &inputs,
+            &connected,
+            at..frames,
+            SpanOut {
+                outputs: &mut first,
+                seen: None,
+            },
+        );
+        self.run_span(
+            copy.as_mut(),
+            block,
+            &inputs,
+            &connected,
+            at..frames,
+            SpanOut {
+                outputs: &mut second,
+                seen: None,
+            },
+        );
         let from = |outputs: Vec<Vec<f32>>| outputs.into_iter().map(|o| o[at..].to_vec()).collect();
         (copied, from(first), from(second))
     }
@@ -1436,73 +1494,13 @@ fn default_signal(default: PortDefault, transport: &[TransportSpan], frames: usi
     }
 }
 
-/// The outputs of one render.
-pub struct Render {
-    descriptor: &'static ModuleDescriptor,
-    sample_rate: f32,
-    outputs: Vec<Vec<f32>>,
-    layout: testing::BundleLayout,
-}
-
-impl Render {
-    /// Output `key`. Panics if the key is of another module type.
-    #[track_caller]
-    pub fn output(&self, key: OutputKey) -> &[f32] {
-        &self.outputs[self.own(key)]
-    }
-
-    /// One zero-based voice and side of output bundle `key`.
-    #[track_caller]
-    pub fn voice_output(&self, key: OutputKey, voice: usize, side: usize) -> &[f32] {
-        &self.outputs[self.layout.index(self.own(key), voice, side)]
-    }
-
-    /// The index of output `key`, after checking that it is of the module
-    /// that was rendered (ADR-0080).
-    #[track_caller]
-    fn own(&self, key: OutputKey) -> usize {
-        assert!(
-            key.is_of(self.descriptor),
-            "{}: the output key belongs to `{}`, not to the module rendered",
-            self.descriptor.id,
-            key.descriptor().id
-        );
-        key.index()
-    }
-
-    /// Primary outputs in descriptor order, followed by extra voices/sides
-    /// grouped by port. Use `voice_output` to address a particular channel.
-    pub fn outputs(&self) -> &[Vec<f32>] {
-        &self.outputs
-    }
-
-    /// Length in frames.
-    pub fn frames(&self) -> usize {
-        self.outputs.first().map_or(0, Vec::len)
-    }
-
-    /// Sample rate in Hz.
-    pub fn sample_rate(&self) -> f32 {
-        self.sample_rate
-    }
-
-    #[track_caller]
-    fn assert_finite(&self, block: usize) {
-        for (port, output) in self.outputs.iter().enumerate() {
-            if let Some(frame) = output.iter().position(|value| !value.is_finite()) {
-                panic!(
-                    "{}: output `{}` is {} at frame {frame} (block size {block})",
-                    self.descriptor.id,
-                    self.descriptor
-                        .outputs
-                        .get(port)
-                        .map_or("bundle channel", |port| port.name),
-                    output[frame]
-                );
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests;
+
+/// Where `Harness::run_span` writes: the outputs, and with `seen`, the
+/// highest and the last value each display published, taken after each
+/// block as the engine takes them.
+struct SpanOut<'a> {
+    outputs: &'a mut [Vec<f32>],
+    seen: Option<&'a mut [Vec<f32>; 2]>,
+}

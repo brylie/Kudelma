@@ -56,7 +56,7 @@ fn a_control_edit_needs_its_exact_text() {
     alternative(&mut report, &changed, &sound, &json!({})).unwrap();
     assert_eq!(
         report.info["skipped"],
-        json!(["Lower güiro · patch changed, review the control edit"])
+        json!(["Lower shaker · patch changed, review the control edit"])
     );
     assert!(report.cases.is_empty());
 }
@@ -68,7 +68,7 @@ fn the_library_patches_hold_the_text_to_edit() {
     let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     for (file, text) in [
         ("six-bowed-strings-one-tune.ron", "\"instrument\": \"Violin\""),
-        ("shaken-groove.ron", "\"level3\": 0.333"),
+        ("shaken-groove.ron", "\"level3\": 0.8"),
     ] {
         let patch = std::fs::read_to_string(library.join(file)).unwrap();
         assert_eq!(patch.matches(text).count(), 1, "{file}");

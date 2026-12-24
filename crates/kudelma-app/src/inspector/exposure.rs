@@ -17,6 +17,80 @@ use kudelma_patch::{Hierarchy, ItemRef, Tile};
 #[cfg(test)]
 mod tests;
 
+/// A crossing grid's name where its panel gives it no caption.
+const GRID_NAME: &str = "Crossings";
+
+/// Why the buttons of a whole grid's part are off on its sub-patch tile
+/// (sub-patches.md, Exposing a whole crossing grid).
+pub(crate) const PART_OF_GRID: &str = "Part of a crossing grid";
+
+/// Why a crossing's own Expose is off while its whole grid is exposed.
+pub(crate) const EXPOSED_WITH_GRID: &str = "Exposed with its crossing grid";
+
+/// The label of a sub-patch tile's row for its surface item `exposed`: its
+/// name, or for a part of a whole grid the grid's name and `label`, the
+/// crossing's own, as "Routing: In 1 to out 2".
+pub(super) fn surface_label(exposed: &kudelma_patch::Exposed, label: &str) -> String {
+    match &exposed.grid {
+        Some(grid) => format!("{}: {label}", grid.name),
+        None => exposed.name.clone(),
+    }
+}
+
+/// Why the Expose or Unexpose button `row` of the item `param` of `tile` is
+/// off, when a whole grid has the item: on the tile's own surface, or on
+/// the surface that exposes it further out. A grid's parts go with it,
+/// never alone (sub-patches.md, Exposing a whole crossing grid).
+fn grid_off(hierarchy: &Hierarchy, tile: u32, param: &str, row: &ExposureRow) -> Option<&'static str> {
+    let part = |instance: u32, name: &str| {
+        let item = hierarchy.exposed_index(ModuleId(instance), name)?;
+        hierarchy.exposed_item(ModuleId(instance), item)?.grid.as_ref()
+    };
+    if part(tile, param).is_some() {
+        return Some(PART_OF_GRID);
+    }
+    let further = row.name.as_deref().and_then(|name| part(row.module, name));
+    further.map(|_| EXPOSED_WITH_GRID)
+}
+
+/// What the inspector of the sub-patch tile `instance` says of the whole
+/// crossing grids on its surface: the tile does not draw them, and their
+/// values are its rows.
+pub(super) fn grid_note(hierarchy: &Hierarchy, instance: ModuleId) -> Option<String> {
+    let mut names: Vec<&str> = Vec::new();
+    for grid in hierarchy.exposed_items(instance).filter_map(|(_, e)| e.grid.as_ref()) {
+        if !names.contains(&grid.name.as_str()) {
+            names.push(&grid.name);
+        }
+    }
+    match names.as_slice() {
+        [] => None,
+        [one] => Some(format!(
+            "{one} is a crossing grid. The tile does not draw it. Its values still play."
+        )),
+        [rest @ .., last] => Some(format!(
+            "{} and {last} are crossing grids. The tile does not draw them. Their values still play.",
+            rest.join(", ")
+        )),
+    }
+}
+
+impl App {
+    /// The Expose or Unexpose button of a row: for `param` of the tile
+    /// `tile` (a module's parameter, or a sub-patch tile's surface item
+    /// named `param`), where `index` is what the button's message names. At
+    /// the top level it acts on the front panel.
+    pub(super) fn exposure_row(&self, tile: u32, index: usize, param: &str) -> Option<ExposureRow> {
+        let mut row = self.item_exposure(tile, index, &ItemRef::param(param))?;
+        row.off = row.off.or_else(|| grid_off(&self.session.hierarchy, tile, param, &row));
+        Some(row)
+    }
+}
+
+/// Why a crossing grid's Expose is off, and what works instead.
+pub(crate) const GRID_NOT_YET: &str =
+    "A crossing grid can't be exposed yet. Expose one crossing from its row in the inspector";
+
 /// Expose or Unexpose for one widget, on one surface: one button for each
 /// item the widget shows, so two for an XY pad or a range.
 #[derive(Debug, Clone, PartialEq)]
@@ -109,6 +183,11 @@ impl App {
         let Some(w) = d.panel.widgets.get(widget) else {
             return Vec::new();
         };
+        // A crossing grid is exposed whole or not at all, never as its
+        // first level (sub-patches.md, Exposing a whole crossing grid).
+        if w.crossing_spec().is_some() {
+            return self.grid_exposure(tile, w.caption.filter(|c| !c.is_empty()).unwrap_or(GRID_NAME));
+        }
         let rows = if let Some(main) = d.control_param(w, &node.params) {
             let second = w.second().and_then(|name| d.param_index(name));
             // A transient parameter has no row, so it cannot be exposed
@@ -158,6 +237,22 @@ impl App {
                 }]
             })
             .unwrap_or_default()
+    }
+
+    /// The grid's Expose, named for it and off, with the reason and the way
+    /// that works: one crossing from its own row. A tile with no surface
+    /// around it has none.
+    fn grid_exposure(&self, tile: u32, name: &str) -> Vec<WidgetExposure> {
+        let Some(mut row) = self.item_exposure(tile, 0, &ItemRef::param(name)) else {
+            return Vec::new();
+        };
+        row.name = None;
+        row.off = Some(GRID_NOT_YET);
+        vec![WidgetExposure {
+            rows: vec![row],
+            own: false,
+            named: Some(name.to_string()),
+        }]
     }
 
     /// [`App::widget_exposures`] for a widget on a sub-patch tile's surface:

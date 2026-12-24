@@ -4,9 +4,9 @@
 
 use kudelma_core::signal::trigger;
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor,
+    BlockFlag, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor,
     ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
-    SignalType, TriggerFlag, Widget, param_index,
+    SignalType, Widget, param_index,
 };
 use kudelma_dsp::systems::escape_time::{EscapeTime as Orbit, Set};
 
@@ -264,7 +264,7 @@ struct EscapeTimeFractal {
     params: [f32; 8],
     sample_rate: f32,
     /// Whether an orbit escaped since the light last read it.
-    escaped: TriggerFlag,
+    escaped: BlockFlag,
     /// The last frame's Count, for the readout.
     count: f32,
 }
@@ -287,7 +287,7 @@ impl EscapeTimeFractal {
             orbit: Orbit::new(),
             params: core::array::from_fn(|i| ESCAPE_TIME.params[i].default),
             sample_rate: config.sample_rate,
-            escaped: TriggerFlag::default(),
+            escaped: BlockFlag::default(),
             count: 0.0,
         }
     }

@@ -15,6 +15,7 @@ fn settled(names: &[&str], panel: &str) -> (DesignedPanel, Vec<PanelItem>) {
             module: id,
             item: ItemRef::param("cutoff"),
             range: None,
+            grid: None,
         });
     }
     definition.panel = Some(ron::from_str(panel).expect("the panel reads"));

@@ -1,5 +1,5 @@
-//! The shaken and scraped instruments of `kudelma-dsp`, in the lab: maracas,
-//! shaker, tambourine, sleigh bells, and güiro.
+//! The shaken instruments of `kudelma-dsp`, in the lab: maracas, shaker,
+//! tambourine, and sleigh bells.
 
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use kudelma_dsp::shaken::{self, Instrument as Which, Settings, Shaken};
@@ -29,15 +29,6 @@ const MARACAS_CONTROLS: [Control; 6] = controls(Which::Maracas);
 const SHAKER_CONTROLS: [Control; 6] = controls(Which::Shaker);
 const TAMBOURINE_CONTROLS: [Control; 6] = controls(Which::Tambourine);
 const SLEIGH_BELLS_CONTROLS: [Control; 6] = controls(Which::SleighBells);
-const GUIRO_CONTROLS: [Control; 6] = [
-    Control::new("hand", "Where the stick is", "%", [-100.0, 100.0], 0.0),
-    Control::new("notches", "Distance between notches", "mm", [2.0, 12.0], 5.0).ratio(),
-    Control::new("stroke", "Speed of a stroke", "m/s", [0.1, 2.0], 0.6).ratio(),
-    Control::new("size", "Size", "x", [0.6, 1.6], 1.0).ratio(),
-    Control::new("ring", "Ring", "x", [0.3, 3.0], 1.0).ratio(),
-    Control::new("hardness", "Hardness", "%", [0.0, 100.0], 50.0),
-];
-
 /// One line of the catalogue.
 macro_rules! entry {
     ($id:literal, $name:literal, $source:expr, $controls:ident, $which:expr) => {
@@ -75,15 +66,6 @@ pub const SLEIGH_BELLS_ENTRY: Entry = entry!(
     SLEIGH_BELLS_CONTROLS,
     Which::SleighBells
 );
-/// The güiro's.
-pub const GUIRO_ENTRY: Entry = entry!(
-    "guiro",
-    "Güiro",
-    "A stick knocked once by each notch, and its loudness: K. van den Doel et al., SIGGRAPH, 2001; regions of its modes from S. Lakatos et al., ARLO, 2000",
-    GUIRO_CONTROLS,
-    Which::Guiro
-);
-
 /// The seed of the hits in the lab.
 const SEED: u32 = 88_172_645;
 
@@ -106,25 +88,14 @@ impl Played {
 impl Instrument for Played {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [hand, first, second, size, ring, hardness] = play.settings();
-        let usual = Settings {
+        let [hand, beads, settling, size, ring, hardness] = play.settings();
+        let settings = Settings {
+            instrument: self.which,
+            beads: beads / 100.0,
+            settling,
             size,
             ring,
             hardness: hardness / 100.0,
-            ..Settings::usual(self.which)
-        };
-        let settings = if self.which.is_scraped() {
-            Settings {
-                notches: first * 0.001,
-                stroke: second,
-                ..usual
-            }
-        } else {
-            Settings {
-                beads: first / 100.0,
-                settling: second,
-                ..usual
-            }
         };
         let play = shaken::Play {
             hand: hand / 100.0,

@@ -19,6 +19,7 @@ static PARAMS: [ParamSpec; 5] = [level("a"), level("b"), mute("mute_a"), mute("m
 /// One row, the fixture's `in`, by its two outputs.
 const fn spec(cells: &'static [Crossing]) -> CrossingSpec {
     CrossingSpec {
+        key: "crossings",
         rows: &["in"],
         columns: &["low", "high"],
         cells,
@@ -186,4 +187,24 @@ fn the_registry_refuses_turns_that_name_no_display() {
         ..spec(&CELLS)
     };
     assert!(check(&TURNED).unwrap_err().contains("turns name a display"));
+}
+
+/// A grid needs a key, and no two grids of one panel share one.
+#[test]
+fn the_registry_refuses_a_grid_with_no_key() {
+    static CELLS: [Crossing; 2] = [
+        Crossing {
+            level: "a",
+            mute: "mute_a",
+        },
+        Crossing {
+            level: "b",
+            mute: "mute_b",
+        },
+    ];
+    static NO_KEY: CrossingSpec = CrossingSpec {
+        key: "",
+        ..spec(&CELLS)
+    };
+    assert!(check(&NO_KEY).unwrap_err().contains("needs a key"));
 }

@@ -3,7 +3,7 @@
 use super::*;
 use crate::faces::tests::one;
 use kudelma_core::{ModuleDescriptor, ParamKey, param};
-use kudelma_modules::acoustic::{BARS_AND_BELLS, BOWED_STRING, PLUCKED_STRING, SHAKER_AND_SCRAPER, STRING_SECTION};
+use kudelma_modules::acoustic::{BARS_AND_BELLS, BOWED_STRING, PLUCKED_STRING, SHAKER, STRING_SECTION};
 
 /// What the face says and draws for instrument `index`.
 fn shown(index: f32, now: BodyNow, voices: u32) -> FaceValue {
@@ -136,7 +136,7 @@ fn a_note_moves_the_body() {
 /// light thread sends is a little above 0.
 #[test]
 fn settled_beads_are_at_rest() {
-    let mut patch = crate::module_view::hollow(&SHAKER_AND_SCRAPER);
+    let mut patch = crate::module_view::hollow(&SHAKER);
     crate::module_view::sources::hold(&mut patch, "gate", 1.0);
     let mut app = opened(patch);
     let mut tracker = crate::lights::Tracker::default();
@@ -157,26 +157,24 @@ fn only_a_handle_has_a_readout_row() {
         values[module.param_index("instrument").expect("a list")] = instrument;
         crate::faces::view(module, face, 12, 6, &values).readout_rows
     };
-    assert_eq!(rows(&SHAKER_AND_SCRAPER, 0.0), 0);
+    assert_eq!(rows(&SHAKER, 0.0), 0);
     assert_eq!(rows(&BARS_AND_BELLS, 0.0), 1, "a marimba");
     assert_eq!(rows(&BARS_AND_BELLS, 4.0), 0, "tubular bells");
 }
 
-/// A shaker tells how long its beads take to settle, and a scraper how long its
-/// stroke is.
+/// A shaker tells how long its beads take to settle.
 #[test]
 fn the_word_before_the_time_suits_the_instrument() {
-    let list = param!(SHAKER_AND_SCRAPER, "instrument");
+    let list = param!(SHAKER, "instrument");
     let line = |index: f32, rings: f32| {
         let now = BodyNow {
             rings,
             ..BodyNow::default()
         };
-        shown_on(&SHAKER_AND_SCRAPER, list, index, now, 1).line
+        shown_on(&SHAKER, list, index, now, 1).line
     };
-    let (shaken, scraped) = (line(0.0, 0.14), line(4.0, 0.417));
+    let shaken = line(0.0, 0.14);
     assert!(shaken.contains("Settles 140 ms."), "{shaken}");
-    assert!(scraped.contains("Stroke 417 ms."), "{scraped}");
 }
 
 /// A bowed string tells how long its bow lasts, and one word when that matters

@@ -7,7 +7,7 @@ Priorities: **Must**, **Should**, **Could**, **Won't (now)**. Phases refer to th
 - M2 Encapsulation and polyphony
 - M2.5 Design system (one style definition, applied to the app and the built modules)
 - M3 Living systems (a module baseline first, ready for the stage, then loopers, groups, logic, scenes, sequencers, and the module catalogue)
-- M3.5 Studio and polish (studio processing modules, readable and findable patches, and measuring)
+- M3.5 Studio and polish (performance mode, presets, and set lists, studio processing modules, readable and findable patches, and measuring)
 - M4 Sharing and ecosystem
 - Later: not scheduled. Plugin and standalone export, and the web target. Revisit after M3.
 
@@ -182,13 +182,13 @@ Live performance is the top priority after the core patcher works.
 
 | ID | Requirement | Priority | Phase | Rationale |
 |---|---|---|---|---|
-| FR-PERF-01 | Performance mode: shows only the panel, locks editing, uses large controls. | Must | M3 | Prevents accidental edits on stage. |
-| FR-PERF-02 | Presets (snapshots of parameter values) with click-free switching. | Must | M3 | Song changes during a set. |
+| FR-PERF-01 | Performance mode: shows only the panel, locks editing, uses large controls. | Must | M3.5 | Prevents accidental edits on stage. |
+| FR-PERF-02 | Presets (snapshots of parameter values) with click-free switching. | Must | M3.5 | Song changes during a set. |
 | FR-PERF-03 | Preset morphing between two snapshots. | Could | M4 | Expressive performance tool. |
 | FR-PERF-04 | CPU load meter and dropout counter visible at all times. | Must | M1 | Performers need warning before problems become audible. |
 | FR-PERF-05 | A "panic" action silences all voices and resets stuck notes immediately. Mappable to a MIDI control. | Must | M1 | Stuck notes happen on stage. Recovery must be one press. |
-| FR-PERF-06 | A set list: an ordered list of patches and presets. Switching between them is click-free and loads in the background. | Should | M3 | A live set uses several instruments. |
-| FR-PERF-07 | Several patches can run at once (layers or splits across the keyboard). | Should | M3 | Common live setup, for example bass on the left hand and pad on the right. |
+| FR-PERF-06 | A set list: an ordered list of patches and presets. Switching between them is click-free and loads in the background. | Should | M3.5 | A live set uses several instruments. |
+| FR-PERF-07 | Several patches can run at once (layers or splits across the keyboard). | Should | M3.5 | Common live setup, for example bass on the left hand and pad on the right. |
 | FR-PERF-08 | The final output passes a safety stage (DC blocker, limiter below full scale, fade-in) that is on by default and adds no latency by default. The player can choose a cleaner mode with a little latency, or turn it off ([output safety](../design/output-safety.md)). | Should | M1 | Patching anything to anything makes DC, full-scale noise, and sudden jumps easy to create by accident, often on stage through a PA. |
 
 ## 11. MIDI and control input (`MIDI`)

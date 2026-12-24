@@ -20,6 +20,8 @@ use kudelma_ui::paint::Relief;
 use kudelma_ui::{Align, Element, Length, NumberBox, Padding, Select, SelectStyle, Slider};
 use kudelma_ui_core::{Color, IdKey, UiId};
 
+mod notes;
+
 /// The colours and looks the rows are painted in, from the style tokens.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Looks {
@@ -1520,14 +1522,7 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
         parts.push(button("reset_clip", "Reset clip", "Reset clip", ButtonRole::Secondary));
     }
     parts.extend(mode_rows(s, looks));
-    if s.params.is_empty() && s.displays.is_empty() {
-        const NOTHING: &str = "Nothing exposed. Open it and press the pin of a parameter or a display.";
-        parts.push(
-            body(NOTHING, looks.quiet)
-                .key("nothing_exposed")
-                .access(Access::label(NOTHING)),
-        );
-    }
+    parts.extend(notes::surface_notes(s, looks));
     if !s.params.is_empty() {
         let pins = s
             .params

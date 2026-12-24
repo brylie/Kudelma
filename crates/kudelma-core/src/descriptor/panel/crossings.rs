@@ -17,6 +17,10 @@ pub struct Crossing {
 /// each place where a row meets a column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CrossingSpec {
+    /// The grid's key: what a patch file names when it exposes the whole
+    /// grid (sub-patches.md, Exposing a whole crossing grid). Stable, as a
+    /// parameter's name is, and unique on its panel.
+    pub key: &'static str,
     /// The input of each row, by port name, from the top. Its label is the
     /// row's heading.
     pub rows: &'static [&'static str],
@@ -94,11 +98,25 @@ impl Widget {
 }
 
 impl ModuleDescriptor {
-    /// Checks a crossing grid: its rows name inputs and its columns outputs,
+    /// The crossing grid whose key is `key`, if the panel has one.
+    pub fn crossing_grid(&self, key: &str) -> Option<&'static CrossingSpec> {
+        let mut grids = self.panel.widgets.iter().filter_map(Widget::crossing_spec);
+        grids.find(|spec| spec.key == key)
+    }
+
+    /// Checks a crossing grid: it has a key no other grid of the panel has,
+    /// its rows name inputs and its columns outputs,
     /// it has one crossing for each place they meet, each level is on the
     /// decibel mapping, each mute is Off and On, and no parameter is bound
     /// twice.
     pub(super) fn check_crossings(&self, spec: &CrossingSpec) -> Result<(), &'static str> {
+        if spec.key.is_empty() {
+            return Err("a crossing grid needs a key");
+        }
+        let grids = self.panel.widgets.iter().filter_map(Widget::crossing_spec);
+        if grids.filter(|other| other.key == spec.key).count() > 1 {
+            return Err("two crossing grids on one panel have the same key");
+        }
         if spec.rows.is_empty() || spec.columns.is_empty() {
             return Err("a crossing grid needs a row and a column");
         }

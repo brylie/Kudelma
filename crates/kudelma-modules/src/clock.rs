@@ -12,8 +12,8 @@
 
 use kudelma_core::signal::{WrapDetector, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 
 /// The note lengths, in order from 0, shared by every module that offers one (ADR-0075). Each length comes straight, dotted, and
@@ -259,7 +259,7 @@ struct Clock {
     /// The gate's level on the last frame.
     gate: bool,
     /// Whether a trigger came since the light last read it.
-    fired: TriggerFlag,
+    fired: BlockFlag,
 }
 
 impl Clock {
@@ -273,7 +273,7 @@ impl Clock {
             swing: SWING_MIN,
             wrap: WrapDetector::new(),
             gate: false,
-            fired: TriggerFlag::default(),
+            fired: BlockFlag::default(),
         }
     }
 

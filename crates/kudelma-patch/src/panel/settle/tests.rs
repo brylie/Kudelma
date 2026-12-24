@@ -16,6 +16,7 @@ fn file(items: &[(&str, &ModuleDescriptor, ItemRef)], panel: &str) -> Patch {
             module: id,
             item: item.clone(),
             range: None,
+            grid: None,
         });
     }
     definition.panel = Some(ron::from_str(panel).expect("the panel reads"));
@@ -287,6 +288,7 @@ fn the_front_panel_settles_too() {
         module: 1,
         item: ItemRef::param("cutoff"),
         range: None,
+        grid: None,
     });
     patch.panel = Some(DesignedPanel::default());
     let notes = patch.settle_panels(&kudelma_modules::registry());

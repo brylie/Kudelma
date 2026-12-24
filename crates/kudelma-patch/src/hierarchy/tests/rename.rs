@@ -471,6 +471,7 @@ fn a_display_with_a_roles_name_is_renamed() {
             module,
             item: ItemRef::output("out"),
             range: None,
+            grid: None,
         });
         assert_eq!(rename(&mut hierarchy, &controller, &level, "resonance", "Ring"), "Ring");
     }

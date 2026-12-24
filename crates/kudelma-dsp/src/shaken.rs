@@ -1,5 +1,5 @@
-//! Shaken and scraped instruments: maracas, shaker, tambourine, sleigh bells,
-//! and güiro. Many small hits, each waking a few short modes.
+//! Shaken instruments: maracas, shaker, tambourine, and sleigh bells. Many
+//! small hits, each waking a few short modes.
 //!
 //! - **Loose parts.** The peas of the maracas, the jingles of the tambourine,
 //!   and the sleigh bells are each followed on their own, as they fly and
@@ -17,13 +17,9 @@
 //!   For Shaker a few grains lead the rush. The arrival curve, mode
 //!   settings and filter are our own fit to VCSL 1.2.2-RC, LShaker
 //!   Shake1D rr2 and Shake1U rr1 (2026).
-//! - **Scraped.** A stick runs over notches, and each knocks it once, as any
-//!   bump does that a thing slides over (K. van den Doel and others, *Proc.
-//!   SIGGRAPH*, 2001). So the ticks come as fast as the stick moves.
-//! - **The hand.** Moving it shakes the instrument, by how sharply it turns, or
-//!   scrapes it, by how far it goes. A gate does the same by itself. Its start is
-//!   one stroke. Its end is the lighter one back on a shaken instrument, and
-//!   stops the stick of the güiro.
+//! - **The hand.** Moving it shakes the instrument, by how sharply it turns.
+//!   A gate does the same by itself. Its start is one stroke, and its end is the
+//!   lighter one back.
 
 use crate::filter::svf;
 use crate::noise::next_white;
@@ -34,7 +30,7 @@ mod loose;
 
 use loose::{Loose, Rattle};
 
-/// Which instrument is shaken or scraped.
+/// Which instrument is shaken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instrument {
     /// A gourd with some tens of peas, each of which flies and lands.
@@ -45,19 +41,11 @@ pub enum Instrument {
     Tambourine,
     /// A dozen round bells on a strap, with a pellet in each.
     SleighBells,
-    /// A long gourd with notches, and a stick.
-    Guiro,
 }
 
 impl Instrument {
     /// Every instrument, in the order of a list.
-    pub const ALL: [Self; 5] = [
-        Self::Maracas,
-        Self::Shaker,
-        Self::Tambourine,
-        Self::SleighBells,
-        Self::Guiro,
-    ];
+    pub const ALL: [Self; 4] = [Self::Maracas, Self::Shaker, Self::Tambourine, Self::SleighBells];
 
     /// Its numbers.
     const fn kind(self) -> &'static Kind {
@@ -66,15 +54,7 @@ impl Instrument {
             Self::Shaker => &SHAKER,
             Self::Tambourine => &TAMBOURINE,
             Self::SleighBells => &SLEIGH_BELLS,
-            Self::Guiro => &GUIRO,
         }
-    }
-
-    /// Whether a stick scrapes it. The others are shaken.
-    #[inline]
-    #[must_use]
-    pub const fn is_scraped(self) -> bool {
-        matches!(self, Self::Guiro)
     }
 
     /// How many beads it usually has, from 0, the fewest, to 1, the most.
@@ -92,7 +72,7 @@ impl Instrument {
     }
 
     /// How long the beads take to settle by 60 dB, in seconds, for a `settling`
-    /// of 1 as usual. On the güiro, nothing settles.
+    /// of 1 as usual.
     #[inline]
     #[must_use]
     pub fn settles_for(self, settling: f32) -> f32 {
@@ -100,33 +80,20 @@ impl Instrument {
     }
 }
 
-/// How long a stroke along all the notches takes at `speed` metres a second, in
-/// seconds.
-#[inline]
-#[must_use]
-pub fn stroke_for(speed: f32) -> f32 {
-    LENGTH / speed
-}
-
 /// What the instrument and its player are told.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
     /// Which instrument plays. A new one plays at once, at rest.
     pub instrument: Instrument,
-    /// How many beads, from 0 to 1. Not on the güiro.
+    /// How many beads, from 0 to 1.
     pub beads: f32,
-    /// How long they go on, as a multiple of the usual time, above 0. Not on the güiro.
+    /// How long they go on, as a multiple of the usual time, above 0.
     pub settling: f32,
-    /// How far apart the notches are, in metres, above 0. On the güiro alone.
-    pub notches: f32,
-    /// How fast a gate moves the stick, in metres a second, above 0. On the güiro
-    /// alone.
-    pub stroke: f32,
     /// How large it is, as a multiple of the usual one, above 0. A bigger one is lower.
     pub size: f32,
     /// How long each hit rings, as a multiple of the usual time, above 0.
     pub ring: f32,
-    /// How hard the beads or the stick are, from 0, the dullest, to 1, the brightest.
+    /// How hard the beads are, from 0, the dullest, to 1, the brightest.
     /// 0.5 is the instrument's usual one.
     pub hardness: f32,
 }
@@ -140,8 +107,6 @@ impl Settings {
             instrument,
             beads: instrument.usual_beads(),
             settling: 1.0,
-            notches: 0.005,
-            stroke: 0.6,
             size: 1.0,
             ring: 1.0,
             hardness: 0.5,
@@ -152,7 +117,7 @@ impl Settings {
 /// What the player does in one sample.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Play {
-    /// Where the hand or the stick is, from -1 to 1.
+    /// Where the hand is, from -1 to 1.
     pub hand: f32,
     /// Whether the gate is on.
     pub gate: bool,
@@ -184,7 +149,7 @@ struct Kind {
     settle: f32,
     /// How long one stroke takes to throw the beads, in seconds.
     throw: f32,
-    /// A hand or stick that also strikes the frame or the skin.
+    /// A hand that also strikes the frame or the skin.
     thump: f32,
     /// The stroke back, as a share of the first.
     back: f32,
@@ -328,27 +293,6 @@ const SLEIGH_BELLS: Kind = Kind {
     loose: Some(&loose::BELLS),
 };
 
-/// A long gourd with notches. Modes near the two regions a listening test used
-/// for a güiro, 2.1 and 4.2 to 4.5 kHz (S. Lakatos and others, *Acoustics
-/// Research Letters Online*, 2000), and a low one for the hollow body.
-const GUIRO: Kind = Kind {
-    modes: &[
-        (2100.0, 0.02, 1.0),
-        (4350.0, 0.01, 0.6),
-        (1150.0, 0.03, 0.3),
-        (6900.0, 0.005, 0.25),
-    ],
-    one_each: false,
-    hits: [0.0, 0.0],
-    beads: 0.0,
-    settle: 0.1,
-    throw: 0.005,
-    thump: 0.0,
-    back: 0.0,
-    level: 0.2,
-    loose: None,
-};
-
 /// Where the modes of the skin and the rim end in [`TAMBOURINE`].
 const SKIN: usize = 3;
 
@@ -384,33 +328,13 @@ const STILL: f32 = 1e-4;
 /// The most hits in one sample.
 const MOST_HITS: usize = 8;
 
-/// How long a hand or a stick touches the skin of the tambourine, in seconds.
+/// How long a hand touches the skin of the tambourine, in seconds.
 const TOUCH: f32 = 0.002;
 
 /// How much of the difference in loudness is taken away when there are more hits,
 /// as a power of how many. Random hits add up as the root of how many ring at once, so
 /// 0.5 would take away all of it.
 const EVENED: f32 = 0.25;
-
-/// How long the notched part is, in metres: the way from one end of the hand's
-/// range to the other.
-const LENGTH: f32 = 0.25;
-
-/// The fastest a hand can scrape, in metres a second.
-const FASTEST: f32 = 2.5;
-
-/// How long the stick takes to gather speed, in seconds.
-const STARTS: f32 = 0.012;
-
-/// Knocks in a second at which each is as loud as set: a middle stroke over
-/// middle notches.
-const KNOCKS: f32 = 120.0;
-
-/// How hard the hand alone presses the stick, compared with a full stroke.
-const HAND_PRESSES: f32 = 0.5;
-
-/// The speed of the stick that the face shows as a full one, in metres a second.
-const FULL_SCRAPE: f32 = 0.6;
 
 /// `value`, or 0 when it is far too small to matter, so that nothing fades into
 /// numbers the processor is slow with.
@@ -443,7 +367,7 @@ fn evens(usual: f32, often: f32, ring: f32) -> f32 {
     (usual / often.max(1.0)).powf(EVENED) / ring.max(1.0).sqrt()
 }
 
-/// One shaken or scraped instrument and the hand that plays it.
+/// One shaken instrument and the hand that plays it.
 ///
 /// ```
 /// use kudelma_dsp::shaken::{Instrument, Play, Settings, Shaken};
@@ -472,7 +396,6 @@ pub struct Shaken {
     beads: Beads,
     flight: Flight,
     loose: Loose,
-    stick: Stick,
     /// What strikes the skin of the tambourine.
     thump: Mallet,
     parting: Parting,
@@ -547,33 +470,6 @@ impl Beads {
     }
 }
 
-/// The stick of a scraped instrument.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Stick {
-    /// Where it is between two notches, from 0 to 1.
-    passed: f32,
-    /// How far the gate's own stroke can still go, in metres.
-    left: f32,
-    /// The speed of that stroke now, in metres a second.
-    speed: f32,
-    starts: f32,
-    /// How fast it goes over the notches in all, in metres a second.
-    moves: f32,
-}
-
-impl Stick {
-    /// A stick that rests between two notches.
-    fn new(rate: f32) -> Self {
-        Self {
-            passed: 0.5,
-            left: 0.0,
-            speed: 0.0,
-            starts: per_sample(STARTS, rate),
-            moves: 0.0,
-        }
-    }
-}
-
 impl Shaken {
     /// Maracas at rest, at a sample rate above 0. `seed`, which is not 0, picks
     /// the hits.
@@ -595,7 +491,6 @@ impl Shaken {
             beads: Beads::new(instrument.kind(), rate),
             flight: Flight::new(rate),
             loose: Loose::new(instrument.kind().loose.unwrap_or(&loose::JINGLES), rate),
-            stick: Stick::new(rate),
             thump: Mallet::new(),
             parting: Parting::new(rate),
         }
@@ -614,28 +509,18 @@ impl Shaken {
         self.seed = seed;
     }
 
-    /// How hard it plays now, from 0 at rest to 1: the energy of the beads, or
-    /// the speed of the stick.
+    /// How hard it plays now, from 0 at rest to 1: the energy of the beads.
     #[inline]
     #[must_use]
     pub fn swing(&self) -> f32 {
-        if self.instrument.is_scraped() {
-            (self.stick.moves / FULL_SCRAPE).min(1.0)
-        } else {
-            self.beads.energy
-        }
+        self.beads.energy
     }
 
-    /// Where the hand or the stick is, from 0 at the left to 1 at the right. A
-    /// gate's own stroke goes from the left to the right.
+    /// Where the hand is, from 0 at the left to 1 at the right.
     #[inline]
     #[must_use]
     pub fn place(&self) -> f32 {
-        if self.gate && self.stick.left > 0.0 {
-            1.0 - self.stick.left / LENGTH
-        } else {
-            0.5 + 0.5 * self.hand.last.unwrap_or(0.0)
-        }
+        0.5 + 0.5 * self.hand.last.unwrap_or(0.0)
     }
 
     /// Turns into `instrument`, at rest, in the same hand.
@@ -650,7 +535,6 @@ impl Shaken {
         if let Some(rattle) = instrument.kind().loose {
             self.loose = Loose::new(rattle, self.rate);
         }
-        self.stick = Stick::new(self.rate);
         self.thump = Mallet::new();
     }
 
@@ -664,13 +548,11 @@ impl Shaken {
         }
         self.wait = LOOK - 1;
         self.ring.rest();
-        if !self.instrument.is_scraped() {
-            // Beads that are still being thrown already go as fast as they will.
-            let slow = 1.0 - (self.beads.energy + self.beads.thrown).min(1.0).sqrt();
-            let size = wanted[0] * SLOW_HZ;
-            for (wake, &(hz, ..)) in self.beads.wakes.iter_mut().zip(self.instrument.kind().modes) {
-                *wake = 1.0 / (1.0 + slow * (hz / size).powi(2));
-            }
+        // Beads that are still being thrown already go as fast as they will.
+        let slow = 1.0 - (self.beads.energy + self.beads.thrown).min(1.0).sqrt();
+        let size = wanted[0] * SLOW_HZ;
+        for (wake, &(hz, ..)) in self.beads.wakes.iter_mut().zip(self.instrument.kind().modes) {
+            *wake = 1.0 / (1.0 + slow * (hz / size).powi(2));
         }
         let kind = self.instrument.kind();
         if let Some(rattle) = kind.loose {
@@ -709,9 +591,7 @@ impl Shaken {
         }
         self.look([settings.size, settings.ring, settings.hardness]);
         let mut loose = 0.0;
-        if self.instrument.is_scraped() {
-            self.scrape(settings, play);
-        } else if let Some(rattle) = self.instrument.kind().loose {
+        if let Some(rattle) = self.instrument.kind().loose {
             loose = self.rattle(rattle, settings, play);
         } else {
             self.shake(settings, play);
@@ -844,45 +724,6 @@ impl Shaken {
             self.ring.hit(k, strength * self.beads.wakes[k]);
         } else {
             (0..kind.modes.len()).for_each(|k| self.ring.hit(k, strength * self.beads.wakes[k]));
-        }
-    }
-
-    /// Draws the stick over the notches.
-    #[inline]
-    fn scrape(&mut self, settings: &Settings, play: Play) {
-        debug_assert!(settings.notches > 0.0 && settings.stroke > 0.0);
-        let stick = &mut self.stick;
-        if let Some(velocity) = play.strike {
-            stick.left = LENGTH;
-            self.velocity = velocity;
-        }
-        // The stroke goes on while the gate is on, to the end of the notches.
-        let wanted = if play.gate && stick.left > 0.0 {
-            settings.stroke
-        } else {
-            0.0
-        };
-        stick.speed = settled(stick.speed + stick.starts * (wanted - stick.speed));
-        stick.left -= stick.speed / self.rate;
-        let (moved, _) = self.hand.tick(play.hand);
-        // The range from -1 to 1 is the whole length.
-        let moved = (moved.abs() * 0.5 * LENGTH).min(FASTEST);
-        stick.moves = stick.speed + moved;
-        let often = stick.moves / settings.notches;
-        stick.passed += often / self.rate;
-        if stick.passed >= 1.0 {
-            stick.passed = stick.passed.fract();
-            // Loudness goes with the root of the speed times the force (K. van
-            // den Doel and others, 2001). The stick is pressed as hard as the
-            // stroke, and the hand alone presses halfway.
-            let force = if stick.speed > moved {
-                self.velocity
-            } else {
-                HAND_PRESSES
-            };
-            let rough = 1.0 + 0.3 * next_white(&mut self.seed);
-            let strength = rough * force * stick.moves.sqrt() * evens(KNOCKS, often, settings.ring);
-            (0..self.instrument.kind().modes.len()).for_each(|k| self.ring.hit(k, strength));
         }
     }
 }

@@ -4,9 +4,9 @@
 
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
-    output_index, param_index,
+    BlockFlag, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, output_index,
+    param_index,
 };
 use kudelma_dsp::phase::fraction;
 
@@ -241,7 +241,7 @@ struct StateMachine {
     events: [EdgeDetector; EVENTS],
     reset_in: EdgeDetector,
     /// Whether the machine moved since the light last read it.
-    moved: TriggerFlag,
+    moved: BlockFlag,
 }
 
 impl StateMachine {
@@ -259,7 +259,7 @@ impl StateMachine {
             moves: std::array::from_fn(|s| std::array::from_fn(|e| params[Self::move_index(s, e)].default)),
             events: std::array::from_fn(|_| EdgeDetector::new()),
             reset_in: EdgeDetector::new(),
-            moved: TriggerFlag::default(),
+            moved: BlockFlag::default(),
         }
     }
 

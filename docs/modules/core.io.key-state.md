@@ -36,9 +36,9 @@ None.
 
 - Number: **Key** (`key`)
 - Number: **Channel** (`channel`)
+- Readout: **Count** (`count`): How many keys are held.
 - Light: **Held** (`held`): Lit while the chosen key is held.
 - Light: **Any** (`any`): Lit while any key is held.
-- Readout: **Count** (`count`): How many keys are held.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 

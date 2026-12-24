@@ -883,20 +883,22 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(Assign::default())),
     panel: Panel::new(
-        15,
+        12,
         3,
         &[
             Widget::select(0, 0, "mode"),
             Widget::number(6, 0, "voices").wide(3),
             Widget::number(9, 0, "unison").wide(3),
-            Widget::light(12, 0, "gate"),
+            Widget::light(0, 0, "gate").beside("gate"),
         ],
     ),
     displays: &[DisplaySpec {
         name: "gate",
         label: "Gate",
         description: "Lit while a note is held.",
-        kind: DisplayKind::Level,
+        // A short note can start and end inside one block, so the gate
+        // kind latches it.
+        kind: DisplayKind::Gate,
         range: DisplayRange::UNIT,
         text: None,
     }],
@@ -1045,7 +1047,7 @@ impl Module for Assign {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = if self.writer.any_high() { 1.0 } else { 0.0 };
+        values[0] = self.writer.take_lit();
     }
 }
 

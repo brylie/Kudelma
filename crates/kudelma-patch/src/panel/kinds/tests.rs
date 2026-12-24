@@ -206,7 +206,7 @@ fn a_display_shows_as_a_display() {
     let trigger = registry
         .iter()
         .flat_map(|d| d.displays.iter().map(move |s| (d, s)))
-        .find(|(_, s)| s.kind == DisplayKind::Trigger);
+        .find(|(_, s)| s.kind == kudelma_core::DisplayKind::Trigger);
     let (descriptor, spec) = trigger.expect("a module has a trigger light");
     let facts = ItemFacts::of(descriptor, &ItemRef::display(spec.name));
     assert_eq!(facts.shown_as(PanelKind::Readout), None);
@@ -298,6 +298,7 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
             module: id,
             item: ItemRef::param("cutoff"),
             range: None,
+            grid: None,
         });
     }
     let mut patch = Patch::new("P");

@@ -4,8 +4,8 @@
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
-    DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortIo, ProcessContext, TriggerFlag, Widget, param_index,
+    BlockFlag, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, param_index,
 };
 
 /// The index of the default note length, 1/16, in [`NOTE_LENGTHS`].
@@ -210,7 +210,7 @@ struct Repeater {
     /// The first frame the gate output is low again.
     gate_end: u64,
     /// Whether a repeat fired since the light last read it.
-    lit: TriggerFlag,
+    lit: BlockFlag,
 }
 
 /// The parameter values on one frame.
@@ -247,7 +247,7 @@ impl Repeater {
             reset_in: EdgeDetector::new(),
             run: None,
             gate_end: 0,
-            lit: TriggerFlag::default(),
+            lit: BlockFlag::default(),
         }
     }
 

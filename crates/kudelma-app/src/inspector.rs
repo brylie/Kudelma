@@ -177,6 +177,9 @@ pub struct SubPatchRows {
     /// True with a meter on an output on the surface, which shows a **Reset
     /// clip** button.
     pub resets_clip: bool,
+    /// What the tile says of the whole crossing grids on its surface, which
+    /// it does not draw.
+    pub grid_note: Option<String>,
 }
 
 /// A member of a layer or select, in the sub-patch inspector.
@@ -1255,14 +1258,6 @@ impl App {
         })
     }
 
-    /// The Expose or Unexpose button of a row: for `param` of the tile
-    /// `tile` (a module's parameter, or a sub-patch tile's surface item
-    /// named `param`), where `index` is what the button's message names. At
-    /// the top level it acts on the front panel.
-    fn exposure_row(&self, tile: u32, index: usize, param: &str) -> Option<ExposureRow> {
-        self.item_exposure(tile, index, &ItemRef::param(param))
-    }
-
     /// [`App::exposure_row`] for any kind of item.
     fn item_exposure(&self, tile: u32, index: usize, item: &ItemRef) -> Option<ExposureRow> {
         let hierarchy = &self.session.hierarchy;
@@ -1643,7 +1638,7 @@ impl App {
                         let label = if member {
                             member_label(hierarchy, ModuleId(id), row_value(graph, target.module, target.index))
                         } else {
-                            exposed.name.clone()
+                            exposure::surface_label(exposed, target.spec.label)
                         };
                         Some(ExposedRow {
                             member,
@@ -1655,7 +1650,7 @@ impl App {
                                 name: Some(exposed.name.clone()),
                                 surface,
                                 display: None,
-                                off: None,
+                                off: exposed.grid.as_ref().map(|_| exposure::PART_OF_GRID),
                             },
                             row,
                         })
@@ -1671,15 +1666,8 @@ impl App {
                     authors: hierarchy
                         .definition_of(ModuleId(id))
                         .map_or_else(Vec::new, |d| d.metadata.authors.clone()),
-                    // Shown as the tile shows them, with a capital first letter.
-                    inputs: inputs
-                        .iter()
-                        .map(|(_, name)| crate::chord_words::capitalised(name))
-                        .collect(),
-                    outputs: outputs
-                        .iter()
-                        .map(|(_, name)| crate::chord_words::capitalised(name))
-                        .collect(),
+                    inputs: shown_ports(&inputs),
+                    outputs: shown_ports(&outputs),
                     params,
                     mode: hierarchy.modes_of(ModuleId(id)).map(|m| m.mode).unwrap_or_default(),
                     members: hierarchy
@@ -1696,6 +1684,7 @@ impl App {
                     add: None,
                     displays: self.surface_displays(id, &ids::panel(id)),
                     resets_clip: self.resets_clip(ModuleId(id)),
+                    grid_note: exposure::grid_note(hierarchy, ModuleId(id)),
                 });
             }
             Some(kudelma_patch::Tile::Slot(_)) => {
@@ -2120,6 +2109,15 @@ fn member_label(hierarchy: &kudelma_patch::Hierarchy, instance: ModuleId, value:
         Some(name) => format!("Member: {n} ({name})"),
         None => format!("Member: {n}"),
     }
+}
+
+/// A sub-patch tile's port names as the tile shows them, with a capital
+/// first letter.
+fn shown_ports<T>(ports: &[(T, String)]) -> Vec<String> {
+    ports
+        .iter()
+        .map(|(_, name)| crate::chord_words::capitalised(name))
+        .collect()
 }
 
 /// A stack's spread rows: one per exposed item, with its amount or 0.

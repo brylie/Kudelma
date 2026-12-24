@@ -5,8 +5,8 @@
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
     param_index,
 };
 use kudelma_dsp::systems::bounce::Bounce as Ball;
@@ -122,7 +122,7 @@ struct Bounce {
     keep: f32,
     sample_rate: f32,
     /// Whether the ball landed since the light last read it.
-    landed: TriggerFlag,
+    landed: BlockFlag,
 }
 
 impl Bounce {
@@ -137,7 +137,7 @@ impl Bounce {
             fall: BOUNCE.params[Self::FALL].default,
             keep: BOUNCE.params[Self::KEEP].default,
             sample_rate: config.sample_rate,
-            landed: TriggerFlag::default(),
+            landed: BlockFlag::default(),
         }
     }
 }

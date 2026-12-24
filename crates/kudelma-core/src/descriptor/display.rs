@@ -164,6 +164,12 @@ pub enum DisplayKind {
     /// else 0.0. The display table keeps a 1.0 until the UI reads it, so a
     /// one-sample trigger between two frames still lights the light.
     Trigger,
+    /// A gate that can be high for a very short time: the module writes
+    /// 1.0 if the gate was high at any frame of the block, else 0.0. The
+    /// display table shows it as "high now, or high since the last read",
+    /// so a held gate stays lit and a gate shorter than a frame still
+    /// lights the light (`docs/design/telemetry.md`, Gate values).
+    Gate,
     /// The latest value, as [`Level`](Self::Level), which each voice can
     /// publish too, for a face that shows every voice
     /// (`docs/design/telemetry.md`, Voice values). A module has at most one.
@@ -174,9 +180,16 @@ impl DisplayKind {
     /// True for a latest value, which each block replaces: a
     /// [`Level`](Self::Level), or [`Voices`](Self::Voices), which is a
     /// level from voice 1 wherever one value is read. False for a latched
-    /// trigger.
+    /// trigger or gate.
     pub const fn is_latest(self) -> bool {
         matches!(self, Self::Level | Self::Voices)
+    }
+
+    /// True for a latched value, a [`Trigger`](Self::Trigger) or a
+    /// [`Gate`](Self::Gate): reading it takes its latch, so only the UI's
+    /// light watcher may read it, and it shows only as a light.
+    pub const fn latches(self) -> bool {
+        !self.is_latest()
     }
 }
 

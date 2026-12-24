@@ -197,13 +197,7 @@ impl Hierarchy {
                     .map_or(inner_param.clone(), |spec| spec.label.to_string());
                 let (lid, param) = self.slot_end_for_param(&instance_path, member.last(), &inner_param);
                 let tile = self.member_text(graph, &instance_path, lid);
-                let wanted = Exposed {
-                    hover: None,
-                    name: label,
-                    module: lid,
-                    item: ItemRef::param(param),
-                    range: None,
-                };
+                let wanted = Exposed::new(label, lid, ItemRef::param(param));
                 self.expose_on(&key, wanted, tile, stored);
             } else if source_inside && !target_inside && self.level_of(assignment.target) == *level {
                 let source_path = self.path_of(assignment.source.module);
@@ -225,7 +219,9 @@ impl Hierarchy {
 
         // What the enclosing definition exposed on a member now goes through
         // the new sub-patch: exposed there under the same name, and the
-        // enclosing entry points at the new instance.
+        // enclosing entry points at the new instance. A whole grid goes
+        // first, and goes whole.
+        self.grids_inward(graph, level, &key, ilid, &members);
         if let Some(outer_key) = self.instances.get(level).map(|i| i.key.clone()) {
             let outer = self.definitions[&outer_key].clone();
             for entry in outer.exposed.iter().filter(|e| members.contains(&e.module)) {
@@ -542,6 +538,7 @@ impl Hierarchy {
                 entry.module = renamed.get(&through.module).copied().unwrap_or(through.module);
                 entry.item = through.item.clone();
                 entry.range = fold_ranges(entry.range.into_iter().chain(through.range));
+                super::grids::through(entry, through);
             }
             self.top.exposed.retain(|e| e.module != ilid);
         }
@@ -560,6 +557,7 @@ impl Hierarchy {
                 entry.module = renamed.get(&through.module).copied().unwrap_or(through.module);
                 entry.item = through.item.clone();
                 entry.range = fold_ranges(entry.range.into_iter().chain(through.range));
+                super::grids::through(entry, through);
                 if let Some(param) = entry.param() {
                     moved.push(((entry.module, param.to_string()), stored));
                 }

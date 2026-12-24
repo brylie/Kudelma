@@ -259,6 +259,7 @@ fn crowded() -> Patch {
             module: 2,
             item: ItemRef::output("out"),
             range: None,
+            grid: None,
         });
     }
     voice.panel = Some(panel);
@@ -326,6 +327,7 @@ fn an_inserted_panel_with_thousands_too_many_says_a_few() {
         module: 1,
         item: ItemRef::display("level"),
         range: None,
+        grid: None,
     }));
     let inserted = hierarchy
         .insert_definition(
@@ -360,6 +362,7 @@ fn thousands_with_no_room_are_counted() {
             module: 1,
             item: ItemRef::display("level"),
             range: None,
+            grid: None,
         });
     }
     hierarchy.sync(&mut controller).unwrap();
@@ -508,6 +511,7 @@ fn a_swap_inside_moves_no_widget_outside() {
             module,
             item: ItemRef::param(param),
             range: None,
+            grid: None,
         });
     }
     outer.panel = Some(

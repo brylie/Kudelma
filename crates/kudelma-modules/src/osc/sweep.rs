@@ -5,8 +5,8 @@
 
 use kudelma_core::signal::{EdgeDetector, pitch, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
     input_index, param_index,
 };
 use kudelma_dsp::sweep::{Curve, Repeat, Sweep as Sweeper};
@@ -177,7 +177,7 @@ struct Sweep {
     cable: f64,
     sample_rate: f32,
     /// Whether the sweep reached End since the light last read it.
-    swept: TriggerFlag,
+    swept: BlockFlag,
 }
 
 impl Sweep {
@@ -200,7 +200,7 @@ impl Sweep {
             repeat: SWEEP.params[Self::REPEAT].default,
             cable: 0.0,
             sample_rate: config.sample_rate,
-            swept: TriggerFlag::default(),
+            swept: BlockFlag::default(),
         }
     }
 }

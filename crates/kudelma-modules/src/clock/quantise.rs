@@ -6,8 +6,8 @@ use crate::gate::step_follower::{StepFollower, StepFrame, StepSource};
 use crate::gate::{gate_input, gate_output};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, input_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
     param_index,
 };
 
@@ -130,7 +130,7 @@ struct Quantise {
     input: EdgeDetector,
     clock: EdgeDetector,
     reset: EdgeDetector,
-    fired: TriggerFlag,
+    fired: BlockFlag,
 }
 
 impl Quantise {
@@ -149,7 +149,7 @@ impl Quantise {
             input: EdgeDetector::new(),
             clock: EdgeDetector::new(),
             reset: EdgeDetector::new(),
-            fired: TriggerFlag::default(),
+            fired: BlockFlag::default(),
         }
     }
 }

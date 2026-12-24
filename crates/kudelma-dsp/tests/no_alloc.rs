@@ -849,7 +849,7 @@ fn drums_never_allocate() {
     });
 }
 
-/// Each shaken and scraped instrument, by its gate and by a moving hand, the
+/// Each shaken instrument, by its gate and by a moving hand, the
 /// change from one to the next, and a reset.
 #[test]
 fn shaken_instruments_never_allocate() {

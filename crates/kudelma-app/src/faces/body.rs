@@ -63,7 +63,6 @@ fn shape(shape: kudelma_core::BodyShape) -> kudelma_canvas::BodyShape {
         kudelma_core::BodyShape::String => kudelma_canvas::BodyShape::String,
         kudelma_core::BodyShape::Skin { wires } => kudelma_canvas::BodyShape::Skin { wires },
         kudelma_core::BodyShape::Shell { beads } => kudelma_canvas::BodyShape::Shell { beads },
-        kudelma_core::BodyShape::Notches { count } => kudelma_canvas::BodyShape::Notches { count },
         kudelma_core::BodyShape::Bowed { bows, weight, turns } => {
             kudelma_canvas::BodyShape::Bowed { bows, weight, turns }
         }

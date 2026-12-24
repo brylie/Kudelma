@@ -4,7 +4,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 
 /// An inner parameter or display exposed on the sub-patch
-/// (`docs/design/sub-patches.md`, Exposing).
+/// (`docs/design/sub-patches.md`, Exposing). A whole crossing grid is one
+/// entry in the file, of [`ItemKind::Grid`]; the hierarchy opens it into one
+/// member entry for each parameter, each with its [`Exposed::grid`], and
+/// closes them into one again when it writes the file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "RawExposed", into = "RawExposed")]
 pub struct Exposed {
@@ -21,9 +24,68 @@ pub struct Exposed {
     /// The hover text of its control on the sub-patch, in place of the inner
     /// item's description. Absent means the inner item's.
     pub hover: Option<String>,
+    /// For a member of an opened grid: the grid it belongs to. Never in the
+    /// file, which writes the grid as one entry.
+    pub grid: Option<GridOf>,
+}
+
+/// The grid an opened member entry belongs to (sub-patches.md, Exposing a
+/// whole crossing grid).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GridOf {
+    /// The grid's name on the surface. The member's name is this, a space,
+    /// and [`GridOf::param`].
+    pub name: String,
+    /// What the grid entry names: the module's grid key, or a nested
+    /// instance's grid by its name on that instance's surface.
+    pub key: String,
+    /// The module's own parameter this member stands for, at every level.
+    pub param: String,
+    /// How many parts the whole grid has, so closing it up for the file can
+    /// check that none is missing.
+    pub parts: usize,
 }
 
 impl Exposed {
+    /// An entry called `name` for `item` of the member `module`, with no
+    /// range, hover text, or grid.
+    pub fn new(name: impl Into<String>, module: u32, item: ItemRef) -> Self {
+        Self {
+            hover: None,
+            name: name.into(),
+            module,
+            item,
+            range: None,
+            grid: None,
+        }
+    }
+
+    /// The name of the member of grid `grid` for the module's parameter
+    /// `param`: the grid's name, a space, and the parameter's.
+    pub fn member_name(grid: &str, param: &str) -> String {
+        format!("{grid} {param}")
+    }
+
+    /// True when this entry gives a parameter called `name` on its
+    /// surface: its own, or as a whole grid one of its parts, which take
+    /// the grid's name and a space in front. The flattener checks that the
+    /// part is one of the grid's.
+    pub fn gives_param(&self, name: &str) -> bool {
+        match self.item.kind {
+            ItemKind::Param => self.name == name,
+            ItemKind::Grid => name
+                .strip_prefix(self.name.as_str())
+                .is_some_and(|rest| rest.starts_with(' ')),
+            ItemKind::Display | ItemKind::Output => false,
+        }
+    }
+
+    /// True for a grid entry that is not opened, as the file has it, or as a
+    /// placeholder module keeps it.
+    pub fn is_grid(&self) -> bool {
+        self.item.kind == ItemKind::Grid
+    }
+
     /// The inner parameter's name, or `None` for a display. Code about
     /// values, ranges, assignments, and MIDI asks this, so a display can
     /// never reach it.
@@ -55,6 +117,9 @@ pub enum ItemKind {
     Display,
     /// An output's probe, which a meter or a scope shows.
     Output,
+    /// A whole crossing grid, by its key (sub-patches.md, Exposing a whole
+    /// crossing grid).
+    Grid,
 }
 
 impl ItemKind {
@@ -64,6 +129,7 @@ impl ItemKind {
             Self::Param => "parameter",
             Self::Display => "display",
             Self::Output => "output",
+            Self::Grid => "grid",
         }
     }
 }
@@ -104,6 +170,14 @@ impl ItemRef {
         }
     }
 
+    /// The crossing grid called `name`.
+    pub fn grid(name: impl Into<String>) -> Self {
+        Self {
+            kind: ItemKind::Grid,
+            name: name.into(),
+        }
+    }
+
     /// The parameter's name, or `None` for a display.
     pub fn as_param(&self) -> Option<&str> {
         (self.kind == ItemKind::Param).then_some(self.name.as_str())
@@ -131,6 +205,8 @@ struct RawExposed {
     display: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none", with = "plain")]
     output: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "plain")]
+    grid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     range: Option<(f32, f32)>,
     #[serde(default, skip_serializing_if = "Option::is_none", with = "plain")]
@@ -156,24 +232,31 @@ impl TryFrom<RawExposed> for Exposed {
     type Error = String;
 
     /// Refuses an entry with no key or with two, and a range on a
-    /// display or an output, naming the item.
+    /// display, an output, or a grid, naming the item.
     fn try_from(raw: RawExposed) -> Result<Self, Self::Error> {
         let mut keys = [
             raw.param.map(ItemRef::param),
             raw.display.map(ItemRef::display),
             raw.output.map(ItemRef::output),
+            raw.grid.map(ItemRef::grid),
         ]
         .into_iter()
         .flatten();
         let Some(item) = keys.next() else {
             return Err(format!(
-                "exposed item `{}` needs one of `param`, `display`, and `output`",
+                "exposed item `{}` needs one of `param`, `display`, `output`, and `grid`",
                 raw.name
             ));
         };
         if keys.next().is_some() {
             return Err(format!(
-                "exposed item `{}` has more than one of `param`, `display`, and `output`",
+                "exposed item `{}` has more than one of `param`, `display`, `output`, and `grid`",
+                raw.name
+            ));
+        }
+        if raw.range.is_some() && item.kind == ItemKind::Grid {
+            return Err(format!(
+                "exposed item `{}` is a grid, and only a parameter has a range",
                 raw.name
             ));
         }
@@ -189,6 +272,7 @@ impl TryFrom<RawExposed> for Exposed {
             item,
             range: raw.range,
             hover: raw.hover,
+            grid: None,
         })
     }
 }
@@ -196,12 +280,13 @@ impl TryFrom<RawExposed> for Exposed {
 impl From<Exposed> for RawExposed {
     /// The entry's one key, and its range.
     fn from(exposed: Exposed) -> Self {
-        let (mut param, mut display, mut output) = (None, None, None);
+        let (mut param, mut display, mut output, mut grid) = (None, None, None, None);
         let name = Some(exposed.item.name);
         match exposed.item.kind {
             ItemKind::Param => param = name,
             ItemKind::Display => display = name,
             ItemKind::Output => output = name,
+            ItemKind::Grid => grid = name,
         }
         Self {
             name: exposed.name,
@@ -209,6 +294,7 @@ impl From<Exposed> for RawExposed {
             param,
             display,
             output,
+            grid,
             range: exposed.range,
             hover: exposed.hover,
         }

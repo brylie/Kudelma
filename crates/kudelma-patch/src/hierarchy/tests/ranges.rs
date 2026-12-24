@@ -123,6 +123,7 @@ fn nested() -> (EngineParts, Hierarchy) {
         module: 2,
         item: ItemRef::param("cutoff"),
         range: None,
+        grid: None,
     });
     parts(&file)
 }
@@ -766,6 +767,7 @@ fn a_swapped_part_clears_no_range() {
         module: 2,
         item: ItemRef::param("cutoff"),
         range: Some((10_000.0, 20_000.0)),
+        grid: None,
     }];
     let (mut parts, mut hierarchy) = parts(&file);
     settled(&mut hierarchy, &mut parts.controller);

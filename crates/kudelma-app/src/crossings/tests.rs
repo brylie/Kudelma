@@ -531,3 +531,69 @@ fn the_spoken_line_names_the_open_crossings() {
     assert_eq!(line(&ui, 0), "Matrix. Nothing passes.");
     assert_eq!(line(&ui, 2), "Matrix. Turned 2. Nothing passes.");
 }
+
+/// The grid's menu has its Expose for the whole grid, named for it and
+/// dimmed with the reason and the way that works. Before this, it exposed
+/// In 1 to out 1 alone (sub-patches.md, Exposing a whole crossing grid).
+#[test]
+fn the_grids_menu_expose_is_dimmed_with_its_reason() {
+    let (mut ui, matrix) = with_matrix();
+    ui.send(Message::Canvas(CanvasEvent::TileMenu {
+        module: matrix,
+        widget: Some(GRID),
+        at: kudelma_ui_core::Point::new(100.0, 100.0),
+        area: kudelma_ui_core::Rect::new(
+            kudelma_ui_core::Point::ORIGIN,
+            kudelma_ui_core::Size::new(1200.0, 800.0),
+        ),
+        cell: None,
+        point: None,
+        by_key: true,
+    }));
+    let menu = ui.app().menu_model().expect("the tile menu");
+    let first = &menu.items[0];
+    assert_eq!(first.label, "Expose Crossings on front panel");
+    assert!(first.message.is_none(), "dimmed");
+    assert_eq!(
+        first.description.as_deref(),
+        Some(crate::inspector::exposure::GRID_NOT_YET)
+    );
+    let surface = ui
+        .app()
+        .session
+        .hierarchy
+        .surface_items(&kudelma_patch::ModulePath::root());
+    assert!(surface.is_empty(), "nothing is exposed");
+}
+
+/// With one crossing exposed from its row, the grid is not marked exposed:
+/// it is exposed whole or not at all. Before this, In 1 to out 1 marked the
+/// whole grid.
+#[test]
+fn one_exposed_crossing_does_not_mark_the_grid() {
+    use crate::inspector::ids;
+    let (mut ui, matrix) = with_matrix();
+    ui.resize(1400.0, 6000.0);
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![matrix])));
+    let _ = ui.redraw();
+    let level = ids::expose(&ids::row(matrix, ids::Kind::Param, "in1_to_out1"), false);
+    ui.lay_out_panels();
+    let _ = ui.click_at(&level);
+    let _ = ui.redraw();
+    let surface = ui
+        .app()
+        .session
+        .hierarchy
+        .surface_items(&kudelma_patch::ModulePath::root());
+    assert_eq!(surface.len(), 1, "In 1 to out 1 is exposed");
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot
+        .tiles
+        .iter()
+        .find(|tile| tile.id == matrix)
+        .expect("the Matrix tile");
+    let grid = (tile.widgets.iter())
+        .find(|widget| widget.kind == "crossing_grid")
+        .expect("the crossing grid");
+    assert!(!grid.exposed, "the grid is not marked exposed");
+}

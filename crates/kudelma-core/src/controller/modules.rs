@@ -290,12 +290,7 @@ impl Controller {
                     module,
                     id: id.0,
                     displays: descriptor.displays.len() as u8,
-                    triggers: descriptor
-                        .displays
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, d)| d.kind == crate::descriptor::DisplayKind::Trigger)
-                        .fold(0, |mask, (i, _)| mask | (1 << i)),
+                    latches: crate::display::Latches::of(descriptor.displays.iter().map(|d| d.kind)),
                     data: descriptor.data.iter().map(crate::SlotData::played_default).collect(),
                     readout: self.make_readout(id, descriptor),
                 };

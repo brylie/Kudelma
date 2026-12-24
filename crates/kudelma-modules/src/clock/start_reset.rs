@@ -4,8 +4,8 @@
 
 use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 
 /// A gate output of the hub.
@@ -127,9 +127,9 @@ struct Hub {
     run: bool,
     run_in: GateReader,
     reset_in: EdgeDetector,
-    started: TriggerFlag,
-    stopped: TriggerFlag,
-    reset: TriggerFlag,
+    started: BlockFlag,
+    stopped: BlockFlag,
+    reset: BlockFlag,
 }
 
 impl Hub {
@@ -146,9 +146,9 @@ impl Hub {
             run: false,
             run_in: GateReader::new(),
             reset_in: EdgeDetector::new(),
-            started: TriggerFlag::default(),
-            stopped: TriggerFlag::default(),
-            reset: TriggerFlag::default(),
+            started: BlockFlag::default(),
+            stopped: BlockFlag::default(),
+            reset: BlockFlag::default(),
         }
     }
 }

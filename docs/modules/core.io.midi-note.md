@@ -38,7 +38,7 @@ Allocates MIDI notes to voices, with pitch bend, pressure, and timbre.
 
 ## Panel
 
-12 by 3 grid units.
+9 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Number: **Voices** (`voices`)

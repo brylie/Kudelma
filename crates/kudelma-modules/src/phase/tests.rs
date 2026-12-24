@@ -5,7 +5,7 @@ use kudelma_core::testing::run;
 fn phase_trigger(input: &[f32]) -> Vec<f32> {
     let mut module = PhaseTrigger {
         wrap: WrapDetector::new(),
-        fired: TriggerFlag::default(),
+        fired: BlockFlag::default(),
     };
     let mut out = vec![0.0; input.len()];
     run(&mut module, 48_000.0, &[input], &[true], &mut [&mut out], &[]);

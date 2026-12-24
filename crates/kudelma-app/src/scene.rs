@@ -1944,6 +1944,10 @@ fn display_text(d: &ModuleDescriptor, w: &kudelma_core::Widget, position: f32, r
         let word = match display.kind {
             DisplayKind::Trigger if position > 0.0 => "fired",
             DisplayKind::Trigger => "off",
+            // A gate's light fades after it, but its value says whether
+            // the gate is high now (lights::GATE_LOW_TOP).
+            DisplayKind::Gate if crate::lights::gate_is_on(position) => "on",
+            DisplayKind::Gate => "off",
             _ if position >= 0.5 => "on",
             _ => "off",
         };
@@ -1959,6 +1963,8 @@ fn display_text(d: &ModuleDescriptor, w: &kudelma_core::Widget, position: f32, r
         DisplayKind::Level | DisplayKind::Voices => format!("{}: {position:.2}", display.label),
         DisplayKind::Trigger if position > 0.0 => format!("{}: lit", display.label),
         DisplayKind::Trigger => format!("{}: dark", display.label),
+        DisplayKind::Gate if crate::lights::gate_is_on(position) => format!("{}: on", display.label),
+        DisplayKind::Gate => format!("{}: off", display.label),
     }
 }
 

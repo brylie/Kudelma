@@ -576,7 +576,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[4], 1, "Markov");
     assert_eq!(
         faces[5], 6,
-        "Bars and Bells, Bowed String, Drum, Plucked String, Shaker and Scraper, and String Section"
+        "Bars and Bells, Bowed String, Drum, Plucked String, Shaker, and String Section"
     );
     assert_eq!(faces[6], 1, "the Envelope");
     assert_eq!(faces[7], 2, "the Transport and the Counter");

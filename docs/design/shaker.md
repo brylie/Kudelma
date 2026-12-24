@@ -1,6 +1,6 @@
-# Shaker and Scraper Specification
+# Shaker Specification
 
-Instruments made of many small hits: maracas, shaker, tambourine, sleigh bells, and güiro. A hand that moves plays them. The peas of the maracas, the jingles of the tambourine, and the sleigh bells are loose parts that each fly and bounce.
+Instruments made of many small hits: maracas, shaker, tambourine, and sleigh bells. A hand that moves plays them. The peas of the maracas, the jingles of the tambourine, and the sleigh bells are loose parts that each fly and bounce.
 
 - **Kind:** living specification.
 - **Status:** Implemented. Agreed by Brylie, 2026-12-16.
@@ -13,11 +13,11 @@ Instruments made of many small hits: maracas, shaker, tambourine, sleigh bells, 
 
 ## Goal
 
-An LFO is a hand that shakes a maraca. Make it faster, and the maraca is louder. The same LFO draws a stick over a güiro. Nothing is recorded.
+An LFO is a hand that shakes a maraca. Make it faster, and the maraca is louder. Nothing is recorded.
 
 ## Name and ID
 
-Shaker and Scraper, `core.acoustic.shaker-and-scraper`, in the category Acoustic.
+Shaker, `core.acoustic.shaker`, in the category Acoustic.
 
 ## Behaviour
 
@@ -25,9 +25,9 @@ Shaker and Scraper, `core.acoustic.shaker-and-scraper`, in the category Acoustic
 
 | Port | Kind | What it does | Unpatched |
 |---|---|---|---|
-| Motion | Input | Where the hand is, from -1 to 1. Turning it sharply throws the beads. On the güiro, its way is the stick's way. | Still |
-| Gate | Input | A rising edge is one stroke, and its end is the lighter one back. On the güiro, the stick moves while the gate is on. | Silent |
-| Velocity | Input | How hard the stroke of the gate is: louder, brighter, and sharper. On the tambourine, a strong one meets the palm. On the güiro, it presses the stick harder. | 1 |
+| Motion | Input | Where the hand is, from -1 to 1. Turning it sharply throws the beads. | Still |
+| Gate | Input | A rising edge is one stroke, and its end is the lighter one back. | Silent |
+| Velocity | Input | How hard the stroke of the gate is: louder, brighter, and sharper. On the tambourine, a strong one meets the palm. | 1 |
 | Out | Output | The sound, one channel for each voice | |
 
 There is no Pitch, as none of these plays a note.
@@ -36,14 +36,12 @@ There is no Pitch, as none of these plays a note.
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Instrument | Maracas, Shaker, Tambourine, Sleigh bells, Güiro | Maracas | Which one plays |
-| Beads | 0 to 100% | 50% | How many peas, jingles, or bells. 50% is the instrument's usual number: 40 peas, 8 pairs of jingles, 12 bells. Hidden for the güiro. |
-| Settling | 0.3 to 4 | 1 | How long they go on after a stroke. Hidden for the güiro. |
-| Notches | 2 to 12 mm | 5 mm | How far apart the notches are. Shown for the güiro. |
-| Stroke | 0.1 to 2 m/s | 0.6 m/s | How fast the gate moves the stick. Shown for the güiro. |
+| Instrument | Maracas, Shaker, Tambourine, Sleigh bells | Maracas | Which one plays |
+| Beads | 0 to 100% | 50% | How many peas, jingles, or bells. 50% is the instrument's usual number: 40 peas, 8 pairs of jingles, 12 bells. |
+| Settling | 0.3 to 4 | 1 | How long they go on after a stroke. |
 | Size | 0.6 to 1.6 | 1 | A bigger one is lower |
 | Ring | 0.3 to 3 | 1 | How long each hit rings |
-| Hardness | 0 to 100% | 50% | Soft beads or a soft stick give dull hits, and hard ones bright hits. 50% is the instrument's usual one. |
+| Hardness | 0 to 100% | 50% | Soft beads give dull hits, and hard ones bright hits. 50% is the instrument's usual one. |
 | Seed | 1 to 65535 | 1 | Picks the hits. Each voice draws its own from it. |
 
 ### Rules
@@ -67,13 +65,13 @@ There is no Pitch, as none of these plays a note.
 
 ### Face
 
-The shell, from side to side with the hand, over a line that is its way. Its beads are dots: they lie at the foot, fly as high as their energy, and settle after. A few stand for many, and there are more when Beads is higher. On the güiro, the stick over its notches, with a dot where it knocks, and the notches stand closer as Notches does.
+The shell, from side to side with the hand, over a line that is its way. Its beads are dots: they lie at the foot, fly as high as their energy, and settle after. A few stand for many, and there are more when Beads is higher.
 
-The words at the top right are how long the beads take to settle, "Settles 140 ms", or how long a stroke over all the notches lasts, "Stroke 417 ms". There is no handle.
+The words at the top right are how long the beads take to settle, "Settles 140 ms". There is no handle.
 
 ## Recipe
 
-Loose parts that fly and bounce, random hits that share one energy, and a stick that each notch knocks once.
+Loose parts that fly and bounce, and random hits that share one energy.
 
 On Shaker, measure time *x* from the start of the main rush of grains,
 in units of the throw time. The share still in flight is
@@ -90,7 +88,7 @@ are our own fit to the large shaker in VCSL 1.2.2-RC (2026). We use
 
 The loose parts are a ball that bounces on a moving table, with a second wall: P. J. Holmes, "The dynamics of repeated impacts with a sinusoidally vibrating table", *Journal of Sound and Vibration* 84(2), 1982, known from summaries and not opened. Grains in a shaken box cross and land in the same way: A. Sack and others, "Energy dissipation in driven granular matter in the absence of gravity", *Physical Review Letters* 111, 2013, read. Each bounce wakes modes: K. van den Doel and D. K. Pai, "The sounds of physical shapes", *Presence* 7(4), 1998. The tones of a jingle are those of a thin round plate with a free edge: A. W. Leissa, *Vibration of Plates*, 1969. Where the tones lie and how long they ring follows our own measurements of recordings that are free to use, which the research notes name. No recording is in the project.
 
-For the shaker and the güiro: These were read: P. R. Cook and S. Lakatos, "Using DSP-based parametric physical synthesis models to study human sound perception", *Proc. WASPAA*, 2003, for the hits; and K. van den Doel, P. G. Kry, and D. K. Pai, "FoleyAutomatic: physically-based sound effects for interactive simulation and animation", *Proc. SIGGRAPH*, 2001, for the notches. The paper that first gave the hits, P. R. Cook, *Computer Music Journal* 21(3), 1997, was not opened.
+For the shaker, this was read: P. R. Cook and S. Lakatos, "Using DSP-based parametric physical synthesis models to study human sound perception", *Proc. WASPAA*, 2003, for the hits. The paper that first gave the hits, P. R. Cook, *Computer Music Journal* 21(3), 1997, was not opened.
 
 ## Acceptance criteria
 
@@ -109,4 +107,4 @@ For the shaker and the güiro: These were read: P. R. Cook and S. Lakatos, "Usin
 
 ## Out of scope
 
-Rattles with a ritual use, such as the sistrum. Rainsticks, ratchets, and washboards may come later.
+Rattles with a ritual use, such as the sistrum. Rainsticks may come later. Scraped instruments, such as the güiro and the washboard, are a type of their own ([MT-ACOUS-16](../product/module-catalogue/acoustic-instruments.md)). *Why:* a stick over notches shares no part of its sound with loose parts in a shell.

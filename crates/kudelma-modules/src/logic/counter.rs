@@ -3,9 +3,8 @@
 
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
-    param_index,
+    BlockFlag, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_dsp::phase::fraction;
 
@@ -139,7 +138,7 @@ struct Counter {
     /// The step the last frame played, for the readout.
     step: u64,
     /// Whether it wrapped since the light last read it.
-    wrapped: TriggerFlag,
+    wrapped: BlockFlag,
 }
 
 impl Counter {
@@ -153,7 +152,7 @@ impl Counter {
             trigger_in: EdgeDetector::new(),
             reset_in: EdgeDetector::new(),
             step: 0,
-            wrapped: TriggerFlag::default(),
+            wrapped: BlockFlag::default(),
         }
     }
 

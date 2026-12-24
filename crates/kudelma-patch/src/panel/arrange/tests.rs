@@ -38,6 +38,7 @@ pub(super) fn facts(items: &[(String, What)]) -> Vec<PanelItem> {
             module: id,
             item,
             range: None,
+            grid: None,
         });
     }
     let mut patch = Patch::new("P");

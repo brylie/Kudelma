@@ -977,7 +977,7 @@ impl Group {
             Some(Member::Instance(instance)) => self
                 .definitions
                 .get(&instance.key)
-                .is_some_and(|d| d.exposed.iter().any(|e| e.name == name && e.param().is_some())),
+                .is_some_and(|d| d.exposed.iter().any(|e| e.gives_param(name))),
             Some(Member::Slot(slot)) => slot.role.param(name).is_some(),
             None => false,
         }
@@ -1337,9 +1337,8 @@ impl Group {
                         }
                     }
                     // The exposed values are the instance's, clamped to the
-                    // surface's range (flattening rules 3 and 12).
-                    for (index, exposed) in definition.exposed.iter().enumerate() {
-                        let index = kudelma_patch::ItemIndex(index);
+                    // surface's range (flattening rules 3 and 12), a grid's by part.
+                    for (index, exposed) in hierarchy.exposed_items(inserted.instance) {
                         let Some(saved) = instance.params.get(&exposed.name) else {
                             continue;
                         };

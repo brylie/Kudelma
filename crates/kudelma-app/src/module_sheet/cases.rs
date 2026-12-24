@@ -377,7 +377,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 26] = [
     (&acoustic::STRING_SECTION, STRING_SECTION),
     (&acoustic::DRUM, DRUM),
     (&acoustic::CYMBAL, CYMBAL),
-    (&acoustic::SHAKER_AND_SCRAPER, SHAKER_AND_SCRAPER),
+    (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
     (&gate::MARKOV, MARKOV),
     (&eq::EQ, EQ),
@@ -493,16 +493,10 @@ const CYMBAL: &[Case] = &[
     Case::of("Open", &[("pedal", Number(0.0))]).driven(),
 ];
 
-/// The fewest and the most beads, and the stick over close and wide notches.
-const SHAKER_AND_SCRAPER: &[Case] = &[
+/// The fewest and the most beads.
+const SHAKER: &[Case] = &[
     Case::of("Shaken: the fewest beads", &[("beads", Number(0.0))]).driven(),
     Case::of("Shaken: the most beads", &[("beads", Number(1.0))]).driven(),
-    Case::of("Scraped", &[("instrument", Choice("Güiro"))]).driven(),
-    Case::of(
-        "Scraped: close notches",
-        &[("instrument", Choice("Güiro")), ("notches", Number(2.0))],
-    )
-    .driven(),
 ];
 
 /// The string plucked in three ways, and the body behind it at both ends of its

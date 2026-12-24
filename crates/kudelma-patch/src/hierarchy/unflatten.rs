@@ -262,11 +262,9 @@ impl Hierarchy {
                 cables: level.cables,
                 modulation: level.modulation,
                 midi: level.midi,
-                exposed: definition
-                    .exposed
-                    .iter()
+                exposed: grids::close(&definition.exposed)
+                    .into_iter()
                     .filter(|e| !Self::is_member_entry(e))
-                    .cloned()
                     .collect(),
                 panel: definition.panel.clone(),
                 library: definition.library.clone(),
@@ -289,13 +287,11 @@ impl Hierarchy {
         // entry names a top-level id, which is a flat id only while the
         // module is still at the top (collapsing keeps its id inside).
         let standing = self.standing(graph, &self.top.exposed, skip);
-        patch.exposed = self
-            .top
-            .exposed
-            .iter()
+        let standing: Vec<Exposed> = (self.top.exposed.iter())
             .filter(|exposed| standing.has(exposed))
             .cloned()
             .collect();
+        patch.exposed = grids::close(&standing);
         // The front panel goes with it: no widget for an entry just left out.
         patch.panel = self.top.panel.clone();
         patch.group = self.top.group;

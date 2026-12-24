@@ -6,8 +6,9 @@
 
 use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    param_index,
 };
 use kudelma_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceFrom, TraceLine, TraceMark};
 
@@ -122,7 +123,7 @@ struct Divide {
     trigger_in: EdgeDetector,
     reset_in: EdgeDetector,
     /// Whether the output fired since the light last read it.
-    fired: TriggerFlag,
+    fired: BlockFlag,
 }
 
 impl Divide {
@@ -136,7 +137,7 @@ impl Divide {
             count: 0,
             trigger_in: EdgeDetector::new(),
             reset_in: EdgeDetector::new(),
-            fired: TriggerFlag::default(),
+            fired: BlockFlag::default(),
         }
     }
 

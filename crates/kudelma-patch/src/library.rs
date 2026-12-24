@@ -418,6 +418,7 @@ fn expose(definition: &mut SubPatch, registry: &Registry, target: &(u32, String)
         module: target.0,
         item: ItemRef::param(&target.1),
         range: None,
+        grid: None,
     });
 }
 
@@ -786,6 +787,7 @@ fn exposed_word(entry: &Exposed) -> &'static str {
     match entry.item.kind {
         ItemKind::Param => "exposed parameter",
         ItemKind::Display | ItemKind::Output => "exposed display",
+        ItemKind::Grid => "exposed grid",
     }
 }
 

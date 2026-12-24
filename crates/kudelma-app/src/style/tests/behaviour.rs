@@ -491,4 +491,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "TRAVEL",
         "a crossing level's drag throw for its whole range: a gesture",
     ),
+    // #951: gate lamps.
+    behaviour(
+        "crates/kudelma-app/src/lights.rs",
+        "GATE_LOW_TOP",
+        "one brightness level under full, so a gate light's value says whether the gate is high: a reading, not a look",
+    ),
 ];

@@ -4,9 +4,8 @@
 use super::ring_face;
 use kudelma_core::signal::{WrapDetector, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType, TriggerFlag, Widget,
-    param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType, Widget, param_index,
 };
 use kudelma_dsp::phase::fraction;
 
@@ -109,7 +108,7 @@ struct SpanPhase {
     /// The bars the last frame used. A change re-arms the trigger.
     active: u32,
     wrap: WrapDetector,
-    fired: TriggerFlag,
+    fired: BlockFlag,
 }
 
 impl SpanPhase {
@@ -120,7 +119,7 @@ impl SpanPhase {
             bars: 4,
             active: 4,
             wrap: WrapDetector::new(),
-            fired: TriggerFlag::default(),
+            fired: BlockFlag::default(),
         }
     }
 }

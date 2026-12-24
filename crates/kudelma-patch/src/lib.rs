@@ -51,7 +51,7 @@ pub use metadata::Metadata;
 pub mod resolve;
 pub use resolve::{Layout, ResolveError, ResolveOptions, ResolvedModule};
 pub mod subpatch;
-pub use subpatch::{Exposed, INPUT_KIND, ItemKind, ItemRef, OUTPUT_KIND, SUBPATCH_KIND, SubPatch};
+pub use subpatch::{Exposed, GridOf, INPUT_KIND, ItemKind, ItemRef, OUTPUT_KIND, SUBPATCH_KIND, SubPatch};
 pub mod panel;
 pub use panel::{
     DesignedPanel, FLOW_WIDTH, ItemFacts, LEAST_PANEL, MAX_SIDE, MarkKey, PanelFrame, PanelItem, PanelKind, PanelLabel,
@@ -486,6 +486,19 @@ pub enum PatchError {
         name: String,
         /// What is wrong with it.
         reason: String,
+    },
+    /// Two `exposed` entries that set one inner parameter, where one of them
+    /// is a grid (sub-patches.md, Exposing a whole crossing grid).
+    #[error("exposed items `{first}` and `{second}` both expose `{param}` of {module}")]
+    ExposedOverlap {
+        /// The entry first in the list.
+        first: String,
+        /// The other entry.
+        second: String,
+        /// The inner parameter, as the module or the nested surface names it.
+        param: String,
+        /// The member, as "module 3 (Matrix)" or "sub-patch 3".
+        module: String,
     },
     /// A Transport inside a sub-patch definition. A patch has one, at the
     /// top level (`docs/design/sub-patches.md`, rule 8).

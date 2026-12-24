@@ -112,6 +112,7 @@ fn nested_displays_are_found_by_an_index() {
                 module,
                 item: ItemRef::display(item(index)),
                 range: None,
+                grid: None,
             })
             .collect()
     };

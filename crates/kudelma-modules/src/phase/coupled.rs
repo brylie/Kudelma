@@ -6,8 +6,8 @@
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
     param_index,
 };
 use kudelma_dsp::systems::pulse_coupled::PulseCoupled;
@@ -189,7 +189,7 @@ struct Coupled {
     /// The voice and side they are for.
     channel: usize,
     /// Whether each phase fired since its light last read it.
-    fired: [TriggerFlag; PHASES],
+    fired: [BlockFlag; PHASES],
 }
 
 impl Coupled {
@@ -296,7 +296,7 @@ impl Module for Coupled {
     fn reset(&mut self) {
         self.reset.reset();
         self.phases.set_phases(self.starts);
-        self.fired.iter().for_each(TriggerFlag::clear);
+        self.fired.iter().for_each(BlockFlag::clear);
     }
 }
 

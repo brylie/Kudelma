@@ -227,13 +227,13 @@ fn played(shape: BodyShape, place: f32, swing: f32) -> Vec<Shape> {
     moved_marks(layout().plot, shape, &live, &kudelma_style::DARK)
 }
 
-/// A shell and a stick show at rest too, go from side to side with the hand, and
-/// stay in the well.
+/// A shell shows at rest too, goes from side to side with the hand, and stays in the
+/// well.
 #[test]
 fn what_a_hand_moves_goes_with_it() {
     let layout = layout();
     let plot = layout.plot;
-    for shape in [BodyShape::Shell { beads: 40 }, BodyShape::Notches { count: 50 }] {
+    for shape in [BodyShape::Shell { beads: 8 }, BodyShape::Shell { beads: 40 }] {
         assert!(!drawn(shape, 0.0, true).is_empty(), "{shape:?} is gone at rest");
         assert!(!drawn(shape, 0.0, false).is_empty(), "{shape:?} is gone when small");
         let middle = |place: f32| centre(&played(shape, place, 0.0)[0]).x;
@@ -267,19 +267,6 @@ fn beads_fly_inside_the_shell() {
             assert!(from <= round - radius, "{bead:?} is {from} from the middle line");
         }
     }
-}
-
-/// The stick touches the first notch at the left of its way, and the last at the
-/// right.
-#[test]
-fn the_stick_touches_the_notches() {
-    let plot = layout().plot;
-    let at: Vec<f32> = notches(plot, 12, 1.0, Color::TRANSPARENT)
-        .map(|notch| centre(&notch).x)
-        .collect();
-    assert_eq!(at.len(), 12);
-    assert!((at[0] - touched(plot, 0.0).x).abs() < 1e-3);
-    assert!((at[11] - touched(plot, 1.0).x).abs() < 1e-3);
 }
 
 /// Where a shape is.

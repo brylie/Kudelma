@@ -17,7 +17,7 @@ use crate::hierarchy::MEMBER_LID;
 use crate::level::known_module;
 use crate::modes::{MEMBER_KIND, MEMBER_PARAM};
 use crate::{Exposed, ItemKind, ItemRef, Mode, Patch, PatchModule, SubPatch, shown_item};
-use kudelma_core::{DisplayKind, MAX_SELECT_VALUES, ModuleDescriptor, ModuleKind, Registry, WidgetKind};
+use kudelma_core::{MAX_SELECT_VALUES, ModuleDescriptor, ModuleKind, Registry, WidgetKind};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
@@ -77,6 +77,9 @@ impl ItemFacts {
                 ItemKind::Param => WidgetKind::Knob,
                 ItemKind::Display => WidgetKind::Light,
                 ItemKind::Output => WidgetKind::Meter,
+                // Never drawn: a grid's entry and its members are left out
+                // of a surface's widgets.
+                ItemKind::Grid => WidgetKind::Knob,
             },
             item,
             choices: 0,
@@ -145,8 +148,10 @@ impl ItemFacts {
                     && descriptor
                         .displays
                         .iter()
-                        .any(|d| d.name == item.name && d.kind == DisplayKind::Trigger);
+                        .any(|d| d.name == item.name && d.kind.latches());
             }
+            // A grid's entry is never one widget.
+            ItemKind::Grid => {}
         }
         facts
     }
@@ -303,6 +308,7 @@ pub(crate) fn member_entry(members: usize) -> Exposed {
         module: MEMBER_LID,
         item: ItemRef::param(MEMBER_PARAM),
         range: (count > 1.0).then_some((1.0, count)),
+        grid: None,
     }
 }
 

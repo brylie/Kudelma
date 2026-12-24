@@ -16,6 +16,9 @@ pub enum RenameRefusal {
     Gone,
     /// The item is the Member control of a select, whose name is the mode's.
     Member,
+    /// The item is a part of a whole crossing grid, whose name is the
+    /// grid's.
+    GridMember,
     /// The name has nothing to see. Holds the name the item keeps.
     Empty(String),
     /// Another item of the surface has the name.
@@ -35,6 +38,7 @@ impl std::fmt::Display for RenameRefusal {
         match self {
             Self::Gone => write!(f, "That item is gone."),
             Self::Member => write!(f, "The Member control keeps its name."),
+            Self::GridMember => write!(f, "A part of a crossing grid takes its name from the grid."),
             Self::Empty(kept) => write!(f, "A name needs text. Kept \"{}\".", shown(kept)),
             Self::Taken(name) => write!(f, "{} is on the panel already.", shown(name)),
             Self::TooLong => write!(f, "A name has at most {MAX_NAME} characters."),
@@ -104,6 +108,9 @@ impl Hierarchy {
         let item = items.iter().find(|e| e.name == from).ok_or(RenameRefusal::Gone)?;
         if !level.is_root() && Self::is_member_entry(item) {
             return Err(RenameRefusal::Member);
+        }
+        if item.grid.is_some() {
+            return Err(RenameRefusal::GridMember);
         }
         // A name from a file is cleaned only when it is renamed.
         if typed == from {
