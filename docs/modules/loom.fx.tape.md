@@ -75,7 +75,7 @@ Tape records the sound on a tape that is not there and plays it back. The tape r
 - **Match** takes the added level out again. It is right for a sound near −6 dBFS. Turn it off to hear Drive get louder too.
 - **Head bump** lifts the lows by up to 6 dB, at 50 Hz on 1⅞ ips, 25 Hz on 7½ ips, 51 Hz on 15 ips, and 102 Hz on 30 ips. On 3¾ ips it is at 13 Hz, too low to hear.
 - **Hiss** is steady, also when nothing plays, so a patch with it on is never silent.
-- **Dropouts** come at random, up to about 100 a minute. Each dips and dulls the sound for up to 150 ms.
+- **Dropouts** come at random, up to about 90 a minute. Each dulls and then dips the sound, for up to a quarter of a second. Below 40% they are shallower as well as rarer.
 - **Seed**, in the inspector, picks which hiss, dropouts, and drift you get. Give each Tape in a patch its own, or their hiss adds up as one louder noise and they all drift together. A seed changed while it plays takes up to 4 seconds to drift apart.
 
 ## Good to know

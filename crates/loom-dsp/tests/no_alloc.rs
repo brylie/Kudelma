@@ -551,7 +551,7 @@ fn tape_parts_never_allocate() {
             let speed = SPEEDS[0].toward(SPEEDS[4], (i % 100) as f32 * 0.01);
             stage.tick(falling_peaks(i), speed.loss(RATE));
             bump.tick(0.1, eq::Coefficients::new(speed.bump(0.5), RATE));
-            lift.tick(0.1, LiftCoefficients::new(dropout.tick(1.0), RATE));
+            lift.tick(0.1, LiftCoefficients::new(dropout.tick(1.0), 3_000.0, RATE));
             line.tick_from_zero(0.1, (i % 50) as f64 * 0.1);
         }
         stage.reset();

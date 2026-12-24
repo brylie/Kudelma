@@ -313,6 +313,9 @@ pub struct Speed {
     pub low_pass_hz: f32,
     /// The middle of the bump of the lows, in Hz.
     pub bump_hz: f32,
+    /// The hiss's own low-pass, in Hz: what the playback head's gap leaves of
+    /// noise that is already on the tape (tape.md, rule 13).
+    pub hiss_low_pass_hz: f32,
     /// How much louder the hiss is than at 30 inches a second, in dB.
     pub hiss_db: f32,
 }
@@ -324,26 +327,31 @@ pub const SPEEDS: [Speed; 5] = [
     Speed {
         low_pass_hz: 3_000.0,
         bump_hz: 50.0,
-        hiss_db: 12.0,
+        hiss_low_pass_hz: 12_000.0,
+        hiss_db: 8.0,
     },
     Speed {
         low_pass_hz: 6_000.0,
         bump_hz: 13.0,
-        hiss_db: 9.0,
+        hiss_low_pass_hz: 20_000.0,
+        hiss_db: 6.0,
     },
     Speed {
         low_pass_hz: 10_000.0,
         bump_hz: 25.0,
-        hiss_db: 6.0,
+        hiss_low_pass_hz: 20_000.0,
+        hiss_db: 4.0,
     },
     Speed {
         low_pass_hz: 15_000.0,
         bump_hz: 51.0,
-        hiss_db: 3.0,
+        hiss_low_pass_hz: 20_000.0,
+        hiss_db: 2.0,
     },
     Speed {
         low_pass_hz: 20_000.0,
         bump_hz: 102.0,
+        hiss_low_pass_hz: 20_000.0,
         hiss_db: 0.0,
     },
 ];
@@ -365,6 +373,7 @@ impl Speed {
         Self {
             low_pass_hz: log_line(self.low_pass_hz, to.low_pass_hz),
             bump_hz: log_line(self.bump_hz, to.bump_hz),
+            hiss_low_pass_hz: log_line(self.hiss_low_pass_hz, to.hiss_low_pass_hz),
             hiss_db: self.hiss_db + along * (to.hiss_db - self.hiss_db),
         }
     }
@@ -374,6 +383,14 @@ impl Speed {
     #[inline]
     pub fn loss(self, sample_rate: f32) -> LossCoefficients {
         LossCoefficients::new(self.low_pass_hz, self.bump_hz / 4.0, sample_rate)
+    }
+
+    /// The hiss's loss at this speed: brighter than the signal's, as the hiss
+    /// meets only the playback head, with the same fall of the lows (tape.md,
+    /// rule 13).
+    #[inline]
+    pub fn hiss_loss(self, sample_rate: f32) -> LossCoefficients {
+        LossCoefficients::new(self.hiss_low_pass_hz, self.bump_hz / 4.0, sample_rate)
     }
 
     /// The bump of the lows at this speed: a bell of `amount`, 0 to 1, times
@@ -401,9 +418,16 @@ pub const HISS_FULL: f32 = 1.732_050_8;
 /// The most dropouts a second, while none runs.
 const DROPOUTS_A_SECOND: f64 = 2.0;
 /// The shortest and the longest dropout, in seconds.
-const DROPOUT_SECONDS: (f32, f32) = (0.020, 0.150);
-/// The shallowest and the deepest dropout, as shares of a whole lift.
-const DROPOUT_DEPTHS: (f32, f32) = (0.2, 1.0);
+const DROPOUT_SECONDS: (f32, f32) = (0.040, 0.250);
+/// The shallowest and the deepest dropout, as shares of a whole lift, before
+/// [`dropout_reach`].
+const DROPOUT_DEPTHS: (f32, f32) = (0.4, 1.0);
+
+/// How much of its depth a dropout has at `amount`: a quarter just above 0,
+/// rising in a line to all of it at 40% (tape.md, rule 15).
+fn dropout_reach(amount: f32) -> f32 {
+    (0.25 + 1.875 * amount).min(1.0)
+}
 
 /// Seeded dropouts: short moments when the tape lifts off the head (tape.md,
 /// rule 15). It gives how far the tape is lifted, 0 to 1, and [`Lift`] is
@@ -468,7 +492,7 @@ impl Dropout {
             let within = |(least, most): (f32, f32), draw: f32| least + (most - least) * draw;
             let seconds = within(DROPOUT_SECONDS, self.rng.draw());
             self.length = ((seconds * self.sample_rate).round() as u32).max(1);
-            self.depth = within(DROPOUT_DEPTHS, self.rng.draw());
+            self.depth = dropout_reach(amount) * within(DROPOUT_DEPTHS, self.rng.draw());
         }
         self.frame += 1;
         if self.frame >= self.length {
@@ -480,10 +504,12 @@ impl Dropout {
     }
 }
 
-/// The low-pass of a lift, at rest and at a whole lift, in Hz.
-const LIFT_HZ: (f32, f32) = (20_000.0, 2_000.0);
+/// The low-pass of a lift at rest, in Hz.
+const LIFT_REST_HZ: f32 = 20_000.0;
+/// The low-pass of a whole lift, as a share of the speed's own low-pass.
+const LIFT_SHARE: f32 = 0.125;
 /// How much quieter a whole lift is, in dB.
-const LIFT_DB: f32 = -12.0;
+const LIFT_DB: f32 = -18.0;
 
 /// What a tape lifted off its head loses: the treble first, then the level
 /// (tape.md, rule 15).
@@ -494,18 +520,22 @@ pub struct LiftCoefficients {
 }
 
 impl LiftCoefficients {
-    /// The loss at a lift of `lifted`, 0 to 1. The low-pass moves on a line
-    /// in log frequency from 20 kHz, held at 0.45 of `sample_rate`, down to 2
-    /// kHz, and the gain from 0 to -12 dB. It costs a tangent and two powers,
-    /// so a caller computes it only while the lift moves.
+    /// The loss at a lift of `lifted`, 0 to 1, of a tape whose own low-pass is
+    /// at `low_pass_hz`. The treble goes first: the lift's low-pass moves by
+    /// `e (2 - e)` of the way, on a line in log frequency, from 20 kHz, held
+    /// at 0.45 of `sample_rate`, down to an eighth of `low_pass_hz`. The level
+    /// follows by `e²` of -18 dB. It costs a tangent and two powers, so a
+    /// caller computes it only while the lift moves.
     #[inline]
-    pub fn new(lifted: f32, sample_rate: f32) -> Self {
+    pub fn new(lifted: f32, low_pass_hz: f32, sample_rate: f32) -> Self {
         debug_assert!((0.0..=1.0).contains(&lifted), "lifted {lifted}");
-        let top = LIFT_HZ.0.min(0.45 * sample_rate);
-        let hz = top * (LIFT_HZ.1.min(top) / top).powf(lifted);
+        debug_assert!(low_pass_hz > 0.0, "low-pass {low_pass_hz} Hz");
+        let top = LIFT_REST_HZ.min(0.45 * sample_rate);
+        let bottom = (LIFT_SHARE * low_pass_hz).min(top);
+        let hz = top * (bottom / top).powf(lifted * (2.0 - lifted));
         Self {
             low_pass: svf::Coefficients::new(hz, core::f32::consts::SQRT_2, sample_rate),
-            gain: db_to_gain(LIFT_DB * lifted),
+            gain: db_to_gain(LIFT_DB * lifted * lifted),
         }
     }
 }

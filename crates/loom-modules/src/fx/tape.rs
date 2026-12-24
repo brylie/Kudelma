@@ -393,6 +393,8 @@ struct Worked {
     bump: f32,
     bell: Coefficients,
     loss: LossCoefficients,
+    /// The hiss's own loss, brighter than the signal's (rule 13).
+    hiss_loss: LossCoefficients,
     /// The speed's part of the hiss's level, as a gain.
     hiss: f32,
     /// The lift the read's loss is for.
@@ -410,9 +412,10 @@ impl Worked {
             bump: f32::NAN,
             bell: Coefficients::new(speed.bump(0.0), sample_rate),
             loss: speed.loss(sample_rate),
+            hiss_loss: speed.hiss_loss(sample_rate),
             hiss: db_to_gain(speed.hiss_db),
             lifted: 0.0,
-            lift: LiftCoefficients::new(0.0, sample_rate),
+            lift: LiftCoefficients::new(0.0, speed.low_pass_hz, sample_rate),
         }
     }
 }
@@ -620,6 +623,7 @@ impl Module for Tape {
             let work = &mut run.worked;
             if moved {
                 work.loss = run.speed.now.loss(rate);
+                work.hiss_loss = run.speed.now.hiss_loss(rate);
                 work.hiss = db_to_gain(run.speed.now.hiss_db);
             }
             if moved || bump != work.bump {
@@ -640,9 +644,10 @@ impl Module for Tape {
             let lifted = run
                 .dropout
                 .tick(in_range(Self::DROPOUTS, dropouts_p.at_or(i, run.dropouts)));
-            if lifted != work.lifted {
+            // At rest the lift's low-pass is the same at every speed.
+            if lifted != work.lifted || (moved && lifted > 0.0) {
                 work.lifted = lifted;
-                work.lift = LiftCoefficients::new(lifted, rate);
+                work.lift = LiftCoefficients::new(lifted, run.speed.now.low_pass_hz, rate);
             }
 
             let a_wow = run.wow.tick(in_range(Self::WOW, wow_p.at_or(i, run.wow.knob)));
@@ -661,7 +666,7 @@ impl Module for Tape {
                 let mut tape = level * side.stage.tick(work.push * recorded, work.loss);
                 // With the hiss off, its loss rings out rather than stops.
                 let white = if hiss > 0.0 { next_white(&mut side.noise) } else { 0.0 };
-                tape += side.hiss_loss.tick(hiss * white, work.loss);
+                tape += side.hiss_loss.tick(hiss * white, work.hiss_loss);
                 let played = side.bump.tick(side.de_emphasis.tick(tape, self.de_emphasis), work.bell);
                 let wet = side.lift.tick(self.wet[s].tick_from_zero(played, read), work.lift);
                 let dry = self.dry[s].tick_from_zero(input[s], base);

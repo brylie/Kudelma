@@ -379,12 +379,16 @@ fn each_speed_is_6_db_down_where_the_table_says() {
 }
 
 /// A faster tape is brighter and hisses less, and each halving of the speed
-/// adds 3 dB of hiss (tape.md, rule 8).
+/// adds 2 dB of hiss. The hiss is always brighter than the signal's own loss
+/// leaves it, or as bright (tape.md, rule 8).
 #[test]
 fn a_faster_tape_is_brighter_and_quieter() {
     for pair in SPEEDS.windows(2) {
         assert!(pair[1].low_pass_hz > pair[0].low_pass_hz);
-        assert_eq!(pair[0].hiss_db - pair[1].hiss_db, 3.0);
+        assert_eq!(pair[0].hiss_db - pair[1].hiss_db, 2.0);
+    }
+    for speed in SPEEDS {
+        assert!(speed.hiss_low_pass_hz >= speed.low_pass_hz, "{speed:?}");
     }
 }
 
@@ -398,7 +402,8 @@ fn a_speed_moves_on_a_log_line() {
     let middle = slow.toward(fast, 0.5);
     assert!((middle.low_pass_hz / (3_000.0_f32 * 20_000.0).sqrt() - 1.0).abs() < 1e-5);
     assert!((middle.bump_hz / (50.0_f32 * 102.0).sqrt() - 1.0).abs() < 1e-5);
-    assert_eq!(middle.hiss_db, 6.0);
+    assert!((middle.hiss_low_pass_hz / (12_000.0_f32 * 20_000.0).sqrt() - 1.0).abs() < 1e-5);
+    assert_eq!(middle.hiss_db, 4.0);
 }
 
 /// The bump lifts its middle by 6 dB times its amount, and the high-pass
@@ -447,8 +452,8 @@ fn dropouts(seed: u32, amount: f32, seconds: f32, rate: f32) -> Vec<(u32, f32)> 
     found
 }
 
-/// At 100% the wait is half a second on average and a dropout 85 ms, so 60 s
-/// hold about 103 (tape.md, rule 15). 40 seeds must average that within 4,
+/// At 100% the wait is half a second on average and a dropout 145 ms, so 60 s
+/// hold about 93 (tape.md, rule 15). 40 seeds must average that within 4,
 /// about three times the spread of such an average. The lengths and depths
 /// fill their ranges and never pass them. Half the amount is twice the wait,
 /// also at 192 kHz, where the chance of one frame is about 5e-6.
@@ -457,7 +462,7 @@ fn dropouts_come_as_often_and_as_long_as_they_should() {
     let rate = 8_000.0;
     let all: Vec<_> = (0..40).flat_map(|seed| dropouts(seed, 1.0, 60.0, rate)).collect();
     let a_minute = all.len() as f64 / 40.0;
-    assert!((a_minute - 60.0 / 0.585).abs() < 4.0, "{a_minute} a minute");
+    assert!((a_minute - 60.0 / 0.645).abs() < 4.0, "{a_minute} a minute");
     let (mut shortest, mut longest) = (f32::MAX, 0.0_f32);
     let (mut shallowest, mut deepest) = (f32::MAX, 0.0_f32);
     for &(frames, depth) in &all {
@@ -468,15 +473,31 @@ fn dropouts_come_as_often_and_as_long_as_they_should() {
         deepest = deepest.max(depth);
     }
     let edge = 1.0 / rate;
-    assert!((0.020 - edge..0.022).contains(&shortest), "{shortest} s");
-    assert!(longest > 0.148 && longest <= 0.150 + edge, "{longest} s");
+    assert!((0.040 - edge..0.043).contains(&shortest), "{shortest} s");
+    assert!(longest > 0.246 && longest <= 0.250 + edge, "{longest} s");
     // The middle of a dropout can fall between two frames, by a hair.
-    assert!(shallowest > 0.199 && shallowest < 0.21, "{shallowest}");
+    assert!(shallowest > 0.399 && shallowest < 0.41, "{shallowest}");
     assert!(deepest > 0.99, "{deepest}");
 
     let half: usize = (0..4).map(|seed| dropouts(seed, 0.5, 120.0, 192_000.0).len()).sum();
-    let expected = 480.0 / 1.085;
+    let expected = 480.0 / 1.145;
     assert!((half as f64 - expected).abs() < 65.0, "{half}, expected {expected}");
+}
+
+/// Near 0 the dropouts are shallow as well as rare, and from 40% up they have
+/// their whole depth (tape.md, rule 15).
+#[test]
+fn a_few_dropouts_are_shallow_ones() {
+    let deepest = |amount: f32| {
+        (0..20)
+            .flat_map(|seed| dropouts(seed, amount, 120.0, 8_000.0))
+            .map(|(_, depth)| depth)
+            .fold(0.0, f32::max)
+    };
+    let few = deepest(0.05);
+    assert!(few > 0.31 && few < 0.345, "{few}");
+    let some = deepest(0.4);
+    assert!(some > 0.98, "{some}");
 }
 
 /// At 0 none starts. One that runs goes on to its end when the amount falls
@@ -490,11 +511,11 @@ fn a_running_dropout_finishes() {
     let mut whole = dropout;
     dropout.reseed(4);
     let mut last = 0.0;
-    for n in 0..(0.15 * rate) as usize {
+    for n in 0..(0.25 * rate) as usize {
         let (now, was) = (dropout.tick(0.0), whole.tick(0.0));
         assert_eq!(now, was, "frame {n}");
-        // The steepest a whole lift of 20 ms moves: pi / 960 a frame.
-        assert!(n == 0 || (now - last).abs() <= 0.0033, "frame {n}: {last} to {now}");
+        // The steepest a whole lift of 40 ms moves: pi / 1,920 a frame.
+        assert!(n == 0 || (now - last).abs() <= 0.00165, "frame {n}: {last} to {now}");
         last = now;
     }
     assert_eq!(last, 0.0);
@@ -512,28 +533,34 @@ fn the_dropouts_are_seeded() {
     assert_ne!(run(&mut Dropout::new(8, 8_000.0)), first);
 }
 
-/// The level in dB of a lift of `lifted` on a sine at `hz`.
-fn lift_db(lifted: f32, hz: f32, rate: f32) -> f64 {
-    let coefficients = LiftCoefficients::new(lifted, rate);
+/// The level in dB of a lift of `lifted` on a sine at `hz`, for a tape whose
+/// own low-pass is at `low_pass_hz`.
+fn lift_db(lifted: f32, low_pass_hz: f32, hz: f32, rate: f32) -> f64 {
+    let coefficients = LiftCoefficients::new(lifted, low_pass_hz, rate);
     let mut lift = Lift::new();
     let (gain, _) = crate::testing::tone_response(f64::from(hz), rate, |x| lift.tick(x, coefficients));
     20.0 * gain.log10()
 }
 
-/// A whole lift is 12 dB quieter in the lows and 3 dB more at 2 kHz, a half
-/// lift 6 dB, and more in the treble at every depth. At rest the low-pass
-/// takes at most 0.07 dB at 16 kHz at 44.1 kHz and 0.21 dB at 48 kHz.
+/// At every speed a whole lift is 18 dB quieter in the lows and 3 dB more at
+/// an eighth of the speed's low-pass. The treble goes first: a quarter of a
+/// lift takes about 1 dB of the lows and much more at the low-pass. At rest
+/// the lift takes at most 0.07 dB at 16 kHz at 44.1 kHz and 0.21 dB at 48 kHz.
 #[test]
-fn a_lift_dips_the_level_and_the_treble() {
+fn a_lift_dips_the_treble_and_then_the_level() {
     let rate = 48_000.0;
-    assert!((lift_db(1.0, 100.0, rate) + 12.0).abs() < 0.02);
-    assert!((lift_db(1.0, 2_000.0, rate) + 15.01).abs() < 0.02);
-    assert!((lift_db(0.5, 100.0, rate) + 6.0).abs() < 0.02);
-    for lifted in [0.25, 0.5, 1.0] {
-        assert!(lift_db(lifted, 10_000.0, rate) < lift_db(lifted, 100.0, rate) - 1.0);
+    for Speed { low_pass_hz, .. } in SPEEDS {
+        let at = |lifted: f32, hz: f32| lift_db(lifted, low_pass_hz, hz, rate);
+        assert!((at(1.0, 20.0) + 18.0).abs() < 0.02, "{}", at(1.0, 20.0));
+        assert!((at(1.0, low_pass_hz / 8.0) + 21.01).abs() < 0.02);
+        assert!((at(0.25, 20.0) + 1.125).abs() < 0.02);
+        for lifted in [0.4, 0.7, 1.0] {
+            let more = at(lifted, 20.0) - at(lifted, low_pass_hz);
+            assert!(more > 1.5 * 18.0 * f64::from(lifted * lifted), "{more} dB at {lifted}");
+        }
     }
     for (rate, most) in [(44_100.0, 0.07), (48_000.0, 0.21)] {
-        let got = lift_db(0.0, 16_000.0, rate);
+        let got = lift_db(0.0, 3_000.0, 16_000.0, rate);
         assert!((-most..=0.0001).contains(&got), "{got} dB at {rate} Hz");
     }
 }

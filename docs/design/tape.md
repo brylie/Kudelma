@@ -77,22 +77,23 @@ For each side, every frame:
 
 ### Speed
 
-7. **Every loss depends on frequency over speed.** Halving the speed moves the loss down an octave (Chowdhury 2019, eq. 13 and 14). So Speed sets the loss's cutoff, the head bump, and the hiss together.
+7. **Every loss depends on frequency over speed.** Halving the speed moves the loss down an octave (Chowdhury 2019, eq. 13 and 14). So Speed sets the loss's cutoff, the head bump, the hiss, and how dull a dropout is.
 8. **The speed table.** Starting values, from the theory's trend, to be tuned by listening:
 
-    | Speed | Low-pass setting | -6 dB point at 48 kHz | Head bump | Hiss offset |
-    |---|---|---|---|---|
-    | 1⅞ ips | 3 kHz | 3 kHz | 50 Hz | +12 dB |
-    | 3¾ ips | 6 kHz | 6 kHz | 13 Hz | +9 dB |
-    | 7½ ips | 10 kHz | 10 kHz | 25 Hz | +6 dB |
-    | 15 ips | 15 kHz | 13.8 kHz | 51 Hz | +3 dB |
-    | 30 ips | 20 kHz | 15.8 kHz | 102 Hz | 0 dB |
+    | Speed | Low-pass setting | -6 dB point at 48 kHz | Head bump | Hiss low-pass | Hiss offset |
+    |---|---|---|---|---|---|
+    | 1⅞ ips | 3 kHz | 3 kHz | 50 Hz | 12 kHz | +8 dB |
+    | 3¾ ips | 6 kHz | 6 kHz | 13 Hz | 20 kHz | +6 dB |
+    | 7½ ips | 10 kHz | 10 kHz | 25 Hz | 20 kHz | +4 dB |
+    | 15 ips | 15 kHz | 13.8 kHz | 51 Hz | 20 kHz | +2 dB |
+    | 30 ips | 20 kHz | 15.8 kHz | 102 Hz | 20 kHz | 0 dB |
 
     - **The values are tuned, not measured.** They follow the papers' trend, a loss that rises with frequency over tape speed (`k = 2πf / v`, Chowdhury 2019, eq. 14), as the Delay's rule 20 does, and are set by listening.
     - **The low-pass setting** is the shared loss's low-pass ([The shared algorithm](#the-shared-algorithm)), held at 0.45 f_s. 3¾ ips is the Delay's 6 kHz. The setting does not halve with each halving of speed, because a real machine's playback equalisation makes up part of the loss.
     - **Above f_s / 4 the stage is darker than its setting.** The loss makes up the saturation's two-sample average only while its Q stays at or below 0.707, which holds up to f_s / 4: 12 kHz at 48 kHz ([delay effect, rule 20](delay-effect.md#tape)). Above it, the average's own loss, `cos(π f / f_s)`, dominates: at 48 kHz the pair is -8.1 dB at 15 kHz and -14.7 dB at 20 kHz, and 6 dB down at 13.8 and 15.8 kHz. So at 44.1 and 48 kHz, 15 and 30 ips differ less in the top end than in the bump and the hiss. At 96 kHz they are 6 dB down at their settings. *Why this is kept:* the stage is the Delay's, and a shelf outside it to win back the average's loss would be a second loss path the Delay does not have. At 15 and 30 ips the tape is already bright, and the table is tuned by listening.
     - **The head bump** of the open-reel speeds is `v / L` with L = 7.5 mm, a chosen starting value that puts 15 ips at 51 Hz: 381 mm/s over 7.5 mm. The sources say only that the bump follows the speed and depends on the head. The cassette's bump, 50 Hz, is a starting value too. At 3¾ ips the bump is below hearing, so only the fall below it shows.
-    - **The hiss offset** adds 3 dB for each halving of speed. *Why:* a slower tape has less output for the same noise (Kadis).
+    - **The hiss low-pass** is what the playback head's gap leaves of the hiss ([rule 13](#hiss)): `v / 2g`, where the gap loss `sin(kg/2) / (kg/2)` is 3.9 dB (Kadis, "Gap Loss"), with a gap g of 2 µm, held at 20 kHz.
+    - **The hiss offset** adds 2 dB for each halving of speed. *Why:* a slower tape has less output for the same noise (Kadis). The size of the step is set by listening.
 9. **A change of speed glides, and never clicks.** The loss's cutoff and the bump's frequency move to the new speed's values over 100 ms, along a straight line in log frequency, recomputing their settings once per frame while they move. The hiss level moves over the same 100 ms. A new speed on the way starts a new 100 ms line from the values it has reached. *Why:* the Delay's Analog mode already moves its loop filters' cutoff with the clock, frame by frame, with no click ([delay effect, rule 21](delay-effect.md#analog-b3)). The `filter::eq` sections keep their stability when their settings move at audio rate (`loom_dsp::filter::eq`). A filter whose settings glide needs no crossfade between two chains, as Drive's new curve does.
 
 ### Head bump
@@ -118,19 +119,20 @@ For each side, every frame:
 
 ### Hiss
 
-13. **Hiss is seeded white noise through the shared loss.** Each side draws white noise, `noise::next_white`, on its own random stream (rule 16). Its RMS level is the `hiss` gain times the speed's offset (rule 8), whatever Drive and Match say. White noise even from -1 to 1 is -4.77 dBFS RMS (`1 / √3`), so it is also scaled by √3. 0 is off: no noise is drawn and nothing is added, and noise already in the loss rings out. It passes its own copy of the loss at the speed's settings, so it is darker at a lower speed, then the de-emphasis and the head bump with the signal.
-    - **The knob's level is the noise's before the loss.** What comes out is quieter: at 48 kHz and the top of the knob, about -35 dBFS at 1⅞ ips, with its 12 dB offset, and -41 dBFS at 30 ips.
+13. **Hiss is seeded white noise through a loss of its own.** Each side draws white noise, `noise::next_white`, on its own random stream (rule 16). Its RMS level is the `hiss` gain times the speed's offset (rule 8), whatever Drive and Match say. White noise even from -1 to 1 is -4.77 dBFS RMS (`1 / √3`), so it is also scaled by √3. 0 is off: no noise is drawn and nothing is added, and noise already in the loss rings out. It passes a loss with the speed's hiss low-pass (rule 8) and the same high-pass as the signal's, then the de-emphasis and the head bump with the signal.
+    - **The knob's level is the noise's before the loss.** What comes out is quieter: at 48 kHz and the top of the knob, about -35 dBFS at 1⅞ ips, with its 8 dB offset, and -41 dBFS at 30 ips.
     - **It is as loud at every sample rate,** within about 1 dB from 48 to 192 kHz. The noise is also scaled by `√(f_s / 48 kHz)`. *Why:* white noise spreads evenly up to half the rate, so at a higher rate less of it lies where people hear.
     - **It is steady.** It does not follow or duck under the input, and it does not stop in silence. *Why:* a tape's hiss is steady. A gate is an effect of its own, and a Gate after the Tape gives one.
-    - *Why white through the loss:* the noise is laid down on the tape, so it passes the playback chain as the signal does (Mikkonen et al. 2023, section 2). It skips the saturation, whose two-sample average the loss makes up for, so it is a little brighter than the signal: 2 dB at 10 kHz at 48 kHz.
+    - *Why a loss of its own:* the signal's loss stands for all the treble a tape loses, in recording and in playback. The noise is on the tape already, so only the playback touches it, and it stays bright on a slow, dull tape. Mikkonen et al. (2023, section 3.3) add the noise after the whole signal chain. No source here gives the noise's exact spectrum, so its colour is tuned by listening. It is a `LossCoefficients` too, so a glide of the speed works out one more set a frame.
 14. **The module is never silent with Hiss on.** A patch with Tape and Hiss above 0 is not silent with no input. Off is the default, so a new module adds no noise.
 
 ### Dropouts
 
 15. **A dropout is a short rise in head spacing.** The spacing loss is `e^(-k d)` (Chowdhury 2019, eq. 13), so a lift dips the level and darkens the read at once, more in the treble.
-    - **When:** each frame with no dropout running, a seeded draw of a whole 32-bit number starts one when it is below `round(dropouts × 2 / f_s × 2^32)`, a probability of `dropouts × 2 / f_s`. *Why a whole number:* at 192 kHz the probability is about 1e-5, near the step of an `f32` in 0 to 1. So at 100% the wait averages 0.5 s, and with the mean length of 85 ms there are about 103 dropouts a minute.
-    - **How long and how deep:** each draws a length from 20 to 150 ms and a depth from 0.2 to 1. Over its length a raised-cosine envelope `e` rises from 0 to the depth and falls back.
-    - **What it does:** the read passes a 12 dB/octave low-pass, Q 0.707, whose cutoff moves from 20 kHz (held at 0.45 f_s) down to 2 kHz at `e = 1`, along a straight line in log frequency, and a gain of `10^(-12 e / 20)`, -12 dB at `e = 1`. The low-pass runs at every frame, at its top cutoff between dropouts, so a dropout has no step at its start. At its top cutoff it takes 0.06 dB at 16 kHz at 44.1 kHz and 0.20 dB at 48 kHz, and less below. The speed table's -6 dB points (rule 8) and their acceptance criterion measure the stage alone, without it.
+    - **When:** each frame with no dropout running, a seeded draw of a whole 32-bit number starts one when it is below `round(dropouts × 2 / f_s × 2^32)`, a probability of `dropouts × 2 / f_s`. *Why a whole number:* at 192 kHz the probability is about 1e-5, near the step of an `f32` in 0 to 1. So at 100% the wait averages 0.5 s, and with the mean length of 145 ms there are about 93 dropouts a minute.
+    - **How long and how deep:** each draws a length from 40 to 250 ms and a depth from 0.4 to 1. Over its length a raised-cosine envelope `e` rises from 0 to the depth and falls back, so both ends are soft.
+    - **A few are shallow ones.** The depth is also times `min(1, 0.25 + 1.875 × dropouts)` as the dropout starts: a quarter just above 0, and all of it from 40% up. *Why:* the start of the knob should be subtle, and rare deep dropouts are not.
+    - **What it does:** the read passes a 12 dB/octave low-pass, Q 0.707, whose cutoff moves by `e (2 - e)` of the way from 20 kHz (held at 0.45 f_s) down to an eighth of the speed's low-pass setting, along a straight line in log frequency, and a gain of `10^(-18 e² / 20)`, -18 dB at `e = 1`. So the treble goes first and the level follows. *Why it follows the speed:* the spacing loss is 54.6 dB per wavelength of spacing (Kadis, "Spacing Loss"), and a slower tape has shorter wavelengths. A fixed cutoff would hardly show on a tape that is already dull. The low-pass runs at every frame, at its top cutoff between dropouts, so a dropout has no step at its start. At its top cutoff it takes 0.06 dB at 16 kHz at 44.1 kHz and 0.20 dB at 48 kHz, and less below. The speed table's -6 dB points (rule 8) and their acceptance criterion measure the stage alone, without it.
     - *Why:* dropouts are the main thing a physical model without wear misses (Chowdhury 2019, "Results"), and most colour effects offer them ([research](../research/2026-12-12-tape-processing.md#how-common-each-feature-is)). The numbers are starting values, to be tuned by listening.
 
 ### Seeds, state, and safety
@@ -195,7 +197,7 @@ For each side, every frame:
 - [x] Wow and Flutter at 100%: the read is never more than 6.1 ms behind the write and never ahead of it. With Wow and Flutter at 100%, the offset from `B` is within 1e-9 samples of the Delay's Tape offset at Wobble 100%, depth 1, with the Delay's left side's seed and start, at Seed 1. Turning Wow and Flutter from 0 to 100% at once keeps the read's slope within 2.1% and has no step. (unit test)
 - [x] A change of speed while a sine plays has no step larger than the played sine's own largest step at either speed plus 1e-3, and nor has a second change 50 ms later. With Head bump at 100% it makes no click. (unit test)
 - [x] Hiss at its top, 30 ips, 48 kHz, silent input, any Drive: the noise source's level is -36 dBFS within 1 dB before its loss, and each side's noise differs. Hiss at 0: the output of silence is exactly 0. (unit test)
-- [x] Dropouts at 1 over 60 s: between 80 and 125 dropouts, none deeper than -12 dB, none longer than 150 ms. (unit test)
+- [x] Dropouts at 1 over 60 s: between 70 and 115 dropouts, none taking the level down by more than 18 dB, none longer than 250 ms. At 5% none has more than 35% of a whole lift. (unit test)
 - [x] Wow modulated to 5 reads as 1: the read is never ahead of the write and never more than 6.1 ms behind. Head bump modulated to 5 lifts at most 6 dB. (unit test)
 - [x] Two Tapes with different seeds hiss, drop out, and wow apart; with the same seed, identically. One mono sound with Wow, Flutter, and Dropouts at 100% comes out the same on both sides. (unit test)
 - [x] Two renders of one patch are bit-identical, and the output does not depend on the block size. (module test harness)

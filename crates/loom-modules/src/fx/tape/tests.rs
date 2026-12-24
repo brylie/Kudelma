@@ -400,10 +400,10 @@ fn the_hiss_has_its_level_and_a_side_each() {
     for speed in [0, 4] {
         let [left, right] = hiss(speed, 0.0, 1.0);
         // The same white noise through the same filters, by hand.
-        let loss = SPEEDS[speed].loss(RATE);
+        let loss = SPEEDS[speed].hiss_loss(RATE);
         let de_emphasis = Coefficients::new(DE_EMPHASIS, RATE);
         let bell = Coefficients::new(SPEEDS[speed].bump(0.0), RATE);
-        let lift = LiftCoefficients::new(0.0, RATE);
+        let lift = LiftCoefficients::new(0.0, SPEEDS[speed].low_pass_hz, RATE);
         let (mut a, mut b, mut c, mut d) = (Loss::new(), Section::new(), Section::new(), Lift::new());
         for (n, x) in white(speed, -36.0).into_iter().enumerate() {
             let want = d.tick(c.tick(b.tick(a.tick(x, loss), de_emphasis), bell), lift);
@@ -424,7 +424,7 @@ fn the_hiss_has_its_level_and_a_side_each() {
 }
 
 /// The dropouts dip the played sound: a 1 kHz tone never falls more than
-/// about 12 dB and the low-pass's own loss, and it does fall. Their rate,
+/// about 18 dB and the low-pass's own loss at 15 ips, 0.3 dB, and it does fall. Their rate,
 /// length, and depth are checked in `loom_dsp::tape`.
 #[test]
 fn dropouts_dip_the_sound() {
@@ -438,7 +438,7 @@ fn dropouts_dip_the_sound() {
         .map(|(a, b)| db(rms(a) / rms(b)))
         .collect();
     let deepest = dips.iter().copied().fold(0.0, f64::min);
-    assert!((-15.0..-6.0).contains(&deepest), "{deepest} dB");
+    assert!((-19.0..-12.0).contains(&deepest), "{deepest} dB");
     // Between dropouts the sound is the plain one.
     let whole = dips.iter().filter(|dip| dip.abs() < 0.01).count();
     assert!(whole > dips.len() / 2, "{whole} of {}", dips.len());
@@ -561,8 +561,8 @@ fn a_little_flutter_keeps_the_dry_treble() {
     }
 }
 
-/// The hiss at 1⅞ ips, whose loss leaves little above the audible band, has
-/// the same level at 48, 96, and 192 kHz.
+/// The hiss at 1⅞ ips has the same level at 48, 96, and 192 kHz, within 1 dB,
+/// as rule 13 says.
 #[test]
 fn the_hiss_is_as_loud_at_every_rate() {
     let level = |rate: f32| {
@@ -578,7 +578,7 @@ fn the_hiss_is_as_loud_at_every_rate() {
     let at_48 = level(48_000.0);
     for rate in [96_000.0, 192_000.0] {
         let change = level(rate) - at_48;
-        assert!(change.abs() < 0.5, "{change} dB at {rate} Hz");
+        assert!(change.abs() < 1.0, "{change} dB at {rate} Hz");
     }
 }
 
@@ -658,7 +658,7 @@ fn the_read_rests_at_20_khz() {
     let mut by_hand = svf::Svf::default();
     let coefficients = svf::Coefficients::new(20_000.0, 1.0 / BUTTERWORTH_Q, RATE);
     let mut lift = Lift::new();
-    let rest = LiftCoefficients::new(0.0, RATE);
+    let rest = LiftCoefficients::new(0.0, SPEEDS[3].low_pass_hz, RATE);
     for x in sine_wave(5_000.0, 0.5, 480) {
         assert!((lift.tick(x, rest) - by_hand.tick(x, coefficients).low).abs() < 1e-6);
     }
