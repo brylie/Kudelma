@@ -180,11 +180,10 @@ impl CanvasModel<'_> {
             }
             // On a crossing grid, the level of the cell under it
             // (panel-widgets.md, Crossing grid).
-            (Some(WidgetViewKind::Crossings(view)), Some(rect)) => {
-                crate::crossings::cell_at(rect, view, world, self.style)
-                    .and_then(|cell| u16::try_from(cell).ok())
-                    .map_or(ControlPart::Main, ControlPart::Level)
-            }
+            (Some(WidgetViewKind::Crossings(_)), Some(_)) => self
+                .crossing_under(module, widget, world)
+                .and_then(|cell| u16::try_from(cell).ok())
+                .map_or(ControlPart::Main, ControlPart::Level),
             _ => ControlPart::Main,
         }
     }

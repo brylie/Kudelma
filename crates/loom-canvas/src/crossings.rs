@@ -63,21 +63,76 @@ pub struct CrossingCell {
     pub silent: bool,
     /// True while an assignment that is on moves the level.
     pub modulated: bool,
+    /// True while the level has assignments and every one is off: a
+    /// hollow ring in place of the bar (panel-widgets.md, rule 3).
+    pub assignments_off: bool,
+    /// The lowest and the highest places on the level's mapping that the
+    /// assignments that are on reach, low first. `None` while they reach
+    /// no range: the modulation bar then runs the whole level area.
+    pub reach: Option<(f32, f32)>,
+    /// The live level, as a place on its mapping, while an assignment
+    /// that is on moves it: a mark across the modulation bar.
+    pub live: Option<f32>,
+    /// What passes the crossing now: the input's level times the
+    /// crossing's gain at its set value, as a place on the level's own
+    /// mapping. `None` draws no bar: an unpatched input, a muted crossing,
+    /// or silence below the meter's floor.
+    pub pass: Option<f32>,
 }
 
 /// The state of every crossing of a grid, row by row.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CrossingsValue {
-    /// One for each cell.
+    /// One for each crossing, in the order of its parameters.
     pub cells: Vec<CrossingCell>,
+    /// How the grid is turned now (panel-widgets.md, Crossing grid,
+    /// Rotation).
+    pub turn: Turn,
 }
 
-/// The area of cell `cell` of a grid drawn in `rect`: `crossing_cell`
-/// square, `crossing_gap` from the next, centred in the room right of the
-/// row headings and under the column headings.
-pub fn cell_rect(rect: Rect, view: &CrossingsView, cell: usize, style: &Style) -> Rect {
+/// How a turning grid is turned: every column of settings moves `rotation`
+/// places to the right, wrapping, so a crossing draws under the output it
+/// feeds now. A fade draws the layout it leaves, at `fading`, by `1 − mix`,
+/// and the one it reaches by `mix`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Turn {
+    /// Places every column has moved right, from 0.
+    pub rotation: usize,
+    /// The rotation a fade leaves; `rotation` when no fade runs.
+    pub fading: usize,
+    /// How far the fade has gone, from 0 to 1.
+    pub mix: f32,
+}
+
+impl Turn {
+    /// The layouts to draw, each a rotation and its share: the one a fade
+    /// leaves first, so the one it reaches draws over it. With no fade, the
+    /// rotation alone, whole.
+    pub fn layouts(&self) -> Vec<(usize, f32)> {
+        if self.fading == self.rotation || self.mix >= 1.0 {
+            return vec![(self.rotation, 1.0)];
+        }
+        let mix = self.mix.clamp(0.0, 1.0);
+        vec![(self.fading, 1.0 - mix), (self.rotation, mix)]
+    }
+}
+
+impl CrossingsView {
+    /// The cell where crossing `crossing` draws at rotation `rotation`: its
+    /// own row, its column moved `rotation` places right, wrapping.
+    pub fn turned(&self, crossing: usize, rotation: usize) -> usize {
+        let (row, column) = self.place(crossing);
+        let across = self.columns.len().max(1);
+        self.cell(row, (column + rotation) % across)
+    }
+}
+
+/// The area of the place `place` of a grid drawn in `rect`, a cell index
+/// on screen: `crossing_cell` square, `crossing_gap` from the next, centred
+/// in the room right of the row headings and under the column headings.
+pub fn place_rect(rect: Rect, view: &CrossingsView, place: usize, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
-    let (row, column) = view.place(cell);
+    let (row, column) = view.place(place);
     let pitch = controls.crossing_cell + controls.crossing_gap;
     let room = Rect::new(
         Point::new(
@@ -98,9 +153,41 @@ pub fn cell_rect(rect: Rect, view: &CrossingsView, cell: usize, style: &Style) -
     )
 }
 
-/// The cell under `point`, if any: a press between cells hits none.
-pub fn cell_at(rect: Rect, view: &CrossingsView, point: Point, style: &Style) -> Option<usize> {
-    (0..view.cells()).find(|&cell| cell_rect(rect, view, cell, style).contains(point))
+/// The area where crossing `crossing` draws at rotation `rotation`
+/// (panel-widgets.md, Crossing grid, Rotation).
+pub fn cell_rect(rect: Rect, view: &CrossingsView, crossing: usize, rotation: usize, style: &Style) -> Rect {
+    place_rect(rect, view, view.turned(crossing, rotation), style)
+}
+
+/// The crossing drawn under `point` at rotation `rotation`, if any: a
+/// press between cells hits none.
+pub fn cell_at(rect: Rect, view: &CrossingsView, point: Point, rotation: usize, style: &Style) -> Option<usize> {
+    (0..view.cells()).find(|&crossing| cell_rect(rect, view, crossing, rotation, style).contains(point))
+}
+
+/// The words a turned crossing adds to its hover text and its slider's
+/// description: "Now feeds out 2", naming the output it feeds now. `None`
+/// while the grid is not turned (panel-widgets.md, Crossing grid,
+/// Rotation).
+pub fn feeds_now(view: &CrossingsView, crossing: usize, rotation: usize) -> Option<String> {
+    let across = view.columns.len().max(1);
+    if rotation.is_multiple_of(across) {
+        return None;
+    }
+    let (_, column) = view.place(view.turned(crossing, rotation));
+    let heading = view.columns.get(column)?;
+    let mut letters = heading.chars();
+    let first: String = letters.next()?.to_lowercase().collect();
+    Some(format!("Now feeds {first}{}", letters.as_str()))
+}
+
+/// The rotation a grid's value draws its crossings at, and its pointer and
+/// keys go by: the one a fade reaches (panel-widgets.md, Crossing grid,
+/// Rotation). 0 with no value.
+pub fn rotation(value: Option<&crate::WidgetValue>) -> usize {
+    value
+        .and_then(|value| value.crossings.as_ref())
+        .map_or(0, |value| value.turn.rotation)
 }
 
 /// The strip along the foot of a cell that holds its number.
@@ -130,60 +217,165 @@ pub fn line_y(cell: Rect, position: f32, style: &Style) -> f32 {
 }
 
 /// The shapes of a crossing grid drawn in `rect`: a sunk slot for each
-/// cell, its level line (dashed and dim while muted), the dot of an empty
-/// cell, and the darkening of a muted one. Its words are text in the paint
-/// list, and a pressed cell's mark is in the overlay.
+/// cell, then each crossing's darkening, bar, level line (dashed and dim
+/// while muted) or empty dot, and modulation bar, in the cell its
+/// rotation puts it in. A fade draws the layout it leaves and the one it
+/// reaches, each by its share. Its words are text in the paint list, and a
+/// pressed cell's mark is in the overlay.
 pub fn shapes(rect: Rect, view: &CrossingsView, value: Option<&crate::WidgetValue>, style: &Style) -> Vec<Shape> {
     let controls = &style.canvas.controls;
     let value = value.and_then(|value| value.crossings.as_ref());
+    let mut shapes: Vec<Shape> = (0..view.cells())
+        .map(|index| crate::controls::slot(place_rect(rect, view, index, style), controls.cell_radius, style))
+        .collect();
+    let Some(value) = value else {
+        // No value yet: every cell is empty.
+        shapes.extend((0..view.cells()).map(|index| dot(place_rect(rect, view, index, style), 1.0, style)));
+        return shapes;
+    };
+    // A place shows the empty dot only when every layout drawn leaves it
+    // empty: over another layout's line, a dot would say "nothing here".
+    let mut lit = vec![false; view.cells()];
+    for (rotation, share) in value.turn.layouts() {
+        for (crossing, state) in value.cells.iter().enumerate().take(view.cells()) {
+            let cell = cell_rect(rect, view, crossing, rotation, style);
+            shapes.extend(crossing_shapes(cell, state, share, style));
+            if !state.silent
+                && let Some(place) = lit.get_mut(view.turned(crossing, rotation))
+            {
+                *place = true;
+            }
+        }
+    }
+    shapes.extend(
+        (0..view.cells())
+            .filter(|&place| !lit[place])
+            .map(|place| dot(place_rect(rect, view, place, style), 1.0, style)),
+    );
+    shapes
+}
+
+/// One crossing's shapes in `cell`, each colour's alpha times `share`.
+fn crossing_shapes(cell: Rect, state: &CrossingCell, share: f32, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
     let mut shapes = Vec::new();
-    for index in 0..view.cells() {
-        let cell = cell_rect(rect, view, index, style);
-        shapes.push(crate::controls::slot(cell, controls.cell_radius, style));
-        let state = value.and_then(|value| value.cells.get(index));
-        // Muted shows on a silent cell too, so a mute is never unseen.
-        if state.is_some_and(|state| state.muted) {
-            shapes.push(Shape::new(
-                cell,
-                controls.cell_radius,
-                style.slot_silenced(),
-                Color::TRANSPARENT,
-                0.0,
-            ));
-        }
-        match state.filter(|state| !state.silent) {
-            Some(state) => shapes.extend(level_line(cell, state, style)),
-            None => shapes.push(crate::data_view::empty_dot(cell.center(), style)),
-        }
-        if state.is_some_and(|state| state.modulated) {
-            shapes.push(modulation_bar(cell, style));
-        }
+    // Muted shows on a silent cell too, so a mute is never unseen.
+    if state.muted {
+        shapes.push(Shape::new(
+            cell,
+            controls.cell_radius,
+            style.slot_silenced().faded(share),
+            Color::TRANSPARENT,
+            0.0,
+        ));
+    }
+    if let Some(pass) = state.pass {
+        shapes.push(pass_bar(cell, pass, share, style));
+    }
+    if !state.silent {
+        shapes.extend(level_line(cell, state, share, style));
+    }
+    if state.modulated {
+        shapes.extend(modulation_bar(cell, state, share, style));
+    } else if state.assignments_off {
+        shapes.push(off_ring(cell, share, style));
     }
     shapes
 }
 
-/// A modulated crossing's still mark: a bar in the assignment colour up
-/// the left edge of its level area, above the strip (panel-widgets.md,
-/// Crossing grid).
-fn modulation_bar(cell: Rect, style: &Style) -> Shape {
-    let controls = &style.canvas.controls;
-    let top = cell.y + controls.crossing_modulation_inset;
-    let bottom = cell.y + cell.height - controls.crossing_strip;
+/// The faint dot of an empty cell (ADR-0096), by `share`.
+fn dot(cell: Rect, share: f32, style: &Style) -> Shape {
+    let side = style.canvas.controls.cell_dot;
+    let centre = cell.center();
+    let colour = style.surfaces.control_edge.faded(share);
     Shape::new(
         Rect::new(
-            Point::new(cell.x + controls.crossing_modulation_inset, top),
-            Size::new(controls.crossing_modulation, (bottom - top).max(0.0)),
+            Point::new(centre.x - side / 2.0, centre.y - side / 2.0),
+            Size::new(side, side),
+        ),
+        side / 2.0,
+        colour,
+        colour,
+        0.0,
+    )
+}
+
+/// The bar of what passes a crossing now: in the audio colour at the slot
+/// meter's alpha, rising from the top of the strip to `pass` on the level's
+/// mapping, so it meets the line where the input is at full scale. It is
+/// never lower than `crossing_pass_least`, and never enters the strip
+/// (panel-widgets.md, Crossing grid).
+fn pass_bar(cell: Rect, pass: f32, share: f32, style: &Style) -> Shape {
+    let controls = &style.canvas.controls;
+    let bottom = strip(cell, style).y;
+    let top = line_y(cell, pass, style).min(bottom - controls.crossing_pass_least);
+    Shape::new(
+        Rect::new(
+            Point::new(cell.x + controls.crossing_pass_inset, top),
+            Size::new(cell.width - 2.0 * controls.crossing_pass_inset, bottom - top),
         ),
         0.0,
-        style.roles.assignment,
+        style.slot_meter().faded(share),
         Color::TRANSPARENT,
         0.0,
     )
 }
 
+/// A modulated crossing's mark, as a fader's bar (panel-widgets.md, rule
+/// 3): a bar in the assignment colour up the left edge of its level area,
+/// above the strip, from the lowest to the highest level the assignments
+/// reach, or the whole area with no range, and a mark across it at the
+/// live level (panel-widgets.md, Crossing grid).
+fn modulation_bar(cell: Rect, state: &CrossingCell, share: f32, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let left = cell.x + controls.crossing_modulation_inset;
+    let (top, bottom) = match state.reach {
+        Some((low, high)) => (line_y(cell, high, style), line_y(cell, low, style)),
+        None => (
+            cell.y + controls.crossing_modulation_inset,
+            cell.y + cell.height - controls.crossing_strip,
+        ),
+    };
+    let bar = |x: f32, y: f32, width: f32, height: f32| {
+        Shape::new(
+            Rect::new(Point::new(x, y), Size::new(width, height.max(0.0))),
+            0.0,
+            style.roles.assignment.faded(share),
+            Color::TRANSPARENT,
+            0.0,
+        )
+    };
+    let mut shapes = vec![bar(left, top, controls.crossing_modulation, bottom - top)];
+    if let Some(live) = state.live {
+        let thick = controls.crossing_line;
+        let y = line_y(cell, live, style) - thick / 2.0;
+        shapes.push(bar(left, y, controls.crossing_modulation_mark, thick));
+    }
+    shapes
+}
+
+/// The hollow ring of a level whose assignments are all off, as on every
+/// control (panel-widgets.md, rule 3): the modulation dot's size, in the
+/// cell's top left corner, where the bar starts.
+fn off_ring(cell: Rect, share: f32, style: &Style) -> Shape {
+    let controls = &style.canvas.controls;
+    let radius = controls.modulation_dot;
+    let inset = controls.crossing_modulation_inset;
+    Shape::new(
+        Rect::new(
+            Point::new(cell.x + inset, cell.y + inset),
+            Size::new(radius * 2.0, radius * 2.0),
+        ),
+        radius,
+        Color::TRANSPARENT,
+        style.roles.assignment.faded(share),
+        style.canvas.knob.ring,
+    )
+}
+
 /// A cell's level line: one bar across, or dashes (`crossing_dash`) in dim
 /// text while the crossing is muted.
-fn level_line(cell: Rect, state: &CrossingCell, style: &Style) -> Vec<Shape> {
+fn level_line(cell: Rect, state: &CrossingCell, share: f32, style: &Style) -> Vec<Shape> {
     let [dash, space] = style.canvas.controls.crossing_dash;
     let thick = style.canvas.controls.crossing_line;
     let y = line_y(cell, state.position, style) - thick / 2.0;
@@ -198,12 +390,16 @@ fn level_line(cell: Rect, state: &CrossingCell, style: &Style) -> Vec<Shape> {
         )
     };
     if !state.muted {
-        return vec![piece(left, right, style.surfaces.text)];
+        return vec![piece(left, right, style.surfaces.text.faded(share))];
     }
     let mut dashes = Vec::new();
     let mut from = left;
     while from < right {
-        dashes.push(piece(from, (from + dash).min(right), style.surfaces.text_dim));
+        dashes.push(piece(
+            from,
+            (from + dash).min(right),
+            style.surfaces.text_dim.faded(share),
+        ));
         from += dash + space;
     }
     dashes

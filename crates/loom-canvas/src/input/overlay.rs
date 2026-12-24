@@ -741,7 +741,8 @@ impl CanvasModel<'_> {
                         }
                         // On a crossing grid, the one cell it lands on.
                         (WidgetViewKind::Crossings(grid), Some(ControlPart::Level(cell))) => {
-                            crate::crossings::cell_rect(rect, grid, usize::from(cell), self.style).expand(gap)
+                            let rotation = self.crossing_rotation(module, widget);
+                            crate::crossings::cell_rect(rect, grid, usize::from(cell), rotation, self.style).expand(gap)
                         }
                         _ => focus_ring(&view.kind, rect, self.style).0,
                     };
@@ -882,8 +883,10 @@ impl CanvasModel<'_> {
                 output: true,
                 index: m.from.1,
             };
-            let (Some(start), Some(end)) = (self.scene.port_position(from), self.scene.modulation_end(m, self.style))
-            else {
+            let (Some(start), Some(end)) = (
+                self.scene.port_position(from),
+                self.scene.modulation_end(m, self.values, self.style),
+            ) else {
                 continue;
             };
             let colour = if m.enabled {

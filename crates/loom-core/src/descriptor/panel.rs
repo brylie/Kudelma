@@ -18,7 +18,7 @@ mod grid;
 mod half;
 mod twins;
 pub use closing::{PanelSpan, closed_lines};
-pub use crossings::{Crossing, CrossingSpec};
+pub use crossings::{Crossing, CrossingSpec, Turns};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
 pub use grid::{
     BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS,

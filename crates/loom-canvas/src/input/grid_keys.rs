@@ -401,7 +401,7 @@ impl CanvasModel<'_> {
     /// before the grid has data.
     pub(super) fn cell_focus(&self, module: u32, widget: usize, cell: GridFocus, px: f32) -> Option<Marks> {
         if let Some((view, rect)) = self.crossings_of(module, widget) {
-            return Some(self.crossing_focus(view, rect, cell, px));
+            return Some(self.crossing_focus((view, rect, self.crossing_rotation(module, widget)), cell, px));
         }
         let (view, place, data) = self.grid_parts(module, widget)?;
         let p = self.style;

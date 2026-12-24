@@ -24,6 +24,7 @@ const fn spec(cells: &'static [Crossing]) -> CrossingSpec {
         cells,
         width: 6,
         height: 4,
+        turns: None,
     }
 }
 
@@ -161,4 +162,28 @@ fn rows_are_inputs_and_columns_are_outputs() {
     };
     assert!(check(&ROW_OUTPUT).unwrap_err().contains("names an input"));
     assert!(check(&COLUMN_INPUT).unwrap_err().contains("names an output"));
+}
+
+/// A grid's turns must name display values the module has.
+#[test]
+fn the_registry_refuses_turns_that_name_no_display() {
+    static CELLS: [Crossing; 2] = [
+        Crossing {
+            level: "a",
+            mute: "mute_a",
+        },
+        Crossing {
+            level: "b",
+            mute: "mute_b",
+        },
+    ];
+    static TURNED: CrossingSpec = CrossingSpec {
+        turns: Some(Turns {
+            rotation: "rotation",
+            fading: "fading",
+            mix: "mix",
+        }),
+        ..spec(&CELLS)
+    };
+    assert!(check(&TURNED).unwrap_err().contains("turns name a display"));
 }

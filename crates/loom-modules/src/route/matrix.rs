@@ -7,9 +7,9 @@ use super::ramp;
 use crate::mix::{MIXER_INPUTS, StripParams, Strips, Sum, assert_runs};
 use loom_core::signal::EdgeDetector;
 use loom_core::{
-    Channels, Crossing, CrossingSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index,
-    param_index,
+    Channels, Crossing, CrossingSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig,
+    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
+    SignalType, Turns, Widget, input_index, output_index, param_index,
 };
 
 /// Inputs and outputs of the Matrix, and the rotations it can be in.
@@ -111,6 +111,11 @@ static CROSSINGS: CrossingSpec = CrossingSpec {
     ],
     width: 12,
     height: 10,
+    turns: Some(Turns {
+        rotation: "rotation",
+        fading: "fading",
+        mix: "mix",
+    }),
 };
 
 /// `loom.route.matrix` (MT-ROUTE-04): connects four inputs to four outputs.
@@ -204,10 +209,59 @@ pub static MATRIX: ModuleDescriptor = ModuleDescriptor {
     // Rows are inputs and columns are outputs, as the ports run. Fade is in
     // the inspector only.
     panel: Panel::new(12, 10, &[Widget::crossings(0, 0, &CROSSINGS)]),
-    displays: &[],
+    displays: &DISPLAYS,
     data: &[],
     roles: &[],
 };
+
+/// One display value of the Matrix, a plain number for the grid to read.
+const fn display(
+    name: &'static str,
+    label: &'static str,
+    description: &'static str,
+    max: f32,
+    decimals: u8,
+) -> DisplaySpec {
+    DisplaySpec {
+        name,
+        label,
+        description,
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max,
+            unit: "",
+            format: DisplayFormat::Number { decimals },
+        },
+        text: None,
+    }
+}
+
+/// What the crossing grid reads to draw the rotated layout and its fade
+/// (panel-widgets.md, Crossing grid, Rotation).
+const DISPLAYS: [DisplaySpec; 3] = [
+    display(
+        "rotation",
+        "Rotation",
+        "How many outputs every row has moved right, 0 to 3.",
+        3.0,
+        0,
+    ),
+    display(
+        "fading",
+        "Fading from",
+        "The rotation a fade leaves; the rotation itself when no fade runs.",
+        3.0,
+        0,
+    ),
+    display(
+        "mix",
+        "Mix",
+        "How far the fade to the rotation has gone, from 0 to 1; 1 when no fade runs.",
+        1.0,
+        2,
+    ),
+];
 
 /// State for `loom.route.matrix`: a Mixer's strips for each output, and the
 /// rotation with its crossfade.
@@ -416,6 +470,23 @@ impl Module for Matrix {
 
     fn param_glide(&self, index: usize) -> Option<f32> {
         self.columns.iter().find_map(|column| column.param_glide(index))
+    }
+
+    /// Writes `rotation`, `fading`, and `mix`. The rotation a fade leaves is
+    /// the loudest other rotation still sounding, as on the Selector, so a
+    /// new turn in the middle of a fade shows the two loudest layouts.
+    fn displays(&self, values: &mut [f32]) {
+        let total: f32 = self.weights.iter().sum::<f32>().max(f32::MIN_POSITIVE);
+        let from = (0..SIDE)
+            .filter(|&r| r != self.rotation && self.weights[r] > 0.0)
+            .max_by(|&a, &b| self.weights[a].total_cmp(&self.weights[b]));
+        values[0] = self.rotation as f32;
+        values[1] = from.unwrap_or(self.rotation) as f32;
+        values[2] = if from.is_some() {
+            (self.weights[self.rotation] / total).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
     }
 
     /// Back to no rotation, with every level and mute at its target.

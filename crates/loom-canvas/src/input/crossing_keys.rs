@@ -54,6 +54,11 @@ impl CanvasModel<'_> {
             return false;
         };
         let (rows, columns) = (view.rows.len(), view.columns.len());
+        // The focus is on a crossing, and stays on it when the grid turns.
+        // The keys move on screen, from where its cell is drawn now
+        // (panel-widgets.md, Crossing grid, Keyboard).
+        let turned = self.crossing_rotation(module, widget) % columns.max(1);
+        let crossing_column = |screen: usize| (screen + columns - turned) % columns;
         let command = modifiers.shortcut();
         if modifiers.alt || rows == 0 || columns == 0 {
             return false;
@@ -74,7 +79,7 @@ impl CanvasModel<'_> {
                             .filter(|(m, w, ..)| (*m, *w) == (module, widget))
                             .map(|(_, _, lane, step)| (lane, step))
                             .or_else(|| self.current_cell(module, widget))
-                            .unwrap_or((0, 0));
+                            .unwrap_or((0, crossing_column(0)));
                         let (lane, step) = (row.min(rows - 1), column.min(columns - 1));
                         state.focus.set(module, widget, true);
                         state.focus.set_grid_cell(Some(GridFocus {
@@ -114,7 +119,7 @@ impl CanvasModel<'_> {
             Key::Down if command => (&Key::PageDown, false),
             _ => (key, command),
         };
-        let (row, column) = (cell.lane, cell.step);
+        let (row, column) = (cell.lane, (cell.step + turned) % columns);
         // The arrows stop at the ends: they do not wrap.
         let target = match *key {
             Key::Up => Some((row.saturating_sub(1), column)),
@@ -130,7 +135,7 @@ impl CanvasModel<'_> {
             _ => None,
         };
         if let Some((lane, step)) = target {
-            go(state, out, lane, step);
+            go(state, out, lane, crossing_column(step));
             return true;
         }
         match *key {
@@ -233,11 +238,16 @@ impl CanvasModel<'_> {
     /// The focus ring of the cell the keyboard is on, just outside the
     /// cell's edge, so the cell's number keeps its room, and twice as wide
     /// during a grab. `px` is one screen pixel in world units.
-    pub(super) fn crossing_focus(&self, view: &crate::CrossingsView, rect: Rect, cell: GridFocus, px: f32) -> Marks {
+    pub(super) fn crossing_focus(
+        &self,
+        (view, rect, rotation): (&crate::CrossingsView, Rect, usize),
+        cell: GridFocus,
+        px: f32,
+    ) -> Marks {
         let p = self.style;
         let width = p.canvas.part_focus_ring_width * px * if cell.grab { 2.0 } else { 1.0 };
         let radius = p.canvas.controls.cell_radius;
-        let bound = crate::crossings::cell_rect(rect, view, view.cell(cell.lane, cell.step), p);
+        let bound = crate::crossings::cell_rect(rect, view, view.cell(cell.lane, cell.step), rotation, p);
         Marks {
             shapes: vec![super::overlay::marks::ring(
                 bound.expand(width),

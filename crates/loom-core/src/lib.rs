@@ -230,7 +230,7 @@ pub use descriptor::wavetable_length_problem;
 pub use descriptor::wavetable_level_samples;
 pub use descriptor::{BarDraw, BodyShape, BodyWords, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage};
 pub use descriptor::{CURVE_SNAP, CurveSnap, CurveWidget};
-pub use descriptor::{Crossing, CrossingSpec};
+pub use descriptor::{Crossing, CrossingSpec, Turns};
 pub use descriptor::{CurveMarker, CurveSpec, MarkerFlag};
 pub use descriptor::{LampCells, LampLit, LampWords, LampsDraw};
 pub use descriptor::{LinkEnd, ModuleRole};

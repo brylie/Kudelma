@@ -288,8 +288,8 @@ impl CanvasModel<'_> {
         let field = state.focus.typed()?;
         let (module, widget) = state.focus.control()?;
         let rect = match field.cell {
-            Some((row, column)) if let Some((view, rect)) = self.crossings_of(module, widget) => {
-                crate::crossings::cell_rect(rect, view, view.cell(row, column), self.style)
+            Some((row, column)) if let Some((view, _)) = self.crossings_of(module, widget) => {
+                self.crossing_rect(module, widget, view.cell(row, column))?
             }
             Some((lane, step)) => {
                 let (view, origin, _) = self.grid_parts(module, widget)?;

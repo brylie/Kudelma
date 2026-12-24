@@ -3321,6 +3321,36 @@
           }
         }
       },
+      "crossing_modulation_mark": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The width of the mark across that bar at the live level, from the bar's left edge, so it reaches past the bar on the right.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_pass_inset": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "How far the bar of what passes a crossing now stands in from each side of its cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_pass_least": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The least height of that bar while its input reads anything above the meter's floor, so a quiet signal still shows.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "crossing_heading_inset": {
         "$type": "dimension",
         "$value": { "value": 6, "unit": "px" },

@@ -11,7 +11,7 @@ use loom_ui_core::{Key, Modifiers, Point};
 
 /// The window point at the centre of cell `(row, column)` of the grid,
 /// moved by `by` in world units.
-fn cell(ui: &mut Ui, matrix: u32, (row, column): (usize, usize), by: Point) -> Point {
+pub(super) fn cell(ui: &mut Ui, matrix: u32, (row, column): (usize, usize), by: Point) -> Point {
     ui.centre_on(matrix);
     let rect = ui.control_bounds(matrix, "in1_to_out1");
     let scene = &ui.app().session.scene;
@@ -20,7 +20,11 @@ fn cell(ui: &mut Ui, matrix: u32, (row, column): (usize, usize), by: Point) -> P
         panic!("the Matrix's grid is a crossing grid");
     };
     let at = view.cell(row, column);
-    let centre = loom_canvas::crossing_rect(rect, view, at, crate::canvas::canvas_style()).center();
+    // Where the crossing is drawn now, at the grid's rotation.
+    let rotation = (ui.app().session.values.get(matrix, GRID))
+        .and_then(|value| value.crossings.as_ref())
+        .map_or(0, |value| value.turn.rotation);
+    let centre = loom_canvas::crossing_rect(rect, view, at, rotation, crate::canvas::canvas_style()).center();
     ui.canvas().to_window(Point::new(centre.x + by.x, centre.y + by.y))
 }
 
