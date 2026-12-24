@@ -472,9 +472,9 @@ fn the_plain_reads_are_catmull_rom() {
     }
 }
 
-/// A read from zero gives the input itself at no delay, a straight line below
-/// 1 sample, and from 1 sample up the read of `tick`, bit for bit. A delay
-/// that is not a number is no delay.
+/// A read from zero gives the input itself at no delay, a cubic's own value
+/// below 1 sample, and from 1 sample up the read of `tick`, bit for bit. A
+/// delay that is not a number is no delay.
 #[test]
 fn a_read_from_zero_reaches_the_input() {
     let input: Vec<f32> = (0..60).map(|i| (i as f32 * 0.7).sin()).collect();
@@ -484,12 +484,15 @@ fn a_read_from_zero_reaches_the_input() {
             assert_eq!(line.tick_from_zero(x, delay), x);
         }
     }
-    let mut line = DelayLine::new(0.01, RATE);
-    let mut previous = 0.0;
-    for &x in &input {
-        let y = line.tick_from_zero(x, 0.25);
-        assert!((y - (0.75 * x + 0.25 * previous)).abs() < 1e-6);
-        previous = x;
+    // Any cubic is read back exactly between its samples.
+    let cubic = |t: f64| 0.3 - 0.2 * t + 0.05 * t * t - 0.004 * t * t * t;
+    for delay in [0.1, 0.25, 0.5, 0.9] {
+        let mut line = DelayLine::new(0.01, RATE);
+        for n in 0..12 {
+            let y = f64::from(line.tick_from_zero(cubic(f64::from(n)) as f32, delay));
+            let want = cubic(f64::from(n) - delay);
+            assert!(n < 3 || (y - want).abs() < 1e-5, "{y} and {want}, delay {delay}");
+        }
     }
     for delay in [1.0, 1.4, 13.0, 1e9] {
         let (mut from_zero, mut plain) = (DelayLine::new(0.01, RATE), DelayLine::new(0.01, RATE));
@@ -499,6 +502,27 @@ fn a_read_from_zero_reaches_the_input() {
                 plain.tick(x, delay),
                 "delay {delay}"
             );
+        }
+    }
+}
+
+/// Below 1 sample the read keeps the treble: within 1 dB up to 15 kHz at
+/// 48 kHz, where a straight line would lose 5 dB halfway.
+#[test]
+fn a_read_from_zero_keeps_the_treble() {
+    for hz in [5_000.0, 10_000.0, 15_000.0] {
+        for delay in [0.1, 0.25, 0.5, 0.75, 0.9] {
+            let mut line = DelayLine::new(0.01, 48_000.0);
+            let mut power = 0.0;
+            for n in 0..4_803 {
+                let x = (core::f64::consts::TAU * hz * f64::from(n) / 48_000.0).sin();
+                let y = f64::from(line.tick_from_zero(x as f32, delay));
+                if n >= 3 {
+                    power += y * y / 4_800.0;
+                }
+            }
+            let level = 10.0 * (2.0 * power).log10();
+            assert!(level.abs() < 1.0, "{level} dB at {hz} Hz, delay {delay}");
         }
     }
 }

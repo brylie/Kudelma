@@ -116,7 +116,7 @@ pub static TAPE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "wow",
             label: "Wow",
-            description: "How far the pitch drifts, slowly. It delays the sound by up to 3 ms.",
+            description: "How far the pitch drifts, slowly. It delays the sound by about 3 ms, and by up to 6 ms at its slowest.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -174,7 +174,7 @@ pub static TAPE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "mix",
             label: "Mix",
-            description: "0% is the input alone, and 100% is the tape alone.",
+            description: "0% is the input alone, and 100% is the tape alone. Wow and Flutter delay both.",
             min: 0.0,
             max: 1.0,
             default: 1.0,
@@ -254,6 +254,21 @@ fn held(value: f32, fallback: f32, low: f32, high: f32) -> f32 {
 #[inline]
 fn wobble_seed(seed: u32) -> u32 {
     SEEDS[0] ^ (seed - 1)
+}
+
+/// Where the wow's and the flutter's sines start at `seed`, in cycles: the
+/// Delay's left side's start at seed 1, and a golden-ratio step on for each
+/// seed after it, which spreads neighbouring seeds evenly (rule 16).
+#[inline]
+fn wobble_start(seed: u32) -> f64 {
+    (STARTS[0] + f64::from(seed - 1) * 0.618_033_988_749_894_9).fract()
+}
+
+/// White noise's gain for an RMS level of 1 at 48 kHz, and the same level in
+/// the audible band at every other rate: noise spreads evenly up to half the
+/// rate, so a higher rate leaves less of it to hear (rule 13).
+fn hiss_full(sample_rate: f32) -> f32 {
+    HISS_FULL * (sample_rate / 48_000.0).sqrt()
 }
 
 /// The speed the tape runs at, and its way to a new one (rule 9).
@@ -450,6 +465,8 @@ impl Running {
 /// State for `loom.fx.tape`: both sides at once.
 struct Tape {
     sample_rate: f32,
+    /// [`hiss_full`] at this rate.
+    hiss_full: f32,
     /// The shelves around the curve, which no setting moves.
     emphasis: Coefficients,
     de_emphasis: Coefficients,
@@ -488,7 +505,7 @@ impl Tape {
         let seed = seed_from(params[Self::SEED].default);
         let mut running = Running {
             sides: [Side::new(); 2],
-            wobble: Wobble::new(wobble_seed(seed), STARTS[0], rate),
+            wobble: Wobble::new(wobble_seed(seed), wobble_start(seed), rate),
             dropout: Dropout::new(seed, rate),
             speed,
             worked: Worked::new(speed.now, rate),
@@ -510,6 +527,7 @@ impl Tape {
         running.restart_streams();
         Self {
             sample_rate: rate,
+            hiss_full: hiss_full(rate),
             emphasis: shelf(EMPHASIS),
             de_emphasis: shelf(DE_EMPHASIS),
             wet: [line(), line()],
@@ -540,8 +558,7 @@ fn in_range(index: usize, value: f32) -> f32 {
 
 impl Module for Tape {
     /// Takes the running state of another instance (ADR-0022). The wow, the
-    /// buffers, and the filters go on where they were, as every voice passes
-    /// one transport. The hiss and the dropouts start again from the seed, as
+    /// buffers, and the filters go on where they were. The hiss and the dropouts start again from the seed, as
     /// each voice has its own (rule 16). The lines are copied in place, so
     /// nothing is allocated.
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -618,7 +635,7 @@ impl Module for Tape {
             run.match_weight.set_target(f32::from(u8::from(match_on)));
             let level = 1.0 + run.match_weight.tick() * (work.matched - 1.0);
 
-            let hiss = in_range(Self::HISS, hiss_p.at_or(i, run.hiss.tick())) * work.hiss * HISS_FULL;
+            let hiss = in_range(Self::HISS, hiss_p.at_or(i, run.hiss.tick())) * work.hiss * self.hiss_full;
             let lifted = run
                 .dropout
                 .tick(in_range(Self::DROPOUTS, dropouts_p.at_or(i, run.dropouts)));
@@ -641,11 +658,9 @@ impl Module for Tape {
             for (s, side) in run.sides.iter_mut().enumerate() {
                 let recorded = side.emphasis.tick(input[s], self.emphasis);
                 let mut tape = level * side.stage.tick(work.push * recorded, work.loss);
-                if hiss > 0.0 {
-                    tape += side.hiss_loss.tick(hiss * next_white(&mut side.noise), work.loss);
-                } else {
-                    side.hiss_loss.reset();
-                }
+                // With the hiss off, its loss rings out rather than stops.
+                let white = if hiss > 0.0 { next_white(&mut side.noise) } else { 0.0 };
+                tape += side.hiss_loss.tick(hiss * white, work.loss);
                 let played = side.bump.tick(side.de_emphasis.tick(tape, self.de_emphasis), work.bell);
                 let wet = side.lift.tick(self.wet[s].tick_from_zero(played, read), work.lift);
                 let dry = self.dry[s].tick_from_zero(input[s], base);
@@ -698,7 +713,7 @@ impl Module for Tape {
         let run = &mut self.running;
         run.active_seed = run.knob_seed();
         run.sides = [Side::new(); 2];
-        run.wobble = Wobble::new(wobble_seed(run.active_seed), STARTS[0], rate);
+        run.wobble = Wobble::new(wobble_seed(run.active_seed), wobble_start(run.active_seed), rate);
         run.dropout.reset();
         run.restart_streams();
         run.speed = SpeedGlide::new(speed_index(run.speed_knob), rate);

@@ -10,10 +10,9 @@
 //! Sources:
 //!
 //! - J. Chowdhury, "Real-Time Physical Modelling for Analog Tape Machines",
-//!   DAFx-19, 2019, section 4.4: wow and flutter as a delay line moved in
-//!   time; eq. 13 and 14: a loss that rises with the frequency over the speed
-//!   and with the space between the tape and the head; section 5.3: the bump
-//!   of the lows.
+//!   DAFx-19, 2019, "Wow and Flutter": a delay line moved in time; eq. 13 and
+//!   14: a loss that rises with the frequency over the speed and with the
+//!   space between the tape and the head; "Results": the bump of the lows.
 //! - J. Kadis, "Magnetic Recording: Analog Tape", lecture notes, CCRMA,
 //!   Stanford University, section "Tape transport": the bump follows the
 //!   speed.

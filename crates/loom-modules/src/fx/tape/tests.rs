@@ -309,6 +309,30 @@ fn a_change_of_speed_has_no_step() {
     }
 }
 
+/// With the bump at its most, its bell glides over a 60 Hz tone and swells it,
+/// so the slope rightly grows. A click would show in the second difference,
+/// where a slow swell does not.
+#[test]
+fn the_bump_glides_with_the_speed() {
+    let input = sine_wave(60.0, 0.1, 96_000);
+    let sharpest = |x: &[f32]| {
+        x.windows(3)
+            .map(|w| (w[0] - 2.0 * w[1] + w[2]).abs())
+            .fold(0.0, f32::max)
+    };
+    let own = sharpest(&input);
+    for from in 0..SPEEDS.len() {
+        for to in 0..SPEEDS.len() {
+            let mut tape = module(&[(Tape::SPEED, from as f32), (Tape::BUMP, 1.0)]);
+            let mut out = render(&mut tape, &input[..48_000]);
+            tape.set_param(Tape::SPEED, to as f32);
+            out.extend(render(&mut tape, &input[48_000..]));
+            let click = sharpest(&out[24_000..]);
+            assert!(click < 4.0 * own, "{click} against {own}, {from} to {to}");
+        }
+    }
+}
+
 /// A glide of the speed takes 100 ms from the values it leaves, and lands
 /// exactly on the table's.
 #[test]
@@ -477,6 +501,113 @@ fn a_voice_shares_the_wow_and_has_its_own_hiss() {
     let (mut tape, mut copy) = playing(&[(Tape::HISS, HISS_TOP)]);
     let (one, two) = (render_voice(&mut tape, &input, 1), render_voice(&mut copy, &input, 2));
     assert!(one[0] != two[0] && one[1] != two[1] && two[0] != two[1]);
+}
+
+/// Two seeds start their sines apart, and seed 1 starts them where the Delay
+/// does, so two Tapes do not wow in step (rule 16).
+#[test]
+fn seeds_wow_apart() {
+    assert_eq!(wobble_start(1), STARTS[0]);
+    let offsets = |seed: u32| {
+        let mut wobble = module(&[(Tape::SEED, seed as f32)]).running.wobble;
+        (0..600 * 480)
+            .map(|_| {
+                let now = wobble.tick();
+                for _ in 1..100 {
+                    wobble.tick();
+                }
+                now
+            })
+            .collect::<Vec<f64>>()
+    };
+    let related = |a: &[f64], b: &[f64]| {
+        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+        dot(a, b) / (dot(a, a) * dot(b, b)).sqrt()
+    };
+    let all: Vec<Vec<f64>> = (1..=4).map(offsets).collect();
+    let mut mean = 0.0;
+    for a in 0..4 {
+        for b in a + 1..4 {
+            mean += related(&all[a], &all[b]) / 6.0;
+        }
+    }
+    assert!(mean.abs() < 0.35, "the seeds wow together: {mean}");
+}
+
+/// One mono sound comes out the same on both sides with the wow, the flutter,
+/// and the dropouts at full: they share one transport, and only the hiss is a
+/// side's own (rule 2).
+#[test]
+fn both_sides_share_one_transport() {
+    let input = sine_wave(1_000.0, 0.5, 240_000);
+    let settings = [(Tape::WOW, 1.0), (Tape::FLUTTER, 1.0), (Tape::DROPOUTS, 1.0)];
+    let [left, right] = render_voice(&mut module(&settings), &input, 1);
+    assert!(left == right);
+}
+
+/// The dry sound keeps its treble at small amounts of Wow and Flutter, where
+/// its delay is a fraction of a sample (rule 11).
+#[test]
+fn a_little_flutter_keeps_the_dry_treble() {
+    let input = sine_wave(10_000.0, 0.5, 96_000);
+    for (index, amount) in [(Tape::FLUTTER, 0.1), (Tape::FLUTTER, 0.2), (Tape::WOW, 0.1)] {
+        let out = render(&mut module(&[(Tape::MIX, 0.0), (index, amount)]), &input);
+        let level = db(rms(&out[48_000..]) / rms(&input[48_000..]));
+        assert!(level.abs() < 0.6, "{level} dB at {amount} of {index}");
+    }
+}
+
+/// The hiss has the same level below 15 kHz at 48, 96, and 192 kHz.
+#[test]
+fn the_hiss_is_as_loud_at_every_rate() {
+    let level = |rate: f32| {
+        let mut tape = module_at(rate, &[(Tape::HISS, HISS_TOP), (Tape::SPEED, 0.0), (Tape::BUMP, 0.0)]);
+        let silence = vec![0.0; rate as usize];
+        let stereo = BundleLayout::new(vec![loom_core::Width { voices: 1, sides: 2 }]);
+        let [mut left, mut right] = [silence.clone(), silence.clone()];
+        let ctx = ProcessContext::new(rate, silence.len(), &[]).with_voice(1, 16);
+        let outs: &mut [&mut [f32]] = &mut [&mut left, &mut right];
+        run_bundles(&mut tape, &ctx, &stereo, &[&silence, &silence], &[true], &stereo, outs);
+        db(rms(&left))
+    };
+    let at_48 = level(48_000.0);
+    for rate in [96_000.0, 192_000.0] {
+        let change = level(rate) - at_48;
+        assert!(change.abs() < 0.5, "{change} dB at {rate} Hz");
+    }
+}
+
+/// Hiss modulated from its top straight to 0 rings out through its loss, and
+/// the output then comes to rest.
+#[test]
+fn hiss_cut_by_modulation_rings_out() {
+    let silence = vec![0.0; 9_600];
+    let gate: Vec<f32> = (0..9_600).map(|n| if n < 4_800 { HISS_TOP } else { 0.0 }).collect();
+    let mut tape = module(&[(Tape::SPEED, 0.0)]);
+    let out = render_modulated(&mut tape, &silence, Tape::HISS, &gate);
+    let step = largest_step(&out[4_790..4_830]);
+    assert!(step <= largest_step(&out[..4_790]), "{step}");
+    assert!(out[4_800..4_810].iter().any(|x| x.abs() > 1e-5));
+    assert!(rms(&out[9_000..]) < 1e-4);
+}
+
+/// The loudest false tone of a -6 dBFS tone at 5,003 Hz at 15 ips is 40 dB
+/// below it at +12 dB of Drive and 29 dB at +24 dB, as rule 6 says.
+#[test]
+fn hot_treble_aliases_as_the_spec_says() {
+    let input = sine_wave(5_003.0, 0.5, 96_000);
+    for (drive, most) in [(0.5, -39.0), (1.0, -29.0)] {
+        let out = render(&mut module(&[(Tape::DRIVE, drive), (Tape::BUMP, 0.0)]), &input);
+        let out = &out[48_000..];
+        let own = tone(out, 5_003.0).0;
+        let loudest = (5..60)
+            .step_by(2)
+            .map(|harmonic| (f64::from(harmonic) * 5_003.0).rem_euclid(48_000.0))
+            .map(|hz| tone(out, hz.min(48_000.0 - hz)).0)
+            .fold(0.0, f64::max);
+        let level = db(loudest / own);
+        assert!((most - 2.0..most).contains(&level), "{level} dB at Drive {drive}");
+    }
 }
 
 /// Mix 0 with Wow at 0 is the input times Output, bit for bit.

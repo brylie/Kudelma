@@ -31,12 +31,12 @@ The colour of analogue tape: soft saturation, the wow and flutter of an unsteady
 | **Speed** (`speed`) | 1⅞ ips, 3¾ ips, 7½ ips, 15 ips, or 30 ips | 15 ips | The tape's speed, in inches a second. A slower tape is duller and hisses more. It never changes the pitch. |
 | **Drive** (`drive`) | 0 to 1 (shown as 0 dB to +24 dB) | 0 dB | How hard the sound is recorded. The tape rounds off loud peaks, the treble first. |
 | **Match** (`match`) | Off or On | On | Keeps the level steady as you turn Drive, so you hear the sound change and not the loudness. |
-| **Wow** (`wow`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the pitch drifts, slowly. It delays the sound by up to 3 ms. |
+| **Wow** (`wow`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the pitch drifts, slowly. It delays the sound by about 3 ms, and by up to 6 ms at its slowest. |
 | **Flutter** (`flutter`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the pitch trembles, six times a second. |
 | **Head bump** (`bump`) | 0 to 1 (shown as 0% to 100%) | 50% | How much the lows lift around the frequency the speed sets. |
 | **Hiss** (`hiss`) | 0 to 0.015848933 (shown as Off to −36.0 dB) | Off | The level of the tape's own noise at 30 ips. A slower speed hisses more. |
 | **Dropouts** (`dropouts`) | 0 to 1 (shown as 0% to 100%) | 0% | How often the tape lifts off the head for a moment, and the sound dips and dulls. |
-| **Mix** (`mix`) | 0 to 1 (shown as 0% to 100%) | 100% | 0% is the input alone, and 100% is the tape alone. |
+| **Mix** (`mix`) | 0 to 1 (shown as 0% to 100%) | 100% | 0% is the input alone, and 100% is the tape alone. Wow and Flutter delay both. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Which hiss, dropouts, and drift the tape has: the same seed gives the same ones. |
 | **Output** (`output`) | 0 to 3.981072 (shown as −∞ to +12.0 dB) | 0.0 dB | The level after everything else. |
 
@@ -80,8 +80,8 @@ Tape records the sound on a tape that is not there and plays it back. The tape r
 
 ## Good to know
 
-- **Wow and Flutter delay the sound** by up to about 3 ms, because the drift needs room to move early as well as late. The delay glides in as you turn them up, so the pitch dips for a moment. At 0 there is no delay.
-- **Beside its dry sound** at half and half, Tape at 15 ips makes no comb filter, but the treble gets quieter: about 3 dB at 8 kHz and 5 dB at 10 kHz.
+- **Wow and Flutter delay the sound** by about 3 ms, and by up to 6 ms where the drift is latest, because it needs room to move early as well as late. The delay glides in as you turn them up, so the pitch dips for a moment. At 0 there is no delay.
+- **Beside its dry sound** at half and half, Tape at 15 ips makes no comb filter, but the treble gets quieter: about 3 dB at 8 kHz and 5 dB at 10 kHz. A slower speed takes more.
 
 ## Example patch
 
