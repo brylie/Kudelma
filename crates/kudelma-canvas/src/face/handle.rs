@@ -62,6 +62,15 @@ impl Outline {
         ]
     }
 
+    /// The outline of its focus ring, `reach` outside it: a circle round a
+    /// dot, a rounded box round a bar.
+    pub fn ring(self, reach: f32) -> Self {
+        Self {
+            rect: self.rect.expand(reach),
+            radius: self.radius + reach,
+        }
+    }
+
     /// The glow of a handle under the pointer: a soft band outside its gap,
     /// so it needs no mark drawn over it again.
     pub fn glow(self, style: &Style) -> Shape {
@@ -86,7 +95,13 @@ pub(crate) fn lifted(point: Point, plot: Rect) -> Point {
 
 /// Handle `index`'s shape at `place`: a short bar for one that moves one way
 /// on a contour or a wave, else a dot.
-fn outline(layout: &FaceLayout, value: &FaceValue, index: usize, place: HandlePlace, style: &Style) -> Outline {
+pub(crate) fn outline(
+    layout: &FaceLayout,
+    value: &FaceValue,
+    index: usize,
+    place: HandlePlace,
+    style: &Style,
+) -> Outline {
     let [long, short] = style.faces.handle.bar;
     let size = match &value.picture {
         FacePicture::Contour(picture) if picture.bar == Some(index) => [long, short],

@@ -260,14 +260,13 @@ impl CanvasModel<'_> {
                 match picked {
                     Some((face, place)) => {
                         let reach = (p.chrome.focus.gap + p.chrome.focus.width) * px;
-                        let ring = keep_inside(layout.handle_rect(place).expand(reach), inner);
+                        let round = crate::face::handle::outline(&layout, value, face.handle, place, self.style);
+                        let round = round.ring(reach);
+                        let ring = keep_inside(round.rect, inner);
                         let width = if face.grab { width * 2.0 } else { width };
-                        overlay.shapes.push(marks::ring(
-                            ring,
-                            ring.width.min(ring.height) * 0.5,
-                            width,
-                            p.roles.focus,
-                        ));
+                        overlay
+                            .shapes
+                            .push(marks::ring(ring, round.radius, width, p.roles.focus));
                     }
                     None => overlay
                         .shapes

@@ -164,3 +164,22 @@ fn lifted_handles_stay_inside_the_well() {
     assert_eq!(full.handle_centre(a).y, full.handle_centre(b).y);
     assert!((apart - (full.handle_point(b).x - full.handle_point(a).x)).abs() < 1e-3);
 }
+
+/// The focus ring follows the handle's outline, as far outside a bar as
+/// outside a dot, all round: a circle round a dot, a rounded box round a bar
+/// that touches neither end.
+#[test]
+fn the_focus_ring_follows_the_outline() {
+    let layout = layout();
+    let reach = DARK.chrome.focus.gap + DARK.chrome.focus.width;
+    for bar in [false, true] {
+        let value = value(bar, false);
+        let shape = outline(&layout, &value, 0, value.handles[0], &DARK);
+        let ring = shape.ring(reach);
+        assert!((ring.rect.width - shape.rect.width - 2.0 * reach).abs() < 1e-4);
+        assert!((ring.rect.height - shape.rect.height - 2.0 * reach).abs() < 1e-4);
+        assert!((ring.radius - shape.radius - reach).abs() < 1e-4);
+        let round = (ring.radius - ring.rect.width * 0.5).abs() < 1e-4;
+        assert_eq!(round, !bar, "a circle round a dot alone");
+    }
+}
