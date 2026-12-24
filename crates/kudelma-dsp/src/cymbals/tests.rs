@@ -391,3 +391,22 @@ fn rounding_never_moves_the_noise() {
         assert!(most < nudge, "a nudge of {nudge} parts the hats by {most}");
     }
 }
+
+/// A chick on a fresh hat, before any stroke, still ticks with contact hiss:
+/// the contact band is tuned from the start.
+#[test]
+fn a_chick_before_any_stroke_hisses() {
+    let mut hat = Cymbal::new(48_000.0, 7);
+    assert!(hat.contact.gain != 0.0, "the contact band is not tuned");
+    let (mut hiss, mut out): (f32, f32) = (0.0, 0.0);
+    // Open for 0.1 s, so the followed foot is open too, then slammed shut.
+    for i in 0..7200 {
+        let settings = Settings {
+            pedal: if i < 4800 { 0.0 } else { 1.0 },
+            ..Settings::usual(Instrument::HiHat)
+        };
+        out = out.max(hat.tick(&settings, None).abs());
+        hiss = hiss.max(hat.contact.level);
+    }
+    assert!(hiss > 0.0 && out > 0.0, "hiss {hiss}, out {out}");
+}

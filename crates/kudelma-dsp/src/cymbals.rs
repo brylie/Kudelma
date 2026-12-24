@@ -666,7 +666,7 @@ impl Cymbal {
     #[must_use]
     pub fn new(rate: f32, seed: u32) -> Self {
         debug_assert!(rate > 0.0 && seed != 0);
-        Self {
+        let mut hat = Self {
             instrument: Instrument::HiHat,
             rate,
             low: Ring::new(rate),
@@ -702,7 +702,13 @@ impl Cymbal {
             openness: 1.0,
             click: Click::new(),
             wait: 0,
-        }
+        };
+        // A stroke tunes the contact to its touch. Until the first stroke it
+        // stands as for a hard one at the top, so a chick before any stroke
+        // still ticks with hiss.
+        let kind = hat.instrument.kind();
+        tune_band(&mut hat.contact, kind.contact[0] / kind.touch[0], 0.9, rate);
+        hat
     }
 
     /// Back to the state of [`new`](Self::new) with `seed`.
