@@ -319,7 +319,7 @@ jobs:
             fi
             echo
             # ADR-0102: these words stay until a person has checked Windows.
-            echo "**The Windows download is experimental and not signed.** Nobody on the project has a Windows computer, so please [tell us](https://github.com/brylie/LoomDSP/issues) how it works for you. Windows may show \"Windows protected your PC\": choose **More info**, then **Run anyway**. Smart App Control, where it is on, can block the app. Please leave your protection on, and wait for a signed build."
+            echo "**The Windows download is experimental and not signed.** Nobody on the project has a Windows computer, so please [tell us](https://github.com/brylie/Kudelma/issues) how it works for you. Windows may show \"Windows protected your PC\": choose **More info**, then **Run anyway**. Smart App Control, where it is on, can block the app. Please leave your protection on, and wait for a signed build."
             echo
             # ADR-0097: the promise about patches starts at 1.0.0.
             if [ "$PRERELEASE" = true ]; then

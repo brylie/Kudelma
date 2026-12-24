@@ -10,7 +10,7 @@ Kudelma is in early alpha. This guide covers the current source build. Check the
 
 ### Download (easiest)
 
-1. Open the [releases page](https://github.com/brylie/LoomDSP/releases) and download the file for your computer: `macos-arm64` for Apple Silicon Macs, `linux-x86_64` for Linux, or `windows-x86_64` for Windows. The Windows download is **experimental**: nobody on the project has a Windows computer, so please [tell us](https://github.com/brylie/LoomDSP/issues) how it works for you. There is no download yet for Intel Macs; build Kudelma from source there.
+1. Open the [releases page](https://github.com/brylie/Kudelma/releases) and download the file for your computer: `macos-arm64` for Apple Silicon Macs, `linux-x86_64` for Linux, or `windows-x86_64` for Windows. The Windows download is **experimental**: nobody on the project has a Windows computer, so please [tell us](https://github.com/brylie/Kudelma/issues) how it works for you. There is no download yet for Intel Macs; build Kudelma from source there.
 2. Install it:
    - **macOS:** open the `.dmg` file. A window shows Kudelma and your Applications folder. Drag Kudelma onto Applications.
    - **Linux:** unpack the `.tar.gz` file with `tar -xzf`.
@@ -19,7 +19,7 @@ Kudelma is in early alpha. This guide covers the current source build. Check the
    - **macOS, unsigned:** open Kudelma from Applications. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside Kudelma. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
    - **Linux:** run `./kudelma-app` in a terminal. If it does not start, run `chmod +x kudelma-app` first.
    - **Windows:** double-click `kudelma-app.exe` in the unpacked folder. The app is not signed yet, so Windows may show **Windows protected your PC**: choose **More info**, then **Run anyway**. If Smart App Control is on, Windows can block the app completely. Please leave your protection on, and wait for a signed build.
-4. Get a patch to start from. Every patch is in the [patch library](https://brylie.github.io/LoomDSP/library/): download `fm-feedback.ron` and open it in the app. The Linux and Windows downloads also have them, in their `patch-library/patches` folder.
+4. Get a patch to start from. Every patch is in the [patch library](https://brylie.github.io/Kudelma/library/): download `fm-feedback.ron` and open it in the app. The Linux and Windows downloads also have them, in their `patch-library/patches` folder.
 
 The Linux and Windows downloads also have a `README.txt` with these steps. To check a download, compare its SHA-256 with the `SHA256SUMS.txt` file on the release page.
 
@@ -28,7 +28,7 @@ The Linux and Windows downloads also have a `README.txt` with these steps. To ch
 If there is no download for your system, or you want the newest changes, you need [Rust](https://rustup.rs) 1.100 or newer.
 
 ```sh
-git clone https://github.com/brylie/LoomDSP Kudelma
+git clone https://github.com/brylie/Kudelma
 cd Kudelma
 cargo run --release -p kudelma-app -- patch-library/patches/fm-feedback.ron
 ```
@@ -138,4 +138,4 @@ Bundled examples open as untitled copies. **Save** asks where to write your copy
 
 - [Learn](../learn/README.md) explains the signals and techniques behind these patches.
 - [Module help](../modules/README.md) lists ports, parameters, and examples.
-- [Issues](https://github.com/brylie/LoomDSP/issues) is where to report a problem or ask for a module.
+- [Issues](https://github.com/brylie/Kudelma/issues) is where to report a problem or ask for a module.
