@@ -2,11 +2,6 @@
 //! and a whole crossing grid opened into one member for each of its
 //! parameters (sub-patches.md, Exposing; Exposing a whole crossing grid).
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
-)]
-
 use super::*;
 use crate::GridOf;
 
@@ -61,19 +56,18 @@ pub(super) fn exposed_target(
     }
 }
 
-/// A definition's exposed list with its grids opened, and the parameters of
-/// each opened grid by its name. See [`open_grids`].
-pub(super) type Opened = (Vec<Exposed>, BTreeMap<String, Vec<String>>);
-
 /// The entries of a definition's `exposed` list with each grid opened into
-/// its members, and the parameters of each opened grid by its name, for
-/// the level outside to open a grid of this one. A grid on a placeholder
+/// its members. `grids` takes the parameters of each opened grid by its
+/// name, for the level outside to open a grid of this one. A grid on a placeholder
 /// stays one entry: its parameters are not known (unknown-modules.md).
 /// Refuses a grid its module does not have, an entry whose name another
 /// has, and a grid entry that sets a parameter another entry sets.
-pub(super) fn open_grids(members: &BTreeMap<u32, Member>, exposed: &[Exposed]) -> Result<Opened, PatchError> {
+pub(super) fn open_grids(
+    members: &BTreeMap<u32, Member>,
+    exposed: &[Exposed],
+    grids: &mut BTreeMap<String, Vec<String>>,
+) -> Result<Vec<Exposed>, PatchError> {
     let mut opened = Vec::with_capacity(exposed.len());
-    let mut grids = BTreeMap::new();
     for entry in exposed {
         if !entry.is_grid() {
             opened.push(entry.clone());
@@ -95,7 +89,7 @@ pub(super) fn open_grids(members: &BTreeMap<u32, Member>, exposed: &[Exposed]) -
     }
     check_names(exposed, &opened)?;
     check_overlap(members, &opened)?;
-    Ok((opened, grids))
+    Ok(opened)
 }
 
 /// The member of the grid `entry` for the module's parameter `param`, set

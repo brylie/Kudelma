@@ -1663,15 +1663,8 @@ impl App {
                     authors: hierarchy
                         .definition_of(ModuleId(id))
                         .map_or_else(Vec::new, |d| d.metadata.authors.clone()),
-                    // Shown as the tile shows them, with a capital first letter.
-                    inputs: inputs
-                        .iter()
-                        .map(|(_, name)| crate::chord_words::capitalised(name))
-                        .collect(),
-                    outputs: outputs
-                        .iter()
-                        .map(|(_, name)| crate::chord_words::capitalised(name))
-                        .collect(),
+                    inputs: shown_ports(&inputs),
+                    outputs: shown_ports(&outputs),
                     params,
                     mode: hierarchy.modes_of(ModuleId(id)).map(|m| m.mode).unwrap_or_default(),
                     members: hierarchy
@@ -2113,6 +2106,15 @@ fn member_label(hierarchy: &loom_patch::Hierarchy, instance: ModuleId, value: f3
         Some(name) => format!("Member: {n} ({name})"),
         None => format!("Member: {n}"),
     }
+}
+
+/// A sub-patch tile's port names as the tile shows them, with a capital
+/// first letter.
+fn shown_ports<T>(ports: &[(T, String)]) -> Vec<String> {
+    ports
+        .iter()
+        .map(|(_, name)| crate::chord_words::capitalised(name))
+        .collect()
 }
 
 /// A stack's spread rows: one per exposed item, with its amount or 0.

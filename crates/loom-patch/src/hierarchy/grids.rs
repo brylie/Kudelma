@@ -4,11 +4,6 @@
 //! grid). The flattener opens the file's entry the same way, and is the
 //! one that refuses a bad one.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "edge: loom-patch works on the names a patch file saves (ADR-0080)"
-)]
-
 use super::Stored;
 use crate::flatten::ModulePath;
 use crate::{Exposed, GridOf, ItemRef, PatchModule, SubPatch};
@@ -84,6 +79,24 @@ pub(crate) fn close(exposed: &[Exposed]) -> Vec<Exposed> {
         }
     }
     closed
+}
+
+/// The exposed list of `definition`, the definition of the instance
+/// `module`, with each grid opened: [`open`] with the instance's values.
+/// `table` is the patch's definitions.
+pub(crate) fn of_instance(
+    registry: &Registry,
+    definition: &SubPatch,
+    table: &BTreeMap<String, SubPatch>,
+    module: &PatchModule,
+) -> Vec<Exposed> {
+    open(
+        registry,
+        &definition.modules,
+        table,
+        &definition.exposed,
+        module.params.keys(),
+    )
 }
 
 /// The members of the grid `entry` on a placeholder that the instance's

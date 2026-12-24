@@ -44,6 +44,19 @@ pub struct GridOf {
 }
 
 impl Exposed {
+    /// An entry called `name` for `item` of the member `module`, with no
+    /// range, hover text, or grid.
+    pub fn new(name: impl Into<String>, module: u32, item: ItemRef) -> Self {
+        Self {
+            hover: None,
+            name: name.into(),
+            module,
+            item,
+            range: None,
+            grid: None,
+        }
+    }
+
     /// The name of the member of grid `grid` for the module's parameter
     /// `param`: the grid's name, a space, and the parameter's.
     pub fn member_name(grid: &str, param: &str) -> String {

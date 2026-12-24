@@ -113,19 +113,12 @@ impl Hierarchy {
                         label: module.label.clone(),
                     },
                 );
-                let exposed = grids::open(
-                    registry,
-                    &definition.modules,
-                    table,
-                    &definition.exposed,
-                    module.params.keys(),
-                );
                 self.definitions.insert(
                     key,
                     Definition {
                         metadata: definition.metadata.clone(),
-                        defaults: defaults_of(definition, &exposed, registry),
-                        exposed,
+                        exposed: grids::of_instance(registry, definition, table, module),
+                        defaults: defaults_of(definition, table, module, registry),
                         panel: definition.panel.as_ref().map(DesignedPanel::unheld),
                         library: definition.library.clone(),
                         roles: definition.roles.clone(),

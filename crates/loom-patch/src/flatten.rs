@@ -963,9 +963,7 @@ fn flatten_level(
     // this level's chain holds the inner ranges too and so replaces them.
     let mut surface_limits: Vec<((ModuleId, String), (f32, f32))> = Vec::new();
     if let Some(definition) = definition {
-        let opened;
-        (opened, inner.grids) = exposed::open_grids(&members, &definition.exposed)?;
-        for exposed in &opened {
+        for exposed in &exposed::open_grids(&members, &definition.exposed, &mut inner.grids)? {
             if let Some((min, max)) = exposed.range
                 && !(min.is_finite() && max.is_finite() && min < max)
             {
