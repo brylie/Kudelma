@@ -394,6 +394,14 @@ impl ModuleDescriptor {
         Some(spec.with_db_span(span))
     }
 
+    /// True when the whole module is held back: one of its parameters has
+    /// every choice held back ([`ParamSpec::held_back`]). It still loads,
+    /// plays, and has help, but no list offers to add it. Spec:
+    /// `docs/design/panels.md`, Choices held back.
+    pub fn is_held_back(&self) -> bool {
+        self.params.iter().any(ParamSpec::holds_every_choice)
+    }
+
     /// The index of the choice that parameter `choice` holds in `values`,
     /// from 0. A value missing from `values` counts as its default.
     pub fn held_choice(&self, choice: usize, values: &[f32]) -> usize {

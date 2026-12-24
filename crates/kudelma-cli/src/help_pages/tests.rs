@@ -389,3 +389,24 @@ fn a_crossing_grid_names_its_rows_columns_and_cells() {
     );
     assert_eq!(lines.count(), 15, "a line for each of the 16 cells");
 }
+
+/// A module held back keeps its page, which says so, and its place in no
+/// list: the index leaves it out, and no page of a module that is offered
+/// sends the reader to it (help-pages.md, Modules held back).
+#[test]
+fn a_module_held_back_has_a_page_and_no_link_to_it() {
+    let registry = kudelma_modules::registry();
+    let held: Vec<_> = registry.browsable().filter(|d| d.is_held_back()).collect();
+    assert!(!held.is_empty());
+    let index = index(&registry);
+    for d in held {
+        assert!(page(d).contains("\n| Held back | "), "{}", d.id);
+        let link = format!("({})", file_name(d));
+        assert!(!index.contains(&link), "{}", d.id);
+        for other in registry.offered() {
+            assert!(!page(other).contains("| Held back | "), "{}", other.id);
+            let text = std::fs::read_to_string(docs_dir().join(file_name(other))).unwrap();
+            assert!(!text.contains(&link), "{} links to {}", other.id, d.id);
+        }
+    }
+}

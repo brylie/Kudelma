@@ -81,11 +81,15 @@ impl App {
             return Vec::new();
         };
         let graph = session.controller.graph();
-        let current_kind = session
+        let current = session
             .hierarchy
             .part_of_slot(ModuleId(slot))
             .and_then(|part| graph.node(part))
-            .map(|node| node.descriptor.kind());
+            .map(|node| node.descriptor);
+        // A part held back is offered only by the slot that has it now
+        // (module-browser.md, Modules held back).
+        let held_part = current.filter(|d| d.is_held_back() && d.fills(state.role.id).is_some());
+        let current_kind = current.map(kudelma_core::ModuleDescriptor::kind);
         let current_sub_patch = session.hierarchy.part_of_slot(ModuleId(slot)).and_then(|part| {
             let path = session.hierarchy.path_of(part);
             Some((
@@ -98,6 +102,7 @@ impl App {
             .registry()
             .parts_by_name(state.role.id)
             .into_iter()
+            .chain(held_part)
             .map(|d| SwapChoice {
                 label: d.name.to_string(),
                 current: current_kind.as_deref() == Some(d.kind().as_str()),

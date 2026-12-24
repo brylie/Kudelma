@@ -1311,7 +1311,9 @@ impl CanvasModel<'_> {
                 radius: self.style.canvas.select.radius,
             });
             let rows = (rect.height / SELECT_ROW_PX).round() as usize;
-            for (index, option) in options.iter().enumerate().skip(popup.scroll).take(rows) {
+            let listed = self.list_rows(module, widget, popup.kept);
+            let listed = listed.iter().filter_map(|&at| options.get(at));
+            for (index, option) in listed.enumerate().skip(popup.scroll).take(rows) {
                 let row = (index - popup.scroll) as f32;
                 if index == popup.highlight {
                     // The fill alone is too close to the list's own to

@@ -3036,10 +3036,18 @@ pub fn arrow_step(
             Some((knob_step(main, up, fine, *steps), second))
         }
         WidgetViewKind::Toggle { .. } => Some((if up { 1.0 } else { 0.0 }, second)),
-        // A choice's position is the index of its option.
-        WidgetViewKind::Select { options, .. } => {
-            let last = options.len().saturating_sub(1) as f32;
-            Some(((main.round() + sign).clamp(0.0, last), second))
+        // A choice's position is the index of its option. A step passes over
+        // the options the list leaves out, and stays put when no other is
+        // left that way.
+        WidgetViewKind::Select { options, held, .. } => {
+            let now = main.round().max(0.0) as usize;
+            let mut rows = listed_options(options.len(), held, now).into_iter();
+            let next = if up {
+                rows.find(|&row| row > now)
+            } else {
+                rows.rfind(|&row| row < now)
+            };
+            Some((next.unwrap_or(now.min(options.len().saturating_sub(1))) as f32, second))
         }
         WidgetViewKind::XyPad { .. } => match part {
             ControlPart::Main => Some((knob_step(main, up, fine, 0), second)),
@@ -3059,6 +3067,15 @@ pub fn arrow_step(
         }
         _ => None,
     }
+}
+
+/// The option each row of a select's list shows, while the control is at
+/// option `now`: every one of its `count` options but the `held` ones, and
+/// `now` even when it is held (panels.md, Choices held back).
+pub fn listed_options(count: usize, held: &[u32], now: usize) -> Vec<usize> {
+    (0..count)
+        .filter(|&option| option == now || !held.contains(&(option as u32)))
+        .collect()
 }
 
 /// A range's positions after one arrow key press on one piece, `Main` for
