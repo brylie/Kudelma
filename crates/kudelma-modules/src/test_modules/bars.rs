@@ -71,7 +71,8 @@ pub static BARS: ModuleDescriptor = ModuleDescriptor {
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .signed(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Bars { params: [16.0, 0.0] })),
     panel: Panel::new(24, 14, &WIDGETS),
