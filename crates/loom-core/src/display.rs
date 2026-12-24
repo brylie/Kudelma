@@ -271,31 +271,31 @@ impl DisplayReader {
     }
 }
 
-/// Remembers whether a module's trigger output fired since the module last
-/// published its display values, for a [`DisplayKind::Trigger`] value.
+/// Remembers whether something happened at any frame since the module last
+/// published its display values: a trigger fired, or a gate was high.
 ///
 /// Set it in [`Module::process`](crate::Module::process) and take it in
 /// [`Module::displays`](crate::Module::displays). In a feedback loop the
 /// engine calls `process` once per frame but `displays` once per block, so
-/// clearing the flag in `process` would lose triggers. `displays` takes
-/// `&self`, so the flag is a `Cell`. It never changes the audio.
+/// clearing the flag in `process` would lose a one-frame event. `displays`
+/// takes `&self`, so the flag is a `Cell`. It never changes the audio.
 #[derive(Debug, Default, Clone)]
-pub struct TriggerFlag(std::cell::Cell<bool>);
+pub struct BlockFlag(std::cell::Cell<bool>);
 
-impl TriggerFlag {
-    /// Remembers a trigger if `fired` is true. False leaves the flag alone.
+impl BlockFlag {
+    /// Remembers the event if `fired` is true. False leaves the flag alone.
     pub fn record(&self, fired: bool) {
         if fired {
             self.0.set(true);
         }
     }
 
-    /// 1.0 if a trigger fired since the last take, else 0.0. Clears it.
+    /// 1.0 if the event happened since the last take, else 0.0. Clears it.
     pub fn take(&self) -> f32 {
         if self.0.replace(false) { 1.0 } else { 0.0 }
     }
 
-    /// Forgets a trigger not yet taken, as when a module resets.
+    /// Forgets an event not yet taken, as when a module resets.
     pub fn clear(&self) {
         self.0.set(false);
     }

@@ -2,8 +2,8 @@ use super::*;
 
 /// A flag keeps any trigger until it is taken, once.
 #[test]
-fn a_trigger_flag_is_taken_once() {
-    let flag = TriggerFlag::default();
+fn a_block_flag_is_taken_once() {
+    let flag = BlockFlag::default();
     assert_eq!(flag.take(), 0.0);
     flag.record(true);
     flag.record(false);

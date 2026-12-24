@@ -6,8 +6,8 @@ mod waiting;
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
-    DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortIo, ProcessContext, TransportInfo, TriggerFlag, Widget, param_index,
+    BlockFlag, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortIo, ProcessContext, TransportInfo, Widget, param_index,
 };
 use std::num::NonZeroU32;
 use waiting::{Gate, Waiting};
@@ -232,7 +232,7 @@ struct Shaper {
     playing: Option<Playing>,
     waiting: Waiting,
     /// Whether the gate was high since the light last read it.
-    lit: TriggerFlag,
+    lit: BlockFlag,
 }
 
 impl Shaper {
@@ -261,7 +261,7 @@ impl Shaper {
             open: None,
             playing: None,
             waiting: Waiting::new(),
-            lit: TriggerFlag::default(),
+            lit: BlockFlag::default(),
         }
     }
 
