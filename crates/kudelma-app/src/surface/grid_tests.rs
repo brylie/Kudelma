@@ -10,7 +10,7 @@ use kudelma_patch::ModulePath;
 
 /// A sub-patch holding a Matrix whose grid it exposes as Routing, with one
 /// of the grid's values set on the instance.
-pub(super) const GRID: &str = r#"Patch(
+pub(crate) const GRID: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Grid"),
     subpatches: {
@@ -33,7 +33,7 @@ pub(super) const GRID: &str = r#"Patch(
 /// [`GRID`] with a filter's cutoff beside the grid, on a designed panel
 /// that has one knob for the cutoff and none for the grid, as a panel saved
 /// before grids had widgets.
-fn designed_grid() -> String {
+pub(crate) fn designed_grid() -> String {
     GRID.replace(
         r#"                PatchModule(id: 3, kind: "core.route.matrix@1", position: Some((0.0, 0.0))),"#,
         r#"                PatchModule(id: 3, kind: "core.route.matrix@1", position: Some((0.0, 0.0))),

@@ -136,7 +136,10 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
             .max()
             .unwrap_or(0);
         let shown = Shown { pins, ..shown };
-        let rows = m.params.iter().map(|p| param_row(m.id, p.label, p, None, shown));
+        let rows = m
+            .params
+            .iter()
+            .map(|p| param_row(m.id, p.label, p.label, p, None, shown));
         parts.push(rows_column(rows, "param"));
     }
     parts.extend(displays(&m.displays, looks));
@@ -430,8 +433,18 @@ fn ports(m: &ModuleRows, looks: Looks) -> Element {
 /// One parameter's row (`<row>` is its UI ID): its label line, with the
 /// Expose buttons inside a sub-patch and the value field at the right, its
 /// value control and Range, its MIDI mapping, and its modulation. `label`
-/// is the parameter's label, or the surface name on a sub-patch tile.
-pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&ExposureRow>, shown: Shown) -> Element {
+/// is the parameter's label, or the surface name on a sub-patch tile, and
+/// what a screen reader says. `seen` is what the label line shows: the
+/// same, or under a crossing grid's heading only the crossing, so the seen
+/// words are part of the spoken name (WCAG 2.5.3).
+pub(super) fn param_row(
+    module: u32,
+    label: &str,
+    seen: &str,
+    p: &ParamRow,
+    own: Option<&ExposureRow>,
+    shown: Shown,
+) -> Element {
     let looks = shown.looks;
     let name = match &p.unused {
         Some(unused) => format!("{label}, {unused}"),
@@ -465,7 +478,7 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             let number = p.field.as_ref().map(|field| (field, *position, *step));
             let switch = matches!(control, ParamControl::Switch { .. }).then(|| value_control(label, control, looks));
             let inline = switch.is_some();
-            parts.push(head(label, p, own, number, switch, *reach, shown));
+            parts.push(head((label, seen), p, own, number, switch, *reach, shown));
             if number.is_none() && !inline {
                 parts.push(value_control(label, control, looks));
             }
@@ -508,10 +521,14 @@ fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
         let keys = row.ui.keys();
         let kind = keys[keys.len() - 2].clone();
         let drags = row.exposure.is_some();
-        let mut line = vec![
-            label(&row.label, row.description.clone(), drags, row.drag_tip, looks),
-            Element::space(Length::FILL, Length::Shrink),
-        ];
+        let mut line = vec![label(
+            &row.label,
+            &row.label,
+            row.description.clone(),
+            drags,
+            row.drag_tip,
+            looks,
+        )];
         line.extend(pins(&row.label, row.own.as_ref(), row.exposure.as_ref(), count, looks));
         let element = Element::row(line)
             .spacing(style::SPACE_GAP)
@@ -575,13 +592,23 @@ fn pins(
 /// source, whose drag exposes the row's item (panels.md, Expose by drag,
 /// From the inspector), and with `tip` its hover text ends with the drag's
 /// tip.
-fn label(text: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Element {
+fn label(text: &str, full: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Element {
     let hover = if tip {
         format!("{hover}\n{}", crate::pane::edit::expose::ROW_TIP)
     } else {
         hover
     };
+    // The label gives way first: a long name is cut in its middle, so the
+    // value, the × and the pins at the end of the line always fit, at the
+    // inspector's narrowest too. Its hover text starts with the whole name
+    // (visual-system.md, The inspector).
+    let hover = match hover.is_empty() {
+        true => full.to_string(),
+        false => format!("{full}\n{hover}"),
+    };
     let label = Element::text(text.to_string(), style::BODY_TEXT)
+        .cut_middle()
+        .width(Length::FILL)
         .colour(looks.text)
         .key(super::super::ids::LABEL)
         .hover_text(hover);
@@ -590,9 +617,11 @@ fn label(text: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Ele
 
 /// The label line: the label, with the description and the patch name in
 /// hover text, and at the right the value field, the switch, or the value
-/// as text, then the pins; under it the "not used" note, wrapping.
+/// as text, then the pins; under it the "not used" note, wrapping. The
+/// label shows `seen` and keeps `label`, the whole name, in its hover text
+/// (`param_row`).
 fn head(
-    label: &str,
+    (label, seen): (&str, &str),
     p: &ParamRow,
     own: Option<&ExposureRow>,
     number: Option<(&ValueField, f32, f32)>,
@@ -605,8 +634,7 @@ fn head(
         Some(name) => format!("{}\n{name}", p.description),
         None => p.description.to_string(),
     };
-    let mut line = vec![self::label(label, hover, p.exposure.is_some(), p.drag_tip, looks)];
-    line.push(Element::space(Length::FILL, Length::Shrink));
+    let mut line = vec![self::label(seen, label, hover, p.exposure.is_some(), p.drag_tip, looks)];
     if let (Some(range), Some(_)) = (&p.range, number) {
         line.push(range_select(range, looks));
     }
@@ -1370,7 +1398,7 @@ fn slot_rows(rows: &[(String, u32, ParamRow)], shown: Shown) -> Vec<Element> {
         out.last_mut()
             .expect("pushed above")
             .1
-            .push(param_row(*module, label, row, None, shown));
+            .push(param_row(*module, label, label, row, None, shown));
     }
     out.into_iter()
         .map(|(kind, rows)| col(rows).spacing(style::SPACE_GAP).width(Length::FILL).key(kind))
@@ -1532,12 +1560,7 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
             pins: pins.max().unwrap_or(0),
             ..shown
         };
-        let rows = s.params.iter().map(|exposed| {
-            // The Member control is the select's own: no Unexpose.
-            let own = (!exposed.member).then_some(&exposed.own);
-            param_row(exposed.module, &exposed.label, &exposed.row, own, shown)
-        });
-        parts.push(rows_column(rows, "exposed"));
+        parts.push(rows_column(exposed_runs(&s.params, shown), "exposed"));
         if let Some(add) = &s.add {
             parts.push(super::chooser::view(add, looks));
         }
@@ -1555,6 +1578,76 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
             .access(Access::new(Role::TextInput, "Authors, one per line")),
     );
     col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
+}
+
+/// A sub-patch tile's rows for its surface items, in order. The parts of
+/// one crossing grid go together under its name, in the heading style, in a
+/// group a screen reader hears by that name; each row shows only its
+/// crossing ("In 2 to out 1") and keeps the whole name ("Routing: In 2 to
+/// out 1") for a screen reader and in its hover text. The rows after a
+/// grid start a section's room below it, so they do not read as part of it
+/// (visual-system.md, The inspector, A crossing grid's rows).
+fn exposed_runs(params: &[super::super::ExposedRow], shown: Shown) -> Vec<Element> {
+    let row = |exposed: &super::super::ExposedRow| {
+        // The Member control is the select's own: no Unexpose.
+        let own = (!exposed.member).then_some(&exposed.own);
+        let seen = match &exposed.grid {
+            Some(grid) => exposed
+                .label
+                .strip_prefix(grid.as_str())
+                .and_then(|rest| rest.strip_prefix(": ")),
+            None => None,
+        };
+        let seen = seen.unwrap_or(&exposed.label);
+        param_row(exposed.module, &exposed.label, seen, &exposed.row, own, shown)
+    };
+    let mut out = Vec::new();
+    let mut after_grid = false;
+    let mut at = 0;
+    while at < params.len() {
+        let grid = params[at].grid.as_ref();
+        let end = (at..params.len())
+            .find(|&i| params[i].grid.as_ref() != grid)
+            .unwrap_or(params.len());
+        let run = &params[at..end];
+        match grid {
+            Some(name) => {
+                let heading = Element::text(name.clone(), style::HEADING_TEXT)
+                    .colour(shown.looks.quiet)
+                    .key("heading");
+                let rows = std::iter::once(heading).chain(run.iter().map(row));
+                out.push(
+                    col(rows)
+                        .spacing(style::SIDEBAR_ROW_GAP)
+                        .width(Length::FILL)
+                        .padding(section_room())
+                        .key(super::super::ids::grid_group(name))
+                        .access(Access::new(Role::Group, name.clone())),
+                );
+                after_grid = true;
+            }
+            None => {
+                for (i, exposed) in run.iter().enumerate() {
+                    let element = row(exposed);
+                    out.push(match (i, after_grid) {
+                        (0, true) => element.padding(section_room()),
+                        _ => element,
+                    });
+                }
+            }
+        }
+        at = end;
+    }
+    out
+}
+
+/// The room above a section of the inspector, less the gap between rows
+/// that the column adds anyway, as `section` keeps.
+fn section_room() -> Padding {
+    Padding {
+        top: style::SIDEBAR_SECTION_ABOVE - style::SIDEBAR_ROW_GAP,
+        ..Padding::all(0.0)
+    }
 }
 
 /// The mode rows (sub-patches.md, The editor for modes): the Mode select;
