@@ -84,6 +84,7 @@ jobs:
           # The oldest Ubuntu runner, so the binary works with the C library
           # of more Linux systems.
           - { os: linux, arch: x86_64, runner: ubuntu-22.04 }
+          - { os: windows, arch: x86_64, runner: windows-latest }
     defaults:
       run:
         shell: bash
