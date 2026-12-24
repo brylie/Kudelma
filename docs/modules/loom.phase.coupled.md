@@ -41,7 +41,7 @@ Four phases at their own rates that pull one another forward each time one wraps
 
 ## Panel
 
-12 by 7 grid units.
+9 by 3 grid units.
 
 - Knob: **Rate** (`rate`)
 - Knob: **Spread** (`spread`)

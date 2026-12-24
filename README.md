@@ -44,9 +44,11 @@ The goal is bigger than a synth. LoomDSP is for **living musical systems**: patc
 | Phase | What you get |
 |---|---|
 | **M0. Engine** (done) | A real-time engine that plays patch files with live MIDI. |
-| **M1. Desktop patcher** | Build and play a synth from primitives, with MIDI controllers. |
-| **M2. Encapsulation and polyphony** (now) | Sub-patches, a library of your own parts, polyphony, and swappable parts in slots. |
-| M3. Living systems | Front panels, presets, and a locked performance mode first. Then loopers, sequencers, scenes, counters, and logic: patches that arrange themselves on stage. |
+| **M1. Desktop patcher** (done) | Build and play a synth from primitives, with MIDI controllers. |
+| **M2. Encapsulation and polyphony** (done) | Sub-patches, a library of your own parts, polyphony, and swappable parts in slots. |
+| **M2.5. Design system** (done) | One visual style for the app and every module, and the first pictures of what modules do. |
+| **M3. Living systems** (now) | Front panels first. Then loopers, sequencers, scenes, counters, and logic: patches that arrange themselves on stage. |
+| M3.5. Studio and polish | A locked performance mode, presets, and set lists. Pitch, spectral, and other studio modules. |
 | M4. Sharing | Self-contained patch files, a patch library, and a module SDK for community modules. |
 
 Plugin and standalone export (CLAP, VST3) and a browser version come after M3. They will ship: the roadmap sets when, not whether. See the full [roadmap](docs/product/roadmap.md).

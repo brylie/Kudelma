@@ -4,9 +4,8 @@
 use super::ring_face;
 use loom_core::signal::{WrapDetector, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType, TriggerFlag, Widget,
-    param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType, Widget, param_index,
 };
 use loom_dsp::phase::fraction;
 
@@ -65,12 +64,12 @@ pub static SPAN: ModuleDescriptor = ModuleDescriptor {
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(SpanPhase::new())),
     panel: Panel::new(
-        11,
+        13,
         7,
         &[
-            Widget::face(0, 0, 11, 4, &SPAN_FACE),
-            Widget::number(1, 4, "bars").wide(4),
-            Widget::light(7, 4, "fired"),
+            Widget::face(0, 0, 13, 4, &SPAN_FACE),
+            Widget::number(4, 4, "bars").wide(5),
+            Widget::light(0, 0, "fired").beside("trigger"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -109,7 +108,7 @@ struct SpanPhase {
     /// The bars the last frame used. A change re-arms the trigger.
     active: u32,
     wrap: WrapDetector,
-    fired: TriggerFlag,
+    fired: BlockFlag,
 }
 
 impl SpanPhase {
@@ -120,7 +119,7 @@ impl SpanPhase {
             bars: 4,
             active: 4,
             wrap: WrapDetector::new(),
-            fired: TriggerFlag::default(),
+            fired: BlockFlag::default(),
         }
     }
 }

@@ -1149,7 +1149,7 @@ a new examination of every original paper.
 | [Bars](../design/bars-and-bells.md) and [drums](../design/drum.md) | Hertz (1882) for contact, Adrien (1991) for modes, Fletcher and Bassett (1978) and Dahl (1997) for drum behaviour |
 | [Plucks](../design/plucked-string.md) | Karplus and Strong and Jaffe and Smith (1983) for strings, Smith (1993) for commuted synthesis, Woodhouse (2004) for guitar data |
 | [Bow](../../crates/loom-lab/src/bowed.rs) | McIntyre, Schumacher and Woodhouse (1983) for stick and slip, Guettler (2002) for the start |
-| [Shakers and scraper](../design/shaker-and-scraper.md) | Cook and Lakatos (2003) for impacts, van den Doel, Kry and Pai (2001) for scraping |
+| [Shakers and scraper](../design/shaker.md) | Cook and Lakatos (2003) for impacts, van den Doel, Kry and Pai (2001) for scraping |
 
 Separate evidence about acoustic behaviour from a method chosen to
 implement it. Name each method, publication, year and independent

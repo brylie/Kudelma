@@ -91,8 +91,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(acoustic::DRUM, "seed"),
             // The hiss of the plates (cymbal.md, Controls).
             param!(acoustic::CYMBAL, "seed"),
-            // The hits of the beads and the stick (shaker-and-scraper.md, Controls).
-            param!(acoustic::SHAKER_AND_SCRAPER, "seed"),
+            // The hits of the beads (shaker.md, Controls).
+            param!(acoustic::SHAKER, "seed"),
             // The noise of the hair, and the players (bowed-string.md, Controls).
             param!(acoustic::BOWED_STRING, "seed"),
             param!(acoustic::STRING_SECTION, "seed"),
@@ -286,10 +286,11 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
 
 /// The modules with lights, and the display each light binds (panels.md).
 const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
-    (
-        &[&midi::NOTE_IN, &voice::ASSIGN, &note::CHORD, &note::ARPEGGIATOR],
-        &["gate"],
-    ),
+    // Gate lamps beside their jacks, of the Gate kind.
+    (&[&midi::NOTE_IN, &voice::ASSIGN, &note::ARPEGGIATOR], &["gate"]),
+    // Chord's light stays on the panel: it names four states, and a lamp
+    // only says on or off.
+    (&[&note::CHORD], &["gate"]),
     (&[&io::AUDIO_IN], &["active"]),
     (&[&midi::KEY_STATE], &["held", "any"]),
     (&[&logic::MEMORY], &["state"]),
@@ -298,7 +299,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     // Which phase ring is which; #947 plan, question 12).
     (&[&logic::DIVIDE, &phase::SPAN], &["fired"]),
     (&[&clock::QUANTISE], &["waiting", "fired"]),
-    (&[&clock::START_RESET], &["started", "stopped", "reset"]),
+    (&[&clock::START_RESET], &["run", "started", "stopped", "reset"]),
     (&[&clock::CLOCK], &["fired"]),
     (&[&phase::FROM_CLOCK], &["running"]),
     (&[&logic::COUNTER], &["wrapped"]),

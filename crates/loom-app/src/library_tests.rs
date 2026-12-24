@@ -1387,13 +1387,7 @@ fn an_edit_that_unlinks_and_outgrows_a_panel_says_both() {
     voice.modules.push(
         ron::from_str(r#"PatchModule(id: 9, kind: "loom.display.scope@1", position: Some((0.0, 300.0)))"#).unwrap(),
     );
-    voice.exposed = vec![loom_patch::Exposed {
-        hover: None,
-        name: "Scope".to_string(),
-        module: 9,
-        item: loom_patch::ItemRef::output("out"),
-        range: None,
-    }];
+    voice.exposed = vec![loom_patch::Exposed::new("Scope", 9, loom_patch::ItemRef::output("out"))];
     voice.panel = Some(
         ron::from_str(r#"Panel(size: (64, 64), widgets: [Widget(kind: Scope, bind: "Scope", size: Some((64, 64)))])"#)
             .unwrap(),

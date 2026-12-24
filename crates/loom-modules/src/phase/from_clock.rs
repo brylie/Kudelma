@@ -52,10 +52,10 @@ pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(FromClock::default())),
     panel: Panel::new(
         11,
-        7,
+        4,
         &[
             Widget::face(0, 0, 11, 4, &FROM_CLOCK_FACE),
-            Widget::light(4, 4, "running"),
+            Widget::light(0, 0, "running").beside("running"),
         ],
     ),
     displays: &[DisplaySpec {

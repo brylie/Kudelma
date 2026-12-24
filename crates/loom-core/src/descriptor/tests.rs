@@ -461,3 +461,35 @@ fn shown_numbers_take_the_true_minus_sign() {
     assert_eq!(range.text(-0.001), "0.00 V");
     assert_eq!(range.text(0.42), "0.42 V");
 }
+
+/// An output with a lamp beside its jack that shows only in mode 1.
+static LAMPED: ModuleDescriptor = ModuleDescriptor {
+    id: "test.lamped",
+    version: 1,
+    name: "Lamped",
+    category: "Test",
+    family: crate::Family::Interface,
+    description: "",
+    inputs: &[],
+    outputs: &[port("out")],
+    params: &[param("mode", 0.0, 1.0, 0.0, "").integer().choices(&["Plain", "Lit"])],
+    role: ModuleRole::UnitDelay,
+    panel: Panel::new(
+        3,
+        3,
+        &[Widget::light(0, 0, "lit").beside("out").shown_when("mode", &[1])],
+    ),
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// A hidden lamp beside a jack counts for nothing, so a tile whose only
+/// lamp is hidden keeps the plain output column, as the canvas draws it
+/// (module-faces.md, A lamp beside one jack).
+#[test]
+fn a_hidden_lamp_does_not_widen_the_outputs() {
+    assert!(!LAMPED.has_port_lamp(&[]), "hidden at the default mode");
+    assert!(!LAMPED.has_port_lamp(&[0.0]));
+    assert!(LAMPED.has_port_lamp(&[1.0]));
+}

@@ -2,7 +2,7 @@
 
 use super::*;
 use loom_core::{input, param};
-use loom_modules::{display, dynamics, env, logic, midi, note, test_modules};
+use loom_modules::{clock, display, dynamics, env, logic, note, test_modules};
 
 /// The Envelope's contour face draws its line in its Out's colour, a
 /// Modulation output (module-faces.md, The contour form, The shape).
@@ -31,24 +31,31 @@ fn meters_and_lights_show_labels_and_descriptions() {
     // layout). Its hover text still names the output.
     assert_eq!(meter.label, "");
     assert_eq!(meter.hover.description, meter_module.outputs[0].description);
-    // A lamp beside a jack has no caption, as its port's label names it,
-    // and its hover text is the light's own (module-faces.md, A lamp beside
-    // one jack).
+    // A lamp beside a jack has no caption, and its hover text is its
+    // port's, as one output has one name (module-faces.md, A lamp beside one
+    // jack).
     let lamp = panel_view(&logic::MEMORY)
         .widgets
         .into_iter()
         .find(|widget| matches!(widget.kind, WidgetViewKind::Light { beside: Some(0), .. }))
         .unwrap();
     assert_eq!(lamp.label, "");
-    assert_eq!(
-        lamp.hover,
-        HoverText::new("State", logic::MEMORY.displays[0].description, "state").titled("State")
-    );
-    let gate = &panel_view(&midi::NOTE_IN).widgets.last().cloned().unwrap();
+    let out = &logic::MEMORY.outputs[0];
+    assert_eq!(lamp.hover, HoverText::new("Out", out.description, "out").titled("Out"));
+    // A light on the panel keeps its caption and its display's words.
+    let gate = &panel_view(&note::CHORD)
+        .widgets
+        .into_iter()
+        .find(|widget| matches!(widget.kind, WidgetViewKind::Light { beside: None, .. }))
+        .unwrap();
     assert_eq!(gate.label, "Gate");
-    assert_eq!(gate.hover.description, "Lit while a key is held.");
-    let fired = &panel_view(&logic::DIVIDE).widgets[2];
-    assert_eq!(fired.label, "Fired");
+    assert_eq!(gate.hover.description, "Lit while a note is held.");
+    let waiting = panel_view(&clock::QUANTISE)
+        .widgets
+        .into_iter()
+        .find(|w| matches!(w.kind, WidgetViewKind::Light { beside: None, .. }))
+        .unwrap();
+    assert_eq!(waiting.label, "Waiting");
 }
 
 /// The value line of a light's or meter's hover text. A light whose value
@@ -74,9 +81,24 @@ fn lights_and_meters_say_their_value() {
         .unwrap();
     assert_eq!(display_text(counter, wrapped, 1.0, None), "Wrap: fired");
     assert_eq!(display_text(counter, wrapped, 0.0, None), "Wrap: off");
+    // A gate lamp says "on" only while its gate is high, not while it fades.
+    let shaper = &loom_modules::gate::SHAPER;
+    let gate = shaper.panel.widgets.iter().find(|widget| widget.binds("gate")).unwrap();
+    assert_eq!(display_text(shaper, gate, 1.0, None), "Gate: on");
+    assert_eq!(
+        display_text(shaper, gate, crate::lights::GATE_LOW_TOP, None),
+        "Gate: off"
+    );
+    assert_eq!(display_text(shaper, gate, 0.0, None), "Gate: off");
     let divide = &logic::DIVIDE;
-    assert_eq!(display_text(divide, &divide.panel.widgets[2], 0.4, None), "Fired: lit");
-    assert_eq!(display_text(divide, &divide.panel.widgets[2], 0.0, None), "Fired: dark");
+    assert_eq!(
+        display_text(divide, &divide.panel.widgets[2], 0.4, None),
+        "Trigger: fired"
+    );
+    assert_eq!(
+        display_text(divide, &divide.panel.widgets[2], 0.0, None),
+        "Trigger: off"
+    );
     let meter = &display::METER;
     assert_eq!(
         display_text(meter, &meter.panel.widgets[0], 0.8, None),

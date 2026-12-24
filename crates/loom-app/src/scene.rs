@@ -388,10 +388,17 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 slot.map_or((caption, HoverText::default()), |s| {
                     (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
-            } else if matches!(w.kind, WidgetKind::Ring { .. }) || w.beside.is_some() {
-                // A ring draws no caption, as the row beside it names it,
-                // nor does a lamp beside a jack, whose port's label names it;
-                // its caption names its node and titles its hover text
+            } else if let Some(port) = w.beside.and_then(|port| d.outputs.iter().find(|p| p.name == port)) {
+                // A lamp beside a jack draws no caption, and its hover text
+                // is its port's, as one output has one name (module-faces.md,
+                // A lamp beside one jack).
+                (
+                    "",
+                    HoverText::new(port.label, port.description, port.name).titled(port.label),
+                )
+            } else if matches!(w.kind, WidgetKind::Ring { .. }) {
+                // A ring draws no caption, as the row beside it names it; its
+                // caption names its node and titles its hover text
                 // (panel-widgets.md, Ring).
                 let display = d.displays.iter().find(|v| v.name == w.bind());
                 let name = w.caption.or(display.map(|v| v.label)).unwrap_or("");
@@ -1932,6 +1939,10 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
         let word = match display.kind {
             DisplayKind::Trigger if position > 0.0 => "fired",
             DisplayKind::Trigger => "off",
+            // A gate's light fades after it, but its value says whether
+            // the gate is high now (lights::GATE_LOW_TOP).
+            DisplayKind::Gate if crate::lights::gate_is_on(position) => "on",
+            DisplayKind::Gate => "off",
             _ if position >= 0.5 => "on",
             _ => "off",
         };
@@ -1947,6 +1958,8 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
         DisplayKind::Level | DisplayKind::Voices => format!("{}: {position:.2}", display.label),
         DisplayKind::Trigger if position > 0.0 => format!("{}: lit", display.label),
         DisplayKind::Trigger => format!("{}: dark", display.label),
+        DisplayKind::Gate if crate::lights::gate_is_on(position) => format!("{}: on", display.label),
+        DisplayKind::Gate => format!("{}: off", display.label),
     }
 }
 

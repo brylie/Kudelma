@@ -137,6 +137,7 @@ fn mode_problems_are_named() {
                     module: 1,
                     item: ItemRef::param("x"),
                     range: None,
+                    grid: None,
                 }],
                 ..layer()
             },
@@ -182,6 +183,7 @@ fn mode_problems_are_named() {
                     module: 1,
                     item: ItemRef::display("level"),
                     range: None,
+                    grid: None,
                 }],
                 ..SubPatch::new("Voice")
             },
@@ -197,6 +199,7 @@ fn mode_problems_are_named() {
                     module: 1,
                     item: ItemRef::param("cutoff"),
                     range: None,
+                    grid: None,
                 }],
                 ..SubPatch::new("Voice")
             },

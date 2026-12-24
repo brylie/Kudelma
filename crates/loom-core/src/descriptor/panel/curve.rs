@@ -7,7 +7,7 @@
 )]
 
 use super::{Widget, WidgetKind};
-use crate::descriptor::{DataKind, DisplayKind, DisplayRange, ModuleDescriptor};
+use crate::descriptor::{DataKind, DisplayRange, ModuleDescriptor};
 
 /// The smallest curve a panel may hold, in grid units: wide enough to tell
 /// points apart and tall enough to see a bend (panel-widgets.md, Curve, Size).
@@ -167,9 +167,9 @@ impl ModuleDescriptor {
             let Some(display) = self.displays.iter().find(|d| d.name == position) else {
                 return Err("a curve's live position is a display value of this module");
             };
-            // Reading a trigger takes it, so only the watcher may.
-            if display.kind == DisplayKind::Trigger {
-                return Err("a curve's live position cannot be a trigger, because reading one takes it");
+            // Reading a trigger or gate takes its latch, so only the watcher may.
+            if display.kind.latches() {
+                return Err("a curve's live position cannot be a trigger or gate, because reading one takes it");
             }
             // The line stands where the module reads the curve, on the
             // curve's own axis from 0 to 1.

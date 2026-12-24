@@ -153,13 +153,6 @@ impl Panel {
         self
     }
 
-    /// True when a light on this panel stands beside an output's jack,
-    /// which widens an output column beside the panel (module-faces.md, A
-    /// lamp beside one jack).
-    pub fn has_port_lamp(&self) -> bool {
-        self.widgets.iter().any(|widget| widget.beside.is_some())
-    }
-
     /// The same panel beside the ports, with the outputs in bands.
     pub const fn banded(mut self, bands: OutputBands) -> Self {
         self.beside_ports = true;
@@ -2280,9 +2273,11 @@ impl ModuleDescriptor {
                 if display.is_none() && !self.reads_data(widget) {
                     return Err(name("a readout needs a display value, or its own text and a data slot"));
                 }
-                // Reading a trigger takes it, so only the watcher may.
-                if display.is_some_and(|display| display.kind == DisplayKind::Trigger) {
-                    return Err(name("a readout cannot show a trigger, because reading one takes it"));
+                // Reading a trigger or gate takes its latch, so only the watcher may.
+                if display.is_some_and(|display| display.kind.latches()) {
+                    return Err(name(
+                        "a readout cannot show a trigger or gate, because reading one takes it",
+                    ));
                 }
                 // Text a module forms itself may join several values, so it
                 // may take a wider box (panel-widgets.md, Readout).
@@ -2356,11 +2351,11 @@ impl ModuleDescriptor {
                 return Err(name("each corner of an XY pad names one of the module's outputs"));
             }
             // A ring counts steps from 1 out of a whole-number length, and a
-            // trigger counts nothing (panel-widgets.md, Ring).
+            // trigger or gate counts nothing (panel-widgets.md, Ring).
             if let WidgetKind::Ring { steps } = widget.kind {
                 let counts = self
                     .display_index(widget.bind)
-                    .is_some_and(|index| self.displays[index].kind != crate::DisplayKind::Trigger);
+                    .is_some_and(|index| !self.displays[index].kind.latches());
                 let whole = self
                     .param_index(steps)
                     .is_some_and(|index| self.params[index].options.integer);

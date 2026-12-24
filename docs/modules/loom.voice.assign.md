@@ -42,7 +42,7 @@ Gives notes from any source to this module's own voices, with unison.
 
 ## Panel
 
-15 by 3 grid units.
+12 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Number: **Voices** (`voices`)
