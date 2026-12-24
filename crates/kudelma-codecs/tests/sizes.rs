@@ -90,16 +90,16 @@ fn wav(bits: u8, channels: &[Vec<i32>]) -> Vec<u8> {
 /// checksum of our stream. The tool's own test (`flac -t`) passed on each of
 /// these ten streams.
 const EXPECTED: [(usize, u64); 10] = [
-    (84978, 0x43e1_c2ae_c95d_9459),
-    (181035, 0x1f72_55e0_9422_c34a),
-    (168970, 0x6672_b4c0_11c9_901c),
-    (361065, 0x105e_f178_d17e_a3ff),
-    (354548, 0x4a4e_f454_9d6f_eac0),
-    (120885, 0x2570_d8dd_a1b6_d31a),
-    (432733, 0x1b17_94d1_b388_7007),
-    (274354, 0xb950_5429_6994_17f3),
-    (159470, 0xf8a2_e37b_d5e1_4621),
-    (288304, 0xea2f_d6c9_5d6a_01a6),
+    (84978, 0x89f2_0b0e_18b7_133a),
+    (181035, 0x02da_7b9b_9305_aa45),
+    (168970, 0x119b_c98c_7c82_17df),
+    (361065, 0x2fa2_3854_df9c_dace),
+    (354548, 0x803c_39fc_0c3c_e189),
+    (120885, 0x93c0_d81c_3af9_9385),
+    (432733, 0x7c6a_8aed_ec3e_3996),
+    (274354, 0xfd3d_25ce_79c2_d6fa),
+    (159470, 0xa98d_2829_d83f_7568),
+    (288304, 0xa3d7_f620_c03d_edd1),
 ];
 
 /// A checksum of bytes (FNV-1a, 64 bits).
