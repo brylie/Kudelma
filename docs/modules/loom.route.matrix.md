@@ -97,7 +97,7 @@ Connects four inputs to four outputs, with a level and a mute at each crossing. 
 
 Use it when several signals must reach several places, and you want to change which goes where while you play. Each cell of the grid is one crossing: the row is the input and the column is the output, as the ports run down the tile's sides. A crossing behaves like one strip of a [Mixer](loom.mix.mixer.md): its level, and a mute that fades over 5 ms. Drag a cell up or down to set its level, click it to mute or unmute it, and double-click it to reset it. From the keyboard, Enter goes inside the grid, the arrows move between cells, Space mutes, and Enter grabs a level so the arrows change it.
 
-A new Matrix passes In 1 to Out 1, In 2 to Out 2, and so on. A trigger on **Rotate** moves every input one output to the right, and Out 4 wraps to Out 1. Each input takes its row of settings with it, so the cells never move. Four triggers come back to the start, and **Reset** goes back at once. **Fade** is how long a rotation takes; set it to 0 for gates and pitches.
+A new Matrix passes In 1 to Out 1, In 2 to Out 2, and so on. A trigger on **Rotate** moves every input one output to the right, and Out 4 wraps to Out 1. Each input takes its row of settings with it, and the grid moves those settings too, so each cell sits under the output it feeds now. A fade shows both layouts at once. Four triggers come back to the start, and **Reset** goes back at once. **Fade** is how long a rotation takes; set it to 0 for gates and pitches.
 
 Three example patches show its common set-ups:
 

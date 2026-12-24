@@ -367,3 +367,167 @@ fn the_inspector_exposes_one_crossing_by_pointer_and_by_keys() {
     crate::surface::app_tests::press(&mut ui, &mute);
     assert_eq!(exposed(&ui), ["in2_to_out3", "mute_in2_to_out3"], "by keys");
 }
+
+/// The bar of what passes a crossing is its input's level times its set
+/// gain, on the level's mapping, so a full-scale input at 0 dB meets the
+/// line. A muted crossing, a closed one, and an unpatched row show no bar
+/// (panel-widgets.md, Crossing grid).
+#[test]
+fn a_bar_shows_what_passes_an_open_crossing() {
+    let (mut ui, id) = with_matrix();
+    let loom_core::WidgetKind::Crossings { spec } = MATRIX.panel.widgets[GRID].kind else {
+        panic!("the Matrix's grid");
+    };
+    // Only In 1 is patched, at full scale.
+    let level = |port: usize| (port == 0).then_some(1.0);
+    let passes = |ui: &Ui| {
+        let node = ui
+            .app()
+            .session
+            .controller
+            .graph()
+            .node(ModuleId(id))
+            .expect("the Matrix");
+        super::passes(&MATRIX, node, spec, &level)
+    };
+    let shown = passes(&ui);
+    let line = ui
+        .app()
+        .session
+        .values
+        .get(id, GRID)
+        .and_then(|v| v.crossings.clone())
+        .expect("cells");
+    assert_eq!(
+        shown[0],
+        Some(line.cells[0].position),
+        "full scale at 0 dB meets the line"
+    );
+    assert_eq!(shown[1], None, "a closed crossing passes nothing");
+    assert!(shown[4..].iter().all(Option::is_none), "unpatched rows show no bar");
+    ui.app_mut()
+        .session
+        .controller
+        .set(ModuleId(id), param!(MATRIX, "mute_in1_to_out1"), 1.0)
+        .expect("the Matrix");
+    assert_eq!(passes(&ui)[0], None, "a muted crossing shows no bar");
+}
+
+/// The grid takes its turn from the Matrix's rotation, fading, and mix
+/// reads, and a refresh of its settings keeps it (panel-widgets.md,
+/// Crossing grid, Rotation).
+#[test]
+fn the_grid_takes_its_turn_from_the_matrix_s_reads() {
+    let (mut ui, id) = with_matrix();
+    let turn = |ui: &Ui| {
+        ui.app()
+            .session
+            .values
+            .get(id, GRID)
+            .and_then(|v| v.crossings.clone())
+            .expect("cells")
+            .turn
+    };
+    assert_eq!(turn(&ui).rotation, 0);
+    let lights = &mut ui.app_mut().session.lights;
+    lights.insert((id, GRID, 0), 2.0);
+    lights.insert((id, GRID, 1), 1.0);
+    lights.insert((id, GRID, 2), 0.5);
+    ui.app_mut().fill_crossing_meters();
+    assert!(
+        ui.app().visible_owners().contains(&id),
+        "the grid's tile reports its live values"
+    );
+    let fading = loom_canvas::CrossingTurn {
+        rotation: 2,
+        fading: 1,
+        mix: 0.5,
+    };
+    assert_eq!(turn(&ui), fading);
+    let _ = ui.redraw();
+    assert_eq!(turn(&ui), fading, "a redraw keeps it");
+}
+
+/// The grid watches its three reads as a lamp column does, so under
+/// reduced motion its turn moves at most every 250 ms (panel-widgets.md,
+/// Crossing grid, Rotation).
+#[test]
+fn the_grid_watches_its_turn_as_a_playing_step() {
+    let (ui, id) = with_matrix();
+    let on_screen = ui.app().watched_lights().expect("lights on screen");
+    let reads: Vec<_> = on_screen
+        .lights
+        .iter()
+        .filter(|entry| entry.light.0 == id && entry.light.1 == GRID)
+        .collect();
+    assert_eq!(reads.len(), 3, "rotation, fading, and mix");
+    assert!(reads.iter().all(|entry| entry.playing && entry.readout.is_some()));
+}
+
+/// The tile's spoken line names the open crossings by input and the output
+/// each feeds now, counts them past six, says when none passes, and says
+/// "Turned 1." while turned (panel-widgets.md, Crossing grid, Screen
+/// reader).
+#[test]
+fn the_spoken_line_names_the_open_crossings() {
+    let (mut ui, id) = with_matrix();
+    let loom_core::WidgetKind::Crossings { spec } = MATRIX.panel.widgets[GRID].kind else {
+        panic!("the Matrix's grid");
+    };
+    let line = |ui: &Ui, rotation: usize| {
+        let node = ui
+            .app()
+            .session
+            .controller
+            .graph()
+            .node(ModuleId(id))
+            .expect("the Matrix");
+        super::spoken_line(&MATRIX, node, spec, rotation)
+    };
+    assert_eq!(
+        line(&ui, 0),
+        "Matrix. In 1 to out 1, in 2 to out 2, in 3 to out 3, in 4 to out 4."
+    );
+    assert_eq!(
+        line(&ui, 1),
+        "Matrix. Turned 1. In 1 to out 2, in 2 to out 3, in 3 to out 4, in 4 to out 1."
+    );
+    let set = |ui: &mut Ui, key: ParamKey, value: f32| {
+        ui.app_mut()
+            .session
+            .controller
+            .set(ModuleId(id), key, value)
+            .expect("the Matrix");
+    };
+    for key in [
+        param!(MATRIX, "in1_to_out2"),
+        param!(MATRIX, "in1_to_out3"),
+        param!(MATRIX, "in2_to_out1"),
+        param!(MATRIX, "in3_to_out1"),
+        param!(MATRIX, "in4_to_out2"),
+    ] {
+        set(&mut ui, key, 0.5);
+    }
+    assert_eq!(line(&ui, 0), "Matrix. 9 open crossings.");
+    assert_eq!(line(&ui, 1), "Matrix. Turned 1. 9 open crossings.");
+    // A muted crossing and one set to 0 are not open.
+    for key in [
+        param!(MATRIX, "mute_in1_to_out1"),
+        param!(MATRIX, "mute_in2_to_out2"),
+        param!(MATRIX, "mute_in3_to_out3"),
+        param!(MATRIX, "mute_in4_to_out4"),
+    ] {
+        set(&mut ui, key, 1.0);
+    }
+    for key in [
+        param!(MATRIX, "in1_to_out2"),
+        param!(MATRIX, "in1_to_out3"),
+        param!(MATRIX, "in2_to_out1"),
+        param!(MATRIX, "in3_to_out1"),
+        param!(MATRIX, "in4_to_out2"),
+    ] {
+        set(&mut ui, key, 0.0);
+    }
+    assert_eq!(line(&ui, 0), "Matrix. Nothing passes.");
+    assert_eq!(line(&ui, 2), "Matrix. Turned 2. Nothing passes.");
+}

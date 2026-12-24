@@ -71,11 +71,12 @@ pub(in crate::input) fn values() -> PanelValues {
         value,
         muted,
         silent: value == 0.0,
-        modulated: false,
+        ..CrossingCell::default()
     };
     let mut values = PanelValues::default();
     let crossings = CrossingsValue {
         cells: vec![cell(0.5, 1.0, false), cell(0.0, 0.0, true)],
+        ..CrossingsValue::default()
     };
     let value = crate::WidgetValue {
         crossings: Some(crossings),
@@ -99,7 +100,7 @@ pub(in crate::input) fn state() -> CanvasInput {
 /// The centre of cell `cell`, on screen.
 pub(in crate::input) fn centre(canvas: &CanvasModel<'_>, cell: usize) -> Point {
     let (view, rect) = canvas.crossings_of(TILE, GRID_WIDGET).expect("the grid");
-    crate::crossings::cell_rect(rect, view, cell, canvas.style).center()
+    crate::crossings::cell_rect(rect, view, cell, 0, canvas.style).center()
 }
 
 /// Only the edits the grid sends, in order.
@@ -292,7 +293,9 @@ fn a_modulation_line_ends_at_its_cell() {
         enabled: true,
     }]);
     let style = &loom_style::DARK;
-    let end = scene.modulation_end(&scene.modulations()[0], style).expect("an end");
+    let end = scene
+        .modulation_end(&scene.modulations()[0], None, style)
+        .expect("an end");
     let grid = scene
         .module(TILE)
         .and_then(|m| m.widget_bounds(GRID_WIDGET))
@@ -300,7 +303,7 @@ fn a_modulation_line_ends_at_its_cell() {
     let WidgetViewKind::Crossings(view) = &scene.module(TILE).expect("tile").panel.widgets[GRID_WIDGET].kind else {
         panic!("a crossing grid");
     };
-    let cell = crate::crossings::cell_rect(grid, view, 1, style);
+    let cell = crate::crossings::cell_rect(grid, view, 1, 0, style);
     assert_eq!(end, Point::new(cell.x, cell.center_y()));
 }
 
@@ -357,4 +360,54 @@ fn another_button_s_release_keeps_a_crossing_press() {
         ),
         "{events:?}"
     );
+}
+
+/// A turned grid says "↻ 1" at the tile's top right, and draws each
+/// number in the cell its rotation puts it in; at rotation 0 it says
+/// nothing (panel-widgets.md, Crossing grid, Rotation).
+#[test]
+fn a_turned_grid_shows_its_mark_and_moves_its_numbers() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let scene = scene();
+    let selected = BTreeSet::new();
+    let painted = |rotation: usize| {
+        let mut values = values();
+        let mut value = values.get(TILE, GRID_WIDGET).expect("the grid").clone();
+        if let Some(crossings) = value.crossings.as_mut() {
+            crossings.turn = crate::CrossingTurn {
+                rotation,
+                fading: rotation,
+                mix: 1.0,
+            };
+        }
+        values.set(TILE, GRID_WIDGET, value);
+        let canvas = CanvasModel::new(&scene, &selected).values(&values);
+        let mut recorder = Recorder::default();
+        canvas.paint_tile_text_for_tests(
+            &state(),
+            &values,
+            Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            &mut recorder,
+        );
+        recorder.painted
+    };
+    let text = |painted: &[Painted], name: &str| {
+        painted.iter().find_map(|p| match p {
+            Painted::Text { text, run } if text == name => Some(run.anchor),
+            _ => None,
+        })
+    };
+    let still = painted(0);
+    assert!(text(&still, "\u{21BB} 1").is_none(), "no mark at rotation 0");
+    let turned = painted(1);
+    let mark = text(&turned, "\u{21BB} 1").expect("the mark");
+    let tile = scene.module(TILE).expect("the tile").bounds();
+    assert!(mark.x > tile.x + tile.width * 0.5, "at the top right");
+    assert!(mark.y < tile.y + crate::scene::HEADER, "in the header");
+    // The first crossing's number, "0", moves one column right.
+    let (moved, home) = (
+        text(&turned, "0").expect("a number"),
+        text(&still, "0").expect("a number"),
+    );
+    assert!(moved.x > home.x, "its number moved right");
 }

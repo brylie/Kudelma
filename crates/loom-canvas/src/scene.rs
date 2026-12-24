@@ -611,6 +611,13 @@ impl WidgetView {
             )
     }
 
+    /// True for a widget that draws live readings, so its tile is reported
+    /// while on screen: every display, and a crossing grid, whose bars and
+    /// turn move with the sound (panel-widgets.md, Crossing grid).
+    pub fn reads_live(&self) -> bool {
+        !self.is_control() || matches!(self.kind, WidgetViewKind::Crossings(_))
+    }
+
     /// True for a display that shows a still snapshot while motion is
     /// reduced: the scope, the level history, the XY Scope, the Spectrum
     /// widget, and a face that measures (module-faces.md, Reduced motion,
