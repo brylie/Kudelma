@@ -1,9 +1,9 @@
 use super::*;
 use crate::face::{Archetype, FaceView};
 
-/// A number line face's layout in a face 11 by 3 grid units at 100%.
-fn layout() -> FaceLayout {
-    let face = FaceView {
+/// A number line face, 11 by 3 grid units.
+fn face() -> FaceView {
+    FaceView {
         archetype: Archetype::NumberLine,
         width: 11,
         height: 3,
@@ -13,7 +13,12 @@ fn layout() -> FaceLayout {
         legend: Vec::new(),
         measured: false,
         name: "Add number line".to_string(),
-    };
+    }
+}
+
+/// Its layout at 100%.
+fn layout() -> FaceLayout {
+    let face = face();
     FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(220.0, 60.0)), &face)
 }
 
@@ -122,6 +127,49 @@ fn a_value_past_an_end_draws_an_arrow_there() {
         4,
         "the output's ring and dot, and two arms"
     );
+}
+
+/// The arrow of a value past either end stays inside the face's well, both
+/// arms, and still lies past the ruler's end.
+#[test]
+fn an_end_arrow_stays_inside_the_well() {
+    let style = &kudelma_style::DARK;
+    let layout = layout();
+    let area = layout.area;
+    for (end, at) in [(End::Low, 0.0), (End::High, 1.0)] {
+        let past = LineMark {
+            past: Some(end),
+            ..dot(at, true)
+        };
+        let shapes = marks(&layout, &picture(), &[past], true, style);
+        let arms: Vec<_> = shapes.iter().filter(|shape| shape.angle() != 0.0).collect();
+        assert_eq!(arms.len(), 2, "two arms");
+        for arm in arms {
+            let [x, y, w, h] = arm.rect();
+            let (sin, cos) = arm.angle().sin_cos();
+            // A capsule: its core line, turned, and half its width round it.
+            let core = (w - h) * 0.5;
+            let (across, down) = (core * cos.abs() + h * 0.5, core * sin.abs() + h * 0.5);
+            let (middle, level) = (x + w * 0.5, y + h * 0.5);
+            assert!(middle - across >= area.x, "past the left edge");
+            assert!(middle + across <= area.x + area.width, "past the right edge");
+            assert!(level + down <= area.y + area.height, "past the bottom edge");
+        }
+    }
+}
+
+/// On Scale's face, two rulers in 11 by 3 grid units, the handle on the
+/// output's ruler stands off its point, so the output's dot there never
+/// covers its centre, not even at the right end, where it comes nearer.
+#[test]
+fn a_handle_stands_off_the_outputs_dot() {
+    let layout = layout();
+    for at in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        let place = handle_place(at, 1, 2, true);
+        let apart = layout.handle_centre(place) - layout.handle_point(place);
+        let far = apart.x.hypot(apart.y);
+        assert!(far > LINE.output_dot * 0.5, "at {at}: {apart:?}");
+    }
 }
 
 /// B is dashed in its tint and A solid in its signal colour, so they differ
@@ -324,8 +372,8 @@ fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
     );
     assert_eq!(
         shapes.iter().filter(|s| s.fill() == orange).count(),
-        4,
-        "the arrow, its two arms, and the handle"
+        5,
+        "the arrow, its two arms, the handle, and its line to its point"
     );
     let mut reduced = Vec::new();
     build(&layout(), &picture(), &[], false, style, &mut reduced);

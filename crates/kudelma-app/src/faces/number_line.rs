@@ -409,6 +409,9 @@ pub(crate) fn picture(
             let shown = d.param_index(handle.along).is_some_and(|i| d.is_shown(i, params));
             HandlePlace {
                 shown,
+                // A constant's handle is the output's dot, so nothing can
+                // hide it, and it stays on the line.
+                lifted: !picture.dot_is_handle,
                 ..number_line::handle_place(at, ruler, count, picture.shared)
             }
         })

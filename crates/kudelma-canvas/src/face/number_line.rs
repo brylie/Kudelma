@@ -169,13 +169,14 @@ pub fn level(ruler: usize, rulers: usize, shared: bool) -> f32 {
 }
 
 /// A handle's place on ruler `ruler` of `rulers`, at `at` along it, with
-/// `shared` as [`LinePicture::shared`].
+/// `shared` as [`LinePicture::shared`]. It is lifted off its point, so it
+/// stays in view beside the output's dot (module-faces.md, The number line).
 pub fn handle_place(at: f32, ruler: usize, rulers: usize, shared: bool) -> HandlePlace {
     HandlePlace {
         x: at,
         y: level(ruler, rulers, shared),
         shown: true,
-        lifted: false,
+        lifted: true,
     }
 }
 
@@ -380,8 +381,12 @@ pub(crate) fn marks(
                 End::Low => -1.0,
                 End::High => 1.0,
             };
-            // Below the axis, past the end: apart from a walk's head.
-            let tip = Point::new(at.x + direction * line.arrow_head * 2.0, at.y + lane);
+            // Below the axis, past the end: apart from a walk's head, and
+            // clear of the well's edge by half the arrow's width.
+            let (area, inset) = (layout.area, line.arrow_width);
+            let out = at.x + direction * line.arrow_head * 2.0;
+            let x = out.clamp(area.x + inset, (area.x + area.width - inset).max(area.x + inset));
+            let tip = Point::new(x, at.y + lane);
             head(tip, direction, colour, &mut shapes);
         }
     }
