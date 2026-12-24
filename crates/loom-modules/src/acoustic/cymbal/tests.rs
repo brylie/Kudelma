@@ -65,8 +65,8 @@ fn variation_repeats_with_its_seed() {
         let mut module = make(&CYMBAL, &[(Cymbal::VARIATION, variation)]);
         play_default_pedal(module.as_mut(), &gate, &velocity)
     };
-    // Each stroke's loudness: a peak would carry the stick's click on top of
-    // the ring left by the stroke before, which differs at Variation 0 too.
+    // Each stroke's loudness: a peak would ride on the contact's hiss, whose
+    // noise differs from stroke to stroke at Variation 0 too.
     let levels = |out: &[f32]| -> Vec<f32> {
         out.chunks(7200)
             .map(|c| (c.iter().map(|x| x * x).sum::<f32>() / c.len() as f32).sqrt())

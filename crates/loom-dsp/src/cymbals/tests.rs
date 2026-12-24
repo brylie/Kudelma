@@ -277,6 +277,33 @@ fn the_chick_does_not_click() {
     assert!(chick < 0.5 * stick, "chick {chick}, stick {stick}");
 }
 
+/// A quieted click stays silent for every push after, as the chick's knock
+/// is given no click.
+#[test]
+fn a_quiet_click_is_silent() {
+    let mut click = Click::new();
+    click.strike(1.0, 0.5, 48_000.0);
+    assert!(click.tick(0.01) != 0.0);
+    click.quiet();
+    assert_eq!(click.tick(0.03), 0.0);
+    assert_eq!(click.tick(0.0), 0.0);
+    // A chick on plates a stick just struck quiets the stick's click.
+    let mut hat = Cymbal::new(48_000.0, 7);
+    let open = Settings {
+        pedal: 0.0,
+        ..Settings::usual(Instrument::HiHat)
+    };
+    hat.tick(&open, Some(1.0));
+    assert!(hat.click.gain != 0.0);
+    for _ in 0..4800 {
+        hat.tick(&open, None);
+    }
+    for _ in 0..64 {
+        hat.tick(&Settings::usual(Instrument::HiHat), None);
+    }
+    assert_eq!(hat.click.gain, 0.0);
+}
+
 /// Below 4 kHz the modes lie at a flat plate's density, sqrt(3) S / (c h) a
 /// hertz, for the plate in the kind's comment: S = 0.088 m^2, c = 3700 m/s,
 /// h = 1.4 mm (an assumption).
