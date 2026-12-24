@@ -1,6 +1,6 @@
 use super::*;
 use crate::descriptor::fixtures::*;
-use crate::descriptor::{DataDefault, DataSlotSpec, DisplayRange, DisplaySpec, LaneKind, PatternSpec};
+use crate::descriptor::{DataDefault, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, LaneKind, PatternSpec};
 use crate::{CurveMarker, CurveSpec, Panel};
 
 /// A curve slot called `curve`, and a pattern slot called `pattern`.

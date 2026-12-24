@@ -228,9 +228,9 @@ impl Tracker {
     /// and gives what to send if any light shows a different step. A light
     /// that left the list is forgotten, and so is one whose source changed.
     /// A light new to the list has no last step, so its first reading is
-    /// sent. A trigger light new to the list throws its first read away and
-    /// starts dark: the latch holds any trigger since it was last read,
-    /// however long ago.
+    /// sent. A trigger or gate light new to the list throws its first read
+    /// away and starts dark: the latch holds any trigger or gate since it
+    /// was last read, however long ago.
     pub fn read(&mut self, lights: &[Entry], readings: &[f32], now: Instant) -> Option<Change> {
         let listed: HashMap<Light, DisplaySource> = lights.iter().map(|entry| (entry.light, entry.source)).collect();
         self.kept.retain(|light, kept| listed.get(light) == Some(&kept.source));
@@ -251,7 +251,7 @@ impl Tracker {
                 ring: BandRing::default(),
                 hold: ReadoutHold::default(),
             });
-            let reading = if new && entry.source.kind() == DisplayKind::Trigger {
+            let reading = if new && matches!(entry.source.kind(), DisplayKind::Trigger | DisplayKind::Gate) {
                 0.0
             } else {
                 reading
@@ -265,11 +265,14 @@ impl Tracker {
             let mut value = match entry.source.kind() {
                 DisplayKind::Trigger if entry.reduced => kept.lit.brightness(reading, now),
                 DisplayKind::Trigger => kept.fade.brightness(reading, now),
-                // A voice value reads as a level from voice 1 here.
-                DisplayKind::Level | DisplayKind::Voices if entry.reduced && (brightness || entry.playing) => {
+                // A voice value reads as a level from voice 1 here, and a
+                // gate as a level that a short gate still reaches.
+                DisplayKind::Level | DisplayKind::Voices | DisplayKind::Gate
+                    if entry.reduced && (brightness || entry.playing) =>
+                {
                     kept.stepped.held(reading, now)
                 }
-                DisplayKind::Level | DisplayKind::Voices => reading,
+                DisplayKind::Level | DisplayKind::Voices | DisplayKind::Gate => reading,
             };
             // Full motion forgets the last second, so reduced motion turned
             // on again starts a fresh one.

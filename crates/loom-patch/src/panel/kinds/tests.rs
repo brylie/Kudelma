@@ -206,7 +206,7 @@ fn a_display_shows_as_a_display() {
     let trigger = registry
         .iter()
         .flat_map(|d| d.displays.iter().map(move |s| (d, s)))
-        .find(|(_, s)| s.kind == DisplayKind::Trigger);
+        .find(|(_, s)| s.kind == loom_core::DisplayKind::Trigger);
     let (descriptor, spec) = trigger.expect("a module has a trigger light");
     let facts = ItemFacts::of(descriptor, &ItemRef::display(spec.name));
     assert_eq!(facts.shown_as(PanelKind::Readout), None);

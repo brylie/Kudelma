@@ -1954,6 +1954,8 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
         DisplayKind::Level | DisplayKind::Voices => format!("{}: {position:.2}", display.label),
         DisplayKind::Trigger if position > 0.0 => format!("{}: lit", display.label),
         DisplayKind::Trigger => format!("{}: dark", display.label),
+        DisplayKind::Gate if position > 0.0 => format!("{}: on", display.label),
+        DisplayKind::Gate => format!("{}: off", display.label),
     }
 }
 

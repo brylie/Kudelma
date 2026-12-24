@@ -150,8 +150,7 @@ impl App {
                                 // A taps face's band is its time; its edge
                                 // is no band.
                                 let band = band && !swings;
-                                let readout =
-                                    (spec.kind != loom_core::DisplayKind::Trigger && !swings).then_some(spec.range);
+                                let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
                                 let range = in_own_range(face.draws).then_some(spec.range);
                                 Some(((id, index, read), (module, display), range, readout, band))
                             })
@@ -320,23 +319,24 @@ impl App {
         Some(((id.0, index, 0), (id, display), range, None, false))
     }
 
-    /// The trigger lights on the watched list now.
+    /// The trigger and gate lights on the watched list now: the latched ones.
     fn watched_triggers(&self) -> std::collections::BTreeSet<lights::Light> {
         self.watched_lights()
             .into_iter()
             .flat_map(|on| on.lights)
-            .filter(|entry| entry.source.kind() == loom_core::DisplayKind::Trigger)
+            .filter(|entry| entry.source.kind().latches())
             .map(|entry| entry.light)
             .collect()
     }
 
-    /// Whether a light shows a trigger display value, by the descriptor of
-    /// the module it reads. A light that no longer exists is not one.
+    /// Whether a light shows a latched display value, a trigger or a gate,
+    /// by the descriptor of the module it reads. A light that no longer
+    /// exists is not one.
     fn is_trigger_light(&self, (id, widget, _): lights::Light) -> bool {
         let graph = self.session.controller.graph();
         crate::surface::tile_display(graph, &self.session.hierarchy, id, widget)
             .and_then(|display| display.value())
-            .is_some_and(|(_, spec)| spec.kind == loom_core::DisplayKind::Trigger)
+            .is_some_and(|(_, spec)| spec.kind.latches())
     }
 
     /// Takes the light readings the watcher thread sent. A reading for a
