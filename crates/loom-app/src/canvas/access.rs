@@ -388,7 +388,7 @@ fn cell_name(label: &str, data: &loom_canvas::GridData, lane: usize, step: usize
     if let Some(note) = data.notes.as_ref().and_then(|notes| notes.names.get(step)) {
         format!("{}, {note}", data.lane_name(label))
     } else {
-        format!("{label}, step {number} of {played}")
+        format!("{label}, {} {number} of {played}", data.unit.one())
     }
 }
 
@@ -1173,6 +1173,7 @@ fn sentences(words: &[String]) -> String {
 fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
     let drawn = cells.drawn(lane);
     let shown = cells.data.lanes.get(lane).map_or(&[][..], |cells| &cells[..drawn]);
+    let (many, first) = (cells.data.unit.many(), cells.data.unit.many_first());
     match form {
         LaneForm::Gates => {
             let on: Vec<usize> = (0..drawn).filter(|&step| shown[step].on).collect();
@@ -1190,14 +1191,14 @@ fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
                 return format!("Notes on: {}", names.join(", "));
             }
             if on.is_empty() || on.len() > LISTED_STEPS {
-                format!("{} of {drawn} steps on", on.len())
+                format!("{} of {drawn} {many} on", on.len())
             } else {
-                format!("Steps on: {} of {drawn}", numbers(cells, &on))
+                format!("{first} on: {} of {drawn}", numbers(cells, &on))
             }
         }
         LaneForm::Values | LaneForm::Both => {
             let set = shown.iter().filter(|cell| cell.value > 0.0).count();
-            format!("Values set on {set} of {drawn} steps")
+            format!("Values set on {set} of {drawn} {many}")
         }
         LaneForm::Chords => {
             let set = shown.iter().filter(|cell| cell.on).count();
@@ -1210,7 +1211,7 @@ fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
                 .iter()
                 .filter(|words| words.as_deref() == Some(crate::chord_words::REST.spoken))
                 .count();
-            format!("Chords set on {set}, rests on {rests} of {drawn} steps")
+            format!("Chords set on {set}, rests on {rests} of {drawn} {many}")
         }
     }
 }
@@ -1242,7 +1243,7 @@ fn showing(cells: &GridCells, across: u8, lane: usize) -> Option<String> {
         return None;
     }
     Some(if shown.is_empty() {
-        NO_STEPS_IN_VIEW.to_owned()
+        format!("No {} in view", cells.data.unit.many())
     } else {
         let number = |step| cells.data.number(step);
         let (first, last) = (number(shown.start), number(shown.end - 1));
@@ -1251,13 +1252,10 @@ fn showing(cells: &GridCells, across: u8, lane: usize) -> Option<String> {
             let (low, high) = (number(0), number(drawn - 1));
             format!("Showing steps {first} to {last}. The tuning has {drawn} steps, {low} to {high}")
         } else {
-            format!("Showing steps {first} to {last} of {drawn}")
+            format!("Showing {} {first} to {last} of {drawn}", cells.data.unit.many())
         }
     })
 }
-
-/// What a lane says when the grid is scrolled past its last step.
-pub(crate) const NO_STEPS_IN_VIEW: &str = "No steps in view";
 
 /// The words of a step grid's scrollbar: the steps in view of the longest
 /// lane, "Steps 17 to 32 of 64". Its slider's number is the first of them.
@@ -1268,13 +1266,14 @@ pub(crate) fn bar_words(cells: &GridCells, across: u8) -> String {
     if cells.data.notes.is_some() {
         format!("Steps {first} to {last}, {extent} in all")
     } else {
-        format!("Steps {first} to {last} of {extent}")
+        format!("{} {first} to {last} of {extent}", cells.data.unit.many_first())
     }
 }
 
-/// The name of the scrollbar of the step grid named `grid`: "Rows steps".
-pub(crate) fn bar_name(grid: &str) -> String {
-    format!("{grid} steps")
+/// The name of the scrollbar of the step grid named `grid`, whose cells are
+/// `unit`: "Rows steps".
+pub(crate) fn bar_name(grid: &str, unit: loom_canvas::GridUnit) -> String {
+    format!("{grid} {}", unit.many())
 }
 
 /// A step grid's lanes and cells, as nodes inside its own: a group per lane
@@ -1431,7 +1430,7 @@ impl GridNodes<'_> {
                     height: rect.height,
                 })
             });
-        let access = Access::new(Role::Slider, bar_name(self.name))
+        let access = Access::new(Role::Slider, bar_name(self.name, self.cells.data.unit))
             .value(Value::Number {
                 value: self.cells.data.number(self.cells.first) as f64,
                 min: self.cells.data.number(0) as f64,

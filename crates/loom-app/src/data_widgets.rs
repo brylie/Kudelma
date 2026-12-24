@@ -389,6 +389,10 @@ pub(crate) fn grid_data(
         // The Value view: `DataWidgets::refresh` gives the grid's own.
         shows: loom_canvas::GridAttribute::Value,
         notes: (spec.layout == loom_core::GridLayout::Keys).then(|| notes(node, spec, cells)),
+        unit: match spec.unit {
+            loom_core::GridUnit::Step => loom_canvas::GridUnit::Step,
+            loom_core::GridUnit::Partial => loom_canvas::GridUnit::Partial,
+        },
     }
 }
 

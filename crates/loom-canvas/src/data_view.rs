@@ -21,7 +21,9 @@ use std::sync::Arc;
 
 pub(crate) mod keys;
 pub(crate) mod ring;
+mod unit;
 pub use keys::{GridNotes, NOTES_ACROSS, NoteSet, ROOT_WORD, step_number};
+pub use unit::GridUnit;
 #[cfg(test)]
 mod tests;
 
@@ -898,8 +900,10 @@ pub struct GridData {
     /// says: Value on a grid with none.
     pub shows: crate::GridAttribute,
     /// The names and the root of a keys grid's notes; `None` in any other
-    /// layout, whose cells are steps.
+    /// layout, whose cells are its [`GridUnit`].
     pub notes: Option<GridNotes>,
+    /// What one cell along a lane is called.
+    pub unit: GridUnit,
 }
 
 impl GridData {

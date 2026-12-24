@@ -85,7 +85,7 @@ pub use grid_input::{
 pub use grid_keys::{
     BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,
 };
-pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP, SCROLLS_TAIL, THUMB_HOVER};
+pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_STEP, SCROLLS_TAIL};
 pub use icons::{
     BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,
 };

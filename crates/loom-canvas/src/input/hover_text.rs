@@ -483,12 +483,7 @@ impl CanvasModel<'_> {
                 let scroll = &self.style.chrome.scroll;
                 let parts = view.bar_parts(place, data, scroll.width, scroll.min_thumb)?;
                 // Its one line; the grip's empty lines serve it too.
-                Some((
-                    super::grid_scroll::THUMB_HOVER,
-                    &crate::hover::GRIP_HOVER,
-                    None,
-                    parts.thumb,
-                ))
+                Some((data.unit.thumb_hover(), &crate::hover::GRIP_HOVER, None, parts.thumb))
             }
         }
     }
@@ -531,7 +526,12 @@ impl CanvasModel<'_> {
                 format!("{name}, {holds}")
             }
         } else {
-            format!("Step {} of {}, {holds}", data.number(step), data.drawn(lane))
+            format!(
+                "{} {} of {}, {holds}",
+                data.unit.one_first(),
+                data.number(step),
+                data.drawn(lane)
+            )
         };
         Some((
             data.lane_name(&lane_view.label),

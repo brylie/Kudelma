@@ -147,6 +147,7 @@ pub use descriptor::Family;
 pub use descriptor::GridLane;
 pub use descriptor::GridLayout;
 pub use descriptor::GridSpec;
+pub use descriptor::GridUnit;
 pub use descriptor::Handle;
 pub use descriptor::InputKey;
 pub use descriptor::KEYS_IN_WIDGET;

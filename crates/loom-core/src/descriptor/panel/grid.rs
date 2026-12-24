@@ -119,6 +119,18 @@ pub enum GridLayout {
     Keys,
 }
 
+/// What one cell along a lane of a step grid is, which its texts say:
+/// "Step 3 of 16" or "Partial 3 of 16" (panel-widgets.md, Step grid, What a
+/// cell is called).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum GridUnit {
+    /// A step in time: the default.
+    #[default]
+    Step,
+    /// A partial of a tone, the first the lowest.
+    Partial,
+}
+
 /// What a step grid shows of its pattern slot. The widget's `bind` names
 /// the slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,6 +149,9 @@ pub struct GridSpec {
     /// What the module does while a set of notes is empty, a whole sentence
     /// the status line adds when the last note goes off. Keys layout only.
     pub empty: &'static str,
+    /// What one cell along a lane is. A keys grid's cells are notes, so it
+    /// keeps the default.
+    pub unit: GridUnit,
 }
 
 /// What says which one of its slot's lanes a step grid draws
@@ -209,12 +224,19 @@ impl GridSpec {
             layout: GridLayout::Rows,
             one_of: None,
             empty: "",
+            unit: GridUnit::Step,
         }
     }
 
     /// This grid, drawn as rings.
     pub const fn ring(mut self) -> Self {
         self.layout = GridLayout::Ring;
+        self
+    }
+
+    /// This grid, whose cells are the partials of a tone.
+    pub const fn partials(mut self) -> Self {
+        self.unit = GridUnit::Partial;
         self
     }
 
@@ -226,6 +248,7 @@ impl GridSpec {
             layout: GridLayout::Keys,
             one_of: None,
             empty: "",
+            unit: GridUnit::Step,
         }
     }
 
@@ -517,6 +540,9 @@ impl ModuleDescriptor {
         }
         if spec.layout != GridLayout::Keys && (spec.one_of.is_some() || !spec.empty.is_empty()) {
             return Err("only a keys grid draws one lane at a time, or says what an empty set does");
+        }
+        if spec.layout == GridLayout::Keys && spec.unit != GridUnit::Step {
+            return Err("a keys grid's cells are notes, so they have no other name");
         }
         if let Some(choice) = spec.one_of {
             if !(self.displays.iter()).any(|d| d.name == choice.display && d.kind.is_latest()) {

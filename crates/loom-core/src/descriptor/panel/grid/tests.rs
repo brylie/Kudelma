@@ -656,6 +656,7 @@ fn the_registry_refuses_each_bad_keys_grid() {
             "root is a whole-number",
         ),
         ("notes", GridSpec::new(one(NOTES.root("root")), 12), "only a keys grid"),
+        ("notes", GridSpec::keys(&[NOTES]).partials(), "cells are notes"),
     ];
     for (slot, spec, expected) in cases {
         let error = check(slot, spec).expect_err(expected);
