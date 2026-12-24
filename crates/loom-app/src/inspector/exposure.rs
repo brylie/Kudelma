@@ -17,6 +17,13 @@ use loom_patch::{Hierarchy, ItemRef, Tile};
 #[cfg(test)]
 mod tests;
 
+/// A crossing grid's name where its panel gives it no caption.
+const GRID_NAME: &str = "Crossings";
+
+/// Why a crossing grid's Expose is off, and what works instead.
+pub(crate) const GRID_NOT_YET: &str =
+    "A crossing grid can't be exposed yet. Expose one crossing from its row in the inspector";
+
 /// Expose or Unexpose for one widget, on one surface: one button for each
 /// item the widget shows, so two for an XY pad or a range.
 #[derive(Debug, Clone, PartialEq)]
@@ -109,6 +116,11 @@ impl App {
         let Some(w) = d.panel.widgets.get(widget) else {
             return Vec::new();
         };
+        // A crossing grid is exposed whole or not at all, never as its
+        // first level (sub-patches.md, Exposing a whole crossing grid).
+        if w.crossing_spec().is_some() {
+            return self.grid_exposure(tile, w.caption.filter(|c| !c.is_empty()).unwrap_or(GRID_NAME));
+        }
         let rows = if let Some(main) = d.control_param(w, &node.params) {
             let second = w.second().and_then(|name| d.param_index(name));
             // A transient parameter has no row, so it cannot be exposed
@@ -158,6 +170,22 @@ impl App {
                 }]
             })
             .unwrap_or_default()
+    }
+
+    /// The grid's Expose, named for it and off, with the reason and the way
+    /// that works: one crossing from its own row. A tile with no surface
+    /// around it has none.
+    fn grid_exposure(&self, tile: u32, name: &str) -> Vec<WidgetExposure> {
+        let Some(mut row) = self.item_exposure(tile, 0, &ItemRef::param(name)) else {
+            return Vec::new();
+        };
+        row.name = None;
+        row.off = Some(GRID_NOT_YET);
+        vec![WidgetExposure {
+            rows: vec![row],
+            own: false,
+            named: Some(name.to_string()),
+        }]
     }
 
     /// [`App::widget_exposures`] for a widget on a sub-patch tile's surface:

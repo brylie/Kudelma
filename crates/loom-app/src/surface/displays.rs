@@ -117,7 +117,12 @@ pub fn mark_exposed(
 ) {
     let widgets = descriptor.panel.widgets.iter().zip(panel.widgets.iter_mut());
     for (index, (widget, view)) in widgets.enumerate() {
-        let item = if widget.is_control() {
+        let item = if widget.crossing_spec().is_some() {
+            // A crossing grid is exposed whole, never as the first level
+            // it is bound to (sub-patches.md, Exposing a whole crossing
+            // grid).
+            None
+        } else if widget.is_control() {
             Some(ItemRef::param(widget.bind()))
         } else {
             loom_patch::shown_item(descriptor, widget)
