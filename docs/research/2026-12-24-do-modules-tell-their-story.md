@@ -78,23 +78,47 @@ The left column sums up what Brylie said, on a voice call that was transcribed b
 | Shift Register | The Clock jack should perhaps say Trigger, because any trigger can shift it. | Trigger, for this module and for the four others that move one step on each pulse: Counter, Selector, Distributor, and Scale and Tuning. Clock stays where a module takes its timing from the pulses, such as Clock Divide, Clock to Phase, and the sequencers in Clock mode. |
 | Brownian | It has no display, and would be a good one to have it. | A particle between two walls with its path behind it, over about 20 seconds. At the default speed it needs about 10 seconds to cross, so the time trace's 2 seconds are too short. |
 | Curve | Could a drag on the middle of the line make it a smooth curve, through many points and with no Bezier handles? | A drag on the line bends that section today, but nothing says so. Light the section under the pointer, show a handle at its middle, and say it in the hover text. Then let each point be a corner or smooth. A smooth point takes its slope from its neighbours, and the line stays within 0 to 1. Segment Envelope and the automation lanes should follow the same rule. |
+| Segment Envelope | Edit it in the same way as Curve, so both are consistent. An envelope should start and end at zero. Brylie agreed to pinned ends that a player can unpin. | It uses the same editor, so new gestures reach both. Give its points and line Curve's colours, and correct its help text, which says the editor is still to come. If points can be smooth, the loop's start and end stay corners unless the player smooths them. Pin the first and last points at 0 in a new module. The last point matters most: the output rests there, so an end above 0 leaves an amplifier open. |
+| Voronoi Field | It should show its field. Any module built on fractals or mathematics should show them, because that makes patches more intriguing and beautiful. | The cells as a map that drifts, with the probe on it, its own cell lit, and a line to the nearest edge. Moving the probe by hand needs X and Y settings, which it does not have. |
+| Every module built on mathematics | The same rule, for all of them. | Draw the system itself, large enough to enjoy, before the other pictures of the same kind: Voronoi Field, Escape-Time Fractal, Iterated Map, Automaton, Fractal Noise, Coupled Phases, Brownian, and Bounce have none that shows it. Attractor, Pendulum, and Chaotic Source show it in part. |
+| Chord | Its purpose is not clear. There can be a Chord and a Chord Sequencer, and it would be good to make sequences from music theory, or with the Tonnetz. A sequencer can do voice leading, while single chords make the player think about inversions. So the present module needs another name, such as Chord Sequence. | Rename the present module Chord Sequencer and keep its lane. Draw each chord as wide as it lasts, named by chord or by its step in the key. Add a Smooth setting that voices each chord from the one before it in the lane, with a set inversion as the exception, and draw the voices as lines from chord to chord. Chord is then a new, small module for one chord. A Tonnetz map ([#1039](https://github.com/brylie/LoomDSP/issues/1039)) finds the next chord, one moved note at a time. |
+| Chord, Voice Split | A chord should split into its notes, for orchestration: for example, take out the bass. | The bass works today: Voice Merge set to Lowest gives its pitch and gate, and Highest gives the top. The notes between have no such way out. Voice Split goes by voice, and a source gives each note the voice that has been free the longest, so a voice is not a fixed place in the chord. Proposed: a small module that sorts the notes by pitch, with one output for each part from the bass up. It would work for a keyboard too. |
+| Shaker and Scraper | Split it. The güiro is one of the worst sounding models and should not be published as it is, so perhaps drop it. The shaker sounds decent. | Take Güiro out before 0.1 and call the module Shaker. Maracas, Shaker, Tambourine, and Sleigh bells stay. Güiro already has code of its own for the stick, so the shaken model is not what spoils it. The likely cause is that the stick knocks evenly spaced notches at an even speed: 0.6 m/s over 5 mm is 120 knocks a second, which the ear hears as a low note. A Scraper module can return with its own model when it passes a listening test. Two library patches use the güiro. |
+| Noise | It would be good to show the distribution. The names can be ambiguous. | Draw how the sound is spread from low to high: flat for White, falling for Pink, falling faster for Brown, with the other two faint behind the chosen one. Mark the ends Low and High. Keep the names, as they are the usual ones, and put what each does beside it: even, softer highs, deep. Brown is named after Robert Brown, who gave Brownian motion its name, and not after the colour. |
+| Pulse, and Sine, Saw, and Triangle | Pulse is not a familiar name. Brylie agreed that it is better in one shared module with Saw and Sine, with the pulse width there when Pulse is chosen. | One Oscillator with a Shape list. Width shows only for Pulse, and its picture is the wave itself: drag the edge to make the pulse narrower. Triangle has the same ports, so it joins too. The Oscillator needs an ADR first, as ADR-0017 keeps the built modules apart. |
+| Physical instruments, such as Bars and Bells and Bowed String | They may have been grouped too early. A grouping must not lock an instrument into a model that makes it sound unnatural. | Treat a group as a menu for the player, not as a promise that its instruments share a model. The [physical instruments](../design/physical-instruments.md) spec says a family shares code and differs in numbers. Shaker and Scraper already goes further: loose parts, grains, and a scraped stick are three ways to make sound in one module. An instrument gets its own model when better numbers do not bring it close to its recordings, and its own module when it is also played in another way or needs controls the others do not have. Check first: Kalimba, which is plucked and not struck, Singing bowl, which can be rubbed, and Snare drum, which has wires. For the bowed strings the known fault is one they all share, a held note that stands still, so a split alone would not mend it. |
 | Fractal Noise | It needs a display. | A mountain outline with a white dot at now, and the slow first layer faint behind it. More layers roughen the outline. Rate squeezes or spreads the hills, and a drag on a hill could set it. The seed fixes the curve in advance, so the picture can show what comes next, with nothing playing. The width follows Rate, so a few hills always show. |
+| Automaton | Brylie first read the name as Automation, and expected a visual timeline and not a step sequencer. | The misreading is the finding. The module is a cellular automaton: a row of steps that grows its next row by a rule. Rename it, for example Growing Pattern, and draw the rows stacked as they grow, so nobody needs to know the term. It matters more because a module named Automation is agreed for M3.5 ([automation lanes](../design/automation-lanes.md)), and that one is the timeline Brylie described. |
+| Chance | At first, that it could route any signal, as a Bernoulli gate might. Then Brylie read how such a gate works, and took that back. | No change to what it does. It is a Bernoulli gate: each trigger flips a coin and leaves by A or B, and the odds can be modulated. To send any signal to a random output, use Distributor with Mode at Random and Repeats at Allow. Its help page and the page of Chance could each name the other. |
+| Clock, and Clock to Phase | They have distinct purposes. Does Clock to Phase take its clock as quarter notes? | They stay apart: Clock makes time from the transport, and Clock to Phase follows triggers from elsewhere. It assumes no note length. Each trigger starts one cycle, and the gap between the last two sets the speed, so quarter notes give one cycle a beat and sixteenths give one cycle each. The tile does not say this. Draw the incoming triggers with the ramp that climbs between them, and write the measured gap beside it. |
+| Coupled Phases | It needs a picture, because seeing the phases act on each other would give a stronger intuition. | Four numbered dots go round one ring. When a dot reaches the top it fires, and the other three jump ahead, those late in their cycle the most. So a player sees the pull itself, and sees the dots bunch until they fire as one. Under the ring, four rows of marks show the last few seconds of firings: scattered at first, and lined up when the phases lock. The rows also keep the picture readable at high rates, where the dots go round too fast to follow. |
+| Gate Shaper | It may need to be rethought. A player often does not know how long the incoming gate is, so setting a length in seconds takes much trial and error. | Two changes. First, show it: the incoming gate above with its measured length, such as "In 84 ms", and the shaped gate below on the same time scale, with ends to drag. Second, a Length mode that is relative, set in percent of the time from one gate to the next. At 50% each gate fills half of that time, whatever the speed. It uses the last time measured, so it needs steady gates, and the first gate has to use the length in seconds. A percent of the incoming gate's own length is harder: a shorter gate must end before the module knows how long the incoming one is. Seconds, Notes, and From input stay. |
+| Phase Mirror | It seems very specific. Why twice the speed, what is it for, and should it have a setting? | Both halves run at twice the speed, because the way out and the way back must fit in one cycle. The sentence reads as if only the second half does, so say it plainly: "Runs a phase to its end and back within one cycle." It is for a pattern, a clip, or a sweep that comes back the way it went. Give it one setting, Turn, the place in the cycle where it turns back, with 50% as now, and let a player drag the peak in the picture. At 100% the phase only runs forward, and at 0% it only runs backward. So this one setting could also replace Phase Reverse, in place of a choice of two. |
+| Phase, Phase Reset | Phase Reset is an awkward module. Give Phase a phase input, so it can take a phase from another source, reset it, tune it, and pass it on. | Do that, and drop Phase Reset, which no library patch uses. With no cable, Phase makes its own ramp, as now. With a cable, it follows that phase, and Reset restarts its own copy, so the source and the rest of the patch go on. The oscillators already work this way: a cable in Phase replaces their own phase. Tune and Octave then change how fast it runs next to the source: one octave up is twice as fast. Only whole-number ratios meet the source again on every cycle. With others it drifts against the source until the next reset, so Phase Scale stays for ratios that must lock. Pitch would add to Tune in the same way. The LFO has the same gap: its Reset does nothing while it follows a phase or the bar, and should work there too. |
+| Phase Warp | It should have the editable line, so a player clicks the line and bends it, with no list of shapes. | Use the editor of Curve, with both ends pinned to the corners, so the cycles still line up. The three shapes become three gestures: bend the line, bend it both ways round a point for an S-curve, or move a point off the diagonal for a skew. Keep Amount, as how much of the drawn line is used: 0 is straight, and 100% is as drawn, so one control can still be modulated. A line that only rises runs forward. One that falls runs the phase backward there, which a player may want, so allow it and show it. Curve can already bend a phase in this way when its line goes from corner to corner, so say in both help pages when to use which. |
+| Phase Trigger | Phase could fire a trigger on every cycle, so that this module is not needed. Then, as a rule: any phase module has an end of cycle, or a trigger, and this module goes. | Yes. Give Phase a Trigger jack that fires at the start of each cycle, as Clock and Span Phase have. With a phase input too, Phase does the whole job: patch any phase into it and take the trigger. Then give the same jack to the other modules that put out one phase, so a player can expect it there. Use one name for it everywhere, Trigger. In a phase that repeats, the end of one cycle is the start of the next, so one jack is enough. Only a phase that runs once and stops needs a separate End. Three cases need a rule in the spec. A phase that runs backward still fires once in each cycle, as today. Phase Mirror never jumps back to its start, so its trigger must come from the cycle that goes in. A phase that is moved by hand can look like a new cycle, and it is not one. |
+| Quantise to Clock | It should take a musical subdivision, such as a quarter note. It is basically a clock quantise. | Add a Notes choice to Source, with the Note length list that Clock has, and make it the default, at 1 bar as now. Today a quarter note is Steps at 4, and that is right only in 4/4. Notes follow the transport. Steps then shows only for a phase, and neither shows for a clock. Name it Clock Quantise, which matches Clock Divide. The picture shows the event as it waits, and the grid line that it drops onto. |
+| Repeater | Is it a kind of ratcheting? | Yes, in Burst mode: each gate fires a set count of quick repeats. But a ratchet divides one step into equal parts, and here the player must work out the spacing that makes the count fit. Proposed: a Time mode that fits the count into the time from one gate to the next, by the last time measured, as the relative length proposed for Gate Shaper does. Then 3 is always three even hits in a step. Say "ratchet" in the first sentence, as a player will search for it. |
+| Span Phase | A trigger should be able to start it: for example, start a phase of 4 bars, and do something when it ends. | Give it a Mode. Repeat is as now: it follows the song, counts from bar 1, and starts again every few bars. Once adds a Start jack and an End jack: a trigger starts one run of the set number of bars, End fires when it is done, and the phase then waits at its end. Started in the middle of a bar, it runs for the full length from there. To start on the bar line, put Clock Quantise before Start. The first sentence, "runs once across a number of bars", reads as if it plays one time only. Say that it repeats. |
+| Start and Reset Hub | Start and reset could be pre-wired to everything that takes them. The wiring is tedious, and it adds clutter. | Make the transport's reset the normal of the Reset jacks (ADR-0043), so an unpatched one goes back to its start when the song returns to bar 1. Attractor and Iterated Map already work this way, and 29 other modules read 0 there. A cable still replaces the normal. Sequencers, counters, dividers, and seeded random sources should follow. Transport's own Reset must not, as it would follow itself. Settle in the spec: Phase and a free LFO, where a restart can click or is not wanted, and Clock Quantise, Repeater, and Gate Shaper, where a reset drops a waiting event. Follow the transport and not the hub, because adding a hub should not change other modules with no cable to show it. The jack must show what it follows. The hub is then only for a group with its own reset, or a delayed start. This changes how existing patches play after a return to bar 1, so list it as a break. |
 
 ## Does it belong?
 
-**Three possible merges**, each a question for Brylie:
+**Three possible merges.** Brylie agreed to the first. The other two are still questions:
 
 | Now | Could be | For | Against |
 |---|---|---|---|
-| Sine, Saw, Triangle, Pulse | One Oscillator with a Shape list | Same ports. Pulse adds only Width. The LFO already works this way. Changing a wave now seems to mean a new module and new cables. | [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) keeps the built modules apart, so it needs a new ADR. Many patches change. A shape change in the middle of a note must not click. |
-| Phase Mirror, Phase Reverse | One module with a choice of two | Same ports, no settings, same tile. | Two patches name Reverse. The choice names must be clear. |
+| Sine, Saw, Triangle, Pulse | One Oscillator with a Shape list | Brylie agreed on 2026-12-24 for Sine, Saw, and Pulse. Same ports. Pulse adds only Width. The LFO already works this way. Changing a wave now seems to mean a new module and new cables. | [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) keeps the built modules apart, so it needs a new ADR. Many patches change. A shape change in the middle of a note must not click. |
+| Phase Mirror, Phase Reverse | One module with a Turn setting, or a choice of two | Same ports, no settings, same tile. | Two patches name Reverse. The choice names must be clear. |
 | Constant, Level Constant | Constant with a dB unit | Same ports and tile. No library patch uses Level Constant, and one patch elsewhere in the repository does. | The December module audit advised keeping it, and [ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md) names it as its own case. |
+
+**Two to drop.** Phase takes over the work of Phase Reset and Phase Trigger, as Brylie's comments above describe. Brylie agreed to drop Phase Trigger, once each phase module has its own Trigger jack.
 
 **Two to question:** Biquad, as above, and the All-pass choice in Slope Filter, which cuts nothing and repeats All-Pass Stage.
 
 **Pairs that look alike but should stay apart:** Mixer and Stereo Mixer, Drive and Shaper, Scale and Remap, Bars and Bells and Modal Resonator, Bowed String and String Section, Envelope and Function Generator, Fractal Noise and Brownian. Their pictures and first sentences must do the work.
 
-**Chord** is already decided on a branch: one chord, with sequencing elsewhere (ADR-0082). The built module still sequences, and the ADR is not on `main`.
+**Chord** was decided on a branch on 2026-12-12: one chord, with sequencing elsewhere (ADR-0082, not on `main`). On 2026-12-24 Brylie asked to keep the sequencing, under another name. That fits the second option the ADR turned down, so the ADR needs a new version before it merges.
 
 52 modules appear in none of the 80 library patches. That says where an example would help. It is not a reason to remove a module.
 
@@ -118,7 +142,7 @@ The left column sums up what Brylie said, on a voice call that was transcribed b
 | Patch Input, Patch Output | Sub-patch Input, Sub-patch Output | Easy to take for Audio In and Audio Out. |
 | Join, Split | Stereo Join, Stereo Split | Stand beside Voice Split and Phase Split. |
 | Modal Resonator | Resonant Body | A textbook word. It is silent until struck or fed, so it should leave Oscillator. |
-| Quantise to Clock | Quantise to Grid | By default it waits for the bar. |
+| Quantise to Clock | Clock Quantise | Brylie's words for it, and it matches Clock Divide. |
 | Phase | Phase Generator | Same word as its category and its ports. |
 | Span Phase | Phase Span | Matches its siblings and its ID. |
 
@@ -176,6 +200,24 @@ Agreeing to a proposal here means changing an earlier decision. Each needs a yes
 6. **One picture for the note effects,** then one for gates: Gate Shaper and Repeater.
 7. **The physical ones:** Pendulum, Bounce, Cymbal. These gain the most delight for the work.
 8. **Amplifier.** The most used of the level modules, but a taller tile changes every patch, so the designer should find the smallest useful picture first.
+
+## The overhaul, as five issues
+
+On 2026-12-24 Brylie asked for this audit to be the basis of an overhaul in M3, in as few issues as possible, filed once this report is merged. This is the proposed grouping. Every module falls in one group by its ID, so nothing is left out, and two groups rarely change the same module.
+
+| Issue | Covers | The main work |
+|---|---|---|
+| 1. Faults, merges, and names | All families | The seven faults. One Oscillator, Constant with a dB unit, Logic with two inputs. Every rename and jack name, in one change with one ADR. |
+| 2. Time: phase, clock, and gate | `phase`, `clock`, `gate` | Phase takes a phase in. A Trigger jack on every phase module, then Phase Reset and Phase Trigger go. Phase Mirror's Turn, Phase Warp's drawn line, Span Phase's Once mode. Note lengths for Clock Quantise, the relative times of Repeater and Gate Shaper. Reset jacks that follow the transport. Their pictures. |
+| 3. Sound: filters, effects, levels, and sources | `filter`, `fx`, `distort`, `level`, `mix`, `route`, `osc`, `acoustic`, and audio in and out | Audio Out's meter first. Then the filter curves as one batch, the handles on Drive, Remap, and Slew, and the pictures for the rest. |
+| 4. Systems and modulation | `mod`, `phys`, `pattern`, `field`, and Automaton | Draw the mathematics itself. One curve editor, with smooth points, for Curve and Segment Envelope. |
+| 5. Notes, chords, voices, and logic | `note`, `seq`, `pitch`, `voice`, `logic`, `math`, `control`, `display`, `struct`, and the other inputs (`io`) | One picture for the note effects. The Chord Sequencer, the small Chord, and the module that sorts a chord into parts. |
+
+**Order.** Issue 1 goes first, because the others then use the final names and nothing is renamed and then removed. In issue 1, the merges come before the names. Issues 2 to 5 can then run side by side. Issue 4 shares its curve editor with Phase Warp in issue 2, so the smooth points come before that part.
+
+**Each issue lists its own open decisions,** taken from the settled rulings above. Work on one of those starts only after Brylie's yes.
+
+**Issues that overlap.** [#951](https://github.com/brylie/LoomDSP/issues/951) plans nine kinds of picture, and groups 2 to 5 share them out by family, so it can close in their favour. [#950](https://github.com/brylie/LoomDSP/issues/950) gives a picture the data of every voice, and part of group 5 waits for it. [#1156](https://github.com/brylie/LoomDSP/issues/1156), the oscillator icons, fits in issue 1. All three are in M3.5 today.
 
 ## Not checked
 
@@ -247,7 +289,7 @@ IDs leave out `loom.`. "Patches" counts the library patches that use the module,
 | Wavetable | `osc.wavetable` | 1 | Planned | The waves in the table; drag Position through them. |
 | Additive | `osc.additive` | 0 | Planned | One bar for each overtone; Slope as the handle. |
 | Modal Resonator | `osc.modal` | 1 | Planned | Its ringing tones, and how fast each dies. Rename. |
-| Noise | `osc.noise` | 12 | No fitting plan | A small slope: flat, falling, falling faster. |
+| Noise | `osc.noise` | 12 | No fitting plan | How the sound is spread from low to high: flat, falling, falling faster, each named in plain words. |
 | Swept Sine | `osc.sweep` | 1 | No fitting plan | The path from Start to End; drag both ends. |
 | Chaotic Source | `osc.chaotic` | 0 | In part | Where the tone splits, with Chaos as a line to drag. |
 | Bars and Bells | `acoustic.bars-and-bells` | 7 | Tells it | Show Hardness; tell the instruments apart. |
@@ -255,12 +297,12 @@ IDs leave out `loom.`. "Patches" counts the library patches that use the module,
 | Plucked String | `acoustic.plucked-string` | 4 | Tells it | Show Hardness. |
 | Bowed String | `acoustic.bowed-string` | 5 | Tells it | Tell the instruments apart. |
 | String Section | `acoustic.string-section` | 3 | Tells it | Tell the instruments apart. |
-| Shaker and Scraper | `acoustic.shaker-and-scraper` | 5 | In part | Let the shell grow with Size; drag its edge. |
+| Shaker and Scraper | `acoustic.shaker-and-scraper` | 5 | In part | Take out Güiro and rename to Shaker. Let the shell grow with Size; drag its edge. |
 | Cymbal | `acoustic.cymbal` | 0 | No fitting plan | Two plates; drag the top one for Pedal. |
 | Envelope | `mod.envelope` | 56 | Tells it | Fix: dragging Attack at the defaults moves Hold. |
 | LFO | `mod.lfo` | 26 | Tells it |  |
 | Curve | `mod.curve` | 3 | In part | Show that the line bends when dragged. Add smooth points. |
-| Segment Envelope | `mod.segment-envelope` | 1 | Tells it | Fix: its points are white, not orange. Rename. |
+| Segment Envelope | `mod.segment-envelope` | 1 | Tells it | Fix: its points are white, not orange, and its help text says the curve editor is still to come. Rename. |
 | Function Generator | `mod.function-generator` | 2 | In part | Handles on the peak and the end; a dot for now; the Loop. Rename. |
 | Random | `mod.random` | 10 | In part | Drag the two dashed edges. |
 | Sample and Hold | `mod.sample-hold` | 2 | Tells it |  |
@@ -279,26 +321,26 @@ IDs leave out `loom.`. "Patches" counts the library patches that use the module,
 | Clock | `clock.clock` | 12 | In part | An arc for Width; the note length in words. |
 | Counter | `clock.counter` | 1 | In part | Drag the end of the row. |
 | Clock Divide | `clock.divide` | 4 | Planned | A row of cells with the firing one lit. |
-| Quantise to Clock | `clock.quantise` | 0 | Planned | An event that waits, then drops onto the grid. Rename. |
-| Start and Reset Hub | `clock.start-reset` | 0 | Tells it | No face needed. |
+| Quantise to Clock | `clock.quantise` | 0 | Planned | An event that waits, then drops onto the grid. A note length for the grid. Rename. |
+| Start and Reset Hub | `clock.start-reset` | 0 | Tells it | No face needed. Rarely needed once Reset jacks follow the transport. |
 | Chance | `gate.chance` | 3 | Planned | A path that forks by the odds; lamps beside A and B. |
 | Euclidean Rhythm | `gate.euclidean` | 12 | In part | Turn the shape for Rotation. Keep the hits when zoomed out. |
 | Repeater | `gate.repeater` | 0 | Planned | The gate above, its repeats below; drag the second repeat. |
-| Gate Shaper | `gate.shaper` | 0 | Planned | The gate above, the shaped gate below; drag both ends. |
+| Gate Shaper | `gate.shaper` | 0 | Planned | The gate above with its measured length, the shaped gate below; drag both ends. A relative length. |
 | Step Select | `gate.step-select` | 0 | Tells it |  |
 | Phase | `phase.generator` | 9 | Tells it | Rename. |
-| Clock to Phase | `phase.from-clock` | 0 | Tells it |  |
-| Span Phase | `phase.span` | 0 | In part | A mark for each bar. Rename. |
+| Clock to Phase | `phase.from-clock` | 0 | Tells it | Show the incoming triggers and the measured gap. |
+| Span Phase | `phase.span` | 0 | In part | A mark for each bar. A run that a trigger starts, with an End jack. Rename. |
 | Phase Mirror | `phase.mirror` | 0 | In part | Merge with Phase Reverse. |
 | Phase Reverse | `phase.reverse` | 2 | In part | Merge with Phase Mirror. |
-| Phase Reset | `phase.reset` | 0 | Tells it |  |
+| Phase Reset | `phase.reset` | 0 | Tells it | Drop it. Phase takes a phase in, with its own Reset. |
 | Phase Scale | `phase.ratio` | 1 | In part | Marks where the output wraps; drag the first. Rename. |
 | Phase Shift | `phase.shift` | 3 | Tells it |  |
 | Phase Split | `phase.split` | 0 | In part | Cut the ring into its parts; drag the first divider. |
-| Phase Trigger | `phase.trigger` | 0 | Tells it |  |
-| Phase Warp | `phase.warp` | 0 | In part | A dot for the phase now; drag the curve. |
+| Phase Trigger | `phase.trigger` | 0 | Tells it | Drop it, once each phase has a Trigger jack. Brylie agreed. |
+| Phase Warp | `phase.warp` | 0 | In part | A dot for the phase now. Curve's editable line in place of the list of shapes. |
 | Phase Wrap and Fold | `phase.wrap` | 0 | In part | Show a jump for Wrap and a bounce for Fold. |
-| Coupled Phases | `phase.coupled` | 0 | Planned | Four dots on one ring that drift and bunch. |
+| Coupled Phases | `phase.coupled` | 0 | Planned | Four dots on one ring that drift and bunch, over rows of their last firings. |
 | Multi-Lane Sequencer | `seq.lanes` | 12 | Tells it | Name each row's type on the tile. |
 | Automaton | `seq.automaton` | 0 | No fitting plan | Rows stacked as they grow; click a rule tile to flip it. Rename. |
 | Markov | `seq.markov` | 7 | In part | Drag the ends of the note line. Rename. |
@@ -308,7 +350,7 @@ IDs leave out `loom.`. "Patches" counts the library patches that use the module,
 | Strum | `note.strum` | 1 | No fitting plan | A chord in, a staircase out; drag its second note. |
 | Note Variation | `note.variation` | 0 | No fitting plan | A note inside a box of places it could land. |
 | Note Filter | `note.filter` | 0 | In part | Its range on a small keyboard, with a mark for the arriving note. Rename. |
-| Chord | `note.chord` | 6 | No fitting plan | Waits for ADR-0082: the chord's notes on a short keyboard. |
+| Chord | `note.chord` | 6 | No fitting plan | Rename to Chord Sequencer. Chords as wide as they last, with lines for the voices. |
 | Pitch Constant | `pitch.constant` | 14 | Tells it | Read as a note name. |
 | Pitch Math | `pitch.math` | 12 | No fitting plan | A dot, an arrow to the result, and its pair. |
 | Pitch Quantiser | `pitch.quantise` | 10 | Planned | The pitch number line. |
