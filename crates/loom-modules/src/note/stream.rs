@@ -222,6 +222,8 @@ impl NoteWriter {
     /// Forgets every note, and a gate not yet shown.
     pub(crate) fn reset(&mut self) {
         self.allocator.reset();
+        // Defensive: the engine takes the flag after each block, so it is
+        // almost always empty here (telemetry.md, Gate values, rule 6).
         self.lit.clear();
     }
 }

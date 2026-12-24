@@ -448,6 +448,8 @@ impl Module for NoteIn {
         self.previous_range = None;
         self.expression.fill([Expression::default(); 16]);
         self.generations.fill(0);
+        // Defensive: the engine takes the flag after each block, so it is
+        // almost always empty here (telemetry.md, Gate values, rule 6).
         self.lit.clear();
     }
 
@@ -976,6 +978,8 @@ impl Module for KeyState {
         self.held = [[0; 16]; loom_core::MAX_MIDI_INPUTS as usize];
         self.holders = [[0; 128]; 16];
         self.per_channel = [0; 16];
+        // Defensive: the engine takes the flag after each block, so it is
+        // almost always empty here (telemetry.md, Gate values, rule 6).
         self.held_lit.clear();
         self.any_lit.clear();
         self.count = 0.0;

@@ -456,6 +456,8 @@ impl Module for EnvelopeFollower {
         self.gain.reset(self.gain.target());
         self.cutoff.reset(self.cutoff.target());
         self.open = false;
+        // Defensive: the engine takes the flag after each block, so it is
+        // almost always empty here (telemetry.md, Gate values, rule 6).
         self.lit.clear();
     }
 
