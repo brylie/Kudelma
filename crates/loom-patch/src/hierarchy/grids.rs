@@ -231,8 +231,11 @@ impl super::Hierarchy {
             let nested = self.instances.contains_key(&member);
             let node = self.ids.get(&member).and_then(|id| graph.node(id));
             let held = nested || node.is_some_and(|n| n.unknown.is_some());
+            // A name the surface has already is a part of a grid opened
+            // before, such as "Mix A" beside a held "Mix".
             let params: Vec<String> = names
                 .iter()
+                .filter(|name| !exposed.iter().any(|e| e.name == **name))
                 .filter_map(|name| Exposed::part_of(&exposed, name, |_, _| None).filter(|(grid, _)| *grid == entry))
                 .map(|(_, param)| param.to_string())
                 .collect();
