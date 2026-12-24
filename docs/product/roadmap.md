@@ -259,10 +259,17 @@ Scope:
 
 OSC input and output stays in M4 ([#1016](https://github.com/brylie/LoomDSP/issues/1016)). It is a first step in this direction.
 
+Security rules, which bind every design in this phase:
+1. **A patch is data, never code.** Neither a patch nor anything that arrives from outside can run code on a player's computer. Outside data only becomes numbers and gates. *Why:* players open patches from people they do not know.
+2. **Closed by default.** A patch reaches nothing outside until the player allows it. When a permission is missing, unclear, or cannot be checked, the answer is no, and the patch keeps playing without the connection. *Why:* a fault must leave the player safe, not exposed.
+3. **An exception is made on purpose.** It needs its own ADR, which names the risk, covers as little as possible, and says when the exception ends. It is never a side effect of another change. *Why:* an exception with no end becomes the rule.
+
+Third-party modules are code, so rule 1 does not cover them. How to distribute them safely is a question of M4 (OQ-18).
+
 Questions to answer in the specification:
 - How does a slow or missing answer behave? Outside data arrives late, rarely, or not at all, and a live set must keep playing. The audio thread never waits for it (NFR-RT-01).
 - How does a render stay repeatable? The same patch and the same input must give the same sound, so outside data has to count as an input that can be recorded and played back.
-- What may a shared patch reach? A patch from someone else must not contact an address, or control a device, before the player allows it.
+- How does a player allow a connection? They must see which address or device a patch wants to reach, and be able to take the permission back. How long a permission lasts is open.
 - Where do access keys live? A key must never be saved in a patch file, because patches are shared.
 
 Exit criteria are written with the specification.
