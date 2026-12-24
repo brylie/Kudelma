@@ -1684,7 +1684,7 @@ impl App {
                     add: None,
                     displays: self.surface_displays(id, &ids::panel(id)),
                     resets_clip: self.resets_clip(ModuleId(id)),
-                    grid_note: exposure::grid_note(hierarchy, ModuleId(id)),
+                    grid_note: exposure::grid_note(graph, hierarchy, ModuleId(id)),
                 });
             }
             Some(kudelma_patch::Tile::Slot(_)) => {

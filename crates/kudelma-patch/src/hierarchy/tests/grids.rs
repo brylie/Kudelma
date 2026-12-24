@@ -428,29 +428,4 @@ fn inserting_a_file_whose_grid_an_assignment_reaches_keeps_one_entry() {
 }
 
 mod names;
-
-/// A grid on a sub-patch whose panel is designed: the panel has no widget
-/// kind for a grid yet, so loading and saving must leave the panel as the
-/// file has it, with no widget added for any part.
-#[test]
-fn a_grid_on_a_designed_panel_adds_no_widget_for_its_parts() {
-    let text = GRID
-        .replace(
-            r#"                PatchModule(id: 3, kind: "core.route.matrix@1"),"#,
-            r#"                PatchModule(id: 3, kind: "core.route.matrix@1"),
-                PatchModule(id: 4, kind: "core.filter.multimode@2"),"#,
-        )
-        .replace(
-            r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
-            ],"#,
-            r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
-                Exposed(name: "Cutoff", module: 4, param: "cutoff"),
-            ],
-            panel: Some(Panel(size: (3, 3), widgets: [Widget(kind: Knob, bind: "Cutoff")])),"#,
-        );
-    let file = Patch::from_ron(&text).unwrap();
-    let (controller, hierarchy) = load(&file);
-    let saved = written(&hierarchy, &controller, &file.metadata);
-    assert_eq!(saved.subpatches["voice"].panel, file.subpatches["voice"].panel);
-    assert_eq!(saved.subpatches["voice"].exposed, file.subpatches["voice"].exposed);
-}
+mod panel;

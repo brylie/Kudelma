@@ -84,19 +84,24 @@ pub struct SurfaceMap {
 impl SurfaceMap {
     /// The map of a surface. A designed panel lists its widgets in focus
     /// order ([`DesignedPanel`]); a surface that lays itself out has one for
-    /// each exposed item, in the order exposed. There a whole grid that can
-    /// be drawn, one `grids` gives a widget for, has one widget, shown by
-    /// its first part, and every part of it has that widget. A designed
-    /// panel has no widget for a grid yet (sub-patches.md, Exposing a whole
-    /// crossing grid).
+    /// each exposed item, in the order exposed. A whole grid that can be
+    /// drawn, one `grids` gives a widget for, has one widget, shown by its
+    /// first part, and every part of it has that widget: on a designed
+    /// panel, the widget bound to the grid's own name (panels.md, A crossing
+    /// grid on a designed panel).
     fn new(exposed: &[Exposed], panel: Option<&DesignedPanel>, grids: &[Option<WidgetKind>]) -> Self {
         let single = |item: &Exposed| item.grid.is_none() && !item.is_grid();
         let draws_grid = |index: usize| grids.get(index).is_some_and(Option::is_some);
         let items: Vec<Option<ItemIndex>> = match panel {
             Some(panel) => {
                 let mut names = HashMap::new();
-                for (index, item) in exposed.iter().enumerate().filter(|(_, item)| single(item)) {
-                    names.entry(item.name.as_str()).or_insert(ItemIndex(index));
+                for (index, item) in exposed.iter().enumerate() {
+                    let name = match &item.grid {
+                        Some(grid) if draws_grid(index) => grid.name.as_str(),
+                        _ if single(item) => item.name.as_str(),
+                        _ => continue,
+                    };
+                    names.entry(name).or_insert(ItemIndex(index));
                 }
                 let bound = |w: &crate::PanelWidget| names.get(w.bind.as_str()).copied();
                 panel.widgets.iter().map(bound).collect()

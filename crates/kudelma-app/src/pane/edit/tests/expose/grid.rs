@@ -117,3 +117,19 @@ fn a_surface_grid_dragged_onto_the_pane_exposes_no_part() {
         .surface_items(&kudelma_patch::ModulePath::root());
     assert_eq!(front.len(), 1, "{front:?}");
 }
+
+/// On a front panel in Edit, the grid is one item, a crossing grid. Delete
+/// leaves it on the panel and says why, in no step of Undo (panels.md, A
+/// crossing grid on a designed panel).
+#[test]
+fn delete_leaves_a_grid_on_the_panel_and_says_why() {
+    let mut ui = open(&crate::surface::grid_tests::front_grid());
+    turn_on(&mut ui);
+    assert_eq!(said(&ui), ["Routing, crossing grid"]);
+    pick(&mut ui, "Routing, crossing grid");
+    let before = steps(&ui);
+    tap(&mut ui, Key::Delete, Modifiers::NONE);
+    assert_eq!(status(&ui), crate::pane::edit::remove::GRID_STAYS);
+    assert_eq!(steps(&ui), before);
+    assert_eq!(said(&ui), ["Routing, crossing grid"]);
+}

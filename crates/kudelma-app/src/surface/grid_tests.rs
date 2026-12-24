@@ -49,6 +49,23 @@ fn designed_grid() -> String {
     )
 }
 
+/// A front panel that exposes a Matrix's grid as Routing, with one of the
+/// grid's values set on the Matrix.
+pub(crate) fn front_grid() -> String {
+    r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Front grid"),
+    modules: [
+        PatchModule(id: 3, kind: "core.route.matrix@1", params: {"in1_to_out2": 0.5}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.clock.transport@1", position: Some((0.0, 400.0))),
+    ],
+    exposed: [
+        Exposed(name: "Routing", module: 3, grid: "crossings"),
+    ],
+)"#
+    .to_string()
+}
+
 /// The Matrix inside the instance.
 pub(super) fn matrix(app: &App) -> ModuleId {
     let path = ModulePath::top(1);
@@ -235,17 +252,7 @@ fn edits_on_a_tile_with_a_grid_save_and_open_again() {
 /// saving writes the one entry back.
 #[test]
 fn a_grid_on_the_front_panel_opens_and_saves_its_entry() {
-    let top = r#"Patch(
-    version: 1,
-    metadata: Metadata(name: "Front grid"),
-    modules: [
-        PatchModule(id: 3, kind: "core.route.matrix@1", params: {"in1_to_out2": 0.5}, position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "core.clock.transport@1", position: Some((0.0, 400.0))),
-    ],
-    exposed: [
-        Exposed(name: "Routing", module: 3, grid: "crossings"),
-    ],
-)"#;
+    let top = &front_grid();
     let mut app = app_of(top);
     assert_eq!(levels(&app), [0.5]);
     let front = kudelma_patch::FRONT_PANEL;
@@ -435,40 +442,115 @@ fn making_a_sub_patch_of_a_grids_matrix_with_an_assignment_exposes_each_crossing
 }
 
 /// A grid beside a knob on a designed panel: the panel draws the knob at
-/// its place, with the panel's size, and no widget for any part of the grid.
+/// its place and the grid as one widget, bound to the grid's name, with no
+/// caption over its cells (panels.md, A crossing grid on a designed panel).
 #[test]
-fn a_designed_panel_with_a_grid_draws_its_own_widgets_in_place() {
-    let text = designed_grid();
-    let app = app_of(&text);
+fn a_designed_panel_draws_the_grid_as_one_widget_beside_its_own() {
+    use kudelma_canvas::WidgetViewKind;
+    let app = app_of(&designed_grid());
     let graph = app.session.controller.graph();
     let hierarchy = &app.session.hierarchy;
     let panel = crate::surface::surface_panel(graph, hierarchy, ModuleId(1));
-    let held = hierarchy.panel_at(&ModulePath::top(1)).map(|p| p.widgets.len());
-    assert_eq!(held, Some(1), "the panel the hierarchy holds");
-    // Drawn as the same panel without the grid.
-    let alone = text
-        .replace(
-            "                Exposed(name: \"Routing\", module: 3, grid: \"crossings\"),\n",
-            "",
-        )
-        .replace(r#"params: {"Routing in1_to_out2": 0.5}, "#, "");
-    let alone = app_of(&alone);
-    let without =
-        crate::surface::surface_panel(alone.session.controller.graph(), &alone.session.hierarchy, ModuleId(1));
-    assert_eq!(panel, without);
-    assert_eq!(
-        panel.widgets.len(),
-        1,
-        "{:?}",
-        panel.widgets.iter().map(|w| &w.label).collect::<Vec<_>>()
-    );
-    assert_eq!((panel.widgets[0].x, panel.widgets[0].y), (3, 1));
+    assert_eq!(panel.widgets.len(), 2, "the knob and the grid");
+    let grid = (panel.widgets.iter())
+        .find(|w| matches!(w.kind, WidgetViewKind::Crossings(_)))
+        .expect("the grid");
+    assert_eq!(grid.label, "");
+    assert_eq!(grid.hover.title, "Routing");
+    let knob = (panel.widgets.iter()).find(|w| w.label == "Cutoff").expect("the knob");
+    assert_eq!((knob.x, knob.y), (3, 1));
     let saved = app.current_patch().to_ron().expect("the patch saves");
     assert!(
         saved.contains(r#"Widget(kind: Knob, at: (3, 1), bind: "Cutoff")"#),
         "{saved}"
     );
-    assert_eq!(saved.matches("Widget(").count(), 1, "{saved}");
+    assert_eq!(saved.matches(r#"Widget(kind: Crossings, "#).count(), 1, "{saved}");
+    assert_eq!(saved.matches(r#"bind: "Routing""#).count(), 1, "{saved}");
+}
+
+/// Edit on a surface that lays itself out writes out the panel it shows:
+/// the grid keeps its widget, at the place it was drawn (panels.md,
+/// Arranging).
+#[test]
+fn edit_keeps_the_grid_where_it_was_drawn() {
+    for (text, tile) in [(GRID.to_string(), 1), (front_grid(), kudelma_patch::FRONT_PANEL.0)] {
+        let app = app_of(&text);
+        let graph = app.session.controller.graph();
+        let hierarchy = &app.session.hierarchy;
+        let before = crate::surface::surface_panel(graph, hierarchy, ModuleId(tile));
+        let level = hierarchy.surface_path(ModuleId(tile)).expect("the level").clone();
+        let arranging = hierarchy.arranging(graph, &level).expect("the panel to arrange");
+        let widget = arranging.panel().widget("Routing").expect("the grid's widget");
+        assert_eq!(widget.kind, kudelma_patch::PanelKind::Crossings, "{tile}");
+        let grid = before
+            .widgets
+            .iter()
+            .find(|w| w.hover.title == "Routing")
+            .expect("drawn");
+        assert_eq!(widget.at, (i64::from(grid.x), i64::from(grid.y)), "{tile}");
+        assert_eq!(arranging.panel().widgets.len(), before.widgets.len(), "{tile}");
+    }
+}
+
+/// A grid a designed panel has no room for, because the panel is as tall
+/// as a panel can be: the inspector says so, and what to do.
+#[test]
+fn a_grid_a_full_panel_has_no_room_for_has_its_note() {
+    use crate::inspector::Inspector;
+    let mut patch = kudelma_patch::Patch::from_ron(GRID).expect("the file");
+    let voice = patch.subpatches.get_mut("voice").expect("the definition");
+    let mut panel = kudelma_patch::DesignedPanel {
+        size: (64, 255),
+        ..kudelma_patch::DesignedPanel::default()
+    };
+    for (index, height) in [64, 64, 64, 63].into_iter().enumerate() {
+        let name = format!("Scope {index}");
+        panel.widgets.push(kudelma_patch::PanelWidget {
+            at: (0, 64 * index as i64),
+            size: Some((64, height)),
+            bind: name.clone(),
+            ..ron::from_str(r#"Widget(kind: Scope, bind: "Scope")"#).expect("a widget")
+        });
+        voice.exposed.push(kudelma_patch::Exposed {
+            hover: None,
+            name,
+            module: 3,
+            item: kudelma_patch::ItemRef::output("out1"),
+            range: None,
+            grid: None,
+        });
+    }
+    voice.panel = Some(panel);
+    let mut ui = crate::ui_test::Ui::with_app(app_of(&patch.to_ron().expect("the text")));
+    ui.resize(1400.0, 6000.0);
+    ui.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![1])));
+    let _ = ui.redraw();
+    let Inspector::SubPatch(rows) = ui.app().inspector_model() else {
+        panic!("the sub-patch's inspector");
+    };
+    let note = "Routing is a crossing grid. The panel is as tall as a panel can be and has no room for it. \
+                Move or remove widgets to make room, and the panel draws it.";
+    assert_eq!(rows.grid_note.as_deref(), Some(note));
+    let listener = crate::ui_test::announced::Listener::starts(&mut ui);
+    assert_eq!(listener.name_of_value(note).as_deref(), Some(note));
+}
+
+/// A grid on a module this build does not have: the inspector says why
+/// the tile does not draw it.
+#[test]
+fn a_grid_on_a_missing_module_has_its_note() {
+    use crate::inspector::Inspector;
+    let text = designed_grid().replace(&MATRIX.kind(), "acme.future.router@1");
+    let mut ui = crate::ui_test::Ui::with_app(app_of(&text));
+    ui.resize(1400.0, 6000.0);
+    ui.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![1])));
+    let _ = ui.redraw();
+    let Inspector::SubPatch(rows) = ui.app().inspector_model() else {
+        panic!("the sub-patch's inspector");
+    };
+    let note = "Routing is a crossing grid on a module this build does not have. \
+                The tile does not draw it. Its values still play.";
+    assert_eq!(rows.grid_note.as_deref(), Some(note));
 }
 
 /// The tile draws the grid as the Matrix's own tile does: the same view,
@@ -513,24 +595,6 @@ fn a_grid_on_a_surface_draws_and_plays_as_on_its_own_tile() {
     assert_eq!(shown.cells[1].number, expected.cells[1].number);
     assert_eq!(shown.cells[1].position, expected.cells[1].position);
     assert_eq!(shown.cells.len(), 16);
-}
-
-/// A designed panel does not draw the grid: the inspector says so in
-/// words, and a screen reader reads the same words.
-#[test]
-fn a_grid_a_designed_panel_does_not_draw_has_its_note() {
-    use crate::inspector::Inspector;
-    let mut ui = crate::ui_test::Ui::with_app(app_of(&designed_grid()));
-    ui.resize(1400.0, 6000.0);
-    ui.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![1])));
-    let _ = ui.redraw();
-    let Inspector::SubPatch(rows) = ui.app().inspector_model() else {
-        panic!("the sub-patch's inspector");
-    };
-    let note = "Routing is a crossing grid. The tile does not draw it. Its values still play.";
-    assert_eq!(rows.grid_note.as_deref(), Some(note));
-    let listener = crate::ui_test::announced::Listener::starts(&mut ui);
-    assert_eq!(listener.name_of_value(note).as_deref(), Some(note));
 }
 
 /// A cell of the grid on the surface plays as on the Matrix's own tile:
