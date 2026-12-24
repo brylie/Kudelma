@@ -468,7 +468,6 @@ A whole crossing grid exposed on a surface ([sub-patches, Exposing a whole cross
 - **One size.** A grid cannot be made larger or smaller: Wider, Narrower, Taller and Shorter say "Routing has one size." *Why:* its cells are as small as a cell can be and still show its number and its bar ([panel widgets, Crossing grid](panel-widgets.md#crossing-grid)), and a larger grid would only add space between them.
 - **Moving and frames** work as for any widget.
 - **Unexpose and Delete** leave the grid on the panel and say "A crossing grid can't be unexposed yet." A grid leaves the panel with its Matrix, and the inspector exposes and unexposes one crossing from its own row.
-- **A patch saved before grids had widgets** gets the grid's widget at the first free place when it opens, as any item with no widget does, and the load note says so. No upgrade step is needed (ADR-0101): the widget is only added.
 
 **When the panel does not draw the grid,** the sub-patch tile's inspector says why, in words a screen reader reads too:
 

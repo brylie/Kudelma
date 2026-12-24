@@ -117,6 +117,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
                 first: u8::try_from(draw.first).unwrap_or(u8::MAX),
                 rows: u8::try_from(lamps::rows(d, &draw)).unwrap_or(u8::MAX),
                 keys: draw.cells == kudelma_core::LampCells::Keys,
+                names: draw.names,
             },
             0,
         ),
@@ -502,6 +503,7 @@ pub(crate) fn value(
         choices: Vec::new(),
         handle_meanings: Vec::new(),
         falls: Vec::new(),
+        yields: Vec::new(),
         ticks: peak_ticks(face, params, sample_rate),
     }
 }
