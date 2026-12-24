@@ -8,24 +8,24 @@ const kudelma = new WebAssembly.Instance(engine).exports;
 /** Open a patch and expose the same operations as the audio worklet. */
 export function inspect(patch, example = false) {
   const write = (bytes) => {
-    const start = core.web_text(bytes.length);
+    const start = kudelma.web_text(bytes.length);
     new Uint8Array(kudelma.memory.buffer, start, bytes.length).set(bytes);
     return bytes.length;
   };
-  const read = (size) => Buffer.from(kudelma.memory.buffer, core.web_text(0), size).toString();
-  const open = example ? core.web_open_example : core.web_open;
+  const read = (size) => Buffer.from(kudelma.memory.buffer, kudelma.web_text(0), size).toString();
+  const open = example ? kudelma.web_open_example : kudelma.web_open;
   const refused = open(write(patch), 48000);
   if (refused) throw new Error(read(refused));
   return {
     control(module, param) {
-      const id = core.web_control(module, write(Buffer.from(param)));
+      const id = kudelma.web_control(module, write(Buffer.from(param)));
       if (id === -1 && !example) throw new Error(`Missing ${param} on module ${module}`);
       return id;
     },
-    position: core.web_position,
-    value: (id) => read(core.web_value(id)),
+    position: kudelma.web_position,
+    value: (id) => read(kudelma.web_value(id)),
     run() {
-      const at = core.web_run();
+      const at = kudelma.web_run();
       return new Float32Array(kudelma.memory.buffer, at, 256);
     },
   };
