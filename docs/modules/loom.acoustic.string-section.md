@@ -42,6 +42,8 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 | **Players** (`players`) | 2, 3, 4, 6, 8, or 12 | 8 | How many play. Each one costs as much as a Bowed String. |
 | **Difference** (`difference`) | 0 to 1 (shown as 0% to 100%) | 50% | How much the players differ in tuning, time, bow, and body. |
 | **Vibrato** (`vibrato`) | 0 to 50 cents | 12 cents | How far each player's hand rocks, at a speed of their own. |
+| **Wander** (`wander`) | 0 to 1 (shown as 0% to 100%) | 100% | How far each player's bow and pitch drift, slowly, inside a held note. At 0 they hold still. |
+| **Lean** (`lean`) | 0 to 1 (shown as 0% to 100%) | 100% | How softly a slow Legato note begins: the bow starts slower and lighter, and the players come in further apart. A note soon after the last does not lean. Tip: each voice hears only its own notes, so for quick runs over several voices assign Velocity to Lean with a negative depth: a hard key then starts at once. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the hands and the hair of the players. The same seed gives the same players. New ones start with the next note, or the arm's next stroke. |
 
 ## Panel
@@ -61,6 +63,8 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 - Select: **Players** (`players`)
 - Knob: **Difference** (`difference`)
 - Knob: **Vibrato** (`vibrato`)
+- Knob: **Wander** (`wander`)
+- Knob: **Lean** (`lean`)
 - Number: **Seed** (`seed`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

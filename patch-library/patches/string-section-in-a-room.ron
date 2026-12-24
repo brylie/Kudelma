@@ -1,0 +1,42 @@
+// A section of eight violas, played from a keyboard, in a small room.
+//
+// Nothing is recorded: String Section (MT-ACOUS-03) calculates every string as it is
+// bowed, eight players to each key. Their technique is Legato, so a slow note leans in:
+// the bow starts slower and lighter, and the players come in a little apart.
+//
+// Velocity moves Lean down, so a soft key leans fully and a hard key starts at once.
+// Play a quick run hard, and slow chords softly. Each key is its own voice, so this works
+// for every voice on its own.
+//
+// The room is patched: a Reverb in Room mode, with a short decay and a little of it mixed
+// in. Turn up its Mix, or its Size and Decay, for a larger hall.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "String Section in a Room",
+        description: "Eight violas from a keyboard, in a small room. Velocity decides how softly a note begins.",
+        authors: ["LoomDSP contributors"],
+        tags: ["acoustic", "strings", "polyphonic", "keyboard"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", params: {"voices": 8.0, "mode": "Oldest"}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.acoustic.string-section@1", label: Some("Violas"), params: {"technique": "Legato", "players": "8"}, position: Some((400.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.voice.merge@1", position: Some((940.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.fx.reverb@2", label: Some("Room"), params: {"mode": "Room", "size": 0.45, "decay": 1.2, "mix": 0.2}, position: Some((1280.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.io.audio-out@1", position: Some((1640.0, 0.0))),
+        PatchModule(id: 6, kind: "loom.clock.transport@1", position: Some((0.0, 600.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (1, "gate"), to: (2, "gate")),
+        PatchCable(from: (1, "velocity"), to: (2, "velocity")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+        PatchCable(from: (3, "out"), to: (4, "in")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+    ],
+    modulation: [
+        // A hard key leans a tenth as much as a soft one.
+        PatchModulation(source: (1, "velocity"), target: (2, "lean"), depth: -0.9),
+    ],
+)

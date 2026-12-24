@@ -10,6 +10,9 @@
 // Their bows turn by themselves. A third LFO moves the cello's Position, so its tone
 // goes from dark to bright. Try Technique on the section: Tremolo, Spiccato, Pizzicato,
 // and High harmonic are heard from the next note.
+//
+// The strings play in a small room: a Reverb in Room mode, with a short decay and a
+// little of it mixed in. Turn up its Mix for a larger hall.
 Patch(
     version: 1,
     metadata: Metadata(
@@ -29,8 +32,9 @@ Patch(
         PatchModule(id: 6, kind: "loom.acoustic.bowed-string@1", label: Some("Cello"), params: {"instrument": "Cello"}, position: Some((720.0, 0.0))),
         PatchModule(id: 7, kind: "loom.acoustic.string-section@1", label: Some("Four violas"), params: {"players": "4"}, position: Some((720.0, 520.0))),
         PatchModule(id: 8, kind: "loom.mix.mixer@1", position: Some((1260.0, 0.0))),
-        PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((1600.0, 0.0))),
+        PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((1960.0, 0.0))),
         PatchModule(id: 10, kind: "loom.clock.transport@1", position: Some((0.0, 1500.0))),
+        PatchModule(id: 11, kind: "loom.fx.reverb@2", label: Some("Room"), params: {"mode": "Room", "size": 0.45, "decay": 1.2, "mix": 0.2}, position: Some((1600.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (6, "arm")),
@@ -39,7 +43,8 @@ Patch(
         PatchCable(from: (5, "out"), to: (7, "pitch")),
         PatchCable(from: (6, "out"), to: (8, "in1")),
         PatchCable(from: (7, "out"), to: (8, "in2")),
-        PatchCable(from: (8, "out"), to: (9, "in")),
+        PatchCable(from: (8, "out"), to: (11, "in")),
+        PatchCable(from: (11, "out"), to: (9, "in")),
     ],
     modulation: [
         PatchModulation(source: (3, "out"), target: (6, "position"), depth: 0.25),

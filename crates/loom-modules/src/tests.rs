@@ -285,6 +285,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "key",
     "knee",
     "law",
+    "lean",
     "left",
     "let",
     "lift",

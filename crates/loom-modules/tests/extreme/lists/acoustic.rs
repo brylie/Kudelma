@@ -66,7 +66,6 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (input!(acoustic::SHAKER_AND_SCRAPER, "motion"), HITS_MOVE_ON),
     (input!(acoustic::STRING_SECTION, "pitch"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "gate"), BOW_MOVES_ON),
-    (input!(acoustic::STRING_SECTION, "velocity"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "arm"), BOW_MOVES_ON),
 ];
 
