@@ -210,8 +210,8 @@ const HI_HAT: Kind = Kind {
     ],
     // Fits of 192 modes to the second hat's open strokes give a 1/e time
     // times hertz of 2,500 to 3,000 above 1 kHz, spread x2 to x5 in each
-    // octave. This is 2,000 (13,820 for 60 dB), a little shorter: the
-    // value of the hat chosen in a blind listen.
+    // octave. This is 2,000 (13,820 for 60 dB), chosen by ear in a blind
+    // listen.
     open_cycles: 13_820.0,
     open_spread: 4.0,
     closed: [0.35, 0.33, 0.28],
@@ -570,15 +570,18 @@ impl Band {
         }
     }
 
-    /// The next sample, with `keep` of the level kept.
+    /// The next sample, with `keep` of the level kept. It draws its noise
+    /// number whether it sounds or not, so a level that rounds across the
+    /// silent edge never moves the noise of what follows.
     #[inline]
     fn tick(&mut self, keep: f32, seed: &mut u32) -> f32 {
+        let white = next_white(seed);
         self.level = flushed(self.level * self.keeps * keep);
         if self.level < 1e-7 || self.gain == 0.0 {
             self.level = 0.0;
             return 0.0;
         }
-        let one = self.stages[0].tick(next_white(seed) * self.gain, self.filter).band;
+        let one = self.stages[0].tick(white * self.gain, self.filter).band;
         self.stages[1].tick(one, self.filter).band * self.level
     }
 }
@@ -1011,11 +1014,11 @@ impl Cymbal {
         // What the low modes lose, and every touch of the plates, shakes the
         // high modes at random.
         let shaken = PASSED_PUSH * self.passing * low.abs() * self.rate + SIZZLE_PUSH * self.sizzle;
-        let random = if shaken > 1e-9 {
-            shaken * next_white(&mut self.seed) * self.even
-        } else {
-            0.0
-        };
+        // The number is drawn at every sample, used or not: a strength that
+        // rounds across the edge must not move the noise of what follows,
+        // or two machines would play two waveforms.
+        let white = next_white(&mut self.seed);
+        let random = if shaken > 1e-9 { shaken * white * self.even } else { 0.0 };
         let high = self.high.tick_wide(push + random, keep);
         let plates = low + high;
         // The swing is the low modes': they move the plates furthest, and so
@@ -1036,6 +1039,12 @@ impl Cymbal {
             for ((band, hiss), clapped) in self.wash.iter_mut().zip(self.hiss).zip(CLAP_BANDS) {
                 band.level = level * (ring + self.hissing * hiss) + clap * clapped;
                 out += band.tick(1.0, &mut self.seed);
+            }
+        } else {
+            // The same numbers are drawn while the wash is silent, for the
+            // same reason as the push's.
+            for _ in 0..WASH {
+                next_white(&mut self.seed);
             }
         }
         out

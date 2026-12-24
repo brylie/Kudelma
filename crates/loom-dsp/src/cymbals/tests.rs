@@ -364,3 +364,57 @@ fn the_open_wash_dies_with_the_partials() {
         "the top against the middle: {early} dB early, {late} dB late"
     );
 }
+
+/// A groove of closed eighths, an open stroke closed by the next, half-open
+/// strokes and a foot chick, through `hat`; `nudge` runs once after the first
+/// stroke.
+fn groove(hat: &mut Cymbal, nudge: impl FnOnce(&mut Cymbal)) -> Vec<f32> {
+    let rate = 48_000.0;
+    let eighth = (0.27 * rate) as usize;
+    let mut nudge = Some(nudge);
+    (0..16 * eighth)
+        .map(|i| {
+            let step = i / eighth;
+            let pedal = match step {
+                3 => 0.0,
+                6 | 7 => 0.6,
+                11 => 0.0,
+                _ => 1.0,
+            };
+            let settings = Settings {
+                pedal,
+                ..Settings::usual(Instrument::HiHat)
+            };
+            let strike =
+                (i.is_multiple_of(eighth) && step != 12).then_some(if step.is_multiple_of(2) { 0.9 } else { 0.5 });
+            let out = hat.tick(&settings, strike);
+            if i == 1
+                && let Some(nudge) = nudge.take()
+            {
+                nudge(hat);
+            }
+            out
+        })
+        .collect()
+}
+
+/// Two hats whose state differs by a rounding-sized amount stay within
+/// that much of each other through a groove: no noise draw waits on a
+/// computed value crossing an edge, so the same patch plays the same
+/// waveform on every machine (hard rule 3).
+#[test]
+fn rounding_never_moves_the_noise() {
+    let plain = groove(&mut Cymbal::new(48_000.0, 7), |_| {});
+    // A nudge of a few rounding steps, and one ten times larger: the hats
+    // part in proportion to it (about a tenth of it), never by a new noise.
+    // With a gated draw, a nudge of 1e-5 parted them by 0.21.
+    for nudge in [1e-5f32, 1e-4] {
+        let nudged = groove(&mut Cymbal::new(48_000.0, 7), |hat| hat.even *= 1.0 + nudge);
+        let most = plain
+            .iter()
+            .zip(&nudged)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max);
+        assert!(most < nudge, "a nudge of {nudge} parts the hats by {most}");
+    }
+}
