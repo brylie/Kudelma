@@ -39,20 +39,23 @@ impl ParamSpec {
     pub fn check_choices(&self) -> Result<(), String> {
         let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
         self.check_held_back()?;
+        let decibels = self.options.mapping.reads_in_decibels();
         let other_text = self.options.centred.is_some()
             || self.options.mix_words.is_some()
             || self.options.db_span.is_some()
             || self.options.whole_one.is_some()
             || self.reads_as_percent()
-            || self.options.mapping.reads_in_decibels()
             || !self.options.choices.is_empty();
-        if self.options.note_name && other_text {
+        if self.options.note_name && (other_text || decibels) {
             return problem("a value that reads as a note has no other kind of text or names");
         }
+        // A gain in decibels may have a word for 0, in place of its "−∞ dB".
         if let Some(word) = self.options.zero_word
             && (is_blank(word) || !(self.min <= 0.0 && self.max >= 0.0) || self.options.note_name || other_text)
         {
-            return problem("a word for 0 needs a range that holds 0, no other kind of text, and no names");
+            return problem(
+                "a word for 0 needs a range that holds 0, no other kind of text but decibels, and no names",
+            );
         }
         if let Some(one) = self.options.whole_one {
             if is_blank(self.unit) || is_blank(one) {
