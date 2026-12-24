@@ -773,7 +773,7 @@ pub(crate) struct FaceReadings {
     /// phase input (module-faces.md, A probe on the transport's phases).
     pub(crate) bar: Option<f32>,
     /// Each face's display values, by (module, widget, read), as the light
-    /// thread holds them: Euclidean Rhythm's step, Phase Trigger's lamp.
+    /// thread holds them: Euclidean Rhythm's step.
     pub(crate) reads: std::collections::BTreeMap<crate::lights::Light, f32>,
     /// While motion is reduced, what each phase ring shows, held between
     /// its steps, by (module, widget).

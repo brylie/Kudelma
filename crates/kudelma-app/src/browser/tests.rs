@@ -51,17 +51,14 @@ fn a_name_that_starts_with_the_query_comes_first() {
     // starts with it, so it comes after them all.
     let found = ids(&search(&modules(), "phase"));
     assert_eq!(
-        found[..10],
+        found[..7],
         [
             phase::PHASE.id,
             phase::MIRROR.id,
             phase::SCALE.id,
-            phase::RESET.id,
-            phase::REVERSE.id,
             phase::SHIFT.id,
             phase::SPAN.id,
             phase::SPLIT.id,
-            phase::PHASE_TRIGGER.id,
             phase::WARP.id
         ]
     );
@@ -78,14 +75,14 @@ fn a_whole_word_ranks_above_a_bare_start() {
     assert_eq!(rank("Phase Mirror", "phase"), 4);
     assert_eq!(rank("Level Meter", "meter"), 3);
     assert_eq!(rank("Phaser", "phase"), 2);
-    assert_eq!(rank("Phase Trigger", "trig"), 1);
+    assert_eq!(rank("Phase Mirror", "mirr"), 1);
     assert_eq!(rank("Sine", "phase"), 0);
 }
 
 #[test]
 fn a_word_in_the_name_ranks_above_a_match_elsewhere() {
-    // "trig" starts a word of "Phase Trigger".
-    assert_eq!(search(&modules(), "trig")[0].id, phase::PHASE_TRIGGER.id);
+    // "mirr" starts a word of "Phase Mirror".
+    assert_eq!(search(&modules(), "mirr")[0].id, phase::MIRROR.id);
     // "meter" starts a word of "Level Meter" and is in its ID.
     assert_eq!(search(&modules(), "meter")[0].id, display::METER.id);
 }

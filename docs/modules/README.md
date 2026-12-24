@@ -23,7 +23,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [String Section](core.acoustic.string-section.md) | `core.acoustic.string-section` | Two to twelve bowed strings that play one part, each a whole instrument with a player of its own. Each player costs as much as the first. |
 | [Swept Sine](core.osc.sweep.md) | `core.osc.sweep` | A sine whose frequency moves from Start to End over a set time, for test signals, risers, and effects. |
 | [Triangle](core.osc.triangle.md) | `core.osc.triangle` | A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
-| [Wavetable](core.osc.wavetable.md) | `core.osc.wavetable` | Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Reset restarts it. |
+| [Wavetable](core.osc.wavetable.md) | `core.osc.wavetable` | Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Generator in front of it restarts it. |
 
 ## Filters and effects
 
@@ -87,7 +87,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Clock](core.clock.clock.md) | `core.clock.clock` | A phase, trigger, and gate at a musical rate, locked to the transport's bar 1. For a gate at another rate, patch the trigger into Clock Divide, or add a second Clock: every Clock counts from the same bar 1. |
 | [Clock Divide](core.clock.divide.md) | `core.clock.divide` | With Offset 0 it fires on the first clock after the start or a reset, then once every Division clocks. Offset makes each firing later: with Division 4 and Offset 3 it fires on the 4th, 8th, and 12th clock. |
 | [Clock Quantise](core.clock.quantise.md) | `core.clock.quantise` | Holds a trigger or a gate until the next grid point, so a launch lands on time. In Phase mode with no phase cable, the grid is the bar line, or each part of the bar set by Steps. |
-| [Clock to Phase](core.phase.from-clock.md) | `core.phase.from-clock` | Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Ratio and Phase Trigger after it to multiply the clock. |
+| [Clock to Phase](core.phase.from-clock.md) | `core.phase.from-clock` | Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Ratio after it, and take its Trigger, to multiply the clock. |
 | [Counter](core.clock.counter.md) | `core.clock.counter` | Moves one step on each trigger and starts again after the last, and after a reset the first trigger plays step 1. The phase gives the step to Step Select, a sequencer, or any module that reads a phase. |
 | [Coupled Phases](core.phase.coupled.md) | `core.phase.coupled` | Four phases at their own rates that pull one another forward each time one wraps. With no pull they drift apart; with more, they fall into step. |
 | [Euclidean Rhythm](core.gate.euclidean.md) | `core.gate.euclidean` | Spreads a number of hits as evenly as possible over a number of steps, driven by a phase or a clock. A cable in the phase input drives it in either mode. |
@@ -95,15 +95,12 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Growing Pattern](core.seq.growing-pattern.md) | `core.seq.growing-pattern` | A cellular automaton: plays a row of steps as gates, and each time round grows the next row by a rule over each step and its neighbours. Some rules give order, some look random, and some build moving shapes. |
 | [Melody Chain](core.seq.melody-chain.md) | `core.seq.melody-chain` | A Markov chain of notes: a line in the patch scale, each note picked from a style (Folk, Hymn, Song, or Wide) and from what you teach it. What it learns is not saved: reopening or Panic forgets it. |
 | [Multi-Lane Sequencer](core.seq.lanes.md) | `core.seq.lanes` | Four rows of steps, each with its own length and rate, that drift against each other and line up again. |
-| [Phase Generator](core.phase.generator.md) | `core.phase.generator` | A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators or to bend. |
-| [Phase Mirror](core.phase.mirror.md) | `core.phase.mirror` | Runs a phase forward in the first half of its cycle and backward in the second, at twice the speed. |
+| [Phase Generator](core.phase.generator.md) | `core.phase.generator` | A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators or to bend. With a cable in Phase, it follows that phase, and Reset restarts only this copy. |
+| [Phase Mirror](core.phase.mirror.md) | `core.phase.mirror` | Runs a phase to its end and back within one cycle. Turn sets where it turns back, and at 0% it only runs backward. |
 | [Phase Ratio](core.phase.ratio.md) | `core.phase.ratio` | Scales a phase: runs it at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar. |
-| [Phase Reset](core.phase.reset.md) | `core.phase.reset` | Restarts a phase at zero on a trigger. After that, the phase moves at the input's speed. |
-| [Phase Reverse](core.phase.reverse.md) | `core.phase.reverse` | Runs a phase backward, at the same speed. An input of 0 stays 0, so the cycles still line up. |
-| [Phase Shift](core.phase.shift.md) | `core.phase.shift` | Moves a phase along its cycle, at the same speed. Put it before a Phase Trigger to fire at a chosen point. |
+| [Phase Shift](core.phase.shift.md) | `core.phase.shift` | Moves a phase along its cycle, at the same speed. Trigger then fires at a chosen point of the input's cycle. |
 | [Phase Span](core.phase.span.md) | `core.phase.span` | A phase that runs once across a number of bars, counted from bar 1, so it has the same value at the same place in the song after any stop, jump, or reset. |
 | [Phase Split](core.phase.split.md) | `core.phase.split` | Divides each cycle of a phase into equal parts, and gives each part a phase of its own that runs from 0 to 1 across it. With no cable it splits the bar. |
-| [Phase Trigger](core.phase.trigger.md) | `core.phase.trigger` | Fires a trigger each time the phase wraps, forward or backward. |
 | [Phase Warp](core.phase.warp.md) | `core.phase.warp` | Speeds a phase up and slows it down inside its cycle. The cycles still line up. |
 | [Phase Wrap and Fold](core.phase.wrap.md) | `core.phase.wrap` | Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold turns back at the edges. |
 | [Repeater](core.gate.repeater.md) | `core.gate.repeater` | Repeats a gate at a set spacing while it is high, or fires a burst of a set count from each rising edge. The first repeat fires on the edge itself. |

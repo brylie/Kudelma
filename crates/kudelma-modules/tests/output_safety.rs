@@ -96,25 +96,17 @@ fn full_scale_noise_is_held_under_the_ceiling() {
 fn each_mode_adds_its_latency() {
     for sample_rate in [44_100.0, 48_000.0] {
         for mode in MODES {
-            // A trigger once per cycle of a Phase at 5 octaves below middle C,
+            // A trigger once per cycle of a Phase Generator at 5 octaves below middle C,
             // scaled to 0.5: impulses under the ceiling.
             let mut parts = engine(mode, sample_rate);
             let c = &mut parts.controller;
             let phase = c.add_module(&phase::PHASE).unwrap();
-            let trigger = c.add_module(&phase::PHASE_TRIGGER).unwrap();
             let scale = c.add_module(&level::SCALE).unwrap();
             c.set(phase, param!(phase::PHASE, "octave"), -5.0).unwrap();
             c.set(scale, param!(level::SCALE, "depth"), 0.5).unwrap();
             c.connect_ports(
                 phase,
-                output!(phase::PHASE, "phase"),
-                trigger,
-                input!(phase::PHASE_TRIGGER, "phase"),
-            )
-            .unwrap();
-            c.connect_ports(
-                trigger,
-                output!(phase::PHASE_TRIGGER, "trigger"),
+                output!(phase::PHASE, "trigger"),
                 scale,
                 input!(level::SCALE, "in"),
             )
