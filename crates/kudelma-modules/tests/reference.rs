@@ -23,6 +23,7 @@ mod env_set;
 mod eq_set;
 mod field_set;
 mod filter_set;
+mod fx_set;
 mod gate_set;
 mod io_set;
 mod level_set;
@@ -689,25 +690,6 @@ fn ring_modulator() {
         .param(param!(fx::ring::RING, "mix"), 0.7)
         .param(param!(fx::ring::RING, "frequency"), 440.0)
         .check(reference!("ring_modulator"));
-}
-
-/// Tape on a falling tone at 7½ ips with every part on, so the curve, the
-/// loss, the bump, the hiss, a dropout, and the moving read all play
-/// (tape.md, rules).
-#[test]
-fn tape() {
-    Harness::new(&fx::tape::TAPE)
-        .seconds(0.5)
-        .input(input!(fx::tape::TAPE, "in"), Signal::from_fn(falling_tone))
-        .param(param!(fx::tape::TAPE, "speed"), 2.0)
-        .param(param!(fx::tape::TAPE, "drive"), 0.5)
-        .param(param!(fx::tape::TAPE, "wow"), 1.0)
-        .param(param!(fx::tape::TAPE, "flutter"), 1.0)
-        .param(param!(fx::tape::TAPE, "bump"), 1.0)
-        .param(param!(fx::tape::TAPE, "hiss"), 0.01)
-        .param(param!(fx::tape::TAPE, "dropouts"), 1.0)
-        .param(param!(fx::tape::TAPE, "seed"), 4.0)
-        .check(reference!("tape"));
 }
 
 /// The Modulated delay in Chorus mode on a falling tone, swept at

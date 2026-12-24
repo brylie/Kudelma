@@ -203,7 +203,7 @@ For each side, every frame:
 - [x] Two Tapes with different seeds hiss, drop out, and wow apart; with the same seed, identically. One mono sound with Wow, Flutter, and Dropouts at 100% comes out the same on both sides. (unit test)
 - [x] Two renders of one patch are bit-identical, and the output does not depend on the block size. (module test harness)
 - [x] No allocation in `process`; `tape` items in `crates/kudelma-dsp/tests/no_alloc.rs` and `src/static_checks.rs`. (unit test)
-- [x] A reference render, a help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch. The help page says that Wow and Flutter delay the sound by up to about 3 ms, gliding. (checks)
+- [x] A reference render, a help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch, on the help page. The help page says that Wow and Flutter delay the sound by up to about 3 ms, gliding. (checks)
 
 ## Out of scope
 
