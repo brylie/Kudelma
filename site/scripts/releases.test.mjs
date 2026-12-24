@@ -102,5 +102,7 @@ test("Get Kudelma offers the published files or the releases page", () => {
     assert.ok(section.includes(`href="${file.browser_download_url}"`));
     assert.ok(section.includes((file.size / 1_000_000).toFixed(1) + " MB"));
   }
-  assert.equal(section.includes("The Windows download is experimental"), Boolean(current.windows));
+  for (const words of ["The Windows download is experimental", "Experimental and unsigned"]) {
+    assert.equal(section.includes(words), Boolean(current.windows), words);
+  }
 });
