@@ -77,6 +77,9 @@ impl ItemFacts {
                 ItemKind::Param => WidgetKind::Knob,
                 ItemKind::Display => WidgetKind::Light,
                 ItemKind::Output => WidgetKind::Meter,
+                // Never drawn: a grid's entry and its members are left out
+                // of a surface's widgets.
+                ItemKind::Grid => WidgetKind::Knob,
             },
             item,
             choices: 0,
@@ -147,6 +150,8 @@ impl ItemFacts {
                         .iter()
                         .any(|d| d.name == item.name && d.kind == DisplayKind::Trigger);
             }
+            // A grid's entry is never one widget.
+            ItemKind::Grid => {}
         }
         facts
     }
@@ -303,6 +308,7 @@ pub(crate) fn member_entry(members: usize) -> Exposed {
         module: MEMBER_LID,
         item: ItemRef::param(MEMBER_PARAM),
         range: (count > 1.0).then_some((1.0, count)),
+        grid: None,
     }
 }
 

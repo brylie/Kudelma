@@ -96,8 +96,8 @@ impl ItemRange {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RangeRefusal {
     /// The item has no range to set: it is gone, a display, a choice of
-    /// names, on or off, the Member control of a select, or stands for
-    /// nothing with a unit.
+    /// names, on or off, the Member control of a select, a part of a whole
+    /// crossing grid, or stands for nothing with a unit.
     NoRange,
     /// Low is not below High.
     Crossed,
@@ -191,6 +191,15 @@ impl Hierarchy {
         low: Option<f32>,
         high: Option<f32>,
     ) -> Result<RangeChange, RangeRefusal> {
+        // Every cell of a grid uses its parameter's full range
+        // (sub-patches.md, Exposing a whole crossing grid).
+        if self
+            .surface_items(level)
+            .iter()
+            .any(|e| e.name == name && e.grid.is_some())
+        {
+            return Err(RangeRefusal::NoRange);
+        }
         let was = self.item_range(graph, level, name).ok_or(RangeRefusal::NoRange)?;
         let node = graph.node(was.module).ok_or(RangeRefusal::NoRange)?;
         let integer = node.descriptor.params[was.index].options.integer;

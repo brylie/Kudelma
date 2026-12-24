@@ -1191,6 +1191,7 @@ fn a_written_out_panel_is_what_was_shown() {
                 module: 1,
                 item: item.clone(),
                 range: None,
+                grid: None,
             });
             let mut patch = Patch::new("P");
             patch.subpatches.insert("one".to_string(), one);
@@ -1229,6 +1230,7 @@ fn check_written_out_panel(registry: &std::sync::Arc<loom_core::Registry>, part:
             module: member,
             item: item.clone(),
             range: None,
+            grid: None,
         });
     }
     let mut patch = Patch::new("P");

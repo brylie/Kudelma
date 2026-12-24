@@ -290,6 +290,7 @@ fn a_slot_exposes_no_displays() {
         module: 3,
         item: ItemRef::output("low_pass"),
         range: None,
+        grid: None,
     });
     let filter = hierarchy.id_at(&path, 3).unwrap();
     let made = hierarchy
