@@ -133,7 +133,7 @@ A voice held back is not offered: no list has it, and no library patch uses it. 
 | Timpani and frame drum | 2026-12-20: "a bell more than a drum" |
 | Hand drum | 2026-12-20: "a bit more plastic than hitting an organic membrane" |
 
-The bowed strings are all of Bowed String, so the whole module is held back. String Section offers the same six instruments. Only the tambourine was in the clips of 2026-12-24. The other nine are held back for what Brylie heard before.
+The bowed strings are all of Bowed String, so the whole module is held back. String Section offers the same six instruments. Only the tambourine was in the clips of 2026-12-24. The other nine are held back for what Brylie heard before. The bowed strings have changed since then: #1361 gave them the body's small resonances, and Bowed String a vibrato.
 
 Brylie heard and kept these on 2026-12-24: tubular bells, celesta, singing bowl, kalimba, steel guitar, lute, koto, kora, maracas, and sleigh bells. String Section stays too, though the clip was of an older model: "Let's keep the newer model that was previewed recently but that isn't in this rendering". Of the maracas: "The inner beads are a little bit loose and rubber sounding like they're bouncing around more than sliding".
 

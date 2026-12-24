@@ -150,7 +150,7 @@ fn the_library_uses_nothing_held_back() {
 /// Render length in frames and the MIDI notes to send.
 fn performance(patch: &Path) -> (usize, &'static [Note]) {
     match patch.file_stem().and_then(|name| name.to_str()) {
-        Some("glass-chords" | "polysynth" | "polysynth-large") => (DEFAULT_FRAMES, &CHORD),
+        Some("glass-chords" | "polysynth" | "polysynth-large" | "string-section-in-a-room") => (DEFAULT_FRAMES, &CHORD),
         // 0.8 s includes several chances to fire the envelope.
         Some("broken-pulse") => (38_400, &[]),
         // 1 s is half a bar at 120 BPM: a kick on beat 1, a snare on beat 2, and

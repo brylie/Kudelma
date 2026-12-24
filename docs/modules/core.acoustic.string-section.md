@@ -42,6 +42,8 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 | **Players** (`players`) | 2, 3, 4, 6, 8, or 12 | 8 | How many play. Each one is a whole instrument, so twelve cost six times as much as two. |
 | **Difference** (`difference`) | 0 to 1 (shown as 0% to 100%) | 50% | How much the players differ in tuning, time, bow, and body. |
 | **Vibrato** (`vibrato`) | 0 to 50 cents | 12 cents | How far each player's hand rocks, at a speed of their own. |
+| **Wander** (`wander`) | 0 to 1 (shown as 0% to 100%) | 100% | How far each player's bow and pitch drift, slowly, inside a held note. At 0 they hold still. |
+| **Lean** (`lean`) | 0 to 1 (shown as 0% to 100%) | 100% | How softly a slow Legato note begins: the bow starts slower and lighter, and the players come in further apart. A note soon after the last does not lean. Tip: each voice hears only its own notes, so for quick runs over several voices assign Velocity to Lean with a negative depth: a hard key then starts at once. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the hands and the hair of the players. The same seed gives the same players. New ones start with the next note, or the arm's next stroke. |
 
 ## Panel
@@ -61,6 +63,8 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 - Select: **Players** (`players`)
 - Knob: **Difference** (`difference`)
 - Knob: **Vibrato** (`vibrato`)
+- Knob: **Wander** (`wander`)
+- Knob: **Lean** (`lean`)
 - Number: **Seed** (`seed`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -75,9 +79,9 @@ Nothing is recorded. The hair of each bow sticks to its string, pulls it aside, 
 
 Each player is a whole instrument, with a string, a bow, and a body. Nothing is copied or blurred. So eight players cost eight times as much as one, and a chord of four notes with eight players is 32 instruments. If the engine is too busy, use fewer players. 64 players take about a sixth of the time there is on the computer we measure on.
 
-A section leaves room for twelve players who move as one, so it is softer than you may expect. Players come together and drift apart by chance, so some notes are louder than others, by up to 6 dB on the violas.
+A section leaves room for twelve players who move as one, so it is softer than you may expect. Players come together and drift apart by chance, so some notes are louder than others, by up to 7 dB on the violins and violas.
 
-**Difference** is how much the players are apart: in tuning, in when they start, in how they bow, and in their instruments. At 0%, and with **Vibrato** at 0, they are alike, as one player would be. **Vibrato** is how far each hand rocks, each at a speed of its own.
+**Difference** is how much the players are apart: in tuning, in when they start, in how they bow, and in their instruments. At 0%, with **Vibrato** and **Wander** at 0 too, they are alike, as one player would be. **Vibrato** is how far each hand rocks, each at a speed of its own.
 
 The face shows one bow for each player. They all move as the first player's does, though in the sound each has a bow of its own.
 
