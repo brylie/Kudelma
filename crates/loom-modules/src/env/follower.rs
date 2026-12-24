@@ -159,11 +159,14 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
     panel: Panel::new(21, 6, &[
             Widget::select(0, 0, "filter").wide(9),
             Widget::select(9, 0, "detect").wide(9),
+            // The knobs stand under the lists that go with them: the filter's
+            // cutoff, the gain, and the attack under Filter, the release and
+            // the threshold under Detect.
             Widget::knob(0, 3, "cutoff"),
             Widget::knob(3, 3, "gain"),
             Widget::knob(6, 3, "attack"),
-            Widget::knob(9, 3, "release"),
-            Widget::knob(12, 3, "threshold").captioned("Thresh"),
+            Widget::knob(10, 3, "release"),
+            Widget::knob(14, 3, "threshold").captioned("Thresh"),
             Widget::light(0, 0, "gate").beside("gate"),
 
             // The meter at the end, beside the controls that set what it

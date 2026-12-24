@@ -131,10 +131,10 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
 
             // At most one knob of each pair shows, by its mode (ADR-0030), so
             // the tile can call both of the pair by the same short name.
-            Widget::knob(4, 3, "length"),
-            Widget::knob(4, 3, "note").captioned("Length"),
-            Widget::knob(14, 3, "delay"),
-            Widget::knob(14, 3, "delay_note").captioned("Delay"),
+            Widget::knob(2, 3, "length"),
+            Widget::knob(2, 3, "note").captioned("Length"),
+            Widget::knob(9, 3, "delay"),
+            Widget::knob(9, 3, "delay_note").captioned("Delay"),
             Widget::light(0, 0, "gate").beside("gate"),
         ]),
     displays: &[DisplaySpec {
