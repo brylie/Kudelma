@@ -166,7 +166,12 @@ fn sleeping_blocks_change_no_bit() {
             awake.hit(40, 0.5);
             sleepy.hit(40, 0.5);
         }
-        let keep = if (30_000..31_000).contains(&i) { 0.999 } else { 1.0 };
+        // The solid is held while the short blocks sleep and the first rings.
+        let held = (41_000..42_000).contains(&i);
+        if i == 41_000 {
+            assert_ne!(sleepy.asleep, 0, "blocks sleep while the solid is held");
+        }
+        let keep = if held { 0.999 } else { 1.0 };
         let (a, b) = (awake.tick_wide(push, keep), sleepy.tick_wide(push, keep));
         assert_eq!(a.to_bits(), b.to_bits(), "sample {i}: {a} against {b}");
         if i % 32 == 31 {
