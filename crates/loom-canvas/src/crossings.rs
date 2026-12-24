@@ -264,7 +264,7 @@ fn crossing_shapes(cell: Rect, state: &CrossingCell, share: f32, style: &Style) 
         shapes.push(Shape::new(
             cell,
             controls.cell_radius,
-            faded(style.slot_silenced(), share),
+            style.slot_silenced().faded(share),
             Color::TRANSPARENT,
             0.0,
         ));
@@ -283,19 +283,11 @@ fn crossing_shapes(cell: Rect, state: &CrossingCell, share: f32, style: &Style) 
     shapes
 }
 
-/// `colour` with its alpha times `share`, for a layout a fade draws in part.
-fn faded(colour: Color, share: f32) -> Color {
-    Color {
-        a: colour.a * share,
-        ..colour
-    }
-}
-
 /// The faint dot of an empty cell (ADR-0096), by `share`.
 fn dot(cell: Rect, share: f32, style: &Style) -> Shape {
     let side = style.canvas.controls.cell_dot;
     let centre = cell.center();
-    let colour = faded(style.surfaces.control_edge, share);
+    let colour = style.surfaces.control_edge.faded(share);
     Shape::new(
         Rect::new(
             Point::new(centre.x - side / 2.0, centre.y - side / 2.0),
@@ -323,7 +315,7 @@ fn pass_bar(cell: Rect, pass: f32, share: f32, style: &Style) -> Shape {
             Size::new(cell.width - 2.0 * controls.crossing_pass_inset, bottom - top),
         ),
         0.0,
-        faded(style.slot_meter(), share),
+        style.slot_meter().faded(share),
         Color::TRANSPARENT,
         0.0,
     )
@@ -348,7 +340,7 @@ fn modulation_bar(cell: Rect, state: &CrossingCell, share: f32, style: &Style) -
         Shape::new(
             Rect::new(Point::new(x, y), Size::new(width, height.max(0.0))),
             0.0,
-            faded(style.roles.assignment, share),
+            style.roles.assignment.faded(share),
             Color::TRANSPARENT,
             0.0,
         )
@@ -376,7 +368,7 @@ fn off_ring(cell: Rect, share: f32, style: &Style) -> Shape {
         ),
         radius,
         Color::TRANSPARENT,
-        faded(style.roles.assignment, share),
+        style.roles.assignment.faded(share),
         style.canvas.knob.ring,
     )
 }
@@ -398,7 +390,7 @@ fn level_line(cell: Rect, state: &CrossingCell, share: f32, style: &Style) -> Ve
         )
     };
     if !state.muted {
-        return vec![piece(left, right, faded(style.surfaces.text, share))];
+        return vec![piece(left, right, style.surfaces.text.faded(share))];
     }
     let mut dashes = Vec::new();
     let mut from = left;
@@ -406,7 +398,7 @@ fn level_line(cell: Rect, state: &CrossingCell, share: f32, style: &Style) -> Ve
         dashes.push(piece(
             from,
             (from + dash).min(right),
-            faded(style.surfaces.text_dim, share),
+            style.surfaces.text_dim.faded(share),
         ));
         from += dash + space;
     }
