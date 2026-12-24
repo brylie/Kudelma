@@ -99,6 +99,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Playing a path through timbres, 2026-12-19](research/2026-12-19-playing-a-path-through-timbres.md) | A proposal for turning a path between sounds into a playable gesture |
 | [First player test plan, 2026-12-19](research/2026-12-19-first-player-test-plan.md) | A small test with three musicians and one VoiceOver user: goals, tasks, scripts, consent, a recording sheet, and what blocks installing the test build on another Mac |
 | [Can a scorecard judge a voice?, 2026-12-22](research/2026-12-22-can-a-scorecard-judge-a-voice.md) | Two failed tests of a score for acoustic voices against recordings, why real instruments scored no better, and which readings of the offline review to use instead |
+| [Do the modules tell their story?, 2026-12-24](research/2026-12-24-do-modules-tell-their-story.md) | All 157 modules judged by their pictures: what each shows, what can be dragged, whether it belongs, and names to settle before 0.1 |
 
 ## Benchmarks
 
