@@ -802,7 +802,7 @@ impl ParamSpec {
     /// Module names and summaries).
     pub fn range_text(&self) -> String {
         let mut text = if self.options.choices.is_empty() {
-            let lowest = if self.options.mapping.reads_in_decibels() {
+            let lowest = if self.options.mapping.reads_in_decibels() && self.options.zero_word.is_none() {
                 "−∞".to_string()
             } else if self.options.centred.is_some()
                 || self.options.mix_words.is_some()
@@ -981,7 +981,9 @@ impl ParamSpec {
     }
 
     /// Reads a value of 0 as `word`, such as "All" for a MIDI channel where
-    /// 0 listens to every channel. Typing the word sets 0.
+    /// 0 listens to every channel. Typing the word sets 0. On a parameter in
+    /// decibels the word takes the place of "−∞ dB", such as "Off" for a
+    /// noise that 0 turns off, and a typed "-inf" still sets 0.
     pub const fn reads_zero_as(mut self, word: &'static str) -> Self {
         self.options.zero_word = Some(word);
         self
