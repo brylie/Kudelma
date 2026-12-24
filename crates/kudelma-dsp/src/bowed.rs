@@ -29,7 +29,7 @@
 //!   Demoucron, *Proc. Second Vienna Talk*, 2010), or another way to start the
 //!   string. It is picked up at the next note.
 //! - **The body** is a tone filter after the string, then a network of many
-//!   small resonances, which [`grain`] describes.
+//!   small resonances, which `grain` describes.
 
 use crate::exact::{exp, exp2, ln};
 use crate::filter::flushed;
