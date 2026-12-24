@@ -89,6 +89,7 @@ macro_rules! crossing {
 /// The Matrix's crossing grid: each input's row by each output's column
 /// (panel-widgets.md, Crossing grid).
 static CROSSINGS: CrossingSpec = CrossingSpec {
+    key: "crossings",
     rows: &["in1", "in2", "in3", "in4"],
     columns: &["out1", "out2", "out3", "out4"],
     cells: &[

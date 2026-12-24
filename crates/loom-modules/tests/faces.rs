@@ -213,7 +213,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Clock to Phase, Phase Split, Span Phase, Transport, and Euclidean Rhythm; and the taps face on the
 /// Delay Line, the All-Pass, the Delay, and the Reverb (The taps face); the
 /// level form on Dynamics (The level form); the body form on Bars and
-/// Bells, Drum, Plucked String, and Shaker and Scraper; and the time trace
+/// Bells, Drum, Plucked String, and Shaker; and the time trace
 /// on Compare, Slew, Random, and Sample and Hold. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
@@ -226,7 +226,7 @@ fn the_built_faces_match_their_archetype() {
         (env::ENVELOPE.id, Contour),
         (acoustic::BARS_AND_BELLS.id, Body),
         (acoustic::DRUM.id, Body),
-        (acoustic::SHAKER_AND_SCRAPER.id, Body),
+        (acoustic::SHAKER.id, Body),
         (acoustic::BOWED_STRING.id, Body),
         (acoustic::STRING_SECTION.id, Body),
         (acoustic::PLUCKED_STRING.id, Body),

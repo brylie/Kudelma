@@ -156,8 +156,8 @@ pub(crate) enum Command {
         id: u32,
         /// How many display values it publishes.
         displays: u8,
-        /// Bit `i` set when display value `i` is a trigger.
-        triggers: u8,
+        /// Which display values latch, as triggers or gates.
+        latches: crate::display::Latches,
         /// One value per data slot of the module's descriptor.
         data: Box<[crate::SlotData]>,
         /// The store its face reads, if its face names a read-out.
@@ -865,7 +865,7 @@ impl Engine {
                     module,
                     id,
                     displays,
-                    triggers,
+                    latches,
                     data,
                     readout,
                 } => {
@@ -877,7 +877,7 @@ impl Engine {
                         self.discard(Garbage::Module(old, old_data, old_readout.map(|(r, _)| r)));
                     }
                     self.display_counts[slot] = displays;
-                    self.displays.claim(slot, id, triggers);
+                    self.displays.claim(slot, id, latches);
                 }
                 Command::RemoveModule { slot } => {
                     let old = self.slots[slot].take();

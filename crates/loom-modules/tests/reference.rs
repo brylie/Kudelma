@@ -417,7 +417,7 @@ static TESTED: &[&loom_core::ModuleDescriptor] = &[
     &acoustic::CYMBAL,
     &acoustic::DRUM,
     &acoustic::PLUCKED_STRING,
-    &acoustic::SHAKER_AND_SCRAPER,
+    &acoustic::SHAKER,
     &acoustic::BOWED_STRING,
     &acoustic::STRING_SECTION,
     &phase::PHASE,

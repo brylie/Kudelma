@@ -143,14 +143,15 @@ impl Hierarchy {
 
         // Exposures of the part: a role parameter's follows it onto the
         // slot; another's goes, and so does a display's, which a slot cannot
-        // expose.
+        // expose, and every part of a whole grid, which a slot cannot expose
+        // either (sub-patches.md, Exposing a whole crossing grid).
         let mut dropped = Vec::new();
         let mut taken_off = None;
         if let Some(key) = self.instances.get(&level).map(|i| i.key.clone()) {
             let definition = self.definitions.get_mut(&key).expect("the level's definition");
             let mut moved = Vec::new();
             for entry in definition.exposed.iter_mut().filter(|e| e.module == lid) {
-                let own = entry.param().map(str::to_string);
+                let own = entry.param().filter(|_| entry.grid.is_none()).map(str::to_string);
                 match own.as_deref().and_then(|own| Some((own, state.role_param_of(own)?))) {
                     Some((own, role_name)) => {
                         let stored = definition.defaults.remove(&(lid, own.to_string())).unwrap_or_default();
@@ -178,12 +179,13 @@ impl Hierarchy {
             let mut displays = Vec::new();
             for entry in self.top.exposed.iter_mut().filter(|e| e.module == lid) {
                 match entry.param() {
-                    Some(own) => {
+                    Some(own) if entry.grid.is_none() => {
                         if let Some(role_name) = state.role_param_of(own) {
                             entry.item = ItemRef::param(role_name);
                             entry.module = slot_lid;
                         }
                     }
+                    Some(_) => {}
                     None => displays.push(entry.name.clone()),
                 }
             }

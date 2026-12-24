@@ -35,7 +35,7 @@ Patch(
             ]),
         }, position: Some((520.0, 0.0))),
         PatchModule(id: 5, kind: "loom.acoustic.bars-and-bells@1", label: Some("Kalimba"), params: {"instrument": "Kalimba"}, position: Some((2460.0, 0.0))),
-        PatchModule(id: 6, kind: "loom.acoustic.shaker-and-scraper@1", label: Some("Shaker"), params: {"instrument": "Shaker"}, position: Some((1520.0, 0.0))),
+        PatchModule(id: 6, kind: "loom.acoustic.shaker@1", label: Some("Shaker"), params: {"instrument": "Shaker"}, position: Some((1520.0, 0.0))),
         PatchModule(id: 7, kind: "loom.mod.envelope-follower@1", label: Some("Listens to the shaker"), params: {"attack": 0.002, "release": 0.06, "gain": 4.0}, position: Some((1940.0, 0.0))),
         PatchModule(id: 8, kind: "loom.osc.saw@1", label: Some("Bass"), params: {"octave": -2.0}, position: Some((1940.0, 300.0))),
         PatchModule(id: 9, kind: "loom.mod.envelope@1", label: Some("Bass level"), params: {"mode": "AD", "attack": 0.003, "decay": 0.28}, position: Some((2460.0, 460.0))),
