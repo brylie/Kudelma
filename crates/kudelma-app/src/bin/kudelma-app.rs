@@ -6,8 +6,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
+    kudelma_app::start_failure::report_panics();
     if let Err(error) = kudelma_app::run() {
-        eprintln!("kudelma-app: {error}");
+        kudelma_app::start_failure::report(&error);
         std::process::exit(1);
     }
 }

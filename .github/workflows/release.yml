@@ -121,6 +121,31 @@ jobs:
           "$bin/kudelma" render patch-library/patches/subtractive.ron -o smoke.wav --note 60
           test -s smoke.wav
 
+      # After a double-click the app has no console, so a failed start must
+      # say why in a message box (docs/design/releases.md, First launch).
+      # Windows has no Metal, so asking for it alone leaves the app without
+      # graphics. Start-Process gives the app no standard error, as a
+      # double-click does.
+      - name: A failed start shows a message
+        if: matrix.os == 'windows'
+        shell: pwsh
+        env:
+          WGPU_BACKEND: metal
+        run: |
+          $wanted = 'Kudelma could not start'
+          $app = Start-Process target/release/kudelma-app.exe -PassThru
+          $title = ''
+          foreach ($i in 1..60) {
+            $app.Refresh()
+            if ($app.HasExited) { break }
+            $title = $app.MainWindowTitle
+            if ($title -eq $wanted) { break }
+            Start-Sleep -Milliseconds 500
+          }
+          if (-not $app.HasExited) { $app.Kill() }
+          Write-Output "The window's title: '$title'"
+          if ($title -ne $wanted) { exit 1 }
+
       # Fills a temporary keychain with the Developer ID certificate and a
       # notarytool profile, and names them for scripts/sign-macos.sh, which
       # scripts/package-release.sh runs. With no secrets set, it says so and

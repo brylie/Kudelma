@@ -46,7 +46,7 @@ Each release carries these files, with `VERSION` as the tag without the `v`.
 
 The Windows download is **experimental** (ADR-0102). The project has no Windows certificate and no Windows computer. So the website, the release's Downloads section, the README, and the getting-started guide all say that it is experimental and unsigned, and ask for reports. The word goes away when a person has passed the manual checks below on a Windows computer.
 
-The Windows binaries hold Microsoft's C runtime, so they start on a computer that never installed it. A double-click on `kudelma-app.exe` opens the app with no console window beside it. The file shows the app's icon, `packaging/windows/kudelma.ico`, which `scripts/make-windows-icon.py` packs from the same pictures as the macOS icon.
+The Windows binaries hold Microsoft's C runtime, so they start on a computer that never installed it. A double-click on `kudelma-app.exe` opens the app with no console window beside it. If the app cannot start, or stops on a fault, a message box gives the reason and the address for reports. *Why:* without a console the player would otherwise see nothing. The box shows only when standard error leads nowhere, so a script or a CI run never waits for a click. The file shows the app's icon, `packaging/windows/kudelma.ico`, which `scripts/make-windows-icon.py` packs from the same pictures as the macOS icon.
 
 Intel Macs get no download: the project has no Intel Mac to check a release on (ADR-0097). It can come back with one line in the workflow.
 
@@ -157,6 +157,7 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 - [ ] Manual, on each system: download the release, check the checksum, install and open the app as the getting-started guide says, play `subtractive.ron` with a MIDI keyboard or **Hold note**, and hear sound.
 - [ ] Manual: the macOS disk image opens as the install window, with the app on the left, Applications on the right, and the background between them; dragging the app to Applications installs it.
 - [ ] Manual: `kudelma --help` runs from the unpacked Linux archive.
+- [x] Given no usable graphics system, when `kudelma-app.exe` starts with no console, then a box headed "Kudelma could not start" opens (the release workflow's Windows build).
 - [ ] Manual, on a Windows computer: `kudelma-app.exe` shows the app's icon, and a double-click opens the app with no console window.
 - [x] Given a release with a Windows zip, then the website offers it as experimental and unsigned; given one without, the page still works (`site/scripts/releases.test.mjs`).
 
