@@ -537,3 +537,31 @@ fn a_lift_dips_the_level_and_the_treble() {
         assert!((-most..=0.0001).contains(&got), "{got} dB at {rate} Hz");
     }
 }
+
+/// A wobble moved to a new start ends where one that began there is, within
+/// the 4 s of the longest way, and no frame of the way is a step. A reset
+/// starts at the new start at once.
+#[test]
+fn a_moved_start_lands_on_the_new_one() {
+    for (from, to) in [(0.0, 0.4), (0.0, 0.9), (0.25, 0.75), (0.9, 0.1)] {
+        let mut moved = Wobble::new(7, from, 48_000.0);
+        let mut there = Wobble::new(7, to, 48_000.0);
+        let mut last = moved.tick();
+        there.tick();
+        moved.move_start(to);
+        for frame in 0..5 * 48_000 {
+            let (now, want) = (moved.tick(), there.tick());
+            // 2.1% of a frame is the most the read may move in one.
+            assert!(
+                (now - last).abs() < 0.021 / 48_000.0,
+                "a step at {frame}, {from} to {to}"
+            );
+            last = now;
+            if frame > 4 * 48_000 + 1 {
+                assert!((now - want).abs() < 1e-9, "{now} and {want} at {frame}, {from} to {to}");
+            }
+        }
+        moved.reset();
+        assert_eq!(moved.tick(), Wobble::new(7, to, 48_000.0).tick());
+    }
+}

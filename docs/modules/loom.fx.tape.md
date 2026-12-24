@@ -31,7 +31,7 @@ The colour of analogue tape: soft saturation, the wow and flutter of an unsteady
 | **Speed** (`speed`) | 1⅞ ips, 3¾ ips, 7½ ips, 15 ips, or 30 ips | 15 ips | The tape's speed, in inches a second. A slower tape is duller and hisses more. It never changes the pitch. |
 | **Drive** (`drive`) | 0 to 1 (shown as 0 dB to +24 dB) | 0 dB | How hard the sound is recorded. The tape rounds off loud peaks, the treble first. |
 | **Match** (`match`) | Off or On | On | Keeps the level steady as you turn Drive, so you hear the sound change and not the loudness. |
-| **Wow** (`wow`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the pitch drifts, slowly. It delays the sound by about 3 ms, and by up to 6 ms at its slowest. |
+| **Wow** (`wow`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the pitch drifts, slowly. It delays the sound by about 3 ms, and by up to 6 ms at its latest. |
 | **Flutter** (`flutter`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the pitch trembles, six times a second. |
 | **Head bump** (`bump`) | 0 to 1 (shown as 0% to 100%) | 50% | How much the lows lift around the frequency the speed sets. |
 | **Hiss** (`hiss`) | 0 to 0.015848933 (shown as Off to −36.0 dB) | Off | The level of the tape's own noise at 30 ips. A slower speed hisses more. |
@@ -76,7 +76,7 @@ Tape records the sound on a tape that is not there and plays it back. The tape r
 - **Head bump** lifts the lows by up to 6 dB, at 50 Hz on 1⅞ ips, 25 Hz on 7½ ips, 51 Hz on 15 ips, and 102 Hz on 30 ips. On 3¾ ips it is at 13 Hz, too low to hear.
 - **Hiss** is steady, also when nothing plays, so a patch with it on is never silent.
 - **Dropouts** come at random, up to about 100 a minute. Each dips and dulls the sound for up to 150 ms.
-- **Seed**, in the inspector, picks which hiss, dropouts, and drift you get. Give each Tape in a patch its own, or their hiss adds up as one louder noise and they all drift together.
+- **Seed**, in the inspector, picks which hiss, dropouts, and drift you get. Give each Tape in a patch its own, or their hiss adds up as one louder noise and they all drift together. A seed changed while it plays takes up to 4 seconds to drift apart.
 
 ## Good to know
 

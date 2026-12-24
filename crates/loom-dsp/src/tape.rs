@@ -45,6 +45,11 @@ const FLUTTER_HZ: f64 = 6.0;
 /// The flutter's reach: 0.05 ms.
 const FLUTTER_SECONDS: f64 = 0.000_05;
 
+/// How fast the sines move to a new start ([`Wobble::move_start`]), in cycles
+/// a second, so the longest way, half a cycle, takes 4 s. The wow then runs at
+/// most a third faster or slower, too little to hear as a jump.
+const START_RATE: f64 = 0.125;
+
 /// The most the wow part of a [`Wobble`] can be, in seconds: 3 ms.
 pub const WOW_MOST: f64 = 2.0 * WOW_SECONDS;
 /// The most the flutter part of a [`Wobble`] can be, in seconds: 0.05 ms.
@@ -66,6 +71,8 @@ pub struct Wobble {
     drift: Drift,
     /// The starting phase, kept for a reset.
     start: f64,
+    /// How far the sines still have to move to `start`, in cycles.
+    shift: f64,
     step: f64,
 }
 
@@ -79,6 +86,7 @@ impl Wobble {
             flutter: 0.0,
             drift: Drift::new(seed, 1.0, sample_rate),
             start,
+            shift: 0.0,
             step: 1.0 / f64::from(sample_rate),
         };
         wobble.reset();
@@ -92,6 +100,17 @@ impl Wobble {
         // A later start is a phase behind.
         self.wow = (1.0 - self.start).rem_euclid(1.0);
         self.flutter = self.wow;
+        self.shift = 0.0;
+    }
+
+    /// Moves the sines to where they would be had they begun at `start`,
+    /// 0 to 1, the short way round and slowly, so the read has no step. A
+    /// reset starts them there.
+    #[inline]
+    pub fn move_start(&mut self, start: f64) {
+        let way = self.shift + self.start - start;
+        self.shift = way - way.round();
+        self.start = start;
     }
 
     /// Takes a new seed and keeps its place ([`Drift::reseed`]): the sines go
@@ -119,6 +138,13 @@ impl Wobble {
         let flutter = FLUTTER_SECONDS * (TAU * self.flutter).sin();
         self.wow = wrap(self.wow + WOW_HZ * self.step);
         self.flutter = wrap(self.flutter + FLUTTER_HZ * self.step);
+        if self.shift != 0.0 {
+            let most = START_RATE * self.step;
+            let moved = self.shift.clamp(-most, most);
+            self.shift -= moved;
+            self.wow = (self.wow + moved).rem_euclid(1.0);
+            self.flutter = (self.flutter + moved).rem_euclid(1.0);
+        }
         (wow, flutter)
     }
 }
@@ -368,7 +394,8 @@ pub const BUMP_MOST_DB: f32 = 6.0;
 
 /// White noise even from -1 to 1 has an RMS level of `1 / √3`, so times this
 /// its RMS level is 1. A hiss is `noise × HISS_FULL × its RMS level`, through
-/// a [`Loss`] (tape.md, rule 13).
+/// a [`Loss`]. The Tape module also scales it by the sample rate, to keep its
+/// level where people hear (tape.md, rule 13).
 pub const HISS_FULL: f32 = 1.732_050_8;
 
 /// The most dropouts a second, while none runs.

@@ -116,7 +116,7 @@ pub static TAPE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "wow",
             label: "Wow",
-            description: "How far the pitch drifts, slowly. It delays the sound by about 3 ms, and by up to 6 ms at its slowest.",
+            description: "How far the pitch drifts, slowly. It delays the sound by about 3 ms, and by up to 6 ms at its latest.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -258,7 +258,7 @@ fn wobble_seed(seed: u32) -> u32 {
 
 /// Where the wow's and the flutter's sines start at `seed`, in cycles: the
 /// Delay's left side's start at seed 1, and a golden-ratio step on for each
-/// seed after it, which spreads neighbouring seeds evenly (rule 16).
+/// seed after it, so the first few seeds start well apart (rule 16).
 #[inline]
 fn wobble_start(seed: u32) -> f64 {
     (STARTS[0] + f64::from(seed - 1) * 0.618_033_988_749_894_9).fract()
@@ -610,6 +610,7 @@ impl Module for Tape {
             if seed != run.active_seed {
                 run.active_seed = seed;
                 run.wobble.reseed(wobble_seed(seed));
+                run.wobble.move_start(wobble_start(seed));
                 run.restart_streams();
             }
 

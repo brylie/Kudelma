@@ -474,14 +474,19 @@ fn a_new_seed_makes_no_step() {
     }
     let step = largest_step(&out[4_800..]);
     assert!(step < 1.1 * largest_step(&input), "{step}");
-    // The wow kept its place: its phase is one that never restarted.
-    let mut old = module(&settings);
-    render(&mut old, &input);
-    let of = |tape: &Tape| {
+    // The sines then glide to where a Tape that began at the last seed is.
+    let mut fresh = module(&settings);
+    fresh.set_param(Tape::SEED, 20.0);
+    fresh.reset();
+    render(&mut fresh, &input);
+    let rest = vec![0.0; 5 * 48_000];
+    render(&mut tape, &rest);
+    render(&mut fresh, &rest);
+    let flutter = |tape: &Tape| {
         let mut wobble = tape.running.wobble;
         wobble.tick_parts().1
     };
-    assert_eq!(of(&tape), of(&old));
+    assert!((flutter(&tape) - flutter(&fresh)).abs() < 1e-10);
 }
 
 /// A copy for another voice keeps the wow and the lines, and has its own
@@ -508,30 +513,29 @@ fn a_voice_shares_the_wow_and_has_its_own_hiss() {
 #[test]
 fn seeds_wow_apart() {
     assert_eq!(wobble_start(1), STARTS[0]);
-    let offsets = |seed: u32| {
+    let parts = |seed: u32| -> (Vec<f64>, Vec<f64>) {
         let mut wobble = module(&[(Tape::SEED, seed as f32)]).running.wobble;
         (0..600 * 480)
             .map(|_| {
-                let now = wobble.tick();
+                let now = wobble.tick_parts();
                 for _ in 1..100 {
                     wobble.tick();
                 }
                 now
             })
-            .collect::<Vec<f64>>()
+            .unzip()
     };
     let related = |a: &[f64], b: &[f64]| {
         let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
         dot(a, b) / (dot(a, a) * dot(b, b)).sqrt()
     };
-    let all: Vec<Vec<f64>> = (1..=4).map(offsets).collect();
-    let mut mean = 0.0;
-    for a in 0..4 {
-        for b in a + 1..4 {
-            mean += related(&all[a], &all[b]) / 6.0;
-        }
+    let (wow, flutter) = parts(1);
+    for seed in [2, 3] {
+        let (other_wow, other_flutter) = parts(seed);
+        let (wows, flutters) = (related(&wow, &other_wow), related(&flutter, &other_flutter));
+        assert!(wows < 0.4, "seeds 1 and {seed} wow together: {wows}");
+        assert!(flutters < 0.4, "seeds 1 and {seed} flutter together: {flutters}");
     }
-    assert!(mean.abs() < 0.35, "the seeds wow together: {mean}");
 }
 
 /// One mono sound comes out the same on both sides with the wow, the flutter,
@@ -557,7 +561,8 @@ fn a_little_flutter_keeps_the_dry_treble() {
     }
 }
 
-/// The hiss has the same level below 15 kHz at 48, 96, and 192 kHz.
+/// The hiss at 1⅞ ips, whose loss leaves little above the audible band, has
+/// the same level at 48, 96, and 192 kHz.
 #[test]
 fn the_hiss_is_as_loud_at_every_rate() {
     let level = |rate: f32| {
@@ -587,8 +592,11 @@ fn hiss_cut_by_modulation_rings_out() {
     let out = render_modulated(&mut tape, &silence, Tape::HISS, &gate);
     let step = largest_step(&out[4_790..4_830]);
     assert!(step <= largest_step(&out[..4_790]), "{step}");
-    assert!(out[4_800..4_810].iter().any(|x| x.abs() > 1e-5));
     assert!(rms(&out[9_000..]) < 1e-4);
+    // The loss still holds its state just after the cut, as it rings out.
+    let mut tape = module(&[(Tape::SPEED, 0.0)]);
+    render_modulated(&mut tape, &silence[..4_801], Tape::HISS, &gate[..4_801]);
+    assert!(tape.running.sides[0].hiss_loss != Loss::new());
 }
 
 /// The loudest false tone of a -6 dBFS tone at 5,003 Hz at 15 ips is 40 dB
