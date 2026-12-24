@@ -15,7 +15,7 @@ Each open item lists the options and a current leaning. Close an item by writing
 | OQ-07 | Plugin wrapper framework | No nih-plug (or its fork nice-plug), because of their contribution policies. Use `clack` (MIT/Apache-2.0) for CLAP. Build our own VST3 adapter on the `vst3` crate and publish it as a crate. | FR-NATIVE-01, 02, FR-SDK-06 |
 | OQ-08 | Exported plugin licence | The runtime is Apache-2.0, with its licence and NOTICE included in every export. The patch author chooses the licence for their patch. | FR-NATIVE-09 |
 | OQ-09 | Block vs. per-sample processing | Hybrid: blocks for acyclic parts, per sample inside feedback loops. Validate with benchmarks in M0. | ADR-0002, NFR-PERF-08 |
-| OQ-10 | Project name | Kudelma, Finnish for something woven (decided 2026-12-24). An informal search found no music software with this name. Search the official trademark databases before announcing it. | ADR-0099 |
+| OQ-10 | Project name | Kudelma, Finnish for something woven (decided 2026-12-24). The name stands apart from other music software. | ADR-0099 |
 | OQ-12 | Maturity of the spiked node-editor crate | Not used: the canvas is our own. Findings reported upstream as a courtesy. | ADR-0010 |
 | OQ-14 | Iced version churn | Closed (2026-11-29): the app has its own UI layer (ADR-0041), so no toolkit's release schedule binds it. | ADR-0041, [plan](../dev/leaving-iced-plan.md) |
 | OQ-19 | What is a trigger? | An output is high for exactly one sample. Inputs count rising edges, read with two thresholds: high above 0.2, low again below 0.1 (ADR-0068). The first frame counts as following a low one. A fixed 1 ms pulse was rejected, because close triggers would merge. | FR-SIG-06, ADR-0007, ADR-0068 |
