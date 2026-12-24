@@ -79,9 +79,13 @@ impl Hand {
         }
     }
 
-    /// Draws the drifts from `seed` on. The rocking goes on where it is.
+    /// Takes the pace of `seed`, and draws the drifts from `seed` on, as a new
+    /// hand of that seed would. The rocking goes on where it is, so the pitch
+    /// does not jump.
     pub(super) fn reseed(&mut self, seed: u32) {
-        self.random = Rng::new(seed ^ 0x5EED_4A2D);
+        let fresh = Self::new(seed);
+        self.random = fresh.random;
+        self.pace = fresh.pace;
     }
 
     /// A new note: the finger lands, and begins to rock a little later.

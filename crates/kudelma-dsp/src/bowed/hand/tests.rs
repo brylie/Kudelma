@@ -88,3 +88,18 @@ fn the_short_curves_are_near_enough() {
         assert!((rise(x) / x.exp2() - 1.0).abs() < 1e-6, "{x}");
     }
 }
+
+/// A new Seed while playing takes that seed's own pace, as a hand opened with it
+/// has, and the rocking goes on from where it was (rule 18).
+#[test]
+fn a_new_seed_takes_its_own_pace() {
+    let mut hand = Hand::new(1);
+    for _ in 0..1_000 {
+        let _ = hand.moves(12.0, 0.001);
+    }
+    let phase = hand.phase;
+    hand.reseed(2);
+    assert_eq!(hand.pace, Hand::new(2).pace);
+    assert_ne!(hand.pace, Hand::new(1).pace);
+    assert_eq!(hand.phase, phase);
+}
