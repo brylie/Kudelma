@@ -54,11 +54,17 @@ fn grid_off(hierarchy: &Hierarchy, tile: u32, param: &str, row: &ExposureRow) ->
 }
 
 /// What the inspector of the sub-patch tile `instance` says of the whole
-/// crossing grids on its surface: the tile does not draw them, and their
-/// values are its rows.
+/// crossing grids on its surface that the tile does not draw: on a designed
+/// panel, or on a module this build does not know. Their values are its
+/// rows. A grid the tile draws needs no note.
 pub(super) fn grid_note(hierarchy: &Hierarchy, instance: ModuleId) -> Option<String> {
+    let map = hierarchy.surface_map(instance);
     let mut names: Vec<&str> = Vec::new();
-    for grid in hierarchy.exposed_items(instance).filter_map(|(_, e)| e.grid.as_ref()) {
+    let undrawn = hierarchy
+        .exposed_items(instance)
+        .filter(|(item, _)| map.widget(*item).is_none())
+        .filter_map(|(_, e)| e.grid.as_ref());
+    for grid in undrawn {
         if !names.contains(&grid.name.as_str()) {
             names.push(&grid.name);
         }

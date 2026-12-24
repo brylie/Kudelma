@@ -30,6 +30,25 @@ const GRID: &str = r#"Patch(
     ],
 )"#;
 
+/// [`GRID`] with a filter's cutoff beside the grid, on a designed panel
+/// that has one knob for the cutoff. A designed panel has no widget for a
+/// grid yet.
+fn designed_grid() -> String {
+    GRID.replace(
+        r#"                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),"#,
+        r#"                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 4, kind: "loom.filter.multimode@2", position: Some((0.0, 400.0))),"#,
+    )
+    .replace(
+        r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
+            ],"#,
+        r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
+                Exposed(name: "Cutoff", module: 4, param: "cutoff"),
+            ],
+            panel: Some(Panel(size: (6, 4), widgets: [Widget(kind: Knob, at: (3, 1), bind: "Cutoff")])),"#,
+    )
+}
+
 /// The Matrix inside the instance.
 fn matrix(app: &App) -> ModuleId {
     let path = ModulePath::top(1);
@@ -37,7 +56,7 @@ fn matrix(app: &App) -> ModuleId {
 }
 
 /// The file opens, the instance's value plays on the Matrix, the tile
-/// draws no widget for the grid's members, and the file saves its one grid
+/// draws the whole grid as one widget, and the file saves its one grid
 /// entry back.
 #[test]
 fn a_file_with_a_grid_opens_plays_and_saves_its_entry() {
@@ -47,9 +66,10 @@ fn a_file_with_a_grid_opens_plays_and_saves_its_entry() {
     assert_eq!(node.params[param!(MATRIX, "in1_to_out2").index()], 0.5);
     let snapshot = app.ui_snapshot();
     let tile = snapshot.tiles.iter().find(|tile| tile.id == 1).expect("the tile");
-    assert!(
-        tile.widgets.is_empty(),
-        "no member is drawn: {:?}",
+    assert_eq!(
+        tile.widgets.len(),
+        1,
+        "one widget for the grid: {:?}",
         tile.widgets.iter().map(|w| &w.label).collect::<Vec<_>>()
     );
     let saved = app.current_patch().to_ron().expect("the patch saves");
@@ -72,12 +92,8 @@ fn a_members_unexpose_is_off_and_leaves_the_grid_whole() {
         panic!("the sub-patch's inspector");
     };
     assert_eq!(rows.params.len(), 32);
-    // The tile says in words that it does not draw the grid, and a screen
-    // reader reads the same words.
-    let note = "Routing is a crossing grid. The tile does not draw it. Its values still play.";
-    assert_eq!(rows.grid_note.as_deref(), Some(note));
-    let listener = crate::ui_test::announced::Listener::starts(&mut ui);
-    assert_eq!(listener.name_of_value(note).as_deref(), Some(note));
+    // The tile draws the grid, so it needs no note.
+    assert_eq!(rows.grid_note, None);
     let row = rows
         .params
         .iter()
@@ -205,7 +221,7 @@ fn edits_on_a_tile_with_a_grid_save_and_open_again() {
 }
 
 /// A whole grid on the patch's front panel: the file opens and plays, the
-/// panel draws no widget for its parts, Unexpose is refused on a part, and
+/// panel draws the grid as one widget, Unexpose is refused on a part, and
 /// saving writes the one entry back.
 #[test]
 fn a_grid_on_the_front_panel_opens_and_saves_its_entry() {
@@ -224,7 +240,11 @@ fn a_grid_on_the_front_panel_opens_and_saves_its_entry() {
     assert_eq!(levels(&app), [0.5]);
     let front = loom_patch::FRONT_PANEL;
     assert_eq!(app.session.hierarchy.exposed_items(front).count(), 32);
-    assert!(app.session.hierarchy.surface_map(front).is_empty(), "no widget");
+    assert_eq!(
+        app.session.hierarchy.surface_map(front).len(),
+        1,
+        "one widget for the grid"
+    );
     let root = ModulePath::root();
     assert!(!app.session.hierarchy.unexpose_name(&root, "Routing in1_to_out2"));
     saves_and_reopens(&app, 1, &[0.5]);
@@ -324,7 +344,7 @@ fn a_layer_or_a_select_keeps_the_grid_whole() {
     for kind in [Kind::Layer, Kind::Select] {
         let mut app = app_of(GRID);
         let _ = app.send(crate::Message::Mode(Mode::SetMode { tile: 1, mode: kind }));
-        // A select's Member control is drawn; no part of the grid is.
+        // A select's Member control is drawn, and the grid as one widget.
         let hierarchy = &app.session.hierarchy;
         let singles = hierarchy
             .exposed_items(ModuleId(1))
@@ -332,8 +352,8 @@ fn a_layer_or_a_select_keeps_the_grid_whole() {
             .count();
         assert_eq!(
             hierarchy.surface_map(ModuleId(1)).len(),
-            singles,
-            "{kind:?}: no part drawn"
+            singles + 1,
+            "{kind:?}: one widget for the grid"
         );
         let saved = app.current_patch().to_ron().expect("the patch saves");
         assert!(saved.contains(r#"grid: "Routing")"#), "{kind:?}: {saved}");
@@ -408,20 +428,7 @@ fn making_a_sub_patch_of_a_grids_matrix_with_an_assignment_exposes_each_crossing
 /// its place, with the panel's size, and no widget for any part of the grid.
 #[test]
 fn a_designed_panel_with_a_grid_draws_its_own_widgets_in_place() {
-    let text = GRID
-        .replace(
-            r#"                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),"#,
-            r#"                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),
-                PatchModule(id: 4, kind: "loom.filter.multimode@2", position: Some((0.0, 400.0))),"#,
-        )
-        .replace(
-            r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
-            ],"#,
-            r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
-                Exposed(name: "Cutoff", module: 4, param: "cutoff"),
-            ],
-            panel: Some(Panel(size: (6, 4), widgets: [Widget(kind: Knob, at: (3, 1), bind: "Cutoff")])),"#,
-        );
+    let text = designed_grid();
     let app = app_of(&text);
     let graph = app.session.controller.graph();
     let hierarchy = &app.session.hierarchy;
@@ -452,4 +459,99 @@ fn a_designed_panel_with_a_grid_draws_its_own_widgets_in_place() {
         "{saved}"
     );
     assert_eq!(saved.matches("Widget(").count(), 1, "{saved}");
+}
+
+/// The tile draws the grid as the Matrix's own tile does: the same view,
+/// the same cells from the instance's values, and each cell's level and
+/// mute move the instance's parameters (panel-widgets.md, Crossing grid,
+/// Exposed on a surface).
+#[test]
+fn a_grid_on_a_surface_draws_and_plays_as_on_its_own_tile() {
+    use crate::surface::{WidgetIndex, control_target};
+    use loom_canvas::{ControlPart, WidgetViewKind};
+    let app = app_of(GRID);
+    let graph = app.session.controller.graph();
+    let hierarchy = &app.session.hierarchy;
+    let inner = graph.node(matrix(&app)).expect("the Matrix");
+    let own = inner.descriptor.crossing_grid("crossings").expect("the grid");
+    let panel = crate::surface::surface_panel(graph, hierarchy, ModuleId(1));
+    assert_eq!(panel.widgets.len(), 1);
+    let WidgetViewKind::Crossings(view) = &panel.widgets[0].kind else {
+        panic!("a crossing grid: {:?}", panel.widgets[0].kind);
+    };
+    assert_eq!(**view, crate::crossings::view(inner.descriptor, own));
+    assert_eq!(panel.widgets[0].label, "Routing");
+    // Cell 1 is in 1 to out 2: its level and its mute.
+    let level = control_target(graph, hierarchy, 1, WidgetIndex(0), ControlPart::Level(1)).expect("the level");
+    assert_eq!((level.module, level.spec.name), (matrix(&app), "in1_to_out2"));
+    let mute = control_target(graph, hierarchy, 1, WidgetIndex(0), ControlPart::Mute(1)).expect("the mute");
+    assert_eq!(
+        (mute.spec.name, mute.kind),
+        ("mute_in1_to_out2", loom_core::WidgetKind::Toggle)
+    );
+    assert!(control_target(graph, hierarchy, 1, WidgetIndex(0), ControlPart::Main).is_none());
+    // The cells show the instance's values, as the Matrix's own tile does.
+    let shown = app
+        .session
+        .values
+        .get(1, 0)
+        .and_then(|v| v.crossings.clone())
+        .expect("the cells");
+    let expected = crate::crossings::value(inner.descriptor, inner, own, &mut |_, _| Default::default());
+    assert_eq!(shown.cells[1].number, expected.cells[1].number);
+    assert_eq!(shown.cells[1].position, expected.cells[1].position);
+    assert_eq!(shown.cells.len(), 16);
+}
+
+/// A designed panel does not draw the grid: the inspector says so in
+/// words, and a screen reader reads the same words.
+#[test]
+fn a_grid_a_designed_panel_does_not_draw_has_its_note() {
+    use crate::inspector::Inspector;
+    let mut ui = crate::ui_test::Ui::with_app(app_of(&designed_grid()));
+    ui.resize(1400.0, 6000.0);
+    ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![1])));
+    let _ = ui.redraw();
+    let Inspector::SubPatch(rows) = ui.app().inspector_model() else {
+        panic!("the sub-patch's inspector");
+    };
+    let note = "Routing is a crossing grid. The tile does not draw it. Its values still play.";
+    assert_eq!(rows.grid_note.as_deref(), Some(note));
+    let listener = crate::ui_test::announced::Listener::starts(&mut ui);
+    assert_eq!(listener.name_of_value(note).as_deref(), Some(note));
+}
+
+/// A cell of the grid on the surface plays as on the Matrix's own tile:
+/// setting its level and its mute moves the instance's values, and a reset
+/// puts both back as one undo step.
+#[test]
+fn a_cell_on_the_surface_sets_and_resets_the_instances_values() {
+    use loom_canvas::{CanvasEvent, ControlPart};
+    let mut ui = crate::ui_test::Ui::with_app(app_of(GRID));
+    let _ = ui.redraw();
+    let set = |part, value| CanvasEvent::SetValue {
+        module: 1,
+        widget: 0,
+        value,
+        part,
+    };
+    let (level, mute) = (param!(MATRIX, "in1_to_out3"), param!(MATRIX, "mute_in1_to_out3"));
+    let inner = |ui: &crate::ui_test::Ui, key: loom_core::ParamKey| {
+        let graph = ui.app().session.controller.graph();
+        graph.node(matrix(ui.app())).expect("the Matrix").params[key.index()]
+    };
+    ui.send(crate::Message::Canvas(set(ControlPart::Level(2), 0.25)));
+    ui.send(crate::Message::Canvas(set(ControlPart::Mute(2), 1.0)));
+    assert_eq!((inner(&ui, level), inner(&ui, mute)), (0.25, 1.0));
+    let before = ui.app().session.edits.history.len();
+    ui.send(crate::Message::Canvas(CanvasEvent::ResetControl {
+        module: 1,
+        widget: 0,
+        part: ControlPart::Level(2),
+    }));
+    let default = |key: loom_core::ParamKey| MATRIX.params[key.index()].default;
+    assert_eq!((inner(&ui, level), inner(&ui, mute)), (default(level), default(mute)));
+    assert_eq!(ui.app().session.edits.history.len(), before + 1, "one undo step");
+    let saved = ui.app().current_patch().to_ron().expect("the patch saves");
+    assert_eq!(saved.matches(r#"grid: "crossings""#).count(), 1, "{saved}");
 }

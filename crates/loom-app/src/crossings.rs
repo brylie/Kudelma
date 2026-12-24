@@ -26,6 +26,39 @@ pub fn view(d: &ModuleDescriptor, spec: &CrossingSpec) -> CrossingsView {
     }
 }
 
+/// The value a crossing grid of the module `id` shows: its cells from
+/// [`value`], each level's modulation from `reaches`, and the live level of
+/// one an assignment moves from `source`. A grid on a surface shows the
+/// value of the module inside, so both sides draw the same.
+pub(crate) fn grid_value(
+    controller: &loom_core::Controller,
+    reaches: &std::collections::BTreeMap<(loom_core::ModuleId, usize), Vec<crate::modulation::Reach>>,
+    source: &mut crate::scene::LiveSource<'_>,
+    (id, node): (loom_core::ModuleId, &Node),
+    spec: &CrossingSpec,
+) -> loom_canvas::WidgetValue {
+    let d = node.descriptor;
+    loom_canvas::WidgetValue {
+        crossings: Some(value(d, node, spec, &mut |p, gain| {
+            let all = reaches.get(&(id, p)).map_or(&[][..], Vec::as_slice);
+            let modulated = all.iter().any(|r| r.enabled);
+            let reach = match crate::modulation::mark(WidgetKind::Knob, &d.params[p], gain, all) {
+                loom_canvas::ModulationMark::Range { low, high } => Some((low, high)),
+                _ => None,
+            };
+            let live = modulated.then(|| source.position(controller, id, p)).flatten();
+            let assignments_off = !all.is_empty() && !modulated;
+            Modulation {
+                modulated,
+                assignments_off,
+                reach,
+                live,
+            }
+        })),
+        ..loom_canvas::WidgetValue::default()
+    }
+}
+
 /// Each crossing's state, row by row, from the module's parameters: its
 /// set values, never a modulated one, so the numbers never flicker.
 /// `modulation` gives, for a level parameter at its set value, whether an
@@ -209,23 +242,55 @@ impl crate::App {
     pub(crate) fn crossing_sources(&self) -> Vec<loom_core::OutputRef> {
         let graph = self.session.controller.graph();
         let mut sources = Vec::new();
-        for tile in self.visible_owners() {
-            let Some(node) = graph.node(loom_core::ModuleId(tile)) else {
+        for (module, spec) in self
+            .grids_on_screen()
+            .into_iter()
+            .map(|(_, _, module, spec)| (module, spec))
+        {
+            let Some(node) = graph.node(module) else {
                 continue;
             };
-            for spec in grids(node.descriptor) {
-                for row in spec.rows {
-                    let Some(port) = node.descriptor.inputs.iter().position(|p| p.name == *row) else {
-                        continue;
-                    };
-                    sources.extend(graph.source_of(loom_core::InputRef {
-                        module: loom_core::ModuleId(tile),
-                        port,
-                    }));
-                }
+            for row in spec.rows {
+                let Some(port) = node.descriptor.inputs.iter().position(|p| p.name == *row) else {
+                    continue;
+                };
+                sources.extend(graph.source_of(loom_core::InputRef { module, port }));
             }
         }
         sources
+    }
+
+    /// Every crossing grid on screen: its tile, its widget there, the
+    /// module whose grid it is, and the grid. A grid on a surface is the
+    /// grid of the module inside (panel-widgets.md, Crossing grid, Exposed
+    /// on a surface).
+    fn grids_on_screen(&self) -> Vec<(u32, usize, loom_core::ModuleId, &'static CrossingSpec)> {
+        let graph = self.session.controller.graph();
+        let hierarchy = &self.session.hierarchy;
+        let mut out = Vec::new();
+        for tile in self.visible_owners() {
+            let id = loom_core::ModuleId(tile);
+            match graph.node(id) {
+                Some(node) => {
+                    for (index, widget) in node.descriptor.panel.widgets.iter().enumerate() {
+                        if let WidgetKind::Crossings { spec } = widget.kind {
+                            out.push((tile, index, id, spec));
+                        }
+                    }
+                }
+                None => {
+                    for (item, _) in hierarchy.exposed_items(id) {
+                        let Some((module, spec)) = hierarchy.grid_at(graph, id, item) else {
+                            continue;
+                        };
+                        if let Some(widget) = hierarchy.surface_map(id).widget(item) {
+                            out.push((tile, widget, module, spec));
+                        }
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Puts the bar of what passes each crossing now in the grids on
@@ -234,27 +299,25 @@ impl crate::App {
     pub(crate) fn fill_crossing_meters(&mut self) {
         let graph = self.session.controller.graph();
         let mut updates = Vec::new();
-        for tile in self.visible_owners() {
-            let Some(node) = graph.node(loom_core::ModuleId(tile)) else {
+        for (tile, index, module, spec) in self.grids_on_screen() {
+            let Some(node) = graph.node(module) else {
                 continue;
             };
             let d = node.descriptor;
-            for (index, widget) in d.panel.widgets.iter().enumerate() {
-                let WidgetKind::Crossings { spec } = widget.kind else {
-                    continue;
-                };
-                let level = |port: usize| {
-                    let output = graph.source_of(loom_core::InputRef {
-                        module: loom_core::ModuleId(tile),
-                        port,
-                    })?;
-                    let probe = self.session.engine.live.probe(output)?;
-                    let level = self.session.meter_levels.get(&probe).copied().unwrap_or_default();
-                    // A stereo source shows its louder side.
-                    Some(level.right.map_or(level.rms, |(rms, _)| level.rms.max(rms)))
-                };
-                let read = |read: usize| self.session.lights.get(&(tile, index, read)).copied();
-                let turn = spec.turns.map_or_else(loom_canvas::CrossingTurn::default, |_| {
+            // The turn and the spoken line are the module's own tile's.
+            let own = module.0 == tile;
+            let level = |port: usize| {
+                let output = graph.source_of(loom_core::InputRef { module, port })?;
+                let probe = self.session.engine.live.probe(output)?;
+                let level = self.session.meter_levels.get(&probe).copied().unwrap_or_default();
+                // A stereo source shows its louder side.
+                Some(level.right.map_or(level.rms, |(rms, _)| level.rms.max(rms)))
+            };
+            let read = |read: usize| self.session.lights.get(&(tile, index, read)).copied();
+            let turn = spec
+                .turns
+                .filter(|_| own)
+                .map_or_else(loom_canvas::CrossingTurn::default, |_| {
                     let rotation = read(0).unwrap_or(0.0).round().max(0.0) as usize;
                     loom_canvas::CrossingTurn {
                         rotation,
@@ -262,11 +325,12 @@ impl crate::App {
                         mix: read(2).unwrap_or(1.0),
                     }
                 });
+            if own {
                 self.session
                     .values
                     .set_spoken(tile, spoken_line(d, node, spec, turn.rotation));
-                updates.push((tile, index, passes(d, node, spec, &level), turn));
             }
+            updates.push((tile, index, passes(d, node, spec, &level), turn));
         }
         for (tile, widget, passes, turn) in updates {
             let Some(value) = self.session.values.get(tile, widget) else {
@@ -394,12 +458,4 @@ pub fn cell_of(d: &ModuleDescriptor, widget: usize, name: &str) -> Option<usize>
 /// binds its parameter (scene.rs, `widget_kind`).
 fn bound(d: &ModuleDescriptor, name: &str) -> Option<usize> {
     d.params.iter().position(|p| p.name == name)
-}
-
-/// The crossing grids of a module's panel.
-fn grids(d: &ModuleDescriptor) -> impl Iterator<Item = &'static CrossingSpec> {
-    d.panel.widgets.iter().filter_map(|widget| match widget.kind {
-        WidgetKind::Crossings { spec } => Some(spec),
-        _ => None,
-    })
 }

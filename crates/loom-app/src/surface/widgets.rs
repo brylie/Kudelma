@@ -96,15 +96,15 @@ pub fn control_target(
             spec: node.control_spec(index)?,
         });
     }
+    let item = item_of(hierarchy, ModuleId(tile), widget)?;
+    // A grid on a surface: only a cell's part names a parameter.
+    if hierarchy.grid_at(graph, ModuleId(tile), item).is_some() {
+        return super::grid::cell_target(graph, hierarchy, ModuleId(tile), item, part);
+    }
     if part != ControlPart::Main {
         return None;
     }
-    item_target(
-        graph,
-        hierarchy,
-        ModuleId(tile),
-        item_of(hierarchy, ModuleId(tile), widget)?,
-    )
+    item_target(graph, hierarchy, ModuleId(tile), item)
 }
 
 /// The parameter the exposed item `item` of the sub-patch tile `instance`

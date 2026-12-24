@@ -10,6 +10,9 @@ use crate::{Exposed, GridOf, ItemRef, PatchModule, SubPatch};
 use loom_core::{Graph, Registry};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod drawn;
+pub(crate) use drawn::{first_of, first_part};
+
 /// `exposed`, a level's list as the file has it, with each grid entry
 /// opened into its members, in its place. `modules` are that level's, and
 /// `table` the patch's definitions. `values` are the names of the

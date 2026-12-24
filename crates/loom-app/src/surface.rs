@@ -28,6 +28,7 @@ use loom_patch::{
 use std::collections::BTreeMap;
 
 mod displays;
+mod grid;
 mod layout;
 mod values;
 mod widgets;
